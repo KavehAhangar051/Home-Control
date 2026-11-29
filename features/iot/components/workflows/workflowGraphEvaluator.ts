@@ -36,39 +36,65 @@ function hasDuplicateEdge(edges: WorkflowEdge[], sourceId: string, targetId: str
   return false;
 }
 
-function wouldIntroduceCycle(edges: WorkflowEdge[], sourceId: string, targetId: string): boolean {
-  const outgoingByNode = new Map<string, string[]>();
+/**
+ * Creates a validator for repeated candidate checks against one unchanged workflow graph.
+ * Adjacency and target lookups are built once; the traversal buffers are reused per candidate.
+ */
+export function createWorkflowConnectionValidator(
+  edges: WorkflowEdge[],
+  nodes: WorkflowNode[],
+  sourceId: string,
+): (targetId: string) => boolean {
+  const nodeById = new Map<string, WorkflowNode>();
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    nodeById.set(node.id, node);
+  }
 
+  const outgoingByNode = new Map<string, string[]>();
+  const sourceTargets = new Set<string>();
   for (let i = 0; i < edges.length; i++) {
     const edge = edges[i];
     const outgoing = outgoingByNode.get(edge.sourceId);
-
     if (outgoing) outgoing.push(edge.targetId);
     else outgoingByNode.set(edge.sourceId, [edge.targetId]);
+
+    if (edge.sourceId === sourceId) sourceTargets.add(edge.targetId);
   }
 
   const visited = new Set<string>();
-  const queue: string[] = [targetId];
-  let head = 0;
+  const queue: string[] = [];
 
-  while (head < queue.length) {
-    const currentId = queue[head++];
+  return (targetId: string): boolean => {
+    if (!sourceId || !targetId || sourceId === targetId) return false;
 
-    if (!currentId || visited.has(currentId)) continue;
-    if (currentId === sourceId) return true;
+    const targetNode = nodeById.get(targetId);
+    if (!targetNode || isTriggerWorkflowNodeKind(targetNode.kind)) return false;
+    if (sourceTargets.has(targetId)) return false;
 
-    visited.add(currentId);
+    visited.clear();
+    queue.length = 0;
+    visited.add(targetId);
+    queue.push(targetId);
 
-    const outgoing = outgoingByNode.get(currentId);
-    if (!outgoing) continue;
+    let head = 0;
+    while (head < queue.length) {
+      const currentId = queue[head++];
+      if (currentId === sourceId) return false;
 
-    for (let i = 0; i < outgoing.length; i++) {
-      const nextId = outgoing[i];
-      if (!visited.has(nextId)) queue.push(nextId);
+      const outgoing = outgoingByNode.get(currentId);
+      if (!outgoing) continue;
+
+      for (let i = 0; i < outgoing.length; i++) {
+        const nextId = outgoing[i];
+        if (visited.has(nextId)) continue;
+        visited.add(nextId);
+        queue.push(nextId);
+      }
     }
-  }
 
-  return false;
+    return true;
+  };
 }
 
 /**
@@ -80,19 +106,7 @@ export function canConnectWorkflowPorts(
   sourceId: string,
   targetId: string,
 ): boolean {
-  if (!sourceId || !targetId || sourceId === targetId) return false;
-
-  const targetNode = findNodeById(nodes, targetId);
-
-  if (!targetNode || isTriggerWorkflowNodeKind(targetNode.kind)) {
-    return false;
-  }
-
-  if (hasDuplicateEdge(edges, sourceId, targetId)) {
-    return false;
-  }
-
-  return !wouldIntroduceCycle(edges, sourceId, targetId);
+  return createWorkflowConnectionValidator(edges, nodes, sourceId)(targetId);
 }
 
 export interface EvaluateWorkflowOptions {
