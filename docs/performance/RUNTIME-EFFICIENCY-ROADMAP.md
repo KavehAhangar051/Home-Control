@@ -130,3 +130,8 @@ Canvas wires without a device pin no longer subscribe to the IoT store, and no s
 ## Implemented follow-up — single-pass wire element assembly
 
 Wire and particle React elements are now assembled together in one indexed pass. Particle elements are created only for active, pin-bound connections when animations are enabled. The existing geometry cache, visual output, and animation timing are preserved. This removes the second connection-list traversal and avoids allocating null particle entries; confirm the effect in a dense-canvas profile.
+
+
+## Implemented follow-up — coalesced viewport measurements and touch iterators
+
+Canvas viewport rect updates from ResizeObserver, resize, and captured scroll events now share one pending animation-frame measurement; the first measurement remains immediate and cleanup cancels pending work. Pinch initialization and pinch-to-pan handoff now read touch entries directly from the Map iterator rather than allocating intermediate arrays. Gesture thresholds, ordering, and viewport behavior are unchanged.
