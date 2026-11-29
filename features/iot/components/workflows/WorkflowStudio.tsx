@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import React from "react";
 import { createPortal } from "react-dom";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -28,6 +28,8 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
   const pinsState = useIoTStore((s) => s.pinsState);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const prefersReduced = useReducedMotion();
+  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
   const showToast = useIoTStore((s) => s.showToast);
 
   const containerRef = React.useRef<HTMLDivElement | null>(null);
@@ -187,12 +189,17 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
             <m.div
               key="connecting-banner"
               dir="rtl"
-              initial={animationsEnabled ? { opacity: 0, scale: 0.95, y: -6 } : false}
-              animate={{ opacity: 1, scale: 1, y: 0, transition: TRANSITION_ENTER_QUICK }}
+              initial={reduceMotion ? false : { opacity: 0, scale: 0.95, y: -6 }}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                y: 0,
+                transition: reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK,
+              }}
               exit={
-                animationsEnabled
-                  ? { opacity: 0, scale: 0.96, y: -4, transition: TRANSITION_EXIT_QUICK }
-                  : undefined
+                reduceMotion
+                  ? { opacity: 0, transition: { duration: 0 } }
+                  : { opacity: 0, scale: 0.96, y: -4, transition: TRANSITION_EXIT_QUICK }
               }
               onPointerDown={(e) => e.stopPropagation()}
               className="absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-accent3/45 bg-card-bg-solid px-3 py-1.5 text-[11px] font-bold text-accent3 shadow-lg transform-gpu lg:hidden"
@@ -201,7 +208,7 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
               <button
                 type="button"
                 onClick={() => studio.setConnectingFromId(null)}
-                className="cursor-pointer rounded-md bg-accent3 px-2 py-0.5 text-[10px] text-accent3-foreground transition-transform duration-150 ease-out pointer-fine:active:scale-[0.97]"
+                className="cursor-pointer rounded-md bg-accent3 px-2 py-0.5 text-[10px] text-accent3-foreground transition-transform duration-150 ease-[var(--ease-out)] pointer-fine:active:scale-[0.97] motion-reduce:transition-none"
               >
                 لغو
               </button>
@@ -215,12 +222,16 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
             <m.div
               key="empty-canvas-guide"
               dir="rtl"
-              initial={animationsEnabled ? { opacity: 0, scale: 0.96 } : false}
-              animate={{ opacity: 1, scale: 1, transition: TRANSITION_ENTER_QUICK }}
+              initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                transition: reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK,
+              }}
               exit={
-                animationsEnabled
-                  ? { opacity: 0, scale: 0.96, transition: TRANSITION_EXIT_QUICK }
-                  : undefined
+                reduceMotion
+                  ? { opacity: 0, transition: { duration: 0 } }
+                  : { opacity: 0, scale: 0.96, transition: TRANSITION_EXIT_QUICK }
               }
               className="pointer-events-none absolute inset-0 flex items-center justify-center p-6"
             >

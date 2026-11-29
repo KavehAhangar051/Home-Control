@@ -1,4 +1,4 @@
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { Check, Info } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronDown, Settings2 } from "@/components/ui/hugeicons-groups/shell";
@@ -13,7 +13,7 @@ import {
   MIN_ADC_DELTA_THRESHOLD,
   MIN_ADC_SAMPLE_INTERVAL_MS,
 } from "@/features/iot/utils/analogInput";
-import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
+import { TRANSITION_ACCORDION_CLOSE, TRANSITION_ACCORDION_OPEN } from "@/lib/ease";
 
 interface AnalogInputSettingsPanelProps {
   adcResolution: number;
@@ -49,6 +49,8 @@ export default function AnalogInputSettingsPanel({
   onApplyPreset,
   animationsEnabled = true,
 }: AnalogInputSettingsPanelProps) {
+  const prefersReduced = useReducedMotion();
+  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
   const [showAdvancedAdc, setShowAdvancedAdc] = useState(false);
   const maxVal = getAdcMaxValue(adcResolution);
   const hasInvalidThresholds = adcHighThreshold > 0 && adcLowThreshold > adcHighThreshold;
@@ -128,7 +130,7 @@ export default function AnalogInputSettingsPanel({
           <ChevronDown
             strokeWidth={1.75}
             aria-hidden="true"
-            className={`size-4 text-text-secondary transition-transform duration-200 ${showAdvancedAdc || hasInvalidThresholds ? "rotate-180" : ""}`}
+            className={`size-4 text-text-secondary transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${showAdvancedAdc || hasInvalidThresholds ? "rotate-180" : ""}`}
           />
         </button>
 
@@ -136,20 +138,16 @@ export default function AnalogInputSettingsPanel({
           {(showAdvancedAdc || hasInvalidThresholds) && (
             <m.div
               key="adc-advanced-panel"
-              initial={animationsEnabled ? { height: 0, opacity: 0 } : false}
-              animate={{ height: "auto", opacity: 1 }}
+              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+              animate={{
+                height: "auto",
+                opacity: 1,
+                transition: reduceMotion ? { duration: 0 } : TRANSITION_ACCORDION_OPEN,
+              }}
               exit={
-                animationsEnabled
-                  ? { height: 0, opacity: 0 }
-                  : { opacity: 0, transition: { duration: 0 } }
-              }
-              transition={
-                animationsEnabled
-                  ? {
-                      height: { duration: 0.22, ease: TRANSITION_ENTER_QUICK.ease },
-                      opacity: { duration: 0.16, ease: TRANSITION_EXIT_QUICK.ease },
-                    }
-                  : { duration: 0 }
+                reduceMotion
+                  ? { opacity: 0, transition: { duration: 0 } }
+                  : { height: 0, opacity: 0, transition: TRANSITION_ACCORDION_CLOSE }
               }
               className="overflow-hidden"
               style={{ contain: "layout style", backfaceVisibility: "hidden" }}

@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Cpu, Info } from "@/components/ui/hugeicons-groups/controls";
 import { X } from "@/components/ui/hugeicons-groups/shell";
@@ -20,7 +20,12 @@ import {
   MAX_AUX_PIN_CAPACITY,
   parseAndValidateMac,
 } from "@/features/iot/utils/auxNodeUtils";
-import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
+import {
+  TRANSITION_BACKDROP_ENTER,
+  TRANSITION_BACKDROP_EXIT,
+  TRANSITION_ENTER_MODAL,
+  TRANSITION_EXIT_MODAL,
+} from "@/lib/ease";
 
 const utf8Encoder = new TextEncoder();
 
@@ -32,6 +37,8 @@ export default function AuxNodeModal() {
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
   const segments = useIoTStore((s) => s.segments);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const prefersReduced = useReducedMotion();
+  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
   const { handleCreateAuxNode, handleUpdateAuxNode } = useDashboardActions();
 
   const editingNode = useMemo(
@@ -169,23 +176,28 @@ export default function AuxNodeModal() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="aux-node-modal-title"
-          initial={animationsEnabled ? { opacity: 0 } : false}
+          initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={animationsEnabled ? { opacity: 0 } : { opacity: 0, transition: { duration: 0 } }}
-          transition={animationsEnabled ? TRANSITION_ENTER_QUICK : { duration: 0 }}
+          exit={
+            reduceMotion
+              ? { opacity: 0, transition: { duration: 0 } }
+              : { opacity: 0, transition: TRANSITION_BACKDROP_EXIT }
+          }
+          transition={reduceMotion ? { duration: 0 } : TRANSITION_BACKDROP_ENTER}
           onClick={closeAuxNodeModal}
           className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs sm:p-4"
         >
           <m.div
             key="aux-node-modal-panel"
-            initial={animationsEnabled ? { opacity: 0, scale: 0.96, y: 10 } : false}
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={
-              animationsEnabled
-                ? { opacity: 0, scale: 0.96, y: 8, transition: TRANSITION_EXIT_QUICK }
-                : { opacity: 0, transition: { duration: 0 } }
+              reduceMotion
+                ? { opacity: 0, transition: { duration: 0 } }
+                : { opacity: 0, scale: 0.97, y: 8, transition: TRANSITION_EXIT_MODAL }
             }
-            transition={animationsEnabled ? TRANSITION_ENTER_QUICK : { duration: 0 }}
+            transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_MODAL}
+            style={{ willChange: "transform, opacity" }}
             onClick={(e) => e.stopPropagation()}
             className="bezel-shell w-full max-w-md shadow-2xl"
           >

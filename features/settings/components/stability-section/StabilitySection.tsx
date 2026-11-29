@@ -4,7 +4,7 @@ import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { Activity } from "@/components/ui/hugeicons-groups/media";
 import { ChevronLeft } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { EASE_OUT } from "@/lib/ease";
+import { TRANSITION_ACCORDION_CLOSE, TRANSITION_ACCORDION_OPEN } from "@/lib/ease";
 import { ACCORDION_CLIP } from "@/lib/presets";
 import AnimationsToggle from "./AnimationsToggle";
 import BackupRestoreSection from "./BackupRestoreSection";
@@ -107,7 +107,7 @@ export default function StabilitySection({
       >
         <ChevronLeft
           aria-hidden="true"
-          className="size-4 text-accent3 transition-transform duration-300"
+          className="size-4 text-accent3 transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
           style={{ transform: isExpanded ? "rotate(-90deg)" : "rotate(0deg)" }}
         />
         <div className="flex items-center gap-2">
@@ -124,17 +124,15 @@ export default function StabilitySection({
           <m.div
             key="stability-accordion-content"
             initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
+            animate={{
+              height: "auto",
+              opacity: 1,
+              transition: reduceMotion ? { duration: 0 } : TRANSITION_ACCORDION_OPEN,
+            }}
             exit={
-              reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { height: 0, opacity: 0 }
-            }
-            transition={
               reduceMotion
-                ? { duration: 0 }
-                : {
-                    height: { duration: 0.24, ease: EASE_OUT },
-                    opacity: { duration: 0.18, ease: EASE_OUT },
-                  }
+                ? { opacity: 0, transition: { duration: 0 } }
+                : { height: 0, opacity: 0, transition: TRANSITION_ACCORDION_CLOSE }
             }
             className="bg-card-bg-solid border-t border-accent3-medium/30 overflow-hidden"
             style={{ contain: "layout style", backfaceVisibility: "hidden" }}

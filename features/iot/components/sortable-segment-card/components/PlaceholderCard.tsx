@@ -1,10 +1,10 @@
-import { m } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import type { RefCallback } from "react";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { GripVertical, Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { SPRING_LAYOUT, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
+import { SPRING_LAYOUT, TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
 import type { SegmentData } from "../core/types";
 
 interface PlaceholderCardProps {
@@ -17,6 +17,11 @@ interface PlaceholderCardProps {
   animationsEnabled?: boolean;
 }
 
+const PLACEHOLDER_TRANSITION = {
+  ...TRANSITION_ENTER_STANDARD,
+  layout: SPRING_LAYOUT,
+} as const;
+
 export default function PlaceholderCard({
   segment,
   onRemove,
@@ -26,22 +31,25 @@ export default function PlaceholderCard({
   isUltraCompact,
   animationsEnabled = true,
 }: PlaceholderCardProps) {
+  const prefersReduced = useReducedMotion();
+  const shouldAnimate = animationsEnabled && !prefersReduced;
+
   return (
     <m.div
       className="size-full relative"
-      layout={animationsEnabled ? "position" : false}
-      transition={animationsEnabled ? SPRING_LAYOUT : undefined}
-      initial={animationsEnabled ? { opacity: 0, y: 12, scale: 0.97 } : false}
-      animate={animationsEnabled ? { opacity: 1, y: 0, scale: 1 } : false}
+      layout={shouldAnimate ? "position" : false}
+      transition={shouldAnimate ? PLACEHOLDER_TRANSITION : { duration: 0 }}
+      initial={shouldAnimate ? { opacity: 0, y: 12, scale: 0.97 } : false}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={
-        animationsEnabled
+        shouldAnimate
           ? {
               opacity: 0,
               y: -10,
               scale: 0.97,
               transition: TRANSITION_EXIT_STANDARD,
             }
-          : undefined
+          : { opacity: 0, transition: { duration: 0 } }
       }
     >
       <div className="absolute top-2 end-2 z-20 flex items-center gap-1">

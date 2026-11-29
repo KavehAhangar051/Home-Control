@@ -108,26 +108,26 @@ export default function WorkflowPalettePanel({
           key="workflow-palette-drawer"
           dir="rtl"
           aria-label="کتابخانه شماتیک گره‌ها"
-          initial={animationsEnabled ? { opacity: 0, x: shouldAnimateMotion ? "-100%" : 0 } : false}
+          initial={shouldAnimateMotion ? { opacity: 0, x: "-100%" } : false}
           animate={{
             opacity: 1,
             x: 0,
             transition: {
-              duration: animationsEnabled ? DURATION.standard : 0,
+              duration: shouldAnimateMotion ? DURATION.standard : 0,
               ease: EASE_DRAWER,
             },
           }}
           exit={
-            animationsEnabled
+            shouldAnimateMotion
               ? {
                   opacity: 0,
-                  x: shouldAnimateMotion ? "-100%" : 0,
+                  x: "-100%",
                   transition: {
                     duration: EXIT_DURATION.standard,
                     ease: EASE_IN,
                   },
                 }
-              : undefined
+              : { opacity: 0, transition: { duration: 0 } }
           }
           onPointerDown={(e) => e.stopPropagation()}
           onContextMenu={(e) => e.stopPropagation()}
@@ -143,7 +143,7 @@ export default function WorkflowPalettePanel({
                 type="button"
                 onClick={onClose}
                 aria-label="بستن کتابخانه گره‌ها"
-                className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-[color,background-color,transform] duration-150 ease-out hover:bg-secondary hover:text-text-primary active:scale-[0.97] md:hidden"
+                className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-secondary hover:text-text-primary active:scale-[0.97] motion-reduce:transition-none md:hidden"
               >
                 <X className="size-4" />
               </button>
@@ -179,7 +179,7 @@ export default function WorkflowPalettePanel({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setCategoryFilter(tab.id)}
-                    className={`relative h-6 cursor-pointer truncate rounded-md px-1.5 text-[10px] font-semibold whitespace-nowrap transition-[color,transform] duration-150 ease-out active:scale-[0.97] ${
+                    className={`relative h-6 cursor-pointer truncate rounded-md px-1.5 text-[10px] font-semibold whitespace-nowrap transition-[color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none ${
                       active ? "text-text-primary" : "text-text-muted hover:text-text-primary"
                     }`}
                   >

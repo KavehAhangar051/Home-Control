@@ -9,6 +9,7 @@ import { useDashboard, useDashboardActions } from "@/features/dashboard/context/
 import IoTWorkspace from "@/features/iot/components/IoTWorkspace";
 import { WorkspaceSkeleton } from "@/features/iot/components/workspace";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { DURATION, EASE_OUT } from "@/lib/ease";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";
 import { WorkspaceSectionSkeleton } from "./WorkspaceSectionSkeletons";
 
@@ -165,7 +166,9 @@ export default function DashboardWorkspace() {
 
   if (displayedWorkspaceView !== "home") {
     return (
-      <AnimateView transition={{ duration: shouldAnimateWorkspace ? 0.2 : 0, ease: "easeOut" }}>
+      <AnimateView
+        transition={{ duration: shouldAnimateWorkspace ? DURATION.page : 0, ease: EASE_OUT }}
+      >
         <ErrorBoundary fallbackTitle="خطا در بارگذاری این بخش" resetKeys={[displayedWorkspaceView]}>
           <WorkspaceSection view={displayedWorkspaceView} />
         </ErrorBoundary>
@@ -178,7 +181,9 @@ export default function DashboardWorkspace() {
     (!isFullyReady || segmentsLength > 0);
 
   return (
-    <AnimateView transition={{ duration: shouldAnimateWorkspace ? 0.2 : 0, ease: "easeOut" }}>
+    <AnimateView
+      transition={{ duration: shouldAnimateWorkspace ? DURATION.page : 0, ease: EASE_OUT }}
+    >
       <div
         className={`w-full flex flex-col items-center mx-auto ${isTrellisMode ? "flex-1 min-h-0 h-full" : ""}`}
         onTouchStart={isTrellisMode ? undefined : onTouchStart}

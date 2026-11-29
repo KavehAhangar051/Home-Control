@@ -4,7 +4,14 @@ import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import type React from "react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { CloudUpload, WifiOff } from "@/components/ui/hugeicons-groups/shell";
-import { DURATION, EASE_OUT, SPRING_PRESS } from "@/lib/ease";
+import {
+  DURATION,
+  EASE_IN,
+  EASE_IN_OUT,
+  EASE_OUT,
+  SPRING_PRESS,
+  TRANSITION_EXIT_QUICK,
+} from "@/lib/ease";
 
 interface LowDataModeBannerProps {
   lowDataMode: boolean;
@@ -43,19 +50,30 @@ function WarningBannerCard({
   return (
     <m.div
       initial={reduceMotion ? false : { opacity: 0, height: 0, y: -6 }}
-      animate={{ opacity: 1, height: "auto", y: 0 }}
-      exit={
-        reduceMotion
-          ? { opacity: 0, transition: { duration: 0 } }
-          : { opacity: 0, height: 0, y: -6 }
-      }
-      transition={
-        reduceMotion
+      animate={{
+        opacity: 1,
+        height: "auto",
+        y: 0,
+        transition: reduceMotion
           ? { duration: 0 }
           : {
               height: { duration: DURATION.standard, ease: EASE_OUT },
               opacity: { duration: DURATION.quick, ease: EASE_OUT },
               y: { duration: DURATION.quick, ease: EASE_OUT },
+            },
+      }}
+      exit={
+        reduceMotion
+          ? { opacity: 0, transition: { duration: 0 } }
+          : {
+              opacity: 0,
+              height: 0,
+              y: -4,
+              transition: {
+                height: { duration: 0.18, ease: EASE_IN_OUT },
+                opacity: { duration: 0.12, ease: EASE_IN },
+                y: { duration: 0.12, ease: EASE_IN },
+              },
             }
       }
       className="w-full overflow-hidden"
@@ -104,9 +122,13 @@ export default function LowDataModeBanner({
       {hasAnyBanner && (
         <m.div
           key="low-data-banner-stack"
-          initial={reduceMotion ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }}
+          initial={reduceMotion ? false : { opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={
+            reduceMotion
+              ? { opacity: 0, transition: { duration: 0 } }
+              : { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
+          }
           transition={{ duration: reduceMotion ? 0 : DURATION.quick, ease: EASE_OUT }}
           className="mx-auto flex w-full max-w-5xl flex-col gap-2 max-md:mt-6 md:mt-0"
         >

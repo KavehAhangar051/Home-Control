@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useMemo, useState } from "react";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
@@ -37,10 +37,13 @@ import {
 } from "@/features/iot/utils/analogOutput";
 import {
   DURATION,
+  EASE_IN,
   EASE_IN_OUT,
   EASE_OUT,
   ERROR_SHAKE_KEYFRAMES,
   SPRING_PRESS,
+  TRANSITION_ACCORDION_CLOSE,
+  TRANSITION_ACCORDION_OPEN,
   TRANSITION_ENTER_QUICK,
   TRANSITION_EXIT_QUICK,
 } from "@/lib/ease";
@@ -107,6 +110,8 @@ export default function AddSegmentForm({
   targetPlaceholder,
 }: AddSegmentFormProps) {
   const openAuxNodeModal = useIoTStore((s) => s.openAuxNodeModal);
+  const prefersReduced = useReducedMotion();
+  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
   const isSmUp = useMediaQuery("(min-width: 640px)");
   const [stepDirection, setStepDirection] = useState<1 | -1>(1);
   const [showPwmAdvanced, setShowPwmAdvanced] = useState(false);
@@ -233,7 +238,7 @@ export default function AddSegmentForm({
               steps={WIZARD_STEP_LABELS}
               current={step}
               size={isSmUp ? "lg" : "md"}
-              reducedMotion={!animationsEnabled}
+              reducedMotion={reduceMotion}
               onStepPress={(index) => {
                 if (index <= Math.max(step, maxUnlockedStep)) {
                   handleStepClick(index);
@@ -247,18 +252,18 @@ export default function AddSegmentForm({
             {step === 0 && (
               <m.div
                 key="add-segment-step-0"
-                initial={animationsEnabled ? { opacity: 0, x: slideOffset } : false}
+                initial={reduceMotion ? false : { opacity: 0, x: slideOffset }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={
-                  animationsEnabled
-                    ? {
+                  reduceMotion
+                    ? { opacity: 0, transition: { duration: 0 } }
+                    : {
                         opacity: 0,
                         x: -slideOffset,
-                        transition: { duration: 0.14, ease: EASE_OUT },
+                        transition: { duration: 0.14, ease: EASE_IN },
                       }
-                    : { opacity: 0, transition: { duration: 0 } }
                 }
-                transition={animationsEnabled ? { duration: 0.2, ease: EASE_OUT } : { duration: 0 }}
+                transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
                 className="space-y-4 sm:space-y-6"
               >
                 <div className="space-y-2.5 sm:space-y-3">
@@ -451,18 +456,18 @@ export default function AddSegmentForm({
             {step === 1 && (
               <m.div
                 key="add-segment-step-1"
-                initial={animationsEnabled ? { opacity: 0, x: slideOffset } : false}
+                initial={reduceMotion ? false : { opacity: 0, x: slideOffset }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={
-                  animationsEnabled
-                    ? {
+                  reduceMotion
+                    ? { opacity: 0, transition: { duration: 0 } }
+                    : {
                         opacity: 0,
                         x: -slideOffset,
-                        transition: { duration: 0.14, ease: EASE_OUT },
+                        transition: { duration: 0.14, ease: EASE_IN },
                       }
-                    : { opacity: 0, transition: { duration: 0 } }
                 }
-                transition={animationsEnabled ? { duration: 0.2, ease: EASE_OUT } : { duration: 0 }}
+                transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
                 className="space-y-5 sm:space-y-7"
               >
                 <h2 className="text-base font-bold leading-snug text-balance text-text-primary sm:text-xl">
@@ -546,7 +551,7 @@ export default function AddSegmentForm({
                         </span>
                         <ChevronDown
                           className={cn(
-                            "size-4 text-text-secondary transition-transform duration-200",
+                            "size-4 text-text-secondary transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none",
                             showPwmAdvanced && "rotate-180",
                           )}
                           strokeWidth={1.75}
@@ -558,20 +563,18 @@ export default function AddSegmentForm({
                         {showPwmAdvanced && (
                           <m.div
                             key="pwm-advanced"
-                            initial={animationsEnabled ? { height: 0, opacity: 0 } : false}
-                            animate={{ height: "auto", opacity: 1 }}
+                            initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+                            animate={{
+                              height: "auto",
+                              opacity: 1,
+                              transition: reduceMotion
+                                ? { duration: 0 }
+                                : TRANSITION_ACCORDION_OPEN,
+                            }}
                             exit={
-                              animationsEnabled
-                                ? { height: 0, opacity: 0 }
-                                : { opacity: 0, transition: { duration: 0 } }
-                            }
-                            transition={
-                              animationsEnabled
-                                ? {
-                                    height: { duration: 0.2, ease: TRANSITION_ENTER_QUICK.ease },
-                                    opacity: { duration: 0.14, ease: TRANSITION_EXIT_QUICK.ease },
-                                  }
-                                : { duration: 0 }
+                              reduceMotion
+                                ? { opacity: 0, transition: { duration: 0 } }
+                                : { height: 0, opacity: 0, transition: TRANSITION_ACCORDION_CLOSE }
                             }
                             className="overflow-hidden"
                             style={{ contain: "layout style", backfaceVisibility: "hidden" }}
@@ -689,18 +692,18 @@ export default function AddSegmentForm({
             {step === 2 && (
               <m.div
                 key="add-segment-step-2"
-                initial={animationsEnabled ? { opacity: 0, x: slideOffset } : false}
+                initial={reduceMotion ? false : { opacity: 0, x: slideOffset }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={
-                  animationsEnabled
-                    ? {
+                  reduceMotion
+                    ? { opacity: 0, transition: { duration: 0 } }
+                    : {
                         opacity: 0,
                         x: -slideOffset,
-                        transition: { duration: 0.14, ease: EASE_OUT },
+                        transition: { duration: 0.14, ease: EASE_IN },
                       }
-                    : { opacity: 0, transition: { duration: 0 } }
                 }
-                transition={animationsEnabled ? { duration: 0.2, ease: EASE_OUT } : { duration: 0 }}
+                transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
                 className="space-y-5 sm:space-y-6"
               >
                 <h2 className="text-base font-bold leading-snug text-balance text-text-primary sm:text-xl">
@@ -760,21 +763,25 @@ export default function AddSegmentForm({
               <m.div
                 key={errorText}
                 role="alert"
-                initial={animationsEnabled ? { opacity: 0, y: -4 } : false}
+                initial={reduceMotion ? false : { opacity: 0, y: -4 }}
                 animate={{
                   opacity: 1,
                   y: 0,
-                  x: animationsEnabled ? [...ERROR_SHAKE_KEYFRAMES] : 0,
+                  x: reduceMotion ? 0 : [...ERROR_SHAKE_KEYFRAMES],
                 }}
                 exit={
-                  animationsEnabled
-                    ? { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
-                    : undefined
+                  reduceMotion
+                    ? { opacity: 0, transition: { duration: 0 } }
+                    : { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
                 }
-                transition={{
-                  ...TRANSITION_ENTER_QUICK,
-                  x: { duration: DURATION.slow, ease: EASE_IN_OUT },
-                }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : {
+                        ...TRANSITION_ENTER_QUICK,
+                        x: { duration: DURATION.slow, ease: EASE_IN_OUT },
+                      }
+                }
                 className="flex items-start gap-2.5 rounded-xl border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive"
               >
                 <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -805,7 +812,7 @@ export default function AddSegmentForm({
                 key="add-segment-next-btn"
                 type="button"
                 onClick={handleNext}
-                whileTap={animationsEnabled ? { scale: 0.98 } : undefined}
+                whileTap={reduceMotion ? undefined : { scale: 0.98 }}
                 transition={SPRING_PRESS}
                 className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-5 font-sans text-sm font-bold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset"
               >
@@ -816,12 +823,12 @@ export default function AddSegmentForm({
               <m.button
                 key="add-segment-submit-btn"
                 type="submit"
-                whileTap={animationsEnabled ? { scale: 0.98 } : undefined}
+                whileTap={reduceMotion ? undefined : { scale: 0.98 }}
                 transition={SPRING_PRESS}
                 className="group inline-flex min-h-11 cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 font-sans text-sm font-bold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset"
               >
                 <span>ایجاد قطعه</span>
-                <span className="flex size-7 items-center justify-center rounded-lg bg-accent3-foreground/15 transition-transform duration-200 ease-out group-hover:scale-105">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-accent3-foreground/15 transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-105 motion-reduce:transition-none">
                   <Plus strokeWidth={2.25} className="size-4" aria-hidden="true" />
                 </span>
               </m.button>

@@ -1,8 +1,8 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Edit2 } from "@/components/ui/hugeicons-groups/controls";
-import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
+import { Cpu } from "@/components/ui/hugeicons-groups/controls";
+import { CheckCircle, RefreshCw, XCircle } from "@/components/ui/hugeicons-groups/shell";
 import type { MqttBrokerConnectionStatus } from "./useMqttConnectionStatus";
 
 interface MqttOverviewProps {
@@ -10,43 +10,56 @@ interface MqttOverviewProps {
   isEsp32Online: boolean;
   hasReceivedMqttStatus: boolean;
   esp32Ip: string | null;
-  brokerWsUrl: string;
-  brokerHost: string;
-  brokerPort: number;
-  baseTopic: string;
-  qos: 0 | 1 | 2;
-  onEdit: () => void;
+  activeBrokerWsUrl: string;
+  activeBrokerHost: string;
+  activeBrokerPort: number;
   onReconnect: () => void;
 }
 
-const BROKER_STATUS_META: Record<
+const BROKER_STATE_VIEW: Record<
   MqttBrokerConnectionStatus,
-  { label: string; dotClass: string; badgeClass: string }
+  {
+    title: string;
+    detail: string;
+    toneClass: string;
+    isPending: boolean;
+    isHealthy: boolean;
+  }
 > = {
   connected: {
-    label: "متصل به بروکر",
-    dotClass: "bg-success",
-    badgeClass: "border-success/40 bg-success/10 text-success",
+    title: "متصل به بروکر",
+    detail: "کانال WebSocket داشبورد برقرار است.",
+    toneClass: "text-success",
+    isPending: false,
+    isHealthy: true,
   },
   connecting: {
-    label: "در حال اتصال به بروکر...",
-    dotClass: "bg-amber-500 animate-pulse",
-    badgeClass: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    title: "در حال اتصال...",
+    detail: "در حال برقراری ارتباط با بروکر.",
+    toneClass: "text-amber-700 dark:text-amber-300",
+    isPending: true,
+    isHealthy: false,
   },
   reconnecting: {
-    label: "در حال تلاش مجدد...",
-    dotClass: "bg-amber-500 animate-pulse",
-    badgeClass: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    title: "در حال تلاش مجدد...",
+    detail: "ارتباط موقتاً قطع شده و دوباره برقرار می‌شود.",
+    toneClass: "text-amber-700 dark:text-amber-300",
+    isPending: true,
+    isHealthy: false,
   },
   disconnected: {
-    label: "ارتباط با بروکر قطع است",
-    dotClass: "bg-destructive",
-    badgeClass: "border-destructive/40 bg-destructive/10 text-destructive",
+    title: "ارتباط قطع است",
+    detail: "اتصال به بروکر برقرار نیست.",
+    toneClass: "text-destructive",
+    isPending: false,
+    isHealthy: false,
   },
   error: {
-    label: "خطا در اتصال به بروکر",
-    dotClass: "bg-destructive",
-    badgeClass: "border-destructive/40 bg-destructive/10 text-destructive",
+    title: "خطا در اتصال",
+    detail: "امکان اتصال به نشانی WebSocket فعلی وجود ندارد.",
+    toneClass: "text-destructive",
+    isPending: false,
+    isHealthy: false,
   },
 };
 
@@ -55,138 +68,139 @@ export function MqttOverview({
   isEsp32Online,
   hasReceivedMqttStatus,
   esp32Ip,
-  brokerWsUrl,
-  brokerHost,
-  brokerPort,
-  baseTopic,
-  qos,
-  onEdit,
+  activeBrokerWsUrl,
+  activeBrokerHost,
+  activeBrokerPort,
   onReconnect,
 }: MqttOverviewProps) {
-  const brokerMeta = BROKER_STATUS_META[brokerStatus];
+  const brokerView = BROKER_STATE_VIEW[brokerStatus];
   const isBrokerConnected = brokerStatus === "connected";
-  const showRetryButton = brokerStatus === "disconnected" || brokerStatus === "error";
+  const canRetry = brokerStatus === "disconnected" || brokerStatus === "error";
 
-  const espStatusLabel =
-    !isBrokerConnected || !hasReceivedMqttStatus
-      ? "نامشخص (در انتظار پاسخ)"
-      : isEsp32Online
-        ? "آنلاین"
-        : "آفلاین";
+  let espTitle = "منتظر اتصال به بروکر";
+  let espDetail = "پس از برقراری ارتباط داشبورد با بروکر بررسی می‌شود.";
+  let espToneClass = "text-text-secondary";
 
-  const espBadgeClass =
-    !isBrokerConnected || !hasReceivedMqttStatus
-      ? "border-border-color bg-bg-primary text-text-secondary"
-      : isEsp32Online
-        ? "border-success/40 bg-success/10 text-success"
-        : "border-destructive/40 bg-destructive/10 text-destructive";
-
-  const espDotClass =
-    !isBrokerConnected || !hasReceivedMqttStatus
-      ? "bg-text-muted"
-      : isEsp32Online
-        ? "bg-success"
-        : "bg-destructive";
+  if (isBrokerConnected && !hasReceivedMqttStatus) {
+    espTitle = "در انتظار پاسخ برد";
+    espDetail = "هنوز پیامی روی تاپیک Status دریافت نشده است.";
+    espToneClass = "text-amber-700 dark:text-amber-300";
+  } else if (isBrokerConnected && hasReceivedMqttStatus && isEsp32Online) {
+    espTitle = "برد آنلاین است";
+    espDetail = esp32Ip ? `نشانی محلی: ${esp32Ip}` : "ارتباط ESP32 با بروکر برقرار است.";
+    espToneClass = "text-success";
+  } else if (isBrokerConnected && hasReceivedMqttStatus && !isEsp32Online) {
+    espTitle = "برد آفلاین است";
+    espDetail = "ESP32 به بروکر وصل نیست یا تغذیهٔ آن قطع شده است.";
+    espToneClass = "text-destructive";
+  }
 
   return (
-    <div className="space-y-6 text-right">
-      {/* Live Status Row */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-border-color bg-card-bg-solid p-4 space-y-2.5">
-          <span className="block text-xs font-medium text-text-secondary">وضعیت بروکر MQTT</span>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span
-              className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs font-bold ${brokerMeta.badgeClass}`}
-            >
-              <span aria-hidden="true" className={`size-2 rounded-full ${brokerMeta.dotClass}`} />
-              {brokerMeta.label}
-            </span>
+    <section
+      aria-labelledby="mqtt-live-status-heading"
+      className="grid grid-cols-1 gap-6 text-right lg:grid-cols-12"
+    >
+      <div className="space-y-1.5 lg:col-span-5">
+        <h3 id="mqtt-live-status-heading" className="text-sm font-bold text-text-primary">
+          وضعیت زنده ارتباط
+        </h3>
+        <p className="text-xs leading-5 text-text-secondary">
+          ارتباط مرورگر و برد ESP32 به‌صورت مجزا با بروکر بررسی می‌شود تا علت قطعی سریع مشخص شود.
+        </p>
+      </div>
 
-            {showRetryButton && (
+      <div className="min-w-0 lg:col-span-7">
+        <div role="status" aria-live="polite" className="sr-only">
+          وضعیت بروکر: {brokerView.title}. وضعیت دستگاه: {espTitle}.
+        </div>
+
+        <div className="divide-y divide-border-color/70 rounded-xl border border-border-color/80 bg-bg-main/60">
+          {/* Browser -> Broker WebSocket */}
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:px-4">
+            <div className="flex min-w-0 items-start gap-3">
+              <div className={`mt-0.5 shrink-0 ${brokerView.toneClass}`}>
+                {brokerView.isPending ? (
+                  <RefreshCw
+                    className="size-5 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                ) : brokerView.isHealthy ? (
+                  <CheckCircle className="size-5" aria-hidden="true" />
+                ) : (
+                  <XCircle className="size-5" aria-hidden="true" />
+                )}
+              </div>
+
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="text-xs font-medium text-text-secondary">
+                    داشبورد ← بروکر (WebSocket):
+                  </span>
+                  <span className={`text-sm font-bold ${brokerView.toneClass}`}>
+                    {brokerView.title}
+                  </span>
+                </div>
+                <p className="text-xs text-text-secondary">{brokerView.detail}</p>
+                {activeBrokerWsUrl && (
+                  <p className="truncate font-mono text-xs text-text-muted">
+                    <bdi dir="ltr">{activeBrokerWsUrl}</bdi>
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {canRetry && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={onReconnect}
-                className="min-h-9 gap-1.5 text-xs"
+                className="min-h-10 shrink-0 gap-1.5"
               >
                 <RefreshCw className="size-3.5" aria-hidden="true" />
                 تلاش مجدد
               </Button>
             )}
           </div>
-        </div>
 
-        <div className="rounded-xl border border-border-color bg-card-bg-solid p-4 space-y-2.5">
-          <span className="block text-xs font-medium text-text-secondary">وضعیت دستگاه ESP32</span>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span
-              className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs font-bold ${espBadgeClass}`}
-            >
-              <span aria-hidden="true" className={`size-2 rounded-full ${espDotClass}`} />
-              {espStatusLabel}
-            </span>
+          {/* ESP32 -> Broker TCP */}
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:px-4">
+            <div className="flex min-w-0 items-start gap-3">
+              <div className={`mt-0.5 shrink-0 ${espToneClass}`}>
+                <Cpu className="size-5" aria-hidden="true" />
+              </div>
 
-            {isBrokerConnected && hasReceivedMqttStatus && isEsp32Online && esp32Ip && (
-              <span
-                dir="ltr"
-                className="rounded-md border border-border-color bg-bg-primary px-2 py-0.5 font-mono text-[11px] tabular-nums text-text-secondary"
-              >
-                {esp32Ip}
-              </span>
-            )}
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="text-xs font-medium text-text-secondary">
+                    برد ESP32 ← بروکر (TCP):
+                  </span>
+                  <span className={`text-sm font-bold ${espToneClass}`}>{espTitle}</span>
+                </div>
+                <p className="text-xs text-text-secondary">
+                  {isBrokerConnected && hasReceivedMqttStatus && isEsp32Online && esp32Ip ? (
+                    <>
+                      آدرس محلی برد:{" "}
+                      <bdi dir="ltr" className="font-mono tabular-nums text-text-primary">
+                        {esp32Ip}
+                      </bdi>
+                    </>
+                  ) : (
+                    espDetail
+                  )}
+                </p>
+                {activeBrokerHost && (
+                  <p className="truncate font-mono text-xs tabular-nums text-text-muted">
+                    <bdi dir="ltr">
+                      {activeBrokerHost}:{activeBrokerPort}
+                    </bdi>
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </div>
-
-      {/* Active Configuration Summary */}
-      <div className="rounded-xl border border-border-color bg-bg-main p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color/70 pb-3">
-          <div>
-            <h3 className="text-sm font-bold text-text-primary">پیکربندی فعال MQTT</h3>
-            <p className="text-xs text-text-secondary mt-0.5">
-              اطلاعات اتصال مرورگر و برد مرکزی ESP32 به بروکر
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onEdit}
-            className="min-h-10 gap-1.5"
-          >
-            <Edit2 className="size-3.5" aria-hidden="true" />
-            ویرایش تنظیمات
-          </Button>
-        </div>
-
-        <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-          <div className="space-y-1">
-            <dt className="text-text-secondary">نشانی WebSocket (مرورگر)</dt>
-            <dd dir="ltr" className="truncate font-mono text-text-primary">
-              {brokerWsUrl || "—"}
-            </dd>
-          </div>
-          <div className="space-y-1">
-            <dt className="text-text-secondary">میزبان و پورت TCP (ESP32)</dt>
-            <dd dir="ltr" className="truncate font-mono tabular-nums text-text-primary">
-              {brokerHost ? `${brokerHost}:${brokerPort}` : "—"}
-            </dd>
-          </div>
-          <div className="space-y-1">
-            <dt className="text-text-secondary">پیشوند موضوع پایه (Base Topic)</dt>
-            <dd dir="ltr" className="truncate font-mono text-text-primary">
-              {baseTopic || "—"}
-            </dd>
-          </div>
-          <div className="space-y-1">
-            <dt className="text-text-secondary">کیفیت تحویل پیام</dt>
-            <dd dir="ltr" className="font-mono font-semibold text-accent3">
-              QoS {qos}
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </div>
+    </section>
   );
 }

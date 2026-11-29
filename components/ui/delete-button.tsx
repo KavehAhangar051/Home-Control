@@ -4,7 +4,7 @@
 import { Loader2 } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import * as React from "react";
-import { SPRING_LAYOUT, SPRING_PRESS, SPRING_SWAP } from "@/lib/ease";
+import { SPRING_LAYOUT, SPRING_PRESS, SPRING_SWAP, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
 /** Lid pivot, in the glyph's own 24px units. */
@@ -346,7 +346,7 @@ function ActionButton({
       aria-label={label}
       initial={{ opacity: 0, scale }}
       animate={{ opacity: 1, scale: 1, transition: { ...SPRING_SWAP, delay } }}
-      exit={{ opacity: 0, scale }}
+      exit={{ opacity: 0, scale, transition: TRANSITION_EXIT_QUICK }}
       whileTap={{ scale: 0.97, transition: SPRING_PRESS }}
       transition={SPRING_SWAP}
       className={cn(
@@ -595,10 +595,14 @@ export function DeleteButton({
             key="actions"
             id={pillId}
             layout={!reduced}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={SPRING_SWAP}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={
+              reduced
+                ? { opacity: 0, transition: { duration: 0.08 } }
+                : { opacity: 0, scale: 0.94, transition: TRANSITION_EXIT_QUICK }
+            }
+            transition={reduced ? { duration: 0.08 } : SPRING_SWAP}
             style={{ borderRadius: innerRadius }}
             className={cn(
               "relative flex items-center bg-secondary",

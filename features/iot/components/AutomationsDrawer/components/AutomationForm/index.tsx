@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -52,6 +52,8 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
   const titleId = useId();
   const segments = useIoTStore((s) => s.segments);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const prefersReduced = useReducedMotion();
+  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
   const context = useOptionalAutomationContext();
   const resolvedHook = propFormHook ?? context?.formHook;
 
@@ -325,21 +327,25 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
             <m.div
               key={formError}
               role="alert"
-              initial={animationsEnabled ? { opacity: 0, y: -4 } : false}
+              initial={reduceMotion ? false : { opacity: 0, y: -4 }}
               animate={{
                 opacity: 1,
                 y: 0,
-                x: animationsEnabled ? [...ERROR_SHAKE_KEYFRAMES] : 0,
+                x: reduceMotion ? 0 : [...ERROR_SHAKE_KEYFRAMES],
               }}
               exit={
-                animationsEnabled
-                  ? { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
-                  : undefined
+                reduceMotion
+                  ? { opacity: 0, transition: { duration: 0 } }
+                  : { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
               }
-              transition={{
-                ...TRANSITION_ENTER_QUICK,
-                x: { duration: DURATION.slow, ease: EASE_IN_OUT },
-              }}
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : {
+                      ...TRANSITION_ENTER_QUICK,
+                      x: { duration: DURATION.slow, ease: EASE_IN_OUT },
+                    }
+              }
               className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
             >
               <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -372,7 +378,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
             className="group min-h-11 gap-2 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 text-xs font-semibold text-accent3-foreground transition-opacity hover:bg-accent3 hover:text-accent3-foreground hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 active:scale-[0.98]"
           >
             <span>{editingId ? "ذخیره تغییرات" : "ثبت اتوماسیون"}</span>
-            <span className="flex size-7 items-center justify-center rounded-lg bg-accent3-foreground/15 transition-transform duration-200 ease-out group-hover:scale-105">
+            <span className="flex size-7 items-center justify-center rounded-lg bg-accent3-foreground/15 transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-105 motion-reduce:transition-none">
               {editingId ? (
                 <Edit2 strokeWidth={2} className="size-3.5" aria-hidden="true" />
               ) : (

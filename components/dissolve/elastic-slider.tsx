@@ -295,7 +295,8 @@ export function ElasticSlider({
         "relative w-full overflow-hidden rounded-xl border select-none touch-pan-y cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset",
         metrics.height,
         disabled && "pointer-events-none opacity-50",
-        !isDragging && "transition-transform duration-200 ease-[cubic-bezier(0.32,0.72,0,1)]",
+        !isDragging &&
+          "transition-transform duration-200 ease-[var(--ease-drawer)] motion-reduce:transition-none",
         className,
       )}
       style={{
@@ -321,7 +322,8 @@ export function ElasticSlider({
         aria-hidden="true"
         className={cn(
           "pointer-events-none absolute inset-0 z-20 overflow-hidden",
-          !isDragging && "transition-[clip-path] duration-150 ease-out",
+          !isDragging &&
+            "transition-[clip-path] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none",
         )}
         style={{
           backgroundColor: "var(--dissolve-primary, var(--accent3))",

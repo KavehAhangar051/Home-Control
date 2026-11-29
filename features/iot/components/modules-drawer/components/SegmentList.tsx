@@ -1,7 +1,8 @@
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Sliders } from "@/components/ui/hugeicons-groups/shell";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   clampAdcResolution,
   clampAdcSampleInterval,
@@ -24,6 +25,10 @@ interface SegmentListProps {
 }
 
 export default function SegmentList({ segments, onRemoveSegment }: SegmentListProps) {
+  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const prefersReduced = useReducedMotion();
+  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+
   return (
     <div className="@container/seglist space-y-3">
       <div className="flex items-center justify-between border-b border-border-color pb-2">
@@ -38,10 +43,14 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
         {segments.length === 0 ? (
           <m.div
             key="empty-segments"
-            initial={{ opacity: 0, y: 6, scale: 0.98 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.98, transition: TRANSITION_EXIT_STANDARD }}
-            transition={TRANSITION_ENTER_STANDARD}
+            exit={
+              reduceMotion
+                ? { opacity: 0, transition: { duration: 0 } }
+                : { opacity: 0, y: -6, scale: 0.98, transition: TRANSITION_EXIT_STANDARD }
+            }
+            transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_STANDARD}
             className="py-6 px-4 text-center border border-dashed border-border-color rounded-xl bg-card-hover-bg space-y-1"
           >
             <p className="text-xs font-medium text-text-secondary">قطعه‌ای ثبت نشده است</p>
@@ -50,17 +59,26 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
           <div className="grid grid-cols-1 @xl/seglist:grid-cols-2 gap-2.5 max-h-[360px] overflow-y-auto pe-1">
             {segments.map((seg, index) => (
               <MotionCard
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{
-                  opacity: 0,
-                  y: -8,
-                  transition: TRANSITION_EXIT_STANDARD,
-                }}
-                transition={{
-                  ...TRANSITION_ENTER_STANDARD,
-                  delay: getStaggerDelay(index),
-                }}
+                initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={
+                  reduceMotion
+                    ? { opacity: 0, transition: { duration: 0 } }
+                    : {
+                        opacity: 0,
+                        y: -8,
+                        scale: 0.98,
+                        transition: TRANSITION_EXIT_STANDARD,
+                      }
+                }
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : {
+                        ...TRANSITION_ENTER_STANDARD,
+                        delay: getStaggerDelay(index, 0.03, 0.28),
+                      }
+                }
                 key={seg.id}
                 className="!gap-3 !rounded-xl !border-border-color !bg-card-bg-solid !p-3 flex items-center justify-between text-right group md:hover:!border-accent3-medium transition-colors shadow-none"
               >

@@ -33,7 +33,14 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { EASE_OUT, SPRING_GLIDE, SPRING_LAYOUT, SPRING_PRESS } from "@/lib/ease";
+import {
+  EASE_IN,
+  EASE_OUT,
+  EXIT_DURATION,
+  SPRING_GLIDE,
+  SPRING_LAYOUT,
+  SPRING_PRESS,
+} from "@/lib/ease";
 import { byteToHex, lookupHsvToRgb } from "@/lib/gpuLut";
 import { useDismiss } from "@/lib/hooks/use-dismiss";
 import { useMessages } from "@/lib/i18n";
@@ -520,7 +527,7 @@ const CHECKERBOARD = "repeating-conic-gradient(#d4d4d8 0% 25%, #fafafa 0% 50%) 0
 // The loupe lifts with a visible overshoot so it reads as picked up, unlike
 // the critically damped glide the thumb itself rides on.
 const LOUPE_LIFT: Transition = { type: "spring", stiffness: 520, damping: 24, mass: 0.6 };
-const LOUPE_DROP: Transition = { duration: 0.12, ease: EASE_OUT };
+const LOUPE_DROP: Transition = { duration: 0.1, ease: EASE_IN };
 
 // Glide velocity in %/s mapped to a pendulum swing, so the loupe trails the drag.
 const LOUPE_TILT_INPUT = [-400, 400];
@@ -1349,7 +1356,11 @@ function TriggerLabel({ hex }: { hex: string }) {
               className="text-muted-foreground will-change-transform"
               initial={{ opacity: 0, x: reduce ? 0 : -4 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, transition: { duration: 0.12 } }}
+              exit={{
+                opacity: 0,
+                x: reduce ? 0 : -4,
+                transition: { duration: EXIT_DURATION.quick, ease: EASE_IN },
+              }}
               transition={SPRING_LAYOUT}
             >
               {alpha}
@@ -1437,7 +1448,11 @@ const PANEL_ITEM_REDUCED = {
   animate: { opacity: 1 },
 };
 
-const PANEL_ITEM_EXIT = { opacity: 0, transition: { duration: 0.1 } };
+const PANEL_ITEM_EXIT = {
+  opacity: 0,
+  y: -4,
+  transition: { duration: EXIT_DURATION.quick, ease: EASE_IN },
+};
 
 /**
  * Panel opened by ColorPickerTrigger, laid out under it. A ColorPickerArea
@@ -1594,7 +1609,7 @@ export function ColorPickerContent({
                     className="absolute inset-0 -z-10 rounded-2xl border border-border bg-background shadow-[0_12px_32px_-8px_rgb(0_0_0/0.25)]"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
+                    exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_IN } }}
                     transition={{ duration: 0.16, ease: EASE_OUT, delay: PANEL_DELAY }}
                   />
                   <MorphContext.Provider value>

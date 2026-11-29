@@ -18,7 +18,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
+import { EASE_IN, EASE_OUT, EXIT_DURATION, SPRING_LAYOUT } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import { useMessages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -83,7 +83,7 @@ export interface ExpandableTabsProps {
 const SHELL_SPRING = { type: "spring", duration: 0.5, bounce: 0.06 } as const;
 const TAB_CHANGE_SPRING = { type: "spring", duration: 0.42, bounce: 0.04 } as const;
 const LABEL_OPEN = { type: "spring", duration: 0.34, bounce: 0.03 } as const;
-const LABEL_CLOSE = { duration: 0.14, ease: EASE_OUT } as const;
+const LABEL_CLOSE = { duration: EXIT_DURATION.quick, ease: EASE_IN } as const;
 const CONTENT_SPRING = { type: "spring", duration: 0.42, bounce: 0.06 } as const;
 
 const CONTENT_VARIANTS: Variants = {
@@ -93,7 +93,7 @@ const CONTENT_VARIANTS: Variants = {
     y: -6,
     scale: 0.98,
     opacity: 0,
-    transition: { duration: 0.08, ease: EASE_OUT },
+    transition: { duration: EXIT_DURATION.standard, ease: EASE_IN },
   },
 };
 
@@ -102,7 +102,7 @@ const REDUCED_CONTENT_VARIANTS: Variants = {
   center: { opacity: 1 },
   exit: {
     opacity: 0,
-    transition: { duration: 0.08, ease: EASE_OUT },
+    transition: { duration: EXIT_DURATION.quick, ease: EASE_IN },
   },
 };
 
