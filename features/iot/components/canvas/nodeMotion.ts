@@ -1,6 +1,5 @@
 import {
   createWorkflowConnectionValidator,
-  getPortAnchor,
   isTriggerWorkflowNodeKind,
 } from "@/features/iot/components/workflows/workflowEngine";
 import type { WorkflowEdge, WorkflowNode } from "@/features/iot/components/workflows/workflowTypes";
@@ -286,7 +285,7 @@ export function findMagneticInputPort({
 }: FindMagneticPortOptions): MagneticPortMatch | null {
   let bestMatch: MagneticPortMatch | null = null;
   let maxDistSq = snapRadius * snapRadius;
-  const canConnect = createWorkflowConnectionValidator(edges, nodes, sourceId);
+  let canConnect: ((targetId: string) => boolean) | null = null;
 
   for (let i = 0; i < nodes.length; i++) {
     const candidate = nodes[i];
@@ -295,16 +294,18 @@ export function findMagneticInputPort({
       continue;
     }
 
-    const anchor = getPortAnchor(candidate, "in");
-    const dx = pointerWorldX - anchor.x;
-    const dy = pointerWorldY - anchor.y;
+    const anchorX = candidate.x;
+    const anchorY = Math.round(candidate.y + candidate.height / 2);
+    const dx = pointerWorldX - anchorX;
+    const dy = pointerWorldY - anchorY;
     const distSq = dx * dx + dy * dy;
 
-    // Fast spatial rejection before running graph cycle/duplicate edge BFS
+    // Reject distant candidates before building graph indexes or running cycle validation.
     if (distSq > maxDistSq || (bestMatch !== null && distSq >= maxDistSq)) {
       continue;
     }
 
+    canConnect ??= createWorkflowConnectionValidator(edges, nodes, sourceId);
     if (!canConnect(candidate.id)) {
       continue;
     }
@@ -313,8 +314,8 @@ export function findMagneticInputPort({
     maxDistSq = distSq;
     bestMatch = {
       targetId: candidate.id,
-      anchorX: anchor.x,
-      anchorY: anchor.y,
+      anchorX,
+      anchorY,
       distance,
     };
   }
