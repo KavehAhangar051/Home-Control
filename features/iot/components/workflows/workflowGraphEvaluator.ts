@@ -8,32 +8,8 @@ import type {
   WorkflowNode,
 } from "./workflowTypes";
 
-function findNodeById(nodes: WorkflowNode[], targetId: string): WorkflowNode | undefined {
-  for (let i = 0; i < nodes.length; i++) {
-    const node = nodes[i];
-
-    if (node.id === targetId) {
-      return node;
-    }
-  }
-
-  return undefined;
-}
-
 export function isTriggerWorkflowNodeKind(kind: WorkflowNode["kind"]): boolean {
   return kind === "trigger_manual" || kind === "trigger_schedule";
-}
-
-function hasDuplicateEdge(edges: WorkflowEdge[], sourceId: string, targetId: string): boolean {
-  for (let i = 0; i < edges.length; i++) {
-    const edge = edges[i];
-
-    if (edge.sourceId === sourceId && edge.targetId === targetId) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 /**
