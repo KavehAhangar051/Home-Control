@@ -70,7 +70,9 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
 
   const releases = payload
     .filter(isGitHubRelease)
-    .filter((release) => release.tag_name.startsWith("ota-") && !release.draft && !release.prerelease)
+    .filter(
+      (release) => release.tag_name.startsWith("ota-") && !release.draft && !release.prerelease,
+    )
     .sort(
       (left, right) =>
         Date.parse(right.published_at ?? right.created_at) -
@@ -87,7 +89,9 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
 
   const digestMatch = /^sha256:([a-f0-9]{64})$/i.exec(asset.digest ?? "");
   if (!digestMatch) {
-    throw new Error("هش SHA-256 فایل OTA در اطلاعات GitHub موجود نیست؛ دانلود برای حفظ امنیت متوقف شد.");
+    throw new Error(
+      "هش SHA-256 فایل OTA در اطلاعات GitHub موجود نیست؛ دانلود برای حفظ امنیت متوقف شد.",
+    );
   }
 
   const downloadUrl = new URL(asset.browser_download_url);

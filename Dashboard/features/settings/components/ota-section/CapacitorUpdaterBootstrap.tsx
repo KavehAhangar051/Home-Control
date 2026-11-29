@@ -1,24 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-
-function isCapacitorNativeRuntime(): boolean {
-  if (typeof window === "undefined") return false;
-
-  const capacitor = (
-    window as Window & {
-      Capacitor?: {
-        isNativePlatform?: () => boolean;
-        isNative?: boolean;
-        getPlatform?: () => string;
-      };
-    }
-  ).Capacitor;
-
-  if (typeof capacitor?.isNativePlatform === "function") return capacitor.isNativePlatform();
-  if (typeof capacitor?.isNative === "boolean") return capacitor.isNative;
-  return typeof capacitor?.getPlatform === "function" && capacitor.getPlatform() !== "web";
-}
+import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 
 export default function CapacitorUpdaterBootstrap() {
   useEffect(() => {
@@ -26,9 +9,9 @@ export default function CapacitorUpdaterBootstrap() {
 
     // Must run on every native launch so the updater can confirm bundle health
     // and automatically roll back a bundle that fails to start.
-    void import("@capgo/capacitor-updater").then(({ CapacitorUpdater }) => {
-      void CapacitorUpdater.notifyAppReady();
-    });
+    void getCapacitorUpdater()
+      .then((CapacitorUpdater) => CapacitorUpdater.notifyAppReady())
+      .catch(() => {});
   }, []);
 
   return null;
