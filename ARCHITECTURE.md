@@ -728,3 +728,5 @@ This is an APK-only development pipeline. It intentionally excludes AAB, release
 - **Touch gesture allocation:** Replace temporary `Array.from(Map.entries())` arrays when initializing pinch and transitioning from pinch to one-finger pan with direct Map iterator reads. Pointer ordering and the existing gesture state machine remain unchanged.
 - **Behavior:** No change to pinch anchors, pan thresholds, pointer identity, gesture handoff, viewport rounding, or commit timing.
 - **Measurement status:** Bounds container measurements to one per animation frame during event bursts and removes two short-lived arrays on gesture transitions; validate with nested-scroll and multi-touch traces.
+
+- **Focal zoom correctness:** The wheel handler refreshes the container's client rect synchronously before calculating the pointer anchor. This keeps wheel zoom accurate when a captured page/nested scroll occurred earlier in the same frame, while resize/scroll observer notifications remain coalesced.
