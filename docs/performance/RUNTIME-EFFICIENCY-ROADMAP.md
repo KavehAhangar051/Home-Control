@@ -125,3 +125,8 @@ Canvas wires without a device pin no longer subscribe to the IoT store, and no s
 ## Implemented follow-up — consolidate Canvas group selectors
 
 `CanvasGroupNode` now reads its group icon, auxiliary-node data/count, modal action, and pin counters through one `useShallow` selector instead of five separate Zustand subscriptions. The selector returns the same values and uses shallow equality to suppress updates when the selected snapshot is unchanged. Verify render counts and large-canvas interaction traces before claiming a runtime gain.
+
+
+## Implemented follow-up — single-pass wire element assembly
+
+Wire and particle React elements are now assembled together in one indexed pass. Particle elements are created only for active, pin-bound connections when animations are enabled. The existing geometry cache, visual output, and animation timing are preserved. This removes the second connection-list traversal and avoids allocating null particle entries; confirm the effect in a dense-canvas profile.
