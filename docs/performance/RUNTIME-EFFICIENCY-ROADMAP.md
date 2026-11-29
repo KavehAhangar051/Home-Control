@@ -105,3 +105,8 @@ The first implementation targets workflow magnetic-port validation. The old path
 ## Implemented follow-up — Canvas wire geometry pair cache
 
 Bezier geometry is now memoized by the source and target node-rectangle object pair in a nested `WeakMap`. Updating one node no longer forces geometry reconstruction for every unrelated connection, and unchanged wire geometry keeps object identity for memoized SVG/particle children. This relies on immutable node-rectangle updates and should be validated with a dense-canvas drag trace.
+
+
+## Implemented follow-up — skip subscriptions for unbound wires
+
+Canvas wires without a device pin no longer subscribe to the IoT store, and no signal-particle component is mounted for them. Pin-bound wires retain their existing active-state selector and visuals. This reduces subscriptions and component instances in canvases containing structural or workflow-only connections; profile store-update fan-out to quantify the runtime effect.
