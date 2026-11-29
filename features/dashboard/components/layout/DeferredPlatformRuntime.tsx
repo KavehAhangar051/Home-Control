@@ -17,9 +17,9 @@ const PermissionsOnboardingModal = dynamic(() => import("../modals/PermissionsOn
 });
 
 /**
- * Non-critical browser-platform observers, SW registration, and first-run permission onboarding
- * loaded asynchronously after First Paint so WebGL/WebGPU probing, Wake Lock, PerfObserver setup,
- * and Service Worker registration never block initial HTML hydration.
+ * Non-critical browser-platform observers and first-run permission onboarding are loaded
+ * asynchronously after First Paint so WebGL/WebGPU probing, Wake Lock, and PerfObserver setup
+ * never block initial HTML hydration. Service Worker registration starts in DashboardContainer.
  */
 export default function DeferredPlatformRuntime() {
   useScreenWakeLockObserver();

@@ -79,7 +79,6 @@ export function useServiceWorkerRegistration(): void {
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
       window.removeEventListener("appinstalled", handleAppInstalled);
-
     };
   }, []);
 }
