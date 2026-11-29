@@ -1,6 +1,7 @@
 import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   ADC1_ALLOWED_PINS,
   ADC_INPUT_ONLY_PINS,
@@ -128,20 +129,19 @@ export default function PinSelector({
             const isUsed = usedPins?.has(pinStr) ?? false;
             const isInputOnly = ADC_INPUT_ONLY_PINS.has(pinNum);
 
-            return (
+            const tooltipText = isUsed
+              ? `GPIO ${pinStr} در حال استفاده است`
+              : isInputOnly
+                ? `GPIO ${pinStr} (فقط ورودی — ایده‌آل برای سنسور)`
+                : `انتخاب GPIO ${pinStr}`;
+
+            const pinButton = (
               <button
-                key={pinNum}
                 type="button"
                 disabled={isUsed}
                 aria-pressed={isSelected}
+                aria-label={tooltipText}
                 onClick={() => setCustomPin(pinStr)}
-                title={
-                  isUsed
-                    ? `GPIO ${pinStr} در حال استفاده است`
-                    : isInputOnly
-                      ? `GPIO ${pinStr} (فقط ورودی — ایده‌آل برای سنسور)`
-                      : `انتخاب GPIO ${pinStr}`
-                }
                 className={`min-h-10 min-w-11 rounded-xl border px-3 font-mono text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                   isSelected
                     ? "border-accent3 bg-accent3 font-bold text-accent3-foreground"
@@ -152,6 +152,15 @@ export default function PinSelector({
               >
                 {pinStr}
               </button>
+            );
+
+            return (
+              <Tooltip key={pinNum}>
+                <TooltipTrigger
+                  render={isUsed ? <span className="inline-flex">{pinButton}</span> : pinButton}
+                />
+                <TooltipContent>{tooltipText}</TooltipContent>
+              </Tooltip>
             );
           })}
         </div>

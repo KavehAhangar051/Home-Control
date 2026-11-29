@@ -25,6 +25,7 @@ import type {
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -2327,20 +2328,25 @@ export function EmojiPickerCategories({ className, ...props }: EmojiPickerCatego
           className="w-full justify-between"
         >
           {tabs.map((tab) => (
-            <TabsTrigger
-              key={tab.id}
-              value={tab.id}
-              aria-label={tab.label}
-              aria-controls={context.listId}
-              title={tab.label}
-              disabled={placeholder || context.disabled}
-              data-slot="emoji-picker-category"
-              data-category={tab.id}
-              className={TAB_CLASS}
-              onClick={() => context.jumpTo(tab.id)}
-            >
-              {tab.icon}
-            </TabsTrigger>
+            <Tooltip key={tab.id}>
+              <TooltipTrigger
+                render={
+                  <TabsTrigger
+                    value={tab.id}
+                    aria-label={tab.label}
+                    aria-controls={context.listId}
+                    disabled={placeholder || context.disabled}
+                    data-slot="emoji-picker-category"
+                    data-category={tab.id}
+                    className={TAB_CLASS}
+                    onClick={() => context.jumpTo(tab.id)}
+                  >
+                    {tab.icon}
+                  </TabsTrigger>
+                }
+              />
+              <TooltipContent>{tab.label}</TooltipContent>
+            </Tooltip>
           ))}
         </TabsList>
       </Tabs>

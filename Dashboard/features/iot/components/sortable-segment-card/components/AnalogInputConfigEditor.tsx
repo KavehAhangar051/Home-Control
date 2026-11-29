@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useOptionalDashboard } from "@/features/dashboard/context/DashboardContext";
 import {
   ANALOG_INPUT_PRESETS,
@@ -103,19 +104,24 @@ export default function AnalogInputConfigEditor({
       {/* Quick Sensor Presets */}
       <div className="grid grid-cols-3 gap-1">
         {ANALOG_INPUT_PRESETS.map((preset) => (
-          <button
-            key={preset.id}
-            type="button"
-            onClick={() => applyPreset(preset)}
-            className="rounded-lg border border-border-color bg-secondary px-1.5 py-1 text-[10px] font-medium text-text-secondary transition-colors hover:border-accent3/60 hover:text-text-primary cursor-pointer truncate"
-            title={preset.description}
-          >
-            {preset.id === "potentiometer"
-              ? "پتانسیومتر"
-              : preset.id === "ldr"
-                ? "نور (LDR)"
-                : "رطوبت/دما"}
-          </button>
+          <Tooltip key={preset.id}>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={() => applyPreset(preset)}
+                  className="rounded-lg border border-border-color bg-secondary px-1.5 py-1 text-[10px] font-medium text-text-secondary transition-colors hover:border-accent3/60 hover:text-text-primary cursor-pointer truncate"
+                >
+                  {preset.id === "potentiometer"
+                    ? "پتانسیومتر"
+                    : preset.id === "ldr"
+                      ? "نور (LDR)"
+                      : "رطوبت/دما"}
+                </button>
+              }
+            />
+            <TooltipContent>{preset.description}</TooltipContent>
+          </Tooltip>
         ))}
       </div>
 

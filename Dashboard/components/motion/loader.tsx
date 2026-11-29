@@ -50,6 +50,7 @@ function Spinner({ size, speed, reduce }: PartProps): React.JSX.Element {
       width={size}
       height={size}
       viewBox={`0 0 ${size} ${size}`}
+      aria-hidden="true"
       className={reduce ? undefined : "will-change-transform [backface-visibility:hidden]"}
       animate={reduce ? REDUCED.animate : { rotate: 360 }}
       transition={
@@ -58,7 +59,6 @@ function Spinner({ size, speed, reduce }: PartProps): React.JSX.Element {
           : { duration: speed, ease: "linear", repeat: Number.POSITIVE_INFINITY }
       }
     >
-      <title>Loading</title>
       <circle
         cx={size / 2}
         cy={size / 2}

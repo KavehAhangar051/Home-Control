@@ -8,6 +8,7 @@ import { CEmojiPicker1 } from "@/components/reui/c-emoji-picker-1";
 import { LineIconPicker } from "@/components/reui/line-icon-picker";
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { getIconPersianLabel } from "@/features/iot/utils/iconCatalog";
@@ -369,15 +370,21 @@ export function DashboardIconPicker({
         </button>
 
         {selectedIcon && (
-          <button
-            type="button"
-            onClick={() => onSelectIcon("")}
-            aria-label={`پاک کردن ${label}`}
-            title="پاک کردن آیکون"
-            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-          >
-            <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
-          </button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={() => onSelectIcon("")}
+                  aria-label={`پاک کردن ${label}`}
+                  className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                >
+                  <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              }
+            />
+            <TooltipContent>پاک کردن آیکون</TooltipContent>
+          </Tooltip>
         )}
       </div>
 

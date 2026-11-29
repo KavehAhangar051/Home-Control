@@ -6,6 +6,7 @@ import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
 import {
   AUX_CHIP_META,
@@ -165,17 +166,16 @@ export default function VirtualPinSelector({
               const isRecommended = chipMeta.recommendedPins?.includes(pinNum) ?? false;
               const note = chipMeta.pinNotes?.[pinNum];
 
-              return (
+              const tooltipText = isOccupied
+                ? `GPIO ${pinNum} روی این برد قبلاً اشغال شده است`
+                : note || `انتخاب GPIO ${pinNum}`;
+
+              const pinButton = (
                 <button
-                  key={pinNum}
                   type="button"
                   disabled={isOccupied}
                   aria-pressed={isSelected}
-                  title={
-                    isOccupied
-                      ? `GPIO ${pinNum} روی این برد قبلاً اشغال شده است`
-                      : note || `انتخاب GPIO ${pinNum}`
-                  }
+                  aria-label={tooltipText}
                   onClick={() => onChangeRemotePin(String(pinNum))}
                   className={`inline-flex min-h-10 min-w-12 items-center justify-center rounded-xl border px-3 font-mono text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                     isOccupied
@@ -189,6 +189,17 @@ export default function VirtualPinSelector({
                 >
                   D{pinNum}
                 </button>
+              );
+
+              return (
+                <Tooltip key={pinNum}>
+                  <TooltipTrigger
+                    render={
+                      isOccupied ? <span className="inline-flex">{pinButton}</span> : pinButton
+                    }
+                  />
+                  <TooltipContent>{tooltipText}</TooltipContent>
+                </Tooltip>
               );
             })}
           </div>

@@ -10,6 +10,7 @@ import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { Check, Info, ShieldCheck } from "@/components/ui/hugeicons-groups/controls";
 import { HardDrive, Monitor, Volume2 } from "@/components/ui/hugeicons-groups/media";
 import { Bell, Lock, Mic, X } from "@/components/ui/hugeicons-groups/shell";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { soundManager } from "@/lib/audio";
 import {
@@ -342,13 +343,19 @@ export default function PermissionsOnboardingModal() {
                           </div>
 
                           {required ? (
-                            <span
-                              title="برای ذخیره رضایت کوکی و تنظیمات ضروری است"
-                              className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-text-muted whitespace-nowrap"
-                            >
-                              <Lock aria-hidden="true" className="size-3.5" />
-                              ضروری
-                            </span>
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <span className="inline-flex shrink-0 cursor-help items-center gap-1 text-[11px] font-medium text-text-muted whitespace-nowrap">
+                                    <Lock aria-hidden="true" className="size-3.5" />
+                                    ضروری
+                                  </span>
+                                }
+                              />
+                              <TooltipContent>
+                                برای ذخیره رضایت کوکی و تنظیمات ضروری است
+                              </TooltipContent>
+                            </Tooltip>
                           ) : (
                             <button
                               type="button"

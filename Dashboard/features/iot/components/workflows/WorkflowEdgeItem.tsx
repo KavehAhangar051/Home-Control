@@ -3,6 +3,7 @@
 import { Scissors, X } from "lucide-react";
 import { m } from "motion/react";
 import React from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SPRING_BOUNCE } from "@/lib/ease";
 import type { ConnectingWireDraft } from "./useWorkflowStudio";
 import type { buildWorkflowBezierPath } from "./workflowEngine";
@@ -55,23 +56,29 @@ function WorkflowEdgeCutBadge({
         style={{ willChange: isSelected ? "transform" : undefined }}
         className={`flex size-8 items-center justify-center transition-[transform,opacity] duration-150 ease-out ${visibilityClass}`}
       >
-        <button
-          type="button"
-          aria-label="قطع اتصال"
-          title="قطع اتصال"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onDeleteEdge(edgeId);
-          }}
-          className="flex size-6 cursor-pointer items-center justify-center rounded-md border border-destructive/60 bg-card-bg-solid text-destructive shadow-lg transition-[transform,background-color,color] duration-150 ease-out hover:scale-110 hover:bg-destructive hover:text-destructive-foreground active:scale-[0.97]"
-        >
-          {isSelected ? (
-            <X className="size-3.5" aria-hidden="true" />
-          ) : (
-            <Scissors className="size-3.5" aria-hidden="true" />
-          )}
-        </button>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-label="قطع اتصال"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDeleteEdge(edgeId);
+                }}
+                className="flex size-6 cursor-pointer items-center justify-center rounded-md border border-destructive/60 bg-card-bg-solid text-destructive shadow-lg transition-[transform,background-color,color] duration-150 ease-out hover:scale-110 hover:bg-destructive hover:text-destructive-foreground active:scale-[0.97]"
+              >
+                {isSelected ? (
+                  <X className="size-3.5" aria-hidden="true" />
+                ) : (
+                  <Scissors className="size-3.5" aria-hidden="true" />
+                )}
+              </button>
+            }
+          />
+          <TooltipContent>قطع اتصال</TooltipContent>
+        </Tooltip>
       </m.div>
     </foreignObject>
   );
