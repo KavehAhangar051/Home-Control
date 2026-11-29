@@ -796,15 +796,9 @@ html[data-perf-tier="lite"] [class*="backdrop-blur"] {
 }
 /* dissolve:theme:end */
 
-/* Keep the operating-system arrow unchanged while dashboard animations are enabled.
-   When disabled, use native cursor affordances that match each interaction. */
+/* Use native cursor affordances whenever the animated cursor is not active. */
 @media (pointer: fine) {
-  body.dashboard-animations-enabled,
-  body.dashboard-animations-enabled * {
-    cursor: default !important;
-  }
-
-  body:not(.dashboard-animations-enabled)
+  body:not(.dashboard-custom-cursor-active)
     :is(
       a[href],
       button:not(:disabled):not([aria-disabled="true"]),
@@ -830,7 +824,7 @@ html[data-perf-tier="lite"] [class*="backdrop-blur"] {
     cursor: pointer;
   }
 
-  body:not(.dashboard-animations-enabled)
+  body:not(.dashboard-custom-cursor-active)
     :is(
       input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(:disabled),
       textarea:not(:disabled),
@@ -839,27 +833,27 @@ html[data-perf-tier="lite"] [class*="backdrop-blur"] {
     cursor: text;
   }
 
-  body:not(.dashboard-animations-enabled) :is([draggable="true"], [data-drag-handle]) {
+  body:not(.dashboard-custom-cursor-active) :is([draggable="true"], [data-drag-handle]) {
     cursor: grab;
   }
 
-  body:not(.dashboard-animations-enabled) [data-dragging="true"] {
+  body:not(.dashboard-custom-cursor-active) [data-dragging="true"] {
     cursor: grabbing;
   }
 
-  body:not(.dashboard-animations-enabled) [data-resize-handle="horizontal"] {
+  body:not(.dashboard-custom-cursor-active) [data-resize-handle="horizontal"] {
     cursor: ew-resize;
   }
 
-  body:not(.dashboard-animations-enabled) [data-resize-handle="vertical"] {
+  body:not(.dashboard-custom-cursor-active) [data-resize-handle="vertical"] {
     cursor: ns-resize;
   }
 
-  body:not(.dashboard-animations-enabled) [data-zoomable="true"] {
+  body:not(.dashboard-custom-cursor-active) [data-zoomable="true"] {
     cursor: zoom-in;
   }
 
-  body:not(.dashboard-animations-enabled)
+  body:not(.dashboard-custom-cursor-active)
     :is(button:disabled, input:disabled, select:disabled, textarea:disabled, [aria-disabled="true"]) {
     cursor: not-allowed;
   }

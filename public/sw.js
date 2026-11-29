@@ -1,5 +1,8 @@
 const SHELL_CACHE_NAME = "home-control-shell-v1";
 const SHELL_CACHE_PREFIX = "home-control-shell-";
+const FONT_CACHE_NAME = "home-control-fonts-v1";
+const FONT_CACHE_PREFIX = "home-control-fonts-";
+const MAX_CACHED_FONTS = 48;
 
 const PRECACHE_PATHS = [
   "./",
@@ -8,6 +11,24 @@ const PRECACHE_PATHS = [
   "./icons/pwa-512x512.png",
   "./icons/apple-touch-icon.png",
 ];
+
+function isFontRequest(request, pathname) {
+  return request.destination === "font" || /\\.(?:woff2?|ttf|otf)$/i.test(pathname);
+}
+
+async function cacheFontResponse(cache, request, response) {
+  try {
+    await cache.put(request, response.clone());
+    const keys = await cache.keys();
+    const excessCount = keys.length - MAX_CACHED_FONTS;
+
+    if (excessCount > 0) {
+      await Promise.all(keys.slice(0, excessCount).map((key) => cache.delete(key)));
+    }
+  } catch {
+    // Font delivery must continue even when the browser's storage quota is exhausted.
+  }
+}
 
 function isCacheableStaticPath(pathname) {
   return (
@@ -42,7 +63,11 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith(SHELL_CACHE_PREFIX) && key !== SHELL_CACHE_NAME)
+            .filter(
+              (key) =>
+                (key.startsWith(SHELL_CACHE_PREFIX) && key !== SHELL_CACHE_NAME) ||
+                (key.startsWith(FONT_CACHE_PREFIX) && key !== FONT_CACHE_NAME),
+            )
             .map((key) => caches.delete(key)),
         ),
       )
@@ -86,6 +111,27 @@ self.addEventListener("fetch", (event) => {
 
           return fallback || new Response("Offline", { status: 503, statusText: "Offline" });
         }),
+    );
+
+    return;
+  }
+
+  if (isFontRequest(request, url.pathname)) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(FONT_CACHE_NAME);
+        const cached = await cache.match(request);
+
+        if (cached) return cached;
+
+        const response = await fetch(request);
+
+        if (response.ok && response.type === "basic") {
+          await cacheFontResponse(cache, request, response);
+        }
+
+        return response;
+      })(),
     );
 
     return;

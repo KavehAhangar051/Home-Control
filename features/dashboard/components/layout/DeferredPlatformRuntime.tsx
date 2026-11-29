@@ -4,7 +4,6 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useGpuDisplayObserver } from "@/lib/hooks/use-gpu-display";
-import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import { useScreenWakeLockObserver } from "@/lib/hooks/use-wake-lock";
 import { usePerfObserver } from "@/lib/perfObserver";
 import {
@@ -23,7 +22,6 @@ const PermissionsOnboardingModal = dynamic(() => import("../modals/PermissionsOn
  * and Service Worker registration never block initial HTML hydration.
  */
 export default function DeferredPlatformRuntime() {
-  useServiceWorkerRegistration();
   useScreenWakeLockObserver();
   useGpuDisplayObserver();
   usePerfObserver();
