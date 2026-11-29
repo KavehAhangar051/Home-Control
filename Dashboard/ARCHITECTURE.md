@@ -700,3 +700,10 @@ This is an APK-only development pipeline. It intentionally excludes AAB, release
 
 - **`components/motion/composited-bezier-particle.tsx`:** Pass the existing immutable curve object directly to the bounded keyframe cache instead of allocating a second object containing the same eight coordinates whenever a particle effect initializes or its geometry changes. The effect still depends on the individual numeric coordinates, duration, delay, and reduced-motion state, so animation restart semantics remain unchanged.
 - **Measurement status:** Removes one short-lived object allocation per keyframe lookup; this is a narrow allocation cleanup, not a claim of frame-time improvement.
+
+
+## 46. Consolidate Canvas Wire Pin-State Subscription (29 November 2026)
+
+- **`features/iot/components/canvas/CanvasWiresLayer.tsx`:** Replace the two independent Zustand subscriptions per pin-bound connection (wire styling and signal particles) with one shallow-compared selector at the layer boundary. The selector derives an ordered boolean snapshot for the current connection list. Both memoized wire rendering and particle mounting consume the same snapshot; only active pin-bound connections mount particle components.
+- **Expected work reduction:** Store notifications execute one selector instead of up to two selectors per pin-bound edge. Shallow equality prevents the layer from rerendering when unrelated store fields change or pin values remain unchanged. A pin-state change still updates the affected visual state without changing MQTT/device behavior.
+- **Measurement status:** Subscription fan-out is reduced structurally. Confirm render counts and interaction frame times on a large canvas before assigning a runtime percentage.

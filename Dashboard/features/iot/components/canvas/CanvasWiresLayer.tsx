@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { CompositedBezierParticle } from "@/components/motion/composited-bezier-particle";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
@@ -15,7 +16,6 @@ interface CanvasWiresLayerProps {
 }
 
 interface CanvasWireItemProps {
-  connection: CanvasWireConnection;
   sourceRect: CanvasNodeRect | undefined;
   targetRect: CanvasNodeRect | undefined;
   isHighlighted: boolean;
@@ -24,13 +24,11 @@ interface CanvasWireItemProps {
 }
 
 interface CanvasWireParticlesItemProps {
-  connection: CanvasWireConnection;
+  isActive: boolean;
   sourceRect: CanvasNodeRect | undefined;
   targetRect: CanvasNodeRect | undefined;
   geometry: BezierWireGeometry | undefined;
 }
-
-type CanvasPinWireItemProps = Omit<CanvasWireItemProps, "isActive">;
 
 const wireGeometryCache = new WeakMap<
   CanvasNodeRect,
@@ -123,24 +121,12 @@ const CanvasWireItem = React.memo(function CanvasWireItem({
   );
 });
 
-const CanvasPinWireItem = React.memo(function CanvasPinWireItem(props: CanvasPinWireItemProps) {
-  const isActive = useIoTStore((state) =>
-    Boolean(props.connection.pin && state.pinsState[props.connection.pin]),
-  );
-
-  return <CanvasWireItem {...props} isActive={isActive} />;
-});
-
 const CanvasWireSignalParticle = React.memo(function CanvasWireSignalParticle({
-  connection,
+  isActive,
   sourceRect,
   targetRect,
   geometry,
 }: CanvasWireParticlesItemProps) {
-  const isActive = useIoTStore((state) =>
-    Boolean(connection.pin && state.pinsState[connection.pin]),
-  );
-
   if (!isActive || !sourceRect || !targetRect || !geometry) return null;
 
   const curve = geometry;
@@ -172,6 +158,17 @@ export default React.memo(function CanvasWiresLayer({
   selectedNodeId,
   animationsEnabled,
 }: CanvasWiresLayerProps) {
+  const activeStates = useIoTStore(
+    useShallow(
+      React.useCallback(
+        (state) =>
+          connections.map((connection) =>
+            connection.pin ? Boolean(state.pinsState[connection.pin]) : false,
+          ),
+        [connections],
+      ),
+    ),
+  );
   const isLiteTier = useIsLitePerformanceTier();
 
   const showParticles = animationsEnabled && !isLiteTier;
@@ -199,22 +196,18 @@ export default React.memo(function CanvasWiresLayer({
         className="pointer-events-none absolute top-0 left-0 overflow-visible"
         style={{ width: 1, height: 1 }}
       >
-        {connections.map((connection) => {
-          const props = {
-            connection,
-            sourceRect: nodes[connection.sourceId],
-            targetRect: nodes[connection.targetId],
-            geometry: wireGeometryById.get(connection.id),
-            isHighlighted:
-              selectedNodeId === connection.sourceId || selectedNodeId === connection.targetId,
-          };
-
-          return connection.pin ? (
-            <CanvasPinWireItem key={connection.id} {...props} />
-          ) : (
-            <CanvasWireItem key={connection.id} {...props} isActive={false} />
-          );
-        })}
+        {connections.map((connection, index) => (
+          <CanvasWireItem
+            key={connection.id}
+            sourceRect={nodes[connection.sourceId]}
+            targetRect={nodes[connection.targetId]}
+            geometry={wireGeometryById.get(connection.id)}
+            isActive={activeStates[index] ?? false}
+            isHighlighted={
+              selectedNodeId === connection.sourceId || selectedNodeId === connection.targetId
+            }
+          />
+        ))}
       </svg>
 
       {showParticles && (
@@ -223,17 +216,17 @@ export default React.memo(function CanvasWiresLayer({
           style={{ contain: "layout style" }}
           className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
         >
-          {connections.map((connection) => (
-            connection.pin ? (
+          {connections.map((connection, index) =>
+            connection.pin && activeStates[index] ? (
               <CanvasWireSignalParticle
                 key={connection.id}
-                connection={connection}
+                isActive={true}
                 sourceRect={nodes[connection.sourceId]}
                 targetRect={nodes[connection.targetId]}
                 geometry={wireGeometryById.get(connection.id)}
               />
-            ) : null
-          ))}
+            ) : null,
+          )}
         </div>
       )}
     </>

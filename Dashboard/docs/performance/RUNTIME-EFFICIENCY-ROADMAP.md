@@ -115,3 +115,8 @@ Canvas wires without a device pin no longer subscribe to the IoT store, and no s
 ## Implemented follow-up — reuse Bezier curve input
 
 `CompositedBezierParticle` now passes its existing immutable curve object directly to the keyframe cache rather than creating a duplicate coordinate object during effect setup. The animation dependency list and generated keyframes are unchanged. This removes one short-lived allocation per animation setup; no frame-time gain is claimed.
+
+
+## Implemented follow-up — consolidated Canvas wire subscriptions
+
+`CanvasWiresLayer` now derives pin activity in one shallow-compared Zustand selector and shares the resulting booleans between wire styling and particle mounting. This replaces separate store subscriptions in each wire and particle component. Particle components are mounted only for active pin-bound connections. MQTT state, active styling, animation duration, and the two-particle effect remain unchanged. Validate render counts and dense-canvas frame time before claiming a measured speedup.
