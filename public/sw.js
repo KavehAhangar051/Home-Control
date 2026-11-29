@@ -119,14 +119,20 @@ self.addEventListener("fetch", (event) => {
   if (isFontRequest(request, url.pathname)) {
     event.respondWith(
       (async () => {
-        const cache = await caches.open(FONT_CACHE_NAME);
-        const cached = await cache.match(request);
+        let cache = null;
 
-        if (cached) return cached;
+        try {
+          cache = await caches.open(FONT_CACHE_NAME);
+          const cached = await cache.match(request);
+
+          if (cached) return cached;
+        } catch {
+          cache = null;
+        }
 
         const response = await fetch(request);
 
-        if (response.ok && response.type === "basic") {
+        if (cache && response.ok && response.type === "basic") {
           await cacheFontResponse(cache, request, response);
         }
 
