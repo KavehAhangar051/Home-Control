@@ -680,3 +680,10 @@ This is an APK-only development pipeline. It intentionally excludes AAB, release
 - **`features/iot/components/canvas/nodeMotion.ts` (`findMagneticInputPort`):** Resolve the default input anchor directly from node coordinates (same rounded midpoint as `getPortAnchor(node, "in")`) to avoid allocating a temporary point object for every candidate. Defer creation of the graph connection validator until the first candidate is inside the current snap radius; pointer frames with no nearby candidates now avoid building node/edge indexes entirely. A single validator is still reused for all in-range candidates in that scan.
 - **Behavior:** Candidate iteration order, nearest-valid-target selection, snap-radius boundary, and cycle/duplicate/trigger checks are unchanged.
 - **Measurement status:** Source-level allocation and skipped-work reduction; confirm on dense workflows using pointer traces before assigning a runtime percentage.
+
+
+## 43. Canvas Wire Geometry Pair Cache (29 November 2026)
+
+- **`features/iot/components/canvas/CanvasWiresLayer.tsx`:** Cache Bezier wire geometry by the immutable source/target node-rectangle object pair using nested `WeakMap`s. When the canvas node map changes, the layer still checks connections, but geometry is recalculated only for edges whose source or target rectangle reference changed. Unchanged geometry objects retain identity, allowing memoized wire and particle items to skip unnecessary renders. Weak keys allow obsolete rectangle snapshots to be collected without an unbounded strong-reference cache.
+- **Behavior contract:** Node rectangle updates must remain immutable (replace the changed rectangle object). This matches the Canvas state update model; in-place mutation would invalidate reference-based caching and is not supported by the cache.
+- **Measurement status:** Reduces repeated Bezier construction and stabilizes memoized child props for unaffected edges at source level; confirm with a node-drag trace on a dense canvas.

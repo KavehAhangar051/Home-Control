@@ -29,6 +29,30 @@ interface CanvasWireParticlesItemProps {
   geometry: BezierWireGeometry | undefined;
 }
 
+const wireGeometryCache = new WeakMap<
+  CanvasNodeRect,
+  WeakMap<CanvasNodeRect, BezierWireGeometry>
+>();
+
+function getCachedWireGeometry(
+  sourceRect: CanvasNodeRect,
+  targetRect: CanvasNodeRect,
+): BezierWireGeometry {
+  let byTarget = wireGeometryCache.get(sourceRect);
+
+  if (!byTarget) {
+    byTarget = new WeakMap<CanvasNodeRect, BezierWireGeometry>();
+    wireGeometryCache.set(sourceRect, byTarget);
+  }
+
+  const cached = byTarget.get(targetRect);
+  if (cached) return cached;
+
+  const geometry = buildBezierWireGeometry(sourceRect, targetRect);
+  byTarget.set(targetRect, geometry);
+  return geometry;
+}
+
 const CanvasWireItem = React.memo(function CanvasWireItem({
   connection,
   sourceRect,
@@ -152,7 +176,7 @@ export default React.memo(function CanvasWiresLayer({
       const targetRect = nodes[connection.targetId];
 
       if (sourceRect && targetRect) {
-        geometryById.set(connection.id, buildBezierWireGeometry(sourceRect, targetRect));
+        geometryById.set(connection.id, getCachedWireGeometry(sourceRect, targetRect));
       }
     }
 
