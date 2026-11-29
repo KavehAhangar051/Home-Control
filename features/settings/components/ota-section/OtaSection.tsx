@@ -108,7 +108,19 @@ export default function OtaSection() {
         return;
       }
 
+      const existingBundles = await updater.CapacitorUpdater.list();
+      const downloadedBundle = existingBundles.bundles.find(
+        (bundle) => bundle.version === latest.version && bundle.status === "success",
+      );
+
       setRelease(latest);
+      if (downloadedBundle) {
+        setDownloadedBundleId(downloadedBundle.id);
+        setProgress(100);
+        setStatus("ready");
+        return;
+      }
+
       setStatus("available");
     } catch (reason) {
       setError(getErrorMessage(reason));
@@ -137,7 +149,6 @@ export default function OtaSection() {
         checksum: release.sha256,
       });
 
-      await CapacitorUpdater.next({ id: bundle.id });
       setDownloadedBundleId(bundle.id);
       setProgress(100);
       setStatus("ready");
@@ -159,7 +170,7 @@ export default function OtaSection() {
 
     try {
       const { CapacitorUpdater } = await import("@capgo/capacitor-updater");
-      await CapacitorUpdater.reload();
+      await CapacitorUpdater.set({ id: downloadedBundleId });
     } catch (reason) {
       setError(getErrorMessage(reason));
       setStatus("error");
@@ -274,7 +285,7 @@ export default function OtaSection() {
             بسته جدید دریافت و آماده اعمال شد
           </div>
           <p className="text-xs leading-6 text-text-secondary">
-            نسخه جدید برای راه‌اندازی بعدی آماده شده است. زمان اعمال، برنامه یک‌بار مجدداً بارگذاری می‌شود.
+            بسته دریافت شده اما هنوز فعال نشده است. فقط با تأیید شما نسخه جدید جایگزین می‌شود و داشبورد یک‌بار بارگذاری مجدد خواهد شد.
           </p>
           <button
             type="button"
