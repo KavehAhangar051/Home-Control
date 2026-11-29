@@ -140,22 +140,30 @@ export default function GroupHeader({
                 {id}
               </h2>
               {auxNode ? (
-                <span
-                  dir="ltr"
-                  title={`برد کمکی #${auxNode.nodeId} (${AUX_CHIP_META[auxNode.chipType].label}) · ${auxNode.mac} · ${auxNode.online ? "آنلاین" : "آفلاین"}`}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-accent4/40 bg-accent4-transparent px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-text-primary shrink-0"
-                >
-                  <span
-                    className={`size-1.5 shrink-0 rounded-full ${
-                      auxNode.online ? "bg-success" : "bg-text-muted/60"
-                    }`}
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <span
+                        dir="ltr"
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-accent4/40 bg-accent4-transparent px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-text-primary shrink-0"
+                      >
+                        <span
+                          className={`size-1.5 shrink-0 rounded-full ${
+                            auxNode.online ? "bg-success" : "bg-text-muted/60"
+                          }`}
+                        />
+                        <span className="truncate">
+                          {auxChipLabel}
+                          <span className="hidden @sm/group:inline"> · {auxNode.mac}</span> ·{" "}
+                          {auxUsedCount}/{auxNode.pinCapacity}
+                        </span>
+                      </span>
+                    }
                   />
-                  <span className="truncate">
-                    {auxChipLabel}
-                    <span className="hidden @sm/group:inline"> · {auxNode.mac}</span> ·{" "}
-                    {auxUsedCount}/{auxNode.pinCapacity}
-                  </span>
-                </span>
+                  <TooltipContent>
+                    {`برد کمکی #${auxNode.nodeId} (${AUX_CHIP_META[auxNode.chipType].label}) · ${auxNode.mac} · ${auxNode.online ? "آنلاین" : "آفلاین"}`}
+                  </TooltipContent>
+                </Tooltip>
               ) : (
                 <span className="hidden @xs/group:inline-flex items-center text-xs font-normal tabular-nums text-text-muted shrink-0">
                   · {segmentCount} قطعه

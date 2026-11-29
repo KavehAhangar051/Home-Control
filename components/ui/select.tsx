@@ -183,7 +183,6 @@ export function Select({
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
-  ...restProps
 }: SelectProps) {
   const generatedId = React.useId();
   const selectId = id ?? generatedId;
@@ -268,7 +267,6 @@ export function Select({
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={error ? errorId : ariaDescribedBy}
           onPointerDown={onPointerDown}
-          title={restProps.title}
           className={cn(
             "group/select-trigger flex w-full cursor-pointer items-center justify-between border border-border-color bg-bg-main text-start text-text-primary transition-[border-color,background-color,color] duration-150 hover:border-accent3-medium hover:bg-card-hover-bg/45 focus-visible:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3/25 data-popup-open:border-accent3 data-popup-open:ring-2 data-popup-open:ring-accent3/25",
             TRIGGER_SIZE_CLASSES[size],

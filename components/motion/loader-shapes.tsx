@@ -64,7 +64,7 @@ export function Morph({ size, speed, reduce }: PartProps): React.JSX.Element {
       width={size}
       height={size}
       viewBox="0 0 100 100"
-      role="img"
+      aria-hidden="true"
       style={{
         willChange: reduce ? undefined : "transform",
         backfaceVisibility: "hidden",
@@ -76,7 +76,6 @@ export function Morph({ size, speed, reduce }: PartProps): React.JSX.Element {
           : { duration: speed * 5, ease: EASE_IN_OUT, repeat: Number.POSITIVE_INFINITY }
       }
     >
-      <title>Loading</title>
       <m.path
         fill="currentColor"
         d={MORPH_PATHS[0]}
@@ -201,10 +200,9 @@ export function Metaballs({ size, speed, reduce }: PartProps): React.JSX.Element
       width={size}
       height={size}
       viewBox="0 0 100 100"
-      role="img"
+      aria-hidden="true"
       className="transform-gpu [backface-visibility:hidden]"
     >
-      <title>Loading</title>
       <defs>
         <filter id={id}>
           <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b" />

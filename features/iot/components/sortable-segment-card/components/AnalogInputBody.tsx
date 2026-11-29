@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useOptionalDashboard } from "@/features/dashboard/context/DashboardContext";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
@@ -195,56 +196,62 @@ function AnalogInputBody({
             aria-label={`مقدار سنسور ${segment.title}`}
             aria-valuetext={`${percent} درصد، حدود ${approxVoltage} ولت`}
           />
-          <div
-            dir="ltr"
-            aria-hidden="true"
-            title={
-              hasThreshold
-                ? `مقدار: ${rawValue}/${maxVal} (~${approxVoltage}V) | آستانه پایین: ${adcLowThreshold} | آستانه بالا: ${adcHighThreshold}`
-                : `مقدار: ${rawValue}/${maxVal} (~${approxVoltage}V)`
-            }
-            className={`relative w-full overflow-hidden rounded-md border border-border-color bg-secondary ${
-              isUltraCompact ? "h-2.5" : "h-3"
-            }`}
-          >
-            {/* Active Sensor Level Fill (GPU-composited scaleX avoids main-thread width reflow) */}
-            <div
-              className={`h-full w-full origin-left transition-[transform,background-color] duration-200 ease-out will-change-transform [backface-visibility:hidden] ${
-                isAlertHigh ? "bg-accent3" : "bg-accent3/75"
-              }`}
-              style={{ transform: `scaleX(${percent / 100}) translateZ(0)` }}
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <div
+                  dir="ltr"
+                  aria-hidden="true"
+                  className={`relative w-full overflow-hidden rounded-md border border-border-color bg-secondary ${
+                    isUltraCompact ? "h-2.5" : "h-3"
+                  }`}
+                >
+                  {/* Active Sensor Level Fill (GPU-composited scaleX avoids main-thread width reflow) */}
+                  <div
+                    className={`h-full w-full origin-left transition-[transform,background-color] duration-200 ease-out will-change-transform [backface-visibility:hidden] ${
+                      isAlertHigh ? "bg-accent3" : "bg-accent3/75"
+                    }`}
+                    style={{ transform: `scaleX(${percent / 100}) translateZ(0)` }}
+                  />
+
+                  {/* Schmitt-Trigger Hysteresis Dead-Zone Band (atl .. ath) */}
+                  {hasThreshold && highPct > lowPct && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 bg-warning/25 border-x border-warning/70"
+                      style={{
+                        left: `${lowPct}%`,
+                        width: `${highPct - lowPct}%`,
+                      }}
+                    />
+                  )}
+
+                  {/* Low Threshold Marker (ATL) */}
+                  {hasThreshold && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 w-0.5 bg-text-secondary/80"
+                      style={{ left: `${lowPct}%` }}
+                    />
+                  )}
+
+                  {/* High Threshold Marker (ATH) */}
+                  {hasThreshold && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 w-0.5 bg-warning"
+                      style={{ left: `${highPct}%` }}
+                    />
+                  )}
+                </div>
+              }
             />
-
-            {/* Schmitt-Trigger Hysteresis Dead-Zone Band (atl .. ath) */}
-            {hasThreshold && highPct > lowPct && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 bg-warning/25 border-x border-warning/70"
-                style={{
-                  left: `${lowPct}%`,
-                  width: `${highPct - lowPct}%`,
-                }}
-              />
-            )}
-
-            {/* Low Threshold Marker (ATL) */}
-            {hasThreshold && (
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 w-0.5 bg-text-secondary/80"
-                style={{ left: `${lowPct}%` }}
-              />
-            )}
-
-            {/* High Threshold Marker (ATH) */}
-            {hasThreshold && (
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 w-0.5 bg-warning"
-                style={{ left: `${highPct}%` }}
-              />
-            )}
-          </div>
+            <TooltipContent>
+              {hasThreshold
+                ? `مقدار: ${rawValue}/${maxVal} (~${approxVoltage}V) | آستانه پایین: ${adcLowThreshold} | آستانه بالا: ${adcHighThreshold}`
+                : `مقدار: ${rawValue}/${maxVal} (~${approxVoltage}V)`}
+            </TooltipContent>
+          </Tooltip>
 
           {!isUltraCompact && hasThreshold && (
             <div
@@ -257,22 +264,28 @@ function AnalogInputBody({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={handleInstantRead}
-          aria-label={`خواندن آنی ${segment.title}`}
-          title="خواندن آنی مقدار سنسور (0x0D)"
-          className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-accent3/60 hover:text-text-primary active:scale-[0.94] cursor-pointer ${
-            isUltraCompact ? "size-6.5" : isCompact ? "size-7.5" : "size-8.5"
-          }`}
-        >
-          <RefreshCw
-            className={`${isUltraCompact ? "size-3" : "size-3.5"} ${
-              isRefreshing ? "animate-spin transform-gpu text-accent3" : ""
-            }`}
-            strokeWidth={2}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                onClick={handleInstantRead}
+                aria-label={`خواندن آنی ${segment.title}`}
+                className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-accent3/60 hover:text-text-primary active:scale-[0.94] cursor-pointer ${
+                  isUltraCompact ? "size-6.5" : isCompact ? "size-7.5" : "size-8.5"
+                }`}
+              >
+                <RefreshCw
+                  className={`${isUltraCompact ? "size-3" : "size-3.5"} ${
+                    isRefreshing ? "animate-spin transform-gpu text-accent3" : ""
+                  }`}
+                  strokeWidth={2}
+                />
+              </button>
+            }
           />
-        </button>
+          <TooltipContent>خواندن آنی مقدار سنسور (0x0D)</TooltipContent>
+        </Tooltip>
       </div>
     </div>
   );

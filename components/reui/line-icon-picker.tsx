@@ -15,6 +15,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   getIconCatalogEntry,
   ICON_CATEGORIES,
@@ -141,28 +142,33 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
           const isActive = !isSearching && activeCategory === category.id;
 
           return (
-            <button
-              key={category.id}
-              type="button"
-              onClick={() => handleCategoryClick(category.id)}
-              aria-label={category.label}
-              aria-pressed={isActive}
-              title={category.label}
-              className={cn(
-                "relative flex min-h-10 cursor-pointer items-center justify-center rounded-t-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                isActive
-                  ? "text-accent3"
-                  : "text-text-muted hover:bg-card-hover-bg hover:text-text-primary",
-              )}
-            >
-              <CategoryIcon className="size-4.5" strokeWidth={1.85} aria-hidden="true" />
-              {isActive && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-accent3"
-                />
-              )}
-            </button>
+            <Tooltip key={category.id}>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    onClick={() => handleCategoryClick(category.id)}
+                    aria-label={category.label}
+                    aria-pressed={isActive}
+                    className={cn(
+                      "relative flex min-h-10 cursor-pointer items-center justify-center rounded-t-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                      isActive
+                        ? "text-accent3"
+                        : "text-text-muted hover:bg-card-hover-bg hover:text-text-primary",
+                    )}
+                  >
+                    <CategoryIcon className="size-4.5" strokeWidth={1.85} aria-hidden="true" />
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-accent3"
+                      />
+                    )}
+                  </button>
+                }
+              />
+              <TooltipContent>{category.label}</TooltipContent>
+            </Tooltip>
           );
         })}
       </nav>
@@ -192,8 +198,7 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
                       type="button"
                       role="option"
                       aria-selected={isSelected}
-                      aria-label={item.label}
-                      title={`${item.label} (${item.key})`}
+                      aria-label={`${item.label} (${item.key})`}
                       onMouseEnter={() => setHoveredEntry(item)}
                       onFocus={() => setHoveredEntry(item)}
                       onMouseLeave={() => setHoveredEntry(null)}
@@ -258,8 +263,7 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
                         type="button"
                         role="option"
                         aria-selected={isSelected}
-                        aria-label={item.label}
-                        title={`${item.label} (${item.key})`}
+                        aria-label={`${item.label} (${item.key})`}
                         onMouseEnter={() => setHoveredEntry(item)}
                         onFocus={() => setHoveredEntry(item)}
                         onMouseLeave={() => setHoveredEntry(null)}

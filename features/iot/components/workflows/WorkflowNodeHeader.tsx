@@ -2,6 +2,7 @@
 
 import { Boxes, GripHorizontal, Minus, Plus, Trash2, Unlink } from "lucide-react";
 import type React from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { WorkflowSchematicSymbol } from "./WorkflowSchematicSymbols";
 import type { WorkflowNode } from "./workflowTypes";
 
@@ -115,61 +116,73 @@ export default function WorkflowNodeHeader({
         }}
       >
         {onToggleSubflowGroup && !isLocked && (
-          <button
-            type="button"
-            onClick={() => onToggleSubflowGroup(node.id)}
-            title={
-              isInsideSubflow || isSubflowContainer
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={() => onToggleSubflowGroup(node.id)}
+                  aria-label={
+                    isInsideSubflow || isSubflowContainer
+                      ? `جداسازی ${node.label} از زیرمدار`
+                      : `گروه‌بندی ${node.label} در زیرمدار`
+                  }
+                  className={`inline-flex size-5 cursor-pointer items-center justify-center rounded-md transition-colors ${
+                    isInsideSubflow || isSubflowContainer
+                      ? "text-accent3 hover:bg-accent3-transparent"
+                      : "text-text-muted hover:bg-secondary hover:text-text-primary"
+                  }`}
+                >
+                  {isInsideSubflow || isSubflowContainer ? (
+                    <Unlink className="size-3" />
+                  ) : (
+                    <Boxes className="size-3" />
+                  )}
+                </button>
+              }
+            />
+            <TooltipContent>
+              {isInsideSubflow || isSubflowContainer
                 ? "جداسازی از باکس زیرمدار (Ctrl+G)"
-                : "قرار دادن در باکس زیرمدار (Ctrl+G)"
-            }
-            aria-label={
-              isInsideSubflow || isSubflowContainer
-                ? `جداسازی ${node.label} از زیرمدار`
-                : `گروه‌بندی ${node.label} در زیرمدار`
-            }
-            className={`inline-flex size-5 cursor-pointer items-center justify-center rounded-md transition-colors ${
-              isInsideSubflow || isSubflowContainer
-                ? "text-accent3 hover:bg-accent3-transparent"
-                : "text-text-muted hover:bg-secondary hover:text-text-primary"
-            }`}
-          >
-            {isInsideSubflow || isSubflowContainer ? (
-              <Unlink className="size-3" />
-            ) : (
-              <Boxes className="size-3" />
-            )}
-          </button>
+                : "قرار دادن در باکس زیرمدار (Ctrl+G)"}
+            </TooltipContent>
+          </Tooltip>
         )}
 
         {hasInputPort && !isLogicGate && (
-          <div
-            dir="ltr"
-            className="flex items-center gap-0.5 rounded-md border border-border-color bg-bg-main px-1 py-0.5 text-[10px]"
-            title="تعداد ورودی‌ها"
-          >
-            <button
-              type="button"
-              disabled={inputCount <= minInputCount}
-              onClick={() => onChangeInputCount(-1)}
-              aria-label="کاهش تعداد ورودی"
-              className="inline-flex size-4 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-secondary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-35"
-            >
-              <Minus className="size-2.5" />
-            </button>
-            <span className="min-w-[14px] text-center font-mono text-[10px] font-bold tabular-nums text-text-primary">
-              {inputCount}
-            </span>
-            <button
-              type="button"
-              disabled={inputCount >= 8}
-              onClick={() => onChangeInputCount(1)}
-              aria-label="افزایش تعداد ورودی"
-              className="inline-flex size-4 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-secondary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-35"
-            >
-              <Plus className="size-2.5" />
-            </button>
-          </div>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <div
+                  dir="ltr"
+                  className="flex items-center gap-0.5 rounded-md border border-border-color bg-bg-main px-1 py-0.5 text-[10px]"
+                >
+                  <button
+                    type="button"
+                    disabled={inputCount <= minInputCount}
+                    onClick={() => onChangeInputCount(-1)}
+                    aria-label="کاهش تعداد ورودی"
+                    className="inline-flex size-4 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-secondary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    <Minus className="size-2.5" />
+                  </button>
+                  <span className="min-w-[14px] text-center font-mono text-[10px] font-bold tabular-nums text-text-primary">
+                    {inputCount}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={inputCount >= 8}
+                    onClick={() => onChangeInputCount(1)}
+                    aria-label="افزایش تعداد ورودی"
+                    className="inline-flex size-4 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-secondary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    <Plus className="size-2.5" />
+                  </button>
+                </div>
+              }
+            />
+            <TooltipContent>تعداد ورودی‌ها</TooltipContent>
+          </Tooltip>
         )}
 
         <button

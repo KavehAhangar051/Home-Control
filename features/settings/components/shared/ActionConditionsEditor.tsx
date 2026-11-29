@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { TimeInput } from "@/components/ui/time-input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type {
   ConditionLogic,
   MacroActionCondition,
@@ -360,28 +361,34 @@ export function ActionConditionsEditor({
                           const activeDays = cond.days ?? [];
                           const selected = activeDays.includes(w.day);
                           return (
-                            <button
-                              key={w.day}
-                              type="button"
-                              aria-pressed={selected}
-                              title={w.label}
-                              onClick={() => {
-                                const nextDays = selected
-                                  ? activeDays.filter((d) => d !== w.day)
-                                  : [...activeDays, w.day];
-                                handleUpdateCondition(idx, {
-                                  ...cond,
-                                  days: nextDays.length > 0 ? nextDays : undefined,
-                                });
-                              }}
-                              className={`min-h-8 min-w-8 cursor-pointer rounded-lg border px-2 text-[11px] font-semibold transition-colors ${
-                                selected
-                                  ? "border-accent3 bg-accent3 text-accent3-foreground"
-                                  : "border-border-color bg-bg-primary text-text-secondary hover:text-text-primary"
-                              }`}
-                            >
-                              {w.shortLabel}
-                            </button>
+                            <Tooltip key={w.day}>
+                              <TooltipTrigger
+                                render={
+                                  <button
+                                    type="button"
+                                    aria-pressed={selected}
+                                    aria-label={w.label}
+                                    onClick={() => {
+                                      const nextDays = selected
+                                        ? activeDays.filter((d) => d !== w.day)
+                                        : [...activeDays, w.day];
+                                      handleUpdateCondition(idx, {
+                                        ...cond,
+                                        days: nextDays.length > 0 ? nextDays : undefined,
+                                      });
+                                    }}
+                                    className={`min-h-8 min-w-8 cursor-pointer rounded-lg border px-2 text-[11px] font-semibold transition-colors ${
+                                      selected
+                                        ? "border-accent3 bg-accent3 text-accent3-foreground"
+                                        : "border-border-color bg-bg-primary text-text-secondary hover:text-text-primary"
+                                    }`}
+                                  >
+                                    {w.shortLabel}
+                                  </button>
+                                }
+                              />
+                              <TooltipContent>{w.label}</TooltipContent>
+                            </Tooltip>
                           );
                         })}
                       </div>
