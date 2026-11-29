@@ -113,6 +113,6 @@ The Android app supports manual web-asset updates through the open-source `@capg
 - The client reads the public GitHub Releases API, selects the newest `ota-*` release, and requires the release asset's GitHub-provided SHA-256 digest before downloading.
 - The updater runs in manual mode (`autoUpdate: false`). The app calls `notifyAppReady()` at native startup; the plugin can roll back a bundle that fails its startup-readiness check.
 - Only HTML, CSS, JavaScript, and static web assets are included. Native code, permissions, Capacitor plugins, and Android configuration still require a new APK.
-- OTA is intentionally user-triggered. Downloading queues the bundle; the separate apply action reloads the WebView. Users should finish active device-control operations before applying it.
+- OTA is intentionally user-triggered. Downloading only stores the bundle locally; it is not queued or activated. The explicit apply action calls the plugin's immediate `set()` method after confirmation. Users should finish active device-control operations before applying it.
 
 The OTA workflow and GitHub Pages workflow install the updater package with `--no-save` for build/typecheck resolution, preserving the committed Bun lockfile. The GitHub Releases API is public and subject to GitHub's unauthenticated API rate limit.
