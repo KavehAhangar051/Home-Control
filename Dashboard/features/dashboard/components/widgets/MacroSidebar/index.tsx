@@ -156,7 +156,7 @@ export default function MacroSidebar({
     return null;
   }
 
-  const triggerHeight = compact ? "h-8 rounded-lg px-2.5" : "h-9 rounded-xl px-3";
+  const triggerHeight = compact ? "h-10 rounded-xl px-3" : "h-10 rounded-xl px-3.5";
 
   if (visibleMacros.length === 1) {
     const singleMacro = visibleMacros[0];
@@ -171,23 +171,23 @@ export default function MacroSidebar({
               onClick={() => executeMacro(singleMacro)}
               aria-label={`اجرای دکمه سفارشی ${singleMacro.title}`}
               className={cn(
-                "inline-flex shrink-0 cursor-pointer items-center gap-1.5 border bg-bg-main text-xs font-medium shadow-2xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
+                "group inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-border-color bg-card-bg-solid text-[13px] font-semibold text-text-primary shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main active:scale-[0.96]",
                 triggerHeight,
                 isRunning
-                  ? "border-accent3 bg-accent3/15 text-text-primary"
-                  : "border-border-color text-text-primary hover:border-accent3 hover:bg-sidebar-hover",
+                  ? "border-accent3/60 bg-accent3/10 shadow-md"
+                  : "hover:border-accent3/50 hover:bg-card-hover-bg hover:shadow-md",
                 className,
               )}
             >
               <span
                 className={cn(
-                  "flex h-5 shrink-0 items-center justify-center rounded-md bg-accent3/15 text-accent3",
-                  isMultiCharTextIcon(singleMacro.icon) ? "min-w-5 px-0.5" : "w-5",
+                  "flex size-7 shrink-0 items-center justify-center rounded-lg border border-accent3/10 bg-accent3/10 text-accent3 transition-colors group-hover:bg-accent3 group-hover:text-accent3-foreground",
+                  isMultiCharTextIcon(singleMacro.icon) ? "min-w-7 px-1" : "w-7",
                 )}
               >
                 <MacroGlyph icon={singleMacro.icon} className="size-3.5" />
               </span>
-              <span className="max-w-[7.5rem] truncate">{singleMacro.title}</span>
+              <span className="max-w-[9rem] truncate">{singleMacro.title}</span>
             </button>
           }
         />
@@ -213,28 +213,28 @@ export default function MacroSidebar({
                 "inline-flex shrink-0 cursor-pointer items-center gap-1.5 border bg-bg-main text-xs font-medium shadow-2xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
                 triggerHeight,
                 isOpen
-                  ? "border-accent3 bg-sidebar-hover text-text-primary"
-                  : "border-border-color text-text-secondary hover:border-accent3/70 hover:bg-sidebar-hover hover:text-text-primary",
+                  ? "border-accent3/60 bg-accent3/10 shadow-md"
+                  : "text-text-primary hover:border-accent3/50 hover:bg-card-hover-bg hover:shadow-md",
               )}
             >
               <Zap
                 aria-hidden="true"
                 strokeWidth={1.9}
-                className="size-3.5 shrink-0 text-accent3"
+                className="size-4 shrink-0 text-accent3 transition-transform duration-150 group-hover:scale-105"
               />
               <span
-                className={compact ? "hidden xs:inline whitespace-nowrap" : "whitespace-nowrap"}
+                className="whitespace-nowrap"
               >
                 ماکروها
               </span>
-              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-md border border-accent4/35 bg-accent4-transparent px-1 font-mono text-[10px] font-semibold tabular-nums text-accent4">
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-accent4/25 bg-accent4-transparent px-1.5 font-mono text-[10px] font-bold tabular-nums text-accent4">
                 {visibleMacros.length}
               </span>
               <ChevronDown
                 aria-hidden="true"
                 strokeWidth={1.8}
                 className={cn(
-                  "size-3.5 shrink-0 text-text-muted transition-transform duration-150",
+                  "size-4 shrink-0 text-text-muted transition-[color,transform] duration-150",
                   isOpen && "rotate-180 text-text-primary",
                 )}
               />
