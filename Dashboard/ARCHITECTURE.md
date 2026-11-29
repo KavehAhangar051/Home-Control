@@ -694,3 +694,9 @@ This is an APK-only development pipeline. It intentionally excludes AAB, release
 - **`features/iot/components/canvas/CanvasWiresLayer.tsx`:** Separate the static SVG wire renderer from the pin-aware subscription wrapper. Connections without a `pin` now render with `isActive=false` and do not subscribe to the global IoT store. Signal-particle components are also mounted only for pin-bound connections. This removes inert Zustand subscriptions (and unused particle component instances) from non-device workflow/structural wires while preserving active-state rendering for bound wires.
 - **Behavior:** Pin-bound wires retain the same selector and active styling; unbound wires remain inactive and keep the same geometry/highlight appearance.
 - **Measurement status:** Subscription count is reduced by the number of unbound connections; verify with a representative Canvas store-update profile before claiming an overall CPU percentage.
+
+
+## 45. Reuse Immutable Bezier Curve Input for Particle Keyframes (29 November 2026)
+
+- **`components/motion/composited-bezier-particle.tsx`:** Pass the existing immutable curve object directly to the bounded keyframe cache instead of allocating a second object containing the same eight coordinates whenever a particle effect initializes or its geometry changes. The effect still depends on the individual numeric coordinates, duration, delay, and reduced-motion state, so animation restart semantics remain unchanged.
+- **Measurement status:** Removes one short-lived object allocation per keyframe lookup; this is a narrow allocation cleanup, not a claim of frame-time improvement.
