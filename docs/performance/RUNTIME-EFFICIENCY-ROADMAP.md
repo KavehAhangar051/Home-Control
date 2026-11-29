@@ -95,3 +95,8 @@ The first implementation targets workflow magnetic-port validation. The old path
 ## Implemented follow-up — MQTT pending patch reuse
 
 `createStateUpdateQueue` now mutates the existing pending patch for a pin when subsequent packets arrive before the frame flush. New patch objects are created only when a pin first enters the pending buffer. The pending/processing Map double buffer and bounded eviction behavior are unchanged. This is a source-level allocation reduction; confirm with allocation sampling under repeated same-pin and mixed-pin bursts before claiming a runtime gain.
+
+
+## Implemented follow-up — lazy Canvas magnetic validation
+
+`findMagneticInputPort` now avoids constructing a temporary input-anchor object per candidate and defers graph-index creation until at least one candidate passes the snap-radius check. A single validator is still reused for all in-range candidates in the current scan. This preserves nearest-valid-target behavior while avoiding graph setup on pointer frames with no nearby target; runtime impact remains to be profiled.
