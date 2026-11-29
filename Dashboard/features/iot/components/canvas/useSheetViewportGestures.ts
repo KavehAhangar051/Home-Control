@@ -296,16 +296,27 @@ export function useSheetViewportGestures({
       }
     };
 
+    let rectFrameId: number | null = null;
+    const scheduleRectUpdate = () => {
+      if (rectFrameId !== null) return;
+
+      rectFrameId = requestAnimationFrame(() => {
+        rectFrameId = null;
+        updateRect();
+      });
+    };
+
     updateRect();
-    const observer = new ResizeObserver(updateRect);
+    const observer = new ResizeObserver(scheduleRectUpdate);
     observer.observe(el);
-    window.addEventListener("resize", updateRect, { passive: true });
-    window.addEventListener("scroll", updateRect, { passive: true, capture: true });
+    window.addEventListener("resize", scheduleRectUpdate, { passive: true });
+    window.addEventListener("scroll", scheduleRectUpdate, { passive: true, capture: true });
 
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", updateRect);
-      window.removeEventListener("scroll", updateRect, true);
+      if (rectFrameId !== null) cancelAnimationFrame(rectFrameId);
+      window.removeEventListener("resize", scheduleRectUpdate);
+      window.removeEventListener("scroll", scheduleRectUpdate, true);
     };
   }, [containerRef, isAttached]);
 
@@ -362,9 +373,13 @@ export function useSheetViewportGestures({
       primeReadoutCache();
       setIsPanning(false);
 
-      const entries = Array.from(touchPointers.entries());
-      const [p1Id, p1] = entries[0];
-      const [p2Id, p2] = entries[1];
+      const touchEntries = touchPointers.entries();
+      const firstTouch = touchEntries.next().value;
+      const secondTouch = touchEntries.next().value;
+      if (!firstTouch || !secondTouch) return;
+
+      const [p1Id, p1] = firstTouch;
+      const [p2Id, p2] = secondTouch;
       const measured = el.getBoundingClientRect();
       containerRectRef.current = {
         left: measured.left,
@@ -690,7 +705,10 @@ export function useSheetViewportGestures({
         const postPinchVp = viewportRef.current;
 
         if (touchPointers.size === 1) {
-          const [remId, remPos] = Array.from(touchPointers.entries())[0];
+          const remainingTouch = touchPointers.entries().next().value;
+          if (!remainingTouch) return;
+
+          const [remId, remPos] = remainingTouch;
           const now = performance.now();
           gesture = {
             mode: "pan",
