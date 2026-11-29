@@ -15,7 +15,9 @@ const LOCAL_WS_RECONNECT_MAX_MS = 30_000;
 const LOCAL_WS_HANDSHAKE_TIMEOUT_MS = 5_000;
 const LOCAL_WS_DISCOVERY_RETRY_MS = 400;
 export const LOCAL_WS_HOST_STORAGE_KEY = "home-control:local-ws-host";
-const DEFAULT_LOCAL_WS_HOSTS = ["achaemenid.local", "192.168.4.1"] as const;
+// Probe the deterministic SoftAP address before mDNS: Android may not resolve .local
+// consistently on a Wi-Fi network that intentionally has no internet access.
+const DEFAULT_LOCAL_WS_HOSTS = ["192.168.4.1", "achaemenid.local"] as const;
 
 type LocalWsHostStorage = Pick<Storage, "getItem" | "setItem">;
 
@@ -40,7 +42,9 @@ export function resolveLocalWebSocketCandidates(
   } catch {}
   const seen = new Set<string>();
   const candidates: string[] = [];
-  for (const rawHost of [localIp, rememberedHost, ...DEFAULT_LOCAL_WS_HOSTS]) {
+  // Prefer the current STA address, then try the fixed SoftAP address before mDNS.
+// This keeps direct AP discovery independent of stale remembered addresses and .local resolution.
+  for (const rawHost of [localIp, "192.168.4.1", rememberedHost, "achaemenid.local"]) {
     const host = normalizeLocalWsHost(rawHost);
     if (host && !seen.has(host)) {
       seen.add(host);
