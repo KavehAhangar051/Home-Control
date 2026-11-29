@@ -1,6 +1,7 @@
 "use client";
 
 import MacroSidebar from "@/features/dashboard/components/widgets/MacroSidebar";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { useDashboard } from "@/features/dashboard/context/DashboardContext";
 import LowDataModeBanner from "@/features/iot/components/notifications/LowDataModeBanner";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -124,6 +125,7 @@ export default function DashboardMain() {
             >
               <MacroSidebar compact dropup className="pointer-events-auto" />
             </div>
+            <ThemeToggle />
           </>
         )}
       </footer>
