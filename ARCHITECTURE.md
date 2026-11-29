@@ -713,3 +713,10 @@ This is an APK-only development pipeline. It intentionally excludes AAB, release
 
 - **`features/iot/components/canvas/CanvasGroupNode.tsx`:** Combine group icon, auxiliary-node lookup, auxiliary segment count, modal action, and group pin counts into one `useShallow`-compared Zustand selector. The previous implementation registered five subscriptions per group node; the consolidated selector registers one and returns a shallow-stable snapshot. The same fields and derived values feed the existing UI, so group status, auxiliary-board controls, and pin counts retain their behavior.
 - **Measurement status:** Reduces subscription registrations and selector fan-out from five to one per group node. Validate large-canvas store-update profiles; no measured frame-time percentage is claimed.
+
+
+## 48. Single-Pass Canvas Wire Element Assembly (29 November 2026)
+
+- **`features/iot/components/canvas/CanvasWiresLayer.tsx`:** Assemble SVG wire elements and active particle elements in one indexed pass over the connection list, rather than running two independent `map` traversals. The particle array is populated only when particle animation is enabled and the corresponding pin is active; inactive and unbound connections no longer create null particle entries or inactive particle component elements. The existing geometry cache and bounded keyframe cache remain intact.
+- **Behavior:** Wire ordering, connection keys, active-state styling, particle timing, and animation gating remain unchanged.
+- **Measurement status:** Removes one full connection-list traversal and avoids inactive particle element creation per render. Validate with a dense-canvas React profiler trace.
