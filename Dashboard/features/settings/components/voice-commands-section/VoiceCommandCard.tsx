@@ -1,4 +1,4 @@
-import { m } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import type React from "react";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Edit2 } from "@/components/ui/hugeicons-groups/controls";
@@ -10,6 +10,7 @@ import type {
   Segment,
   VoiceCommand,
 } from "@/features/iot/hooks/store/types";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
 import { VoiceCommandEditor } from "./VoiceCommandEditor";
 
@@ -29,16 +30,25 @@ interface Props {
 }
 
 function VoiceCommandCardFrame({ children }: { children: React.ReactNode }) {
+  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const prefersReduced = useReducedMotion();
+  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+
   return (
     <m.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{
-        opacity: 0,
-        y: -12,
-        transition: TRANSITION_EXIT_STANDARD,
-      }}
-      transition={TRANSITION_ENTER_STANDARD}
+      initial={reduceMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={
+        reduceMotion
+          ? { opacity: 0, transition: { duration: 0 } }
+          : {
+              opacity: 0,
+              y: -8,
+              scale: 0.98,
+              transition: TRANSITION_EXIT_STANDARD,
+            }
+      }
+      transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_STANDARD}
       className="bg-card-bg-solid border border-border-color p-4 rounded-2xl shadow-sm flex flex-col gap-3"
     >
       {children}
@@ -74,7 +84,7 @@ export function VoiceCommandViewCard({ cmd, onEditStart, onDelete }: VoiceComman
                 <button
                   type="button"
                   onClick={onEditStart}
-                  className="p-2 bg-card-bg-solid border border-border-color text-text-secondary hover:text-accent3 hover:border-accent3 rounded-xl transition-[border-color,color,scale] duration-150 ease-out active:scale-[0.96]"
+                  className="p-2 bg-card-bg-solid border border-border-color text-text-secondary hover:text-accent3 hover:border-accent3 rounded-xl transition-[border-color,color,scale] duration-150 ease-[var(--ease-out)] active:scale-[0.96] motion-reduce:transition-none"
                   aria-label={`ویرایش دستور ${cmd.phrase}`}
                 >
                   <Edit2 className="size-4" strokeWidth={2} />

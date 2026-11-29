@@ -1,7 +1,8 @@
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { VoiceCommandEditCard, VoiceCommandViewCard } from "./VoiceCommandCard";
 import { VoiceTranscriptOverlay } from "./VoiceTranscriptOverlay";
 
@@ -12,6 +13,9 @@ export default function VoiceCommandsSection() {
   const macros = useIoTStore((s) => s.macros);
   const isListening = useIoTStore((s) => s.isListening);
   const voiceTranscript = useIoTStore((s) => s.voiceTranscript);
+  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const prefersReduced = useReducedMotion();
+  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
   const showToast = useIoTStore((s) => s.showToast);
   const [editingCommandId, setEditingCommandId] = useState<string | null>(null);
   const [newCommandPhrase, setNewCommandPhrase] = useState("");
@@ -80,9 +84,15 @@ export default function VoiceCommandsSection() {
         <AnimatePresence initial={false}>
           {(!voiceCommands || voiceCommands.length === 0) && (
             <m.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              key="voice-empty-state"
+              initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={
+                reduceMotion
+                  ? { opacity: 0, transition: { duration: 0 } }
+                  : { opacity: 0, y: -6, scale: 0.98, transition: TRANSITION_EXIT_QUICK }
+              }
+              transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_STANDARD}
               className="text-center py-7 px-4 bg-card-bg-solid border border-dashed border-border-color rounded-2xl space-y-1"
             >
               <p className="text-xs font-medium text-text-secondary">فرمانی ثبت نشده است</p>

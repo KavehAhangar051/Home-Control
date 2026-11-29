@@ -1,12 +1,13 @@
 "use client";
 
-import { m } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useRef } from "react";
 import { IconStack } from "@/components/reui/icon-stack";
 import { Scrollspy } from "@/components/reui/scrollspy";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Lightbulb, Network, Workflow } from "@/components/ui/hugeicons-groups/welcome";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { DURATION, EASE_OUT } from "@/lib/ease";
 
 const overviewSections = [
@@ -38,24 +39,32 @@ const overviewSections = [
 ] as const;
 
 const chunkVariants = {
-  hidden: { opacity: 0, y: 12 },
+  hidden: { opacity: 0, y: 12, scale: 0.985 },
   visible: {
     opacity: 1,
     y: 0,
+    scale: 1,
     transition: { duration: DURATION.slow, ease: EASE_OUT },
   },
 };
 
 export default function WelcomePortal() {
   const overviewRef = useRef<HTMLElement | null>(null);
+  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const prefersReduced = useReducedMotion();
+  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
 
   return (
     <m.section
-      initial="hidden"
+      initial={reduceMotion ? false : "hidden"}
       animate="visible"
-      variants={{
-        visible: { transition: { staggerChildren: 0.1 } },
-      }}
+      variants={
+        reduceMotion
+          ? undefined
+          : {
+              visible: { transition: { staggerChildren: 0.09 } },
+            }
+      }
       className="@container mx-auto w-full max-w-5xl px-3 py-5 text-right sm:px-5 sm:py-8"
       dir="rtl"
     >

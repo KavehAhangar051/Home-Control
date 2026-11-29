@@ -1,47 +1,34 @@
-import { useState, useSyncExternalStore, type FormEvent } from "react";
-import { ProgressSteps } from "@/components/dissolve/progress-steps";
+"use client";
+
+import { type FormEvent, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Save } from "@/components/ui/hugeicons-groups/controls";
-import { ChevronLeft, ChevronRight, RefreshCw } from "@/components/ui/hugeicons-groups/shell";
+import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { persistStoreConfigToCloudflare } from "@/features/iot/hooks/achaemenidState/core/buildEspConfig";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isCloudflareEnabled } from "@/features/iot/services/cloudflareService";
 import { getMqttSettings, reconnectMqtt } from "@/features/iot/services/mqttService";
 import { soundManager } from "@/lib/audio";
 import { MqttFormFields } from "./MqttFormFields";
-import { MqttMessageSettingsStep } from "./MqttMessageSettingsStep";
+import { MqttMessagingFields } from "./MqttMessagingFields";
 import { MqttOverview } from "./MqttOverview";
-import { MqttReviewStep } from "./MqttReviewStep";
 import {
-  validateMqttConnectionFields,
-  validateMqttMessageFields,
+  MQTT_DEFAULT_SETTINGS,
+  type MqttBrokerPreset,
+  type MqttDraftValues,
   type MqttValidationErrors,
+  parseMqttPortInput,
+  validateMqttSettings,
 } from "./mqttValidation";
 import { useMqttConnectionStatus } from "./useMqttConnectionStatus";
 
 type MqttLocalOverrides = {
   brokerWsUrl?: string;
   brokerHost?: string;
-  brokerPort?: number;
+  brokerPortInput?: string;
   baseTopic?: string;
   qos?: 0 | 1 | 2;
 };
-
-const MQTT_STEPS = ["اتصال", "پیام‌ها", "بازبینی"];
-const MQTT_STEP_COPY = [
-  {
-    title: "نشانی‌های اتصال",
-    description: "نشانی اتصال مرورگر و مشخصات اتصال ESP32 به بروکر را وارد کنید.",
-  },
-  {
-    title: "تنظیم پیام‌ها",
-    description: "پیشوند موضوع‌ها و کیفیت تحویل پیام‌ها را مشخص کنید.",
-  },
-  {
-    title: "بازبینی تنظیمات",
-    description: "مقادیر انتخاب‌شده را پیش از ذخیره بررسی کنید.",
-  },
-] as const;
 
 const subscribeMqttDefaults = () => () => {};
 const getServerMqttSettingsSnapshot = () => "";
@@ -50,6 +37,7 @@ interface ParsedMqttDefaults {
   brokerUrl: string;
   baseTopic: string;
   qos: 0 | 1 | 2;
+  pageProtocol: string;
 }
 
 function getClientMqttSettingsSnapshot(): string {
@@ -59,22 +47,20 @@ function getClientMqttSettingsSnapshot(): string {
     brokerUrl: settings.brokerUrl,
     baseTopic: settings.baseTopic,
     qos: settings.qos,
+    pageProtocol: typeof window !== "undefined" ? window.location.protocol : "",
   });
 }
 
-function resolveMqttDraftValues(
-  overrides: MqttLocalOverrides,
+function resolveSavedMqttValues(
   mqttConfig: ReturnType<typeof useIoTStore.getState>["mqttConfig"],
   initialSettings: ParsedMqttDefaults | null,
-) {
+): MqttDraftValues {
   return {
-    brokerWsUrl:
-      overrides.brokerWsUrl ?? mqttConfig?.broker_ws_url ?? initialSettings?.brokerUrl ?? "",
-    brokerHost:
-      overrides.brokerHost ?? mqttConfig?.broker_host ?? (initialSettings ? "broker.emqx.io" : ""),
-    brokerPort: overrides.brokerPort ?? mqttConfig?.broker_port ?? 1883,
-    baseTopic: overrides.baseTopic ?? mqttConfig?.base_topic ?? initialSettings?.baseTopic ?? "",
-    qos: overrides.qos ?? mqttConfig?.qos ?? initialSettings?.qos ?? 1,
+    brokerWsUrl: mqttConfig?.broker_ws_url ?? initialSettings?.brokerUrl ?? "",
+    brokerHost: mqttConfig?.broker_host ?? (initialSettings ? "broker.emqx.io" : ""),
+    brokerPort: mqttConfig?.broker_port ?? 1883,
+    baseTopic: mqttConfig?.base_topic ?? initialSettings?.baseTopic ?? "",
+    qos: mqttConfig?.qos ?? initialSettings?.qos ?? 1,
   };
 }
 
@@ -85,12 +71,14 @@ function focusFirstInvalidField(errors: MqttValidationErrors): void {
     "brokerPort",
     "baseTopic",
   ];
+
   const fieldIds: Record<keyof MqttValidationErrors, string> = {
     brokerWsUrl: "mqtt-broker-ws-url",
     brokerHost: "mqtt-broker-host",
     brokerPort: "mqtt-broker-port",
     baseTopic: "mqtt-base-topic",
   };
+
   const firstInvalidField = fieldOrder.find((field) => errors[field]);
 
   if (firstInvalidField) {
@@ -118,22 +106,37 @@ export default function MqttSection() {
 
   const [overrides, setOverrides] = useState<MqttLocalOverrides>({});
   const [validationErrors, setValidationErrors] = useState<MqttValidationErrors>({});
-  const [step, setStep] = useState(0);
-  const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const { brokerWsUrl, brokerHost, brokerPort, baseTopic, qos } = resolveMqttDraftValues(
-    overrides,
-    mqttConfig,
-    initialSettings,
-  );
+  const savedValues = resolveSavedMqttValues(mqttConfig, initialSettings);
 
-  const currentStepCopy = MQTT_STEP_COPY[step];
+  const brokerWsUrl = overrides.brokerWsUrl ?? savedValues.brokerWsUrl;
+  const brokerHost = overrides.brokerHost ?? savedValues.brokerHost;
+  const brokerPortInput = overrides.brokerPortInput ?? String(savedValues.brokerPort);
+  const brokerPort = parseMqttPortInput(brokerPortInput);
+  const baseTopic = overrides.baseTopic ?? savedValues.baseTopic;
+  const qos = overrides.qos ?? savedValues.qos;
+
+  const isDirty =
+    brokerWsUrl !== savedValues.brokerWsUrl ||
+    brokerHost !== savedValues.brokerHost ||
+    brokerPortInput.trim() !== String(savedValues.brokerPort) ||
+    baseTopic !== savedValues.baseTopic ||
+    qos !== savedValues.qos;
+
+  const isDefaultSettings =
+    brokerWsUrl.trim() === MQTT_DEFAULT_SETTINGS.brokerWsUrl &&
+    brokerHost.trim() === MQTT_DEFAULT_SETTINGS.brokerHost &&
+    brokerPort === MQTT_DEFAULT_SETTINGS.brokerPort &&
+    baseTopic.trim() === MQTT_DEFAULT_SETTINGS.baseTopic &&
+    qos === MQTT_DEFAULT_SETTINGS.qos;
 
   const clearValidationError = (field: keyof MqttValidationErrors) => {
     setValidationErrors((previous) => {
+      if (!previous[field]) return previous;
       const next = { ...previous };
       delete next[field];
+
       return next;
     });
   };
@@ -148,9 +151,9 @@ export default function MqttSection() {
     setOverrides((prev) => ({ ...prev, brokerHost: val }));
   };
 
-  const setBrokerPort = (val: number) => {
+  const setBrokerPortInput = (val: string) => {
     clearValidationError("brokerPort");
-    setOverrides((prev) => ({ ...prev, brokerPort: val }));
+    setOverrides((prev) => ({ ...prev, brokerPortInput: val }));
   };
 
   const setBaseTopic = (val: string) => {
@@ -162,40 +165,81 @@ export default function MqttSection() {
     setOverrides((prev) => ({ ...prev, qos: val }));
   };
 
-  const closeEditor = () => {
-    setOverrides({});
-    setValidationErrors({});
-    setStep(0);
-    setIsEditing(false);
+  const applyPreset = (preset: MqttBrokerPreset) => {
+    soundManager.playClick();
+    setValidationErrors((prev) => ({
+      ...prev,
+      brokerWsUrl: undefined,
+      brokerHost: undefined,
+      brokerPort: undefined,
+    }));
+    setOverrides((prev) => ({
+      ...prev,
+      brokerWsUrl: preset.brokerWsUrl,
+      brokerHost: preset.brokerHost,
+      brokerPortInput: String(preset.brokerPort),
+    }));
   };
 
-  const openEditor = () => {
-    setOverrides({});
+  const resetToDefaults = () => {
+    soundManager.playClick();
     setValidationErrors({});
-    setStep(0);
-    setIsEditing(true);
+    setOverrides({
+      brokerWsUrl: MQTT_DEFAULT_SETTINGS.brokerWsUrl,
+      brokerHost: MQTT_DEFAULT_SETTINGS.brokerHost,
+      brokerPortInput: String(MQTT_DEFAULT_SETTINGS.brokerPort),
+      baseTopic: MQTT_DEFAULT_SETTINGS.baseTopic,
+      qos: MQTT_DEFAULT_SETTINGS.qos,
+    });
   };
 
-  const handleSaveAndReconnect = async () => {
+  const revertUnsavedChanges = () => {
+    soundManager.playClick();
+    setOverrides({});
+    setValidationErrors({});
+  };
+
+  const handleSaveAndReconnect = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
     if (isSaving) return;
+
+    const errors = validateMqttSettings({
+      brokerWsUrl,
+      brokerHost,
+      brokerPort,
+      baseTopic,
+    });
+
+    setValidationErrors(errors);
+
+    if (Object.keys(errors).length > 0) {
+      focusFirstInvalidField(errors);
+
+      return;
+    }
 
     setIsSaving(true);
     soundManager.playClick();
 
+    const trimmedWsUrl = brokerWsUrl.trim();
+    const trimmedHost = brokerHost.trim();
+    const trimmedTopic = baseTopic.trim();
+
     try {
       try {
-        localStorage.setItem("mqtt_broker_url", brokerWsUrl);
-        localStorage.setItem("mqtt_base_topic", baseTopic);
+        localStorage.setItem("mqtt_broker_url", trimmedWsUrl);
+        localStorage.setItem("mqtt_base_topic", trimmedTopic);
         localStorage.setItem("mqtt_qos", qos.toString());
       } catch {
         // Ignore storage write errors in restricted contexts
       }
 
       const newMqttConfig = {
-        broker_ws_url: brokerWsUrl.trim(),
-        broker_host: brokerHost.trim(),
+        broker_ws_url: trimmedWsUrl,
+        broker_host: trimmedHost,
         broker_port: brokerPort,
-        base_topic: baseTopic.trim(),
+        base_topic: trimmedTopic,
         qos,
       };
 
@@ -203,8 +247,9 @@ export default function MqttSection() {
       reconnectMqtt();
 
       if (!isCloudflareEnabled()) {
-        showToast("تنظیمات MQTT ذخیره و اتصال مجدد آغاز شد.", "success");
-        closeEditor();
+        setOverrides({});
+        showToast("تنظیمات MQTT ذخیره و اتصال مجدد برقرار شد.", "success");
+
         return;
       }
 
@@ -213,10 +258,10 @@ export default function MqttSection() {
       });
 
       if (result.success) {
-        showToast("تنظیمات MQTT ذخیره و اتصال مجدد آغاز شد.", "success");
-        closeEditor();
+        setOverrides({});
+        showToast("تنظیمات MQTT ذخیره و اتصال مجدد برقرار شد.", "success");
       } else {
-        showToast("تنظیمات در داشبورد اعمال شد، اما ذخیره‌سازی ابری ناموفق بود.", "error");
+        showToast("تنظیمات در داشبورد اعمال شد، اما ذخیره در کلودفلر انجام نشد.", "error");
       }
     } catch (error) {
       console.error("Failed to save MQTT settings to cloud", error);
@@ -226,166 +271,106 @@ export default function MqttSection() {
     }
   };
 
-  const handleWizardSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    if (step === 0) {
-      const errors = validateMqttConnectionFields({ brokerWsUrl, brokerHost, brokerPort });
-      setValidationErrors(errors);
-
-      if (Object.keys(errors).length > 0) {
-        focusFirstInvalidField(errors);
-        return;
-      }
-
-      setStep(1);
-      return;
-    }
-
-    if (step === 1) {
-      const errors = validateMqttMessageFields(baseTopic);
-      setValidationErrors(errors);
-
-      if (Object.keys(errors).length > 0) {
-        focusFirstInvalidField(errors);
-        return;
-      }
-
-      setStep(2);
-      return;
-    }
-
-    void handleSaveAndReconnect();
-  };
-
-  if (!isEditing) {
-    return (
+  return (
+    <div className="min-w-0 space-y-8">
       <MqttOverview
         brokerStatus={brokerStatus}
         isEsp32Online={isEsp32Online}
         hasReceivedMqttStatus={hasReceivedMqttStatus}
         esp32Ip={esp32Ip}
-        brokerWsUrl={brokerWsUrl}
-        brokerHost={brokerHost}
-        brokerPort={brokerPort}
-        baseTopic={baseTopic}
-        qos={qos}
-        onEdit={openEditor}
+        activeBrokerWsUrl={savedValues.brokerWsUrl}
+        activeBrokerHost={savedValues.brokerHost}
+        activeBrokerPort={savedValues.brokerPort}
         onReconnect={retryBrokerConnection}
       />
-    );
-  }
 
-  return (
-    <form onSubmit={handleWizardSubmit} noValidate className="space-y-6">
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div aria-live="polite" aria-atomic="true" className="min-w-0 space-y-1">
-            <h3 className="text-base font-bold text-text-primary">{currentStepCopy.title}</h3>
-            <p className="text-xs leading-5 text-text-secondary sm:text-[13px]">
-              {currentStepCopy.description}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={closeEditor}
-            disabled={isSaving}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-3 text-sm font-semibold text-text-secondary transition-colors hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            لغو و مشاهده وضعیت
-          </button>
-        </div>
-
-        <ProgressSteps
-          steps={MQTT_STEPS}
-          current={step}
-          size="lg"
-          haptics={false}
-          onStepPress={(index) => {
-            if (index < step) setStep(index);
-          }}
-          labelClassName="font-sans"
+      <form
+        onSubmit={handleSaveAndReconnect}
+        noValidate
+        className="space-y-8 border-t border-border-color/70 pt-8"
+      >
+        <MqttFormFields
+          brokerWsUrl={brokerWsUrl}
+          setBrokerWsUrl={setBrokerWsUrl}
+          brokerHost={brokerHost}
+          setBrokerHost={setBrokerHost}
+          brokerPort={brokerPort}
+          brokerPortInput={brokerPortInput}
+          setBrokerPortInput={setBrokerPortInput}
+          pageProtocol={initialSettings?.pageProtocol}
+          onApplyPreset={applyPreset}
+          errors={validationErrors}
         />
-      </div>
 
-      <div className="min-w-0">
-        {step === 0 ? (
-          <MqttFormFields
-            brokerWsUrl={brokerWsUrl}
-            setBrokerWsUrl={setBrokerWsUrl}
-            brokerHost={brokerHost}
-            setBrokerHost={setBrokerHost}
-            brokerPort={brokerPort}
-            setBrokerPort={setBrokerPort}
-            errors={validationErrors}
-          />
-        ) : step === 1 ? (
-          <MqttMessageSettingsStep
-            baseTopic={baseTopic}
-            setBaseTopic={setBaseTopic}
-            qos={qos}
-            setQos={setQos}
-            errors={validationErrors}
-          />
-        ) : (
-          <MqttReviewStep
-            brokerWsUrl={brokerWsUrl}
-            brokerHost={brokerHost}
-            brokerPort={brokerPort}
-            baseTopic={baseTopic}
-            qos={qos}
-            onEditConnection={() => setStep(0)}
-            onEditMessages={() => setStep(1)}
-          />
-        )}
-      </div>
+        <MqttMessagingFields
+          baseTopic={baseTopic}
+          setBaseTopic={setBaseTopic}
+          qos={qos}
+          setQos={setQos}
+          errors={validationErrors}
+        />
 
-      <div className="flex items-center justify-between gap-3 border-t border-border-color/80 pt-5">
-        {step > 0 ? (
-          <button
-            type="button"
-            onClick={() => setStep((current) => Math.max(current - 1, 0))}
-            disabled={isSaving}
-            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-bg-main px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <ChevronRight className="size-4" aria-hidden="true" />
-            <span>مرحله قبل</span>
-          </button>
-        ) : (
-          <span />
-        )}
-
-        {step < MQTT_STEPS.length - 1 ? (
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-5 text-sm font-bold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span>مرحله بعد</span>
-            <ChevronLeft className="size-4" aria-hidden="true" />
-          </button>
-        ) : (
-          <Button
-            type="submit"
-            disabled={isSaving}
-            aria-busy={isSaving}
-            variant="accent"
-            className="h-auto min-h-12 rounded-xl px-5 py-3 text-sm font-bold"
-          >
-            {isSaving ? (
-              <>
-                <RefreshCw className="size-4 animate-spin" />
-                در حال ذخیره...
-              </>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-color/70 pt-6 text-right">
+          <p className="text-xs text-text-secondary">
+            {isDirty ? (
+              <span className="font-semibold text-amber-700 dark:text-amber-300">
+                تغییرات ذخیره نشده است.
+              </span>
             ) : (
-              <>
-                <Save className="size-4" />
-                ذخیره و اتصال مجدد
-              </>
+              "مقادیر فعلی با پیکربندی فعال داشبورد هماهنگ است."
             )}
-          </Button>
-        )}
-      </div>
-    </form>
+          </p>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {!isDefaultSettings && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={resetToDefaults}
+                disabled={isSaving}
+                className="min-h-11 text-text-secondary hover:text-text-primary"
+              >
+                پیش‌فرض EMQX
+              </Button>
+            )}
+
+            {isDirty && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={revertUnsavedChanges}
+                disabled={isSaving}
+                className="min-h-11"
+              >
+                بازگردانی تغییرات
+              </Button>
+            )}
+
+            <Button
+              type="submit"
+              disabled={isSaving}
+              aria-busy={isSaving}
+              variant="accent"
+              className="min-h-11 px-5 font-bold"
+            >
+              {isSaving ? (
+                <>
+                  <RefreshCw
+                    className="size-4 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                  در حال ذخیره و اتصال...
+                </>
+              ) : (
+                <>
+                  <Save className="size-4" aria-hidden="true" />
+                  ذخیره و اتصال مجدد
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </form>
+    </div>
   );
 }

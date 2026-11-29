@@ -1,6 +1,6 @@
 "use client";
 
-import { Smile, Shapes, X } from "lucide-react";
+import { Shapes, Smile, X } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import React, { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -17,7 +17,13 @@ import {
   hasIcon,
   preloadSegmentIcons,
 } from "@/features/iot/utils/icons";
-import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
+import {
+  EASE_DRAWER,
+  TRANSITION_BACKDROP_ENTER,
+  TRANSITION_BACKDROP_EXIT,
+  TRANSITION_ENTER_MODAL,
+  TRANSITION_EXIT_MODAL,
+} from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
 export interface DashboardIconPickerProps {
@@ -144,8 +150,12 @@ export function DashboardIconPicker({
                 aria-labelledby={titleId}
                 initial={reduceMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }}
-                transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
+                exit={
+                  reduceMotion
+                    ? { opacity: 0, transition: { duration: 0 } }
+                    : { opacity: 0, transition: TRANSITION_BACKDROP_EXIT }
+                }
+                transition={reduceMotion ? { duration: 0 } : TRANSITION_BACKDROP_ENTER}
                 onClick={closePicker}
                 className="fixed inset-0 z-[130] flex items-end justify-center bg-black/60 backdrop-blur-xs md:items-center md:p-4"
               >
@@ -155,7 +165,7 @@ export function DashboardIconPicker({
                     reduceMotion
                       ? false
                       : isDesktop
-                        ? { opacity: 0, scale: 0.96, y: 10 }
+                        ? { opacity: 0, scale: 0.96, y: 14 }
                         : { y: "100%" }
                   }
                   animate={isDesktop ? { opacity: 1, scale: 1, y: 0 } : { y: 0 }}
@@ -163,10 +173,17 @@ export function DashboardIconPicker({
                     reduceMotion
                       ? { opacity: 0, transition: { duration: 0 } }
                       : isDesktop
-                        ? { opacity: 0, scale: 0.96, y: 8, transition: TRANSITION_EXIT_QUICK }
-                        : { y: "100%", transition: TRANSITION_EXIT_QUICK }
+                        ? { opacity: 0, scale: 0.97, y: 8, transition: TRANSITION_EXIT_MODAL }
+                        : { y: "100%", transition: TRANSITION_EXIT_MODAL }
                   }
-                  transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
+                  transition={
+                    reduceMotion
+                      ? { duration: 0 }
+                      : isDesktop
+                        ? TRANSITION_ENTER_MODAL
+                        : { duration: 0.34, ease: EASE_DRAWER }
+                  }
+                  style={{ willChange: "transform, opacity" }}
                   onClick={(event) => event.stopPropagation()}
                   className="flex max-h-[86dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-b-0 border-border-color bg-card-bg-solid text-right shadow-2xl pb-[env(safe-area-inset-bottom)] md:max-h-[82dvh] md:max-w-lg md:rounded-2xl md:border-b md:pb-0"
                 >

@@ -21,7 +21,7 @@ import {
   normalizeMacroRecord,
   validateMacroDraft,
 } from "@/features/iot/utils/macroEngine";
-import { EASE_OUT } from "@/lib/ease";
+import { TRANSITION_ACCORDION_CLOSE, TRANSITION_ACCORDION_OPEN } from "@/lib/ease";
 import { MacroActionCard } from "./MacroActionCard";
 
 type DraftMacroAction = MacroAction & { draftId: string };
@@ -179,17 +179,15 @@ export default function MacrosSection() {
           <m.div
             key="macro-editor-panel"
             initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
+            animate={{
+              height: "auto",
+              opacity: 1,
+              transition: reduceMotion ? { duration: 0 } : TRANSITION_ACCORDION_OPEN,
+            }}
             exit={
-              reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { height: 0, opacity: 0 }
-            }
-            transition={
               reduceMotion
-                ? { duration: 0 }
-                : {
-                    height: { duration: 0.22, ease: EASE_OUT },
-                    opacity: { duration: 0.16, ease: EASE_OUT },
-                  }
+                ? { opacity: 0, transition: { duration: 0 } }
+                : { height: 0, opacity: 0, transition: TRANSITION_ACCORDION_CLOSE }
             }
             className="overflow-hidden"
             style={{ contain: "layout style", backfaceVisibility: "hidden" }}

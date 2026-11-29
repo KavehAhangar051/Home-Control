@@ -66,13 +66,24 @@
     backface-visibility: hidden;
     will-change: transform, opacity;
     transition:
-      opacity 120ms ease-out,
-      transform 120ms ease-out;
+      opacity 110ms var(--ease-out),
+      transform 110ms var(--ease-out);
   }
 
   .cn-tooltip-content[data-starting-style],
   .cn-tooltip-content[data-ending-style] {
     opacity: 0;
+  }
+
+  .cn-tooltip-content[data-ending-style] {
+    transition-duration: 80ms;
+    transition-timing-function: var(--ease-in);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cn-tooltip-content {
+      transition: none;
+    }
   }
 
   .cn-tooltip-content[data-starting-style][data-side="left"],

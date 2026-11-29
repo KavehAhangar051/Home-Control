@@ -1,7 +1,7 @@
-import { m } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import React from "react";
 import { Card } from "@/components/ui/card";
-import { SPRING_LAYOUT, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
+import { SPRING_LAYOUT, TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
 import type { SortableSegmentCardProps } from "../core/types";
 import { useAutoOffTimer } from "../hooks/useAutoOffTimer";
 import { useOptimisticPinState } from "../hooks/useOptimisticPinState";
@@ -19,7 +19,10 @@ interface ActiveCardProps
   handleRef?: React.RefCallback<HTMLElement>;
 }
 
-const CARD_MOTION_TRANSITION = SPRING_LAYOUT;
+const CARD_MOTION_TRANSITION = {
+  ...TRANSITION_ENTER_STANDARD,
+  layout: SPRING_LAYOUT,
+} as const;
 const CARD_MOTION_INITIAL = { opacity: 0, y: 12, scale: 0.97 } as const;
 const CARD_MOTION_ANIMATE = { opacity: 1, y: 0, scale: 1 } as const;
 
@@ -49,6 +52,8 @@ function ActiveCard({
   densityFactor,
   handleRef,
 }: ActiveCardProps) {
+  const prefersReduced = useReducedMotion();
+  const shouldAnimate = animationsEnabled && !prefersReduced;
   const mode = segment.mode || "switch";
 
   const { effectivePinOn, isPending, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
@@ -82,15 +87,15 @@ function ActiveCard({
 
   return (
     <m.div
-      layout={animationsEnabled ? "position" : false}
-      transition={animationsEnabled ? CARD_MOTION_TRANSITION : undefined}
-      initial={animationsEnabled ? CARD_MOTION_INITIAL : false}
-      animate={animationsEnabled ? CARD_MOTION_ANIMATE : false}
-      exit={animationsEnabled ? CARD_MOTION_EXIT : undefined}
+      layout={shouldAnimate ? "position" : false}
+      transition={shouldAnimate ? CARD_MOTION_TRANSITION : { duration: 0 }}
+      initial={shouldAnimate ? CARD_MOTION_INITIAL : false}
+      animate={CARD_MOTION_ANIMATE}
+      exit={shouldAnimate ? CARD_MOTION_EXIT : { opacity: 0, transition: { duration: 0 } }}
       className="relative h-full [backface-visibility:hidden] transform-gpu will-change-transform"
     >
       <Card
-        className={`@container/segment group relative flex h-full flex-col justify-between !overflow-visible !gap-0 !rounded-xl !p-0 !ring-0 border transition-[border-color,background-color] duration-200 ease-out ${activeSurfaceClass}`}
+        className={`@container/segment group relative flex h-full flex-col justify-between !overflow-visible !gap-0 !rounded-xl !p-0 !ring-0 border transition-[border-color,background-color] duration-200 ease-[var(--ease-out)] ${activeSurfaceClass}`}
         style={CARD_SPACING_STYLE}
       >
         <CardHeader

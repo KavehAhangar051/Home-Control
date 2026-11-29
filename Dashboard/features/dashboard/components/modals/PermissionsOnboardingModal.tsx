@@ -2,8 +2,8 @@
 
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
@@ -12,12 +12,19 @@ import { HardDrive, Monitor, Volume2 } from "@/components/ui/hugeicons-groups/me
 import { Bell, Lock, Mic, X } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { soundManager } from "@/lib/audio";
-import { DURATION, EASE_OUT, TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_QUICK } from "@/lib/ease";
+import {
+  EASE_OUT,
+  getStaggerDelay,
+  TRANSITION_BACKDROP_ENTER,
+  TRANSITION_BACKDROP_EXIT,
+  TRANSITION_ENTER_MODAL,
+  TRANSITION_EXIT_MODAL,
+} from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import {
-  DEFAULT_PERMISSION_SELECTION,
   type DashboardPermissionId,
   type DashboardPermissionSnapshot,
+  DEFAULT_PERMISSION_SELECTION,
   hasDashboardConsent,
   type PermissionSelectionMap,
   type PermissionStateStatus,
@@ -223,21 +230,26 @@ export default function PermissionsOnboardingModal() {
           aria-labelledby="permissions-modal-title"
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }}
-          transition={{ duration: reduceMotion ? 0 : DURATION.quick, ease: EASE_OUT }}
+          exit={
+            reduceMotion
+              ? { opacity: 0, transition: { duration: 0 } }
+              : { opacity: 0, transition: TRANSITION_BACKDROP_EXIT }
+          }
+          transition={reduceMotion ? { duration: 0 } : TRANSITION_BACKDROP_ENTER}
           onClick={() => void handleCloseAsEssential()}
           className="fixed inset-0 z-[185] flex items-center justify-center bg-black/65 p-3 backdrop-blur-[2px] sm:p-5"
         >
           <m.div
             key="permissions-onboarding-dialog"
-            initial={reduceMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 14, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={
               reduceMotion
                 ? { opacity: 0, transition: { duration: 0 } }
-                : { opacity: 0, y: 8, scale: 0.98, transition: TRANSITION_EXIT_QUICK }
+                : { opacity: 0, y: 8, scale: 0.97, transition: TRANSITION_EXIT_MODAL }
             }
-            transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_STANDARD}
+            transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_MODAL}
+            style={{ willChange: "transform, opacity" }}
             onClick={(event) => event.stopPropagation()}
             className="w-full max-w-xl"
           >
@@ -276,15 +288,26 @@ export default function PermissionsOnboardingModal() {
 
                 <CardContent className="p-0">
                   <div className="divide-y divide-border-color">
-                    {PERMISSION_ITEMS.map(({ id, title, description, required, Icon }) => {
+                    {PERMISSION_ITEMS.map(({ id, title, description, required, Icon }, index) => {
                       const snapshot = statuses[id];
                       const statusMeta = formatStatusLabel(snapshot?.status, snapshot?.detail);
                       const isUnsupported = snapshot?.status === "unsupported";
                       const isChecked = required ? true : selection[id] && !isUnsupported;
 
                       return (
-                        <div
+                        <m.div
                           key={id}
+                          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={
+                            reduceMotion
+                              ? { duration: 0 }
+                              : {
+                                  duration: 0.22,
+                                  ease: EASE_OUT,
+                                  delay: 0.1 + getStaggerDelay(index, 0.03, 0.16),
+                                }
+                          }
                           className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6"
                         >
                           <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -350,7 +373,7 @@ export default function PermissionsOnboardingModal() {
                               />
                             </button>
                           )}
-                        </div>
+                        </m.div>
                       );
                     })}
                   </div>

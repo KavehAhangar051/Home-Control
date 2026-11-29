@@ -1,12 +1,17 @@
 "use client";
 
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect } from "react";
 import { Alert } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
 import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Clock, X } from "@/components/ui/hugeicons-groups/shell";
-import { SPRING_PANEL, TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
+import {
+  SPRING_PANEL,
+  TRANSITION_BACKDROP_ENTER,
+  TRANSITION_BACKDROP_EXIT,
+  TRANSITION_EXIT_MODAL,
+} from "@/lib/ease";
 import AutomationForm from "./components/AutomationForm";
 import AutomationList from "./components/AutomationList";
 import { AutomationProvider } from "./context/AutomationContext";
@@ -24,6 +29,8 @@ export default function AutomationsDrawer({
   isDark,
   animationsEnabled = true,
 }: AutomationsDrawerProps) {
+  const prefersReduced = useReducedMotion();
+  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
   const backdropBackground = isDark ? "rgba(9, 9, 11, 0.68)" : "rgba(24, 24, 27, 0.18)";
 
   useEffect(() => {
@@ -47,12 +54,14 @@ export default function AutomationsDrawer({
           type="button"
           key="automations-backdrop"
           aria-label="بستن مدیریت اتوماسیون‌ها"
-          initial={animationsEnabled ? { opacity: 0 } : false}
+          initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={
-            animationsEnabled ? { opacity: 0, transition: TRANSITION_EXIT_STANDARD } : undefined
+            reduceMotion
+              ? { opacity: 0, transition: { duration: 0 } }
+              : { opacity: 0, transition: TRANSITION_BACKDROP_EXIT }
           }
-          transition={animationsEnabled ? TRANSITION_ENTER_STANDARD : { duration: 0 }}
+          transition={reduceMotion ? { duration: 0 } : TRANSITION_BACKDROP_ENTER}
           onClick={onClose}
           style={{ backdropFilter: "blur(16px)", background: backdropBackground }}
           className="fixed inset-0 z-50 cursor-pointer border-0 p-0"
@@ -64,14 +73,15 @@ export default function AutomationsDrawer({
           role="dialog"
           aria-modal="true"
           aria-labelledby="automations-drawer-title"
-          initial={animationsEnabled ? { x: "100%", opacity: 0.85 } : false}
+          initial={reduceMotion ? false : { x: "100%", opacity: 0.85 }}
           animate={{ x: 0, opacity: 1 }}
           exit={
-            animationsEnabled
-              ? { x: "100%", opacity: 0.85, transition: TRANSITION_EXIT_STANDARD }
-              : undefined
+            reduceMotion
+              ? { opacity: 0, transition: { duration: 0 } }
+              : { x: "100%", opacity: 0.9, transition: TRANSITION_EXIT_MODAL }
           }
-          transition={animationsEnabled ? SPRING_PANEL : { duration: 0 }}
+          transition={reduceMotion ? { duration: 0 } : SPRING_PANEL}
+          style={{ contain: "layout style", backfaceVisibility: "hidden", willChange: "transform" }}
           className="fixed top-0 right-0 size-full max-w-md bg-background border-l border-border rounded-l-xl shadow-2xl z-50 flex flex-col overflow-hidden"
           dir="rtl"
         >
