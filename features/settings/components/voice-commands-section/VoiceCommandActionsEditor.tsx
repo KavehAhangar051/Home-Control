@@ -1,4 +1,5 @@
 import { DeleteButton } from "@/components/ui/delete-button";
+import { Select } from "@/components/ui/select";
 import type { AutomationAction, Macro, Segment } from "@/features/iot/hooks/store/types";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 
@@ -87,7 +88,8 @@ export function VoiceCommandActionsEditor({
             key={actionKey}
             className="flex flex-wrap items-center gap-2 bg-card-bg-solid border border-border-color p-2 rounded-xl"
           >
-            <select
+            <Select
+              size="sm"
               aria-label="نوع هدف عملیات"
               value={isMacroAction ? "macro" : "pin"}
               onChange={(e) => {
@@ -97,7 +99,8 @@ export function VoiceCommandActionsEditor({
                   handleUpdateAction(index, { targetPin: controllableSegments[0].pin });
                 }
               }}
-              className="bg-bg-primary border border-border-color rounded-lg px-2 py-1.5 text-xs text-text-primary outline-none focus:border-accent3 focus:ring-1 focus:ring-accent3 transition-colors"
+              wrapperClassName="w-auto min-w-[130px]"
+              className="bg-bg-primary"
             >
               <option value="pin" disabled={controllableSegments.length === 0}>
                 قطعه
@@ -105,44 +108,50 @@ export function VoiceCommandActionsEditor({
               <option value="macro" disabled={macros.length === 0}>
                 دکمه سفارشی (ماکرو)
               </option>
-            </select>
+            </Select>
 
             {isMacroAction ? (
-              <select
+              <Select
+                size="sm"
                 aria-label="انتخاب ماکرو"
-                value={action.targetMacro}
+                value={action.targetMacro ?? ""}
                 onChange={(e) => handleUpdateAction(index, { targetMacro: e.target.value })}
-                className="flex-1 bg-bg-primary border border-border-color rounded-lg px-2 py-1.5 text-xs text-text-primary outline-none focus:border-accent3 focus:ring-1 focus:ring-accent3 transition-colors"
+                wrapperClassName="min-w-[140px] flex-1"
+                className="bg-bg-primary"
               >
                 {macros.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.title}
                   </option>
                 ))}
-              </select>
+              </Select>
             ) : (
               <>
-                <select
+                <Select
+                  size="sm"
                   aria-label="انتخاب پایه قطعه"
-                  value={action.targetPin}
+                  value={action.targetPin ?? ""}
                   onChange={(e) => handleUpdateAction(index, { targetPin: e.target.value })}
-                  className="flex-1 bg-bg-primary border border-border-color rounded-lg px-2 py-1.5 text-xs text-text-primary outline-none focus:border-accent3 focus:ring-1 focus:ring-accent3 transition-colors"
+                  wrapperClassName="min-w-[150px] flex-1"
+                  className="bg-bg-primary"
                 >
                   {controllableSegments.map((seg) => (
                     <option key={seg.id} value={seg.pin}>
                       {seg.title} ({seg.pin})
                     </option>
                   ))}
-                </select>
-                <select
+                </Select>
+                <Select
+                  size="sm"
                   aria-label="وضعیت خروجی عملیات"
                   value={action.actionOn ? "on" : "off"}
                   onChange={(e) => handleUpdateAction(index, { actionOn: e.target.value === "on" })}
-                  className="bg-bg-primary border border-border-color rounded-lg px-2 py-1.5 text-xs text-text-primary outline-none focus:border-accent3 focus:ring-1 focus:ring-accent3 transition-colors"
+                  wrapperClassName="w-auto min-w-[110px]"
+                  className="bg-bg-primary"
                 >
                   <option value="on">روشن شود</option>
                   <option value="off">خاموش شود</option>
-                </select>
+                </Select>
               </>
             )}
 

@@ -1,11 +1,13 @@
 "use client";
 
 import { useId } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { TimeInput } from "@/components/ui/time-input";
 import type {
   ConditionLogic,
   MacroActionCondition,
@@ -244,14 +246,17 @@ export function ActionConditionsEditor({
                     <span className="rounded-md bg-bg-primary px-2 py-0.5 text-[11px] font-bold text-text-primary">
                       شرط {idx + 1}
                     </span>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-text-secondary">
-                      <input
-                        type="checkbox"
+                    <label
+                      htmlFor={`${condId}-enabled`}
+                      className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-text-secondary"
+                    >
+                      <Checkbox
+                        id={`${condId}-enabled`}
+                        size="sm"
                         checked={cond.enabled !== false}
-                        onChange={(e) =>
-                          handleUpdateCondition(idx, { ...cond, enabled: e.target.checked })
+                        onCheckedChange={(checked) =>
+                          handleUpdateCondition(idx, { ...cond, enabled: checked })
                         }
-                        className="size-3.5 accent-accent3"
                       />
                       <span>فعال</span>
                     </label>
@@ -299,30 +304,30 @@ export function ActionConditionsEditor({
                         <Label htmlFor={startId} className="font-semibold text-text-secondary">
                           از ساعت
                         </Label>
-                        <Input
+                        <TimeInput
                           id={startId}
-                          type="time"
-                          dir="ltr"
+                          size="sm"
                           value={cond.startTime ?? "18:00"}
-                          onChange={(e) =>
-                            handleUpdateCondition(idx, { ...cond, startTime: e.target.value })
+                          onChange={(nextTime) =>
+                            handleUpdateCondition(idx, { ...cond, startTime: nextTime })
                           }
-                          className="bg-bg-primary font-mono text-xs"
+                          className="bg-bg-primary"
+                          aria-label="از ساعت"
                         />
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor={endId} className="font-semibold text-text-secondary">
                           تا ساعت
                         </Label>
-                        <Input
+                        <TimeInput
                           id={endId}
-                          type="time"
-                          dir="ltr"
+                          size="sm"
                           value={cond.endTime ?? "06:00"}
-                          onChange={(e) =>
-                            handleUpdateCondition(idx, { ...cond, endTime: e.target.value })
+                          onChange={(nextTime) =>
+                            handleUpdateCondition(idx, { ...cond, endTime: nextTime })
                           }
-                          className="bg-bg-primary font-mono text-xs"
+                          className="bg-bg-primary"
+                          aria-label="تا ساعت"
                         />
                       </div>
                       <div className="space-y-1">

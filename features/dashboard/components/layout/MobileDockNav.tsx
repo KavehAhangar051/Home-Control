@@ -7,22 +7,22 @@
  * floating voice button on screens narrower than `md` (768px).
  */
 
-import {
-  Check,
-  ChevronLeft,
-  LayoutGrid,
-  type LucideIcon,
-  PanelsTopLeft,
-  Play,
-  Settings2,
-  Workflow,
-  Zap,
-} from "lucide-react";
+import { ChevronLeft, LayoutGrid, type LucideIcon, PanelsTopLeft, Workflow } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DockItem, DockSeparator } from "@/components/motion/dock";
 import { ExpandableTabs, type ExpandableTabsItem } from "@/components/motion/expandable-tabs";
 import { resolveMobileDockTabAction } from "@/components/motion/expandable-tabs-layout";
-import { Clock3, House, Layers, Mic, Settings } from "@/components/ui/hugeicons-groups/shell";
+import { Check } from "@/components/ui/hugeicons-groups/controls";
+import {
+  Clock3,
+  House,
+  Layers,
+  Mic,
+  Play,
+  Settings,
+  Settings2,
+  Zap,
+} from "@/components/ui/hugeicons-groups/shell";
 import {
   filterVisibleMacros,
   isMultiCharTextIcon,
@@ -406,7 +406,7 @@ export default function MobileDockNav() {
               </span>
             </div>
 
-            <div className="flex max-h-56 flex-col gap-1 overflow-y-auto">
+            <div className="custom-scrollbar flex max-h-56 flex-col gap-1 overflow-y-auto pe-0.5">
               {visibleMacros.map((macro) => {
                 const isRecent = recentMacroId === macro.id;
 
@@ -417,35 +417,48 @@ export default function MobileDockNav() {
                     onClick={() => handleExecuteMacro(macro)}
                     aria-label={`اجرای دکمه سفارشی ${macro.title}`}
                     className={cn(
-                      "group flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-right transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.99]",
+                      "group flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2 py-2 text-right transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.99]",
                       isRecent
-                        ? "bg-accent3/15 text-text-primary"
+                        ? "bg-accent3/12 text-text-primary"
                         : "bg-bg-main/60 text-text-primary hover:bg-sidebar-hover",
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <span
                         className={cn(
-                          "flex h-8 shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-accent3 transition-colors group-hover:border-accent3/50 group-hover:bg-accent3 group-hover:text-accent3-foreground",
-                          isMultiCharTextIcon(macro.icon) ? "min-w-8 px-1" : "w-8",
+                          "flex h-9 shrink-0 items-center justify-center rounded-xl border transition-colors duration-150",
+                          isRecent
+                            ? "border-accent3 bg-accent3 text-accent3-foreground"
+                            : "border-border-color bg-card-bg-solid text-accent3 group-hover:border-accent3/40 group-hover:bg-accent3 group-hover:text-accent3-foreground",
+                          isMultiCharTextIcon(macro.icon) ? "min-w-9 px-1.5" : "w-9",
                         )}
                       >
                         <MacroGlyph icon={macro.icon} className="size-4" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium text-text-primary">
+                        <span className="block truncate text-xs font-semibold text-text-primary">
                           {macro.title}
                         </span>
-                        <span className="block text-[11px] text-text-muted">
+                        <span className="block text-[11px] tabular-nums text-text-muted">
                           {macro.actions.length} فرمان هم‌زمان
                         </span>
                       </span>
                     </span>
-                    <Play
+                    <span
                       aria-hidden="true"
-                      strokeWidth={2}
-                      className="size-3.5 shrink-0 text-text-muted opacity-80 transition-colors group-hover:text-accent3"
-                    />
+                      className={cn(
+                        "flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150",
+                        isRecent
+                          ? "border-accent3/40 bg-accent3/15 text-accent3"
+                          : "border-transparent bg-secondary/70 text-text-muted group-hover:border-accent3/30 group-hover:bg-accent3/12 group-hover:text-accent3",
+                      )}
+                    >
+                      {isRecent ? (
+                        <Check strokeWidth={2.2} className="size-3.5" />
+                      ) : (
+                        <Play strokeWidth={2} className="size-3" />
+                      )}
+                    </span>
                   </button>
                 );
               })}
@@ -455,7 +468,7 @@ export default function MobileDockNav() {
               <button
                 type="button"
                 onClick={handleManageMacros}
-                className="flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                className="flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
                 <Settings2 aria-hidden="true" className="size-3.5 shrink-0" />
                 <span>مدیریت دکمه‌های سفارشی</span>

@@ -2,6 +2,9 @@
 
 import { FolderPlus, Minus, Plus, RefreshCw, X } from "lucide-react";
 import React from "react";
+import { Select } from "@/components/ui/select";
+import { TimeInput } from "@/components/ui/time-input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
@@ -137,21 +140,24 @@ export function SegmentNodeBody({
       ) : (
         <div className="flex items-center justify-between gap-2">
           <span className="shrink-0 text-[10px] text-text-muted">فرمان ورودی:</span>
-          <select
+          <Select
+            size="xs"
             aria-label="عملکرد قطعه هنگام دریافت سیگنال"
             value={actionMode}
+            onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => {
               // SAFETY: select options correspond strictly to WorkflowActionMode
               const val = e.target.value as WorkflowActionMode;
               onUpdateNode(node.id, { actionMode: val });
             }}
-            className="h-7 min-w-0 flex-1 cursor-pointer rounded-lg border border-border-color bg-bg-main px-2 text-[10px] font-semibold text-text-primary outline-none focus:border-accent3"
+            wrapperClassName="min-w-0 flex-1"
+            className="text-[10px] font-semibold"
           >
             <option value="turn_on">روشن شدن (ON)</option>
             <option value="turn_off">خاموش شدن (OFF)</option>
             <option value="toggle">تغییر وضعیت (Toggle)</option>
             <option value="condition_only">فقط خواندن وضعیت (شرط)</option>
-          </select>
+          </Select>
         </div>
       )}
     </div>
@@ -199,15 +205,21 @@ export function GroupNodeBody({
             <span className="truncate text-[10px] font-semibold tabular-nums text-text-secondary">
               زیرمدار گروه {node.groupName} ({memberSegments.length} قطعه)
             </span>
-            <button
-              type="button"
-              onClick={onSyncFromModules}
-              title="همگام‌سازی قطعات با گروه"
-              aria-label="همگام‌سازی قطعات از پالایه"
-              className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-secondary hover:text-accent3"
-            >
-              <RefreshCw className="size-3" />
-            </button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    onClick={onSyncFromModules}
+                    aria-label="همگام‌سازی قطعات از پالایه"
+                    className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-secondary hover:text-accent3"
+                  >
+                    <RefreshCw className="size-3" />
+                  </button>
+                }
+              />
+              <TooltipContent>همگام‌سازی قطعات با گروه</TooltipContent>
+            </Tooltip>
           </div>
         )}
       </div>
@@ -273,11 +285,15 @@ export function GroupNodeBody({
       {/* Add Segment Picker + Evaluation / Action Selectors */}
       <div className="shrink-0 space-y-1.5">
         {availableSegments.length > 0 && (
-          <select
+          <Select
+            size="xs"
             aria-label="افزودن قطعه به زیرمدار گروه"
             value=""
-            onChange={(e) => onAddSegment(e.target.value)}
-            className="h-7 w-full cursor-pointer rounded-lg border border-dashed border-accent3/50 bg-bg-main px-2 text-[10px] font-semibold text-accent3 outline-none focus:border-accent3"
+            onPointerDown={(e) => e.stopPropagation()}
+            onChange={(e) => {
+              if (e.target.value) onAddSegment(e.target.value);
+            }}
+            className="border-dashed border-accent3/50 text-[10px] font-semibold text-accent3"
           >
             <option value="">+ افزودن قطعه به این زیرمدار...</option>
             {availableSegments.map((seg) => (
@@ -285,38 +301,42 @@ export function GroupNodeBody({
                 {seg.title} (GPIO {seg.pin})
               </option>
             ))}
-          </select>
+          </Select>
         )}
 
         <div className="grid grid-cols-2 gap-1.5">
-          <select
+          <Select
+            size="xs"
             aria-label="شرط خروجی گروه"
             value={node.groupEvalMode ?? "any_on"}
+            onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => {
               // SAFETY: options are strictly WorkflowGroupEvalMode
               const val = e.target.value as WorkflowGroupEvalMode;
               onUpdateNode(node.id, { groupEvalMode: val });
             }}
-            className="h-6 cursor-pointer rounded-md border border-border-color bg-bg-main px-1.5 text-[10px] font-medium text-text-secondary outline-none focus-visible:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35"
+            className="h-6 rounded-md px-1.5 text-[10px] font-medium text-text-secondary"
           >
             <option value="any_on">شرط: حداقل یکی روشن (OR)</option>
             <option value="all_on">شرط: همه روشن (AND)</option>
-          </select>
+          </Select>
 
-          <select
+          <Select
+            size="xs"
             aria-label="فرمان ورودی گروه"
             value={node.actionMode ?? "turn_on"}
+            onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => {
               // SAFETY: options are strictly WorkflowActionMode
               const val = e.target.value as WorkflowActionMode;
               onUpdateNode(node.id, { actionMode: val });
             }}
-            className="h-6 cursor-pointer rounded-md border border-border-color bg-bg-main px-1.5 text-[10px] font-medium text-text-secondary outline-none focus-visible:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35"
+            className="h-6 rounded-md px-1.5 text-[10px] font-medium text-text-secondary"
           >
             <option value="turn_on">فرمان: روشن کردن همه</option>
             <option value="turn_off">فرمان: خاموش کردن همه</option>
             <option value="condition_only">بدون فرمان (فقط شرط)</option>
-          </select>
+          </Select>
         </div>
       </div>
     </div>
@@ -432,19 +452,22 @@ export function TimerNodeBody({ node, timerCountdown, onUpdateNode }: TimerNodeB
       </div>
 
       <div className="flex items-center justify-between gap-1.5">
-        <select
+        <Select
+          size="xs"
           aria-label="حالت عملکرد تایمر"
           value={mode}
+          onPointerDown={(e) => e.stopPropagation()}
           onChange={(e) => {
             // SAFETY: options are strictly WorkflowTimerMode
             const val = e.target.value as WorkflowTimerMode;
             onUpdateNode(node.id, { timerMode: val });
           }}
-          className="h-7 min-w-0 flex-1 cursor-pointer rounded-lg border border-border-color bg-bg-main px-1.5 text-[10px] font-semibold text-text-primary outline-none focus-visible:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35"
+          wrapperClassName="min-w-0 flex-1"
+          className="text-[10px] font-semibold"
         >
           <option value="delay">تاخیر در وصل (On-Delay)</option>
           <option value="hold">نگه‌دارنده پالس (Hold)</option>
-        </select>
+        </Select>
 
         {timerCountdown !== null && (
           <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-success">
@@ -483,13 +506,13 @@ export function ScheduleNodeBody({ node, onUpdateNode }: ScheduleNodeBodyProps) 
     <div className="flex flex-1 flex-col justify-between gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[10px] text-text-muted">ساعت تولید پالس:</span>
-        <input
-          type="time"
+        <TimeInput
+          size="xs"
           value={node.scheduleTime ?? "08:00"}
-          onChange={(e) => onUpdateNode(node.id, { scheduleTime: e.target.value })}
-          dir="ltr"
+          onChange={(nextTime) => onUpdateNode(node.id, { scheduleTime: nextTime })}
+          onPointerDown={(e) => e.stopPropagation()}
           aria-label="ساعت اجرای زمان‌بندی"
-          className="h-7 rounded-lg border border-border-color bg-bg-main px-2 font-mono text-xs font-bold tabular-nums text-text-primary outline-none focus:border-accent3"
+          wrapperClassName="w-28"
         />
       </div>
 

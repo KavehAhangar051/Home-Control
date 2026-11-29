@@ -160,8 +160,18 @@ export default function WorkflowPalettePanel({
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label="جستجو در کتابخانه گره‌ها"
                 placeholder="جستجو..."
-                className="h-8 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-2.5 text-[11px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35"
+                className="h-8 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-7 text-[11px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35"
               />
+              {query.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="پاک کردن جستجو"
+                  className="absolute top-1/2 left-1.5 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-text-muted transition-colors hover:bg-secondary hover:text-text-primary"
+                >
+                  <X className="size-3" aria-hidden="true" />
+                </button>
+              )}
             </div>
 
             <div
