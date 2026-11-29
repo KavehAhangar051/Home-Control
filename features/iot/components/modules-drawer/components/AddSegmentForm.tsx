@@ -215,7 +215,7 @@ export default function AddSegmentForm({
       <div className="min-w-0 sm:bezel-shell">
         <Card className="bezel-core !gap-4 !p-3.5 sm:!gap-6 sm:!p-6 lg:!p-7">
           <div className="border-b border-border-color/80 pb-3.5 pt-0.5 sm:pb-5 sm:pt-1">
-            <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="mb-3 hidden items-center justify-between gap-3 md:flex">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-text-primary">بردهای کمکی</p>
                 <p className="mt-0.5 text-[11px] text-text-muted">مدیریت بردهای متصل به ESP32 اصلی</p>

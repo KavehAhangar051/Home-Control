@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { Activity, useDeferredValue } from "react";
 import { Alert } from "@/components/reui/alert";
+import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { Card, CardContent } from "@/components/ui/card";
 import { Container } from "@/components/ui/grid";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
@@ -110,6 +111,7 @@ function useActiveSubsectionMeta(view: WorkspaceSectionView): {
 } {
   const activeModulesTab = useIoTStore((state) => state.activeModulesTab);
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
+  const openAuxNodeModal = useIoTStore((state) => state.openAuxNodeModal);
   const rawActiveSettingsTab = useIoTStore((state) => state.activeSettingsTab);
 
   if (view === "modules") {
@@ -164,7 +166,18 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
           </div>
         </div>
 
-
+        {view === "modules" && (
+          <button
+            type="button"
+            onClick={() => openAuxNodeModal()}
+            aria-label="افزودن برد کمکی (ESP)"
+            className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-medium text-text-primary transition-colors duration-150 hover:border-accent3 hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:gap-2 sm:px-4 sm:text-sm md:hidden"
+          >
+            <Cpu className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span className="sm:hidden">برد کمکی</span>
+            <span className="hidden sm:inline">افزودن برد کمکی (ESP)</span>
+          </button>
+        )}
       </header>
 
       {view === "modules" && <ModulesWorkspace />}
