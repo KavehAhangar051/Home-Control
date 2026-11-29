@@ -1,5 +1,5 @@
 import {
-  canConnectWorkflowPorts,
+  createWorkflowConnectionValidator,
   getPortAnchor,
   isTriggerWorkflowNodeKind,
 } from "@/features/iot/components/workflows/workflowEngine";
@@ -286,6 +286,7 @@ export function findMagneticInputPort({
 }: FindMagneticPortOptions): MagneticPortMatch | null {
   let bestMatch: MagneticPortMatch | null = null;
   let maxDistSq = snapRadius * snapRadius;
+  const canConnect = createWorkflowConnectionValidator(edges, nodes, sourceId);
 
   for (let i = 0; i < nodes.length; i++) {
     const candidate = nodes[i];
@@ -304,7 +305,7 @@ export function findMagneticInputPort({
       continue;
     }
 
-    if (!canConnectWorkflowPorts(edges, nodes, sourceId, candidate.id)) {
+    if (!canConnect(candidate.id)) {
       continue;
     }
 
