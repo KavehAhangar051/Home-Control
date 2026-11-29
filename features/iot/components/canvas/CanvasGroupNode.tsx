@@ -286,18 +286,30 @@ export default React.memo(function CanvasGroupNode({
   onUpdateSegmentAutoOff,
   onSetupPlaceholder,
 }: CanvasGroupNodeProps) {
-  const groupIcon = useIoTStore((s) => s.groupConfigs[groupName]?.icon);
-  const auxNode = useIoTStore((s) => findAuxNodeByGroup(s.auxNodes, groupName));
-  const auxUsedCount = useIoTStore((s) =>
-    auxNode ? getAuxNodeActiveSegmentCount(s.segments, auxNode.nodeId) : 0,
-  );
-  const openAuxNodeModal = useIoTStore((s) => s.openAuxNodeModal);
-
-  const { activeCount, controllableCount } = useIoTStore(
+  const {
+    groupIcon,
+    auxNode,
+    auxUsedCount,
+    openAuxNodeModal,
+    activeCount,
+    controllableCount,
+  } = useIoTStore(
     useShallow(
       React.useCallback(
-        (state) => countGroupSegments(groupSegments, state.pinsState),
-        [groupSegments],
+        (state) => {
+          const auxNode = findAuxNodeByGroup(state.auxNodes, groupName);
+
+          return {
+            groupIcon: state.groupConfigs[groupName]?.icon,
+            auxNode,
+            auxUsedCount: auxNode
+              ? getAuxNodeActiveSegmentCount(state.segments, auxNode.nodeId)
+              : 0,
+            openAuxNodeModal: state.openAuxNodeModal,
+            ...countGroupSegments(groupSegments, state.pinsState),
+          };
+        },
+        [groupName, groupSegments],
       ),
     ),
   );
