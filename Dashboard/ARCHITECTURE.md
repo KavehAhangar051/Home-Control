@@ -687,3 +687,10 @@ This is an APK-only development pipeline. It intentionally excludes AAB, release
 - **`features/iot/components/canvas/CanvasWiresLayer.tsx`:** Cache Bezier wire geometry by the immutable source/target node-rectangle object pair using nested `WeakMap`s. When the canvas node map changes, the layer still checks connections, but geometry is recalculated only for edges whose source or target rectangle reference changed. Unchanged geometry objects retain identity, allowing memoized wire and particle items to skip unnecessary renders. Weak keys allow obsolete rectangle snapshots to be collected without an unbounded strong-reference cache.
 - **Behavior contract:** Node rectangle updates must remain immutable (replace the changed rectangle object). This matches the Canvas state update model; in-place mutation would invalidate reference-based caching and is not supported by the cache.
 - **Measurement status:** Reduces repeated Bezier construction and stabilizes memoized child props for unaffected edges at source level; confirm with a node-drag trace on a dense canvas.
+
+
+## 44. Skip Pin-State Subscriptions for Unbound Canvas Wires (29 November 2026)
+
+- **`features/iot/components/canvas/CanvasWiresLayer.tsx`:** Separate the static SVG wire renderer from the pin-aware subscription wrapper. Connections without a `pin` now render with `isActive=false` and do not subscribe to the global IoT store. Signal-particle components are also mounted only for pin-bound connections. This removes inert Zustand subscriptions (and unused particle component instances) from non-device workflow/structural wires while preserving active-state rendering for bound wires.
+- **Behavior:** Pin-bound wires retain the same selector and active styling; unbound wires remain inactive and keep the same geometry/highlight appearance.
+- **Measurement status:** Subscription count is reduced by the number of unbound connections; verify with a representative Canvas store-update profile before claiming an overall CPU percentage.
