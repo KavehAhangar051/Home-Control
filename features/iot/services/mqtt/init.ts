@@ -251,24 +251,41 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
   ) => {
     const existing = pendingStateUpdates.get(pinId);
 
-    if (!existing && pendingStateUpdates.size >= maxPending) {
-      const oldestKey = pendingStateUpdates.keys().next().value;
+    if (existing) {
+      existing.state = state;
 
-      if (oldestKey !== undefined) {
-        pendingStateUpdates.delete(oldestKey);
+      if (telemetry?.analogValue !== undefined) {
+        existing.analogValue = telemetry.analogValue;
+        existing.clearAnalogOnOff = false;
+      } else if (telemetry?.clearAnalogOnOff !== undefined) {
+        existing.clearAnalogOnOff = telemetry.clearAnalogOnOff;
       }
-    }
 
-    pendingStateUpdates.set(pinId, {
-      state,
-      analogValue: telemetry?.analogValue ?? existing?.analogValue,
-      clearAnalogOnOff:
-        telemetry?.analogValue !== undefined
-          ? false
-          : (telemetry?.clearAnalogOnOff ?? existing?.clearAnalogOnOff),
-      resolution: telemetry?.resolution ?? existing?.resolution,
-      clearAutoOffTimer: Boolean(telemetry?.clearAutoOffTimer || existing?.clearAutoOffTimer),
-    });
+      if (telemetry?.resolution !== undefined) {
+        existing.resolution = telemetry.resolution;
+      }
+
+      existing.clearAutoOffTimer = Boolean(
+        telemetry?.clearAutoOffTimer || existing.clearAutoOffTimer,
+      );
+    } else {
+      if (pendingStateUpdates.size >= maxPending) {
+        const oldestKey = pendingStateUpdates.keys().next().value;
+
+        if (oldestKey !== undefined) {
+          pendingStateUpdates.delete(oldestKey);
+        }
+      }
+
+      pendingStateUpdates.set(pinId, {
+        state,
+        analogValue: telemetry?.analogValue,
+        clearAnalogOnOff:
+          telemetry?.analogValue !== undefined ? false : telemetry?.clearAnalogOnOff,
+        resolution: telemetry?.resolution,
+        clearAutoOffTimer: Boolean(telemetry?.clearAutoOffTimer),
+      });
+    }
 
     if (updateRafId === null && (deps.scheduleFrame || typeof window !== "undefined")) {
       updateRafId = scheduleFrame(flushStateUpdates);
