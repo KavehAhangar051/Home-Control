@@ -10,9 +10,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/reui/breadcrumb";
-import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { House } from "@/components/ui/hugeicons-groups/shell";
-import MacroSidebar from "@/features/dashboard/components/widgets/MacroSidebar";
 import {
   AUTOMATIONS_TABS,
   MODULES_TABS,
@@ -21,20 +19,18 @@ import {
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 
 export default function DashboardBreadcrumb() {
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const activeView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const activeModulesTab = useIoTStore((s) => s.activeModulesTab);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
   const rawSettingsTab = useIoTStore((s) => s.activeSettingsTab);
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
+  const segmentsLength = useIoTStore((s) => s.segments.length);
   const selectedGroupFilter = useIoTStore((s) => s.selectedGroupFilter);
   const setSelectedGroupFilter = useIoTStore((s) => s.setSelectedGroupFilter);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const openAuxNodeModal = useIoTStore((s) => s.openAuxNodeModal);
   const activeMeta = WORKSPACE_VIEW_META[activeView];
   const ActiveIcon = activeMeta.navIcon;
 
@@ -106,32 +102,19 @@ export default function DashboardBreadcrumb() {
 
       {activeView === "home" && (
         <>
-          <div className="pointer-events-none absolute inset-0 hidden items-center justify-center px-4 xl:flex">
-            <GroupFilterSelector
-              groupsOrder={groupsOrder}
-              selectedGroupFilter={selectedGroupFilter}
-              setSelectedGroupFilter={setSelectedGroupFilter}
-              animationsEnabled={animationsEnabled}
-              isCompact
-            />
-          </div>
-          <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => openAuxNodeModal()}
-              aria-label="افزودن برد کمکی (ESP)"
-              className="group/aux inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border-color bg-card-bg px-2.5 text-xs font-medium text-text-primary transition-colors duration-150 hover:border-accent4 hover:bg-accent4 hover:text-accent4-foreground"
-            >
-              <Cpu
-                className="size-3.5 shrink-0 text-accent4 group-hover/aux:text-accent4-foreground"
-                strokeWidth={1.75}
-                aria-hidden="true"
+          {segmentsLength > 0 && groupsOrder.length > 0 && (
+            <div className="pointer-events-none absolute inset-0 hidden items-center justify-center px-4 xl:flex">
+              <GroupFilterSelector
+                groupsOrder={groupsOrder}
+                selectedGroupFilter={selectedGroupFilter}
+                setSelectedGroupFilter={setSelectedGroupFilter}
+                animationsEnabled={animationsEnabled}
+                isCompact
               />
-              <span className="hidden sm:inline">افزودن برد کمکی (ESP)</span>
-              <span className="sm:hidden">برد کمکی</span>
-            </button>
+            </div>
+          )}
+          <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2">
             <div className="hidden shrink-0 items-center gap-2 md:flex">
-              {isDesktop && <MacroSidebar />}
               <WorkspaceViewModeSelector compact />
             </div>
           </div>

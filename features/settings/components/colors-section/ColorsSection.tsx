@@ -85,7 +85,7 @@ export default function ColorsSection() {
         </button>
       </div>
 
-      {/* تغییر تم شب و روز (ویژه موبایل؛ در دسکتاپ دکمه تم در فوتر باقی می‌ماند) */}
+      {/* کنترل تم موبایل؛ نسخه دسکتاپ در تنظیمات اصلی قرار دارد. */}
       <div className="space-y-2.5 pb-4 border-b border-border-color md:hidden">
         <h4 className="text-xs font-semibold text-text-secondary">حالت نمایش</h4>
 

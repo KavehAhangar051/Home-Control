@@ -1,6 +1,6 @@
 "use client";
 
-import { ThemeToggle } from "@/components/layout/theme-toggle";
+import MacroSidebar from "@/features/dashboard/components/widgets/MacroSidebar";
 import { useDashboard } from "@/features/dashboard/context/DashboardContext";
 import LowDataModeBanner from "@/features/iot/components/notifications/LowDataModeBanner";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -121,8 +121,9 @@ export default function DashboardMain() {
               id="dashboard-footer-center"
               ref={registerFooterCenterPortal}
               className="pointer-events-none absolute inset-0 flex items-center justify-center px-14"
-            />
-            <ThemeToggle />
+            >
+              <MacroSidebar compact dropup className="pointer-events-auto" />
+            </div>
           </>
         )}
       </footer>
