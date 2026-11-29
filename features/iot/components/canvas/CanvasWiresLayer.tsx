@@ -30,6 +30,8 @@ interface CanvasWireParticlesItemProps {
   geometry: BezierWireGeometry | undefined;
 }
 
+type CanvasPinWireItemProps = Omit<CanvasWireItemProps, "isActive">;
+
 const wireGeometryCache = new WeakMap<
   CanvasNodeRect,
   WeakMap<CanvasNodeRect, BezierWireGeometry>
@@ -121,7 +123,7 @@ const CanvasWireItem = React.memo(function CanvasWireItem({
   );
 });
 
-const CanvasPinWireItem = React.memo(function CanvasPinWireItem(props: CanvasWireItemProps) {
+const CanvasPinWireItem = React.memo(function CanvasPinWireItem(props: CanvasPinWireItemProps) {
   const isActive = useIoTStore((state) =>
     Boolean(props.connection.pin && state.pinsState[props.connection.pin]),
   );
