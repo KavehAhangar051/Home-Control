@@ -51,7 +51,7 @@ jobs:
       - name: Package OTA bundle
         run: |
           cd out
-          find . -type f ! -path '*/.*' -print | sed 's#^\\./##' | zip -q ../home-control-ota.zip -@
+          find . -type f ! -path '*/.*' -print | sed 's#^./##' | zip -q ../home-control-ota.zip -@
           cd ..
           test -s home-control-ota.zip
           sha256sum home-control-ota.zip
