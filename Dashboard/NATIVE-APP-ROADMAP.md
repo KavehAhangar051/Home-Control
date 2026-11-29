@@ -363,33 +363,47 @@ Build واقعی باید ثابت کند:
 
 برای توزیع از Google Play، مسیر استاندارد به‌روزرسانی Binary از طریق Google Play است.
 
-### ۶.۲ Web Asset Update / OTA
+### ۶.۲ Web Asset Update / OTA — پیاده‌سازی اولیه انجام شد
 
-از نظر فنی راهکارهایی برای دریافت Bundleهای HTML/CSS/JavaScript وجود دارند:
-- [Capawesome Live Update](https://capawesome.io/docs/plugins/live-update/)
-- [Ionic Appflow Live Updates](https://ionic.io/docs/appflow/deploy/deploy-live-update)
+راهکار اولیه انتخاب‌شده، پلاگین متن‌باز [Capgo Capacitor Updater](https://github.com/Cap-go/capacitor-updater) در حالت Manual و GitHub Releases به‌عنوان محل توزیع Bundle است. هیچ حساب یا API Key از Capgo لازم نیست.
 
-اما امکان فنی به معنی مجاز بودن هر نوع تغییر از راه دور نیست.
+وضعیت پیاده‌سازی:
+- [x] نصب Native پلاگین در فرآیند آماده‌سازی Android با `@capgo/capacitor-updater@8.54.2` و Capacitor 8.
+- [x] غیرفعال‌کردن Auto Update با `autoUpdate: false`.
+- [x] فراخوانی `notifyAppReady()` در شروع هر اجرای Native برای تأیید راه‌اندازی Bundle و فعال‌بودن Rollback داخلی.
+- [x] افزودن تب «به‌روزرسانی اپلیکیشن» به تنظیمات.
+- [x] دریافت آخرین Release با پیشوند `ota-` از GitHub Releases API.
+- [x] الزام وجود SHA-256 در Asset و ارسال آن به پلاگین هنگام دانلود.
+- [x] نمایش پیشرفت دانلود و صف‌کردن Bundle با `next()`.
+- [x] اعمال فقط پس از تأیید کاربر و با `reload()`.
+- [x] انتشار خودکار فایل `home-control-ota.zip` از طریق GitHub Actions.
+- [x] حفظ lockfile با نصب وابستگی Native و OTA از طریق `--no-save` در CI.
 
-سیاست فروشگاه‌ها باید پیش از انتخاب OTA بررسی شود:
-- Google Play درباره self-update و دانلود کد اجرایی محدودیت دارد. JavaScript در WebView از منظر interpreter استثناهای مشخصی دارد، اما کد بارگذاری‌شده نباید موجب نقض سیاست‌ها شود.
-- Apple App Review Guideline 2.5.2 دانلود/اجرای کدی را که قابلیت‌ها یا عملکرد اپ را تغییر می‌دهد محدود می‌کند.
+چرخه انتشار:
+1. Push روی `main`، Workflow انتشار OTA را اجرا می‌کند.
+2. Static Export مخصوص Capacitor در مسیر `out/` ساخته می‌شود؛ sidecarهای فشرده حذف می‌شوند.
+3. محتویات `out/` در ریشه `home-control-ota.zip` بسته‌بندی می‌شوند.
+4. فایل ZIP در یک GitHub Release پایدار با Tag از نوع `ota-<run-number>-<attempt>` منتشر می‌شود.
+5. اپلیکیشن با GitHub Releases API فهرست انتشارها را می‌خواند، آخرین Release از نوع OTA را پیدا می‌کند و Asset را با SHA-256 بررسی می‌کند.
+6. پس از دانلود، Bundle با `next()` برای بارگذاری بعدی صف می‌شود؛ کاربر با انتخاب «اعمال و راه‌اندازی مجدد» آن را فعال می‌کند.
 
-سیاست محافظه‌کارانه:
-1. در نسخه اول OTA نصب نشود.
-2. ابتدا انتشار Native و نسخه‌بندی تثبیت شود.
-3. پس از بررسی سیاست توزیع واقعی، OTA برای تغییرات سازگار و مجاز Web assets ارزیابی شود.
-4. Bundle نسخه‌بندی، اعتبارسنجی و Rollback داشته باشد.
-5. تغییر Native با OTA جایگزین نشود.
-6. Update در میانه کنترل دستگاه یا ارتباط حساس باعث Reload ناخواسته WebView نشود.
+محدودیت‌ها و محافظت‌ها:
+- OTA فقط Web assets (HTML/CSS/JavaScript و فایل‌های ایستا) را جایگزین می‌کند.
+- تغییر Kotlin/Java، Android Manifest، Permissionها، تنظیمات Native یا پلاگین‌ها به APK جدید نیاز دارد.
+- هیچ فرمان IoT به‌صورت خودکار هنگام دانلود یا بررسی نسخه متوقف نمی‌شود؛ پیش از اعمال، کاربر باید عملیات فعال دستگاه‌ها را تمام کند.
+- افزونه فقط وقتی روی Android Native اجرا شود بارگذاری می‌شود؛ نسخه وب از این کنترل استفاده نمی‌کند.
+- GitHub Releases API عمومی است و محدودیت نرخ درخواست ناشناس GitHub را دارد.
+- در حال حاضر سازگاری Bundle با نسخه Native با سیاست انتشار ثابت پروژه مدیریت می‌شود؛ پیش از تغییر Native یا ارتقای عمده Capacitor باید نسخه‌بندی سازگاری صریح به Manifest اضافه شود.
+- Rollback پلاگین مبتنی بر عدم دریافت `notifyAppReady()` در مهلت تعیین‌شده است؛ این سازوکار خطاهای منطقی یا خطاهای Runtime پس از شروع موفق JavaScript را تشخیص نمی‌دهد.
 
-منابع رسمی:
+سیاست فروشگاه‌ها و الزامات interpreted code همچنان باید رعایت شوند. OTA نباید برای دریافت یا اجرای کد Native استفاده شود.
+
+منابع:
+- [Capgo Capacitor Updater — Manual / No Cloud](https://github.com/Cap-go/capacitor-updater)
+- [GitHub REST API — Releases](https://docs.github.com/en/rest/releases/releases)
+- [GitHub REST API — Release Assets and SHA-256 digest](https://docs.github.com/en/rest/releases/assets)
 - [Google Play Device and Network Abuse](https://support.google.com/googleplay/android-developer/answer/16559646)
-- [Google Play App Updates](https://developer.android.com/google/play/app-updates)
 - [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
-- [Capawesome Live Update README](https://github.com/capawesome-team/capacitor-plugins/blob/main/packages/live-update/README.md)
-
----
 
 ## ۷. نقشه راه مرحله‌به‌مرحله
 

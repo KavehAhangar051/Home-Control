@@ -101,4 +101,18 @@ The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. The A
 
 The `Android APK` GitHub Actions workflow runs on pushes to `main` and can also be started manually from the Actions tab. It installs Google's Android CLI and uses `android sdk install` for Platform Tools, Android Platform 36, and Build Tools 36.0.0; this avoids the deprecated `sdkmanager` interface. The workflow uses Node.js 22, Java 21, current Node 24-compatible GitHub Actions, uploads the debug APK as a downloadable artifact (30-day retention), and attaches the same APK to a uniquely tagged GitHub **pre-release**. Artifact names and release tags include `<run-number>-<run-attempt>`, so workflow reruns do not collide. Releases are explicitly marked as unsigned debug builds, not production-signed releases. This pipeline produces **APK only**: it does not build an AAB, configure release signing, publish to Google Play, or depend on GitHub Pages.
 
-Capacitor packages are installed with Bun's `--no-save` option by the preparation script so the existing application dependency manifest and lockfile remain unchanged during this initial bootstrap. The package versions are pinned together at 8.6.2.
+Capacitor Core, CLI, and Android packages are installed with Bun's `--no-save` option at 8.6.2. The OTA runtime plugin `@capgo/capacitor-updater` is installed at 8.54.2 by the Android preparation and CI workflows; the application manifest and lockfile remain unchanged.
+
+
+## Android OTA bundle updates
+
+The Android app supports manual web-asset updates through the open-source `@capgo/capacitor-updater` plugin and public GitHub Releases. No Capgo account, API key, or separate update server is required.
+
+- `.github/workflows/ota-release.yml` builds the static `out/` bundle after pushes to `main` and publishes `home-control-ota.zip` in a stable release tagged `ota-<run-number>-<attempt>`.
+- The Settings workspace includes **به‌روزرسانی اپلیکیشن**. On Android, the user can check for a release, download it, and explicitly restart the dashboard to apply it.
+- The client reads the public GitHub Releases API, selects the newest `ota-*` release, and requires the release asset's GitHub-provided SHA-256 digest before downloading.
+- The updater runs in manual mode (`autoUpdate: false`). The app calls `notifyAppReady()` at native startup; the plugin can roll back a bundle that fails its startup-readiness check.
+- Only HTML, CSS, JavaScript, and static web assets are included. Native code, permissions, Capacitor plugins, and Android configuration still require a new APK.
+- OTA is intentionally user-triggered. Downloading queues the bundle; the separate apply action reloads the WebView. Users should finish active device-control operations before applying it.
+
+The OTA workflow and GitHub Pages workflow install the updater package with `--no-save` for build/typecheck resolution, preserving the committed Bun lockfile. The GitHub Releases API is public and subject to GitHub's unauthenticated API rate limit.

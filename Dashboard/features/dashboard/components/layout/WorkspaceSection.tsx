@@ -103,6 +103,11 @@ const WifiSection = dynamic(
   { ssr: false, loading: () => <FormPanelSkeleton /> },
 );
 
+const OtaSection = dynamic(
+  () => import("@/features/settings/components/ota-section/OtaSection"),
+  { ssr: false, loading: () => <FormPanelSkeleton /> },
+);
+
 type WorkspaceSectionView = "modules" | "automations" | "settings";
 
 function useActiveSubsectionMeta(view: WorkspaceSectionView): {
@@ -395,6 +400,8 @@ function ActiveSettingsPanel({ activeTab }: { activeTab: string }) {
           isDark={isDark}
         />
       );
+    case "updates":
+      return <OtaSection />;
     default:
       return <LayoutSection headerTitle={headerTitle} setHeaderTitle={setHeaderTitle} />;
   }
