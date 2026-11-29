@@ -2,7 +2,6 @@
 
 import GroupFilterSelector from "@/components/MasterHeader/GroupFilterSelector";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
-import WorkspaceViewModeSelector from "@/components/MasterHeader/WorkspaceViewModeSelector";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -125,9 +124,6 @@ export default function DashboardBreadcrumb() {
               <Cpu className="size-3.5 shrink-0 text-accent4 group-hover/aux:text-accent4-foreground" strokeWidth={1.75} aria-hidden="true" />
               <span>برد کمکی</span>
             </button>
-            <div className="hidden shrink-0 items-center gap-2 md:flex">
-              <WorkspaceViewModeSelector compact />
-            </div>
           </div>
         </>
       )}
