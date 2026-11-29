@@ -90,3 +90,8 @@ The first implementation targets workflow magnetic-port validation. The old path
 - [Using Web Workers — MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers)
 - [Transferable objects — MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects)
 - [Fix memory problems — Chrome DevTools](https://developer.chrome.com/docs/devtools/memory-problems)
+
+
+## Implemented follow-up — MQTT pending patch reuse
+
+`createStateUpdateQueue` now mutates the existing pending patch for a pin when subsequent packets arrive before the frame flush. New patch objects are created only when a pin first enters the pending buffer. The pending/processing Map double buffer and bounded eviction behavior are unchanged. This is a source-level allocation reduction; confirm with allocation sampling under repeated same-pin and mixed-pin bursts before claiming a runtime gain.
