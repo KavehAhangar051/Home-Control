@@ -795,3 +795,63 @@ html[data-perf-tier="lite"] [class*="backdrop-blur"] {
   }
 }
 /* dissolve:theme:end */
+
+/* Keep the operating-system arrow unchanged while dashboard animations are enabled.
+   When disabled, use native cursor affordances that match each interaction. */
+@media (pointer: fine) {
+  body.dashboard-animations-enabled,
+  body.dashboard-animations-enabled * {
+    cursor: default !important;
+  }
+
+  body:not(.dashboard-animations-enabled)
+    :is(
+      a[href],
+      button:not(:disabled):not([aria-disabled="true"]),
+      [role="button"]:not([aria-disabled="true"]),
+      [role="tab"]:not([aria-disabled="true"]),
+      [role="menuitem"]:not([aria-disabled="true"]),
+      select:not(:disabled),
+      summary,
+      label[for],
+      input[type="checkbox"]:not(:disabled),
+      input[type="radio"]:not(:disabled),
+      input[type="range"]:not(:disabled)
+    ) {
+    cursor: pointer;
+  }
+
+  body:not(.dashboard-animations-enabled)
+    :is(
+      input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(:disabled),
+      textarea:not(:disabled),
+      [contenteditable="true"]
+    ) {
+    cursor: text;
+  }
+
+  body:not(.dashboard-animations-enabled) :is([draggable="true"], [data-drag-handle]) {
+    cursor: grab;
+  }
+
+  body:not(.dashboard-animations-enabled) [data-dragging="true"] {
+    cursor: grabbing;
+  }
+
+  body:not(.dashboard-animations-enabled) [data-resize-handle="horizontal"] {
+    cursor: ew-resize;
+  }
+
+  body:not(.dashboard-animations-enabled) [data-resize-handle="vertical"] {
+    cursor: ns-resize;
+  }
+
+  body:not(.dashboard-animations-enabled) [data-zoomable="true"] {
+    cursor: zoom-in;
+  }
+
+  body:not(.dashboard-animations-enabled)
+    :is(button:disabled, input:disabled, select:disabled, textarea:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+}
