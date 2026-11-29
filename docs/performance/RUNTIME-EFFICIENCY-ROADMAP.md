@@ -100,3 +100,8 @@ The first implementation targets workflow magnetic-port validation. The old path
 ## Implemented follow-up — lazy Canvas magnetic validation
 
 `findMagneticInputPort` now avoids constructing a temporary input-anchor object per candidate and defers graph-index creation until at least one candidate passes the snap-radius check. A single validator is still reused for all in-range candidates in the current scan. This preserves nearest-valid-target behavior while avoiding graph setup on pointer frames with no nearby target; runtime impact remains to be profiled.
+
+
+## Implemented follow-up — Canvas wire geometry pair cache
+
+Bezier geometry is now memoized by the source and target node-rectangle object pair in a nested `WeakMap`. Updating one node no longer forces geometry reconstruction for every unrelated connection, and unchanged wire geometry keeps object identity for memoized SVG/particle children. This relies on immutable node-rectangle updates and should be validated with a dense-canvas drag trace.
