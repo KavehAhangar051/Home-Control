@@ -127,19 +127,17 @@ const CanvasWireSignalParticle = React.memo(function CanvasWireSignalParticle({
 }: CanvasWireParticlesItemProps) {
   if (!sourceRect || !targetRect || !geometry) return null;
 
-  const curve = geometry;
-
   return (
     <>
       <CompositedBezierParticle
-        curve={curve}
+        curve={geometry}
         durationMs={1300}
         className="flex size-3.5 items-center justify-center rounded-full bg-accent3/30"
       >
         <span className="size-1.5 rounded-full bg-accent3" />
       </CompositedBezierParticle>
       <CompositedBezierParticle
-        curve={curve}
+        curve={geometry}
         durationMs={1300}
         delayMs={-650}
         className="flex size-3.5 items-center justify-center rounded-full bg-accent3/30"
@@ -210,7 +208,14 @@ export default React.memo(function CanvasWiresLayer({
         />,
       );
 
-      if (showParticles && connection.pin && activeStates[index] && sourceRect && targetRect && geometry) {
+      if (
+        showParticles &&
+        connection.pin &&
+        activeStates[index] &&
+        sourceRect &&
+        targetRect &&
+        geometry
+      ) {
         particleItems.push(
           <CanvasWireSignalParticle
             key={connection.id}
