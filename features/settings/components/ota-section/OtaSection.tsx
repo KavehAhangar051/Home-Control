@@ -11,27 +11,17 @@ import {
   Smartphone,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 import { fetchLatestOtaRelease, type OtaRelease } from "./otaReleaseService";
 
-type OtaStatus = "idle" | "checking" | "available" | "up-to-date" | "downloading" | "ready" | "error";
-
-function isCapacitorNativeRuntime(): boolean {
-  if (typeof window === "undefined") return false;
-
-  const capacitor = (
-    window as Window & {
-      Capacitor?: {
-        isNativePlatform?: () => boolean;
-        isNative?: boolean;
-        getPlatform?: () => string;
-      };
-    }
-  ).Capacitor;
-
-  if (typeof capacitor?.isNativePlatform === "function") return capacitor.isNativePlatform();
-  if (typeof capacitor?.isNative === "boolean") return capacitor.isNative;
-  return typeof capacitor?.getPlatform === "function" && capacitor.getPlatform() !== "web";
-}
+type OtaStatus =
+  | "idle"
+  | "checking"
+  | "available"
+  | "up-to-date"
+  | "downloading"
+  | "ready"
+  | "error";
 
 function formatBytes(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`;
@@ -61,8 +51,8 @@ export default function OtaSection() {
 
     let isMounted = true;
 
-    void import("@capgo/capacitor-updater")
-      .then(async ({ CapacitorUpdater }) => {
+    void getCapacitorUpdater()
+      .then(async (CapacitorUpdater) => {
         const current = await CapacitorUpdater.current();
         if (!isMounted) return;
         setActiveVersion(current.bundle.version || current.bundle.id);
@@ -89,9 +79,9 @@ export default function OtaSection() {
     setProgress(0);
 
     try {
-      const [latest, updater] = await Promise.all([
+      const [latest, CapacitorUpdater] = await Promise.all([
         fetchLatestOtaRelease(),
-        import("@capgo/capacitor-updater"),
+        getCapacitorUpdater(),
       ]);
 
       if (!latest) {
@@ -99,7 +89,7 @@ export default function OtaSection() {
         return;
       }
 
-      const current = await updater.CapacitorUpdater.current();
+      const current = await CapacitorUpdater.current();
       setActiveVersion(current.bundle.version || current.bundle.id);
       setNativeVersion(current.native || "—");
 
@@ -108,7 +98,7 @@ export default function OtaSection() {
         return;
       }
 
-      const existingBundles = await updater.CapacitorUpdater.list();
+      const existingBundles = await CapacitorUpdater.list();
       const downloadedBundle = existingBundles.bundles.find(
         (bundle) => bundle.version === latest.version && bundle.status === "success",
       );
@@ -138,7 +128,7 @@ export default function OtaSection() {
     let progressListener: { remove: () => Promise<void> } | null = null;
 
     try {
-      const { CapacitorUpdater } = await import("@capgo/capacitor-updater");
+      const CapacitorUpdater = await getCapacitorUpdater();
       progressListener = await CapacitorUpdater.addListener("download", (event) => {
         setProgress(Math.max(0, Math.min(100, Math.round(event.percent))));
       });
@@ -169,7 +159,7 @@ export default function OtaSection() {
     if (!confirmed) return;
 
     try {
-      const { CapacitorUpdater } = await import("@capgo/capacitor-updater");
+      const CapacitorUpdater = await getCapacitorUpdater();
       await CapacitorUpdater.set({ id: downloadedBundleId });
     } catch (reason) {
       setError(getErrorMessage(reason));
@@ -185,7 +175,8 @@ export default function OtaSection() {
           <div className="space-y-1">
             <h2 className="text-sm font-bold text-text-primary">به‌روزرسانی اپلیکیشن</h2>
             <p className="text-xs leading-6 text-text-secondary">
-              این قابلیت فقط در نسخه Native اندروید در دسترس است. نسخه وب از طریق GitHub Pages به‌روزرسانی می‌شود.
+              این قابلیت فقط در نسخه Native اندروید در دسترس است. نسخه وب از طریق GitHub Pages
+              به‌روزرسانی می‌شود.
             </p>
           </div>
         </div>
@@ -200,7 +191,8 @@ export default function OtaSection() {
         <div className="min-w-0 space-y-1">
           <h2 className="text-sm font-bold text-text-primary">به‌روزرسانی اپلیکیشن</h2>
           <p className="text-xs leading-6 text-text-secondary">
-            نسخه‌های جدید رابط داشبورد مستقیماً از GitHub Releases دریافت می‌شوند. نصب APK مجدد فقط برای تغییرات Native لازم است.
+            نسخه‌های جدید رابط داشبورد مستقیماً از GitHub Releases دریافت می‌شوند. نصب APK مجدد فقط
+            برای تغییرات Native لازم است.
           </p>
         </div>
       </div>
@@ -208,16 +200,23 @@ export default function OtaSection() {
       <div className="grid gap-2 rounded-2xl border border-border-color bg-bg-main p-3 sm:grid-cols-2">
         <div className="space-y-1">
           <span className="text-[11px] text-text-muted">نسخه فعال داشبورد</span>
-          <p className="break-all text-sm font-semibold text-text-primary" dir="ltr">{activeVersion}</p>
+          <p className="break-all text-sm font-semibold text-text-primary" dir="ltr">
+            {activeVersion}
+          </p>
         </div>
         <div className="space-y-1">
           <span className="text-[11px] text-text-muted">نسخه Native نصب‌شده</span>
-          <p className="break-all text-sm font-semibold text-text-primary" dir="ltr">{nativeVersion}</p>
+          <p className="break-all text-sm font-semibold text-text-primary" dir="ltr">
+            {nativeVersion}
+          </p>
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs leading-6 text-red-500">
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs leading-6 text-red-500"
+        >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
@@ -228,7 +227,9 @@ export default function OtaSection() {
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <span className="text-[11px] text-text-muted">نسخه جدید در دسترس است</span>
-              <p className="break-all text-sm font-bold text-text-primary" dir="ltr">{release.version}</p>
+              <p className="break-all text-sm font-bold text-text-primary" dir="ltr">
+                {release.version}
+              </p>
             </div>
             <span className="shrink-0 rounded-lg bg-accent3/10 px-2.5 py-1 text-[11px] font-semibold text-accent3">
               {formatBytes(release.size)}
@@ -273,7 +274,10 @@ export default function OtaSection() {
             aria-valuenow={progress}
             className="h-2 overflow-hidden rounded-full bg-border-color"
           >
-            <div className="h-full rounded-full bg-accent3 transition-[width] duration-200" style={{ width: `${progress}%` }} />
+            <div
+              className="h-full rounded-full bg-accent3 transition-[width] duration-200"
+              style={{ width: `${progress}%` }}
+            />
           </div>
         </div>
       )}
@@ -285,7 +289,8 @@ export default function OtaSection() {
             بسته جدید دریافت و آماده اعمال شد
           </div>
           <p className="text-xs leading-6 text-text-secondary">
-            بسته دریافت شده اما هنوز فعال نشده است. فقط با تأیید شما نسخه جدید جایگزین می‌شود و داشبورد یک‌بار بارگذاری مجدد خواهد شد.
+            بسته دریافت شده اما هنوز فعال نشده است. فقط با تأیید شما نسخه جدید جایگزین می‌شود و
+            داشبورد یک‌بار بارگذاری مجدد خواهد شد.
           </p>
           <button
             type="button"
@@ -320,7 +325,9 @@ export default function OtaSection() {
       </button>
 
       <p className="text-[11px] leading-6 text-text-muted">
-        فقط فایل‌های HTML، CSS و JavaScript به‌روزرسانی می‌شوند. تغییرات Native، مجوزها و پلاگین‌ها به نسخه APK جدید نیاز دارند. صحت فایل پیش از نصب با SHA-256 بررسی می‌شود و در صورت اجرا نشدن Bundle، سازوکار بازگشت خودکار فعال است.
+        فقط فایل‌های HTML، CSS و JavaScript به‌روزرسانی می‌شوند. تغییرات Native، مجوزها و پلاگین‌ها به
+        نسخه APK جدید نیاز دارند. صحت فایل پیش از نصب با SHA-256 بررسی می‌شود و در صورت اجرا نشدن
+        Bundle، سازوکار بازگشت خودکار فعال است.
       </p>
     </section>
   );
