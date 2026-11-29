@@ -13,7 +13,7 @@ const PRECACHE_PATHS = [
 ];
 
 function isFontRequest(request, pathname) {
-  return request.destination === "font" || /\\.(?:woff2?|ttf|otf)$/i.test(pathname);
+  return request.destination === "font" || /\.(?:woff2?|ttf|otf)$/i.test(pathname);
 }
 
 async function cacheFontResponse(cache, request, response) {
