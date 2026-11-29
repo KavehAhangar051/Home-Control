@@ -720,3 +720,11 @@ This is an APK-only development pipeline. It intentionally excludes AAB, release
 - **`features/iot/components/canvas/CanvasWiresLayer.tsx`:** Assemble SVG wire elements and active particle elements in one indexed pass over the connection list, rather than running two independent `map` traversals. The particle array is populated only when particle animation is enabled and the corresponding pin is active; inactive and unbound connections no longer create null particle entries or inactive particle component elements. The existing geometry cache and bounded keyframe cache remain intact.
 - **Behavior:** Wire ordering, connection keys, active-state styling, particle timing, and animation gating remain unchanged.
 - **Measurement status:** Removes one full connection-list traversal and avoids inactive particle element creation per render. Validate with a dense-canvas React profiler trace.
+
+
+## 49. Coalesce Canvas Viewport Measurement and Reuse Touch Iterators (29 November 2026)
+
+- **`features/iot/components/canvas/useSheetViewportGestures.ts`:** Coalesce ResizeObserver, window resize, and captured scroll notifications into one `requestAnimationFrame` measurement. The initial container measurement remains synchronous; subsequent measurements are performed at most once per frame, and a pending frame is cancelled during cleanup. This avoids repeated `getBoundingClientRect` reads and redundant state checks during bursts of nested scrolling/resizing.
+- **Touch gesture allocation:** Replace temporary `Array.from(Map.entries())` arrays when initializing pinch and transitioning from pinch to one-finger pan with direct Map iterator reads. Pointer ordering and the existing gesture state machine remain unchanged.
+- **Behavior:** No change to pinch anchors, pan thresholds, pointer identity, gesture handoff, viewport rounding, or commit timing.
+- **Measurement status:** Bounds container measurements to one per animation frame during event bursts and removes two short-lived arrays on gesture transitions; validate with nested-scroll and multi-touch traces.
