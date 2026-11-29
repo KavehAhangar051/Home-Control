@@ -1,6 +1,7 @@
 "use client";
 
 import GroupFilterSelector from "@/components/MasterHeader/GroupFilterSelector";
+import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import WorkspaceViewModeSelector from "@/components/MasterHeader/WorkspaceViewModeSelector";
 import {
   Breadcrumb,
@@ -28,6 +29,7 @@ export default function DashboardBreadcrumb() {
   const rawSettingsTab = useIoTStore((s) => s.activeSettingsTab);
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
   const segmentsLength = useIoTStore((s) => s.segments.length);
+  const openAuxNodeModal = useIoTStore((s) => s.openAuxNodeModal);
   const selectedGroupFilter = useIoTStore((s) => s.selectedGroupFilter);
   const setSelectedGroupFilter = useIoTStore((s) => s.setSelectedGroupFilter);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
@@ -114,6 +116,15 @@ export default function DashboardBreadcrumb() {
             </div>
           )}
           <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => openAuxNodeModal()}
+              aria-label="افزودن برد کمکی (ESP)"
+              className="group/aux inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border-color bg-card-bg px-2.5 text-xs font-medium text-text-primary transition-colors duration-150 hover:border-accent4 hover:bg-accent4 hover:text-accent4-foreground md:hidden"
+            >
+              <Cpu className="size-3.5 shrink-0 text-accent4 group-hover/aux:text-accent4-foreground" strokeWidth={1.75} aria-hidden="true" />
+              <span>برد کمکی</span>
+            </button>
             <div className="hidden shrink-0 items-center gap-2 md:flex">
               <WorkspaceViewModeSelector compact />
             </div>
