@@ -1,0 +1,92 @@
+# Runtime Efficiency Roadmap
+
+## Objective
+
+Reduce avoidable main-thread CPU work, transient allocations, memory retention, and interaction latency in Home Control Dashboard without reducing visual fidelity, animation quality, MQTT reliability, or ESP32 control responsiveness.
+
+This roadmap is evidence-driven. A technique is retained only when profiling or a representative benchmark shows a benefit on supported browsers and constrained devices.
+
+## Guardrails
+
+- Keep DOM access, React commits, and visual interaction feedback on the main thread.
+- Use Web Workers only for CPU-heavy, serializable, independent work whose messaging overhead is smaller than the work moved.
+- Transfer ArrayBuffer ownership only when the sender no longer needs the buffer; transferred buffers are detached on the sender.
+- Prefer bounded caches and explicit resource cleanup. Never introduce unbounded pools, maps, or worker queues.
+- Do not pool short-lived, same-shape objects without allocation-profile evidence; modern generational garbage collectors can make those allocations cheaper than pool bookkeeping.
+- Preserve current MQTT ordering, acknowledgement isolation, cloud settings semantics, reduced-motion behavior, and all visual transitions.
+- Do not globally promote elements to GPU layers. Layer memory is finite and promotion must remain scoped and measured.
+- Record before/after results under the same browser, device, workload, and refresh-rate conditions.
+
+## Workstream order
+
+### Batch 1 — Hot-path algorithmic work
+
+1. Remove repeated graph-index construction during magnetic workflow-port scans.
+2. Reuse traversal buffers within one stable graph-validation session.
+3. Audit Canvas pointer handlers for repeated full-list scans.
+4. Audit per-frame geometry and style calculations for invariant work.
+5. Audit MQTT queue/update paths for avoidable duplicate work.
+6. Audit high-frequency Zustand subscriptions and selectors.
+7. Audit animation callbacks for allocations and retained closures.
+8. Audit event listener and observer lifetimes.
+9. Identify repeated linear lookups that can use stable indexes.
+10. Capture representative sparse and dense workflow interaction traces.
+
+### Batch 2 — Allocation and memory
+
+1. Capture allocation timelines and heap snapshots during normal use.
+2. Identify detached DOM trees and retained listeners.
+3. Bound caches by size and lifetime.
+4. Remove duplicate intermediate arrays and object copies in proven hot paths.
+5. Reuse typed buffers only where ownership and lifetime are explicit.
+6. Evaluate object reuse against the native allocation/GC baseline.
+7. Verify cleanup on unmount, reconnect, navigation, and visibility changes.
+8. Check long-session memory stability.
+9. Record heap and GC behavior on constrained devices.
+10. Keep only measured wins.
+
+### Batch 3 — Concurrency
+
+1. Inventory CPU-heavy pure computations and their input sizes.
+2. Define typed request/response contracts for candidate Worker tasks.
+3. Add a bounded Worker lifecycle only if at least one workload justifies it.
+4. Reuse workers instead of creating one per operation.
+5. Add cancellation or stale-result rejection for superseded work.
+6. Use transferable buffers for large binary payloads when ownership can move.
+7. Keep small payloads on the current thread when serialization dominates.
+8. Handle Worker startup failure and unsupported environments.
+9. Verify static-export and CSP compatibility.
+10. Benchmark end-to-end latency, not worker compute time alone.
+
+### Batch 4 — React, rendering, and GPU
+
+1. Audit subscription granularity and derived selectors.
+2. Keep transient pointer values out of global React state where possible.
+3. Remove redundant renders without introducing stale state.
+4. Profile layout, paint, raster, and compositing separately.
+5. Preserve compositor-friendly transform/opacity motion.
+6. Avoid broad will-change and excessive layer promotion.
+7. Inspect SVG and Canvas rendering costs at realistic node counts.
+8. Verify reduced-motion and user animation settings.
+9. Compare frame-time distributions at 60/90/120 Hz.
+10. Confirm no visual or interaction regression.
+
+### Batch 5 — Regression protection
+
+1. Establish repeatable browser/device workloads.
+2. Track long tasks, INP, frame time, heap growth, and allocation rate.
+3. Separate cold-start from steady-state measurements.
+4. Record baseline and post-change results.
+5. Revert optimizations that add complexity without measurable benefit.
+6. Update architecture notes with verified behavior only.
+
+## First implementation
+
+The first implementation targets workflow magnetic-port validation. The old path rebuilt outgoing adjacency for every nearby candidate. The new path builds the index once per pointer-frame scan and reuses traversal buffers for each candidate. This reduces repeated graph setup work; runtime impact remains to be benchmarked.
+
+## References
+
+- [Optimize long tasks — web.dev](https://web.dev/articles/optimize-long-tasks/)
+- [Using Web Workers — MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers)
+- [Transferable objects — MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects)
+- [Fix memory problems — Chrome DevTools](https://developer.chrome.com/docs/devtools/memory-problems)

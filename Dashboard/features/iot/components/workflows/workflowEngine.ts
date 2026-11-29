@@ -8,6 +8,7 @@ import type { Segment } from "@/features/iot/hooks/store/types";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import {
   canConnectWorkflowPorts,
+  createWorkflowConnectionValidator,
   type EvaluateWorkflowOptions,
   evaluateWorkflowGraph,
   isTriggerWorkflowNodeKind,
@@ -29,6 +30,7 @@ import type {
 
 export {
   canConnectWorkflowPorts,
+  createWorkflowConnectionValidator,
   DEFAULT_WORKFLOW_VIEWPORT,
   type EvaluateWorkflowOptions,
   evaluateWorkflowGraph,
