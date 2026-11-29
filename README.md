@@ -34,6 +34,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the current source layout, module res
 git clone https://github.com/KamyarAhangar8778/Home-Control-Dashboard.git
 cd Home-Control-Dashboard
 bun install --frozen-lockfile
+bun install @capacitor/core@8.6.2 @capgo/capacitor-updater@8.54.2 --no-save
 bun run dev
 ```
 
