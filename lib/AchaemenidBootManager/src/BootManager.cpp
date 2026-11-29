@@ -204,6 +204,9 @@ uniuno::AsyncResult<void> BootManager::bootPollFn() {
       IPAddress ip = WiFi.localIP();
       INFOF("[Boot] WiFi connected (IP: %d.%d.%d.%d). Starting mDNS & network services.", ip[0], ip[1], ip[2], ip[3]);
       startMdnsResponder(false);
+      // The local WebSocket server must be available in STA mode as well as SoftAP.
+      // begin() is idempotent, so this is also safe after provisioning-mode startup.
+      if (ctx_.startLocalWebSocketServer) ctx_.startLocalWebSocketServer();
       NetworkStatusEvent netEvt{true};
       ctx_.eventBus->dispatch(netEvt);
       state_ = BootState::DONE;
@@ -698,6 +701,19 @@ void BootManager::startProvisioningPortal() {
       return;
     }
   }
+
+  // Print the exact credentials passed to WiFi.softAP so users can join the device AP.
+  // The password is intentionally visible on Serial for local provisioning.
+  const String apIp = WiFi.softAPIP().toString();
+  Serial.println();
+  Serial.println("========== HOME-CONTROL ACCESS POINT ==========");
+  Serial.printf("[AP] SSID: %s\n", apSsid_.c_str());
+  Serial.printf("[AP] Password: %s\n", apPassword.c_str());
+  Serial.printf("[AP] IP Address: %s\n", apIp.c_str());
+  Serial.printf("[AP] WebSocket: ws://%s:81\n", apIp.c_str());
+  Serial.printf("[AP] Setup Portal: http://%s/\n", apIp.c_str());
+  Serial.println("================================================");
+  Serial.println();
 
   // Start wildcard DNS server (UDP 53) so every OS captive check & achaemenid.local resolve to AP IP
   dnsServer_.setErrorReplyCode(DNSReplyCode::NoError);
