@@ -4,6 +4,7 @@ import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Edit2, Info, Thermometer } from "@/components/ui/hugeicons-groups/controls";
 import { Clock, Clock3, Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,7 @@ interface AutomationFormProps {
 
 export default function AutomationForm({ formHook: propFormHook }: AutomationFormProps) {
   const titleId = useId();
+  const weatherCondId = useId();
   const segments = useIoTStore((s) => s.segments);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const prefersReduced = useReducedMotion();
@@ -264,12 +266,19 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
               {(autoType === "timer" || autoType === "schedule") && (
                 <div className="col-span-2 pt-1">
-                  <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl border border-border-color bg-card-bg px-3 py-2 transition-colors hover:bg-card-hover-bg">
-                    <input
-                      type="checkbox"
+                  <label
+                    htmlFor={weatherCondId}
+                    className={cn(
+                      "flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors",
+                      hasWeatherCondition
+                        ? "border-accent3/45 bg-accent3/8"
+                        : "border-border-color bg-card-bg hover:bg-card-hover-bg",
+                    )}
+                  >
+                    <Checkbox
+                      id={weatherCondId}
                       checked={hasWeatherCondition}
-                      onChange={(e) => setHasWeatherCondition(e.target.checked)}
-                      className="size-4 shrink-0 accent-accent3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
+                      onCheckedChange={setHasWeatherCondition}
                     />
                     <span className="text-xs font-medium text-text-primary">شرط دمای محیط</span>
                   </label>

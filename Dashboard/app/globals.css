@@ -837,7 +837,9 @@ html[data-perf-tier="lite"] [class*="backdrop-blur"] {
 
   body:not(.dashboard-custom-cursor-active)
     :is(
-      input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(:disabled),
+      input:not([type="button"]):not([type="submit"]):not([type="reset"]):not(
+        [type="checkbox"]
+      ):not([type="radio"]):not([type="range"]):not(:disabled),
       textarea:not(:disabled),
       [contenteditable="true"]
     ) {
@@ -865,7 +867,51 @@ html[data-perf-tier="lite"] [class*="backdrop-blur"] {
   }
 
   body:not(.dashboard-custom-cursor-active)
-    :is(button:disabled, input:disabled, select:disabled, textarea:disabled, [aria-disabled="true"]) {
+    :is(
+      button:disabled,
+      input:disabled,
+      select:disabled,
+      textarea:disabled,
+      [aria-disabled="true"]
+    ) {
     cursor: not-allowed;
   }
+}
+
+/* Harmonize remaining native browser chrome before and alongside runtime theme injection */
+:root {
+  accent-color: var(--accent3);
+}
+
+::selection {
+  background-color: color-mix(in oklab, var(--accent3) 26%, transparent);
+  color: var(--text-primary);
+}
+
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-results-button,
+input[type="search"]::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill {
+  -webkit-text-fill-color: var(--text-primary);
+  box-shadow: 0 0 0 1000px var(--bg-main) inset;
+  transition: background-color 9999s ease-in-out 0s;
 }

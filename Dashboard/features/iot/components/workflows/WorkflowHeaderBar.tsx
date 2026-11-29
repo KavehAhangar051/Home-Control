@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import React from "react";
+import { Select } from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import type { WorkflowDefinition } from "./workflowTypes";
@@ -106,18 +108,20 @@ export default function WorkflowHeaderBar({
           </div>
         ) : (
           <div className="flex min-w-0 items-center gap-1">
-            <select
+            <Select
+              size="sm"
               aria-label="انتخاب گردش کار"
               value={activeWorkflow.id}
               onChange={(e) => onSelectWorkflow(e.target.value)}
-              className="h-8 max-w-[140px] cursor-pointer truncate rounded-lg border border-border-color bg-bg-main px-2 text-xs font-bold text-text-primary outline-none focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35 sm:max-w-[200px]"
+              wrapperClassName="w-[140px] sm:w-[196px]"
+              className="font-bold"
             >
               {workflows.map((wf) => (
                 <option key={wf.id} value={wf.id}>
                   {wf.name}
                 </option>
               ))}
-            </select>
+            </Select>
 
             <button
               type="button"
@@ -153,37 +157,55 @@ export default function WorkflowHeaderBar({
         </button>
 
         <div className="flex items-center gap-1 border-r border-border-color pr-1.5">
-          <button
-            type="button"
-            onClick={onExportWorkflow}
-            title="خروجی فایل JSON گردش کار (File System Access)"
-            aria-label="خروجی JSON گردش کار"
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-semibold text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary"
-          >
-            <Download className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden xl:inline">خروجی JSON</span>
-          </button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={onExportWorkflow}
+                  aria-label="خروجی JSON گردش کار"
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-semibold text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary"
+                >
+                  <Download className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="hidden xl:inline">خروجی JSON</span>
+                </button>
+              }
+            />
+            <TooltipContent>خروجی فایل JSON گردش کار</TooltipContent>
+          </Tooltip>
 
-          <button
-            type="button"
-            onClick={onShareWorkflow}
-            title="اشتراک‌گذاری گردش کار (Web Share API)"
-            aria-label="اشتراک‌گذاری گردش کار"
-            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary"
-          >
-            <Share2 className="size-3.5" aria-hidden="true" />
-          </button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={onShareWorkflow}
+                  aria-label="اشتراک‌گذاری گردش کار"
+                  className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary"
+                >
+                  <Share2 className="size-3.5" aria-hidden="true" />
+                </button>
+              }
+            />
+            <TooltipContent>اشتراک‌گذاری گردش کار</TooltipContent>
+          </Tooltip>
 
-          <button
-            type="button"
-            onClick={onImportWorkflow}
-            title="وارد کردن سناریوی گردش کار از فایل JSON"
-            aria-label="ورود JSON گردش کار"
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-semibold text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary"
-          >
-            <FolderOpen className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden xl:inline">ورود JSON</span>
-          </button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={onImportWorkflow}
+                  aria-label="ورود JSON گردش کار"
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-semibold text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary"
+                >
+                  <FolderOpen className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="hidden xl:inline">ورود JSON</span>
+                </button>
+              }
+            />
+            <TooltipContent>وارد کردن سناریو از فایل JSON</TooltipContent>
+          </Tooltip>
         </div>
       </div>
 

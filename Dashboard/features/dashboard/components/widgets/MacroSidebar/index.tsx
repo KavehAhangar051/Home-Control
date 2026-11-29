@@ -1,14 +1,15 @@
 "use client";
 
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronDown, Play, Settings2, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useDashboard } from "@/features/dashboard/context/DashboardContext";
 import type { Macro } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
-import { DURATION, EASE_OUT } from "@/lib/ease";
+import { DURATION, EASE_IN, EASE_OUT, EXIT_DURATION } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
@@ -79,9 +80,9 @@ export function MacroGlyph({
 }
 
 /**
- * Compact footer-anchored custom buttons (macros) selector for desktop.
- * Renders uniformly across Grid, Trellis, and Canvas display modes on desktop
- * without consuming vertical workspace space or overlapping cards.
+ * Footer-anchored custom buttons (macros) launcher for desktop.
+ * Harmonized with the dashboard's concentric surface language, unified `--accent3`
+ * accent system, full keyboard menu navigation, and tactile execution feedback.
  */
 export default function MacroSidebar({
   compact = false,
@@ -90,6 +91,8 @@ export default function MacroSidebar({
 }: MacroSidebarProps) {
   const { handleExecuteMacro } = useDashboard();
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const prefersReduced = useReducedMotion();
+  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
   const macros = useIoTStore((s) => s.macros);
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
@@ -99,9 +102,14 @@ export default function MacroSidebar({
   const [isOpen, setIsOpen] = useState(false);
   const [recentMacroId, setRecentMacroId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const onCloseMenu = useEffectEvent(() => {
+  const onCloseMenu = useEffectEvent((restoreFocus = false) => {
     setIsOpen(false);
+    if (restoreFocus) {
+      triggerRef.current?.focus({ preventScroll: true });
+    }
   });
 
   useEffect(() => {
@@ -109,13 +117,41 @@ export default function MacroSidebar({
 
     const handlePointerDown = (event: PointerEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        onCloseMenu();
+        onCloseMenu(false);
       }
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        onCloseMenu();
+        event.preventDefault();
+        onCloseMenu(true);
+
+        return;
+      }
+
+      if (!menuRef.current) return;
+
+      const items = Array.from(
+        menuRef.current.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'),
+      );
+      if (items.length === 0) return;
+
+      const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        const nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length;
+        items[nextIndex]?.focus();
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        const prevIndex = currentIndex <= 0 ? items.length - 1 : (currentIndex - 1) % items.length;
+        items[prevIndex]?.focus();
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        items[0]?.focus();
+      } else if (event.key === "End") {
+        event.preventDefault();
+        items[items.length - 1]?.focus();
       }
     };
 
@@ -131,7 +167,7 @@ export default function MacroSidebar({
   useEffect(() => {
     if (!recentMacroId) return;
 
-    const timer = setTimeout(() => setRecentMacroId(null), 900);
+    const timer = setTimeout(() => setRecentMacroId(null), 1100);
 
     return () => clearTimeout(timer);
   }, [recentMacroId]);
@@ -156,7 +192,7 @@ export default function MacroSidebar({
     return null;
   }
 
-  const triggerHeight = compact ? "h-10 rounded-xl px-3" : "h-10 rounded-xl px-3.5";
+  const triggerPadding = compact ? "ps-1.5 pe-2.5" : "ps-1.5 pe-3";
 
   if (visibleMacros.length === 1) {
     const singleMacro = visibleMacros[0];
@@ -171,23 +207,30 @@ export default function MacroSidebar({
               onClick={() => executeMacro(singleMacro)}
               aria-label={`اجرای دکمه سفارشی ${singleMacro.title}`}
               className={cn(
-                "group inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-border-color bg-card-bg-solid text-[13px] font-semibold text-text-primary shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main active:scale-[0.96]",
-                triggerHeight,
+                "group inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl border bg-card-bg-solid/95 text-[13px] font-semibold text-text-primary backdrop-blur-md transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main active:scale-[0.97] motion-reduce:transition-none",
+                triggerPadding,
                 isRunning
-                  ? "border-accent3/60 bg-accent3/10 shadow-md"
-                  : "hover:border-accent3/50 hover:bg-card-hover-bg hover:shadow-md",
+                  ? "border-accent3/60 bg-accent3/12"
+                  : "border-border-color hover:border-accent3/50 hover:bg-card-hover-bg",
                 className,
               )}
             >
               <span
                 className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-lg border border-accent3/10 bg-accent3/10 text-accent3 transition-colors group-hover:bg-accent3 group-hover:text-accent3-foreground",
+                  "flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150",
+                  isRunning
+                    ? "border-accent3 bg-accent3 text-accent3-foreground"
+                    : "border-border-color/80 bg-bg-main text-accent3 group-hover:border-accent3/40 group-hover:bg-accent3 group-hover:text-accent3-foreground",
                   isMultiCharTextIcon(singleMacro.icon) ? "min-w-7 px-1" : "w-7",
                 )}
               >
-                <MacroGlyph icon={singleMacro.icon} className="size-3.5" />
+                {isRunning ? (
+                  <Check aria-hidden="true" strokeWidth={2.4} className="size-3.5" />
+                ) : (
+                  <MacroGlyph icon={singleMacro.icon} className="size-3.5" />
+                )}
               </span>
-              <span className="max-w-[9rem] truncate">{singleMacro.title}</span>
+              <span className="max-w-[9.5rem] truncate">{singleMacro.title}</span>
             </button>
           }
         />
@@ -198,44 +241,63 @@ export default function MacroSidebar({
     );
   }
 
+  const enterOffsetY = dropup ? 6 : -6;
+  const exitOffsetY = dropup ? 4 : -4;
+  const hasRecentExecution = recentMacroId !== null;
+
   return (
     <div ref={containerRef} dir="rtl" className={cn("relative shrink-0", className)}>
       <Tooltip>
         <TooltipTrigger
           render={
             <button
+              ref={triggerRef}
               type="button"
               onClick={() => setIsOpen((prev) => !prev)}
               aria-expanded={isOpen}
               aria-haspopup="menu"
               aria-label="انتخاب و اجرای دکمه‌های سفارشی"
               className={cn(
-                "group inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-border-color bg-card-bg-solid text-[13px] font-semibold text-text-primary shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main active:scale-[0.96]",
-                triggerHeight,
-                isOpen
-                  ? "border-accent3/60 bg-accent3/10 shadow-md"
-                  : "text-text-primary hover:border-accent3/50 hover:bg-card-hover-bg hover:shadow-md",
+                "group inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl border bg-card-bg-solid/95 text-[13px] font-semibold text-text-primary backdrop-blur-md transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main active:scale-[0.97] motion-reduce:transition-none",
+                triggerPadding,
+                isOpen || hasRecentExecution
+                  ? "border-accent3/60 bg-accent3/10"
+                  : "border-border-color hover:border-accent3/50 hover:bg-card-hover-bg",
               )}
             >
-              <Zap
-                aria-hidden="true"
-                strokeWidth={1.9}
-                className="size-4 shrink-0 text-accent3 transition-transform duration-150 group-hover:scale-105"
-              />
               <span
-                className="whitespace-nowrap"
+                className={cn(
+                  "flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150",
+                  isOpen || hasRecentExecution
+                    ? "border-accent3 bg-accent3 text-accent3-foreground"
+                    : "border-border-color/80 bg-bg-main text-accent3 group-hover:border-accent3/40 group-hover:bg-accent3 group-hover:text-accent3-foreground",
+                )}
               >
-                ماکروها
+                {hasRecentExecution ? (
+                  <Check aria-hidden="true" strokeWidth={2.4} className="size-3.5" />
+                ) : (
+                  <Zap aria-hidden="true" strokeWidth={1.9} className="size-3.5" />
+                )}
               </span>
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-accent4/25 bg-accent4-transparent px-1.5 font-mono text-[10px] font-bold tabular-nums text-accent4">
+
+              <span className="whitespace-nowrap">ماکروها</span>
+
+              <span className="font-mono text-[11px] font-medium tabular-nums text-text-muted">
                 {visibleMacros.length}
               </span>
+
               <ChevronDown
                 aria-hidden="true"
                 strokeWidth={1.8}
                 className={cn(
-                  "size-4 shrink-0 text-text-muted transition-[color,transform] duration-150",
-                  isOpen && "rotate-180 text-text-primary",
+                  "size-4 shrink-0 text-text-muted transition-[color,transform] duration-150 motion-reduce:transition-none",
+                  dropup
+                    ? isOpen
+                      ? "rotate-0 text-accent3"
+                      : "rotate-180 group-hover:text-text-primary"
+                    : isOpen
+                      ? "rotate-180 text-accent3"
+                      : "rotate-0 group-hover:text-text-primary",
                 )}
               />
             </button>
@@ -247,29 +309,39 @@ export default function MacroSidebar({
       <AnimatePresence>
         {isOpen && (
           <m.div
+            ref={menuRef}
             role="menu"
             aria-label="فهرست دکمه‌های سفارشی"
-            initial={animationsEnabled ? { opacity: 0, y: -6, scale: 0.97 } : false}
+            initial={reduceMotion ? false : { opacity: 0, y: enterOffsetY, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={
-              animationsEnabled
-                ? { opacity: 0, y: -4, scale: 0.97, transition: { duration: 0.12, ease: EASE_OUT } }
-                : undefined
+              reduceMotion
+                ? { opacity: 0, transition: { duration: 0 } }
+                : {
+                    opacity: 0,
+                    y: exitOffsetY,
+                    scale: 0.97,
+                    transition: { duration: EXIT_DURATION.quick, ease: EASE_IN },
+                  }
             }
-            transition={{ duration: DURATION.quick, ease: EASE_OUT }}
+            transition={
+              reduceMotion ? { duration: 0 } : { duration: DURATION.quick, ease: EASE_OUT }
+            }
             className={cn(
-              "absolute left-1/2 z-50 w-64 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid p-1.5 text-right shadow-xl",
-              dropup ? "bottom-full mb-2 origin-bottom" : "top-full mt-2 origin-top",
+              "absolute left-1/2 z-50 w-72 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid p-1.5 text-right shadow-xl ring-1 ring-foreground/5",
+              dropup ? "bottom-full mb-2.5 origin-bottom" : "top-full mt-2.5 origin-top",
             )}
           >
             <div className="flex items-center justify-between border-b border-border-color/70 px-2.5 pt-1 pb-2">
-              <span className="text-[11px] font-medium text-text-muted">اجرای سریع ماکرو</span>
+              <span className="text-[11px] font-semibold text-text-secondary">
+                اجرای سریع ماکرو
+              </span>
               <span className="font-mono text-[10px] tabular-nums text-text-muted">
                 {visibleMacros.length} مورد
               </span>
             </div>
 
-            <div className="mt-1 flex max-h-64 flex-col gap-0.5 overflow-y-auto">
+            <div className="custom-scrollbar mt-1 flex max-h-72 flex-col gap-0.5 overflow-y-auto pe-0.5">
               {visibleMacros.map((macro) => {
                 const isRecent = recentMacroId === macro.id;
 
@@ -280,35 +352,49 @@ export default function MacroSidebar({
                     role="menuitem"
                     onClick={() => executeMacro(macro)}
                     className={cn(
-                      "group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-right transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                      "group/macro flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2 py-2 text-right transition-colors duration-150 focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.99]",
                       isRecent
-                        ? "bg-accent3/15 text-text-primary"
+                        ? "bg-accent3/12 text-text-primary"
                         : "text-text-primary hover:bg-sidebar-hover",
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <span
                         className={cn(
-                          "flex h-8 shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-accent3 transition-colors group-hover:border-accent3/50 group-hover:bg-accent3 group-hover:text-accent3-foreground",
-                          isMultiCharTextIcon(macro.icon) ? "min-w-8 px-1" : "w-8",
+                          "flex h-9 shrink-0 items-center justify-center rounded-xl border transition-colors duration-150",
+                          isRecent
+                            ? "border-accent3 bg-accent3 text-accent3-foreground"
+                            : "border-border-color bg-bg-main text-accent3 group-hover/macro:border-accent3/40 group-hover/macro:bg-accent3 group-hover/macro:text-accent3-foreground",
+                          isMultiCharTextIcon(macro.icon) ? "min-w-9 px-1.5" : "w-9",
                         )}
                       >
                         <MacroGlyph icon={macro.icon} className="size-4" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium text-text-primary">
+                        <span className="block truncate text-xs font-semibold text-text-primary">
                           {macro.title}
                         </span>
-                        <span className="block text-[11px] text-text-muted">
+                        <span className="block text-[11px] tabular-nums text-text-muted">
                           {macro.actions.length} فرمان هم‌زمان
                         </span>
                       </span>
                     </span>
-                    <Play
+
+                    <span
                       aria-hidden="true"
-                      strokeWidth={2}
-                      className="size-3.5 shrink-0 text-text-muted opacity-70 transition-[color,opacity] group-hover:text-accent3 group-hover:opacity-100"
-                    />
+                      className={cn(
+                        "flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150",
+                        isRecent
+                          ? "border-accent3/40 bg-accent3/15 text-accent3"
+                          : "border-transparent bg-secondary/70 text-text-muted group-hover/macro:border-accent3/30 group-hover/macro:bg-accent3/12 group-hover/macro:text-accent3",
+                      )}
+                    >
+                      {isRecent ? (
+                        <Check strokeWidth={2.2} className="size-3.5" />
+                      ) : (
+                        <Play strokeWidth={2} className="size-3" />
+                      )}
+                    </span>
                   </button>
                 );
               })}
@@ -319,7 +405,7 @@ export default function MacroSidebar({
                 type="button"
                 role="menuitem"
                 onClick={handleManageMacros}
-                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                className="flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
                 <Settings2 aria-hidden="true" className="size-3.5 shrink-0" />
                 <span>مدیریت دکمه‌های سفارشی</span>

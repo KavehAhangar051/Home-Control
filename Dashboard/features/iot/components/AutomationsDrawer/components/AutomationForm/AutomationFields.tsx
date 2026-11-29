@@ -4,6 +4,7 @@ import { MapPin } from "@/components/ui/hugeicons-groups/controls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { TimeInput } from "@/components/ui/time-input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AutomationFormHookValue } from "../../context/AutomationContext";
@@ -30,13 +31,12 @@ export function ScheduleFields({
         <Label htmlFor={timeId} className="block mb-1">
           ساعت اجرا
         </Label>
-        <Input
+        <TimeInput
           id={timeId}
-          type="time"
           value={time}
-          onChange={(e) => setTime(e.target.value)}
+          onChange={setTime}
           className="bg-card-bg"
-          dir="ltr"
+          aria-label="ساعت اجرا"
         />
       </div>
       <div className="col-span-2 md:col-span-1">
