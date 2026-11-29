@@ -2,6 +2,7 @@
 
 import GroupColsSelector from "@/components/MasterHeader/GroupColsSelector";
 import WorkspaceViewModeSelector from "@/components/MasterHeader/WorkspaceViewModeSelector";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import HeaderSettingsContent from "../header-settings/HeaderSettingsContent";
 
@@ -15,6 +16,17 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
 
   return (
     <div className="space-y-6 text-right" dir="rtl">
+      <div className="hidden space-y-2 md:block">
+        <h4 className="text-xs font-semibold text-text-secondary">حالت نمایش</h4>
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border-color bg-card-bg-solid px-3 py-3">
+          <div className="min-w-0">
+            <span className="text-xs font-medium text-text-primary">تم داشبورد</span>
+            <p className="mt-0.5 text-[11px] text-text-muted">تغییر بین حالت روز و شب</p>
+          </div>
+          <ThemeToggle />
+        </div>
+      </div>
+
       <div className="space-y-2">
         <h4 className="text-xs font-semibold text-text-secondary">چیدمان فضای کار</h4>
 

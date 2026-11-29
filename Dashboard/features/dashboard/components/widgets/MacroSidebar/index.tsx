@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 
 interface MacroSidebarProps {
   compact?: boolean;
+  dropup?: boolean;
   className?: string;
 }
 
@@ -82,7 +83,11 @@ export function MacroGlyph({
  * Renders uniformly across Grid, Trellis, and Canvas display modes on desktop
  * without consuming vertical workspace space or overlapping cards.
  */
-export default function MacroSidebar({ compact = false, className = "" }: MacroSidebarProps) {
+export default function MacroSidebar({
+  compact = false,
+  dropup = false,
+  className = "",
+}: MacroSidebarProps) {
   const { handleExecuteMacro } = useDashboard();
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const macros = useIoTStore((s) => s.macros);
@@ -252,7 +257,10 @@ export default function MacroSidebar({ compact = false, className = "" }: MacroS
                 : undefined
             }
             transition={{ duration: DURATION.quick, ease: EASE_OUT }}
-            className="absolute top-full left-0 z-50 mt-2 w-64 max-w-[calc(100vw-1.5rem)] origin-top-left overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid p-1.5 text-right shadow-xl"
+            className={cn(
+              "absolute left-0 z-50 w-64 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid p-1.5 text-right shadow-xl",
+              dropup ? "bottom-full mb-2 origin-bottom-left" : "top-full mt-2 origin-top-left",
+            )}
           >
             <div className="flex items-center justify-between border-b border-border-color/70 px-2.5 pt-1 pb-2">
               <span className="text-[11px] font-medium text-text-muted">اجرای سریع ماکرو</span>

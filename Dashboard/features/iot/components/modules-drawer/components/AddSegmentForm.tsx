@@ -215,6 +215,20 @@ export default function AddSegmentForm({
       <div className="min-w-0 sm:bezel-shell">
         <Card className="bezel-core !gap-4 !p-3.5 sm:!gap-6 sm:!p-6 lg:!p-7">
           <div className="border-b border-border-color/80 pb-3.5 pt-0.5 sm:pb-5 sm:pt-1">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-text-primary">بردهای کمکی</p>
+                <p className="mt-0.5 text-[11px] text-text-muted">مدیریت بردهای متصل به ESP32 اصلی</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openAuxNodeModal()}
+                className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border-color bg-card-bg-solid px-3 text-xs font-semibold text-text-primary transition-colors hover:border-accent3 hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              >
+                <Cpu className="size-3.5 shrink-0 text-accent3" strokeWidth={1.75} aria-hidden="true" />
+                <span>افزودن برد</span>
+              </button>
+            </div>
             <ProgressSteps
               steps={WIZARD_STEP_LABELS}
               current={step}
