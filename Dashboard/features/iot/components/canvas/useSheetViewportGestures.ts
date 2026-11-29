@@ -824,7 +824,13 @@ export function useSheetViewportGestures({
 
       e.preventDefault();
       primeReadoutCache();
-      const rect = containerRectRef.current ?? el.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      containerRectRef.current = {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+      };
       const anchorX = e.clientX - rect.left;
       const anchorY = e.clientY - rect.top;
       const delta = e.deltaY < 0 ? 0.11 : -0.11;
