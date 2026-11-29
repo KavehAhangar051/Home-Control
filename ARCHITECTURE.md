@@ -707,3 +707,9 @@ This is an APK-only development pipeline. It intentionally excludes AAB, release
 - **`features/iot/components/canvas/CanvasWiresLayer.tsx`:** Replace the two independent Zustand subscriptions per pin-bound connection (wire styling and signal particles) with one shallow-compared selector at the layer boundary. The selector derives an ordered boolean snapshot for the current connection list. Both memoized wire rendering and particle mounting consume the same snapshot; only active pin-bound connections mount particle components.
 - **Expected work reduction:** Store notifications execute one selector instead of up to two selectors per pin-bound edge. Shallow equality prevents the layer from rerendering when unrelated store fields change or pin values remain unchanged. A pin-state change still updates the affected visual state without changing MQTT/device behavior.
 - **Measurement status:** Subscription fan-out is reduced structurally. Confirm render counts and interaction frame times on a large canvas before assigning a runtime percentage.
+
+
+## 47. Consolidate Canvas Group Store Selectors (29 November 2026)
+
+- **`features/iot/components/canvas/CanvasGroupNode.tsx`:** Combine group icon, auxiliary-node lookup, auxiliary segment count, modal action, and group pin counts into one `useShallow`-compared Zustand selector. The previous implementation registered five subscriptions per group node; the consolidated selector registers one and returns a shallow-stable snapshot. The same fields and derived values feed the existing UI, so group status, auxiliary-board controls, and pin counts retain their behavior.
+- **Measurement status:** Reduces subscription registrations and selector fan-out from five to one per group node. Validate large-canvas store-update profiles; no measured frame-time percentage is claimed.
