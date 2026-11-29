@@ -135,3 +135,5 @@ Wire and particle React elements are now assembled together in one indexed pass.
 ## Implemented follow-up — coalesced viewport measurements and touch iterators
 
 Canvas viewport rect updates from ResizeObserver, resize, and captured scroll events now share one pending animation-frame measurement; the first measurement remains immediate and cleanup cancels pending work. Pinch initialization and pinch-to-pan handoff now read touch entries directly from the Map iterator rather than allocating intermediate arrays. Gesture thresholds, ordering, and viewport behavior are unchanged.
+
+Wheel zoom reads a fresh container client rect before calculating its focal point, preventing a one-frame stale anchor when page or nested scrolling overlaps a wheel gesture.
