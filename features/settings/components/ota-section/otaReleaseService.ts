@@ -1,0 +1,114 @@
+const RELEASES_API =
+  "https://api.github.com/repos/KavehAhangar051/Home-Control-Dashboard/releases?per_page=100";
+const OTA_ASSET_NAME = "home-control-ota.zip";
+const RELEASE_DOWNLOAD_PREFIX =
+  "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/";
+
+interface GitHubReleaseAsset {
+  name: string;
+  browser_download_url: string;
+  digest: string | null;
+  size: number;
+}
+
+interface GitHubRelease {
+  tag_name: string;
+  name: string | null;
+  body: string | null;
+  html_url: string;
+  draft: boolean;
+  prerelease: boolean;
+  published_at: string | null;
+  created_at: string;
+  assets: GitHubReleaseAsset[];
+}
+
+export interface OtaRelease {
+  version: string;
+  title: string;
+  notes: string;
+  releaseUrl: string;
+  downloadUrl: string;
+  sha256: string;
+  size: number;
+  publishedAt: string | null;
+}
+
+function isGitHubRelease(value: unknown): value is GitHubRelease {
+  if (!value || typeof value !== "object") return false;
+  const release = value as Partial<GitHubRelease>;
+
+  return (
+    typeof release.tag_name === "string" &&
+    typeof release.html_url === "string" &&
+    Array.isArray(release.assets)
+  );
+}
+
+export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRelease | null> {
+  const response = await fetch(RELEASES_API, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    if (response.status === 403) {
+      throw new Error("محدودیت درخواست GitHub API اعمال شده است. کمی بعد دوباره تلاش کنید.");
+    }
+
+    throw new Error(`دریافت فهرست انتشارها از GitHub ناموفق بود (HTTP ${response.status}).`);
+  }
+
+  const payload: unknown = await response.json();
+  if (!Array.isArray(payload)) {
+    throw new Error("پاسخ GitHub برای انتشارها معتبر نیست.");
+  }
+
+  const releases = payload
+    .filter(isGitHubRelease)
+    .filter((release) => release.tag_name.startsWith("ota-") && !release.draft && !release.prerelease)
+    .sort(
+      (left, right) =>
+        Date.parse(right.published_at ?? right.created_at) -
+        Date.parse(left.published_at ?? left.created_at),
+    );
+
+  const release = releases[0];
+  if (!release) return null;
+
+  const asset = release.assets.find((item) => item.name === OTA_ASSET_NAME);
+  if (!asset) {
+    throw new Error("فایل Bundle در آخرین انتشار OTA پیدا نشد.");
+  }
+
+  const digestMatch = /^sha256:([a-f0-9]{64})$/i.exec(asset.digest ?? "");
+  if (!digestMatch) {
+    throw new Error("هش SHA-256 فایل OTA در اطلاعات GitHub موجود نیست؛ دانلود برای حفظ امنیت متوقف شد.");
+  }
+
+  const downloadUrl = new URL(asset.browser_download_url);
+  const expectedPrefix = `${RELEASE_DOWNLOAD_PREFIX}${encodeURIComponent(release.tag_name)}/`;
+  if (
+    downloadUrl.protocol !== "https:" ||
+    downloadUrl.hostname !== "github.com" ||
+    !downloadUrl.href.startsWith(expectedPrefix) ||
+    !downloadUrl.pathname.endsWith(`/${OTA_ASSET_NAME}`)
+  ) {
+    throw new Error("آدرس فایل OTA با مخزن رسمی پروژه مطابقت ندارد.");
+  }
+
+  return {
+    version: release.tag_name,
+    title: release.name || release.tag_name,
+    notes: release.body ?? "",
+    releaseUrl: release.html_url,
+    downloadUrl: downloadUrl.href,
+    sha256: digestMatch[1].toLowerCase(),
+    size: asset.size,
+    publishedAt: release.published_at,
+  };
+}
