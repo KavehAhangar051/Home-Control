@@ -24,7 +24,6 @@ interface CanvasWireItemProps {
 }
 
 interface CanvasWireParticlesItemProps {
-  isActive: boolean;
   sourceRect: CanvasNodeRect | undefined;
   targetRect: CanvasNodeRect | undefined;
   geometry: BezierWireGeometry | undefined;
@@ -122,12 +121,11 @@ const CanvasWireItem = React.memo(function CanvasWireItem({
 });
 
 const CanvasWireSignalParticle = React.memo(function CanvasWireSignalParticle({
-  isActive,
   sourceRect,
   targetRect,
   geometry,
 }: CanvasWireParticlesItemProps) {
-  if (!isActive || !sourceRect || !targetRect || !geometry) return null;
+  if (!sourceRect || !targetRect || !geometry) return null;
 
   const curve = geometry;
 
@@ -187,6 +185,46 @@ export default React.memo(function CanvasWiresLayer({
     return geometryById;
   }, [connections, nodes]);
 
+  const { wireItems, particleItems } = React.useMemo(() => {
+    const wireItems: React.ReactNode[] = [];
+    const particleItems: React.ReactNode[] = [];
+
+    for (let index = 0; index < connections.length; index += 1) {
+      const connection = connections[index];
+      if (!connection) continue;
+
+      const sourceRect = nodes[connection.sourceId];
+      const targetRect = nodes[connection.targetId];
+      const geometry = wireGeometryById.get(connection.id);
+
+      wireItems.push(
+        <CanvasWireItem
+          key={connection.id}
+          sourceRect={sourceRect}
+          targetRect={targetRect}
+          geometry={geometry}
+          isActive={activeStates[index] ?? false}
+          isHighlighted={
+            selectedNodeId === connection.sourceId || selectedNodeId === connection.targetId
+          }
+        />,
+      );
+
+      if (showParticles && connection.pin && activeStates[index] && sourceRect && targetRect && geometry) {
+        particleItems.push(
+          <CanvasWireSignalParticle
+            key={connection.id}
+            sourceRect={sourceRect}
+            targetRect={targetRect}
+            geometry={geometry}
+          />,
+        );
+      }
+    }
+
+    return { wireItems, particleItems };
+  }, [connections, nodes, wireGeometryById, activeStates, selectedNodeId, showParticles]);
+
   if (connections.length === 0) return null;
 
   return (
@@ -196,18 +234,7 @@ export default React.memo(function CanvasWiresLayer({
         className="pointer-events-none absolute top-0 left-0 overflow-visible"
         style={{ width: 1, height: 1 }}
       >
-        {connections.map((connection, index) => (
-          <CanvasWireItem
-            key={connection.id}
-            sourceRect={nodes[connection.sourceId]}
-            targetRect={nodes[connection.targetId]}
-            geometry={wireGeometryById.get(connection.id)}
-            isActive={activeStates[index] ?? false}
-            isHighlighted={
-              selectedNodeId === connection.sourceId || selectedNodeId === connection.targetId
-            }
-          />
-        ))}
+        {wireItems}
       </svg>
 
       {showParticles && (
@@ -216,17 +243,7 @@ export default React.memo(function CanvasWiresLayer({
           style={{ contain: "layout style" }}
           className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
         >
-          {connections.map((connection, index) =>
-            connection.pin && activeStates[index] ? (
-              <CanvasWireSignalParticle
-                key={connection.id}
-                isActive={true}
-                sourceRect={nodes[connection.sourceId]}
-                targetRect={nodes[connection.targetId]}
-                geometry={wireGeometryById.get(connection.id)}
-              />
-            ) : null,
-          )}
+          {particleItems}
         </div>
       )}
     </>

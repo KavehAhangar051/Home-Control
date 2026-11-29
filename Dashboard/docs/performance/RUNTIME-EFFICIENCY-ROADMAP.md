@@ -120,3 +120,8 @@ Canvas wires without a device pin no longer subscribe to the IoT store, and no s
 ## Implemented follow-up — consolidated Canvas wire subscriptions
 
 `CanvasWiresLayer` now derives pin activity in one shallow-compared Zustand selector and shares the resulting booleans between wire styling and particle mounting. This replaces separate store subscriptions in each wire and particle component. Particle components are mounted only for active pin-bound connections. MQTT state, active styling, animation duration, and the two-particle effect remain unchanged. Validate render counts and dense-canvas frame time before claiming a measured speedup.
+
+
+## Implemented follow-up — consolidate Canvas group selectors
+
+`CanvasGroupNode` now reads its group icon, auxiliary-node data/count, modal action, and pin counters through one `useShallow` selector instead of five separate Zustand subscriptions. The selector returns the same values and uses shallow equality to suppress updates when the selected snapshot is unchanged. Verify render counts and large-canvas interaction traces before claiming a runtime gain.
