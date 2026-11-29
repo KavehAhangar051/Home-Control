@@ -79,7 +79,7 @@ export function MacroGlyph({
 }
 
 /**
- * Compact header-anchored custom buttons (macros) selector for desktop.
+ * Compact footer-anchored custom buttons (macros) selector for desktop.
  * Renders uniformly across Grid, Trellis, and Canvas display modes on desktop
  * without consuming vertical workspace space or overlapping cards.
  */
