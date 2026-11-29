@@ -210,7 +210,7 @@ export default function MacroSidebar({
               aria-haspopup="menu"
               aria-label="انتخاب و اجرای دکمه‌های سفارشی"
               className={cn(
-                "inline-flex shrink-0 cursor-pointer items-center gap-1.5 border bg-bg-main text-xs font-medium shadow-2xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
+                "group inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-border-color bg-card-bg-solid text-[13px] font-semibold text-text-primary shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main active:scale-[0.96]",
                 triggerHeight,
                 isOpen
                   ? "border-accent3/60 bg-accent3/10 shadow-md"
