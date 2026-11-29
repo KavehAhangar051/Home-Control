@@ -2,7 +2,7 @@
 
 /**
  * @file components/layout/theme-toggle.tsx
- * @description Header theme toggle button implementing the Circle Blur View Transition API reveal.
+ * @description Settings theme toggle button implementing the Circle Blur View Transition API reveal.
  */
 
 import type React from "react";
@@ -14,7 +14,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /**
- * Renders the theme switcher button in the application header with Circle Blur View Transition.
+ * Renders the theme switcher button in main settings with Circle Blur View Transition.
  *
  * @returns {React.JSX.Element} The rendered ThemeToggle component.
  */
