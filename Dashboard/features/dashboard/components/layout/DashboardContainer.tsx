@@ -2,7 +2,7 @@
 
 import { MotionConfig } from "motion/react";
 import dynamic from "next/dynamic";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import DashboardStyles from "@/features/iot/components/DashboardStyles";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -10,9 +10,15 @@ import { usePageVisibility } from "@/features/iot/hooks/usePageVisibility";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { useCrossTabSync } from "@/lib/hooks/use-cross-tab-sync";
 import { usePerformanceTierObserver } from "@/lib/hooks/use-performance-tier";
+import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import DashboardDrawers from "./DashboardDrawers";
 import DashboardHeader from "./DashboardHeader";
 import DashboardMain from "./DashboardMain";
+
+const CustomCursor = dynamic(
+  () => import("@/components/custom-cursor").then((mod) => mod.CustomCursor),
+  { ssr: false },
+);
 
 const ScrollToTopButton = dynamic(() => import("../widgets/ScrollToTopButton"), {
   ssr: false,
@@ -30,8 +36,10 @@ const ToastNotification = dynamic(
 export default function DashboardContainer() {
   usePageVisibility();
   useCrossTabSync();
+  useServiceWorkerRegistration();
 
   const [isPostPaintReady, setIsPostPaintReady] = useState(false);
+  const [hasFinePointer, setHasFinePointer] = useState(false);
   const [hasToastActivated, setHasToastActivated] = useState(false);
 
   const accent3 = useIoTStore((s) => s.accent3);
@@ -51,14 +59,6 @@ export default function DashboardContainer() {
     isPageVisible,
   });
 
-  useLayoutEffect(() => {
-    document.body.classList.toggle("dashboard-animations-enabled", animationsEnabled);
-
-    return () => {
-      document.body.classList.remove("dashboard-animations-enabled");
-    };
-  }, [animationsEnabled]);
-
   useEffect(() => {
     if (hasActiveToast) {
       setHasToastActivated(true);
@@ -69,6 +69,7 @@ export default function DashboardContainer() {
     let cancelIdle: (() => void) | null = null;
     const rafId = window.requestAnimationFrame(() => {
       cancelIdle = scheduleIdleTask(() => {
+        setHasFinePointer(window.matchMedia("(pointer: fine)").matches);
         setIsPostPaintReady(true);
       }, 300);
     });
@@ -94,6 +95,9 @@ export default function DashboardContainer() {
 
   return (
     <TooltipProvider>
+      {isPostPaintReady && hasFinePointer && animationsEnabled && (
+        <CustomCursor enabled={animationsEnabled} />
+      )}
       <MotionConfig reducedMotion={animationsEnabled ? "user" : "always"}>
         <div className="style-nova bg-bg-main text-text-secondary min-h-dvh relative font-sans leading-relaxed selection:bg-accent3-medium selection:text-text-primary overflow-x-clip">
           <div>

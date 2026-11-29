@@ -65,34 +65,21 @@ export function useServiceWorkerRegistration(): void {
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
 
-    let registrationTimer: number | null = null;
-
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      const registerSw = () => {
-        navigator.serviceWorker
-          .register("./sw.js", { scope: "./" })
-          .then((registration) => {
-            debugLog.info("PWA", "Service Worker registered.", { scope: registration.scope });
-          })
-          .catch((error) => {
-            debugLog.warn("PWA", "Service Worker registration skipped or failed.", error);
-          });
-      };
-
-      if (document.readyState === "complete") {
-        registrationTimer = window.setTimeout(registerSw, 1200);
-      } else {
-        window.addEventListener("load", registerSw, { once: true });
-      }
+      navigator.serviceWorker
+        .register("./sw.js", { scope: "./" })
+        .then((registration) => {
+          debugLog.info("PWA", "Service Worker registered.", { scope: registration.scope });
+        })
+        .catch((error) => {
+          debugLog.warn("PWA", "Service Worker registration skipped or failed.", error);
+        });
     }
 
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
       window.removeEventListener("appinstalled", handleAppInstalled);
 
-      if (registrationTimer !== null) {
-        window.clearTimeout(registrationTimer);
-      }
     };
   }, []);
 }
