@@ -110,3 +110,8 @@ Bezier geometry is now memoized by the source and target node-rectangle object p
 ## Implemented follow-up — skip subscriptions for unbound wires
 
 Canvas wires without a device pin no longer subscribe to the IoT store, and no signal-particle component is mounted for them. Pin-bound wires retain their existing active-state selector and visuals. This reduces subscriptions and component instances in canvases containing structural or workflow-only connections; profile store-update fan-out to quantify the runtime effect.
+
+
+## Implemented follow-up — reuse Bezier curve input
+
+`CompositedBezierParticle` now passes its existing immutable curve object directly to the keyframe cache rather than creating a duplicate coordinate object during effect setup. The animation dependency list and generated keyframes are unchanged. This removes one short-lived allocation per animation setup; no frame-time gain is claimed.
