@@ -660,3 +660,10 @@ This is an APK-only development pipeline. It intentionally excludes AAB, release
 - **Global Sheet/Modal `DashboardIconPicker` (`components/reui/{dashboard-icon-picker.tsx,line-icon-picker.tsx,c-emoji-picker-1.tsx}`):**
   - Replaces the inline accordion and double-bordered `CEmojiPicker1` wrapper in `DashboardIconPicker` across both `AddSegmentForm` (`FormDetailsInput.tsx`) and `MacrosSection.tsx` with a clean `44px` trigger + quick-clear button that opens a portal-mounted Bottom Sheet (`< md`) / centered Dialog (`md:`+).
   - `CEmojiPicker1` adds a `bare` unboxed mode with responsive `columns="auto"` and `size="lg"` touch cells (zero horizontal overflow). `LineIconPicker` mirrors `EmojiPickerPanel` with a bilingual search bar, 8-folder tab bar with scroll-spy & jump-to-section, sticky folder headers, `44px` icon cells, and a live preview footer.
+
+
+## 40. Workflow Magnetic-Port Validation Hot Path (29 November 2026)
+
+- **Reusable connection validator (workflowGraphEvaluator.ts, workflowEngine.ts):** `createWorkflowConnectionValidator(edges, nodes, sourceId)` builds the node lookup, outgoing adjacency index, and source duplicate-target set once for a stable graph snapshot. Its returned candidate validator reuses one visited set and queue while checking multiple target ports. The existing `canConnectWorkflowPorts` API remains backward-compatible by creating a one-shot validator.
+- **Canvas magnetic targeting (nodeMotion.ts):** `findMagneticInputPort` creates one validator per pointer-frame candidate scan instead of invoking `canConnectWorkflowPorts` for every nearby node. This removes repeated full-edge adjacency reconstruction for each candidate while preserving nearest-valid-port selection, self-loop rejection, duplicate-edge rejection, trigger-node rejection, and directed-cycle detection.
+- **Measurement status:** This is an algorithmic allocation/work reduction confirmed by source inspection, not a measured CPU percentage. Benchmark representative sparse/dense workflows and verify interaction latency before claiming a runtime speedup.
