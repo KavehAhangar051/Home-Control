@@ -673,3 +673,10 @@ This is an APK-only development pipeline. It intentionally excludes AAB, release
 
 - **`features/iot/services/mqtt/init.ts` (`createStateUpdateQueue`):** When a pin already has a pending entry in the active queue buffer, merge the new state and telemetry fields into that existing fixed-shape patch object rather than allocating and replacing a new object for every packet. Allocate only when a pin first enters the pending buffer; bounded-queue eviction, last-state/telemetry merge semantics, double-buffer isolation, and frame scheduling remain unchanged.
 - **Measurement status:** Source-level allocation reduction for repeated updates to the same pending pin. Validate under burst MQTT traffic with allocation sampling and confirm state/telemetry coalescing before assigning a runtime percentage.
+
+
+## 42. Lazy Magnetic-Port Graph Indexing (29 November 2026)
+
+- **`features/iot/components/canvas/nodeMotion.ts` (`findMagneticInputPort`):** Resolve the default input anchor directly from node coordinates (same rounded midpoint as `getPortAnchor(node, "in")`) to avoid allocating a temporary point object for every candidate. Defer creation of the graph connection validator until the first candidate is inside the current snap radius; pointer frames with no nearby candidates now avoid building node/edge indexes entirely. A single validator is still reused for all in-range candidates in that scan.
+- **Behavior:** Candidate iteration order, nearest-valid-target selection, snap-radius boundary, and cycle/duplicate/trigger checks are unchanged.
+- **Measurement status:** Source-level allocation and skipped-work reduction; confirm on dense workflows using pointer traces before assigning a runtime percentage.
