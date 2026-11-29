@@ -111,7 +111,6 @@ function useActiveSubsectionMeta(view: WorkspaceSectionView): {
 } {
   const activeModulesTab = useIoTStore((state) => state.activeModulesTab);
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
-  const openAuxNodeModal = useIoTStore((state) => state.openAuxNodeModal);
   const rawActiveSettingsTab = useIoTStore((state) => state.activeSettingsTab);
 
   if (view === "modules") {
@@ -139,6 +138,7 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
   const activeSubsection = useActiveSubsectionMeta(view);
   const SubsectionIcon = activeSubsection.icon;
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
+  const openAuxNodeModal = useIoTStore((state) => state.openAuxNodeModal);
 
   if (view === "automations" && activeAutomationsTab === "workflows") {
     return <WorkflowsCanvasSection />;
