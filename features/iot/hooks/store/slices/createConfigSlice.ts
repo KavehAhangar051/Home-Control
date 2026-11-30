@@ -74,7 +74,10 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
     const legacySegmentOrderByGroup: Record<string, string[]> = {};
     for (const segment of normalizedSegments) {
       const group = segment.group || "Test";
-      (legacySegmentOrderByGroup[group] ??= []).push(segment.id);
+      if (!legacySegmentOrderByGroup[group]) {
+        legacySegmentOrderByGroup[group] = [];
+      }
+      legacySegmentOrderByGroup[group].push(segment.id);
     }
 
     // One-time migration: preserve the old shared layout/appearance as this
