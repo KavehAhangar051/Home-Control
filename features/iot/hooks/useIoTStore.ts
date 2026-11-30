@@ -38,6 +38,7 @@ export const useIoTStore = create<IoTStoreState>()(
  */
 const selectPersonalDashboardPreferences = (state: IoTStoreState) => ({
   groupsOrder: state.groupsOrder,
+  segmentOrderByGroup: state.segmentOrderByGroup,
   groupConfigs: state.groupConfigs,
   groupsCols: state.groupsCols,
   isDark: state.isDark,
@@ -56,6 +57,7 @@ const selectPersonalDashboardPreferences = (state: IoTStoreState) => ({
 const savedPreferences = usePreferencesStore.getState();
 useIoTStore.setState({
   groupsOrder: savedPreferences.groupsOrder,
+  segmentOrderByGroup: savedPreferences.segmentOrderByGroup,
   groupConfigs: savedPreferences.groupConfigs,
   groupsCols: savedPreferences.groupsCols,
   isDark: savedPreferences.isDark,
