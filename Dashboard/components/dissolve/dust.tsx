@@ -78,10 +78,7 @@ interface DissolveContextValue {
 
 const DEFAULT_CONTEXT: DissolveContextValue = {
   enabled: false,
-  playNode: async (_node, _options, onCaptured) => {
-    onCaptured?.();
-    return null;
-  },
+  playNode: async () => null,
 };
 
 const DissolveContext = createContext<DissolveContextValue>(DEFAULT_CONTEXT);
@@ -101,7 +98,6 @@ export async function dissolveElement(
   onCaptured?: () => void,
 ): Promise<BurstHandle | null> {
   if (typeof window === "undefined" || reducedMotion()) {
-    onCaptured?.();
     return null;
   }
 
@@ -137,11 +133,6 @@ export async function dissolveElement(
  */
 export function DissolveProvider({ children }: { children: ReactNode }) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
-  const enabledRef = useRef(animationsEnabled);
-
-  useEffect(() => {
-    enabledRef.current = animationsEnabled;
-  }, [animationsEnabled]);
 
   useEffect(() => {
     return () => {
@@ -155,7 +146,7 @@ export function DissolveProvider({ children }: { children: ReactNode }) {
       options: DissolveOptions = {},
       onCaptured?: () => void,
     ): Promise<BurstHandle | null> => {
-      if (!enabledRef.current || reducedMotion()) {
+      if (!useIoTStore.getState().animationsEnabled || reducedMotion()) {
         return null;
       }
       return dissolveElement(node, options, onCaptured);

@@ -28,11 +28,6 @@ const DeferredPlatformRuntime = dynamic(() => import("./DeferredPlatformRuntime"
   ssr: false,
 });
 
-const ToastNotification = dynamic(
-  () => import("@/features/iot/components/notifications/ToastNotification"),
-  { ssr: false },
-);
-
 export default function DashboardContainer() {
   usePageVisibility();
   useCrossTabSync();
@@ -40,7 +35,6 @@ export default function DashboardContainer() {
 
   const [isPostPaintReady, setIsPostPaintReady] = useState(false);
   const [hasFinePointer, setHasFinePointer] = useState(false);
-  const [hasToastActivated, setHasToastActivated] = useState(false);
 
   const accent3 = useIoTStore((s) => s.accent3);
   const accent4 = useIoTStore((s) => s.accent4);
@@ -51,19 +45,12 @@ export default function DashboardContainer() {
   const darkBlackness = useIoTStore((s) => s.darkBlackness);
   const lightWhiteness = useIoTStore((s) => s.lightWhiteness);
   const selectedFont = useIoTStore((s) => s.selectedFont);
-  const hasActiveToast = useIoTStore((s) => s.toast !== null);
 
   usePerformanceTierObserver({
     animationsEnabled,
     animationsFps,
     isPageVisible,
   });
-
-  useEffect(() => {
-    if (hasActiveToast) {
-      setHasToastActivated(true);
-    }
-  }, [hasActiveToast]);
 
   useEffect(() => {
     let cancelIdle: (() => void) | null = null;
@@ -126,7 +113,6 @@ export default function DashboardContainer() {
             </div>
 
             <DashboardDrawers />
-            {(isPostPaintReady || hasToastActivated || hasActiveToast) && <ToastNotification />}
             {isPostPaintReady && <ScrollToTopButton />}
             {isPostPaintReady && <DeferredPlatformRuntime />}
           </div>

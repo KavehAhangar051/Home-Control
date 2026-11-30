@@ -21,6 +21,7 @@ import {
   onThemeChange,
   propsOf,
   reducedMotion as systemReducedMotion,
+  resolveCssColor,
   rgbOf,
   scope,
   token,
@@ -219,6 +220,11 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
   let N = 0;
   let D = new Float32Array(0);
   let F = new Float32Array(0);
+  let grainU = new Float32Array(0);
+  let grainRun = new Float32Array(0);
+  let grainScatter = new Float32Array(0);
+  let grainArc = new Float32Array(0);
+  let grainJitter = new Float32Array(0);
 
   // Flight animation state
   let target = (p().value ?? p().defaultValue) ? 1 : 0;
@@ -239,9 +245,9 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
   let offThumbCss = "#ededed";
   let onThumbRgb: RGBA = [255, 255, 255, 1];
   let offThumbRgb: RGBA = [237, 237, 237, 1];
-  let flightFromRgb: RGBA = [237, 237, 237, 1];
+  const flightFromRgb: RGBA = [237, 237, 237, 1];
   let flightToRgb: RGBA = [255, 255, 255, 1];
-  let currentGrainRgb: RGBA = [237, 237, 237, 1];
+  const currentGrainRgb: RGBA = [237, 237, 237, 1];
 
   const apply = () => {
     thumb.style.transform = `translate3d(${thumbX}px, 0, 0)`;
@@ -249,18 +255,6 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     ghost.style.transform = `translate3d(${ghostX}px, 0, 0)`;
     ghost.style.opacity = String(ghostA);
     onLayer.style.opacity = String(onA);
-  };
-
-  /**
-   * Resolves a CSS color expression (including CSS custom properties & oklch)
-   * against the live DOM context on `host` so Canvas grains match the thumb.
-   */
-  const resolveColorOn = (node: HTMLElement, cssValue: string): RGBA => {
-    const prev = node.style.backgroundColor;
-    node.style.backgroundColor = cssValue;
-    const computed = getComputedStyle(node).backgroundColor;
-    node.style.backgroundColor = prev;
-    return rgbOf(computed || "#ffffff");
   };
 
   function paint() {
@@ -275,15 +269,19 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     offThumbCss =
       o.offThumbColor ?? o.thumbColor ?? "var(--dissolve-foreground, var(--text-primary, #ededed))";
 
-    onThumbRgb = resolveColorOn(thumb, onThumbCss);
-    offThumbRgb = resolveColorOn(ghost, offThumbCss);
+    onThumbRgb = rgbOf(resolveCssColor(host, onThumbCss, "#ffffff"));
+    offThumbRgb = rgbOf(resolveCssColor(host, offThumbCss, "#ededed"));
 
     thumb.style.background = target === 1 ? onThumbCss : offThumbCss;
     ghost.style.background = target === 1 ? offThumbCss : onThumbCss;
     ghost.style.boxShadow = thumb.style.boxShadow = THUMB_SHADOW;
 
     if (!flying) {
-      currentGrainRgb = target === 1 ? onThumbRgb : offThumbRgb;
+      const restRgb = target === 1 ? onThumbRgb : offThumbRgb;
+      currentGrainRgb[0] = restRgb[0];
+      currentGrainRgb[1] = restRgb[1];
+      currentGrainRgb[2] = restRgb[2];
+      currentGrainRgb[3] = restRgb[3];
     }
   }
 
@@ -315,6 +313,19 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     N = grid.length;
     D = new Float32Array(N * 4);
     F = new Float32Array(N * 4);
+    grainU = new Float32Array(N);
+    grainRun = new Float32Array(N);
+    grainScatter = new Float32Array(N);
+    grainArc = new Float32Array(N);
+    grainJitter = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const g = grid[i];
+      grainU[i] = g[0] / d;
+      grainRun[i] = RUN * (0.85 + 0.3 * hash(i, 9));
+      grainScatter[i] = (hash(i, 5) - 0.5) * SCATTER;
+      grainArc[i] = g[2] * ARC;
+      grainJitter[i] = g[3] * STAGGER * 0.4;
+    }
     dpr = Math.min(3, window.devicePixelRatio || 1);
     cv.width = Math.round((W + PAD * 2) * dpr);
     cv.height = Math.round((H + PAD * 2) * dpr);
@@ -338,14 +349,15 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
 
     if (req) {
       req = false;
-      // Re-resolve live theme colors on every flip so accent/theme switches stay synced.
-      onThumbRgb = resolveColorOn(thumb, onThumbCss);
-      offThumbRgb = resolveColorOn(ghost, offThumbCss);
 
       const wasFlying = flying;
       onFrom = onA;
-      flightFromRgb =
-        wasFlying && !reduced ? [...currentGrainRgb] : target === 1 ? offThumbRgb : onThumbRgb;
+      const fromSrc =
+        wasFlying && !reduced ? currentGrainRgb : target === 1 ? offThumbRgb : onThumbRgb;
+      flightFromRgb[0] = fromSrc[0];
+      flightFromRgb[1] = fromSrc[1];
+      flightFromRgb[2] = fromSrc[2];
+      flightFromRgb[3] = fromSrc[3];
       flightToRgb = target === 1 ? onThumbRgb : offThumbRgb;
 
       ghost.style.background = target === 1 ? offThumbCss : onThumbCss;
@@ -404,17 +416,16 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       : trackProgress;
     const easedColorT = colorT * colorT * (3 - 2 * colorT);
 
-    currentGrainRgb = [
-      flightFromRgb[0] + (flightToRgb[0] - flightFromRgb[0]) * easedColorT,
-      flightFromRgb[1] + (flightToRgb[1] - flightFromRgb[1]) * easedColorT,
-      flightFromRgb[2] + (flightToRgb[2] - flightFromRgb[2]) * easedColorT,
-      flightFromRgb[3] + (flightToRgb[3] - flightFromRgb[3]) * easedColorT,
-    ];
+    currentGrainRgb[0] = flightFromRgb[0] + (flightToRgb[0] - flightFromRgb[0]) * easedColorT;
+    currentGrainRgb[1] = flightFromRgb[1] + (flightToRgb[1] - flightFromRgb[1]) * easedColorT;
+    currentGrainRgb[2] = flightFromRgb[2] + (flightToRgb[2] - flightFromRgb[2]) * easedColorT;
+    currentGrainRgb[3] = flightFromRgb[3] + (flightToRgb[3] - flightFromRgb[3]) * easedColorT;
     ctx.fillStyle = lerpRgbString(flightFromRgb, flightToRgb, easedColorT);
 
     const midPeak = polarityFlips ? Math.sin(Math.PI * easedColorT) : 0;
+    const hasRim = midPeak > 0.08;
     const grainLum = relativeLuminance(currentGrainRgb);
-    if (midPeak > 0.08) {
+    if (hasRim) {
       ctx.lineWidth = 0.75;
       ctx.strokeStyle =
         grainLum > 0.5
@@ -422,27 +433,32 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
           : `rgba(255,255,255,${(0.34 * midPeak).toFixed(3)})`;
     }
 
+    const fadeIn50 = clamp(since / 50);
+    const keepOut = 1 - out;
+    const staggerBase = STAGGER * 0.6;
+    const halfDot = dot * 0.5;
+    const tau = Math.PI * 2;
+
     for (let i = 0; i < N; i++) {
       const g = grid[i];
       const o = i * 4;
-      const u = g[0] / d;
+      const u = grainU[i];
       const lead = dir > 0 ? u : 1 - u;
-      const delay = (1 - lead) * STAGGER * 0.6 + g[3] * STAGGER * 0.4;
-      const run = RUN * (0.85 + 0.3 * hash(i, 9));
-      const e = FLOW(clamp((since - delay) / run));
+      const delay = (1 - lead) * staggerBase + grainJitter[i];
+      const e = FLOW(clamp((since - delay) / grainRun[i]));
       const bump = Math.sin(Math.PI * e);
 
-      D[o] = F[o] + (toX + g[0] - F[o]) * e + (hash(i, 5) - 0.5) * SCATTER * bump;
-      D[o + 1] = F[o + 1] + (inset + g[1] - F[o + 1]) * e + g[2] * ARC * bump;
-      D[o + 2] = (F[o + 2] + (1 - F[o + 2]) * clamp(since / 50)) * (1 - out);
+      D[o] = F[o] + (toX + g[0] - F[o]) * e + grainScatter[i] * bump;
+      D[o + 1] = F[o + 1] + (inset + g[1] - F[o + 1]) * e + grainArc[i] * bump;
+      D[o + 2] = (F[o + 2] + (1 - F[o + 2]) * fadeIn50) * keepOut;
       D[o + 3] = (F[o + 3] + (1 - F[o + 3]) * e) * (1 - SHRINK * bump);
 
       if (D[o + 2] <= 0.003) continue;
       ctx.globalAlpha = D[o + 2];
       ctx.beginPath();
-      ctx.arc(D[o] + PAD, D[o + 1] + PAD, (dot * D[o + 3]) / 2, 0, Math.PI * 2);
+      ctx.arc(D[o] + PAD, D[o + 1] + PAD, halfDot * D[o + 3], 0, tau);
       ctx.fill();
-      if (midPeak > 0.08) ctx.stroke();
+      if (hasRim) ctx.stroke();
     }
 
     ctx.globalAlpha = 1;

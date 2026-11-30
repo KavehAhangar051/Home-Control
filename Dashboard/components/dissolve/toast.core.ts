@@ -20,9 +20,10 @@ import {
   propsOf,
   rectOf,
   reducedMotion as osReducedMotion,
+  resolveCssColor,
+  resolveTokenColor,
   rr,
   scope,
-  token,
 } from "./kit";
 
 export type ToastTone = "default" | "neutral" | "info" | "success" | "warning" | "error";
@@ -180,6 +181,25 @@ const CSS = `
   outline: 2px solid var(--dissolve-accent, currentColor);
   outline-offset: 2px;
 }
+:where(.dissolve-toast-sr) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.dissolve-toast-slot) {
+    transition: none;
+  }
+}
+:where([data-dissolve="toast"][data-reduced] .dissolve-toast-slot) {
+  transition: none;
+}
 `;
 
 type Layout = {
@@ -300,6 +320,8 @@ type Item = {
   slot: HTMLElement;
   gone: boolean;
   timer: ReturnType<typeof setTimeout> | undefined;
+  remaining: number;
+  startedAt: number;
   leave: () => Promise<void>;
 };
 
@@ -307,9 +329,9 @@ function resolveDotColor(probe: Element, tone: ToastTone): string {
   const [dissolveToken, fallback, cssVar] = DOT[tone] ?? DOT.default;
   if (cssVar) {
     const custom = getComputedStyle(probe).getPropertyValue(cssVar).trim();
-    if (custom) return custom;
+    if (custom) return resolveCssColor(probe, custom, fallback);
   }
-  return token(probe, dissolveToken, fallback);
+  return resolveTokenColor(probe, dissolveToken, fallback);
 }
 
 /** A toast stack in host, pinned to the bottom-right corner by default. */
@@ -322,14 +344,17 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
   let next = 1;
 
   host.dataset.dissolve = "toast";
-  host.setAttribute("aria-live", "polite");
+  host.setAttribute("role", "region");
   host.setAttribute("aria-label", "اعلان‌ها");
+
+  const skipMotion = () => p().reducedMotion || osReducedMotion();
 
   const place = () => {
     const cur = p();
     const effectivePosition: ToastPosition =
       cur.position ?? (cur.top !== undefined ? "top-center" : "bottom-right");
     host.dataset.pos = effectivePosition;
+    host.toggleAttribute("data-reduced", skipMotion());
     host.style.setProperty("--dissolve-toast-bottom", `${cur.bottom}px`);
     host.style.setProperty("--dissolve-toast-inset", `${cur.inset}px`);
     if (cur.top !== undefined) {
@@ -339,8 +364,6 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
     }
   };
   place();
-
-  const skipMotion = () => p().reducedMotion || osReducedMotion();
 
   function show(input: ToastOptions | string) {
     const o: ToastOptions = typeof input === "string" ? { title: input } : input;
@@ -386,12 +409,28 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
       backgroundColor: "transparent",
     });
     probe.replaceWith(card);
+    const srText = [o.title, o.message].filter(Boolean).join(" — ");
+    const sr = el("span", "dissolve-toast-sr");
+    sr.setAttribute("role", tone === "error" ? "alert" : "status");
+    sr.setAttribute("aria-live", tone === "error" ? "assertive" : "polite");
+    sr.setAttribute("aria-atomic", "true");
+    sr.textContent = srText;
+    slot.append(sr);
+
     card.tabIndex = 0;
-    card.setAttribute("role", tone === "error" ? "alert" : "status");
+    card.setAttribute("role", "button");
     card.setAttribute(
       "aria-label",
-      [o.title, o.message, o.action ? `${o.action.label}` : ""].filter(Boolean).join(" — "),
+      o.action
+        ? `${srText} — کلید Enter برای ${o.action.label}، کلید Escape برای بستن`
+        : `${srText} — کلیک یا کلید Escape برای بستن`,
     );
+
+    const defaultDuration = o.action ? 7000 : tone === "error" ? 6000 : 3600;
+    const totalMs = o.duration ?? defaultDuration;
+    let hovered = false;
+    let focused = false;
+    let entered = false;
 
     const it: Item = {
       id,
@@ -399,10 +438,13 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
       slot,
       gone: false,
       timer: undefined,
+      remaining: totalMs,
+      startedAt: 0,
       async leave() {
         if (it.gone) return;
         it.gone = true;
         clearTimeout(it.timer);
+        it.timer = undefined;
         const r = rectOf(card);
         card.style.opacity = "0";
         if (!skipMotion()) {
@@ -423,10 +465,52 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
     };
     items.push(it);
 
+    const pauseTimer = () => {
+      if (it.timer === undefined) return;
+      clearTimeout(it.timer);
+      it.timer = undefined;
+      it.remaining = Math.max(400, it.remaining - (performance.now() - it.startedAt));
+    };
+
+    const resumeTimer = () => {
+      if (
+        !entered ||
+        it.gone ||
+        hovered ||
+        focused ||
+        it.remaining <= 0 ||
+        it.timer !== undefined
+      ) {
+        return;
+      }
+      it.startedAt = performance.now();
+      it.timer = setTimeout(() => {
+        it.timer = undefined;
+        void it.leave();
+      }, it.remaining);
+    };
+
     const triggerAction = () => {
       o.action?.onPress?.();
       o.action?.onClick?.();
     };
+
+    card.addEventListener("pointerenter", () => {
+      hovered = true;
+      pauseTimer();
+    });
+    card.addEventListener("pointerleave", () => {
+      hovered = false;
+      resumeTimer();
+    });
+    card.addEventListener("focus", () => {
+      focused = true;
+      pauseTimer();
+    });
+    card.addEventListener("blur", () => {
+      focused = false;
+      resumeTimer();
+    });
 
     card.addEventListener("click", (e) => {
       const b = card.getBoundingClientRect();
@@ -473,8 +557,8 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
       }
       if (!sc.alive || it.gone) return;
       card.style.opacity = "1";
-      const ms = o.duration ?? 3600;
-      if (ms > 0) it.timer = setTimeout(() => void it.leave(), ms);
+      entered = true;
+      resumeTimer();
     })();
 
     return id;
@@ -499,7 +583,8 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
         changed.has("top") ||
         changed.has("bottom") ||
         changed.has("inset") ||
-        changed.has("position")
+        changed.has("position") ||
+        changed.has("reducedMotion")
       ) {
         place();
       }
@@ -513,7 +598,8 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
       items.length = 0;
       delete host.dataset.dissolve;
       delete host.dataset.pos;
-      host.removeAttribute("aria-live");
+      delete host.dataset.reduced;
+      host.removeAttribute("role");
       host.removeAttribute("aria-label");
       host.style.removeProperty("--dissolve-toast-top");
       host.style.removeProperty("--dissolve-toast-bottom");

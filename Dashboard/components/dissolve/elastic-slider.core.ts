@@ -17,9 +17,9 @@ import {
   onThemeChange,
   propsOf,
   reducedMotion as systemReducedMotion,
+  resolveTokenColor,
   rgbOf,
   scope,
-  token,
   value,
   vibrate,
 } from "./kit";
@@ -203,6 +203,14 @@ export function createElasticSlider(
   let lastRenderedLine = 0;
   let lastRenderedShow: boolean | null = null;
 
+  const syncClipGeometry = () => {
+    const reach = effectiveReach();
+    clip.style.left = `${-reach}px`;
+    clip.style.width = `${W + reach * 2}px`;
+    inked.t.style.left = `${reach}px`;
+    inked.t.style.width = `${W}px`;
+  };
+
   const render = () => {
     const o = over.v;
     const q = fillP.v;
@@ -223,13 +231,9 @@ export function createElasticSlider(
       x.val.style.transform = `translate3d(${side > 0 ? o : 0}px, 0, 0)`;
     }
 
-    // Clip the inked copy precisely at the moving fill boundary.
+    // Clip the inked copy precisely at the moving fill boundary (GPU transforms only).
     const shift = q * W + o - W - reach;
-    clip.style.left = `${-reach}px`;
-    clip.style.width = `${W + reach * 2}px`;
     clip.style.transform = `translate3d(${shift}px, 0, 0)`;
-    inked.t.style.left = `${reach}px`;
-    inked.t.style.width = `${W}px`;
     inked.t.style.transform = `translate3d(${-shift}px, 0, 0)`;
   };
 
@@ -257,6 +261,7 @@ export function createElasticSlider(
     ) {
       return;
     }
+    const lineChanged = line !== lastRenderedLine;
     lastRenderedText = text;
     lastRenderedLine = line;
     lastRenderedShow = o.showValue;
@@ -276,7 +281,7 @@ export function createElasticSlider(
       x.val.style.lineHeight = `${line}px`;
 
       const nodes = Array.from(x.val.children) as HTMLElement[];
-      if (x.val.dataset.shape !== shape || nodes.length !== chars.length) {
+      if (x.val.dataset.shape !== shape || nodes.length !== chars.length || force || lineChanged) {
         x.val.dataset.shape = shape;
         x.val.replaceChildren(
           ...chars.map((c) => {
@@ -284,12 +289,17 @@ export function createElasticSlider(
             if (!parsed) {
               const lit = el("span");
               lit.textContent = c;
+              lit.style.height = lit.style.lineHeight = `${line}px`;
               return lit;
             }
             const d = el("span", "dissolve-es-digit");
             d.style.height = `${line}px`;
             d.innerHTML = `<span>${parsed.kind === "f" ? PERSIAN_DIGITS : ASCII_DIGITS}</span>`;
             const col = d.firstElementChild as HTMLElement;
+            for (let j = 0; j < col.children.length; j++) {
+              const cell = col.children[j] as HTMLElement;
+              cell.style.height = cell.style.lineHeight = `${line}px`;
+            }
             col.style.transition = "none";
             col.style.transform = `translate3d(0, ${-parsed.index * line}px, 0)`;
             if (!reduced) {
@@ -301,33 +311,25 @@ export function createElasticSlider(
           }),
         );
       } else {
-        chars.forEach((c, i) => {
+        for (let i = 0; i < chars.length; i++) {
           const n = nodes[i];
-          const parsed = digitIndex(c);
+          const parsed = digitIndex(chars[i]);
           if (parsed) {
             const col = n.firstElementChild as HTMLElement;
             col.style.transition = reduced ? "none" : "";
             col.style.transform = `translate3d(0, ${-parsed.index * line}px, 0)`;
           } else {
-            n.textContent = c;
+            n.textContent = chars[i];
           }
-        });
-      }
-
-      for (const sp of Array.from(
-        x.val.querySelectorAll<HTMLElement>(
-          ".dissolve-es-digit > span > span, .dissolve-es-value > span:not(.dissolve-es-digit)",
-        ),
-      )) {
-        sp.style.height = sp.style.lineHeight = `${line}px`;
+        }
       }
     }
   }
 
   function paint() {
     const o = p();
-    const bg = token(host, "background", "rgb(255 255 255)");
-    const fg = token(host, "foreground", "rgb(28 28 30)");
+    const bg = resolveTokenColor(host, "background", "rgb(255 255 255)");
+    const fg = resolveTokenColor(host, "foreground", "rgb(28 28 30)");
     const b = rgbOf(bg);
     const f = rgbOf(fg);
     const dark = (0.2126 * b[0] + 0.7152 * b[1] + 0.0722 * b[2]) / 255 < 0.5;
@@ -364,6 +366,7 @@ export function createElasticSlider(
     else host.removeAttribute("aria-label");
 
     W = host.clientWidth;
+    syncClipGeometry();
     writeValue(true);
     render();
   }
@@ -478,6 +481,7 @@ export function createElasticSlider(
   const ro = new ResizeObserver(() => {
     if (host.clientWidth !== W) {
       W = host.clientWidth;
+      syncClipGeometry();
       render();
     }
   });
