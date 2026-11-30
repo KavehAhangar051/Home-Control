@@ -77,7 +77,11 @@ useIoTStore.setState({
 
 useIoTStore.subscribe(
   selectPersonalDashboardPreferences,
-  (preferences) => usePreferencesStore.setState(preferences),
+  (preferences) =>
+    usePreferencesStore.setState({
+      ...preferences,
+      hasMigratedLegacyDashboardSettings: true,
+    }),
   { equalityFn: shallow },
 );
 
