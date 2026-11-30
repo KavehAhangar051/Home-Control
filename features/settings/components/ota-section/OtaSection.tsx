@@ -50,15 +50,41 @@ export default function OtaSection() {
     setIsNative(native);
     if (!native) return;
 
+    // Native capability is determined by the Capacitor runtime, not by the
+    // optional version-inspection call. A failed current() must never leave
+    // the primary update action permanently disabled.
+    setIsRuntimeReady(true);
+    setActiveVersion("در حال دریافت...");
+    setNativeVersion("در حال دریافت...");
+
     let isMounted = true;
 
     void getCapacitorUpdater()
       .then(async (CapacitorUpdater) => {
-        const current = await CapacitorUpdater.current();
+        const [currentResult, builtinResult] = await Promise.allSettled([
+          CapacitorUpdater.current(),
+          CapacitorUpdater.getBuiltinVersion(),
+        ]);
         if (!isMounted) return;
-        setActiveVersion(current.bundle.version || current.bundle.id);
-        setNativeVersion(current.native || "—");
-        setIsRuntimeReady(true);
+
+        const current =
+          currentResult.status === "fulfilled" ? currentResult.value : null;
+        const builtin =
+          builtinResult.status === "fulfilled" ? builtinResult.value.version : null;
+
+        setActiveVersion(
+          current?.bundle?.version ||
+            current?.bundle?.id ||
+            builtin ||
+            "نسخه داخلی",
+        );
+        setNativeVersion(current?.native || builtin || "نامشخص");
+
+        if (currentResult.status === "rejected" && builtinResult.status === "rejected") {
+          setError(
+            "اطلاعات نسخه از پلاگین دریافت نشد. با این حال می‌توانید بررسی OTA را اجرا کنید.",
+          );
+        }
       })
       .catch((reason: unknown) => {
         if (isMounted) {
@@ -90,16 +116,26 @@ export default function OtaSection() {
         return;
       }
 
-      const current = await CapacitorUpdater.current();
-      setActiveVersion(current.bundle.version || current.bundle.id);
-      setNativeVersion(current.native || "—");
+      // Version inspection is useful for presentation and deduplication, but
+      // it must not block OTA discovery when the native plugin cannot report it.
+      const currentResult = await CapacitorUpdater.current().then(
+        (value) => value,
+        () => null,
+      );
 
-      if (current.bundle.version === latest.version) {
-        setStatus("up-to-date");
-        return;
+      if (currentResult) {
+        const currentVersion =
+          currentResult.bundle?.version || currentResult.bundle?.id || "نسخه داخلی";
+        setActiveVersion(currentVersion);
+        setNativeVersion(currentResult.native || "نامشخص");
+
+        if (currentResult.bundle?.version === latest.version) {
+          setStatus("up-to-date");
+          return;
+        }
       }
 
-      const existingBundles = await CapacitorUpdater.list();
+      const existingBundles = await CapacitorUpdater.list().catch(() => ({ bundles: [] }));
       const downloadedBundle = existingBundles.bundles.find(
         (bundle) => bundle.version === latest.version && bundle.status === "success",
       );
@@ -147,7 +183,7 @@ export default function OtaSection() {
       setError(getErrorMessage(reason));
       setStatus("error");
     } finally {
-      await progressListener?.remove();
+      await progressListener?.remove().catch(() => {});
     }
   }, [release]);
 
@@ -364,7 +400,7 @@ export default function OtaSection() {
       <button
         type="button"
         onClick={checkForUpdates}
-        disabled={!isRuntimeReady || status === "checking" || status === "downloading"}
+        disabled={status === "checking" || status === "downloading"}
         className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-card-hover-bg disabled:cursor-not-allowed disabled:opacity-50"
       >
         {status === "checking" ? (
