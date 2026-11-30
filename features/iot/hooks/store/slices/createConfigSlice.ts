@@ -11,11 +11,7 @@ import {
   getAnalogMaxDuty,
   isAnalogOutputSegment,
 } from "@/features/iot/utils/analogOutput";
-import {
-  applyDashboardFontToDocument,
-  persistDashboardFont,
-  resolveDashboardFontId,
-} from "@/lib/fonts";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import type { ConfigSlice, IoTStoreState } from "../types";
 
 export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice> = (set, get) => ({
@@ -71,13 +67,59 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
   applyEspConfig: (config) => {
     if (!config) return;
 
-    const resolvedFont = config.preferences?.font_family
-      ? resolveDashboardFontId(config.preferences.font_family)
-      : get().selectedFont;
+    // One-time migration: preserve the old shared layout/appearance as this
+    // browser's initial personal defaults. After this, remote config never
+    // overwrites a user's local presentation preferences.
+    const savedPreferences = usePreferencesStore.getState();
+    const migratedPersonalSettings = savedPreferences.hasMigratedLegacyDashboardSettings
+      ? null
+      : {
+          groupsOrder: Array.isArray(config.layout?.groups_order)
+            ? config.layout.groups_order
+            : savedPreferences.groupsOrder,
+          groupConfigs:
+            config.layout?.group_configs && typeof config.layout.group_configs === "object"
+              ? config.layout.group_configs
+              : savedPreferences.groupConfigs,
+          groupsCols:
+            typeof config.layout?.groups_cols === "number"
+              ? config.layout.groups_cols
+              : savedPreferences.groupsCols,
+          isDark: config.preferences?.theme_mode
+            ? config.preferences.theme_mode !== "light"
+            : savedPreferences.isDark,
+          accent3: config.preferences?.accent_color_3 || savedPreferences.accent3,
+          accent4: config.preferences?.accent_color_4 || savedPreferences.accent4,
+          darkBlackness:
+            typeof config.preferences?.dark_blackness === "number" &&
+            Number.isFinite(config.preferences.dark_blackness)
+              ? Math.min(100, Math.max(0, Math.round(config.preferences.dark_blackness)))
+              : savedPreferences.darkBlackness,
+          lightWhiteness:
+            typeof config.preferences?.light_whiteness === "number" &&
+            Number.isFinite(config.preferences.light_whiteness)
+              ? Math.min(100, Math.max(0, Math.round(config.preferences.light_whiteness)))
+              : savedPreferences.lightWhiteness,
+          animationsEnabled:
+            typeof config.preferences?.animations_enabled === "boolean"
+              ? config.preferences.animations_enabled
+              : savedPreferences.animationsEnabled,
+          animationsFps:
+            typeof config.preferences?.animations_fps === "number"
+              ? config.preferences.animations_fps
+              : savedPreferences.animationsFps,
+          headerTitle: config.preferences?.header_title || savedPreferences.headerTitle,
+          manualSaveMode:
+            typeof config.preferences?.manual_save_mode === "boolean"
+              ? config.preferences.manual_save_mode
+              : savedPreferences.manualSaveMode,
+        };
 
-    if (config.preferences?.font_family) {
-      persistDashboardFont(resolvedFont);
-      applyDashboardFontToDocument(resolvedFont);
+    if (migratedPersonalSettings) {
+      usePreferencesStore.setState({
+        ...migratedPersonalSettings,
+        hasMigratedLegacyDashboardSettings: true,
+      });
     }
 
     const normalizedSegments = (config.segments || []).map(normalizeSegmentRecord);
@@ -175,9 +217,7 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
       return {
         segments: normalizedSegments,
         auxNodes: Array.isArray(config.auxNodes) ? config.auxNodes : [],
-        groupsOrder: config.layout?.groups_order || [],
-        groupConfigs: config.layout?.group_configs || {},
-        groupsCols: config.layout?.groups_cols || 1,
+        ...(migratedPersonalSettings ?? {}),
         automations: config.automations || [],
         macros: config.macros || [],
         voiceCommands: config.voiceCommands || [],
@@ -186,35 +226,6 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
           ? true
           : state.wifiNetworksConfigured,
         wifiApConfig: config.wifi?.access_point ?? state.wifiApConfig,
-        isDark: config.preferences?.theme_mode
-          ? config.preferences.theme_mode !== "light"
-          : state.isDark,
-        selectedFont: resolvedFont,
-        animationsEnabled:
-          config.preferences?.animations_enabled !== undefined
-            ? config.preferences.animations_enabled
-            : state.animationsEnabled,
-        animationsFps:
-          config.preferences?.animations_fps !== undefined
-            ? config.preferences.animations_fps
-            : state.animationsFps,
-        headerTitle: config.preferences?.header_title || state.headerTitle,
-        manualSaveMode:
-          config.preferences?.manual_save_mode !== undefined
-            ? config.preferences.manual_save_mode
-            : state.manualSaveMode,
-        accent3: config.preferences?.accent_color_3 || state.accent3,
-        accent4: config.preferences?.accent_color_4 || state.accent4,
-        darkBlackness:
-          typeof config.preferences?.dark_blackness === "number" &&
-          Number.isFinite(config.preferences.dark_blackness)
-            ? Math.min(100, Math.max(0, Math.round(config.preferences.dark_blackness)))
-            : state.darkBlackness,
-        lightWhiteness:
-          typeof config.preferences?.light_whiteness === "number" &&
-          Number.isFinite(config.preferences.light_whiteness)
-            ? Math.min(100, Math.max(0, Math.round(config.preferences.light_whiteness)))
-            : state.lightWhiteness,
         unsavedChangesCount: 0,
         pinsState: hasSeededPin ? mergedPinsState : state.pinsState,
         pinsAnalogValue: hasSeededAnalog ? mergedAnalog : state.pinsAnalogValue,
