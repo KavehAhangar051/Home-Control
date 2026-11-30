@@ -29,6 +29,8 @@
   "dependencies": {
     "@animate-ui/react": "^2.4.3",
     "@base-ui/react": "^1.4.1",
+    "@capacitor/core": "8.6.2",
+    "@capgo/capacitor-updater": "8.54.2",
     "@danfessler/trellis": "^0.3.0",
     "@danfessler/trellis-react": "^0.3.0",
     "@dnd-kit/dom": "0.5.3",
