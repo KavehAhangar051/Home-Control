@@ -12,11 +12,11 @@ import {
   useState,
 } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { getDisplayDpr } from "@/lib/gpuDisplay";
 import {
   type Box,
   type BurstHandle,
   cancelAll,
-  DPR,
   type DissolvePreset,
   MAX_GRAINS,
   type Origin,
@@ -102,7 +102,7 @@ export async function dissolveElement(
   }
 
   try {
-    const snap = await capture(node, DPR);
+    const snap = await capture(node, getDisplayDpr());
     if (!(snap.w > 0 && snap.h > 0)) return null;
 
     const handle = play({

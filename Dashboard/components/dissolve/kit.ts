@@ -4,6 +4,9 @@
  * touches the DOM at import, so it is safe during server rendering.
  */
 
+import { getDisplayDpr, subscribeDisplayDpr } from "@/lib/gpuDisplay";
+import { createBezierLut } from "@/lib/gpuLut";
+
 /* ---------- environment ---------- */
 
 /** prefers-reduced-motion, read live. False outside the browser. */
@@ -126,6 +129,17 @@ export function onThemeChange(sc: Scope, fn: () => void) {
   });
 }
 
+/**
+ * Calls fn when the native display DPR changes (e.g., dragging the window between a 1080p 1x
+ * monitor and a HiDPI/4K display), sharing the single root observer.
+ */
+export function onDisplayChange(sc: Scope, fn: (dpr: number) => void) {
+  const unsub = subscribeDisplayDpr((dpr) => {
+    if (sc.alive) fn(dpr);
+  });
+  sc.onDispose(unsub);
+}
+
 let probe: CanvasRenderingContext2D | null = null;
 /** Any CSS color (hex, rgb(), hsl(), oklch()...) as [r, g, b, a], 0..255 and 0..1. */
 export function rgbOf(color: string): [number, number, number, number] {
@@ -179,37 +193,7 @@ export function propsOf<P extends object, D extends Partial<P>>(defaults: D, ini
 export type Ease = (t: number) => number;
 
 export function bezier(x1: number, y1: number, x2: number, y2: number): Ease {
-  const cx = 3 * x1,
-    bx = 3 * (x2 - x1) - cx,
-    ax = 1 - cx - bx;
-  const cy = 3 * y1,
-    by = 3 * (y2 - y1) - cy,
-    ay = 1 - cy - by;
-  const evalX = (t: number) => ((ax * t + bx) * t + cx) * t;
-  const evalDX = (t: number) => (3 * ax * t + 2 * bx) * t + cx;
-  const evalY = (t: number) => ((ay * t + by) * t + cy) * t;
-  return (x) => {
-    if (x <= 0) return 0;
-    if (x >= 1) return 1;
-    let t = x;
-    for (let i = 0; i < 8; i++) {
-      const e = evalX(t) - x,
-        d = evalDX(t);
-      if (Math.abs(e) < 1e-6 || Math.abs(d) < 1e-6) break;
-      t -= e / d;
-    }
-    if (t < 0 || t > 1 || Math.abs(evalX(t) - x) > 1e-4) {
-      let lo = 0,
-        hi = 1;
-      t = x;
-      for (let i = 0; i < 40; i++) {
-        if (evalX(t) < x) lo = t;
-        else hi = t;
-        t = (lo + hi) / 2;
-      }
-    }
-    return evalY(t);
-  };
+  return createBezierLut(x1, y1, x2, y2);
 }
 
 /** iOS sheet curve, the dissolve default. */
@@ -580,10 +564,7 @@ const painted = (c: string) => c !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(
  * elements). The node's own opacity is ignored, so a node kept hidden for its entrance captures
  * as it will show. Returns what play() and morph() take: { source, x, y, w, h }.
  */
-export async function capture(
-  node: HTMLElement,
-  dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1),
-) {
+export async function capture(node: HTMLElement, dpr = getDisplayDpr()) {
   const r = node.getBoundingClientRect();
   const s = r.width / (node.offsetWidth || r.width) || 1;
   const source = document.createElement("canvas");

@@ -10,6 +10,8 @@
  * inside full-row/full-card dashboard toggles.
  */
 
+import { getDisplayDpr } from "@/lib/gpuDisplay";
+import { lookupSinPi } from "@/lib/gpuLut";
 import {
   bezier,
   CALM,
@@ -18,6 +20,7 @@ import {
   hash,
   injectStyle,
   loop,
+  onDisplayChange,
   onThemeChange,
   propsOf,
   reducedMotion as systemReducedMotion,
@@ -152,11 +155,11 @@ function grainGrid(d: number, thumbRadius: number) {
 }
 
 const CSS = `
-:where([data-dissolve="toggle"]) { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+:where([data-dissolve="toggle"]) { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
 :where([data-dissolve="toggle"]:focus-visible) { outline: 2px solid var(--dissolve-accent, var(--accent3, rgb(10 132 255))); outline-offset: 2px; }
-:where(.dissolve-toggle-on) { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; will-change: opacity; }
-:where(.dissolve-toggle-thumb) { position: absolute; left: 0; will-change: transform, opacity; pointer-events: none; }
-:where(.dissolve-toggle-grains) { position: absolute; pointer-events: none; z-index: 2; }
+:where(.dissolve-toggle-on) { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; will-change: opacity; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
+:where(.dissolve-toggle-thumb) { position: absolute; left: 0; will-change: transform, opacity; pointer-events: none; backface-visibility: hidden; }
+:where(.dissolve-toggle-grains) { position: absolute; pointer-events: none; z-index: 2; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
 `;
 
 function lerpRgbString(from: RGBA, to: RGBA, t: number): string {
@@ -326,7 +329,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       grainArc[i] = g[2] * ARC;
       grainJitter[i] = g[3] * STAGGER * 0.4;
     }
-    dpr = Math.min(3, window.devicePixelRatio || 1);
+    dpr = getDisplayDpr();
     cv.width = Math.round((W + PAD * 2) * dpr);
     cv.height = Math.round((H + PAD * 2) * dpr);
     cv.style.cssText = `left:${-PAD}px;top:${-PAD}px;width:${W + PAD * 2}px;height:${H + PAD * 2}px`;
@@ -422,7 +425,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     currentGrainRgb[3] = flightFromRgb[3] + (flightToRgb[3] - flightFromRgb[3]) * easedColorT;
     ctx.fillStyle = lerpRgbString(flightFromRgb, flightToRgb, easedColorT);
 
-    const midPeak = polarityFlips ? Math.sin(Math.PI * easedColorT) : 0;
+    const midPeak = polarityFlips ? lookupSinPi(easedColorT) : 0;
     const hasRim = midPeak > 0.08;
     const grainLum = relativeLuminance(currentGrainRgb);
     if (hasRim) {
@@ -446,7 +449,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       const lead = dir > 0 ? u : 1 - u;
       const delay = (1 - lead) * staggerBase + grainJitter[i];
       const e = FLOW(clamp((since - delay) / grainRun[i]));
-      const bump = Math.sin(Math.PI * e);
+      const bump = lookupSinPi(e);
 
       D[o] = F[o] + (toX + g[0] - F[o]) * e + grainScatter[i] * bump;
       D[o + 1] = F[o + 1] + (inset + g[1] - F[o + 1]) * e + grainArc[i] * bump;
@@ -550,6 +553,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     paint();
     kick();
   });
+  onDisplayChange(sc, layout);
 
   const disable = () => {
     if (!isInteractive) return;

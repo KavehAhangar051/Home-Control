@@ -9,6 +9,7 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePageVisibility } from "@/features/iot/hooks/usePageVisibility";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { useCrossTabSync } from "@/lib/hooks/use-cross-tab-sync";
+import { useGpuDisplayObserver } from "@/lib/hooks/use-gpu-display";
 import { usePerformanceTierObserver } from "@/lib/hooks/use-performance-tier";
 import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import DashboardDrawers from "./DashboardDrawers";
@@ -29,6 +30,7 @@ const DeferredPlatformRuntime = dynamic(() => import("./DeferredPlatformRuntime"
 });
 
 export default function DashboardContainer() {
+  useGpuDisplayObserver();
   usePageVisibility();
   useCrossTabSync();
   useServiceWorkerRegistration();

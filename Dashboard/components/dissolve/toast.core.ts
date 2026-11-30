@@ -108,6 +108,8 @@ const CSS = `
   display: flex;
   flex-direction: column;
   pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
 }
 :where([data-dissolve="toast"][data-pos="bottom-right"]) {
   right: var(--dissolve-toast-inset, 20px);
@@ -176,6 +178,8 @@ const CSS = `
   -webkit-user-select: none;
   user-select: none;
   outline: none;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
 }
 :where(.dissolve-toast-card:focus-visible) {
   outline: 2px solid var(--dissolve-accent, currentColor);

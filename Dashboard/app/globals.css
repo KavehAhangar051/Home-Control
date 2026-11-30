@@ -575,7 +575,7 @@
   backface-visibility: hidden;
 }
 
-/* Hardware-promoted VRAM compositor layers for cards, tiles, toggles and surfaces */
+/* Hardware-promoted VRAM compositor layers for cards, tiles, toggles, Dissolve canvases and surfaces */
 .switch-toggle,
 .cn-card,
 [data-slot="card"],
@@ -583,6 +583,14 @@
 [data-slot="popover-content"],
 [data-slot="dropdown-menu-content"],
 [data-slot="drawer-content"],
+[data-slot="tooltip-content"],
+[data-slot="select-content"],
+[data-dissolve="toggle"],
+[data-dissolve="elastic-slider"],
+[data-dissolve="ruler-picker"],
+[data-dissolve="progress-steps"],
+[data-dissolve="toast"],
+[data-dissolve="number-ticker"],
 .bezel-shell,
 .bezel-core {
   transform: translate3d(0, 0, 0);

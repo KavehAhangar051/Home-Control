@@ -11,6 +11,7 @@
  * spinning back, and a new value arriving mid roll carries on from where the column is. Added
  * digits open in, removed ones fold out, so the layout never jumps.
  */
+import { snapToDevicePixel } from "@/lib/gpuDisplay";
 import {
   CALM,
   el,
@@ -91,7 +92,7 @@ const CSS = `
 :where(.dissolve-ticker-text) { font-weight: 600; letter-spacing: -0.01em; color: var(--dissolve-foreground, rgb(28 28 30)); }
 :where([data-tabular] .dissolve-ticker-text) { font-variant-numeric: tabular-nums; }
 :where(.dissolve-ticker-col) { display: block; overflow: hidden; flex: none; }
-:where(.dissolve-ticker-roll) { display: block; will-change: transform; }
+:where(.dissolve-ticker-roll) { display: block; will-change: transform; backface-visibility: hidden; }
 :where(.dissolve-ticker-cell) { display: block; text-align: center; }
 :where(.dissolve-ticker-probe) { position: absolute; visibility: hidden; }
 :where(.dissolve-ticker-affix) { flex: none; }
@@ -229,11 +230,22 @@ export function createNumberTicker(
       lo = a;
       hi = b;
     };
+    let lastW = "";
+    let lastO = "";
     const draw = () => {
       window_(col.pos.v);
-      roll.style.transform = `translate3d(0,${(-col.pos.v * lh).toFixed(2)}px,0)`;
-      node.style.width = col.w.v.toFixed(2) + "px";
-      node.style.opacity = col.o.v.toFixed(3);
+      const ty = snapToDevicePixel(-col.pos.v * lh);
+      roll.style.transform = `translate3d(0,${ty}px,0)`;
+      const nextW = `${col.w.v.toFixed(2)}px`;
+      if (nextW !== lastW) {
+        lastW = nextW;
+        node.style.width = nextW;
+      }
+      const nextO = col.o.v.toFixed(3);
+      if (nextO !== lastO) {
+        lastO = nextO;
+        node.style.opacity = nextO;
+      }
     };
     // New columns open from nothing and roll up from zero. pos is the wheel position in digits.
     const digit = c.kind === "digit" ? +c.char : 0;

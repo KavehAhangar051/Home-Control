@@ -10,12 +10,15 @@
  * drawn on a canvas in the theme tokens: foreground for the majors, muted for the rest, primary
  * for the needle. The value is a NumberTicker (number-ticker.core.ts, installed with it).
  */
+import { getDisplayDpr } from "@/lib/gpuDisplay";
+import { lookupRulerVelocityDecay, lookupRulerWake } from "@/lib/gpuLut";
 import {
   CALM,
   clamp,
   el,
   fontOf,
   injectStyle,
+  onDisplayChange,
   onThemeChange,
   propsOf,
   reducedMotion as osReducedMotion,
@@ -83,12 +86,11 @@ const DEFAULTS = {
 
 /** How far past a bound the ruler follows the pointer. */
 const RUBBER = 0.3;
-/** Graduation lengths, the wake stretch near the needle and its spread, the top margin. */
+/** Graduation lengths, the wake stretch near the needle, the top margin. */
 const MINOR = 12,
   HALF = 18,
   MAJOR = 26,
   WAKE = 4,
-  SIGMA = 24,
   TOP = 10;
 /** Min ms between two step vibrations. */
 const TICK_GAP = 25;
@@ -99,7 +101,7 @@ const CSS = `
 :where(.dissolve-ruler-head) { display: flex; align-items: flex-end; justify-content: center; gap: 6px; direction: ltr; }
 :where(.dissolve-ruler-value) { font-weight: 700; letter-spacing: -1px; }
 :where(.dissolve-ruler-unit) { font-weight: 600; color: var(--dissolve-muted, rgb(142 142 147)); line-height: 1; }
-:where(.dissolve-ruler-canvas) { display: block; cursor: grab; touch-action: pan-y; outline: none; border-radius: 8px; }
+:where(.dissolve-ruler-canvas) { display: block; cursor: grab; touch-action: pan-y; outline: none; border-radius: 8px; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
 :where(.dissolve-ruler-canvas[data-dragging]) { cursor: grabbing; }
 :where(.dissolve-ruler-canvas:focus-visible) { outline: 2px solid var(--dissolve-accent, var(--accent3, rgb(10 132 255))); outline-offset: 2px; }
 `;
@@ -213,11 +215,11 @@ export function createRulerPicker(
     const o = p();
     W = host.clientWidth;
     H = o.height;
-    dpr = Math.min(3, devicePixelRatio || 1);
+    dpr = getDisplayDpr();
     cv.width = Math.round(W * dpr);
     cv.height = Math.round(H * dpr);
-    cv.style.width = W + "px";
-    cv.style.height = H + "px";
+    cv.style.width = `${W}px`;
+    cv.style.height = `${H}px`;
     cv.style.marginTop = o.showValue ? "10px" : "0";
   }
 
@@ -286,9 +288,7 @@ export function createRulerPicker(
       if (fade <= 0.01) continue;
       const major = i % majorEvery === 0,
         half = !major && halfEvery > 0 && i % halfEvery === 0;
-      const len =
-        (major ? majorH : half ? halfH : minorH) +
-        wakeAmp * wake * Math.exp(-(d * d) / (2 * SIGMA * SIGMA));
+      const len = (major ? majorH : half ? halfH : minorH) + wakeAmp * wake * lookupRulerWake(d);
       const tw = major ? 2 : 1.5;
       // Pixel aligned, so graduations stay sharp while they move.
       const px = Math.round((x - tw / 2) * dpr) / dpr;
@@ -361,7 +361,7 @@ export function createRulerPicker(
     const dt = Math.max(1, Math.min(64, now - last));
     last = now;
     if (mode === "decay") {
-      vel *= Math.pow(0.997, dt);
+      vel *= lookupRulerVelocityDecay(dt);
       off += (vel * dt) / 1000;
       if (off <= 0 || off >= maxOff) {
         off = clamp(off, 0, maxOff);
@@ -530,6 +530,10 @@ export function createRulerPicker(
 
   onThemeChange(sc, () => {
     readColors();
+    draw();
+  });
+  onDisplayChange(sc, () => {
+    size();
     draw();
   });
   const ro = new ResizeObserver(() => {

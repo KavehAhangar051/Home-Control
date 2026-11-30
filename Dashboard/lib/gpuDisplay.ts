@@ -30,6 +30,28 @@ export interface GpuDisplayProfile {
 const STANDARD_REFRESH_RATES = [60, 75, 90, 120, 144, 165, 180, 240, 360] as const;
 
 let cachedDpr = 1;
+const dprListeners = new Set<(dpr: number) => void>();
+
+/** Subscribes to live native display DPR changes (e.g. moving window between 1080p and 4K displays). */
+export function subscribeDisplayDpr(listener: (dpr: number) => void): () => void {
+  dprListeners.add(listener);
+
+  return () => {
+    dprListeners.delete(listener);
+  };
+}
+
+/** Broadcasts the refreshed native display DPR to all mounted GPU/Canvas surfaces. */
+export function notifyDisplayDprChange(): number {
+  const nextDpr = getDisplayDpr();
+
+  for (const listener of dprListeners) {
+    listener(nextDpr);
+  }
+
+  return nextDpr;
+}
+
 let cachedBackendCapability: {
   backend: GpuRenderBackend;
   maxTextureSize: number;
