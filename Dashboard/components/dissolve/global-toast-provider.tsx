@@ -23,8 +23,16 @@ function StoreToastBridge() {
 }
 
 export function GlobalToastProvider({ children }: { children: ReactNode }) {
+  const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
+
   return (
-    <ToastProvider>
+    <ToastProvider
+      position="bottom-right"
+      bottom={20}
+      inset={20}
+      max={3}
+      reducedMotion={!animationsEnabled}
+    >
       <StoreToastBridge />
       {children}
     </ToastProvider>
