@@ -67,6 +67,16 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
   applyEspConfig: (config) => {
     if (!config) return;
 
+    const normalizedSegments = (config.segments || []).map(normalizeSegmentRecord);
+
+    // Preserve the old server segment order as this browser's initial personal
+    // ordering. The canonical shared segment records remain untouched.
+    const legacySegmentOrderByGroup: Record<string, string[]> = {};
+    for (const segment of normalizedSegments) {
+      const group = segment.group || "Test";
+      (legacySegmentOrderByGroup[group] ??= []).push(segment.id);
+    }
+
     // One-time migration: preserve the old shared layout/appearance as this
     // browser's initial personal defaults. After this, remote config never
     // overwrites a user's local presentation preferences.
@@ -77,6 +87,10 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
           groupsOrder: Array.isArray(config.layout?.groups_order)
             ? config.layout.groups_order
             : savedPreferences.groupsOrder,
+          segmentOrderByGroup:
+            Object.keys(legacySegmentOrderByGroup).length > 0
+              ? legacySegmentOrderByGroup
+              : savedPreferences.segmentOrderByGroup,
           groupConfigs:
             config.layout?.group_configs && typeof config.layout.group_configs === "object"
               ? config.layout.group_configs
@@ -121,8 +135,6 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
         hasMigratedLegacyDashboardSettings: true,
       });
     }
-
-    const normalizedSegments = (config.segments || []).map(normalizeSegmentRecord);
 
     const importedPins: Record<string, boolean> = {};
     const importedAnalogValues: Record<string, number> = {};
