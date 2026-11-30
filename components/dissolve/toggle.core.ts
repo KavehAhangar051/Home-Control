@@ -79,47 +79,55 @@ const DEFAULTS = {
   interactive: true,
 };
 
-/** Official Dissolve timing constants (ms). */
-const STAGGER = 90;
-const RUN = 260;
-const GHOST_OUT = 80;
-const THUMB_AT = 250;
-const THUMB_IN = 90;
-const FADE_AT = 300;
-const FADE = 80;
+/**
+ * Tuned Dissolve timing constants (ms) preserving the official choreography ratios
+ * (~1.32x slower than the raw 380ms capsule baseline so the grain break, arc,
+ * mid-flight shrink, and reassembly read clearly on compact 44x24 square switches).
+ */
+const STAGGER = 125;
+const RUN = 340;
+const GHOST_OUT = 105;
+const THUMB_AT = 330;
+const THUMB_IN = 120;
+const FADE_AT = 395;
+const FADE = 105;
 const END = FADE_AT + FADE;
-const TRACK = 300;
-const SLIDE = 240;
+const TRACK = 390;
+const SLIDE = 260;
 
-/** Mid-flight grain physics constants. */
-const SHRINK = 0.5;
-const SCATTER = 4;
-const ARC = 5;
-const MAX_GRAINS = 80;
-const PITCH = 0.15;
-const OVERLAP = 1.25;
+/** Mid-flight grain physics constants matching official Dissolve proportions. */
+const SHRINK = 0.46;
+const SCATTER = 4.2;
+const ARC = 5.4;
+const MAX_GRAINS = 64;
+const PITCH = 0.175;
+const OVERLAP = 1.28;
 const SWIPE = 8;
 const PAD = 10;
 
 const THUMB_SHADOW =
-  "0 2px 6px rgba(0, 0, 0, 0.16), 0 1px 1px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.05)";
+  "0 3px 8px rgba(0, 0, 0, 0.16), 0 1px 1px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.05)";
 
 /** Leaves fast, lands soft: grains break off with intent instead of jumping. */
 const FLOW = bezier(0.42, 0, 0.12, 1);
 
 type RGBA = [number, number, number, number];
 
+function relativeLuminance(rgb: RGBA): number {
+  return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+}
+
 /**
- * Samples an overlapping grid of grains strictly inside the rounded-square thumb
- * footprint so the cloud breaks cleanly from and reassembles into our square thumb.
+ * Samples an overlapping grid of bold grains strictly inside the rounded-square
+ * thumb footprint so the cloud breaks cleanly from and reassembles into our square thumb.
  */
 function grainGrid(d: number, thumbRadius: number) {
-  let pitch = Math.max(2.2, d * PITCH);
+  let pitch = Math.max(2.75, d * PITCH);
   const r = d / 2;
   const cr = Math.min(thumbRadius, r);
 
   for (;;) {
-    const cols = Math.max(4, Math.round(d / pitch));
+    const cols = Math.max(4, Math.min(7, Math.round(d / pitch)));
     const p = d / cols;
     const innerCr = Math.max(0, cr - p * 0.25);
     const out: [number, number, number, number][] = [];
@@ -385,14 +393,34 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     // Leading edge first: grains at the front of the thumb in the travel direction depart first.
     const dir = toX >= ghostX ? 1 : -1;
     const out = clamp((since - FADE_AT) / FADE);
+    const fromLum = relativeLuminance(flightFromRgb);
+    const toLum = relativeLuminance(flightToRgb);
+    const polarityFlips = Math.abs(fromLum - toLum) > 0.45;
+    // When thumb polarity flips (e.g. light thumb -> dark thumb on monochrome accents),
+    // ease the grain tint slightly later than the track midpoint and add a crisp hairline rim
+    // so flying grains never wash out into matching mid-gray over the transitioning track.
+    const colorT = polarityFlips
+      ? clamp((since - GHOST_OUT * 0.8) / (THUMB_AT - GHOST_OUT * 0.4))
+      : trackProgress;
+    const easedColorT = colorT * colorT * (3 - 2 * colorT);
 
     currentGrainRgb = [
-      flightFromRgb[0] + (flightToRgb[0] - flightFromRgb[0]) * trackProgress,
-      flightFromRgb[1] + (flightToRgb[1] - flightFromRgb[1]) * trackProgress,
-      flightFromRgb[2] + (flightToRgb[2] - flightFromRgb[2]) * trackProgress,
-      flightFromRgb[3] + (flightToRgb[3] - flightFromRgb[3]) * trackProgress,
+      flightFromRgb[0] + (flightToRgb[0] - flightFromRgb[0]) * easedColorT,
+      flightFromRgb[1] + (flightToRgb[1] - flightFromRgb[1]) * easedColorT,
+      flightFromRgb[2] + (flightToRgb[2] - flightFromRgb[2]) * easedColorT,
+      flightFromRgb[3] + (flightToRgb[3] - flightFromRgb[3]) * easedColorT,
     ];
-    ctx.fillStyle = lerpRgbString(flightFromRgb, flightToRgb, trackProgress);
+    ctx.fillStyle = lerpRgbString(flightFromRgb, flightToRgb, easedColorT);
+
+    const midPeak = polarityFlips ? Math.sin(Math.PI * easedColorT) : 0;
+    const grainLum = relativeLuminance(currentGrainRgb);
+    if (midPeak > 0.08) {
+      ctx.lineWidth = 0.75;
+      ctx.strokeStyle =
+        grainLum > 0.5
+          ? `rgba(0,0,0,${(0.32 * midPeak).toFixed(3)})`
+          : `rgba(255,255,255,${(0.34 * midPeak).toFixed(3)})`;
+    }
 
     for (let i = 0; i < N; i++) {
       const g = grid[i];
@@ -414,6 +442,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       ctx.beginPath();
       ctx.arc(D[o] + PAD, D[o + 1] + PAD, (dot * D[o + 3]) / 2, 0, Math.PI * 2);
       ctx.fill();
+      if (midPeak > 0.08) ctx.stroke();
     }
 
     ctx.globalAlpha = 1;

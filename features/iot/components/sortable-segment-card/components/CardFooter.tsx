@@ -75,11 +75,10 @@ function SwitchModeTrack({
   return (
     <GrainToggleEffect
       value={isPinOn}
-      size="sm"
+      size={isSmallTrack ? "xs" : "sm"}
       onColor="var(--accent3)"
       offColor="var(--input)"
       reducedMotion={!animationsEnabled}
-      className={isSmallTrack ? "scale-[0.86]" : "scale-100"}
     />
   );
 }
