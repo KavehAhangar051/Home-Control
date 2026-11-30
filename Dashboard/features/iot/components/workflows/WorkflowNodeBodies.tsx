@@ -2,6 +2,7 @@
 
 import { FolderPlus, Minus, Plus, RefreshCw, X } from "lucide-react";
 import React from "react";
+import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { Select } from "@/components/ui/select";
 import { TimeInput } from "@/components/ui/time-input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -53,6 +54,7 @@ export function SegmentNodeBody({
   const pin = linkedSegment?.pin ?? "";
   const isAnalogIn = isAnalogInputSegment(linkedSegment);
   const isReadOnlyIn = isReadOnlyInputSegment(linkedSegment);
+  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const storeAnalogVal = useIoTStore((s) =>
     isAnalogIn && pin ? s.pinsAnalogValue[pin] : undefined,
   );
@@ -108,18 +110,18 @@ export function SegmentNodeBody({
         {!isReadOnlyIn && (
           <button
             type="button"
+            role="switch"
+            aria-checked={isPinOn}
             onClick={() => onTogglePin(linkedSegment.pin)}
             aria-label={`تغییر وضعیت ${linkedSegment.title}`}
-            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center justify-start rounded-[7px] p-0.5 transition-colors ${
-              isPinOn
-                ? "border border-transparent bg-accent3"
-                : "border border-border-color bg-input"
-            }`}
+            className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[7px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid"
           >
-            <span
-              className={`pointer-events-none inline-block size-[14px] rounded-[4px] bg-card-bg-solid dark:bg-foreground shadow-xs transition-transform duration-200 ${
-                isPinOn ? "translate-x-0" : "-translate-x-4"
-              }`}
+            <GrainToggleEffect
+              value={isPinOn}
+              size="xs"
+              onColor="var(--accent3)"
+              offColor="var(--input)"
+              reducedMotion={!animationsEnabled}
             />
           </button>
         )}

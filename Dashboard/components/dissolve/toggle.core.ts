@@ -1,0 +1,593 @@
+/**
+ * Dissolve Toggle core engine, adapted from dissolve-ui (`toggle.core.ts`) to
+ * preserve the dashboard's rounded-square track & thumb geometry.
+ *
+ * At rest the thumb is a solid rounded square. On flip, it breaks into a cloud
+ * of grains (leading edge first) that flow across the track on a slight arc,
+ * shrinking mid-flight and reassembling into the thumb in ~380 ms while the
+ * track crossfades behind them. Supports both standalone interactive switches
+ * (tap, horizontal swipe, keyboard) and render-only visual indicators nested
+ * inside full-row/full-card dashboard toggles.
+ */
+
+import {
+  bezier,
+  CALM,
+  clamp,
+  el,
+  hash,
+  injectStyle,
+  loop,
+  onThemeChange,
+  propsOf,
+  reducedMotion as systemReducedMotion,
+  rgbOf,
+  scope,
+  token,
+  vibrate,
+} from "./kit";
+
+export const TOGGLE_SIZES = {
+  xs: { width: 36, height: 20, inset: 3, radius: 7, thumbRadius: 4 },
+  sm: { width: 44, height: 24, inset: 3, radius: 7, thumbRadius: 4 },
+  md: { width: 44, height: 24, inset: 3, radius: 7, thumbRadius: 4 },
+  lg: { width: 50, height: 28, inset: 4, radius: 8, thumbRadius: 5 },
+} as const;
+
+export type ToggleSize = keyof typeof TOGGLE_SIZES;
+
+export type ToggleProps = {
+  /** On or off (controlled). */
+  value?: boolean;
+  /** Initial state when uncontrolled. Default false. */
+  defaultValue?: boolean;
+  /** Called with the new state on every flip (interactive mode). */
+  onValueChange?: (value: boolean) => void;
+  /** Track size preset matching the dashboard's square toggles. Default 'md'. */
+  size?: ToggleSize;
+  /** A short vibration on every flip in interactive mode. Default true. */
+  haptics?: boolean;
+  /** Disables user interaction and dims the switch. Default false. */
+  disabled?: boolean;
+  /** Track fill when on. Default: dashboard primary accent token. */
+  onColor?: string;
+  /** Track fill when off. Default: dashboard surface/input token. */
+  offColor?: string;
+  /** Thumb & grain color when on (or both states if offThumbColor omitted). */
+  thumbColor?: string;
+  /** Thumb & grain color when off. Defaults to dashboard foreground token. */
+  offThumbColor?: string;
+  /** Forces the simple reduced-motion slide (combines with OS prefers-reduced-motion). */
+  reducedMotion?: boolean;
+  /** When false, renders as a non-interactive indicator inside a parent button/toggle. Default true. */
+  interactive?: boolean;
+  /** Read by screen readers in interactive mode. */
+  accessibilityLabel?: string;
+};
+
+export type ToggleInstance = {
+  update: (props: Partial<ToggleProps>) => void;
+  destroy: () => void;
+};
+
+const DEFAULTS = {
+  defaultValue: false,
+  size: "md" as ToggleSize,
+  haptics: true,
+  disabled: false,
+  reducedMotion: false,
+  interactive: true,
+};
+
+/** Official Dissolve timing constants (ms). */
+const STAGGER = 90;
+const RUN = 260;
+const GHOST_OUT = 80;
+const THUMB_AT = 250;
+const THUMB_IN = 90;
+const FADE_AT = 300;
+const FADE = 80;
+const END = FADE_AT + FADE;
+const TRACK = 300;
+const SLIDE = 240;
+
+/** Mid-flight grain physics constants. */
+const SHRINK = 0.5;
+const SCATTER = 4;
+const ARC = 5;
+const MAX_GRAINS = 80;
+const PITCH = 0.15;
+const OVERLAP = 1.25;
+const SWIPE = 8;
+const PAD = 10;
+
+const THUMB_SHADOW =
+  "0 2px 6px rgba(0, 0, 0, 0.16), 0 1px 1px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.05)";
+
+/** Leaves fast, lands soft: grains break off with intent instead of jumping. */
+const FLOW = bezier(0.42, 0, 0.12, 1);
+
+type RGBA = [number, number, number, number];
+
+/**
+ * Samples an overlapping grid of grains strictly inside the rounded-square thumb
+ * footprint so the cloud breaks cleanly from and reassembles into our square thumb.
+ */
+function grainGrid(d: number, thumbRadius: number) {
+  let pitch = Math.max(2.2, d * PITCH);
+  const r = d / 2;
+  const cr = Math.min(thumbRadius, r);
+
+  for (;;) {
+    const cols = Math.max(4, Math.round(d / pitch));
+    const p = d / cols;
+    const innerCr = Math.max(0, cr - p * 0.25);
+    const out: [number, number, number, number][] = [];
+
+    for (let j = 0; j < cols; j++) {
+      for (let i = 0; i < cols; i++) {
+        const x = (i + 0.5) * p;
+        const y = (j + 0.5) * p;
+        const dx = Math.max(Math.abs(x - r) - (r - cr), 0);
+        const dy = Math.max(Math.abs(y - r) - (r - cr), 0);
+        if (cr > 0 && dx * dx + dy * dy > innerCr * innerCr) continue;
+        const k = out.length;
+        // Top rows arc up, bottom rows down: the cloud breathes open in flight, then closes.
+        out.push([x, y, ((y - r) / r) * 0.8 + (hash(k, 3) - 0.5) * 0.7, hash(k, 4)]);
+      }
+    }
+
+    if (out.length <= MAX_GRAINS) return { grid: out, dot: p * OVERLAP };
+    pitch *= 1.15;
+  }
+}
+
+const CSS = `
+:where([data-dissolve="toggle"]) { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+:where([data-dissolve="toggle"]:focus-visible) { outline: 2px solid var(--dissolve-accent, var(--accent3, rgb(10 132 255))); outline-offset: 2px; }
+:where(.dissolve-toggle-on) { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; will-change: opacity; }
+:where(.dissolve-toggle-thumb) { position: absolute; left: 0; will-change: transform, opacity; pointer-events: none; }
+:where(.dissolve-toggle-grains) { position: absolute; pointer-events: none; z-index: 2; }
+`;
+
+function lerpRgbString(from: RGBA, to: RGBA, t: number): string {
+  const r = Math.round(from[0] + (to[0] - from[0]) * t);
+  const g = Math.round(from[1] + (to[1] - from[1]) * t);
+  const b = Math.round(from[2] + (to[2] - from[2]) * t);
+  const a = from[3] + (to[3] - from[3]) * t;
+  return a >= 0.995 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${a.toFixed(3)})`;
+}
+
+/**
+ * Mounts the Dissolve Toggle canvas + DOM layer stack onto `host`.
+ */
+export function createToggle(host: HTMLElement, initial: ToggleProps = {}): ToggleInstance {
+  injectStyle("dissolve-toggle", CSS);
+  const props = propsOf(DEFAULTS, initial);
+  const p = () => props.current;
+  const sc = scope();
+  const isInteractive = p().interactive !== false;
+
+  host.dataset.dissolve = "toggle";
+  if (isInteractive) {
+    host.setAttribute("role", "switch");
+    if (!host.hasAttribute("tabindex") && !(host instanceof HTMLButtonElement)) host.tabIndex = 0;
+  } else {
+    host.setAttribute("aria-hidden", "true");
+  }
+
+  Object.assign(host.style, {
+    position: "relative",
+    display: "inline-flex",
+    flex: "none",
+    direction: "ltr",
+    border: "0",
+    padding: "0",
+    margin: "0",
+    touchAction: isInteractive ? "pan-y" : "",
+    cursor: isInteractive ? "pointer" : "",
+    pointerEvents: isInteractive ? "" : "none",
+    boxSizing: "border-box",
+    overflow: "visible",
+  });
+
+  const onLayer = el("div", "dissolve-toggle-on");
+  const ghost = el("div", "dissolve-toggle-thumb");
+  const thumb = el("div", "dissolve-toggle-thumb");
+  const cv = el("canvas", "dissolve-toggle-grains");
+  const ctx = cv.getContext("2d");
+  host.append(onLayer, ghost, thumb, cv);
+
+  // Track & thumb geometry from preset
+  let W = 0;
+  let H = 0;
+  let d = 0;
+  let inset = 0;
+  let offX = 0;
+  let onX = 0;
+  let dpr = 1;
+  let grid: [number, number, number, number][] = [];
+  let dot = 0;
+  let N = 0;
+  let D = new Float32Array(0);
+  let F = new Float32Array(0);
+
+  // Flight animation state
+  let target = (p().value ?? p().defaultValue) ? 1 : 0;
+  let req = false;
+  let flying = false;
+  let startAt = 0;
+  let thumbX = 0;
+  let thumbA = 1;
+  let ghostX = 0;
+  let ghostA = 0;
+  let ghostA0 = 0;
+  let slideFrom = 0;
+  let onA = target;
+  let onFrom = 0;
+
+  // Live theme-aware thumb colors
+  let onThumbCss = "#ffffff";
+  let offThumbCss = "#ededed";
+  let onThumbRgb: RGBA = [255, 255, 255, 1];
+  let offThumbRgb: RGBA = [237, 237, 237, 1];
+  let flightFromRgb: RGBA = [237, 237, 237, 1];
+  let flightToRgb: RGBA = [255, 255, 255, 1];
+  let currentGrainRgb: RGBA = [237, 237, 237, 1];
+
+  const apply = () => {
+    thumb.style.transform = `translate3d(${thumbX}px, 0, 0)`;
+    thumb.style.opacity = String(thumbA);
+    ghost.style.transform = `translate3d(${ghostX}px, 0, 0)`;
+    ghost.style.opacity = String(ghostA);
+    onLayer.style.opacity = String(onA);
+  };
+
+  /**
+   * Resolves a CSS color expression (including CSS custom properties & oklch)
+   * against the live DOM context on `host` so Canvas grains match the thumb.
+   */
+  const resolveColorOn = (node: HTMLElement, cssValue: string): RGBA => {
+    const prev = node.style.backgroundColor;
+    node.style.backgroundColor = cssValue;
+    const computed = getComputedStyle(node).backgroundColor;
+    node.style.backgroundColor = prev;
+    return rgbOf(computed || "#ffffff");
+  };
+
+  function paint() {
+    const o = p();
+    host.style.background = o.offColor ?? "var(--dissolve-surface, var(--input))";
+    host.style.boxShadow = "inset 0 0 0 1px var(--dissolve-border, var(--border-color))";
+    onLayer.style.background =
+      o.onColor ?? (token(host, "primary", "") ? "var(--dissolve-primary)" : "var(--accent3)");
+
+    onThumbCss =
+      o.thumbColor ?? "var(--dissolve-primary-foreground, var(--accent3-foreground, #ffffff))";
+    offThumbCss =
+      o.offThumbColor ?? o.thumbColor ?? "var(--dissolve-foreground, var(--text-primary, #ededed))";
+
+    onThumbRgb = resolveColorOn(thumb, onThumbCss);
+    offThumbRgb = resolveColorOn(ghost, offThumbCss);
+
+    thumb.style.background = target === 1 ? onThumbCss : offThumbCss;
+    ghost.style.background = target === 1 ? offThumbCss : onThumbCss;
+    ghost.style.boxShadow = thumb.style.boxShadow = THUMB_SHADOW;
+
+    if (!flying) {
+      currentGrainRgb = target === 1 ? onThumbRgb : offThumbRgb;
+    }
+  }
+
+  /** Sizes the square track, square thumb, and grain canvas, and snaps to current state. */
+  function layout() {
+    const s = TOGGLE_SIZES[p().size] ?? TOGGLE_SIZES.md;
+    W = s.width;
+    H = s.height;
+    inset = s.inset;
+    d = H - inset * 2;
+    offX = inset;
+    onX = W - inset - d;
+
+    Object.assign(host.style, {
+      width: `${W}px`,
+      height: `${H}px`,
+      borderRadius: `${s.radius}px`,
+    });
+    for (const t of [ghost, thumb]) {
+      Object.assign(t.style, {
+        width: `${d}px`,
+        height: `${d}px`,
+        top: `${inset}px`,
+        borderRadius: `${s.thumbRadius}px`,
+      });
+    }
+
+    ({ grid, dot } = grainGrid(d, s.thumbRadius));
+    N = grid.length;
+    D = new Float32Array(N * 4);
+    F = new Float32Array(N * 4);
+    dpr = Math.min(3, window.devicePixelRatio || 1);
+    cv.width = Math.round((W + PAD * 2) * dpr);
+    cv.height = Math.round((H + PAD * 2) * dpr);
+    cv.style.cssText = `left:${-PAD}px;top:${-PAD}px;width:${W + PAD * 2}px;height:${H + PAD * 2}px`;
+
+    flying = req = false;
+    thumbX = target ? onX : offX;
+    thumbA = 1;
+    ghostA = 0;
+    onA = target;
+    ctx?.clearRect(0, 0, cv.width, cv.height);
+    apply();
+  }
+
+  function frame(now: number) {
+    if (!req && !flying) return;
+    const reduced = Boolean(p().reducedMotion) || systemReducedMotion();
+    const toX = target ? onX : offX;
+    const CW = W + PAD * 2;
+    const CH = H + PAD * 2;
+
+    if (req) {
+      req = false;
+      // Re-resolve live theme colors on every flip so accent/theme switches stay synced.
+      onThumbRgb = resolveColorOn(thumb, onThumbCss);
+      offThumbRgb = resolveColorOn(ghost, offThumbCss);
+
+      const wasFlying = flying;
+      onFrom = onA;
+      flightFromRgb =
+        wasFlying && !reduced ? [...currentGrainRgb] : target === 1 ? offThumbRgb : onThumbRgb;
+      flightToRgb = target === 1 ? onThumbRgb : offThumbRgb;
+
+      ghost.style.background = target === 1 ? offThumbCss : onThumbCss;
+      thumb.style.background = target === 1 ? onThumbCss : offThumbCss;
+
+      if (wasFlying && !reduced) {
+        F.set(D);
+      } else {
+        for (let i = 0; i < N; i++) {
+          F[i * 4] = thumbX + grid[i][0];
+          F[i * 4 + 1] = inset + grid[i][1];
+          F[i * 4 + 2] = 1;
+          F[i * 4 + 3] = 1;
+        }
+      }
+
+      ghostX = thumbX;
+      ghostA0 = thumbA;
+      slideFrom = thumbX;
+      startAt = now;
+      flying = true;
+      if (!reduced) {
+        thumbX = toX;
+        thumbA = 0;
+      }
+    }
+
+    const since = now - startAt;
+    const trackProgress = FLOW(clamp(since / (reduced ? SLIDE : TRACK)));
+    onA = onFrom + (target - onFrom) * trackProgress;
+
+    if (ctx) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, CW, CH);
+    }
+
+    if (reduced || !ctx) {
+      thumbX = slideFrom + (toX - slideFrom) * CALM(clamp(since / SLIDE));
+      thumbA = 1;
+      ghostA = 0;
+      if (since >= SLIDE) flying = false;
+      return apply();
+    }
+
+    // Leading edge first: grains at the front of the thumb in the travel direction depart first.
+    const dir = toX >= ghostX ? 1 : -1;
+    const out = clamp((since - FADE_AT) / FADE);
+
+    currentGrainRgb = [
+      flightFromRgb[0] + (flightToRgb[0] - flightFromRgb[0]) * trackProgress,
+      flightFromRgb[1] + (flightToRgb[1] - flightFromRgb[1]) * trackProgress,
+      flightFromRgb[2] + (flightToRgb[2] - flightFromRgb[2]) * trackProgress,
+      flightFromRgb[3] + (flightToRgb[3] - flightFromRgb[3]) * trackProgress,
+    ];
+    ctx.fillStyle = lerpRgbString(flightFromRgb, flightToRgb, trackProgress);
+
+    for (let i = 0; i < N; i++) {
+      const g = grid[i];
+      const o = i * 4;
+      const u = g[0] / d;
+      const lead = dir > 0 ? u : 1 - u;
+      const delay = (1 - lead) * STAGGER * 0.6 + g[3] * STAGGER * 0.4;
+      const run = RUN * (0.85 + 0.3 * hash(i, 9));
+      const e = FLOW(clamp((since - delay) / run));
+      const bump = Math.sin(Math.PI * e);
+
+      D[o] = F[o] + (toX + g[0] - F[o]) * e + (hash(i, 5) - 0.5) * SCATTER * bump;
+      D[o + 1] = F[o + 1] + (inset + g[1] - F[o + 1]) * e + g[2] * ARC * bump;
+      D[o + 2] = (F[o + 2] + (1 - F[o + 2]) * clamp(since / 50)) * (1 - out);
+      D[o + 3] = (F[o + 3] + (1 - F[o + 3]) * e) * (1 - SHRINK * bump);
+
+      if (D[o + 2] <= 0.003) continue;
+      ctx.globalAlpha = D[o + 2];
+      ctx.beginPath();
+      ctx.arc(D[o] + PAD, D[o + 1] + PAD, (dot * D[o + 3]) / 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
+    ghostA = ghostA0 * (1 - clamp(since / GHOST_OUT));
+    thumbA = clamp((since - THUMB_AT) / THUMB_IN);
+
+    if (since >= END) {
+      flying = false;
+      for (let i = 0; i < N; i++) D[i * 4 + 2] = 0;
+      ctx.clearRect(0, 0, CW, CH);
+      thumbA = 1;
+      ghostA = 0;
+    }
+
+    apply();
+  }
+
+  const { kick } = loop(sc, host, frame, () => req || flying);
+
+  const syncAria = () => {
+    if (isInteractive) host.setAttribute("aria-checked", String(target === 1));
+  };
+
+  function set(t: number, user = true) {
+    if (user && p().disabled) return;
+    if (t === target) return;
+    target = t;
+    req = true;
+    syncAria();
+    kick();
+    if (!user) return;
+    if (p().haptics) vibrate(4);
+    p().onValueChange?.(t === 1);
+  }
+
+  // Interactive gesture + keyboard handlers (only attached in standalone mode)
+  let ptr: { id: number; x: number; y: number; drag: boolean } | null = null;
+  const onDown = (e: PointerEvent) => {
+    if (e.button > 0 || p().disabled) return;
+    ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, drag: false };
+  };
+  const onMove = (e: PointerEvent) => {
+    if (!ptr || ptr.id !== e.pointerId || ptr.drag) return;
+    const dx = Math.abs(e.clientX - ptr.x);
+    const dy = Math.abs(e.clientY - ptr.y);
+    if (dy > 12 && dy > dx) {
+      ptr = null;
+      return;
+    }
+    if (dx < 6) return;
+    ptr.drag = true;
+    try {
+      host.setPointerCapture(e.pointerId);
+    } catch {}
+  };
+  const onEnd = (e: PointerEvent) => {
+    if (!ptr || ptr.id !== e.pointerId) return;
+    const dx = e.clientX - ptr.x;
+    if (e.type === "pointerup") {
+      if (ptr.drag) {
+        if (dx > SWIPE) set(1);
+        else if (dx < -SWIPE) set(0);
+      } else {
+        set(1 - target);
+      }
+    }
+    ptr = null;
+  };
+  const onClick = (e: MouseEvent) => {
+    if (e.detail === 0) set(1 - target);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (host instanceof HTMLButtonElement) return;
+    if (e.key !== " " && e.key !== "Enter") return;
+    e.preventDefault();
+    set(1 - target);
+  };
+
+  if (isInteractive) {
+    host.addEventListener("pointerdown", onDown);
+    host.addEventListener("pointermove", onMove);
+    host.addEventListener("pointerup", onEnd);
+    host.addEventListener("pointercancel", onEnd);
+    host.addEventListener("click", onClick);
+    host.addEventListener("keydown", onKey);
+  }
+
+  onThemeChange(sc, () => {
+    paint();
+    kick();
+  });
+
+  const disable = () => {
+    if (!isInteractive) return;
+    host.style.opacity = p().disabled ? "0.5" : "";
+    host.setAttribute("aria-disabled", String(p().disabled));
+  };
+
+  const label = () => {
+    if (!isInteractive) return;
+    if (p().accessibilityLabel) host.setAttribute("aria-label", p().accessibilityLabel!);
+    else host.removeAttribute("aria-label");
+  };
+
+  syncAria();
+  paint();
+  disable();
+  label();
+  layout();
+
+  return {
+    update(next) {
+      const changed = props.update(next);
+      if (changed.has("size")) layout();
+      if (changed.has("value") && p().value !== undefined) set(p().value ? 1 : 0, false);
+      if (
+        changed.has("onColor") ||
+        changed.has("offColor") ||
+        changed.has("thumbColor") ||
+        changed.has("offThumbColor")
+      ) {
+        paint();
+        kick();
+      }
+      if (changed.has("disabled")) disable();
+      if (changed.has("accessibilityLabel")) label();
+    },
+    destroy() {
+      sc.dispose();
+      if (isInteractive) {
+        host.removeEventListener("pointerdown", onDown);
+        host.removeEventListener("pointermove", onMove);
+        host.removeEventListener("pointerup", onEnd);
+        host.removeEventListener("pointercancel", onEnd);
+        host.removeEventListener("click", onClick);
+        host.removeEventListener("keydown", onKey);
+      }
+      onLayer.remove();
+      ghost.remove();
+      thumb.remove();
+      cv.remove();
+      for (const k of [
+        "position",
+        "display",
+        "flex",
+        "direction",
+        "border",
+        "padding",
+        "margin",
+        "touch-action",
+        "cursor",
+        "pointer-events",
+        "box-sizing",
+        "overflow",
+        "background",
+        "box-shadow",
+        "width",
+        "height",
+        "border-radius",
+        "opacity",
+      ]) {
+        host.style.removeProperty(k);
+      }
+      for (const a of [
+        "role",
+        "aria-checked",
+        "aria-disabled",
+        "aria-label",
+        "aria-hidden",
+        "data-dissolve",
+      ]) {
+        host.removeAttribute(a);
+      }
+      if (isInteractive && !(host instanceof HTMLButtonElement)) host.removeAttribute("tabindex");
+    },
+  };
+}
