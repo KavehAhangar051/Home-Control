@@ -59,8 +59,9 @@ export const SLIDER_STYLE_OPTIONS: readonly SliderStyleOption[] = [
   {
     id: "ruler",
     title: "خط‌کش با اینرسی",
-    englishName: "Ruler Slider",
-    description: "سوزن ثابت با مقیاس متحرک زیر آن و تداوم حرکت پس از رها کردن",
+    englishName: "Ruler Picker",
+    description:
+      "سوزن مرکزی با اینرسی نرم، کشش درجه‌ها با سرعت، ارقام غلتان و بازخورد لمسی در هر گام",
   },
   {
     id: "elastic",

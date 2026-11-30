@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { RulerPicker } from "@/components/dissolve/ruler-picker";
 import { Button } from "@/components/ui/button";
 import { MapPin } from "@/components/ui/hugeicons-groups/controls";
 import { Input } from "@/components/ui/input";
@@ -7,8 +8,14 @@ import { Select } from "@/components/ui/select";
 import { TimeInput } from "@/components/ui/time-input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import type { AutomationFormHookValue } from "../../context/AutomationContext";
 import { DAYS_MAP } from "./constants";
+
+const WEATHER_TEMP_MIN = -20;
+const WEATHER_TEMP_MAX = 60;
+const WEATHER_TEMP_DEFAULT = 25;
 
 export function ScheduleFields({
   time,
@@ -189,6 +196,13 @@ export function WeatherConditionFields({
   const cityId = `${baseId}-city`;
   const conditionId = `${baseId}-condition`;
   const thresholdId = `${baseId}-threshold`;
+  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const hapticsEnabled = usePreferencesStore((s) => s.hapticsEnabled);
+
+  const rulerTempValue =
+    typeof temperatureThreshold === "number" && Number.isFinite(temperatureThreshold)
+      ? Math.min(WEATHER_TEMP_MAX, Math.max(WEATHER_TEMP_MIN, temperatureThreshold))
+      : WEATHER_TEMP_DEFAULT;
 
   return (
     <>
@@ -265,6 +279,9 @@ export function WeatherConditionFields({
           <Input
             id={thresholdId}
             type="number"
+            step="0.5"
+            min={WEATHER_TEMP_MIN}
+            max={WEATHER_TEMP_MAX}
             value={temperatureThreshold}
             onChange={(e) =>
               setTemperatureThreshold(e.target.value === "" ? "" : Number(e.target.value))
@@ -274,6 +291,29 @@ export function WeatherConditionFields({
             dir="ltr"
           />
         </div>
+      </div>
+      <div className="col-span-2 rounded-xl border border-border-color bg-card-bg px-3 pt-3 pb-2.5">
+        <div className="flex items-center justify-between gap-2 mb-1.5">
+          <span className="text-xs font-medium text-text-secondary">تنظیم دقیق آستانه دما</span>
+          <span className="text-[11px] text-text-muted">خط‌کش را بکشید یا اسکرول کنید</span>
+        </div>
+        <RulerPicker
+          value={rulerTempValue}
+          onChanging={setTemperatureThreshold}
+          onChange={setTemperatureThreshold}
+          min={WEATHER_TEMP_MIN}
+          max={WEATHER_TEMP_MAX}
+          step={0.5}
+          majorEvery={10}
+          unit="°C"
+          fontSize={34}
+          height={66}
+          tickSpacing={10}
+          haptics={hapticsEnabled}
+          reducedMotion={!animationsEnabled}
+          ariaLabel="آستانه دمای آب‌وهوا بر حسب درجه سانتی‌گراد"
+          formatValueText={(v) => `${v} درجه سانتی‌گراد`}
+        />
       </div>
     </>
   );
