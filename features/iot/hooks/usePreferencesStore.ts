@@ -22,6 +22,7 @@ export interface SavedTrellisLayout {
 export interface PreferencesStoreState {
   /** Browser-local dashboard layout and appearance; never synchronized to the ESP/Cloudflare config. */
   groupsOrder: string[];
+  segmentOrderByGroup: Record<string, string[]>;
   groupConfigs: Record<string, { maxCols: number; icon?: string }>;
   groupsCols: number;
   isDark: boolean;
@@ -67,7 +68,7 @@ const noopStorage = {
 
 /**
  * Dedicated Zustand 5 persisted store for strictly browser-local UX preferences
- * (haptics toggle, wake lock, slider style, & custom Trellis workspace snapshots).
+ * (layout, appearance, haptics, wake lock, slider style, & custom Trellis workspace snapshots).
  * Kept separate from `useIoTStore` so ESP32 / Cloudflare KV payloads remain 100% pure.
  */
 export const usePreferencesStore = create<PreferencesStoreState>()(
@@ -76,6 +77,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
       persist(
         (set) => ({
           groupsOrder: [],
+          segmentOrderByGroup: {},
           groupConfigs: {},
           groupsCols: 1,
           isDark: true,
@@ -138,6 +140,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           ),
           partialize: (state) => ({
             groupsOrder: state.groupsOrder,
+            segmentOrderByGroup: state.segmentOrderByGroup,
             groupConfigs: state.groupConfigs,
             groupsCols: state.groupsCols,
             isDark: state.isDark,
