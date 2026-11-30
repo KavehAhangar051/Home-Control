@@ -2,7 +2,8 @@
 
 import { useSortable } from "@dnd-kit/react/sortable";
 import { AnimatePresence } from "motion/react";
-import React from "react";
+import React, { useCallback } from "react";
+import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { Card, CardContent } from "@/components/ui/card";
 import { getSegmentGridLayout } from "../../workspace/core/gridUtils";
 import type { SortableGroupProps } from "../core/types";
@@ -42,22 +43,47 @@ function SortableGroup({
   children,
   isOverlayItem,
 }: SortableGroupProps) {
-  const { ref, handleRef, isDragging } = useSortable({
+  const { ref: dissolveRef, dissolving, dissolve } = useDissolve<HTMLDivElement>();
+
+  const {
+    ref: sortableRef,
+    handleRef,
+    isDragging,
+  } = useSortable({
     id: `group-${id}`,
     index,
     group: "groups",
     type: "Group",
     accept: "Group",
     data: { group: id },
-    disabled: isOverlayItem,
+    disabled: isOverlayItem || dissolving,
     transition: animationsEnabled
       ? { duration: 350, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
       : null,
   });
 
+  const setGroupRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      sortableRef(node);
+      dissolveRef.current = node;
+    },
+    [sortableRef, dissolveRef],
+  );
+
+  const handleDeleteGroupWithDust = useCallback(
+    (groupId: string) => {
+      void (async () => {
+        await dissolve(DEFAULT_DUST_OPTIONS);
+        onDeleteGroup(groupId);
+      })();
+    },
+    [dissolve, onDeleteGroup],
+  );
+
   const style: React.CSSProperties = {
     zIndex: isDragging ? 0 : "auto",
-    opacity: isDragging ? 0.35 : 1,
+    opacity: dissolving ? 0 : isDragging ? 0.35 : 1,
+    pointerEvents: dissolving ? "none" : undefined,
   };
 
   const { gridTracks } = getSegmentGridLayout(items.length, maxCols);
@@ -69,7 +95,7 @@ function SortableGroup({
 
   return (
     <div
-      ref={ref}
+      ref={setGroupRef}
       style={style}
       className="@container/group relative group/group-card w-full flex flex-col bezel-shell"
     >
@@ -81,7 +107,7 @@ function SortableGroup({
           icon={icon}
           onColsChange={onColsChange}
           onAddPlaceholder={onAddPlaceholder}
-          onDeleteGroup={onDeleteGroup}
+          onDeleteGroup={handleDeleteGroupWithDust}
           parentGroupsCols={parentGroupsCols}
           handleRef={handleRef}
         />

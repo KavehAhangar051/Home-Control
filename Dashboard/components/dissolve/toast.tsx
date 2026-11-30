@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { capture, reducedMotion } from "./kit";
+import { useDissolveContext } from "./dust";
 
 export type ToastTone = "info" | "success" | "warning" | "error" | "neutral";
 
@@ -42,6 +42,12 @@ interface ToastRecord extends Required<Pick<ToastInput, "id" | "title" | "tone" 
 
 const MAX_VISIBLE_TOASTS = 3;
 const DEFAULT_DURATION_MS = 4200;
+const TOAST_DUST_OPTIONS = {
+  preset: "dust" as const,
+  grain: 3,
+  duration: 1100,
+  fixed: true,
+};
 
 const NOOP_CONTROLLER: ToastController = {
   show: () => "",
@@ -100,119 +106,54 @@ function getToneAppearance(tone: ToastTone) {
   }
 }
 
-async function playDustExit(node: HTMLElement): Promise<void> {
-  if (typeof window === "undefined" || reducedMotion()) return;
-  try {
-    const snap = await capture(node);
-    if (!snap.w || !snap.h) return;
-
-    const overlay = document.createElement("canvas");
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const pad = 28;
-    overlay.width = Math.ceil((snap.w + pad * 2) * dpr);
-    overlay.height = Math.ceil((snap.h + pad * 2) * dpr);
-    overlay.style.cssText = `position:fixed;left:${snap.x - pad}px;top:${snap.y - pad}px;width:${snap.w + pad * 2}px;height:${snap.h + pad * 2}px;pointer-events:none;z-index:200;`;
-    document.body.appendChild(overlay);
-
-    const ctx = overlay.getContext("2d");
-    if (!ctx) {
-      overlay.remove();
-      return;
-    }
-
-    const srcCtx = snap.source.getContext("2d");
-    const step = 6;
-    const cols = Math.max(1, Math.floor(snap.w / step));
-    const rows = Math.max(1, Math.floor(snap.h / step));
-    const particles: Array<{
-      x: number;
-      y: number;
-      vx: number;
-      vy: number;
-      color: string;
-      size: number;
-    }> = [];
-
-    if (srcCtx) {
-      const img = srcCtx.getImageData(0, 0, snap.source.width, snap.source.height).data;
-      const sx = snap.source.width / snap.w;
-      const sy = snap.source.height / snap.h;
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const px = Math.min(snap.source.width - 1, Math.floor((c + 0.5) * step * sx));
-          const py = Math.min(snap.source.height - 1, Math.floor((r + 0.5) * step * sy));
-          const idx = (py * snap.source.width + px) * 4;
-          const a = img[idx + 3];
-          if (a < 24) continue;
-          const rnd = Math.sin(c * 19.3 + r * 47.7) * 43758.5453;
-          const f = rnd - Math.floor(rnd);
-          particles.push({
-            x: pad + (c + 0.5) * step,
-            y: pad + (r + 0.5) * step,
-            vx: (f - 0.5) * 46,
-            vy: -14 - f * 28,
-            color: `rgba(${img[idx]},${img[idx + 1]},${img[idx + 2]},${(a / 255).toFixed(2)})`,
-            size: 2.2 + f * 1.4,
-          });
-        }
-      }
-    }
-
-    if (particles.length === 0) {
-      overlay.remove();
-      return;
-    }
-
-    const start = performance.now();
-    const duration = 340;
-    const render = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, snap.w + pad * 2, snap.h + pad * 2);
-      ctx.globalAlpha = 1 - t * t;
-      for (const p of particles) {
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x + p.vx * t, p.y + p.vy * t, p.size * (1 - t * 0.45), 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if (t < 1) {
-        requestAnimationFrame(render);
-      } else {
-        overlay.remove();
-      }
-    };
-    requestAnimationFrame(render);
-  } catch {
-    // Fallback cleanly if canvas capture is unavailable
-  }
-}
-
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { playNode } = useDissolveContext();
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
   const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const nodeMapRef = useRef(new Map<string, HTMLDivElement>());
+  const exitingIdsRef = useRef(new Set<string>());
 
-  const dismiss = useCallback((id: string) => {
-    const timer = timersRef.current.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      timersRef.current.delete(id);
-    }
+  const removeToastWithDust = useCallback(
+    (id: string) => {
+      if (exitingIdsRef.current.has(id)) return;
+      exitingIdsRef.current.add(id);
 
-    const node = nodeMapRef.current.get(id);
-    if (node) {
-      void playDustExit(node);
-    }
+      const timer = timersRef.current.get(id);
+      if (timer) {
+        clearTimeout(timer);
+        timersRef.current.delete(id);
+      }
 
-    setToasts((prev) => prev.filter((item) => item.id !== id));
-  }, []);
+      const node = nodeMapRef.current.get(id);
+      if (!node) {
+        exitingIdsRef.current.delete(id);
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+        return;
+      }
+
+      void playNode(node, TOAST_DUST_OPTIONS, () => {
+        node.style.opacity = "0";
+      }).finally(() => {
+        exitingIdsRef.current.delete(id);
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      });
+    },
+    [playNode],
+  );
+
+  const dismiss = useCallback(
+    (id: string) => {
+      removeToastWithDust(id);
+    },
+    [removeToastWithDust],
+  );
 
   const clear = useCallback(() => {
     for (const timer of timersRef.current.values()) {
       clearTimeout(timer);
     }
     timersRef.current.clear();
+    exitingIdsRef.current.clear();
     setToasts([]);
   }, []);
 
@@ -238,26 +179,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         action: normalized.action,
       };
 
+      const overflowIds: string[] = [];
       setToasts((prev) => {
         const filtered = prev.filter((item) => item.id !== id);
         const next = [...filtered, record];
-        if (next.length > MAX_VISIBLE_TOASTS) {
-          const overflow = next.slice(0, next.length - MAX_VISIBLE_TOASTS);
-          for (const dropped of overflow) {
-            const t = timersRef.current.get(dropped.id);
-            if (t) {
-              clearTimeout(t);
-              timersRef.current.delete(dropped.id);
-            }
-            const droppedNode = nodeMapRef.current.get(dropped.id);
-            if (droppedNode) {
-              void playDustExit(droppedNode);
-            }
+        const live = next.filter((item) => !exitingIdsRef.current.has(item.id));
+        if (live.length > MAX_VISIBLE_TOASTS) {
+          for (const dropped of live.slice(0, live.length - MAX_VISIBLE_TOASTS)) {
+            overflowIds.push(dropped.id);
           }
-          return next.slice(-MAX_VISIBLE_TOASTS);
         }
         return next;
       });
+
+      for (const droppedId of overflowIds) {
+        dismiss(droppedId);
+      }
 
       const existingTimer = timersRef.current.get(id);
       if (existingTimer) clearTimeout(existingTimer);

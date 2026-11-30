@@ -2,6 +2,7 @@
 
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import React from "react";
+import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Sliders } from "@/components/ui/hugeicons-groups/shell";
@@ -56,6 +57,92 @@ function getSegmentSpecLabel(seg: Segment): string {
   return seg.mode === "push" ? "شستی لحظه‌ای" : "کلید دوحالته";
 }
 
+function SegmentListItem({
+  seg,
+  index,
+  reduceMotion,
+  onRemoveSegment,
+}: {
+  seg: Segment;
+  index: number;
+  reduceMotion: boolean;
+  onRemoveSegment: (id: string) => void;
+}) {
+  const { ref, dissolving, dissolve } = useDissolve<HTMLDivElement>();
+  const pinLabel = seg.type === "placeholder" ? "جایگاه" : formatSegmentPinLabel(seg);
+  const groupLabel = resolveSegmentGroup(seg.group);
+  const specLabel = getSegmentSpecLabel(seg);
+
+  const handleConfirmDelete = async () => {
+    await dissolve(DEFAULT_DUST_OPTIONS);
+    onRemoveSegment(seg.id);
+  };
+
+  return (
+    <MotionCard
+      ref={ref}
+      style={{ opacity: dissolving ? 0 : 1, pointerEvents: dissolving ? "none" : undefined }}
+      initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
+      animate={{ opacity: dissolving ? 0 : 1, y: 0, scale: 1 }}
+      exit={
+        reduceMotion || dissolving
+          ? { opacity: 0, transition: { duration: 0 } }
+          : {
+              opacity: 0,
+              y: -8,
+              scale: 0.98,
+              transition: TRANSITION_EXIT_STANDARD,
+            }
+      }
+      transition={
+        reduceMotion || dissolving
+          ? { duration: 0 }
+          : {
+              ...TRANSITION_ENTER_STANDARD,
+              delay: getStaggerDelay(index, 0.03, 0.24),
+            }
+      }
+      className="group flex flex-row items-center justify-between gap-3 !rounded-xl !border-border-color !bg-bg-main/70 !p-3 text-right shadow-none transition-[border-color,background-color] duration-150 md:hover:!border-accent3/45 md:hover:!bg-card-hover-bg/70"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg-solid text-accent3 transition-colors duration-150 group-hover:border-accent3/35 group-hover:bg-accent3/10">
+          {React.createElement(getSegmentIcon(seg.icon), {
+            className: "size-4",
+            strokeWidth: 1.75,
+            "aria-hidden": true,
+          })}
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="truncate text-[13px] font-semibold text-text-primary">
+              {seg.title}
+            </span>
+            <span className="shrink-0 text-[11px] text-text-muted">· {groupLabel}</span>
+          </div>
+
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] tabular-nums text-text-muted">
+            <span dir="ltr" className="font-mono font-medium text-text-secondary">
+              {pinLabel}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="truncate">{specLabel}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="shrink-0">
+        <DeleteButton
+          size="sm"
+          resetAfter={0}
+          onConfirm={handleConfirmDelete}
+          label={`حذف ${seg.title}`}
+        />
+      </div>
+    </MotionCard>
+  );
+}
+
 export default function SegmentList({ segments, onRemoveSegment }: SegmentListProps) {
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const prefersReduced = useReducedMotion();
@@ -96,74 +183,15 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
           </m.div>
         ) : (
           <div className="custom-scrollbar grid max-h-[420px] grid-cols-1 gap-2.5 overflow-y-auto pe-1 @xl/seglist:grid-cols-2">
-            {segments.map((seg, index) => {
-              const pinLabel = seg.type === "placeholder" ? "جایگاه" : formatSegmentPinLabel(seg);
-              const groupLabel = resolveSegmentGroup(seg.group);
-              const specLabel = getSegmentSpecLabel(seg);
-
-              return (
-                <MotionCard
-                  initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={
-                    reduceMotion
-                      ? { opacity: 0, transition: { duration: 0 } }
-                      : {
-                          opacity: 0,
-                          y: -8,
-                          scale: 0.98,
-                          transition: TRANSITION_EXIT_STANDARD,
-                        }
-                  }
-                  transition={
-                    reduceMotion
-                      ? { duration: 0 }
-                      : {
-                          ...TRANSITION_ENTER_STANDARD,
-                          delay: getStaggerDelay(index, 0.03, 0.24),
-                        }
-                  }
-                  key={seg.id}
-                  className="group flex flex-row items-center justify-between gap-3 !rounded-xl !border-border-color !bg-bg-main/70 !p-3 text-right shadow-none transition-[border-color,background-color] duration-150 md:hover:!border-accent3/45 md:hover:!bg-card-hover-bg/70"
-                >
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg-solid text-accent3 transition-colors duration-150 group-hover:border-accent3/35 group-hover:bg-accent3/10">
-                      {React.createElement(getSegmentIcon(seg.icon), {
-                        className: "size-4",
-                        strokeWidth: 1.75,
-                        "aria-hidden": true,
-                      })}
-                    </span>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="truncate text-[13px] font-semibold text-text-primary">
-                          {seg.title}
-                        </span>
-                        <span className="shrink-0 text-[11px] text-text-muted">· {groupLabel}</span>
-                      </div>
-
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] tabular-nums text-text-muted">
-                        <span dir="ltr" className="font-mono font-medium text-text-secondary">
-                          {pinLabel}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="truncate">{specLabel}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="shrink-0">
-                    <DeleteButton
-                      size="sm"
-                      resetAfter={0}
-                      onConfirm={() => onRemoveSegment(seg.id)}
-                      label={`حذف ${seg.title}`}
-                    />
-                  </div>
-                </MotionCard>
-              );
-            })}
+            {segments.map((seg, index) => (
+              <SegmentListItem
+                key={seg.id}
+                seg={seg}
+                index={index}
+                reduceMotion={reduceMotion}
+                onRemoveSegment={onRemoveSegment}
+              />
+            ))}
           </div>
         )}
       </AnimatePresence>

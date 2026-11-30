@@ -1,5 +1,6 @@
 import { m, useReducedMotion } from "motion/react";
 import type React from "react";
+import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Edit2 } from "@/components/ui/hugeicons-groups/controls";
 import { Mic } from "@/components/ui/hugeicons-groups/shell";
@@ -29,17 +30,27 @@ interface Props {
   macros: Macro[];
 }
 
-function VoiceCommandCardFrame({ children }: { children: React.ReactNode }) {
+function VoiceCommandCardFrame({
+  children,
+  frameRef,
+  dissolving = false,
+}: {
+  children: React.ReactNode;
+  frameRef?: React.RefObject<HTMLDivElement | null>;
+  dissolving?: boolean;
+}) {
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const prefersReduced = useReducedMotion();
   const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
 
   return (
     <m.div
+      ref={frameRef}
+      style={{ opacity: dissolving ? 0 : 1, pointerEvents: dissolving ? "none" : undefined }}
       initial={reduceMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
+      animate={{ opacity: dissolving ? 0 : 1, y: 0, scale: 1 }}
       exit={
-        reduceMotion
+        reduceMotion || dissolving
           ? { opacity: 0, transition: { duration: 0 } }
           : {
               opacity: 0,
@@ -48,7 +59,7 @@ function VoiceCommandCardFrame({ children }: { children: React.ReactNode }) {
               transition: TRANSITION_EXIT_STANDARD,
             }
       }
-      transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_STANDARD}
+      transition={reduceMotion || dissolving ? { duration: 0 } : TRANSITION_ENTER_STANDARD}
       className="bg-card-bg-solid border border-border-color p-4 rounded-2xl shadow-sm flex flex-col gap-3"
     >
       {children}
@@ -63,8 +74,15 @@ interface VoiceCommandViewCardProps {
 }
 
 export function VoiceCommandViewCard({ cmd, onEditStart, onDelete }: VoiceCommandViewCardProps) {
+  const { ref, dissolving, dissolve } = useDissolve<HTMLDivElement>();
+
+  const handleConfirmDelete = async () => {
+    await dissolve(DEFAULT_DUST_OPTIONS);
+    onDelete();
+  };
+
   return (
-    <VoiceCommandCardFrame>
+    <VoiceCommandCardFrame frameRef={ref} dissolving={dissolving}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="size-10 flex items-center justify-center bg-accent3-transparent border border-accent3 rounded-xl text-xl text-accent3">
@@ -96,7 +114,7 @@ export function VoiceCommandViewCard({ cmd, onEditStart, onDelete }: VoiceComman
           <DeleteButton
             size="sm"
             resetAfter={0}
-            onConfirm={onDelete}
+            onConfirm={handleConfirmDelete}
             label={`حذف دستور ${cmd.phrase}`}
           />
         </div>

@@ -551,6 +551,8 @@ export async function capture(
     ctx.fillStyle = cs.color;
     ctx.letterSpacing =
       cs.letterSpacing === "normal" ? "0px" : `${parseFloat(cs.letterSpacing) * s}px`;
+    ctx.direction = cs.direction === "rtl" ? "rtl" : "ltr";
+    ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
     const range = document.createRange();
     for (const m of t.data.matchAll(/\S+/g)) {

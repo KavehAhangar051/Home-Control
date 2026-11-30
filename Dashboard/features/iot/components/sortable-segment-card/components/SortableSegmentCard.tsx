@@ -1,7 +1,8 @@
 "use client";
 
 import { useSortable } from "@dnd-kit/react/sortable";
-import React from "react";
+import React, { useCallback } from "react";
+import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { getSegmentGridLayout } from "../../workspace/core/gridUtils";
 import type { SortableSegmentCardProps } from "../core/types";
@@ -17,10 +18,12 @@ function getSegmentCardStyle(
   isDragging: boolean,
   isSettingsOpen: boolean,
   segmentSpan: number,
+  dissolving: boolean,
 ): SegmentCardStyle {
   return {
     zIndex: isDragging ? 50 : isSettingsOpen ? 40 : "auto",
-    opacity: isDragging ? 0.35 : 1,
+    opacity: dissolving ? 0 : isDragging ? 0.35 : 1,
+    pointerEvents: dissolving ? "none" : undefined,
     scale: isDragging ? 0.96 : 1,
     transform: "translate3d(0, 0, 0)",
     backfaceVisibility: "hidden",
@@ -60,6 +63,7 @@ function DraggingSegmentSkeleton({
 function SortableSegmentCard(props: SortableSegmentCardProps) {
   const {
     segment,
+    onRemove,
     parentGroupsCols = 1,
     groupMaxCols = 3,
     groupItemsCount = 1,
@@ -69,8 +73,13 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
 
   const isSettingsOpen = useIoTStore((s) => s.openSegmentMenuId === segment.id);
   const isPinOn = useIoTStore((s) => !!s.pinsState[segment.pin]);
+  const { ref: dissolveRef, dissolving, dissolve } = useDissolve<HTMLDivElement>();
 
-  const { ref, handleRef, isDragging } = useSortable({
+  const {
+    ref: sortableRef,
+    handleRef,
+    isDragging,
+  } = useSortable({
     id: segment.id,
     index,
     group: segment.group || "Test",
@@ -78,15 +87,33 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
     accept: (source) =>
       source.type === "Segment" && source.data?.group === (segment.group || "Test"),
     data: { group: segment.group || "Test" },
-    disabled: props.isOverlayItem,
+    disabled: props.isOverlayItem || dissolving,
     transition: animationsEnabled
       ? { duration: 350, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
       : null,
   });
 
+  const setCardRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      sortableRef(node);
+      dissolveRef.current = node;
+    },
+    [sortableRef, dissolveRef],
+  );
+
+  const handleRemoveWithDust = useCallback(
+    (id: string) => {
+      void (async () => {
+        await dissolve(DEFAULT_DUST_OPTIONS);
+        onRemove(id);
+      })();
+    },
+    [dissolve, onRemove],
+  );
+
   const segmentSpan = getSegmentGridLayout(groupItemsCount, groupMaxCols).getItemSpan(index);
 
-  const style = getSegmentCardStyle(isDragging, isSettingsOpen, segmentSpan);
+  const style = getSegmentCardStyle(isDragging, isSettingsOpen, segmentSpan, dissolving);
 
   const { densityFactor, isUltraCompact, isCompact, isMobileTwoCol } = useSegmentDensity({
     groupMaxCols,
@@ -115,7 +142,7 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
   if (isDragging) {
     return (
       <DraggingSegmentSkeleton
-        setNodeRef={ref}
+        setNodeRef={sortableRef}
         style={style}
         isSettingsOpen={isSettingsOpen}
         isUltraCompact={isUltraCompact}
@@ -125,10 +152,10 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
 
   if (segment.type === "placeholder") {
     return (
-      <div ref={ref} style={style} className={`relative h-full ${SEGMENT_SPAN_CLASS}`}>
+      <div ref={setCardRef} style={style} className={`relative h-full ${SEGMENT_SPAN_CLASS}`}>
         <PlaceholderCard
           segment={segment}
-          onRemove={props.onRemove}
+          onRemove={handleRemoveWithDust}
           onSetupPlaceholder={props.onSetupPlaceholder}
           handleRef={handleRef}
           isCompact={isCompact}
@@ -141,12 +168,13 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
 
   return (
     <div
-      ref={ref}
+      ref={setCardRef}
       style={style}
-      className={`relative h-full transition-opacity duration-300 ${SEGMENT_SPAN_CLASS} ${isSettingsOpen ? "z-40" : ""}`}
+      className={`relative h-full ${dissolving ? "transition-none" : "transition-opacity duration-300"} ${SEGMENT_SPAN_CLASS} ${isSettingsOpen ? "z-40" : ""}`}
     >
       <ActiveCard
         {...props}
+        onRemove={handleRemoveWithDust}
         isPinOn={isPinOn}
         isCompact={isCompact}
         isUltraCompact={isUltraCompact}
