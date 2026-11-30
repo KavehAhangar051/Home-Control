@@ -1,9 +1,10 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { Activity, VolumeX } from "@/components/ui/hugeicons-groups/media";
 import { Toggle } from "@/components/ui/toggle";
-import { useReducedMotion } from "motion/react";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { triggerHaptic } from "@/lib/haptics";
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 
 export function AudioToggleButton({ isMusicOn, isLoading, onToggle }: Props) {
   const prefersReducedMotion = useReducedMotion();
+  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
 
   const handleToggle = () => {
     if (isLoading) return;
@@ -40,7 +42,7 @@ export function AudioToggleButton({ isMusicOn, isLoading, onToggle }: Props) {
           size="sm"
           onColor="var(--accent3)"
           offColor="var(--card-hover-bg)"
-          reducedMotion={Boolean(prefersReducedMotion)}
+          reducedMotion={!animationsEnabled || Boolean(prefersReducedMotion)}
           className="shrink-0"
         />
 

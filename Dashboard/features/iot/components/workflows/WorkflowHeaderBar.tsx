@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import React from "react";
+import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { Select } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -248,7 +249,7 @@ export default function WorkflowHeaderBar({
           <span className="hidden sm:inline">تست مدار</span>
         </button>
 
-        {/* Active / Draft Toggle Switch (Gently rounded square style) */}
+        {/* Active / Draft Toggle Switch (Dissolve square grain style) */}
         <button
           type="button"
           role="switch"
@@ -256,20 +257,14 @@ export default function WorkflowHeaderBar({
           onClick={() => onToggleEnabled(activeWorkflow.id, !activeWorkflow.enabled)}
           className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3"
         >
-          <span
-            aria-hidden="true"
-            className={`relative inline-flex h-5 w-9 shrink-0 items-center justify-start rounded-[7px] p-0.5 transition-colors ${
-              activeWorkflow.enabled
-                ? "border border-transparent bg-success"
-                : "border border-border-color bg-input"
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block size-[14px] rounded-[4px] bg-card-bg-solid dark:bg-foreground shadow-xs transform-gpu will-change-transform transition-transform duration-200 ${
-                activeWorkflow.enabled ? "translate-x-0" : "-translate-x-4"
-              }`}
-            />
-          </span>
+          <GrainToggleEffect
+            value={activeWorkflow.enabled}
+            size="xs"
+            onColor="var(--success)"
+            offColor="var(--input)"
+            thumbColor="var(--success-foreground)"
+            reducedMotion={reduceMotion}
+          />
           <span className="hidden sm:inline">{activeWorkflow.enabled ? "فعال" : "پیش‌نویس"}</span>
         </button>
 

@@ -364,11 +364,7 @@ export default function PermissionsOnboardingModal() {
                               aria-label={title}
                               disabled={isUnsupported || isSubmitting}
                               onClick={() => handleToggleItem(id)}
-                              className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-[9px] p-0.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-45 ${
-                                isChecked
-                                  ? "border border-transparent bg-accent3"
-                                  : "border border-border-color bg-bg-main"
-                              }`}
+                              className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[7px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg-solid disabled:cursor-not-allowed disabled:opacity-45"
                             >
                               <GrainToggleEffect
                                 value={isChecked}
@@ -376,7 +372,6 @@ export default function PermissionsOnboardingModal() {
                                 onColor="var(--accent3)"
                                 offColor="var(--bg-main)"
                                 reducedMotion={reduceMotion}
-                                className="scale-[0.95]"
                               />
                             </button>
                           )}

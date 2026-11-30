@@ -69,6 +69,7 @@ export function AnalogRangeRuleCard({
 
   const segments = useIoTStore((state) => state.segments);
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
+  const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
 
   const isEnabled = rule.enabled !== false;
   const maxHysteresis = getMaxAnalogHysteresis(adcResolution);
@@ -169,7 +170,7 @@ export function AnalogRangeRuleCard({
               onUpdate({ enabled: nextEnabled });
               triggerHaptic(nextEnabled ? "toggleOn" : "toggleOff");
             }}
-            className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
               isEnabled
                 ? "border-accent3/50 bg-accent3/15 text-accent3"
                 : "border-border-color bg-bg-primary text-text-muted"
@@ -178,11 +179,10 @@ export function AnalogRangeRuleCard({
             <span>{isEnabled ? "فعال" : "غیرفعال"}</span>
             <GrainToggleEffect
               value={isEnabled}
-              size="sm"
+              size="xs"
               onColor="var(--accent3)"
               offColor="var(--bg-main)"
-              reducedMotion={Boolean(prefersReducedMotion)}
-              className="scale-[0.75]"
+              reducedMotion={!animationsEnabled || Boolean(prefersReducedMotion)}
             />
           </button>
           <DeleteButton
