@@ -43,7 +43,6 @@ async function readCurrentBundle(CapacitorUpdater: Awaited<ReturnType<typeof get
 
 export default function OtaSection() {
   const [isNative, setIsNative] = useState(false);
-  const [isRuntimeReady, setIsRuntimeReady] = useState(false);
   const [status, setStatus] = useState<OtaStatus>("idle");
   const [release, setRelease] = useState<OtaRelease | null>(null);
   const [activeVersion, setActiveVersion] = useState("—");
@@ -60,7 +59,6 @@ export default function OtaSection() {
     // Native capability is determined by the Capacitor runtime, not by the
     // optional version-inspection call. A failed current() must never leave
     // the primary update action permanently disabled.
-    setIsRuntimeReady(true);
     setActiveVersion("در حال دریافت...");
     setNativeVersion("در حال دریافت...");
 
