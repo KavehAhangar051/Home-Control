@@ -29,6 +29,7 @@ export default function CloudflareIntegration({
   const toast = useToast();
   const manualSaveMode = useIoTStore((s) => s.manualSaveMode);
   const setManualSaveMode = useIoTStore((s) => s.setManualSaveMode);
+  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const [isRefreshingConfig, setIsRefreshingConfig] = useState(false);
 
   const handleManualSaveModeChange = (enabled: boolean) => {
@@ -145,8 +146,7 @@ export default function CloudflareIntegration({
               size="sm"
               onColor="var(--accent3)"
               offColor="var(--border-color)"
-              reducedMotion={Boolean(prefersReducedMotion)}
-              className="scale-[0.95]"
+              reducedMotion={!animationsEnabled || Boolean(prefersReducedMotion)}
             />
           </span>
           <span className="flex flex-col flex-1 min-w-0 text-right">
