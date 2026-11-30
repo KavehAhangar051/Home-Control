@@ -2,6 +2,7 @@
 
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import React from "react";
+import { Effect } from "@/components/animate-ui/primitives/effects";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
@@ -164,23 +165,19 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
 
       <AnimatePresence initial={false} mode="popLayout">
         {segments.length === 0 ? (
-          <m.div
+          <Effect
             key="empty-segments"
-            initial={reduceMotion ? false : { opacity: 0, y: 6, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={
-              reduceMotion
-                ? { opacity: 0, transition: { duration: 0 } }
-                : { opacity: 0, y: -6, scale: 0.98, transition: TRANSITION_EXIT_STANDARD }
-            }
-            transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_STANDARD}
+            fade
+            blur={{ initialBlur: 5, blur: 0 }}
+            slide={{ direction: "up", offset: 6 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-1 rounded-xl border border-dashed border-border-color bg-bg-main/60 px-4 py-8 text-center"
           >
             <p className="text-xs font-semibold text-text-secondary">قطعه‌ای ثبت نشده است</p>
             <p className="text-[11px] text-text-muted">
               از فرم بالا قطعه جدیدی تعریف کنید تا در این فهرست نمایش داده شود.
             </p>
-          </m.div>
+          </Effect>
         ) : (
           <div className="custom-scrollbar grid max-h-[420px] grid-cols-1 gap-2.5 overflow-y-auto pe-1 @xl/seglist:grid-cols-2">
             {segments.map((seg, index) => (

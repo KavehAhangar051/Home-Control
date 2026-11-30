@@ -1,3 +1,4 @@
+import { Effect } from "@/components/animate-ui/primitives/effects";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { Button } from "@/components/ui/button";
@@ -206,10 +207,17 @@ export default function AutomationList({
       </div>
 
       {automations.length === 0 ? (
-        <Card className="!gap-2 !items-center !justify-center !rounded-2xl !border-dashed !bg-card-bg-solid !p-8 text-center shadow-none">
-          <Clock strokeWidth={1.5} className="size-7 text-text-muted opacity-40" />
-          <p className="text-sm font-medium text-text-primary">اتوماسیونی ثبت نشده است</p>
-        </Card>
+        <Effect
+          fade
+          blur={{ initialBlur: 5, blur: 0 }}
+          slide={{ direction: "up", offset: 6 }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <Card className="!gap-2 !items-center !justify-center !rounded-2xl !border-dashed !bg-card-bg-solid !p-8 text-center shadow-none">
+            <Clock strokeWidth={1.5} className="size-7 text-text-muted opacity-40" />
+            <p className="text-sm font-medium text-text-primary">اتوماسیونی ثبت نشده است</p>
+          </Card>
+        </Effect>
       ) : (
         <ResponsiveGrid minItemWidth="20rem" gap="0.875rem">
           {automations.map((auto) => (

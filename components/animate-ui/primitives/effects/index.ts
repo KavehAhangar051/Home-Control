@@ -11,3 +11,13 @@ export {
   Effects,
   type SlideDirection,
 } from "./effect";
+export {
+  type ConcretePageTransitionEffect,
+  PAGE_TRANSITION_EFFECTS,
+  PageTransition,
+  type PageTransitionDirection,
+  type PageTransitionEffect,
+  type PageTransitionProps,
+  PageTransitionShared,
+  type PageTransitionSharedProps,
+} from "./page-transition";

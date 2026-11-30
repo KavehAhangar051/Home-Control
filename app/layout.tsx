@@ -7,6 +7,7 @@ import {
   Vazirmatn,
 } from "next/font/google";
 import localFont from "next/font/local";
+import { PageTransition } from "@/components/animate-ui/primitives/effects";
 import { MotionProvider } from "@/components/MotionProvider";
 import { DissolveProvider } from "@/components/dissolve/dust";
 import { GlobalToastProvider } from "@/components/dissolve/global-toast-provider";
@@ -162,7 +163,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       >
         <MotionProvider>
           <DissolveProvider>
-            <GlobalToastProvider>{children}</GlobalToastProvider>
+            <GlobalToastProvider>
+              <PageTransition effect="fade" name="route-page" className="min-h-dvh">
+                {children}
+              </PageTransition>
+            </GlobalToastProvider>
           </DissolveProvider>
         </MotionProvider>
       </body>

@@ -1,7 +1,7 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useState } from "react";
+import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { DashboardIconPicker } from "@/components/reui/dashboard-icon-picker";
 import { Edit2, Info } from "@/components/ui/hugeicons-groups/controls";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
@@ -21,7 +21,6 @@ import {
   normalizeMacroRecord,
   validateMacroDraft,
 } from "@/features/iot/utils/macroEngine";
-import { TRANSITION_ACCORDION_CLOSE, TRANSITION_ACCORDION_OPEN } from "@/lib/ease";
 import { MacroActionCard } from "./MacroActionCard";
 
 type DraftMacroAction = MacroAction & { draftId: string };
@@ -32,9 +31,6 @@ export default function MacrosSection() {
   const segments = useIoTStore((state) => state.segments);
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
   const showToast = useIoTStore((state) => state.showToast);
-  const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
 
   const outputs = segments.filter((segment) => isControllableMacroOutput(segment));
 
@@ -174,23 +170,16 @@ export default function MacrosSection() {
         </p>
       )}
 
-      <AnimatePresence initial={false}>
+      <AutoHeight
+        deps={[editingId, actions.length, Boolean(formError)]}
+        className="-mx-1 px-1 py-0.5"
+      >
         {editingId !== null && (
-          <m.div
-            key="macro-editor-panel"
-            initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-            animate={{
-              height: "auto",
-              opacity: 1,
-              transition: reduceMotion ? { duration: 0 } : TRANSITION_ACCORDION_OPEN,
-            }}
-            exit={
-              reduceMotion
-                ? { opacity: 0, transition: { duration: 0 } }
-                : { height: 0, opacity: 0, transition: TRANSITION_ACCORDION_CLOSE }
-            }
-            className="overflow-hidden"
-            style={{ contain: "layout style", backfaceVisibility: "hidden" }}
+          <Effect
+            key={editingId}
+            fade
+            slide={{ direction: "down", offset: 8 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
             <div className="space-y-4 rounded-2xl border border-accent3/40 bg-card-bg-solid p-4">
               <div className="flex items-center justify-between gap-2 border-b border-border-color/80 pb-3">
@@ -299,9 +288,9 @@ export default function MacrosSection() {
                 </button>
               </div>
             </div>
-          </m.div>
+          </Effect>
         )}
-      </AnimatePresence>
+      </AutoHeight>
 
       <div className="grid gap-3 sm:grid-cols-2">
         {macros.map((macro) => {
@@ -358,9 +347,16 @@ export default function MacrosSection() {
           );
         })}
         {macros.length === 0 && editingId === null && (
-          <p className="sm:col-span-2 rounded-xl border border-dashed border-border-color p-6 text-center text-xs text-text-secondary">
-            دکمه‌ای ثبت نشده است
-          </p>
+          <Effect
+            fade
+            blur={{ initialBlur: 4, blur: 0 }}
+            slide={{ direction: "up", offset: 6 }}
+            className="sm:col-span-2"
+          >
+            <p className="rounded-xl border border-dashed border-border-color p-6 text-center text-xs text-text-secondary">
+              دکمه‌ای ثبت نشده است
+            </p>
+          </Effect>
         )}
       </div>
     </section>
