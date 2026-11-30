@@ -3,6 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { Activity, useDeferredValue } from "react";
+import { Blur } from "@/components/animate-ui/primitives/effects";
 import { Alert } from "@/components/reui/alert";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { Card, CardContent } from "@/components/ui/card";
@@ -103,10 +104,10 @@ const WifiSection = dynamic(
   { ssr: false, loading: () => <FormPanelSkeleton /> },
 );
 
-const OtaSection = dynamic(
-  () => import("@/features/settings/components/ota-section/OtaSection"),
-  { ssr: false, loading: () => <FormPanelSkeleton /> },
-);
+const OtaSection = dynamic(() => import("@/features/settings/components/ota-section/OtaSection"), {
+  ssr: false,
+  loading: () => <FormPanelSkeleton />,
+});
 
 type WorkspaceSectionView = "modules" | "automations" | "settings";
 
@@ -165,9 +166,11 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
               <SubsectionIcon className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
               <span>{meta.title}</span>
             </span>
-            <h1 className="truncate text-lg font-bold leading-snug tracking-tight text-balance text-text-primary sm:text-[1.75rem] lg:text-[2rem]">
-              {activeSubsection.title}
-            </h1>
+            <Blur key={`${view}-${activeSubsection.title}`} initialBlur={5} className="min-w-0">
+              <h1 className="truncate text-lg font-bold leading-snug tracking-tight text-balance text-text-primary sm:text-[1.75rem] lg:text-[2rem]">
+                {activeSubsection.title}
+              </h1>
+            </Blur>
           </div>
         </div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AutoHeight, Blur } from "@/components/animate-ui/primitives/effects";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Grid } from "@/components/ui/grid";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
@@ -63,39 +64,45 @@ export default function SliderStyleSection() {
           </span>
         </div>
 
-        <DashboardSlider
-          defaultVariant="inline"
-          variantOverride={previewVariant}
-          min={0}
-          max={100}
-          step={1}
-          value={previewValue}
-          onValueChange={setPreviewValue}
-          label="روشنایی نمونه"
-          icon={({ color, size }) => (
-            <Sliders style={{ color, width: size, height: size }} aria-hidden="true" />
-          )}
-          format={(v) => `${v}%`}
-          unit="%"
-          aria-label="پیش‌نمایش زنده اسلایدر"
-          formatValueText={(v) => `${v} درصد`}
-        />
+        <AutoHeight deps={[sliderStyle, previewVariant]} className="-mx-1 px-1 py-0.5">
+          <div className="space-y-2.5">
+            <Blur key={previewVariant} initialBlur={5}>
+              <DashboardSlider
+                defaultVariant="inline"
+                variantOverride={previewVariant}
+                min={0}
+                max={100}
+                step={1}
+                value={previewValue}
+                onValueChange={setPreviewValue}
+                label="روشنایی نمونه"
+                icon={({ color, size }) => (
+                  <Sliders style={{ color, width: size, height: size }} aria-hidden="true" />
+                )}
+                format={(v) => `${v}%`}
+                unit="%"
+                aria-label="پیش‌نمایش زنده اسلایدر"
+                formatValueText={(v) => `${v} درصد`}
+              />
+            </Blur>
 
-        {sliderStyle === "auto" && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border-color/60">
-            {AUTO_CONTEXT_BADGES.map((item) => (
-              <span
-                key={item.context}
-                className="inline-flex items-center gap-1 rounded-md border border-border-color bg-bg-main px-2 py-0.5 text-[10px] text-text-secondary"
-              >
-                <span>{item.context}:</span>
-                <span className="font-mono text-text-primary" dir="ltr">
-                  {item.style}
-                </span>
-              </span>
-            ))}
+            {sliderStyle === "auto" && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border-color/60">
+                {AUTO_CONTEXT_BADGES.map((item) => (
+                  <span
+                    key={item.context}
+                    className="inline-flex items-center gap-1 rounded-md border border-border-color bg-bg-main px-2 py-0.5 text-[10px] text-text-secondary"
+                  >
+                    <span>{item.context}:</span>
+                    <span className="font-mono text-text-primary" dir="ltr">
+                      {item.style}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+        </AutoHeight>
       </div>
 
       <Grid cols={2} gap="sm" className="gap-2.5">

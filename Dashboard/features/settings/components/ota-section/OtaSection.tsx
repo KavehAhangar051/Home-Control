@@ -11,6 +11,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 import { fetchLatestOtaRelease, type OtaRelease } from "./otaReleaseService";
 
@@ -212,103 +213,153 @@ export default function OtaSection() {
         </div>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs leading-6 text-red-500"
-        >
-          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {status === "available" && release && (
-        <div className="space-y-3 rounded-2xl border border-accent3/40 bg-accent3/5 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <span className="text-[11px] text-text-muted">نسخه جدید در دسترس است</span>
-              <p className="break-all text-sm font-bold text-text-primary" dir="ltr">
-                {release.version}
-              </p>
-            </div>
-            <span className="shrink-0 rounded-lg bg-accent3/10 px-2.5 py-1 text-[11px] font-semibold text-accent3">
-              {formatBytes(release.size)}
-            </span>
-          </div>
-          {release.notes && (
-            <p className="whitespace-pre-wrap break-words text-xs leading-6 text-text-secondary">
-              {release.notes.slice(0, 1200)}
-            </p>
+      <AutoHeight
+        deps={[status, Boolean(error), Boolean(release)]}
+        className={
+          error ||
+          (status === "available" && release) ||
+          status === "downloading" ||
+          status === "ready" ||
+          status === "up-to-date"
+            ? "-mx-0.5 px-0.5"
+            : "!mt-0"
+        }
+      >
+        <div className="space-y-4">
+          {error && (
+            <Effect
+              key={`ota-error-${error}`}
+              fade
+              slide={{ direction: "up", offset: 8 }}
+              blur={{ initialBlur: 4 }}
+            >
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs leading-6 text-red-500"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            </Effect>
           )}
-          <a
-            href={release.releaseUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs text-accent3 hover:underline"
-          >
-            مشاهده جزئیات انتشار
-            <ExternalLink className="size-3" aria-hidden="true" />
-          </a>
-          <button
-            type="button"
-            onClick={downloadUpdate}
-            className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Download className="size-4" aria-hidden="true" />
-            دریافت نسخه جدید
-          </button>
-        </div>
-      )}
 
-      {status === "downloading" && (
-        <div className="space-y-3 rounded-2xl border border-border-color bg-card-bg p-4">
-          <div className="flex items-center justify-between gap-3 text-xs">
-            <span className="font-medium text-text-primary">در حال دریافت فایل‌ها</span>
-            <span className="tabular-nums text-text-secondary">{progress}%</span>
-          </div>
-          <div
-            role="progressbar"
-            aria-label="درصد دریافت بسته"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progress}
-            className="h-2 overflow-hidden rounded-full bg-border-color"
-          >
-            <div
-              className="h-full w-full origin-right rounded-full bg-accent3 transition-transform duration-200 will-change-transform transform-gpu"
-              style={{ transform: `scaleX(${Math.max(0, Math.min(100, progress)) / 100})` }}
-            />
-          </div>
-        </div>
-      )}
+          {status === "available" && release && (
+            <Effect
+              key={`ota-available-${release.version}`}
+              fade
+              slide={{ direction: "up", offset: 8 }}
+              blur={{ initialBlur: 4 }}
+            >
+              <div className="space-y-3 rounded-2xl border border-accent3/40 bg-accent3/5 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <span className="text-[11px] text-text-muted">نسخه جدید در دسترس است</span>
+                    <p className="break-all text-sm font-bold text-text-primary" dir="ltr">
+                      {release.version}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-lg bg-accent3/10 px-2.5 py-1 text-[11px] font-semibold text-accent3">
+                    {formatBytes(release.size)}
+                  </span>
+                </div>
+                {release.notes && (
+                  <p className="whitespace-pre-wrap break-words text-xs leading-6 text-text-secondary">
+                    {release.notes.slice(0, 1200)}
+                  </p>
+                )}
+                <a
+                  href={release.releaseUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs text-accent3 hover:underline"
+                >
+                  مشاهده جزئیات انتشار
+                  <ExternalLink className="size-3" aria-hidden="true" />
+                </a>
+                <button
+                  type="button"
+                  onClick={downloadUpdate}
+                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Download className="size-4" aria-hidden="true" />
+                  دریافت نسخه جدید
+                </button>
+              </div>
+            </Effect>
+          )}
 
-      {status === "ready" && (
-        <div className="space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-            <CheckCircle2 className="size-5 text-emerald-500" aria-hidden="true" />
-            بسته جدید دریافت و آماده اعمال شد
-          </div>
-          <p className="text-xs leading-6 text-text-secondary">
-            بسته دریافت شده اما هنوز فعال نشده است. فقط با تأیید شما نسخه جدید جایگزین می‌شود و
-            داشبورد یک‌بار بارگذاری مجدد خواهد شد.
-          </p>
-          <button
-            type="button"
-            onClick={applyUpdate}
-            className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90"
-          >
-            <RefreshCw className="size-4" aria-hidden="true" />
-            اعمال و راه‌اندازی مجدد
-          </button>
-        </div>
-      )}
+          {status === "downloading" && (
+            <Effect
+              key="ota-downloading"
+              fade
+              slide={{ direction: "up", offset: 8 }}
+              blur={{ initialBlur: 4 }}
+            >
+              <div className="space-y-3 rounded-2xl border border-border-color bg-card-bg p-4">
+                <div className="flex items-center justify-between gap-3 text-xs">
+                  <span className="font-medium text-text-primary">در حال دریافت فایل‌ها</span>
+                  <span className="tabular-nums text-text-secondary">{progress}%</span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="درصد دریافت بسته"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={progress}
+                  className="h-2 overflow-hidden rounded-full bg-border-color"
+                >
+                  <div
+                    className="h-full w-full origin-right rounded-full bg-accent3 transition-transform duration-200 will-change-transform transform-gpu"
+                    style={{ transform: `scaleX(${Math.max(0, Math.min(100, progress)) / 100})` }}
+                  />
+                </div>
+              </div>
+            </Effect>
+          )}
 
-      {status === "up-to-date" && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-text-secondary">
-          <CheckCircle2 className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
-          اپلیکیشن از آخرین نسخه داشبورد استفاده می‌کند.
+          {status === "ready" && (
+            <Effect
+              key="ota-ready"
+              fade
+              slide={{ direction: "up", offset: 8 }}
+              blur={{ initialBlur: 4 }}
+            >
+              <div className="space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-text-primary">
+                  <CheckCircle2 className="size-5 text-emerald-500" aria-hidden="true" />
+                  بسته جدید دریافت و آماده اعمال شد
+                </div>
+                <p className="text-xs leading-6 text-text-secondary">
+                  بسته دریافت شده اما هنوز فعال نشده است. فقط با تأیید شما نسخه جدید جایگزین می‌شود و
+                  داشبورد یک‌بار بارگذاری مجدد خواهد شد.
+                </p>
+                <button
+                  type="button"
+                  onClick={applyUpdate}
+                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90"
+                >
+                  <RefreshCw className="size-4" aria-hidden="true" />
+                  اعمال و راه‌اندازی مجدد
+                </button>
+              </div>
+            </Effect>
+          )}
+
+          {status === "up-to-date" && (
+            <Effect
+              key="ota-up-to-date"
+              fade
+              slide={{ direction: "up", offset: 8 }}
+              blur={{ initialBlur: 4 }}
+            >
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-text-secondary">
+                <CheckCircle2 className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
+                اپلیکیشن از آخرین نسخه داشبورد استفاده می‌کند.
+              </div>
+            </Effect>
+          )}
         </div>
-      )}
+      </AutoHeight>
 
       <button
         type="button"

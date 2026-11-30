@@ -2,6 +2,7 @@
 
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useId, useState } from "react";
+import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -236,68 +237,86 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
         {/* Direct 2-Column Rule Workspace: Trigger (Leading) + Actions (Trailing) */}
         <div className="grid grid-cols-1 gap-5 border-t border-border-color/70 pt-5 @2xl/autoform:grid-cols-12">
           <div className="space-y-4 @2xl/autoform:col-span-7">
-            <div className="grid grid-cols-2 gap-3.5">
-              {autoType === "schedule" && (
-                <ScheduleFields
-                  time={time}
-                  setTime={setTime}
-                  repeatCount={repeatCount}
-                  setRepeatCount={setRepeatCount}
-                  days={days}
-                  setDays={setDays}
-                />
-              )}
-
-              {autoType === "timer" && (
-                <TimerFields
-                  delayHours={delayHours}
-                  setDelayHours={setDelayHours}
-                  delayMinutes={delayMinutes}
-                  setDelayMinutes={setDelayMinutes}
-                />
-              )}
-
-              {autoType === "weather" && (
-                <WeatherIntervalFields
-                  intervalMinutes={intervalMinutes}
-                  setIntervalMinutes={setIntervalMinutes}
-                />
-              )}
-
-              {(autoType === "timer" || autoType === "schedule") && (
-                <div className="col-span-2 pt-1">
-                  <label
-                    htmlFor={weatherCondId}
-                    className={cn(
-                      "flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors",
-                      hasWeatherCondition
-                        ? "border-accent3/45 bg-accent3/8"
-                        : "border-border-color bg-card-bg hover:bg-card-hover-bg",
-                    )}
-                  >
-                    <Checkbox
-                      id={weatherCondId}
-                      checked={hasWeatherCondition}
-                      onCheckedChange={setHasWeatherCondition}
+            <AutoHeight deps={[autoType, hasWeatherCondition]} className="-mx-1 px-1 py-0.5">
+              <div className="grid grid-cols-2 gap-3.5">
+                <Effect
+                  key={autoType}
+                  fade
+                  slide={{ direction: "up", offset: 8 }}
+                  blur={{ initialBlur: 3 }}
+                  className="col-span-2 grid grid-cols-2 gap-3.5"
+                >
+                  {autoType === "schedule" && (
+                    <ScheduleFields
+                      time={time}
+                      setTime={setTime}
+                      repeatCount={repeatCount}
+                      setRepeatCount={setRepeatCount}
+                      days={days}
+                      setDays={setDays}
                     />
-                    <span className="text-xs font-medium text-text-primary">شرط دمای محیط</span>
-                  </label>
-                </div>
-              )}
+                  )}
 
-              {(autoType === "weather" || hasWeatherCondition) && (
-                <WeatherConditionFields
-                  city={city}
-                  setCity={setCity}
-                  handleGetLocation={handleGetLocation}
-                  isGettingLocation={isGettingLocation}
-                  temperatureCondition={temperatureCondition}
-                  setTemperatureCondition={setTemperatureCondition}
-                  temperatureThreshold={temperatureThreshold}
-                  setTemperatureThreshold={setTemperatureThreshold}
-                />
-              )}
-            </div>
+                  {autoType === "timer" && (
+                    <TimerFields
+                      delayHours={delayHours}
+                      setDelayHours={setDelayHours}
+                      delayMinutes={delayMinutes}
+                      setDelayMinutes={setDelayMinutes}
+                    />
+                  )}
+
+                  {autoType === "weather" && (
+                    <WeatherIntervalFields
+                      intervalMinutes={intervalMinutes}
+                      setIntervalMinutes={setIntervalMinutes}
+                    />
+                  )}
+                </Effect>
+
+                {(autoType === "timer" || autoType === "schedule") && (
+                  <div className="col-span-2 pt-1">
+                    <label
+                      htmlFor={weatherCondId}
+                      className={cn(
+                        "flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors",
+                        hasWeatherCondition
+                          ? "border-accent3/45 bg-accent3/8"
+                          : "border-border-color bg-card-bg hover:bg-card-hover-bg",
+                      )}
+                    >
+                      <Checkbox
+                        id={weatherCondId}
+                        checked={hasWeatherCondition}
+                        onCheckedChange={setHasWeatherCondition}
+                      />
+                      <span className="text-xs font-medium text-text-primary">شرط دمای محیط</span>
+                    </label>
+                  </div>
+                )}
+
+                {(autoType === "weather" || hasWeatherCondition) && (
+                  <Effect
+                    key={`weather-fields-${autoType}-${String(hasWeatherCondition)}`}
+                    fade
+                    slide={{ direction: "up", offset: 8 }}
+                    blur={{ initialBlur: 3 }}
+                    className="col-span-2 grid grid-cols-2 gap-3.5"
+                  >
+                    <WeatherConditionFields
+                      city={city}
+                      setCity={setCity}
+                      handleGetLocation={handleGetLocation}
+                      isGettingLocation={isGettingLocation}
+                      temperatureCondition={temperatureCondition}
+                      setTemperatureCondition={setTemperatureCondition}
+                      temperatureThreshold={temperatureThreshold}
+                      setTemperatureThreshold={setTemperatureThreshold}
+                    />
+                  </Effect>
+                )}
+              </div>
+            </AutoHeight>
           </div>
 
           <div className="border-t border-border-color/70 pt-4 @2xl/autoform:col-span-5 @2xl/autoform:border-s @2xl/autoform:border-t-0 @2xl/autoform:ps-5 @2xl/autoform:pt-0">
