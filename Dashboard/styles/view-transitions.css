@@ -96,33 +96,36 @@ html[data-page-transition]::view-transition-old(route-page),
 html[data-page-transition]::view-transition-new(route-page) {
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
-  will-change: transform, opacity, clip-path;
   animation-duration: var(--pt-duration);
   animation-timing-function: var(--pt-ease);
   animation-fill-mode: both;
 }
 
-/* 1. fade */
+/* 1. fade (opacity-only compositor hint) */
 html[data-page-transition="fade"]::view-transition-old(page-transition),
 html[data-page-transition="fade"]::view-transition-old(workspace-page),
 html[data-page-transition="fade"]::view-transition-old(route-page) {
+  will-change: opacity;
   animation-name: pt-fade-out;
 }
 html[data-page-transition="fade"]::view-transition-new(page-transition),
 html[data-page-transition="fade"]::view-transition-new(workspace-page),
 html[data-page-transition="fade"]::view-transition-new(route-page) {
+  will-change: opacity;
   animation-name: pt-fade-in;
 }
 
-/* 2. flow (default executive dashboard workspace transition) */
+/* 2. flow (default executive dashboard workspace transition — transform + opacity only) */
 html[data-page-transition="flow"]::view-transition-old(page-transition),
 html[data-page-transition="flow"]::view-transition-old(workspace-page),
 html[data-page-transition="flow"]::view-transition-old(route-page) {
+  will-change: transform, opacity;
   animation-name: pt-flow-out;
 }
 html[data-page-transition="flow"]::view-transition-new(page-transition),
 html[data-page-transition="flow"]::view-transition-new(workspace-page),
 html[data-page-transition="flow"]::view-transition-new(route-page) {
+  will-change: transform, opacity;
   animation-name: pt-flow-in;
 }
 
@@ -130,12 +133,14 @@ html[data-page-transition="flow"]::view-transition-new(route-page) {
 html[data-page-transition="slide"]::view-transition-old(page-transition),
 html[data-page-transition="slide"]::view-transition-old(workspace-page),
 html[data-page-transition="slide"]::view-transition-old(route-page) {
+  will-change: transform, opacity;
   animation-name: pt-slide-out;
   z-index: 1;
 }
 html[data-page-transition="slide"]::view-transition-new(page-transition),
 html[data-page-transition="slide"]::view-transition-new(workspace-page),
 html[data-page-transition="slide"]::view-transition-new(route-page) {
+  will-change: transform, opacity;
   animation-name: pt-slide-in;
   animation-timing-function: var(--pt-ease-out-in);
   z-index: 2;
@@ -145,12 +150,14 @@ html[data-page-transition="slide"]::view-transition-new(route-page) {
 html[data-page-transition="push"]::view-transition-old(page-transition),
 html[data-page-transition="push"]::view-transition-old(workspace-page),
 html[data-page-transition="push"]::view-transition-old(route-page) {
+  will-change: transform;
   animation-name: pt-push-out;
   animation-timing-function: var(--pt-ease-out-in);
 }
 html[data-page-transition="push"]::view-transition-new(page-transition),
 html[data-page-transition="push"]::view-transition-new(workspace-page),
 html[data-page-transition="push"]::view-transition-new(route-page) {
+  will-change: transform;
   animation-name: pt-push-in;
   animation-timing-function: var(--pt-ease-out-in);
 }
@@ -159,11 +166,13 @@ html[data-page-transition="push"]::view-transition-new(route-page) {
 html[data-page-transition="zoom"]::view-transition-old(page-transition),
 html[data-page-transition="zoom"]::view-transition-old(workspace-page),
 html[data-page-transition="zoom"]::view-transition-old(route-page) {
+  will-change: transform, opacity;
   animation-name: pt-zoom-out;
 }
 html[data-page-transition="zoom"]::view-transition-new(page-transition),
 html[data-page-transition="zoom"]::view-transition-new(workspace-page),
 html[data-page-transition="zoom"]::view-transition-new(route-page) {
+  will-change: transform, opacity;
   animation-name: pt-zoom-in;
 }
 
@@ -177,6 +186,7 @@ html[data-page-transition="iris"]::view-transition-old(route-page) {
 html[data-page-transition="iris"]::view-transition-new(page-transition),
 html[data-page-transition="iris"]::view-transition-new(workspace-page),
 html[data-page-transition="iris"]::view-transition-new(route-page) {
+  will-change: clip-path;
   animation-name: pt-iris-in;
   z-index: 2;
 }
@@ -185,12 +195,14 @@ html[data-page-transition="iris"]::view-transition-new(route-page) {
 html[data-page-transition="wipe"]::view-transition-old(page-transition),
 html[data-page-transition="wipe"]::view-transition-old(workspace-page),
 html[data-page-transition="wipe"]::view-transition-old(route-page) {
+  will-change: opacity;
   animation-name: pt-fade-out;
   z-index: 1;
 }
 html[data-page-transition="wipe"]::view-transition-new(page-transition),
 html[data-page-transition="wipe"]::view-transition-new(workspace-page),
 html[data-page-transition="wipe"]::view-transition-new(route-page) {
+  will-change: clip-path;
   animation-name: pt-wipe-in;
   z-index: 2;
 }
@@ -205,6 +217,7 @@ html[data-page-transition="bands"]::view-transition-old(route-page) {
 html[data-page-transition="bands"]::view-transition-new(page-transition),
 html[data-page-transition="bands"]::view-transition-new(workspace-page),
 html[data-page-transition="bands"]::view-transition-new(route-page) {
+  will-change: clip-path;
   animation-name: pt-bands-in;
   z-index: 2;
 }
@@ -213,12 +226,14 @@ html[data-page-transition="bands"]::view-transition-new(route-page) {
 html[data-page-transition="stack"]::view-transition-old(page-transition),
 html[data-page-transition="stack"]::view-transition-old(workspace-page),
 html[data-page-transition="stack"]::view-transition-old(route-page) {
+  will-change: transform, opacity;
   animation-name: pt-stack-out;
   z-index: 1;
 }
 html[data-page-transition="stack"]::view-transition-new(page-transition),
 html[data-page-transition="stack"]::view-transition-new(workspace-page),
 html[data-page-transition="stack"]::view-transition-new(route-page) {
+  will-change: transform, opacity;
   animation-name: pt-stack-in;
   animation-timing-function: var(--pt-ease-out-in);
   z-index: 2;
@@ -228,12 +243,14 @@ html[data-page-transition="stack"]::view-transition-new(route-page) {
 html[data-page-transition="chop"]::view-transition-old(page-transition),
 html[data-page-transition="chop"]::view-transition-old(workspace-page),
 html[data-page-transition="chop"]::view-transition-old(route-page) {
+  will-change: transform, opacity;
   animation-name: pt-chop-out;
   z-index: 1;
 }
 html[data-page-transition="chop"]::view-transition-new(page-transition),
 html[data-page-transition="chop"]::view-transition-new(workspace-page),
 html[data-page-transition="chop"]::view-transition-new(route-page) {
+  will-change: clip-path, opacity;
   animation-name: pt-chop-in;
   z-index: 2;
 }
@@ -263,14 +280,14 @@ html[data-page-transition="chop"]::view-transition-new(route-page) {
   }
   to {
     opacity: 0;
-    transform: translate3d(calc(var(--pt-sign) * -20px), 0, 0) scale3d(0.985, 0.985, 1);
+    transform: translate3d(calc(var(--pt-sign) * -26px), 0, 0) scale3d(0.98, 0.98, 1);
   }
 }
 
 @keyframes pt-flow-in {
   from {
     opacity: 0;
-    transform: translate3d(calc(var(--pt-sign) * 20px), 0, 0) scale3d(0.985, 0.985, 1);
+    transform: translate3d(calc(var(--pt-sign) * 26px), 0, 0) scale3d(0.98, 0.98, 1);
   }
   to {
     opacity: 1;
