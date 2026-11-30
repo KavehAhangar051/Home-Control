@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { ElasticSlider } from "@/components/dissolve/elastic-slider";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import type { SliderOptions } from "@/lib/hooks/use-slider";
 import { resolveEffectiveSliderVariant, type SliderVariant } from "@/lib/sliderStyles";
@@ -79,6 +80,7 @@ export function DashboardSlider({
 }: DashboardSliderProps) {
   const preference = usePreferencesStore((s) => s.sliderStyle);
   const hapticsEnabled = usePreferencesStore((s) => s.hapticsEnabled);
+  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const variant = variantOverride ?? resolveEffectiveSliderVariant(preference, defaultVariant);
 
   const sharedOptions: SliderOptions = {
@@ -162,7 +164,8 @@ export function DashboardSlider({
     case "elastic": {
       return (
         <ElasticSlider
-          label={label ?? ariaLabel ?? "مقدار"}
+          label={label}
+          ariaLabel={ariaLabel ?? label ?? "مقدار"}
           value={value}
           defaultValue={defaultValue}
           onValueChange={onValueChange}
@@ -174,9 +177,9 @@ export function DashboardSlider({
           formatValue={format ?? ((current) => (unit ? `${current} ${unit}` : String(current)))}
           formatValueText={formatValueText}
           icon={icon}
-          showTicks={showTicks}
           showValue={showValue}
           haptics={hapticsEnabled}
+          reducedMotion={!animationsEnabled}
           disabled={disabled}
           className={cn("w-full min-w-0", className)}
         />

@@ -72,6 +72,9 @@ export default function SliderStyleSection() {
           value={previewValue}
           onValueChange={setPreviewValue}
           label="روشنایی نمونه"
+          icon={({ color, size }) => (
+            <Sliders style={{ color, width: size, height: size }} aria-hidden="true" />
+          )}
           format={(v) => `${v}%`}
           unit="%"
           aria-label="پیش‌نمایش زنده اسلایدر"
