@@ -34,6 +34,13 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "عملیات ناموفق بود. دوباره تلاش کنید.";
 }
 
+async function readCurrentBundle(CapacitorUpdater: Awaited<ReturnType<typeof getCapacitorUpdater>>) {
+  return Promise.race([
+    CapacitorUpdater.current().catch(() => null),
+    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 5000)),
+  ]);
+}
+
 export default function OtaSection() {
   const [isNative, setIsNative] = useState(false);
   const [isRuntimeReady, setIsRuntimeReady] = useState(false);
@@ -60,31 +67,24 @@ export default function OtaSection() {
     let isMounted = true;
 
     void getCapacitorUpdater()
-      .then(async (CapacitorUpdater) => {
-        const [currentResult, builtinResult] = await Promise.allSettled([
-          CapacitorUpdater.current(),
-          CapacitorUpdater.getBuiltinVersion(),
-        ]);
-        if (!isMounted) return;
+      .then((CapacitorUpdater) => {
+        void CapacitorUpdater.getBuiltinVersion()
+          .then((builtin) => {
+            if (!isMounted) return;
+            setNativeVersion(builtin.version || "نامشخص");
+            setActiveVersion((current) => current === "در حال دریافت..." ? builtin.version : current);
+          })
+          .catch(() => {
+            if (isMounted) setNativeVersion("نامشخص");
+          });
 
-        const current =
-          currentResult.status === "fulfilled" ? currentResult.value : null;
-        const builtin =
-          builtinResult.status === "fulfilled" ? builtinResult.value.version : null;
-
-        setActiveVersion(
-          current?.bundle?.version ||
-            current?.bundle?.id ||
-            builtin ||
-            "نسخه داخلی",
-        );
-        setNativeVersion(current?.native || builtin || "نامشخص");
-
-        if (currentResult.status === "rejected" && builtinResult.status === "rejected") {
-          setError(
-            "اطلاعات نسخه از پلاگین دریافت نشد. با این حال می‌توانید بررسی OTA را اجرا کنید.",
+        void readCurrentBundle(CapacitorUpdater).then((current) => {
+          if (!isMounted || !current) return;
+          setActiveVersion(
+            current.bundle?.version || current.bundle?.id || "نسخه داخلی",
           );
-        }
+          setNativeVersion(current.native || "نامشخص");
+        });
       })
       .catch((reason: unknown) => {
         if (isMounted) {
@@ -118,10 +118,7 @@ export default function OtaSection() {
 
       // Version inspection is useful for presentation and deduplication, but
       // it must not block OTA discovery when the native plugin cannot report it.
-      const currentResult = await CapacitorUpdater.current().then(
-        (value) => value,
-        () => null,
-      );
+      const currentResult = await readCurrentBundle(CapacitorUpdater);
 
       if (currentResult) {
         const currentVersion =
