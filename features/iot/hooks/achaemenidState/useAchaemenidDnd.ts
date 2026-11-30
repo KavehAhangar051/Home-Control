@@ -106,37 +106,6 @@ export function resolveDragEndDecision(
   return { kind: "none" };
 }
 
-function reorderSegmentsInGroup(
-  segments: Segment[],
-  groupId: string,
-  fromIndex: number,
-  toIndex: number,
-): Segment[] {
-  if (fromIndex === toIndex) return segments;
-
-  const groupIndexes: number[] = [];
-  const groupSegments: Segment[] = [];
-
-  for (let index = 0; index < segments.length; index++) {
-    if (resolveSegmentGroup(segments[index].group) === groupId) {
-      groupIndexes.push(index);
-      groupSegments.push(segments[index]);
-    }
-  }
-
-  const reordered = moveItem(groupSegments, fromIndex, toIndex);
-
-  if (reordered === groupSegments) return segments;
-
-  const nextSegments = segments.slice();
-
-  for (let index = 0; index < groupIndexes.length; index++) {
-    nextSegments[groupIndexes[index]] = reordered[index];
-  }
-
-  return nextSegments;
-}
-
 export function useAchaemenidDnd({
   handleRemoveGroup,
   handleRemoveSegment,
@@ -144,8 +113,8 @@ export function useAchaemenidDnd({
   handleRemoveGroup: (groupId: string) => void;
   handleRemoveSegment: (id: string) => void;
 }) {
-  const setSegments = useIoTStore((state) => state.setSegments);
   const setGroupsOrder = useIoTStore((state) => state.setGroupsOrder);
+  const setSegmentOrderByGroup = useIoTStore((state) => state.setSegmentOrderByGroup);
   const setActiveSegmentId = useIoTStore((state) => state.setActiveSegmentId);
   const setActiveGroupId = useIoTStore((state) => state.setActiveGroupId);
 
@@ -201,21 +170,29 @@ export function useAchaemenidDnd({
         source.initialGroup != null &&
         source.initialGroup === source.group
       ) {
-        setSegments((previous) =>
-          reorderSegmentsInGroup(
-            previous,
-            String(source.initialGroup),
-            source.initialIndex,
-            source.index,
-          ),
-        );
+        const groupId = String(source.initialGroup);
+        const store = useIoTStore.getState();
+        const groupSegmentIds = store.segments
+          .filter((segment) => (segment.group || "Test") === groupId)
+          .map((segment) => segment.id);
+        const remaining = new Set(groupSegmentIds);
+        const savedOrder = store.segmentOrderByGroup[groupId] ?? [];
+        const currentOrder = [
+          ...savedOrder.filter((id) => remaining.delete(id)),
+          ...groupSegmentIds.filter((id) => remaining.delete(id)),
+        ];
+
+        setSegmentOrderByGroup((previous) => ({
+          ...previous,
+          [groupId]: moveItem(currentOrder, source.initialIndex, source.index),
+        }));
       }
     },
     [
       handleRemoveGroup,
       handleRemoveSegment,
       setGroupsOrder,
-      setSegments,
+      setSegmentOrderByGroup,
       setActiveSegmentId,
       setActiveGroupId,
     ],
