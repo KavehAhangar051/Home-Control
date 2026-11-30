@@ -166,7 +166,7 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
               <SubsectionIcon className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
               <span>{meta.title}</span>
             </span>
-            <Blur key={`${view}-${activeSubsection.title}`} initialBlur={5} className="min-w-0">
+            <Blur key={`${view}-${activeSubsection.title}`} initialBlur={8} className="min-w-0">
               <h1 className="truncate text-lg font-bold leading-snug tracking-tight text-balance text-text-primary sm:text-[1.75rem] lg:text-[2rem]">
                 {activeSubsection.title}
               </h1>
@@ -441,8 +441,9 @@ function SettingsWorkspace() {
               <Effect
                 key={deferredActiveTab}
                 fade
-                slide={{ direction: "up", offset: 6 }}
-                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                blur={{ initialBlur: 5, blur: 0 }}
+                slide={{ direction: "up", offset: 12 }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               >
                 <ActiveSettingsPanel activeTab={deferredActiveTab} />
               </Effect>

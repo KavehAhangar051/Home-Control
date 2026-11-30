@@ -17,6 +17,7 @@ export {
   PageTransition,
   type PageTransitionDirection,
   type PageTransitionEffect,
+  type PageTransitionMode,
   type PageTransitionProps,
   PageTransitionShared,
   type PageTransitionSharedProps,

@@ -66,7 +66,7 @@ export default function SliderStyleSection() {
 
         <AutoHeight deps={[sliderStyle, previewVariant]} className="-mx-1 px-1 py-0.5">
           <div className="space-y-2.5">
-            <Blur key={previewVariant} initialBlur={5}>
+            <Blur key={previewVariant} initialBlur={8}>
               <DashboardSlider
                 defaultVariant="inline"
                 variantOverride={previewVariant}
