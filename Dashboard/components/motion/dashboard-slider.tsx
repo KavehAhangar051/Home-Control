@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { ElasticSlider } from "@/components/dissolve/elastic-slider";
+import { RulerPicker } from "@/components/dissolve/ruler-picker";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import type { SliderOptions } from "@/lib/hooks/use-slider";
@@ -11,7 +12,6 @@ import { RangeSlider } from "./range-slider";
 import { BubbleSlider } from "./range-slider-bubble";
 import { FluidSlider } from "./range-slider-fluid";
 import { InlineSlider } from "./range-slider-inline";
-import { RulerSlider } from "./range-slider-ruler";
 import { WaveSlider } from "./range-slider-wave";
 
 export interface RulerScaleAdapter {
@@ -26,31 +26,140 @@ export interface RulerScaleAdapter {
 }
 
 export interface DashboardSliderProps extends SliderOptions {
-  /** Context-optimized beUI variant used when user preference is `"auto"`. */
+  /** Context-optimized variant used when user preference is `"auto"`. */
   defaultVariant: SliderVariant;
   /** Optional explicit override (used for live previews inside Settings). */
   variantOverride?: SliderVariant;
-  /** Compact inline label shown inside InlineSlider and FluidSlider. */
+  /** Compact inline label shown inside InlineSlider, FluidSlider, and ElasticSlider. */
   label?: string;
-  /** Formats numeric values shown inside InlineSlider, FluidSlider, BubbleSlider, and ElasticSlider. */
+  /** Formats numeric values shown inside slider variants. */
   format?: (value: number) => string;
-  /** Optional unit label shown by RulerSlider and ElasticSlider when no custom formatter is provided. */
+  /** Optional unit label shown by RulerPicker and ElasticSlider. */
   unit?: string;
   /** Controls tick dots in RangeSlider and InlineSlider (defaults to true). */
   showTicks?: boolean;
-  /** Displays the formatted value in the ElasticSlider track (defaults to true). */
+  /** Displays the formatted/rolling value in ElasticSlider and RulerPicker (defaults to true). */
   showValue?: boolean;
   /** Optional leading icon rendered with the correct inverted color by ElasticSlider. */
   icon?: ReactNode | ((props: { color: string; size: number }) => ReactNode);
   /** Sizing density for tiles, popovers, and forms. */
   size?: "default" | "compact" | "ultra";
-  /** Optional scale adapter for RulerSlider when raw values span > 120 ticks (e.g. 12-bit PWM). */
+  /** Optional scale adapter for RulerPicker when raw values span wide hardware ranges (e.g. 12-bit PWM). */
   rulerScale?: RulerScaleAdapter;
   className?: string;
 }
 
+interface DashboardRulerSliderProps {
+  min: number;
+  max: number;
+  step: number;
+  value?: number;
+  defaultValue?: number;
+  onValueChange?: (value: number) => void;
+  onValueCommit?: (value: number) => void;
+  disabled?: boolean;
+  ariaLabel?: string;
+  format?: (value: number) => string;
+  formatValueText?: (value: number) => string;
+  unit?: string;
+  showValue: boolean;
+  size: "default" | "compact" | "ultra";
+  rulerScale?: RulerScaleAdapter;
+  haptics: boolean;
+  reducedMotion: boolean;
+  className?: string;
+}
+
 /**
- * Unified adaptive slider facade over six beUI motion sliders and Dissolve ElasticSlider.
+ * Bridges DashboardSlider's shared props (including optional uncontrolled state and
+ * hardware-to-display `rulerScale` adapters) to the official Canvas-powered Dissolve RulerPicker.
+ */
+function DashboardRulerSlider({
+  min,
+  max,
+  step,
+  value,
+  defaultValue,
+  onValueChange,
+  onValueCommit,
+  disabled,
+  ariaLabel,
+  format,
+  formatValueText,
+  unit,
+  showValue,
+  size,
+  rulerScale,
+  haptics,
+  reducedMotion,
+  className,
+}: DashboardRulerSliderProps) {
+  const [internalRaw, setInternalRaw] = useState(() => defaultValue ?? min);
+  const rawValue = value !== undefined ? value : internalRaw;
+
+  const isCompact = size === "compact";
+  const isUltra = size === "ultra";
+
+  const handleChanging = (displayVal: number) => {
+    const nextRaw = rulerScale ? rulerScale.fromDisplay(displayVal) : displayVal;
+    if (value === undefined) setInternalRaw(nextRaw);
+    onValueChange?.(nextRaw);
+  };
+
+  const handleCommit = (displayVal: number) => {
+    const nextRaw = rulerScale ? rulerScale.fromDisplay(displayVal) : displayVal;
+    if (value === undefined) setInternalRaw(nextRaw);
+    onValueChange?.(nextRaw);
+    onValueCommit?.(nextRaw);
+  };
+
+  const effectiveUnit = rulerScale?.unit ?? unit;
+  const effectiveMin = rulerScale ? rulerScale.min : min;
+  const effectiveMax = rulerScale ? rulerScale.max : max;
+
+  let effectiveStep = rulerScale ? rulerScale.step : step;
+  if (!rulerScale && step > 0 && max > min && (max - min) / step > 300) {
+    effectiveStep = Math.max(step, Math.ceil((max - min) / 100));
+  }
+
+  const tickCount =
+    effectiveStep > 0 && effectiveMax > effectiveMin
+      ? Math.round((effectiveMax - effectiveMin) / effectiveStep)
+      : 10;
+  const majorEvery = rulerScale?.majorEvery ?? (tickCount >= 60 ? 10 : tickCount >= 20 ? 5 : 2);
+  const displayValue = rulerScale ? rulerScale.toDisplay(rawValue) : rawValue;
+
+  return (
+    <RulerPicker
+      value={displayValue}
+      onChanging={handleChanging}
+      onChange={handleCommit}
+      min={effectiveMin}
+      max={effectiveMax}
+      step={effectiveStep}
+      majorEvery={majorEvery}
+      unit={effectiveUnit}
+      format={!effectiveUnit && !rulerScale ? format : undefined}
+      formatValueText={
+        formatValueText
+          ? (d) => formatValueText(rulerScale ? rulerScale.fromDisplay(d) : d)
+          : undefined
+      }
+      ariaLabel={ariaLabel}
+      tickSpacing={rulerScale?.gap ?? (isUltra || isCompact ? 9 : 10)}
+      height={isUltra ? 42 : isCompact ? 56 : 66}
+      showValue={showValue && !isCompact && !isUltra}
+      fontSize={30}
+      haptics={haptics}
+      disabled={disabled}
+      reducedMotion={reducedMotion}
+      className={cn("w-full min-w-0", className)}
+    />
+  );
+}
+
+/**
+ * Unified adaptive slider facade over five beUI motion sliders plus Dissolve ElasticSlider and RulerPicker.
  * Honors the user's global `sliderStyle` preference (`"auto"` falls back to each
  * control's context-optimized `defaultVariant`) while keeping DOM counts bounded
  * and heights well-proportioned across full forms, popovers, and compact IoT tiles.
@@ -187,53 +296,25 @@ export function DashboardSlider({
     }
 
     case "ruler": {
-      const rawSteps = step > 0 && max > min ? (max - min) / step : 0;
-
-      if (rulerScale) {
-        const displayValue = value !== undefined ? rulerScale.toDisplay(value) : undefined;
-        const displayDefault =
-          defaultValue !== undefined ? rulerScale.toDisplay(defaultValue) : undefined;
-
-        return (
-          <RulerSlider
-            min={rulerScale.min}
-            max={rulerScale.max}
-            step={rulerScale.step}
-            value={displayValue}
-            defaultValue={displayDefault}
-            onValueChange={
-              onValueChange ? (d) => onValueChange(rulerScale.fromDisplay(d)) : undefined
-            }
-            onValueCommit={
-              onValueCommit ? (d) => onValueCommit(rulerScale.fromDisplay(d)) : undefined
-            }
-            disabled={disabled}
-            aria-label={ariaLabel ?? label}
-            formatValueText={
-              formatValueText ? (d) => formatValueText(rulerScale.fromDisplay(d)) : undefined
-            }
-            gap={rulerScale.gap ?? (isUltra || isCompact ? 10 : 12)}
-            majorEvery={rulerScale.majorEvery ?? 10}
-            unit={rulerScale.unit ?? unit}
-            compact={isCompact || isUltra}
-            className={className}
-          />
-        );
-      }
-
-      // Guard DOM tick count for large raw ranges without an explicit adapter
-      const safeStep = rawSteps > 140 ? Math.max(step, Math.ceil((max - min) / 120)) : step;
-      const tickCount = safeStep > 0 && max > min ? Math.round((max - min) / safeStep) : 10;
-      const majorEvery = tickCount >= 60 ? 10 : 5;
-
       return (
-        <RulerSlider
-          {...sharedOptions}
-          step={safeStep}
-          gap={isUltra || isCompact ? 10 : 12}
-          majorEvery={majorEvery}
+        <DashboardRulerSlider
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          defaultValue={defaultValue}
+          onValueChange={onValueChange}
+          onValueCommit={onValueCommit}
+          disabled={disabled}
+          ariaLabel={ariaLabel ?? label}
+          format={format}
+          formatValueText={formatValueText}
           unit={unit}
-          compact={isCompact || isUltra}
+          showValue={showValue}
+          size={size}
+          rulerScale={rulerScale}
+          haptics={hapticsEnabled}
+          reducedMotion={!animationsEnabled}
           className={className}
         />
       );
