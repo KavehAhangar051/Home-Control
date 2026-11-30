@@ -19,9 +19,9 @@ import {
   onThemeChange,
   propsOf,
   reducedMotion as osReducedMotion,
+  resolveTokenColor,
   rr,
   scope,
-  token,
   vibrate,
 } from "./kit";
 import { createNumberTicker, type NumberTickerInstance } from "./number-ticker.core";
@@ -101,7 +101,7 @@ const CSS = `
 :where(.dissolve-ruler-unit) { font-weight: 600; color: var(--dissolve-muted, rgb(142 142 147)); line-height: 1; }
 :where(.dissolve-ruler-canvas) { display: block; cursor: grab; touch-action: pan-y; outline: none; border-radius: 8px; }
 :where(.dissolve-ruler-canvas[data-dragging]) { cursor: grabbing; }
-:where(.dissolve-ruler-canvas:focus-visible) { box-shadow: 0 0 0 2px color-mix(in srgb, var(--dissolve-accent, rgb(10 132 255)) 32%, transparent); }
+:where(.dissolve-ruler-canvas:focus-visible) { outline: 2px solid var(--dissolve-accent, var(--accent3, rgb(10 132 255))); outline-offset: 2px; }
 `;
 
 function decimalsOf(step: number) {
@@ -109,16 +109,6 @@ function decimalsOf(step: number) {
   if (s.includes("e-")) return Number(s.split("e-")[1]);
   const dot = s.indexOf(".");
   return dot < 0 ? 0 : s.length - dot - 1;
-}
-
-/** Resolves a --dissolve-* CSS token (including nested var() chains) into a Canvas 2D-safe color. */
-function resolveCanvasColor(host: HTMLElement, name: string, fallback: string): string {
-  const probe = el("span");
-  probe.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;color:var(--dissolve-${name}, ${fallback})`;
-  host.append(probe);
-  const resolved = getComputedStyle(probe).color;
-  probe.remove();
-  return resolved || token(host, name, fallback);
 }
 
 type Sample = [number, number];
@@ -171,12 +161,14 @@ export function createRulerPicker(
   const label = (v: number) => (p().format ? p().format!(v) : v.toFixed(decimals));
 
   let C = { ink: "", muted: "", needle: "" };
+  let fontFamily = "system-ui, sans-serif";
   const readColors = () => {
     C = {
-      ink: resolveCanvasColor(host, "foreground", "rgb(28 28 30)"),
-      muted: resolveCanvasColor(host, "muted", "rgb(142 142 147)"),
-      needle: resolveCanvasColor(host, "primary", "rgb(28 28 30)"),
+      ink: resolveTokenColor(host, "foreground", "rgb(28 28 30)"),
+      muted: resolveTokenColor(host, "muted", "rgb(142 142 147)"),
+      needle: resolveTokenColor(host, "primary", "rgb(28 28 30)"),
     };
+    fontFamily = fontOf(host);
   };
 
   let emitted = p().value;
@@ -283,7 +275,7 @@ export function createRulerPicker(
     const first = Math.max(0, Math.floor((off - cx) / sp) - 1);
     const lastI = Math.min(count, Math.ceil((off + cx) / sp) + 1);
     const halfEvery = majorEvery % 2 === 0 ? majorEvery / 2 : 0;
-    ctx.font = `500 ${compact ? 11 : 12}px ${fontOf(host)}`;
+    ctx.font = `500 ${compact ? 11 : 12}px ${fontFamily}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
     for (let i = first; i <= lastI; i++) {
@@ -503,6 +495,14 @@ export function createRulerPicker(
       live = false;
       const target = e.key === "Home" ? 0 : count;
       animTo(target * sp, isReduced() ? 0 : 260, commit);
+      return;
+    }
+    if (e.key === "PageUp" || e.key === "PageDown") {
+      e.preventDefault();
+      live = false;
+      const dir = e.key === "PageUp" ? 1 : -1;
+      const i = clamp(Math.round((anim ? anim.to : off) / sp) + dir * p().majorEvery, 0, count);
+      animTo(i * sp, isReduced() ? 0 : 260, commit);
       return;
     }
     const k =

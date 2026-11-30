@@ -31,9 +31,10 @@ import {
   onThemeChange,
   propsOf,
   reducedMotion,
+  resolveCssColor,
+  resolveTokenColor,
   rgbOf,
   scope,
-  token,
   vibrate,
 } from "./kit";
 
@@ -235,13 +236,19 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
 
   function paint() {
     const o = p();
-    const bg = rgbOf(token(host, "background", "#19191b"));
+    const bg = rgbOf(resolveTokenColor(host, "background", "#19191b"));
     const dark = (0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]) / 255 < 0.5;
-    active = o.activeColor ?? token(host, "primary", dark ? "#ededed" : "#171717");
-    ink = token(host, "primary-foreground", dark ? "#0f0f10" : "#ffffff");
-    const surface = o.trackColor ?? token(host, "surface", dark ? "#232325" : "#f4f4f5");
-    const border = token(host, "border", dark ? "#27272a" : "#e4e4e7");
-    const track = o.trackColor ?? border;
+    const activeFallback = dark ? "#ededed" : "#171717";
+    active = o.activeColor
+      ? resolveCssColor(host, o.activeColor, activeFallback)
+      : resolveTokenColor(host, "primary", activeFallback);
+    ink = resolveTokenColor(host, "primary-foreground", dark ? "#0f0f10" : "#ffffff");
+    const surfaceFallback = dark ? "#232325" : "#f4f4f5";
+    const surface = o.trackColor
+      ? resolveCssColor(host, o.trackColor, surfaceFallback)
+      : resolveTokenColor(host, "surface", surfaceFallback);
+    const border = resolveTokenColor(host, "border", dark ? "#27272a" : "#e4e4e7");
+    const track = o.trackColor ? resolveCssColor(host, o.trackColor, border) : border;
     const a = rgbOf(active);
     for (const t of nodes) {
       t.hollow.style.background = surface;
@@ -668,10 +675,16 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
 
   function paint() {
     const o = p();
-    const bg = rgbOf(token(host, "background", "#19191b"));
+    const bg = rgbOf(resolveTokenColor(host, "background", "#19191b"));
     const dark = (0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]) / 255 < 0.5;
-    active = o.activeColor ?? token(host, "primary", dark ? "#ededed" : "#171717");
-    const track = o.trackColor ?? token(host, "border", dark ? "#27272a" : "#e4e4e7");
+    const activeFallback = dark ? "#ededed" : "#171717";
+    active = o.activeColor
+      ? resolveCssColor(host, o.activeColor, activeFallback)
+      : resolveTokenColor(host, "primary", activeFallback);
+    const borderFallback = dark ? "#27272a" : "#e4e4e7";
+    const track = o.trackColor
+      ? resolveCssColor(host, o.trackColor, borderFallback)
+      : resolveTokenColor(host, "border", borderFallback);
     for (const t of tracks) t.style.background = track;
     for (const f of fills) f.style.background = active;
   }

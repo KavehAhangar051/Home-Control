@@ -16,36 +16,53 @@ export type DissolveInstance<P> = {
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
+export interface UseDissolveCoreOptions {
+  /** Set true only when the caller needs reactive `instance` state for React portals (e.g. ElasticSlider icons). */
+  portal?: boolean;
+}
+
 /**
- * Creates the core on mount, passes the props on every render (props removed since the last
- * render go back to their default) and destroys it on unmount.
- * host is the ref of the element the core mounts into. instance is null until mounted: portal
- * children into its slots once it is there. current is for imperative handles.
+ * Creates the core on mount, passes changed props on subsequent renders (props removed since the
+ * last render go back to their default), and destroys it on unmount.
+ * `host` is the ref of the element the core mounts into. `instance` is populated only when
+ * `options.portal` is true, avoiding an unnecessary mount-time re-render for non-portal cores.
  */
 export function useDissolveCore<P extends object, I extends DissolveInstance<P>>(
   create: (el: HTMLElement, props: P) => I,
   props: P,
+  options?: UseDissolveCoreOptions,
 ) {
+  const trackPortal = Boolean(options?.portal);
   const node = useRef<HTMLElement | null>(null);
   const host = useCallback((el: HTMLElement | null) => {
     node.current = el;
   }, []);
   const current = useRef<I | null>(null);
   const last = useRef<P>(props);
+  const didMount = useRef(false);
   const [instance, setInstance] = useState<I | null>(null);
 
   useIsomorphicLayoutEffect(() => {
-    const i = create(node.current!, last.current);
+    const el = node.current;
+    if (!el) return;
+    const i = create(el, last.current);
     current.current = i;
-    setInstance(i);
+    didMount.current = false;
+    if (trackPortal) setInstance(i);
     return () => {
       i.destroy();
       current.current = null;
-      setInstance(null);
+      didMount.current = false;
+      if (trackPortal) setInstance(null);
     };
-  }, [create]);
+  }, [create, trackPortal]);
 
   useIsomorphicLayoutEffect(() => {
+    if (!didMount.current) {
+      didMount.current = true;
+      last.current = props;
+      return;
+    }
     const next = { ...props } as Record<string, unknown>;
     for (const k of Object.keys(last.current)) if (!(k in next)) next[k] = undefined;
     last.current = props;

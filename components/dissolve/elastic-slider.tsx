@@ -46,11 +46,15 @@ export function ElasticSlider({
   ...props
 }: ElasticSliderProps) {
   const preset = ELASTIC_SLIDER_SIZES[size] ?? ELASTIC_SLIDER_SIZES.md;
-  const { host, instance } = useDissolveCore(createElasticSlider, {
-    ...props,
-    size,
-    ariaLabel: ariaLabel ?? ariaLabelProp,
-  });
+  const { host, instance } = useDissolveCore(
+    createElasticSlider,
+    {
+      ...props,
+      size,
+      ariaLabel: ariaLabel ?? ariaLabelProp,
+    },
+    { portal: icon != null },
+  );
 
   const iconSize = Math.round(preset.font * 1.2);
   const glyph = () =>

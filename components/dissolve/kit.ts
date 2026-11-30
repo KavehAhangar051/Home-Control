@@ -38,25 +38,91 @@ export function token(node: Element, name: string, fallback: string) {
   return getComputedStyle(node).getPropertyValue(`--dissolve-${name}`).trim() || fallback;
 }
 
+let colorProbe: HTMLSpanElement | null = null;
+
+/**
+ * Resolves any CSS color expression (including nested `var(--dissolve-*)` chains,
+ * `color-mix()`, or `oklch()`) on `host` into a Canvas 2D-safe computed color string.
+ */
+export function resolveCssColor(host: Element, cssColor: string, fallback: string): string {
+  const trimmed = cssColor.trim();
+  if (!trimmed) return fallback;
+  if (!trimmed.includes("var(") && !trimmed.includes("color-mix(")) return trimmed;
+  if (!colorProbe) {
+    colorProbe = document.createElement("span");
+    colorProbe.style.cssText =
+      "position:absolute;visibility:hidden;pointer-events:none;contain:strict;";
+  }
+  colorProbe.style.color = "";
+  colorProbe.style.color = trimmed;
+  host.append(colorProbe);
+  const resolved = getComputedStyle(colorProbe).color;
+  colorProbe.remove();
+  return resolved || fallback;
+}
+
+/** Resolves `--dissolve-<name>` on `host` into a Canvas 2D-safe computed color string. */
+export function resolveTokenColor(host: Element, name: string, fallback: string): string {
+  return resolveCssColor(host, `var(--dissolve-${name}, ${fallback})`, fallback);
+}
+
 /** The font family node renders with, for text drawn on a canvas. */
 export const fontOf = (node: Element) =>
   getComputedStyle(node).fontFamily || "system-ui, sans-serif";
 
+const themeListeners = new Set<() => void>();
+let themeObserver: MutationObserver | null = null;
+let themeMedia: MediaQueryList | null = null;
+let themeRaf = 0;
+
+function flushThemeListeners() {
+  themeRaf = 0;
+  for (const listener of themeListeners) {
+    listener();
+  }
+}
+
+function scheduleThemeFlush() {
+  if (themeRaf || themeListeners.size === 0) return;
+  themeRaf = requestAnimationFrame(flushThemeListeners);
+}
+
+function detachSharedThemeWatchers() {
+  if (themeListeners.size > 0) return;
+  themeObserver?.disconnect();
+  themeObserver = null;
+  themeMedia?.removeEventListener("change", scheduleThemeFlush);
+  themeMedia = null;
+  if (themeRaf) {
+    cancelAnimationFrame(themeRaf);
+    themeRaf = 0;
+  }
+}
+
 /**
- * Calls fn when the theme may have changed: the system color scheme, or a class, data-theme or
- * style change on <html> (how theme switchers flip it). Stops with the scope.
+ * Calls fn (coalesced to one animation frame) when the theme may have changed: the system color
+ * scheme, or a class, data-theme or style change on <html>. Shares one observer across all mounted
+ * dissolve components and auto-cleans up when the last scope disposes.
  */
 export function onThemeChange(sc: Scope, fn: () => void) {
-  const mo = new MutationObserver(fn);
-  mo.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["class", "data-theme", "style"],
-  });
-  const mq = matchMedia("(prefers-color-scheme: dark)");
-  mq.addEventListener("change", fn);
+  const guarded = () => {
+    if (sc.alive) fn();
+  };
+  themeListeners.add(guarded);
+
+  if (!themeObserver) {
+    themeObserver = new MutationObserver(scheduleThemeFlush);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "data-theme", "style"],
+    });
+    themeMedia = matchMedia("(prefers-color-scheme: dark)");
+    themeMedia.addEventListener("change", scheduleThemeFlush);
+  }
+
   sc.onDispose(() => {
-    mo.disconnect();
-    mq.removeEventListener("change", fn);
+    themeListeners.delete(guarded);
+    detachSharedThemeWatchers();
   });
 }
 
