@@ -16,5 +16,8 @@
       "autoDeletePrevious": true,
       "keepUrlPathAfterReload": true
     }
-  }
+  },
+  "includePlugins": [
+    "@capgo/capacitor-updater"
+  ]
 }

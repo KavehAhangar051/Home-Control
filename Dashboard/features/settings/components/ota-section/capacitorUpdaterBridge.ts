@@ -1,80 +1,22 @@
-export interface CapacitorUpdaterBundle {
-  id: string;
-  version: string;
-  status?: string;
-}
+import { Capacitor } from "@capacitor/core";
+import { CapacitorUpdater } from "@capgo/capacitor-updater";
 
-export interface CapacitorUpdaterCurrentResult {
-  bundle: CapacitorUpdaterBundle;
-  native?: string;
-}
-
-export interface CapacitorUpdaterListResult {
-  bundles: CapacitorUpdaterBundle[];
-}
-
-export interface CapacitorUpdaterDownloadEvent {
-  percent: number;
-}
-
-export interface CapacitorPluginListenerHandle {
-  remove: () => Promise<void>;
-}
-
-export interface CapacitorUpdaterPlugin {
-  notifyAppReady: () => Promise<void>;
-  current: () => Promise<CapacitorUpdaterCurrentResult>;
-  list: () => Promise<CapacitorUpdaterListResult>;
-  download: (options: {
-    url: string;
-    version: string;
-    checksum?: string;
-  }) => Promise<CapacitorUpdaterBundle>;
-  set: (options: { id: string }) => Promise<void>;
-  addListener: (
-    eventName: "download",
-    listenerFunc: (event: CapacitorUpdaterDownloadEvent) => void,
-  ) => Promise<CapacitorPluginListenerHandle>;
-}
-
-interface CapacitorWindowRuntime {
-  isNativePlatform?: () => boolean;
-  isNative?: boolean;
-  getPlatform?: () => string;
-  Plugins?: {
-    CapacitorUpdater?: CapacitorUpdaterPlugin;
-  };
-  registerPlugin?: <T>(pluginName: string) => T;
-}
-
-function getCapacitorRuntime(): CapacitorWindowRuntime | undefined {
-  if (typeof window === "undefined") return undefined;
-
-  return (window as Window & { Capacitor?: CapacitorWindowRuntime }).Capacitor;
-}
-
+/**
+ * Importing the updater package registers its JavaScript proxy with Capacitor.
+ * The native Android implementation is linked separately by `cap sync`.
+ */
 export function isCapacitorNativeRuntime(): boolean {
-  const capacitor = getCapacitorRuntime();
-  if (!capacitor) return false;
-
-  if (typeof capacitor.isNativePlatform === "function") return capacitor.isNativePlatform();
-  if (typeof capacitor.isNative === "boolean") return capacitor.isNative;
-  return typeof capacitor.getPlatform === "function" && capacitor.getPlatform() !== "web";
+  return Capacitor.isNativePlatform();
 }
 
 /**
- * Resolves the native CapacitorUpdater bridge injected by Capacitor's Android WebView
- * without bundling `@capgo/capacitor-updater` into browser/SSR builds.
+ * Return the registered updater proxy only inside a native Capacitor runtime.
+ * A global window.Capacitor.Plugins lookup is not supported by modern Capacitor.
  */
-export async function getCapacitorUpdater(): Promise<CapacitorUpdaterPlugin> {
-  const capacitor = getCapacitorRuntime();
-  const plugin =
-    capacitor?.Plugins?.CapacitorUpdater ??
-    capacitor?.registerPlugin?.<CapacitorUpdaterPlugin>("CapacitorUpdater");
-
-  if (!plugin || typeof plugin.current !== "function") {
-    throw new Error("پلاگین به‌روزرسانی CapacitorUpdater در این محیط در دسترس نیست.");
+export async function getCapacitorUpdater() {
+  if (!Capacitor.isNativePlatform()) {
+    throw new Error("پلاگین به‌روزرسانی فقط در نسخه Native اپلیکیشن در دسترس است.");
   }
 
-  return plugin;
+  return CapacitorUpdater;
 }
