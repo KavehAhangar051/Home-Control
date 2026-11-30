@@ -8,6 +8,7 @@ import {
 } from "next/font/google";
 import localFont from "next/font/local";
 import { MotionProvider } from "@/components/MotionProvider";
+import { DissolveProvider } from "@/components/dissolve/dust";
 import { GlobalToastProvider } from "@/components/dissolve/global-toast-provider";
 import "./globals.css"; // Global styles
 
@@ -160,7 +161,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         className="style-nova bg-background text-foreground min-h-dvh antialiased selection:bg-accent3-medium selection:text-text-primary font-sans"
       >
         <MotionProvider>
-          <GlobalToastProvider>{children}</GlobalToastProvider>
+          <DissolveProvider>
+            <GlobalToastProvider>{children}</GlobalToastProvider>
+          </DissolveProvider>
         </MotionProvider>
       </body>
     </html>

@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
+import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Edit2 } from "@/components/ui/hugeicons-groups/controls";
@@ -6,8 +7,24 @@ import type { WifiNetwork } from "@/features/iot/hooks/store/types";
 import type { WifiCredentialErrors } from "./wifiValidation";
 import { WifiNetworkEditor } from "./WifiNetworkEditor";
 
-function WifiNetworkRow({ children }: { children: ReactNode }) {
-  return <div className="py-4">{children}</div>;
+function WifiNetworkRow({
+  children,
+  rowRef,
+  dissolving = false,
+}: {
+  children: ReactNode;
+  rowRef?: RefObject<HTMLDivElement | null>;
+  dissolving?: boolean;
+}) {
+  return (
+    <div
+      ref={rowRef}
+      style={{ opacity: dissolving ? 0 : 1, pointerEvents: dissolving ? "none" : undefined }}
+      className="py-4"
+    >
+      {children}
+    </div>
+  );
 }
 
 interface WifiNetworkViewCardProps {
@@ -23,8 +40,15 @@ export function WifiNetworkViewCard({
   onEditStart,
   onDelete,
 }: WifiNetworkViewCardProps) {
+  const { ref, dissolving, dissolve } = useDissolve<HTMLDivElement>();
+
+  const handleConfirmDelete = async () => {
+    await dissolve(DEFAULT_DUST_OPTIONS);
+    onDelete();
+  };
+
   return (
-    <WifiNetworkRow>
+    <WifiNetworkRow rowRef={ref} dissolving={dissolving}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
         <span className="w-6 shrink-0 text-xs tabular-nums text-text-secondary">{position}</span>
         <div className="min-w-0 flex-1 space-y-1">
@@ -49,7 +73,7 @@ export function WifiNetworkViewCard({
             size="sm"
             cornerRadius={11}
             resetAfter={0}
-            onConfirm={onDelete}
+            onConfirm={handleConfirmDelete}
             label={`حذف شبکه ${net.ssid}`}
             className="min-h-11 min-w-11 shrink-0"
           />
