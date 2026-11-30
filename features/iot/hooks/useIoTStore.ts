@@ -1,3 +1,5 @@
+"use client";
+
 import { create, type StateCreator } from "zustand";
 import { shallow } from "zustand/shallow";
 import { devtools, subscribeWithSelector } from "zustand/middleware";
