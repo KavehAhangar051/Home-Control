@@ -4,6 +4,7 @@ import type { LayoutDocument } from "@danfessler/trellis-react";
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist, subscribeWithSelector } from "zustand/middleware";
 import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
+import { DEFAULT_DASHBOARD_FONT, type DashboardFontId } from "@/lib/fonts";
 import {
   DEFAULT_SLIDER_STYLE,
   resolveSliderStyle,
@@ -19,6 +20,22 @@ export interface SavedTrellisLayout {
 }
 
 export interface PreferencesStoreState {
+  /** Browser-local dashboard layout and appearance; never synchronized to the ESP/Cloudflare config. */
+  groupsOrder: string[];
+  groupConfigs: Record<string, { maxCols: number; icon?: string }>;
+  groupsCols: number;
+  isDark: boolean;
+  accent3: string;
+  accent4: string;
+  darkBlackness: number;
+  lightWhiteness: number;
+  animationsEnabled: boolean;
+  animationsFps: number;
+  headerTitle: string;
+  selectedFont: DashboardFontId;
+  isSidebarCollapsed: boolean;
+  manualSaveMode: boolean;
+  hasMigratedLegacyDashboardSettings: boolean;
   /** Browser-local toggle for mobile/touch Vibration API haptic feedback. */
   hapticsEnabled: boolean;
   setHapticsEnabled: (enabled: boolean) => void;
@@ -58,6 +75,22 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
     subscribeWithSelector(
       persist(
         (set) => ({
+          groupsOrder: [],
+          groupConfigs: {},
+          groupsCols: 1,
+          isDark: true,
+          accent3: "#E5E7EB",
+          accent4: "#3B82F6",
+          darkBlackness: 70,
+          lightWhiteness: 70,
+          animationsEnabled: true,
+          animationsFps: 60,
+          headerTitle: "سامانه کنترل هوشمند IoT",
+          selectedFont: DEFAULT_DASHBOARD_FONT,
+          isSidebarCollapsed: false,
+          manualSaveMode: false,
+          hasMigratedLegacyDashboardSettings: false,
+
           hapticsEnabled: true,
           setHapticsEnabled: (hapticsEnabled) => set({ hapticsEnabled }),
 
@@ -104,6 +137,21 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             typeof window !== "undefined" ? window.localStorage : noopStorage,
           ),
           partialize: (state) => ({
+            groupsOrder: state.groupsOrder,
+            groupConfigs: state.groupConfigs,
+            groupsCols: state.groupsCols,
+            isDark: state.isDark,
+            accent3: state.accent3,
+            accent4: state.accent4,
+            darkBlackness: state.darkBlackness,
+            lightWhiteness: state.lightWhiteness,
+            animationsEnabled: state.animationsEnabled,
+            animationsFps: state.animationsFps,
+            headerTitle: state.headerTitle,
+            selectedFont: state.selectedFont,
+            isSidebarCollapsed: state.isSidebarCollapsed,
+            manualSaveMode: state.manualSaveMode,
+            hasMigratedLegacyDashboardSettings: state.hasMigratedLegacyDashboardSettings,
             hapticsEnabled: state.hapticsEnabled,
             wakeLockEnabled: state.wakeLockEnabled,
             sliderStyle: state.sliderStyle,
