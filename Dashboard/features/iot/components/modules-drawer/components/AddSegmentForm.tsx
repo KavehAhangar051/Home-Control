@@ -2,7 +2,7 @@
 
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useMemo, useState } from "react";
-import { AutoHeight } from "@/components/animate-ui/primitives/effects";
+import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Card } from "@/components/ui/card";
@@ -43,8 +43,6 @@ import {
   EASE_OUT,
   ERROR_SHAKE_KEYFRAMES,
   SPRING_PRESS,
-  TRANSITION_ACCORDION_CLOSE,
-  TRANSITION_ACCORDION_OPEN,
   TRANSITION_ENTER_QUICK,
   TRANSITION_EXIT_QUICK,
 } from "@/lib/ease";
@@ -574,29 +572,13 @@ export default function AddSegmentForm({
                           />
                         </button>
 
-                        <AnimatePresence initial={false}>
+                        <AutoHeight deps={[showPwmAdvanced]} className="-mx-1 px-1 py-0.5">
                           {showPwmAdvanced && (
-                            <m.div
+                            <Effect
                               key="pwm-advanced"
-                              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-                              animate={{
-                                height: "auto",
-                                opacity: 1,
-                                transition: reduceMotion
-                                  ? { duration: 0 }
-                                  : TRANSITION_ACCORDION_OPEN,
-                              }}
-                              exit={
-                                reduceMotion
-                                  ? { opacity: 0, transition: { duration: 0 } }
-                                  : {
-                                      height: 0,
-                                      opacity: 0,
-                                      transition: TRANSITION_ACCORDION_CLOSE,
-                                    }
-                              }
-                              className="overflow-hidden"
-                              style={{ contain: "layout style", backfaceVisibility: "hidden" }}
+                              fade
+                              slide={{ direction: "down", offset: 6 }}
+                              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                             >
                               <div className="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2">
                                 <div className="space-y-2">
@@ -682,9 +664,9 @@ export default function AddSegmentForm({
                                   </div>
                                 </div>
                               </div>
-                            </m.div>
+                            </Effect>
                           )}
-                        </AnimatePresence>
+                        </AutoHeight>
                       </div>
                     </div>
                   )}

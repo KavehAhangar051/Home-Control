@@ -1,5 +1,5 @@
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useState } from "react";
+import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { Check, Info } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronDown, Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,6 @@ import {
   MIN_ADC_DELTA_THRESHOLD,
   MIN_ADC_SAMPLE_INTERVAL_MS,
 } from "@/features/iot/utils/analogInput";
-import { TRANSITION_ACCORDION_CLOSE, TRANSITION_ACCORDION_OPEN } from "@/lib/ease";
 
 interface AnalogInputSettingsPanelProps {
   adcResolution: number;
@@ -47,10 +46,7 @@ export default function AnalogInputSettingsPanel({
   adcLowThreshold,
   setAdcLowThreshold,
   onApplyPreset,
-  animationsEnabled = true,
 }: AnalogInputSettingsPanelProps) {
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
   const [showAdvancedAdc, setShowAdvancedAdc] = useState(false);
   const maxVal = getAdcMaxValue(adcResolution);
   const hasInvalidThresholds = adcHighThreshold > 0 && adcLowThreshold > adcHighThreshold;
@@ -134,23 +130,13 @@ export default function AnalogInputSettingsPanel({
           />
         </button>
 
-        <AnimatePresence initial={false}>
+        <AutoHeight deps={[showAdvancedAdc, hasInvalidThresholds]} className="-mx-1 px-1 py-0.5">
           {(showAdvancedAdc || hasInvalidThresholds) && (
-            <m.div
+            <Effect
               key="adc-advanced-panel"
-              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-              animate={{
-                height: "auto",
-                opacity: 1,
-                transition: reduceMotion ? { duration: 0 } : TRANSITION_ACCORDION_OPEN,
-              }}
-              exit={
-                reduceMotion
-                  ? { opacity: 0, transition: { duration: 0 } }
-                  : { height: 0, opacity: 0, transition: TRANSITION_ACCORDION_CLOSE }
-              }
-              className="overflow-hidden"
-              style={{ contain: "layout style", backfaceVisibility: "hidden" }}
+              fade
+              slide={{ direction: "down", offset: 6 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             >
               <div className="space-y-4 pt-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -311,9 +297,9 @@ export default function AnalogInputSettingsPanel({
                   </p>
                 )}
               </div>
-            </m.div>
+            </Effect>
           )}
-        </AnimatePresence>
+        </AutoHeight>
       </div>
     </div>
   );

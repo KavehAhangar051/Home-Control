@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { Button } from "@/components/ui/button";
 import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
@@ -208,62 +209,89 @@ export function WifiNetworksSection() {
       </div>
 
       <div className="min-w-0 lg:col-span-7">
-        {wifiNetworks.length === 0 && !isAdding ? (
-          <div className="rounded-xl border border-dashed border-border-color bg-bg-main/50 p-6 text-center text-xs text-text-secondary">
-            هنوز شبکهٔ وای‌فایی ثبت نشده است.
-          </div>
-        ) : (
-          <div className="divide-y divide-border-color/70">
-            {wifiNetworks.map((net, index) =>
-              editingId === net.id ? (
-                <WifiNetworkEditCard
-                  key={net.id}
-                  title={`ویرایش شبکه «${net.ssid}»`}
-                  tempSsid={tempSsid}
-                  setTempSsid={(val) => {
-                    setTempSsid(val);
-                    if (errors.ssid) setErrors((prev) => ({ ...prev, ssid: undefined }));
-                  }}
-                  tempPassword={tempPassword}
-                  setTempPassword={(val) => {
-                    setTempPassword(val);
-                    if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
-                  }}
-                  errors={errors}
-                  onSave={handleSaveDraft}
-                  onCancel={resetDraft}
-                />
-              ) : (
-                <WifiNetworkViewCard
-                  key={net.id}
-                  net={net}
-                  position={index + 1}
-                  onEditStart={() => startEditing(net)}
-                  onDelete={() => handleDeleteNetwork(net)}
-                />
-              ),
-            )}
+        <AutoHeight
+          deps={[
+            isAdding,
+            editingId,
+            wifiNetworks.length,
+            Boolean(errors.ssid),
+            Boolean(errors.password),
+          ]}
+          className="-mx-1 px-1 py-0.5"
+        >
+          {wifiNetworks.length === 0 && !isAdding ? (
+            <Effect fade blur={{ initialBlur: 4, blur: 0 }} slide={{ direction: "up", offset: 6 }}>
+              <div className="rounded-xl border border-dashed border-border-color bg-bg-main/50 p-6 text-center text-xs text-text-secondary">
+                هنوز شبکهٔ وای‌فایی ثبت نشده است.
+              </div>
+            </Effect>
+          ) : (
+            <div className="divide-y divide-border-color/70">
+              {wifiNetworks.map((net, index) =>
+                editingId === net.id ? (
+                  <Effect
+                    key={`edit-${net.id}`}
+                    fade
+                    slide={{ direction: "up", offset: 6 }}
+                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <WifiNetworkEditCard
+                      title={`ویرایش شبکه «${net.ssid}»`}
+                      tempSsid={tempSsid}
+                      setTempSsid={(val) => {
+                        setTempSsid(val);
+                        if (errors.ssid) setErrors((prev) => ({ ...prev, ssid: undefined }));
+                      }}
+                      tempPassword={tempPassword}
+                      setTempPassword={(val) => {
+                        setTempPassword(val);
+                        if (errors.password)
+                          setErrors((prev) => ({ ...prev, password: undefined }));
+                      }}
+                      errors={errors}
+                      onSave={handleSaveDraft}
+                      onCancel={resetDraft}
+                    />
+                  </Effect>
+                ) : (
+                  <WifiNetworkViewCard
+                    key={net.id}
+                    net={net}
+                    position={index + 1}
+                    onEditStart={() => startEditing(net)}
+                    onDelete={() => handleDeleteNetwork(net)}
+                  />
+                ),
+              )}
 
-            {isAdding && (
-              <WifiNetworkEditCard
-                title="افزودن شبکه وای‌فای جدید"
-                tempSsid={tempSsid}
-                setTempSsid={(val) => {
-                  setTempSsid(val);
-                  if (errors.ssid) setErrors((prev) => ({ ...prev, ssid: undefined }));
-                }}
-                tempPassword={tempPassword}
-                setTempPassword={(val) => {
-                  setTempPassword(val);
-                  if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
-                }}
-                errors={errors}
-                onSave={handleSaveDraft}
-                onCancel={resetDraft}
-              />
-            )}
-          </div>
-        )}
+              {isAdding && (
+                <Effect
+                  key="wifi-add-card"
+                  fade
+                  slide={{ direction: "down", offset: 6 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <WifiNetworkEditCard
+                    title="افزودن شبکه وای‌فای جدید"
+                    tempSsid={tempSsid}
+                    setTempSsid={(val) => {
+                      setTempSsid(val);
+                      if (errors.ssid) setErrors((prev) => ({ ...prev, ssid: undefined }));
+                    }}
+                    tempPassword={tempPassword}
+                    setTempPassword={(val) => {
+                      setTempPassword(val);
+                      if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                    }}
+                    errors={errors}
+                    onSave={handleSaveDraft}
+                    onCancel={resetDraft}
+                  />
+                </Effect>
+              )}
+            </div>
+          )}
+        </AutoHeight>
       </div>
     </section>
   );

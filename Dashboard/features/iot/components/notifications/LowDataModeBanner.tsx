@@ -1,17 +1,11 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import type React from "react";
+import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { CloudUpload, WifiOff } from "@/components/ui/hugeicons-groups/shell";
-import {
-  DURATION,
-  EASE_IN,
-  EASE_IN_OUT,
-  EASE_OUT,
-  SPRING_PRESS,
-  TRANSITION_EXIT_QUICK,
-} from "@/lib/ease";
+import { SPRING_PRESS } from "@/lib/ease";
 
 interface LowDataModeBannerProps {
   lowDataMode: boolean;
@@ -48,36 +42,11 @@ function WarningBannerCard({
   reduceMotion,
 }: WarningBannerCardProps) {
   return (
-    <m.div
-      initial={reduceMotion ? false : { opacity: 0, height: 0, y: -6 }}
-      animate={{
-        opacity: 1,
-        height: "auto",
-        y: 0,
-        transition: reduceMotion
-          ? { duration: 0 }
-          : {
-              height: { duration: DURATION.standard, ease: EASE_OUT },
-              opacity: { duration: DURATION.quick, ease: EASE_OUT },
-              y: { duration: DURATION.quick, ease: EASE_OUT },
-            },
-      }}
-      exit={
-        reduceMotion
-          ? { opacity: 0, transition: { duration: 0 } }
-          : {
-              opacity: 0,
-              height: 0,
-              y: -4,
-              transition: {
-                height: { duration: 0.18, ease: EASE_IN_OUT },
-                opacity: { duration: 0.12, ease: EASE_IN },
-                y: { duration: 0.12, ease: EASE_IN },
-              },
-            }
-      }
-      className="w-full overflow-hidden"
-      style={{ contain: "layout style", backfaceVisibility: "hidden" }}
+    <Effect
+      fade
+      slide={{ direction: "down", offset: 6 }}
+      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+      className="w-full"
     >
       <Alert dir="rtl" variant="warning" className={ALERT_LAYOUT}>
         {icon}
@@ -100,7 +69,7 @@ function WarningBannerCard({
           </m.button>
         </AlertAction>
       </Alert>
-    </m.div>
+    </Effect>
   );
 }
 
@@ -118,58 +87,45 @@ export default function LowDataModeBanner({
   const hasAnyBanner = lowDataMode || showUnsavedBanner;
 
   return (
-    <AnimatePresence initial={false}>
+    <AutoHeight
+      deps={[lowDataMode, showUnsavedBanner, unsavedChangesCount]}
+      className="mx-auto w-full max-w-5xl"
+    >
       {hasAnyBanner && (
-        <m.div
-          key="low-data-banner-stack"
-          initial={reduceMotion ? false : { opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={
-            reduceMotion
-              ? { opacity: 0, transition: { duration: 0 } }
-              : { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
-          }
-          transition={{ duration: reduceMotion ? 0 : DURATION.quick, ease: EASE_OUT }}
-          className="mx-auto flex w-full max-w-5xl flex-col gap-2 max-md:mt-6 md:mt-0"
-        >
-          <AnimatePresence initial={false}>
-            {lowDataMode && (
-              <WarningBannerCard
-                key="low-data-warning"
-                icon={
-                  <WifiOff
-                    aria-hidden="true"
-                    className="!col-start-1 !row-start-1 !mt-0.5 !size-5"
-                  />
-                }
-                title="حالت صرفه‌جویی در مصرف اینترنت فعال است"
-                description="دریافت خودکار داده‌ها متوقف شده است"
-                actionLabel="به‌روزرسانی کنونی"
-                onAction={refetchIot}
-                reduceMotion={reduceMotion}
-              />
-            )}
+        <div className="flex w-full flex-col gap-2 max-md:mt-6 md:mt-0">
+          {lowDataMode && (
+            <WarningBannerCard
+              key="low-data-warning"
+              icon={
+                <WifiOff aria-hidden="true" className="!col-start-1 !row-start-1 !mt-0.5 !size-5" />
+              }
+              title="حالت صرفه‌جویی در مصرف اینترنت فعال است"
+              description="دریافت خودکار داده‌ها متوقف شده است"
+              actionLabel="به‌روزرسانی کنونی"
+              onAction={refetchIot}
+              reduceMotion={reduceMotion}
+            />
+          )}
 
-            {showUnsavedBanner && (
-              <WarningBannerCard
-                key="unsaved-warning"
-                icon={
-                  <CloudUpload
-                    aria-hidden="true"
-                    className="!col-start-1 !row-start-1 !mt-0.5 !size-5"
-                  />
-                }
-                title="تغییرات ذخیره‌نشده"
-                description={`${unsavedChangesCount} تغییر هنوز در حافظه ابری کلودفلر ذخیره نشده است`}
-                actionLabel="ذخیره‌سازی تغییرات"
-                onAction={triggerCloudflarePush}
-                disabled={!triggerCloudflarePush}
-                reduceMotion={reduceMotion}
-              />
-            )}
-          </AnimatePresence>
-        </m.div>
+          {showUnsavedBanner && (
+            <WarningBannerCard
+              key="unsaved-warning"
+              icon={
+                <CloudUpload
+                  aria-hidden="true"
+                  className="!col-start-1 !row-start-1 !mt-0.5 !size-5"
+                />
+              }
+              title="تغییرات ذخیره‌نشده"
+              description={`${unsavedChangesCount} تغییر هنوز در حافظه ابری کلودفلر ذخیره نشده است`}
+              actionLabel="ذخیره‌سازی تغییرات"
+              onAction={triggerCloudflarePush}
+              disabled={!triggerCloudflarePush}
+              reduceMotion={reduceMotion}
+            />
+          )}
+        </div>
       )}
-    </AnimatePresence>
+    </AutoHeight>
   );
 }

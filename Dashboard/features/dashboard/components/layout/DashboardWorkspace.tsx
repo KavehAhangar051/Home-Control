@@ -1,17 +1,18 @@
 "use client";
 
 import { useReducedMotion } from "motion/react";
-import { AnimateView } from "motion/react-animate-view";
 import dynamic from "next/dynamic";
 import React, { useDeferredValue } from "react";
+import { PageTransition } from "@/components/animate-ui/primitives/effects";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import IoTWorkspace from "@/features/iot/components/IoTWorkspace";
 import { WorkspaceSkeleton } from "@/features/iot/components/workspace";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { DURATION, EASE_OUT } from "@/lib/ease";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";
 import { WorkspaceSectionSkeleton } from "./WorkspaceSectionSkeletons";
+
+const WORKSPACE_VIEW_ORDER = ["home", "modules", "automations", "settings"] as const;
 
 const WelcomePortal = dynamic(() => import("@/features/iot/components/welcome-portal"), {
   ssr: false,
@@ -132,15 +133,10 @@ export default function DashboardWorkspace() {
   const { isFullyReady } = useDashboard();
 
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
+  const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const prefersReducedMotion = useReducedMotion();
-  // Defer only the rendered view so Zustand updates can animate without duplicating store state.
-  const deferredWorkspaceView = useDeferredValue(activeWorkspaceView);
   const shouldAnimateWorkspace = animationsEnabled && !prefersReducedMotion;
-
-  const displayedWorkspaceView = shouldAnimateWorkspace
-    ? deferredWorkspaceView
-    : activeWorkspaceView;
 
   const segmentsLength = useIoTStore((s) => s.segments.length);
   const selectedGroupFilter = useIoTStore((s) => s.selectedGroupFilter);
@@ -164,50 +160,52 @@ export default function DashboardWorkspace() {
     preloadWorkspaceEngine(workspaceDisplayMode);
   }, [activeWorkspaceView, workspaceDisplayMode]);
 
-  if (displayedWorkspaceView !== "home") {
-    return (
-      <AnimateView
-        transition={{ duration: shouldAnimateWorkspace ? DURATION.page : 0, ease: EASE_OUT }}
-      >
-        <ErrorBoundary fallbackTitle="خطا در بارگذاری این بخش" resetKeys={[displayedWorkspaceView]}>
-          <WorkspaceSection view={displayedWorkspaceView} />
-        </ErrorBoundary>
-      </AnimateView>
-    );
-  }
-
   const isTrellisMode =
     (displayedDisplayMode === "trellis" || displayedDisplayMode === "canvas") &&
     (!isFullyReady || segmentsLength > 0);
+  const isWorkflowCanvas =
+    activeWorkspaceView === "automations" && activeAutomationsTab === "workflows";
+  const isFullHeightWorkspace =
+    isWorkflowCanvas || (activeWorkspaceView === "home" && isTrellisMode);
 
   return (
-    <AnimateView
-      transition={{ duration: shouldAnimateWorkspace ? DURATION.page : 0, ease: EASE_OUT }}
+    <PageTransition
+      pageKey={activeWorkspaceView}
+      pageOrder={WORKSPACE_VIEW_ORDER}
+      effect="flow"
+      name="workspace-page"
+      className={isFullHeightWorkspace ? "flex min-h-0 h-full w-full flex-1 flex-col" : "w-full"}
     >
-      <div
-        className={`w-full flex flex-col items-center mx-auto ${isTrellisMode ? "flex-1 min-h-0 h-full" : ""}`}
-        onTouchStart={isTrellisMode ? undefined : onTouchStart}
-        onTouchMove={isTrellisMode ? undefined : onTouchMove}
-        onTouchEnd={isTrellisMode ? undefined : onTouchEnd}
-      >
-        <main
-          className={`flex-1 flex flex-col items-center text-center mx-auto w-full relative ${
-            isTrellisMode ? "min-h-0 h-full justify-start gap-0" : "justify-center space-y-8 py-4"
-          }`}
+      {activeWorkspaceView !== "home" ? (
+        <ErrorBoundary fallbackTitle="خطا در بارگذاری این بخش" resetKeys={[activeWorkspaceView]}>
+          <WorkspaceSection view={activeWorkspaceView} />
+        </ErrorBoundary>
+      ) : (
+        <div
+          className={`w-full flex flex-col items-center mx-auto ${isTrellisMode ? "flex-1 min-h-0 h-full" : ""}`}
+          onTouchStart={isTrellisMode ? undefined : onTouchStart}
+          onTouchMove={isTrellisMode ? undefined : onTouchMove}
+          onTouchEnd={isTrellisMode ? undefined : onTouchEnd}
         >
-          <h1 className="sr-only">نمای خانه و کنترل تجهیزات هوشمند</h1>
-          <HomeWorkspaceMainContent
-            isFullyReady={isFullyReady}
-            isTrellisMode={isTrellisMode}
-            workspaceDisplayMode={displayedDisplayMode}
-            segmentsLength={segmentsLength}
-            groupsCols={groupsCols}
-            groupsOrder={groupsOrder}
-            selectedGroupFilter={selectedGroupFilter}
-            animationsEnabled={animationsEnabled}
-          />
-        </main>
-      </div>
-    </AnimateView>
+          <main
+            className={`flex-1 flex flex-col items-center text-center mx-auto w-full relative ${
+              isTrellisMode ? "min-h-0 h-full justify-start gap-0" : "justify-center space-y-8 py-4"
+            }`}
+          >
+            <h1 className="sr-only">نمای خانه و کنترل تجهیزات هوشمند</h1>
+            <HomeWorkspaceMainContent
+              isFullyReady={isFullyReady}
+              isTrellisMode={isTrellisMode}
+              workspaceDisplayMode={displayedDisplayMode}
+              segmentsLength={segmentsLength}
+              groupsCols={groupsCols}
+              groupsOrder={groupsOrder}
+              selectedGroupFilter={selectedGroupFilter}
+              animationsEnabled={animationsEnabled}
+            />
+          </main>
+        </div>
+      )}
+    </PageTransition>
   );
 }

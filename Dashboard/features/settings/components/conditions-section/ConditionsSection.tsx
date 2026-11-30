@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Effect } from "@/components/animate-ui/primitives/effects";
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import {
   validateAnalogRangeRuleList,
@@ -31,13 +32,19 @@ export default function ConditionsSection() {
   return (
     <div className="space-y-5">
       {inputSegments.length === 0 ? (
-        <div className="text-center py-8 px-4 bg-card-bg-solid rounded-2xl border border-dashed border-border-color space-y-1.5">
+        <Effect
+          fade
+          blur={{ initialBlur: 5, blur: 0 }}
+          slide={{ direction: "up", offset: 6 }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          className="text-center py-8 px-4 bg-card-bg-solid rounded-2xl border border-dashed border-border-color space-y-1.5"
+        >
           <Settings2 className="size-6 mx-auto text-text-muted opacity-50" />
           <p className="text-sm font-medium text-text-primary">قطعه ورودی ثبت نشده است</p>
           <p className="text-xs text-text-muted max-w-sm mx-auto leading-relaxed">
             ابتدا در بخش «پالایه و ماژول‌ها» یک ورودی دیجیتال یا سنسور آنالوگ بسازید
           </p>
-        </div>
+        </Effect>
       ) : (
         <div className="grid gap-6">
           {inputSegments.map((segment) => {

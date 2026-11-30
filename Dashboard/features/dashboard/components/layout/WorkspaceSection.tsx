@@ -3,7 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { Activity, useDeferredValue } from "react";
-import { Blur } from "@/components/animate-ui/primitives/effects";
+import { AutoHeight, Blur, Effect } from "@/components/animate-ui/primitives/effects";
 import { Alert } from "@/components/reui/alert";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { Card, CardContent } from "@/components/ui/card";
@@ -279,29 +279,33 @@ function ModulesWorkspace() {
         ariaLabel="زیربخش‌های پالایه و ماژول‌ها"
       />
 
-      {targetPlaceholder && (
-        <Alert
-          variant="info"
-          className="!flex !flex-wrap !items-center !justify-between !gap-3 !border-accent3-medium !bg-accent3-transparent text-sm text-text-primary"
-        >
-          <span>
-            {targetPlaceholder.isVirtual && targetPlaceholder.nodeId
-              ? "در حال تخصیص قطعه جدید به برد کمکی در گروه "
-              : "در حال تخصیص قطعه به جایگاه خالی در گروه "}
-            <strong className="font-bold">«{targetPlaceholder.group || "Test"}»</strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              clearTargetPlaceholder();
-              setActiveWorkspaceView("home");
-            }}
-            className="cursor-pointer rounded-md border border-border-color bg-card-bg px-3 py-1 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary"
-          >
-            انصراف و بازگشت
-          </button>
-        </Alert>
-      )}
+      <AutoHeight deps={[Boolean(targetPlaceholder)]} className="-mx-1 px-1 py-0.5">
+        {targetPlaceholder && (
+          <Effect fade slide={{ direction: "down", offset: 6 }}>
+            <Alert
+              variant="info"
+              className="!flex !flex-wrap !items-center !justify-between !gap-3 !border-accent3-medium !bg-accent3-transparent text-sm text-text-primary"
+            >
+              <span>
+                {targetPlaceholder.isVirtual && targetPlaceholder.nodeId
+                  ? "در حال تخصیص قطعه جدید به برد کمکی در گروه "
+                  : "در حال تخصیص قطعه به جایگاه خالی در گروه "}
+                <strong className="font-bold">«{targetPlaceholder.group || "Test"}»</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  clearTargetPlaceholder();
+                  setActiveWorkspaceView("home");
+                }}
+                className="cursor-pointer rounded-md border border-border-color bg-card-bg px-3 py-1 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary"
+              >
+                انصراف و بازگشت
+              </button>
+            </Alert>
+          </Effect>
+        )}
+      </AutoHeight>
 
       {/* React 19.3 Activity preserves in-progress AddSegmentForm inputs while checking SegmentList */}
       <Activity mode={activeModulesTab === "add" ? "visible" : "hidden"}>
@@ -433,7 +437,16 @@ function SettingsWorkspace() {
           className="@container/settings-card bezel-core min-w-0 !gap-0 !overflow-visible !py-0 !ring-0"
         >
           <CardContent className="min-w-0 p-3.5 sm:p-5 @md/settings-card:p-6">
-            <ActiveSettingsPanel activeTab={deferredActiveTab} />
+            <AutoHeight deps={[deferredActiveTab]} className="-mx-1 px-1 py-0.5">
+              <Effect
+                key={deferredActiveTab}
+                fade
+                slide={{ direction: "up", offset: 6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <ActiveSettingsPanel activeTab={deferredActiveTab} />
+              </Effect>
+            </AutoHeight>
           </CardContent>
         </Card>
       </div>

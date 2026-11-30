@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Edit2, Save } from "@/components/ui/hugeicons-groups/controls";
@@ -284,68 +285,86 @@ export function WifiAccessPointCard() {
       </div>
 
       <div className="min-w-0 lg:col-span-7">
-        {isEditing ? (
-          <WifiAccessPointEditor
-            tempSsid={tempSsid}
-            setTempSsid={(val) => {
-              setTempSsid(val);
-              if (errors.ssid) setErrors((prev) => ({ ...prev, ssid: undefined }));
-            }}
-            tempPassword={tempPassword}
-            setTempPassword={(val) => {
-              setTempPassword(val);
-              if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
-            }}
-            errors={errors}
-            isSaving={isSaving}
-            onResetDefault={() => {
-              setTempSsid("");
-              setTempPassword("");
-              setErrors({});
-            }}
-            onSave={handleSave}
-            onCancel={closeEditor}
-          />
-        ) : (
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 py-2">
-            <div className="min-w-0 flex-1 space-y-1 text-right">
-              <p className="truncate text-sm font-semibold text-text-primary">
-                {hasCustomAp ? wifiApConfig?.ssid : "پیش‌فرض خودکار دستگاه (بر اساس آدرس MAC)"}
-              </p>
-              <p className="text-xs text-text-secondary">
-                {hasCustomAp && wifiApConfig?.password
-                  ? "رمز عبور سفارشی ذخیره شده است"
-                  : "در حالت پیش‌فرض از شناسه و رمز کارخانه‌ای دستگاه استفاده می‌شود"}
-              </p>
-            </div>
+        <AutoHeight
+          deps={[isEditing, Boolean(errors.ssid), Boolean(errors.password)]}
+          className="-mx-1 px-1 py-0.5"
+        >
+          {isEditing ? (
+            <Effect
+              key="wifi-ap-editor"
+              fade
+              slide={{ direction: "up", offset: 6 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <WifiAccessPointEditor
+                tempSsid={tempSsid}
+                setTempSsid={(val) => {
+                  setTempSsid(val);
+                  if (errors.ssid) setErrors((prev) => ({ ...prev, ssid: undefined }));
+                }}
+                tempPassword={tempPassword}
+                setTempPassword={(val) => {
+                  setTempPassword(val);
+                  if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                }}
+                errors={errors}
+                isSaving={isSaving}
+                onResetDefault={() => {
+                  setTempSsid("");
+                  setTempPassword("");
+                  setErrors({});
+                }}
+                onSave={handleSave}
+                onCancel={closeEditor}
+              />
+            </Effect>
+          ) : (
+            <Effect
+              key="wifi-ap-summary"
+              fade
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 py-2">
+                <div className="min-w-0 flex-1 space-y-1 text-right">
+                  <p className="truncate text-sm font-semibold text-text-primary">
+                    {hasCustomAp ? wifiApConfig?.ssid : "پیش‌فرض خودکار دستگاه (بر اساس آدرس MAC)"}
+                  </p>
+                  <p className="text-xs text-text-secondary">
+                    {hasCustomAp && wifiApConfig?.password
+                      ? "رمز عبور سفارشی ذخیره شده است"
+                      : "در حالت پیش‌فرض از شناسه و رمز کارخانه‌ای دستگاه استفاده می‌شود"}
+                  </p>
+                </div>
 
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={openEditor}
-                disabled={isSaving}
-                className="min-h-11 gap-1.5 px-3 text-xs"
-                aria-label="ویرایش اکسس‌پوینت"
-              >
-                <Edit2 className="size-4" aria-hidden="true" />
-                ویرایش
-              </Button>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={openEditor}
+                    disabled={isSaving}
+                    className="min-h-11 gap-1.5 px-3 text-xs"
+                    aria-label="ویرایش اکسس‌پوینت"
+                  >
+                    <Edit2 className="size-4" aria-hidden="true" />
+                    ویرایش
+                  </Button>
 
-              {hasCustomAp && (
-                <DeleteButton
-                  size="sm"
-                  cornerRadius={11}
-                  resetAfter={0}
-                  onConfirm={handleClearToDefault}
-                  label="بازنشانی اکسس‌پوینت به پیش‌فرض"
-                  className="min-h-11 min-w-11 shrink-0"
-                />
-              )}
-            </div>
-          </div>
-        )}
+                  {hasCustomAp && (
+                    <DeleteButton
+                      size="sm"
+                      cornerRadius={11}
+                      resetAfter={0}
+                      onConfirm={handleClearToDefault}
+                      label="بازنشانی اکسس‌پوینت به پیش‌فرض"
+                      className="min-h-11 min-w-11 shrink-0"
+                    />
+                  )}
+                </div>
+              </div>
+            </Effect>
+          )}
+        </AutoHeight>
       </div>
     </section>
   );
