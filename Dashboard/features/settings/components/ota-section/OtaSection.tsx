@@ -34,6 +34,13 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "عملیات ناموفق بود. دوباره تلاش کنید.";
 }
 
+async function readCurrentBundle(CapacitorUpdater: Awaited<ReturnType<typeof getCapacitorUpdater>>) {
+  return Promise.race([
+    CapacitorUpdater.current().catch(() => null),
+    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 5000)),
+  ]);
+}
+
 export default function OtaSection() {
   const [isNative, setIsNative] = useState(false);
   const [isRuntimeReady, setIsRuntimeReady] = useState(false);
@@ -50,15 +57,34 @@ export default function OtaSection() {
     setIsNative(native);
     if (!native) return;
 
+    // Native capability is determined by the Capacitor runtime, not by the
+    // optional version-inspection call. A failed current() must never leave
+    // the primary update action permanently disabled.
+    setIsRuntimeReady(true);
+    setActiveVersion("در حال دریافت...");
+    setNativeVersion("در حال دریافت...");
+
     let isMounted = true;
 
     void getCapacitorUpdater()
-      .then(async (CapacitorUpdater) => {
-        const current = await CapacitorUpdater.current();
-        if (!isMounted) return;
-        setActiveVersion(current.bundle.version || current.bundle.id);
-        setNativeVersion(current.native || "—");
-        setIsRuntimeReady(true);
+      .then((CapacitorUpdater) => {
+        void CapacitorUpdater.getBuiltinVersion()
+          .then((builtin) => {
+            if (!isMounted) return;
+            setNativeVersion(builtin.version || "نامشخص");
+            setActiveVersion((current) => current === "در حال دریافت..." ? builtin.version : current);
+          })
+          .catch(() => {
+            if (isMounted) setNativeVersion("نامشخص");
+          });
+
+        void readCurrentBundle(CapacitorUpdater).then((current) => {
+          if (!isMounted || !current) return;
+          setActiveVersion(
+            current.bundle?.version || current.bundle?.id || "نسخه داخلی",
+          );
+          setNativeVersion(current.native || "نامشخص");
+        });
       })
       .catch((reason: unknown) => {
         if (isMounted) {
@@ -90,16 +116,23 @@ export default function OtaSection() {
         return;
       }
 
-      const current = await CapacitorUpdater.current();
-      setActiveVersion(current.bundle.version || current.bundle.id);
-      setNativeVersion(current.native || "—");
+      // Version inspection is useful for presentation and deduplication, but
+      // it must not block OTA discovery when the native plugin cannot report it.
+      const currentResult = await readCurrentBundle(CapacitorUpdater);
 
-      if (current.bundle.version === latest.version) {
-        setStatus("up-to-date");
-        return;
+      if (currentResult) {
+        const currentVersion =
+          currentResult.bundle?.version || currentResult.bundle?.id || "نسخه داخلی";
+        setActiveVersion(currentVersion);
+        setNativeVersion(currentResult.native || "نامشخص");
+
+        if (currentResult.bundle?.version === latest.version) {
+          setStatus("up-to-date");
+          return;
+        }
       }
 
-      const existingBundles = await CapacitorUpdater.list();
+      const existingBundles = await CapacitorUpdater.list().catch(() => ({ bundles: [] }));
       const downloadedBundle = existingBundles.bundles.find(
         (bundle) => bundle.version === latest.version && bundle.status === "success",
       );
@@ -147,7 +180,7 @@ export default function OtaSection() {
       setError(getErrorMessage(reason));
       setStatus("error");
     } finally {
-      await progressListener?.remove();
+      await progressListener?.remove().catch(() => {});
     }
   }, [release]);
 
@@ -364,7 +397,7 @@ export default function OtaSection() {
       <button
         type="button"
         onClick={checkForUpdates}
-        disabled={!isRuntimeReady || status === "checking" || status === "downloading"}
+        disabled={status === "checking" || status === "downloading"}
         className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-card-hover-bg disabled:cursor-not-allowed disabled:opacity-50"
       >
         {status === "checking" ? (
