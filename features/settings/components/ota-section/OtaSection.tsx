@@ -275,8 +275,8 @@ export default function OtaSection() {
             className="h-2 overflow-hidden rounded-full bg-border-color"
           >
             <div
-              className="h-full rounded-full bg-accent3 transition-[width] duration-200"
-              style={{ width: `${progress}%` }}
+              className="h-full w-full origin-right rounded-full bg-accent3 transition-transform duration-200 will-change-transform transform-gpu"
+              style={{ transform: `scaleX(${Math.max(0, Math.min(100, progress)) / 100})` }}
             />
           </div>
         </div>

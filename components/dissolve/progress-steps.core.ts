@@ -21,6 +21,8 @@
  * Reduced motion: the fills slide and the discs cross fade. Colors follow --dissolve-primary, --dissolve-primary-foreground,
  * --dissolve-foreground and --dissolve-muted.
  */
+import { getDisplayDpr } from "@/lib/gpuDisplay";
+import { lookupSinPi } from "@/lib/gpuLut";
 import {
   bezier,
   clamp,
@@ -28,6 +30,7 @@ import {
   hash,
   injectStyle,
   loop,
+  onDisplayChange,
   onThemeChange,
   propsOf,
   reducedMotion,
@@ -158,7 +161,7 @@ const CSS = `
 :where(.dissolve-steps-check) { width: 58%; height: 58%; }
 :where(.dissolve-steps-check) svg { display: block; width: 100%; height: 100%; }
 :where(.dissolve-steps-ring) { border-radius: 50%; border-style: solid; box-sizing: border-box; will-change: transform, opacity; }
-:where(.dissolve-steps-grains) { pointer-events: none; }
+:where(.dissolve-steps-grains) { pointer-events: none; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
 :where(.dissolve-steps-labels) { display: flex; margin-top: 10px; }
 :where(.dissolve-steps-label) {
   flex: 1; min-width: 0; padding: 0 4px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -372,7 +375,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       }
       fills[k].style.transformOrigin = rtl ? "right center" : "left center";
     }
-    dpr = Math.min(3, devicePixelRatio || 1);
+    dpr = getDisplayDpr();
     cv.width = Math.round(W * dpr);
     cv.height = Math.round((rowH + PAD * 2) * dpr);
     cv.style.cssText = `left:0;top:${-PAD}px;width:${W}px;height:${rowH + PAD * 2}px`;
@@ -516,7 +519,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       const u = (g[0] / s.disc + 0.5) * dir;
       const delay = (0.5 - u * 0.5) * STAGGER * 0.6 + g[2] * STAGGER * 0.4;
       const e = FLOW(clamp((since - delay) / (run * (0.85 + 0.3 * hash(i, 9))))),
-        bump = Math.sin(Math.PI * e);
+        bump = lookupSinPi(e);
       D[o] = F[o] + (bx + g[0] - F[o]) * e;
       D[o + 1] =
         (F[o + 1] + (g[1] - F[o + 1]) * e) * (1 - FLATTEN * bump) + (g[3] - 0.5) * s.line * bump;
@@ -558,6 +561,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     paint();
     kick();
   });
+  onDisplayChange(sc, layout);
 
   build();
   target = origin = clampCur(p().current);
@@ -622,7 +626,7 @@ const BAR_CSS = `
 :where(.dissolve-bars) { position: relative; flex: 1; display: flex; }
 :where(.dissolve-bar) { position: relative; flex: 1; overflow: hidden; border-radius: 999px; }
 :where(.dissolve-bar-fill) { position: absolute; inset: 0; transform-origin: left center; will-change: transform; }
-:where(.dissolve-bars-dust) { position: absolute; left: 0; pointer-events: none; }
+:where(.dissolve-bars-dust) { position: absolute; left: 0; pointer-events: none; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
 :where(.dissolve-bars-hits) { position: absolute; inset: 0; display: flex; }
 :where(.dissolve-bars-hits) > button { flex: 1; outline: none; }
 :where(.dissolve-bars-hits) > button:focus-visible { outline: 2px solid var(--ring, var(--dissolve-accent)); outline-offset: 2px; border-radius: 6px; }
@@ -730,7 +734,7 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
     const rtl = isRtl();
     for (const f of fills) f.style.transformOrigin = rtl ? "right center" : "left center";
     seg = (W - s.barGap * (n - 1)) / n;
-    dpr = Math.min(3, devicePixelRatio || 1);
+    dpr = getDisplayDpr();
     const H = s.bar + BAR_PAD * 2;
     cv.width = Math.round((W + BAR_PAD * 2) * dpr);
     cv.height = Math.round(H * dpr);
@@ -827,6 +831,7 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
     paint();
     kick();
   });
+  onDisplayChange(sc, layout);
 
   build();
   pos = from = to = fillOf(p().current);

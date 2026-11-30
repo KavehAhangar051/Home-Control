@@ -420,3 +420,203 @@ export function sampleEqualArcCubicBezier(
 
   return points;
 }
+
+// ---------------------------------------------------------------------------
+// 8. Half-Wave Sine LUT (`sin(pi * t)`, t in [0, 1]) & Full-Circle Trig LUT
+// ---------------------------------------------------------------------------
+
+const SIN_PI_STEPS = 256;
+
+/** Precomputed `sin(pi * t)` LUT for Dissolve grain arcs, shrink bells, and stream swells. */
+export const SIN_PI_LUT: Float32Array = (() => {
+  const table = new Float32Array(SIN_PI_STEPS + 1);
+
+  for (let i = 0; i <= SIN_PI_STEPS; i++) {
+    table[i] = Math.sin((Math.PI * i) / SIN_PI_STEPS);
+  }
+
+  table[0] = 0;
+  table[SIN_PI_STEPS] = 0;
+
+  return table;
+})();
+
+/** O(1) interpolated `sin(pi * t)` lookup for `t in [0, 1]`. */
+export function lookupSinPi(t: number): number {
+  if (t <= 0 || t >= 1) return 0;
+
+  const scaled = t * SIN_PI_STEPS;
+  const idx = scaled | 0;
+  const frac = scaled - idx;
+
+  return SIN_PI_LUT[idx] + (SIN_PI_LUT[idx + 1] - SIN_PI_LUT[idx]) * frac;
+}
+
+const TRIG_STEPS = 1024;
+const TWO_PI = Math.PI * 2;
+const INV_TWO_PI = TRIG_STEPS / TWO_PI;
+
+/** Packed `[sin, cos]` unit-circle LUT (1024 segments, ~0.35 deg step + linear interpolation). */
+export const TRIG_UNIT_LUT: Float32Array = (() => {
+  const table = new Float32Array((TRIG_STEPS + 1) * 2);
+
+  for (let i = 0; i <= TRIG_STEPS; i++) {
+    const rad = (TWO_PI * i) / TRIG_STEPS;
+    const o = i * 2;
+    table[o] = Math.sin(rad);
+    table[o + 1] = Math.cos(rad);
+  }
+
+  table[0] = 0;
+  table[1] = 1;
+  table[TRIG_STEPS * 2] = 0;
+  table[TRIG_STEPS * 2 + 1] = 1;
+
+  return table;
+})();
+
+/** O(1) interpolated `sin(radians)` lookup replacing hot-path `Math.sin`. */
+export function lookupSin(radians: number): number {
+  let norm = radians * INV_TWO_PI;
+  norm -= Math.floor(norm / TRIG_STEPS) * TRIG_STEPS;
+
+  const idx = norm | 0;
+  const frac = norm - idx;
+  const o = idx * 2;
+
+  return TRIG_UNIT_LUT[o] + (TRIG_UNIT_LUT[o + 2] - TRIG_UNIT_LUT[o]) * frac;
+}
+
+/** O(1) interpolated `cos(radians)` lookup replacing hot-path `Math.cos`. */
+export function lookupCos(radians: number): number {
+  let norm = radians * INV_TWO_PI;
+  norm -= Math.floor(norm / TRIG_STEPS) * TRIG_STEPS;
+
+  const idx = norm | 0;
+  const frac = norm - idx;
+  const o = idx * 2 + 1;
+
+  return TRIG_UNIT_LUT[o] + (TRIG_UNIT_LUT[o + 2] - TRIG_UNIT_LUT[o]) * frac;
+}
+
+// ---------------------------------------------------------------------------
+// 9. RulerPicker Gaussian Wake LUT (sigma = 24px) & Momentum Decay LUT
+// ---------------------------------------------------------------------------
+
+const RULER_WAKE_SIGMA = 24;
+const RULER_WAKE_MAX_DIST = 128;
+const RULER_WAKE_STEPS = 256;
+const RULER_WAKE_INV_STEP = RULER_WAKE_STEPS / RULER_WAKE_MAX_DIST;
+
+/** Precomputed Gaussian graduation wake bell `exp(-d^2 / (2 * 24^2))` for RulerPicker. */
+export const RULER_WAKE_LUT: Float32Array = (() => {
+  const table = new Float32Array(RULER_WAKE_STEPS + 1);
+  const denom = 2 * RULER_WAKE_SIGMA * RULER_WAKE_SIGMA;
+
+  for (let i = 0; i <= RULER_WAKE_STEPS; i++) {
+    const d = i / RULER_WAKE_INV_STEP;
+    table[i] = Math.exp(-(d * d) / denom);
+  }
+
+  return table;
+})();
+
+/** O(1) interpolated Gaussian wake lookup for RulerPicker graduation stretch near the needle. */
+export function lookupRulerWake(distancePx: number): number {
+  const d = distancePx < 0 ? -distancePx : distancePx;
+  if (d >= RULER_WAKE_MAX_DIST) return 0;
+
+  const scaled = d * RULER_WAKE_INV_STEP;
+  const idx = scaled | 0;
+  if (idx >= RULER_WAKE_STEPS) return RULER_WAKE_LUT[RULER_WAKE_STEPS];
+
+  const frac = scaled - idx;
+
+  return RULER_WAKE_LUT[idx] + (RULER_WAKE_LUT[idx + 1] - RULER_WAKE_LUT[idx]) * frac;
+}
+
+/** Precomputed `0.997 ** dt` momentum friction LUT for RulerPicker across 60Hz–360Hz. */
+export const RULER_DECAY_LUT: Float32Array = (() => {
+  const table = new Float32Array(DT_LUT_STEPS + 1);
+
+  for (let i = 0; i <= DT_LUT_STEPS; i++) {
+    const dt = i / DT_INV_STEP;
+    table[i] = 0.997 ** dt;
+  }
+
+  return table;
+})();
+
+/** O(1) frame-rate-independent momentum decay factor (`0.997 ** dt`) for RulerPicker. */
+export function lookupRulerVelocityDecay(dtMs: number): number {
+  return sampleDtTable(RULER_DECAY_LUT, dtMs);
+}
+
+// ---------------------------------------------------------------------------
+// 10. Pre-Baked Cubic Bezier Curve LUT Factory (eliminates per-frame Newton/bisection)
+// ---------------------------------------------------------------------------
+
+const BEZIER_CURVE_STEPS = 256;
+
+/**
+ * Solves a CSS cubic-bezier curve once into a 257-entry `Float32Array` LUT (~1 KB)
+ * and returns an O(1) linearly-interpolated sampler accurate to <1e-5 at 60Hz–360Hz.
+ */
+export function createBezierLut(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): (x: number) => number {
+  const cx = 3 * x1;
+  const bx = 3 * (x2 - x1) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * y1;
+  const by = 3 * (y2 - y1) - cy;
+  const ay = 1 - cy - by;
+
+  const evalX = (t: number) => ((ax * t + bx) * t + cx) * t;
+  const evalDX = (t: number) => (3 * ax * t + 2 * bx) * t + cx;
+  const evalY = (t: number) => ((ay * t + by) * t + cy) * t;
+
+  const table = new Float32Array(BEZIER_CURVE_STEPS + 1);
+  table[0] = 0;
+  table[BEZIER_CURVE_STEPS] = 1;
+
+  for (let s = 1; s < BEZIER_CURVE_STEPS; s++) {
+    const x = s / BEZIER_CURVE_STEPS;
+    let t = x;
+
+    for (let i = 0; i < 8; i++) {
+      const err = evalX(t) - x;
+      const d = evalDX(t);
+      if (Math.abs(err) < 1e-6 || Math.abs(d) < 1e-6) break;
+      t -= err / d;
+    }
+
+    if (t < 0 || t > 1 || Math.abs(evalX(t) - x) > 1e-4) {
+      let lo = 0;
+      let hi = 1;
+      t = x;
+
+      for (let i = 0; i < 40; i++) {
+        if (evalX(t) < x) lo = t;
+        else hi = t;
+        t = (lo + hi) / 2;
+      }
+    }
+
+    table[s] = evalY(t);
+  }
+
+  return (x: number) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+
+    const scaled = x * BEZIER_CURVE_STEPS;
+    const idx = scaled | 0;
+    const frac = scaled - idx;
+
+    return table[idx] + (table[idx + 1] - table[idx]) * frac;
+  };
+}

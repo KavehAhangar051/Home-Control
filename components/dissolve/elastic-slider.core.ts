@@ -109,12 +109,12 @@ const TAP = 6;
 const CSS = `
 :where([data-dissolve="elastic-slider"]) { position: relative; display: block; direction: ltr; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 :where([data-dissolve="elastic-slider"]:focus-visible) { outline: 2px solid var(--dissolve-accent, var(--accent3, rgb(10 132 255))); outline-offset: 3px; border-radius: 14px; }
-:where(.dissolve-es-track) { position: absolute; inset: 0; overflow: hidden; will-change: transform; }
-:where(.dissolve-es-fill) { position: absolute; inset: 0; will-change: transform; }
+:where(.dissolve-es-track) { position: absolute; inset: 0; overflow: hidden; will-change: transform; backface-visibility: hidden; }
+:where(.dissolve-es-fill) { position: absolute; inset: 0; will-change: transform; backface-visibility: hidden; }
 :where(.dissolve-es-text) { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; letter-spacing: -0.012em; white-space: nowrap; pointer-events: none; }
-:where(.dissolve-es-text) > * { will-change: transform; }
-:where(.dissolve-es-clip) { position: absolute; top: 0; bottom: 0; overflow: hidden; pointer-events: none; will-change: transform; }
-:where(.dissolve-es-clip) > .dissolve-es-text { inset: 0 auto 0 auto; will-change: transform; }
+:where(.dissolve-es-text) > * { will-change: transform; backface-visibility: hidden; }
+:where(.dissolve-es-clip) { position: absolute; top: 0; bottom: 0; overflow: hidden; pointer-events: none; will-change: transform; backface-visibility: hidden; }
+:where(.dissolve-es-clip) > .dissolve-es-text { inset: 0 auto 0 auto; will-change: transform; backface-visibility: hidden; }
 :where(.dissolve-es-left) { display: inline-flex; align-items: center; min-width: 0; }
 :where(.dissolve-es-left) > span { overflow: hidden; text-overflow: ellipsis; }
 :where(.dissolve-es-icon) { display: inline-flex; align-items: center; justify-content: center; flex: none; }
@@ -124,7 +124,7 @@ const CSS = `
 :where(.dissolve-es-value) > span { display: block; }
 :where(.dissolve-es-value[hidden]) { display: none; }
 :where(.dissolve-es-digit) { display: inline-block; overflow: hidden; }
-:where(.dissolve-es-digit) > span { display: flex; flex-direction: column; transition: transform .26s cubic-bezier(0.22, 1, 0.36, 1); }
+:where(.dissolve-es-digit) > span { display: flex; flex-direction: column; transition: transform .26s cubic-bezier(0.22, 1, 0.36, 1); backface-visibility: hidden; }
 `;
 
 const ASCII_DIGITS = Array.from({ length: 10 }, (_, i) => `<span>${i}</span>`).join("");

@@ -9,6 +9,7 @@
 import { useEffect } from "react";
 import {
   type GpuDisplayProfile,
+  notifyDisplayDprChange,
   probeNativeRefreshRate,
   readDisplayProfile,
 } from "@/lib/gpuDisplay";
@@ -74,6 +75,7 @@ export function useGpuDisplayObserver(): void {
     };
 
     const handleDprChange = () => {
+      notifyDisplayDprChange();
       syncProfile();
       runRefreshProbe();
       bindDprListener();

@@ -11,9 +11,12 @@
  * const h = play({ source: canvas, ...rect, preset: 'dust', origin: { x, y } });
  * await h.done;
  */
+import { getDisplayDpr, subscribeDisplayDpr } from "@/lib/gpuDisplay";
+import { lookupCos, lookupSin, lookupSinPi } from "@/lib/gpuLut";
 import { reducedMotion } from "./kit";
+import { type BurstGpuTextures, INSTANCE_FLOATS, WebGLDissolveStage } from "./webgl-stage";
 
-export const DPR = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
+export const DPR = getDisplayDpr();
 export const MAX_GRAINS = 6000;
 const DEFAULT_END = 1.2;
 /** Per grain: lx, ly, r1, r2, r3, r4, delay, life, then the variant's extra slots. */
@@ -178,6 +181,8 @@ type GrainBurst = BurstBase & {
   count: number;
   source: HTMLCanvasElement;
   tinted: HTMLCanvasElement | null;
+  srcDpr: number;
+  gpuTextures?: BurstGpuTextures | null;
 };
 
 type DrawBurst = BurstBase & { draw: (p: number, offX: number, offY: number) => void };
@@ -201,6 +206,8 @@ const backOut = (t: number) => {
 type Stage = {
   overlay: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
+  /** Hardware-accelerated WebGL2 instanced VRAM stage (null when WebGL2 is unavailable). */
+  gl: WebGLDissolveStage | null;
   /** Liquid layer for goo variants: allocated at the overlay size while a goo burst runs. */
   goo: HTMLCanvasElement;
   gctx: CanvasRenderingContext2D;
@@ -214,13 +221,13 @@ const canvas2d = (c: HTMLCanvasElement, opts?: CanvasRenderingContext2DSettings)
   c.getContext("2d", opts) as CanvasRenderingContext2D;
 
 /**
- * The full viewport canvas every burst draws on. Its CSS box must match its bitmap exactly: on
- * iOS, 100vh is the viewport with the toolbar hidden while innerHeight is the visible one, so a
- * 100vh canvas stretched the grains downward. Both are sized from innerWidth / innerHeight and
- * follow the toolbar as it moves. Stacking: --dissolve-overlay-z, on top of the page by default.
+ * The full viewport stage every burst draws on: a primary WebGL2 instanced VRAM canvas for
+ * GPU-accelerated grain bursts plus a 2D overlay canvas for goo/custom variants and fallback.
+ * Both track native physical display resolution (`getDisplayDpr()`) across resize & DPR changes.
  */
 function ensureStage(): Stage {
   if (stage) return stage;
+  const gl = WebGLDissolveStage.create(MAX_GRAINS);
   const overlay = document.createElement("canvas");
   overlay.className = "dissolve-overlay";
   overlay.setAttribute("aria-hidden", "true");
@@ -230,17 +237,22 @@ function ensureStage(): Stage {
     top: "0",
     pointerEvents: "none",
     zIndex: "var(--dissolve-overlay-z, 2147483000)",
+    transform: "translate3d(0, 0, 0)",
+    backfaceVisibility: "hidden",
   });
   document.body.appendChild(overlay);
   const resize = () => {
-    overlay.width = innerWidth * DPR;
-    overlay.height = innerHeight * DPR;
-    overlay.style.width = innerWidth + "px";
-    overlay.style.height = innerHeight + "px";
+    const liveDpr = getDisplayDpr();
+    overlay.width = Math.round(innerWidth * liveDpr);
+    overlay.height = Math.round(innerHeight * liveDpr);
+    overlay.style.width = `${innerWidth}px`;
+    overlay.style.height = `${innerHeight}px`;
+    gl?.resize();
   };
   resize();
-  addEventListener("resize", resize);
+  addEventListener("resize", resize, { passive: true });
   window.visualViewport?.addEventListener("resize", resize);
+  subscribeDisplayDpr(resize);
 
   // Goo recipe: grains drawn offscreen, composited through blur + an alpha threshold
   // (alpha * 18 - 7), the same as the Skia gooey layer.
@@ -256,7 +268,15 @@ function ensureStage(): Stage {
   const goo = document.createElement("canvas");
   goo.width = goo.height = 0;
   const flap = document.createElement("canvas");
-  stage = { overlay, ctx: canvas2d(overlay), goo, gctx: canvas2d(goo), flap, fctx: canvas2d(flap) };
+  stage = {
+    overlay,
+    ctx: canvas2d(overlay),
+    gl,
+    goo,
+    gctx: canvas2d(goo),
+    flap,
+    fctx: canvas2d(flap),
+  };
   return stage;
 }
 
@@ -330,7 +350,7 @@ const dust: GrainVariant = {
   step(o, t, d, k) {
     const e = t * t;
     o.cx += (50 + d[k + 3] * 150) * e;
-    o.cy += -(15 + d[k + 4] * 110) * e + Math.sin(t * 7 + d[k + 5] * 6.28) * 5 * t;
+    o.cy += -(15 + d[k + 4] * 110) * e + lookupSin(t * 7 + d[k + 5] * 6.28) * 5 * t;
     o.s = 1 - t * 0.55;
     o.rot = (d[k + 5] - 0.5) * 6 * e;
   },
@@ -360,7 +380,7 @@ const ember: GrainVariant = {
   }),
   step(o, t, d, k) {
     const e = t * t;
-    o.cx += (d[k + 3] - 0.5) * 40 * e + Math.sin(t * 5 + d[k + 5] * 6.28) * 8 * t;
+    o.cx += (d[k + 3] - 0.5) * 40 * e + lookupSin(t * 5 + d[k + 5] * 6.28) * 8 * t;
     o.cy += -(40 + d[k + 4] * 140) * e;
     o.rot = (d[k + 5] - 0.5) * 3 * e;
     const heat = t < 0.12 ? t / 0.12 : t < 0.35 ? 1 - ((t - 0.12) / 0.23) * 0.6 : 0.4;
@@ -400,8 +420,8 @@ const vortex: GrainVariant = {
       an0 = Math.atan2(dy, dx);
     const an = an0 + e * (2.5 + d[k + 3] * 1.5),
       rr = r0 * (1 - e);
-    o.cx = P.x + P.w / 2 + Math.cos(an) * rr;
-    o.cy = P.y + P.h / 2 + Math.sin(an) * rr;
+    o.cx = P.x + P.w / 2 + lookupCos(an) * rr;
+    o.cy = P.y + P.h / 2 + lookupSin(an) * rr;
     o.s = 1 - t * 0.6;
     o.rot = an - an0;
   },
@@ -599,7 +619,7 @@ const rain: GrainVariant = {
       o.cy -= d[k + 9] * (1 - q * q);
     } else {
       const q = (t - LAND) / (1 - LAND);
-      o.cy -= Math.sin(q * Math.PI) * (1.5 + d[k + 5] * 2.5) * (1 - q);
+      o.cy -= lookupSinPi(q) * (1.5 + d[k + 5] * 2.5) * (1 - q);
     }
     o.a = ss(Math.min(1, t * 4));
   },
@@ -1577,6 +1597,16 @@ export function play(opts: PlayOptions): BurstHandle {
     }
   v.prepare?.(d, stride, count, P);
 
+  const liveDpr = getDisplayDpr();
+  const srcDpr =
+    opts.source.width > 0 && Math.abs(opts.source.width - P.w * liveDpr) > 2
+      ? opts.source.width / Math.max(1, P.w)
+      : liveDpr;
+  const tintedCanvas = v.tint ? tintLayer(opts.source, v.tint) : null;
+  const st = ensureStage();
+  const useGpu = Boolean(st.gl?.isReady() && !v.goo && !v.post);
+  const gpuTextures = useGpu ? st.gl!.uploadBurstTextures(opts.source, tintedCanvas) : null;
+
   launch(
     {
       v,
@@ -1588,7 +1618,9 @@ export function play(opts: PlayOptions): BurstHandle {
       rev,
       duration,
       source: opts.source,
-      tinted: v.tint ? tintLayer(opts.source, v.tint) : null,
+      tinted: tintedCanvas,
+      srcDpr,
+      gpuTextures,
       sx0: opts.fixed ? null : scrollX,
       sy0: opts.fixed ? null : scrollY,
       start: opts.hold ? null : performance.now(),
@@ -1599,6 +1631,13 @@ export function play(opts: PlayOptions): BurstHandle {
     handle,
   );
   return handle;
+}
+
+function disposeBurstResources(b: Burst) {
+  if ("gpuTextures" in b && b.gpuTextures) {
+    stage?.gl?.releaseBurstTextures(b.gpuTextures);
+    b.gpuTextures = null;
+  }
 }
 
 /** Adds a burst to the loop and wires the handle (scrub, hold, cancel). */
@@ -1615,6 +1654,7 @@ function launch(b: Burst, handle: BurstHandle) {
   handle.end = b.end;
   handle.cancel = () => {
     bursts.delete(b);
+    disposeBurstResources(b);
     b.finish();
   };
   bursts.add(b);
@@ -1626,8 +1666,12 @@ function launch(b: Burst, handle: BurstHandle) {
 
 /** Drops every running burst at once (page change, re-render). Their promises resolve. */
 export function cancelAll() {
-  for (const b of bursts) b.finish();
+  for (const b of bursts) {
+    disposeBurstResources(b);
+    b.finish();
+  }
   bursts.clear();
+  stage?.gl?.clear();
 }
 
 /* ---------- cascade delay field (src/dissolve/variants/cascade.ts) ---------- */
@@ -1664,13 +1708,16 @@ function cascadeField(P: Params, rows: number[] | undefined, end: number) {
 const o: Out = { cx: 0, cy: 0, s: 1, rot: 0, a: 1, k: 0, shade: 1, dark: 0, paper: 0 };
 
 function frame(now: number) {
-  const { overlay, ctx, goo, gctx } = ensureStage();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, overlay.width, overlay.height);
+  const { overlay, ctx, gl, goo, gctx } = ensureStage();
+  const liveDpr = getDisplayDpr();
+  let used2d = false;
+  let glBegan = false;
+
   for (const b of bursts) {
     const raw = b.manual != null ? b.manual : b.start ? ((now - b.start) / b.duration) * b.end : 0;
     if (raw >= b.end) {
       bursts.delete(b);
+      disposeBurstResources(b);
       b.finish();
       continue;
     }
@@ -1678,14 +1725,80 @@ function frame(now: number) {
     const offX = b.sx0 == null ? 0 : b.sx0 - scrollX,
       offY = b.sy0 == null ? 0 : b.sy0 - scrollY;
     if ("draw" in b) {
+      if (!used2d) {
+        used2d = true;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, overlay.width, overlay.height);
+      }
       b.draw(p, offX, offY);
       continue;
     }
-    const { P, d, stride, v } = b;
+    const { P, d, stride, v, srcDpr } = b;
     const g = P.grain,
-      sg = g * DPR,
+      sg = g * srcDpr,
       a0 = b.aux.a0,
       a1 = b.aux.a1;
+
+    // Fast GPU/VRAM WebGL2 instanced path (1 draw call for all up to 6,000 grains)
+    if (gl && gl.isReady() && b.gpuTextures) {
+      if (!glBegan) {
+        glBegan = true;
+        gl.beginFrame();
+      }
+      const tex = b.gpuTextures;
+      const invSrcW = 1 / tex.srcWidth;
+      const invSrcH = 1 / tex.srcHeight;
+      const halfSg = sg * 0.5;
+      const uvSizeX = sg * invSrcW;
+      const uvSizeY = sg * invSrcH;
+      const buf = gl.instanceData;
+      let visible = 0;
+
+      for (let i = 0; i < b.count; i++) {
+        const k = i * stride;
+        let t = (p - d[k + 6]) / d[k + 7];
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        o.cx = P.x + d[k];
+        o.cy = P.y + d[k + 1];
+        o.s = 1;
+        o.rot = 0;
+        o.k = 0;
+        o.shade = 1;
+        o.dark = 0;
+        o.paper = 0;
+        o.a = 1 - t * t * (3 - 2 * t);
+        v.step(o, t, d, k, P, a0, a1);
+        if (o.a <= 0.01 || o.s <= 0) continue;
+
+        const outIdx = visible * INSTANCE_FLOATS;
+        const rot = o.rot;
+        buf[outIdx] = o.cx + offX;
+        buf[outIdx + 1] = o.cy + offY;
+        buf[outIdx + 2] = o.s;
+        buf[outIdx + 3] = rot === 0 ? 1 : lookupCos(rot);
+        buf[outIdx + 4] = rot === 0 ? 0 : lookupSin(rot);
+        buf[outIdx + 5] = (d[k] * srcDpr - halfSg) * invSrcW;
+        buf[outIdx + 6] = (d[k + 1] * srcDpr - halfSg) * invSrcH;
+        buf[outIdx + 7] = o.a > 1 ? 1 : o.a;
+        buf[outIdx + 8] = o.k > 1 ? 1 : o.k;
+        buf[outIdx + 9] = o.dark;
+        buf[outIdx + 10] = o.shade;
+        buf[outIdx + 11] = o.paper;
+        visible++;
+      }
+
+      if (visible > 0) {
+        gl.drawBurst(tex, g, uvSizeX, uvSizeY, visible);
+      }
+      continue;
+    }
+
+    // Canvas 2D path for goo/post custom variants or non-WebGL2 environments
+    if (!used2d) {
+      used2d = true;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+    }
     const x = v.goo ? gctx : ctx;
     if (v.goo) {
       if (goo.width !== overlay.width) goo.width = overlay.width;
@@ -1693,11 +1806,14 @@ function frame(now: number) {
       gctx.setTransform(1, 0, 0, 1, 0, 0);
       gctx.clearRect(0, 0, goo.width, goo.height);
     }
-    const dx = (P.x + offX) * DPR,
-      dy = (P.y + offY) * DPR;
-    // Shared edges must land on device pixels or merging the draws changes their filtering.
+    const dx = (P.x + offX) * liveDpr,
+      dy = (P.y + offY) * liveDpr;
     const batchResting =
-      v === rain && Number.isInteger(sg) && Number.isInteger(dx) && Number.isInteger(dy);
+      v === rain &&
+      srcDpr === liveDpr &&
+      Number.isInteger(sg) &&
+      Number.isInteger(dx) &&
+      Number.isInteger(dy);
     for (let i = 0; i < b.count; i++) {
       const k = i * stride;
       let t = (p - d[k + 6]) / d[k + 7];
@@ -1731,12 +1847,12 @@ function frame(now: number) {
       o.a = 1 - t * t * (3 - 2 * t);
       v.step(o, t, d, k, P, a0, a1);
       if (o.a <= 0.01 || o.s <= 0) continue;
-      const cs = Math.cos(o.rot) * o.s * DPR,
-        sn = Math.sin(o.rot) * o.s * DPR;
-      x.setTransform(cs, sn, -sn, cs, (o.cx + offX) * DPR, (o.cy + offY) * DPR);
+      const cs = (o.rot === 0 ? 1 : lookupCos(o.rot)) * o.s * liveDpr,
+        sn = (o.rot === 0 ? 0 : lookupSin(o.rot)) * o.s * liveDpr;
+      x.setTransform(cs, sn, -sn, cs, (o.cx + offX) * liveDpr, (o.cy + offY) * liveDpr);
       x.globalAlpha = o.a > 1 ? 1 : o.a;
-      const sx = d[k] * DPR - sg / 2,
-        sy = d[k + 1] * DPR - sg / 2;
+      const sx = d[k] * srcDpr - sg / 2,
+        sy = d[k + 1] * srcDpr - sg / 2;
       if (o.paper > 0) {
         const pv = Math.round(o.paper * 246);
         x.fillStyle = `rgb(${pv - 5}, ${pv - 3}, ${pv})`;
@@ -1762,7 +1878,7 @@ function frame(now: number) {
     v.post?.(b, p, offX, offY);
     if (v.goo) {
       // Blur grows from 0 so the first frame is the exact view; it starts once the wax flows.
-      const r = Math.min(1, Math.max(0, (raw - 0.2) / 0.5)) * v.goo * DPR;
+      const r = Math.min(1, Math.max(0, (raw - 0.2) / 0.5)) * v.goo * liveDpr;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
@@ -1771,23 +1887,32 @@ function frame(now: number) {
       ctx.restore();
     }
   }
+  if (!used2d && overlay.width > 0) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+  }
+  if (!glBegan && gl) {
+    gl.clear();
+  }
   ctx.globalAlpha = 1;
   if (bursts.size) requestAnimationFrame(frame);
   else {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, overlay.width, overlay.height);
+    gl?.clear();
     running = false;
     if (goo.width) goo.width = goo.height = 0;
   }
 }
 
-/** Draws with fn(ctx) into a DPR canvas of w x h css px. */
+/** Draws with fn(ctx) into a native-DPR canvas of w x h css px. */
 export function snapshot(w: number, h: number, fn: (ctx: CanvasRenderingContext2D) => void) {
+  const liveDpr = getDisplayDpr();
   const c = document.createElement("canvas");
-  c.width = Math.ceil(w * DPR);
-  c.height = Math.ceil(h * DPR);
+  c.width = Math.ceil(w * liveDpr);
+  c.height = Math.ceil(h * liveDpr);
   const x = canvas2d(c);
-  x.scale(DPR, DPR);
+  x.scale(liveDpr, liveDpr);
   fn(x);
   return c;
 }

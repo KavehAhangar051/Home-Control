@@ -207,7 +207,7 @@ function AnalogOutputBody({
           {!isUltraCompact && (
             <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[11px] text-text-muted">
               <span
-                className={`size-1.5 rounded-full shrink-0 transition-[background-color,transform,box-shadow,opacity] duration-200 ${statusDotClass}`}
+                className={`size-1.5 rounded-full shrink-0 transition-[background-color,transform,opacity] duration-200 transform-gpu ${statusDotClass}`}
               />
               <span className="truncate tabular-nums">
                 {countdown !== null && countdown !== undefined
