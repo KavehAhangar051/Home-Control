@@ -453,10 +453,14 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
         const r = rectOf(card);
         card.style.opacity = "0";
         if (!skipMotion()) {
-          const { play } = await import("./engine");
-          await sc.track(
-            play({ source: card, ...r, preset: o.exit ?? "dust", duration: 1100, fixed }),
-          ).done;
+          try {
+            const { play } = await import("./engine");
+            await sc.track(
+              play({ source: card, ...r, preset: o.exit ?? "dust", duration: 1100, fixed }),
+            ).done;
+          } catch {
+            // Keep closing the toast if the optional animation chunk cannot be loaded.
+          }
         }
         if (!sc.alive) return;
         // The stack closes up smoothly (320 ms cubic-bezier).
@@ -550,17 +554,21 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
       await frame();
       if (!sc.alive || it.gone) return;
       if (!skipMotion()) {
-        const { play } = await import("./engine");
-        await sc.track(
-          play({
-            source: card,
-            ...rectOf(card),
-            preset: o.enter ?? "gather",
-            direction: "in",
-            duration: 900,
-            fixed,
-          }),
-        ).done;
+        try {
+          const { play } = await import("./engine");
+          await sc.track(
+            play({
+              source: card,
+              ...rectOf(card),
+              preset: o.enter ?? "gather",
+              direction: "in",
+              duration: 900,
+              fixed,
+            }),
+          ).done;
+        } catch {
+          // Keep the toast visible if the optional animation chunk cannot be loaded.
+        }
       }
       if (!sc.alive || it.gone) return;
       card.style.opacity = "1";
