@@ -1684,3 +1684,25 @@ Error: .../sdkmanager failed with exit code 1
 - [ ] نصب و اجرای APK روی گوشی Android و بررسی MQTT و Local WebSocket
 
 **وضعیت:** تغییرات Workflow و مستندات ثبت شده‌اند؛ ایجاد Release واقعی پس از اجرای موفق Workflow جدید قابل تأیید است.
+
+## 19. Responsive Client Bundle Delivery — 1 December 2026
+
+### Implemented
+
+- `DashboardContainer` loads the desktop `DashboardHeader` / `MasterHeader` only at 768px and wider. A lightweight placeholder preserves the collapsed/expanded sidebar geometry while the desktop chunk loads.
+- `DashboardMain` loads the mobile dock only below 768px. A static, non-interactive placeholder preserves the dock's position, surface, spacing, and safe-area offset during hydration and chunk loading.
+- The mobile custom-macro panel is a separate dynamic chunk and is requested only when the macro tab opens.
+- Macro visibility filtering is now a UI-free helper. MacroSidebar and voice-command handlers use the action-only dashboard context; DashboardMain subscribes only to readiness and required actions. The desktop macro selector is isolated in its own footer child.
+
+### Bundle Analysis evidence
+
+- Baseline commit: `26d291f`; optimized code commit: `57d2ea1`.
+- The synchronous client dependency closure rooted at `DashboardContainer.tsx` changed from 795 to 766 project modules.
+- Summed project-module parts in that closure fell from 1,176,169 raw / 516,107 compressed bytes to 1,115,863 raw / 489,421 compressed bytes: net -60,306 raw / -26,686 compressed bytes (about 5.1%).
+- Dedicated dynamic chunks: desktop sidebar 33,574 raw / 15,718 compressed bytes; mobile dock 37,090 / 15,573 bytes; macro panel plus local utility 4,992 / 2,035 bytes.
+- These measurements describe JavaScript chunks delivered to the WebView, not the Android APK size or measured runtime LCP. The desktop header is not requested on mobile; the mobile dock is not requested on desktop; the macro panel remains interaction-deferred.
+
+### Preserved contracts and next validation
+
+- No changes were made to MQTT, ESP32 commands, pin-state serialization, Cloudflare Worker APIs, database formats, OTA payload shape, Capacitor plugin behavior, or persisted settings.
+- Next device validation: Android WebView and iOS WKWebView at narrow phone widths, tablet widths around 768px, and desktop resize transitions. Capture actual script requests, LCP, INP, long tasks, and frame stability before setting performance budgets.
