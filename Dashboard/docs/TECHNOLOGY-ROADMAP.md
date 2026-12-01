@@ -253,3 +253,9 @@ The recent modernization work has established the following baseline:
 - Added a lightweight placeholder matching the sidebar's expanded/collapsed widths, header row, navigation rows, and footer height. It is hidden below the desktop breakpoint and remains visible while the real desktop header chunk loads, avoiding a layout-width jump.
 - The existing sidebar remains the source of truth for all navigation and collapse behavior; crossing the 768px breakpoint mounts or unmounts the same component without changing persisted state.
 - **Bundle Analysis evidence:** Compared with `26d291f`, the `DashboardContainer.tsx` synchronous client dependency closure fell from 795 to 766 project modules. Baseline module parts totaling 64,501 raw / 28,151 compressed bytes moved behind viewport- or interaction-specific dynamic entries. Desktop sidebar: 33,574 / 15,718 bytes; mobile dock: 37,090 / 15,573 bytes; macro panel: 3,780 / 1,473 bytes (raw / compressed). These are chunk-graph measurements, not runtime LCP or battery claims; device network traces remain the next validation.
+
+### Execution log — 1 December 2026 (Macro subscription isolation)
+
+- Moved the desktop macro-list selector out of `DashboardMain` and into a dedicated footer slot. Macro configuration changes now update the slot and its dynamic sidebar without notifying the main workspace shell through an additional Zustand subscription.
+- The slot mounts only on desktop and retains the pure macro visibility filter, so empty or filtered-only macro lists still avoid loading the sidebar chunk.
+- No macro execution, haptics, navigation, or ESP32 state behavior changed.
