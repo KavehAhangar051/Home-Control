@@ -1,0 +1,23 @@
+{
+  "appId": "com.homecontrol.dashboard",
+  "appName": "Home Control",
+  "webDir": "out",
+  "android": {
+    "allowMixedContent": true
+  },
+  "server": {
+    "cleartext": true
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "appReadyTimeout": 20000,
+      "autoDeleteFailed": true,
+      "autoDeletePrevious": true,
+      "keepUrlPathAfterReload": true
+    }
+  },
+  "includePlugins": [
+    "@capgo/capacitor-updater"
+  ]
+}

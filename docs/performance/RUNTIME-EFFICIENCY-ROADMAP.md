@@ -1,0 +1,139 @@
+# Runtime Efficiency Roadmap
+
+## Objective
+
+Reduce avoidable main-thread CPU work, transient allocations, memory retention, and interaction latency in Home Control Dashboard without reducing visual fidelity, animation quality, MQTT reliability, or ESP32 control responsiveness.
+
+This roadmap is evidence-driven. A technique is retained only when profiling or a representative benchmark shows a benefit on supported browsers and constrained devices.
+
+## Guardrails
+
+- Keep DOM access, React commits, and visual interaction feedback on the main thread.
+- Use Web Workers only for CPU-heavy, serializable, independent work whose messaging overhead is smaller than the work moved.
+- Transfer ArrayBuffer ownership only when the sender no longer needs the buffer; transferred buffers are detached on the sender.
+- Prefer bounded caches and explicit resource cleanup. Never introduce unbounded pools, maps, or worker queues.
+- Do not pool short-lived, same-shape objects without allocation-profile evidence; modern generational garbage collectors can make those allocations cheaper than pool bookkeeping.
+- Preserve current MQTT ordering, acknowledgement isolation, cloud settings semantics, reduced-motion behavior, and all visual transitions.
+- Do not globally promote elements to GPU layers. Layer memory is finite and promotion must remain scoped and measured.
+- Record before/after results under the same browser, device, workload, and refresh-rate conditions.
+
+## Workstream order
+
+### Batch 1 — Hot-path algorithmic work
+
+1. Remove repeated graph-index construction during magnetic workflow-port scans.
+2. Reuse traversal buffers within one stable graph-validation session.
+3. Audit Canvas pointer handlers for repeated full-list scans.
+4. Audit per-frame geometry and style calculations for invariant work.
+5. Audit MQTT queue/update paths for avoidable duplicate work.
+6. Audit high-frequency Zustand subscriptions and selectors.
+7. Audit animation callbacks for allocations and retained closures.
+8. Audit event listener and observer lifetimes.
+9. Identify repeated linear lookups that can use stable indexes.
+10. Capture representative sparse and dense workflow interaction traces.
+
+### Batch 2 — Allocation and memory
+
+1. Capture allocation timelines and heap snapshots during normal use.
+2. Identify detached DOM trees and retained listeners.
+3. Bound caches by size and lifetime.
+4. Remove duplicate intermediate arrays and object copies in proven hot paths.
+5. Reuse typed buffers only where ownership and lifetime are explicit.
+6. Evaluate object reuse against the native allocation/GC baseline.
+7. Verify cleanup on unmount, reconnect, navigation, and visibility changes.
+8. Check long-session memory stability.
+9. Record heap and GC behavior on constrained devices.
+10. Keep only measured wins.
+
+### Batch 3 — Concurrency
+
+1. Inventory CPU-heavy pure computations and their input sizes.
+2. Define typed request/response contracts for candidate Worker tasks.
+3. Add a bounded Worker lifecycle only if at least one workload justifies it.
+4. Reuse workers instead of creating one per operation.
+5. Add cancellation or stale-result rejection for superseded work.
+6. Use transferable buffers for large binary payloads when ownership can move.
+7. Keep small payloads on the current thread when serialization dominates.
+8. Handle Worker startup failure and unsupported environments.
+9. Verify static-export and CSP compatibility.
+10. Benchmark end-to-end latency, not worker compute time alone.
+
+### Batch 4 — React, rendering, and GPU
+
+1. Audit subscription granularity and derived selectors.
+2. Keep transient pointer values out of global React state where possible.
+3. Remove redundant renders without introducing stale state.
+4. Profile layout, paint, raster, and compositing separately.
+5. Preserve compositor-friendly transform/opacity motion.
+6. Avoid broad will-change and excessive layer promotion.
+7. Inspect SVG and Canvas rendering costs at realistic node counts.
+8. Verify reduced-motion and user animation settings.
+9. Compare frame-time distributions at 60/90/120 Hz.
+10. Confirm no visual or interaction regression.
+
+### Batch 5 — Regression protection
+
+1. Establish repeatable browser/device workloads.
+2. Track long tasks, INP, frame time, heap growth, and allocation rate.
+3. Separate cold-start from steady-state measurements.
+4. Record baseline and post-change results.
+5. Revert optimizations that add complexity without measurable benefit.
+6. Update architecture notes with verified behavior only.
+
+## First implementation
+
+The first implementation targets workflow magnetic-port validation. The old path rebuilt outgoing adjacency for every nearby candidate. The new path builds the index once per pointer-frame scan and reuses traversal buffers for each candidate. This reduces repeated graph setup work; runtime impact remains to be benchmarked.
+
+## References
+
+- [Optimize long tasks — web.dev](https://web.dev/articles/optimize-long-tasks/)
+- [Using Web Workers — MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers)
+- [Transferable objects — MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects)
+- [Fix memory problems — Chrome DevTools](https://developer.chrome.com/docs/devtools/memory-problems)
+
+
+## Implemented follow-up — MQTT pending patch reuse
+
+`createStateUpdateQueue` now mutates the existing pending patch for a pin when subsequent packets arrive before the frame flush. New patch objects are created only when a pin first enters the pending buffer. The pending/processing Map double buffer and bounded eviction behavior are unchanged. This is a source-level allocation reduction; confirm with allocation sampling under repeated same-pin and mixed-pin bursts before claiming a runtime gain.
+
+
+## Implemented follow-up — lazy Canvas magnetic validation
+
+`findMagneticInputPort` now avoids constructing a temporary input-anchor object per candidate and defers graph-index creation until at least one candidate passes the snap-radius check. A single validator is still reused for all in-range candidates in the current scan. This preserves nearest-valid-target behavior while avoiding graph setup on pointer frames with no nearby target; runtime impact remains to be profiled.
+
+
+## Implemented follow-up — Canvas wire geometry pair cache
+
+Bezier geometry is now memoized by the source and target node-rectangle object pair in a nested `WeakMap`. Updating one node no longer forces geometry reconstruction for every unrelated connection, and unchanged wire geometry keeps object identity for memoized SVG/particle children. This relies on immutable node-rectangle updates and should be validated with a dense-canvas drag trace.
+
+
+## Implemented follow-up — skip subscriptions for unbound wires
+
+Canvas wires without a device pin no longer subscribe to the IoT store, and no signal-particle component is mounted for them. Pin-bound wires retain their existing active-state selector and visuals. This reduces subscriptions and component instances in canvases containing structural or workflow-only connections; profile store-update fan-out to quantify the runtime effect.
+
+
+## Implemented follow-up — reuse Bezier curve input
+
+`CompositedBezierParticle` now passes its existing immutable curve object directly to the keyframe cache rather than creating a duplicate coordinate object during effect setup. The animation dependency list and generated keyframes are unchanged. This removes one short-lived allocation per animation setup; no frame-time gain is claimed.
+
+
+## Implemented follow-up — consolidated Canvas wire subscriptions
+
+`CanvasWiresLayer` now derives pin activity in one shallow-compared Zustand selector and shares the resulting booleans between wire styling and particle mounting. This replaces separate store subscriptions in each wire and particle component. Particle components are mounted only for active pin-bound connections. MQTT state, active styling, animation duration, and the two-particle effect remain unchanged. Validate render counts and dense-canvas frame time before claiming a measured speedup.
+
+
+## Implemented follow-up — consolidate Canvas group selectors
+
+`CanvasGroupNode` now reads its group icon, auxiliary-node data/count, modal action, and pin counters through one `useShallow` selector instead of five separate Zustand subscriptions. The selector returns the same values and uses shallow equality to suppress updates when the selected snapshot is unchanged. Verify render counts and large-canvas interaction traces before claiming a runtime gain.
+
+
+## Implemented follow-up — single-pass wire element assembly
+
+Wire and particle React elements are now assembled together in one indexed pass. Particle elements are created only for active, pin-bound connections when animations are enabled. The existing geometry cache, visual output, and animation timing are preserved. This removes the second connection-list traversal and avoids allocating null particle entries; confirm the effect in a dense-canvas profile.
+
+
+## Implemented follow-up — coalesced viewport measurements and touch iterators
+
+Canvas viewport rect updates from ResizeObserver, resize, and captured scroll events now share one pending animation-frame measurement; the first measurement remains immediate and cleanup cancels pending work. Pinch initialization and pinch-to-pan handoff now read touch entries directly from the Map iterator rather than allocating intermediate arrays. Gesture thresholds, ordering, and viewport behavior are unchanged.
+
+Wheel zoom reads a fresh container client rect before calculating its focal point, preventing a one-frame stale anchor when page or nested scrolling overlaps a wheel gesture.
