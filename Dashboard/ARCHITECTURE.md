@@ -791,3 +791,9 @@ Hard-won invariants established while eliminating all remaining native browser t
 - Added a readiness-only `useDashboardStatus` context alongside the existing action-only context. `DashboardMain` now subscribes only to `isFullyReady` and the two actions it needs, rather than the combined dashboard context that also changes with mount, placeholder, and worker URL state.
 - The shared voice-command pointer handler now reads pin-dispatch actions through `useDashboardActions`; voice recognition, pointer capture, command matching, and execution semantics are unchanged.
 - The desktop macro launcher is mounted only when the UI-free macro filter finds at least one visible macro. Empty macro configurations no longer trigger its dynamic chunk download.
+
+## Responsive Desktop Sidebar Boundary (1 December 2026)
+
+- `DashboardContainer` renders a lightweight, geometry-matched sidebar placeholder by default and loads `DashboardHeader` only when the viewport matches the desktop breakpoint (768px and wider). The placeholder preserves the collapsed/expanded width, header row, navigation rhythm, and footer height while the desktop module loads.
+- Mobile and small-tablet sessions keep the desktop `MasterHeader`, animated navigation, clock, and voice-command module graph out of their client route. Resizing to desktop mounts the real header; resizing back removes it and returns to the lightweight placeholder.
+- The sidebar's actual controls, persisted collapse state, navigation actions, and desktop visual structure remain owned by the original `DashboardHeader` and `MasterHeader` components.
