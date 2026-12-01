@@ -2,13 +2,16 @@
 
 import dynamic from "next/dynamic";
 import { useDashboard } from "@/features/dashboard/context/DashboardContext";
+import { useEffect, useState } from "react";
 import LowDataModeBanner from "@/features/iot/components/notifications/LowDataModeBanner";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { setPortalTarget } from "@/lib/hooks/use-portal-target";
 import DashboardBreadcrumb from "./DashboardBreadcrumb";
 import DashboardWorkspace from "./DashboardWorkspace";
-import MobileDockNav from "./MobileDockNav";
+const MobileDockNav = dynamic(() => import("./MobileDockNav"), {
+  loading: () => null,
+});
 
 const MacroSidebar = dynamic(
   () => import("@/features/dashboard/components/widgets/MacroSidebar"),
@@ -68,6 +71,17 @@ function shouldDisplayHomeBanner(params: {
 }
 
 export default function DashboardMain() {
+  const [shouldLoadMobileDock, setShouldLoadMobileDock] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 767px)");
+    const syncViewport = () => setShouldLoadMobileDock(mediaQuery.matches);
+
+    syncViewport();
+    mediaQuery.addEventListener("change", syncViewport);
+
+    return () => mediaQuery.removeEventListener("change", syncViewport);
+  }, []);
   const { isFullyReady, refetchIot, triggerCloudflarePush } = useDashboard();
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
@@ -139,7 +153,7 @@ export default function DashboardMain() {
         )}
       </footer>
 
-      <MobileDockNav />
+      {shouldLoadMobileDock && <MobileDockNav />}
     </>
   );
 }

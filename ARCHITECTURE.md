@@ -777,3 +777,11 @@ Hard-won invariants established while eliminating all remaining native browser t
 - The Android debug APK and OTA ZIP are each given a GitHub Artifact Attestation after the build output is verified. The attestation records signed build provenance for the exact artifact path and workflow identity; it does not provide production signing or change OTA activation policy.
 - `scripts/compress-export.mjs` still generates Gzip/Brotli sidecars for the compression-aware local static server. It removes/skips those sidecars for GitHub Pages exports (where static sidecars are not content-negotiated) and Capacitor Android packaging (where duplicate asset variants are unnecessary).
 - CI verifies each attested artifact with `gh attestation verify` before publication, pinning the expected signer workflow path and `refs/heads/main`; a failed or missing attestation blocks the upload/release step.
+
+## Mobile Navigation and Macro Code Boundaries (1 December 2026)
+
+- `DashboardMain` loads `MobileDockNav` only after a browser media-query check confirms a viewport below 768px. Desktop sessions therefore do not request the mobile dock, voice-command gesture, or expandable-tab modules. The mobile dock remains mounted only while the viewport is in the mobile range; resizing across the breakpoint updates that state.
+- The mobile dock's macro list uses the pure `macro-visibility.ts` filter, which has no icon-registry or UI dependency. Mobile navigation can determine whether a macro tab exists without importing the icon registry or macro glyph renderer.
+- The macro tab content is a separate `MobileDockMacrosPanel` dynamic chunk and is requested only when the user opens that tab; its layout, filtering rule, execution callback, haptic feedback, and manage navigation are retained.
+- The desktop MacroSidebar and mobile dock now consume the stable `useDashboardActions` context for macro execution rather than subscribing to the full dashboard context. Their macro execution, haptic feedback, and navigation callbacks are unchanged.
+- The original `filterVisibleMacros` export remains available from the previous utility and MacroSidebar entry points for compatibility.

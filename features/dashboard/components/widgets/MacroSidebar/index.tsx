@@ -5,15 +5,17 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronDown, Play, Settings2, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useDashboard } from "@/features/dashboard/context/DashboardContext";
+import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import type { Macro } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { filterVisibleMacros, isMultiCharTextIcon, MacroGlyph } from "./macro-utils";
+import { isMultiCharTextIcon, MacroGlyph } from "./macro-utils";
+import { filterVisibleMacros } from "./macro-visibility";
 import { DURATION, EASE_IN, EASE_OUT, EXIT_DURATION } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
-export { filterVisibleMacros, isMultiCharTextIcon, MacroGlyph };
+export { filterVisibleMacros } from "./macro-visibility";
+export { isMultiCharTextIcon, MacroGlyph } from "./macro-utils";
 
 interface MacroSidebarProps {
   compact?: boolean;
@@ -31,7 +33,7 @@ export default function MacroSidebar({
   dropup = false,
   className = "",
 }: MacroSidebarProps) {
-  const { handleExecuteMacro } = useDashboard();
+  const { handleExecuteMacro } = useDashboardActions();
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const prefersReduced = useReducedMotion();
   const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
