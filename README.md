@@ -117,3 +117,10 @@ The Android app supports manual web-asset updates through the open-source `@capg
 - OTA is intentionally user-triggered. Downloading only stores the bundle locally; it is not queued or activated. The explicit apply action calls the plugin's immediate `set()` method after confirmation. Users should finish active device-control operations before applying it.
 
 The OTA workflow and GitHub Pages workflow install the updater package with `--no-save` for build/typecheck resolution, preserving the committed Bun lockfile. The GitHub Releases API is public and subject to GitHub's unauthenticated API rate limit.
+
+## GitHub security and artifact integrity
+
+- Dependabot checks the Bun dependency graph and GitHub Actions every Monday. Minor and patch updates are grouped to keep review volume manageable; major updates remain separate.
+- CodeQL scans JavaScript/TypeScript source and GitHub Actions workflows on pushes and pull requests to `main`, with a weekly scheduled scan.
+- The Android debug APK and OTA ZIP receive GitHub Artifact Attestations. These signed provenance records associate each artifact with the repository workflow and source commit; they do not turn the debug APK into a production-signed app.
+- GitHub Pages exports omit standalone `.gz` and `.br` sidecars. The sidecars are retained for the repository's own compression-aware static server, while Android assets also omit them to avoid duplicate packaged files.
