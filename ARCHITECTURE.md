@@ -800,7 +800,7 @@ Hard-won invariants established while eliminating all remaining native browser t
 
 ### Responsive chunk analysis — 1 December 2026
 
-The Bundle Analysis comparison between `26d291f` and `5251754` confirms that the synchronous client dependency closure rooted at `DashboardContainer.tsx` dropped from 795 to 766 project modules. Baseline modules totaling 64,501 raw bytes / 28,151 compressed bytes moved behind responsive or interaction-specific dynamic entries. The desktop sidebar chunk is 33,574 raw / 15,718 compressed bytes; the mobile dock chunk is 37,090 raw / 15,573 compressed bytes; the macro panel chunk is 3,780 raw / 1,473 compressed bytes. These are chunk-part measurements, not per-device additive savings or runtime LCP claims. Full methodology and follow-up checks: `docs/performance/RESPONSIVE-CHUNK-BOUNDARIES-2026-12-01.md`.
+The Bundle Analysis comparison between `26d291f` and `57d2ea1` confirms that the synchronous client dependency closure rooted at `DashboardContainer.tsx` dropped from 795 to 766 project modules. Summed project-module parts in that closure fell from 1,176,169 raw / 516,107 compressed bytes to 1,115,863 raw / 489,421 compressed bytes (net -60,306 raw / -26,686 compressed, about 5.1%). Baseline modules totaling 64,501 raw / 28,151 compressed bytes moved behind responsive or interaction-specific entries. Dedicated dynamic chunks: desktop sidebar 33,574 / 15,718 bytes; mobile dock 37,090 / 15,573 bytes; macro panel plus local utility 4,992 / 2,035 bytes (raw / compressed). These are WebView JavaScript chunk measurements, not APK size or runtime LCP claims. Full methodology: `docs/performance/RESPONSIVE-CHUNK-BOUNDARIES-2026-12-01.md`.
 
 ## Isolated Desktop Macro Subscription (1 December 2026)
 

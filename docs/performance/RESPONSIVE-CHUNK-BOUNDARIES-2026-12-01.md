@@ -3,23 +3,23 @@
 ## Scope and comparison
 
 - Baseline source commit: `26d291fccf845965664318efae7f00afb26c0e0d`
-- Optimized source commit: `5251754e0a167b58220193e96a401373decb9c30`
-- Evidence: GitHub Actions Bundle Analysis artifact `15514826456` for the optimized commit, compared with the baseline artifact for `26d291f`.
+- Optimized source commit: `57d2ea1bf5ee1e2531ca41ab7fb36c3637c4d0cf`
+- Evidence: GitHub Actions Bundle Analysis artifact `15513444993` for the optimized commit, compared with the baseline artifact for `26d291f`.
 - Measurement is the Turbopack client module/chunk graph for the dashboard route. It is not a browser network trace, LCP measurement, or battery benchmark.
 
 ## Results
 
-The synchronous client dependency closure rooted at `DashboardContainer.tsx` changed from **795 to 766 project modules** (29 fewer in the initial synchronous graph).
+The synchronous client dependency closure rooted at `DashboardContainer.tsx` changed from **795 to 766 project modules** (29 fewer in the initial synchronous graph). Summed `[client-fs]` project-module parts in that closure changed from **1,176,169 raw / 516,107 compressed bytes** to **1,115,863 raw / 489,421 compressed bytes**: a net reduction of **60,306 raw / 26,686 compressed bytes** (about **5.1%** compressed).
 
-The baseline client output contained **64,501 raw bytes / 28,151 compressed bytes** belonging to modules that are no longer in that synchronous closure. They are now separated behind viewport- or interaction-specific dynamic entries.
+The baseline contained **64,501 raw / 28,151 compressed bytes** of module parts that left the synchronous closure. The net reduction is smaller because the responsive placeholders and lightweight helpers add a small amount of synchronous code.
 
 | Deferred entry | Raw chunk parts | Compressed chunk parts | When it is requested |
 |---|---:|---:|---|
 | Desktop `DashboardHeader` / `MasterHeader` | 33,574 B | 15,718 B | Desktop viewport, 768px and wider |
 | Mobile `MobileDockNav` | 37,090 B | 15,573 B | Mobile viewport, below 768px, after hydration |
-| Mobile `MobileDockMacrosPanel` | 3,780 B | 1,473 B | Only after opening the custom-macros tab |
+| Mobile `MobileDockMacrosPanel` plus its local macro utility | 4,992 B | 2,035 B | Only after opening the custom-macros tab |
 
-Chunk sizes are sums of the corresponding `[client-fs]` part records and can include shared module dependencies. They must not be added together as a claim of per-device savings: each device receives only the matching responsive entry, and the macro panel remains interaction-deferred.
+Dynamic chunk sizes are sums of the dedicated `[client-fs]` chunk's part records. They can include shared module dependencies. They must not be added together as a claim of per-device savings: each device receives only the matching responsive entry, and the macro panel remains interaction-deferred. These values describe JavaScript delivered inside the WebView, not the APK file size.
 
 ## Preserved behavior
 
