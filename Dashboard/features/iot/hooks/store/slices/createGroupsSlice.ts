@@ -3,6 +3,7 @@ import type { GroupsSlice, IoTStoreState } from "../types";
 
 export const createGroupsSlice: StateCreator<IoTStoreState, [], [], GroupsSlice> = (set) => ({
   groupsOrder: [],
+  segmentOrderByGroup: {},
   groupConfigs: {},
   groupsCols: 1,
 
@@ -11,6 +12,17 @@ export const createGroupsSlice: StateCreator<IoTStoreState, [], [], GroupsSlice>
       const next = groupsOrder instanceof Function ? groupsOrder(state.groupsOrder) : groupsOrder;
 
       return { groupsOrder: next };
+    });
+  },
+
+  setSegmentOrderByGroup: (segmentOrderByGroup) => {
+    set((state) => {
+      const next =
+        segmentOrderByGroup instanceof Function
+          ? segmentOrderByGroup(state.segmentOrderByGroup)
+          : segmentOrderByGroup;
+
+      return { segmentOrderByGroup: next };
     });
   },
 

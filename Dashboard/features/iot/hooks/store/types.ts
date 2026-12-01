@@ -190,9 +190,15 @@ export interface SegmentsSlice {
 
 export interface GroupsSlice {
   groupsOrder: string[];
+  segmentOrderByGroup: Record<string, string[]>;
   groupConfigs: Record<string, { maxCols: number; icon?: string }>;
   groupsCols: number;
   setGroupsOrder: (order: string[] | ((prev: string[]) => string[])) => void;
+  setSegmentOrderByGroup: (
+    order:
+      | Record<string, string[]>
+      | ((prev: Record<string, string[]>) => Record<string, string[]>),
+  ) => void;
   setGroupConfigs: (
     configs:
       | Record<string, { maxCols: number; icon?: string }>

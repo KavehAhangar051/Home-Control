@@ -16,20 +16,7 @@ import { evaluateCloudflarePushTransition } from "./core/cloudflareSyncCoordinat
  */
 function selectWatchedConfigSlice(state: IoTStoreState) {
   return {
-    isDark: state.isDark,
-    accent3: state.accent3,
-    accent4: state.accent4,
-    darkBlackness: state.darkBlackness,
-    lightWhiteness: state.lightWhiteness,
-    animationsEnabled: state.animationsEnabled,
-    animationsFps: state.animationsFps,
-    headerTitle: state.headerTitle,
-    selectedFont: state.selectedFont,
-    manualSaveMode: state.manualSaveMode,
     segments: state.segments,
-    groupsOrder: state.groupsOrder,
-    groupConfigs: state.groupConfigs,
-    groupsCols: state.groupsCols,
     automations: state.automations,
     macros: state.macros,
     voiceCommands: state.voiceCommands,
