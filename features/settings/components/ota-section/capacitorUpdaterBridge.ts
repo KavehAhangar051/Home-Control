@@ -1,5 +1,4 @@
 import { Capacitor } from "@capacitor/core";
-import { CapacitorUpdater } from "@capgo/capacitor-updater";
 
 /**
  * Importing the updater package registers its JavaScript proxy with Capacitor.
@@ -18,5 +17,6 @@ export async function getCapacitorUpdater() {
     throw new Error("پلاگین به‌روزرسانی فقط در نسخه Native اپلیکیشن در دسترس است.");
   }
 
+  const { CapacitorUpdater } = await import("@capgo/capacitor-updater");
   return CapacitorUpdater;
 }
