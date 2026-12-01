@@ -13,6 +13,8 @@ import { DURATION, EASE_IN, EASE_OUT, EXIT_DURATION } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
+export { filterVisibleMacros, isMultiCharTextIcon, MacroGlyph };
+
 interface MacroSidebarProps {
   compact?: boolean;
   dropup?: boolean;
