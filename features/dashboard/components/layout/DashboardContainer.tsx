@@ -13,8 +13,54 @@ import { useGpuDisplayObserver } from "@/lib/hooks/use-gpu-display";
 import { usePerformanceTierObserver } from "@/lib/hooks/use-performance-tier";
 import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import DashboardDrawers from "./DashboardDrawers";
-import DashboardHeader from "./DashboardHeader";
+import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import DashboardMain from "./DashboardMain";
+
+const SIDEBAR_PLACEHOLDER_WIDTHS = ["w-24", "w-20", "w-28", "w-16"] as const;
+
+function DashboardHeaderPlaceholder() {
+  const isSidebarCollapsed = useIoTStore((s) => s.isSidebarCollapsed);
+
+  return (
+    <aside
+      aria-hidden="true"
+      className={`sticky top-0 z-20 hidden h-dvh shrink-0 flex-col overflow-hidden border-l border-sidebar-border bg-sidebar-bg transition-[width] duration-200 ease-out md:flex [&::-webkit-scrollbar]:hidden [scrollbar-width:none] ${isSidebarCollapsed ? "w-16 md:w-16" : "w-16 md:w-64"}`}
+    >
+      <div
+        className={`flex h-14 shrink-0 items-center gap-2 border-b border-sidebar-border px-2 md:px-3 ${isSidebarCollapsed ? "justify-center" : "justify-between"}`}
+      >
+        {isSidebarCollapsed ? (
+          <div className="size-9 rounded-lg bg-sidebar-hover/60" />
+        ) : (
+          <>
+            <div className="h-6 w-28 rounded-md bg-sidebar-hover/60" />
+            <div className="size-8 rounded-lg bg-sidebar-hover/60" />
+          </>
+        )}
+      </div>
+
+      <div className="custom-scrollbar flex min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-2 py-3 md:px-3">
+        {SIDEBAR_PLACEHOLDER_WIDTHS.map((width) => (
+          <div
+            key={width}
+            className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 ${isSidebarCollapsed ? "justify-center" : ""}`}
+          >
+            <div className="size-4 shrink-0 rounded bg-sidebar-hover/60" />
+            {!isSidebarCollapsed && <div className={`h-3 rounded bg-sidebar-hover/45 ${width}`} />}
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden h-14 shrink-0 items-center border-t border-sidebar-border px-2 md:flex md:px-3">
+        <div className="h-8 w-28 rounded-lg bg-sidebar-hover/40" />
+      </div>
+    </aside>
+  );
+}
+
+const DashboardHeader = dynamic(() => import("./DashboardHeader"), {
+  loading: DashboardHeaderPlaceholder,
+});
 
 const CustomCursor = dynamic(
   () => import("@/components/custom-cursor").then((mod) => mod.CustomCursor),
@@ -37,6 +83,7 @@ export default function DashboardContainer() {
 
   const [isPostPaintReady, setIsPostPaintReady] = useState(false);
   const [hasFinePointer, setHasFinePointer] = useState(false);
+  const isDesktopViewport = useMediaQuery("(min-width: 768px)");
 
   const accent3 = useIoTStore((s) => s.accent3);
   const accent4 = useIoTStore((s) => s.accent4);
@@ -108,7 +155,7 @@ export default function DashboardContainer() {
             </a>
 
             <div className="relative z-10 flex flex-row items-stretch w-full h-dvh overflow-hidden">
-              <DashboardHeader />
+              {isDesktopViewport ? <DashboardHeader /> : <DashboardHeaderPlaceholder />}
               <div className="flex-1 min-w-0 flex flex-col justify-between w-full h-dvh overflow-hidden mx-auto">
                 <DashboardMain />
               </div>

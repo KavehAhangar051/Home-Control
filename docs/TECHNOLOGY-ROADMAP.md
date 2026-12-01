@@ -246,3 +246,10 @@ The recent modernization work has established the following baseline:
 - Switched the shared push-to-talk handler to the action-only context. Speech recognition lifecycle and command dispatch code are unchanged.
 - Gated the dynamically imported desktop MacroSidebar on the filtered macro list, so users without visible macros do not download its menu and icon-rendering code.
 - **Measurement status:** These are narrower context subscriptions and conditional chunk requests confirmed by source structure. Validate with the next Bundle Analysis graph and runtime React Profiler; no percentage improvement is claimed.
+
+### Execution log — 1 December 2026 (Responsive desktop sidebar isolation)
+
+- Replaced the unconditional static `DashboardHeader` import in `DashboardContainer` with a viewport-gated dynamic entry. Mobile and small-tablet sessions no longer request the desktop MasterHeader, animated QuickAccessControls, sidebar clock, or desktop voice-command graph.
+- Added a lightweight placeholder matching the sidebar's expanded/collapsed widths, header row, navigation rows, and footer height. It is hidden below the desktop breakpoint and remains visible while the real desktop header chunk loads, avoiding a layout-width jump.
+- The existing sidebar remains the source of truth for all navigation and collapse behavior; crossing the 768px breakpoint mounts or unmounts the same component without changing persisted state.
+- **Measurement status:** Confirm the desktop-only module boundary in the next Bundle Analysis graph and compare the mobile initial client output. The placeholder adds only a few static elements; no runtime percentage is claimed.
