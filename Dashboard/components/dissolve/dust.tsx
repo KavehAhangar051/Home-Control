@@ -13,20 +13,39 @@ import {
 } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { getDisplayDpr } from "@/lib/gpuDisplay";
-import {
-  type Box,
-  type BurstHandle,
-  cancelAll,
-  type DissolvePreset,
-  MAX_GRAINS,
-  type Origin,
-  type PlayOptions,
-  type Point,
-  play,
+import type {
+  Box,
+  BurstHandle,
+  DissolvePreset,
+  Origin,
+  PlayOptions,
+  Point,
 } from "./engine";
+import { MAX_GRAINS } from "./engine.constants";
 import { capture, reducedMotion } from "./kit";
 
-export { cancelAll, MAX_GRAINS };
+type DissolveEngine = typeof import("./engine");
+let enginePromise: Promise<DissolveEngine> | null = null;
+
+function loadDissolveEngine(): Promise<DissolveEngine> {
+  if (!enginePromise) {
+    enginePromise = import("./engine").catch((error: unknown) => {
+      enginePromise = null;
+      throw error;
+    });
+  }
+
+  return enginePromise;
+}
+
+/** Cancels active bursts without loading the graphics engine when it was never used. */
+export function cancelAll(): void {
+  if (enginePromise) {
+    void enginePromise.then((engine) => engine.cancelAll()).catch(() => {});
+  }
+}
+
+export { MAX_GRAINS };
 export type { Box, BurstHandle, DissolvePreset, Origin, PlayOptions, Point };
 
 export interface DissolveOptions {
@@ -105,6 +124,7 @@ export async function dissolveElement(
     const snap = await capture(node, getDisplayDpr());
     if (!(snap.w > 0 && snap.h > 0)) return null;
 
+    const { play } = await loadDissolveEngine();
     const handle = play({
       ...snap,
       preset: options.preset ?? DEFAULT_DUST_OPTIONS.preset,

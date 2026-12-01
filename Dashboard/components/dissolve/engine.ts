@@ -15,9 +15,12 @@ import { getDisplayDpr, subscribeDisplayDpr } from "@/lib/gpuDisplay";
 import { lookupCos, lookupSin, lookupSinPi } from "@/lib/gpuLut";
 import { reducedMotion } from "./kit";
 import { type BurstGpuTextures, INSTANCE_FLOATS, WebGLDissolveStage } from "./webgl-stage";
+import { MAX_GRAINS } from "./engine.constants";
+import { snapshot } from "./engine.snapshot";
+
+export { MAX_GRAINS, snapshot };
 
 export const DPR = getDisplayDpr();
-export const MAX_GRAINS = 6000;
 const DEFAULT_END = 1.2;
 /** Per grain: lx, ly, r1, r2, r3, r4, delay, life, then the variant's extra slots. */
 const BASE = 8;
@@ -1903,16 +1906,4 @@ function frame(now: number) {
     running = false;
     if (goo.width) goo.width = goo.height = 0;
   }
-}
-
-/** Draws with fn(ctx) into a native-DPR canvas of w x h css px. */
-export function snapshot(w: number, h: number, fn: (ctx: CanvasRenderingContext2D) => void) {
-  const liveDpr = getDisplayDpr();
-  const c = document.createElement("canvas");
-  c.width = Math.ceil(w * liveDpr);
-  c.height = Math.ceil(h * liveDpr);
-  const x = canvas2d(c);
-  x.scale(liveDpr, liveDpr);
-  fn(x);
-  return c;
 }
