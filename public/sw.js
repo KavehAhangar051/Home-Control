@@ -53,20 +53,23 @@ function isCacheableStaticPath(pathname) {
   );
 }
 
+async function trimStaticCache(cache) {
+  const keys = await cache.keys();
+  const staticKeys = keys.filter((key) => {
+    const pathname = new URL(key.url).pathname;
+    return isCacheableStaticPath(pathname) && !PRECACHE_PATHNAMES.has(pathname);
+  });
+  const excessCount = staticKeys.length - MAX_CACHED_STATIC_ASSETS;
+
+  if (excessCount > 0) {
+    await Promise.all(staticKeys.slice(0, excessCount).map((key) => cache.delete(key)));
+  }
+}
+
 async function cacheStaticResponse(cache, request, response) {
   try {
     await cache.put(request, response.clone());
-
-    const keys = await cache.keys();
-    const staticKeys = keys.filter((key) => {
-      const pathname = new URL(key.url).pathname;
-      return isCacheableStaticPath(pathname) && !PRECACHE_PATHNAMES.has(pathname);
-    });
-    const excessCount = staticKeys.length - MAX_CACHED_STATIC_ASSETS;
-
-    if (excessCount > 0) {
-      await Promise.all(staticKeys.slice(0, excessCount).map((key) => cache.delete(key)));
-    }
+    await trimStaticCache(cache);
   } catch {
     // Static asset delivery must continue if storage is unavailable or full.
   }
@@ -99,6 +102,12 @@ self.addEventListener("activate", (event) => {
             )
             .map((key) => caches.delete(key)),
         ),
+      )
+      .then(() =>
+        caches
+          .open(SHELL_CACHE_NAME)
+          .then(trimStaticCache)
+          .catch(() => {}),
       )
       .then(() => self.clients.claim()),
   );
@@ -181,8 +190,10 @@ self.addEventListener("fetch", (event) => {
 
         return fetch(request).then((response) => {
           if (response && response.ok && response.type === "basic") {
-            const copy = response.clone();
-            caches.open(SHELL_CACHE_NAME).then((cache) => cache.put(request, copy));
+            void caches
+              .open(SHELL_CACHE_NAME)
+              .then((cache) => cacheStaticResponse(cache, request, response))
+              .catch(() => {});
           }
 
           return response;
