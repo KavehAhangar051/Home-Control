@@ -10,7 +10,8 @@
  * this dashboard to default to the bottom-right corner with full Persian RTL canvas alignment,
  * mobile bottom-dock clearance, semantic tones, and `animationsEnabled` reduced-motion gating.
  */
-import { type DissolvePreset, play, snapshot } from "./engine";
+import type { DissolvePreset } from "./engine";
+import { snapshot } from "./engine.snapshot";
 import {
   el,
   fit,
@@ -452,6 +453,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
         const r = rectOf(card);
         card.style.opacity = "0";
         if (!skipMotion()) {
+          const { play } = await import("./engine");
           await sc.track(
             play({ source: card, ...r, preset: o.exit ?? "dust", duration: 1100, fixed }),
           ).done;
@@ -548,6 +550,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
       await frame();
       if (!sc.alive || it.gone) return;
       if (!skipMotion()) {
+        const { play } = await import("./engine");
         await sc.track(
           play({
             source: card,

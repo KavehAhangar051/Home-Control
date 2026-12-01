@@ -760,3 +760,12 @@ Hard-won invariants established while eliminating all remaining native browser t
 - **Cache migration:** The shell cache version is advanced so activation removes legacy shell entries created by the previous catch-all caching strategy.
 - **Mobile macro dependency boundary:** `filterVisibleMacros`, `isMultiCharTextIcon`, and `MacroGlyph` live in `MacroSidebar/macro-utils.tsx`. The mobile dock imports this focused module instead of the desktop sidebar entry, avoiding a dependency on its Motion menu implementation. Macro filtering, icon rendering, and macro execution contracts remain unchanged.
 - **Measurement status:** These are source-level cache-boundary and module-graph corrections. Device storage, cold-start time, memory use, and runtime bundle impact remain unmeasured until tested on representative Android/iOS devices and production bundle analysis.
+
+
+## Dissolve Runtime Code Splitting (1 December 2026)
+
+- The full WebGL/Canvas grain engine is loaded only when a dissolve burst or animated toast actually runs. React providers and toast creation no longer statically import the engine runtime.
+- The public dust.tsx API keeps its existing types, MAX_GRAINS, and synchronous cancelAll() contract. Cleanup does not trigger a network chunk load if no effect has ever used the engine.
+- MAX_GRAINS is defined in the small engine.constants.ts module. Canvas snapshot drawing lives in engine.snapshot.ts, which is shared by toast rendering without importing the WebGL runtime.
+- engine.ts re-exports MAX_GRAINS and snapshot to preserve existing import compatibility. Toast entrance/exit effects dynamically import only the animation runtime after checking reduced-motion and component lifecycle state.
+- This is a source-level module-graph optimization. Bundle size and real-device startup impact must be confirmed by the production Bundle Analysis workflow; no runtime performance percentage is claimed.
