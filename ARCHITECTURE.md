@@ -801,3 +801,9 @@ Hard-won invariants established while eliminating all remaining native browser t
 ### Responsive chunk analysis — 1 December 2026
 
 The Bundle Analysis comparison between `26d291f` and `5251754` confirms that the synchronous client dependency closure rooted at `DashboardContainer.tsx` dropped from 795 to 766 project modules. Baseline modules totaling 64,501 raw bytes / 28,151 compressed bytes moved behind responsive or interaction-specific dynamic entries. The desktop sidebar chunk is 33,574 raw / 15,718 compressed bytes; the mobile dock chunk is 37,090 raw / 15,573 compressed bytes; the macro panel chunk is 3,780 raw / 1,473 compressed bytes. These are chunk-part measurements, not per-device additive savings or runtime LCP claims. Full methodology and follow-up checks: `docs/performance/RESPONSIVE-CHUNK-BOUNDARIES-2026-12-01.md`.
+
+## Isolated Desktop Macro Subscription (1 December 2026)
+
+- The footer's desktop macro launcher now lives in a small `DesktopMacroSidebarSlot` child. Only that child subscribes to the macro list to decide whether the dynamic MacroSidebar should mount.
+- Macro additions, removals, or title changes no longer cause `DashboardMain` itself to re-render solely to update the footer launcher. The main workspace shell retains its existing readiness, navigation, and banner subscriptions.
+- The slot is mounted only at the desktop breakpoint and preserves the exact existing macro visibility predicate and menu behavior.

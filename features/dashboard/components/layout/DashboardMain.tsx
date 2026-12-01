@@ -28,6 +28,15 @@ const ThemeToggle = dynamic(
   { loading: () => null },
 );
 
+function DesktopMacroSidebarSlot() {
+  const macros = useIoTStore((s) => s.macros);
+  const hasVisibleMacros = useMemo(() => filterVisibleMacros(macros).length > 0, [macros]);
+
+  if (!hasVisibleMacros) return null;
+
+  return <MacroSidebar compact dropup className="pointer-events-auto" />;
+}
+
 const registerFooterCenterPortal = (node: HTMLDivElement | null) => {
   setPortalTarget("dashboard-footer-center", node);
 };
@@ -99,8 +108,6 @@ export default function DashboardMain() {
   const unsavedChangesCount = useIoTStore((s) => s.unsavedChangesCount);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
   const workspaceDisplayMode = useIoTStore((s) => s.workspaceDisplayMode);
-  const macros = useIoTStore((s) => s.macros);
-  const hasVisibleMacros = useMemo(() => filterVisibleMacros(macros).length > 0, [macros]);
 
   const hasOrLoadingContent = !isFullyReady || hasSegments;
 
@@ -154,7 +161,7 @@ export default function DashboardMain() {
               ref={registerFooterCenterPortal}
               className="pointer-events-none absolute inset-0 flex items-center justify-center px-14"
             >
-              {hasVisibleMacros && <MacroSidebar compact dropup className="pointer-events-auto" />}
+              <DesktopMacroSidebarSlot />
             </div>
             <ThemeToggle />
           </>
