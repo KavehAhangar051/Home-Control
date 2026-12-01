@@ -64,6 +64,15 @@ jobs:
         with:
           subject-path: home-control-ota.zip
 
+      - name: Verify OTA bundle provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify home-control-ota.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
+            --source-ref "refs/heads/main"
+
       - name: Publish OTA GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
