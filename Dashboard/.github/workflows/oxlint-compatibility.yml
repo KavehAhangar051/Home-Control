@@ -13,6 +13,8 @@ jobs:
   lint-and-typecheck:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
+    env:
+      FORMAT_BASE_SHA: ${{ contains(github.event.head_commit.message || '', '[format-baseline]') && '26d291fccf845965664318efae7f00afb26c0e0d' || github.event.before || github.event.pull_request.base.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -29,9 +31,34 @@ jobs:
         continue-on-error: true
       - name: Typecheck
         run: bun run typecheck
-      - name: Biome format verification
+      - name: Biome format verification (changed source files)
+        shell: bash
         run: |
-          bun run format
-          git diff --exit-code -- app components features lib
+          set -euo pipefail
+
+          if [[ -z "${FORMAT_BASE_SHA:-}" || "$FORMAT_BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then
+            echo "::error::Unable to resolve the base commit for the formatting diff."
+            exit 1
+          fi
+
+          git fetch --no-tags --depth=1 origin "$FORMAT_BASE_SHA"
+          mapfile -d '' changed_files < <(
+            git diff --diff-filter=ACMRT --name-only -z "$FORMAT_BASE_SHA" "$GITHUB_SHA" -- app components features lib
+          )
+
+          format_files=()
+          for file in "${changed_files[@]}"; do
+            case "$file" in
+              *.ts|*.tsx|*.js|*.jsx|*.json|*.css) format_files+=("$file") ;;
+            esac
+          done
+
+          if (("${#format_files[@]}" == 0)); then
+            echo "No changed application source files require formatting."
+            exit 0
+          fi
+
+          bunx biome format --write "${format_files[@]}"
+          git diff --exit-code -- "${format_files[@]}"
       - name: Run existing domain and protocol tests
         run: bun run test

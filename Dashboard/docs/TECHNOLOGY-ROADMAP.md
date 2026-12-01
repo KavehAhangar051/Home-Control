@@ -263,5 +263,5 @@ The recent modernization work has established the following baseline:
 ### Execution log — 1 December 2026 (CI verification completeness)
 
 - Extended the existing code-quality job to execute `bun run test` after typecheck, covering the repository's existing MQTT resilience/state-sync, domain-contract, SWR, virtual-segment, and safety-net suites.
-- Added a Biome format gate using the canonical `bun run format` command followed by `git diff --exit-code`. Formatting changes are detected on the runner and are not silently committed or applied to the source branch.
+- Added a Biome format gate scoped to changed application source files. It runs `biome format --write` on the runner and then requires a clean diff; formatting changes are never silently committed or applied to the source branch. A one-time baseline comparison checks this optimization batch, while later pushes compare only their own changed files.
 - Added a 20-minute job timeout. Biome lint, TypeScript, formatting, and existing tests are blocking; Oxlint remains a diagnostic report as before.

@@ -810,6 +810,6 @@ The Bundle Analysis comparison between `26d291f` and `5251754` confirms that the
 
 ## Continuous Verification Gates (1 December 2026)
 
-- The code-quality workflow now runs Biome lint, TypeScript typecheck, the repository's existing Node domain/protocol test suite, and a non-mutating format gate. The format gate executes the canonical `bun run format` script on the runner and fails if it produces any source diff; it never commits formatter output.
+- The code-quality workflow runs Biome lint, TypeScript typecheck, the repository's existing Node domain/protocol test suite, and a format gate scoped to source files changed in the current push or pull request. The formatter runs only on the runner and the job fails if it would modify a changed file; it never commits formatter output.
 - The workflow has a 20-minute job timeout to bound runner consumption. Oxlint remains diagnostic-only with `continue-on-error`, while Biome, typecheck, formatting, and existing tests are blocking gates.
 - No new UI-detail tests were added. Existing MQTT ordering/resilience, state-sync, SWR, voice/domain-contract, virtual-segment, and legacy-seam tests are now executed on every main push and pull request.
