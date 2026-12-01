@@ -232,4 +232,10 @@ The recent modernization work has established the following baseline:
   - Added Sub-flow container grouping (`parentGroupId`, `Ctrl+G`, header/footer toggle button, and auto-nesting when dropping a node inside a `group` box, with synchronized child dragging when moving the parent group).
   - Added bounded Undo/Redo history (`Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z`), Copy/Paste/Duplicate (`Ctrl+C`, `Ctrl+V`, `Ctrl+D`, including sub-flow children and internal edges), `Delete`/`Backspace` removal, and `.workflow.json` Export/Share/Import in `WorkflowHeaderBar.tsx` and `WorkflowEmptyState.tsx`.
 
+### Execution log — 1 December 2026 (Mobile navigation and macro chunk isolation)
 
+- Moved the mobile dock behind a viewport-gated dynamic import. Desktop widths no longer include the mobile dock's ExpandableTabs, Dock, and voice-command module graph in the initial client route; the dock is loaded after hydration only when the viewport is below 768px and is mounted/unmounted as the viewport crosses that breakpoint.
+- Extracted the macro visibility predicate into a UI-free TypeScript module. Mobile navigation can determine whether a macro tab exists without importing the icon registry or macro glyph renderer.
+- Extracted the macro panel into a dynamic component. Its icon registry and row-rendering dependencies are requested only after the user opens the macro tab; the existing panel layout, filtering rule, execution callback, haptic feedback, and manage navigation are retained.
+- Replaced full DashboardContext subscriptions with the action-only context in mobile and desktop macro navigation. Transient readiness/worker-state updates no longer notify these action-only controls.
+- **Evidence:** The pre-change Bundle Analysis JSONL showed `MobileDockNav.tsx` as a synchronous dependency of `DashboardMain.tsx`, and `macro-utils.tsx` as a synchronous dependency of the dock. Post-change chunk and network-request impact will be checked in the next production Bundle Analysis run. No runtime percentage is claimed without that comparison.
