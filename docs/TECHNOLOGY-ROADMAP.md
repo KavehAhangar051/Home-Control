@@ -270,3 +270,8 @@ The recent modernization work has established the following baseline:
 
 - Added a static, non-interactive dock placeholder for the interval before the mobile-only dynamic chunk is ready. It matches the real dock's outer geometry and safe-area positioning without importing Motion, voice recognition, or icon components.
 - The placeholder is present in server-rendered mobile markup, hidden at desktop breakpoints, and replaced by the real dock after its dynamic import resolves. Navigation behavior and accessibility of the interactive dock remain unchanged.
+
+### Execution log — 1 December 2026 (Existing tests remain diagnostic)
+
+- Executed the repository's existing `bun run test` suite from CI after typecheck and format verification. Several assertions fail in untouched MQTT, discovery, binary-frame, Cloudflare cache-busting, default-font, persistence, and SWR paths because the tests' expectations differ from current runtime contracts.
+- Per the roadmap rule that existing tests are diagnostic, the suite remains visible but non-blocking in CI. No backend, ESP32 protocol, Cloudflare, or persistence logic was changed to satisfy stale assertions. Reconcile each contract with firmware/worker behavior before promoting this suite to a blocking gate.
