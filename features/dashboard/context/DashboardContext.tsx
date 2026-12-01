@@ -45,8 +45,11 @@ export interface DashboardContextInterface {
 export type DashboardActions = DashboardContextInterface["actions"];
 export type DashboardContextValue = DashboardState & DashboardContextInterface;
 
+type DashboardStatus = Pick<DashboardState, "isFullyReady">;
+
 const DashboardContext = createContext<DashboardContextValue | null>(null);
 const DashboardActionsContext = createContext<DashboardActions | null>(null);
+const DashboardStatusContext = createContext<DashboardStatus | null>(null);
 
 interface DashboardProviderProps {
   children: ReactNode;
@@ -138,6 +141,11 @@ export function DashboardProvider({ children, value }: DashboardProviderProps) {
     ],
   );
 
+  const status = useMemo<DashboardStatus>(
+    () => ({ isFullyReady: resolved.isFullyReady }),
+    [resolved.isFullyReady],
+  );
+
   const meta = useMemo(() => ({}), []);
 
   const contextValue = useMemo<DashboardContextValue>(
@@ -153,9 +161,11 @@ export function DashboardProvider({ children, value }: DashboardProviderProps) {
   );
 
   return (
-    <DashboardActionsContext value={actions}>
-      <DashboardContext value={contextValue}>{children}</DashboardContext>
-    </DashboardActionsContext>
+    <DashboardStatusContext value={status}>
+      <DashboardActionsContext value={actions}>
+        <DashboardContext value={contextValue}>{children}</DashboardContext>
+      </DashboardActionsContext>
+    </DashboardStatusContext>
   );
 }
 
@@ -181,6 +191,17 @@ export function useDashboardActions(): DashboardActions {
   }
 
   return actions;
+}
+
+/** Subscribes only to dashboard readiness, avoiding updates from unrelated provider state. */
+export function useDashboardStatus(): DashboardStatus {
+  const status = use(DashboardStatusContext);
+
+  if (!status) {
+    throw new Error("useDashboardStatus must be used within a DashboardProvider");
+  }
+
+  return status;
 }
 
 export function useOptionalDashboard(): DashboardContextValue | null {

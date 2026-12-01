@@ -1,5 +1,5 @@
 import type { PointerEvent } from "react";
-import { useDashboard } from "@/features/dashboard/context/DashboardContext";
+import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useVoiceCommand } from "@/features/iot/hooks/useVoiceCommand";
 import { debugLog } from "@/lib/debug";
@@ -17,7 +17,7 @@ export interface UseVoiceCommandHandlerOptions {
 export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = {}) {
   const { openSettingsOnStart = true } = options;
   const { isListening, transcript, startListening, stopListening } = useVoiceCommand();
-  const { handleSetPinState, handleBatchPinState } = useDashboard();
+  const { handleSetPinState, handleBatchPinState } = useDashboardActions();
   const setIsMenuOpen = useIoTStore((s) => s.setIsMenuOpen);
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
   const showToast = useIoTStore((s) => s.showToast);
