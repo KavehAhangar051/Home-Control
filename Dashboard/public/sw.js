@@ -3,6 +3,7 @@ const SHELL_CACHE_PREFIX = "home-control-shell-";
 const FONT_CACHE_NAME = "home-control-fonts-v1";
 const FONT_CACHE_PREFIX = "home-control-fonts-";
 const MAX_CACHED_FONTS = 48;
+const MAX_CACHED_STATIC_ASSETS = 160;
 
 const PRECACHE_PATHS = [
   "./",
@@ -11,6 +12,10 @@ const PRECACHE_PATHS = [
   "./icons/pwa-512x512.png",
   "./icons/apple-touch-icon.png",
 ];
+
+const PRECACHE_PATHNAMES = new Set(
+  PRECACHE_PATHS.map((path) => new URL(path, self.registration.scope).pathname),
+);
 
 function isFontRequest(request, pathname) {
   return request.destination === "font" || /\.(?:woff2?|ttf|otf)$/i.test(pathname);
@@ -39,8 +44,32 @@ function isCacheableStaticPath(pathname) {
     pathname.endsWith(".woff") ||
     pathname.endsWith(".svg") ||
     pathname.endsWith(".png") ||
-    pathname.endsWith(".ico")
+    pathname.endsWith(".ico") ||
+    pathname.endsWith(".webp") ||
+    pathname.endsWith(".avif") ||
+    pathname.endsWith(".jpg") ||
+    pathname.endsWith(".jpeg") ||
+    pathname.endsWith(".gif")
   );
+}
+
+async function cacheStaticResponse(cache, request, response) {
+  try {
+    await cache.put(request, response.clone());
+
+    const keys = await cache.keys();
+    const staticKeys = keys.filter((key) => {
+      const pathname = new URL(key.url).pathname;
+      return isCacheableStaticPath(pathname) && !PRECACHE_PATHNAMES.has(pathname);
+    });
+    const excessCount = staticKeys.length - MAX_CACHED_STATIC_ASSETS;
+
+    if (excessCount > 0) {
+      await Promise.all(staticKeys.slice(0, excessCount).map((key) => cache.delete(key)));
+    }
+  } catch {
+    // Static asset delivery must continue if storage is unavailable or full.
+  }
 }
 
 self.addEventListener("install", (event) => {
@@ -96,8 +125,10 @@ self.addEventListener("fetch", (event) => {
       fetch(request)
         .then((response) => {
           if (response && response.ok && response.type === "basic") {
-            const copy = response.clone();
-            caches.open(SHELL_CACHE_NAME).then((cache) => cache.put(request, copy));
+            void caches
+              .open(SHELL_CACHE_NAME)
+              .then((cache) => cacheStaticResponse(cache, request, response))
+              .catch(() => {});
           }
 
           return response;

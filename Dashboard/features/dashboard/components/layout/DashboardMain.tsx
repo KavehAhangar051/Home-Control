@@ -1,7 +1,6 @@
 "use client";
 
-import MacroSidebar from "@/features/dashboard/components/widgets/MacroSidebar";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
+import dynamic from "next/dynamic";
 import { useDashboard } from "@/features/dashboard/context/DashboardContext";
 import LowDataModeBanner from "@/features/iot/components/notifications/LowDataModeBanner";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -10,6 +9,16 @@ import { setPortalTarget } from "@/lib/hooks/use-portal-target";
 import DashboardBreadcrumb from "./DashboardBreadcrumb";
 import DashboardWorkspace from "./DashboardWorkspace";
 import MobileDockNav from "./MobileDockNav";
+
+const MacroSidebar = dynamic(
+  () => import("@/features/dashboard/components/widgets/MacroSidebar"),
+  { loading: () => null },
+);
+
+const ThemeToggle = dynamic(
+  () => import("@/components/layout/theme-toggle").then((mod) => mod.ThemeToggle),
+  { loading: () => null },
+);
 
 const registerFooterCenterPortal = (node: HTMLDivElement | null) => {
   setPortalTarget("dashboard-footer-center", node);
