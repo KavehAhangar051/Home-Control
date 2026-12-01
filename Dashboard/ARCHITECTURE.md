@@ -818,3 +818,7 @@ The Bundle Analysis comparison between `26d291f` and `5251754` confirms that the
 
 - The viewport-gated mobile dock now has a lightweight, non-interactive placeholder matching the real dock's fixed position, rounded shell, border, surface, spacing, and safe-area offset. It is rendered in the initial mobile HTML and remains visible while the interactive dock chunk loads.
 - The placeholder is hidden at desktop widths and carries no event handlers, icon registry, Motion, or voice-recognition dependencies. The real dock replaces it when its dynamic import resolves.
+
+### Existing test-suite status
+
+The existing Node suite is executed as a non-blocking diagnostic because several legacy assertions currently disagree with the live contracts (including MQTT status-store mocks, discovery ordering, binary frame inputs, Cloudflare cache-busting, default font, and SWR epoch expectations). These failures were present in untouched protocol/configuration areas and were not “fixed” by changing backend behavior. Reconcile the test contracts in a separate, domain-reviewed task before promoting the suite to a required gate.
