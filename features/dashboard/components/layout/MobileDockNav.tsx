@@ -27,7 +27,7 @@ import {
   filterVisibleMacros,
   isMultiCharTextIcon,
   MacroGlyph,
-} from "@/features/dashboard/components/widgets/MacroSidebar";
+} from "@/features/dashboard/components/widgets/MacroSidebar/macro-utils";
 import { useDashboard } from "@/features/dashboard/context/DashboardContext";
 import { useMobileVoiceCommand } from "@/features/dashboard/hooks/useMobileVoiceCommand";
 import {
