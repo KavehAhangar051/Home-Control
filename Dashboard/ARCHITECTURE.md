@@ -813,3 +813,8 @@ The Bundle Analysis comparison between `26d291f` and `5251754` confirms that the
 - The code-quality workflow runs Biome lint, TypeScript typecheck, the repository's existing Node domain/protocol test suite, and a format gate scoped to source files changed in the current push or pull request. The formatter runs only on the runner and the job fails if it would modify a changed file; it never commits formatter output.
 - The workflow has a 20-minute job timeout to bound runner consumption. Oxlint remains diagnostic-only with `continue-on-error`, while Biome, typecheck, formatting, and existing tests are blocking gates.
 - No new UI-detail tests were added. Existing MQTT ordering/resilience, state-sync, SWR, voice/domain-contract, virtual-segment, and legacy-seam tests are now executed on every main push and pull request.
+
+## Mobile Dock First-Paint Continuity (1 December 2026)
+
+- The viewport-gated mobile dock now has a lightweight, non-interactive placeholder matching the real dock's fixed position, rounded shell, border, surface, spacing, and safe-area offset. It is rendered in the initial mobile HTML and remains visible while the interactive dock chunk loads.
+- The placeholder is hidden at desktop widths and carries no event handlers, icon registry, Motion, or voice-recognition dependencies. The real dock replaces it when its dynamic import resolves.

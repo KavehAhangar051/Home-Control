@@ -14,14 +14,7 @@ import { DockItem, DockSeparator } from "@/components/motion/dock";
 import { ExpandableTabs, type ExpandableTabsItem } from "@/components/motion/expandable-tabs";
 import { resolveMobileDockTabAction } from "@/components/motion/expandable-tabs-layout";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
-import {
-  Clock3,
-  House,
-  Layers,
-  Mic,
-  Settings,
-  Zap,
-} from "@/components/ui/hugeicons-groups/shell";
+import { Clock3, House, Layers, Mic, Settings, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import { useMobileVoiceCommand } from "@/features/dashboard/hooks/useMobileVoiceCommand";
