@@ -181,8 +181,10 @@ self.addEventListener("fetch", (event) => {
 
         return fetch(request).then((response) => {
           if (response && response.ok && response.type === "basic") {
-            const copy = response.clone();
-            caches.open(SHELL_CACHE_NAME).then((cache) => cache.put(request, copy));
+            void caches
+              .open(SHELL_CACHE_NAME)
+              .then((cache) => cacheStaticResponse(cache, request, response))
+              .catch(() => {});
           }
 
           return response;
