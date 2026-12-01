@@ -12,6 +12,7 @@ permissions:
 jobs:
   lint-and-typecheck:
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -28,3 +29,9 @@ jobs:
         continue-on-error: true
       - name: Typecheck
         run: bun run typecheck
+      - name: Biome format verification
+        run: |
+          bun run format
+          git diff --exit-code -- app components features lib
+      - name: Run existing domain and protocol tests
+        run: bun run test

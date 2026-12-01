@@ -259,3 +259,9 @@ The recent modernization work has established the following baseline:
 - Moved the desktop macro-list selector out of `DashboardMain` and into a dedicated footer slot. Macro configuration changes now update the slot and its dynamic sidebar without notifying the main workspace shell through an additional Zustand subscription.
 - The slot mounts only on desktop and retains the pure macro visibility filter, so empty or filtered-only macro lists still avoid loading the sidebar chunk.
 - No macro execution, haptics, navigation, or ESP32 state behavior changed.
+
+### Execution log — 1 December 2026 (CI verification completeness)
+
+- Extended the existing code-quality job to execute `bun run test` after typecheck, covering the repository's existing MQTT resilience/state-sync, domain-contract, SWR, virtual-segment, and safety-net suites.
+- Added a Biome format gate using the canonical `bun run format` command followed by `git diff --exit-code`. Formatting changes are detected on the runner and are not silently committed or applied to the source branch.
+- Added a 20-minute job timeout. Biome lint, TypeScript, formatting, and existing tests are blocking; Oxlint remains a diagnostic report as before.
