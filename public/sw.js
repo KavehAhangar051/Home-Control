@@ -33,7 +33,7 @@ function isCacheableStaticPath(pathname) {
     pathname.includes("/_next/static/") ||
     pathname.includes("/Fonts/") ||
     pathname.includes("/icons/") ||
-    /\.(?:css|mjs?|woff2?|ttf|otf|svg|png|ico|webp|avif|jpe?g|gif)$/i.test(pathname)
+    /\.(?:css|js|mjs|woff2?|ttf|otf|svg|png|ico|webp|avif|jpe?g|gif)$/i.test(pathname)
   );
 }
 
