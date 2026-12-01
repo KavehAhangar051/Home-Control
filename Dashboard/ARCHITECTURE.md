@@ -769,3 +769,10 @@ Hard-won invariants established while eliminating all remaining native browser t
 - MAX_GRAINS is defined in the small engine.constants.ts module. Canvas snapshot drawing lives in engine.snapshot.ts, which is shared by toast rendering without importing the WebGL runtime.
 - engine.ts re-exports MAX_GRAINS and snapshot to preserve existing import compatibility. Toast entrance/exit effects dynamically import only the animation runtime after checking reduced-motion and component lifecycle state.
 - This is a source-level module-graph optimization. Bundle size and real-device startup impact must be confirmed by the production Bundle Analysis workflow; no runtime performance percentage is claimed.
+
+## GitHub Automation, Provenance & Static Export (1 December 2026)
+
+- Dependabot monitors the committed Bun dependency graph and GitHub Actions references on a weekly schedule. Minor and patch updates are grouped; major updates remain individually reviewable.
+- CodeQL analyzes JavaScript/TypeScript and GitHub Actions workflow code on pushes and pull requests to `main`, plus a weekly full scheduled pass.
+- The Android debug APK and OTA ZIP are each given a GitHub Artifact Attestation after the build output is verified. The attestation records signed build provenance for the exact artifact path and workflow identity; it does not provide production signing or change OTA activation policy.
+- `scripts/compress-export.mjs` still generates Gzip/Brotli sidecars for the compression-aware local static server. It removes/skips those sidecars for GitHub Pages exports (where static sidecars are not content-negotiated) and Capacitor Android packaging (where duplicate asset variants are unnecessary).

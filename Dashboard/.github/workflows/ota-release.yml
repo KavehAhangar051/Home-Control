@@ -8,6 +8,9 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
+  artifact-metadata: write
 
 concurrency:
   group: ota-release-${{ github.ref }}
@@ -55,6 +58,11 @@ jobs:
           cd ..
           test -s home-control-ota.zip
           sha256sum home-control-ota.zip
+
+      - name: Attest OTA bundle provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: home-control-ota.zip
 
       - name: Publish OTA GitHub Release
         env:

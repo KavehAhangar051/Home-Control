@@ -74,11 +74,13 @@ async function main() {
     return;
   }
 
-  // Capacitor copies every file in out/ into Android assets. Gzip/Brotli
-  // sidecars collide with their original files during Android asset merging.
-  if (process.env.CAPACITOR_BUILD === "true") {
+  // GitHub Pages does not negotiate these sidecars as Content-Encoding variants.
+  // Capacitor also copies every file in out/ into Android assets, where sidecars
+  // collide with their original files during asset merging.
+  if (process.env.GITHUB_PAGES === "true" || process.env.CAPACITOR_BUILD === "true") {
     await removeCompressedSidecars(TARGET_DIR);
-    console.log("[compress-export] Skipped compressed sidecars for Capacitor Android assets.");
+    const target = process.env.GITHUB_PAGES === "true" ? "GitHub Pages" : "Capacitor Android assets";
+    console.log(`[compress-export] Skipped compressed sidecars for ${target}.`);
 
     return;
   }
