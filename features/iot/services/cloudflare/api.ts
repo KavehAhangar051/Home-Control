@@ -13,7 +13,7 @@ import {
 import { getCloudflareWorkerUrl, isCloudflareEnabled } from "./config";
 import { deserializeFromCloudflare, serializeToCloudflare } from "./mappers";
 
-const REQUEST_TIMEOUT_MS = 8000;
+const REQUEST_TIMEOUT_MS = 20_000;
 
 export const cloudflareCircuitBreaker = new CircuitBreaker({
   serviceName: "cloudflare-worker",
