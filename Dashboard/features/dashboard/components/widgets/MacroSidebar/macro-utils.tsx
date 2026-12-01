@@ -2,7 +2,6 @@
 
 import { createElement } from "react";
 import { Zap } from "@/components/ui/hugeicons-groups/shell";
-import type { Macro } from "@/features/iot/hooks/store/types";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { cn } from "@/lib/utils";
 

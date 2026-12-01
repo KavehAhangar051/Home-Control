@@ -239,3 +239,10 @@ The recent modernization work has established the following baseline:
 - Extracted the macro panel into a dynamic component. Its icon registry and row-rendering dependencies are requested only after the user opens the macro tab; the existing panel layout, filtering rule, execution callback, haptic feedback, and manage navigation are retained.
 - Replaced full DashboardContext subscriptions with the action-only context in mobile and desktop macro navigation. Transient readiness/worker-state updates no longer notify these action-only controls.
 - **Evidence:** The pre-change Bundle Analysis JSONL showed `MobileDockNav.tsx` as a synchronous dependency of `DashboardMain.tsx`, and `macro-utils.tsx` as a synchronous dependency of the dock. Post-change chunk and network-request impact will be checked in the next production Bundle Analysis run. No runtime percentage is claimed without that comparison.
+
+### Execution log — 1 December 2026 (Dashboard context and conditional desktop modules)
+
+- Split readiness notification from the combined dashboard context with a memoized `DashboardStatusContext`. The main workspace shell now subscribes to `isFullyReady` separately from stable action handlers, avoiding rerenders caused only by placeholder or worker URL metadata.
+- Switched the shared push-to-talk handler to the action-only context. Speech recognition lifecycle and command dispatch code are unchanged.
+- Gated the dynamically imported desktop MacroSidebar on the filtered macro list, so users without visible macros do not download its menu and icon-rendering code.
+- **Measurement status:** These are narrower context subscriptions and conditional chunk requests confirmed by source structure. Validate with the next Bundle Analysis graph and runtime React Profiler; no percentage improvement is claimed.

@@ -1,14 +1,19 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useDashboard } from "@/features/dashboard/context/DashboardContext";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  useDashboardActions,
+  useDashboardStatus,
+} from "@/features/dashboard/context/DashboardContext";
 import LowDataModeBanner from "@/features/iot/components/notifications/LowDataModeBanner";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
+import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { setPortalTarget } from "@/lib/hooks/use-portal-target";
 import DashboardBreadcrumb from "./DashboardBreadcrumb";
 import DashboardWorkspace from "./DashboardWorkspace";
+
 const MobileDockNav = dynamic(() => import("./MobileDockNav"), {
   loading: () => null,
 });
@@ -82,7 +87,8 @@ export default function DashboardMain() {
 
     return () => mediaQuery.removeEventListener("change", syncViewport);
   }, []);
-  const { isFullyReady, refetchIot, triggerCloudflarePush } = useDashboard();
+  const { isFullyReady } = useDashboardStatus();
+  const { refetchIot, triggerCloudflarePush } = useDashboardActions();
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
@@ -93,6 +99,8 @@ export default function DashboardMain() {
   const unsavedChangesCount = useIoTStore((s) => s.unsavedChangesCount);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
   const workspaceDisplayMode = useIoTStore((s) => s.workspaceDisplayMode);
+  const macros = useIoTStore((s) => s.macros);
+  const hasVisibleMacros = useMemo(() => filterVisibleMacros(macros).length > 0, [macros]);
 
   const hasOrLoadingContent = !isFullyReady || hasSegments;
 
@@ -146,7 +154,7 @@ export default function DashboardMain() {
               ref={registerFooterCenterPortal}
               className="pointer-events-none absolute inset-0 flex items-center justify-center px-14"
             >
-              <MacroSidebar compact dropup className="pointer-events-auto" />
+              {hasVisibleMacros && <MacroSidebar compact dropup className="pointer-events-auto" />}
             </div>
             <ThemeToggle />
           </>

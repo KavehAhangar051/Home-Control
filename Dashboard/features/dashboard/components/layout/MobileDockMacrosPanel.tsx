@@ -2,7 +2,10 @@
 
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { Play, Settings2 } from "@/components/ui/hugeicons-groups/shell";
-import { isMultiCharTextIcon, MacroGlyph } from "@/features/dashboard/components/widgets/MacroSidebar/macro-utils";
+import {
+  isMultiCharTextIcon,
+  MacroGlyph,
+} from "@/features/dashboard/components/widgets/MacroSidebar/macro-utils";
 import type { Macro } from "@/features/iot/hooks/store/types";
 import { cn } from "@/lib/utils";
 
