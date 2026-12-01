@@ -64,7 +64,7 @@ jobs:
         run: bun run analyze:export --snapshot "$BUNDLE_SNAPSHOT" > "bundle-$BUNDLE_SNAPSHOT.jsonl"
 
       - name: Upload bundle analysis
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: bundle-analysis-${{ env.BUNDLE_SNAPSHOT }}-${{ github.sha }}
           path: |
