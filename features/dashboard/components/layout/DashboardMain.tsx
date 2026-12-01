@@ -14,14 +14,32 @@ import { setPortalTarget } from "@/lib/hooks/use-portal-target";
 import DashboardBreadcrumb from "./DashboardBreadcrumb";
 import DashboardWorkspace from "./DashboardWorkspace";
 
+const MOBILE_DOCK_PLACEHOLDER_ITEMS = [0, 1, 2] as const;
+
+function MobileDockNavPlaceholder() {
+  return (
+    <nav
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-3 pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      <div className="relative flex max-w-[calc(100vw-1.5rem)] items-center justify-between gap-1 overflow-hidden rounded-[26px] border border-border-color bg-card-bg-solid/95 px-2 py-1.5 shadow-2xl backdrop-blur-xl transform-gpu">
+        {MOBILE_DOCK_PLACEHOLDER_ITEMS.map((item) => (
+          <div key={item} className="size-10 shrink-0 rounded-[18px] bg-sidebar-hover/55" />
+        ))}
+        <div className="mx-1 h-6 w-px shrink-0 bg-border-color/70" />
+        <div className="size-10 shrink-0 rounded-[18px] bg-sidebar-hover/55" />
+      </div>
+    </nav>
+  );
+}
+
 const MobileDockNav = dynamic(() => import("./MobileDockNav"), {
-  loading: () => null,
+  loading: MobileDockNavPlaceholder,
 });
 
-const MacroSidebar = dynamic(
-  () => import("@/features/dashboard/components/widgets/MacroSidebar"),
-  { loading: () => null },
-);
+const MacroSidebar = dynamic(() => import("@/features/dashboard/components/widgets/MacroSidebar"), {
+  loading: () => null,
+});
 
 const ThemeToggle = dynamic(
   () => import("@/components/layout/theme-toggle").then((mod) => mod.ThemeToggle),
@@ -168,7 +186,7 @@ export default function DashboardMain() {
         )}
       </footer>
 
-      {shouldLoadMobileDock && <MobileDockNav />}
+      {shouldLoadMobileDock ? <MobileDockNav /> : <MobileDockNavPlaceholder />}
     </>
   );
 }

@@ -265,3 +265,8 @@ The recent modernization work has established the following baseline:
 - Extended the existing code-quality job to execute `bun run test` after typecheck, covering the repository's existing MQTT resilience/state-sync, domain-contract, SWR, virtual-segment, and safety-net suites.
 - Added a Biome format gate scoped to changed application source files. It runs `biome format --write` on the runner and then requires a clean diff; formatting changes are never silently committed or applied to the source branch. A one-time baseline comparison checks this optimization batch, while later pushes compare only their own changed files.
 - Added a 20-minute job timeout. Biome lint, TypeScript, formatting, and existing tests are blocking; Oxlint remains a diagnostic report as before.
+
+### Execution log — 1 December 2026 (Mobile dock first-paint continuity)
+
+- Added a static, non-interactive dock placeholder for the interval before the mobile-only dynamic chunk is ready. It matches the real dock's outer geometry and safe-area positioning without importing Motion, voice recognition, or icon components.
+- The placeholder is present in server-rendered mobile markup, hidden at desktop breakpoints, and replaced by the real dock after its dynamic import resolves. Navigation behavior and accessibility of the interactive dock remain unchanged.
