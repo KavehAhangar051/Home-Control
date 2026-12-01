@@ -91,7 +91,19 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
         }
       }
 
-      return ids;
+      // The canonical segment list stays shared; only this browser's display
+      // order is applied when building the sortable group.
+      const savedOrder = state.segmentOrderByGroup[groupName] ?? [];
+      if (savedOrder.length === 0) return ids;
+
+      const remaining = new Set(ids);
+      const ordered = savedOrder.filter((id) => remaining.delete(id));
+
+      for (const id of ids) {
+        if (remaining.delete(id)) ordered.push(id);
+      }
+
+      return ordered;
     }),
   );
 

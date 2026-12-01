@@ -13,6 +13,7 @@ import {
   createDefaultDeviceInfo,
 } from "@/features/iot/services/config/defaults";
 import { AUX_CHIP_CODE_MAP } from "@/features/iot/services/config/types";
+import { DEFAULT_DASHBOARD_FONT } from "@/lib/fonts";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
 import { isAnalogInputType } from "@/features/iot/utils/analogInput";
 import { isAnalogOutputType } from "@/features/iot/utils/analogOutput";
@@ -24,17 +25,6 @@ import {
 
 export type EspConfigBuildSource = Pick<
   IoTStoreState,
-  | "isDark"
-  | "accent3"
-  | "accent4"
-  | "selectedFont"
-  | "animationsEnabled"
-  | "animationsFps"
-  | "headerTitle"
-  | "manualSaveMode"
-  | "groupsOrder"
-  | "groupsCols"
-  | "groupConfigs"
   | "segments"
   | "automations"
   | "macros"
@@ -45,12 +35,6 @@ export type EspConfigBuildSource = Pick<
   | "mqttConfig"
 > & {
   auxNodes?: IoTStoreState["auxNodes"];
-  headerAnimationType?: "fade" | "chase";
-  headerPosition?: "top" | "left";
-  dashboardBgColor?: string;
-  darkBlackness?: number;
-  lightWhiteness?: number;
-  dashboardBgOpacity?: number;
 };
 
 export function buildEspConfig(params: EspConfigBuildSource): EspConfig {
@@ -69,32 +53,25 @@ export function buildEspConfig(params: EspConfigBuildSource): EspConfig {
   return {
     version: CANONICAL_CONFIG_VERSION,
     device: createDefaultDeviceInfo(),
+    // Legacy schema placeholders only. Personal appearance/layout is stored in
+    // this browser and is deliberately excluded from shared Cloudflare config.
     preferences: {
-      theme_mode: params.isDark ? "dark" : "light",
-      accent_color_3: params.accent3,
-      accent_color_4: params.accent4,
-      font_family: params.selectedFont,
-      animations_enabled: params.animationsEnabled,
-      animations_fps: params.animationsFps,
-      header_animation: params.headerAnimationType || "fade",
-      header_title: params.headerTitle,
-      header_position: params.headerPosition || "top",
-      dashboard_bg_color: params.dashboardBgColor,
-      dark_blackness:
-        typeof params.darkBlackness === "number" && Number.isFinite(params.darkBlackness)
-          ? Math.min(100, Math.max(0, Math.round(params.darkBlackness)))
-          : 70,
-      light_whiteness:
-        typeof params.lightWhiteness === "number" && Number.isFinite(params.lightWhiteness)
-          ? Math.min(100, Math.max(0, Math.round(params.lightWhiteness)))
-          : 70,
-      dashboard_bg_opacity: params.dashboardBgOpacity,
-      manual_save_mode: params.manualSaveMode,
+      theme_mode: "dark",
+      accent_color_3: "#E5E7EB",
+      accent_color_4: "#3B82F6",
+      font_family: DEFAULT_DASHBOARD_FONT,
+      animations_enabled: true,
+      animations_fps: 60,
+      header_animation: "fade",
+      header_title: "Home-Control",
+      manual_save_mode: false,
+      dark_blackness: 70,
+      light_whiteness: 70,
     },
     layout: {
-      groups_order: params.groupsOrder,
-      groups_cols: params.groupsCols,
-      group_configs: params.groupConfigs,
+      groups_order: [],
+      groups_cols: 1,
+      group_configs: {},
     },
     segments: params.segments,
     automations: params.automations,

@@ -1,6 +1,10 @@
+"use client";
+
 import { create, type StateCreator } from "zustand";
+import { shallow } from "zustand/shallow";
 import { devtools, subscribeWithSelector } from "zustand/middleware";
 import { registerIoTStoreBridge } from "@/features/iot/services/storeBridge";
+import { usePreferencesStore } from "./usePreferencesStore";
 import { createAestheticSlice } from "./store/slices/createAestheticSlice";
 import { createConfigSlice } from "./store/slices/createConfigSlice";
 import { createGroupsSlice } from "./store/slices/createGroupsSlice";
@@ -27,6 +31,58 @@ export const useIoTStore = create<IoTStoreState>()(
     name: "HomeControlIoTStore",
     enabled: process.env.NODE_ENV === "development",
   }),
+);
+
+/**
+ * Personal presentation settings are persisted in the dedicated browser-local
+ * preferences store. Keep the live IoT store as the UI-facing API so existing
+ * components and actions do not need to know where those settings are stored.
+ */
+const selectPersonalDashboardPreferences = (state: IoTStoreState) => ({
+  groupsOrder: state.groupsOrder,
+  segmentOrderByGroup: state.segmentOrderByGroup,
+  groupConfigs: state.groupConfigs,
+  groupsCols: state.groupsCols,
+  isDark: state.isDark,
+  accent3: state.accent3,
+  accent4: state.accent4,
+  darkBlackness: state.darkBlackness,
+  lightWhiteness: state.lightWhiteness,
+  animationsEnabled: state.animationsEnabled,
+  animationsFps: state.animationsFps,
+  headerTitle: state.headerTitle,
+  selectedFont: state.selectedFont,
+  isSidebarCollapsed: state.isSidebarCollapsed,
+  manualSaveMode: state.manualSaveMode,
+});
+
+const savedPreferences = usePreferencesStore.getState();
+useIoTStore.setState({
+  groupsOrder: savedPreferences.groupsOrder,
+  segmentOrderByGroup: savedPreferences.segmentOrderByGroup,
+  groupConfigs: savedPreferences.groupConfigs,
+  groupsCols: savedPreferences.groupsCols,
+  isDark: savedPreferences.isDark,
+  accent3: savedPreferences.accent3,
+  accent4: savedPreferences.accent4,
+  darkBlackness: savedPreferences.darkBlackness,
+  lightWhiteness: savedPreferences.lightWhiteness,
+  animationsEnabled: savedPreferences.animationsEnabled,
+  animationsFps: savedPreferences.animationsFps,
+  headerTitle: savedPreferences.headerTitle,
+  selectedFont: savedPreferences.selectedFont,
+  isSidebarCollapsed: savedPreferences.isSidebarCollapsed,
+  manualSaveMode: savedPreferences.manualSaveMode,
+});
+
+useIoTStore.subscribe(
+  selectPersonalDashboardPreferences,
+  (preferences) =>
+    usePreferencesStore.setState({
+      ...preferences,
+      hasMigratedLegacyDashboardSettings: true,
+    }),
+  { equalityFn: shallow },
 );
 
 registerIoTStoreBridge(() => useIoTStore.getState());
