@@ -124,3 +124,19 @@ The OTA workflow and GitHub Pages workflow install the updater package with `--n
 - CodeQL scans JavaScript/TypeScript source and GitHub Actions workflows on pushes and pull requests to `main`, with a weekly scheduled scan.
 - The Android debug APK and OTA ZIP receive GitHub Artifact Attestations. These signed provenance records associate each artifact with the repository workflow and source commit; they do not turn the debug APK into a production-signed app.
 - GitHub Pages exports omit standalone `.gz` and `.br` sidecars. The sidecars are retained for the repository's own compression-aware static server, while Android assets also omit them to avoid duplicate packaged files.
+
+### Verify downloaded release artifacts
+
+Install the [GitHub CLI](https://cli.github.com/) and authenticate with access to the public repository, then verify the exact downloaded file before installing or applying it:
+
+```bash
+gh attestation verify ./app-debug.apk \
+  --repo KavehAhangar051/Home-Control-Dashboard \
+  --signer-workflow KavehAhangar051/Home-Control-Dashboard/.github/workflows/android-apk.yml
+
+gh attestation verify ./home-control-ota.zip \
+  --repo KavehAhangar051/Home-Control-Dashboard \
+  --signer-workflow KavehAhangar051/Home-Control-Dashboard/.github/workflows/ota-release.yml
+```
+
+The CI workflows run the same checks before uploading or publishing each artifact and require the signer to be the matching workflow on `main`. Verification establishes artifact integrity and build provenance; it does not prove that the application is vulnerability-free or that a debug APK is production-signed.

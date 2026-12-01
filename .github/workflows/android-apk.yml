@@ -84,6 +84,15 @@ jobs:
         with:
           subject-path: android/app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Verify debug APK provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify android/app/build/outputs/apk/debug/app-debug.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/android-apk.yml" \
+            --source-ref "refs/heads/main"
+
       - name: Upload installable APK artifact
         uses: actions/upload-artifact@v6
         with:
