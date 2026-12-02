@@ -666,7 +666,11 @@ function resolveDotColor(probe: Element, tone: ToastTone): string {
 }
 
 /** A toast stack in host, pinned to the bottom-right corner by default. */
-export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastInstance {
+export function isToastMessage(input: ToastOptions | string): input is string {
+  return typeof input === "string";
+}
+
+function createToast(host: HTMLElement, initial: ToastProps = {}): ToastInstance {
   injectStyle("dissolve-toast", CSS);
   const props = propsOf(DEFAULTS, initial);
   const p = () => props.current;
@@ -701,7 +705,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
   place();
 
   function show(input: ToastOptions | string) {
-    const o: ToastOptions = typeof input === "string" ? { title: input } : input;
+    const o: ToastOptions = isToastMessage(input) ? { title: input } : input;
     const id = next++;
 
     if (!sc.alive || !o.title.trim()) return id;

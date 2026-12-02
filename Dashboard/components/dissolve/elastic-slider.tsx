@@ -37,6 +37,12 @@ export type ElasticSliderProps = CoreProps & {
   "aria-label"?: string;
 };
 
+function isIconRenderer(
+  icon: ElasticSliderProps["icon"],
+): icon is (props: { color: string; size: number }) => ReactNode {
+  return typeof icon === "function";
+}
+
 export function ElasticSlider({
   icon,
   className,
@@ -61,7 +67,7 @@ export function ElasticSlider({
   const iconSize = Math.round(preset.font * 1.2);
 
   const glyph = () =>
-    typeof icon === "function" ? icon({ color: "currentColor", size: iconSize }) : icon;
+    isIconRenderer(icon) ? icon({ color: "currentColor", size: iconSize }) : icon;
 
   return (
     <div ref={host} className={className} style={{ height: preset.height, ...style }}>

@@ -41,7 +41,11 @@ import {
   vibrate,
 } from "./kit";
 
-export const PROGRESS_STEPS_SIZES = {
+export function isNumericStepCount(value: string[] | number | undefined): value is number {
+  return typeof value === "number";
+}
+
+const PROGRESS_STEPS_SIZES = {
   sm: { disc: 18, line: 1.5, font: 10, label: 12, ring: 3, bar: 3, barGap: 4 },
   md: { disc: 22, line: 2, font: 11, label: 13, ring: 3.5, bar: 4, barGap: 5 },
   lg: { disc: 28, line: 2, font: 13, label: 14, ring: 4, bar: 6, barGap: 6 },
@@ -306,8 +310,8 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
   function build() {
     const o = p();
     s = PROGRESS_STEPS_SIZES[o.size] ?? PROGRESS_STEPS_SIZES.md;
-    labels = typeof o.steps === "number" ? null : o.steps;
-    n = Math.max(2, typeof o.steps === "number" ? Math.floor(o.steps) : o.steps.length);
+    labels = isNumericStepCount(o.steps) ? null : o.steps;
+    n = Math.max(2, isNumericStepCount(o.steps) ? Math.floor(o.steps) : o.steps.length);
     const visualRowHeight = s.disc + (s.ring + RING_W) * 2;
     rowH = p().onStepPress ? Math.max(44, visualRowHeight) : visualRowHeight;
     row.replaceChildren();
@@ -848,8 +852,8 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
   function build() {
     const o = p();
     s = PROGRESS_STEPS_SIZES[o.size] ?? PROGRESS_STEPS_SIZES.md;
-    labels = typeof o.steps === "number" ? null : o.steps;
-    n = Math.max(2, typeof o.steps === "number" ? Math.floor(o.steps) : o.steps.length);
+    labels = isNumericStepCount(o.steps) ? null : o.steps;
+    n = Math.max(2, isNumericStepCount(o.steps) ? Math.floor(o.steps) : o.steps.length);
     wrap.replaceChildren();
     wrap.style.gap = `${s.barGap}px`;
     wrap.style.height = `${s.bar}px`;
