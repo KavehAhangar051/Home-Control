@@ -506,6 +506,7 @@ export function DashboardIconPicker({
                           bare
                           columns="auto"
                           size="xl"
+                          reduceMotion={reduceMotion}
                           value={selectedIcon && !hasIcon(selectedIcon) ? selectedIcon : null}
                           onValueChange={(picked) => {
                             onSelectIcon(picked ?? "");
