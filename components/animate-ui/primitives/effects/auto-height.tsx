@@ -4,6 +4,7 @@ import type { Transition } from "motion/react";
 import type * as React from "react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { isJsonNumber } from "@/lib/json";
 import { getDisplayDpr, snapToDevicePixel } from "@/lib/gpuDisplay";
 
 export interface AutoHeightProps extends React.ComponentPropsWithoutRef<"div"> {
@@ -20,14 +21,16 @@ const DEFAULT_DURATION_MS = 280;
 const HEIGHT_EPSILON_PX = 0.5;
 const HEIGHT_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
+function hasNumericTransitionDuration(
+  value: Transition,
+): value is Transition & { duration: number } {
+  return typeof value === "object" && value !== null && "duration" in value && isJsonNumber(value.duration);
+}
+
 function resolveDurationMs(transition?: Transition): number {
-  if (!transition || typeof transition !== "object") return DEFAULT_DURATION_MS;
+  if (!transition || !hasNumericTransitionDuration(transition)) return DEFAULT_DURATION_MS;
 
-  if ("duration" in transition && typeof transition.duration === "number") {
-    return Math.max(0, Math.round(transition.duration * 1000));
-  }
-
-  return DEFAULT_DURATION_MS;
+  return Math.max(0, Math.round(transition.duration * 1000));
 }
 
 /**

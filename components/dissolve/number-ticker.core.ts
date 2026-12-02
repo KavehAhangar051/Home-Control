@@ -235,6 +235,8 @@ export function createNumberTicker(
     }
 
     node.append(roll);
+
+    // SAFETY: the loop above appends only span elements to this dedicated ticker roll.
     const cells = roll.children as HTMLCollectionOf<HTMLSpanElement>;
 
     // Only the cells within one step of the window are laid out as visible; the rest of the wheel is
