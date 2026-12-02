@@ -270,6 +270,7 @@ export default function AnalogInputSettingsPanel({
                       max={maxVal}
                       value={adcHighThreshold}
                       onChange={(e) => {
+                        setShowAdvancedAdc(true);
                         const parsed = Number.parseInt(e.target.value, 10);
                         const nextHigh = Number.isNaN(parsed)
                           ? 0
@@ -304,6 +305,7 @@ export default function AnalogInputSettingsPanel({
                       disabled={adcHighThreshold === 0}
                       value={adcHighThreshold === 0 ? 0 : adcLowThreshold}
                       onChange={(e) => {
+                        setShowAdvancedAdc(true);
                         const parsed = Number.parseInt(e.target.value, 10);
                         setAdcLowThreshold(Number.isNaN(parsed) ? 0 : Math.max(0, parsed));
                       }}
