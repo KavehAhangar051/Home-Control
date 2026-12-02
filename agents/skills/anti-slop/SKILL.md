@@ -7,6 +7,8 @@ description: Install, configure, update, or upgrade vendored anti-slop Oxlint pl
 
 Anti-slop is vendored code: the target repository owns its rules, diagnostics, tests, and configuration. Preserve those choices when bringing in upstream changes.
 
+> **Current upstream recommendation (reviewed 2 December 2026):** The maintainer recommends [`cloudflare/oxlint-config`](https://github.com/cloudflare/oxlint-config) for new installations because it incorporates most Anti-Slop rules and is more actively maintained. This does not authorize replacing an existing vendored installation during an update. For an existing customized fork, preserve its behavior and provenance; discuss a separate migration only when the user requests one or the current task explicitly includes migration.
+
 ## Choose the path
 
 Read the repository's agent instructions and `git status`. Identify its package manager, Oxlint/Vite+ configuration, and any existing anti-slop entry points, including renamed or relocated copies referenced by `jsPlugins`.
