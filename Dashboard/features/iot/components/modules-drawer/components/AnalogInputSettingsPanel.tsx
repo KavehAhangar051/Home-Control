@@ -181,8 +181,7 @@ export default function AnalogInputSettingsPanel({
                     </Label>
                     <Select
                       id="adc-resolution-select"
-                      aria-label="دقت ADC"
-                      value={adcResolution}
+                                  value={adcResolution}
                       onChange={(e) => onResolutionChange(Number.parseInt(e.target.value, 10))}
                       className="h-11 font-sans text-base sm:text-sm"
                     >
@@ -213,7 +212,6 @@ export default function AnalogInputSettingsPanel({
                     </Label>
                     <Input
                       id="adc-interval-input"
-                      aria-label="بازه نمونه‌برداری بر حسب میلی‌ثانیه"
                       type="number"
                       min={MIN_ADC_SAMPLE_INTERVAL_MS}
                       max={MAX_ADC_SAMPLE_INTERVAL_MS}
@@ -239,7 +237,6 @@ export default function AnalogInputSettingsPanel({
                     </Label>
                     <Input
                       id="adc-delta-input"
-                      aria-label="حداقل تغییر برای ارسال مقدار جدید"
                       type="number"
                       min={MIN_ADC_DELTA_THRESHOLD}
                       max={maxVal}
@@ -262,7 +259,6 @@ export default function AnalogInputSettingsPanel({
                     </Label>
                     <Input
                       id="adc-high-threshold-input"
-                      aria-label="آستانه بالای تریگر"
                       aria-invalid={hasInvalidThresholds || undefined}
                       aria-describedby={hasInvalidThresholds ? "adc-threshold-error" : undefined}
                       type="number"
@@ -296,7 +292,6 @@ export default function AnalogInputSettingsPanel({
                     </Label>
                     <Input
                       id="adc-low-threshold-input"
-                      aria-label="آستانه پایین تریگر"
                       aria-invalid={hasInvalidThresholds || undefined}
                       aria-describedby={hasInvalidThresholds ? "adc-threshold-error" : undefined}
                       type="number"
@@ -368,7 +363,7 @@ export default function AnalogInputSettingsPanel({
                 {hasInvalidThresholds ? (
                   <p
                     id="adc-threshold-error"
-                    role="alert"
+                    
                     className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]"
                   >
                     <Info className="mt-1 size-4 shrink-0" aria-hidden="true" />

@@ -60,7 +60,6 @@ export default function AddSegmentTypeStep({
                   value={option.value}
                   checked={isSelected}
                   onChange={() => setSelectedType(option.value)}
-                  aria-label={option.label}
                   aria-describedby={hintId}
                   className="sr-only"
                 />

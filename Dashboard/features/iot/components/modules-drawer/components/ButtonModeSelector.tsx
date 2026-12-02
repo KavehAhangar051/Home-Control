@@ -57,8 +57,7 @@ export default function ButtonModeSelector({
                 value={option.value}
                 checked={isSelected}
                 onChange={() => setButtonMode(option.value)}
-                aria-label={option.title}
-                aria-describedby={hintId}
+                  aria-describedby={hintId}
                 className="sr-only"
               />
               <span

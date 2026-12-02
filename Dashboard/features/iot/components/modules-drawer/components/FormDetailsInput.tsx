@@ -178,7 +178,6 @@ export default function FormDetailsInput({
               </Label>
               <Input
                 id={groupNewId}
-                aria-label="نام گروه جدید"
                 type="text"
                 placeholder="مثال: پذیرایی، آشپزخانه، حیاط"
                 value={groupName}
