@@ -114,7 +114,6 @@ export default function PinSelector({
         {fieldError && (
           <p
             id="esp32-hardware-pin-error"
-            role="alert"
             className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]"
           >
             <Info className="mt-1 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
