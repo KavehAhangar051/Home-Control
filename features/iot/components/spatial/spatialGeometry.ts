@@ -8,7 +8,7 @@
 
 import type { CanvasNodeRect } from "@/features/iot/components/canvas/canvasTypes";
 import type { Segment } from "@/features/iot/hooks/store/types";
-import { isJsonNumber, isJsonObject } from "@/lib/json";
+import { isJsonNumber, isJsonObject, type JsonObject } from "@/lib/json";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import type {
   SpatialCameraState,
@@ -170,8 +170,10 @@ export function clampSpatialDimensions(
   };
 }
 
+type SpatialTransformInput = Partial<SpatialNodeTransform> | JsonObject | null | undefined;
+
 export function normalizeSpatialTransform(
-  input: unknown,
+  input: SpatialTransformInput,
   kind: SpatialNodeKind,
   fallback: SpatialNodeTransform,
   snapEnabled = false,
