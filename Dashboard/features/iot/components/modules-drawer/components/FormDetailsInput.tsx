@@ -1,5 +1,5 @@
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -39,9 +39,21 @@ export default function FormDetailsInput({
   const groupSelectId = `${baseId}-group-select`;
   const groupNewId = `${baseId}-group-new`;
   const [isNewGroup, setIsNewGroup] = useState(existingGroups.length === 0);
-  const [existingGroupDraft, setExistingGroupDraft] = useState(groupName);
+  const [existingGroupDraft, setExistingGroupDraft] = useState(() =>
+    existingGroups.includes(groupName) ? groupName : (existingGroups[0] ?? groupName),
+  );
   const [newGroupDraft, setNewGroupDraft] = useState(existingGroups.length === 0 ? groupName : "");
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
+
+  useEffect(() => {
+    if (existingGroups.length === 0 || existingGroups.includes(existingGroupDraft)) return;
+
+    const fallbackGroup = existingGroups[0];
+    if (!fallbackGroup) return;
+
+    setExistingGroupDraft(fallbackGroup);
+    if (!isNewGroup) setGroupName(fallbackGroup);
+  }, [existingGroups, existingGroupDraft, isNewGroup, setGroupName]);
 
   const handleGroupModeChange = (nextIsNewGroup: boolean) => {
     setIsNewGroup(nextIsNewGroup);
