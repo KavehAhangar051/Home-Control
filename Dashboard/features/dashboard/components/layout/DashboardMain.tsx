@@ -69,7 +69,9 @@ function resolveScrollContainerClass(params: {
     params;
 
   const isHomeCanvas =
-    activeWorkspaceView === "home" && workspaceDisplayMode === "canvas" && hasOrLoadingContent;
+    activeWorkspaceView === "home" &&
+    (workspaceDisplayMode === "canvas" || workspaceDisplayMode === "spatial") &&
+    hasOrLoadingContent;
 
   const isWorkflowCanvas =
     activeWorkspaceView === "automations" && activeAutomationsTab === "workflows";

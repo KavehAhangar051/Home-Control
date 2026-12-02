@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { retryDynamicImport } from "@/lib/dynamicRetry";
 import type { IoTWorkspaceProps } from "./workspace";
@@ -32,10 +33,18 @@ const CanvasWorkspace = dynamic(
   },
 );
 
+const SpatialWorkspace = dynamic(
+  () => retryDynamicImport(() => import("./spatial/SpatialWorkspace")),
+  {
+    ssr: false,
+    loading: () => <WorkspaceSkeleton mode="spatial" />,
+  },
+);
+
 export default function IoTWorkspace({
   workspaceDisplayMode: propDisplayMode,
   ...props
-}: IoTWorkspaceProps & { workspaceDisplayMode?: "grid" | "trellis" | "canvas" }) {
+}: IoTWorkspaceProps & { workspaceDisplayMode?: WorkspaceDisplayMode }) {
   const storeDisplayMode = useIoTStore((s) => s.workspaceDisplayMode);
   const workspaceDisplayMode = propDisplayMode ?? storeDisplayMode;
 
@@ -45,6 +54,10 @@ export default function IoTWorkspace({
 
   if (workspaceDisplayMode === "canvas") {
     return <CanvasWorkspace {...props} />;
+  }
+
+  if (workspaceDisplayMode === "spatial") {
+    return <SpatialWorkspace {...props} />;
   }
 
   return <DndGridWorkspace {...props} />;

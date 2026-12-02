@@ -8,6 +8,7 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import IoTWorkspace from "@/features/iot/components/IoTWorkspace";
 import { WorkspaceSkeleton } from "@/features/iot/components/workspace";
+import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";
 import { WorkspaceSectionSkeleton } from "./WorkspaceSectionSkeletons";
@@ -23,11 +24,13 @@ const WorkspaceSection = dynamic(() => import("./WorkspaceSection"), {
   loading: () => <WorkspaceSectionSkeleton />,
 });
 
-function preloadWorkspaceEngine(mode: "grid" | "trellis" | "canvas") {
+function preloadWorkspaceEngine(mode: WorkspaceDisplayMode) {
   if (mode === "trellis") {
     void import("@/features/iot/components/trellis/TrellisWorkspace");
   } else if (mode === "canvas") {
     void import("@/features/iot/components/canvas/CanvasWorkspace");
+  } else if (mode === "spatial") {
+    void import("@/features/iot/components/spatial/SpatialWorkspace");
   } else {
     void import("@/features/iot/components/workspace/components/DndGridWorkspace");
   }
@@ -36,7 +39,7 @@ function preloadWorkspaceEngine(mode: "grid" | "trellis" | "canvas") {
 interface HomeWorkspaceMainContentProps {
   isFullyReady: boolean;
   isTrellisMode: boolean;
-  workspaceDisplayMode: "grid" | "trellis" | "canvas";
+  workspaceDisplayMode: WorkspaceDisplayMode;
   segmentsLength: number;
   groupsCols: number;
   groupsOrder: string[];
@@ -179,7 +182,9 @@ export default function DashboardWorkspace() {
   }, [activeWorkspaceView, isFullyReady]);
 
   const isTrellisMode =
-    (displayedDisplayMode === "trellis" || displayedDisplayMode === "canvas") &&
+    (displayedDisplayMode === "trellis" ||
+      displayedDisplayMode === "canvas" ||
+      displayedDisplayMode === "spatial") &&
     (!isFullyReady || segmentsLength > 0);
   const isWorkflowCanvas =
     activeWorkspaceView === "automations" && activeAutomationsTab === "workflows";

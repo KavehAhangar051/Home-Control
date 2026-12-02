@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutGrid, PanelsTopLeft, Workflow } from "lucide-react";
+import { Box, LayoutGrid, PanelsTopLeft, Workflow } from "lucide-react";
 import { m } from "motion/react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
@@ -37,6 +37,13 @@ const VIEW_MODE_OPTIONS: readonly ViewModeOption[] = [
     shortLabel: "شیت بوم",
     description: "بوم یکپارچه با قابلیت جابه‌جایی آزاد، تغییر اندازه و بزرگ‌نمایی لمسی",
     icon: Workflow,
+  },
+  {
+    id: "spatial",
+    label: "فضای سه‌بعدی",
+    shortLabel: "سه‌بعدی",
+    description: "محیط سه‌بعدی واقعی با زمین شبکه‌بندی‌شده، بدنه حجمی قطعات و دوربین پرسپکتیو",
+    icon: Box,
   },
 ];
 
