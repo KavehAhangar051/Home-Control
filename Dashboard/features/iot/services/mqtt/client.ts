@@ -22,6 +22,8 @@ export interface MqttResolvedSettings {
   brokerUrl: string;
   baseTopic: string;
   qos: 0 | 1 | 2;
+  username: string;
+  password: string;
 }
 
 export interface MqttSettingsDeps {
@@ -66,9 +68,11 @@ export const getMqttSettings = (deps: MqttSettingsDeps = {}): MqttResolvedSettin
   const qos: 0 | 1 | 2 = qosVal === 0 || qosVal === 1 || qosVal === 2 ? qosVal : 1;
 
   return {
-    brokerUrl: mqttConfig?.broker_ws_url || storedBrokerUrl || "wss://broker.emqx.io:8084/mqtt",
+    brokerUrl: mqttConfig?.broker_ws_url || storedBrokerUrl || "wss://broker.mqtty.com:8884/mqtt",
     baseTopic: mqttConfig?.base_topic || storedBaseTopic || "KamyarIoT/Achaemenid",
     qos,
+    username: mqttConfig?.username ?? "",
+    password: mqttConfig?.password ?? "",
   };
 };
 

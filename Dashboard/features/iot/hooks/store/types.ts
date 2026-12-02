@@ -159,6 +159,8 @@ export interface MqttConfig {
   broker_port: number;
   base_topic: string;
   qos: 0 | 1 | 2;
+  username?: string;
+  password?: string;
 }
 
 export interface SegmentsSlice {

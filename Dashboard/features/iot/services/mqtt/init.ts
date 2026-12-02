@@ -542,6 +542,8 @@ export const initMqtt = (): Promise<void> => {
       client = mqtt.connect(settings.brokerUrl, {
         clientId: buildMqttClientId(),
         reconnectPeriod: 5000,
+        username: settings.username || undefined,
+        password: settings.password || undefined,
       });
       setMqttClient(client);
 

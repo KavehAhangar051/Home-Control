@@ -312,6 +312,8 @@ export interface EspConfig {
     broker_port: number;
     base_topic: string;
     qos: 0 | 1 | 2;
+    username?: string;
+    password?: string;
   };
   wifi?: {
     networks?: Array<{
