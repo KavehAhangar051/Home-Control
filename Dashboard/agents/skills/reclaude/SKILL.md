@@ -115,3 +115,8 @@ After making changes:
 - Anything Claude can infer from reading the codebase
 - Standard practices for the language/framework
 - Documentation that exists elsewhere (link instead)
+
+
+## Home-Control Dashboard scope boundary
+
+This skill is specifically for Claude Code `CLAUDE.md` and `.claude/rules/` layouts. This repository is governed by `AGENTS.md`, `ARCHITECTURE.md`, and `DESIGN.md`; do not create or rewrite `CLAUDE.md` or `.claude/rules/` unless the project owner explicitly asks for a Claude-specific configuration. If asked to improve repository instructions, audit the actual `AGENTS.md` and skill guide instead. Do not install global skills or create branches/worktrees.
