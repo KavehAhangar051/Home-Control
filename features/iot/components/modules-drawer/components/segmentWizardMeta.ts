@@ -9,7 +9,6 @@ export interface SegmentTypeOption {
   value: SegmentWizardType;
   label: string;
   summary: string;
-  hardwareSpec: string;
   icon: typeof Power;
   titleSuggestions: readonly string[];
 }
@@ -17,17 +16,15 @@ export interface SegmentTypeOption {
 export const SEGMENT_TYPE_OPTIONS: readonly SegmentTypeOption[] = [
   {
     value: "gpio_toggle",
-    label: "کلید کنترل",
-    summary: "خروجی دیجیتال برای کنترل تجهیزات",
-    hardwareSpec: "GPIO OUT · Digital",
+    label: "خروجی دیجیتال",
+    summary: "خاموش و روشن کردن تجهیزات و المان‌ها",
     icon: Power,
     titleSuggestions: ["چراغ پذیرایی", "پمپ آب", "رله حیاط", "کولر"],
   },
   {
     value: "analog_output",
-    label: "دیمر (PWM)",
+    label: "خروجی PWM",
     summary: "نور، فن یا دور موتور",
-    hardwareSpec: "LEDC PWM · 8–12 bit",
     icon: Sliders,
     titleSuggestions: ["نور مخفی", "فن تهویه", "آباژور", "دور موتور"],
   },
@@ -35,15 +32,13 @@ export const SEGMENT_TYPE_OPTIONS: readonly SegmentTypeOption[] = [
     value: "input",
     label: "ورودی دیجیتال",
     summary: "کلید، سنسور حرکت یا درب",
-    hardwareSpec: "GPIO IN · Read-only",
     icon: Activity,
     titleSuggestions: ["سنسور درب", "سنسور حرکت", "کلید راهرو", "اعلان نشتی"],
   },
   {
     value: "analog_input",
-    label: "سنسور آنالوگ",
+    label: "ورودی آنالوگ",
     summary: "نور، رطوبت، گاز یا ولتاژ",
-    hardwareSpec: "ADC1 · 0–3.3V",
     icon: Waves,
     titleSuggestions: ["سنسور نور", "رطوبت خاک", "کیفیت هوا", "ولتاژ باتری"],
   },

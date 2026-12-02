@@ -98,12 +98,6 @@ export default function AddSegmentTypeStep({
                   <span id={hintId} className="block text-xs leading-5 text-text-secondary sm:text-[13px]">
                     {option.summary}
                   </span>
-                  <span
-                    className="block text-right font-mono text-[11px] font-medium text-text-muted"
-                    dir="ltr"
-                  >
-                    {option.hardwareSpec}
-                  </span>
                 </span>
               </label>
             );
