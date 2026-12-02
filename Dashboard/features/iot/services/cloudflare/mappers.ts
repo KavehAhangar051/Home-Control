@@ -8,7 +8,7 @@ import type {
   SegmentRule,
 } from "@/features/iot/hooks/store/types";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
-import { isJsonNumber } from "@/lib/json";
+import { isJsonNumber, isJsonObject } from "@/lib/json";
 import {
   ANALOG_INPUT_TYPE,
   clampAdcResolution,
@@ -155,8 +155,8 @@ export function normalizeAnalogRangeRule(
       ? -1
       : undefined;
 
-  const actionState = hasAnalog
-    ? (targetValue as number) > 0
+  const actionState = hasExplicitAnalogTargetValue(rawTargetValue)
+    ? rawTargetValue > 0
     : Boolean(raw.actionState ?? raw.actionOn);
 
   const delay = Number.isFinite(raw.delay) ? Math.min(60, Math.max(0, Math.round(raw.delay))) : 0;
@@ -284,9 +284,10 @@ export function normalizeSegmentRule(
       reqHold: Number.isFinite(rawHold) ? Math.round(rawHold) : 0,
       targetPin: String(action.targetPin ?? "").trim(),
       actionOn: Boolean(action.actionOn ?? action.actionState),
-      ...(action.actionType !== undefined ? { actionType: action.actionType } : {}),
-      ...(action.delay !== undefined ? { delay: action.delay } : {}),
     };
+
+    if (action.actionType !== undefined) normalizedAction.actionType = action.actionType;
+    if (action.delay !== undefined) normalizedAction.delay = action.delay;
 
     if (hasExplicitAnalogTargetValue(rawTargetValue)) {
       const clampedVal = Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(rawTargetValue)));
@@ -315,19 +316,19 @@ export function normalizeSegmentRule(
   };
 
   const highActions = rule.highActions
-    ? (rule.highActions as RawRuleActionInput[])
+    ? rule.highActions
         .slice(0, MAX_RULE_ACTIONS_PER_SIDE)
         .map(normalizeAction)
     : [];
 
   const lowActions = rule.lowActions
-    ? (rule.lowActions as RawRuleActionInput[])
+    ? rule.lowActions
         .slice(0, MAX_RULE_ACTIONS_PER_SIDE)
         .map(normalizeAction)
     : [];
 
   const analogRanges = Array.isArray(rule.analogRanges)
-    ? (rule.analogRanges as RawAnalogRangeInput[])
+    ? rule.analogRanges
         .slice(0, MAX_ANALOG_RANGE_RULES)
         .map((range) => normalizeAnalogRangeRule(range, adcResolution))
     : undefined;

@@ -192,21 +192,29 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
           const parsedCap = Number(data.cap);
           const parsedChip = Number(data.chip);
 
-          return {
+          const acknowledgement: Extract<
+            ParsedMqttStateMessage,
+            { kind: "aux_node_ack" }
+          > = {
             kind: "aux_node_ack",
             action: data.action,
             id: parsedNodeId,
             nodeId: parsedNodeId,
-            ...(isJsonString(data.mac) && data.mac.trim().length > 0
-              ? { mac: data.mac.trim().toUpperCase() }
-              : {}),
-            ...(Number.isInteger(parsedCap) && parsedCap >= 1 && parsedCap <= 32
-              ? { cap: parsedCap }
-              : {}),
-            ...(Number.isInteger(parsedChip) && parsedChip >= 0 && parsedChip <= 5
-              ? { chip: parsedChip }
-              : {}),
           };
+
+          if (isJsonString(data.mac) && data.mac.trim().length > 0) {
+            acknowledgement.mac = data.mac.trim().toUpperCase();
+          }
+
+          if (Number.isInteger(parsedCap) && parsedCap >= 1 && parsedCap <= 32) {
+            acknowledgement.cap = parsedCap;
+          }
+
+          if (Number.isInteger(parsedChip) && parsedChip >= 0 && parsedChip <= 5) {
+            acknowledgement.chip = parsedChip;
+          }
+
+          return acknowledgement;
         }
       }
 
@@ -370,28 +378,36 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
             const name = isJsonString(rec.name) ? rec.name.trim() : "";
 
             if (Number.isInteger(id) && id >= 1 && id <= 16 && mac.length > 0) {
-              normalizedNodes.push({
+              const normalizedNode: ParsedStateSyncNodeEntry = {
                 id,
                 mac,
                 cap: Number.isInteger(cap) && cap >= 1 && cap <= 32 ? cap : 4,
                 chip: Number.isInteger(chip) && chip >= 0 && chip <= 5 ? chip : 0,
                 name,
-                ...(isJsonBoolean(rec.online) ? { online: rec.online } : {}),
-              });
+              };
+
+              if (isJsonBoolean(rec.online)) {
+                normalizedNode.online = rec.online;
+              }
+
+              normalizedNodes.push(normalizedNode);
             }
           }
         }
 
-        return {
+        const stateSync: Extract<ParsedMqttStateMessage, { kind: "state_sync" }> = {
           kind: "state_sync",
           states: normalizedStates,
           timers: normalizedTimers,
-          ...(normalizedValues !== undefined ? { values: normalizedValues } : {}),
-          ...(normalizedResolutions !== undefined ? { resolutions: normalizedResolutions } : {}),
-          ...(normalizedIds !== undefined ? { ids: normalizedIds } : {}),
-          ...(normalizedVirtual !== undefined ? { virtual: normalizedVirtual } : {}),
-          ...(normalizedNodes !== undefined ? { nodes: normalizedNodes } : {}),
         };
+
+        if (normalizedValues !== undefined) stateSync.values = normalizedValues;
+        if (normalizedResolutions !== undefined) stateSync.resolutions = normalizedResolutions;
+        if (normalizedIds !== undefined) stateSync.ids = normalizedIds;
+        if (normalizedVirtual !== undefined) stateSync.virtual = normalizedVirtual;
+        if (normalizedNodes !== undefined) stateSync.nodes = normalizedNodes;
+
+        return stateSync;
       }
 
       if (data.command === "ping") {
