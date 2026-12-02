@@ -528,6 +528,7 @@ export function evaluateMacroCondition(
         typeof condition.value === "number" && Number.isFinite(condition.value)
           ? condition.value
           : 0;
+
       const passed = compareNumericValue(currentVal, op, primary, condition.maxValue);
 
       return {
@@ -835,6 +836,7 @@ export function normalizeMacroActionCondition(
 
   if (op !== "is_on" && op !== "is_off") {
     const unit: MacroValueUnit = raw.unit === "raw" ? "raw" : "percent";
+
     const val =
       typeof raw.value === "number" && Number.isFinite(raw.value)
         ? Math.max(0, Math.round(raw.value))
