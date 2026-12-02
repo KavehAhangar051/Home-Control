@@ -43,8 +43,13 @@ export function resolveLocalWebSocketCandidates(
   const seen = new Set<string>();
   const candidates: string[] = [];
   // Prefer the current STA address, then try the fixed SoftAP address before mDNS.
-// This keeps direct AP discovery independent of stale remembered addresses and .local resolution.
-  for (const rawHost of [localIp, DEFAULT_LOCAL_WS_HOSTS[0], rememberedHost, DEFAULT_LOCAL_WS_HOSTS[1]]) {
+  // This keeps direct AP discovery independent of stale remembered addresses and .local resolution.
+  for (const rawHost of [
+    localIp,
+    DEFAULT_LOCAL_WS_HOSTS[0],
+    rememberedHost,
+    DEFAULT_LOCAL_WS_HOSTS[1],
+  ]) {
     const host = normalizeLocalWsHost(rawHost);
     if (host && !seen.has(host)) {
       seen.add(host);

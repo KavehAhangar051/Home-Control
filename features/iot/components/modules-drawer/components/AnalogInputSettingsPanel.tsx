@@ -117,20 +117,35 @@ export default function AnalogInputSettingsPanel({
           type="button"
           aria-expanded={showAdvancedAdc || hasInvalidThresholds}
           onClick={() => setShowAdvancedAdc((prev) => !prev)}
-          className="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-xl border border-border-color bg-bg-main px-3.5 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:border-text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:border-text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
           <span className="flex items-center gap-2">
-            <Settings2 strokeWidth={1.75} className="size-4 text-accent3" aria-hidden="true" />
+            <Settings2
+              strokeWidth={1.75}
+              className="size-4 shrink-0 text-accent3"
+              aria-hidden="true"
+            />
             <span>تنظیمات ADC و آستانه‌ها</span>
           </span>
-          <ChevronDown
-            strokeWidth={1.75}
-            aria-hidden="true"
-            className={`size-4 text-text-secondary transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${showAdvancedAdc || hasInvalidThresholds ? "rotate-180" : ""}`}
-          />
+          <span className="flex items-center gap-2.5">
+            <span
+              className="hidden font-mono text-xs font-medium tabular-nums text-text-secondary sm:inline"
+              dir="ltr"
+            >
+              {adcResolution}-bit · {adcSampleIntervalMs}ms · Δ{adcDeltaThreshold}
+            </span>
+            <ChevronDown
+              strokeWidth={1.75}
+              aria-hidden="true"
+              className={`size-4 text-text-secondary transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${showAdvancedAdc || hasInvalidThresholds ? "rotate-180" : ""}`}
+            />
+          </span>
         </button>
 
-        <AutoHeight deps={[showAdvancedAdc, hasInvalidThresholds]} className="-mx-1 px-1 py-0.5">
+        <AutoHeight
+          deps={[showAdvancedAdc, hasInvalidThresholds, adcHighThreshold > 0]}
+          className="-mx-1 px-1 py-0.5"
+        >
           {(showAdvancedAdc || hasInvalidThresholds) && (
             <Effect
               key="adc-advanced-panel"
@@ -276,6 +291,52 @@ export default function AnalogInputSettingsPanel({
                     />
                   </div>
                 </div>
+
+                {!hasInvalidThresholds && adcHighThreshold > 0 && (
+                  <div className="space-y-1.5 rounded-xl border border-border-color/80 bg-bg-main px-3.5 py-3">
+                    <div className="flex items-center justify-between text-[11px] text-text-secondary">
+                      <span>باند هیسترزیس (ATL ↔ ATH)</span>
+                      <span
+                        className="font-mono font-semibold tabular-nums text-text-primary"
+                        dir="ltr"
+                      >
+                        {adcLowThreshold} — {adcHighThreshold} / {maxVal}
+                      </span>
+                    </div>
+                    <div
+                      className="relative h-2 w-full overflow-hidden rounded-full bg-secondary"
+                      dir="ltr"
+                    >
+                      <div
+                        className="absolute inset-y-0 bg-accent3/35"
+                        style={{
+                          left: `${Math.min(100, (adcLowThreshold / maxVal) * 100)}%`,
+                          width: `${Math.max(
+                            2,
+                            Math.min(100, ((adcHighThreshold - adcLowThreshold) / maxVal) * 100),
+                          )}%`,
+                        }}
+                      />
+                      <div
+                        className="absolute inset-y-0 w-0.5 bg-text-secondary"
+                        style={{ left: `${Math.min(100, (adcLowThreshold / maxVal) * 100)}%` }}
+                      />
+                      <div
+                        className="absolute inset-y-0 w-0.5 bg-accent3"
+                        style={{ left: `${Math.min(100, (adcHighThreshold / maxVal) * 100)}%` }}
+                      />
+                    </div>
+                    <div
+                      className="flex items-center justify-between font-mono text-[10px] tabular-nums text-text-muted"
+                      dir="ltr"
+                    >
+                      <span>0 (خاموش)</span>
+                      <span>ATL {adcLowThreshold}</span>
+                      <span>ATH {adcHighThreshold}</span>
+                      <span>{maxVal} (فعال)</span>
+                    </div>
+                  </div>
+                )}
 
                 <p className="text-xs leading-5 text-text-secondary">
                   فاصله نمونه‌برداری زمان بین دو خواندن ADC را تعیین می‌کند. مقدار Delta حداقل تغییر
