@@ -1,5 +1,6 @@
 "use client";
 
+import AudioInitializer from "@/components/AudioInitializer";
 import { MotionConfig } from "motion/react";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
@@ -131,6 +132,7 @@ export default function DashboardContainer() {
 
   return (
     <TooltipProvider>
+      <AudioInitializer />
       {isPostPaintReady && hasFinePointer && animationsEnabled && (
         <CustomCursor enabled={animationsEnabled} />
       )}

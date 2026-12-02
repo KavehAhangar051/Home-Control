@@ -421,7 +421,7 @@ export function ExpandableTabs({
         {/* Bottom Dock Tab Bar */}
         <div
           className={cn(
-            "absolute inset-x-0 bottom-0 z-20 flex w-full items-center justify-between gap-0.5 px-0 py-1.5 transition-colors duration-150",
+            "absolute inset-x-0 bottom-0 z-20 flex w-full items-center justify-between gap-0.5 px-1.5 py-1.5 transition-colors duration-150",
             active && "border-t border-border-color/60",
             classNames?.bar,
           )}
