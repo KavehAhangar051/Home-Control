@@ -26,6 +26,7 @@ interface AnalogInputSettingsPanelProps {
   adcLowThreshold: number;
   setAdcLowThreshold: (val: number) => void;
   onApplyPreset: (preset: AnalogInputPreset) => void;
+  validationMessage?: string;
   animationsEnabled?: boolean;
 }
 
@@ -46,11 +47,15 @@ export default function AnalogInputSettingsPanel({
   adcLowThreshold,
   setAdcLowThreshold,
   onApplyPreset,
+  validationMessage,
   animationsEnabled = true,
 }: AnalogInputSettingsPanelProps) {
   const [showAdvancedAdc, setShowAdvancedAdc] = useState(false);
   const maxVal = getAdcMaxValue(adcResolution);
-  const hasInvalidThresholds = adcHighThreshold > 0 && adcLowThreshold > adcHighThreshold;
+  const hasInvalidThresholds =
+    Boolean(validationMessage) || (adcHighThreshold > 0 && adcLowThreshold > adcHighThreshold);
+  const thresholdErrorMessage =
+    validationMessage || "آستانه پایین (ATL) باید کوچک‌تر یا مساوی آستانه بالا (ATH) باشد.";
 
   const activePresetId =
     ANALOG_INPUT_PRESETS.find(
@@ -99,7 +104,7 @@ export default function AnalogInputSettingsPanel({
                 </div>
                 <span
                   aria-hidden="true"
-                  className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                  className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none ${
                     isSelected
                       ? "border-accent3 bg-accent3 text-accent3-foreground"
                       : "border-border-color text-transparent"
@@ -117,8 +122,13 @@ export default function AnalogInputSettingsPanel({
         <button
           type="button"
           aria-expanded={showAdvancedAdc || hasInvalidThresholds}
+          aria-controls="adc-advanced-settings"
           onClick={() => setShowAdvancedAdc((prev) => !prev)}
-          className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:border-text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          className={cn(
+            "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 py-2.5 text-sm font-semibold text-text-primary hover:border-text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+            animationsEnabled ? "transition-colors" : "transition-none",
+            "motion-reduce:transition-none",
+          )}
         >
           <span className="flex items-center gap-2">
             <Settings2
@@ -144,6 +154,7 @@ export default function AnalogInputSettingsPanel({
         </button>
 
         <AutoHeight
+          id="adc-advanced-settings"
           deps={[showAdvancedAdc, hasInvalidThresholds, adcHighThreshold > 0]}
           className="-mx-1 px-1 py-0.5"
         >
@@ -354,7 +365,7 @@ export default function AnalogInputSettingsPanel({
                     className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]"
                   >
                     <Info className="mt-1 size-4 shrink-0" aria-hidden="true" />
-                    <span>آستانه پایین (ATL) باید کوچک‌تر یا مساوی آستانه بالا (ATH) باشد.</span>
+                    <span>{thresholdErrorMessage}</span>
                   </p>
                 ) : (
                   <p className="text-xs leading-6 text-text-secondary">
