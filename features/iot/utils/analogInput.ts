@@ -1,3 +1,4 @@
+import { isJsonNumber } from "@/lib/json";
 /**
  * Domain utilities, presets, and hardware constraints for ESP32 ADC1 (`analog_input`) segments.
  * Mirrors the firmware contract defined in ANALOG_INPUT_SPEC.md.
@@ -130,7 +131,7 @@ export function isReadOnlyInputSegment(segment?: { type?: string } | null): bool
 
 /** Checks whether a GPIO pin is one of the 6 firmware-allowed ESP32 ADC1 channels. */
 export function isValidAdc1Pin(pin: number | string): boolean {
-  const num = typeof pin === "number" ? pin : Number.parseInt(pin.trim(), 10);
+  const num = isJsonNumber(pin) ? pin : Number.parseInt(pin.trim(), 10);
 
   return Number.isInteger(num) && ADC1_ALLOWED_PIN_SET.has(num);
 }
