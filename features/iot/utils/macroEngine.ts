@@ -212,8 +212,8 @@ function isSegmentConditionParameter(
   return typeof value === "string" && VALID_SEGMENT_PARAMETERS.has(value);
 }
 
-function isMacroNumericOperator(value: string): value is MacroNumericOperator {
-  return VALID_NUMERIC_OPERATORS.has(value);
+function isMacroNumericOperator(value: string | undefined): value is MacroNumericOperator {
+  return typeof value === "string" && VALID_NUMERIC_OPERATORS.has(value);
 }
 
 export function getMacroActionConditions(
