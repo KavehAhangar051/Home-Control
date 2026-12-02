@@ -88,7 +88,7 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
         if (newlyVisible.length === 0) return;
         setVisibleCategories((current) => {
           const next = new Set(current);
-          newlyVisible.forEach((categoryId) => next.add(categoryId));
+          for (const categoryId of newlyVisible) next.add(categoryId);
           return next.size === current.size ? current : next;
         });
       },
