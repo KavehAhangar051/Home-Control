@@ -427,9 +427,7 @@ export function ExpandableTabs({
           )}
           style={{ height: barHeight }}
         >
-          <div
-            className="flex min-w-0 flex-1 items-center justify-between gap-0.5"
-          >
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-0.5">
             {items.map((item) => {
               const isOpenTab = item.id === visualOpenId;
               const isCurrentRoute = !visualOpenId && item.id === activeNavId;
