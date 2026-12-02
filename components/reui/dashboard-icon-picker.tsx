@@ -101,6 +101,7 @@ export function DashboardIconPicker({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [isModalActive, setIsModalActive] = useState(false);
   const [iconMode, setIconMode] = useState<"emoji" | "hugeicons">(() =>
     selectedIcon && !hasIcon(selectedIcon) ? "emoji" : "hugeicons",
   );
@@ -112,6 +113,7 @@ export function DashboardIconPicker({
     if (selectedIcon) {
       setIconMode(hasIcon(selectedIcon) ? "hugeicons" : "emoji");
     }
+    setIsModalActive(true);
     setIsOpen(true);
   };
 
@@ -123,9 +125,13 @@ export function DashboardIconPicker({
       return;
     }
 
-    void import("@/features/iot/utils/iconCatalog").then(({ getIconPersianLabel }) => {
-      if (!cancelled) setSelectedIconLabel(getIconPersianLabel(selectedIcon) ?? selectedIcon);
-    });
+    void import("@/features/iot/utils/iconCatalog")
+      .then(({ getIconPersianLabel }) => {
+        if (!cancelled) setSelectedIconLabel(getIconPersianLabel(selectedIcon) ?? selectedIcon);
+      })
+      .catch(() => {
+        if (!cancelled) setSelectedIconLabel(selectedIcon);
+      });
 
     return () => {
       cancelled = true;
@@ -137,7 +143,7 @@ export function DashboardIconPicker({
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isModalActive) return;
 
     previousFocusRef.current =
       triggerRef.current ??
@@ -216,12 +222,16 @@ export function DashboardIconPicker({
       document.body.style.overflow = previousOverflow;
       for (const { element, wasInert } of inerted) element.inert = wasInert;
     };
-  }, [isOpen, closePicker]);
+  }, [isModalActive, closePicker]);
+
+  useEffect(() => {
+    if (!isModalActive) previousFocusRef.current?.focus();
+  }, [isModalActive]);
 
   const sheetPortal =
     typeof document !== "undefined"
       ? createPortal(
-          <AnimatePresence onExitComplete={() => previousFocusRef.current?.focus()}>
+          <AnimatePresence onExitComplete={() => setIsModalActive(false)}>
             {isOpen && (
               <m.div
                 key="dashboard-icon-picker-backdrop"
