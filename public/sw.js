@@ -116,11 +116,11 @@ self.addEventListener("activate", (event) => {
         Promise.all(
           keys
             .filter(
-            (key) =>
-              (key.startsWith(CACHE_PREFIX) && !key.startsWith(SW_VERSION)) ||
-              key.startsWith("home-control-shell-") ||
-              key.startsWith("home-control-pages-") ||
-              key.startsWith("home-control-fonts-"),
+              (key) =>
+                (key.startsWith(CACHE_PREFIX) && !key.startsWith(SW_VERSION)) ||
+                key.startsWith("home-control-shell-") ||
+                key.startsWith("home-control-pages-") ||
+                key.startsWith("home-control-fonts-"),
           )
             .map((key) => caches.delete(key)),
         ),

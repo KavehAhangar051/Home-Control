@@ -228,6 +228,14 @@ function PageTransition({
   const supportsViewTransition =
     typeof document !== "undefined" &&
     typeof (document as DocumentWithViewTransition).startViewTransition === "function";
+  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const isAndroidChrome =
+    /Android/i.test(userAgent) &&
+    /Chrome\/[\d.]+/i.test(userAgent) &&
+    !/(EdgA|OPR|SamsungBrowser|MiuiBrowser)/i.test(userAgent);
+  // Android Chrome uses the compositor-only WAAPI path instead of native
+  // full-page snapshots, avoiding a GPU snapshot layer on affected devices.
+  const canUseNativeViewTransition = supportsViewTransition && !isAndroidChrome;
 
   // Attach pointer listener lazily only if `iris` or `random` is configured.
   useEffect(() => {
@@ -240,7 +248,7 @@ function PageTransition({
   const holdOutgoingForSnapshot =
     mode !== "compositor" &&
     !reduceMotion &&
-    supportsViewTransition &&
+    canUseNativeViewTransition &&
     resolvedKey !== committedKey;
 
   // Keep latest committed children synced and fire any queued post-commit WAAPI animation before paint.
@@ -292,7 +300,10 @@ function PageTransition({
 
     const themeTransitionInFlight = Boolean(root.dataset.beuiVt);
     const preferNative =
-      mode !== "compositor" && !themeTransitionInFlight && Boolean(doc.startViewTransition);
+      mode !== "compositor" &&
+      !themeTransitionInFlight &&
+      canUseNativeViewTransition &&
+      Boolean(doc.startViewTransition);
 
     if (!preferNative || !doc.startViewTransition) {
       if (holdOutgoingForSnapshot) {

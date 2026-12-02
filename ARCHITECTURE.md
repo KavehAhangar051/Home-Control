@@ -8,6 +8,13 @@ This document is the primary technical guide for contributors and coding agents 
 - ?bypass-sw=1 is a temporary diagnostic switch. It unregisters only the dashboard Service Worker whose scope matches the current dashboard path and deletes only dashboard-owned CacheStorage entries. If the current document is controlled, it reloads once so the next navigation can be tested without that worker. It does not modify Cloudflare settings, local dashboard preferences, Worker/DB contracts, or ESP32 state.
 - Both query switches are opt-in and do not change normal PWA registration or runtime behavior when absent. Use them to distinguish a Service Worker/cache issue from an application runtime/rendering issue on Android Chrome.
 
+## Android Chrome black-screen mitigation (2 December 2026)
+
+- Android Chrome now avoids native View Transition snapshots in the shared `PageTransition` primitive and uses the existing WAAPI compositor entrance path instead. Desktop browsers and other mobile browsers retain the native path. This is a platform-scoped rendering mitigation; it does not change dashboard navigation or application state.
+- `?diagnostics=1` is now bootstrapped with a `beforeInteractive` script in the root layout, independently of React hydration. Its plain DOM panel remains available when the React tree fails to hydrate or render and exposes selectable diagnostic text without relying on the Clipboard API.
+- The Service Worker extension matchers now correctly recognize dotted file extensions, so public static JS/CSS/media assets are eligible for the intended cache policy. The existing cache limits and Worker/API exclusions remain unchanged.
+- The Android Chrome workaround is based on isolating the native snapshot/compositor path as a likely rendering failure point; it must still be confirmed on the affected Redmi device. Chromium has documented Android GPU/compositing regressions in related rendering contexts, but the public WebView issue is not proof of this exact Chrome failure.
+
 ## 1. Project purpose
 
 Home-Control-Dashboard is a browser-based control and configuration dashboard for ESP32-based home automation. Its UI is built with Next.js and React, while device communication is handled from the browser through MQTT and WebSocket connections. The repository includes dashboard, IoT, settings, audio, and shared UI modules.
