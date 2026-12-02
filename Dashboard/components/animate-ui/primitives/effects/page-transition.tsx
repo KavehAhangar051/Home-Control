@@ -219,7 +219,7 @@ function PageTransition({
     /Android/i.test(userAgent) &&
     /Chrome\/[\d.]+/i.test(userAgent) &&
     !/(EdgA|OPR|SamsungBrowser|MiuiBrowser)/i.test(userAgent);
-  const reduceMotion = isAndroidChrome || !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
 
   const [committedKey, setCommittedKey] = useState<React.Key>(resolvedKey);
 

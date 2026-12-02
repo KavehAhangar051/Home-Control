@@ -68,8 +68,10 @@ export type ToastProps = {
   top?: number;
   /** Toasts on screen at once; over it, the oldest non-expanded toast leaves as dust. Default 3. */
   max?: number;
-  /** Disable grain bursts when app-level animations are off (OS reduced motion is also checked). */
+  /** Disable motion when app-level animations are off (OS reduced motion is also checked). */
   reducedMotion?: boolean;
+  /** Keep lightweight CSS toast motion while skipping the full-viewport grain/WebGL burst. */
+  disableGrain?: boolean;
   /** Card classes (background, text color, radius, shadow). */
   cardClassName?: string;
 };
@@ -90,6 +92,7 @@ const DEFAULTS = {
   inset: 20,
   max: 3,
   reducedMotion: false,
+  disableGrain: false,
 };
 
 const COMPACT_WIDTH = 340;
@@ -185,6 +188,7 @@ const CSS = `
   outline: none;
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
+  transition: opacity .2s cubic-bezier(0.2, 0, 0, 1);
 }
 :where(.dissolve-toast-card:focus-visible) {
   outline: 2px solid var(--dissolve-accent, currentColor);
@@ -208,6 +212,9 @@ const CSS = `
 }
 :where([data-dissolve="toast"][data-reduced] .dissolve-toast-slot) {
   transition: none;
+  :where(.dissolve-toast-card) {
+    transition: none;
+  }
 }
 `;
 
@@ -783,7 +790,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
         const target = currentCard;
         const r = rectOf(target);
         target.style.opacity = "0";
-        if (!skipMotion()) {
+        if (!skipMotion() && !p().disableGrain) {
           try {
             const { play } = await import("./engine");
             await sc.track(
@@ -792,6 +799,8 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
           } catch {
             // Keep closing the toast if the optional animation chunk cannot be loaded.
           }
+        } else if (!skipMotion()) {
+          await sc.wait(200);
         }
         if (!sc.alive) return;
         // The stack closes up smoothly (320 ms cubic-bezier).
@@ -973,7 +982,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
     void (async () => {
       await frame();
       if (!sc.alive || it.gone) return;
-      if (!skipMotion()) {
+      if (!skipMotion() && !p().disableGrain) {
         try {
           const { play } = await import("./engine");
           await sc.track(
