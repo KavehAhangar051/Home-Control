@@ -1,6 +1,6 @@
 # راهنمای کامل Skillها
 
-> **همگام‌سازی تخصصی UI/UX و بهینه‌سازی فرانت‌اند — ۲۰۲۶-۱۲-۰۲:** مهارت‌های `better-*` و `interface-review` از مخزن بالادستی `jakubkrehel/skills`، مهارت `impeccable` از `pbakaus/impeccable`، مهارت `frontend-ui-engineering` از منبع اصلی و قوانین وب از Vercel به‌روزرسانی شده‌اند. `better-motion` نیز به‌عنوان مالک مستقل بررسی حرکت اضافه شده است. قواعد پروژه در `AGENTS.md` و `DESIGN.md` بر توصیه‌های عمومی اولویت دارند.
+> **همگام‌سازی تخصصی UI/UX و بهینه‌سازی فرانت‌اند — ۲۰۲۶-۱۲-۰۲:** مهارت‌های `better-*` و `interface-review` از `jakubkrehel/skills`، مهارت `impeccable` از `pbakaus/impeccable`، مهارت `frontend-ui-engineering` از منبع اصلی، قوانین وب از Vercel و `motion-design` از LottieFiles همگام‌سازی شده‌اند. `better-motion` اضافه شده و `rams` با WCAG 2.2 و `responsive-design` با راهنمای reflow، RTL و safe-area به‌روزرسانی شده‌اند. `frontend-design` و `react-best-practices` با نسخه بالادستی مطابقت داشتند و بازنویسی نشدند. قواعد پروژه در `AGENTS.md` و `DESIGN.md` بر توصیه‌های عمومی اولویت دارند.
 
 این فایل راهنمایی مفصل از تمام Skillهای پروژه است؛ طوری نوشته شده که با خواندنش دقیقاً بفهمید هر Skill چه کاری انجام می‌دهد و **کجا / چه زمانی / چرا** باید از آن استفاده کنید. برای هر Skill توضیح هدف، کاربرد و موقعیت استفاده داده شده است.
 
