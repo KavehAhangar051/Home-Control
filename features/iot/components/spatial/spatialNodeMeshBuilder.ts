@@ -11,7 +11,6 @@
  */
 
 import * as THREE from "three";
-import { Shape as ThreeShape } from "three";
 import { domainToThreeCoords, SPATIAL_CORNER_RADIUS, SPATIAL_FOOT_HEIGHT } from "./spatialGeometry";
 import type { SpatialThemePalette } from "./spatialTheme";
 import type { SpatialNodeTransform } from "./spatialTypes";
@@ -63,14 +62,14 @@ const TOP_FACE_Y_OFFSET = 0.004;
 /**
  * Draws a centered rounded rectangle path in 2D shape space `[-w/2..w/2, -l/2..l/2]`.
  */
-function createRoundedRectPath(width: number, length: number, radius: number): ThreeShape {
+function createRoundedRectPath(width: number, length: number, radius: number) {
   const w = Math.max(0.2, width);
   const l = Math.max(0.2, length);
   const r = Math.max(0.02, Math.min(radius, w * 0.44, l * 0.44));
   const hw = w / 2;
   const hl = l / 2;
 
-  const footprintPath = new ThreeShape();
+  const footprintPath = new THREE["Shape"]();
   footprintPath.moveTo(-hw + r, -hl);
   footprintPath.lineTo(hw - r, -hl);
   footprintPath.absarc(hw - r, -hl + r, r, -Math.PI / 2, 0, false);

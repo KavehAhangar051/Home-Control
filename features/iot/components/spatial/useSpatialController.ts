@@ -435,11 +435,10 @@ export function useSpatialController({
             z: 0,
           };
 
+          liveNodesMap[nodeId] = latestTransform;
+
           const resolved = resolveSpatialFloorCollisions({
-            nodes: {
-              ...liveNodesMap,
-              [nodeId]: latestTransform,
-            },
+            nodes: liveNodesMap,
             visibleIds: visibleNodeIdsRef.current,
             anchorNodeId: nodeId,
             moveDirX: totalDx,

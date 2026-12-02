@@ -133,15 +133,19 @@ export function buildWallPanelDocument(groupsOrder: string[], segments: Segment[
     title: primaryGroup,
   });
 
-  const secondaryViews: LayoutSpec[] = groupsOrder
-    .filter((name) => name !== primaryGroup)
-    .map((groupName) =>
+  const secondaryViews: LayoutSpec[] = [];
+
+  for (const groupName of groupsOrder) {
+    if (groupName === primaryGroup) continue;
+
+    secondaryViews.push(
       L.view("group", {
         id: groupViewId(groupName),
         params: { groupName },
         title: groupName,
       }),
     );
+  }
 
   const secondaryStack = secondaryViews.length === 1 ? secondaryViews[0] : L.column(secondaryViews);
 
