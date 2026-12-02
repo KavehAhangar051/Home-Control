@@ -57,15 +57,20 @@ export default function CapacitorUpdaterBootstrap() {
         }
 
         const CapacitorUpdater = await getCapacitorUpdater();
-        await Promise.race([
-          CapacitorUpdater.notifyAppReady(),
-          new Promise<never>((_, reject) => {
-            window.setTimeout(
-              () => reject(new Error("notifyAppReady did not respond within 10 seconds.")),
-              10000,
-            );
-          }),
-        ]);
+        let readinessTimeout: number | undefined;
+        try {
+          await Promise.race([
+            CapacitorUpdater.notifyAppReady(),
+            new Promise<never>((_, reject) => {
+              readinessTimeout = window.setTimeout(
+                () => reject(new Error("notifyAppReady did not respond within 10 seconds.")),
+                10000,
+              );
+            }),
+          ]);
+        } finally {
+          if (readinessTimeout !== undefined) window.clearTimeout(readinessTimeout);
+        }
 
         if (isMounted) {
           console.info("[HomeControl:OTA] Native updater is ready.", {

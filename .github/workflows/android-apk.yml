@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "agents/**"
   workflow_dispatch:
 
 permissions:
@@ -106,6 +110,9 @@ jobs:
 
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
+
+      - name: Configure Gradle and restore build cache
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Build static dashboard and debug APK
         env:

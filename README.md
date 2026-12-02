@@ -34,7 +34,6 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the current source layout, module res
 git clone https://github.com/KamyarAhangar8778/Home-Control-Dashboard.git
 cd Home-Control-Dashboard
 bun install --frozen-lockfile
-bun install @capacitor/core@8.6.2 @capgo/capacitor-updater@8.54.2 --no-save
 bun run dev
 ```
 
@@ -100,9 +99,9 @@ bun run android:apk
 
 The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. The Android build sets `CAPACITOR_BUILD=true`, which removes/omits generated `.gz` and `.br` sidecars from `out/` before Capacitor sync; these web-server compression variants must not be bundled as Android assets alongside their original files.
 
-The `Android APK` GitHub Actions workflow runs on pushes to `main` and can also be started manually from the Actions tab. It installs Google's Android CLI and uses `android sdk install` for Platform Tools, Android Platform 36, and Build Tools 36.0.0; this avoids the deprecated `sdkmanager` interface. The workflow uses Node.js 22, Java 21, current Node 24-compatible GitHub Actions, uploads the debug APK as a downloadable artifact (30-day retention), and attaches the same APK to a uniquely tagged GitHub **pre-release**. Artifact names and release tags include `<run-number>-<run-attempt>`, so workflow reruns do not collide. Releases are explicitly marked as unsigned debug builds, not production-signed releases. This pipeline produces **APK only**: it does not build an AAB, configure release signing, publish to Google Play, or depend on GitHub Pages.
+The `Android APK` GitHub Actions workflow runs on application, asset, and build-configuration changes pushed to `main` (documentation-only changes are ignored) and can also be started manually from the Actions tab. It installs Google's Android CLI and uses `android sdk install` for Platform Tools, Android Platform 36, and Build Tools 36.0.0; this avoids the deprecated `sdkmanager` interface. The workflow uses Node.js 22, Java 21, the official Gradle setup action to cache Gradle distributions and dependencies between builds, and current Node 24-compatible GitHub Actions; it uploads the debug APK as a downloadable artifact (30-day retention), and attaches the same APK to a uniquely tagged GitHub **pre-release**. Artifact names and release tags include `<run-number>-<run-attempt>`, so workflow reruns do not collide. Releases are explicitly marked as unsigned debug builds, not production-signed releases. This pipeline produces **APK only**: it does not build an AAB, configure release signing, publish to Google Play, or depend on GitHub Pages.
 
-Capacitor Core, CLI, and Android packages are installed with Bun's `--no-save` option at 8.6.2. The OTA runtime plugin `@capgo/capacitor-updater` is installed at 8.54.2 by the Android preparation and CI workflows; the application manifest and lockfile remain unchanged.
+Capacitor Core, CLI, and Android packages are installed with Bun's `--no-save` option at 8.6.3. The OTA runtime plugin `@capgo/capacitor-updater` is installed at 8.54.2 by the Android preparation and CI workflows; the application manifest and lockfile remain unchanged.
 
 
 ## Android OTA bundle updates
@@ -116,7 +115,7 @@ The Android app supports manual web-asset updates through the open-source `@capg
 - Only HTML, CSS, JavaScript, and static web assets are included. Native code, permissions, Capacitor plugins, and Android configuration still require a new APK.
 - OTA is intentionally user-triggered. Downloading only stores the bundle locally; it is not queued or activated. The explicit apply action calls the plugin's immediate `set()` method after confirmation. Users should finish active device-control operations before applying it.
 
-The OTA workflow and GitHub Pages workflow install the updater package with `--no-save` for build/typecheck resolution, preserving the committed Bun lockfile. The GitHub Releases API is public and subject to GitHub's unauthenticated API rate limit.
+The OTA workflow ignores documentation-only pushes to avoid rebuilding and publishing unchanged web bundles. It installs the updater package with `--no-save` for static compilation, preserving the committed Bun lockfile. The GitHub Releases API is public and subject to GitHub's unauthenticated API rate limit.
 
 ## GitHub security and artifact integrity
 
