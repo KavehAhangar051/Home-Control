@@ -27,9 +27,9 @@ Because no common base can be verified, the update followed the skill's conserva
 
 ## Verification baseline — 2 December 2026
 
-The latest pre-remediation compatibility run was [run 46907830396](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/runs/46907830396), on commit `89b44033a29965b75274268d026ff7c4216ecdd1`.
+The latest pre-remediation compatibility run was [run 46908726020](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/runs/46908726020), on commit `156474f8bf65fc4fcc30c2ca8340c915aa587711`.
 
-- Biome lint, TypeScript typecheck, and changed-file formatting verification completed successfully.
+- Biome lint and TypeScript typecheck completed successfully. The latest changed-file Biome formatting verification failed on that commit; this is separate from the Anti-Slop diagnostic count.
 - Oxlint examined 537 files and reported **2,939 errors and 4 warnings across 191 files**. The workflow currently marks the Oxlint step `continue-on-error`, so its green conclusion does not mean Anti-Slop passed.
 - Diagnostic breakdown: 2,491 readable-spacing findings; 156 runtime-`typeof` findings; 128 missing assertion-safety justifications; 61 known-value-widening findings; 38 conditional-empty-object-spread findings; 24 unknown-parameter findings; 25 symbol-name findings; 8 unsafe-dictionary findings; 3 array filter/map findings; 2 unknown-return findings; 2 chained-assertion findings; and 1 native accumulating-spread finding.
 - The plugin tree does not currently contain its own generic RuleTester suite. The nested ESLint Stylistic provenance file documents the focused test paths, but those files are not present in the current installed plugin tree; do not treat that old statement as current test evidence.
