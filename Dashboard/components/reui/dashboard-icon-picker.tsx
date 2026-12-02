@@ -55,10 +55,10 @@ let iconCatalogPromise: Promise<typeof import("@/features/iot/utils/iconCatalog"
 
 function loadIconCatalog() {
   if (!iconCatalogPromise) {
-    iconCatalogPromise = import("@/features/iot/utils/iconCatalog").catch((error: unknown) => {
+    iconCatalogPromise = import("@/features/iot/utils/iconCatalog").catch((cause: unknown) => {
       iconCatalogPromise = null;
 
-      if (error instanceof Error) throw error;
+      if (cause instanceof Error) throw cause;
       throw new Error("بارگذاری فهرست آیکون‌ها ناموفق بود.");
     });
   }

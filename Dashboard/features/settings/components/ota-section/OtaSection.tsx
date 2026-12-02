@@ -33,8 +33,8 @@ function formatBytes(bytes: number): string {
   return `${bytes} بایت`;
 }
 
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "عملیات ناموفق بود. دوباره تلاش کنید.";
+function getErrorMessage(cause: unknown): string {
+  return cause instanceof Error ? cause.message : "عملیات ناموفق بود. دوباره تلاش کنید.";
 }
 
 function withTimeout<T>(operation: Promise<T>, timeoutMs: number, message: string): Promise<T> {
@@ -45,9 +45,9 @@ function withTimeout<T>(operation: Promise<T>, timeoutMs: number, message: strin
         window.clearTimeout(timeoutId);
         resolve(value);
       },
-      (reason: unknown) => {
+      (cause: unknown) => {
         window.clearTimeout(timeoutId);
-        reject(reason);
+        reject(cause);
       },
     );
   });
@@ -145,11 +145,11 @@ export default function OtaSection() {
           );
         }
       })
-      .catch((reason: unknown) => {
+      .catch((cause: unknown) => {
         if (!isMounted) return;
         setActiveVersion("نامشخص");
         setNativeVersion("نامشخص");
-        setVersionWarning(getErrorMessage(reason));
+        setVersionWarning(getErrorMessage(cause));
       });
 
     return () => {
@@ -183,8 +183,8 @@ export default function OtaSection() {
 
       // Version inspection is useful for presentation and deduplication, but
       // it must not block OTA discovery when the native plugin cannot report it.
-      const currentResult = await readCurrentBundle(CapacitorUpdater).catch((reason: unknown) => {
-        setVersionWarning(getErrorMessage(reason));
+      const currentResult = await readCurrentBundle(CapacitorUpdater).catch((cause: unknown) => {
+        setVersionWarning(getErrorMessage(cause));
 
         return null;
       });

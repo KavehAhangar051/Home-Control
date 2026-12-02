@@ -45,8 +45,8 @@ const JSON_PICKER_TYPES: FilePickerAcceptType[] = [
   },
 ];
 
-function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === "AbortError";
+function isAbortError(cause: unknown): boolean {
+  return cause instanceof DOMException && cause.name === "AbortError";
 }
 
 export function isFileSystemAccessSupported(): boolean {

@@ -12,7 +12,7 @@ type IdleHandle =
 interface PendingStorageWrite {
   serialize: () => string;
   cancelIdle: () => void;
-  onError?: (error: unknown) => void;
+  onError?: (cause: unknown) => void;
 }
 
 const pendingStorageWrites = new Map<string, PendingStorageWrite>();

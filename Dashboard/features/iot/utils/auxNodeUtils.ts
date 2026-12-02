@@ -314,13 +314,17 @@ export function findAuxNodeByGroup(
   return auxNodes.find((n) => n.groupName === normalized);
 }
 
-export function resolveAuxChipType(raw: unknown): AuxChipType {
+function isAuxChipType(value: string): value is AuxChipType {
+  return Object.hasOwn(AUX_CHIP_CODE_MAP, value);
+}
+
+export function resolveAuxChipType(raw: string | number): AuxChipType {
   if (typeof raw === "number" && Number.isInteger(raw)) {
     return AUX_CHIP_FROM_CODE[raw as keyof typeof AUX_CHIP_FROM_CODE] ?? "unknown";
   }
 
-  if (typeof raw === "string" && raw in AUX_CHIP_CODE_MAP) {
-    return raw as AuxChipType;
+  if (typeof raw === "string" && isAuxChipType(raw)) {
+    return raw;
   }
 
   return "unknown";

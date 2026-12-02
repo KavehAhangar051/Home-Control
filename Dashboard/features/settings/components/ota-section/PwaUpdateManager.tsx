@@ -71,11 +71,11 @@ export default function PwaUpdateManager() {
         observeInstallingWorker(current.installing);
         current.addEventListener("updatefound", () => observeInstallingWorker(current.installing));
       })
-      .catch((reason: unknown) => {
+      .catch((cause: unknown) => {
         if (mounted) {
           setState("error");
           setError(
-            reason instanceof Error ? reason.message : "دسترسی به Service Worker ناموفق بود.",
+            cause instanceof Error ? cause.message : "دسترسی به Service Worker ناموفق بود.",
           );
         }
       });

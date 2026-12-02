@@ -4,8 +4,8 @@ import { useCallback, useState } from "react";
 
 interface UseOptimisticPinStateParams {
   isPinOn: boolean;
-  onTogglePin: (pin: string) => unknown;
-  onSetPinState?: (pin: string, state: boolean, preventMqtt?: boolean) => unknown;
+  onTogglePin: (pin: string) => void;
+  onSetPinState?: (pin: string, state: boolean, preventMqtt?: boolean) => void;
 }
 
 /**
