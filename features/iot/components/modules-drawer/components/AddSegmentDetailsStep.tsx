@@ -15,12 +15,11 @@ interface AddSegmentDetailsStepProps {
   setGroupIcon: (val: string) => void;
   existingGroups: string[];
   lockedGroupName?: string;
-  mobilePreview?: React.ReactNode;
 }
 
 /**
  * Step 2 of AddSegmentForm: custom name, smart quick-fill suggestions, icon,
- * and display group selection with a compact mobile preview card.
+ * and display group selection.
  */
 export default function AddSegmentDetailsStep({
   selectedType,
@@ -34,20 +33,14 @@ export default function AddSegmentDetailsStep({
   setGroupIcon,
   existingGroups,
   lockedGroupName,
-  mobilePreview,
 }: AddSegmentDetailsStepProps) {
   const typeMeta = getSegmentTypeMeta(selectedType);
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-bold leading-snug text-text-primary sm:text-lg">
-          نام قطعه و گروه نمایش
-        </h2>
-        <span className="text-xs text-text-secondary">چیدمان نهایی در داشبورد</span>
-      </div>
-
-      {mobilePreview && <div className="lg:hidden">{mobilePreview}</div>}
+      <h2 className="text-base font-bold leading-snug text-text-primary sm:text-lg">
+        نام قطعه و گروه نمایش
+      </h2>
 
       <FormDetailsInput
         customTitle={customTitle}

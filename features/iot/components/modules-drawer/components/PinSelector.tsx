@@ -44,7 +44,6 @@ export default function PinSelector({
   const hasWarning = Boolean(validation?.isValid && validation.isWarning);
   const fieldError = validationMessage || (isInvalid ? validation?.message : undefined);
   const pinDescribedBy = [
-    "esp32-hardware-pin-hint",
     fieldError ? "esp32-hardware-pin-error" : null,
     hasWarning ? "esp32-hardware-pin-warning" : null,
   ].filter(Boolean).join(" ");
@@ -92,7 +91,7 @@ export default function PinSelector({
           autoComplete="off"
           spellCheck={false}
           aria-invalid={Boolean(fieldError) || undefined}
-          aria-describedby={pinDescribedBy}
+          aria-describedby={pinDescribedBy || undefined}
           placeholder={
             isAnalogInput
               ? "مثال: 34 یا 32…"
@@ -107,10 +106,6 @@ export default function PinSelector({
           className="h-11 font-mono text-base tabular-nums text-start placeholder:font-sans placeholder:text-sm sm:text-sm sm:placeholder:text-xs"
           dir="ltr"
         />
-        <p id="esp32-hardware-pin-hint" className="text-xs leading-5 text-text-secondary">
-          می‌توانید پایه را دستی وارد کنید یا از فهرست پایه‌های پیشنهادی پایین انتخاب کنید.
-        </p>
-
         {fieldError && (
           <p
             id="esp32-hardware-pin-error"

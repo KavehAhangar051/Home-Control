@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, useReducedMotion } from "motion/react";
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 import { Card } from "@/components/ui/card";
@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils";
 import type { Segment } from "../core/types";
 import { type OnAddSegmentFn, useAddSegmentForm } from "../hooks/useAddSegmentForm";
 import AddSegmentFormActions from "./AddSegmentFormActions";
-import AddSegmentPreviewPanel from "./AddSegmentPreviewPanel";
 import AddSegmentTypeStep from "./AddSegmentTypeStep";
 import AddSegmentWizardStepFrame from "./AddSegmentWizardStepFrame";
 import { WIZARD_STEP_LABELS } from "./segmentWizardMeta";
@@ -35,12 +34,6 @@ function StepLoadingFallback({ label }: { label: string }) {
 }
 
 const STEP_LABELS = [...WIZARD_STEP_LABELS];
-const STEP_DESCRIPTIONS = [
-  "نوع قطعه و بردی را که روی آن نصب شده انتخاب کنید.",
-  "یک پایه آزاد انتخاب کنید و رفتار یا تنظیمات سخت‌افزاری آن را مشخص کنید.",
-  "نام و گروه نمایش را نهایی کنید؛ تنظیمات قبلی در دسترس می‌مانند.",
-] as const;
-
 interface AddSegmentFormProps {
   onAddSegment: OnAddSegmentFn;
   onClose: () => void;
@@ -62,9 +55,6 @@ export default function AddSegmentForm({
   const isSmUp = useMediaQuery("(min-width: 640px)");
   const [stepDirection, setStepDirection] = useState<1 | -1>(1);
   const [showPwmAdvanced, setShowPwmAdvanced] = useState(false);
-  const wizardId = useId();
-  const stepStatusId = `add-segment-step-status-${wizardId}`;
-
   const {
     step,
     maxUnlockedStep,
@@ -125,35 +115,22 @@ export default function AddSegmentForm({
       ),
     [segments],
   );
-  const activeSegmentCount = useMemo(
-    () => segments.filter((segment) => segment.type !== "placeholder").length,
-    [segments],
-  );
-
-  const resolvedGroup =
-    sourceMode === "virtual"
-      ? selectedAuxNode?.groupName || "—"
-      : groupName.trim() || groupsOrder[0] || "Test";
-
   const handleNext = useCallback(() => {
-    document.getElementById(stepStatusId)?.focus({ preventScroll: true });
     setStepDirection(1);
     goToNextStep();
-  }, [goToNextStep, stepStatusId]);
+  }, [goToNextStep]);
 
   const handlePrev = useCallback(() => {
-    document.getElementById(stepStatusId)?.focus({ preventScroll: true });
     setStepDirection(-1);
     goToPrevStep();
-  }, [goToPrevStep, stepStatusId]);
+  }, [goToPrevStep]);
 
   const handleStepClick = useCallback(
     (targetIndex: number) => {
-      document.getElementById(stepStatusId)?.focus({ preventScroll: true });
       setStepDirection(targetIndex >= step ? 1 : -1);
       goToStep(targetIndex);
     },
-    [goToStep, step, stepStatusId],
+    [goToStep, step],
   );
   const maxNavigableStep = Math.max(step, maxUnlockedStep);
   const canNavigateToStep = useCallback(
@@ -192,31 +169,6 @@ export default function AddSegmentForm({
     if (fieldId) document.getElementById(fieldId)?.focus();
   }, [errorField, errorText, step]);
 
-  const previewProps = {
-    step,
-    maxUnlockedStep,
-    onJumpToStep: handleStepClick,
-    selectedType,
-    sourceMode,
-    selectedAuxNode,
-    targetPin,
-    remotePin,
-    customTitle,
-    segmentIcon,
-    resolvedGroup,
-    buttonMode,
-    pwmResolution,
-    pwmFrequency,
-    initialPercent,
-    adcResolution,
-    adcSampleIntervalMs,
-    adcDeltaThreshold,
-    adcHighThreshold,
-    adcLowThreshold,
-    activeSegmentCount,
-    animationsEnabled,
-  };
-
   return (
     <TooltipProvider delay={110}>
       <form
@@ -231,9 +183,6 @@ export default function AddSegmentForm({
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-text-primary">افزودن قطعه جدید</p>
-                  <p className="mt-0.5 text-[11px] text-text-muted">
-                    انتخاب نوع، اتصال و تنظیمات قطعه
-                  </p>
                 </div>
                 <button
                   type="button"
@@ -260,23 +209,12 @@ export default function AddSegmentForm({
                 labelClassName="font-sans"
               />
 
-              <div
-                id={stepStatusId}
-                role="status"
-                tabIndex={-1}
-                className="mt-3 space-y-1 outline-none"
-                aria-live="polite"
-                aria-atomic="true"
-              >
-                <p className="text-[11px] font-semibold tabular-nums text-text-secondary">
-                  مرحله {step + 1} از {STEP_LABELS.length}
-                </p>
-                <p className="text-xs leading-5 text-text-secondary">{STEP_DESCRIPTIONS[step]}</p>
-              </div>
+              <p role="status" className="sr-only" aria-atomic="true">
+                مرحله {step + 1} از {STEP_LABELS.length}: {STEP_LABELS[step]}
+              </p>
             </header>
 
-            <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] lg:gap-0">
-              <div className="min-w-0 space-y-4 lg:pe-6">
+            <div className="min-w-0 space-y-4">
                 <AutoHeight
                   deps={[step, selectedType, sourceMode, showPwmAdvanced]}
                   className="-mx-1 px-1 py-0.5"
@@ -370,7 +308,6 @@ export default function AddSegmentForm({
                             lockedGroupName={
                               sourceMode === "virtual" ? selectedAuxNode?.groupName : undefined
                             }
-                            mobilePreview={<AddSegmentPreviewPanel {...previewProps} compact />}
                           />
                         </Suspense>
                       </AddSegmentWizardStepFrame>
@@ -391,9 +328,6 @@ export default function AddSegmentForm({
 
               </div>
 
-              <div className="hidden min-w-0 lg:block">
-                <AddSegmentPreviewPanel {...previewProps} />
-              </div>
             </div>
           </Card>
         </div>
