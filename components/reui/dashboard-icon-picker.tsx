@@ -80,13 +80,13 @@ function renderSelectedGlyph(selectedIcon: string) {
 
   if (selectedIcon.trim().length > 2 && /^[\w.-]+$/.test(selectedIcon.trim())) {
     return (
-      <span className="rounded bg-card-hover-bg px-1.5 py-0.5 font-mono text-[11px] font-semibold text-accent3">
+      <span aria-hidden="true" className="rounded bg-card-hover-bg px-1.5 py-0.5 font-mono text-[11px] font-semibold text-accent3">
         {selectedIcon.trim()}
       </span>
     );
   }
 
-  return <span className="text-base leading-none">{selectedIcon}</span>;
+  return <span aria-hidden="true" className="text-base leading-none">{selectedIcon}</span>;
 }
 
 function getSelectedLabel(selectedIcon: string, selectedIconLabel: string | null): string {
@@ -121,6 +121,7 @@ export function DashboardIconPicker({
   const generatedId = useId();
   const titleId = `dashboard-icon-title-${generatedId}`;
   const dialogId = `dashboard-icon-dialog-${generatedId}`;
+  const iconModeRadioName = `${dialogId}-mode`;
   const textInputId = inputId ?? `dashboard-icon-input-${generatedId}`;
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -214,7 +215,8 @@ export function DashboardIconPicker({
 
     const focusableElements = () => {
       if (!dialogRef.current) return [];
-      return Array.from(
+
+      const candidates = Array.from(
         dialogRef.current.querySelectorAll<HTMLElement>(
           'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
         ),
@@ -223,6 +225,26 @@ export function DashboardIconPicker({
           element.getClientRects().length > 0 &&
           !element.closest('[hidden], [inert], [aria-hidden="true"]'),
       );
+
+      // Native radio groups have one Tab stop; keep the checked (or first) radio
+      // in the trap boundary instead of treating every option as a separate stop.
+      const tabStopByRadioGroup = new Map<string, HTMLInputElement>();
+      for (const element of candidates) {
+        if (!(element instanceof HTMLInputElement) || element.type !== "radio" || !element.name) {
+          continue;
+        }
+
+        const currentTabStop = tabStopByRadioGroup.get(element.name);
+        if (!currentTabStop || element.checked) tabStopByRadioGroup.set(element.name, element);
+      }
+
+      return candidates.filter((element) => {
+        if (!(element instanceof HTMLInputElement) || element.type !== "radio" || !element.name) {
+          return true;
+        }
+
+        return tabStopByRadioGroup.get(element.name) === element;
+      });
     };
 
     const focusFrame = window.requestAnimationFrame(() => {
@@ -392,7 +414,7 @@ export function DashboardIconPicker({
                       >
                         <input
                           type="radio"
-                          name="icon-picker-mode"
+                          name={iconModeRadioName}
                           value="hugeicons"
                           checked={iconMode === "hugeicons"}
                           onChange={() => setIconMode("hugeicons")}
@@ -413,7 +435,7 @@ export function DashboardIconPicker({
                       >
                         <input
                           type="radio"
-                          name="icon-picker-mode"
+                          name={iconModeRadioName}
                           value="emoji"
                           checked={iconMode === "emoji"}
                           onChange={() => setIconMode("emoji")}
