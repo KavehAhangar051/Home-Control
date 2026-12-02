@@ -210,11 +210,9 @@ const CSS = `
     transition: none;
   }
 }
-:where([data-dissolve="toast"][data-reduced] .dissolve-toast-slot) {
+:where([data-dissolve="toast"][data-reduced] .dissolve-toast-slot),
+:where([data-dissolve="toast"][data-reduced] .dissolve-toast-card) {
   transition: none;
-  :where(.dissolve-toast-card) {
-    transition: none;
-  }
 }
 `;
 
