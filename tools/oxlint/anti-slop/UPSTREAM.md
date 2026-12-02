@@ -7,7 +7,7 @@
 - Installed source: `tools/oxlint/anti-slop/`
 - The skill bundle and installed generic plugin source were byte-identical at the 2 December 2026 audit.
 - Compatibility pair: `oxlint@1.95.0` and `@oxlint/plugins@1.95.0`, pinned exactly in `package.json` and `bun.lock`.
-- `.oxlintrc.json` registers all 19 generic Anti-Slop rules at `error`, plus `oxc/no-accumulating-spread`. Agent directories, generated output, dependencies, and the vendored plugin are ignored.
+- `.oxlintrc.json` registers all 18 generic Anti-Slop rules at `error`, plus `oxc/no-accumulating-spread`. Agent directories, generated output, dependencies, and the vendored plugin are ignored.
 - The Effect source directory is retained but not registered. The root package manifest does not declare `effect` as a direct dependency, so the optional Effect rules remain disabled as required by the skill.
 
 ## Upstream provenance and merge baseline
@@ -31,7 +31,7 @@ The latest pre-remediation compatibility run was [run 46907830396](https://githu
 
 - Biome lint, TypeScript typecheck, and changed-file formatting verification completed successfully.
 - Oxlint examined 537 files and reported **2,939 errors and 4 warnings across 191 files**. The workflow currently marks the Oxlint step `continue-on-error`, so its green conclusion does not mean Anti-Slop passed.
-- Diagnostic breakdown: 2,491 readable-spacing findings; 156 runtime-`typeof` findings; 128 missing assertion-safety justifications; 61 known-value-widening findings; 38 conditional-empty-object-spread findings; 24 unknown-parameter findings; 23 symbol-name findings; 8 unsafe-dictionary findings; 3 array filter/map findings; 2 unknown-return findings; 2 chained-assertion findings; and 1 native accumulating-spread finding.
+- Diagnostic breakdown: 2,491 readable-spacing findings; 156 runtime-`typeof` findings; 128 missing assertion-safety justifications; 61 known-value-widening findings; 38 conditional-empty-object-spread findings; 24 unknown-parameter findings; 25 symbol-name findings; 8 unsafe-dictionary findings; 3 array filter/map findings; 2 unknown-return findings; 2 chained-assertion findings; and 1 native accumulating-spread finding.
 - The plugin tree does not currently contain its own generic RuleTester suite. The nested ESLint Stylistic provenance file documents the focused test paths, but those files are not present in the current installed plugin tree; do not treat that old statement as current test evidence.
 
 Do not lower rule severity, suppress the baseline, or claim completion until the application findings have been reviewed and resolved. Run the repository's Bun commands through the `r` wrapper as required by `AGENTS.md`; after any readability autofix, run Biome formatting and repeat Oxlint to verify stability.
