@@ -117,6 +117,7 @@ export interface CEmojiPicker1Props {
   className?: string;
   panelClassName?: string;
   panelStyle?: CSSProperties;
+  reduceMotion?: boolean;
 }
 
 /**
@@ -133,6 +134,7 @@ export function CEmojiPicker1({
   className,
   panelClassName,
   panelStyle,
+  reduceMotion = false,
 }: CEmojiPicker1Props) {
   const isOnline = useOnlineStatus();
   const resolvedColumns = columns ?? (bare ? "auto" : 8);
@@ -155,12 +157,20 @@ export function CEmojiPicker1({
   );
 
   if (bare) {
-    return <div className={cn("w-full min-w-0", className)}>{picker}</div>;
+    return (
+      <div className={cn("w-full min-w-0", reduceMotion && "[&_*]:!transition-none", className)}>
+        {picker}
+      </div>
+    );
   }
 
   return (
     <Card
-      className={cn("w-fit max-w-full overflow-hidden py-0 [container-type:normal]!", className)}
+      className={cn(
+        "w-fit max-w-full overflow-hidden py-0 [container-type:normal]!",
+        reduceMotion && "[&_*]:!transition-none",
+        className,
+      )}
     >
       {picker}
     </Card>
