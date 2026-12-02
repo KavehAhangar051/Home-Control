@@ -21,14 +21,89 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-release:
-    name: Build, verify and publish OTA + Android APK
+  build-ota:
+    name: Build and publish OTA bundle
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-
+    timeout-minutes: 30
+    outputs:
+      release-tag: ${{ steps.release.outputs.tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dashboard dependencies
+        run: bun ci
+
+      - name: Install Capacitor updater for static compilation
+        run: bun install @capacitor/core@8.6.3 @capgo/capacitor-updater@8.54.2 --no-save
+
+      - name: Build Capacitor-compatible static bundle
+        env:
+          CAPACITOR_BUILD: "true"
+          GITHUB_PAGES: "false"
+          DISABLE_HMR: "false"
+        run: |
+          bun run build
+          test -s out/index.html
+
+      - name: Package OTA bundle
+        run: |
+          cd out
+          find . -type f ! -path '*/.*' -print | sed 's#^./##' | zip -q ../home-control-ota.zip -@
+          cd ..
+          test -s home-control-ota.zip
+          unzip -t home-control-ota.zip
+          sha256sum home-control-ota.zip
+
+      - name: Attest OTA bundle provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: home-control-ota.zip
+
+      - name: Verify OTA bundle provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify home-control-ota.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
+            --source-ref "refs/heads/main"
+
+      - name: Publish OTA GitHub Release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          TAG="ota-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          TITLE="Home Control Dashboard ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          NOTES="$(printf 'Automated Home Control Dashboard OTA release.\n\n- Source commit: `%s`\n- Workflow run: %s (attempt %s)\n- Native Android APK and ZIP assets are attached after their independent signed-build verification job succeeds.\n\n### OTA download\n- `home-control-ota.zip`: Capacitor OTA web assets only. Native code, permissions and plugin changes require an APK.' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT")"
+          gh release create "$TAG" home-control-ota.zip --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  build-android:
+    name: Build, sign and attach Android APK + ZIP
+    needs: build-ota
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -134,7 +209,7 @@ jobs:
       - name: Configure Gradle and restore build cache
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build Capacitor-compatible static dashboard
+      - name: Build Android web assets
         env:
           CAPACITOR_BUILD: "true"
           GITHUB_PAGES: "false"
@@ -142,15 +217,6 @@ jobs:
         run: |
           bun run build
           test -s out/index.html
-
-      - name: Package OTA bundle
-        run: |
-          cd out
-          find . -type f ! -path '*/.*' -print | sed 's#^./##' | zip -q ../home-control-ota.zip -@
-          cd ..
-          test -s home-control-ota.zip
-          unzip -t home-control-ota.zip
-          sha256sum home-control-ota.zip
 
       - name: Build signed Android release APK
         env:
@@ -181,11 +247,6 @@ jobs:
           echo "APK SHA-256: $APK_SHA"
           echo "APK inside ZIP SHA-256: $EXTRACTED_SHA"
 
-      - name: Attest OTA bundle provenance
-        uses: actions/attest@v4
-        with:
-          subject-path: home-control-ota.zip
-
       - name: Attest Android APK provenance
         uses: actions/attest@v4
         with:
@@ -195,15 +256,6 @@ jobs:
         uses: actions/attest@v4
         with:
           subject-path: Home-Control-Dashboard-Android.zip
-
-      - name: Verify OTA bundle provenance
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh attestation verify home-control-ota.zip \
-            --repo "$GITHUB_REPOSITORY" \
-            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
-            --source-ref "refs/heads/main"
 
       - name: Verify Android APK provenance
         env:
@@ -223,22 +275,12 @@ jobs:
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
             --source-ref "refs/heads/main"
 
-      - name: Publish unified product GitHub Release
+      - name: Attach verified Android assets to the OTA release
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
-          GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           TAG="ota-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          TITLE="Home Control Dashboard ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-          NOTES="$(printf 'Automated Home Control Dashboard release.\n\n- Source commit: `%s`\n- Workflow run: %s (attempt %s)\n- Android application ID: `com.homecontrol.dashboard`\n\n### Downloads\n- `home-control-ota.zip`: Capacitor OTA web assets only.\n- `Home-Control-Dashboard.apk`: signed Android release APK.\n- `Home-Control-Dashboard-Android.zip`: ZIP containing that exact APK.\n\nNative code, permissions and Capacitor plugin changes require installing the APK; they are not delivered by the web OTA bundle.' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT")"
-
-          gh release create "$TAG" \
-            home-control-ota.zip \
-            Home-Control-Dashboard.apk \
-            Home-Control-Dashboard-Android.zip \
-            --title "$TITLE" \
-            --notes "$NOTES" \
-            --target "$GITHUB_SHA"
+          gh release upload "$TAG" Home-Control-Dashboard.apk Home-Control-Dashboard-Android.zip --clobber
