@@ -1,27 +1,19 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 import { Card } from "@/components/ui/card";
-import { Cpu, Info } from "@/components/ui/hugeicons-groups/controls";
-import { ChevronLeft, ChevronRight, Plus } from "@/components/ui/hugeicons-groups/shell";
+import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
-import {
-  DURATION,
-  EASE_IN_OUT,
-  ERROR_SHAKE_KEYFRAMES,
-  SPRING_PRESS,
-  TRANSITION_ENTER_QUICK,
-  TRANSITION_EXIT_QUICK,
-} from "@/lib/ease";
 import { cn } from "@/lib/utils";
 import type { Segment } from "../core/types";
 import { type OnAddSegmentFn, useAddSegmentForm } from "../hooks/useAddSegmentForm";
 import AddSegmentDetailsStep from "./AddSegmentDetailsStep";
+import AddSegmentFormActions from "./AddSegmentFormActions";
 import AddSegmentHardwareStep from "./AddSegmentHardwareStep";
 import AddSegmentPreviewPanel from "./AddSegmentPreviewPanel";
 import AddSegmentTypeStep from "./AddSegmentTypeStep";
@@ -321,86 +313,16 @@ export default function AddSegmentForm({
                   </AnimatePresence>
                 </AutoHeight>
 
-                <AnimatePresence mode="wait">
-                  {errorText && errorField === "form" && (
-                    <m.div
-                      key={errorText}
-                      role="alert"
-                      initial={reduceMotion ? false : { opacity: 0, y: -4 }}
-                      animate={{
-                        opacity: 1,
-                        y: 0,
-                        x: reduceMotion ? 0 : [...ERROR_SHAKE_KEYFRAMES],
-                      }}
-                      exit={
-                        reduceMotion
-                          ? { opacity: 0, transition: { duration: 0 } }
-                          : { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
-                      }
-                      transition={
-                        reduceMotion
-                          ? { duration: 0 }
-                          : {
-                              ...TRANSITION_ENTER_QUICK,
-                              x: { duration: DURATION.slow, ease: EASE_IN_OUT },
-                            }
-                      }
-                      className="flex items-start gap-2.5 rounded-xl border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-                    >
-                      <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                      <span className="font-sans leading-6">{errorText}</span>
-                    </m.div>
-                  )}
-                </AnimatePresence>
+                <AddSegmentFormActions
+                  step={step}
+                  errorText={errorText}
+                  errorField={errorField}
+                  reduceMotion={reduceMotion}
+                  animationsEnabled={animationsEnabled}
+                  onPrevious={handlePrev}
+                  onNext={handleNext}
+                />
 
-                <div
-                  className={cn(
-                    "flex flex-col gap-2 border-t border-border-color/80 pt-4 sm:flex-row sm:items-center sm:gap-3 sm:pt-5",
-                    step > 0 ? "justify-between" : "justify-end",
-                  )}
-                >
-                  {step > 0 && (
-                    <button
-                      type="button"
-                      onClick={handlePrev}
-                      className={cn(
-                        "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-bg-main px-4 text-sm font-semibold text-text-primary hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:w-auto",
-                        animationsEnabled ? "transition-colors" : "transition-none",
-                        "motion-reduce:transition-none",
-                      )}
-                    >
-                      <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                      <span>مرحله قبل</span>
-                    </button>
-                  )}
-
-                  {step < 2 ? (
-                    <m.button
-                      key="add-segment-next-btn"
-                      type="button"
-                      onClick={handleNext}
-                      whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-                      transition={SPRING_PRESS}
-                      className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-5 font-sans text-sm font-bold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none sm:w-auto"
-                    >
-                      <span>{step === 0 ? "ادامه: اتصال سخت‌افزاری" : "ادامه: نام‌گذاری"}</span>
-                      <ChevronLeft className="size-4" strokeWidth={2} aria-hidden="true" />
-                    </m.button>
-                  ) : (
-                    <m.button
-                      key="add-segment-submit-btn"
-                      type="submit"
-                      whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-                      transition={SPRING_PRESS}
-                      className="group inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 font-sans text-sm font-bold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none sm:w-auto"
-                    >
-                      <span>ایجاد قطعه</span>
-                      <span className="flex size-7 items-center justify-center rounded-lg bg-accent3-foreground/15 transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-105 motion-reduce:transition-none">
-                        <Plus strokeWidth={2.25} className="size-4" aria-hidden="true" />
-                      </span>
-                    </m.button>
-                  )}
-                </div>
               </div>
 
               <div className="hidden min-w-0 lg:block">
