@@ -5,7 +5,8 @@
  * @description Motion-animated action swap components for icons, labels, and cycle buttons.
  */
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import { useState } from "react";
 import { SPRING_PRESS } from "@/lib/ease";
 import { cn } from "@/lib/utils";
@@ -46,7 +47,7 @@ function isStringText(val: unknown): val is string {
  * @returns {React.JSX.Element} Animated label text.
  */
 function ActionSwapText({ value, children, animation = "blur", className }: ActionSwapTextProps) {
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   const label = isStringText(children) ? children : null;
   const cascade = animation === "cascade" && label !== null && !reduce;
   const coreAnimation: CoreAnimation = animation === "cascade" ? "roll" : animation;
@@ -132,7 +133,7 @@ export function ActionSwapIcon({
   animation = "blur",
   className,
 }: ActionSwapIconProps) {
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   const coreAnimation: CoreAnimation = animation === "cascade" ? "roll" : animation;
 
   return (
@@ -190,7 +191,7 @@ export function ActionSwapButton({
   ...rest
 }: ActionSwapButtonProps) {
   const iconOnly = iconOnlyProp ?? size === "icon";
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   const [internalValue, setInternalValue] = useState(defaultValue ?? items[0]?.id);
   const currentValue = value ?? internalValue;
 

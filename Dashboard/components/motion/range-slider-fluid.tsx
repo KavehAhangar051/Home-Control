@@ -1,7 +1,8 @@
 "use client";
 // beui.dev/components/motion/range-slider
 
-import { m, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
+import { m, useMotionValue, useSpring, useTransform } from "motion/react";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import { useEffect } from "react";
 import { SPRING_GLIDE, SPRING_PRESS } from "@/lib/ease";
 import { type SliderOptions, useSlider } from "@/lib/hooks/use-slider";
@@ -33,7 +34,7 @@ export function FluidSlider({
   className,
   ...options
 }: FluidSliderProps) {
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   const { percent, current, dragging, trackProps, sliderProps } = useSlider({
     ...options,
     formatValueText: options.formatValueText ?? format,

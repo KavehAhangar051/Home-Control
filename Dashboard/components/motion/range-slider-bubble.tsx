@@ -1,15 +1,8 @@
 "use client";
 // beui.dev/components/motion/range-slider
 
-import {
-  AnimatePresence,
-  m,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-  useTransform,
-  useVelocity,
-} from "motion/react";
+import { AnimatePresence, m, useMotionValue, useSpring, useTransform, useVelocity } from "motion/react";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import { useEffect, useLayoutEffect } from "react";
 import { SPRING_GLIDE, SPRING_PANEL, SPRING_PRESS } from "@/lib/ease";
 import { type SliderOptions, useSlider } from "@/lib/hooks/use-slider";
@@ -34,7 +27,7 @@ export interface BubbleSliderProps extends SliderOptions {
  * the way, then settles upright when you let go — composited exclusively via GPU transforms.
  */
 export function BubbleSlider({ format, className, ...options }: BubbleSliderProps) {
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   // A bare number needs no valueText — it would only repeat aria-valuenow.
   const { percent, current, dragging, trackProps, sliderProps } = useSlider({
     ...options,

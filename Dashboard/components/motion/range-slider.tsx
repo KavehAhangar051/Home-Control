@@ -1,7 +1,8 @@
 "use client";
 // beui.dev/components/motion/range-slider
 
-import { m, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
+import { m, useMotionValue, useSpring, useTransform } from "motion/react";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import { SPRING_GLIDE } from "@/lib/ease";
 import { type SliderOptions, useSlider } from "@/lib/hooks/use-slider";
@@ -18,7 +19,7 @@ export interface RangeSliderProps extends SliderOptions {
 }
 
 export function RangeSlider({ showTicks = true, className, ...options }: RangeSliderProps) {
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   const { percent, dragging, min, max, step, trackProps, sliderProps } = useSlider(options);
   const trackWidth = useMotionValue(0);
 

@@ -1,8 +1,9 @@
 "use client";
 // beui.dev/components/motion/range-slider
 
-import { useReducedMotion } from "motion/react";
+
 import { useMemo } from "react";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import { lookupWaveCrest } from "@/lib/gpuLut";
 import { type SliderOptions, useSlider } from "@/lib/hooks/use-slider";
 import { TOUCH_GESTURE_CLASS } from "@/lib/touch";
@@ -25,7 +26,7 @@ export interface WaveSliderProps extends SliderOptions {
  * compositor-friendly `translate3d + scaleY` transitions and an O(1) Gaussian crest LUT.
  */
 export function WaveSlider({ bars = BARS, barClassName, className, ...options }: WaveSliderProps) {
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   const { percent, dragging, trackProps, sliderProps } = useSlider(options);
 
   // Keys only change when the bar count does — the list never reorders.

@@ -2,19 +2,8 @@
 // beui.dev/components/motion/color-picker
 
 import { Pipette } from "lucide-react";
-import {
-  AnimatePresence,
-  arc,
-  LayoutGroup,
-  type MotionValue,
-  m,
-  type Transition,
-  useAnimate,
-  useReducedMotion,
-  useSpring,
-  useTransform,
-  useVelocity,
-} from "motion/react";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
+import { AnimatePresence, arc, LayoutGroup, type MotionValue, m, type Transition, useAnimate, useSpring, useTransform, useVelocity } from "motion/react";
 import {
   Children,
   type ComponentPropsWithRef,
@@ -343,7 +332,7 @@ export function ColorPicker({
 // ---------------------------------------------------------------------------
 
 function useGlide(target: number) {
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   const spring = useSpring(target, SPRING_GLIDE);
   useEffect(() => {
     if (reduce) spring.jump(target);
@@ -551,7 +540,7 @@ function Thumb({
   x: MotionValue<string>;
   y?: MotionValue<string>;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   const velocity = useVelocity(glide);
 
   const tilt = useSpring(
@@ -636,7 +625,7 @@ export function ColorPickerArea({ label, className, style, ...props }: ColorPick
     usePickerContext("ColorPickerArea");
 
   const morph = useContext(MorphContext);
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
 
   const { railRef, thumbRef, dragging, handlers } = useDrag(
     (x, y) => update({ ...hsva, s: x * 100, v: (1 - y) * 100 }),
@@ -905,7 +894,7 @@ const FIELD_CLASS =
 /** A horizontal shake for rejected input; dropped under reduced motion. */
 function useRejectShake() {
   const [scope, animate] = useAnimate<HTMLDivElement>();
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
 
   return {
     scope,
@@ -1168,7 +1157,7 @@ export function ColorPickerEyeDropper({
   ...props
 }: ColorPickerEyeDropperProps) {
   const { t, hsva, update, commit, disabled } = usePickerContext("ColorPickerEyeDropper");
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
 
   const EyeDropper = useSyncExternalStore(
     subscribeEyeDropper,
@@ -1262,7 +1251,7 @@ export function ColorPickerPreset({
   ...props
 }: ColorPickerPresetProps) {
   const { hsva, hex, update, commit, disabled } = usePickerContext("ColorPickerPreset");
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   const parsed = parseHex(value);
   const normalized = parsed ? formatHex(parsed) : value;
   const selected = normalized === hex;
@@ -1335,7 +1324,7 @@ export interface ColorPickerTriggerProps extends Omit<ComponentPropsWithRef<"but
  * after it inside the button, and a transform cannot resize the border.
  */
 function TriggerLabel({ hex }: { hex: string }) {
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   const alpha = hex.slice(7);
 
   return (
@@ -1380,7 +1369,7 @@ export function ColorPickerTrigger({
   ...props
 }: ColorPickerTriggerProps) {
   const { id, hex, open, setOpen, triggerRef, disabled } = usePickerContext("ColorPickerTrigger");
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
 
   return (
     <button
@@ -1466,7 +1455,7 @@ export function ColorPickerContent({
   ...props
 }: ColorPickerContentProps) {
   const { id, t, open, setOpen, triggerRef } = usePickerContext("ColorPickerContent");
-  const reduce = useReducedMotion() ?? false;
+  const reduce = useDashboardReducedMotion() ?? false;
   const panelRef = useRef<HTMLDivElement>(null);
   const [shiftX, setShiftX] = useState(0);
   const [openUpward, setOpenUpward] = useState(false);

@@ -6,7 +6,8 @@
  * Adapted from beui.dev Dock for Motion LazyMotion (`m.*`), RTL, and dashboard semantic tokens.
  */
 
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import {
   createContext,
   type PointerEvent,
@@ -83,7 +84,7 @@ export function DockItem({
   ...rest
 }: DockItemProps) {
   const dock = useContext(DockContext);
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   const size = dock?.size ?? 44;
   const pillLayoutId = dock?.pillLayoutId ?? "dock-pill";
 
