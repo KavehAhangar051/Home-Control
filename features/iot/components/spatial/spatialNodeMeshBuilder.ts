@@ -143,10 +143,12 @@ function buildRoundedSlabGeometry(
  * so tabletop cards ground naturally without circular shadow artifacts.
  */
 function createRoundedContactShadowTexture(): THREE.CanvasTexture | null {
-  if (typeof document === "undefined") return null;
+  const browserDocument = globalThis.document;
+
+  if (!browserDocument) return null;
 
   const size = 256;
-  const canvas = document.createElement("canvas");
+  const canvas = browserDocument.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
@@ -199,10 +201,12 @@ function createRoundedContactShadowTexture(): THREE.CanvasTexture | null {
  * Procedural fine bead-blasted / anodized aluminum micro-grain texture (used for roughness & bump).
  */
 function createMicroGrainTexture(base: number, variance: number): THREE.CanvasTexture | null {
-  if (typeof document === "undefined") return null;
+  const browserDocument = globalThis.document;
+
+  if (!browserDocument) return null;
 
   const size = 128;
-  const canvas = document.createElement("canvas");
+  const canvas = browserDocument.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");

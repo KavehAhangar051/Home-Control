@@ -1,5 +1,6 @@
 import type { GroupsSlice, Segment } from "@/features/iot/hooks/store/types";
-import { isJsonNumber, isJsonString } from "@/lib/json";
+import { isJsonBoolean, isJsonNumber, isJsonString } from "@/lib/json";
+import type { JsonObject } from "@/lib/json";
 import {
   AUX_CHIP_CODE_MAP,
   AUX_CHIP_FROM_CODE,
@@ -331,14 +332,17 @@ export function resolveAuxChipType(raw: string | number | undefined): AuxChipTyp
   return "unknown";
 }
 
-export function normalizeAuxNodeRecord(raw: Partial<AuxNodeConfig>): AuxNodeConfig | null {
+export function normalizeAuxNodeRecord(
+  raw: Partial<AuxNodeConfig> | JsonObject,
+): AuxNodeConfig | null {
   const nodeId = Number(raw.nodeId);
 
   if (!Number.isInteger(nodeId) || nodeId < 1 || nodeId > MAX_AUX_NODES) {
     return null;
   }
 
-  const macRes = raw.mac ? parseAndValidateMac(raw.mac) : null;
+  const mac = isJsonString(raw.mac) ? raw.mac : "";
+  const macRes = mac ? parseAndValidateMac(mac) : null;
 
   if (!macRes?.ok) {
     return null;
@@ -350,14 +354,16 @@ export function normalizeAuxNodeRecord(raw: Partial<AuxNodeConfig>): AuxNodeConf
     ? Math.min(MAX_AUX_PIN_CAPACITY, Math.max(1, Math.round(rawCap)))
     : 4;
 
-  const chipType = resolveAuxChipType(raw.chipType);
+  const chipTypeValue =
+    isJsonString(raw.chipType) || isJsonNumber(raw.chipType) ? raw.chipType : undefined;
+  const chipType = resolveAuxChipType(chipTypeValue);
 
   const name = truncateUtf8String(
-    raw.name?.trim() || `برد کمکی ${nodeId}`,
+    (isJsonString(raw.name) ? raw.name.trim() : "") || `برد کمکی ${nodeId}`,
     AUX_NODE_NAME_MAX_BYTES,
   );
 
-  const groupName = raw.groupName?.trim() || name;
+  const groupName = (isJsonString(raw.groupName) ? raw.groupName.trim() : "") || name;
 
   return {
     nodeId,
@@ -366,7 +372,7 @@ export function normalizeAuxNodeRecord(raw: Partial<AuxNodeConfig>): AuxNodeConf
     pinCapacity,
     chipType,
     groupName,
-    ...(raw.online !== undefined ? { online: raw.online } : {}),
+    ...(isJsonBoolean(raw.online) ? { online: raw.online } : {}),
   };
 }
 

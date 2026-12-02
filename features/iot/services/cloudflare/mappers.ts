@@ -8,6 +8,7 @@ import type {
   SegmentRule,
 } from "@/features/iot/hooks/store/types";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
+import { isJsonNumber } from "@/lib/json";
 import {
   ANALOG_INPUT_TYPE,
   clampAdcResolution,
@@ -449,7 +450,7 @@ function normalizeAuxNodesList(
   const normalized: NonNullable<EspConfig["auxNodes"]> = [];
 
   for (const rawNode of rawNodes) {
-    if (!rawNode || typeof rawNode !== "object") continue;
+    if (!rawNode) continue;
     const clean = normalizeAuxNodeRecord(rawNode);
 
     if (!clean || seenIds.has(clean.nodeId)) continue;
@@ -484,11 +485,11 @@ function buildNormalizedPreferences(
     dashboard_width: prefs?.dashboard_width || 1,
     dashboard_bg_color: prefs?.dashboard_bg_color,
     dark_blackness:
-      typeof prefs?.dark_blackness === "number" && Number.isFinite(prefs.dark_blackness)
+      isJsonNumber(prefs?.dark_blackness)
         ? Math.min(100, Math.max(0, Math.round(prefs.dark_blackness)))
         : 70,
     light_whiteness:
-      typeof prefs?.light_whiteness === "number" && Number.isFinite(prefs.light_whiteness)
+      isJsonNumber(prefs?.light_whiteness)
         ? Math.min(100, Math.max(0, Math.round(prefs.light_whiteness)))
         : 70,
     dashboard_bg_opacity: prefs?.dashboard_bg_opacity,

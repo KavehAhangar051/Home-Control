@@ -16,13 +16,14 @@ import {
   isAnalogOutputSegment,
 } from "@/features/iot/utils/analogOutput";
 import type { ConfigSlice, IoTStoreState } from "../types";
+import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
 
 export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice> = (set, get) => ({
   auxNodes: [],
 
   setAuxNodes: (nodes) =>
     set((state) => ({
-      auxNodes: typeof nodes === "function" ? nodes(state.auxNodes) : nodes,
+      auxNodes: Array.isArray(nodes) ? nodes : nodes(state.auxNodes),
     })),
 
   upsertAuxNode: (node) =>
@@ -50,7 +51,7 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
       for (let i = 0; i < nodes.length; i++) {
         const entry = nodes[i];
 
-        if (typeof entry.online === "boolean") {
+        if (entry.online !== undefined) {
           statusById.set(entry.id, entry.online);
         }
       }
@@ -115,7 +116,7 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
 
     const explicitLayoutGroups = Array.isArray(config.layout?.groups_order)
       ? config.layout.groups_order
-          .map((g) => (typeof g === "string" ? g.trim() : ""))
+          .map((g) => (isJsonString(g) ? g.trim() : ""))
           .filter((g) => g.length > 0)
       : [];
 
@@ -166,11 +167,11 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
               ? legacySegmentOrderByGroup
               : savedPreferences.segmentOrderByGroup,
           groupConfigs:
-            config.layout?.group_configs && typeof config.layout.group_configs === "object"
+            isJsonObject(config.layout?.group_configs)
               ? config.layout.group_configs
               : savedPreferences.groupConfigs,
           groupsCols:
-            typeof config.layout?.groups_cols === "number"
+            isJsonNumber(config.layout?.groups_cols)
               ? config.layout.groups_cols
               : savedPreferences.groupsCols,
           isDark: config.preferences?.theme_mode
@@ -179,26 +180,24 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
           accent3: config.preferences?.accent_color_3 || savedPreferences.accent3,
           accent4: config.preferences?.accent_color_4 || savedPreferences.accent4,
           darkBlackness:
-            typeof config.preferences?.dark_blackness === "number" &&
-            Number.isFinite(config.preferences.dark_blackness)
+            isJsonNumber(config.preferences?.dark_blackness)
               ? Math.min(100, Math.max(0, Math.round(config.preferences.dark_blackness)))
               : savedPreferences.darkBlackness,
           lightWhiteness:
-            typeof config.preferences?.light_whiteness === "number" &&
-            Number.isFinite(config.preferences.light_whiteness)
+            isJsonNumber(config.preferences?.light_whiteness)
               ? Math.min(100, Math.max(0, Math.round(config.preferences.light_whiteness)))
               : savedPreferences.lightWhiteness,
           animationsEnabled:
-            typeof config.preferences?.animations_enabled === "boolean"
+            isJsonBoolean(config.preferences?.animations_enabled)
               ? config.preferences.animations_enabled
               : savedPreferences.animationsEnabled,
           animationsFps:
-            typeof config.preferences?.animations_fps === "number"
+            isJsonNumber(config.preferences?.animations_fps)
               ? config.preferences.animations_fps
               : savedPreferences.animationsFps,
           headerTitle: config.preferences?.header_title || savedPreferences.headerTitle,
           manualSaveMode:
-            typeof config.preferences?.manual_save_mode === "boolean"
+            isJsonBoolean(config.preferences?.manual_save_mode)
               ? config.preferences.manual_save_mode
               : savedPreferences.manualSaveMode,
         };
@@ -327,7 +326,7 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
       };
     });
 
-    if (config.mqtt && typeof window !== "undefined") {
+    if (config.mqtt && globalThis.window) {
       const currentMqtt = get().mqttConfig;
       set({ mqttConfig: config.mqtt });
 
