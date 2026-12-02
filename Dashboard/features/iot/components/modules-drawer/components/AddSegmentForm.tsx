@@ -193,7 +193,11 @@ export default function AddSegmentForm({
                     "motion-reduce:transition-none",
                   )}
                 >
-                  <Cpu className="size-3.5 shrink-0 text-accent3" strokeWidth={1.75} aria-hidden="true" />
+                  <Cpu
+                    className="size-3.5 shrink-0 text-accent3"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                   <span>افزودن برد کمکی</span>
                 </button>
               </div>
@@ -215,116 +219,116 @@ export default function AddSegmentForm({
             </header>
 
             <div className="min-w-0 space-y-4">
-                <AutoHeight
-                  deps={[step, selectedType, sourceMode, showPwmAdvanced]}
-                  className="-mx-1 px-1 py-0.5"
-                >
-                  <AnimatePresence mode="wait" initial={false}>
-                    {step === 0 && (
-                      <AddSegmentWizardStepFrame
-                        key="add-segment-step-0"
-                        slideOffset={slideOffset}
-                        reduceMotion={reduceMotion}
-                      >
-                        <AddSegmentTypeStep
+              <AutoHeight
+                deps={[step, selectedType, sourceMode, showPwmAdvanced]}
+                className="-mx-1 px-1 py-0.5"
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  {step === 0 && (
+                    <AddSegmentWizardStepFrame
+                      key="add-segment-step-0"
+                      slideOffset={slideOffset}
+                      reduceMotion={reduceMotion}
+                    >
+                      <AddSegmentTypeStep
+                        selectedType={selectedType}
+                        setSelectedType={setSelectedType}
+                        sourceMode={sourceMode}
+                        setSourceMode={setSourceMode}
+                        auxNodes={auxNodes}
+                        onOpenAuxNodeModal={openAuxNodeModal}
+                        animationsEnabled={animationsEnabled}
+                      />
+                    </AddSegmentWizardStepFrame>
+                  )}
+
+                  {step === 1 && (
+                    <AddSegmentWizardStepFrame
+                      key="add-segment-step-1"
+                      slideOffset={slideOffset}
+                      reduceMotion={reduceMotion}
+                    >
+                      <Suspense fallback={<StepLoadingFallback label="تنظیمات سخت‌افزاری" />}>
+                        <LazyHardwareStep
                           selectedType={selectedType}
-                          setSelectedType={setSelectedType}
                           sourceMode={sourceMode}
-                          setSourceMode={setSourceMode}
                           auxNodes={auxNodes}
+                          selectedNodeId={selectedNodeId}
+                          onSelectNodeId={setSelectedNodeId}
+                          remotePin={remotePin}
+                          onChangeRemotePin={setRemotePin}
+                          targetPin={targetPin}
+                          setTargetPin={setTargetPin}
+                          usedPins={usedPins}
+                          segments={segments}
                           onOpenAuxNodeModal={openAuxNodeModal}
+                          buttonMode={buttonMode}
+                          setButtonMode={setButtonMode}
+                          pwmResolution={pwmResolution}
+                          setPwmResolution={setPwmResolution}
+                          pwmFrequency={pwmFrequency}
+                          setPwmFrequency={setPwmFrequency}
+                          initialPercent={initialPercent}
+                          setInitialPercent={setInitialPercent}
+                          showPwmAdvanced={showPwmAdvanced}
+                          onTogglePwmAdvanced={() => setShowPwmAdvanced((value) => !value)}
+                          adcResolution={adcResolution}
+                          handleAdcResolutionChange={handleAdcResolutionChange}
+                          adcSampleIntervalMs={adcSampleIntervalMs}
+                          setAdcSampleIntervalMs={setAdcSampleIntervalMs}
+                          adcDeltaThreshold={adcDeltaThreshold}
+                          setAdcDeltaThreshold={setAdcDeltaThreshold}
+                          adcHighThreshold={adcHighThreshold}
+                          setAdcHighThreshold={setAdcHighThreshold}
+                          adcLowThreshold={adcLowThreshold}
+                          setAdcLowThreshold={setAdcLowThreshold}
+                          applyAdcPreset={applyAdcPreset}
+                          errorText={errorText}
+                          errorField={errorField}
                           animationsEnabled={animationsEnabled}
                         />
-                      </AddSegmentWizardStepFrame>
-                    )}
+                      </Suspense>
+                    </AddSegmentWizardStepFrame>
+                  )}
 
-                    {step === 1 && (
-                      <AddSegmentWizardStepFrame
-                        key="add-segment-step-1"
-                        slideOffset={slideOffset}
-                        reduceMotion={reduceMotion}
-                      >
-                        <Suspense fallback={<StepLoadingFallback label="تنظیمات سخت‌افزاری" />}>
-                          <LazyHardwareStep
-                            selectedType={selectedType}
-                            sourceMode={sourceMode}
-                            auxNodes={auxNodes}
-                            selectedNodeId={selectedNodeId}
-                            onSelectNodeId={setSelectedNodeId}
-                            remotePin={remotePin}
-                            onChangeRemotePin={setRemotePin}
-                            targetPin={targetPin}
-                            setTargetPin={setTargetPin}
-                            usedPins={usedPins}
-                            segments={segments}
-                            onOpenAuxNodeModal={openAuxNodeModal}
-                            buttonMode={buttonMode}
-                            setButtonMode={setButtonMode}
-                            pwmResolution={pwmResolution}
-                            setPwmResolution={setPwmResolution}
-                            pwmFrequency={pwmFrequency}
-                            setPwmFrequency={setPwmFrequency}
-                            initialPercent={initialPercent}
-                            setInitialPercent={setInitialPercent}
-                            showPwmAdvanced={showPwmAdvanced}
-                            onTogglePwmAdvanced={() => setShowPwmAdvanced((value) => !value)}
-                            adcResolution={adcResolution}
-                            handleAdcResolutionChange={handleAdcResolutionChange}
-                            adcSampleIntervalMs={adcSampleIntervalMs}
-                            setAdcSampleIntervalMs={setAdcSampleIntervalMs}
-                            adcDeltaThreshold={adcDeltaThreshold}
-                            setAdcDeltaThreshold={setAdcDeltaThreshold}
-                            adcHighThreshold={adcHighThreshold}
-                            setAdcHighThreshold={setAdcHighThreshold}
-                            adcLowThreshold={adcLowThreshold}
-                            setAdcLowThreshold={setAdcLowThreshold}
-                            applyAdcPreset={applyAdcPreset}
-                            errorText={errorText}
-                            errorField={errorField}
-                            animationsEnabled={animationsEnabled}
-                          />
-                        </Suspense>
-                      </AddSegmentWizardStepFrame>
-                    )}
+                  {step === 2 && (
+                    <AddSegmentWizardStepFrame
+                      key="add-segment-step-2"
+                      slideOffset={slideOffset}
+                      reduceMotion={reduceMotion}
+                    >
+                      <Suspense fallback={<StepLoadingFallback label="نام‌گذاری قطعه" />}>
+                        <LazyDetailsStep
+                          selectedType={selectedType}
+                          customTitle={customTitle}
+                          setCustomTitle={setCustomTitle}
+                          groupName={groupName}
+                          setGroupName={setGroupName}
+                          segmentIcon={segmentIcon}
+                          setSegmentIcon={setSegmentIcon}
+                          groupIcon={groupIcon}
+                          setGroupIcon={setGroupIcon}
+                          existingGroups={groupsOrder}
+                          lockedGroupName={
+                            sourceMode === "virtual" ? selectedAuxNode?.groupName : undefined
+                          }
+                        />
+                      </Suspense>
+                    </AddSegmentWizardStepFrame>
+                  )}
+                </AnimatePresence>
+              </AutoHeight>
 
-                    {step === 2 && (
-                      <AddSegmentWizardStepFrame
-                        key="add-segment-step-2"
-                        slideOffset={slideOffset}
-                        reduceMotion={reduceMotion}
-                      >
-                        <Suspense fallback={<StepLoadingFallback label="نام‌گذاری قطعه" />}>
-                          <LazyDetailsStep
-                            selectedType={selectedType}
-                            customTitle={customTitle}
-                            setCustomTitle={setCustomTitle}
-                            groupName={groupName}
-                            setGroupName={setGroupName}
-                            segmentIcon={segmentIcon}
-                            setSegmentIcon={setSegmentIcon}
-                            groupIcon={groupIcon}
-                            setGroupIcon={setGroupIcon}
-                            existingGroups={groupsOrder}
-                            lockedGroupName={
-                              sourceMode === "virtual" ? selectedAuxNode?.groupName : undefined
-                            }
-                          />
-                        </Suspense>
-                      </AddSegmentWizardStepFrame>
-                    )}
-                  </AnimatePresence>
-                </AutoHeight>
-
-                <AddSegmentFormActions
-                  step={step}
-                  errorText={errorText}
-                  errorField={errorField}
-                  reduceMotion={reduceMotion}
-                  animationsEnabled={animationsEnabled}
-                  onPrevious={handlePrev}
-                  onNext={handleNext}
-                  onNextIntent={preloadNextStep}
-                />
+              <AddSegmentFormActions
+                step={step}
+                errorText={errorText}
+                errorField={errorField}
+                reduceMotion={reduceMotion}
+                animationsEnabled={animationsEnabled}
+                onPrevious={handlePrev}
+                onNext={handleNext}
+                onNextIntent={preloadNextStep}
+              />
             </div>
           </Card>
         </div>
