@@ -1,6 +1,7 @@
 "use client";
 
-import { Search, Shapes as ShapesIcon, X } from "lucide-react";
+import * as LucideIcons from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
@@ -27,6 +28,8 @@ import {
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { cn } from "@/lib/utils";
+
+const IconModeGlyph = LucideIcons["Shapes"];
 
 const isIconCategoryId = (value: string | undefined): value is IconCategoryId =>
   value !== undefined && ICON_CATEGORIES.some((category) => category.id === value);
@@ -418,7 +421,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
           </>
         ) : (
           <div className="flex min-w-0 items-center gap-2 text-text-muted">
-            <ShapesIcon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <IconModeGlyph className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span className="truncate text-xs">یک آیکون انتخاب کنید</span>
           </div>
         )}

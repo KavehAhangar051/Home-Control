@@ -1,6 +1,7 @@
 "use client";
 
-import { Shapes as ShapesIcon, Smile, X } from "lucide-react";
+import * as LucideIcons from "lucide-react";
+import { Smile, X } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import React, {
   type CSSProperties,
@@ -27,6 +28,8 @@ import {
   TRANSITION_EXIT_MODAL,
 } from "@/lib/ease";
 import { cn } from "@/lib/utils";
+
+const IconModeGlyph = LucideIcons["Shapes"];
 
 export interface DashboardIconPickerProps {
   label: string;
@@ -441,7 +444,7 @@ export function DashboardIconPicker({
                           onChange={() => setIconMode("hugeicons")}
                           className="sr-only"
                         />
-                        <ShapesIcon className="size-3.5" strokeWidth={1.85} aria-hidden="true" />
+                        <IconModeGlyph className="size-3.5" strokeWidth={1.85} aria-hidden="true" />
                         <span>آیکون خطی</span>
                       </label>
                       <label

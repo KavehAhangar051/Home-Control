@@ -282,7 +282,7 @@ export function createElasticSlider(
     const reduced = isReduced();
     const chars = Array.from(text);
 
-    const shape = chars
+    const glyphSignature = chars
       .map((c) => {
         const d = digitIndex(c);
 
@@ -297,8 +297,8 @@ export function createElasticSlider(
 
       const nodes = Array.from(x.val.children) as HTMLElement[];
 
-      if (x.val.dataset.shape !== shape || nodes.length !== chars.length || force || lineChanged) {
-        x.val.dataset.shape = shape;
+      if (x.val.dataset.shape !== glyphSignature || nodes.length !== chars.length || force || lineChanged) {
+        x.val.dataset.shape = glyphSignature;
         x.val.replaceChildren(
           ...chars.map((c) => {
             const parsed = digitIndex(c);

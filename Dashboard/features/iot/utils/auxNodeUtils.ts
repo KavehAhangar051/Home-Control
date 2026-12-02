@@ -227,12 +227,17 @@ export function allocateNextAuxNodeId(existing: readonly AuxNodeConfig[]): numbe
 export function allocateNextVirtualPin(
   segments: readonly Pick<Segment, "type" | "pin">[],
 ): number | null {
-  const used = new Set(
-    segments
-      .filter((s) => s.type !== "placeholder")
-      .map((s) => Number(s.pin))
-      .filter((p) => Number.isInteger(p) && p >= VIRTUAL_PIN_MIN && p <= VIRTUAL_PIN_MAX),
-  );
+  const used = new Set<number>();
+
+  for (const segment of segments) {
+    if (segment.type === "placeholder") continue;
+
+    const pin = Number(segment.pin);
+
+    if (Number.isInteger(pin) && pin >= VIRTUAL_PIN_MIN && pin <= VIRTUAL_PIN_MAX) {
+      used.add(pin);
+    }
+  }
 
   for (let p = VIRTUAL_PIN_MIN; p <= VIRTUAL_PIN_MAX; p++) {
     if (!used.has(p)) return p;
@@ -366,15 +371,18 @@ export function normalizeAuxNodeRecord(
 
   const groupName = (isJsonString(raw.groupName) ? raw.groupName.trim() : "") || name;
 
-  return {
+  const normalizedNode: AuxNodeConfig = {
     nodeId,
     name,
     mac: macRes.formatted,
     pinCapacity,
     chipType,
     groupName,
-    ...(isJsonBoolean(raw.online) ? { online: raw.online } : {}),
   };
+
+  if (isJsonBoolean(raw.online)) normalizedNode.online = raw.online;
+
+  return normalizedNode;
 }
 
 export function createVirtualPlaceholder(
