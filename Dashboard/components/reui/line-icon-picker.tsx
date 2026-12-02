@@ -151,7 +151,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
             type="text"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="جستجوی آیکون (چراغ، دما، قفل، lamp...)"
+            placeholder="جستجوی آیکون (چراغ، دما، قفل، lamp…) "
             aria-label="جستجوی آیکون خطی"
             name={iconRadioGroupName + "-search"}
             autoComplete="off"

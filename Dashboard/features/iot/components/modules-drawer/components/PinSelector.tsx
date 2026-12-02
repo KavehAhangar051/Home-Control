@@ -94,12 +94,12 @@ export default function PinSelector({
           }
           placeholder={
             isAnalogInput
-              ? "مثال: 34 یا 32"
+              ? "مثال: 34 یا 32…"
               : isAnalogOutput
-                ? "مثال: 16 یا 25"
+                ? "مثال: 16 یا 25…"
                 : isDigitalInput
-                  ? "مثال: 34 یا 18"
-                  : "مثال: 14 یا 23"
+                  ? "مثال: 34 یا 18…"
+                  : "مثال: 14 یا 23…"
           }
           value={customPin}
           onChange={(e) => setCustomPin(toAsciiDigits(e.target.value).replace(/[^0-9]/g, ""))}
