@@ -242,13 +242,34 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
   const handleStepClick = (targetIndex: number) => {
     if (targetIndex < 0 || targetIndex > maxUnlockedStep || targetIndex === step) return;
     setFormError("");
+
+    if (targetIndex > step) {
+      if (step === 0 && !validateTrigger()) return;
+      if (targetIndex >= 2 && !validateConditions()) {
+        setStepDirection(1);
+        setStep(1);
+        return;
+      }
+    }
+
     setStepDirection(targetIndex > step ? 1 : -1);
     setStep(targetIndex);
   };
 
   const handleRuleSave = () => {
     setFormError("");
+    if (!validateTrigger()) {
+      setStepDirection(-1);
+      setStep(0);
+      return;
+    }
+    if (!validateConditions()) {
+      setStepDirection(-1);
+      setStep(1);
+      return;
+    }
     if (!validateActions()) return;
+
     if (handleSave()) {
       setStep(0);
       setMaxUnlockedStep(0);
@@ -268,7 +289,11 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
   return (
     <div className="w-full min-w-0 sm:bezel-shell">
       <form
-        onSubmit={(event) => event.preventDefault()}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (step < STEP_LABELS.length - 1) handleNext();
+          else handleRuleSave();
+        }}
         autoComplete="off"
         aria-label={editingId ? "ویرایش اتوماسیون" : "افزودن اتوماسیون جدید"}
         className="min-w-0"
