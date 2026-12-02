@@ -153,8 +153,12 @@ void AchaemenidMQTT::subscribe(const String& topic) {
 
 bool AchaemenidMQTT::publish(const char* topic, const uint8_t* payload, size_t length, bool retained) {
   if (LIKELY(topic != nullptr && _mqttClient.connected())) {
-    const uint16_t packetId =
-        _mqttClient.publish(topic, _config.qos, retained, payload, length);
+#ifdef UNIUNO_NATIVE_TEST
+    const uint16_t packetId = _mqttClient.publish(topic, _config.qos, retained,
+                                                  reinterpret_cast<const char*>(payload), length);
+#else
+    const uint16_t packetId = _mqttClient.publish(topic, _config.qos, retained, payload, length);
+#endif
     return packetId != 0;
   }
   return false;
@@ -162,7 +166,12 @@ bool AchaemenidMQTT::publish(const char* topic, const uint8_t* payload, size_t l
 
 bool AchaemenidMQTT::publish(const char* topic, const char* payload, bool retained) {
   if (LIKELY(topic != nullptr && payload != nullptr && _mqttClient.connected())) {
+#ifdef UNIUNO_NATIVE_TEST
     const uint16_t packetId = _mqttClient.publish(topic, _config.qos, retained, payload, std::strlen(payload));
+#else
+    const uint16_t packetId = _mqttClient.publish(topic, _config.qos, retained,
+                                                  reinterpret_cast<const uint8_t*>(payload), std::strlen(payload));
+#endif
     return packetId != 0;
   }
   return false;
