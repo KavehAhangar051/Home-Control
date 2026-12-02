@@ -18,6 +18,12 @@ This document is the primary technical guide for contributors and coding agents 
 
 - Desktop WebGL Dissolve now treats context loss as a permanent failure for that stage instance: it does not request restoration unless it can rebuild the invalidated GPU resources. The lost WebGL overlay is hidden immediately and the existing shared Canvas2D overlay continues rendering the same grain bursts; subsequent bursts also stay on Canvas2D. This avoids marking invalid shader/program/VAO/buffer handles as ready after a browser GPU reset.
 
+## Dissolve graphics resource lifecycle (2 December 2026)
+
+- The root `DissolveProvider` owns the lifetime of the shared rendering stage. When it unmounts, the engine cancels its pending animation frame and active bursts, releases per-burst GPU textures, unsubscribes the display-DPR observer, removes resize listeners and the SVG goo filter, zeros the backing stores of its Canvas2D surfaces, removes both overlay canvases, and disposes the WebGL stage.
+- `WebGLDissolveStage.dispose()` deletes its VAO, static quad buffer, instance buffer and linked program when the context is valid, then explicitly loses the no-longer-needed context. Context-loss fallback behavior remains unchanged: Canvas2D continues rendering the burst without trying to reuse invalid GPU handles.
+- The engine remains reusable after provider remount: disposal resets the shared stage reference, and the next burst creates a fresh stage. No device, Worker, MQTT, persistence or animation-preference contract changes.
+
 ## 1. Project purpose
 
 Home-Control-Dashboard is a browser-based control and configuration dashboard for ESP32-based home automation. Its UI is built with Next.js and React, while device communication is handled from the browser through MQTT and WebSocket connections. The repository includes dashboard, IoT, settings, audio, and shared UI modules.

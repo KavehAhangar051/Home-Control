@@ -151,6 +151,7 @@ export class WebGLDissolveStage {
   private readonly gl: WebGL2RenderingContext;
   private readonly program: WebGLProgram;
   private readonly vao: WebGLVertexArrayObject;
+  private readonly quadVbo: WebGLBuffer;
   private readonly instanceVbo: WebGLBuffer;
   private readonly uViewport: WebGLUniformLocation | null;
   private readonly uGrainSize: WebGLUniformLocation | null;
@@ -160,6 +161,12 @@ export class WebGLDissolveStage {
   private readonly uHasTinted: WebGLUniformLocation | null;
   readonly instanceData: Float32Array;
   private contextLost = false;
+  private disposed = false;
+  private readonly onContextLost = () => {
+    // Restoration invalidates every GPU handle. Keep the Canvas2D renderer active instead.
+    this.contextLost = true;
+    this.canvas.style.display = "none";
+  };
   private cssW = 1;
   private cssH = 1;
 
@@ -272,7 +279,7 @@ export class WebGLDissolveStage {
 
     document.body.appendChild(canvas);
 
-    return new WebGLDissolveStage(canvas, gl, program, vao, instanceVbo, instanceData);
+    return new WebGLDissolveStage(canvas, gl, program, vao, quadVbo, instanceVbo, instanceData);
   }
 
   private constructor(
@@ -280,6 +287,7 @@ export class WebGLDissolveStage {
     gl: WebGL2RenderingContext,
     program: WebGLProgram,
     vao: WebGLVertexArrayObject,
+    quadVbo: WebGLBuffer,
     instanceVbo: WebGLBuffer,
     instanceData: Float32Array,
   ) {
@@ -287,6 +295,7 @@ export class WebGLDissolveStage {
     this.gl = gl;
     this.program = program;
     this.vao = vao;
+    this.quadVbo = quadVbo;
     this.instanceVbo = instanceVbo;
     this.instanceData = instanceData;
 
@@ -297,13 +306,7 @@ export class WebGLDissolveStage {
     this.uTinted = gl.getUniformLocation(program, "u_tinted");
     this.uHasTinted = gl.getUniformLocation(program, "u_hasTinted");
 
-    canvas.addEventListener("webglcontextlost", () => {
-      // WebGL restoration invalidates every program, shader, VAO, buffer and texture handle.
-      // This stage intentionally does not rebuild those resources: hide the lost overlay and
-      // keep the shared Canvas2D renderer active for this and subsequent bursts.
-      this.contextLost = true;
-      this.canvas.style.display = "none";
-    });
+    canvas.addEventListener("webglcontextlost", this.onContextLost);
 
     this.resize();
   }
@@ -402,5 +405,25 @@ export class WebGLDissolveStage {
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
+  /** Releases every resource owned by this stage when the Dissolve provider unmounts. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
+
+    if (!this.gl.isContextLost()) {
+      this.gl.deleteVertexArray(this.vao);
+      this.gl.deleteBuffer(this.quadVbo);
+      this.gl.deleteBuffer(this.instanceVbo);
+      this.gl.deleteProgram(this.program);
+    }
+
+    // The context is no longer needed; explicitly release its GPU allocation.
+    this.gl.getExtension("WEBGL_lose_context")?.loseContext();
+    this.canvas.width = 0;
+    this.canvas.height = 0;
+    this.canvas.remove();
   }
 }
