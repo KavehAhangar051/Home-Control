@@ -34,8 +34,8 @@ export default function AndroidDownloadCard() {
         <Download className="size-4" aria-hidden="true" />
       </Link>
       <p className="text-[11px] leading-5 text-text-muted">
-        امضای هر نسخه موقت است؛ برای نصب نسخه جدید باید نسخه قبلی را حذف و دوباره نصب کنید.
-        ممکن است داده‌های محلی برنامه پاک شوند.
+        امضای هر نسخه موقت است؛ برای نصب نسخه جدید باید نسخه قبلی را حذف و دوباره نصب کنید. ممکن است
+        داده‌های محلی برنامه پاک شوند.
       </p>
     </section>
   );
