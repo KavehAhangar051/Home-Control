@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Download, LoaderCircle, RefreshCw, Smartphone } from "lucide-react";
-import { isCapacitorNativeRuntime } from "../ota-section/capacitorUpdaterBridge";
+import { isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 
 type UpdateState = "idle" | "checking" | "available" | "applying" | "error";
 
