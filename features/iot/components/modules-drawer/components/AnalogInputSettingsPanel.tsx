@@ -53,6 +53,9 @@ export default function AnalogInputSettingsPanel({
 }: AnalogInputSettingsPanelProps) {
   const [showAdvancedAdc, setShowAdvancedAdc] = useState(false);
   const maxVal = getAdcMaxValue(adcResolution);
+  const lowThresholdPercent = Math.min(100, (adcLowThreshold / maxVal) * 100);
+  const highThresholdPercent = Math.min(100, (adcHighThreshold / maxVal) * 100);
+  const hysteresisBandPercent = Math.max(2, highThresholdPercent - lowThresholdPercent);
   const hasInvalidThresholds =
     Boolean(validationMessage) || (adcHighThreshold > 0 && adcLowThreshold > adcHighThreshold);
   const thresholdErrorMessage =
@@ -333,24 +336,25 @@ export default function AnalogInputSettingsPanel({
                     <div
                       className="relative h-2 w-full overflow-hidden rounded-full bg-secondary"
                       dir="ltr"
+                      aria-hidden="true"
                     >
                       <div
-                        className="absolute inset-y-0 bg-accent3/35"
+                        className={cn(
+                          "absolute inset-y-0 w-full origin-left bg-accent3/35",
+                          animationsEnabled ? "transition-transform duration-150 ease-out" : "transition-none",
+                          "motion-reduce:transition-none",
+                        )}
                         style={{
-                          left: `${Math.min(100, (adcLowThreshold / maxVal) * 100)}%`,
-                          width: `${Math.max(
-                            2,
-                            Math.min(100, ((adcHighThreshold - adcLowThreshold) / maxVal) * 100),
-                          )}%`,
+                          transform: `translateX(${lowThresholdPercent}%) scaleX(${hysteresisBandPercent / 100})`,
                         }}
                       />
                       <div
                         className="absolute inset-y-0 w-0.5 bg-text-secondary"
-                        style={{ left: `${Math.min(100, (adcLowThreshold / maxVal) * 100)}%` }}
+                        style={{ left: `${lowThresholdPercent}%` }}
                       />
                       <div
                         className="absolute inset-y-0 w-0.5 bg-accent3"
-                        style={{ left: `${Math.min(100, (adcHighThreshold / maxVal) * 100)}%` }}
+                        style={{ left: `${highThresholdPercent}%` }}
                       />
                     </div>
                     <div
