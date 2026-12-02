@@ -142,6 +142,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
+    if (!editingId) return;
     setStep(0);
     setMaxUnlockedStep(0);
     setStepDirection(1);
@@ -151,7 +152,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
   useEffect(() => {
     if (!formError) return;
     const activeStep = document.querySelector<HTMLElement>(
-      '[data-automation-step="' + step + '"]',
+      `[data-automation-step="${step}"]`,
     );
     activeStep
       ?.querySelector<HTMLElement>(
@@ -202,7 +203,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
     for (let i = 0; i < segmentConditions.length; i++) {
       const condErr = validateConditionEntry(
         segmentConditions[i],
-        segmentConditions.length > 1 ? "شرط قطعه " + (i + 1) : "شرط قطعه",
+        segmentConditions.length > 1 ? `شرط قطعه ${i + 1}` : "شرط قطعه",
         segments,
       );
       if (condErr) {
@@ -334,11 +335,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
                       <fieldset className="space-y-2">
                         <legend className="text-sm font-bold text-text-primary">نوع محرک</legend>
-                        <div
-                          role="group"
-                          aria-label="نوع محرک اتوماسیون"
-                          className="grid grid-cols-3 gap-1 rounded-xl border border-border-color bg-bg-main p-1"
-                        >
+                        <div className="grid grid-cols-3 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
                           {TRIGGER_MODE_OPTIONS.map((option) => {
                             const OptionIcon = option.icon;
                             const isSelected = autoType === option.value;
@@ -443,7 +440,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
                       {(autoType === "weather" || hasWeatherCondition) && (
                         <Effect
-                          key={"automation-weather-condition-" + autoType + "-" + String(hasWeatherCondition)}
+                          key={`automation-weather-condition-${autoType}-${String(hasWeatherCondition)}`}
                           fade
                           slide={{ direction: "up", offset: 8 }}
                           blur={{ initialBlur: 3 }}
