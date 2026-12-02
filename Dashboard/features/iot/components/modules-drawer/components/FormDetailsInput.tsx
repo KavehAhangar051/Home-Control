@@ -1,3 +1,4 @@
+import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,11 +39,18 @@ export default function FormDetailsInput({
   const groupSelectId = `${baseId}-group-select`;
   const groupNewId = `${baseId}-group-new`;
   const [isNewGroup, setIsNewGroup] = useState(existingGroups.length === 0);
+  const [existingGroupDraft, setExistingGroupDraft] = useState(groupName);
+  const [newGroupDraft, setNewGroupDraft] = useState(existingGroups.length === 0 ? groupName : "");
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
 
+  const handleGroupModeChange = (nextIsNewGroup: boolean) => {
+    setIsNewGroup(nextIsNewGroup);
+    setGroupName(nextIsNewGroup ? newGroupDraft : existingGroupDraft);
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+    <div className="space-y-6 @container">
+      <div className="grid grid-cols-1 items-start gap-4 @min-[560px]:grid-cols-2">
         <div className="space-y-2">
           <div className="flex items-center gap-1.5">
             <Label htmlFor={titleId} className="text-sm font-bold text-text-primary">
@@ -123,7 +131,7 @@ export default function FormDetailsInput({
                   name="segment-group-mode"
                   value="existing"
                   checked={!isNewGroup}
-                  onChange={() => setIsNewGroup(false)}
+                  onChange={() => handleGroupModeChange(false)}
                   className="sr-only"
                 />
                 گروه موجود
@@ -143,7 +151,7 @@ export default function FormDetailsInput({
                   name="segment-group-mode"
                   value="new"
                   checked={isNewGroup}
-                  onChange={() => setIsNewGroup(true)}
+                  onChange={() => handleGroupModeChange(true)}
                   className="sr-only"
                 />
                 گروه جدید
@@ -152,52 +160,63 @@ export default function FormDetailsInput({
           )}
         </div>
 
-        {lockedGroupName ? (
-          <div className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 py-2.5 text-sm text-text-primary">
-            <span className="truncate font-bold">{lockedGroupName}</span>
-            <span className="shrink-0 text-xs text-text-secondary">گروه اختصاصی برد کمکی</span>
-          </div>
-        ) : !isNewGroup && existingGroups.length > 0 ? (
-          <Select
-            id={groupSelectId}
-            name="segment-group-existing"
-            aria-label="انتخاب گروه موجود"
-            value={groupName}
-            onChange={(e) => setGroupName(e.target.value)}
-            className="h-11 font-sans text-base sm:text-sm"
-            dir="rtl"
-          >
-            {existingGroups.map((group) => (
-              <option key={group} value={group} className="bg-card-bg-solid">
-                {group}
-              </option>
-            ))}
-          </Select>
-        ) : (
-          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor={groupNewId} className="block text-sm font-bold text-text-primary">
-                نام گروه جدید
-              </Label>
-              <Input
-                id={groupNewId}
-                name="segment-group-new"
-                type="text"
-                autoComplete="off"
-                placeholder="مثال: پذیرایی، آشپزخانه، حیاط…"
-                value={groupName}
-                onChange={(e) => setGroupName(e.target.value)}
-                className="h-11 text-start font-sans text-base sm:text-sm"
-              />
-            </div>
+        <AutoHeight deps={[isNewGroup, existingGroups.length, lockedGroupName]} className="min-w-0">
+          <div className="min-w-0">
+            {lockedGroupName ? (
+              <div className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 py-2.5 text-sm text-text-primary">
+                <span className="truncate font-bold">{lockedGroupName}</span>
+                <span className="shrink-0 text-xs text-text-secondary">گروه اختصاصی برد کمکی</span>
+              </div>
+            ) : !isNewGroup && existingGroups.length > 0 ? (
+              <Select
+                id={groupSelectId}
+                name="segment-group-existing"
+                aria-label="انتخاب گروه موجود"
+                value={existingGroupDraft}
+                onChange={(e) => {
+                  const nextGroup = e.target.value;
+                  setExistingGroupDraft(nextGroup);
+                  setGroupName(nextGroup);
+                }}
+                className="h-11 font-sans text-base sm:text-sm"
+                dir="rtl"
+              >
+                {existingGroups.map((group) => (
+                  <option key={group} value={group} className="bg-card-bg-solid">
+                    {group}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <div className="grid grid-cols-1 items-start gap-4 @min-[560px]:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor={groupNewId} className="block text-sm font-bold text-text-primary">
+                    نام گروه جدید
+                  </Label>
+                  <Input
+                    id={groupNewId}
+                    name="segment-group-new"
+                    type="text"
+                    autoComplete="off"
+                    placeholder="مثال: پذیرایی، آشپزخانه، حیاط…"
+                    value={newGroupDraft}
+                    onChange={(e) => {
+                      setNewGroupDraft(e.target.value);
+                      setGroupName(e.target.value);
+                    }}
+                    className="h-11 text-start font-sans text-base sm:text-sm"
+                  />
+                </div>
 
-            <IconPicker
-              label="آیکون گروه جدید"
-              selectedIcon={groupIcon}
-              onSelectIcon={setGroupIcon}
-            />
+                <IconPicker
+                  label="آیکون گروه جدید"
+                  selectedIcon={groupIcon}
+                  onSelectIcon={setGroupIcon}
+                />
+              </div>
+            )}
           </div>
-        )}
+        </AutoHeight>
       </div>
     </div>
   );

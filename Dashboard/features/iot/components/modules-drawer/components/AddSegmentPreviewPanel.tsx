@@ -271,25 +271,30 @@ export default function AddSegmentPreviewPanel({
                 aria-checked={previewActive}
                 aria-label="تست پیش‌نمایش کلید"
                 onClick={() => setPreviewActive((v) => !v)}
-                className={cn(
-                  "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-[7px] border p-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                  !reduceMotion && "transition-colors",
-                  "motion-reduce:transition-none",
-                  previewActive
-                    ? "border-accent3 bg-accent3"
-                    : "border-border-color bg-card-bg-solid",
-                )}
+                className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
                 <span
+                  aria-hidden="true"
                   className={cn(
-                    "block size-[18px] rounded-[4px]",
-                    !reduceMotion && "transition-transform duration-200",
+                    "relative inline-flex h-6 w-11 items-center rounded-[7px] border p-[2px]",
+                    !reduceMotion && "transition-colors",
                     "motion-reduce:transition-none",
                     previewActive
-                      ? "-translate-x-5 bg-accent3-foreground"
-                      : "translate-x-0 bg-text-secondary/70",
+                      ? "border-accent3 bg-accent3"
+                      : "border-border-color bg-card-bg-solid",
                   )}
-                />
+                >
+                  <span
+                    className={cn(
+                      "block size-[18px] rounded-[4px]",
+                      !reduceMotion && "transition-transform duration-200",
+                      "motion-reduce:transition-none",
+                      previewActive
+                        ? "-translate-x-5 bg-accent3-foreground"
+                        : "translate-x-0 bg-text-secondary/70",
+                    )}
+                  />
+                </span>
               </button>
             </div>
           )}

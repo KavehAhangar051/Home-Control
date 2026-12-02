@@ -31,9 +31,9 @@ export default function ButtonModeSelector({
   animationsEnabled = true,
 }: ButtonModeSelectorProps) {
   return (
-    <fieldset className="space-y-3">
+    <fieldset className="space-y-3 @container">
       <legend className="text-sm font-bold text-text-primary">رفتار کلید کنترل</legend>
-      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 @min-[420px]:grid-cols-2">
         {BUTTON_MODES.map((option) => {
           const isSelected = buttonMode === option.value;
           const Icon = option.icon;
@@ -57,7 +57,7 @@ export default function ButtonModeSelector({
                 value={option.value}
                 checked={isSelected}
                 onChange={() => setButtonMode(option.value)}
-                  aria-describedby={hintId}
+                aria-describedby={hintId}
                 className="sr-only"
               />
               <span

@@ -115,7 +115,7 @@ export default function AddSegmentHardwareStep({
   const initialDuty = percentToAnalogDuty(initialPercent, pwmResolution);
 
   return (
-    <div className="space-y-6 sm:space-y-7">
+    <div className="space-y-6 sm:space-y-7 @container">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-bold leading-snug text-text-primary sm:text-lg">
           اتصال و تنظیمات سخت‌افزاری
@@ -257,7 +257,7 @@ export default function AddSegmentHardwareStep({
                   slide={{ direction: "down", offset: 6 }}
                   transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 >
-                  <div className="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 pt-4 @min-[520px]:grid-cols-2">
                     <div className="space-y-2">
                       <Label
                         htmlFor="pwm-resolution-select"
