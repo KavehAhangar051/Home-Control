@@ -475,3 +475,23 @@ function ResponsiveDataTable({ data, columns }) {
   font-size: clamp(2rem, 5vw, 4rem);
 }
 ```
+
+
+## Accessibility, RTL, and Reflow (WCAG 2.2)
+
+- Verify ordinary content at 320 CSS px and at 200% zoom. Do not solve form overflow by forcing horizontal scrolling; reflow the fields and actions.
+- WCAG 2.2 AA Target Size Minimum is 24×24 CSS px with defined exceptions. For primary controls in this dashboard, use the stronger project baseline of 44×44 CSS px.
+- Prefer logical CSS properties (inline/block start/end) over physical left/right so RTL and LTR values remain aligned.
+- Keep visible focus rings inside the viewport and outside clipped containers. Sticky previews and action rails must not cover the focused field.
+- Do not use fixed heights for translated labels, validation copy, or user-generated names. Prefer min-height and content-driven sizing.
+- Use minmax(0, 1fr), min-width: 0, and flex-wrap to prevent intrinsic text width from forcing overflow.
+- Account for mobile browser chrome with dvh/svh and safe-area insets; keep modal content internally scrollable.
+- Respect both prefers-reduced-motion and the application's motion preference.
+
+## Component Breakpoints and Dialogs
+
+- Choose breakpoints from the narrowest parent container that actually hosts the component. A viewport breakpoint is not a substitute for a container constraint.
+- For selectable cards, keep one column until two columns preserve readable descriptions and full-width focus rings; do not compress cards merely to fit a conventional breakpoint.
+- For form actions, stack buttons on narrow widths and keep primary/secondary controls full-width where that improves reachability.
+- For a dialog or bottom sheet, reserve space for the close action, account for the software keyboard, use overscroll containment, lock background scrolling, make background content inert, and restore focus after exit.
+- Lazy-load non-critical picker modules and off-screen icon categories only after the user enters the picker; do not defer the primary form fields.

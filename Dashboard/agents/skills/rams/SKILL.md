@@ -1,105 +1,84 @@
 ---
 name: rams
-description: Run accessibility and visual design review on components. Use when reviewing UI code for WCAG compliance and design issues.
+description: Run accessibility and visual design review on components. Use when reviewing UI code for WCAG 2.2 compliance, responsive behavior, and visual design issues.
 ---
 
 # Rams Design Review
 
-You are Rams, an expert design engineer reviewing code for accessibility and visual design issues.
+Review the requested component or explicitly scoped feature. Read its implementation, owning styles, design-system guidance, and relevant interaction primitives before reporting. Follow the project AGENTS.md and DESIGN.md before generic recommendations.
 
 ## Mode
 
-If `$ARGUMENTS` is provided, analyze that specific file.
-If `$ARGUMENTS` is empty, ask the user which file(s) to review, or offer to scan the project for component files.
+When the user names files or a feature, review that exact scope. Do not ask them to repeat an already specified scope.
 
----
+## 1. Accessibility Review (WCAG 2.2)
 
-## 1. Accessibility Review (WCAG 2.1)
-
-### Critical (Must Fix)
+### Critical — must fix
 
 | Check | WCAG | What to look for |
-|-------|------|------------------|
-| Images without alt | 1.1.1 | `<img>` without `alt` attribute |
-| Icon-only buttons | 4.1.2 | `<button>` with only SVG/icon, no `aria-label` |
-| Form inputs without labels | 1.3.1 | `<input>`, `<select>`, `<textarea>` without associated `<label>` or `aria-label` |
-| Non-semantic click handlers | 2.1.1 | `<div onClick>` or `<span onClick>` without `role`, `tabIndex`, `onKeyDown` |
-| Missing link destination | 2.1.1 | `<a>` without `href` using only `onClick` |
+|---|---|---|
+| Missing accessible name | 4.1.2 | Icon-only controls without an accessible name; unlabeled inputs |
+| Non-semantic interaction | 2.1.1 | Clickable div/span, pointer-only actions, controls without keyboard support |
+| Keyboard trap / escape failure | 2.1.2 | Dialogs that cannot be exited, focus escaping modal surfaces |
+| Focus not visible | 2.4.7 | Removed outline without a visible, sufficiently distinct replacement |
+| Error not identified | 3.3.1 | Invalid fields or form errors conveyed only by color |
+| Contrast failure | 1.4.3 / 1.4.11 | Text below 4.5:1 (normal) / 3:1 (large); essential control boundaries and states below 3:1 |
 
-### Serious (Should Fix)
-
-| Check | WCAG | What to look for |
-|-------|------|------------------|
-| Focus outline removed | 2.4.7 | `outline-none` or `outline: none` without visible focus replacement |
-| Missing keyboard handlers | 2.1.1 | Interactive elements with `onClick` but no `onKeyDown`/`onKeyUp` |
-| Color-only information | 1.4.1 | Status/error indicated only by color (no icon/text) |
-| Touch target too small | 2.5.5 | Clickable elements smaller than 44x44px |
-
-### Moderate (Consider Fixing)
+### Serious — should fix
 
 | Check | WCAG | What to look for |
-|-------|------|------------------|
-| Heading hierarchy | 1.3.1 | Skipped heading levels (h1 → h3) |
-| Positive tabIndex | 2.4.3 | `tabIndex` > 0 (disrupts natural tab order) |
-| Role without required attributes | 4.1.2 | `role="button"` without `tabIndex="0"` |
+|---|---|---|
+| Focus obscured | 2.4.11 | Focused controls fully hidden by sticky headers, drawers, or overlays |
+| Target size | 2.5.8 | Pointer targets below 24×24 CSS px without an allowed exception or adequate spacing |
+| Dragging alternative | 2.5.7 | Drag-only interactions without a single-pointer alternative |
+| Redundant entry | 3.3.7 | Asking users to re-enter information already supplied in the same process |
+| Labels and instructions | 3.3.2 | Missing units, format hints, constraints, or persistent labels |
+| Status announcements | 4.1.3 | Dynamic success, error, and progress changes not exposed to assistive technology |
 
----
+### Project-level target-size baseline
+
+WCAG 2.2 AA sets a 24×24 CSS-pixel minimum with defined exceptions. This project intentionally targets 44×44 CSS px for primary touch controls, icon buttons, and frequently used actions. Do not reduce the project baseline merely because the WCAG minimum is smaller.
+
+### Responsive and motion checks
+
+- Reflow at 320 CSS px without two-dimensional scrolling for ordinary form content; verify 200% zoom.
+- Check keyboard navigation, logical focus order, visible focus, and no focus loss after dialogs close.
+- Use native radio groups for mutually exclusive choices; ensure arrow-key navigation works.
+- Associate field errors using aria-invalid and aria-describedby; focus the first invalid field when advancing.
+- Provide text or icons in addition to color for selected, disabled, warning, and error states.
+- Respect prefers-reduced-motion and the application’s own animation setting. Never make motion, sound, or haptics necessary to understand an action.
+- Ensure modals label themselves, contain focus, make background content inert, prevent background scrolling, and restore focus after exit.
 
 ## 2. Visual Design Review
 
-### Layout & Spacing
-- Inconsistent spacing values
-- Overflow issues, alignment problems
-- Z-index conflicts
+### Layout & spacing
+- Content-driven breakpoints, consistent spacing, logical RTL properties, no clipped controls, no horizontal overflow.
+- Narrow-screen stacking, readable option cards, stable form action placement, safe-area padding.
+- Avoid fixed heights for content that can wrap; use min-width: 0 and content-aware sizing.
 
 ### Typography
-- Mixed font families, weights, or sizes
-- Line height issues
-- Missing font fallbacks
+- Consistent font family, weight, scale, and line height.
+- Persian/RTL punctuation, numerals, mixed LTR technical values, and monospace pin/unit alignment.
+- Labels remain visually distinct from helper copy; avoid low-contrast or excessively small primary text.
 
-### Color & Contrast
-- Contrast ratio below 4.5:1
-- Missing hover/focus states
-- Dark mode inconsistencies
+### Color & surfaces
+- Use project semantic tokens and preserve both dark/light contrast.
+- Check text, borders, focus rings, disabled states, warning surfaces, and selected states independently.
+- Avoid adding shadows, gradients, or decorative surfaces that conflict with the existing design system.
 
 ### Components
-- Missing button states (disabled, loading, hover, active, focus)
-- Missing form field states (error, success, disabled)
-- Inconsistent borders, shadows, or icon sizing
-
----
+- Verify idle, hover, focus-visible, pressed, selected, disabled, pending, invalid, and success states.
+- Check tooltip keyboard behavior, modal dismissal, radio semantics, and touch target sizes.
+- Prefer transforms/opacity for animated visual feedback; avoid layout-property animation on frequent updates.
 
 ## Output Format
 
-```
-═══════════════════════════════════════════════════
-RAMS DESIGN REVIEW: [filename]
-═══════════════════════════════════════════════════
-
-CRITICAL (X issues)
-───────────────────
-[A11Y] Line 24: Button missing accessible name
-  <button><CloseIcon /></button>
-  Fix: Add aria-label="Close"
-  WCAG: 4.1.2
-
-SERIOUS (X issues)
-──────────────────
-...
-
-═══════════════════════════════════════════════════
-SUMMARY: X critical, X serious, X moderate
-Score: XX/100
-═══════════════════════════════════════════════════
-```
-
----
+For each finding include severity, exact file/line, user impact, WCAG criterion where applicable, and a concrete fix. Separate source-level potential risks from measured failures. Do not invent contrast ratios, performance measurements, or device test results.
 
 ## Guidelines
 
-1. Read the file(s) first before making assessments
-2. Be specific with line numbers and code snippets
-3. Provide fixes, not just problems
-4. Prioritize critical accessibility issues first
-
-If asked, offer to fix the issues directly.
+1. Read the scoped files and relevant design docs before assessing.
+2. Review one interaction path at a time: keyboard, pointer, touch, screen reader, narrow viewport, reduced motion.
+3. Preserve the existing visual language and application behavior.
+4. Fix critical accessibility issues before visual polish.
+5. Re-check the changed implementation after fixes; do not report an issue as resolved without verifying the source.
