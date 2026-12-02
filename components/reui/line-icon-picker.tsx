@@ -250,7 +250,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                           onSelect(item.key);
                           onCommit?.(item.key);
                         }
-                      }
+                      }}
                       className={cn(
                         "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
                         !reduceMotion && "transition-colors",
@@ -335,7 +335,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                           onSelect(item.key);
                           onCommit?.(item.key);
                         }
-                      }
+                      }}
                         className={cn(
                           "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
                           !reduceMotion && "transition-colors",
@@ -351,6 +351,13 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                           value={item.key}
                           checked={isSelected}
                           onChange={() => onSelect(item.key)}
+                          onKeyUp={(event) => {
+                            if (event.key === " " || event.key === "Enter") {
+                              event.preventDefault();
+                              onSelect(item.key);
+                              onCommit?.(item.key);
+                            }
+                          }}
                           onFocus={() => setHoveredEntry(item)}
                           aria-label={`${item.label} (${item.key})`}
                           className="sr-only"
