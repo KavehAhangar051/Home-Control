@@ -134,7 +134,7 @@ function runCompositorEntrance(
     activeWaapiRef.current = null;
   }
 
-  if (typeof container.animate !== "function") return;
+  if (!container.animate) return;
 
   const rtlSign = isRtlDocument() ? -1 : 1;
   const dirSign = dir === "back" ? -1 : 1;

@@ -5,6 +5,7 @@ import { m, useInView } from "motion/react";
 import * as React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { EASE_OUT } from "@/lib/ease";
+import { isJsonNumber } from "@/lib/json";
 import { cn } from "@/lib/utils";
 
 type InViewMargin = NonNullable<Parameters<typeof useInView>[1]>["margin"];
@@ -39,14 +40,19 @@ const DEFAULT_BLUR_TRANSITION: Transition = {
   ease: EASE_OUT,
 };
 
+function hasNumericTransitionDelay(
+  value: Transition,
+): value is Transition & { delay: number } {
+  return typeof value === "object" && value !== null && "delay" in value && isJsonNumber(value.delay);
+}
+
 function buildBlurTransition(transition: Transition | undefined, delayMs: number): Transition {
   const base = transition ?? DEFAULT_BLUR_TRANSITION;
   const extraDelay = delayMs > 0 ? delayMs / 1000 : 0;
 
   if (extraDelay === 0) return base;
 
-  const baseDelay =
-    typeof base === "object" && "delay" in base && typeof base.delay === "number" ? base.delay : 0;
+  const baseDelay = hasNumericTransitionDelay(base) ? base.delay : 0;
 
   return { ...base, delay: baseDelay + extraDelay };
 }

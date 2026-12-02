@@ -5,6 +5,7 @@ import { m, useInView } from "motion/react";
 import * as React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { EASE_OUT } from "@/lib/ease";
+import { isJsonNumber } from "@/lib/json";
 import { cn } from "@/lib/utils";
 
 export type SlideDirection = "up" | "down" | "left" | "right";
@@ -66,10 +67,10 @@ function buildEffectTargets(params: {
   const hints: string[] = [];
 
   if (slide) {
-    const direction: SlideDirection = typeof slide === "boolean" ? "up" : (slide.direction ?? "up");
+    const direction: SlideDirection = slide === true ? "up" : (slide.direction ?? "up");
 
     const offset =
-      typeof slide === "boolean" ? DEFAULT_SLIDE_OFFSET : (slide.offset ?? DEFAULT_SLIDE_OFFSET);
+      slide === true ? DEFAULT_SLIDE_OFFSET : (slide.offset ?? DEFAULT_SLIDE_OFFSET);
 
     if (direction === "up" || direction === "down") {
       hidden.y = direction === "down" ? -offset : offset;
@@ -83,23 +84,23 @@ function buildEffectTargets(params: {
   }
 
   if (fade) {
-    hidden.opacity = typeof fade === "boolean" ? 0 : (fade.initialOpacity ?? 0);
-    visible.opacity = typeof fade === "boolean" ? 1 : (fade.opacity ?? 1);
+    hidden.opacity = fade === true ? 0 : (fade.initialOpacity ?? 0);
+    visible.opacity = fade === true ? 1 : (fade.opacity ?? 1);
     hints.push("opacity");
   }
 
   if (zoom) {
-    hidden.scale = typeof zoom === "boolean" ? 0.94 : (zoom.initialScale ?? 0.94);
-    visible.scale = typeof zoom === "boolean" ? 1 : (zoom.scale ?? 1);
+    hidden.scale = zoom === true ? 0.94 : (zoom.initialScale ?? 0.94);
+    visible.scale = zoom === true ? 1 : (zoom.scale ?? 1);
 
     if (!hints.includes("transform")) hints.push("transform");
   }
 
   if (blur) {
     const rawInitial =
-      typeof blur === "boolean" ? DEFAULT_BLUR_PX : (blur.initialBlur ?? DEFAULT_BLUR_PX);
+      blur === true ? DEFAULT_BLUR_PX : (blur.initialBlur ?? DEFAULT_BLUR_PX);
 
-    const targetBlur = typeof blur === "boolean" ? 0 : (blur.blur ?? 0);
+    const targetBlur = blur === true ? 0 : (blur.blur ?? 0);
     const safeInitial = Math.min(Math.max(0, rawInitial), MAX_BLUR_PX);
     hidden.filter = `blur(${safeInitial}px)`;
     visible.filter = `blur(${targetBlur}px)`;
@@ -119,14 +120,19 @@ function buildEffectTargets(params: {
   };
 }
 
+function hasNumericTransitionDelay(
+  value: Transition,
+): value is Transition & { delay: number } {
+  return typeof value === "object" && value !== null && "delay" in value && isJsonNumber(value.delay);
+}
+
 function buildEffectTransition(transition: Transition | undefined, delayMs: number): Transition {
   const base = transition ?? DEFAULT_EFFECT_TRANSITION;
   const extraDelay = delayMs > 0 ? delayMs / 1000 : 0;
 
   if (extraDelay === 0) return base;
 
-  const baseDelay =
-    typeof base === "object" && "delay" in base && typeof base.delay === "number" ? base.delay : 0;
+  const baseDelay = hasNumericTransitionDelay(base) ? base.delay : 0;
 
   return { ...base, delay: baseDelay + extraDelay };
 }

@@ -40,10 +40,30 @@ function fromInternalValue(internal: string | null): string {
   return internal;
 }
 
-function extractNodeText(node: React.ReactNode): string {
-  if (node === null || node === undefined || typeof node === "boolean") return "";
+function isBooleanReactNode(node: React.ReactNode): node is boolean {
+  return typeof node === "boolean";
+}
 
-  if (typeof node === "string" || typeof node === "number") return String(node);
+function isReactTextNode(node: React.ReactNode): node is string | number {
+  return typeof node === "string" || typeof node === "number";
+}
+
+function isOptionElement(
+  node: React.ReactNode,
+): node is React.ReactElement<React.OptionHTMLAttributes<HTMLOptionElement>> {
+  return React.isValidElement(node) && node.type === "option";
+}
+
+function isOptgroupElement(
+  node: React.ReactNode,
+): node is React.ReactElement<React.OptgroupHTMLAttributes<HTMLOptGroupElement>> {
+  return React.isValidElement(node) && node.type === "optgroup";
+}
+
+function extractNodeText(node: React.ReactNode): string {
+  if (node === null || node === undefined || isBooleanReactNode(node)) return "";
+
+  if (isReactTextNode(node)) return String(node);
 
   if (Array.isArray(node)) return node.map(extractNodeText).join("");
 
@@ -88,16 +108,16 @@ function parseSelectChildren(children: React.ReactNode): ParsedSelectChildren {
       if (!React.isValidElement(child)) return;
 
       if (child.type === React.Fragment) {
-        const fragProps = child.props as { children?: React.ReactNode };
-        walk(fragProps.children);
+        const fragment = React.isValidElement<{ children?: React.ReactNode }>(child)
+          ? child.props.children
+          : undefined;
+        walk(fragment);
 
         return;
       }
 
-      if (child.type === "option") {
-        const parsed = parseOptionElement(
-          child as React.ReactElement<React.OptionHTMLAttributes<HTMLOptionElement>>,
-        );
+      if (isOptionElement(child)) {
+        const parsed = parseOptionElement(child);
 
         entries.push(parsed);
         optionMap.set(parsed.internalValue, parsed);
@@ -105,15 +125,13 @@ function parseSelectChildren(children: React.ReactNode): ParsedSelectChildren {
         return;
       }
 
-      if (child.type === "optgroup") {
-        const groupProps = child.props as React.OptgroupHTMLAttributes<HTMLOptGroupElement>;
+      if (isOptgroupElement(child)) {
+        const groupProps = child.props;
         const groupOptions: ParsedSelectOption[] = [];
 
         React.Children.forEach(groupProps.children, (groupChild) => {
-          if (React.isValidElement(groupChild) && groupChild.type === "option") {
-            const parsed = parseOptionElement(
-              groupChild as React.ReactElement<React.OptionHTMLAttributes<HTMLOptionElement>>,
-            );
+          if (isOptionElement(groupChild)) {
+            const parsed = parseOptionElement(groupChild);
 
             groupOptions.push(parsed);
             optionMap.set(parsed.internalValue, parsed);
