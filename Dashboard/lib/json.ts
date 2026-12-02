@@ -28,6 +28,26 @@ export function isJsonValue(value: unknown): value is JsonValue {
   return false;
 }
 
+export function isJsonString(value: JsonValue | undefined): value is string;
+export function isJsonString(value: unknown): value is string;
+export function isJsonString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+export function isJsonNumber(value: JsonValue | undefined): value is number;
+export function isJsonNumber(value: unknown): value is number;
+export function isJsonNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+export function isJsonBoolean(value: JsonValue | undefined): value is boolean;
+export function isJsonBoolean(value: unknown): value is boolean;
+export function isJsonBoolean(value: unknown): value is boolean {
+  return typeof value === "boolean";
+}
+
+export function isJsonObject(value: JsonValue | undefined): value is JsonObject;
+export function isJsonObject(value: unknown): value is JsonObject;
 export function isJsonObject(value: unknown): value is JsonObject {
   return (
     value !== null &&

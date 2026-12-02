@@ -54,7 +54,7 @@ export interface RestoreDashboardResult {
   layoutsCount: number;
 }
 
-function isObjectRecord(value: unknown): value is JsonObject {
+function isObjectRecord(value: JsonValue): value is JsonObject {
   return isJsonObject(value);
 }
 

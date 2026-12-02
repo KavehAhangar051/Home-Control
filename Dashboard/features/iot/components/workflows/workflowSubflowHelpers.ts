@@ -8,7 +8,7 @@ const SUBFLOW_HEADER_CLEARANCE = 44;
 const SUBFLOW_SIDE_PADDING = 24;
 const SUBFLOW_BOTTOM_PADDING = 24;
 
-function isObjectRecord(value: unknown): value is JsonObject {
+function isObjectRecord(value: JsonValue): value is JsonObject {
   return isJsonObject(value);
 }
 

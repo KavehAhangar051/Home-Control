@@ -23,7 +23,14 @@ import type {
   RefObject,
 } from "react";
 import { cn } from "@/lib/utils";
-import { isJsonValue, type JsonValue } from "@/lib/json";
+import {
+  isJsonBoolean,
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  isJsonValue,
+  type JsonValue,
+} from "@/lib/json";
 
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -344,7 +351,7 @@ type RawEmoji = {
 };
 
 function isRawEmojiRecord(value: JsonValue): value is RawEmoji {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
+  return isJsonObject(value);
 }
 
 function isRawEmojiArray(value: JsonValue): value is RawEmoji[] {
@@ -355,15 +362,10 @@ function isRawSkinArray(value: JsonValue | undefined): value is RawSkin[] {
   return Array.isArray(value) && value.every(isRawEmojiRecord);
 }
 
-const asNumber = (value: JsonValue | undefined) =>
-  typeof value === "number" && Number.isFinite(value) ? value : 0;
+const asNumber = (value: JsonValue | undefined) => (isJsonNumber(value) ? value : 0);
 
 const asStrings = (value: JsonValue | undefined): string[] =>
-  Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === "string")
-    : typeof value === "string"
-      ? [value]
-      : [];
+  Array.isArray(value) ? value.filter(isJsonString) : isJsonString(value) ? [value] : [];
 
 /**
  * Turns emojibase's `data.json`, `messages.json` and shortcode files into
@@ -382,7 +384,7 @@ export function normalizeEmojibaseData(
   const codes = new Map<string, string[]>();
 
   for (const map of options.shortcodes ?? []) {
-    if (!map || typeof map !== "object") continue;
+    if (!isJsonObject(map) && !Array.isArray(map)) continue;
 
     for (const [hexcode, value] of Object.entries(map)) {
       const known = codes.get(hexcode) ?? [];
@@ -394,11 +396,11 @@ export function normalizeEmojibaseData(
   const sorted: Array<EmojiPickerEmoji & { order: number }> = [];
 
   for (const item of raw) {
-    const category = typeof item?.group === "number" ? GROUPS[item.group] : undefined;
+    const category = isJsonNumber(item?.group) ? GROUPS[item.group] : undefined;
 
     if (!category) continue;
 
-    if (typeof item.emoji !== "string" || typeof item.hexcode !== "string") {
+    if (!isJsonString(item.emoji) || !isJsonString(item.hexcode)) {
       continue;
     }
 
@@ -410,9 +412,9 @@ export function normalizeEmojibaseData(
     for (const skin of isRawSkinArray(item.skins) ? item.skins : []) {
       const tone = skin?.tone;
 
-      if (typeof tone !== "number" || tone < 1 || tone > 5) continue;
+      if (!isJsonNumber(tone) || tone < 1 || tone > 5) continue;
 
-      if (typeof skin.emoji !== "string") continue;
+      if (!isJsonString(skin.emoji)) continue;
       skins[tone - 1] = skin.emoji;
       skinVersion = Math.max(skinVersion, asNumber(skin.version));
     }
@@ -421,7 +423,7 @@ export function normalizeEmojibaseData(
     sorted.push({
       id: item.hexcode,
       emoji: item.emoji,
-      label: typeof item.label === "string" ? item.label : "",
+      label: isJsonString(item.label) ? item.label : "",
       tags: asStrings(item.tags),
       shortcodes: codes.get(item.hexcode) ?? [],
       category,
@@ -440,20 +442,16 @@ export function normalizeEmojibaseData(
   const categories: EmojiPickerData["categories"] = {};
   const messages = options.messages;
 
-  const groups =
-    messages !== null && typeof messages === "object" && "groups" in messages
-      ? messages.groups
-      : undefined;
+  const groups = isJsonObject(messages) ? messages.groups : undefined;
 
   for (const group of Array.isArray(groups) ? groups : []) {
     if (
-      group === null ||
-      typeof group !== "object" ||
+      !isJsonObject(group) ||
       !("key" in group) ||
-      typeof group.key !== "string" ||
+      !isJsonString(group.key) ||
       !isMessageGroupKey(group.key) ||
       !("message" in group) ||
-      typeof group.message !== "string" ||
+      !isJsonString(group.message) ||
       !group.message
     ) {
       continue;
@@ -661,7 +659,7 @@ function detectSupport(emojis: EmojiPickerEmoji[]): EmojiSupport {
 
   if (cached) return cached;
   let support = FULL_SUPPORT;
-  const canvas = typeof document === "undefined" ? null : document.createElement("canvas");
+  const canvas = globalThis.document?.createElement("canvas") ?? null;
   canvas?.setAttribute("width", String(PROBE * 2));
   canvas?.setAttribute("height", String(PROBE * 2));
   const context = canvas?.getContext("2d", { willReadFrequently: true });
@@ -941,7 +939,7 @@ function parseRecent(raw: string | null): EmojiPickerRecentEntry[] | null {
     if (!Array.isArray(list)) return null;
 
     return list.flatMap((entry) =>
-      entry && typeof entry.id === "string"
+      isJsonObject(entry) && isJsonString(entry.id)
         ? [{ id: entry.id, count: Math.max(1, asNumber(entry.count)) }]
         : [],
     );
@@ -1317,8 +1315,12 @@ const EMPTY_RECENT: EmojiPickerRecentEntry[] = [];
 const toValues = (value: string | string[] | null | undefined) =>
   Array.isArray(value) ? value : value ? [value] : [];
 
+function isRefCallback<T>(ref: Ref<T> | undefined): ref is (node: T | null) => void {
+  return typeof ref === "function";
+}
+
 function assignRef<T>(ref: Ref<T> | undefined, node: T | null) {
-  if (typeof ref === "function") ref(node);
+  if (isRefCallback(ref)) ref(node);
   else if (ref) ref.current = node;
 }
 
@@ -2140,7 +2142,7 @@ const TABBABLE =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 const isTouch = () =>
-  typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+  !!globalThis.window?.matchMedia?.("(pointer: coarse)").matches;
 
 /* The search, except on a touch screen, where focusing it would raise the
    keyboard over the grid and push the popover off screen. */
@@ -2762,8 +2764,11 @@ export function EmojiPickerList({
 
     measure();
 
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    const ResizeObserverConstructor = globalThis.ResizeObserver;
+
+    if (!ResizeObserverConstructor) return;
+
+    const observer = new ResizeObserverConstructor(measure);
     observer.observe(list);
 
     return () => observer.disconnect();
