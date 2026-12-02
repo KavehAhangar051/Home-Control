@@ -218,7 +218,7 @@ export default function AddSegmentForm({
   };
 
   return (
-    <TooltipProvider delay={350}>
+    <TooltipProvider delay={110}>
       <form
         onSubmit={handleSubmit}
         autoComplete="off"
