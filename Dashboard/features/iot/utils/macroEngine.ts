@@ -455,15 +455,11 @@ export function evaluateMacroCondition(
       const unit: MacroValueUnit = condition.unit === "raw" ? "raw" : "percent";
       const currentVal = unit === "percent" ? adcValueToPercent(rawValue, resolution) : rawValue;
 
-      const op: MacroNumericOperator =
-        isMacroNumericOperator(condition.operator)
-          ? condition.operator
-          : "gt";
+      const op: MacroNumericOperator = isMacroNumericOperator(condition.operator)
+        ? condition.operator
+        : "gt";
 
-      const primary =
-        isJsonNumber(condition.value)
-          ? condition.value
-          : 0;
+      const primary = isJsonNumber(condition.value) ? condition.value : 0;
 
       const passed = compareNumericValue(currentVal, op, primary, condition.maxValue);
 

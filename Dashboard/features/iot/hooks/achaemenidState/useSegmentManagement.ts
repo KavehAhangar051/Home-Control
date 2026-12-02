@@ -287,6 +287,7 @@ export function useSegmentManagement({
     (groupId: string) => {
       const store = useIoTStore.getState();
       const auxNode = findAuxNodeByGroup(store.auxNodes, groupId);
+
       const placeholder: Segment = {
         id: createSegmentId(),
         type: "placeholder",
