@@ -132,14 +132,14 @@ export const AUX_CHIP_CODE_MAP: Record<AuxChipType, number> = {
   esp32_s3: 5,
 };
 
-export const AUX_CHIP_FROM_CODE: Record<number, AuxChipType> = {
+export const AUX_CHIP_FROM_CODE = {
   0: "unknown",
   1: "esp8266_01",
   2: "esp8266_12",
   3: "esp32",
   4: "esp32_c3",
   5: "esp32_s3",
-};
+} satisfies Record<number, AuxChipType>;
 
 export interface AuxNodeConfig {
   /** شناسه ۱ تا ۱۶ تخصیص‌یافته به برد کمکی */

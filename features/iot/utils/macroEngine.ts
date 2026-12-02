@@ -532,7 +532,7 @@ export function evaluateMacroConditionList(
   logic: ConditionLogic | undefined,
   context: MacroEvaluationContext,
   targetTitle: string,
-): { passed: boolean; message?: string } {
+) {
   const enabled = conditions.filter((c) => c.enabled);
 
   if (enabled.length === 0) {
