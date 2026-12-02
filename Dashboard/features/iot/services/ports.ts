@@ -79,10 +79,7 @@ export interface IDeviceCommandPort {
   publishDeleteAuxNode(nodeId: number, cascadeSegments?: boolean, mac?: string): boolean;
   publishUpdateAnalogInputConfig(pin: number, config: AnalogInputSegmentOptions): boolean;
   publishReadAnalogInput(pin: number): boolean;
-  publishUpdateAnalogRangeRules(
-    inputPin: number,
-    ranges: readonly AnalogRangeRule[],
-  ): boolean;
+  publishUpdateAnalogRangeRules(inputPin: number, ranges: readonly AnalogRangeRule[]): boolean;
   publishDeleteSegment(id: string, pin?: number | string): void;
   publishPresence(isVisible: boolean): void;
 }
