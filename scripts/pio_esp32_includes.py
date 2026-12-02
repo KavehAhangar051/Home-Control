@@ -64,7 +64,7 @@ def _patch_espmqttclient_algorithm_include(source, target, build_env):
         if include_anchor not in contents:
             raise RuntimeError("Unexpected espMqttClient ClientAsync.cpp layout")
         contents = contents.replace(
-            include_anchor, include_anchor + "\\n\\n#include <algorithm>", 1
+            include_anchor, include_anchor + "\n\n#include <algorithm>", 1
         )
         with open(client_async, "w", encoding="utf-8") as file:
             file.write(contents)
