@@ -112,7 +112,7 @@ export default function PinSelector({
         {fieldError && (
           <p
             id="esp32-hardware-pin-feedback"
-            role="alert"
+            
             className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]"
           >
             <Info className="mt-1 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -124,7 +124,7 @@ export default function PinSelector({
           <p
             id="esp32-hardware-pin-feedback"
             role="status"
-            className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-xs leading-6 text-amber-800 dark:text-amber-300 sm:text-[13px]"
+            className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-xs leading-6 text-warning-foreground sm:text-[13px]"
           >
             <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>{validation.message}</span>
