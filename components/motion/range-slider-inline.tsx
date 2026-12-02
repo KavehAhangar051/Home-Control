@@ -1,7 +1,8 @@
 "use client";
 // beui.dev/components/motion/range-slider
 
-import { animate, m, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import { animate, m, useMotionValue, useTransform } from "motion/react";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import {
   type PointerEvent,
   useCallback,
@@ -73,7 +74,7 @@ export function InlineSlider({
   className,
   ...options
 }: InlineSliderProps) {
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   const step = options.step && options.step > 0 ? options.step : 1;
   const precision = step.toFixed(6).replace(/0+$/, "").split(".")[1]?.length ?? 0;
 
