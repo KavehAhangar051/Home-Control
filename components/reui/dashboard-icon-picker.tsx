@@ -2,22 +2,14 @@
 
 import { Shapes, Smile, X } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
-import React, { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
+import React, { type CSSProperties, Suspense, lazy, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CEmojiPicker1 } from "@/components/reui/c-emoji-picker-1";
-import { LineIconPicker } from "@/components/reui/line-icon-picker";
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
-import { getIconPersianLabel } from "@/features/iot/utils/iconCatalog";
-import {
-  AVAILABLE_ICONS,
-  getSegmentIcon,
-  hasIcon,
-  preloadSegmentIcons,
-} from "@/features/iot/utils/icons";
+import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import {
   EASE_DRAWER,
   TRANSITION_BACKDROP_ENTER,
@@ -37,6 +29,13 @@ export interface DashboardIconPickerProps {
   inputId?: string;
   className?: string;
 }
+
+const LazyEmojiPicker = lazy(() =>
+  import("@/components/reui/c-emoji-picker-1").then((module) => ({ default: module.CEmojiPicker1 })),
+);
+const LazyLineIconPicker = lazy(() =>
+  import("@/components/reui/line-icon-picker").then((module) => ({ default: module.LineIconPicker })),
+);
 
 const EMOJI_PANEL_STYLE = {
   "--emoji-picker-list-height": "clamp(220px, 44dvh, 340px)",
@@ -64,10 +63,10 @@ function renderSelectedGlyph(selectedIcon: string) {
   return <span className="text-base leading-none">{selectedIcon}</span>;
 }
 
-function getSelectedLabel(selectedIcon: string): string {
+function getSelectedLabel(selectedIcon: string, selectedIconLabel: string | null): string {
   if (!selectedIcon) return "انتخاب آیکون یا ایموجی";
   if (hasIcon(selectedIcon)) {
-    return getIconPersianLabel(selectedIcon) ?? selectedIcon;
+    return selectedIconLabel ?? selectedIcon;
   }
   return selectedIcon.trim().length > 2 && /^[\w.-]+$/.test(selectedIcon.trim())
     ? "برچسب دلخواه"
@@ -95,6 +94,7 @@ export function DashboardIconPicker({
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const generatedId = useId();
   const titleId = `dashboard-icon-title-${generatedId}`;
+  const dialogId = `dashboard-icon-dialog-${generatedId}`;
   const textInputId = inputId ?? `dashboard-icon-input-${generatedId}`;
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -105,19 +105,32 @@ export function DashboardIconPicker({
     selectedIcon && !hasIcon(selectedIcon) ? "emoji" : "hugeicons",
   );
   const [customDraft, setCustomDraft] = useState(selectedIcon);
-
-  const warmIconCatalog = () => {
-    preloadSegmentIcons(AVAILABLE_ICONS);
-  };
+  const [selectedIconLabel, setSelectedIconLabel] = useState<string | null>(null);
 
   const openPicker = () => {
-    warmIconCatalog();
     setCustomDraft(selectedIcon);
     if (selectedIcon) {
       setIconMode(hasIcon(selectedIcon) ? "hugeicons" : "emoji");
     }
     setIsOpen(true);
   };
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!selectedIcon || !hasIcon(selectedIcon)) {
+      setSelectedIconLabel(null);
+      return;
+    }
+
+    void import("@/features/iot/utils/iconCatalog").then(({ getIconPersianLabel }) => {
+      if (!cancelled) setSelectedIconLabel(getIconPersianLabel(selectedIcon) ?? selectedIcon);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedIcon]);
 
   const closePicker = useCallback(() => {
     setIsOpen(false);
