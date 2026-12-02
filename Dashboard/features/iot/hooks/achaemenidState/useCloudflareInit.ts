@@ -144,16 +144,27 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
           fetchConfig: (timeoutMs) => fetchConfigFromCloudflare({ timeoutMs, retryAttempts: 1 }),
           readLocalCache,
           writeLocalCache: (cfConfig) => {
-            if (globalThis.window === undefined) return;
+            if (globalThis.window === undefined) return false;
 
             cancelIdleStorageWrite("cached_esp_config");
 
             try {
-              localStorage.removeItem("cached_esp_config");
+              // setItem replaces the existing value atomically; do not remove the last
+              // known-good snapshot before the new serialized config is ready.
               localStorage.setItem("cached_esp_config", JSON.stringify(cfConfig));
+              return true;
             } catch (error) {
               debugLog.error("ConfigSync", "Could not replace configuration cache.", error);
+              return false;
             }
+          },
+          onRemoteConfigApplied: (cachePersisted) => {
+            useIoTStore.getState().showToast(
+              cachePersisted
+                ? "تنظیمات جدید از دیتابیس دریافت شد و حافظه محلی به‌روزرسانی شد."
+                : "تنظیمات جدید از دیتابیس دریافت شد، اما ذخیره‌سازی حافظه محلی ناموفق بود.",
+              cachePersisted ? "success" : "error",
+            );
           },
           clearLocalCache,
           applyConfig: handleApplyEspConfig,

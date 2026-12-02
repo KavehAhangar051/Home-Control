@@ -50,6 +50,10 @@ describe("Cloudflare SWR Init Sync", () => {
       readLocalCache: () => cached,
       writeLocalCache: (cfg) => {
         writtenCache = cfg;
+        return true;
+      },
+      onRemoteConfigApplied: (persisted) => {
+        assert.equal(persisted, true);
       },
       clearLocalCache: () => {},
       applyConfig: (cfg) => applied.push(cfg),
@@ -99,7 +103,7 @@ describe("Cloudflare SWR Init Sync", () => {
       isBypassed: () => false,
       fetchConfig: async () => remote,
       readLocalCache: () => cached,
-      writeLocalCache: () => {},
+      writeLocalCache: () => true,
       clearLocalCache: () => {},
       applyConfig: () => {
         applyCount += 1;
@@ -117,6 +121,40 @@ describe("Cloudflare SWR Init Sync", () => {
     assert.deepEqual(outcome, { kind: "remote_applied", attempts: 1 });
     assert.equal(applyCount, 1);
     assert.equal(epochCount, 1);
+  });
+
+  it("applies authoritative remote config but reports failed local persistence", async () => {
+    const remote = makeConfig("دیتابیس");
+    let appliedConfig = null;
+    let reportedPersistence = null;
+
+    const outcome = await executeCloudflareInitSync({
+      maxAttempts: 1,
+      configLocalCacheEnabled: true,
+      isCloudflareEnabled: () => true,
+      isOnline: () => true,
+      isBypassed: () => false,
+      fetchConfig: async () => remote,
+      readLocalCache: () => null,
+      writeLocalCache: () => false,
+      clearLocalCache: () => {},
+      applyConfig: (config) => {
+        appliedConfig = config;
+      },
+      onWorkerUrlChange: () => {},
+      onResetEmptyState: () => {},
+      onSyncStatus: () => {},
+      onBumpRemoteEpoch: () => {},
+      onReady: () => {},
+      onRemoteConfigApplied: (persisted) => {
+        reportedPersistence = persisted;
+      },
+      sleep: async () => {},
+    });
+
+    assert.deepEqual(outcome, { kind: "remote_applied", attempts: 1 });
+    assert.equal(appliedConfig.preferences.header_title, "دیتابیس");
+    assert.equal(reportedPersistence, false);
   });
 
   it("preserves cached config instead of resetting empty if background fetch fails", async () => {
