@@ -9,10 +9,10 @@ export interface BoxSize {
 }
 
 export const EXPANDABLE_TABS_METRICS = {
-  barHeight: 52,
-  tabWidth: 40,
-  barPaddingX: 16,
-  barGap: 4,
+  barHeight: 56,
+  tabWidth: 44,
+  barPaddingX: 12,
+  barGap: 2,
   rootBorder: 2,
   iconWidth: 18,
   activePaddingStart: 12,

@@ -93,7 +93,7 @@ export default function MobileDockMacrosPanel({
         <button
           type="button"
           onClick={onManageMacros}
-          className="flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
           <Settings2 aria-hidden="true" className="size-3.5 shrink-0" />
           <span>مدیریت دکمه‌های سفارشی</span>

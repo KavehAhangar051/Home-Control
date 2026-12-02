@@ -24,10 +24,10 @@ function MobileDockNavPlaceholder() {
     >
       <div className="relative flex max-w-[calc(100vw-1.5rem)] items-center justify-between gap-1 overflow-hidden rounded-[26px] border border-border-color bg-card-bg-solid/95 px-2 py-1.5 shadow-2xl backdrop-blur-xl transform-gpu">
         {MOBILE_DOCK_PLACEHOLDER_ITEMS.map((item) => (
-          <div key={item} className="size-10 shrink-0 rounded-[18px] bg-sidebar-hover/55" />
+          <div key={item} className="size-11 shrink-0 rounded-[18px] bg-sidebar-hover/55" />
         ))}
         <div className="mx-1 h-6 w-px shrink-0 bg-border-color/70" />
-        <div className="size-10 shrink-0 rounded-[18px] bg-sidebar-hover/55" />
+        <div className="size-11 shrink-0 rounded-[18px] bg-sidebar-hover/55" />
       </div>
     </nav>
   );

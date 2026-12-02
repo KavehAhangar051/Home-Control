@@ -87,7 +87,7 @@ function DockSubRow({ label, icon: Icon, isActive, onClick }: DockSubRowProps) {
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "flex min-h-10 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+        "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
         isActive
           ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
           : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
@@ -267,7 +267,7 @@ export default function MobileDockNav() {
                       aria-pressed={isActive}
                       onClick={() => handleSelectDisplayMode(option.id)}
                       className={cn(
-                        "flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                        "flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                         isActive
                           ? "bg-accent3 text-accent3-foreground shadow-2xs"
                           : "text-text-secondary hover:text-text-primary",
@@ -286,13 +286,13 @@ export default function MobileDockNav() {
                 <span className="block px-1 text-[11px] font-medium text-text-muted">
                   فیلتر گروه
                 </span>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex max-h-[min(32dvh,14rem)] flex-wrap gap-1.5 overflow-y-auto overscroll-y-contain">
                   <button
                     type="button"
                     aria-pressed={selectedGroupFilter === null}
                     onClick={() => handleSelectGroupFilter(null)}
                     className={cn(
-                      "min-h-8 cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150",
+                      "min-h-11 cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150",
                       selectedGroupFilter === null
                         ? "border-accent3 bg-accent3/15 text-text-primary"
                         : "border-border-color bg-bg-main text-text-secondary hover:text-text-primary",
@@ -310,7 +310,7 @@ export default function MobileDockNav() {
                         aria-pressed={isSelected}
                         onClick={() => handleSelectGroupFilter(group)}
                         className={cn(
-                          "min-h-8 max-w-[11rem] cursor-pointer truncate rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150",
+                          "min-h-11 max-w-[11rem] cursor-pointer truncate rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150",
                           isSelected
                             ? "border-accent3 bg-accent3/15 text-text-primary"
                             : "border-border-color bg-bg-main text-text-secondary hover:text-text-primary",
@@ -379,7 +379,7 @@ export default function MobileDockNav() {
                   onClick={() => handleSelectSettingsTab(tab.id)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex min-h-10 w-full cursor-pointer items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-right text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                    "flex min-h-11 w-full cursor-pointer items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-right text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                     isActive
                       ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                       : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
@@ -465,7 +465,7 @@ export default function MobileDockNav() {
           labels={{ label: "بخش‌های داشبورد" }}
           trailing={
             <>
-              <DockSeparator />
+              <DockSeparator className="!mx-0" />
               <DockItem
                 active={isListening}
                 onPointerDown={handlePointerDown}
@@ -475,7 +475,7 @@ export default function MobileDockNav() {
                 touchAction="none"
                 aria-label={isListening ? "در حال شنیدن فرمان صوتی" : "فرمان صوتی (نگه دارید)"}
                 className={cn(
-                  "!size-10 rounded-[18px] transition-colors duration-150",
+                  "!size-11 rounded-[18px] transition-colors duration-150",
                   isListening
                     ? "bg-accent4 text-accent4-foreground hover:text-accent4-foreground"
                     : "text-text-secondary hover:bg-sidebar-hover hover:text-text-primary",

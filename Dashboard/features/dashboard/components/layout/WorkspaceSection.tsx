@@ -179,7 +179,7 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
             type="button"
             onClick={() => openAuxNodeModal()}
             aria-label="افزودن برد کمکی (ESP)"
-            className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-medium text-text-primary transition-colors duration-150 hover:border-accent3 hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:gap-2 sm:px-4 sm:text-sm md:hidden"
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-medium text-text-primary transition-colors duration-150 hover:border-accent3 hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:gap-2 sm:px-4 sm:text-sm md:hidden"
           >
             <Cpu className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span className="sm:hidden">برد کمکی</span>
@@ -234,7 +234,7 @@ function MobileSubsectionTabs<T extends string>({
               type="button"
               onClick={() => onSelect(tab.id)}
               aria-current={isActive ? "page" : undefined}
-              className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 ease-out ${
+              className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 ease-out ${
                 useSegmentedGrid ? "justify-center" : "shrink-0 snap-start"
               } ${
                 isActive
