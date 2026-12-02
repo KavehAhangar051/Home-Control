@@ -51,7 +51,7 @@ export const MQTT_BROKER_PRESETS: readonly MqttBrokerPreset[] = [
     summary: "بروکر ابری سریع با پشتیبانی TLS",
     brokerWsUrl: "wss://broker.emqx.io:8084/mqtt",
     brokerHost: "broker.emqx.io",
-    brokerPort: 1883,
+    brokerPort: 8883,
   },
   {
     id: "hivemq",
@@ -59,15 +59,15 @@ export const MQTT_BROKER_PRESETS: readonly MqttBrokerPreset[] = [
     summary: "بروکر ابری جایگزین روی پورت ۸۸۸۴",
     brokerWsUrl: "wss://broker.hivemq.com:8884/mqtt",
     brokerHost: "broker.hivemq.com",
-    brokerPort: 1883,
+    brokerPort: 8883,
   },
   {
     id: "local",
     label: "سرور محلی",
-    summary: "Mosquitto یا بروکر شبکه داخلی",
-    brokerWsUrl: "ws://192.168.1.100:9001/mqtt",
+    summary: "بروکر محلی با TLS و WebSocket امن",
+    brokerWsUrl: "wss://192.168.1.100:9002/mqtt",
     brokerHost: "192.168.1.100",
-    brokerPort: 1883,
+    brokerPort: 8883,
   },
 ];
 
@@ -167,7 +167,7 @@ export function validateMqttConnectionFields(fields: {
           "نشانی باید با ws:// یا wss:// شروع شود و نام دامنه یا IP معتبر داشته باشد.";
       }
     } catch {
-      errors.brokerWsUrl = "ساختار نشانی درست نیست؛ نمونهٔ معتبر: wss://broker.emqx.io:8084/mqtt";
+      errors.brokerWsUrl = "ساختار نشانی درست نیست؛ نمونهٔ معتبر: wss://broker.mqtty.com:8884/mqtt";
     }
   }
 
@@ -178,7 +178,7 @@ export function validateMqttConnectionFields(fields: {
   }
 
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    errors.brokerPort = "پورت TCP باید عددی بین ۱ تا ۶۵۵۳۵ باشد (معمولاً ۱۸۸۳).";
+    errors.brokerPort = "پورت TCP باید عددی بین ۱ تا ۶۵۵۳۵ باشد (برای mqtty برابر ۸۸۸۳).";
   }
 
   return errors;
