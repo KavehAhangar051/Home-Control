@@ -123,16 +123,29 @@ void AchaemenidMQTT::connect() {
   if (WiFi.status() != WL_CONNECTED || _mqttClient.connected() || _reconnectAfterDisconnect) return;
   if (!_config.isValid()) return;
 
-#ifdef ESP32
-  // TLS certificate validation requires a synchronized wall clock.
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+  // Certificate validation requires a synchronized clock. If NTP is blocked,
+  // keep TLS encryption but fall back to an unverified server certificate.
+  static unsigned long tlsWaitStartedMs = 0;
+  static unsigned long lastTimeWaitLogMs = 0;
+  static bool tlsInsecureFallbackApplied = false;
   if (time(nullptr) < 1700000000) {
-    static unsigned long lastTimeWaitLogMs = 0;
-    if (millis() - lastTimeWaitLogMs >= 5000) {
-      Serial.println("[MQTT] Waiting for SNTP time before starting TLS handshake...");
-      lastTimeWaitLogMs = millis();
+    if (tlsWaitStartedMs == 0) tlsWaitStartedMs = millis();
+    if (millis() - tlsWaitStartedMs < 15000) {
+      if (millis() - lastTimeWaitLogMs >= 5000) {
+        Serial.println("[MQTT] Waiting for SNTP time before starting TLS handshake...");
+        lastTimeWaitLogMs = millis();
+      }
+      _connManager.scheduleImmediateReconnect(1.0F);
+      return;
     }
-    _connManager.scheduleImmediateReconnect(1.0F);
-    return;
+    if (!tlsInsecureFallbackApplied) {
+      _mqttClient.setInsecure();
+      tlsInsecureFallbackApplied = true;
+      Serial.println("[MQTT] SNTP unavailable; continuing with encrypted TLS without certificate verification.");
+    }
+  } else {
+    tlsWaitStartedMs = 0;
   }
 #endif
   Serial.printf("[MQTT] Connecting to %s:%u (TLS)...\n", _config.server.c_str(),

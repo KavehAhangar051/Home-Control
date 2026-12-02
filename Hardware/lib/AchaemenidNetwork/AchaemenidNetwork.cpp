@@ -1,4 +1,5 @@
 #include "AchaemenidNetwork.h"
+#include <Arduino.h>
 #include <Utilities/logging.h>
 #include <WiFi.h>
 #include <time.h>
