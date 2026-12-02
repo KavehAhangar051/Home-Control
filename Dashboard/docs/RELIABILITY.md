@@ -40,4 +40,4 @@
 - The Service Worker cache namespace is versioned to home-control-pwa-v4 so the next installation cannot silently keep v3 shell/static assets after a code update.
 
 
-- The compatibility mode is scoped to Android Chrome and viewports below 768px; desktop and other mobile browsers retain the existing visual effects. This is an intentional rendering trade-off for affected Chromium/GPU combinations.
+- The compatibility mode is scoped to Android Chrome and viewports below 768px; desktop and other mobile browsers retain the existing visual effects. On Android Chrome, route/workspace and theme changes avoid full-viewport native View Transition snapshots; route/workspace motion uses WAAPI and the theme icon still uses Motion. This is an intentional rendering trade-off for affected Chromium/GPU combinations.
