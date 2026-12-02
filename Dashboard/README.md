@@ -2,7 +2,7 @@
 
 A browser-based dashboard for monitoring and controlling ESP32-based home-automation devices. The project focuses on a modular React UI, device communication over MQTT/WebSocket transports, and configurable dashboard/settings experiences.
 
-**[دانلود اپلیکیشن اندروید](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/)** · [دریافت مستقیم APK](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest/download/Home-Control-Dashboard.apk) · [دریافت ZIP](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest/download/Home-Control-Dashboard-Android.zip)
+**[دانلود اپلیکیشن اندروید](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/)**
 
 ## Features and project areas
 
@@ -89,9 +89,7 @@ No license is declared in this repository yet. Do not assume the code is availab
 
 The Android application is distributed as a **signed release APK**. Use the dedicated [Android download page](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/) for the direct APK and ZIP links.
 
-- [Download the latest APK](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest/download/Home-Control-Dashboard.apk) — install this file directly on Android.
-- [Download the Android ZIP](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest/download/Home-Control-Dashboard-Android.zip) — contains the exact same APK.
-- [View the latest release notes](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest).
+The download page checks the latest published release and only displays an APK or ZIP link when that exact asset is present. The stable direct asset URLs use GitHub's `releases/latest/download/` endpoint; [release notes](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest) remain available separately.
 
 The stable download URLs always resolve to the matching asset in the latest published, non-draft, non-prerelease GitHub Release. The same download card is available in **Settings → به‌روزرسانی اپلیکیشن** inside the dashboard.
 
@@ -100,6 +98,7 @@ The Android app is built from the same Next.js dashboard using Capacitor 8. The 
 The `android:prepare` command also runs `scripts/prepare-android.mjs` after Capacitor generates the Android platform. This idempotent step restores the project's custom `MainActivity` and adds the stable AndroidX WebKit 1.16.0 dependency on every prepare. The Android build sets `CAPACITOR_BUILD=true`, which removes/omits generated `.gz` and `.br` sidecars from `out/` before Capacitor sync.
 
 The `.github/workflows/ota-release.yml` workflow builds the OTA bundle and signed Android release from the same `main` commit. It stamps a unique Android version, verifies the APK signature with `apksigner`, checks alignment with `zipalign`, packages the exact APK into `Home-Control-Dashboard-Android.zip`, compares the APK and ZIP contents by SHA-256, and publishes both files as assets of the same OTA release. APK and ZIP receive GitHub Artifact Attestations before publication. Android signing uses the persistent repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`; the same keystore must be retained for future in-place upgrades.
+The Android release job requires all four persistent signing secrets to be configured under **Settings → Secrets and variables → Actions**. If any are missing, CI stops before publishing APK/ZIP assets; the OTA web bundle can still be published. Never commit or share the keystore or its passwords in source files or chat.
 
 This pipeline publishes **APK + ZIP + OTA bundle**. It does not build an AAB or publish to Google Play. OTA updates only web assets; native code, permissions, Capacitor plugins, and Android configuration require a new APK.
 
