@@ -1,3 +1,4 @@
+import { isJsonString } from "@/lib/json";
 import { debugLog } from "@/lib/debug";
 import { audioContextManager } from "./context";
 import { SoundManager } from "./SoundManager";
@@ -68,7 +69,7 @@ if (typeof window !== "undefined") {
   });
 
   window.addEventListener("error", (event) => {
-    if (typeof event.message === "string" && event.message.startsWith("ResizeObserver loop")) {
+    if (isJsonString(event.message) && event.message.startsWith("ResizeObserver loop")) {
       return;
     }
 

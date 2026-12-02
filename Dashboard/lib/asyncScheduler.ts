@@ -39,7 +39,7 @@ export function yieldToMain(): Promise<void> {
   // SAFETY: The optional Scheduler API is a browser global and each method is feature-detected before use.
   const schedulerApi = (globalThis as { scheduler?: PrioritizedScheduler }).scheduler;
 
-  if (typeof schedulerApi?.yield === "function") {
+  if (Boolean(schedulerApi?.yield)) {
     return schedulerApi.yield();
   }
 
@@ -72,10 +72,10 @@ export function scheduleIdleTask(callback: () => void, timeoutMs = 1500): () => 
   // SAFETY: The optional Scheduler API is a browser global and each method is feature-detected before use.
   const schedulerApi = (globalThis as { scheduler?: PrioritizedScheduler }).scheduler;
 
-  if (typeof window.requestIdleCallback === "function") {
+  if (Boolean(window.requestIdleCallback)) {
     const id = window.requestIdleCallback(run, { timeout: timeoutMs });
     handle = { kind: "idle", id };
-  } else if (typeof schedulerApi?.postTask === "function") {
+  } else if (Boolean(schedulerApi?.postTask)) {
     const controller = new AbortController();
     handle = { kind: "postTask", controller };
     void schedulerApi
@@ -92,7 +92,7 @@ export function scheduleIdleTask(callback: () => void, timeoutMs = 1500): () => 
     if (!active) return;
     active = false;
 
-    if (handle.kind === "idle" && typeof window.cancelIdleCallback === "function") {
+    if (handle.kind === "idle" && Boolean(window.cancelIdleCallback)) {
       window.cancelIdleCallback(handle.id);
     } else if (handle.kind === "postTask") {
       handle.controller.abort();

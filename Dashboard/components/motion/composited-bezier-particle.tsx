@@ -123,7 +123,7 @@ export const CompositedBezierParticle = React.memo(function CompositedBezierPart
 
     const el = particleRef.current;
 
-    if (!el || typeof el.animate !== "function") return;
+    if (!el?.animate) return;
 
     const keyframes = getCurveKeyframes(curve);
 

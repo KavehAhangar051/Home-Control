@@ -196,7 +196,7 @@ export function upload3dColorLutTexture(
 
 /** Detects display color gamut (`rec2020`, `p3`, `srgb`) via standard CSS Media Queries Level 4. */
 export function detectDisplayColorGamut(): DisplayColorGamut {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+  if (typeof window === "undefined" || !window.matchMedia) {
     return "srgb";
   }
 
