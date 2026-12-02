@@ -33,19 +33,17 @@ export default function ButtonModeSelector({
   return (
     <fieldset className="space-y-3">
       <legend className="text-sm font-bold text-text-primary">رفتار کلید کنترل</legend>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
         {BUTTON_MODES.map((option) => {
           const isSelected = buttonMode === option.value;
           const Icon = option.icon;
+          const hintId = `button-mode-${option.value}-hint`;
 
           return (
-            <button
+            <label
               key={option.value}
-              type="button"
-              aria-pressed={isSelected}
-              onClick={() => setButtonMode(option.value)}
               className={cn(
-                "flex min-h-20 cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:p-4",
+                "flex min-h-20 cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 sm:p-4",
                 animationsEnabled ? "transition-colors" : "transition-none",
                 "motion-reduce:transition-none",
                 isSelected
@@ -53,6 +51,16 @@ export default function ButtonModeSelector({
                   : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg",
               )}
             >
+              <input
+                type="radio"
+                name="segment-button-mode"
+                value={option.value}
+                checked={isSelected}
+                onChange={() => setButtonMode(option.value)}
+                aria-label={option.title}
+                aria-describedby={hintId}
+                className="sr-only"
+              />
               <span
                 className={cn(
                   "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border",
@@ -66,8 +74,8 @@ export default function ButtonModeSelector({
                 <Icon className="size-4.5" strokeWidth={1.75} aria-hidden="true" />
               </span>
 
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex items-center justify-between gap-2">
+              <span className="min-w-0 flex-1 space-y-1">
+                <span className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm font-bold leading-5 text-text-primary sm:text-[15px]">
                     {option.title}
                   </span>
@@ -84,13 +92,13 @@ export default function ButtonModeSelector({
                   >
                     <Check className="size-3" strokeWidth={2.5} />
                   </span>
-                </div>
-                <span className="block text-xs leading-5 text-text-secondary">
+                </span>
+                <span id={hintId} className="block text-xs leading-5 text-text-secondary">
                   {option.description}
                 </span>
                 <span className="block text-[11px] text-text-muted">{option.examples}</span>
-              </div>
-            </button>
+              </span>
+            </label>
           );
         })}
       </div>

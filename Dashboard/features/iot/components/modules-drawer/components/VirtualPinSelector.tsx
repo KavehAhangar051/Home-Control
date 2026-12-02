@@ -71,7 +71,11 @@ export default function VirtualPinSelector({
         <button
           type="button"
           onClick={onOpenAuxNodeModal}
-          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-accent3 px-5 text-sm font-bold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset"
+          className={cn(
+            "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-accent3 px-5 text-sm font-bold text-accent3-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset",
+            animationsEnabled ? "transition-opacity" : "transition-none",
+            "motion-reduce:transition-none",
+          )}
         >
           <Plus className="size-4" strokeWidth={2.25} aria-hidden="true" />
           <span>ثبت برد کمکی جدید</span>
