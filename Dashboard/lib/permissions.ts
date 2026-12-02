@@ -5,6 +5,7 @@ import { audioContextManager } from "@/lib/audio/context";
 import { debugLog } from "@/lib/debug";
 import { isHapticsSupported, triggerHaptic } from "@/lib/haptics";
 import { isWakeLockSupported } from "@/lib/hooks/use-wake-lock";
+import { isJsonObject } from "@/lib/json";
 
 export const DASHBOARD_CONSENT_COOKIE = "hc_permissions_consent_v1";
 const CONSENT_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
@@ -64,14 +65,13 @@ export function openPermissionsSetupModal(): void {
 }
 
 function isValidConsentRecord(value: unknown): value is DashboardConsentRecord {
-  if (!value || typeof value !== "object") return false;
-  const candidate = value as Partial<DashboardConsentRecord>;
+  if (!isJsonObject(value)) return false;
 
   return (
-    candidate.version === 1 &&
-    typeof candidate.completedAt === "number" &&
-    (candidate.mode === "all" || candidate.mode === "essential") &&
-    Boolean(candidate.permissions && typeof candidate.permissions === "object")
+    value.version === 1 &&
+    typeof value.completedAt === "number" &&
+    (value.mode === "all" || value.mode === "essential") &&
+    isJsonObject(value.permissions)
   );
 }
 
@@ -138,10 +138,23 @@ interface CookieStoreLike {
   delete: (options: { name: string; path?: string }) => Promise<void>;
 }
 
-function getCookieStore(): CookieStoreLike | undefined {
-  if (typeof window === "undefined" || !("cookieStore" in window)) return undefined;
+function isCookieStoreLike(value: unknown): value is CookieStoreLike {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    "set" in value &&
+    typeof value.set === "function" &&
+    "delete" in value &&
+    typeof value.delete === "function"
+  );
+}
 
-  return (window as Window & { cookieStore?: CookieStoreLike }).cookieStore;
+function getCookieStore(): CookieStoreLike | undefined {
+  if (typeof window === "undefined") return undefined;
+
+  const cookieStore: unknown = Reflect.get(window, "cookieStore");
+
+  return isCookieStoreLike(cookieStore) ? cookieStore : undefined;
 }
 
 /**
@@ -246,6 +259,7 @@ async function probeMicrophonePermission(): Promise<DashboardPermissionSnapshot>
 
   if (navigator.permissions && typeof navigator.permissions.query === "function") {
     try {
+      // SAFETY: This browser-supported permission descriptor is feature-checked above; Safari/WebView may reject it.
       const status = await navigator.permissions.query({
         name: "microphone" as PermissionName,
       });
