@@ -205,8 +205,8 @@ export function useWorkflowRuntime({
     return sig;
   }, [referencedPins, pinsState]);
 
-  const scopedPinsState = React.useMemo(() => {
-    if (!relevantPinsSignature) return {} as Record<string, boolean>;
+  const scopedPinsState = React.useMemo<Record<string, boolean>>(() => {
+    if (!relevantPinsSignature) return {};
 
     const next: Record<string, boolean> = {};
     const parts = relevantPinsSignature.split(";");
