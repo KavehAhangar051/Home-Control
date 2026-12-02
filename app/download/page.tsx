@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Smartphone } from "lucide-react";
+import { ArrowRight, Smartphone } from "lucide-react";
 import AndroidDownloadCard from "@/features/settings/components/ota-section/AndroidDownloadCard";
 
 export const metadata = {
-  title: "دسترسی به داشبورد در اندروید | Home Control",
-  description: "باز کردن و نصب داشبورد خانه هوشمند در مرورگر اندروید.",
+  title: "دانلود اپلیکیشن اندروید | Home Control",
+  description: "دانلود مستقیم آخرین فایل نصب اپلیکیشن Home Control برای اندروید.",
 };
 
 export default function DownloadPage() {
@@ -27,36 +27,18 @@ export default function DownloadPage() {
         </span>
         <div className="space-y-1.5">
           <h1 className="text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">
-            دسترسی به داشبورد در اندروید
+            دانلود اپلیکیشن اندروید
           </h1>
           <p className="text-sm leading-7 text-text-secondary">
-            داشبورد خانه هوشمند را در مرورگر اندروید باز کنید و آن را به صفحه اصلی اضافه کنید.
+            آخرین نسخه اپلیکیشن کنترل خانه هوشمند را مستقیماً دریافت و نصب کنید.
           </p>
         </div>
       </header>
 
       <AndroidDownloadCard />
 
-      <section className="space-y-3 rounded-2xl border border-border-color bg-card-bg p-4">
-        <h2 className="text-sm font-bold text-text-primary">افزودن داشبورد به صفحه اصلی</h2>
-        <ol className="space-y-3 text-xs leading-6 text-text-secondary">
-          <li className="flex items-start gap-2">
-            <CheckCircle2 className="mt-1 size-4 shrink-0 text-accent3" aria-hidden="true" />
-            داشبورد را با مرورگر Chrome باز کنید.
-          </li>
-          <li className="flex items-start gap-2">
-            <CheckCircle2 className="mt-1 size-4 shrink-0 text-accent3" aria-hidden="true" />
-            منوی مرورگر را باز کنید و گزینه «نصب برنامه» یا «افزودن به صفحه اصلی» را انتخاب کنید.
-          </li>
-          <li className="flex items-start gap-2">
-            <CheckCircle2 className="mt-1 size-4 shrink-0 text-accent3" aria-hidden="true" />
-            آیکون داشبورد به صفحه اصلی اضافه می‌شود و از آنجا مانند یک برنامه اجرا خواهد شد.
-          </li>
-        </ol>
-      </section>
-
-      <p className="text-center text-[11px] leading-6 text-text-muted">
-        انتشار APK مستقل فعلاً متوقف است؛ به‌روزرسانی‌های وب داشبورد همچنان از مسیر OTA انجام می‌شوند.
+      <p className="text-xs leading-6 text-text-secondary">
+        فایل APK از آخرین انتشار رسمی دریافت می‌شود. نصب نسخه جدید نیازمند حذف نسخه قبلی است.
       </p>
     </main>
   );

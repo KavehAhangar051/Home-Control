@@ -85,13 +85,15 @@ Keep source, documentation, lockfiles, and required static assets under version 
 
 No license is declared in this repository yet. Do not assume the code is available for unrestricted reuse until a license is added.
 
-## Android access and OTA updates
+## Android APK and OTA updates
 
-A standalone Android APK is not currently published. Use the [Android access page](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/) to open the dashboard and install its web app from a supported Android browser (Chrome: **Install app** or **Add to Home screen**). The same guidance is available in **Settings → به‌روزرسانی اپلیکیشن**.
+The latest Android installer is published as `Home-Control-Dashboard.apk` in the [latest GitHub Release](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest). The [Android download page](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/) and **Settings → به‌روزرسانی اپلیکیشن** link directly to that asset.
 
-The Capacitor Android platform remains in the repository and can be prepared locally with `bun run android:prepare`. The preparation script restores the custom `MainActivity` and stable AndroidX WebKit 1.16.0 dependency. Local debug builds remain available with `bun run android:debug-apk`; they are for development, not production distribution.
+CI creates a temporary signing key for each Android Release build. This avoids repository signing secrets and produces a signed, non-debuggable Release APK, but the key is intentionally not retained. Android therefore treats every published APK as a different signer: uninstall the previous APK before installing a newer one. Uninstalling may remove app-local data. This is a distribution fallback, not a long-term production signing strategy.
 
-The `.github/workflows/ota-release.yml` workflow builds and publishes only `home-control-ota.zip` from `main`. It does not build, sign, or publish Android APK/ZIP assets. OTA updates only web assets; native code, permissions, Capacitor plugins, and Android configuration still require a separately distributed native APK.
+If GitHub Release publishing is blocked by repository Actions permissions, the verified APK is also uploaded as the `Home-Control-Dashboard-APK` workflow artifact for 90 days. Enable **Settings → Actions → General → Workflow permissions → Read and write permissions** to allow the workflow to attach it to the Release.
+
+The Capacitor Android platform remains available locally with `bun run android:prepare`; `bun run android:debug-apk` is for development. OTA updates only web assets; native code, permissions, Capacitor plugins, and Android configuration still require a new APK.
 
 ## Android OTA bundle updates
 
@@ -127,8 +129,8 @@ The CI workflow performs this check before publication and requires the signer t
 
 ## Mobile PWA installation and updates
 
-The mobile dashboard can be installed from a supported browser using the web app manifest. On mobile browsers, the Service Worker caches the application shell and static assets for offline startup while leaving API, MQTT, WebSocket, and cross-origin traffic outside Cache Storage. A new Service Worker is downloaded in the background and waits until the user selects **Apply update** in Settings. Desktop browsers do not register this mobile-only update worker. Capacitor remains available as a native development path; standalone APK distribution is currently paused.
+The mobile dashboard can be installed from a supported browser using the web app manifest. On mobile browsers, the Service Worker caches the application shell and static assets for offline startup while leaving API, MQTT, WebSocket, and cross-origin traffic outside Cache Storage. A new Service Worker is downloaded in the background and waits until the user selects **Apply update** in Settings. Desktop browsers do not register this mobile-only update worker. Capacitor remains available for native development and APK distribution through GitHub Releases.
 
 ## Mobile PWA installation and updates
 
-The mobile dashboard can be installed from a supported browser using the web app manifest. On mobile browsers, the Service Worker stages the application shell and referenced Next.js scripts/styles for offline startup while leaving API, MQTT, WebSocket, and cross-origin traffic outside Cache Storage. A new Service Worker is downloaded in the background and waits until the user selects **Apply update** in Settings. Desktop browsers do not register this mobile-only update worker. Capacitor remains available as a native development path; standalone APK distribution is currently paused.
+The mobile dashboard can be installed from a supported browser using the web app manifest. On mobile browsers, the Service Worker stages the application shell and referenced Next.js scripts/styles for offline startup while leaving API, MQTT, WebSocket, and cross-origin traffic outside Cache Storage. A new Service Worker is downloaded in the background and waits until the user selects **Apply update** in Settings. Desktop browsers do not register this mobile-only update worker. Capacitor remains available for native development and APK distribution through GitHub Releases.

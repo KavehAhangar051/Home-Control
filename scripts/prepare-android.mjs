@@ -143,9 +143,49 @@ async function prepareWebKitDependency() {
 }
 
 
+
+async function configureTemporaryReleaseSigning() {
+  let gradle = await readFile(APP_GRADLE, "utf8");
+  const marker = "// Home Control: temporary CI release signing configuration.";
+
+  if (gradle.includes(marker)) {
+    console.info("[Android] Temporary release signing configuration is already present.");
+    return;
+  }
+
+  gradle += \`
+
+\${marker}
+android {
+    signingConfigs {
+        release {
+            def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+\`;
+  await writeFile(APP_GRADLE, gradle);
+  console.info("[Android] Configured environment-backed temporary release signing.");
+}
+
 async function main() {
   await prepareMainActivity();
   await prepareWebKitDependency();
+  await configureTemporaryReleaseSigning();
   console.info("[Android] Native Capacitor optimizations are ready.");
 }
 

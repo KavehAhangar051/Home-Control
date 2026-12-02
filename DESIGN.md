@@ -5,11 +5,13 @@
 Home Control Dashboard is a Persian-first control surface for ESP32 home automation. The interface should feel like a focused product workspace: calm, operational, and predictable under frequent use.
 Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or exact copies. Prefer clear hierarchy, restrained chrome, subtle separators, consistent spacing, and controls whose state is immediately understandable.
 
-## Android access experience
+## Android download experience
 
-- Provide a dedicated static `/download/` page explaining how to access and install the browser-based dashboard on Android while standalone APK distribution is paused.
-- Keep the page usable without device setup. Give concise Chrome installation steps (**Install app** / **Add to Home screen**) and a direct route back to the dashboard.
-- Surface the same access guidance in `Settings → به‌روزرسانی اپلیکیشن` for browser/PWA and native Android runtimes. Keep browser/PWA updates separate from the native OTA web-bundle flow: OTA remains a separate explicit action and only downloads `home-control-ota.zip`.
+- Provide a dedicated static `/download/` page with a direct link to the latest `Home-Control-Dashboard.apk` GitHub Release asset.
+- Surface the same download action in `Settings → به‌روزرسانی اپلیکیشن` for browser/PWA and native Android runtimes.
+- Keep APK installation separate from OTA web-bundle updates: OTA only downloads `home-control-ota.zip`.
+- State the temporary-signing limitation before installation: each APK uses a fresh CI signing key, so installing a newer APK requires uninstalling the previous version and may erase app-local data.
+- Keep the download hub usable without device setup and provide a direct route back to the dashboard.
 
 ## Navigation and header
 
