@@ -295,13 +295,7 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
     }
 
     if (Array.isArray(bundle.preferences.savedTrellisLayouts)) {
-      const validLayouts = bundle.preferences.savedTrellisLayouts.filter(
-        (item) =>
-          isObjectRecord(item) &&
-          typeof item.id === "string" &&
-          typeof item.name === "string" &&
-          isObjectRecord(item.document),
-      );
+      const validLayouts = bundle.preferences.savedTrellisLayouts;
 
       usePreferencesStore.setState({ savedTrellisLayouts: validLayouts.slice(0, 12) });
       layoutsCount = validLayouts.length;

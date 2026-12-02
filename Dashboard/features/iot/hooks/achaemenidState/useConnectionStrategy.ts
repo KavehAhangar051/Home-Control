@@ -336,8 +336,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
               const seconds = Number(value);
               const pinState = pinStates[pin];
 
-              const isPinOn =
-                pinState === true || pinState === 1 || pinState === "1" || pinState === "true";
+              const isPinOn = pinState;
 
               synchronizedTimers.set(
                 pin,
