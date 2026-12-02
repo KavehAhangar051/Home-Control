@@ -27,6 +27,16 @@ The product has one voice and its existing copy establishes it. A local edit doe
 
 A multi-step flow uses one vocabulary throughout: "Get started" to enter, either "Continue" or "Next" to advance, "Done" to finish. Tone flexes with the stakes:
 
+## One visible source of truth
+
+Do not narrate information the interface already communicates clearly. If a progress indicator shows the current step, do not add a second visible "Step 2 of 3" sentence. If a selected card already shows its title and state, do not repeat those values in helper copy, badges or captions.
+
+Before adding hint text, improve the question, label, grouping or control first. Keep a hint only when it adds a decision-relevant example, constraint, format or recovery action. Essential information belongs in the label or main content, not in faint helper text.
+
+This does not permit removing accessible information. Preserve the control's accessible name, group label, current-step announcement, error association and keyboard model. A visually redundant status can be exposed once through the correct semantic announcement rather than duplicated as visible prose.
+
+Technical identifiers are not decorative copy. Show GPIO, ADC, PWM, protocol and board identifiers where people need them to configure, diagnose or distinguish hardware; do not append them as a second technical badge to a plain-language choice card. Keep internal names and persisted values unchanged when simplifying visible copy.
+
 | Context | Tone |
 | --- | --- |
 | Success, onboarding, empty states | Warm, can be light |
@@ -144,4 +154,8 @@ A standalone review takes its severity ladder and format from [reporting.md](rep
 
 ## Add Segment copy contract
 
-Write concise Persian UI copy that names the action, target and recovery. Remove copy that merely repeats a label or visible value. GPIO/PWM/ADC/ATL/ATH and auxiliary-board constraints should be explained only where they change the user's decision. Replace native datalist suggestions with explicit quick-name chips, generated from the existing type-aware title suggestions without altering persisted values. Errors state what is wrong and how to recover; avoid adding claims about device capabilities not supported by the existing domain code.
+Write concise Persian UI copy that names the action, target and recovery. Remove copy that merely repeats a label, selected value, visible progress state or graphical indicator. Add helper text only when it resolves a real decision or input ambiguity; first improve the label, question or control. Keep accessible names, group labels, current-step announcements and field-error associations even when visible duplicates are removed.
+
+Use the user's functional vocabulary for type cards. The Add Segment type choices use these labels: «خروجی دیجیتال»، «خروجی PWM»، «ورودی دیجیتال» و «ورودی آنالوگ». The digital-output summary is «خاموش و روشن کردن تجهیزات و المان‌ها». Do not append badges such as «GPIO OUT · Digital» or equivalent firmware labels beside these Persian names. Keep GPIO/PWM/ADC/ATL/ATH and auxiliary-board constraints in hardware configuration or recovery context only when they change the user's decision.
+
+Keep the existing three-step flow and semantic step announcement; do not add a visible textual step counter beside the graphical progress indicator. Replace native datalist suggestions with explicit quick-name chips, generated from the existing type-aware title suggestions without altering persisted values. Errors state what is wrong and how to recover; avoid adding claims about device capabilities not supported by the existing domain code. Simplifying visible copy must never alter stored names, hardware validation, payloads or protocol behavior.
