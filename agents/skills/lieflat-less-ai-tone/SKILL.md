@@ -306,3 +306,8 @@ F 级可改的局部候选默认提出改法；保留要举出这处表达不可
 - 没碰概括替代——即使同段有具体数值也不改（X 级；改写不引入新含糊由信息守恒原则兜底）
 - 段首零主语评论没被扫描/计分（2026-10-26 降级）
 - 复测+对比报告已给用户，A/B 清零，C 级指标无大幅摆动
+
+
+## Home-Control Dashboard command and editing override
+
+Follow `AGENTS.md` and `docs/TESTING.md`. Run every shell command through `bun run r -- <command>` (or `bash ./tools/r <command>`), including the bundled Python scripts. Store intermediate JSON only in temporary locations, remove it before completion, and never commit reports or scratch artifacts unless requested. The workflow's required pre-edit report and explicit user approval remain mandatory; do not silently rewrite project documentation or UI copy. Preserve Persian meaning, technical terminology, payloads, identifiers, and sourced claims. Do not add tests or use Playwright.
