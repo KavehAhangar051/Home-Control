@@ -76,7 +76,7 @@ async function bypassDashboardServiceWorker(): Promise<boolean> {
  */
 export function useServiceWorkerRegistration(): void {
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || Capacitor.isNativePlatform()) return;
 
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
@@ -96,15 +96,6 @@ export function useServiceWorkerRegistration(): void {
     const isMobileDevice =
       /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
       window.matchMedia("(display-mode: standalone)").matches;
-
-    // Native WebViews must not register the PWA worker. The updater bootstrap
-    // removes any legacy registration before acknowledging the native bundle.
-    if (Capacitor.isNativePlatform()) {
-      return () => {
-        window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-        window.removeEventListener("appinstalled", handleAppInstalled);
-      };
-    }
 
     const bypassServiceWorker =
       new URLSearchParams(window.location.search).get("bypass-sw") === "1";

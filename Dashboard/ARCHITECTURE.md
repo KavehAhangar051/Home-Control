@@ -8,6 +8,12 @@ This document is the primary technical guide for contributors and coding agents 
 - ?bypass-sw=1 is a temporary diagnostic switch. It unregisters only the dashboard Service Worker whose scope matches the current dashboard path and deletes only dashboard-owned CacheStorage entries. If the current document is controlled, it reloads once so the next navigation can be tested without that worker. It does not modify Cloudflare settings, local dashboard preferences, Worker/DB contracts, or ESP32 state.
 - Both query switches are opt-in and do not change normal PWA registration or runtime behavior when absent. Use them to distinguish a Service Worker/cache issue from an application runtime/rendering issue on Android Chrome.
 
+## Native WebView runtime overhead (2 December 2026)
+
+- Browser-only cross-tab synchronization (BroadcastChannel, store subscription and storage listener) is skipped inside Capacitor native runtimes. The persisted workspace display mode is still restored before this guard, so native startup keeps the same persisted UI state without setting up synchronization for sibling browser tabs that cannot share the WebView origin.
+- PWA installation prompt listeners and Service Worker registration are browser-only. Native WebViews return before registering beforeinstallprompt / appinstalled listeners; the existing updater bootstrap remains responsible for cleaning up legacy dashboard Service Workers and caches.
+- MQTT visibility/resume handling, device state, persistence, and OTA readiness remain unchanged.
+
 ## Android Chrome black-screen mitigation (2 December 2026)
 
 - Imperative Canvas/sheet motion in `features/iot/components/canvas/nodeMotion.ts` reads the same `data-dashboard-motion` marker as Motion and Dissolve. It must not independently query OS `prefers-reduced-motion` or read a separate, non-authoritative data attribute; `RuntimeDiagnosticsBootstrap` sets the marker before hydration and `MotionProvider` synchronizes it after hydration.
