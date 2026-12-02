@@ -180,7 +180,7 @@ export type Resolved<P, D> = Omit<P, keyof D> & {
  * The props of a component instance over its defaults. update() takes a partial set, where an
  * undefined value puts the default back, and returns the names whose value changed.
  */
-export function propsOf<P extends object, const D extends Partial<P>>(defaults: D, initial: P) {
+export function propsOf<P extends object, D extends Partial<P>>(defaults: D, initial: P) {
   let raw: Partial<P> = { ...initial };
 
   const resolve = () => {
