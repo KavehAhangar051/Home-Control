@@ -17,7 +17,7 @@ const NOOP_CLEANUP = () => {};
 export function createTimeoutSignal(timeoutMs: number): TimeoutSignalHandle {
   const safeTimeoutMs = Math.max(1, timeoutMs);
 
-  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+  if (typeof AbortSignal !== "undefined" && Boolean(AbortSignal.timeout)) {
     return {
       signal: AbortSignal.timeout(safeTimeoutMs),
       cleanup: NOOP_CLEANUP,
