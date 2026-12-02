@@ -63,9 +63,33 @@ function AutoHeight({
   const reduceMotionRef = useRef(reduceMotion);
   const durationMsRef = useRef(resolveDurationMs(transition));
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     reduceMotionRef.current = reduceMotion;
     durationMsRef.current = resolveDurationMs(transition);
+
+    // Stop an in-flight height transition in the same commit that disables dashboard motion.
+    if (!reduceMotion) return;
+
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+
+    isTransitioningRef.current = false;
+    const outer = outerRef.current;
+
+    if (outer) {
+      delete outer.dataset.autoHeightActive;
+      outer.style.height = "";
+      outer.style.transition = "";
+      outer.style.overflow = "";
+      outer.style.contain = "";
+    }
   }, [reduceMotion, transition]);
 
   // Measure initial height once on mount without triggering a 0px flash unless `initial={true}`.
