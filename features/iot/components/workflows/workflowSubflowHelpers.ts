@@ -81,6 +81,18 @@ export function expandGroupBoundsToFitChild(
   };
 }
 
+interface ToggleNodeSubflowGroupResult {
+  workflow: WorkflowDefinition;
+  action: "grouped" | "ungrouped" | "noop";
+  groupNodeId: string | null;
+}
+
+interface CloneClipboardNodesAndEdgesResult {
+  clonedNodes: WorkflowNode[];
+  clonedEdges: WorkflowEdge[];
+  primaryNodeId: string | null;
+}
+
 /**
  * Toggles Sub-flow grouping for `targetNodeId`:
  * - If the node already belongs to a parent group (`parentGroupId`), detaches it.
@@ -92,11 +104,7 @@ export function toggleNodeSubflowGroup(params: {
   workflow: WorkflowDefinition;
   targetNodeId: string;
   snapToGrid: boolean;
-}): {
-  workflow: WorkflowDefinition;
-  action: "grouped" | "ungrouped" | "noop";
-  groupNodeId: string | null;
-} {
+}): ToggleNodeSubflowGroupResult {
   const { workflow, targetNodeId, snapToGrid } = params;
   const targetNode = workflow.nodes.find((n) => n.id === targetNodeId);
 
@@ -223,11 +231,7 @@ export function cloneClipboardNodesAndEdges(params: {
   existingNodes: ReadonlyArray<WorkflowNode>;
   offsetStep: number;
   snapToGrid: boolean;
-}): {
-  clonedNodes: WorkflowNode[];
-  clonedEdges: WorkflowEdge[];
-  primaryNodeId: string | null;
-} {
+}): CloneClipboardNodesAndEdgesResult {
   const { sourceNodes, sourceEdges, existingNodes, offsetStep, snapToGrid } = params;
 
   if (sourceNodes.length === 0) {

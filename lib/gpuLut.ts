@@ -31,6 +31,12 @@ export interface Point2D {
   y: number;
 }
 
+export interface RgbChannels {
+  r: number;
+  g: number;
+  b: number;
+}
+
 // ---------------------------------------------------------------------------
 // 1. Hex Byte LUT (0..255 -> "00".."ff")
 // ---------------------------------------------------------------------------
@@ -178,7 +184,7 @@ export function lookupHsvToRgb(
   h: number,
   s: number,
   v: number,
-): { r: number; g: number; b: number } {
+): RgbChannels {
   const wrapped = ((h % 360) + 360) % 360;
   const lo = wrapped | 0;
   const hi = lo < 360 ? lo + 1 : 0;

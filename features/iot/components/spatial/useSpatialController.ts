@@ -223,7 +223,7 @@ export function useSpatialController({
 
     if (existing.order >= nextOrder - 1) return;
 
-    const updated: Record<string, SpatialNodeTransform> = {
+    const updated = {
       ...nodesRef.current,
       [nodeId]: { ...existing, order: nextOrder },
     };
@@ -390,7 +390,7 @@ export function useSpatialController({
 
       let latestTransform: SpatialNodeTransform = { ...startNode, order: nextOrder, z: 0 };
 
-      let liveNodesMap: Record<string, SpatialNodeTransform> = {
+      let liveNodesMap = {
         ...startSnapshot,
         [nodeId]: latestTransform,
       };
@@ -572,7 +572,7 @@ export function useSpatialController({
 
       let latestTransform: SpatialNodeTransform = { ...startNode, order: nextOrder, z: 0 };
 
-      let liveNodesMap: Record<string, SpatialNodeTransform> = {
+      let liveNodesMap = {
         ...startSnapshot,
         [nodeId]: latestTransform,
       };

@@ -72,11 +72,14 @@ export function useDissolveCore<P extends object, I extends DissolveInstance<P>>
       return;
     }
 
-    const next = { ...props } as Record<string, unknown>;
+    const next = { ...props };
 
-    for (const k of Object.keys(last.current)) if (!(k in next)) next[k] = undefined;
+    for (const k of Object.keys(last.current)) {
+      if (!(k in next)) Object.assign(next, { [k]: undefined });
+    }
+
     last.current = props;
-    current.current?.update(next as Partial<P>);
+    current.current?.update(next);
   });
 
   return { host, instance, current };
