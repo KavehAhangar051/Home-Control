@@ -69,10 +69,14 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
   const previewEntry = hoveredEntry ?? selectedEntry ?? null;
 
   useEffect(() => {
+    if (isSearching) return;
+
     const root = listRef.current;
     if (!root || typeof IntersectionObserver === "undefined") {
-      setVisibleCategories(new Set(ICON_CATEGORIES.map((category) => category.id)));
-      return;
+      const frame = window.requestAnimationFrame(() => {
+        setVisibleCategories(new Set(ICON_CATEGORIES.map((category) => category.id)));
+      });
+      return () => window.cancelAnimationFrame(frame);
     }
 
     const observer = new IntersectionObserver(
@@ -97,7 +101,7 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
     });
 
     return () => observer.disconnect();
-  }, []);
+  }, [isSearching]);
 
   const handleCategoryClick = useCallback((categoryId: IconCategoryId) => {
     setQuery("");
