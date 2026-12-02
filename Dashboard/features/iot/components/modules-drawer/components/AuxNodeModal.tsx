@@ -212,7 +212,7 @@ export default function AuxNodeModal() {
   const nameDescribedBy = [
     nameCounterId,
     duplicateGroup ? nameErrorId : null,
-    formErrorField === "name" && formError ? formErrorId : null,
+    formErrorField === "name" && formError && !duplicateGroup ? formErrorId : null,
   ]
     .filter(Boolean)
     .join(" ");
@@ -220,7 +220,7 @@ export default function AuxNodeModal() {
     macHintId,
     macCheck && !macCheck.ok ? macErrorId : null,
     duplicateMac ? macDuplicateId : null,
-    formErrorField === "mac" && formError ? formErrorId : null,
+    formErrorField === "mac" && formError && !macCheck && !duplicateMac ? formErrorId : null,
   ]
     .filter(Boolean)
     .join(" ");
@@ -411,6 +411,11 @@ export default function AuxNodeModal() {
                       این نام گروه قبلاً استفاده شده است.
                     </p>
                   )}
+                  {formError && formErrorField === "name" && !duplicateGroup && (
+                    <p id={formErrorId} className="text-sm leading-5 text-destructive">
+                      {formError}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
@@ -456,6 +461,11 @@ export default function AuxNodeModal() {
                   {duplicateMac && (
                     <p id={macDuplicateId} className="text-sm leading-5 text-destructive">
                       این آدرس MAC قبلاً برای برد دیگری ثبت شده است.
+                    </p>
+                  )}
+                  {formError && formErrorField === "mac" && !macCheck && !duplicateMac && (
+                    <p id={formErrorId} className="text-sm leading-5 text-destructive">
+                      {formError}
                     </p>
                   )}
                 </div>
@@ -515,6 +525,11 @@ export default function AuxNodeModal() {
                       }}
                       className="h-11 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
                     />
+                    {formError && formErrorField === "capacity" && (
+                      <p id={formErrorId} className="text-sm leading-5 text-destructive">
+                        {formError}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -526,7 +541,7 @@ export default function AuxNodeModal() {
                   </span>
                 </div>
 
-                {formError && (
+                {formError && formErrorField === "form" && (
                   <div
                     id={formErrorId}
                     role={formErrorField === "form" ? "alert" : undefined}
