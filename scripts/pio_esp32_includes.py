@@ -45,4 +45,32 @@ if framework_dir:
 env.AppendUnique(CXXFLAGS=["-fno-rtti"])
 
 
+def _patch_espmqttclient_algorithm_include(source, target, build_env):
+    # espMqttClient 1.7.3's unused Async transport TU calls std::min without
+    # including <algorithm>; PlatformIO compiles every TU in the library.
+    libdeps_dir = build_env.subst("$PROJECT_LIBDEPS_DIR")
+    env_name = build_env.subst("$PIOENV")
+    client_async = os.path.join(
+        libdeps_dir, env_name, "espMqttClient", "src", "Transport", "ClientAsync.cpp"
+    )
+    if not os.path.isfile(client_async):
+        raise RuntimeError("espMqttClient ClientAsync.cpp was not found: " + client_async)
+
+    with open(client_async, "r", encoding="utf-8") as file:
+        contents = file.read()
+
+    if "#include <algorithm>" not in contents:
+        include_anchor = '#include "ClientAsync.h"'
+        if include_anchor not in contents:
+            raise RuntimeError("Unexpected espMqttClient ClientAsync.cpp layout")
+        contents = contents.replace(
+            include_anchor, include_anchor + "\\n\\n#include <algorithm>", 1
+        )
+        with open(client_async, "w", encoding="utf-8") as file:
+            file.write(contents)
+
+
+env.AddPreAction("buildprog", _patch_espmqttclient_algorithm_include)
+
+
 
