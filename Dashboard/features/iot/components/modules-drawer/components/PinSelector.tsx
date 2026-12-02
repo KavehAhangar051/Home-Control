@@ -76,11 +76,6 @@ export default function PinSelector({
           >
             شماره پایه سخت‌افزاری (GPIO)
           </Label>
-          {trimmedPin && validation?.isValid && (
-            <span className="font-mono text-xs font-semibold tabular-nums text-accent3" dir="ltr">
-              GPIO {trimmedPin}
-            </span>
-          )}
         </div>
 
         <Input

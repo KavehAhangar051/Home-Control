@@ -18,7 +18,7 @@ export const SEGMENT_TYPE_OPTIONS: readonly SegmentTypeOption[] = [
   {
     value: "gpio_toggle",
     label: "کلید کنترل",
-    summary: "چراغ، رله یا پمپ",
+    summary: "خروجی دیجیتال برای کنترل تجهیزات",
     hardwareSpec: "GPIO OUT · Digital",
     icon: Power,
     titleSuggestions: ["چراغ پذیرایی", "پمپ آب", "رله حیاط", "کولر"],
