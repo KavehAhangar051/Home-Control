@@ -62,7 +62,9 @@ export default function MacroSidebar({
     if (!isOpen) return;
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      const target = event.target instanceof Node ? event.target : null;
+
+      if (containerRef.current && target && !containerRef.current.contains(target)) {
         onCloseMenu(false);
       }
     };
@@ -83,7 +85,8 @@ export default function MacroSidebar({
 
       if (items.length === 0) return;
 
-      const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+      const activeElement = document.activeElement;
+      const currentIndex = activeElement instanceof HTMLButtonElement ? items.indexOf(activeElement) : -1;
 
       if (event.key === "ArrowDown") {
         event.preventDefault();
