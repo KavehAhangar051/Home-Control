@@ -150,6 +150,7 @@ export default function VirtualPinSelector({
         <div
           className="h-1.5 overflow-hidden rounded-full bg-secondary"
           role="progressbar"
+          dir="rtl"
           aria-label="ظرفیت استفاده‌شده برد کمکی"
           aria-valuemin={0}
           aria-valuemax={selectedNode.pinCapacity}
@@ -157,8 +158,8 @@ export default function VirtualPinSelector({
           aria-valuetext={`${usedCount} از ${selectedNode.pinCapacity} پایه استفاده شده`}
         >
           <div
-            className={`h-full rounded-full bg-accent3 ${animationsEnabled ? "transition-[width] duration-200" : "transition-none"} motion-reduce:transition-none`}
-            style={{ width: `${capacityPercent}%` }}
+            className={`h-full w-full origin-right rounded-full bg-accent3 ${animationsEnabled ? "transition-transform duration-200" : "transition-none"} motion-reduce:transition-none`}
+            style={{ transform: `scaleX(${capacityPercent / 100})` }}
           />
         </div>
         <p
