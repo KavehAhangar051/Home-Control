@@ -1,10 +1,10 @@
 ---
 name: improve-website
-description: 'Guided journey from a live website that underperforms to a prioritized, evidence-backed backlog of conversion, usability, message, and speed fixes - each shipped as a testable experiment. Orchestrates eight skills phase by phase - cro-methodology, ux-heuristics, refactoring-ui, web-typography, storybrand-messaging, high-perf-browser, made-to-stick, design-everyday-things - asking the user questions at every decision point and recording results in the project docs/ folder (WEBSITE.md, DESIGN.md, IMPROVE-WEBSITE-PLAN.md) so the journey resumes across sessions. Use when the user wants to fix a landing page that isn''t converting, diagnose why visitors leave, audit for clarity and usability, or says ''the homepage feels off but a redesign didn''t help''. No site yet, create-website; converts but needs traffic, grow-website; if the friction is in a product app, not the marketing site, improve-app; if one specific flow leaks, conversion-optimization. For one framework in isolation, invoke that skill directly.'
+description: 'Resumable improvement workflow for public marketing websites. Use when diagnosing landing-page clarity, conversion friction, message hierarchy, typography, accessibility, or page performance. Routes work through available repository skills for landing-page design, interface review, visual design, writing, interaction design, accessibility, and performance. Follow local privacy, testing, and deployment policies; do not assume analytics or experiment tooling exists.'
 license: MIT
 metadata:
   author: wondelai
-  version: "1.0.2"
+  version: "1.0.3"
 ---
 
 # Improve a Website
@@ -27,14 +27,14 @@ constituent skills carry the method — invoke them rather than improvising thei
 
 | Phase | Skill | Question it answers | Artifact |
 |---|---|---|---|
-| 1 | cro-methodology | Why don't visitors convert, and which fix moves the most money? | Extends docs/METRICS.md, docs/WEBSITE.md, docs/EXPERIMENTS.md — GATE |
-| 2 | ux-heuristics | Where do visitors stumble before they weigh the offer? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
-| 3 | refactoring-ui | Does the page look as clear as it reads? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
-| 4 | web-typography | Can visitors comfortably read the copy? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
-| 5 | storybrand-messaging | Does a stranger grasp the offer in five seconds? | Extends docs/POSITIONING.md, docs/EXPERIMENTS.md |
-| 6 | high-perf-browser | Does the page arrive before patience runs out? | Extends docs/METRICS.md, docs/WEBSITE.md, docs/EXPERIMENTS.md |
-| 7 | made-to-stick | Is the idea memorable enough to survive to the decision? | Extends docs/POSITIONING.md, docs/EXPERIMENTS.md |
-| 8 | design-everyday-things | Do the visitors who act ever get stuck? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
+| 1 | landing-page-design | Why don't visitors convert, and which fix moves the most money? | Extends docs/METRICS.md, docs/WEBSITE.md, docs/EXPERIMENTS.md — GATE |
+| 2 | better-interface | Where do visitors stumble before they weigh the offer? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
+| 3 | impeccable | Does the page look as clear as it reads? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
+| 4 | better-typography | Can visitors comfortably read the copy? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
+| 5 | better-writing | Does a stranger grasp the offer in five seconds? | Extends docs/POSITIONING.md, docs/EXPERIMENTS.md |
+| 6 | web-performance-auditor | Does the page arrive before patience runs out? | Extends docs/METRICS.md, docs/WEBSITE.md, docs/EXPERIMENTS.md |
+| 7 | better-writing | Is the idea memorable enough to survive to the decision? | Extends docs/POSITIONING.md, docs/EXPERIMENTS.md |
+| 8 | interaction-design | Do the visitors who act ever get stuck? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
 
 ## Operating Rules
 
@@ -74,7 +74,7 @@ Then create `docs/IMPROVE-WEBSITE-PLAN.md` from the template and confirm the pla
 
 ## Phases
 
-### Phase 1 — Diagnose why visitors don't convert (cro-methodology) — GATE
+### Phase 1 — Diagnose why visitors don't convert (landing-page-design) — GATE
 
 **Purpose:** Find where and why the page loses visitors before any pixel changes. Phases 2-8 may only
 fix problems traceable to a Phase 1 finding.
@@ -83,7 +83,7 @@ fix problems traceable to a Phase 1 finding.
 high-traffic stages) and missing links (stages that don't exist). Name the ONE action each page drives.
 Build the O/CO table for the Big 5 (Trust, Price, Fit, Timing, Effort) in the customer's words, each counter at friction. Rank by ICE.
 
-**Invoke:** Use the `cro-methodology` skill with the target page/flow, the ONE action, and real visitor input. Ask
+**Invoke:** Use the `landing-page-design` skill with the target page/flow, the ONE action, and real visitor input when supplied; never invent analytics or visitor evidence. Ask
 for a funnel map, an O/CO table, missing persuasion assets, and an ICE-ranked hypothesis list.
 
 **Decide with the user:** (1) Confirm the ONE action per page; cut competing CTAs. (2) Attack the
@@ -96,7 +96,7 @@ highest-money blocked artery or a missing link first? (3) Low traffic: accept qu
 **Done when:** the funnel is mapped, the ONE action set per page, every researched objection has a
 counter, the backlog is ICE-ranked, and Phase 1 shows done — only then are Phases 2-8 unlocked.
 
-### Phase 2 — Remove the usability friction (ux-heuristics)
+### Phase 2 — Remove the usability friction (better-interface)
 
 **Purpose:** Find where visitors stumble — the friction that makes them quit before they weigh the offer.
 
@@ -105,7 +105,7 @@ evaluation against Nielsen's 10 heuristics; rate each issue 0-4 by frequency, im
 so catastrophes outrank cosmetics. Apply the Trunk Test to interior pages (what site, page, options,
 where am I, where's search?). Cut half the words, then half again; kill mystery-meat icon navigation.
 
-**Invoke:** Use the `ux-heuristics` skill with the page/flow and the Phase 1 findings. Ask for a severity-rated
+**Invoke:** Use the `better-interface` skill with the page/flow and the Phase 1 findings. Ask for a severity-rated
 evaluation, a Trunk Test result per key page, and rewritten error and label copy.
 
 **Decide with the user:** Which severity-4 and -3 issues get fixed now versus backlogged? Confirm fixes
@@ -117,7 +117,7 @@ status); append each fix to docs/EXPERIMENTS.md `## Experiment Backlog` with ICE
 **Done when:** every issue carries a 0-4 severity, the Trunk Test passes on each key page or is logged,
 and severity-4 issues have an owner.
 
-### Phase 3 — Fix the visual hierarchy (refactoring-ui)
+### Phase 3 — Fix the visual hierarchy (impeccable)
 
 **Purpose:** Make the page look as clear as it reads — one obvious focal point, not everything competing.
 
@@ -126,7 +126,7 @@ with size, weight, and contrast before any color — combine levers, don't multi
 the hero element). Enforce a spacing scale (4/8/16/24/32/48/64) where gaps between groups exceed gaps
 within them. Constrain text to 45-75 chars. Add color last: 5-9 shades per hue, grays tinted, not #000.
 
-**Invoke:** Use the `refactoring-ui` skill with the page, the Phase 2 findings, and the CSS framework. Ask for a
+**Invoke:** Use the `impeccable` skill with the page, the Phase 2 findings, and the CSS framework. Ask for a
 grayscale hierarchy pass, spacing-scale corrections, a systematic palette, and exact class/CSS changes.
 
 **Decide with the user:** Fix within the current design system or introduce new tokens? Confirm color
@@ -138,7 +138,7 @@ work waits until the grayscale layout reads.
 **Done when:** the layout reads in grayscale, the spacing scale is applied, one primary CTA dominates,
 and the token decisions are recorded.
 
-### Phase 4 — Make the words readable (web-typography)
+### Phase 4 — Make the words readable (better-typography)
 
 **Purpose:** Fix the measurements that decide whether visitors can comfortably read the copy.
 
@@ -146,7 +146,7 @@ and the token decisions are recorded.
 ≥16px (18px for reading-heavy pages); line length 45-75 chars (~66 sweet spot) via ch or max-width; line
 height 1.5-1.7 body, 1.1-1.25 headings. Build a modular scale; load fonts with swap, preload one, subset, <200KB.
 
-**Invoke:** Use the `web-typography` skill with the reading-heavy templates and the DESIGN.md type decisions. Ask for
+**Invoke:** Use the `better-typography` skill with the reading-heavy templates and the DESIGN.md type decisions. Ask for
 corrected CSS with a fluid clamp() scale and a font-loading plan.
 
 **Decide with the user:** Keep the current typefaces or repair the pairing? Confirm the font-loading
@@ -158,7 +158,7 @@ strategy); append fixes to docs/EXPERIMENTS.md `## Experiment Backlog`. Update t
 **Done when:** body size, measure, and line height meet targets on the key templates, the scale is
 defined, and the loading strategy is recorded.
 
-### Phase 5 — Sharpen the message (storybrand-messaging)
+### Phase 5 — Sharpen the message (better-writing)
 
 **Purpose:** Make a stranger understand what you do and why it matters in five seconds.
 
@@ -167,7 +167,7 @@ Character wanting one thing, a Problem at three levels (external / internal / ph
 miss the internal), a Guide with empathy and authority, a Plan of 3-4 safe steps, one Direct plus one
 Transitional CTA, and Failure/Success stakes. Write the "We help [X] who struggle with [Y] to [Z]" one-liner.
 
-**Invoke:** Use the `storybrand-messaging` skill with the current copy, POSITIONING.md if it exists, and the internal
+**Invoke:** Use the `better-writing` skill with the current copy, POSITIONING.md if it exists, and the internal
 problems from the Phase 1 objections. Ask for above-the-fold rewrites, a BrandScript, and one-liners.
 
 **Decide with the user:** Which one-liner passes the repeat-after-one-hearing test? Confirm the internal
@@ -179,7 +179,7 @@ problem the copy must name.
 **Done when:** the one-liner is chosen, above-the-fold copy names the internal problem with one Direct
 and one Transitional CTA, and the messages are logged by surface.
 
-### Phase 6 — Make the page fast (high-perf-browser)
+### Phase 6 — Make the page fast (web-performance-auditor)
 
 **Purpose:** Ensure a slow load doesn't waste the clarity work — the page must arrive before patience runs out.
 
@@ -187,7 +187,7 @@ and one Transitional CTA, and the messages are logged by surface.
 LCP <2.5s, INP <200ms, CLS <0.1, TTFB <800ms. Preload the LCP hero element; reserve space (width/height or
 aspect-ratio) to stop CLS; defer non-critical JS; inline critical CSS; cache immutable; on HTTP/2 undo sharding.
 
-**Invoke:** Use the `high-perf-browser` skill with the page URL and a performance trace or Lighthouse run if
+**Invoke:** Use the `web-performance-auditor` skill with the page URL and a performance trace or Lighthouse run if
 available. Ask for the LCP element, layout-shift sources, blocking resources, and a prioritized fix list.
 
 **Decide with the user:** If the page barely renders, triage a fast LCP fix before the rest? Which fixes
@@ -199,7 +199,7 @@ and docs/WEBSITE.md `## Audit Findings`; append fixes to docs/EXPERIMENTS.md `##
 **Done when:** CWV baselines and targets are recorded, every fix has an owner, and any HTTP/1.1
 workaround still active on HTTP/2 is flagged.
 
-### Phase 7 — Make the core idea stick (made-to-stick)
+### Phase 7 — Make the core idea stick (better-writing)
 
 **Purpose:** Make the offer memorable enough to survive the gap between the visit and the decision.
 
@@ -208,7 +208,7 @@ Concrete, Credible, Emotional, Stories). Concrete: replace abstraction with sens
 in 30 minutes, still hot"; "save 16 hours a month"). Simple: the Commander's Intent — the one thing
 visitors must remember. Make statistics human-scale (Sinatra Test); prefer specific over round figures.
 
-**Invoke:** Use the `made-to-stick` skill with the headline, value prop, and key features plus the Phase 5 one-liner.
+**Invoke:** Use the `better-writing` skill with the headline, value prop, and key features plus the Phase 5 one-liner.
 Ask for a SUCCESs score per message with concrete rewrites, the Commander's Intent, and a human-scale stat.
 
 **Decide with the user:** What is the single Commander's Intent message? Which abstractions become which
@@ -220,7 +220,7 @@ copy tests to docs/EXPERIMENTS.md `## Experiment Backlog`. Update the tracker.
 **Done when:** each key message has a SUCCESs score and a concrete rewrite, the Commander's Intent is
 named, and the key statistic is human-scale.
 
-### Phase 8 — Design out the errors (design-everyday-things)
+### Phase 8 — Design out the errors (interaction-design)
 
 **Purpose:** Protect the visitors who decided to act — make the wrong action impossible, not just warned against.
 
@@ -229,7 +229,7 @@ do this?") with clear signifiers (pressable buttons, editable fields) and constr
 free text, Submit disabled until valid); Evaluation ("what happened?") with feedback within 0.1s. Fix
 slips with undo and separated destructive actions; error messages say what went wrong and how to fix, no blame.
 
-**Invoke:** Use the `design-everyday-things` skill with the conversion-critical flows (signup, checkout, account
+**Invoke:** Use the `interaction-design` skill with the conversion-critical flows (signup, checkout, account
 setup). Ask for weak signifiers, where constraints make errors impossible, feedback gaps, and message rewrites.
 
 **Decide with the user:** Where should a constraint replace an error message? Where should undo replace
@@ -245,10 +245,10 @@ the checklist, and destructive actions offer undo.
 
 | Skill | Add when | Artifact |
 |---|---|---|
-| influence-psychology | objection points need ethical persuasion assets (social proof, authority, real scarcity) | Extends docs/WEBSITE.md `## Conversion Elements` |
-| microinteractions | interactions feel dead or unresponsive | Extends docs/DESIGN.md `## Microinteraction Inventory` |
+| better-writing | objection points need ethical persuasion assets (social proof, authority, real scarcity) | Extends docs/WEBSITE.md `## Conversion Elements` |
+| better-motion | interactions feel dead or unresponsive | Extends docs/DESIGN.md `## Microinteraction Inventory` |
 | top-design | the redesign warrants a signature moment, not just fixes | Extends docs/DESIGN.md `## Design Direction` |
-| steve-jobs-design-review | before relaunch, for a brutal end-to-end verdict | Extends docs/WEBSITE.md `## Audit Findings` |
+| interface-review | before relaunch, for a brutal end-to-end verdict | Extends docs/WEBSITE.md `## Audit Findings` |
 
 Optional phases follow the same operating rules — load and use each listed skill exactly as a core phase would; insert where the Add-when condition first becomes true.
 
@@ -256,11 +256,11 @@ Optional phases follow the same operating rules — load and use each listed ski
 
 | Mistake | Fix |
 |---|---|
-| Redesigning before researching — a prettier page on the same unaddressed objections converts identically. | Run Phase 1 (cro-methodology) first; no visual or copy change ships without a Phase 1 finding behind it. |
-| Testing meek tweaks (button colors, font nudges) too small to ever reach significance. | Use ICE scoring to pick bold changes; ask "could this 10x results?" before you test it (cro-methodology). |
-| Adding color before the grayscale layout works. | Grayscale first, color last; if the page fails desaturated, no palette saves it (refactoring-ui). |
-| Optimizing speed in a vacuum, ahead of the clarity work. | Sequence speed after clarity (Phase 6); exception — triage a fast LCP fix if the page barely renders (high-perf-browser). |
-| Treating "user error" as the user's fault and adding more warnings. | Prevent errors with constraints and forgive them with undo, not dialogs (design-everyday-things). |
+| Redesigning before researching — a prettier page on the same unaddressed objections converts identically. | Run Phase 1 (landing-page-design) first; no visual or copy change ships without a Phase 1 finding behind it. |
+| Testing meek tweaks (button colors, font nudges) too small to ever reach significance. | Use ICE scoring to pick bold changes; ask "could this 10x results?" before you test it (landing-page-design). |
+| Adding color before the grayscale layout works. | Grayscale first, color last; if the page fails desaturated, no palette saves it (impeccable). |
+| Optimizing speed in a vacuum, ahead of the clarity work. | Sequence speed after clarity (Phase 6); exception — triage a fast LCP fix if the page barely renders (web-performance-auditor). |
+| Treating "user error" as the user's fault and adding more warnings. | Prevent errors with constraints and forgive them with undo, not dialogs (interaction-design). |
 | Confusing clarity with stickiness — a clear message can be instantly forgotten. | Run both Phase 5 and Phase 7; StoryBrand makes you understood, Made to Stick makes you remembered. |
 
 ## Completing the Journey
@@ -272,7 +272,7 @@ Exit checklist:
 - [ ] Each high-ICE change is a designed A/B test in EXPERIMENTS.md `## Experiment Cards` with a pre-committed metric.
 - [ ] The ONE action per key page is unambiguous and competing CTAs are removed.
 
-Close the loop by re-invoking `cro-methodology` to design the bold tests for the high-ICE backlog: size
+Close the loop by re-invoking `landing-page-design` to design the bold tests for the high-ICE backlog: size
 the sample up front, run one full business cycle, require 95% confidence, never peek early — then promote
 them from `## Experiment Backlog` to `## Experiment Cards`, and close the tracker with Next Actions carried into the artifacts.
 
@@ -289,3 +289,10 @@ When the friction lives in the product, not the marketing site, continue with th
 ## Home-Control Dashboard scope boundary
 
 This skill is for public marketing websites and acquisition/conversion work, not the Home-Control Dashboard product interface. For product-dashboard UI, use `improve-app` with the relevant UI/UX skills and follow `AGENTS.md`, `ARCHITECTURE.md`, and `DESIGN.md`. Do not assume an `EXPERIMENTS.md` artifact exists; inspect the repository before referencing or creating any workflow artifact. Do not introduce analytics, tracking, A/B tests, new dependencies, or user-data collection unless explicitly requested and approved. Never use Playwright; follow the repository's existing verification policy.
+
+
+## Home-Control Dashboard scope and verification override
+
+This workflow is for a public marketing website, not the dashboard's in-product control interface; use `improve-app` for the latter. The companion-skill names in the workflow are mapped to installed repository skills (including `landing-page-design`, `better-interface`, `impeccable`, `better-typography`, `better-writing`, `web-performance-auditor`, `interaction-design`, `better-motion`, and `interface-review`). Do not install unavailable companions or invoke global installers.
+
+Do not create `docs/EXPERIMENTS.md` or any other new planning artifact by default; inspect existing files and create a tracker only when the user explicitly requests a resumable website-improvement plan. Do not run A/B tests, collect analytics, add tracking, or introduce user-data collection without explicit authorization and an established privacy basis. Never use Playwright or add tests contrary to `AGENTS.md` and `docs/TESTING.md`. Use only supplied evidence for conversion or performance claims, and report when measurement data is unavailable.
