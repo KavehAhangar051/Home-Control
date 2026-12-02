@@ -51,6 +51,10 @@ Never let extended hit areas overlap. Give decorative layers `pointer-events: no
 
 Every drag interaction needs a single-pointer alternative, such as buttons or a menu that reorder or move the same item (2.5.7). Sizes, exceptions and collision rules are in [hit-areas.md](hit-areas.md).
 
+## Reduce visual duplication without losing form semantics
+
+Remove a second visible heading only when the visible option labels themselves clearly identify the choice being made. If the choices do not establish the group's purpose, provide a visible heading/legend and associate it with the group. Do not hide essential field labels merely to make a form look cleaner: users must be able to identify fields again after entering data, and placeholders disappear. Keep format, required/optional and constraint instructions available to assistive technology and users for as long as they are needed. A visually hidden label is appropriate only when the surrounding visible context already communicates the field purpose to sighted users; it must not be used as a blanket replacement for visible labels. See WCAG 2.2 SC 3.3.2 and WAI Forms Instructions.
+
 ## Label and type every control
 
 Every input gets a `<label for>` or a wrapping `<label>`. A placeholder is never a label. Label and control share one hit target, with no dead zone between a checkbox and its text.
@@ -132,4 +136,4 @@ A standalone review takes its severity ladder and format from [reporting.md](rep
 
 ## Home-Control Dashboard Add Segment checks
 
-Apply WCAG 2.2 AA, plus the project's 44px preferred touch-target baseline. Keep hardware/type/behavior/group/icon-mode choices as labelled fieldsets with native radio inputs; do not simulate radio groups with `role=tab`, `role=group`, or independently tabbable buttons. Use dashboard form primitives and never raw native select/time/checkbox chrome. Replace native `datalist` with explicit keyboard-operable quick-name chips. Any icon or auxiliary-board modal must be portaled, contain focus, make background content inert, lock background scrolling through its exit animation, restore focus to its trigger, and remain usable with the virtual keyboard and safe areas. Associate inline errors to their fields, announce changes without duplicate live regions, and ensure focus is not hidden by sticky preview/action areas. Test keyboard-only and screen-reader semantics; do not use Playwright.
+Apply WCAG 2.2 AA, plus the project's 44px preferred touch-target baseline. Keep hardware/type/behavior/group/icon-mode choices as labelled fieldsets with native radio inputs; do not simulate radio groups with `role=tab`, `role=group`, or independently tabbable buttons. Use dashboard form primitives and never raw native select/time/checkbox chrome. Replace native `datalist` with explicit keyboard-operable quick-name chips. Any icon or auxiliary-board modal must be portaled, contain focus, make background content inert, lock background scrolling through its exit animation, restore focus to its trigger, and remain usable with the virtual keyboard and safe areas. Associate inline errors to their fields, announce changes without duplicate live regions, and ensure focus is not hidden by sticky action bars, drawer chrome or overlays. Test keyboard-only and screen-reader semantics; do not use Playwright.
