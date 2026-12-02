@@ -1,5 +1,6 @@
 "use client";
 
+import { Capacitor } from "@capacitor/core";
 import { useEffect } from "react";
 import {
   DISPLAY_MODE_STORAGE_KEY,
@@ -85,6 +86,10 @@ export function useCrossTabSync(): void {
     if (useIoTStore.getState().workspaceDisplayMode !== savedMode) {
       useIoTStore.setState({ workspaceDisplayMode: savedMode });
     }
+
+    // Native WebViews have no sibling browser tabs on the same origin. Keep
+    // persisted preference restoration, but skip browser-only cross-tab sync.
+    if (Capacitor.isNativePlatform()) return;
 
     const tabId =
       typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
