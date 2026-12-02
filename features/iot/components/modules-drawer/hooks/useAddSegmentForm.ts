@@ -287,7 +287,7 @@ export function useAddSegmentForm(
 
     if (step === 0) {
       setStep(1);
-      setMaxUnlockedStep((prev) => Math.max(prev, 1) as AddSegmentWizardStep);
+      setMaxUnlockedStep((prev) => (prev === 0 ? 1 : prev));
       return;
     }
 
@@ -300,12 +300,12 @@ export function useAddSegmentForm(
 
   const goToPrevStep = () => {
     clearValidationError();
-    setStep((prev) => (prev > 0 ? ((prev - 1) as AddSegmentWizardStep) : 0));
+    setStep((prev) => (prev === 2 ? 1 : prev === 1 ? 0 : 0));
   };
 
   const goToStep = (nextIndex: number) => {
-    if (nextIndex < 0 || nextIndex > 2) return;
-    const clamped = nextIndex as AddSegmentWizardStep;
+    if (!Number.isInteger(nextIndex) || nextIndex < 0 || nextIndex > 2) return;
+    const clamped: AddSegmentWizardStep = nextIndex === 2 ? 2 : nextIndex === 1 ? 1 : 0;
 
     if (clamped <= step) {
       clearValidationError();
