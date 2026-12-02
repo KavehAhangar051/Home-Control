@@ -325,9 +325,6 @@ export default function AddSegmentForm({
                   onNext={handleNext}
                   onNextIntent={preloadNextStep}
                 />
-
-              </div>
-
             </div>
           </Card>
         </div>
