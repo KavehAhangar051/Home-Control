@@ -142,3 +142,8 @@ Wheel zoom reads a fresh container client rect before calculating its focal poin
 ## Implemented follow-up — safe WebGL context-loss fallback
 
 `WebGLDissolveStage` no longer calls `preventDefault()` for `webglcontextlost` or marks a restored context ready while retaining invalid GPU handles. On loss, the WebGL overlay is hidden and the shared Canvas2D renderer continues the active burst; later bursts remain on Canvas2D for that stage instance. This is a correctness and recovery safeguard, not a measured performance gain. Rebuilding WebGL resources can be considered separately if profiling justifies the added lifecycle complexity.
+
+
+## Implemented follow-up — deterministic Dissolve stage teardown
+
+The root provider now tears down the shared stage on unmount instead of only cancelling bursts. The engine tracks and cancels its pending RAF, releases active burst textures, removes viewport resize listeners and the display-DPR subscription, removes the SVG filter and both overlay canvases, and zeros Canvas2D backing stores. WebGL teardown deletes the VAO, both buffers and program when the context is valid, then calls `WEBGL_lose_context` because this stage is no longer needed. The stage reference is reset so a later provider mount can initialize a fresh renderer. This closes concrete resource-retention paths; actual heap/VRAM savings still require device profiling.

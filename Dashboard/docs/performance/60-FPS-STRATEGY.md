@@ -121,3 +121,12 @@ The dashboard uses a GPU-first strategy for visual work, not a claim that every 
 - **Turbopack pre-optimization baseline:** 7,411 graph records, 58 homepage `/` client JS outputs (**2,880,282 B raw / 1,164,449 B compressed**).
 - **Turbopack post-optimization snapshot:** 7,415 graph records, 58 homepage `/` client JS outputs (**2,890,766 B raw (+10,484 B) / 1,168,296 B compressed (+3,847 B)** — zero extra client chunks added).
 - **Live browser verification (headless Chromium 1440x900 & 390x844):** Verified `perfTier="full"` steady ~60 Hz (`16.6–16.8 ms`) rAF cadence, `30 FPS` / `60 FPS` switching in Settings → پایداری toggling `data-perf-tier` between `"lite"` and `"full"`, zero synchronous `localStorage` spam during Canvas & Workflow Studio wheel zoom bursts, imperative `--drag-tilt` rotation without parent re-renders during node drag, zero horizontal overflow on `390x844` mobile, and clean `bun run build` static export.
+
+
+## Resource lifecycle — Dissolve stage teardown
+
+- Keep one shared rendering stage while the root provider is mounted; do not allocate a new full-viewport canvas per burst.
+- On provider unmount, cancel the pending RAF and all bursts before disposing textures and the shared stage.
+- Remove resize and visualViewport listeners, unsubscribe DPR observers, remove SVG filter DOM, zero backing stores, and detach both overlay canvases.
+- Delete WebGL VAO, buffers and program while the context is valid; explicitly lose the context only when the stage lifetime has ended.
+- Reset the stage singleton after teardown so a later mount can recreate it. Preserve the existing Canvas2D fallback and full-fidelity grain rendering during normal operation.

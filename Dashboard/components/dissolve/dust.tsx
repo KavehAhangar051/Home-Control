@@ -38,6 +38,13 @@ export function cancelAll(): void {
   }
 }
 
+/** Releases the shared rendering stage when its root provider leaves the application tree. */
+function disposeEngine(): void {
+  if (enginePromise) {
+    void enginePromise.then((engine) => engine.disposeEngine()).catch(() => {});
+  }
+}
+
 export { MAX_GRAINS };
 export type { Box, BurstHandle, DissolvePreset, Origin, PlayOptions, Point };
 
@@ -148,7 +155,7 @@ export function DissolveProvider({ children }: { children: ReactNode }) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
   useEffect(() => {
     return () => {
-      cancelAll();
+      disposeEngine();
     };
   }, []);
 

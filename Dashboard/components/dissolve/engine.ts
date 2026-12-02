@@ -216,6 +216,7 @@ type Stage = {
   gctx: CanvasRenderingContext2D;
   flap: HTMLCanvasElement;
   fctx: CanvasRenderingContext2D;
+  cleanup: () => void;
 };
 
 let stage: Stage | null = null;
@@ -266,7 +267,7 @@ function ensureStage(): Stage {
   resize();
   addEventListener("resize", resize, { passive: true });
   window.visualViewport?.addEventListener("resize", resize);
-  subscribeDisplayDpr(resize);
+  const unsubscribeDpr = subscribeDisplayDpr(resize);
 
   // Goo recipe: grains drawn offscreen, composited through blur + an alpha threshold
   // (alpha * 18 - 7), the same as the Skia gooey layer.
@@ -290,6 +291,17 @@ function ensureStage(): Stage {
     gctx: canvas2d(goo),
     flap,
     fctx: canvas2d(flap),
+    cleanup: () => {
+      removeEventListener("resize", resize);
+      window.visualViewport?.removeEventListener("resize", resize);
+      unsubscribeDpr();
+      svg.remove();
+      overlay.width = overlay.height = 0;
+      goo.width = goo.height = 0;
+      flap.width = flap.height = 0;
+      overlay.remove();
+      gl?.dispose();
+    },
   };
   return stage;
 }
@@ -1539,6 +1551,7 @@ function tintLayer(source: HTMLCanvasElement, tint: Tint) {
 
 const bursts = new Set<Burst>();
 let running = false;
+let frameId = 0;
 
 /**
  * Starts a burst from a snapshot on screen. Returns a handle: done resolves when the grains are
@@ -1674,18 +1687,32 @@ function launch(b: Burst, handle: BurstHandle) {
   bursts.add(b);
   if (!running) {
     running = true;
-    requestAnimationFrame(frame);
+    frameId = requestAnimationFrame(frame);
   }
 }
 
 /** Drops every running burst at once (page change, re-render). Their promises resolve. */
 export function cancelAll() {
+  if (frameId) {
+    cancelAnimationFrame(frameId);
+    frameId = 0;
+  }
+  running = false;
   for (const b of bursts) {
     disposeBurstResources(b);
     b.finish();
   }
   bursts.clear();
   stage?.gl?.clear();
+}
+
+/** Cancels active work and releases all DOM, observer, Canvas2D and WebGL stage resources. */
+export function disposeEngine() {
+  cancelAll();
+  const current = stage;
+  if (!current) return;
+  stage = null;
+  current.cleanup();
 }
 
 /* ---------- cascade delay field (src/dissolve/variants/cascade.ts) ---------- */
@@ -1722,6 +1749,7 @@ function cascadeField(P: Params, rows: number[] | undefined, end: number) {
 const o: Out = { cx: 0, cy: 0, s: 1, rot: 0, a: 1, k: 0, shade: 1, dark: 0, paper: 0 };
 
 function frame(now: number) {
+  frameId = 0;
   const { overlay, ctx, gl, goo, gctx } = ensureStage();
   const liveDpr = getDisplayDpr();
   let used2d = false;
@@ -1909,7 +1937,7 @@ function frame(now: number) {
     gl.clear();
   }
   ctx.globalAlpha = 1;
-  if (bursts.size) requestAnimationFrame(frame);
+  if (bursts.size) frameId = requestAnimationFrame(frame);
   else {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, overlay.width, overlay.height);
