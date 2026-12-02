@@ -14,6 +14,7 @@ interface AddSegmentTypeStepProps {
   setSourceMode: (mode: SegmentSourceMode) => void;
   auxNodes: AuxNodeConfig[];
   onOpenAuxNodeModal: () => void;
+  animationsEnabled?: boolean;
 }
 
 /**
@@ -27,6 +28,7 @@ export default function AddSegmentTypeStep({
   setSourceMode,
   auxNodes,
   onOpenAuxNodeModal,
+  animationsEnabled = true,
 }: AddSegmentTypeStepProps) {
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -40,7 +42,7 @@ export default function AddSegmentTypeStep({
 
         <fieldset
           aria-label="نوع قطعه"
-          className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3"
+          className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:gap-3"
         >
           {SEGMENT_TYPE_OPTIONS.map((option) => {
             const Icon = option.icon;
@@ -53,7 +55,9 @@ export default function AddSegmentTypeStep({
                 aria-pressed={isSelected}
                 onClick={() => setSelectedType(option.value)}
                 className={cn(
-                  "group relative flex min-h-18 cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-start transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:gap-3.5 sm:p-3.5",
+                  "group relative flex min-h-24 cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:gap-3.5 sm:p-4",
+                  animationsEnabled ? "transition-[border-color,background-color]" : "transition-none",
+                  "motion-reduce:transition-none",
                   isSelected
                     ? "border-accent3 bg-accent3/10 ring-1 ring-accent3/25"
                     : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg",
@@ -61,7 +65,9 @@ export default function AddSegmentTypeStep({
               >
                 <span
                   className={cn(
-                    "mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl border transition-colors",
+                    "mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl border",
+                    animationsEnabled ? "transition-colors" : "transition-none",
+                    "motion-reduce:transition-none",
                     isSelected
                       ? "border-accent3/30 bg-accent3 text-accent3-foreground"
                       : "border-border-color bg-card-bg-solid text-text-secondary group-hover:text-text-primary",
@@ -78,7 +84,9 @@ export default function AddSegmentTypeStep({
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                        "flex size-5 shrink-0 items-center justify-center rounded-full border",
+                        animationsEnabled ? "transition-colors" : "transition-none",
+                        "motion-reduce:transition-none",
                         isSelected
                           ? "border-accent3 bg-accent3 text-accent3-foreground"
                           : "border-border-color bg-transparent text-transparent",
@@ -104,127 +112,116 @@ export default function AddSegmentTypeStep({
         </fieldset>
       </div>
 
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-text-primary sm:text-base">برد متصل</h3>
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-bold text-text-primary sm:text-base">برد متصل</legend>
+        <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:gap-3">
           <button
             type="button"
-            onClick={onOpenAuxNodeModal}
-            className="hidden min-h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 md:inline-flex"
-          >
-            <Plus className="size-3.5 shrink-0" strokeWidth={2.25} aria-hidden="true" />
-            <span>مدیریت برد کمکی</span>
-          </button>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label="انتخاب برد مبدأ قطعه"
-          className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={sourceMode === "local"}
+            aria-pressed={sourceMode === "local"}
             onClick={() => setSourceMode("local")}
             className={cn(
-              "flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:gap-3.5 sm:p-4",
+              "flex min-h-20 cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:gap-3.5 sm:p-4",
+              animationsEnabled ? "transition-[border-color,background-color]" : "transition-none",
+              "motion-reduce:transition-none",
               sourceMode === "local"
                 ? "border-accent3 bg-accent3/10 ring-1 ring-accent3/25"
                 : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg",
             )}
           >
-            <span
-              className={cn(
-                "flex size-10 shrink-0 items-center justify-center rounded-xl border transition-colors",
-                sourceMode === "local"
-                  ? "border-accent3/30 bg-accent3 text-accent3-foreground"
-                  : "border-border-color bg-card-bg-solid text-text-secondary",
-              )}
-            >
+            <span className={cn(
+              "flex size-10 shrink-0 items-center justify-center rounded-xl border",
+              animationsEnabled ? "transition-colors" : "transition-none",
+              "motion-reduce:transition-none",
+              sourceMode === "local"
+                ? "border-accent3/30 bg-accent3 text-accent3-foreground"
+                : "border-border-color bg-card-bg-solid text-text-secondary",
+            )}>
               <Server className="size-5" strokeWidth={1.75} aria-hidden="true" />
             </span>
-            <div className="min-w-0 flex-1 space-y-0.5">
+            <span className="min-w-0 flex-1 space-y-0.5">
               <span className="block truncate text-sm font-bold text-text-primary sm:text-[15px]">
                 برد مرکزی (ESP32)
               </span>
-              <span className="block truncate text-xs text-text-secondary sm:text-[13px]">
+              <span className="block text-xs leading-5 text-text-secondary sm:text-[13px]">
                 پایه‌های مستقیم هاب اصلی
               </span>
-            </div>
-            <span
-              aria-hidden="true"
-              className={cn(
-                "flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors",
-                sourceMode === "local"
-                  ? "border-accent3 bg-accent3 text-accent3-foreground"
-                  : "border-border-color bg-transparent text-transparent",
-              )}
-            >
+            </span>
+            <span aria-hidden="true" className={cn(
+              "flex size-5 shrink-0 items-center justify-center rounded-full border",
+              animationsEnabled ? "transition-colors" : "transition-none",
+              "motion-reduce:transition-none",
+              sourceMode === "local"
+                ? "border-accent3 bg-accent3 text-accent3-foreground"
+                : "border-border-color bg-transparent text-transparent",
+            )}>
               <Check className="size-3" strokeWidth={2.5} />
             </span>
           </button>
 
           <button
             type="button"
-            role="tab"
-            aria-selected={sourceMode === "virtual"}
+            aria-pressed={sourceMode === "virtual"}
             onClick={() => setSourceMode("virtual")}
             className={cn(
-              "flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:gap-3.5 sm:p-4",
+              "flex min-h-20 cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:gap-3.5 sm:p-4",
+              animationsEnabled ? "transition-[border-color,background-color]" : "transition-none",
+              "motion-reduce:transition-none",
               sourceMode === "virtual"
                 ? "border-accent3 bg-accent3/10 ring-1 ring-accent3/25"
                 : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg",
             )}
           >
-            <span
-              className={cn(
-                "flex size-10 shrink-0 items-center justify-center rounded-xl border transition-colors",
-                sourceMode === "virtual"
-                  ? "border-accent3/30 bg-accent3 text-accent3-foreground"
-                  : "border-border-color bg-card-bg-solid text-text-secondary",
-              )}
-            >
+            <span className={cn(
+              "flex size-10 shrink-0 items-center justify-center rounded-xl border",
+              animationsEnabled ? "transition-colors" : "transition-none",
+              "motion-reduce:transition-none",
+              sourceMode === "virtual"
+                ? "border-accent3/30 bg-accent3 text-accent3-foreground"
+                : "border-border-color bg-card-bg-solid text-text-secondary",
+            )}>
               <Cpu className="size-5" strokeWidth={1.75} aria-hidden="true" />
             </span>
-            <div className="min-w-0 flex-1 space-y-0.5">
+            <span className="min-w-0 flex-1 space-y-0.5">
               <span className="block truncate text-sm font-bold text-text-primary sm:text-[15px]">
                 برد کمکی بی‌سیم
               </span>
-              <span className="block truncate text-xs text-text-secondary sm:text-[13px]">
+              <span className="block text-xs leading-5 text-text-secondary sm:text-[13px]">
                 {auxNodes.length > 0
                   ? `${auxNodes.length} برد ثبت‌شده · متصل به هاب`
                   : "ماژول جانبی ESP-NOW"}
               </span>
-            </div>
-            <span
-              aria-hidden="true"
-              className={cn(
-                "flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors",
-                sourceMode === "virtual"
-                  ? "border-accent3 bg-accent3 text-accent3-foreground"
-                  : "border-border-color bg-transparent text-transparent",
-              )}
-            >
+            </span>
+            <span aria-hidden="true" className={cn(
+              "flex size-5 shrink-0 items-center justify-center rounded-full border",
+              animationsEnabled ? "transition-colors" : "transition-none",
+              "motion-reduce:transition-none",
+              sourceMode === "virtual"
+                ? "border-accent3 bg-accent3 text-accent3-foreground"
+                : "border-border-color bg-transparent text-transparent",
+            )}>
               <Check className="size-3" strokeWidth={2.5} />
             </span>
           </button>
         </div>
 
         {sourceMode === "virtual" && auxNodes.length === 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border-color bg-bg-main px-4 py-3 text-xs text-text-secondary">
+          <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border-color bg-bg-main px-4 py-3 text-xs text-text-secondary">
             <span>هنوز برد کمکی ثبت نشده است؛ برای انتخاب پایه ابتدا برد را تعریف کنید.</span>
             <button
               type="button"
               onClick={onOpenAuxNodeModal}
-              className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-accent3/40 bg-accent3/10 px-3 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              className={cn(
+                "inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-accent3/40 bg-accent3/10 px-3 text-xs font-semibold text-accent3 hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                animationsEnabled ? "transition-colors" : "transition-none",
+                "motion-reduce:transition-none",
+              )}
             >
               <Plus className="size-3.5" strokeWidth={2.25} aria-hidden="true" />
               <span>ثبت برد کمکی</span>
             </button>
           </div>
         )}
-      </div>
+      </fieldset>
     </div>
   );
 }
