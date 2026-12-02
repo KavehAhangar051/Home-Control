@@ -388,7 +388,6 @@ export default function AnalogInputSettingsPanel({
                 {hasInvalidThresholds ? (
                   <p
                     id="adc-threshold-error"
-                    role="alert"
                     className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]"
                   >
                     <Info className="mt-1 size-4 shrink-0" aria-hidden="true" />
