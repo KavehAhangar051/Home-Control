@@ -349,13 +349,25 @@ export default function AnalogInputSettingsPanel({
                         }}
                       />
                       <div
-                        className="absolute inset-y-0 w-0.5 bg-text-secondary"
-                        style={{ left: `${lowThresholdPercent}%` }}
-                      />
+                        className={cn(
+                          "pointer-events-none absolute inset-y-0 w-full",
+                          animationsEnabled ? "transition-transform duration-150 ease-out" : "transition-none",
+                          "motion-reduce:transition-none",
+                        )}
+                        style={{ transform: `translateX(${lowThresholdPercent}%)` }}
+                      >
+                        <div className="h-full w-0.5 bg-text-secondary" />
+                      </div>
                       <div
-                        className="absolute inset-y-0 w-0.5 bg-accent3"
-                        style={{ left: `${highThresholdPercent}%` }}
-                      />
+                        className={cn(
+                          "pointer-events-none absolute inset-y-0 w-full",
+                          animationsEnabled ? "transition-transform duration-150 ease-out" : "transition-none",
+                          "motion-reduce:transition-none",
+                        )}
+                        style={{ transform: `translateX(${highThresholdPercent}%)` }}
+                      >
+                        <div className="h-full w-0.5 bg-accent3" />
+                      </div>
                     </div>
                     <div
                       className="flex items-center justify-between font-mono text-[10px] tabular-nums text-text-muted"
