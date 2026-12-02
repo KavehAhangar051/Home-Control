@@ -89,6 +89,11 @@ export default function DashboardContainer() {
   const accent4 = useIoTStore((s) => s.accent4);
   const isDark = useIoTStore((s) => s.isDark);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const isAndroidChrome =
+    /Android/i.test(userAgent) &&
+    /Chrome\/[\d.]+/i.test(userAgent) &&
+    !/(EdgA|OPR|SamsungBrowser|MiuiBrowser)/i.test(userAgent);
   const animationsFps = useIoTStore((s) => s.animationsFps);
   const isPageVisible = useIoTStore((s) => s.isPageVisible);
   const darkBlackness = useIoTStore((s) => s.darkBlackness);
@@ -134,7 +139,7 @@ export default function DashboardContainer() {
       {isPostPaintReady && hasFinePointer && animationsEnabled && (
         <CustomCursor enabled={animationsEnabled} />
       )}
-      <MotionConfig reducedMotion={animationsEnabled ? "user" : "always"}>
+      <MotionConfig reducedMotion={isAndroidChrome || !animationsEnabled ? "always" : "user"}>
         <div className="style-nova bg-bg-main text-text-secondary min-h-dvh relative font-sans leading-relaxed selection:bg-accent3-medium selection:text-text-primary overflow-x-clip">
           <div>
             <DashboardStyles
