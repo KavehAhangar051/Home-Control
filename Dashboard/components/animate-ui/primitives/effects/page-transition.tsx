@@ -233,7 +233,7 @@ function PageTransition({
   const supportsViewTransition =
     typeof document !== "undefined" &&
     typeof (document as DocumentWithViewTransition).startViewTransition === "function";
-  // Android Chrome skips route/workspace motion entirely to avoid unstable GPU layers.
+  // Android Chrome uses the DOM-based WAAPI fallback; native full-screen snapshots remain disabled.
   const canUseNativeViewTransition = supportsViewTransition && !isAndroidChrome;
 
   // Attach pointer listener lazily only if `iris` or `random` is configured.
