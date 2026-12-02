@@ -297,12 +297,12 @@ export class WebGLDissolveStage {
     this.uTinted = gl.getUniformLocation(program, "u_tinted");
     this.uHasTinted = gl.getUniformLocation(program, "u_hasTinted");
 
-    canvas.addEventListener("webglcontextlost", (e) => {
-      e.preventDefault();
+    canvas.addEventListener("webglcontextlost", () => {
+      // WebGL restoration invalidates every program, shader, VAO, buffer and texture handle.
+      // This stage intentionally does not rebuild those resources: hide the lost overlay and
+      // keep the shared Canvas2D renderer active for this and subsequent bursts.
       this.contextLost = true;
-    });
-    canvas.addEventListener("webglcontextrestored", () => {
-      this.contextLost = false;
+      this.canvas.style.display = "none";
     });
 
     this.resize();

@@ -840,11 +840,11 @@ export function useSheetViewportGestures({
 
     el.addEventListener("pointerdown", onCapturePointerDown, { capture: true });
     el.addEventListener("wheel", onWheel, { passive: false });
-    el.addEventListener("touchend", onTouchEndSafety);
-    el.addEventListener("touchcancel", onTouchEndSafety);
-    window.addEventListener("pointermove", onWindowPointerMove);
-    window.addEventListener("pointerup", onWindowPointerUp);
-    window.addEventListener("pointercancel", onWindowPointerCancel);
+    el.addEventListener("touchend", onTouchEndSafety, { passive: true });
+    el.addEventListener("touchcancel", onTouchEndSafety, { passive: true });
+    window.addEventListener("pointermove", onWindowPointerMove, { passive: true });
+    window.addEventListener("pointerup", onWindowPointerUp, { passive: true });
+    window.addEventListener("pointercancel", onWindowPointerCancel, { passive: true });
     window.addEventListener("blur", resetOrphanGestures);
     document.addEventListener("visibilitychange", onVisibilityChange);
 

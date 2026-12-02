@@ -16,6 +16,8 @@ This document is the primary technical guide for contributors and coding agents 
 - The Service Worker extension matchers now correctly recognize dotted file extensions, so public static JS/CSS/media assets are eligible for the intended cache policy. The existing cache limits and Worker/API exclusions remain unchanged.
 - The Android Chrome mitigation now keeps the full Dissolve/Toast grain choreography on the existing Canvas2D fallback while preventing `WebGLDissolveStage.create()` from allocating its fixed full-viewport WebGL canvas. The 2D overlay remains transparent and pointer-transparent; the known risky WebGL layer is the only renderer removed.
 
+- Desktop WebGL Dissolve now treats context loss as a permanent failure for that stage instance: it does not request restoration unless it can rebuild the invalidated GPU resources. The lost WebGL overlay is hidden immediately and the existing shared Canvas2D overlay continues rendering the same grain bursts; subsequent bursts also stay on Canvas2D. This avoids marking invalid shader/program/VAO/buffer handles as ready after a browser GPU reset.
+
 ## 1. Project purpose
 
 Home-Control-Dashboard is a browser-based control and configuration dashboard for ESP32-based home automation. Its UI is built with Next.js and React, while device communication is handled from the browser through MQTT and WebSocket connections. The repository includes dashboard, IoT, settings, audio, and shared UI modules.

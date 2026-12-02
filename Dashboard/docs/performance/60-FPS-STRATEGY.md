@@ -50,6 +50,8 @@ Average FPS alone is insufficient. Review dropped/partially presented frames, fr
 
 ## Mobile lifecycle and diagnostics guardrails
 
+- The Dissolve WebGL stage must not reuse GPU handles after `webglcontextrestored`: restoration invalidates prior programs, shaders, VAOs, buffers and textures. Until a complete resource-rebuild path exists, hide the lost WebGL canvas and use the existing Canvas2D renderer for the remainder of the stage lifetime; keep grain visuals and animation timing intact.
+
 - Imperative Canvas camera motion (fit-view, smooth zoom, inertia and drag tilt) must share `data-dashboard-motion` as its single preference gate. Never add a second OS `prefers-reduced-motion` check; when the dashboard setting is enabled, preserve the full interaction motion even if the OS preference requests reduced motion.
 
 - The user's `animationsEnabled` setting is the single authority for Motion runtime behavior. Every nested `MotionConfig` must preserve `reducedMotion="never"` when enabled and `"always"` when disabled; do not add `useReducedMotion()` or `reducedMotion="user"` as a second gate. This is required so OS-level reduced-motion settings do not silently disable animations the user explicitly enabled in Dashboard Settings.

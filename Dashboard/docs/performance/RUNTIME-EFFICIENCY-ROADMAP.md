@@ -137,3 +137,8 @@ Wire and particle React elements are now assembled together in one indexed pass.
 Canvas viewport rect updates from ResizeObserver, resize, and captured scroll events now share one pending animation-frame measurement; the first measurement remains immediate and cleanup cancels pending work. Pinch initialization and pinch-to-pan handoff now read touch entries directly from the Map iterator rather than allocating intermediate arrays. Gesture thresholds, ordering, and viewport behavior are unchanged.
 
 Wheel zoom reads a fresh container client rect before calculating its focal point, preventing a one-frame stale anchor when page or nested scrolling overlaps a wheel gesture.
+
+
+## Implemented follow-up — safe WebGL context-loss fallback
+
+`WebGLDissolveStage` no longer calls `preventDefault()` for `webglcontextlost` or marks a restored context ready while retaining invalid GPU handles. On loss, the WebGL overlay is hidden and the shared Canvas2D renderer continues the active burst; later bursts remain on Canvas2D for that stage instance. This is a correctness and recovery safeguard, not a measured performance gain. Rebuilding WebGL resources can be considered separately if profiling justifies the added lifecycle complexity.
