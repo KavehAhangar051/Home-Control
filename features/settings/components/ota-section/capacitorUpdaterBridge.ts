@@ -1,22 +1,22 @@
 import { Capacitor } from "@capacitor/core";
+import { CapacitorUpdater } from "@capgo/capacitor-updater";
 
 /**
- * Importing the updater package registers its JavaScript proxy with Capacitor.
- * The native Android implementation is linked separately by `cap sync`.
+ * Importing the updater package at module scope registers its JavaScript
+ * proxy in the main application bundle. Do not lazy-load it: native APKs
+ * must not depend on a separately fetched Next.js dynamic-import chunk.
  */
 export function isCapacitorNativeRuntime(): boolean {
   return Capacitor.isNativePlatform();
 }
 
 /**
- * Return the registered updater proxy only inside a native Capacitor runtime.
- * A global window.Capacitor.Plugins lookup is not supported by modern Capacitor.
+ * Return the already-registered updater proxy only inside a native runtime.
  */
 export async function getCapacitorUpdater() {
   if (!Capacitor.isNativePlatform()) {
     throw new Error("پلاگین به‌روزرسانی فقط در نسخه Native اپلیکیشن در دسترس است.");
   }
 
-  const { CapacitorUpdater } = await import("@capgo/capacitor-updater");
   return CapacitorUpdater;
 }
