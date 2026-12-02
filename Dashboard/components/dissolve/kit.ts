@@ -557,7 +557,7 @@ export function loop(sc: Scope, node: Element, fn: (now: number) => void, active
  * Returns () => whether the touch in progress is claimed. Aborting signal removes the listeners.
  */
 function isTouchEvent(event: Event): event is TouchEvent {
-  return "touches" in event && Array.isArray(event.touches);
+  return event instanceof TouchEvent;
 }
 
 export function claimTouch(
