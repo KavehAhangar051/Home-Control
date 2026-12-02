@@ -206,6 +206,7 @@ export default function AuxNodeModal() {
 
   const minCapacity = Math.max(1, activeSegmentCount);
   const nameDescribedBy = [
+    nameCounterId,
     duplicateGroup ? nameErrorId : null,
     formErrorField === "name" && formError ? formErrorId : null,
   ]
@@ -328,9 +329,9 @@ export default function AuxNodeModal() {
             tabIndex={-1}
             style={reduceMotion ? undefined : { willChange: "transform, opacity" }}
             onClick={(e) => e.stopPropagation()}
-            className="bezel-shell max-h-[min(88dvh,720px)] w-full max-w-md overflow-hidden shadow-2xl"
+            className="bezel-shell flex max-h-[min(88dvh,720px)] w-full max-w-md flex-col overflow-hidden shadow-2xl"
           >
-            <div className="bezel-core flex max-h-full flex-col overflow-hidden rounded-[calc(var(--radius-2xl)-4px)] bg-card-bg-solid text-right">
+            <div className="bezel-core flex min-h-0 flex-1 flex-col overflow-hidden rounded-[calc(var(--radius-2xl)-4px)] bg-card-bg-solid text-right">
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-color bg-card-hover-bg px-4 py-3.5">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-accent3/30 bg-accent3/12 text-accent3">
@@ -350,14 +351,13 @@ export default function AuxNodeModal() {
                   type="button"
                   onClick={closeAuxNodeModal}
                   aria-label="بستن پنجره برد کمکی"
-                  data-dialog-initial-focus
                   className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-muted transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none"
                 >
                   <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
               </div>
 
-              <form onSubmit={handleSubmit} autoComplete="off" className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              <form onSubmit={handleSubmit} autoComplete="off" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                 {isCapacityFull && (
                   <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                     <Info className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
