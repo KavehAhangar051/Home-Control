@@ -75,11 +75,16 @@ export function normalizeMacroHttpRequest(
   const contentType = raw.contentType?.trim() || undefined;
 
   const headers: MacroHttpHeader[] | undefined = raw.headers
-    ?.map((header) => ({
-      ...(header.id ? { id: header.id } : {}),
-      key: header.key.trim(),
-      value: header.value,
-    }))
+    ?.map((header) => {
+      const normalizedHeader: MacroHttpHeader = {
+        key: header.key.trim(),
+        value: header.value,
+      };
+
+      if (header.id) normalizedHeader.id = header.id;
+
+      return normalizedHeader;
+    })
     .filter((header) => header.key.length > 0);
 
   const timeoutMs = isJsonNumber(raw.timeoutMs)
@@ -91,15 +96,18 @@ export function normalizeMacroHttpRequest(
 
   const body = raw.body;
 
-  return {
-    ...(label ? { label } : {}),
+  const normalizedRequest: MacroHttpRequestConfig = {
     method,
     url,
-    ...(contentType ? { contentType } : {}),
-    ...(headers && headers.length > 0 ? { headers } : {}),
-    ...(body !== undefined ? { body } : {}),
     timeoutMs,
   };
+
+  if (label) normalizedRequest.label = label;
+  if (contentType) normalizedRequest.contentType = contentType;
+  if (headers && headers.length > 0) normalizedRequest.headers = headers;
+  if (body !== undefined) normalizedRequest.body = body;
+
+  return normalizedRequest;
 }
 
 /**
@@ -266,16 +274,15 @@ export function normalizeExtendedMacroAction(
   }
 
   if (action.analogMode === "power") {
-    return attachNormalizedConditions(
-      {
-        targetPin: String(action.targetPin ?? "").trim(),
-        actionOn: action.powerToggle ? true : Boolean(action.actionOn),
-        analogMode: "power",
-        ...(action.powerToggle ? { powerToggle: true } : {}),
-      },
-      action,
-      normalizeCondition,
-    );
+    const normalizedAction: MacroAction = {
+      targetPin: String(action.targetPin ?? "").trim(),
+      actionOn: action.powerToggle ? true : Boolean(action.actionOn),
+      analogMode: "power",
+    };
+
+    if (action.powerToggle) normalizedAction.powerToggle = true;
+
+    return attachNormalizedConditions(normalizedAction, action, normalizeCondition);
   }
 
   return null;

@@ -11,6 +11,7 @@
  */
 
 import * as THREE from "three";
+import { Shape as ThreeShape } from "three";
 import { domainToThreeCoords, SPATIAL_CORNER_RADIUS, SPATIAL_FOOT_HEIGHT } from "./spatialGeometry";
 import type { SpatialThemePalette } from "./spatialTheme";
 import type { SpatialNodeTransform } from "./spatialTypes";
@@ -62,25 +63,25 @@ const TOP_FACE_Y_OFFSET = 0.004;
 /**
  * Draws a centered rounded rectangle path in 2D shape space `[-w/2..w/2, -l/2..l/2]`.
  */
-function createRoundedRectShape(width: number, length: number, radius: number): THREE.Shape {
+function createRoundedRectPath(width: number, length: number, radius: number): ThreeShape {
   const w = Math.max(0.2, width);
   const l = Math.max(0.2, length);
   const r = Math.max(0.02, Math.min(radius, w * 0.44, l * 0.44));
   const hw = w / 2;
   const hl = l / 2;
 
-  const shape = new THREE.Shape();
-  shape.moveTo(-hw + r, -hl);
-  shape.lineTo(hw - r, -hl);
-  shape.absarc(hw - r, -hl + r, r, -Math.PI / 2, 0, false);
-  shape.lineTo(hw, hl - r);
-  shape.absarc(hw - r, hl - r, r, 0, Math.PI / 2, false);
-  shape.lineTo(-hw + r, hl);
-  shape.absarc(-hw + r, hl - r, r, Math.PI / 2, Math.PI, false);
-  shape.lineTo(-hw, -hl + r);
-  shape.absarc(-hw + r, -hl + r, r, Math.PI, Math.PI * 1.5, false);
+  const footprintPath = new ThreeShape();
+  footprintPath.moveTo(-hw + r, -hl);
+  footprintPath.lineTo(hw - r, -hl);
+  footprintPath.absarc(hw - r, -hl + r, r, -Math.PI / 2, 0, false);
+  footprintPath.lineTo(hw, hl - r);
+  footprintPath.absarc(hw - r, hl - r, r, 0, Math.PI / 2, false);
+  footprintPath.lineTo(-hw + r, hl);
+  footprintPath.absarc(-hw + r, hl - r, r, Math.PI / 2, Math.PI, false);
+  footprintPath.lineTo(-hw, -hl + r);
+  footprintPath.absarc(-hw + r, -hl + r, r, Math.PI, Math.PI * 1.5, false);
 
-  return shape;
+  return footprintPath;
 }
 
 /**
@@ -106,9 +107,9 @@ function buildRoundedSlabGeometry(
   const innerL = Math.max(0.16, length - safeBevelS * 2);
   const innerR = Math.max(0.02, cornerRadius - safeBevelS);
 
-  const shape = createRoundedRectShape(innerW, innerL, innerR);
+  const footprintPath = createRoundedRectPath(innerW, innerL, innerR);
 
-  const geom = new THREE.ExtrudeGeometry(shape, {
+  const geom = new THREE.ExtrudeGeometry(footprintPath, {
     depth: coreDepth,
     steps: 1,
     curveSegments: 10,
