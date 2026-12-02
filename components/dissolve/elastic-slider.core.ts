@@ -88,7 +88,7 @@ const DEFAULTS = {
   max: 100,
   step: 1,
   showValue: true,
-  size: "md" as ElasticSliderSize,
+  size: "md" satisfies ElasticSliderSize,
   haptics: true,
   reducedMotion: false,
   disabled: false,
