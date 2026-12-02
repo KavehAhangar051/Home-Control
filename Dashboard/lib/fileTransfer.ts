@@ -74,7 +74,7 @@ export function isFileSystemAccessSupported(): boolean {
 export function isWebShareSupported(): boolean {
   if (globalThis.navigator === undefined) return false;
 
-  return globalThis.navigator.share;
+  return Boolean(globalThis.navigator.share);
 }
 
 /**
