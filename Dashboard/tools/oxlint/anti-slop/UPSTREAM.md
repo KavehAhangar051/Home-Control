@@ -39,15 +39,18 @@ The latest pre-remediation compatibility run was [run 46908726020](https://githu
 Do not lower rule severity, suppress the baseline, or claim completion until the application findings have been reviewed and resolved. Run the repository's Bun commands through the `r` wrapper as required by `AGENTS.md`; after any readability autofix, run Biome formatting and repeat Oxlint to verify stability.
 
 
-## Current verification snapshot — 2 December 2026
+## Latest completed CI snapshot — 2 December 2026
 
-The latest compatibility run with the RuleTester suite is [run 46919360649](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/runs/46919360649), on commit `9a2ab0beb58224af7902923398589d310f1a0941`.
+The latest completed compatibility run before the current unverified edits is [run 46922050476](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/runs/46922050476), on ancestor commit `24724f4e54fd7fe7a33f40643a5c4b62cfc85aa0`.
 
 - Biome lint passed.
 - All 18 generic RuleTester suites passed under Node.js 24.
-- Oxlint examined 538 files and reported **208 errors and 7 warnings**. Its CI step remains diagnostic-only with `continue-on-error`; this is not a passing application baseline.
-- Error breakdown: 74 runtime-`typeof`; 67 missing assertion-safety justifications; 38 conditional-empty-object-spread; 25 symbol-name findings; 3 array filter/map; and 1 accumulating-spread.
-- TypeScript typecheck failed at `features/iot/services/cloudflare/mappers.ts:453` because `isJsonObject` is not defined. This is outside the vendored plugin and was not modified as part of this Anti-Slop pass.
-- Formatting verification and the diagnostic domain/protocol test step were skipped by the workflow after the typecheck failure.
+- TypeScript typecheck passed.
+- Oxlint examined 538 files and reported **81 errors and 7 warnings**. The step remains diagnostic-only with `continue-on-error`; this is not a passing application baseline.
+- Error breakdown: 29 runtime-`typeof`; 50 missing assertion-safety justifications; 1 native accumulating-spread; and 1 readable-spacing finding.
+- The changed-file formatting check failed on a line wrap in `features/settings/components/ota-section/AndroidDownloadCard.tsx`; that format-only issue is included in the current cleanup commit.
+- Existing domain/protocol tests were skipped because the formatting step failed.
 
-The upstream production implementation was not wholesale copied: no pristine common base is recoverable, and local semantic adaptations remain project-owned. The added RuleTester coverage validates the current local implementations against upstream generic behavior; any test that codifies a deliberate local deviation must be adjusted only with a focused explanation and regression case. Do not lower severities, suppress the remaining baseline, or claim application cleanup is complete.
+The current `main` head contains additional targeted cleanup after this run, including JSON-boundary validation, explicit optional-field assignments, browser capability checks, type-guard helpers, DOM event narrowing, and safety justifications. Those edits must be verified by the next compatibility run before their results are considered complete. The current branch head is `0cbde904e9321ea5f3626e822ffaa1e25d673371`; the follow-up CI run must report that exact SHA (or a descendant) before this snapshot is superseded.
+
+The upstream production implementation was not wholesale copied: no pristine common base is recoverable, and local semantic adaptations remain project-owned. The 18 RuleTester suites validate the local generic rule implementations against the pinned upstream test cases; they do not imply application cleanup is complete. Do not lower severities, suppress remaining findings, or claim completion until the latest run has been reviewed.
