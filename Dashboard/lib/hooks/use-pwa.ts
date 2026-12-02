@@ -65,14 +65,24 @@ export function useServiceWorkerRegistration(): void {
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
 
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+    const isMobileDevice =
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+      window.matchMedia("(display-mode: standalone)").matches;
+
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator && isMobileDevice) {
       navigator.serviceWorker
-        .register("./sw.js", { scope: "./" })
+        .register("./sw.js", { scope: "./", updateViaCache: "none" })
         .then((registration) => {
-          debugLog.info("PWA", "Service Worker registered.", { scope: registration.scope });
+          debugLog.info("PWA", "Mobile Service Worker registered.", {
+            scope: registration.scope,
+            waiting: Boolean(registration.waiting),
+          });
+          void registration.update().catch((error: unknown) => {
+            debugLog.warn("PWA", "Background update check failed.", error);
+          });
         })
         .catch((error) => {
-          debugLog.warn("PWA", "Service Worker registration skipped or failed.", error);
+          debugLog.warn("PWA", "Mobile Service Worker registration failed.", error);
         });
     }
 
