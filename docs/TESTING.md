@@ -37,14 +37,20 @@ The following UI-focused and temporary tests were removed to keep the suite lean
 - Deleted files: `tests/mobile-dock.test.mjs`, `tests/lazy-icons.test.mjs`, `tests/performance-tier.test.mjs`, `tests/dynamic-retry.test.mjs`, and temporary capture artifacts.
 - Removed UI-only test blocks from `tests/domain-contracts.test.mjs` and `tests/legacy-seams.test.mjs` (Motion easing, Canvas 16px pixel geometry/storage, drag-tilt/magnetic snapping, ANSI icon mapping, Tailwind `cn()`, CSS `clamp()` typography, tile density, DnD drag-over indices, Trellis layout/menus, Persian date/font strings, and Audio UI mocks).
 
-## Current Diagnostic Status (19 November 2026)
+## Current Diagnostic Status (2 December 2026)
 
-- `bun run lint` (Biome) and `bun run typecheck` (`tsc --noEmit`) pass with **0 errors**.
-- `bun run test` currently runs **64 tests across 19 suites: 59 passing, 5 pre-existing diagnostic failures**:
-  1. `tests/safety-net.test.mjs` (`encodes add_segment, delete_segment, and update_rule binary frames`): passes legacy string ID `"in_1"` into `buildUpdateRuleFrame`, which now requires a numeric input GPIO.
-  2. `tests/safety-net.test.mjs` (`parses binary 0x06 pin frames...`): expects `{ kind: "pin_update", source: "binary" }`, while `parseMqttStateMessage` currently returns `{ kind: "ignored" }` for legacy `0x06` binary frames.
-  3. `tests/legacy-seams.test.mjs` (`handles MQTT connect/message lifecycle...`): fails on the same legacy `0x06` binary frame expectation.
-  4. `tests/legacy-seams.test.mjs` (`bounds pending pin update queue...`): expects `1` cancelled animation frame, whereas `createStateUpdateQueue` now cancels pending rAF on every manual flush as well as `clear()`.
-  5. `tests/mqtt-rule-frame.test.mjs` (`encodes HIGH and LOW actions after the input GPIO`): byte layout mismatch against current `buildUpdateRuleFrame` output.
+- GitHub Actions verification on the current ref: Biome lint and TypeScript typecheck pass; changed-source Biome format verification passes.
+- `bun run test` reports **106 tests across 31 suites: 96 passing, 10 diagnostic failures**. The failing assertions are:
+  1. `tests/domain-contracts.test.mjs`: config round-trip expects animation value `chase`, while the current mapper returns `fade`.
+  2. `tests/legacy-seams.test.mjs`: MQTT settings assertion omits the current `username` and `password` fields.
+  3. `tests/legacy-seams.test.mjs`: MQTT lifecycle mock omits `setHasReceivedMqttStatus` from its store snapshot.
+  4. `tests/legacy-seams.test.mjs`: discovery assertion expects mDNS before the SoftAP IP; current candidate ordering puts the SoftAP IP first.
+  5. `tests/legacy-seams.test.mjs`: handshake assertion expects mDNS to win, while the current controller connects to the SoftAP IP first.
+  6. `tests/safety-net.test.mjs`: binary rule-frame test passes legacy input GPIO `in_1`, while the current encoder validates a numeric GPIO.
+  7. `tests/safety-net.test.mjs`: legacy binary `0x06` parser assertion expects a state update; the current parser intentionally ignores that delayed-ack format.
+  8. `tests/safety-net.test.mjs`: store hydration assertion expects a previous value to be cleared, while the current hydration path preserves it.
+  9. `tests/safety-net.test.mjs`: overlapping Cloudflare persistence assertion expects a second title to be written; the observed result retains the default title.
+  10. `tests/swr-sync.test.mjs`: SWR assertion expects one apply/epoch bump; the current coordinator performs two.
+- These failures are in untouched config, store, MQTT protocol, discovery and SWR expectations; they were not changed to force green tests. Reconcile them against current firmware/Worker contracts in a separate domain-reviewed task.
 
-Never claim the entire `bun run test` suite is green while these known hardware/protocol mismatches remain unresolved.
+Never claim the entire `bun run test` suite is green while these diagnostic failures remain unresolved.
