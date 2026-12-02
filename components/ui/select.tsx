@@ -215,16 +215,35 @@ export function Select({
 
       const nextExternal = fromInternalValue(nextInternal);
 
-      const syntheticTarget = {
-        value: nextExternal,
-        name: name ?? "",
-        id: selectId,
-      };
+      const syntheticTarget = document.createElement("select");
+      syntheticTarget.value = nextExternal;
+      syntheticTarget.name = name ?? "";
+      syntheticTarget.id = selectId;
 
-      const syntheticEvent = {
-        target: syntheticTarget,
+      const nativeEvent = new Event("change", { bubbles: true });
+      let propagationStopped = false;
+      const syntheticEvent: React.ChangeEvent<HTMLSelectElement> = {
+        bubbles: nativeEvent.bubbles,
+        cancelable: nativeEvent.cancelable,
         currentTarget: syntheticTarget,
-      } as unknown as React.ChangeEvent<HTMLSelectElement>;
+        get defaultPrevented() {
+          return nativeEvent.defaultPrevented;
+        },
+        eventPhase: nativeEvent.eventPhase,
+        isTrusted: nativeEvent.isTrusted,
+        nativeEvent,
+        preventDefault: () => nativeEvent.preventDefault(),
+        isDefaultPrevented: () => nativeEvent.defaultPrevented,
+        stopPropagation: () => {
+          propagationStopped = true;
+          nativeEvent.stopPropagation();
+        },
+        isPropagationStopped: () => propagationStopped,
+        persist: () => {},
+        target: syntheticTarget,
+        timeStamp: nativeEvent.timeStamp,
+        type: nativeEvent.type,
+      };
 
       onChange(syntheticEvent);
     },

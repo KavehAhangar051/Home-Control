@@ -2,7 +2,16 @@ import {
   readStoredWorkflowState,
   writeStoredWorkflowState,
 } from "@/features/iot/components/workflows/workflowStorage";
-import type { WorkflowStudioState } from "@/features/iot/components/workflows/workflowTypes";
+import type {
+  WorkflowActionMode,
+  WorkflowDefinition,
+  WorkflowEdge,
+  WorkflowGroupEvalMode,
+  WorkflowNode,
+  WorkflowNodeKind,
+  WorkflowStudioState,
+  WorkflowTimerMode,
+} from "@/features/iot/components/workflows/workflowTypes";
 import {
   buildEspConfig,
   persistStoreConfigToCloudflare,
@@ -80,6 +89,97 @@ function isSavedTrellisLayout(value: unknown): value is SavedTrellisLayout {
   );
 }
 
+const WORKFLOW_NODE_KINDS = new Set<WorkflowNodeKind>([
+  "trigger_manual",
+  "trigger_schedule",
+  "segment",
+  "group",
+  "logic_and",
+  "logic_or",
+  "logic_not",
+  "timer",
+]);
+const WORKFLOW_ACTION_MODES = new Set<WorkflowActionMode>([
+  "condition_only",
+  "turn_on",
+  "turn_off",
+  "toggle",
+]);
+const WORKFLOW_GROUP_EVAL_MODES = new Set<WorkflowGroupEvalMode>(["any_on", "all_on"]);
+const WORKFLOW_TIMER_MODES = new Set<WorkflowTimerMode>(["delay", "hold"]);
+
+function isWorkflowNode(value: JsonValue): value is WorkflowNode {
+  if (!isJsonObject(value)) return false;
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.kind === "string" &&
+    WORKFLOW_NODE_KINDS.has(value.kind as WorkflowNodeKind) &&
+    typeof value.x === "number" &&
+    typeof value.y === "number" &&
+    typeof value.width === "number" &&
+    typeof value.height === "number" &&
+    typeof value.zIndex === "number" &&
+    typeof value.label === "string" &&
+    (!("segmentId" in value) || typeof value.segmentId === "string") &&
+    (!("actionMode" in value) ||
+      (typeof value.actionMode === "string" && WORKFLOW_ACTION_MODES.has(value.actionMode as WorkflowActionMode))) &&
+    (!("groupName" in value) || typeof value.groupName === "string") &&
+    (!("isCustomGroup" in value) || typeof value.isCustomGroup === "boolean") &&
+    (!("memberSegmentIds" in value) ||
+      (Array.isArray(value.memberSegmentIds) && value.memberSegmentIds.every((item) => typeof item === "string"))) &&
+    (!("groupEvalMode" in value) ||
+      (typeof value.groupEvalMode === "string" && WORKFLOW_GROUP_EVAL_MODES.has(value.groupEvalMode as WorkflowGroupEvalMode))) &&
+    (!("timerSeconds" in value) || typeof value.timerSeconds === "number") &&
+    (!("timerMode" in value) ||
+      (typeof value.timerMode === "string" && WORKFLOW_TIMER_MODES.has(value.timerMode as WorkflowTimerMode))) &&
+    (!("scheduleTime" in value) || typeof value.scheduleTime === "string") &&
+    (!("scheduleDays" in value) ||
+      (Array.isArray(value.scheduleDays) && value.scheduleDays.every((day) => typeof day === "number"))) &&
+    (!("inputCount" in value) || typeof value.inputCount === "number") &&
+    (!("parentGroupId" in value) || typeof value.parentGroupId === "string")
+  );
+}
+
+function isWorkflowEdge(value: JsonValue): value is WorkflowEdge {
+  if (!isJsonObject(value)) return false;
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.sourceId === "string" &&
+    typeof value.targetId === "string" &&
+    (!("targetPortIndex" in value) || typeof value.targetPortIndex === "number")
+  );
+}
+
+function isWorkflowDefinition(value: JsonValue): value is WorkflowDefinition {
+  if (!isJsonObject(value) || !isJsonObject(value.viewport)) return false;
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    typeof value.enabled === "boolean" &&
+    Array.isArray(value.nodes) &&
+    value.nodes.every(isWorkflowNode) &&
+    Array.isArray(value.edges) &&
+    value.edges.every(isWorkflowEdge) &&
+    typeof value.viewport.x === "number" &&
+    typeof value.viewport.y === "number" &&
+    typeof value.viewport.zoom === "number" &&
+    typeof value.updatedAt === "number"
+  );
+}
+
+function isWorkflowStudioState(value: JsonValue): value is WorkflowStudioState {
+  if (!isJsonObject(value)) return false;
+
+  return (
+    Array.isArray(value.workflows) &&
+    value.workflows.every(isWorkflowDefinition) &&
+    (typeof value.activeWorkflowId === "string" || value.activeWorkflowId === null)
+  );
+}
+
 /**
  * Snapshots the complete dashboard state into a single portable JSON bundle:
  * - Canonical `EspConfig` (segments, groups, automations, macros, voice commands, Wi-Fi, MQTT, theme)
@@ -137,8 +237,8 @@ export function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBund
           }
         : undefined,
       workflows:
-        isObjectRecord(raw.workflows) && Array.isArray(raw.workflows.workflows)
-          ? (raw.workflows as unknown as WorkflowStudioState)
+        raw.workflows !== undefined && isWorkflowStudioState(raw.workflows)
+          ? raw.workflows
           : undefined,
     };
   }

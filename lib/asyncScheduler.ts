@@ -105,7 +105,7 @@ export function scheduleIdleTask(callback: () => void, timeoutMs = 1500): () => 
 function writeStorageKeyNow(
   key: string,
   serialize: () => string,
-  onError?: (error: unknown) => void,
+  onError?: (cause: unknown) => void,
 ): void {
   if (typeof window === "undefined") return;
 
@@ -174,7 +174,7 @@ export function cancelIdleStorageWrite(key: string): void {
 export function scheduleIdleStorageWrite(
   key: string,
   serialize: () => string,
-  options?: { timeoutMs?: number; onError?: (error: unknown) => void },
+  options?: { timeoutMs?: number; onError?: (cause: unknown) => void },
 ): void {
   if (typeof window === "undefined") return;
 
