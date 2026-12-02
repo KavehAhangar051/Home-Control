@@ -284,7 +284,9 @@ export function ExpandableTabs({
     if (!visualOpenId) return;
 
     const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
+      const target = event.target;
+
+      if (!rootRef.current || !(target instanceof Node) || !rootRef.current.contains(target)) {
         onDismissPanel();
       }
     };

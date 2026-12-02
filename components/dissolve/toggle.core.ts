@@ -76,7 +76,7 @@ export type ToggleInstance = {
 
 const DEFAULTS = {
   defaultValue: false,
-  size: "md" as ToggleSize,
+  size: "md" satisfies ToggleSize,
   haptics: true,
   disabled: false,
   reducedMotion: false,
