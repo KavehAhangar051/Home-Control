@@ -11,6 +11,7 @@ import { PageTransition } from "@/components/animate-ui/primitives/effects";
 import { MotionProvider } from "@/components/MotionProvider";
 import { DissolveProvider } from "@/components/dissolve/dust";
 import { GlobalToastProvider } from "@/components/dissolve/global-toast-provider";
+import RuntimeDiagnosticsBootstrap from "@/components/RuntimeDiagnosticsBootstrap";
 import "./globals.css"; // Global styles
 
 const dana = localFont({
@@ -149,6 +150,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning className={`${FONT_VARIABLES} dark`}>
       <head>
+        <RuntimeDiagnosticsBootstrap />
         <link rel="preconnect" href="https://broker.emqx.io" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://broker.emqx.io" />
       </head>

@@ -2,7 +2,6 @@
 
 import { Suspense } from "react";
 import DashboardBootSkeleton from "@/components/DashboardBootSkeleton";
-import RuntimeDiagnostics from "@/components/RuntimeDiagnostics";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import DashboardShell from "@/features/dashboard/components/layout/DashboardShell";
 import CapacitorUpdaterBootstrap from "@/features/settings/components/ota-section/CapacitorUpdaterBootstrap";
@@ -10,7 +9,6 @@ import CapacitorUpdaterBootstrap from "@/features/settings/components/ota-sectio
 export default function DashboardClientEntry() {
   return (
     <>
-      <RuntimeDiagnostics />
       <CapacitorUpdaterBootstrap />
       <ErrorBoundary
         fallbackTitle="خطا در بارگذاری پوسته داشبورد"
