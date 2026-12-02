@@ -114,7 +114,7 @@ jobs:
       - name: Checkout exact release commit
         uses: actions/checkout@v7
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -147,7 +147,7 @@ jobs:
       - name: Create temporary Android release signing key
         run: |
           set -euo pipefail
-          KEYSTORE_PATH="$RUNNER_TEMP/home-control-release-\${GITHUB_RUN_ID}.jks"
+          KEYSTORE_PATH="$RUNNER_TEMP/home-control-release-${GITHUB_RUN_ID}.jks"
           STORE_PASSWORD="$(openssl rand -hex 32)"
           KEY_ALIAS="home-control-release"
           keytool -genkeypair -noprompt -v \
@@ -169,8 +169,8 @@ jobs:
 
       - name: Stamp unique Android version
         env:
-          ANDROID_BUILD_NUMBER: \${{ github.run_number }}
-          ANDROID_BUILD_ATTEMPT: \${{ github.run_attempt }}
+          ANDROID_BUILD_NUMBER: ${{ github.run_number }}
+          ANDROID_BUILD_ATTEMPT: ${{ github.run_attempt }}
         run: |
           python3 - <<'PY'
           import os
@@ -241,7 +241,7 @@ jobs:
 
       - name: Verify Android APK provenance
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh attestation verify Home-Control-Dashboard.apk \
             --repo "$GITHUB_REPOSITORY" \
@@ -274,8 +274,8 @@ jobs:
 
       - name: Attach APK to the OTA release
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ needs.build-ota.outputs.release-tag }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.build-ota.outputs.release-tag }}
         run: |
           set -euo pipefail
           test -s release-assets/Home-Control-Dashboard.apk
