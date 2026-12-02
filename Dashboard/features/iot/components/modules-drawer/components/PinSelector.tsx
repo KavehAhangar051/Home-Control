@@ -81,7 +81,11 @@ export default function PinSelector({
           autoComplete="off"
           spellCheck={false}
           aria-invalid={isInvalid || undefined}
-          aria-describedby={isInvalid || hasWarning ? "esp32-hardware-pin-feedback" : undefined}
+          aria-describedby={
+            isInvalid || hasWarning
+              ? "esp32-hardware-pin-hint esp32-hardware-pin-feedback"
+              : "esp32-hardware-pin-hint"
+          }
           placeholder={
             isAnalogInput
               ? "مثال: 34 یا 32"
@@ -96,6 +100,9 @@ export default function PinSelector({
           className="h-11 font-mono text-base tabular-nums text-start placeholder:font-sans placeholder:text-sm sm:text-sm sm:placeholder:text-xs"
           dir="ltr"
         />
+        <p id="esp32-hardware-pin-hint" className="text-xs leading-5 text-text-secondary">
+          می‌توانید پایه را دستی وارد کنید یا از فهرست پایه‌های پیشنهادی پایین انتخاب کنید.
+        </p>
 
         {isInvalid && validation && (
           <p

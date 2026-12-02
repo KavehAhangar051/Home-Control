@@ -256,9 +256,14 @@ export default function AddSegmentForm({
               }}
               labelClassName="font-sans"
             />
-            <p className="mt-3 text-xs leading-5 text-text-secondary" aria-live="polite">
-              مرحله {step + 1} از {WIZARD_STEP_LABELS.length} · {WIZARD_STEP_DESCRIPTIONS[step]}
-            </p>
+            <div className="mt-3 space-y-1" aria-live="polite" aria-atomic="true">
+              <p className="text-[11px] font-semibold tabular-nums text-text-secondary">
+                مرحله {step + 1} از {WIZARD_STEP_LABELS.length}
+              </p>
+              <p className="text-xs leading-5 text-text-secondary">
+                {WIZARD_STEP_DESCRIPTIONS[step]}
+              </p>
+            </div>
           </div>
 
           <AutoHeight
@@ -290,7 +295,8 @@ export default function AddSegmentForm({
                         کاری را که قطعه متصل انجام می‌دهد انتخاب کنید.
                       </p>
                     </div>
-                    <fieldset aria-label="نوع قطعه" className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                    <fieldset className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                      <legend className="sr-only">نوع قطعه</legend>
                       {SEGMENT_TYPE_OPTIONS.map((option) => {
                         const Icon = option.icon;
                         const isSelected = selectedType === option.value;
@@ -365,10 +371,8 @@ export default function AddSegmentForm({
 
                   <div className="space-y-2.5 sm:space-y-3">
                     <h3 className="text-sm font-bold text-text-primary sm:text-base">برد متصل</h3>
-                    <fieldset
-                      aria-label="انتخاب برد مبدأ قطعه"
-                      className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3"
-                    >
+                    <fieldset className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3">
+                      <legend className="sr-only">انتخاب برد مبدأ قطعه</legend>
                       <button
                         type="button"
                         aria-pressed={sourceMode === "local"}
@@ -498,8 +502,8 @@ export default function AddSegmentForm({
                       اتصال و تنظیمات سخت‌افزاری
                     </h2>
                     <p className="text-xs leading-5 text-text-secondary sm:text-[13px]">
-                      برای {selectedTypeMeta.label} یک پایه آزاد انتخاب کنید. پایه‌های اشغال‌شده قابل
-                      انتخاب نیستند.
+                      پایه‌ای آزاد برای {selectedTypeMeta.label} ({selectedTypeMeta.summary}) انتخاب
+                      کنید. پایه‌های اشغال‌شده قابل انتخاب نیستند.
                     </p>
                   </div>
 
@@ -668,7 +672,7 @@ export default function AddSegmentForm({
                                         type="button"
                                         onClick={() => setPwmFrequency(preset)}
                                         className={cn(
-                                          "min-h-8 cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                                          "min-h-11 cursor-pointer rounded-lg border px-3 py-2 font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                                           pwmFrequency === preset
                                             ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
                                             : "border-border-color bg-card-bg-solid text-text-secondary hover:text-text-primary",

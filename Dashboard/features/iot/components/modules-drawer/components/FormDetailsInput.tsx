@@ -76,10 +76,8 @@ export default function FormDetailsInput({
           </div>
 
           {!lockedGroupName && existingGroups.length > 0 && (
-            <fieldset
-              aria-label="نحوه انتخاب گروه"
-              className="inline-grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1"
-            >
+            <fieldset className="inline-grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
+              <legend className="sr-only">نحوه انتخاب گروه</legend>
               <button
                 type="button"
                 aria-pressed={!isNewGroup}
