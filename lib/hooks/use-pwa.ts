@@ -173,8 +173,8 @@ export function useServiceWorkerRegistration(): void {
               scope: registration.scope,
               waiting: Boolean(registration.waiting),
             });
-            void registration.update().catch((error: unknown) => {
-              debugLog.warn("PWA", "Background update check failed.", error);
+            void registration.update().catch((cause: unknown) => {
+              debugLog.warn("PWA", "Background update check failed.", cause);
             });
           })
           .catch((error) => {
@@ -189,8 +189,8 @@ export function useServiceWorkerRegistration(): void {
               debugLog.info("PWA", "Removed legacy desktop Service Worker registration.");
             }
           })
-          .catch((error: unknown) => {
-            debugLog.warn("PWA", "Desktop Service Worker cleanup failed.", error);
+          .catch((cause: unknown) => {
+            debugLog.warn("PWA", "Desktop Service Worker cleanup failed.", cause);
           });
       }
     }

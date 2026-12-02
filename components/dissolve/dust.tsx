@@ -23,9 +23,9 @@ let enginePromise: Promise<DissolveEngine> | null = null;
 
 function loadDissolveEngine(): Promise<DissolveEngine> {
   if (!enginePromise) {
-    enginePromise = import("./engine").catch((error: unknown) => {
+    enginePromise = import("./engine").catch((cause: unknown) => {
       enginePromise = null;
-      throw error;
+      throw cause;
     });
   }
 
