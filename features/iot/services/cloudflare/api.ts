@@ -13,6 +13,7 @@ import {
 import {
   getCloudflareWorkerUrl,
   isCloudflareEnabled,
+  isMixedContentWorkerUrl,
   subscribeCloudflareWorkerUrl,
 } from "./config";
 import { deserializeFromCloudflare, serializeToCloudflare } from "./mappers";
@@ -24,6 +25,10 @@ export const cloudflareCircuitBreaker = new CircuitBreaker({
   failureThreshold: 3,
   resetTimeoutMs: 30_000,
 });
+
+export function resetCloudflareCircuitBreaker(): void {
+  cloudflareCircuitBreaker.reset();
+}
 
 subscribeCloudflareWorkerUrl(() => {
   cloudflareCircuitBreaker.reset();
@@ -115,6 +120,13 @@ export async function fetchConfigFromCloudflare(
   if (!isCloudflareEnabled()) return null;
 
   const baseUrl = getCloudflareWorkerUrl();
+
+  if (isMixedContentWorkerUrl(baseUrl)) {
+    throw new Error(
+      `Mixed Content blocked: cannot request insecure HTTP Worker (${baseUrl}/config) from an HTTPS page. Use https:// instead.`,
+    );
+  }
+
   const configUrl = buildCloudflareConfigUrl(baseUrl);
   const executeFetch = options?.fetchFn ?? globalThis.fetch;
   const breaker = options?.circuitBreaker ?? cloudflareCircuitBreaker;
@@ -258,6 +270,15 @@ async function postWorkerJson(
   }
 
   const baseUrl = getCloudflareWorkerUrl();
+
+  if (isMixedContentWorkerUrl(baseUrl)) {
+    return {
+      success: false,
+      message:
+        "صفحه با HTTPS باز شده است و مرورگر درخواست HTTP ناامن را مسدود می‌کند؛ لطفاً نشانی ورکر را با https:// ثبت کنید.",
+    };
+  }
+
   const executeFetch = options?.fetchFn ?? globalThis.fetch;
   const breaker = options?.circuitBreaker ?? cloudflareCircuitBreaker;
   const timeoutMs = options?.timeoutMs ?? REQUEST_TIMEOUT_MS;

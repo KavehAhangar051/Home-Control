@@ -43,6 +43,32 @@ export function isValidCloudflareWorkerUrl(url: string): boolean {
   return normalizeCloudflareWorkerUrl(url) !== "";
 }
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Returns true when running on an `https:` page and the target Worker URL uses plain `http:`
+ * on a non-loopback host, which browsers block as Mixed Content.
+ */
+export function isMixedContentWorkerUrl(
+  url: string,
+  pageProtocol: string | undefined = typeof window !== "undefined"
+    ? window.location?.protocol
+    : undefined,
+): boolean {
+  if (pageProtocol !== "https:") return false;
+
+  const normalized = normalizeCloudflareWorkerUrl(url);
+  if (!normalized) return false;
+
+  try {
+    const parsed = new URL(normalized);
+
+    return parsed.protocol === "http:" && !LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 function notifyListeners() {
   for (const listener of listeners) {
     listener();
