@@ -2122,6 +2122,7 @@ export function EmojiPickerSearch({
 }: EmojiPickerSearchProps) {
   const context = useEmojiPickerContext("EmojiPickerSearch");
   const { setHasSearch, searchRef } = context;
+  const isTouchSize = context.size.cell >= 44;
   const { labels } = context.i18n;
   const activeId = context.activePosition
     ? optionId(context.listId, context.activePosition)
@@ -2133,7 +2134,10 @@ export function EmojiPickerSearch({
   }, [setHasSearch]);
 
   return (
-    <InputGroup data-slot="emoji-picker-search" className={cn("flex-1", className)}>
+    <InputGroup
+      data-slot="emoji-picker-search"
+      className={cn("flex-1", isTouchSize && "h-11", className)}
+    >
       <InputGroupAddon>{SEARCH_ICON}</InputGroupAddon>
       <InputGroupInput
         type="text"
@@ -2185,6 +2189,7 @@ export function EmojiPickerSearch({
           <InputGroupButton
             type="button"
             size="icon-xs"
+            className={isTouchSize ? "size-11" : undefined}
             aria-label={labels.clearSearch}
             data-slot="emoji-picker-search-clear"
             onClick={() => {
