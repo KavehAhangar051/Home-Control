@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
@@ -26,6 +26,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { isAnalogInputType } from "@/features/iot/utils/analogInput";
@@ -46,6 +47,7 @@ import {
   TRANSITION_ENTER_QUICK,
   TRANSITION_EXIT_QUICK,
 } from "@/lib/ease";
+import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { cn } from "@/lib/utils";
 import type { Segment } from "../core/types";
 import { type OnAddSegmentFn, useAddSegmentForm } from "../hooks/useAddSegmentForm";
@@ -147,6 +149,7 @@ export default function AddSegmentForm({
     groupIcon,
     setGroupIcon,
     errorText,
+    errorField,
     buttonMode,
     setButtonMode,
     pwmResolution,
@@ -178,6 +181,11 @@ export default function AddSegmentForm({
   const selectedTypeMeta =
     SEGMENT_TYPE_OPTIONS.find((opt) => opt.value === selectedType) ?? SEGMENT_TYPE_OPTIONS[0];
   const SelectedTypeIcon = selectedTypeMeta.icon;
+  const SegmentPreviewIcon =
+    segmentIcon && hasIcon(segmentIcon) ? getSegmentIcon(segmentIcon) : SelectedTypeIcon;
+  const GroupPreviewIcon = groupIcon && hasIcon(groupIcon) ? getSegmentIcon(groupIcon) : null;
+  const isSegmentEmojiIcon = Boolean(segmentIcon && !hasIcon(segmentIcon));
+  const isGroupEmojiIcon = Boolean(groupIcon && !hasIcon(groupIcon));
 
   const usedPins = useMemo(
     () =>
@@ -219,10 +227,26 @@ export default function AddSegmentForm({
 
   const slideOffset = stepDirection * -14;
 
+  useEffect(() => {
+    if (!errorText || step !== 1) return;
+
+    const fieldId =
+      errorField === "local-pin"
+        ? "esp32-hardware-pin"
+        : errorField === "remote-pin"
+          ? "virtual-remote-pin-input"
+          : errorField === "adc-threshold"
+            ? "adc-low-threshold-input"
+            : null;
+
+    if (fieldId) document.getElementById(fieldId)?.focus();
+  }, [errorField, errorText, step]);
+
   return (
-    <form onSubmit={handleSubmit} aria-label="افزودن قطعه جدید" className="space-y-4">
+    <TooltipProvider delay={350}>
+      <form onSubmit={handleSubmit} aria-label="افزودن قطعه جدید" className="w-full min-w-0 space-y-4">
       <div className="min-w-0 sm:bezel-shell">
-        <Card className="bezel-core !gap-4 !p-3.5 sm:!gap-6 sm:!p-6 lg:!p-7">
+        <Card className="bezel-core w-full min-w-0 !gap-4 !p-3.5 sm:!gap-6 sm:!p-6 lg:!p-7">
           <div className="border-b border-border-color/80 pb-3.5 pt-0.5 sm:pb-5 sm:pt-1">
             <div className="mb-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
@@ -295,7 +319,7 @@ export default function AddSegmentForm({
                         کاری را که قطعه متصل انجام می‌دهد انتخاب کنید.
                       </p>
                     </div>
-                    <fieldset className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                    <fieldset className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:gap-3">
                       <legend className="sr-only">نوع قطعه</legend>
                       {SEGMENT_TYPE_OPTIONS.map((option) => {
                         const Icon = option.icon;
@@ -307,7 +331,7 @@ export default function AddSegmentForm({
                             aria-pressed={isSelected}
                             onClick={() => setSelectedType(option.value)}
                             className={cn(
-                              "group relative flex min-h-24 cursor-pointer flex-col items-start gap-2 rounded-xl border p-3 text-start transition-[border-color,background-color,transform] duration-150 transform-gpu focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:min-h-20 sm:flex-row sm:gap-3.5 sm:p-4",
+                              "group relative flex min-h-20 cursor-pointer flex-col items-start gap-2 rounded-xl border p-3 text-start transition-[border-color,background-color,transform] duration-150 transform-gpu motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset min-[420px]:min-h-24 sm:min-h-20 sm:flex-row sm:gap-3.5 sm:p-4",
                               isSelected
                                 ? "border-accent3 bg-accent3/10 ring-1 ring-accent3/25"
                                 : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg",
@@ -516,6 +540,8 @@ export default function AddSegmentForm({
                       onChangeRemotePin={setRemotePin}
                       segments={segments}
                       onOpenAuxNodeModal={() => openAuxNodeModal()}
+                      validationMessage={errorField === "remote-pin" ? errorText : undefined}
+                      animationsEnabled={animationsEnabled}
                     />
                   ) : (
                     <PinSelector
@@ -523,6 +549,8 @@ export default function AddSegmentForm({
                       setCustomPin={setTargetPin}
                       selectedType={selectedType}
                       usedPins={usedPins}
+                      validationMessage={errorField === "local-pin" ? errorText : undefined}
+                      animationsEnabled={animationsEnabled}
                     />
                   )}
 
@@ -734,11 +762,11 @@ export default function AddSegmentForm({
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-color bg-secondary/40 px-4 py-3">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-color bg-card-bg-solid text-accent3">
-                        <SelectedTypeIcon
-                          className="size-4.5"
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
+                        {isSegmentEmojiIcon ? (
+                          <span className="text-lg leading-none" aria-hidden="true">{segmentIcon}</span>
+                        ) : (
+                          <SegmentPreviewIcon className="size-4.5" strokeWidth={1.75} aria-hidden="true" />
+                        )}
                       </span>
                       <div className="min-w-0">
                         <span className="block truncate text-sm font-bold text-text-primary">
@@ -757,7 +785,14 @@ export default function AddSegmentForm({
                         {resolvedPinSummary}
                       </span>
                       <span aria-hidden="true">•</span>
-                      <span>گروه: {resolvedGroupSummary}</span>
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        {groupIcon && (isGroupEmojiIcon ? (
+                          <span className="text-base leading-none" aria-hidden="true">{groupIcon}</span>
+                        ) : GroupPreviewIcon ? (
+                          <GroupPreviewIcon className="size-3.5 shrink-0 text-text-secondary" strokeWidth={1.75} aria-hidden="true" />
+                        ) : null)}
+                        <span>گروه: {resolvedGroupSummary}</span>
+                      </span>
                     </div>
                   </div>
 
@@ -781,7 +816,7 @@ export default function AddSegmentForm({
           </AutoHeight>
 
           <AnimatePresence mode="wait">
-            {errorText && (
+            {errorText && errorField === "form" && (
               <m.div
                 key={errorText}
                 role="alert"
@@ -814,7 +849,7 @@ export default function AddSegmentForm({
 
           <div
             className={cn(
-              "flex items-center gap-3 border-t border-border-color/80 pt-4 sm:pt-5",
+              "flex flex-col gap-2 border-t border-border-color/80 pt-4 sm:flex-row sm:items-center sm:gap-3 sm:pt-5",
               step > 0 ? "justify-between" : "justify-end",
             )}
           >
@@ -822,7 +857,7 @@ export default function AddSegmentForm({
               <button
                 type="button"
                 onClick={handlePrev}
-                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-bg-main px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-bg-main px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:w-auto"
               >
                 <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
                 <span>مرحله قبل</span>
@@ -836,7 +871,7 @@ export default function AddSegmentForm({
                 onClick={handleNext}
                 whileTap={reduceMotion ? undefined : { scale: 0.98 }}
                 transition={SPRING_PRESS}
-                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-5 font-sans text-sm font-bold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset"
+                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-5 font-sans text-sm font-bold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:w-auto"
               >
                 <span>{step === 0 ? "ادامه: اتصال سخت‌افزاری" : "ادامه: نام‌گذاری"}</span>
                 <ChevronLeft className="size-4" strokeWidth={2} aria-hidden="true" />
@@ -847,7 +882,7 @@ export default function AddSegmentForm({
                 type="submit"
                 whileTap={reduceMotion ? undefined : { scale: 0.98 }}
                 transition={SPRING_PRESS}
-                className="group inline-flex min-h-11 cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 font-sans text-sm font-bold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset"
+                className="group inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 font-sans text-sm font-bold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:w-auto"
               >
                 <span>ایجاد قطعه</span>
                 <span className="flex size-7 items-center justify-center rounded-lg bg-accent3-foreground/15 transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-105 motion-reduce:transition-none">
@@ -858,6 +893,7 @@ export default function AddSegmentForm({
           </div>
         </Card>
       </div>
-    </form>
+      </form>
+    </TooltipProvider>
   );
 }

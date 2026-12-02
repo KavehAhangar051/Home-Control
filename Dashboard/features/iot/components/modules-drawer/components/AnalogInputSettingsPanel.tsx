@@ -46,6 +46,7 @@ export default function AnalogInputSettingsPanel({
   adcLowThreshold,
   setAdcLowThreshold,
   onApplyPreset,
+  animationsEnabled = true,
 }: AnalogInputSettingsPanelProps) {
   const [showAdvancedAdc, setShowAdvancedAdc] = useState(false);
   const maxVal = getAdcMaxValue(adcResolution);
@@ -84,7 +85,7 @@ export default function AnalogInputSettingsPanel({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onApplyPreset(preset)}
-                className={`flex min-h-16 cursor-pointer items-start justify-between gap-2.5 rounded-xl border p-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                className={`flex min-h-16 cursor-pointer items-start justify-between gap-2.5 rounded-xl border p-3.5 text-start ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                   isSelected
                     ? "border-accent3 bg-accent3/10 ring-1 ring-accent3/25"
                     : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg"
@@ -246,6 +247,8 @@ export default function AnalogInputSettingsPanel({
                     <Input
                       id="adc-high-threshold-input"
                       aria-label="آستانه بالای تریگر"
+                      aria-invalid={hasInvalidThresholds || undefined}
+                      aria-describedby={hasInvalidThresholds ? "adc-threshold-error" : undefined}
                       type="number"
                       min={0}
                       max={maxVal}
@@ -277,6 +280,8 @@ export default function AnalogInputSettingsPanel({
                     <Input
                       id="adc-low-threshold-input"
                       aria-label="آستانه پایین تریگر"
+                      aria-invalid={hasInvalidThresholds || undefined}
+                      aria-describedby={hasInvalidThresholds ? "adc-threshold-error" : undefined}
                       type="number"
                       min={0}
                       max={adcHighThreshold}
@@ -344,6 +349,7 @@ export default function AnalogInputSettingsPanel({
                 </p>
                 {hasInvalidThresholds ? (
                   <p
+                    id="adc-threshold-error"
                     role="alert"
                     className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]"
                   >

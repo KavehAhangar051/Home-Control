@@ -35,6 +35,7 @@ import type { Segment } from "../core/types";
 
 export type SegmentSourceMode = "local" | "virtual";
 export type AddSegmentWizardStep = 0 | 1 | 2;
+type AddSegmentErrorField = "form" | "local-pin" | "remote-pin" | "adc-threshold";
 
 export type OnAddSegmentFn = (
   type: string,
@@ -79,6 +80,17 @@ export function useAddSegmentForm(
   const [segmentIcon, setSegmentIcon] = useState("");
   const [groupIcon, setGroupIcon] = useState("");
   const [errorText, setErrorText] = useState("");
+  const [errorField, setErrorField] = useState<AddSegmentErrorField>("form");
+
+  const clearValidationError = () => {
+    setErrorText("");
+    setErrorField("form");
+  };
+
+  const setValidationError = (message: string, field: AddSegmentErrorField = "form") => {
+    setErrorText(message);
+    setErrorField(field);
+  };
   const [buttonMode, setButtonMode] = useState<"switch" | "push">("switch");
   const [pwmResolution, setPwmResolution] = useState<number>(DEFAULT_PWM_RESOLUTION);
   const [pwmFrequency, setPwmFrequency] = useState<number>(DEFAULT_PWM_FREQUENCY);
@@ -94,27 +106,27 @@ export function useAddSegmentForm(
 
   const setSourceMode = (next: SegmentSourceMode) => {
     setSourceModeState(next);
-    setErrorText("");
+    clearValidationError();
   };
 
   const setSelectedNodeId = (next: number | null) => {
     setSelectedNodeIdState(next);
-    setErrorText("");
+    clearValidationError();
   };
 
   const setRemotePin = (next: string) => {
     setRemotePinState(next);
-    setErrorText("");
+    clearValidationError();
   };
 
   const setSelectedType = (next: string) => {
     setSelectedTypeState(next);
-    setErrorText("");
+    clearValidationError();
   };
 
   const setTargetPin = (next: string) => {
     setTargetPinState(next);
-    setErrorText("");
+    clearValidationError();
   };
 
   const placeholderId = targetPlaceholder?.id ?? null;
@@ -125,7 +137,7 @@ export function useAddSegmentForm(
   useEffect(() => {
     if (!placeholderId) return;
 
-    setErrorText("");
+    clearValidationError();
     setStep(0);
     setMaxUnlockedStep(0);
     if (placeholderIsVirtual && placeholderNodeId !== null) {
@@ -162,7 +174,7 @@ export function useAddSegmentForm(
     setAdcDeltaThreshold(preset.config.adcDeltaThreshold);
     setAdcHighThreshold(preset.config.adcHighThreshold);
     setAdcLowThreshold(preset.config.adcLowThreshold);
-    setErrorText("");
+    clearValidationError();
   };
 
   /**
@@ -170,29 +182,29 @@ export function useAddSegmentForm(
    * before allowing progression to the naming/grouping step or final submission.
    */
   const validateHardwareStep = (notifyWarning = false): boolean => {
-    setErrorText("");
+    clearValidationError();
 
     const activeTotal = segments.filter((s) => s.type !== "placeholder").length;
     if (activeTotal >= MAX_TOTAL_SEGMENTS) {
-      setErrorText(`حداکثر ظرفیت کل هاب مرکزی (${MAX_TOTAL_SEGMENTS} قطعه فعال) تکمیل شده است.`);
+      setValidationError(`حداکثر ظرفیت کل هاب مرکزی (${MAX_TOTAL_SEGMENTS} قطعه فعال) تکمیل شده است.`);
       return false;
     }
 
     const isAnalogInput = isAnalogInputType(selectedType);
     if (isAnalogInput && adcHighThreshold > 0 && adcLowThreshold > adcHighThreshold) {
-      setErrorText("آستانه پایین (ATL) نمی‌تواند از آستانه بالا (ATH) بزرگ‌تر باشد.");
+      setValidationError("آستانه پایین (ATL) نمی‌تواند از آستانه بالا (ATH) بزرگ‌تر باشد.", "adc-threshold");
       return false;
     }
 
     if (sourceMode === "virtual") {
       if (!selectedAuxNode) {
-        setErrorText("ابتدا یک برد کمکی (ESP) انتخاب یا ثبت کنید.");
+        setValidationError("ابتدا یک برد کمکی (ESP) انتخاب یا ثبت کنید.");
         return false;
       }
 
       const usedOnNode = getAuxNodeActiveSegmentCount(segments, selectedAuxNode.nodeId);
       if (usedOnNode >= selectedAuxNode.pinCapacity) {
-        setErrorText(
+        setValidationError(
           `ظرفیت برد کمکی «${selectedAuxNode.name}» (${selectedAuxNode.pinCapacity} پایه) تکمیل شده است.`,
         );
         return false;
@@ -200,20 +212,21 @@ export function useAddSegmentForm(
 
       const trimmedRemote = remotePin.trim();
       if (!trimmedRemote) {
-        setErrorText("شماره پایه روی برد کمکی را وارد یا از پایه‌های پیشنهادی انتخاب کنید.");
+        setValidationError("شماره پایه روی برد کمکی را وارد یا از پایه‌های پیشنهادی انتخاب کنید.", "remote-pin");
         return false;
       }
 
       const parsedRemote = Number(trimmedRemote);
       if (!isValidRemotePin(parsedRemote)) {
-        setErrorText("شماره پایه روی برد کمکی باید عددی صحیح بین ۰ تا ۳۹ باشد.");
+        setValidationError("شماره پایه روی برد کمکی باید عددی صحیح بین ۰ تا ۳۹ باشد.", "remote-pin");
         return false;
       }
 
       const occupied = getOccupiedRemotePins(segments, selectedAuxNode.nodeId);
       if (occupied.has(parsedRemote)) {
-        setErrorText(
+        setValidationError(
           `پایه GPIO ${parsedRemote} روی برد «${selectedAuxNode.name}» قبلاً استفاده شده است.`,
+          "remote-pin",
         );
         return false;
       }
@@ -223,13 +236,13 @@ export function useAddSegmentForm(
 
     const finalPin = targetPin.trim();
     if (!finalPin) {
-      setErrorText("شماره پایه (GPIO) را وارد یا از پایه‌های پیشنهادی انتخاب کنید.");
+      setValidationError("شماره پایه (GPIO) را وارد یا از پایه‌های پیشنهادی انتخاب کنید.", "local-pin");
       return false;
     }
 
     const validation = validateEsp32Pin(finalPin, selectedType);
     if (!validation.isValid) {
-      setErrorText(validation.message);
+      setValidationError(validation.message, "local-pin");
       return false;
     }
 
@@ -238,7 +251,7 @@ export function useAddSegmentForm(
     }
 
     if (segments.some((s) => s.type !== "placeholder" && s.pin === finalPin)) {
-      setErrorText(`قطعه دیگری برای پایه GPIO ${finalPin} قبلاً ثبت شده است.`);
+      setValidationError(`قطعه دیگری برای پایه GPIO ${finalPin} قبلاً ثبت شده است.`, "local-pin");
       return false;
     }
 
@@ -246,7 +259,7 @@ export function useAddSegmentForm(
   };
 
   const goToNextStep = () => {
-    setErrorText("");
+    clearValidationError();
 
     if (step === 0) {
       setStep(1);
@@ -262,7 +275,7 @@ export function useAddSegmentForm(
   };
 
   const goToPrevStep = () => {
-    setErrorText("");
+    clearValidationError();
     setStep((prev) => (prev > 0 ? ((prev - 1) as AddSegmentWizardStep) : 0));
   };
 
@@ -271,13 +284,13 @@ export function useAddSegmentForm(
     const clamped = nextIndex as AddSegmentWizardStep;
 
     if (clamped <= step) {
-      setErrorText("");
+      clearValidationError();
       setStep(clamped);
       return;
     }
 
     if (clamped === 1 && maxUnlockedStep >= 1) {
-      setErrorText("");
+      clearValidationError();
       setStep(1);
       return;
     }
@@ -391,7 +404,7 @@ export function useAddSegmentForm(
     setAdcHighThreshold(DEFAULT_ADC_HIGH_THRESHOLD);
     setAdcLowThreshold(DEFAULT_ADC_LOW_THRESHOLD);
     setShowAdvanced(false);
-    setErrorText("");
+    clearValidationError();
     setStep(0);
     setMaxUnlockedStep(0);
     onClose();
@@ -424,6 +437,7 @@ export function useAddSegmentForm(
     groupIcon,
     setGroupIcon,
     errorText,
+    errorField,
     buttonMode,
     setButtonMode,
     pwmResolution,
