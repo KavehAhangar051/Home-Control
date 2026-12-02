@@ -224,6 +224,7 @@ export default function VirtualPinSelector({
 
               const pinButton = (
                 <button
+                  key={pinNum}
                   type="button"
                   disabled={isOccupied}
                   aria-pressed={isSelected}
