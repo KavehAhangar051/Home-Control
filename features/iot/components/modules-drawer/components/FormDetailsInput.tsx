@@ -105,30 +105,46 @@ export default function FormDetailsInput({
           {!lockedGroupName && existingGroups.length > 0 && (
             <fieldset className="inline-grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
               <legend className="sr-only">نحوه انتخاب گروه</legend>
-              <button
-                type="button"
-                aria-pressed={!isNewGroup}
-                onClick={() => setIsNewGroup(false)}
-                className={`min-h-11 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
+              <label
+                className={cn(
+                  "flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-semibold whitespace-nowrap focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 sm:text-[13px]",
+                  animationsEnabled ? "transition-colors" : "transition-none",
+                  "motion-reduce:transition-none",
                   !isNewGroup
                     ? "bg-accent3 text-accent3-foreground"
-                    : "text-text-secondary hover:text-text-primary"
-                }`}
+                    : "text-text-secondary hover:text-text-primary",
+                )}
               >
+                <input
+                  type="radio"
+                  name="segment-group-mode"
+                  value="existing"
+                  checked={!isNewGroup}
+                  onChange={() => setIsNewGroup(false)}
+                  className="sr-only"
+                />
                 گروه موجود
-              </button>
-              <button
-                type="button"
-                aria-pressed={isNewGroup}
-                onClick={() => setIsNewGroup(true)}
-                className={`min-h-11 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
+              </label>
+              <label
+                className={cn(
+                  "flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-semibold whitespace-nowrap focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 sm:text-[13px]",
+                  animationsEnabled ? "transition-colors" : "transition-none",
+                  "motion-reduce:transition-none",
                   isNewGroup
                     ? "bg-accent3 text-accent3-foreground"
-                    : "text-text-secondary hover:text-text-primary"
-                }`}
+                    : "text-text-secondary hover:text-text-primary",
+                )}
               >
+                <input
+                  type="radio"
+                  name="segment-group-mode"
+                  value="new"
+                  checked={isNewGroup}
+                  onChange={() => setIsNewGroup(true)}
+                  className="sr-only"
+                />
                 گروه جدید
-              </button>
+              </label>
             </fieldset>
           )}
         </div>
