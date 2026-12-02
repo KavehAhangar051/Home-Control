@@ -72,7 +72,7 @@ export default function AnalogInputSettingsPanel({
     )?.id ?? null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 @container">
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-bold text-text-primary">پروفایل آماده سنسور</span>
@@ -84,7 +84,7 @@ export default function AnalogInputSettingsPanel({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 @min-[560px]:grid-cols-3">
           {ANALOG_INPUT_PRESETS.map((preset) => {
             const isSelected = activePresetId === preset.id;
 
@@ -174,7 +174,7 @@ export default function AnalogInputSettingsPanel({
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             >
               <div className="space-y-4 pt-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 @min-[480px]:grid-cols-2">
                   <div className="space-y-2">
                     <Label
                       htmlFor="adc-resolution-select"
@@ -233,7 +233,7 @@ export default function AnalogInputSettingsPanel({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 @min-[560px]:grid-cols-3">
                   <div className="space-y-2">
                     <Label
                       htmlFor="adc-delta-input"
