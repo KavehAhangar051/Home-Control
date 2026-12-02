@@ -27,7 +27,7 @@ const HAPTIC_PATTERNS: Record<HapticPattern, number | number[]> = {
  * Returns true when the current browser/device exposes the Vibration API.
  */
 export function isHapticsSupported(): boolean {
-  return typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
+  return typeof navigator !== "undefined" && Boolean(navigator.vibrate);
 }
 
 /**

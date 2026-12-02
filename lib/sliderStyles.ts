@@ -77,7 +77,7 @@ const VALID_SLIDER_STYLES = new Set<string>(SLIDER_STYLE_OPTIONS.map((option) =>
  * Validates any persisted or imported value and falls back safely to `"auto"`.
  */
 export function resolveSliderStyle(value: string | null | undefined): SliderStylePreference {
-  if (typeof value === "string" && VALID_SLIDER_STYLES.has(value)) {
+  if (value !== null && value !== undefined && VALID_SLIDER_STYLES.has(value)) {
     // SAFETY: membership is verified against SLIDER_STYLE_OPTIONS ids
     return value as SliderStylePreference;
   }
