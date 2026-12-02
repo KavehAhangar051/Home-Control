@@ -113,21 +113,24 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
     return () => observer.disconnect();
   }, [isSearching]);
 
-  const handleCategoryClick = useCallback((categoryId: IconCategoryId) => {
-    setQuery("");
-    setActiveCategory(categoryId);
+  const handleCategoryClick = useCallback(
+    (categoryId: IconCategoryId) => {
+      setQuery("");
+      setActiveCategory(categoryId);
 
-    requestAnimationFrame(() => {
-      const container = listRef.current;
-      const sectionEl = sectionRefs.current[categoryId];
-      if (!container || !sectionEl) return;
+      requestAnimationFrame(() => {
+        const container = listRef.current;
+        const sectionEl = sectionRefs.current[categoryId];
+        if (!container || !sectionEl) return;
 
-      container.scrollTo({
-        top: sectionEl.offsetTop,
-        behavior: reduceMotion ? "auto" : "smooth",
+        container.scrollTo({
+          top: sectionEl.offsetTop,
+          behavior: reduceMotion ? "auto" : "smooth",
+        });
       });
-    });
-  }, [reduceMotion]);
+    },
+    [reduceMotion],
+  );
 
   const handleListScroll = useCallback(() => {
     if (isSearching) return;
@@ -236,98 +239,17 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
       >
         <fieldset className="min-w-0 border-0 p-0">
           <legend className="sr-only">انتخاب آیکون خطی</legend>
-        {isSearching ? (
-          searchResults.length > 0 ? (
-            <section aria-label="نتایج جستجوی آیکون" className="pb-3">
-              <div className="sticky top-0 z-10 flex items-center justify-between bg-card-bg-solid/95 px-3 py-2 text-xs font-semibold text-text-secondary backdrop-blur-xs">
-                <span>نتایج جستجو</span>
-                <span className="font-mono text-[11px] tabular-nums text-text-muted">
-                  {searchResults.length}
-                </span>
-              </div>
-              <div className="grid grid-cols-6 gap-1.5 px-3 sm:grid-cols-8">
-                {searchResults.map((item) => {
-                  const isSelected = value === item.key;
-                  return (
-                    <label
-                      key={item.key}
-                      onMouseEnter={() => setHoveredEntry(item)}
-                      onMouseLeave={() => setHoveredEntry(null)}
-                      className={cn(
-                        "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
-                        !reduceMotion && "transition-colors",
-                        "motion-reduce:transition-none",
-                        isSelected
-                          ? "bg-accent3/15 text-accent3 ring-1 ring-accent3/50"
-                          : "text-text-secondary hover:bg-card-hover-bg hover:text-text-primary",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name={iconRadioGroupName}
-                        value={item.key}
-                        checked={isSelected}
-                        onChange={() => onSelect(item.key)}
-                        onClick={(event) => {
-                          if (event.detail > 0) onCommit?.(item.key);
-                        }}
-                        onKeyUp={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            onCommit?.(item.key);
-                          }
-                        }}
-                        onFocus={() => setHoveredEntry(item)}
-                        aria-label={`${item.label} (${item.key})`}
-                        className="sr-only"
-                      />
-                      {React.createElement(getSegmentIcon(item.key), {
-                        strokeWidth: 1.75,
-                        className: "size-5",
-                        "aria-hidden": true,
-                      })}
-                    </label>
-                  );
-                })}
-              </div>
-            </section>
-          ) : (
-            <Empty className="h-full py-6">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Search className="size-4" aria-hidden="true" />
-                </EmptyMedia>
-                <EmptyTitle className="text-sm">آیکونی یافت نشد</EmptyTitle>
-                <EmptyDescription className="text-xs">
-                  عبارت فارسی یا انگلیسی دیگری امتحان کنید
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )
-        ) : (
-          <div className="pb-2">
-            {ICON_CATEGORIES.map((category) => (
-              <section
-                key={category.id}
-                ref={(node) => {
-                  sectionRefs.current[category.id] = node;
-                }}
-                data-category-id={category.id}
-                aria-labelledby={`icon-folder-${category.id}`}
-                className="pb-2"
-              >
-                <div
-                  id={`icon-folder-${category.id}`}
-                  className="sticky top-0 z-10 flex items-center justify-between bg-card-bg-solid/95 px-3 py-2 text-xs font-semibold text-text-secondary backdrop-blur-xs"
-                >
-                  <span>{category.label}</span>
+          {isSearching ? (
+            searchResults.length > 0 ? (
+              <section aria-label="نتایج جستجوی آیکون" className="pb-3">
+                <div className="sticky top-0 z-10 flex items-center justify-between bg-card-bg-solid/95 px-3 py-2 text-xs font-semibold text-text-secondary backdrop-blur-xs">
+                  <span>نتایج جستجو</span>
                   <span className="font-mono text-[11px] tabular-nums text-text-muted">
-                    {category.items.length}
+                    {searchResults.length}
                   </span>
                 </div>
-
                 <div className="grid grid-cols-6 gap-1.5 px-3 sm:grid-cols-8">
-                  {category.items.map((item) => {
+                  {searchResults.map((item) => {
                     const isSelected = value === item.key;
                     return (
                       <label
@@ -362,23 +284,104 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                           aria-label={`${item.label} (${item.key})`}
                           className="sr-only"
                         />
-                        {visibleCategories.has(category.id) ? (
-                          React.createElement(getSegmentIcon(item.key), {
-                            strokeWidth: 1.75,
-                            className: "size-5",
-                            "aria-hidden": true,
-                          })
-                        ) : (
-                          <span className="size-5" aria-hidden="true" />
-                        )}
+                        {React.createElement(getSegmentIcon(item.key), {
+                          strokeWidth: 1.75,
+                          className: "size-5",
+                          "aria-hidden": true,
+                        })}
                       </label>
                     );
                   })}
                 </div>
               </section>
-            ))}
-          </div>
-        )}
+            ) : (
+              <Empty className="h-full py-6">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Search className="size-4" aria-hidden="true" />
+                  </EmptyMedia>
+                  <EmptyTitle className="text-sm">آیکونی یافت نشد</EmptyTitle>
+                  <EmptyDescription className="text-xs">
+                    عبارت فارسی یا انگلیسی دیگری امتحان کنید
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            )
+          ) : (
+            <div className="pb-2">
+              {ICON_CATEGORIES.map((category) => (
+                <section
+                  key={category.id}
+                  ref={(node) => {
+                    sectionRefs.current[category.id] = node;
+                  }}
+                  data-category-id={category.id}
+                  aria-labelledby={`icon-folder-${category.id}`}
+                  className="pb-2"
+                >
+                  <div
+                    id={`icon-folder-${category.id}`}
+                    className="sticky top-0 z-10 flex items-center justify-between bg-card-bg-solid/95 px-3 py-2 text-xs font-semibold text-text-secondary backdrop-blur-xs"
+                  >
+                    <span>{category.label}</span>
+                    <span className="font-mono text-[11px] tabular-nums text-text-muted">
+                      {category.items.length}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-6 gap-1.5 px-3 sm:grid-cols-8">
+                    {category.items.map((item) => {
+                      const isSelected = value === item.key;
+                      return (
+                        <label
+                          key={item.key}
+                          onMouseEnter={() => setHoveredEntry(item)}
+                          onMouseLeave={() => setHoveredEntry(null)}
+                          className={cn(
+                            "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
+                            !reduceMotion && "transition-colors",
+                            "motion-reduce:transition-none",
+                            isSelected
+                              ? "bg-accent3/15 text-accent3 ring-1 ring-accent3/50"
+                              : "text-text-secondary hover:bg-card-hover-bg hover:text-text-primary",
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name={iconRadioGroupName}
+                            value={item.key}
+                            checked={isSelected}
+                            onChange={() => onSelect(item.key)}
+                            onClick={(event) => {
+                              if (event.detail > 0) onCommit?.(item.key);
+                            }}
+                            onKeyUp={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                onCommit?.(item.key);
+                              }
+                            }}
+                            onFocus={() => setHoveredEntry(item)}
+                            aria-label={`${item.label} (${item.key})`}
+                            className="sr-only"
+                          />
+                          {visibleCategories.has(category.id) ? (
+                            React.createElement(getSegmentIcon(item.key), {
+                              strokeWidth: 1.75,
+                              className: "size-5",
+                              "aria-hidden": true,
+                            })
+                          ) : (
+                            <span className="size-5" aria-hidden="true" />
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
         </fieldset>
       </div>
 
