@@ -87,6 +87,15 @@ export function useAddSegmentForm(
     setErrorField("form");
   }, []);
 
+  const clearFieldValidationError = useCallback(
+    (field: AddSegmentErrorField) => {
+      if (errorField !== field) return;
+      setErrorText("");
+      setErrorField("form");
+    },
+    [errorField],
+  );
+
   const setValidationError = (message: string, field: AddSegmentErrorField = "form") => {
     setErrorText(message);
     setErrorField(field);
@@ -103,15 +112,21 @@ export function useAddSegmentForm(
   const [adcHighThreshold, setAdcHighThresholdState] = useState<number>(DEFAULT_ADC_HIGH_THRESHOLD);
   const [adcLowThreshold, setAdcLowThresholdState] = useState<number>(DEFAULT_ADC_LOW_THRESHOLD);
 
-  const setAdcHighThreshold = useCallback((next: number | ((prev: number) => number)) => {
-    setAdcHighThresholdState(next);
-    clearValidationError();
-  }, [clearValidationError]);
+  const setAdcHighThreshold = useCallback(
+    (next: number | ((prev: number) => number)) => {
+      setAdcHighThresholdState(next);
+      clearFieldValidationError("adc-threshold");
+    },
+    [clearFieldValidationError],
+  );
 
-  const setAdcLowThreshold = useCallback((next: number | ((prev: number) => number)) => {
-    setAdcLowThresholdState(next);
-    clearValidationError();
-  }, [clearValidationError]);
+  const setAdcLowThreshold = useCallback(
+    (next: number | ((prev: number) => number)) => {
+      setAdcLowThresholdState(next);
+      clearFieldValidationError("adc-threshold");
+    },
+    [clearFieldValidationError],
+  );
 
   const setSourceMode = (next: SegmentSourceMode) => {
     setSourceModeState(next);
@@ -125,7 +140,7 @@ export function useAddSegmentForm(
 
   const setRemotePin = (next: string) => {
     setRemotePinState(next);
-    clearValidationError();
+    clearFieldValidationError("remote-pin");
   };
 
   const setSelectedType = (next: string) => {
@@ -135,7 +150,7 @@ export function useAddSegmentForm(
 
   const setTargetPin = (next: string) => {
     setTargetPinState(next);
-    clearValidationError();
+    clearFieldValidationError("local-pin");
   };
 
   const placeholderId = targetPlaceholder?.id ?? null;
