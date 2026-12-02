@@ -139,7 +139,7 @@ export function MqttFormFields({
                 ? "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/25"
                 : ""
             }`}
-            placeholder="wss://broker.emqx.io:8084/mqtt"
+            placeholder="wss://broker.mqtty.com:8884/mqtt"
           />
 
           <div className="min-h-6 pt-0.5">
@@ -203,7 +203,7 @@ export function MqttFormFields({
                   ? "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/25"
                   : ""
               }`}
-              placeholder="broker.emqx.io"
+              placeholder="broker.mqtty.com"
             />
 
             <div className="min-h-6 pt-0.5">
@@ -251,7 +251,7 @@ export function MqttFormFields({
                   ? "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/25"
                   : ""
               }`}
-              placeholder="1883"
+              placeholder="8883"
             />
 
             <div className="min-h-6 pt-0.5">
@@ -272,7 +272,7 @@ export function MqttFormFields({
                 </p>
               ) : (
                 <p id="mqtt-broker-port-help" className="text-xs leading-5 text-text-secondary">
-                  معمولاً ۱۸۸۳ برای TCP.
+                  برای mqtty از پورت ۸۸۸۳ و TLS استفاده کنید.
                 </p>
               )}
             </div>
