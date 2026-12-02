@@ -169,7 +169,7 @@ export function DissolveProvider({ children }: { children: ReactNode }) {
       }
       return dissolveElement(node, options, onCaptured);
     },
-    [],
+    [isAndroidChrome],
   );
 
   const value = useMemo<DissolveContextValue>(
@@ -177,7 +177,7 @@ export function DissolveProvider({ children }: { children: ReactNode }) {
       enabled: animationsEnabled && !isAndroidChrome,
       playNode,
     }),
-    [animationsEnabled, playNode],
+    [animationsEnabled, isAndroidChrome, playNode],
   );
 
   return <DissolveContext.Provider value={value}>{children}</DissolveContext.Provider>;
