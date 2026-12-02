@@ -28,7 +28,7 @@ async function prepareMainActivity() {
 
   if (activities.length !== 1) {
     throw new Error(
-      \`Expected exactly one generated MainActivity.java, found \${activities.length}.\`,
+      "Expected exactly one generated MainActivity.java, found " + activities.length + ".",
     );
   }
 
@@ -59,7 +59,7 @@ async function prepareMainActivity() {
     "import androidx.webkit.WebViewStartUpConfig;",
     "import androidx.webkit.WebViewStartUpResult;",
     "import androidx.webkit.WebViewStartupException;",
-    "java.util.concurrent.ExecutorService;",
+    "import java.util.concurrent.ExecutorService;",
     "import java.util.concurrent.Executors;",
   ].join("\n");
 
@@ -68,7 +68,7 @@ async function prepareMainActivity() {
     throw new Error("MainActivity is missing the expected Capacitor BridgeActivity import.");
   }
 
-  source = source.replace(bridgeImport, \`\${imports}\n\${bridgeImport}\`);
+  source = source.replace(bridgeImport, imports + "\n" + bridgeImport);
 
   const classClose = source.lastIndexOf("}");
   if (classClose < 0) {
@@ -121,7 +121,7 @@ async function prepareMainActivity() {
     "    }",
   ].join("\n");
 
-  source = \`\${source.slice(0, classClose)}\${nativeStartup}\n}\n\`;
+  source = source.slice(0, classClose) + nativeStartup + "\n}\n";
   await writeFile(activityPath, source);
   console.info("[Android] Added asynchronous AndroidX WebView startup to MainActivity.");
 }
@@ -134,9 +134,12 @@ async function prepareWebKitDependency() {
     return;
   }
 
-  gradle += \`\n\n// Home Control: stable asynchronous WebView startup API.\ndependencies {\n    implementation "\${WEBKIT_DEPENDENCY}"\n}\n\`;
+  gradle +=
+    '\n\n// Home Control: stable asynchronous WebView startup API.\ndependencies {\n    implementation "' +
+    WEBKIT_DEPENDENCY +
+    '"\n}\n';
   await writeFile(APP_GRADLE, gradle);
-  console.info(\`[Android] Added \${WEBKIT_DEPENDENCY}.\`);
+  console.info("[Android] Added " + WEBKIT_DEPENDENCY + ".");
 }
 
 async function main() {
