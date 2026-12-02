@@ -26,6 +26,12 @@
   - `cloudflareCircuitBreaker` transitioning `CLOSED -> OPEN` emits `debugLog.warn("Resilience", ...)`.
   - Transport offline condition during user pin toggle surfaces clear localized toast feedback and triggers optimistic state rollback.
 
+## Mobile page lifecycle and runtime diagnostics
+
+- `usePageVisibility` treats `visibilitychange`, `pagehide`, Page Lifecycle `freeze`, `pageshow`, and `resume` as overlapping signals for one visibility state. A transition guard updates the shared store and publishes offline presence only once per hidden transition; a restored or resumed visible page still requests MQTT recovery/synchronization. This avoids duplicate offline presence frames when Android emits both visibility and page lifecycle events.
+- `window.__dashboardPerf.getReport()` exposes Long Animation Frame data where supported and Long Task counts, worst duration, and summed blocking contribution (`max(duration - 50ms, 0)`) where the Long Tasks API is supported. The blocking sum is diagnostic only; it is not presented as official Total Blocking Time or field INP.
+- Browser/device performance values remain unmeasured until captured from Lighthouse, CrUX, or a real-device trace. Source-level diagnostics must not be described as measured performance improvements.
+
 ## Deploy vs Release
 - **Feature Flags (`lib/featureFlags.ts`):** Runtime feature toggles (such as `audioLocalCache`) separate deployment of static assets from activation.
 - **Static Export Deploy (`npm run build` / `.github/workflows/deploy-pages.yml`):** Generates deterministic static artifacts in `out/` with `GITHUB_PAGES=true` basePath compatibility.

@@ -14,6 +14,12 @@ export interface DashboardPerfSnapshot {
   interactionCount: number;
   /** Count of Long Animation Frames (> 50ms) reported by the browser. */
   loafCount: number;
+  /** Count of Long Tasks (> 50ms) reported by browsers supporting the Long Tasks API. */
+  longTaskCount: number;
+  /** Worst observed Long Task duration (ms). */
+  longTaskWorstMs: number | null;
+  /** Sum of each Long Task duration beyond its first 50ms (not the official TBT metric). */
+  longTaskTotalBlockingMs: number;
   /** Worst Long Animation Frame duration (ms). */
   loafWorstMs: number | null;
   /** Total Long Animation Frame blocking duration (ms). */
@@ -55,6 +61,9 @@ function createInitialSnapshot(supportedTypes: string[]): DashboardPerfSnapshot 
     inpWorstMs: null,
     interactionCount: 0,
     loafCount: 0,
+    longTaskCount: 0,
+    longTaskWorstMs: null,
+    longTaskTotalBlockingMs: 0,
     loafWorstMs: null,
     loafTotalBlockingMs: 0,
     supportedTypes,
@@ -142,6 +151,23 @@ export function usePerfObserver(): void {
         }
       },
     );
+
+    observeType("longtask", { type: "longtask", buffered: true }, (entries) => {
+      for (const entry of entries) {
+        const duration = Math.round(entry.duration * 10) / 10;
+        const blocking = Math.round(Math.max(0, duration - 50) * 10) / 10;
+
+        snapshot.longTaskCount += 1;
+        snapshot.longTaskTotalBlockingMs =
+          Math.round((snapshot.longTaskTotalBlockingMs + blocking) * 10) / 10;
+
+        if (snapshot.longTaskWorstMs === null || duration > snapshot.longTaskWorstMs) {
+          snapshot.longTaskWorstMs = duration;
+        }
+
+        snapshot.updatedAt = Date.now();
+      }
+    });
 
     observeType(
       "long-animation-frame",
