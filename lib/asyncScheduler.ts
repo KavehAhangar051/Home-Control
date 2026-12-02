@@ -36,6 +36,7 @@ export function yieldToMain(): Promise<void> {
     return Promise.resolve();
   }
 
+  // SAFETY: The optional Scheduler API is a browser global and each method is feature-detected before use.
   const schedulerApi = (globalThis as { scheduler?: PrioritizedScheduler }).scheduler;
 
   if (typeof schedulerApi?.yield === "function") {
@@ -68,6 +69,7 @@ export function scheduleIdleTask(callback: () => void, timeoutMs = 1500): () => 
     callback();
   };
 
+  // SAFETY: The optional Scheduler API is a browser global and each method is feature-detected before use.
   const schedulerApi = (globalThis as { scheduler?: PrioritizedScheduler }).scheduler;
 
   if (typeof window.requestIdleCallback === "function") {

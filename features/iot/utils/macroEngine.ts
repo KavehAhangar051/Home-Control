@@ -176,14 +176,14 @@ const VALID_PARAMETERS = new Set<MacroConditionParameter>([
   "analog_output",
 ]);
 
-const VALID_SEGMENT_PARAMETERS = new Set<SegmentConditionParameter>([
+const VALID_SEGMENT_PARAMETERS = new Set<string>([
   "digital_input",
   "analog_input",
   "digital_output",
   "analog_output",
 ]);
 
-const VALID_NUMERIC_OPERATORS = new Set<MacroNumericOperator>([
+const VALID_NUMERIC_OPERATORS = new Set<string>([
   "gt",
   "gte",
   "lt",
@@ -204,6 +204,14 @@ const VALID_ANALOG_OUTPUT_OPERATORS = new Set<MacroAnalogOutputOperator>([
   "between",
   "outside",
 ]);
+
+function isSegmentConditionParameter(value: string): value is SegmentConditionParameter {
+  return VALID_SEGMENT_PARAMETERS.has(value);
+}
+
+function isMacroNumericOperator(value: string): value is MacroNumericOperator {
+  return VALID_NUMERIC_OPERATORS.has(value);
+}
 
 export function getMacroActionConditions(
   action?: Pick<MacroAction, "condition" | "conditions"> | null,
@@ -445,12 +453,14 @@ export function evaluateMacroCondition(
       const currentVal = unit === "percent" ? adcValueToPercent(rawValue, resolution) : rawValue;
 
       const op: MacroNumericOperator =
-        condition.operator &&
-        VALID_NUMERIC_OPERATORS.has(condition.operator as MacroNumericOperator)
-          ? (condition.operator as MacroNumericOperator)
+        typeof condition.operator === "string" && isMacroNumericOperator(condition.operator)
+          ? condition.operator
           : "gt";
 
-      const primary = Number.isFinite(condition.value) ? (condition.value as number) : 0;
+      const primary =
+        typeof condition.value === "number" && Number.isFinite(condition.value)
+          ? condition.value
+          : 0;
       const passed = compareNumericValue(currentVal, op, primary, condition.maxValue);
 
       return {
@@ -509,7 +519,10 @@ export function evaluateMacroCondition(
 
       const unit: MacroValueUnit = condition.unit === "raw" ? "raw" : "percent";
       const currentVal = unit === "percent" ? analogDutyToPercent(rawDuty, resolution) : rawDuty;
-      const primary = Number.isFinite(condition.value) ? (condition.value as number) : 0;
+      const primary =
+        typeof condition.value === "number" && Number.isFinite(condition.value)
+          ? condition.value
+          : 0;
       const passed = compareNumericValue(currentVal, op, primary, condition.maxValue);
 
       return {
@@ -775,12 +788,15 @@ export function normalizeMacroActionCondition(
 
   if (parameter === "analog_input") {
     const op: MacroNumericOperator =
-      raw.operator && VALID_NUMERIC_OPERATORS.has(raw.operator as MacroNumericOperator)
-        ? (raw.operator as MacroNumericOperator)
+      typeof raw.operator === "string" && isMacroNumericOperator(raw.operator)
+        ? raw.operator
         : "gt";
 
     const unit: MacroValueUnit = raw.unit === "raw" ? "raw" : "percent";
-    const val = Number.isFinite(raw.value) ? Math.max(0, Math.round(raw.value as number)) : 0;
+    const val =
+      typeof raw.value === "number" && Number.isFinite(raw.value)
+        ? Math.max(0, Math.round(raw.value))
+        : 0;
 
     normalized.operator = op;
     normalized.unit = unit;
@@ -790,9 +806,10 @@ export function normalizeMacroActionCondition(
     if (isRangeOperator(op)) {
       const clampedVal = normalized.value;
 
-      const maxVal = Number.isFinite(raw.maxValue)
-        ? Math.max(0, Math.round(raw.maxValue as number))
-        : clampedVal;
+      const maxVal =
+        typeof raw.maxValue === "number" && Number.isFinite(raw.maxValue)
+          ? Math.max(0, Math.round(raw.maxValue))
+          : clampedVal;
 
       const clampedMax =
         unit === "percent" ? Math.min(100, maxVal) : Math.min(MAX_ANALOG_OUTPUT_VALUE, maxVal);
@@ -812,7 +829,10 @@ export function normalizeMacroActionCondition(
 
   if (op !== "is_on" && op !== "is_off") {
     const unit: MacroValueUnit = raw.unit === "raw" ? "raw" : "percent";
-    const val = Number.isFinite(raw.value) ? Math.max(0, Math.round(raw.value as number)) : 0;
+    const val =
+      typeof raw.value === "number" && Number.isFinite(raw.value)
+        ? Math.max(0, Math.round(raw.value))
+        : 0;
     normalized.unit = unit;
     normalized.value =
       unit === "percent" ? Math.min(100, val) : Math.min(MAX_ANALOG_OUTPUT_VALUE, val);
@@ -820,9 +840,10 @@ export function normalizeMacroActionCondition(
     if (isRangeOperator(op)) {
       const clampedVal = normalized.value;
 
-      const maxVal = Number.isFinite(raw.maxValue)
-        ? Math.max(0, Math.round(raw.maxValue as number))
-        : clampedVal;
+      const maxVal =
+        typeof raw.maxValue === "number" && Number.isFinite(raw.maxValue)
+          ? Math.max(0, Math.round(raw.maxValue))
+          : clampedVal;
 
       const clampedMax =
         unit === "percent" ? Math.min(100, maxVal) : Math.min(MAX_ANALOG_OUTPUT_VALUE, maxVal);
@@ -844,7 +865,9 @@ export function normalizeRuleGuardCondition(
   if (!raw || typeof raw !== "object") return undefined;
 
   const parameter: SegmentConditionParameter =
-    raw.parameter && VALID_SEGMENT_PARAMETERS.has(raw.parameter) ? raw.parameter : "digital_input";
+    typeof raw.parameter === "string" && isSegmentConditionParameter(raw.parameter)
+      ? raw.parameter
+      : "digital_input";
 
   const normalized = normalizeMacroActionCondition({
     enabled: raw.enabled,
@@ -863,7 +886,7 @@ export function normalizeRuleGuardCondition(
 
   return {
     ...rest,
-    parameter: segParam as SegmentConditionParameter,
+    parameter: segParam,
     sourcePin: sourcePin ?? "",
   };
 }
@@ -902,7 +925,7 @@ export function normalizeMacroRecord(raw: Macro): Macro {
 
         const nextAction: MacroAction = {
           targetPin: String(action.targetPin ?? "").trim(),
-          actionOn: hasAnalog ? (clampedTargetValue as number) > 0 : Boolean(action.actionOn),
+          actionOn: hasAnalog ? (clampedTargetValue ?? 0) > 0 : Boolean(action.actionOn),
         };
 
         if (clampedTargetValue !== undefined) {

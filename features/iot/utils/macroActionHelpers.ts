@@ -34,6 +34,10 @@ export const VALID_MACRO_HTTP_METHODS: readonly MacroHttpMethod[] = [
 
 const VALID_HTTP_METHOD_SET = new Set<string>(VALID_MACRO_HTTP_METHODS);
 
+function isMacroHttpMethod(value: string): value is MacroHttpMethod {
+  return VALID_HTTP_METHOD_SET.has(value);
+}
+
 /** Returns true only when `raw` parses as an `http:` or `https:` URL with a non-empty host. */
 export function isValidHttpUrl(raw?: string | null): boolean {
   if (!raw || typeof raw !== "string") return false;
@@ -63,9 +67,7 @@ export function normalizeMacroHttpRequest(
     .trim()
     .toUpperCase();
 
-  const method: MacroHttpMethod = VALID_HTTP_METHOD_SET.has(upperMethod)
-    ? (upperMethod as MacroHttpMethod)
-    : "GET";
+  const method: MacroHttpMethod = isMacroHttpMethod(upperMethod) ? upperMethod : "GET";
 
   const url = typeof raw.url === "string" ? raw.url.trim() : "";
   const label = typeof raw.label === "string" && raw.label.trim() ? raw.label.trim() : undefined;
@@ -146,20 +148,20 @@ export function resolveAnalogSegmentMacroDispatch(
     context.pinsPwmResolution?.[targetPin] ?? targetSeg.pwmResolution,
   );
 
-  const currentBool = runningBoolByPin.has(targetPin)
-    ? (runningBoolByPin.get(targetPin) as boolean)
-    : Object.hasOwn(context.pinsState, targetPin)
+  const currentBool =
+    runningBoolByPin.get(targetPin) ??
+    (Object.hasOwn(context.pinsState, targetPin)
       ? Boolean(context.pinsState[targetPin])
-      : Boolean(targetSeg.state);
+      : Boolean(targetSeg.state));
 
-  const currentDuty = runningAnalogByPin.has(targetPin)
-    ? (runningAnalogByPin.get(targetPin) as number)
-    : clampAnalogValue(
-        Object.hasOwn(context.pinsAnalogValue, targetPin)
-          ? context.pinsAnalogValue[targetPin]
-          : (targetSeg.analogValue ?? 0),
-        resolution,
-      );
+  const currentDuty =
+    runningAnalogByPin.get(targetPin) ??
+    clampAnalogValue(
+      Object.hasOwn(context.pinsAnalogValue, targetPin)
+        ? context.pinsAnalogValue[targetPin]
+        : (targetSeg.analogValue ?? 0),
+      resolution,
+    );
 
   if (action.analogMode === "power") {
     const nextOn = action.powerToggle ? !currentBool : Boolean(action.actionOn);
@@ -169,7 +171,10 @@ export function resolveAnalogSegmentMacroDispatch(
   }
 
   if (action.analogMode === "step") {
-    const delta = Number.isFinite(action.stepDelta) ? (action.stepDelta as number) : 0;
+    const delta =
+      typeof action.stepDelta === "number" && Number.isFinite(action.stepDelta)
+        ? action.stepDelta
+        : 0;
     const unit: MacroAnalogStepUnit = action.stepUnit === "raw" ? "raw" : "percent";
     const nextDuty = resolveMacroAnalogStepTarget(currentDuty, delta, unit, resolution);
     const nextOn = nextDuty > 0;
@@ -254,9 +259,10 @@ export function normalizeExtendedMacroAction(
   if (action.analogMode === "step") {
     const stepUnit: MacroAnalogStepUnit = action.stepUnit === "raw" ? "raw" : "percent";
 
-    const stepDelta = Number.isFinite(action.stepDelta)
-      ? Math.round(action.stepDelta as number)
-      : 0;
+    const stepDelta =
+      typeof action.stepDelta === "number" && Number.isFinite(action.stepDelta)
+        ? Math.round(action.stepDelta)
+        : 0;
 
     return attachNormalizedConditions(
       {
@@ -336,11 +342,9 @@ export function validateHttpMacroAction(
     return `عملیات ${indexLabel}: نشانی HTTP/HTTPS معتبر وارد کنید.`;
   }
 
-  const upperMethod = String(req.method ?? "GET")
-    .trim()
-    .toUpperCase() as MacroHttpMethod;
+  const upperMethod = String(req.method ?? "GET").trim().toUpperCase();
 
-  if (!VALID_HTTP_METHOD_SET.has(upperMethod)) {
+  if (!isMacroHttpMethod(upperMethod)) {
     return `عملیات ${indexLabel}: متد HTTP انتخاب‌شده معتبر نیست.`;
   }
 
