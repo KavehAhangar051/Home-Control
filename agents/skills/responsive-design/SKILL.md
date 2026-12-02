@@ -1,44 +1,73 @@
 ---
 name: responsive-design
-description: Implement modern responsive layouts using container queries, fluid typography, CSS Grid, and mobile-first breakpoint strategies. Use when building adaptive interfaces, implementing fluid layouts, or creating component-level responsive behavior.
+description: Implement and audit modern responsive layouts using mobile-first CSS Grid/Flexbox, container queries, fluid sizing, logical RTL properties, and accessible reflow. Use for adaptive interfaces and component-level responsiveness.
 ---
 
 # Responsive Design
 
-Master modern responsive design techniques to create interfaces that adapt seamlessly across all screen sizes and device contexts.
+Design from the smallest usable container outward. Breakpoints should respond to available content width, not device labels. Preserve the product’s established layout and interaction model; do not introduce new navigation or page patterns when only a component needs adaptation.
 
-## When to Use This Skill
+## When to use
 
-- Implementing mobile-first responsive layouts
-- Using container queries for component-based responsiveness
-- Creating fluid typography and spacing scales
-- Building complex layouts with CSS Grid and Flexbox
-- Designing breakpoint strategies for design systems
-- Implementing responsive images and media
-- Creating adaptive navigation patterns
-- Building responsive tables and data displays
+- Mobile-first or narrow-container form layouts
+- Responsive cards, pickers, dialogs, side rails, and action rows
+- Container queries and component-level breakpoints
+- Fluid typography/spacing and safe-area handling
+- Reflow, zoom, and touch-target audits
+- Responsive performance and off-screen content loading
 
-## Detailed patterns and worked examples
+## Required review sequence
 
-Detailed pattern documentation lives in `references/details.md`. Read that file when the navigation tier above is insufficient.
+1. Map constraints: inspect the owning container, parent grid/flex rules, drawer width, RTL direction, sticky regions, and existing breakpoints.
+2. Find content breakpoints: identify the width at which labels wrap, cards become cramped, or actions stop fitting. Use container queries where the component’s parent—not the viewport—determines available space.
+3. Start narrow: one-column choices, stacked actions, and scroll-safe dialog content by default; add columns only when each option remains readable and touchable.
+4. Protect intrinsic sizing: use min-width: 0, minmax(0, 1fr), min-height: 0, flex-wrap, and overflow rules intentionally. Avoid fixed heights for translated or user-generated text.
+5. Use logical properties: prefer padding-inline, margin-inline, inset-inline, border-inline, text-align: start, and gap so RTL/LTR behavior stays correct.
+6. Respect the viewport: use dvh/svh for mobile viewport changes where appropriate; account for env(safe-area-inset-*); keep modal content internally scrollable and background scroll locked.
+7. Verify reflow: test 320 CSS px width, 200% zoom, long Persian labels, long technical identifiers, keyboard focus, and dynamic validation messages.
+8. Optimize only off-screen work: lazy-load heavy picker content and defer non-visible icon categories; do not lazy-load primary form controls or the LCP-critical interface.
 
-## Best Practices
+## Responsive patterns
 
-1. **Mobile-First**: Start with mobile styles, enhance for larger screens
-2. **Content Breakpoints**: Set breakpoints based on content, not devices
-3. **Fluid Over Fixed**: Use fluid values for typography and spacing
-4. **Container Queries**: Use for component-level responsiveness
-5. **Test Real Devices**: Simulators don't catch all issues
-6. **Performance**: Optimize images, lazy load off-screen content
-7. **Touch Targets**: Maintain 44x44px minimum on mobile
-8. **Logical Properties**: Use inline/block for internationalization
+### Grid choices
+- Use one column when the container is narrow; switch to two columns at a content breakpoint (not automatically at sm).
+- Prefer grid-template-columns: repeat(2, minmax(0, 1fr)) or Tailwind equivalents to prevent intrinsic overflow.
+- Keep option cards equal in visual hierarchy and preserve a visible selected state.
 
-## Common Issues
+### Forms and actions
+- Inputs should fill their available column and remain at least 44px high for primary touch use in this project.
+- Stack paired fields and footer actions when labels or buttons would compress.
+- Keep validation copy in a reserved, nearby region where practical; never hide errors behind hover.
+- Do not use browser-native datalist or select UI when the project provides a themed, accessible control.
 
-- **Horizontal Overflow**: Content breaking out of viewport
-- **Fixed Widths**: Using px instead of relative units
-- **Viewport Height**: 100vh issues on mobile browsers
-- **Font Size**: Text too small on mobile
-- **Touch Targets**: Buttons too small to tap accurately
-- **Aspect Ratio**: Images squishing or stretching
-- **Z-Index Stacking**: Overlays breaking on different screens
+### Dialogs and sheets
+- Constrain height with min()/max() against dvh; use internal overflow-y: auto and overscroll-contain.
+- Include safe-area padding, a visible close control, focus containment, background inertness, and focus restoration.
+- Do not allow the keyboard to obscure the active input or action.
+
+### Performance
+- Avoid animating width, height, top, or left for frequent updates; prefer transform and opacity.
+- Avoid eager loading every off-screen icon or picker dependency on hover/focus.
+- Use IntersectionObserver for non-critical off-screen sections only when the scroll root and remount lifecycle are handled.
+- Avoid content-visibility where it would interfere with focus, accessibility, or intrinsic layout sizing.
+
+## Verification checklist
+
+- [ ] 320px reflow and 200% zoom
+- [ ] No unintended horizontal scroll
+- [ ] RTL and mixed LTR technical values remain aligned
+- [ ] Long Persian labels and errors wrap without clipping
+- [ ] Controls meet 44px project target where appropriate
+- [ ] Focus rings are visible and not clipped
+- [ ] Dialog safe area and internal scrolling work
+- [ ] Reduced motion and dashboard animation settings are both respected
+- [ ] Off-screen content is deferred without delaying primary controls
+
+## Common issues
+
+- Two-column grids that become cramped on narrow phones
+- Fixed heights that clip Persian text or dynamic validation
+- Physical left/right positioning that breaks in RTL
+- Sticky preview rails that obscure keyboard focus
+- Mobile 100vh sheets that jump when browser chrome changes
+- Eagerly importing large icon/emoji pickers in the primary form bundle
