@@ -31,7 +31,7 @@ jobs:
         run: |
           find firmware include lib test \
             -type f \( -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) \
-            ! -path '*/test/mocks/*' ! -path '*/original/*' \
+            ! -path 'test/mocks/*' ! -path '*/test/mocks/*' ! -path '*/original/*' \
             | sort | xargs -r clang-format --dry-run --Werror
 
       - name: Run native unit tests (Core v2 & Core v3 mocks)
