@@ -69,21 +69,32 @@ export function useServiceWorkerRegistration(): void {
       /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
       window.matchMedia("(display-mode: standalone)").matches;
 
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator && isMobileDevice) {
-      navigator.serviceWorker
-        .register("./sw.js", { scope: "./", updateViaCache: "none" })
-        .then((registration) => {
-          debugLog.info("PWA", "Mobile Service Worker registered.", {
-            scope: registration.scope,
-            waiting: Boolean(registration.waiting),
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+      if (isMobileDevice) {
+        navigator.serviceWorker
+          .register("./sw.js", { scope: "./", updateViaCache: "none" })
+          .then((registration) => {
+            debugLog.info("PWA", "Mobile Service Worker registered.", {
+              scope: registration.scope,
+              waiting: Boolean(registration.waiting),
+            });
+            void registration.update().catch((error: unknown) => {
+              debugLog.warn("PWA", "Background update check failed.", error);
+            });
+          })
+          .catch((error) => {
+            debugLog.warn("PWA", "Mobile Service Worker registration failed.", error);
           });
-          void registration.update().catch((error: unknown) => {
-            debugLog.warn("PWA", "Background update check failed.", error);
-          });
-        })
-        .catch((error) => {
-          debugLog.warn("PWA", "Mobile Service Worker registration failed.", error);
+      } else {
+        void navigator.serviceWorker.getRegistration("./").then((registration) => {
+          if (registration?.active?.scriptURL.endsWith("/sw.js")) {
+            void registration.unregister();
+            debugLog.info("PWA", "Removed legacy desktop Service Worker registration.");
+          }
+        }).catch((error: unknown) => {
+          debugLog.warn("PWA", "Desktop Service Worker cleanup failed.", error);
         });
+      }
     }
 
     return () => {
