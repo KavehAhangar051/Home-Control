@@ -27,8 +27,8 @@ export default function AddSegmentTypeStep({
   animationsEnabled = true,
 }: AddSegmentTypeStepProps) {
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <fieldset className="space-y-2.5 sm:space-y-3">
+    <div className="space-y-5 sm:space-y-6 @container">
+      <fieldset aria-describedby="segment-type-hint" className="space-y-2.5 sm:space-y-3">
         <legend className="text-base font-bold leading-snug text-text-primary sm:text-lg">
           نوع قطعه
         </legend>
@@ -36,7 +36,7 @@ export default function AddSegmentTypeStep({
           عملکرد سخت‌افزاری موردنیاز را انتخاب کنید.
         </p>
 
-        <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:gap-3">
+        <div className="grid grid-cols-1 gap-2.5 @min-[420px]:grid-cols-2 sm:gap-3">
           {SEGMENT_TYPE_OPTIONS.map((option) => {
             const Icon = option.icon;
             const isSelected = selectedType === option.value;
@@ -78,7 +78,7 @@ export default function AddSegmentTypeStep({
 
                 <span className="min-w-0 flex-1 space-y-0.5">
                   <span className="flex items-center justify-between gap-2">
-                    <span className="truncate font-sans text-sm font-bold leading-5 text-text-primary sm:text-[15px] sm:leading-6">
+                    <span className="whitespace-normal break-words font-sans text-sm font-bold leading-5 text-text-primary sm:text-[15px] sm:leading-6">
                       {option.label}
                     </span>
                     <span
@@ -113,7 +113,7 @@ export default function AddSegmentTypeStep({
 
       <fieldset className="space-y-3">
         <legend className="text-sm font-bold text-text-primary sm:text-base">برد متصل</legend>
-        <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:gap-3">
+        <div className="grid grid-cols-1 gap-2.5 @min-[420px]:grid-cols-2 sm:gap-3">
           <label
             className={cn(
               "flex min-h-20 cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset sm:gap-3.5 sm:p-4",
@@ -143,7 +143,7 @@ export default function AddSegmentTypeStep({
               <Server className="size-5" strokeWidth={1.75} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1 space-y-0.5">
-              <span className="block truncate text-sm font-bold text-text-primary sm:text-[15px]">
+              <span className="block whitespace-normal break-words text-sm font-bold text-text-primary sm:text-[15px]">
                 برد مرکزی (ESP32)
               </span>
               <span className="block text-xs leading-5 text-text-secondary sm:text-[13px]">
@@ -191,7 +191,7 @@ export default function AddSegmentTypeStep({
               <Cpu className="size-5" strokeWidth={1.75} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1 space-y-0.5">
-              <span className="block truncate text-sm font-bold text-text-primary sm:text-[15px]">
+              <span className="block whitespace-normal break-words text-sm font-bold text-text-primary sm:text-[15px]">
                 برد کمکی بی‌سیم
               </span>
               <span className="block text-xs leading-5 text-text-secondary sm:text-[13px]">
