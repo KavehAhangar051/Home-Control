@@ -191,7 +191,7 @@ export default function VirtualPinSelector({
           inputMode="numeric"
           autoComplete="off"
           spellCheck={false}
-          placeholder="مثال: 2"
+          placeholder="مثال: 2…"
           aria-invalid={Boolean(fieldError) || undefined}
           aria-describedby={
             fieldError
