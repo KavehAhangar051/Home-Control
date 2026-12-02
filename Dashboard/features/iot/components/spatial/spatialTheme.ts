@@ -64,12 +64,15 @@ export function resolveSpatialThemePalette(isDark: boolean): SpatialThemePalette
   const chassisFoot = isDark
     ? bgMain.clone().offsetHSL(0, 0, -0.04)
     : borderColor.clone().offsetHSL(0, 0, -0.34);
+
   const chassisBody = isDark
     ? cardSolid.clone().offsetHSL(0, 0, 0.055)
     : cardSolid.clone().offsetHSL(0, 0, -0.085);
+
   const chassisBezel = isDark
     ? borderColor.clone().offsetHSL(0, 0, 0.16)
     : borderColor.clone().offsetHSL(0, 0, -0.06);
+
   const chassisGrooveIdle = isDark
     ? borderColor.clone().offsetHSL(0, 0, -0.04)
     : borderColor.clone().offsetHSL(0, 0, -0.16);

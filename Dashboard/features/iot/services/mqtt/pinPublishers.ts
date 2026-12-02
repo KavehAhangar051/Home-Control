@@ -15,6 +15,7 @@ import {
 
 const clearSynchronizedTimer = (pinId: string) => {
   const snapshot = getIoTStoreSnapshot();
+
   if (!snapshot.autoOffRemaining[pinId]) return;
   const next = { ...snapshot.autoOffRemaining, [pinId]: 0 };
 
@@ -34,12 +35,14 @@ export const buildPinCommandFrame = (pinId: string, value: boolean, timer?: numb
 
 export const publishPinCommand = (pinId: string, value: boolean, timer?: number): boolean => {
   const buf = buildPinCommandFrame(pinId, value, timer);
+
   const published = publishMqttCommand(
     buf,
     `Published toggle command: pin=${buf[1]} state=${value} timer=${timer}`,
   );
 
   if (published) clearSynchronizedTimer(pinId);
+
   return published;
 };
 
@@ -54,6 +57,7 @@ export const buildAnalogOutputCommandFrame = (
 ): Uint8Array => {
   const buf = new Uint8Array(ANALOG_COMMAND_BUFFER_SIZE);
   const view = new DataView(buf.buffer);
+
   const clampedValue = Number.isFinite(value)
     ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(value)))
     : 0;
@@ -72,12 +76,14 @@ export const publishAnalogOutputCommand = (
   timer?: number,
 ): boolean => {
   const buf = buildAnalogOutputCommandFrame(pinId, value, timer);
+
   const published = publishMqttCommand(
     buf,
     `Published analog_output command: pin=${buf[1]} value=${value} timer=${timer}`,
   );
 
   if (published) clearSynchronizedTimer(pinId);
+
   return published;
 };
 

@@ -318,6 +318,7 @@ export function useTrellisWorkspaceController({
       if (!ws) return;
 
       const snapshot = sanitizeTrellisDocument(ws.getDocument());
+
       const saved = saveTrellisLayout({
         name,
         preset,

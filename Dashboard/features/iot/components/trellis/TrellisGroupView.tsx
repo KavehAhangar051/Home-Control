@@ -64,9 +64,11 @@ export default function TrellisGroupView({
 
   const groupIcon = useIoTStore((s) => s.groupConfigs[groupName]?.icon);
   const auxNode = useIoTStore((s) => findAuxNodeByGroup(s.auxNodes, groupName));
+
   const auxUsedCount = useIoTStore((s) =>
     auxNode ? getAuxNodeActiveSegmentCount(s.segments, auxNode.nodeId) : 0,
   );
+
   const openAuxNodeModal = useIoTStore((s) => s.openAuxNodeModal);
 
   const activeCount = useIoTStore(

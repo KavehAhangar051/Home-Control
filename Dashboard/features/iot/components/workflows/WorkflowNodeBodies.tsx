@@ -55,9 +55,11 @@ export function SegmentNodeBody({
   const isAnalogIn = isAnalogInputSegment(linkedSegment);
   const isReadOnlyIn = isReadOnlyInputSegment(linkedSegment);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+
   const storeAnalogVal = useIoTStore((s) =>
     isAnalogIn && pin ? s.pinsAnalogValue[pin] : undefined,
   );
+
   const storeResolution = useIoTStore((s) =>
     isAnalogIn && pin ? s.pinsPwmResolution[pin] : undefined,
   );
@@ -71,12 +73,15 @@ export function SegmentNodeBody({
   }
 
   const actionMode = node.actionMode ?? "turn_on";
+
   const adcResolution = isAnalogIn
     ? clampAdcResolution(storeResolution ?? linkedSegment.adcResolution)
     : 12;
+
   const adcRaw = isAnalogIn
     ? clampAdcValue(storeAnalogVal ?? linkedSegment.analogValue ?? 0, adcResolution)
     : 0;
+
   const adcPercent = isAnalogIn ? adcValueToPercent(adcRaw, adcResolution) : 0;
   const adcVoltage = isAnalogIn ? adcValueToVoltage(adcRaw, adcResolution) : "0.00";
 

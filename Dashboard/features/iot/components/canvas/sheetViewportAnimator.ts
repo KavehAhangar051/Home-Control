@@ -24,6 +24,7 @@ export function applyViewportToDom(
 ): void {
   if (worldPlane) {
     const transform = `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale3d(${viewport.zoom}, ${viewport.zoom}, 1)`;
+
     if (worldPlane.style.transform !== transform) {
       worldPlane.style.transform = transform;
     }
@@ -43,9 +44,11 @@ export function applyViewportToDom(
     }
   } else if (container) {
     const grid = computeGridStyle(viewport.x, viewport.y, viewport.zoom);
+
     if (container.style.backgroundSize !== grid.backgroundSize) {
       container.style.backgroundSize = grid.backgroundSize;
     }
+
     if (container.style.backgroundPosition !== grid.backgroundPosition) {
       container.style.backgroundPosition = grid.backgroundPosition;
     }
@@ -62,10 +65,12 @@ export function applyViewportToDom(
           cachedReadouts[i].textContent = zoomText;
         }
       }
+
       return;
     }
 
     const badges = document.querySelectorAll<HTMLElement>('[data-sheet-zoom-readout="true"]');
+
     for (let i = 0; i < badges.length; i++) {
       if (badges[i].textContent !== zoomText) {
         badges[i].textContent = zoomText;
@@ -155,6 +160,7 @@ export function createSheetViewportAnimator(
     ) {
       deps.applyTransientViewport(safeTarget);
       deps.commitViewport(safeTarget);
+
       return;
     }
 
@@ -171,6 +177,7 @@ export function createSheetViewportAnimator(
         activeMode = "idle";
         deps.applyTransientViewport(safeTarget);
         deps.commitViewport(safeTarget);
+
         return;
       }
 
@@ -197,6 +204,7 @@ export function createSheetViewportAnimator(
     }
 
     const baseViewport = zoomTargetViewport ?? deps.getCurrentViewport();
+
     const nextTarget = computeFocalZoomViewport(
       baseViewport,
       baseViewport.zoom + deltaZoom,
@@ -208,6 +216,7 @@ export function createSheetViewportAnimator(
       zoomTargetViewport = null;
       deps.applyTransientViewport(nextTarget);
       deps.commitViewport(nextTarget);
+
       return;
     }
 
@@ -222,8 +231,10 @@ export function createSheetViewportAnimator(
 
     const step = (now: number) => {
       const target = zoomTargetViewport;
+
       if (!target) {
         stopAnimationLoop(true);
+
         return;
       }
 
@@ -248,6 +259,7 @@ export function createSheetViewportAnimator(
         zoomTargetViewport = null;
         deps.applyTransientViewport(target);
         deps.commitViewport(target);
+
         return;
       }
 
@@ -268,13 +280,16 @@ export function createSheetViewportAnimator(
     stopAnimationLoop(false);
 
     const rawSpeed = Math.hypot(velocityXPerMs, velocityYPerMs);
+
     if (!areSheetAnimationsAllowed() || rawSpeed < MIN_INERTIA_SPEED_PX_PER_MS) {
       deps.commitViewport(deps.getCurrentViewport());
+
       return;
     }
 
     const scale =
       rawSpeed > MAX_INERTIA_SPEED_PX_PER_MS ? MAX_INERTIA_SPEED_PX_PER_MS / rawSpeed : 1;
+
     let vx = velocityXPerMs * scale;
     let vy = velocityYPerMs * scale;
 
@@ -294,16 +309,20 @@ export function createSheetViewportAnimator(
       vy *= decay;
 
       const speedSquared = vx * vx + vy * vy;
+
       if (speedSquared < STOP_INERTIA_SPEED_SQUARED) {
         activeFrameId = null;
         activeMode = "idle";
+
         const settled: CanvasViewport = {
           x: Math.round(floatX * 10) / 10,
           y: Math.round(floatY * 10) / 10,
           zoom,
         };
+
         deps.applyTransientViewport(settled);
         deps.commitViewport(settled);
+
         return;
       }
 

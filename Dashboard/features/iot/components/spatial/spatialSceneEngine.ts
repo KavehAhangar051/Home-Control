@@ -54,6 +54,7 @@ export function detectWebGLSupport(): WebGLCapabilityCheck {
   try {
     const probeCanvas = document.createElement("canvas");
     const gl = probeCanvas.getContext("webgl2") ?? probeCanvas.getContext("webgl");
+
     if (!gl) return { supported: false, isSoftwareGl: true };
 
     const ext = gl.getExtension("WEBGL_debug_renderer_info");
@@ -201,6 +202,7 @@ export class SpatialSceneEngine {
 
     // Studio PBR reflection map via RoomEnvironment (zero external assets)
     let envTex: THREE.Texture | null = null;
+
     try {
       const pmrem = new THREE.PMREMGenerator(this.renderer);
       const roomEnv = new RoomEnvironment();
@@ -211,6 +213,7 @@ export class SpatialSceneEngine {
     } catch {
       envTex = null;
     }
+
     this.envTexture = envTex;
 
     const rect = this.canvasMountEl.getBoundingClientRect();
@@ -239,6 +242,7 @@ export class SpatialSceneEngine {
     this.keyLight = new THREE.DirectionalLight(0xfff4e6, this.palette.keyLightIntensity);
     this.keyLight.position.set(9.5, 16.5, 10.5);
     this.keyLight.castShadow = enableShadows;
+
     if (enableShadows) {
       this.keyLight.shadow.mapSize.set(2048, 2048);
       this.keyLight.shadow.camera.near = 1;
@@ -251,6 +255,7 @@ export class SpatialSceneEngine {
       this.keyLight.shadow.normalBias = 0.018;
       this.keyLight.shadow.radius = 2.8;
     }
+
     this.scene.add(this.keyLight);
 
     this.rimLight = new THREE.DirectionalLight(0xc7d8ff, this.palette.rimIntensity);
@@ -321,9 +326,11 @@ export class SpatialSceneEngine {
 
     this.resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
+
       if (!entry || this.disposed) return;
       const w = Math.max(1, Math.round(entry.contentRect.width));
       const h = Math.max(1, Math.round(entry.contentRect.height));
+
       if (w === this.viewportWidth && h === this.viewportHeight) return;
 
       this.viewportWidth = w;
@@ -367,11 +374,14 @@ export class SpatialSceneEngine {
 
   private handleCanvasPointerUp = (event: PointerEvent): void => {
     if (event.button !== 0 || !this.pointerDownPos) return;
+
     const dist = Math.hypot(
       event.clientX - this.pointerDownPos.x,
       event.clientY - this.pointerDownPos.y,
     );
+
     this.pointerDownPos = null;
+
     if (dist > 6) return;
 
     const hitId = this.raycastNodeBody(event.clientX, event.clientY);
@@ -383,10 +393,12 @@ export class SpatialSceneEngine {
   private handleCanvasPointerMove = (event: PointerEvent): void => {
     if (event.buttons !== 0 || this.draggingNodeId) return;
     const now = performance.now();
+
     if (now - this.lastHoverProbeMs < 55) return;
     this.lastHoverProbeMs = now;
 
     const hitId = this.raycastNodeBody(event.clientX, event.clientY);
+
     if (hitId !== this.hoveredNodeId) {
       this.hoveredNodeId = hitId;
       this.refreshNodeVisualStates();
@@ -400,15 +412,19 @@ export class SpatialSceneEngine {
    */
   private handleOverlayWheel = (event: WheelEvent): void => {
     if (!this.controls.enabled || event.target === this.renderer.domElement) return;
+
     if (Math.abs(event.deltaY) < 0.5) return;
 
     const targetEl = event.target as HTMLElement | null;
     const scrollArea = targetEl?.closest<HTMLElement>("[data-canvas-scroll-area]");
+
     if (scrollArea && scrollArea.scrollHeight > scrollArea.clientHeight + 2) {
       const atTop = scrollArea.scrollTop <= 0 && event.deltaY < 0;
+
       const atBottom =
         scrollArea.scrollTop + scrollArea.clientHeight >= scrollArea.scrollHeight - 1 &&
         event.deltaY > 0;
+
       if (!atTop && !atBottom) return;
     }
 
@@ -419,6 +435,7 @@ export class SpatialSceneEngine {
 
   private handleKeyDown = (event: KeyboardEvent): void => {
     const target = event.target as HTMLElement | null;
+
     if (
       target &&
       (target.tagName === "INPUT" ||
@@ -430,6 +447,7 @@ export class SpatialSceneEngine {
     }
 
     const code = event.code;
+
     if (
       code === "KeyW" ||
       code === "KeyA" ||
@@ -461,7 +479,9 @@ export class SpatialSceneEngine {
 
   private clampCameraTargetElevation(): void {
     if (this.controls.target.y < 0.06) this.controls.target.y = 0.06;
+
     if (this.controls.target.y > 2.4) this.controls.target.y = 2.4;
+
     if (this.camera.position.y < 0.35) this.camera.position.y = 0.35;
   }
 
@@ -469,8 +489,10 @@ export class SpatialSceneEngine {
     if (this.commitTimerId !== null) {
       window.clearTimeout(this.commitTimerId);
     }
+
     this.commitTimerId = window.setTimeout(() => {
       this.commitTimerId = null;
+
       if (this.disposed) return;
       this.callbacks.onCameraCommit(this.getCameraState());
     }, 180);
@@ -530,6 +552,7 @@ export class SpatialSceneEngine {
 
     const allowShadows =
       !this.isSoftwareGl && !this.lowDataMode && this.nodeMeshes.size <= MAX_SHADOW_NODE_COUNT;
+
     this.renderer.shadowMap.enabled = allowShadows;
     this.keyLight.castShadow = allowShadows;
     this.ground.shadowMesh.visible = allowShadows;
@@ -558,10 +581,12 @@ export class SpatialSceneEngine {
       if (!this.nodeElements.has(nodeId)) {
         element.style.visibility = "hidden";
       }
+
       this.nodeElements.set(nodeId, element);
     } else {
       this.nodeElements.delete(nodeId);
     }
+
     this.requestRender();
   }
 
@@ -571,6 +596,7 @@ export class SpatialSceneEngine {
    */
   public triggerNodePressPulse(nodeId: string): void {
     if (!this.animationsEnabled || this.disposed) return;
+
     if (!this.nodeMeshes.has(nodeId)) return;
 
     this.pressAnimations.set(nodeId, 0);
@@ -581,6 +607,7 @@ export class SpatialSceneEngine {
     if (this.activeFlags.get(nodeId) === isActive) return;
     this.activeFlags.set(nodeId, isActive);
     const entry = this.nodeMeshes.get(nodeId);
+
     if (entry) {
       syncSpatialNodeMeshVisualState(
         entry,
@@ -626,6 +653,7 @@ export class SpatialSceneEngine {
     for (let i = 0; i < visibleIds.length; i++) {
       const id = visibleIds[i];
       const transform = nodes[id];
+
       if (!transform) continue;
 
       this.nodeOrders.set(id, transform.order);
@@ -659,6 +687,7 @@ export class SpatialSceneEngine {
    */
   public updateNodeTransformLive(nodeId: string, transform: SpatialNodeTransform): void {
     const entry = this.nodeMeshes.get(nodeId);
+
     if (!entry) return;
 
     this.nodeOrders.set(nodeId, transform.order);
@@ -693,6 +722,7 @@ export class SpatialSceneEngine {
       this.controls.update();
       this.requestRender();
       this.scheduleCameraCommit();
+
       return;
     }
 
@@ -705,11 +735,13 @@ export class SpatialSceneEngine {
     this.cancelCameraTransition();
     this.cameraPreset = "custom";
     _offsetVec.subVectors(this.camera.position, this.controls.target);
+
     const nextDist = THREE.MathUtils.clamp(
       _offsetVec.length() * factor,
       SPATIAL_MIN_CAMERA_DISTANCE,
       SPATIAL_MAX_CAMERA_DISTANCE,
     );
+
     _offsetVec.setLength(nextDist);
     const desiredPos = this.controls.target.clone().add(_offsetVec);
     desiredPos.y = Math.max(0.45, desiredPos.y);
@@ -719,6 +751,7 @@ export class SpatialSceneEngine {
       this.controls.update();
       this.requestRender();
       this.scheduleCameraCommit();
+
       return;
     }
 
@@ -742,6 +775,7 @@ export class SpatialSceneEngine {
     elevationZ = 0,
   ): { x: number; y: number } | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
+
     if (rect.width <= 0 || rect.height <= 0) return null;
 
     _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -750,6 +784,7 @@ export class SpatialSceneEngine {
 
     _horizontalPlane.set(_upAxis, -elevationZ);
     const hit = _raycaster.ray.intersectPlane(_horizontalPlane, _hitPoint);
+
     if (!hit) return null;
 
     return { x: hit.x, y: hit.z };
@@ -765,6 +800,7 @@ export class SpatialSceneEngine {
     transform: SpatialNodeTransform,
   ): { z: number } | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
+
     if (rect.width <= 0 || rect.height <= 0) return null;
 
     _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -777,6 +813,7 @@ export class SpatialSceneEngine {
       0,
       this.camera.position.z - transform.y,
     );
+
     if (_verticalNormal.lengthSq() < 1e-6) {
       _verticalNormal.set(0, 0, 1);
     } else {
@@ -787,6 +824,7 @@ export class SpatialSceneEngine {
     _verticalPlane.setFromNormalAndCoplanarPoint(_verticalNormal, _planeOrigin);
 
     const hit = _raycaster.ray.intersectPlane(_verticalPlane, _hitPoint);
+
     if (!hit) return null;
 
     return { z: hit.y };
@@ -794,6 +832,7 @@ export class SpatialSceneEngine {
 
   private raycastNodeBody(clientX: number, clientY: number): string | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
+
     if (rect.width <= 0 || rect.height <= 0 || this.nodeMeshes.size === 0) return null;
 
     _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -801,11 +840,13 @@ export class SpatialSceneEngine {
     _raycaster.setFromCamera(_ndc, this.camera);
 
     const targets: THREE.Object3D[] = [];
+
     for (const entry of this.nodeMeshes.values()) {
       targets.push(entry.body, entry.topBezel, entry.rubberFoot);
     }
 
     const hits = _raycaster.intersectObjects(targets, false);
+
     if (hits.length === 0) return null;
 
     const hitId = hits[0].object.userData.spatialNodeId;
@@ -818,6 +859,7 @@ export class SpatialSceneEngine {
 
     if (this.renderBusy) {
       this.renderDirty = true;
+
       return;
     }
 
@@ -827,15 +869,20 @@ export class SpatialSceneEngine {
 
   private afterSoftwareDraw(cb: () => void): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
+
     if (typeof gl.fenceSync === "function") {
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
+
       const poll = () => {
         if (this.disposed) {
           if (sync) gl.deleteSync(sync);
+
           return;
         }
+
         const status = sync ? gl.getSyncParameter(sync, gl.SYNC_STATUS) : gl.SIGNALED;
+
         if (status === gl.UNSIGNALED) {
           this.softwareTimeoutId = window.setTimeout(poll, 5);
         } else {
@@ -843,7 +890,9 @@ export class SpatialSceneEngine {
           this.softwareTimeoutId = window.setTimeout(cb, 80);
         }
       };
+
       this.softwareTimeoutId = window.setTimeout(poll, 5);
+
       return;
     }
 
@@ -852,6 +901,7 @@ export class SpatialSceneEngine {
 
   private executeFrame = (nowMs: number): void => {
     this.frameId = 0;
+
     if (this.disposed) return;
 
     this.renderDirty = false;
@@ -940,8 +990,10 @@ export class SpatialSceneEngine {
     // 4. Advance tactile 3D press-and-rebound toggle animations
     if (this.pressAnimations.size > 0) {
       const durationSec = 0.48;
+
       for (const [nodeId, elapsed] of this.pressAnimations.entries()) {
         const entry = this.nodeMeshes.get(nodeId);
+
         if (!entry) {
           this.pressAnimations.delete(nodeId);
           continue;
@@ -998,7 +1050,9 @@ export class SpatialSceneEngine {
 
     const finishFrame = () => {
       this.renderBusy = false;
+
       if (this.disposed) return;
+
       if (this.renderDirty || needsAnotherFrame) {
         this.requestRender();
       }
@@ -1014,29 +1068,35 @@ export class SpatialSceneEngine {
   private applyKeyboardNavigation(dt: number): void {
     this.camera.getWorldDirection(_forwardVec);
     _forwardVec.y = 0;
+
     if (_forwardVec.lengthSq() < 1e-6) {
       _forwardVec.set(0, 0, -1);
     } else {
       _forwardVec.normalize();
     }
+
     _rightVec.crossVectors(_forwardVec, _upAxis).normalize();
 
     const distScale = Math.max(
       0.55,
       Math.min(2.2, this.camera.position.distanceTo(this.controls.target) / 10),
     );
+
     const step = KEYBOARD_PAN_SPEED * distScale * dt;
     _moveVec.set(0, 0, 0);
 
     if (this.pressedKeys.has("KeyW") || this.pressedKeys.has("ArrowUp")) {
       _moveVec.addScaledVector(_forwardVec, step);
     }
+
     if (this.pressedKeys.has("KeyS") || this.pressedKeys.has("ArrowDown")) {
       _moveVec.addScaledVector(_forwardVec, -step);
     }
+
     if (this.pressedKeys.has("KeyD") || this.pressedKeys.has("ArrowRight")) {
       _moveVec.addScaledVector(_rightVec, step);
     }
+
     if (this.pressedKeys.has("KeyA") || this.pressedKeys.has("ArrowLeft")) {
       _moveVec.addScaledVector(_rightVec, -step);
     }
@@ -1047,7 +1107,9 @@ export class SpatialSceneEngine {
     }
 
     let yawDelta = 0;
+
     if (this.pressedKeys.has("KeyQ")) yawDelta += KEYBOARD_ORBIT_SPEED * dt;
+
     if (this.pressedKeys.has("KeyE")) yawDelta -= KEYBOARD_ORBIT_SPEED * dt;
 
     if (yawDelta !== 0) {
@@ -1062,7 +1124,9 @@ export class SpatialSceneEngine {
     this.disposed = true;
 
     if (this.frameId) cancelAnimationFrame(this.frameId);
+
     if (this.softwareTimeoutId) window.clearTimeout(this.softwareTimeoutId);
+
     if (this.commitTimerId !== null) window.clearTimeout(this.commitTimerId);
 
     this.controls.removeEventListener("start", this.handleControlsStart);
@@ -1091,6 +1155,7 @@ export class SpatialSceneEngine {
       this.scene.remove(entry.group);
       entry.dispose();
     }
+
     this.nodeMeshes.clear();
     this.nodeElements.clear();
     this.nodeOrders.clear();

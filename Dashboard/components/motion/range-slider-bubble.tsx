@@ -35,6 +35,7 @@ export interface BubbleSliderProps extends SliderOptions {
  */
 export function BubbleSlider({ format, className, ...options }: BubbleSliderProps) {
   const reduce = useDashboardReducedMotion();
+
   // A bare number needs no valueText — it would only repeat aria-valuenow.
   const { percent, current, dragging, trackProps, sliderProps } = useSlider({
     ...options,
@@ -80,10 +81,12 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
   // One spring drives the whole reaction: lean is signed, squash reads its
   // magnitude. Two springs off the same velocity would just run twice.
   const velocity = useVelocity(pos);
+
   const lean = useSpring(
     useTransform(velocity, [-FULL_TILT, 0, FULL_TILT], [1, 0, -1], { clamp: true }),
     SPRING_TILT,
   );
+
   const tilt = useTransform(lean, (v) => v * 16);
   const squash = useTransform(lean, (v) => 1 + Math.abs(v) * 0.18);
   const stretch = useTransform(lean, (v) => 1 - Math.abs(v) * 0.12);

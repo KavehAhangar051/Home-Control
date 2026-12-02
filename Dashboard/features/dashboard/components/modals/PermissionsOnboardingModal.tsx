@@ -106,9 +106,11 @@ export default function PermissionsOnboardingModal() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasReviewedOnce, setHasReviewedOnce] = useState(false);
   const [blockedIds, setBlockedIds] = useState<DashboardPermissionId[]>([]);
+
   const [statuses, setStatuses] = useState<
     Partial<Record<DashboardPermissionId, DashboardPermissionSnapshot>>
   >({});
+
   const [selection, setSelection] = useState<PermissionSelectionMap>(DEFAULT_PERMISSION_SELECTION);
 
   const syncLiveStatus = useCallback(async () => {
@@ -154,6 +156,7 @@ export default function PermissionsOnboardingModal() {
 
     if (!hasDashboardConsent()) {
       setIsSubmitting(true);
+
       try {
         await requestSelectedDashboardPermissions(
           {

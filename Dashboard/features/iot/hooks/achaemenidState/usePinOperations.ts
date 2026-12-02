@@ -102,9 +102,11 @@ export function rollbackBatchPinState(
 function resolveAnalogPinResolution(pin: string): number {
   const store = useIoTStore.getState();
   const liveRes = store.pinsPwmResolution[pin];
+
   if (liveRes !== undefined) return clampPwmResolution(liveRes);
 
   const segment = store.segments.find((s) => s.pin === pin);
+
   return clampPwmResolution(segment?.pwmResolution);
 }
 
@@ -118,6 +120,7 @@ function resolveRestoredAnalogDuty(pin: string): number {
   }
 
   const segment = store.segments.find((s) => s.pin === pin);
+
   if (segment?.lastNonZeroValue !== undefined && segment.lastNonZeroValue > 0) {
     return clampAnalogValue(segment.lastNonZeroValue, resolution);
   }
@@ -156,6 +159,7 @@ export async function executeSinglePinUpdate(
         if (!Object.hasOwn(prev, pin)) return prev;
         const next = { ...prev };
         delete next[pin];
+
         return next;
       }
 
@@ -192,6 +196,7 @@ export async function executeSinglePinUpdate(
     }
 
     clearTimerOverrides([pin]);
+
     return true;
   } catch (error) {
     console.error("Failed to update pin value:", error);
@@ -273,10 +278,13 @@ export async function executeAnalogPinUpdate(
           if (!Object.hasOwn(prev, pin)) return prev;
           const next = { ...prev };
           delete next[pin];
+
           return next;
         }
+
         return prev[pin] === prevAnalogValue ? prev : { ...prev, [pin]: prevAnalogValue };
       });
+
       return false;
     }
 
@@ -287,6 +295,7 @@ export async function executeAnalogPinUpdate(
     return delivered;
   } catch (error) {
     console.error("Failed to update analog pin value:", error);
+
     return false;
   } finally {
     if (persistToCloud) endLoading();
@@ -327,6 +336,7 @@ export async function executeBatchPinUpdate(
       stateUpdates[action.targetPin] = action.actionOn;
 
       const segment = initialStore.segments.find((s) => s.pin === action.targetPin);
+
       if (isAnalogOutputSegment(segment)) {
         analogUpdates[action.targetPin] = action.actionOn
           ? resolveRestoredAnalogDuty(action.targetPin)
@@ -338,6 +348,7 @@ export async function executeBatchPinUpdate(
     if (soundPlayed) soundManager.playToggleOn();
 
     setPinsState((prev) => ({ ...prev, ...stateUpdates }));
+
     if (hasAnalogUpdates) {
       initialStore.setPinsAnalogValue((prev) => ({ ...prev, ...analogUpdates }));
     }
@@ -351,6 +362,7 @@ export async function executeBatchPinUpdate(
     }
 
     clearTimerOverrides(Object.keys(stateUpdates));
+
     return true;
   } catch (error) {
     console.error("Failed to update batch pin values:", error);
@@ -374,9 +386,11 @@ async function executeHttpMacroRequests(
 
       try {
         const headers = new Headers();
+
         if (request.contentType && request.method !== "GET" && request.body) {
           headers.set("Content-Type", request.contentType);
         }
+
         for (const header of request.headers ?? []) {
           if (header.key.trim()) {
             headers.set(header.key.trim(), header.value);
@@ -393,6 +407,7 @@ async function executeHttpMacroRequests(
         if (!response.ok) {
           const label = request.label || request.url;
           showToast(`درخواست HTTP (${label}) با خطای ${response.status} مواجه شد.`, "error");
+
           return false;
         }
 
@@ -406,6 +421,7 @@ async function executeHttpMacroRequests(
             : `خطا در ارسال درخواست HTTP (${label}).`,
           "error",
         );
+
         return false;
       } finally {
         clearTimeout(timer);
@@ -435,6 +451,7 @@ export async function executeMacroActions(
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
 ): Promise<MacroExecutionOutcome> {
   const store = useIoTStore.getState();
+
   const plan = evaluateMacroExecution(macro, {
     segments: store.segments,
     pinsState: store.pinsState,
@@ -483,6 +500,7 @@ export async function executeMacroActions(
     if (plan.digitalActions.length === 0 && plan.analogActions.length === 0) {
       soundManager.playToggleOn();
     }
+
     dispatchPromises.push(executeHttpMacroRequests(plan.httpActions, showToast));
   }
 
@@ -490,6 +508,7 @@ export async function executeMacroActions(
     const uniqueMessages = Array.from(
       new Set(plan.blockedActions.map((item) => item.message.trim()).filter(Boolean)),
     );
+
     if (uniqueMessages.length > 0) {
       showToast(uniqueMessages.join(" • "), "error");
     }

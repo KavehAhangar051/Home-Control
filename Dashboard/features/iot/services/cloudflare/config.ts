@@ -58,6 +58,7 @@ export function isMixedContentWorkerUrl(
   if (pageProtocol !== "https:") return false;
 
   const normalized = normalizeCloudflareWorkerUrl(url);
+
   if (!normalized) return false;
 
   try {

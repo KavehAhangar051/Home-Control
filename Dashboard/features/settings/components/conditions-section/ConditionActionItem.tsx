@@ -51,20 +51,25 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
 
   const normalizedPin = action.targetPin.trim();
+
   const matchedSegment = normalizedPin
     ? segments.find((s) => s.type !== "placeholder" && s.pin.trim() === normalizedPin)
     : undefined;
 
   const isAnalogTarget =
     isAnalogOutputSegment(matchedSegment) || hasExplicitAnalogTargetValue(action.targetValue);
+
   const resolution = clampPwmResolution(
     pinsPwmResolution[normalizedPin] ?? matchedSegment?.pwmResolution,
   );
+
   const maxDuty = getAnalogMaxDuty(resolution);
   const isExactPwmMode = hasExplicitAnalogTargetValue(action.targetValue);
+
   const exactDuty = hasExplicitAnalogTargetValue(action.targetValue)
     ? clampAnalogValue(action.targetValue, resolution)
     : 0;
+
   const exactPercent = analogDutyToPercent(exactDuty, resolution);
 
   return (

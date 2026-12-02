@@ -119,6 +119,7 @@ export default function SpatialWorkspace({
     onCameraCommit: handleCameraCommit,
     onSelectNode: handleSelectNode,
   });
+
   callbacksRef.current.onCameraCommit = handleCameraCommit;
   callbacksRef.current.onSelectNode = handleSelectNode;
 
@@ -132,6 +133,7 @@ export default function SpatialWorkspace({
     nodes,
     visibleNodeIds,
   });
+
   initContextRef.current = {
     resolveInitialCamera,
     subMode: settings.subMode,
@@ -149,8 +151,10 @@ export default function SpatialWorkspace({
     if (retryNonce < 0) return;
 
     const capability = detectWebGLSupport();
+
     if (!capability.supported) {
       setWebglFailure("unsupported");
+
       return;
     }
 
@@ -158,6 +162,7 @@ export default function SpatialWorkspace({
     const interactionEl = interactionRef.current;
     const css3dViewportEl = css3dViewportRef.current;
     const css3dCameraEl = css3dCameraRef.current;
+
     if (!canvasMountEl || !interactionEl || !css3dViewportEl || !css3dCameraEl) return;
 
     const rect = canvasMountEl.getBoundingClientRect();
@@ -165,6 +170,7 @@ export default function SpatialWorkspace({
     const ctx = initContextRef.current;
 
     let engine: SpatialSceneEngine;
+
     try {
       engine = new SpatialSceneEngine({
         canvasMountEl,
@@ -185,6 +191,7 @@ export default function SpatialWorkspace({
       });
     } catch {
       setWebglFailure("init-error");
+
       return;
     }
 
@@ -195,9 +202,11 @@ export default function SpatialWorkspace({
     for (const [id, el] of pendingElementsRef.current.entries()) {
       engine.registerNodeElement(id, el);
     }
+
     for (const [id, isActive] of pendingActiveRef.current.entries()) {
       engine.setNodeActiveState(id, isActive);
     }
+
     engine.syncNodes(ctx.nodes, ctx.visibleNodeIds);
 
     return () => {
@@ -235,9 +244,11 @@ export default function SpatialWorkspace({
   // Sync live Dashboard theme tokens (wait one frame so CSS variables have updated on <html>)
   useEffect(() => {
     if (!themeSignature) return;
+
     const rafId = requestAnimationFrame(() => {
       engineRef.current?.syncTheme(isDark);
     });
+
     return () => cancelAnimationFrame(rafId);
   }, [isDark, themeSignature]);
 
@@ -247,6 +258,7 @@ export default function SpatialWorkspace({
     } else {
       pendingElementsRef.current.delete(nodeId);
     }
+
     engineRef.current?.registerNodeElement(nodeId, el);
   }, []);
 
@@ -289,6 +301,7 @@ export default function SpatialWorkspace({
     for (const seg of visibleSegments) {
       const key = resolveSegmentGroup(seg.group);
       const bucket = map.get(key);
+
       if (bucket) {
         bucket.push(seg);
       } else {
@@ -338,6 +351,7 @@ export default function SpatialWorkspace({
             visibleGroups.map((groupName) => {
               const nodeId = spatialGroupNodeId(groupName);
               const transform = nodes[nodeId];
+
               if (!transform) return null;
 
               return (
@@ -374,6 +388,7 @@ export default function SpatialWorkspace({
             visibleSegments.map((segment) => {
               const nodeId = spatialSegmentNodeId(segment.id);
               const transform = nodes[nodeId];
+
               if (!transform) return null;
 
               return (

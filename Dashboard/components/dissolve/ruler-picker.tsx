@@ -1,4 +1,5 @@
 "use client";
+
 /**
  * RulerPicker for React on the web, from dissolve (dissolve-ui). This file is yours. Same props as
  * the React Native version; the ruler itself lives in ruler-picker.core.ts.
@@ -27,5 +28,6 @@ export type RulerPickerProps = CoreProps & {
 
 export function RulerPicker({ className, style, ...props }: RulerPickerProps) {
   const { host } = useDissolveCore(createRulerPicker, props);
+
   return <div ref={host} dir="ltr" className={className} style={style} />;
 }

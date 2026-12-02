@@ -83,8 +83,10 @@ export function syncSpatialCss3dLayer({
 
   nodeElements.forEach((el, nodeId) => {
     const meshEntry = nodeMeshes.get(nodeId);
+
     if (!meshEntry) {
       el.style.visibility = "hidden";
+
       return;
     }
 
@@ -103,6 +105,7 @@ export function syncSpatialCss3dLayer({
     if (forwardDist <= 0.15 || facingDot >= 0.04) {
       el.style.visibility = "hidden";
       el.style.pointerEvents = "none";
+
       return;
     }
 

@@ -86,6 +86,7 @@ export function useWorkflowHistoryAndClipboard({
   const activeBucket = activeWorkflow
     ? historyByWorkflowRef.current.get(activeWorkflow.id)
     : undefined;
+
   const canUndo = Boolean(activeBucket && activeBucket.past.length > 0);
   const canRedo = Boolean(activeBucket && activeBucket.future.length > 0);
   const hasClipboard = Boolean(clipboard && clipboard.nodes.length > 0);
@@ -95,6 +96,7 @@ export function useWorkflowHistoryAndClipboard({
 
     const map = historyByWorkflowRef.current;
     const bucket = map.get(wf.id) ?? { past: [], future: [] };
+
     const nextPast = [
       ...bucket.past.slice(-(MAX_UNDO_HISTORY - 1)),
       {
@@ -115,6 +117,7 @@ export function useWorkflowHistoryAndClipboard({
     if (!bucket || bucket.past.length === 0) return;
 
     const previous = bucket.past[bucket.past.length - 1];
+
     const currentSnapshot: GraphSnapshot = {
       nodes: activeWorkflow.nodes.map((n) => ({ ...n })),
       edges: activeWorkflow.edges.map((e) => ({ ...e })),
@@ -142,6 +145,7 @@ export function useWorkflowHistoryAndClipboard({
     if (!bucket || bucket.future.length === 0) return;
 
     const [nextSnapshot, ...remainingFuture] = bucket.future;
+
     const currentSnapshot: GraphSnapshot = {
       nodes: activeWorkflow.nodes.map((n) => ({ ...n })),
       edges: activeWorkflow.edges.map((e) => ({ ...e })),
@@ -175,6 +179,7 @@ export function useWorkflowHistoryAndClipboard({
         : [primary];
 
     const copiedNodeIds = new Set(copiedNodes.map((n) => n.id));
+
     const copiedEdges = activeWorkflow.edges.filter(
       (e) => copiedNodeIds.has(e.sourceId) && copiedNodeIds.has(e.targetId),
     );
@@ -241,6 +246,7 @@ export function useWorkflowHistoryAndClipboard({
         : [primary];
 
     const sourceIds = new Set(sourceNodes.map((n) => n.id));
+
     const sourceEdges = activeWorkflow.edges.filter(
       (e) => sourceIds.has(e.sourceId) && sourceIds.has(e.targetId),
     );
@@ -315,6 +321,7 @@ export function useWorkflowHistoryAndClipboard({
 
     try {
       const safeName = activeWorkflow.name.trim().replace(/\s+/g, "-") || "workflow";
+
       const result = await saveJsonWithFilePicker({
         filename: `${safeName}.workflow.json`,
         description: "فایل سناریوی گردش کار (JSON)",
@@ -336,6 +343,7 @@ export function useWorkflowHistoryAndClipboard({
 
     try {
       const safeName = activeWorkflow.name.trim().replace(/\s+/g, "-") || "workflow";
+
       const result = await shareJsonPayload({
         title: `گردش کار: ${activeWorkflow.name}`,
         text: `سناریوی اتوماسیون و گیت منطقی «${activeWorkflow.name}»`,

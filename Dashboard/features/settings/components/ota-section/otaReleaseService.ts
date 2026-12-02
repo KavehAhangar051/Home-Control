@@ -1,6 +1,8 @@
 const RELEASES_API =
   "https://api.github.com/repos/KavehAhangar051/Home-Control-Dashboard/releases?per_page=100";
+
 const OTA_ASSET_NAME = "home-control-ota.zip";
+
 const RELEASE_DOWNLOAD_PREFIX =
   "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/";
 
@@ -64,6 +66,7 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
   }
 
   const payload: unknown = await response.json();
+
   if (!Array.isArray(payload)) {
     throw new Error("پاسخ GitHub برای انتشارها معتبر نیست.");
   }
@@ -80,14 +83,17 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
     );
 
   const release = releases[0];
+
   if (!release) return null;
 
   const asset = release.assets.find((item) => item.name === OTA_ASSET_NAME);
+
   if (!asset) {
     throw new Error("فایل Bundle در آخرین انتشار OTA پیدا نشد.");
   }
 
   const digestMatch = /^sha256:([a-f0-9]{64})$/i.exec(asset.digest ?? "");
+
   if (!digestMatch) {
     throw new Error(
       "هش SHA-256 فایل OTA در اطلاعات GitHub موجود نیست؛ دانلود برای حفظ امنیت متوقف شد.",
@@ -96,6 +102,7 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
 
   const downloadUrl = new URL(asset.browser_download_url);
   const expectedPrefix = `${RELEASE_DOWNLOAD_PREFIX}${encodeURIComponent(release.tag_name)}/`;
+
   if (
     downloadUrl.protocol !== "https:" ||
     downloadUrl.hostname !== "github.com" ||

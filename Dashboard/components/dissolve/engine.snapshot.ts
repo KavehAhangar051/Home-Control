@@ -9,5 +9,6 @@ export function snapshot(w: number, h: number, fn: (ctx: CanvasRenderingContext2
   const context = canvas.getContext("2d") as CanvasRenderingContext2D;
   context.scale(liveDpr, liveDpr);
   fn(context);
+
   return canvas;
 }

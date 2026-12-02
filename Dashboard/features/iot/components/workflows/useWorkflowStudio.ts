@@ -480,6 +480,7 @@ export function useWorkflowStudio({
       });
 
       const containerGroup = findContainingGroupNode(rawNewNode, activeWorkflow.nodes);
+
       const newNode: WorkflowNode = containerGroup
         ? { ...rawNewNode, parentGroupId: containerGroup.id }
         : rawNewNode;

@@ -172,10 +172,12 @@ export default function DashboardWorkspace() {
 
     if (typeof window !== "undefined" && "requestIdleCallback" in window) {
       const idleId = window.requestIdleCallback(preloadSection, { timeout: 1800 });
+
       return () => window.cancelIdleCallback(idleId);
     }
 
     const timerId = globalThis.setTimeout(preloadSection, 900);
+
     return () => globalThis.clearTimeout(timerId);
   }, [activeWorkspaceView, isFullyReady]);
 
@@ -184,8 +186,10 @@ export default function DashboardWorkspace() {
       displayedDisplayMode === "canvas" ||
       displayedDisplayMode === "spatial") &&
     (!isFullyReady || segmentsLength > 0);
+
   const isWorkflowCanvas =
     activeWorkspaceView === "automations" && activeAutomationsTab === "workflows";
+
   const isFullHeightWorkspace =
     isWorkflowCanvas || (activeWorkspaceView === "home" && isTrellisMode);
 

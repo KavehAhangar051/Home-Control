@@ -118,6 +118,7 @@ export function planAddSegment(params: {
 
   if (input.type !== "placeholder") {
     const activeCount = segments.filter((s) => s.type !== "placeholder").length;
+
     if (activeCount >= MAX_TOTAL_SEGMENTS) {
       return {
         ok: false,
@@ -142,11 +143,13 @@ export function planAddSegment(params: {
 
     if (auxNodes) {
       ownerNode = auxNodes.find((n) => n.nodeId === resolvedNodeId);
+
       if (!ownerNode) {
         return { ok: false, errorMessage: "برد کمکی انتخاب‌شده در لیست بردها پیدا نشد." };
       }
 
       const nodeActiveCount = getAuxNodeActiveSegmentCount(segments, ownerNode.nodeId);
+
       if (nodeActiveCount >= ownerNode.pinCapacity) {
         return {
           ok: false,
@@ -178,6 +181,7 @@ export function planAddSegment(params: {
         s.nodeId === resolvedNodeId &&
         s.remotePin === resolvedRemotePin,
     );
+
     if (duplicateRemote) {
       return {
         ok: false,
@@ -186,6 +190,7 @@ export function planAddSegment(params: {
     }
 
     const explicitVirtualPin = finalPin !== "" ? Number(finalPin) : Number.NaN;
+
     const allocatedVirtualPin =
       isVirtualPin(explicitVirtualPin) &&
       !segments.some((s) => s.type !== "placeholder" && Number(s.pin) === explicitVirtualPin)
@@ -215,12 +220,15 @@ export function planAddSegment(params: {
   const analogResolution = isAnalogOutput
     ? clampPwmResolution(input.analogConfig?.pwmResolution)
     : undefined;
+
   const analogFrequency = isAnalogOutput
     ? clampPwmFrequency(input.analogConfig?.pwmFrequency)
     : undefined;
+
   const analogInitialValue = isAnalogOutput
     ? clampAnalogValue(input.analogConfig?.initialValue ?? 0, analogResolution)
     : undefined;
+
   const adcConfig = isAnalogInput ? normalizeAnalogInputConfig(input.analogInputConfig) : undefined;
 
   const resolvedId = createId
@@ -360,6 +368,7 @@ export function validateRuleActionList(
   inputPin?: string,
 ): string | null {
   if (!actions) return null;
+
   if (actions.length > MAX_RULE_ACTIONS_PER_SIDE) {
     return `هر حالت حداکثر می‌تواند ${MAX_RULE_ACTIONS_PER_SIDE} عملیات داشته باشد.`;
   }
@@ -373,6 +382,7 @@ export function validateRuleActionList(
     const matchedSeg = segments?.find(
       (s) => s.type !== "placeholder" && s.pin.trim() === targetPin,
     );
+
     if (isReadOnlyInputSegment(matchedSeg)) {
       return `پایه GPIO ${targetPin} به‌عنوان ورودی تعریف شده و نمی‌تواند هدف خروجی باشد.`;
     }
@@ -381,6 +391,7 @@ export function validateRuleActionList(
       targetPin,
       isAnalogOutputType(matchedSeg?.type) ? "analog_output" : "output",
     );
+
     if (!validation.isValid) return validation.message;
 
     if (
@@ -423,6 +434,7 @@ export function validateRuleActionList(
       if (action.conditions.length > MAX_RULE_CONDITIONS_PER_ACTION) {
         return `عملیات ${i + 1}: حداکثر ${MAX_RULE_CONDITIONS_PER_ACTION} شرط برای هر عملیات مجاز است.`;
       }
+
       if (segments) {
         for (let c = 0; c < action.conditions.length; c++) {
           const condErr = validateConditionEntry(
@@ -431,6 +443,7 @@ export function validateRuleActionList(
             segments,
             inputPin,
           );
+
           if (condErr) return condErr;
         }
       }
@@ -451,6 +464,7 @@ export function validateAnalogRangeRuleList(
   segments?: readonly Segment[],
 ): string | null {
   if (!ranges || ranges.length === 0) return null;
+
   if (ranges.length > MAX_ANALOG_RANGE_RULES) {
     return `حداکثر ${MAX_ANALOG_RANGE_RULES} بازه شرط برای هر ورودی آنالوگ مجاز است.`;
   }
@@ -482,6 +496,7 @@ export function validateAnalogRangeRuleList(
     }
 
     const targetPin = String(r.targetPin ?? "").trim();
+
     if (!targetPin) {
       return `بازه ${indexLabel}: باید یک خروجی هدف انتخاب شود.`;
     }
@@ -506,6 +521,7 @@ export function validateAnalogRangeRuleList(
       targetPin,
       isAnalogOutputType(matchedSeg?.type) ? "analog_output" : "output",
     );
+
     if (!pinValidation.isValid) {
       return `بازه ${indexLabel}: ${pinValidation.message}`;
     }
@@ -539,6 +555,7 @@ export function validateAnalogRangeRuleList(
       if (r.conditions.length > MAX_RULE_CONDITIONS_PER_ACTION) {
         return `بازه ${indexLabel}: حداکثر ${MAX_RULE_CONDITIONS_PER_ACTION} شرط برای هر بازه مجاز است.`;
       }
+
       if (segments) {
         for (let c = 0; c < r.conditions.length; c++) {
           const condErr = validateConditionEntry(
@@ -547,6 +564,7 @@ export function validateAnalogRangeRuleList(
             segments,
             normalizedInputPin,
           );
+
           if (condErr) return condErr;
         }
       }

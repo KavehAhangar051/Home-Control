@@ -96,13 +96,17 @@ const DEFAULTS = {
 
 /** How far the track can stretch past an end, in px. */
 const REACH = 46;
+
 /** Thinning at full stretch, as a share of the height. */
 const THIN = 0.16;
+
 /** The springs: snap-back bounces, press and fill settle calmly. */
 const BOUNCE = { stiffness: 240, damping: 9, mass: 0.7 };
 const SETTLE = { stiffness: 260, damping: 22 };
+
 /** Press: the track grows this much in height. */
 const PRESS = 0.08;
+
 /** A pointer that moves less than this is a tap-to-jump. */
 const TAP = 6;
 
@@ -128,14 +132,18 @@ const CSS = `
 `;
 
 const ASCII_DIGITS = Array.from({ length: 10 }, (_, i) => `<span>${i}</span>`).join("");
+
 const PERSIAN_DIGITS = Array.from({ length: 10 }, (_, i) => `<span>${"۰۱۲۳۴۵۶۷۸۹"[i]}</span>`).join(
   "",
 );
 
 function digitIndex(ch: string): { kind: "d" | "f"; index: number } | null {
   const code = ch.charCodeAt(0);
+
   if (code >= 48 && code <= 57) return { kind: "d", index: code - 48 };
+
   if (code >= 0x06f0 && code <= 0x06f9) return { kind: "f", index: code - 0x06f0 };
+
   return null;
 }
 
@@ -171,6 +179,7 @@ export function createElasticSlider(
     icon.setAttribute("aria-hidden", "true");
     left.append(icon, label);
     t.append(left, val);
+
     return { t, left, icon, label, val };
   };
 
@@ -185,13 +194,16 @@ export function createElasticSlider(
     const safeStep = step > 0 ? step : 1;
     const precision = Math.max(0, (String(safeStep).split(".")[1] || "").length);
     const snapped = Number((min + Math.round((v - min) / safeStep) * safeStep).toFixed(precision));
+
     return Math.min(max, Math.max(min, snapped));
   };
 
   const span = () => Math.max(1e-9, p().max - p().min);
   const effectiveReach = () => Math.min(REACH, Math.max(18, W * 0.14));
+
   const rubber = (x: number) => {
     const reach = effectiveReach();
+
     return Math.sign(x) * reach * (1 - 1 / (Math.abs(x) / reach + 1));
   };
 
@@ -261,6 +273,7 @@ export function createElasticSlider(
     ) {
       return;
     }
+
     const lineChanged = line !== lastRenderedLine;
     lastRenderedText = text;
     lastRenderedLine = line;
@@ -268,9 +281,11 @@ export function createElasticSlider(
 
     const reduced = isReduced();
     const chars = Array.from(text);
+
     const shape = chars
       .map((c) => {
         const d = digitIndex(c);
+
         return d ? d.kind : c;
       })
       .join("");
@@ -281,32 +296,40 @@ export function createElasticSlider(
       x.val.style.lineHeight = `${line}px`;
 
       const nodes = Array.from(x.val.children) as HTMLElement[];
+
       if (x.val.dataset.shape !== shape || nodes.length !== chars.length || force || lineChanged) {
         x.val.dataset.shape = shape;
         x.val.replaceChildren(
           ...chars.map((c) => {
             const parsed = digitIndex(c);
+
             if (!parsed) {
               const lit = el("span");
               lit.textContent = c;
               lit.style.height = lit.style.lineHeight = `${line}px`;
+
               return lit;
             }
+
             const d = el("span", "dissolve-es-digit");
             d.style.height = `${line}px`;
             d.innerHTML = `<span>${parsed.kind === "f" ? PERSIAN_DIGITS : ASCII_DIGITS}</span>`;
             const col = d.firstElementChild as HTMLElement;
+
             for (let j = 0; j < col.children.length; j++) {
               const cell = col.children[j] as HTMLElement;
               cell.style.height = cell.style.lineHeight = `${line}px`;
             }
+
             col.style.transition = "none";
             col.style.transform = `translate3d(0, ${-parsed.index * line}px, 0)`;
+
             if (!reduced) {
               requestAnimationFrame(() => {
                 col.style.transition = "";
               });
             }
+
             return d;
           }),
         );
@@ -314,6 +337,7 @@ export function createElasticSlider(
         for (let i = 0; i < chars.length; i++) {
           const n = nodes[i];
           const parsed = digitIndex(chars[i]);
+
           if (parsed) {
             const col = n.firstElementChild as HTMLElement;
             col.style.transition = reduced ? "none" : "";
@@ -362,6 +386,7 @@ export function createElasticSlider(
     host.setAttribute("aria-valuemin", String(o.min));
     host.setAttribute("aria-valuemax", String(o.max));
     const accessibleLabel = o.ariaLabel ?? o.label;
+
     if (accessibleLabel) host.setAttribute("aria-label", accessibleLabel);
     else host.removeAttribute("aria-label");
 
@@ -377,7 +402,9 @@ export function createElasticSlider(
     if (v === last) return;
     last = v;
     const o = p();
+
     if (o.haptics && (v === o.min || v === o.max || steps() <= 20)) vibrate(4);
+
     if (o.value === undefined) inner = v;
     o.onValueChange?.(v);
     writeValue();
@@ -385,6 +412,7 @@ export function createElasticSlider(
 
   const settle = () => {
     const to = (last - p().min) / span();
+
     if (isReduced()) fillP.set(to);
     else fillP.spring(to, SETTLE);
   };
@@ -396,6 +424,7 @@ export function createElasticSlider(
     if (e.button > 0 || p().disabled) return;
     W = host.clientWidth;
     ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, q0: fillP.v, drag: false };
+
     if (isReduced()) press.set(1);
     else press.spring(1, SETTLE);
   };
@@ -404,15 +433,20 @@ export function createElasticSlider(
     if (!ptr || ptr.id !== e.pointerId || W <= 0) return;
     const dx = e.clientX - ptr.x;
     const dy = e.clientY - ptr.y;
+
     if (!ptr.drag) {
       if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) return end(e, false);
+
       if (Math.abs(dx) < 4) return;
       ptr.drag = true;
+
       try {
         host.setPointerCapture(e.pointerId);
       } catch {}
+
       host.style.cursor = "grabbing";
     }
+
     const raw = ptr.q0 + dx / W;
     const q = Math.min(1, Math.max(0, raw));
     fillP.set(q);
@@ -422,17 +456,22 @@ export function createElasticSlider(
 
   function end(e: PointerEvent, commit = true) {
     if (!ptr || ptr.id !== e.pointerId) return;
+
     const wasTap =
       !ptr.drag && Math.abs(e.clientX - ptr.x) < TAP && Math.abs(e.clientY - ptr.y) < TAP;
+
     if (commit && wasTap && e.type === "pointerup") {
       const r = host.getBoundingClientRect();
+
       if (r.width > 0) {
         emit(snap(p().min + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * span()));
       }
     }
+
     ptr = null;
     host.style.cursor = "pointer";
     settle();
+
     if (isReduced()) {
       over.set(0);
       press.set(0);
@@ -440,6 +479,7 @@ export function createElasticSlider(
       over.spring(0, BOUNCE);
       press.spring(0, SETTLE);
     }
+
     if (commit) {
       p().onSlidingComplete?.(last);
       p().onValueCommit?.(last);
@@ -452,6 +492,7 @@ export function createElasticSlider(
     if (p().disabled) return;
     const o = p();
     const big = Math.max(o.step, (o.max - o.min) / 10);
+
     const delta: Record<string, number> = {
       ArrowRight: o.step,
       ArrowUp: o.step,
@@ -460,10 +501,13 @@ export function createElasticSlider(
       PageUp: big,
       PageDown: -big,
     };
+
     let v: number | null = null;
+
     if (e.key in delta) v = snap(last + delta[e.key]);
     else if (e.key === "Home") v = o.min;
     else if (e.key === "End") v = o.max;
+
     if (v === null) return;
     e.preventDefault();
     emit(v);
@@ -485,6 +529,7 @@ export function createElasticSlider(
       render();
     }
   });
+
   ro.observe(host);
   onThemeChange(sc, paint);
 
@@ -502,6 +547,7 @@ export function createElasticSlider(
     icon: (on) => (on ? inked : base).icon,
     update(next) {
       const changed = props.update(next);
+
       if (
         (["size", "label", "ariaLabel", "min", "max", "step", "showValue"] as const).some((k) =>
           changed.has(k),
@@ -511,17 +557,21 @@ export function createElasticSlider(
       } else if (changed.has("formatValue") || changed.has("formatValueText")) {
         writeValue();
       }
+
       if (changed.has("value") && p().value !== undefined && !ptr) {
         const v = shown();
+
         if (v !== last) {
           last = v;
           writeValue();
           settle();
         }
       }
+
       if (changed.has("fillColor") || changed.has("trackColor") || changed.has("inkedColor")) {
         paint();
       }
+
       if (changed.has("disabled")) disable();
     },
     destroy() {
@@ -535,9 +585,11 @@ export function createElasticSlider(
       track.remove();
       base.t.remove();
       clip.remove();
+
       for (const k of ["touch-action", "cursor", "direction", "height", "opacity"]) {
         host.style.removeProperty(k);
       }
+
       for (const a of [
         "role",
         "tabindex",

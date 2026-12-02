@@ -23,6 +23,7 @@ export default function AnimationsToggle({
   const handleToggle = () => {
     const nextVal = !animationsEnabled;
     setAnimationsEnabled(nextVal);
+
     if (nextVal) soundManager.playToggleOn();
     else soundManager.playToggleOff();
     triggerHaptic(nextVal ? "toggleOn" : "toggleOff");

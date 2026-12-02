@@ -35,6 +35,7 @@ export default function AnalogInputConfigEditor({
   onApplied,
 }: AnalogInputConfigEditorProps) {
   const dashboard = useOptionalDashboard();
+
   const initial = normalizeAnalogInputConfig({
     adcResolution: segment.adcResolution,
     adcSampleIntervalMs: segment.adcSampleIntervalMs,
@@ -192,7 +193,9 @@ export default function AnalogInputConfigEditor({
                 maxVal,
                 Math.max(0, Math.round(Number(e.target.value) || 0)),
               );
+
               setHighThreshold(nextHigh);
+
               if (nextHigh === 0) {
                 setLowThreshold(0);
               } else if (lowThreshold > nextHigh) {

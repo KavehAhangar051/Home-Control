@@ -46,6 +46,7 @@ export default function AudioSection() {
   );
 
   const [musicOnOverride, setMusicOnOverride] = useState<boolean | null>(null);
+
   const [trackInfoOverride, setTrackInfoOverride] = useState<
     ReturnType<typeof getInitialTrackInfo> | undefined
   >(undefined);

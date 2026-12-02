@@ -128,29 +128,36 @@ export function normalizeAnalogRangeRule(
   adcResolution?: number | null,
 ): AnalogRangeRule {
   const maxAdcValue = getAdcMaxValue(adcResolution);
+
   const rawMin = Number.isFinite(raw.minValue)
     ? Math.min(maxAdcValue, Math.max(0, Math.round(raw.minValue)))
     : 0;
+
   const rawMax = Number.isFinite(raw.maxValue)
     ? Math.min(maxAdcValue, Math.max(0, Math.round(raw.maxValue)))
     : maxAdcValue;
+
   const minValue = Math.min(rawMin, rawMax);
   const maxValue = Math.max(rawMin, rawMax);
   const maxHysteresis = Math.floor(maxAdcValue / 2);
+
   const hysteresis = Number.isFinite(raw.hysteresis)
     ? Math.min(maxHysteresis, Math.max(0, Math.round(raw.hysteresis)))
     : 0;
 
   const rawTargetValue = raw.targetValue ?? raw.aval;
   const hasAnalog = hasExplicitAnalogTargetValue(rawTargetValue);
+
   const targetValue = hasAnalog
     ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(rawTargetValue)))
     : rawTargetValue === -1
       ? -1
       : undefined;
+
   const actionState = hasAnalog
     ? (targetValue as number) > 0
     : Boolean(raw.actionState ?? raw.actionOn);
+
   const delay = Number.isFinite(raw.delay) ? Math.min(60, Math.max(0, Math.round(raw.delay))) : 0;
 
   const normalizedRange: AnalogRangeRule = {
@@ -174,8 +181,10 @@ export function normalizeAnalogRangeRule(
       .slice(0, MAX_RULE_CONDITIONS_PER_ACTION)
       .map((c) => normalizeRuleGuardCondition(c))
       .filter((c): c is RuleGuardCondition => Boolean(c));
+
     if (normalizedConds.length > 0) {
       normalizedRange.conditions = normalizedConds;
+
       if (raw.conditionLogic === "or" && normalizedConds.length > 1) {
         normalizedRange.conditionLogic = "or";
       }
@@ -197,6 +206,7 @@ export function normalizeSegmentRule(
 
   if ("targetPin" in rule) {
     const triggerState = rule.triggerState ?? true;
+
     const targetPin =
       rule.targetPin !== undefined && rule.targetPin !== null ? String(rule.targetPin).trim() : "";
 
@@ -233,6 +243,7 @@ export function normalizeSegmentRule(
       rule.targetPinHigh !== undefined && rule.targetPinHigh !== null
         ? String(rule.targetPinHigh).trim()
         : "";
+
     const lowPin =
       rule.targetPinLow !== undefined && rule.targetPinLow !== null
         ? String(rule.targetPinLow).trim()
@@ -267,6 +278,7 @@ export function normalizeSegmentRule(
   const normalizeAction = (action: RawRuleActionInput): RuleAction => {
     const rawTargetValue = action.targetValue ?? action.aval;
     const rawHold = action.reqHold ?? action.requiredHoldTime ?? 0;
+
     const normalizedAction: RuleAction = {
       reqHold: Number.isFinite(rawHold) ? Math.round(rawHold) : 0,
       targetPin: String(action.targetPin ?? "").trim(),
@@ -288,8 +300,10 @@ export function normalizeSegmentRule(
         .slice(0, MAX_RULE_CONDITIONS_PER_ACTION)
         .map((c) => normalizeRuleGuardCondition(c))
         .filter((c): c is RuleGuardCondition => Boolean(c));
+
       if (normalizedConds.length > 0) {
         normalizedAction.conditions = normalizedConds;
+
         if (action.conditionLogic === "or" && normalizedConds.length > 1) {
           normalizedAction.conditionLogic = "or";
         }
@@ -304,6 +318,7 @@ export function normalizeSegmentRule(
         .slice(0, MAX_RULE_ACTIONS_PER_SIDE)
         .map(normalizeAction)
     : [];
+
   const lowActions = rule.lowActions
     ? (rule.lowActions as RawRuleActionInput[])
         .slice(0, MAX_RULE_ACTIONS_PER_SIDE)
@@ -372,6 +387,7 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
       adcHighThreshold: segment.adcHighThreshold,
       adcLowThreshold: segment.adcLowThreshold,
     });
+
     normalized.type = ANALOG_INPUT_TYPE;
     normalized.adcResolution = adcConfig.adcResolution;
     normalized.adcSampleIntervalMs = adcConfig.adcSampleIntervalMs;
@@ -389,6 +405,7 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
   }
 
   const parsedPin = Number(segment.pin);
+
   const inferredVirtual =
     segment.isVirtual === true || (segment.pin !== "" && isVirtualPin(parsedPin));
 
@@ -396,6 +413,7 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
     normalized.isVirtual = true;
 
     const parsedNodeId = Number(segment.nodeId);
+
     if (Number.isInteger(parsedNodeId) && parsedNodeId >= 1 && parsedNodeId <= MAX_AUX_NODES) {
       normalized.nodeId = parsedNodeId;
     } else {
@@ -403,6 +421,7 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
     }
 
     const parsedRemotePin = Number(segment.remotePin);
+
     if (
       segment.remotePin !== undefined &&
       Number.isInteger(parsedRemotePin) &&
@@ -432,6 +451,7 @@ function normalizeAuxNodesList(
   for (const rawNode of rawNodes) {
     if (!rawNode || typeof rawNode !== "object") continue;
     const clean = normalizeAuxNodeRecord(rawNode);
+
     if (!clean || seenIds.has(clean.nodeId)) continue;
     seenIds.add(clean.nodeId);
     normalized.push(clean);

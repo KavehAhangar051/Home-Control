@@ -280,12 +280,37 @@ export function MqttFormFields({
         </div>
         <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="mqtt-username" className="text-sm font-bold text-text-primary">نام کاربری Credential</Label>
-            <Input id="mqtt-username" type="text" dir="ltr" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(event) => setUsername(event.target.value)} className="h-11 bg-card-bg-solid font-mono text-base sm:text-sm" placeholder="mq-…" />
+            <Label htmlFor="mqtt-username" className="text-sm font-bold text-text-primary">
+              نام کاربری Credential
+            </Label>
+            <Input
+              id="mqtt-username"
+              type="text"
+              dir="ltr"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              className="h-11 bg-card-bg-solid font-mono text-base sm:text-sm"
+              placeholder="mq-…"
+            />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="mqtt-password" className="text-sm font-bold text-text-primary">رمز عبور Credential</Label>
-            <Input id="mqtt-password" type="password" dir="ltr" autoComplete="new-password" spellCheck={false} value={password} onChange={(event) => setPassword(event.target.value)} className="h-11 bg-card-bg-solid font-mono text-base sm:text-sm" placeholder="••••••••••••" />
+            <Label htmlFor="mqtt-password" className="text-sm font-bold text-text-primary">
+              رمز عبور Credential
+            </Label>
+            <Input
+              id="mqtt-password"
+              type="password"
+              dir="ltr"
+              autoComplete="new-password"
+              spellCheck={false}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className="h-11 bg-card-bg-solid font-mono text-base sm:text-sm"
+              placeholder="••••••••••••"
+            />
           </div>
         </div>
       </div>

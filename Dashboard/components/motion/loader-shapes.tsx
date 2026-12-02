@@ -159,16 +159,20 @@ export function Scramble({ size, speed, reduce }: PartProps): React.JSX.Element 
       setText(nextText);
       tick += 1;
     };
+
     let intervalId: ReturnType<typeof setInterval> | undefined;
+
     const start = () => {
       if (!document.hidden && intervalId === undefined) {
         intervalId = setInterval(update, (speed / SCRAMBLE_TARGET.length) * 1000 * 0.55);
       }
     };
+
     const stop = () => {
       if (intervalId !== undefined) clearInterval(intervalId);
       intervalId = undefined;
     };
+
     const handleVisibilityChange = () => (document.hidden ? stop() : start());
 
     start();
@@ -360,15 +364,18 @@ export function Percent({ size, speed, reduce }: PartProps): React.JSX.Element {
       if (lastTs > 0) {
         elapsed = (elapsed + Math.min(64, Math.max(0, now - lastTs))) % dur;
       }
+
       lastTs = now;
 
       const ratio = elapsed / dur;
       const fillEl = fillRef.current;
+
       if (fillEl) {
         fillEl.style.transform = `translate3d(0, 0, 0) scaleX(${ratio.toFixed(4)})`;
       }
 
       const next = Math.min(100, Math.round(ratio * 100));
+
       if (next !== lastPercent) {
         lastPercent = next;
         setP(next);
@@ -389,6 +396,7 @@ export function Percent({ size, speed, reduce }: PartProps): React.JSX.Element {
         cancelAnimationFrame(rafId);
         rafId = null;
       }
+
       lastTs = 0;
     };
 

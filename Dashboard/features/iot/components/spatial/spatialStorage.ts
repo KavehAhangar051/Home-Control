@@ -57,10 +57,12 @@ function getBrowserStorage(): Storage | null {
 
 export function readStoredSpatialSettings(): SpatialSettings {
   const storage = getBrowserStorage();
+
   if (!storage) return { ...DEFAULT_SPATIAL_SETTINGS };
 
   try {
     const raw = storage.getItem(getSpatialSettingsStorageKey());
+
     if (!raw) return { ...DEFAULT_SPATIAL_SETTINGS };
 
     const parsed = JSON.parse(raw) as Partial<SpatialSettings>;
@@ -82,6 +84,7 @@ export function writeStoredSpatialSettings(settings: SpatialSettings): void {
     ...settings,
     schemaVersion: SPATIAL_SCHEMA_VERSION,
   };
+
   scheduleIdleStorageWrite(getSpatialSettingsStorageKey(), () => JSON.stringify(payload));
 }
 
@@ -89,16 +92,20 @@ export function readStoredSpatialLayout(
   subMode: SpatialSubMode,
 ): Record<string, SpatialNodeTransform> | null {
   const cached = memoryLayoutCache.get(subMode);
+
   if (cached !== undefined) return cached;
 
   const storage = getBrowserStorage();
+
   if (!storage) return null;
 
   try {
     const raw = storage.getItem(getSpatialLayoutStorageKey(subMode));
+
     if (!raw) return null;
 
     const parsed = JSON.parse(raw) as Partial<StoredSpatialLayoutPayload>;
+
     if (!parsed || typeof parsed.nodes !== "object" || Array.isArray(parsed.nodes)) {
       return null;
     }
@@ -108,9 +115,11 @@ export function readStoredSpatialLayout(
 
     for (let i = 0; i < entries.length; i++) {
       const [id, rawNode] = entries[i];
+
       if (!rawNode || typeof rawNode !== "object") continue;
 
       const kind = resolveSpatialNodeKind(id);
+
       const fallback: SpatialNodeTransform = {
         x: 0,
         y: 0,
@@ -120,6 +129,7 @@ export function readStoredSpatialLayout(
         depth: kind === "group" ? 0.36 : 0.28,
         order: i + 1,
       };
+
       validated[id] = normalizeSpatialTransform(rawNode, kind, fallback, false);
     }
 
@@ -142,21 +152,26 @@ export function writeStoredSpatialLayout(
     schemaVersion: SPATIAL_SCHEMA_VERSION,
     nodes: snapshot,
   };
+
   scheduleIdleStorageWrite(getSpatialLayoutStorageKey(subMode), () => JSON.stringify(payload));
 }
 
 export function readStoredSpatialCamera(subMode: SpatialSubMode): SpatialCameraState | null {
   const cached = memoryCameraCache.get(subMode);
+
   if (cached !== undefined) return cached;
 
   const storage = getBrowserStorage();
+
   if (!storage) return null;
 
   try {
     const raw = storage.getItem(getSpatialCameraStorageKey(subMode));
+
     if (!raw) return null;
 
     const parsed = JSON.parse(raw) as Partial<StoredSpatialCameraPayload>;
+
     if (!parsed?.camera || !isValidSpatialCameraState(parsed.camera)) {
       return null;
     }
@@ -192,12 +207,14 @@ export function writeStoredSpatialCamera(
     fov: camera.fov,
     preset: camera.preset,
   };
+
   memoryCameraCache.set(subMode, snapshot);
 
   const payload: StoredSpatialCameraPayload = {
     schemaVersion: SPATIAL_SCHEMA_VERSION,
     camera: snapshot,
   };
+
   scheduleIdleStorageWrite(getSpatialCameraStorageKey(subMode), () => JSON.stringify(payload));
 }
 
@@ -215,6 +232,7 @@ export function clearStoredSpatialMode(subMode: SpatialSubMode): void {
   cancelIdleStorageWrite(cameraKey);
 
   const storage = getBrowserStorage();
+
   if (!storage) return;
 
   try {
@@ -274,6 +292,7 @@ export function reconcileSpatialNodes({
   }
 
   const defaultIds = Object.keys(defaults);
+
   for (let i = 0; i < defaultIds.length; i++) {
     const id = defaultIds[i];
     const defNode = defaults[id];

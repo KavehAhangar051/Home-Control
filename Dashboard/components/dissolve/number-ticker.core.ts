@@ -59,7 +59,9 @@ export type NumberTickerInstance = {
 };
 
 type Kind = "digit" | "sym";
+
 type Cell = { key: string; char: string; kind: Kind; order: number };
+
 type Column = {
   node: HTMLSpanElement;
   c: Cell;
@@ -81,9 +83,11 @@ const DEFAULTS = {
 };
 
 const DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
 /** Two turns of the wheel plus a closing 0, so a column can roll either way from any digit. */
 const WHEEL = Array.from({ length: 21 }, (_, i) => DIGITS[i % 10]);
 const MINUS = "−";
+
 /** Extra room given to each glyph inside its clipped column, so fractional advances never clip. */
 const SLACK = 6;
 
@@ -107,12 +111,16 @@ function separatorsFor(locale?: string) {
       maximumFractionDigits: 1,
       useGrouping: true,
     }).format(12345.6);
+
     const marks = s.replace(/[0-9]/g, "");
+
     if (marks.length >= 2) return { group: marks[0], decimal: marks[marks.length - 1] };
+
     if (marks.length === 1) return { group: "", decimal: marks[0] };
   } catch {
     /* unknown locale */
   }
+
   return { group: ",", decimal: "." };
 }
 
@@ -125,19 +133,25 @@ function toCells(v: number, decimals: number, group: string, decimal: string): C
   const fixed = Math.abs(safe).toFixed(decimals);
   const [int, frac = ""] = fixed.split(".");
   const cells: Cell[] = [];
+
   if (safe < 0 && Number(fixed) !== 0)
     cells.push({ key: "sign", char: MINUS, kind: "sym", order: -1e6 });
+
   for (let i = 0; i < int.length; i++) {
     const place = int.length - 1 - i;
+
     if (group && place < int.length - 1 && (place + 1) % 3 === 0)
       cells.push({ key: `g${place + 1}`, char: group, kind: "sym", order: -(place + 1) * 2 + 1 });
     cells.push({ key: `i${place}`, char: int[i], kind: "digit", order: -place * 2 });
   }
+
   if (decimals > 0) {
     cells.push({ key: "dec", char: decimal, kind: "sym", order: 1 });
+
     for (let i = 0; i < frac.length; i++)
       cells.push({ key: `f${i}`, char: frac[i], kind: "digit", order: 2 + i });
   }
+
   return cells.sort((a, b) => a.order - b.order);
 }
 
@@ -156,18 +170,22 @@ export function createNumberTicker(
   host.setAttribute("role", "img");
   const prefix = el("span");
   const suffix = el("span");
+
   // Prefix and suffix are part of the aria-label below, so they are hidden from assistive tech too.
   for (const a of [prefix, suffix]) a.setAttribute("aria-hidden", "true");
   host.append(prefix, suffix);
 
   const cols = new Map<string, Column>();
+
   let lh = 0,
     digitW = 0,
     width: Record<string, number> = {};
+
   let group = "",
     decimal = ".",
     last = p().value,
     dir = 1;
+
   const textClass = () =>
     "dissolve-ticker-text" + (p().textClassName ? " " + p().textClassName : "");
 
@@ -184,15 +202,18 @@ export function createNumberTicker(
       height: lh + "px",
     });
     host.toggleAttribute("data-tabular", tabular);
+
     for (const a of [prefix, suffix])
       a.className = `dissolve-ticker-affix ${textClass()}${affixClassName ? " " + affixClassName : ""}`;
     const probe = el("span", "dissolve-ticker-probe " + textClass());
     host.append(probe);
     width = {};
+
     for (const g of [...DIGITS, group, decimal, MINUS].filter(Boolean)) {
       probe.textContent = g;
       width[g] = probe.getBoundingClientRect().width;
     }
+
     probe.remove();
     digitW = Math.max(...DIGITS.map((d) => width[d]));
   }
@@ -205,50 +226,66 @@ export function createNumberTicker(
     node.setAttribute("aria-hidden", "true");
     const roll = el("span", "dissolve-ticker-roll");
     const cw = c.kind === "digit" ? digitW : (width[c.char] ?? 0);
+
     for (const d of c.kind === "digit" ? WHEEL : [c.char]) {
       const g = el("span", "dissolve-ticker-cell");
       g.textContent = d;
       g.style.cssText = `width:${cw + SLACK}px;margin-left:${-SLACK / 2}px;height:${lh}px`;
       roll.append(g);
     }
+
     node.append(roll);
     const cells = roll.children as HTMLCollectionOf<HTMLSpanElement>;
+
     // Only the cells within one step of the window are laid out as visible; the rest of the wheel is
     // visibility: hidden so layout checkers do not count it. The range follows the roll frame by frame.
     let lo = -1,
       hi = -1;
+
     const window_ = (pos: number) => {
       if (cells.length < 2) return;
+
       const a = Math.max(0, Math.floor(pos) - 1),
         b = Math.min(cells.length - 1, Math.ceil(pos) + 1);
+
       if (a === lo && b === hi) return;
+
       for (let i = 0; i < cells.length; i++) {
         const on = i >= a && i <= b,
           was = i >= lo && i <= hi;
+
         if (on !== was || lo < 0) cells[i].style.visibility = on ? "" : "hidden";
       }
+
       lo = a;
       hi = b;
     };
+
     let lastW = "";
     let lastO = "";
+
     const draw = () => {
       window_(col.pos.v);
       const ty = snapToDevicePixel(-col.pos.v * lh);
       roll.style.transform = `translate3d(0,${ty}px,0)`;
       const nextW = `${col.w.v.toFixed(2)}px`;
+
       if (nextW !== lastW) {
         lastW = nextW;
         node.style.width = nextW;
       }
+
       const nextO = col.o.v.toFixed(3);
+
       if (nextO !== lastO) {
         lastO = nextO;
         node.style.opacity = nextO;
       }
     };
+
     // New columns open from nothing and roll up from zero. pos is the wheel position in digits.
     const digit = c.kind === "digit" ? +c.char : 0;
+
     const col: Column = {
       node,
       c,
@@ -258,7 +295,9 @@ export function createNumberTicker(
       w: value(sc, fresh ? 0 : cw, draw),
       o: value(sc, fresh ? 0 : 1, draw),
     };
+
     draw();
+
     return col;
   }
 
@@ -270,24 +309,31 @@ export function createNumberTicker(
     const keys = new Set(cells.map((c) => c.key));
     // Leaving columns stay in the order until they have folded out.
     const items = cells.map((c) => ({ ...c, present: true }));
+
     for (const [key, col] of cols) if (!keys.has(key)) items.push({ ...col.c, present: false });
     items.sort((a, b) => a.order - b.order);
     const delays: Record<string, number> = {};
     let rank = 0;
+
     for (let i = items.length - 1; i >= 0; i--) {
       delays[items[i].key] = Math.min(rank, 8) * effectiveStagger;
+
       if (items[i].kind === "digit") rank++;
     }
+
     for (const it of items) {
       let col = cols.get(it.key);
+
       if (!col) {
         col = makeCol(it, !first && effectiveDuration > 0);
         cols.set(it.key, col);
       }
+
       if (it.present) col.c = it;
       host.insertBefore(col.node, suffix);
       const delay = delays[it.key];
       const shown = it.present && it.kind === "digit" ? +it.char : 0;
+
       // Re-base the wheel on the turn that leaves room in the direction of travel (same digit on
       // screen), then roll the short way that way. Picks up mid roll.
       if (it.kind === "digit") {
@@ -295,8 +341,10 @@ export function createNumberTicker(
           col.pos.set(shown);
         } else {
           let c = col.pos.v % 10;
+
           if (dir < 0) c += 10;
           col.pos.set(c);
+
           const to =
             dir >= 0
               ? shown >= c - 0.5
@@ -305,12 +353,14 @@ export function createNumberTicker(
               : shown + 10 <= c + 0.5
                 ? shown + 10
                 : shown;
+
           col.pos.to(to, effectiveDuration, CALM, delay);
         }
       } else {
         // Separators and signs have one cell, no wheel: they never roll, or a decrease would scroll them out.
         col.pos.set(0);
       }
+
       if (effectiveDuration === 0) {
         col.w.set(it.present ? col.cw : 0);
         col.o.set(it.present ? 1 : 0);
@@ -318,9 +368,11 @@ export function createNumberTicker(
         col.w.to(it.present ? col.cw : 0, effectiveDuration, CALM, it.present ? 0 : delay);
         col.o.to(it.present ? 1 : 0, effectiveDuration * 0.6, CALM, it.present ? delay : 0);
       }
+
       if (!it.present && !col.leaving) {
         col.leaving = true;
         const gone = col;
+
         if (effectiveDuration === 0) {
           gone.node.remove();
           cols.delete(it.key);
@@ -334,6 +386,7 @@ export function createNumberTicker(
         }
       } else if (it.present) col.leaving = false;
     }
+
     host.setAttribute(
       "aria-label",
       `${p().prefix ?? ""}${cells.map((c) => c.char).join("")}${p().suffix ?? ""}`,
@@ -355,13 +408,16 @@ export function createNumberTicker(
   return {
     update(next) {
       const changed = props.update(next);
+
       if (!changed.size) return;
       const v = p().value;
+
       if (changed.has("value") && Number.isFinite(v) && Number.isFinite(last))
         dir = Math.abs(v) >= Math.abs(last) ? 1 : -1;
       last = v;
       prefix.textContent = p().prefix ?? "";
       suffix.textContent = p().suffix ?? "";
+
       const restyle = [
         "fontSize",
         "tabular",
@@ -371,6 +427,7 @@ export function createNumberTicker(
         "separator",
         "decimalSeparator",
       ] as const;
+
       if (restyle.some((k) => changed.has(k))) rebuild();
       else if (
         changed.has("value") ||
@@ -382,11 +439,14 @@ export function createNumberTicker(
     },
     destroy() {
       sc.dispose();
+
       for (const col of cols.values()) col.node.remove();
       prefix.remove();
       suffix.remove();
+
       for (const a of ["data-dissolve", "data-tabular", "role", "aria-label"])
         host.removeAttribute(a);
+
       for (const k of ["font-size", "line-height", "height"]) host.style.removeProperty(k);
     },
   };

@@ -47,7 +47,9 @@ export default function AddSegmentTypeStep({
                 key={option.value}
                 className={cn(
                   "group relative flex min-h-24 cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset sm:gap-3.5 sm:p-4",
-                  animationsEnabled ? "transition-[border-color,background-color]" : "transition-none",
+                  animationsEnabled
+                    ? "transition-[border-color,background-color]"
+                    : "transition-none",
                   "motion-reduce:transition-none",
                   isSelected
                     ? "border-accent3 bg-accent3/10 ring-1 ring-accent3/25"
@@ -95,7 +97,10 @@ export default function AddSegmentTypeStep({
                       <Check className="size-3" strokeWidth={2.5} />
                     </span>
                   </span>
-                  <span id={hintId} className="block text-xs leading-5 text-text-secondary sm:text-[13px]">
+                  <span
+                    id={hintId}
+                    className="block text-xs leading-5 text-text-secondary sm:text-[13px]"
+                  >
                     {option.summary}
                   </span>
                 </span>
@@ -126,14 +131,16 @@ export default function AddSegmentTypeStep({
               onChange={() => setSourceMode("local")}
               className="sr-only"
             />
-            <span className={cn(
-              "flex size-10 shrink-0 items-center justify-center rounded-xl border",
-              animationsEnabled ? "transition-colors" : "transition-none",
-              "motion-reduce:transition-none",
-              sourceMode === "local"
-                ? "border-accent3/30 bg-accent3 text-accent3-foreground"
-                : "border-border-color bg-card-bg-solid text-text-secondary",
-            )}>
+            <span
+              className={cn(
+                "flex size-10 shrink-0 items-center justify-center rounded-xl border",
+                animationsEnabled ? "transition-colors" : "transition-none",
+                "motion-reduce:transition-none",
+                sourceMode === "local"
+                  ? "border-accent3/30 bg-accent3 text-accent3-foreground"
+                  : "border-border-color bg-card-bg-solid text-text-secondary",
+              )}
+            >
               <Server className="size-5" strokeWidth={1.75} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1 space-y-0.5">
@@ -144,14 +151,17 @@ export default function AddSegmentTypeStep({
                 پایه‌های مستقیم هاب اصلی
               </span>
             </span>
-            <span aria-hidden="true" className={cn(
-              "flex size-5 shrink-0 items-center justify-center rounded-full border",
-              animationsEnabled ? "transition-colors" : "transition-none",
-              "motion-reduce:transition-none",
-              sourceMode === "local"
-                ? "border-accent3 bg-accent3 text-accent3-foreground"
-                : "border-border-color bg-transparent text-transparent",
-            )}>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex size-5 shrink-0 items-center justify-center rounded-full border",
+                animationsEnabled ? "transition-colors" : "transition-none",
+                "motion-reduce:transition-none",
+                sourceMode === "local"
+                  ? "border-accent3 bg-accent3 text-accent3-foreground"
+                  : "border-border-color bg-transparent text-transparent",
+              )}
+            >
               <Check className="size-3" strokeWidth={2.5} />
             </span>
           </label>
@@ -174,14 +184,16 @@ export default function AddSegmentTypeStep({
               onChange={() => setSourceMode("virtual")}
               className="sr-only"
             />
-            <span className={cn(
-              "flex size-10 shrink-0 items-center justify-center rounded-xl border",
-              animationsEnabled ? "transition-colors" : "transition-none",
-              "motion-reduce:transition-none",
-              sourceMode === "virtual"
-                ? "border-accent3/30 bg-accent3 text-accent3-foreground"
-                : "border-border-color bg-card-bg-solid text-text-secondary",
-            )}>
+            <span
+              className={cn(
+                "flex size-10 shrink-0 items-center justify-center rounded-xl border",
+                animationsEnabled ? "transition-colors" : "transition-none",
+                "motion-reduce:transition-none",
+                sourceMode === "virtual"
+                  ? "border-accent3/30 bg-accent3 text-accent3-foreground"
+                  : "border-border-color bg-card-bg-solid text-text-secondary",
+              )}
+            >
               <Cpu className="size-5" strokeWidth={1.75} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1 space-y-0.5">
@@ -194,14 +206,17 @@ export default function AddSegmentTypeStep({
                   : "ماژول جانبی ESP-NOW"}
               </span>
             </span>
-            <span aria-hidden="true" className={cn(
-              "flex size-5 shrink-0 items-center justify-center rounded-full border",
-              animationsEnabled ? "transition-colors" : "transition-none",
-              "motion-reduce:transition-none",
-              sourceMode === "virtual"
-                ? "border-accent3 bg-accent3 text-accent3-foreground"
-                : "border-border-color bg-transparent text-transparent",
-            )}>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex size-5 shrink-0 items-center justify-center rounded-full border",
+                animationsEnabled ? "transition-colors" : "transition-none",
+                "motion-reduce:transition-none",
+                sourceMode === "virtual"
+                  ? "border-accent3 bg-accent3 text-accent3-foreground"
+                  : "border-border-color bg-transparent text-transparent",
+              )}
+            >
               <Check className="size-3" strokeWidth={2.5} />
             </span>
           </label>
@@ -209,7 +224,9 @@ export default function AddSegmentTypeStep({
 
         {sourceMode === "virtual" && auxNodes.length === 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border-color bg-bg-main px-4 py-3 text-xs text-text-secondary">
-            <p role="status">هنوز برد کمکی ثبت نشده است؛ برای انتخاب پایه ابتدا برد را تعریف کنید.</p>
+            <p role="status">
+              هنوز برد کمکی ثبت نشده است؛ برای انتخاب پایه ابتدا برد را تعریف کنید.
+            </p>
             <button
               type="button"
               onClick={onOpenAuxNodeModal}

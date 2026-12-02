@@ -1,7 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Download, LoaderCircle, RefreshCw, Smartphone } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  LoaderCircle,
+  RefreshCw,
+  Smartphone,
+} from "lucide-react";
 import { isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 
 type UpdateState = "idle" | "checking" | "available" | "applying" | "error";
@@ -31,6 +38,7 @@ export default function PwaUpdateManager() {
 
     setEligible(true);
     let mounted = true;
+
     const handleControllerChange = () => {
       if (applyingRef.current) window.location.reload();
     };
@@ -49,6 +57,7 @@ export default function PwaUpdateManager() {
           setState("checking");
           installing.addEventListener("statechange", () => {
             if (!mounted) return;
+
             if (installing.state === "installed" && current.waiting) {
               setState("available");
               setError(null);
@@ -65,14 +74,15 @@ export default function PwaUpdateManager() {
       .catch((reason: unknown) => {
         if (mounted) {
           setState("error");
-          setError(reason instanceof Error ? reason.message : "دسترسی به Service Worker ناموفق بود.");
+          setError(
+            reason instanceof Error ? reason.message : "دسترسی به Service Worker ناموفق بود.",
+          );
         }
       });
 
     return () => {
       mounted = false;
       navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
-
     };
   }, [syncWaitingWorker]);
 
@@ -104,15 +114,18 @@ export default function PwaUpdateManager() {
 
   const applyUpdate = useCallback(() => {
     const waiting = registration?.waiting;
+
     if (!waiting) {
       setState("error");
       setError("نسخه آماده فعال‌سازی پیدا نشد. دوباره نسخه جدید را بررسی کنید.");
+
       return;
     }
 
     const confirmed = window.confirm(
       "نسخه جدید آماده است. برای اعمال آن، داشبورد یک‌بار بارگذاری مجدد می‌شود. ابتدا عملیات جاری دستگاه‌ها را تمام کنید. ادامه می‌دهید؟",
     );
+
     if (!confirmed) return;
 
     applyingRef.current = true;
@@ -136,7 +149,10 @@ export default function PwaUpdateManager() {
       </div>
 
       {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs leading-6 text-red-500">
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs leading-6 text-red-500"
+        >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
@@ -149,7 +165,8 @@ export default function PwaUpdateManager() {
             نسخه جدید دریافت و آماده اعمال است
           </div>
           <p className="text-xs leading-6 text-text-secondary">
-            نسخه فعلی تا زمان تأیید شما فعال می‌ماند. با اعمال نسخه جدید، صفحه یک‌بار بارگذاری مجدد می‌شود.
+            نسخه فعلی تا زمان تأیید شما فعال می‌ماند. با اعمال نسخه جدید، صفحه یک‌بار بارگذاری مجدد
+            می‌شود.
           </p>
           <button
             type="button"
@@ -163,7 +180,10 @@ export default function PwaUpdateManager() {
       )}
 
       {state === "applying" && (
-        <div role="status" className="flex items-center gap-2 rounded-xl border border-border-color bg-card-bg p-3 text-xs text-text-secondary">
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-border-color bg-card-bg p-3 text-xs text-text-secondary"
+        >
           <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
           در حال فعال‌سازی نسخه جدید...
         </div>

@@ -50,6 +50,7 @@ export function getSegmentTypeMeta(selectedType: string): SegmentTypeOption {
 
 export function getDefaultSegmentTitle(selectedType: string, pinDisplay: string): string {
   const suffix = pinDisplay ? ` (GPIO ${pinDisplay})` : "";
+
   switch (selectedType) {
     case "input":
       return `ورودی دیجیتال${suffix}`;
@@ -65,7 +66,9 @@ export function getDefaultSegmentTitle(selectedType: string, pinDisplay: string)
 export function formatPwmFrequency(hz: number): string {
   if (hz >= 1000) {
     const khz = hz / 1000;
+
     return Number.isInteger(khz) ? `${khz}kHz` : `${khz.toFixed(1)}kHz`;
   }
+
   return `${hz}Hz`;
 }

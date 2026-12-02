@@ -44,9 +44,11 @@ export function MacroActionCard({
   const isHttpAction = action.actionKind === "http";
   const matchedOutput = outputs.find((seg) => seg.pin.trim() === action.targetPin.trim());
   const isAnalogTarget = !isHttpAction && isAnalogOutputSegment(matchedOutput);
+
   const pwmResolution = clampPwmResolution(
     pinsPwmResolution[action.targetPin] ?? matchedOutput?.pwmResolution,
   );
+
   const actionConditions = getMacroActionConditions(action);
   const activeConditionsCount = actionConditions.filter((c) => c.enabled !== false).length;
 
@@ -74,13 +76,16 @@ export function MacroActionCard({
           timeoutMs: DEFAULT_MACRO_HTTP_TIMEOUT_MS,
         },
       });
+
       return;
     }
 
     const fallbackSeg = matchedOutput ?? outputs[0];
+
     if (!fallbackSeg) return;
 
     const nextIsAnalog = isAnalogOutputSegment(fallbackSeg);
+
     const nextRes = clampPwmResolution(
       pinsPwmResolution[fallbackSeg.pin] ?? fallbackSeg.pwmResolution,
     );
@@ -103,6 +108,7 @@ export function MacroActionCard({
 
     if (isAnalogOutputSegment(nextSegment)) {
       const nextRes = clampPwmResolution(pinsPwmResolution[nextPin] ?? nextSegment?.pwmResolution);
+
       const nextDuty = hasExplicitAnalogTargetValue(action.targetValue)
         ? action.targetValue
         : percentToAnalogDuty(50, nextRes);

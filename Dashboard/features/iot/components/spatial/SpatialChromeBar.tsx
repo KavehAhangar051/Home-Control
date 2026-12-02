@@ -74,6 +74,7 @@ export default React.memo(function SpatialChromeBar({
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
+
       if (guideRef.current && target && !guideRef.current.contains(target)) {
         setIsGuideOpen(false);
       }

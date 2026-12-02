@@ -55,8 +55,10 @@ function AnalogInputBody({
     segment.adcLowThreshold,
     resolution,
   );
+
   const hasThreshold = adcHighThreshold > 0;
   const highPct = hasThreshold ? Math.min(100, Math.max(0, (adcHighThreshold / maxVal) * 100)) : 0;
+
   const lowPct = hasThreshold
     ? Math.min(highPct, Math.max(0, (adcLowThreshold / maxVal) * 100))
     : 0;

@@ -80,12 +80,14 @@ export default function SegmentSettingsMenu({
   const pwmRes = clampPwmResolution(livePwmResolution ?? segment.pwmResolution);
   const pwmFreq = clampPwmFrequency(segment.pwmFrequency);
   const maxDuty = getAnalogMaxDuty(pwmRes);
+
   const currentDuty =
     liveAnalogValue !== undefined
       ? clampAnalogValue(liveAnalogValue, pwmRes)
       : isPinOn
         ? clampAnalogValue(segment.analogValue ?? maxDuty, pwmRes)
         : 0;
+
   const currentPercent = analogDutyToPercent(currentDuty, pwmRes);
 
   const adcRes = clampAdcResolution(livePwmResolution ?? segment.adcResolution);

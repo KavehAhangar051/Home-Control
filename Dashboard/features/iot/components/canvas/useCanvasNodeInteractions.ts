@@ -158,6 +158,7 @@ export function useCanvasNodeInteractions({
 
       nodesRef.current = updated;
       setNodes(updated);
+
       if (!options?.skipPersist) {
         replaceStoredCanvasNodes(activeSubMode, updated);
       }
@@ -208,6 +209,7 @@ export function useCanvasNodeInteractions({
           hasExceededThreshold = true;
           bringNodeToFront(nodeId, { skipPersist: true });
           setDraggingNodeId(nodeId);
+
           if (!isTouch) setNodeDragTiltCssVar(tiltEl, 0);
         }
 
@@ -221,6 +223,7 @@ export function useCanvasNodeInteractions({
         if (!isTouch) {
           setNodeDragTiltCssVar(tiltEl, computeDragTiltDeg(moveEvent.clientX - lastClientX));
         }
+
         lastClientX = moveEvent.clientX;
 
         const prev = nodesRef.current;
@@ -285,6 +288,7 @@ export function useCanvasNodeInteractions({
         window.removeEventListener("pointercancel", handlePointerCancel);
         window.removeEventListener("pointerdown", handleMultiTouchAbort, true);
         window.removeEventListener("blur", handleAbort);
+
         if (hasExceededThreshold) {
           replaceStoredCanvasNodes(activeSubMode, nodesRef.current);
         }
@@ -299,6 +303,7 @@ export function useCanvasNodeInteractions({
 
       const handlePointerCancel = (cancelEvent: PointerEvent) => {
         if (cancelEvent.pointerId !== activePointerId) return;
+
         if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
         pendingMove = null;
@@ -451,6 +456,7 @@ export function useCanvasNodeInteractions({
         window.removeEventListener("pointercancel", handlePointerCancel);
         window.removeEventListener("pointerdown", handleMultiTouchAbort, true);
         window.removeEventListener("blur", handleAbort);
+
         if (hasExceededThreshold) {
           replaceStoredCanvasNodes(activeSubMode, nodesRef.current);
         }
@@ -465,6 +471,7 @@ export function useCanvasNodeInteractions({
 
       const handlePointerCancel = (cancelEvent: PointerEvent) => {
         if (cancelEvent.pointerId !== activePointerId) return;
+
         if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
         pendingMove = null;

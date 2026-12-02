@@ -24,6 +24,7 @@ import {
 } from "./toast.core";
 
 export type { ToastAction, ToastOptions, ToastPosition, ToastTone };
+
 export type ToastInput = ToastOptions;
 
 export type ToastProviderProps = CoreProps & {

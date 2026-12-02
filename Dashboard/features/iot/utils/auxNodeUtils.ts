@@ -132,6 +132,7 @@ export function truncateUtf8Bytes(input: string, maxBytes: number): Uint8Array {
   }
 
   let end = maxBytes;
+
   // Walk back past any UTF-8 continuation bytes (10xxxxxx)
   while (end > 0 && (full[end] & 0xc0) === 0x80) {
     end -= 1;
@@ -201,6 +202,7 @@ export function formatMacLiveInput(input: string): string {
     .replaceAll(/[^0-9a-fA-F]/g, "")
     .toUpperCase()
     .slice(0, 12);
+
   const parts: string[] = [];
 
   for (let i = 0; i < hex.length; i += 2) {
@@ -239,9 +241,11 @@ export function allocateNextVirtualPin(
 
 export function isVirtualSegment(segment?: Pick<Segment, "isVirtual" | "pin"> | null): boolean {
   if (!segment) return false;
+
   if (segment.isVirtual === true) return true;
 
   const pinNum = Number(segment.pin);
+
   return segment.pin !== "" && isVirtualPin(pinNum);
 }
 
@@ -269,6 +273,7 @@ export function getAuxNodeActiveSegmentCount(
 
   for (let i = 0; i < segments.length; i++) {
     const s = segments[i];
+
     if (s.type !== "placeholder" && s.isVirtual && s.nodeId === nodeId) {
       count += 1;
     }
@@ -285,6 +290,7 @@ export function getOccupiedRemotePins(
 
   for (let i = 0; i < segments.length; i++) {
     const s = segments[i];
+
     if (
       s.type !== "placeholder" &&
       s.isVirtual &&
@@ -304,6 +310,7 @@ export function findAuxNodeByGroup(
   groupName: string,
 ): AuxNodeConfig | undefined {
   const normalized = groupName.trim();
+
   return auxNodes.find((n) => n.groupName === normalized);
 }
 
@@ -321,25 +328,30 @@ export function resolveAuxChipType(raw: unknown): AuxChipType {
 
 export function normalizeAuxNodeRecord(raw: Partial<AuxNodeConfig>): AuxNodeConfig | null {
   const nodeId = Number(raw.nodeId);
+
   if (!Number.isInteger(nodeId) || nodeId < 1 || nodeId > MAX_AUX_NODES) {
     return null;
   }
 
   const macRes = typeof raw.mac === "string" ? parseAndValidateMac(raw.mac) : null;
+
   if (!macRes?.ok) {
     return null;
   }
 
   const rawCap = Number(raw.pinCapacity);
+
   const pinCapacity = Number.isFinite(rawCap)
     ? Math.min(MAX_AUX_PIN_CAPACITY, Math.max(1, Math.round(rawCap)))
     : 4;
 
   const chipType = resolveAuxChipType(raw.chipType);
+
   const name = truncateUtf8String(
     typeof raw.name === "string" && raw.name.trim() ? raw.name : `برد کمکی ${nodeId}`,
     AUX_NODE_NAME_MAX_BYTES,
   );
+
   const groupName =
     typeof raw.groupName === "string" && raw.groupName.trim() ? raw.groupName.trim() : name;
 
@@ -412,6 +424,7 @@ export function planCreateAuxNode(params: {
   }
 
   const macValidation = parseAndValidateMac(input.mac);
+
   if (!macValidation.ok) {
     return { ok: false, errorMessage: macValidation.error };
   }
@@ -435,6 +448,7 @@ export function planCreateAuxNode(params: {
   }
 
   const nodeId = allocateNextAuxNodeId(auxNodes);
+
   if (nodeId === null) {
     return {
       ok: false,
@@ -443,8 +457,10 @@ export function planCreateAuxNode(params: {
   }
 
   const desiredGroup = (input.groupName?.trim() || trimmedName).trim();
+
   const groupCollision =
     groupsOrder.includes(desiredGroup) || auxNodes.some((n) => n.groupName === desiredGroup);
+
   if (groupCollision) {
     return {
       ok: false,
@@ -453,6 +469,7 @@ export function planCreateAuxNode(params: {
   }
 
   const chipType = resolveAuxChipType(input.chipType);
+
   const node: AuxNodeConfig = {
     nodeId,
     name: trimmedName,
@@ -464,6 +481,7 @@ export function planCreateAuxNode(params: {
   };
 
   const placeholders: Segment[] = [];
+
   for (let i = 0; i < input.pinCapacity; i++) {
     placeholders.push(createVirtualPlaceholder(nodeId, desiredGroup, createId, i + 1));
   }
@@ -473,6 +491,7 @@ export function planCreateAuxNode(params: {
     : [...groupsOrder, desiredGroup];
 
   const existingGroupCfg = groupConfigs[desiredGroup];
+
   const nextGroupConfigs: GroupsSlice["groupConfigs"] = {
     ...groupConfigs,
     [desiredGroup]: {
@@ -525,11 +544,13 @@ export function planUpdateAuxNode(params: {
   }
 
   const trimmedName = truncateUtf8String(input.name, AUX_NODE_NAME_MAX_BYTES).trim();
+
   if (!trimmedName) {
     return { ok: false, errorMessage: "نام برد کمکی نمی‌تواند خالی باشد." };
   }
 
   const macValidation = parseAndValidateMac(input.mac);
+
   if (!macValidation.ok) {
     return { ok: false, errorMessage: macValidation.error };
   }
@@ -555,6 +576,7 @@ export function planUpdateAuxNode(params: {
   }
 
   const activeCount = getAuxNodeActiveSegmentCount(segments, nodeId);
+
   if (input.pinCapacity < activeCount) {
     return {
       ok: false,
@@ -563,6 +585,7 @@ export function planUpdateAuxNode(params: {
   }
 
   const nextGroupName = (input.groupName?.trim() || trimmedName).trim();
+
   if (
     nextGroupName !== existing.groupName &&
     (groupsOrder.includes(nextGroupName) ||
@@ -586,11 +609,13 @@ export function planUpdateAuxNode(params: {
   const nextAuxNodes = auxNodes.map((n) => (n.nodeId === nodeId ? updatedNode : n));
 
   const nextGroupsOrder = groupsOrder.map((g) => (g === existing.groupName ? nextGroupName : g));
+
   if (!nextGroupsOrder.includes(nextGroupName)) {
     nextGroupsOrder.push(nextGroupName);
   }
 
   const nextGroupConfigs = { ...groupConfigs };
+
   if (existing.groupName !== nextGroupName && nextGroupConfigs[existing.groupName]) {
     nextGroupConfigs[nextGroupName] = nextGroupConfigs[existing.groupName];
     delete nextGroupConfigs[existing.groupName];
@@ -607,25 +632,32 @@ export function planUpdateAuxNode(params: {
   const currentGroupSlots = nextSegments.filter(
     (s) => s.group === nextGroupName && (s.isVirtual || s.nodeId === nodeId),
   );
+
   const deficit = input.pinCapacity - currentGroupSlots.length;
 
   if (deficit > 0) {
     const added: Segment[] = [];
+
     for (let i = 0; i < deficit; i++) {
       added.push(createVirtualPlaceholder(nodeId, nextGroupName, createId));
     }
+
     nextSegments = [...nextSegments, ...added];
   } else if (deficit < 0) {
     let toTrim = -deficit;
     const trimmed: Segment[] = [];
+
     for (let i = nextSegments.length - 1; i >= 0; i--) {
       const seg = nextSegments[i];
+
       if (toTrim > 0 && seg.type === "placeholder" && seg.isVirtual && seg.nodeId === nodeId) {
         toTrim -= 1;
         continue;
       }
+
       trimmed.unshift(seg);
     }
+
     nextSegments = trimmed;
   }
 
@@ -676,6 +708,7 @@ export function planRemoveSegmentWithAuxRestore(params: {
           removed.group || ownerNode.groupName,
           createId,
         );
+
         const nextSegments = [...segments];
         nextSegments[idx] = restoredPlaceholder;
 

@@ -148,6 +148,7 @@ export function replaceStoredCanvasNodes(
   storage?: CanvasStorageLike | null,
 ): void {
   const snapshot = { ...nextNodes };
+
   if (storage === undefined) memoryNodesCache.set(subMode, snapshot);
 
   const key = getCanvasStorageKey(subMode);
@@ -237,6 +238,7 @@ export function reconcileCanvasNodes({
   }
 
   const defaultIds = Object.keys(defaults);
+
   for (let i = 0; i < defaultIds.length; i++) {
     const id = defaultIds[i];
     const defRect = defaults[id];

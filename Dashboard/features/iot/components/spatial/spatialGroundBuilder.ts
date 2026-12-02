@@ -131,6 +131,7 @@ export function createSpatialGround(
     opacity: palette.isDark ? 0.44 : 0.2,
     depthWrite: false,
   });
+
   const shadowMesh = new THREE.Mesh(planeGeom, shadowMat);
   shadowMesh.position.y = 0.0015;
   shadowMesh.receiveShadow = enableShadows;

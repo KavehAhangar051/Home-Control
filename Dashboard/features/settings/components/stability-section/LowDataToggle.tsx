@@ -21,6 +21,7 @@ export default function LowDataToggle({
   const handleToggle = () => {
     const nextVal = !lowDataMode;
     setLowDataMode(nextVal);
+
     if (nextVal) soundManager.playToggleOn();
     else soundManager.playToggleOff();
     triggerHaptic(nextVal ? "toggleOn" : "toggleOff");

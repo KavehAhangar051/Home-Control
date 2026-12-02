@@ -135,6 +135,7 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
       for (const [pinId, patch] of processingStateUpdates) {
         if (patch.analogValue !== undefined) {
           hasAnalogPatches = true;
+
           if (patch.analogValue > 0) hasNonZeroPatches = true;
         } else if (patch.clearAnalogOnOff && Object.hasOwn(snapshot.pinsAnalogValue, pinId)) {
           hasAnalogPatches = true;
@@ -179,6 +180,7 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
                 next = { ...prev };
                 changed = true;
               }
+
               next[pinId] = targetVal;
             }
           }
@@ -202,6 +204,7 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
                 next = { ...prev };
                 changed = true;
               }
+
               next[pinId] = patch.analogValue;
             }
           }
@@ -221,6 +224,7 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
                 next = { ...prev };
                 changed = true;
               }
+
               next[pinId] = patch.resolution;
             }
           }
@@ -426,10 +430,12 @@ export function createMqttMessageHandler(
           `[MQTT] Received aux_node_ack: action=${parsedState.action} nodeId=${parsedState.nodeId}`,
         );
         const snapshot = deps.getSnapshot();
+
         const toastMsg =
           parsedState.action === "delete"
             ? `برد کمکی #${parsedState.nodeId} از حافظه برد مرکزی حذف شد.`
             : `برد کمکی #${parsedState.nodeId} در برد مرکزی ثبت و همگام‌سازی شد.`;
+
         snapshot.showToast(toastMsg, "success");
       } else if (parsedState.kind === "command_ack") {
         logMqttDebug(`[MQTT] Received command_ack from ESP32: pin=${parsedState.pinId}`);
@@ -462,11 +468,13 @@ export function createMqttMessageHandler(
 
             for (const pin in syncedValues) {
               const val = syncedValues[pin];
+
               if (val > 0 && prev[pin] !== val) {
                 if (!changed) {
                   next = { ...prev };
                   changed = true;
                 }
+
                 next[pin] = val;
                 changed = true;
               }
@@ -488,6 +496,7 @@ export function createMqttMessageHandler(
           for (const segment of snapshot.segments) {
             if (segment.type === "placeholder" || !segment.pin) continue;
             const espId = parsedState.ids[String(segment.pin).trim()];
+
             if (espId && segment.id !== espId) {
               logMqttDebug(
                 `[MQTT] Detected segment ID drift on GPIO ${segment.pin}: dashboard=${segment.id}, esp=${espId}`,

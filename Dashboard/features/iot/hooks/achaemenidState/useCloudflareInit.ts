@@ -45,11 +45,13 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   const setSyncStatus = useIoTStore((state) => state.setSyncStatus);
   const [isFullyReady, setIsFullyReady] = useState(false);
   const [remoteSyncEpoch, setRemoteSyncEpoch] = useState(0);
+
   const workerUrl = useSyncExternalStore(
     subscribeCloudflareWorkerUrl,
     getCloudflareWorkerUrl,
     getServerWorkerUrlSnapshot,
   );
+
   const bypassedRef = useRef(false);
 
   const handleWorkerUrlChange = useCallback((url: string) => {
@@ -152,9 +154,11 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
               // setItem replaces the existing value atomically; do not remove the last
               // known-good snapshot before the new serialized config is ready.
               localStorage.setItem("cached_esp_config", JSON.stringify(cfConfig));
+
               return true;
             } catch (error) {
               debugLog.error("ConfigSync", "Could not replace configuration cache.", error);
+
               return false;
             }
           },

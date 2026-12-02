@@ -23,6 +23,7 @@ const CARD_MOTION_TRANSITION = {
   ...TRANSITION_ENTER_STANDARD,
   layout: SPRING_LAYOUT,
 } as const;
+
 const CARD_MOTION_INITIAL = { opacity: 0, y: 12, scale: 0.97 } as const;
 const CARD_MOTION_ANIMATE = { opacity: 1, y: 0, scale: 1 } as const;
 

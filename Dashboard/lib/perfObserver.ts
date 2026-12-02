@@ -99,6 +99,7 @@ export function usePerfObserver(): void {
         const observer = new PerformanceObserver((list) => {
           onEntries(list.getEntries());
         });
+
         observer.observe(options);
         observers.push(observer);
         activeTypes.push(type);
@@ -176,6 +177,7 @@ export function usePerfObserver(): void {
         for (const entry of entries) {
           const loaf = entry as LongAnimationFrameEntry;
           const duration = Math.round(loaf.duration * 10) / 10;
+
           const blocking =
             Math.round((loaf.blockingDuration ?? Math.max(0, duration - 50)) * 10) / 10;
 

@@ -47,6 +47,7 @@ export default function ColorsSection() {
   const resetFont = useIoTStore((state) => state.resetFont);
   const resetSliderStyle = usePreferencesStore((state) => state.resetSliderStyle);
   const [openPicker, setOpenPicker] = useState<"accent3" | "accent4" | null>(null);
+
   const {
     isDark,
     mounted,

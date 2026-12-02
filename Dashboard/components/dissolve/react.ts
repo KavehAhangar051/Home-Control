@@ -1,4 +1,5 @@
 "use client";
+
 /**
  * The React side of the dissolve web components, from dissolve (dissolve-ui). This file is yours.
  * Each component is a framework free core (<name>.core.ts) that owns its DOM; this hook mounts it
@@ -34,9 +35,11 @@ export function useDissolveCore<P extends object, I extends DissolveInstance<P>>
 ) {
   const trackPortal = Boolean(options?.portal);
   const node = useRef<HTMLElement | null>(null);
+
   const host = useCallback((el: HTMLElement | null) => {
     node.current = el;
   }, []);
+
   const current = useRef<I | null>(null);
   const last = useRef<P>(props);
   const didMount = useRef(false);
@@ -44,15 +47,19 @@ export function useDissolveCore<P extends object, I extends DissolveInstance<P>>
 
   useIsomorphicLayoutEffect(() => {
     const el = node.current;
+
     if (!el) return;
     const i = create(el, last.current);
     current.current = i;
     didMount.current = false;
+
     if (trackPortal) setInstance(i);
+
     return () => {
       i.destroy();
       current.current = null;
       didMount.current = false;
+
       if (trackPortal) setInstance(null);
     };
   }, [create, trackPortal]);
@@ -61,9 +68,12 @@ export function useDissolveCore<P extends object, I extends DissolveInstance<P>>
     if (!didMount.current) {
       didMount.current = true;
       last.current = props;
+
       return;
     }
+
     const next = { ...props } as Record<string, unknown>;
+
     for (const k of Object.keys(last.current)) if (!(k in next)) next[k] = undefined;
     last.current = props;
     current.current?.update(next as Partial<P>);

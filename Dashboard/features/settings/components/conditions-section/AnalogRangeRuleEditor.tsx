@@ -36,6 +36,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   const liveResolution = useIoTStore((state) => state.pinsPwmResolution[segment.pin]);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
+
   const [rowKeys, setRowKeys] = useState<string[]>(() =>
     ranges.map((_, pos) => `range-${pos}-${Math.random().toString(36).slice(2, 8)}`),
   );
@@ -78,6 +79,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
     const defaultTarget = outputSegments[0];
     const defaultPin = defaultTarget?.pin.trim() ?? "";
     const isAnalogTarget = isAnalogOutputSegment(defaultTarget);
+
     const defaultPwmDuty = isAnalogTarget
       ? percentToAnalogDuty(50, clampPwmResolution(defaultTarget?.pwmResolution))
       : RULE_ANALOG_VALUE_UNSET;
@@ -85,7 +87,9 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
     // Suggest an unused upper portion if earlier ranges already exist
     const lastMax =
       ranges.length > 0 ? Math.max(...ranges.map((r) => Math.max(r.minValue, r.maxValue))) : 0;
+
     const suggestedMin = lastMax > 0 && lastMax < maxAdcValue - 100 ? lastMax + 100 : 0;
+
     const suggestedMax =
       suggestedMin > 0 ? maxAdcValue : Math.min(maxAdcValue, Math.round(maxAdcValue * 0.5));
 
@@ -169,6 +173,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
             const hi = Math.max(r.minValue, r.maxValue);
             const isActive = liveValue >= lo && liveValue <= hi;
             const leftPct = Math.min(100, Math.max(0, (lo / maxAdcValue) * 100));
+
             const widthPct = Math.max(
               1.5,
               Math.min(100 - leftPct, ((hi - lo) / maxAdcValue) * 100),

@@ -12,7 +12,9 @@ import {
 } from "./toggle.core";
 
 export { TOGGLE_SIZES };
+
 export type { ToggleInstance, ToggleProps, ToggleSize };
+
 export type GrainToggleSize = ToggleSize;
 
 export interface GrainToggleEffectProps
@@ -38,6 +40,7 @@ export function Toggle({
 }: ToggleProps & { className?: string; style?: CSSProperties }) {
   const preset = TOGGLE_SIZES[size] ?? TOGGLE_SIZES.md;
   const { host } = useDissolveCore(createToggle, { ...props, size, interactive: true });
+
   return (
     <button
       type="button"
@@ -65,6 +68,7 @@ export function GrainToggleEffect({
   style,
 }: GrainToggleEffectProps) {
   const preset = TOGGLE_SIZES[size] ?? TOGGLE_SIZES.sm;
+
   const { host } = useDissolveCore(createToggle, {
     value,
     size,

@@ -13,8 +13,11 @@ export type MqttBrokerConnectionStatus =
 
 function deriveInitialStatus(client: MqttClient | null): MqttBrokerConnectionStatus {
   if (!client) return "connecting";
+
   if (client.connected) return "connected";
+
   if (client.reconnecting) return "reconnecting";
+
   return "disconnected";
 }
 
@@ -26,6 +29,7 @@ export function useMqttConnectionStatus() {
   const [status, setStatus] = useState<MqttBrokerConnectionStatus>(() =>
     deriveInitialStatus(getMqttClient()),
   );
+
   const attachedClientRef = useRef<MqttClient | null>(null);
   const startWatchRef = useRef<(() => void) | null>(null);
 
@@ -47,14 +51,17 @@ export function useMqttConnectionStatus() {
         if (!isCurrent()) return;
         setStatus("connected");
       };
+
       const handleReconnect = () => {
         if (!isCurrent()) return;
         setStatus("reconnecting");
       };
+
       const handleDisconnect = () => {
         if (!isCurrent()) return;
         setStatus("disconnected");
       };
+
       const handleError = () => {
         if (!isCurrent()) return;
         setStatus("error");
@@ -82,8 +89,10 @@ export function useMqttConnectionStatus() {
     const syncClientAttachment = () => {
       if (disposed) return;
       const liveClient = getMqttClient();
+
       if (liveClient && liveClient !== attachedClientRef.current) {
         attachToClient(liveClient);
+
         if (pollTimer !== null) {
           window.clearInterval(pollTimer);
           pollTimer = null;
@@ -93,6 +102,7 @@ export function useMqttConnectionStatus() {
 
     const startWatching = () => {
       syncClientAttachment();
+
       if (!attachedClientRef.current && pollTimer === null) {
         pollTimer = window.setInterval(syncClientAttachment, 400);
       } else if (attachedClientRef.current !== getMqttClient() && pollTimer === null) {
@@ -106,12 +116,15 @@ export function useMqttConnectionStatus() {
     return () => {
       disposed = true;
       startWatchRef.current = null;
+
       if (pollTimer !== null) {
         window.clearInterval(pollTimer);
       }
+
       if (cleanupCurrent) {
         cleanupCurrent();
       }
+
       attachedClientRef.current = null;
     };
   }, []);

@@ -71,12 +71,15 @@ function createInitialCondition(
   if (usableSegments.some((s) => isDigitalInputSegment(s) && s.pin.trim().length > 0)) {
     return createDefaultMacroCondition("digital_input", usableSegments);
   }
+
   if (usableSegments.some((s) => isAnalogInputSegment(s) && s.pin.trim().length > 0)) {
     return createDefaultMacroCondition("analog_input", usableSegments);
   }
+
   if (usableSegments.some((s) => isDigitalMacroOutput(s))) {
     return createDefaultMacroCondition("digital_output", usableSegments);
   }
+
   if (usableSegments.some((s) => isAnalogOutputSegment(s) && s.pin.trim().length > 0)) {
     return createDefaultMacroCondition("analog_output", usableSegments);
   }
@@ -98,6 +101,7 @@ export function ActionConditionsEditor({
 }: ActionConditionsEditorProps) {
   const baseId = useId();
   const excludedPin = excludeSourcePin?.trim();
+
   const eligibleSegments = excludedPin
     ? segments.filter((s) => s.pin.trim() !== excludedPin)
     : segments;
@@ -207,6 +211,7 @@ export function ActionConditionsEditor({
 
             const matchingSegments = eligibleSegments.filter((seg) => {
               if (seg.type === "placeholder" || !seg.pin.trim()) return false;
+
               switch (cond.parameter) {
                 case "digital_input":
                   return isDigitalInputSegment(seg);
@@ -224,11 +229,14 @@ export function ActionConditionsEditor({
             const selectedSegment = matchingSegments.find(
               (s) => s.pin.trim() === (cond.sourcePin ?? "").trim(),
             );
+
             const rawMaxLimit =
               cond.parameter === "analog_input"
                 ? getAdcMaxValue(clampAdcResolution(selectedSegment?.adcResolution))
                 : getAnalogMaxDuty(clampPwmResolution(selectedSegment?.pwmResolution));
+
             const numericMax = cond.unit === "raw" ? rawMaxLimit : 100;
+
             const showNumericFields =
               cond.parameter === "analog_input" ||
               (cond.parameter === "analog_output" &&
@@ -281,11 +289,13 @@ export function ActionConditionsEditor({
                     value={cond.parameter}
                     onChange={(e) => {
                       const nextParam = e.target.value as MacroConditionParameter;
+
                       const rebuilt = createDefaultMacroCondition(
                         nextParam,
                         eligibleSegments,
                         cond.failureMessage,
                       );
+
                       handleUpdateCondition(idx, { ...rebuilt, enabled: cond.enabled });
                     }}
                     className="bg-bg-primary text-xs"
@@ -360,6 +370,7 @@ export function ActionConditionsEditor({
                         {MACRO_WEEKDAY_OPTIONS.map((w) => {
                           const activeDays = cond.days ?? [];
                           const selected = activeDays.includes(w.day);
+
                           return (
                             <Tooltip key={w.day}>
                               <TooltipTrigger
@@ -372,6 +383,7 @@ export function ActionConditionsEditor({
                                       const nextDays = selected
                                         ? activeDays.filter((d) => d !== w.day)
                                         : [...activeDays, w.day];
+
                                       handleUpdateCondition(idx, {
                                         ...cond,
                                         days: nextDays.length > 0 ? nextDays : undefined,
@@ -502,6 +514,7 @@ export function ActionConditionsEditor({
                                 onChange={(e) => {
                                   const nextUnit: MacroValueUnit =
                                     e.target.value === "raw" ? "raw" : "percent";
+
                                   handleUpdateCondition(idx, {
                                     ...cond,
                                     unit: nextUnit,

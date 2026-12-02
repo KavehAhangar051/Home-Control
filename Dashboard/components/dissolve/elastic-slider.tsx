@@ -21,6 +21,7 @@ import {
 import { useDissolveCore } from "./react";
 
 export { ELASTIC_SLIDER_SIZES };
+
 export type { ElasticSliderSize };
 
 export type ElasticSliderProps = CoreProps & {
@@ -46,6 +47,7 @@ export function ElasticSlider({
   ...props
 }: ElasticSliderProps) {
   const preset = ELASTIC_SLIDER_SIZES[size] ?? ELASTIC_SLIDER_SIZES.md;
+
   const { host, instance } = useDissolveCore(
     createElasticSlider,
     {
@@ -57,6 +59,7 @@ export function ElasticSlider({
   );
 
   const iconSize = Math.round(preset.font * 1.2);
+
   const glyph = () =>
     typeof icon === "function" ? icon({ color: "currentColor", size: iconSize }) : icon;
 

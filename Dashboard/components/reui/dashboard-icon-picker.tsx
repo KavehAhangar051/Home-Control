@@ -44,6 +44,7 @@ const LazyEmojiPicker = lazy(() =>
     default: module.CEmojiPicker1,
   })),
 );
+
 const LazyLineIconPicker = lazy(() =>
   import("@/components/reui/line-icon-picker").then((module) => ({
     default: module.LineIconPicker,
@@ -56,6 +57,7 @@ function loadIconCatalog() {
   if (!iconCatalogPromise) {
     iconCatalogPromise = import("@/features/iot/utils/iconCatalog").catch((error: unknown) => {
       iconCatalogPromise = null;
+
       if (error instanceof Error) throw error;
       throw new Error("بارگذاری فهرست آیکون‌ها ناموفق بود.");
     });
@@ -83,20 +85,29 @@ function renderSelectedGlyph(selectedIcon: string) {
 
   if (selectedIcon.trim().length > 2 && /^[\w.-]+$/.test(selectedIcon.trim())) {
     return (
-      <span aria-hidden="true" className="rounded bg-card-hover-bg px-1.5 py-0.5 font-mono text-[11px] font-semibold text-accent3">
+      <span
+        aria-hidden="true"
+        className="rounded bg-card-hover-bg px-1.5 py-0.5 font-mono text-[11px] font-semibold text-accent3"
+      >
         {selectedIcon.trim()}
       </span>
     );
   }
 
-  return <span aria-hidden="true" className="text-base leading-none">{selectedIcon}</span>;
+  return (
+    <span aria-hidden="true" className="text-base leading-none">
+      {selectedIcon}
+    </span>
+  );
 }
 
 function getSelectedLabel(selectedIcon: string, selectedIconLabel: string | null): string {
   if (!selectedIcon) return "انتخاب آیکون یا ایموجی";
+
   if (hasIcon(selectedIcon)) {
     return selectedIconLabel ?? "آیکون انتخاب‌شده";
   }
+
   return selectedIcon.trim().length > 2 && /^[\w.-]+$/.test(selectedIcon.trim())
     ? "برچسب دلخواه"
     : "ایموجی انتخاب شد";
@@ -132,22 +143,24 @@ export function DashboardIconPicker({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isModalActive, setIsModalActive] = useState(false);
+
   const [iconMode, setIconMode] = useState<"emoji" | "hugeicons">(() =>
     selectedIcon && !hasIcon(selectedIcon) ? "emoji" : "hugeicons",
   );
+
   const [customDraft, setCustomDraft] = useState(selectedIcon);
+
   const [selectedIconLabel, setSelectedIconLabel] = useState<{ key: string; label: string } | null>(
     null,
   );
 
   const openPicker = () => {
     setCustomDraft(selectedIcon);
-    const nextIconMode = selectedIcon
-      ? hasIcon(selectedIcon)
-        ? "hugeicons"
-        : "emoji"
-      : iconMode;
+
+    const nextIconMode = selectedIcon ? (hasIcon(selectedIcon) ? "hugeicons" : "emoji") : iconMode;
+
     setIconMode(nextIconMode);
+
     if (nextIconMode === "hugeicons") void loadIconCatalog().catch(() => undefined);
     setIsModalActive(true);
     setIsOpen(true);
@@ -206,6 +219,7 @@ export function DashboardIconPicker({
 
     const portalRoot = dialogRef.current?.parentElement;
     const inerted: Array<{ element: HTMLElement; wasInert: boolean }> = [];
+
     for (const child of Array.from(document.body.children)) {
       if (!(child instanceof HTMLElement) || child === portalRoot) continue;
       inerted.push({ element: child, wasInert: child.inert });
@@ -231,12 +245,14 @@ export function DashboardIconPicker({
       // Native radio groups have one Tab stop; keep the checked (or first) radio
       // in the trap boundary instead of treating every option as a separate stop.
       const tabStopByRadioGroup = new Map<string, HTMLInputElement>();
+
       for (const element of candidates) {
         if (!(element instanceof HTMLInputElement) || element.type !== "radio" || !element.name) {
           continue;
         }
 
         const currentTabStop = tabStopByRadioGroup.get(element.name);
+
         if (!currentTabStop || element.checked) tabStopByRadioGroup.set(element.name, element);
       }
 
@@ -258,6 +274,7 @@ export function DashboardIconPicker({
         event.preventDefault();
         event.stopPropagation();
         closePicker();
+
         return;
       }
 
@@ -291,11 +308,13 @@ export function DashboardIconPicker({
 
     document.addEventListener("keydown", handleKeyDown);
     document.addEventListener("focusin", handleFocusIn, true);
+
     return () => {
       window.cancelAnimationFrame(focusFrame);
       document.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("focusin", handleFocusIn, true);
       document.body.style.overflow = previousOverflow;
+
       for (const { element, wasInert } of inerted) element.inert = wasInert;
     };
   }, [isModalActive, closePicker]);
@@ -515,6 +534,7 @@ export function DashboardIconPicker({
                           value={selectedIcon && !hasIcon(selectedIcon) ? selectedIcon : null}
                           onValueChange={(picked) => {
                             onSelectIcon(picked ?? "");
+
                             if (picked) closePicker();
                           }}
                           panelStyle={EMOJI_PANEL_STYLE}

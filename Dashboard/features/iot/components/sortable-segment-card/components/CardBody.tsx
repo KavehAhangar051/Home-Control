@@ -56,6 +56,7 @@ export function InputSegmentBody({
     : "bg-secondary text-text-secondary border border-border-color";
 
   const inputBadgeSize = isSmallTrack ? "h-5 px-2 text-[11px]" : "h-6 px-2.5 text-xs";
+
   const inputBadgeTone = isPinOn
     ? "bg-accent3 text-accent3-foreground border-accent3"
     : "bg-secondary text-text-secondary border-border-color";

@@ -38,6 +38,7 @@ export function isHapticsSupported(): boolean {
  */
 export function triggerHaptic(pattern: HapticPattern, options?: { force?: boolean }): boolean {
   if (!isHapticsSupported()) return false;
+
   if (typeof document !== "undefined" && document.visibilityState === "hidden") return false;
 
   if (!options?.force && !usePreferencesStore.getState().hapticsEnabled) {

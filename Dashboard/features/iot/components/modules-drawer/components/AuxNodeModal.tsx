@@ -29,6 +29,7 @@ import {
 } from "@/lib/ease";
 
 const utf8Encoder = new TextEncoder();
+
 type AuxNodeErrorField = "name" | "mac" | "capacity" | "form";
 
 export default function AuxNodeModal() {
@@ -84,6 +85,7 @@ export default function AuxNodeModal() {
     root.dataset.auxNodeModalPortal = "true";
     document.body.appendChild(root);
     setPortalRoot(root);
+
     return () => root.remove();
   }, []);
 
@@ -96,6 +98,7 @@ export default function AuxNodeModal() {
 
     setFormError("");
     setFormErrorField("form");
+
     if (editingNode) {
       setName(editingNode.name);
       setMac(editingNode.mac);
@@ -113,8 +116,10 @@ export default function AuxNodeModal() {
     if (!isModalActive) {
       previousFocusRef.current?.focus();
       previousFocusRef.current = null;
+
       return;
     }
+
     if (!portalRoot) return;
 
     previousFocusRef.current =
@@ -127,6 +132,7 @@ export default function AuxNodeModal() {
       previousInert.set(child, child.inert);
       child.inert = true;
     }
+
     document.body.style.overflow = "hidden";
 
     const focusFrame = window.requestAnimationFrame(() => {
@@ -149,6 +155,7 @@ export default function AuxNodeModal() {
         event.preventDefault();
         event.stopPropagation();
         closeAuxNodeModal();
+
         return;
       }
 
@@ -170,6 +177,7 @@ export default function AuxNodeModal() {
     };
 
     document.addEventListener("keydown", handleKeyDown);
+
     return () => {
       window.cancelAnimationFrame(focusFrame);
       document.removeEventListener("keydown", handleKeyDown);
@@ -177,6 +185,7 @@ export default function AuxNodeModal() {
         element.inert = wasInert;
       });
       document.body.style.overflow = previousOverflow;
+
       if (!dialogRef.current) {
         previousFocusRef.current?.focus();
         previousFocusRef.current = null;
@@ -186,22 +195,22 @@ export default function AuxNodeModal() {
 
   useEffect(() => {
     if (!isOpen || !formError || formErrorField === "form") return;
+
     const fieldId =
-      formErrorField === "name"
-        ? nameId
-        : formErrorField === "mac"
-          ? macId
-          : capacityId;
+      formErrorField === "name" ? nameId : formErrorField === "mac" ? macId : capacityId;
+
     document.getElementById(fieldId)?.focus();
   }, [capacityId, formError, formErrorField, isOpen, macId, nameId]);
 
   const nameByteLength = utf8Encoder.encode(name.trim()).length;
   const macCheck = mac.trim().length > 0 ? parseAndValidateMac(mac) : null;
+
   const duplicateMac =
     macCheck?.ok === true &&
     auxNodes.some(
       (n) => n.nodeId !== editingNode?.nodeId && n.mac.toUpperCase() === macCheck.formatted,
     );
+
   const duplicateGroup =
     name.trim().length > 0 &&
     name.trim() !== editingNode?.groupName &&
@@ -209,6 +218,7 @@ export default function AuxNodeModal() {
       auxNodes.some((n) => n.nodeId !== editingNode?.nodeId && n.groupName === name.trim()));
 
   const minCapacity = Math.max(1, activeSegmentCount);
+
   const nameDescribedBy = [
     nameCounterId,
     duplicateGroup ? nameErrorId : null,
@@ -216,6 +226,7 @@ export default function AuxNodeModal() {
   ]
     .filter(Boolean)
     .join(" ");
+
   const macDescribedBy = [
     macHintId,
     macCheck && !macCheck.ok ? macErrorId : null,
@@ -224,6 +235,7 @@ export default function AuxNodeModal() {
   ]
     .filter(Boolean)
     .join(" ");
+
   const chipMeta = AUX_CHIP_META[chipType];
   const isCapacityFull = !isEditMode && auxNodes.length >= MAX_AUX_NODES;
 
@@ -240,6 +252,7 @@ export default function AuxNodeModal() {
 
   const handleChipChange = (nextChip: AuxChipType) => {
     setChipType(nextChip);
+
     if (!isEditMode) {
       setPinCapacity(AUX_CHIP_META[nextChip].defaultCapacity);
     }
@@ -251,34 +264,48 @@ export default function AuxNodeModal() {
     setFormErrorField("form");
 
     const trimmedName = name.trim();
+
     if (!trimmedName) {
       setFieldError("نام برد کمکی را وارد کنید.", "name");
+
       return;
     }
 
     if (duplicateGroup) {
       setFieldError(`گروه «${trimmedName}» قبلاً وجود دارد؛ نام دیگری انتخاب کنید.`, "name");
+
       return;
     }
 
     const validation = parseAndValidateMac(mac);
+
     if (!validation.ok) {
       setFieldError(validation.error, "mac");
+
       return;
     }
 
     if (duplicateMac) {
-      setFieldError(`آدرس MAC ${validation.formatted} قبلاً برای برد کمکی دیگری ثبت شده است.`, "mac");
+      setFieldError(
+        `آدرس MAC ${validation.formatted} قبلاً برای برد کمکی دیگری ثبت شده است.`,
+        "mac",
+      );
+
       return;
     }
 
     const parsedCap = Math.trunc(Number(pinCapacity));
+
     if (
       !Number.isInteger(parsedCap) ||
       parsedCap < minCapacity ||
       parsedCap > MAX_AUX_PIN_CAPACITY
     ) {
-      setFieldError(`ظرفیت پایه باید عددی بین ${minCapacity} تا ${MAX_AUX_PIN_CAPACITY} باشد.`, "capacity");
+      setFieldError(
+        `ظرفیت پایه باید عددی بین ${minCapacity} تا ${MAX_AUX_PIN_CAPACITY} باشد.`,
+        "capacity",
+      );
+
       return;
     }
 
@@ -361,9 +388,16 @@ export default function AuxNodeModal() {
                 </button>
               </div>
 
-              <form onSubmit={handleSubmit} autoComplete="off" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              <form
+                onSubmit={handleSubmit}
+                autoComplete="off"
+                className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+              >
                 {isCapacityFull && (
-                  <div role="status" className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  <div
+                    role="status"
+                    className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                  >
                     <Info className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>حداکثر ظرفیت ثبت برد کمکی ({MAX_AUX_NODES} عدد) تکمیل شده است.</span>
                   </div>
@@ -371,10 +405,7 @@ export default function AuxNodeModal() {
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <Label
-                      htmlFor={nameId}
-                      className="text-sm font-semibold text-text-secondary"
-                    >
+                    <Label htmlFor={nameId} className="text-sm font-semibold text-text-secondary">
                       نام برد کمکی و گروه آن
                     </Label>
                     <span
@@ -396,7 +427,10 @@ export default function AuxNodeModal() {
                     required
                     autoComplete="off"
                     data-dialog-initial-focus
-                    aria-invalid={Boolean(duplicateGroup || (formErrorField === "name" && formError)) || undefined}
+                    aria-invalid={
+                      Boolean(duplicateGroup || (formErrorField === "name" && formError)) ||
+                      undefined
+                    }
                     aria-describedby={nameDescribedBy || nameCounterId}
                     placeholder="مثال: روشنایی باغچه…"
                     value={name}
@@ -420,10 +454,7 @@ export default function AuxNodeModal() {
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <Label
-                      htmlFor={macId}
-                      className="text-sm font-semibold text-text-secondary"
-                    >
+                    <Label htmlFor={macId} className="text-sm font-semibold text-text-secondary">
                       آدرس MAC برد
                     </Label>
                     {macCheck?.ok && !duplicateMac && (
@@ -444,7 +475,12 @@ export default function AuxNodeModal() {
                     required
                     autoComplete="off"
                     dir="ltr"
-                    aria-invalid={Boolean((mac.trim().length > 0 && (!macCheck?.ok || duplicateMac)) || (formErrorField === "mac" && formError)) || undefined}
+                    aria-invalid={
+                      Boolean(
+                        (mac.trim().length > 0 && (!macCheck?.ok || duplicateMac)) ||
+                          (formErrorField === "mac" && formError),
+                      ) || undefined
+                    }
                     aria-describedby={macDescribedBy}
                     placeholder="AA:BB:CC:DD:EE:01"
                     value={mac}
@@ -456,7 +492,9 @@ export default function AuxNodeModal() {
                     className="h-11 rounded-lg text-left font-mono text-base tracking-wider uppercase sm:text-sm"
                   />
                   {mac.trim().length > 0 && macCheck && !macCheck.ok && (
-                    <p id={macErrorId} className="text-sm leading-5 text-destructive">{macCheck.error}</p>
+                    <p id={macErrorId} className="text-sm leading-5 text-destructive">
+                      {macCheck.error}
+                    </p>
                   )}
                   {duplicateMac && (
                     <p id={macDuplicateId} className="text-sm leading-5 text-destructive">
@@ -472,10 +510,7 @@ export default function AuxNodeModal() {
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label
-                      htmlFor={chipId}
-                      className="text-sm font-semibold text-text-secondary"
-                    >
+                    <Label htmlFor={chipId} className="text-sm font-semibold text-text-secondary">
                       نوع میکروکنترلر
                     </Label>
                     <Select
@@ -487,6 +522,7 @@ export default function AuxNodeModal() {
                         const option = AUX_CHIP_OPTIONS.find(
                           (candidate) => candidate.chipType === e.target.value,
                         );
+
                         if (option) handleChipChange(option.chipType);
                       }}
                     >
@@ -516,8 +552,12 @@ export default function AuxNodeModal() {
                       name="aux-node-capacity"
                       type="number"
                       autoComplete="off"
-                      aria-invalid={Boolean(formErrorField === "capacity" && formError) || undefined}
-                      aria-describedby={formErrorField === "capacity" && formError ? formErrorId : undefined}
+                      aria-invalid={
+                        Boolean(formErrorField === "capacity" && formError) || undefined
+                      }
+                      aria-describedby={
+                        formErrorField === "capacity" && formError ? formErrorId : undefined
+                      }
                       min={minCapacity}
                       max={MAX_AUX_PIN_CAPACITY}
                       required

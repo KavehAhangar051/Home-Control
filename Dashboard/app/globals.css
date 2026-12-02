@@ -910,7 +910,6 @@ textarea:-webkit-autofill {
   transition: background-color 9999s ease-in-out 0s;
 }
 
-
 /* Mobile recovery mode: remove expensive visual compositor effects without changing layout. */
 @media (max-width: 767px) {
   /* Keep normal CSS motion enabled; only the known full-viewport grain layer is unsafe here. */

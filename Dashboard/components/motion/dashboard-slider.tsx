@@ -102,12 +102,14 @@ function DashboardRulerSlider({
 
   const handleChanging = (displayVal: number) => {
     const nextRaw = rulerScale ? rulerScale.fromDisplay(displayVal) : displayVal;
+
     if (value === undefined) setInternalRaw(nextRaw);
     onValueChange?.(nextRaw);
   };
 
   const handleCommit = (displayVal: number) => {
     const nextRaw = rulerScale ? rulerScale.fromDisplay(displayVal) : displayVal;
+
     if (value === undefined) setInternalRaw(nextRaw);
     onValueChange?.(nextRaw);
     onValueCommit?.(nextRaw);
@@ -118,6 +120,7 @@ function DashboardRulerSlider({
   const effectiveMax = rulerScale ? rulerScale.max : max;
 
   let effectiveStep = rulerScale ? rulerScale.step : step;
+
   if (!rulerScale && step > 0 && max > min && (max - min) / step > 300) {
     effectiveStep = Math.max(step, Math.ceil((max - min) / 100));
   }
@@ -126,6 +129,7 @@ function DashboardRulerSlider({
     effectiveStep > 0 && effectiveMax > effectiveMin
       ? Math.round((effectiveMax - effectiveMin) / effectiveStep)
       : 10;
+
   const majorEvery = rulerScale?.majorEvery ?? (tickCount >= 60 ? 10 : tickCount >= 20 ? 5 : 2);
   const displayValue = rulerScale ? rulerScale.toDisplay(rawValue) : rawValue;
 

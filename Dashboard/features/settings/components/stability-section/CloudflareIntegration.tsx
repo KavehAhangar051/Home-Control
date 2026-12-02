@@ -44,6 +44,7 @@ export default function CloudflareIntegration({
     getCloudflareWorkerUrl,
     getServerWorkerUrlSnapshot,
   );
+
   const [cfUrl, setCfUrl] = useState(() => activeWorkerUrl);
   const prefersReducedMotion = useReducedMotion();
   const toast = useToast();
@@ -118,6 +119,7 @@ export default function CloudflareIntegration({
   const handleRefreshConfig = async () => {
     if (!activeWorkerUrl) {
       toast.show({ title: "ابتدا نشانی معتبر Cloudflare Worker را تنظیم کنید.", tone: "error" });
+
       return;
     }
 
@@ -129,17 +131,22 @@ export default function CloudflareIntegration({
         tone: "error",
       });
       triggerHaptic("error");
+
       return;
     }
 
     setIsRefreshingConfig(true);
+
     try {
       const refreshed = await requestRemoteConfigSync(false);
+
       if (!refreshed) {
         toast.show({ title: "دریافت تنظیمات از سرور انجام نشد؛ نسخه فعلی حفظ شد.", tone: "error" });
         triggerHaptic("error");
+
         return;
       }
+
       toast.show({ title: "آخرین تنظیمات سرور اعمال و کش قبلی جایگزین شد.", tone: "success" });
       triggerHaptic("success");
     } finally {

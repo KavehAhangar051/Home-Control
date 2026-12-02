@@ -8,9 +8,13 @@ import { EASE_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
 export type SlideDirection = "up" | "down" | "left" | "right";
+
 export type EffectSlide = boolean | { direction?: SlideDirection; offset?: number };
+
 export type EffectFade = boolean | { initialOpacity?: number; opacity?: number };
+
 export type EffectZoom = boolean | { initialScale?: number; scale?: number };
+
 export type EffectBlur = boolean | { initialBlur?: number; blur?: number };
 
 export interface EffectProps extends HTMLMotionProps<"div"> {
@@ -42,6 +46,7 @@ const DEFAULT_SLIDE_OFFSET = 18;
 const DEFAULT_BLUR_PX = 8;
 const MAX_BLUR_PX = 16;
 const MAX_STAGGER_BUDGET_MS = 480;
+
 const DEFAULT_EFFECT_TRANSITION: Transition = {
   duration: 0.32,
   ease: EASE_OUT,
@@ -64,8 +69,10 @@ function buildEffectTargets(params: {
 
   if (slide) {
     const direction: SlideDirection = typeof slide === "boolean" ? "up" : (slide.direction ?? "up");
+
     const offset =
       typeof slide === "boolean" ? DEFAULT_SLIDE_OFFSET : (slide.offset ?? DEFAULT_SLIDE_OFFSET);
+
     if (direction === "up" || direction === "down") {
       hidden.y = direction === "down" ? -offset : offset;
       visible.y = 0;
@@ -73,6 +80,7 @@ function buildEffectTargets(params: {
       hidden.x = direction === "right" ? -offset : offset;
       visible.x = 0;
     }
+
     hints.push("transform");
   }
 
@@ -85,12 +93,14 @@ function buildEffectTargets(params: {
   if (zoom) {
     hidden.scale = typeof zoom === "boolean" ? 0.94 : (zoom.initialScale ?? 0.94);
     visible.scale = typeof zoom === "boolean" ? 1 : (zoom.scale ?? 1);
+
     if (!hints.includes("transform")) hints.push("transform");
   }
 
   if (blur) {
     const rawInitial =
       typeof blur === "boolean" ? DEFAULT_BLUR_PX : (blur.initialBlur ?? DEFAULT_BLUR_PX);
+
     const targetBlur = typeof blur === "boolean" ? 0 : (blur.blur ?? 0);
     const safeInitial = Math.min(Math.max(0, rawInitial), MAX_BLUR_PX);
     hidden.filter = `blur(${safeInitial}px)`;
@@ -114,9 +124,12 @@ function buildEffectTargets(params: {
 function buildEffectTransition(transition: Transition | undefined, delayMs: number): Transition {
   const base = transition ?? DEFAULT_EFFECT_TRANSITION;
   const extraDelay = delayMs > 0 ? delayMs / 1000 : 0;
+
   if (extraDelay === 0) return base;
+
   const baseDelay =
     typeof base === "object" && "delay" in base && typeof base.delay === "number" ? base.delay : 0;
+
   return { ...base, delay: baseDelay + extraDelay };
 }
 
@@ -135,6 +148,7 @@ function EffectInView({
   ...props
 }: Omit<EffectProps, "inView">) {
   const ref = React.useRef<HTMLDivElement | null>(null);
+
   const isInView = useInView(ref, {
     once: inViewOnce,
     margin: inViewMargin as Parameters<typeof useInView>[1] extends { margin?: infer M }
@@ -220,6 +234,7 @@ function Effect({
   }
 
   const skipMountAnim = props.initial === false;
+
   const { hidden, visible, willChange } = buildEffectTargets({
     slide,
     fade,
@@ -254,6 +269,7 @@ function Effect({
  */
 function Effects({ children, delay = 0, holdDelay = 0, ...props }: EffectsProps) {
   const items = React.Children.toArray(children);
+
   const cappedHold =
     items.length > 1 && holdDelay > 0
       ? Math.min(holdDelay, Math.floor(MAX_STAGGER_BUDGET_MS / (items.length - 1)))

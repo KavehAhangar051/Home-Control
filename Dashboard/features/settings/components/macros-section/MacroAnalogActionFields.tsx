@@ -39,11 +39,13 @@ export function MacroAnalogActionFields({
 
   const maxDuty = getAnalogMaxDuty(pwmResolution);
   const mode: MacroAnalogMode = action.analogMode ?? "set";
+
   const currentDuty = hasExplicitAnalogTargetValue(action.targetValue)
     ? clampAnalogValue(action.targetValue, pwmResolution)
     : action.actionOn
       ? percentToAnalogDuty(50, pwmResolution)
       : 0;
+
   const currentPercent = analogDutyToPercent(currentDuty, pwmResolution);
 
   const stepUnit: MacroAnalogStepUnit = action.stepUnit === "raw" ? "raw" : "percent";
@@ -62,6 +64,7 @@ export function MacroAnalogActionFields({
         stepUnit: undefined,
         powerToggle: undefined,
       });
+
       return;
     }
 
@@ -75,6 +78,7 @@ export function MacroAnalogActionFields({
         powerToggle: undefined,
         actionOn: true,
       });
+
       return;
     }
 
@@ -176,6 +180,7 @@ export function MacroAnalogActionFields({
               {PERCENT_PRESETS.map((pct) => {
                 const presetDuty = percentToAnalogDuty(pct, pwmResolution);
                 const selected = currentPercent === pct;
+
                 return (
                   <button
                     key={pct}
@@ -211,10 +216,12 @@ export function MacroAnalogActionFields({
                 value={currentDuty}
                 onChange={(e) => {
                   const parsed = Number.parseInt(e.target.value, 10);
+
                   const clamped = clampAnalogValue(
                     Number.isFinite(parsed) ? parsed : 0,
                     pwmResolution,
                   );
+
                   onChange({ analogMode: "set", targetValue: clamped, actionOn: clamped > 0 });
                 }}
                 className="h-8 w-20 bg-card-bg-solid px-2 font-mono text-xs tabular-nums"
@@ -290,6 +297,7 @@ export function MacroAnalogActionFields({
                   ? delta
                   : (delta < 0 ? -1 : 1) *
                     Math.max(1, percentToAnalogDuty(Math.abs(delta), pwmResolution));
+
               const isSelected = stepDelta === targetDelta;
 
               return (

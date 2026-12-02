@@ -94,26 +94,35 @@ const DEFAULTS = {
 const STAGGER = 120;
 const RUN = 300;
 const HOP = 110;
+
 /** The new disc fades in under the grains as they land, then the grains fade off it. */
 const LAND = 110;
 const FADE = 90;
+
 /** Share of the trip over which a step it crosses changes state. */
 const WINDOW = 0.18;
+
 /** Reduced motion: the line fills and the discs cross fade over this long. */
 const PLAIN = 280;
+
 /** Mid flight the cloud flattens to this share of its height and its grains shrink to this share. */
 const FLATTEN = 0.85;
 const SHRINK = 0.45;
+
 /** Grain pool, and the grid pitch as a share of the disc size. */
 const MAX_GRAINS = 90;
 const PITCH = 0.14;
 const OVERLAP = 1.25;
+
 /** Gap between a disc and the line, in px. */
 const GAP = 6;
+
 /** Width of the ring around the current disc, in px. */
 const RING_W = 1.5;
+
 /** Room above and below the row for the grains. */
 const PAD = 8;
+
 /** Per step levels: fill, check, ring. */
 const SF = 3;
 
@@ -123,19 +132,23 @@ const FLOW = bezier(0.42, 0, 0.12, 1);
 /** Grid points inside the disc, centered on it: x y, seed, seed. */
 function grainGrid(d: number) {
   let pitch = Math.max(3, d * PITCH);
+
   for (;;) {
     const cols = Math.max(3, Math.round(d / pitch)),
       p = d / cols,
       r = d / 2,
       out: [number, number, number, number][] = [];
+
     for (let j = 0; j < cols; j++)
       for (let i = 0; i < cols; i++) {
         const x = (i + 0.5) * p - r,
           y = (j + 0.5) * p - r;
+
         if (x * x + y * y > (r - p * 0.3) ** 2) continue;
         const k = out.length;
         out.push([x, y, hash(k, 4), hash(k, 6)]);
       }
+
     if (out.length <= MAX_GRAINS) return { grid: out, dot: p * OVERLAP };
     pitch *= 1.15;
   }
@@ -144,8 +157,11 @@ function grainGrid(d: number) {
 /** Levels of every step and line for a current step: fill, check, ring per step, then one per line. */
 function levelsFor(n: number, cur: number) {
   const out: number[] = [];
+
   for (let i = 0; i < n; i++) out.push(i <= cur ? 1 : 0, i < cur ? 1 : 0, i === cur ? 1 : 0);
+
   for (let k = 0; k < n - 1; k++) out.push(k < cur ? 1 : 0);
+
   return out;
 }
 
@@ -219,26 +235,34 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
 
   let n = 2,
     labels: string[] | null = null;
+
   let W = 0,
     rowH = 0,
     s: (typeof PROGRESS_STEPS_SIZES)[ProgressStepsSize] = PROGRESS_STEPS_SIZES.md,
     dpr = 1;
+
   let X: number[] = [];
+
   let nodes: StepNodes[] = [],
     fills: HTMLElement[] = [],
     texts: HTMLElement[] = [];
+
   let grid: [number, number, number, number][] = [],
     dot = 0,
     M = 0;
+
   let D = new Float32Array(0),
     F = new Float32Array(0);
+
   let L: number[] = [],
     LF: number[] = [];
+
   let target = 0,
     origin = 0,
     req = false,
     flying = false,
     startAt = 0;
+
   let active = "#000",
     ink = "#fff";
 
@@ -254,12 +278,15 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       : resolveTokenColor(host, "primary", activeFallback);
     ink = resolveTokenColor(host, "primary-foreground", dark ? "#0f0f10" : "#ffffff");
     const surfaceFallback = dark ? "#232325" : "#f4f4f5";
+
     const surface = o.trackColor
       ? resolveCssColor(host, o.trackColor, surfaceFallback)
       : resolveTokenColor(host, "surface", surfaceFallback);
+
     const border = resolveTokenColor(host, "border", dark ? "#27272a" : "#e4e4e7");
     const track = o.trackColor ? resolveCssColor(host, o.trackColor, border) : border;
     const a = rgbOf(active);
+
     for (const t of nodes) {
       t.hollow.style.background = surface;
       t.hollow.style.borderColor = border;
@@ -267,9 +294,11 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       t.solid.style.color = ink;
       t.ring.style.borderColor = `rgba(${a[0]}, ${a[1]}, ${a[2]}, ${dark ? 0.28 : 0.24})`;
     }
+
     row.querySelectorAll<HTMLElement>(".dissolve-steps-track").forEach((x) => {
       x.style.background = track;
     });
+
     for (const f of fills) f.style.background = active;
   }
 
@@ -284,27 +313,34 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     row.replaceChildren();
     nodes = [];
     fills = [];
+
     for (let k = 0; k < n - 1; k++) {
       const track = el("div", "dissolve-steps-line dissolve-steps-track"),
         fill = el("div", "dissolve-steps-line dissolve-steps-fill");
+
       row.append(track, fill);
       fills.push(fill);
     }
+
     for (let i = 0; i < n; i++) {
       const ring = el("div", "dissolve-steps-ring");
       const hollow = el("div", "dissolve-steps-disc dissolve-steps-hollow", String(i + 1));
       const solid = el("div", "dissolve-steps-disc dissolve-steps-solid");
+
       const num = el("span", "", String(i + 1)),
         check = el("span", "dissolve-steps-check", CHECK);
+
       solid.append(num, check);
       row.append(ring, hollow, solid);
       nodes.push({ ring, hollow, solid, num, check });
     }
+
     row.append(cv);
     row.style.height = `${rowH}px`;
     labelsRow.replaceChildren();
     texts = [];
     labelsRow.hidden = !labels;
+
     if (labels) {
       for (const text of labels) {
         const t = el("span", `dissolve-steps-label ${o.labelClassName ?? ""}`.trim());
@@ -314,6 +350,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
         texts.push(t);
       }
     }
+
     buildHits();
     ({ grid, dot } = grainGrid(s.disc));
     M = grid.length;
@@ -326,8 +363,10 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
   /** Press targets over each column, only with onStepPress. */
   function buildHits() {
     hits.replaceChildren();
+
     if (!p().onStepPress) return;
     const rtl = isRtl();
+
     for (let i = 0; i < n; i++) {
       const b = el("button", "dissolve-steps-hit");
       b.type = "button";
@@ -346,13 +385,17 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
   /** Places everything for the host width, and snaps to the current step. */
   function layout() {
     W = host.clientWidth;
+
     if (W <= 0) return;
     const rtl = isRtl();
+
     const col = W / n,
       d = s.disc,
       outer = d + (s.ring + RING_W) * 2,
       cy = rowH / 2;
+
     X = Array.from({ length: n }, (_, i) => (rtl ? W - (i + 0.5) * col : (i + 0.5) * col));
+
     const box = (node: HTMLElement, x: number, size: number) =>
       Object.assign(node.style, {
         left: `${x - size / 2}px`,
@@ -360,6 +403,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
         width: `${size}px`,
         height: `${size}px`,
       });
+
     nodes.forEach((t, i) => {
       box(t.ring, X[i], outer);
       box(t.hollow, X[i], d);
@@ -368,9 +412,11 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       t.hollow.style.fontSize = t.solid.style.fontSize = `${s.font}px`;
     });
     const lines = row.querySelectorAll<HTMLElement>(".dissolve-steps-line");
+
     for (let k = 0; k < n - 1; k++) {
       const leftX = rtl ? X[k + 1] + d / 2 + GAP : X[k] + d / 2 + GAP;
       const w = Math.max(0, col - d - GAP * 2);
+
       for (const l of [lines[k * 2], lines[k * 2 + 1]]) {
         Object.assign(l.style, {
           left: `${leftX}px`,
@@ -379,8 +425,10 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
           height: `${s.line}px`,
         });
       }
+
       fills[k].style.transformOrigin = rtl ? "right center" : "left center";
     }
+
     dpr = getDisplayDpr();
     cv.width = Math.round(W * dpr);
     cv.height = Math.round((rowH + PAD * 2) * dpr);
@@ -398,6 +446,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       const fill = L[i * SF] ?? 0,
         check = L[i * SF + 1] ?? 0,
         ring = L[i * SF + 2] ?? 0;
+
       t.solid.style.opacity = String(fill);
       t.solid.style.transform = `scale(${0.6 + 0.4 * fill})`;
       t.num.style.opacity = String(1 - check);
@@ -426,6 +475,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       host.setAttribute("aria-valuemin", "0");
       host.setAttribute("aria-valuemax", String(n));
       host.setAttribute("aria-valuenow", String(current));
+
       if (labels?.[current]) host.setAttribute("aria-valuetext", labels[current]);
       else host.removeAttribute("aria-valuetext");
     }
@@ -434,6 +484,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     Array.from(hits.children).forEach((child, index) => {
       if (!(child instanceof HTMLButtonElement)) return;
       child.disabled = canStepPress ? !canStepPress(index) : false;
+
       if (index === current) child.setAttribute("aria-current", "step");
       else child.removeAttribute("aria-current");
     });
@@ -449,22 +500,29 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
 
   function frame(now: number) {
     if (!req && !flying) return;
+
     if (X.length !== n) {
       req = flying = false;
+
       return;
     }
+
     const dashboardMotionDisabled = reducedMotion();
     const reduced = Boolean(p().reducedMotion) || dashboardMotionDisabled;
+
     const b = target,
       cy = rowH / 2 + PAD;
+
     if (req) {
       req = false;
       // Start (or re-aim) from wherever everything is right now.
       LF = L.slice();
+
       if (flying && !reduced) {
         // Re-aim mid flight: the stream now leaves from the step nearest its cloud.
         F.set(D);
         let cx = 0;
+
         for (let i = 0; i < M; i++) cx += D[i * 4];
         cx /= Math.max(1, M);
         origin = X.reduce(
@@ -474,6 +532,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       } else {
         // The cloud starts on the disc the stream leaves.
         const ax0 = X[Math.min(n - 1, origin)];
+
         for (let i = 0; i < M; i++) {
           F[i * 4] = ax0 + grid[i][0];
           F[i * 4 + 1] = grid[i][1];
@@ -481,33 +540,42 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
           F[i * 4 + 3] = 1;
         }
       }
+
       startAt = now;
       flying = true;
     }
+
     const a = origin,
       ax = X[Math.min(n - 1, a)],
       bx = X[Math.min(n - 1, b)];
+
     const run = RUN + HOP * (Math.max(1, Math.abs(b - a)) - 1);
     const total = STAGGER + run * 1.15 + FADE;
     const since = now - startAt;
     const goal = levelsFor(n, b);
+
     if (dashboardMotionDisabled) {
       for (let i = 0; i < L.length; i++) L[i] = goal[i];
       flying = false;
       origin = b;
+
       return apply();
     }
+
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, rowH + PAD * 2);
 
     if (reduced || b >= n || a >= n) {
       // Plain: no grains, everything cross fades; all done (b = n) has no disc to stream to.
       const k = FLOW(clamp(since / PLAIN));
+
       for (let i = 0; i < L.length; i++) L[i] = LF[i] + (goal[i] - LF[i]) * k;
+
       if (since >= PLAIN) {
         flying = false;
         origin = b;
       }
+
       return apply();
     }
 
@@ -515,11 +583,14 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     const pk = FLOW(clamp(since / (STAGGER * 0.5 + run)));
     const front = ax + (bx - ax) * pk;
     const dir = bx >= ax ? 1 : -1;
+
     const lo = Math.min(a, b),
       hi = Math.max(a, b);
+
     // Steps on the way change state as the front crosses them.
     for (let i = 0; i < n; i++) {
       let k = 1;
+
       if (i >= lo && i <= hi) {
         const at = Math.abs(X[i] - ax) / (Math.abs(bx - ax) + 1e-3);
         k =
@@ -527,24 +598,31 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
             ? clamp((since - (STAGGER * 0.5 + run - LAND)) / LAND)
             : clamp((pk - at * (1 - WINDOW)) / WINDOW);
       }
+
       for (let f = 0; f < SF; f++)
         L[i * SF + f] = LF[i * SF + f] + (goal[i * SF + f] - LF[i * SF + f]) * k;
     }
+
     // Lines between the two discs fill (or empty) right behind the front.
     const rtl = isRtl();
+
     for (let k = 0; k < n - 1; k++) {
       const o = n * SF + k;
+
       if (k < lo || k >= hi) {
         L[o] = goal[o];
         continue;
       }
+
       if (rtl) {
         const xStart = X[k] - s.disc / 2 - GAP,
           xEnd = X[k + 1] + s.disc / 2 + GAP;
+
         L[o] = clamp((xStart - front) / (xStart - xEnd + 1e-3));
       } else {
         const x0 = X[k] + s.disc / 2 + GAP,
           x1 = X[k + 1] - s.disc / 2 - GAP;
+
         L[o] = clamp((front - x0) / (x1 - x0 + 1e-3));
       }
     }
@@ -552,34 +630,44 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     // The grains: the cloud flattens onto the line and streams, leading edge first.
     const out = clamp((since - (total - FADE)) / FADE);
     ctx.fillStyle = active;
+
     for (let i = 0; i < M; i++) {
       const g = grid[i],
         o = i * 4;
+
       const u = (g[0] / s.disc + 0.5) * dir;
       const delay = (0.5 - u * 0.5) * STAGGER * 0.6 + g[2] * STAGGER * 0.4;
+
       const e = FLOW(clamp((since - delay) / (run * (0.85 + 0.3 * hash(i, 9))))),
         bump = lookupSinPi(e);
+
       D[o] = F[o] + (bx + g[0] - F[o]) * e;
       D[o + 1] =
         (F[o + 1] + (g[1] - F[o + 1]) * e) * (1 - FLATTEN * bump) + (g[3] - 0.5) * s.line * bump;
       D[o + 2] = (F[o + 2] + (1 - F[o + 2]) * clamp(since / 60)) * (1 - out);
       D[o + 3] = (F[o + 3] + (1 - F[o + 3]) * e) * (1 - SHRINK * bump);
+
       if (D[o + 2] <= 0.003) continue;
       ctx.globalAlpha = D[o + 2];
       ctx.beginPath();
       ctx.arc(D[o], D[o + 1] + cy, (dot * D[o + 3]) / 2, 0, Math.PI * 2);
       ctx.fill();
     }
+
     ctx.globalAlpha = 1;
+
     if (since >= total) {
       flying = false;
       origin = b;
+
       for (let i = 0; i < M; i++) D[i * 4 + 2] = 0;
       ctx.clearRect(0, 0, W, rowH + PAD * 2);
       L = goal;
     }
+
     apply();
   }
+
   const { kick } = loop(sc, host, frame, () => req || flying);
 
   /** Streams to step c. */
@@ -589,12 +677,14 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     req = true;
     syncLabels();
     kick();
+
     if (p().haptics) vibrate(4);
   }
 
   const ro = new ResizeObserver(() => {
     if (host.clientWidth !== W) layout();
   });
+
   ro.observe(host);
   onThemeChange(sc, () => {
     paint();
@@ -611,12 +701,14 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
   return {
     update(next) {
       const changed = props.update(next);
+
       if (changed.has("steps") || changed.has("size") || changed.has("labelClassName")) {
         // Steps given inline are a new array on every render: rebuild only when they differ.
         const same =
           !changed.has("size") &&
           !changed.has("labelClassName") &&
           JSON.stringify(p().steps) === JSON.stringify(labels ?? n);
+
         if (!same) {
           build();
           target = origin = clampCur(p().current);
@@ -625,11 +717,15 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
           layout();
         }
       }
+
       if (changed.has("onStepPress") && !!p().onStepPress !== hits.childElementCount > 0)
         buildHits();
+
       if (changed.has("onStepPress") || changed.has("canStepPress") || changed.has("ariaLabel"))
         syncSemantics(target);
+
       if (changed.has("current")) go(clampCur(p().current));
+
       if (changed.has("activeColor") || changed.has("trackColor")) {
         paint();
         kick();
@@ -641,6 +737,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       row.remove();
       labelsRow.remove();
       hits.remove();
+
       for (const a of [
         "role",
         "aria-valuemin",
@@ -661,6 +758,7 @@ const BAR_RUN = 380;
 const BAR_HOP = 140;
 const LIFE = 360;
 const MAX_DUST = 48;
+
 /** Room above and below the bars for the dust. */
 const BAR_PAD = 14;
 
@@ -696,12 +794,15 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
   let n = 2,
     labels: string[] | null = null,
     s: (typeof PROGRESS_STEPS_SIZES)[ProgressStepsSize] = PROGRESS_STEPS_SIZES.md;
+
   let fills: HTMLElement[] = [],
     tracks: HTMLElement[] = [];
+
   let W = 0,
     seg = 0,
     dpr = 1,
     active = "#000";
+
   let pos = 0,
     from = 0,
     to = 0,
@@ -711,14 +812,17 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
 
   const isRtl = () => getComputedStyle(host).direction === "rtl";
   const fillOf = (c: number | undefined) => Math.min(n, Math.max(0, Math.round(c ?? 0)) + 1);
+
   const headX = (q: number, rtl: boolean) => {
     const raw =
       q <= 0
         ? 0
         : (() => {
             const k = Math.min(n - 1, Math.floor(q - 1e-6));
+
             return k * (seg + s.barGap) + clamp(q - k) * seg;
           })();
+
     return rtl ? W - raw : raw;
   };
 
@@ -731,10 +835,13 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
       ? resolveCssColor(host, o.activeColor, activeFallback)
       : resolveTokenColor(host, "primary", activeFallback);
     const borderFallback = dark ? "#27272a" : "#e4e4e7";
+
     const track = o.trackColor
       ? resolveCssColor(host, o.trackColor, borderFallback)
       : resolveTokenColor(host, "border", borderFallback);
+
     for (const t of tracks) t.style.background = track;
+
     for (const f of fills) f.style.background = active;
   }
 
@@ -748,17 +855,21 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
     wrap.style.height = `${s.bar}px`;
     tracks = [];
     fills = [];
+
     for (let k = 0; k < n; k++) {
       const t = el("div", "dissolve-bar"),
         f = el("div", "dissolve-bar-fill");
+
       t.append(f);
       wrap.append(t);
       tracks.push(t);
       fills.push(f);
     }
+
     wrap.append(cv);
     hits.replaceChildren();
     hits.style.gap = `${s.barGap}px`;
+
     if (o.onStepPress) {
       for (let i = 0; i < n; i++) {
         const b = el("button");
@@ -769,14 +880,17 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
         hits.append(b);
       }
     }
+
     host.setAttribute("aria-valuemin", "0");
     host.setAttribute("aria-valuemax", String(n));
   }
 
   function layout() {
     W = wrap.clientWidth;
+
     if (W <= 0) return;
     const rtl = isRtl();
+
     for (const f of fills) f.style.transformOrigin = rtl ? "right center" : "left center";
     seg = (W - s.barGap * (n - 1)) / n;
     dpr = getDisplayDpr();
@@ -797,42 +911,55 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
 
   function frame(now: number) {
     if (!req && !flying) return;
+
     if (seg <= 0) {
       req = flying = false;
+
       return;
     }
+
     const reduced = Boolean(p().reducedMotion) || reducedMotion();
     const rtl = isRtl();
     const flowSign = rtl ? -1 : 1;
+
     if (req) {
       req = false;
       from = pos;
       startAt = now;
       flying = true;
     }
+
     const a = from,
       b = to;
+
     const dur = reduced ? PLAIN : BAR_RUN + BAR_HOP * (Math.max(1, Math.ceil(Math.abs(b - a))) - 1);
     const since = now - startAt;
     pos = a + (b - a) * FLOW(clamp(since / dur));
+
     const spread = 3 + s.bar * 1.5,
       fwd = b >= a,
       cy = BAR_PAD + s.bar / 2,
       dot = Math.max(2, s.bar * 0.85);
+
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W + BAR_PAD * 2, s.bar + BAR_PAD * 2);
     ctx.fillStyle = active;
+
     // Grains are born at the head all along the move: forward they drift in from ahead and settle
     // into it, backward they come off the receding head and float away.
     if (!reduced)
       for (let i = 0; i < MAX_DUST; i++) {
         const born = (i / MAX_DUST) * dur,
           e = (since - born) / LIFE;
+
         if (e < 0 || e > 1) continue;
         const hx = headX(a + (b - a) * FLOW(clamp(born / dur)), rtl);
+
         const h1 = hash(i, 3),
           h2 = hash(i, 5) - 0.5;
+
         let x: number, y: number, alpha: number, sz: number;
+
         if (fwd) {
           const k = 1 - FLOW(e);
           x = hx + flowSign * (3 + h1 * 16) * k;
@@ -845,20 +972,25 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
           alpha = (1 - e) * Math.min(1, e * 8 + 0.4);
           sz = 1 - 0.5 * e;
         }
+
         if (alpha <= 0.003) continue;
         ctx.globalAlpha = alpha;
         ctx.beginPath();
         ctx.arc(x + BAR_PAD, y + cy, (dot * sz) / 2, 0, Math.PI * 2);
         ctx.fill();
       }
+
     ctx.globalAlpha = 1;
+
     if (since >= dur + LIFE) {
       flying = false;
       pos = b;
       ctx.clearRect(0, 0, W + BAR_PAD * 2, s.bar + BAR_PAD * 2);
     }
+
     apply();
   }
+
   const { kick } = loop(sc, host, frame, () => req || flying);
 
   const syncAria = (c: number) => {
@@ -877,6 +1009,7 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
       host.setAttribute("aria-valuemax", String(n));
       host.setAttribute("aria-valuenow", String(c));
       const t = labels?.[Math.min(c, n - 1)];
+
       if (t) host.setAttribute("aria-valuetext", t);
       else host.removeAttribute("aria-valuetext");
     }
@@ -885,6 +1018,7 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
     Array.from(hits.children).forEach((child, index) => {
       if (!(child instanceof HTMLButtonElement)) return;
       child.disabled = canStepPress ? !canStepPress(index) : false;
+
       if (index === c) child.setAttribute("aria-current", "step");
       else child.removeAttribute("aria-current");
     });
@@ -893,6 +1027,7 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
   const ro = new ResizeObserver(() => {
     if (wrap.clientWidth !== W) layout();
   });
+
   ro.observe(wrap);
   onThemeChange(sc, () => {
     paint();
@@ -909,6 +1044,7 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
   return {
     update(next) {
       const changed = props.update(next);
+
       if (
         changed.has("steps") ||
         changed.has("size") ||
@@ -918,6 +1054,7 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
           !changed.has("size") &&
           !changed.has("onStepPress") &&
           JSON.stringify(p().steps) === JSON.stringify(labels ?? n);
+
         if (!same) {
           build();
           to = fillOf(p().current);
@@ -926,18 +1063,23 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
           layout();
         }
       }
+
       if (changed.has("onStepPress") || changed.has("canStepPress") || changed.has("ariaLabel"))
         syncAria(Math.round(p().current));
+
       if (changed.has("current")) {
         const t = fillOf(p().current);
         syncAria(Math.round(p().current));
+
         if (t !== to) {
           to = t;
           req = true;
           kick();
+
           if (p().haptics) vibrate(4);
         }
       }
+
       if (changed.has("activeColor") || changed.has("trackColor")) {
         paint();
         kick();
@@ -948,6 +1090,7 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
       ro.disconnect();
       wrap.remove();
       hits.remove();
+
       for (const a of [
         "role",
         "aria-valuemin",
@@ -972,10 +1115,12 @@ export function createProgressSteps(
   let all: ProgressStepsProps = { ...initial };
   const make = () => (all.variant === "bars" ? createBars : createNumbers)(host, all);
   let inner = make();
+
   return {
     update(next) {
       const was = all.variant ?? "numbers";
       all = { ...all, ...next };
+
       if ((all.variant ?? "numbers") !== was) {
         inner.destroy();
         inner = make();

@@ -132,6 +132,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
   };
 
   Wrapped.displayName = `LucideSegmentIcon(${displayName})`;
+
   return React.memo(Wrapped);
 }
 

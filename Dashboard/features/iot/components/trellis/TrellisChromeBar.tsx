@@ -103,6 +103,7 @@ export default function TrellisChromeBar({
   const popoverAnchorClass = footerSlot
     ? "bottom-[calc(100%+8px)] origin-bottom-left"
     : "top-[calc(100%+8px)] origin-top-left";
+
   const popoverOffsetY = footerSlot ? 4 : -4;
 
   const barContent = (

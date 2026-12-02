@@ -21,6 +21,7 @@ export default function WakeLockToggle({ animationsEnabled }: WakeLockToggleProp
   const handleToggle = () => {
     const nextVal = !wakeLockEnabled;
     setWakeLockEnabled(nextVal);
+
     if (nextVal) {
       soundManager.playToggleOn();
       triggerHaptic("toggleOn");

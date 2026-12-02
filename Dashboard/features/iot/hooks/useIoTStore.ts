@@ -57,6 +57,7 @@ const selectPersonalDashboardPreferences = (state: IoTStoreState) => ({
 });
 
 const savedPreferences = usePreferencesStore.getState();
+
 useIoTStore.setState({
   groupsOrder: savedPreferences.groupsOrder,
   segmentOrderByGroup: savedPreferences.segmentOrderByGroup,

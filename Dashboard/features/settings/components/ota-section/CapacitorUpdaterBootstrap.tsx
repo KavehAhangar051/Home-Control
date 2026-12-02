@@ -18,21 +18,25 @@ export default function CapacitorUpdaterBootstrap() {
         if (Capacitor.isNativePlatform() && "serviceWorker" in navigator) {
           const expectedScope = new URL("./", window.location.href).href;
           const registrations = await navigator.serviceWorker.getRegistrations();
+
           const ownedRegistrations = registrations.filter(
             (registration) => registration.scope === expectedScope,
           );
+
           const wasControlled = Boolean(navigator.serviceWorker.controller);
 
           await Promise.all(ownedRegistrations.map((registration) => registration.unregister()));
 
           if ("caches" in window) {
             const cacheNames = await caches.keys();
+
             const dashboardPrefixes = [
               "home-control-pwa-",
               "home-control-shell-",
               "home-control-pages-",
               "home-control-fonts-",
             ];
+
             await Promise.all(
               cacheNames
                 .filter((name) => dashboardPrefixes.some((prefix) => name.startsWith(prefix)))
@@ -47,6 +51,7 @@ export default function CapacitorUpdaterBootstrap() {
           if (wasControlled && !alreadyReloaded) {
             reloadUrl.searchParams.set(cleanupMarker, "1");
             window.location.replace(reloadUrl.href);
+
             return;
           }
 
@@ -58,6 +63,7 @@ export default function CapacitorUpdaterBootstrap() {
 
         const CapacitorUpdater = await getCapacitorUpdater();
         let readinessTimeout: number | undefined;
+
         try {
           await Promise.race([
             CapacitorUpdater.notifyAppReady(),

@@ -18,6 +18,7 @@ import { MAX_GRAINS } from "./engine.constants";
 import { capture, reducedMotion } from "./kit";
 
 type DissolveEngine = typeof import("./engine");
+
 let enginePromise: Promise<DissolveEngine> | null = null;
 
 function loadDissolveEngine(): Promise<DissolveEngine> {
@@ -46,6 +47,7 @@ function disposeEngine(): void {
 }
 
 export { MAX_GRAINS };
+
 export type { Box, BurstHandle, DissolvePreset, Origin, PlayOptions, Point };
 
 export interface DissolveOptions {
@@ -122,9 +124,11 @@ export async function dissolveElement(
 
   try {
     const snap = await capture(node, getDisplayDpr());
+
     if (!(snap.w > 0 && snap.h > 0)) return null;
 
     const { play } = await loadDissolveEngine();
+
     const handle = play({
       ...snap,
       preset: options.preset ?? DEFAULT_DUST_OPTIONS.preset,
@@ -139,7 +143,9 @@ export async function dissolveElement(
       rows: options.rows,
       n: options.n,
     });
+
     onCaptured?.();
+
     return handle;
   } catch {
     return null;
@@ -168,6 +174,7 @@ export function DissolveProvider({ children }: { children: ReactNode }) {
       if (!useIoTStore.getState().animationsEnabled || reducedMotion()) {
         return null;
       }
+
       return dissolveElement(node, options, onCaptured);
     },
     [],
@@ -221,6 +228,7 @@ export function useDissolve<T extends HTMLElement = HTMLDivElement>(): UseDissol
 
   useEffect(() => {
     mountedRef.current = true;
+
     return () => {
       mountedRef.current = false;
       activeHandleRef.current?.cancel();
@@ -233,6 +241,7 @@ export function useDissolve<T extends HTMLElement = HTMLDivElement>(): UseDissol
     activeHandleRef.current?.cancel();
     activeHandleRef.current = null;
     activePromiseRef.current = null;
+
     if (mountedRef.current) {
       setDissolving(false);
     }
@@ -251,6 +260,7 @@ export function useDissolve<T extends HTMLElement = HTMLDivElement>(): UseDissol
       }
 
       const node = ref.current;
+
       if (!node) return;
 
       const isEnter = options.direction === "in";
@@ -267,6 +277,7 @@ export function useDissolve<T extends HTMLElement = HTMLDivElement>(): UseDissol
           if (mountedRef.current && !keepHidden) {
             setDissolving(false);
           }
+
           return;
         }
 
@@ -276,6 +287,7 @@ export function useDissolve<T extends HTMLElement = HTMLDivElement>(): UseDissol
         if (activeHandleRef.current === handle) {
           activeHandleRef.current = null;
         }
+
         if (mountedRef.current && !keepHidden) {
           setDissolving(false);
         }
@@ -284,6 +296,7 @@ export function useDissolve<T extends HTMLElement = HTMLDivElement>(): UseDissol
       });
 
       activePromiseRef.current = run;
+
       return run;
     },
     [playNode],

@@ -43,6 +43,7 @@ export interface DashboardContextInterface {
 }
 
 export type DashboardActions = DashboardContextInterface["actions"];
+
 export type DashboardContextValue = DashboardState & DashboardContextInterface;
 
 type DashboardStatus = Pick<DashboardState, "isFullyReady">;

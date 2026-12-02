@@ -84,6 +84,7 @@ export function computeTargetShellSize(params: {
 }): BoxSize {
   const { isOpen, contentSize, closedSize, activeTabWidth, maxViewportWidth } = params;
   const { rootBorder, tabWidth, viewportMarginX } = EXPANDABLE_TABS_METRICS;
+
   const maxWidth =
     maxViewportWidth && Number.isFinite(maxViewportWidth) && maxViewportWidth > 0
       ? Math.max(closedSize.width, maxViewportWidth - viewportMarginX)
@@ -100,6 +101,7 @@ export function computeTargetShellSize(params: {
     activeTabWidth && activeTabWidth > tabWidth
       ? closedSize.width - tabWidth + activeTabWidth
       : closedSize.width;
+
   const rawWidth = Math.max(contentSize.width + rootBorder, openBarMinWidth);
   const clampedWidth = maxWidth ? Math.min(rawWidth, maxWidth) : rawWidth;
 

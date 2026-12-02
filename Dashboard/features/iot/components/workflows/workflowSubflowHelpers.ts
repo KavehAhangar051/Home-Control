@@ -33,6 +33,7 @@ export function findContainingGroupNode(
 
     const insideX =
       centerX >= candidateGroup.x && centerX <= candidateGroup.x + candidateGroup.width;
+
     const insideY =
       centerY >= candidateGroup.y && centerY <= candidateGroup.y + candidateGroup.height;
 
@@ -55,10 +56,12 @@ export function expandGroupBoundsToFitChild(
 ): WorkflowNode {
   const minLeft = Math.min(groupNode.x, childNode.x - SUBFLOW_SIDE_PADDING);
   const minTop = Math.min(groupNode.y, childNode.y - SUBFLOW_HEADER_CLEARANCE);
+
   const maxRight = Math.max(
     groupNode.x + groupNode.width,
     childNode.x + childNode.width + SUBFLOW_SIDE_PADDING,
   );
+
   const maxBottom = Math.max(
     groupNode.y + groupNode.height,
     childNode.y + childNode.height + SUBFLOW_BOTTOM_PADDING,
@@ -166,6 +169,7 @@ export function toggleNodeSubflowGroup(params: {
   // Case 4: Create a new custom Sub-flow Group box framing targetNode
   const groupX = snapCanvasCoordinate(targetNode.x - SUBFLOW_SIDE_PADDING, snapToGrid);
   const groupY = snapCanvasCoordinate(targetNode.y - SUBFLOW_HEADER_CLEARANCE, snapToGrid);
+
   const groupDims = clampWorkflowNodeSize(
     "group",
     targetNode.width + SUBFLOW_SIDE_PADDING * 2,
@@ -174,6 +178,7 @@ export function toggleNodeSubflowGroup(params: {
   );
 
   const newGroupId = createWorkflowId("node");
+
   const newGroupNode: WorkflowNode = {
     id: newGroupId,
     kind: "group",

@@ -27,7 +27,9 @@ type OtaStatus =
 
 function formatBytes(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`;
+
   if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} کیلوبایت`;
+
   return `${bytes} بایت`;
 }
 
@@ -73,6 +75,7 @@ async function fetchLatestReleaseWithTimeout() {
         "اتصال به GitHub پس از ۱۵ ثانیه پاسخ نداد. اینترنت یا دسترسی به GitHub را بررسی کنید.",
       );
     }
+
     throw reason;
   } finally {
     window.clearTimeout(timeoutId);
@@ -93,6 +96,7 @@ export default function OtaSection() {
   useEffect(() => {
     const native = isCapacitorNativeRuntime();
     setIsNative(native);
+
     if (!native) return;
 
     // Native capability is determined by the Capacitor runtime, not by the
@@ -117,6 +121,7 @@ export default function OtaSection() {
           ),
           readCurrentBundle(CapacitorUpdater),
         ]);
+
         if (!isMounted) return;
 
         const builtin = builtinResult.status === "fulfilled" ? builtinResult.value.version : null;
@@ -133,6 +138,7 @@ export default function OtaSection() {
             ? [`current: ${getErrorMessage(currentResult.reason)}`]
             : []),
         ];
+
         if (versionErrors.length > 0) {
           setVersionWarning(
             `دریافت اطلاعات نسخه با مشکل مواجه شد؛ بررسی OTA همچنان قابل اجراست. ${versionErrors.join(" | ")}`,
@@ -171,6 +177,7 @@ export default function OtaSection() {
 
       if (!latest) {
         setStatus("up-to-date");
+
         return;
       }
 
@@ -178,17 +185,20 @@ export default function OtaSection() {
       // it must not block OTA discovery when the native plugin cannot report it.
       const currentResult = await readCurrentBundle(CapacitorUpdater).catch((reason: unknown) => {
         setVersionWarning(getErrorMessage(reason));
+
         return null;
       });
 
       if (currentResult) {
         const currentVersion =
           currentResult.bundle?.version || currentResult.bundle?.id || "نسخه داخلی";
+
         setActiveVersion(currentVersion);
         setNativeVersion(currentResult.native || "نامشخص");
 
         if (currentResult.bundle?.version === latest.version) {
           setStatus("up-to-date");
+
           return;
         }
       }
@@ -198,15 +208,18 @@ export default function OtaSection() {
         6000,
         "پلاگین Native به درخواست فهرست بسته‌های نصب‌شده پاسخ نداد.",
       ).catch(() => ({ bundles: [] }));
+
       const downloadedBundle = existingBundles.bundles.find(
         (bundle) => bundle.version === latest.version && bundle.status === "success",
       );
 
       setRelease(latest);
+
       if (downloadedBundle) {
         setDownloadedBundleId(downloadedBundle.id);
         setProgress(100);
         setStatus("ready");
+
         return;
       }
 
@@ -259,6 +272,7 @@ export default function OtaSection() {
     const confirmed = window.confirm(
       "برای اعمال نسخه جدید، داشبورد یک‌بار راه‌اندازی مجدد می‌شود. پیش از ادامه، فرمان‌ها و عملیات جاری دستگاه‌ها را تمام کنید. ادامه می‌دهید؟",
     );
+
     if (!confirmed) return;
 
     try {

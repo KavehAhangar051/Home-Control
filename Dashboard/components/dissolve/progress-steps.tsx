@@ -1,4 +1,5 @@
 "use client";
+
 /**
  * ProgressSteps for React on the web, from dissolve (dissolve-ui). This file is yours. Same props as
  * the React Native version; the steps themselves live in progress-steps.core.ts.
@@ -32,5 +33,6 @@ export type ProgressStepsProps = Omit<CoreProps, "steps" | "current"> & {
 
 export function ProgressSteps({ className, style, ...props }: ProgressStepsProps) {
   const { host } = useDissolveCore(createProgressSteps, props);
+
   return <div ref={host} className={className} style={style} />;
 }

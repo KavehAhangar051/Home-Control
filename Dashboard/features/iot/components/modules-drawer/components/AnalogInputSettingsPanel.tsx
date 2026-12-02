@@ -56,8 +56,10 @@ export default function AnalogInputSettingsPanel({
   const lowThresholdPercent = Math.min(100, (adcLowThreshold / maxVal) * 100);
   const highThresholdPercent = Math.min(100, (adcHighThreshold / maxVal) * 100);
   const hysteresisBandPercent = Math.max(2, highThresholdPercent - lowThresholdPercent);
+
   const hasInvalidThresholds =
     Boolean(validationMessage) || (adcHighThreshold > 0 && adcLowThreshold > adcHighThreshold);
+
   const thresholdErrorMessage =
     validationMessage || "آستانه پایین (ATL) باید کوچک‌تر یا مساوی آستانه بالا (ATH) باشد.";
 
@@ -184,8 +186,8 @@ export default function AnalogInputSettingsPanel({
                     </Label>
                     <Select
                       id="adc-resolution-select"
-                       name="segment-adc-resolution"
-                                  value={adcResolution}
+                      name="segment-adc-resolution"
+                      value={adcResolution}
                       onChange={(e) => onResolutionChange(Number.parseInt(e.target.value, 10))}
                       className="h-11 font-sans text-base sm:text-sm"
                     >
@@ -225,6 +227,7 @@ export default function AnalogInputSettingsPanel({
                       value={adcSampleIntervalMs}
                       onChange={(e) => {
                         const parsed = Number.parseInt(e.target.value, 10);
+
                         if (!Number.isNaN(parsed)) setAdcSampleIntervalMs(parsed);
                       }}
                       className="h-11 font-mono text-base tabular-nums text-start sm:text-sm"
@@ -251,6 +254,7 @@ export default function AnalogInputSettingsPanel({
                       value={adcDeltaThreshold}
                       onChange={(e) => {
                         const parsed = Number.parseInt(e.target.value, 10);
+
                         if (!Number.isNaN(parsed)) setAdcDeltaThreshold(parsed);
                       }}
                       className="h-11 font-mono text-base tabular-nums text-start sm:text-sm"
@@ -278,10 +282,13 @@ export default function AnalogInputSettingsPanel({
                       onChange={(e) => {
                         setShowAdvancedAdc(true);
                         const parsed = Number.parseInt(e.target.value, 10);
+
                         const nextHigh = Number.isNaN(parsed)
                           ? 0
                           : Math.min(maxVal, Math.max(0, parsed));
+
                         setAdcHighThreshold(nextHigh);
+
                         if (nextHigh === 0) {
                           setAdcLowThreshold(0);
                         } else if (adcLowThreshold > nextHigh) {
@@ -341,7 +348,9 @@ export default function AnalogInputSettingsPanel({
                       <div
                         className={cn(
                           "absolute inset-y-0 w-full origin-left bg-accent3/35",
-                          animationsEnabled ? "transition-transform duration-150 ease-out" : "transition-none",
+                          animationsEnabled
+                            ? "transition-transform duration-150 ease-out"
+                            : "transition-none",
                           "motion-reduce:transition-none",
                         )}
                         style={{
@@ -351,7 +360,9 @@ export default function AnalogInputSettingsPanel({
                       <div
                         className={cn(
                           "pointer-events-none absolute inset-y-0 w-full",
-                          animationsEnabled ? "transition-transform duration-150 ease-out" : "transition-none",
+                          animationsEnabled
+                            ? "transition-transform duration-150 ease-out"
+                            : "transition-none",
                           "motion-reduce:transition-none",
                         )}
                         style={{ transform: `translateX(${lowThresholdPercent}%)` }}
@@ -361,7 +372,9 @@ export default function AnalogInputSettingsPanel({
                       <div
                         className={cn(
                           "pointer-events-none absolute inset-y-0 w-full",
-                          animationsEnabled ? "transition-transform duration-150 ease-out" : "transition-none",
+                          animationsEnabled
+                            ? "transition-transform duration-150 ease-out"
+                            : "transition-none",
                           "motion-reduce:transition-none",
                         )}
                         style={{ transform: `translateX(${highThresholdPercent}%)` }}

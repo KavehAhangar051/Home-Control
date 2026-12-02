@@ -113,6 +113,7 @@ export function useCrossTabSync(): void {
           if (!incoming || payloadsEqual(incoming, selectSyncedUiPayload())) return;
 
           isApplyingRemote = true;
+
           try {
             const resolvedFont = resolveDashboardFontId(incoming.selectedFont);
             applyDashboardFontToDocument(resolvedFont);
@@ -153,6 +154,7 @@ export function useCrossTabSync(): void {
           senderId: tabId,
           payload: current,
         };
+
         channel.postMessage(message);
       } catch {
         // Ignore closed channel or serialization edge cases
@@ -167,6 +169,7 @@ export function useCrossTabSync(): void {
 
         if (useIoTStore.getState().workspaceDisplayMode !== nextMode) {
           isApplyingRemote = true;
+
           try {
             useIoTStore.setState({ workspaceDisplayMode: nextMode });
             lastBroadcasted = selectSyncedUiPayload();

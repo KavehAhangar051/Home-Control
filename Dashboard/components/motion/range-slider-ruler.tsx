@@ -114,6 +114,7 @@ export function RulerSlider({
     if (interacting.current) return;
 
     const nextX = -((current - min) / step) * gap;
+
     if (x.get() !== nextX) x.set(nextX);
   }, [current, min, step, gap, x]);
 

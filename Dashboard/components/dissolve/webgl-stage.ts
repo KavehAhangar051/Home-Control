@@ -119,13 +119,17 @@ function compileShader(
   source: string,
 ): WebGLShader | null {
   const shader = gl.createShader(type);
+
   if (!shader) return null;
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
+
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
     gl.deleteShader(shader);
+
     return null;
   }
+
   return shader;
 }
 
@@ -134,6 +138,7 @@ function uploadCanvasTexture(
   canvas: HTMLCanvasElement,
 ): WebGLTexture | null {
   const tex = gl.createTexture();
+
   if (!tex) return null;
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
@@ -143,6 +148,7 @@ function uploadCanvasTexture(
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
   gl.bindTexture(gl.TEXTURE_2D, null);
+
   return tex;
 }
 
@@ -196,20 +202,26 @@ export class WebGLDissolveStage {
       powerPreference: "high-performance",
       desynchronized: true,
     });
+
     if (!gl) return null;
 
     const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
     const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+
     if (!vs || !fs) {
       if (vs) gl.deleteShader(vs);
+
       if (fs) gl.deleteShader(fs);
+
       return null;
     }
 
     const program = gl.createProgram();
+
     if (!program) {
       gl.deleteShader(vs);
       gl.deleteShader(fs);
+
       return null;
     }
 
@@ -221,17 +233,22 @@ export class WebGLDissolveStage {
 
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       gl.deleteProgram(program);
+
       return null;
     }
 
     const vao = gl.createVertexArray();
     const quadVbo = gl.createBuffer();
     const instanceVbo = gl.createBuffer();
+
     if (!vao || !quadVbo || !instanceVbo) {
       if (vao) gl.deleteVertexArray(vao);
+
       if (quadVbo) gl.deleteBuffer(quadVbo);
+
       if (instanceVbo) gl.deleteBuffer(instanceVbo);
       gl.deleteProgram(program);
+
       return null;
     }
 
@@ -321,10 +338,12 @@ export class WebGLDissolveStage {
     this.cssH = Math.max(1, window.innerHeight);
     const pw = Math.round(this.cssW * dpr);
     const ph = Math.round(this.cssH * dpr);
+
     if (this.canvas.width !== pw || this.canvas.height !== ph) {
       this.canvas.width = pw;
       this.canvas.height = ph;
     }
+
     this.canvas.style.width = `${this.cssW}px`;
     this.canvas.style.height = `${this.cssH}px`;
   }
@@ -335,8 +354,10 @@ export class WebGLDissolveStage {
   ): BurstGpuTextures | null {
     if (!this.isReady() || source.width <= 0 || source.height <= 0) return null;
     const sourceTex = uploadCanvasTexture(this.gl, source);
+
     if (!sourceTex) return null;
     const tintedTex = tinted ? uploadCanvasTexture(this.gl, tinted) : null;
+
     return {
       sourceTex,
       tintedTex,
@@ -347,8 +368,10 @@ export class WebGLDissolveStage {
 
   releaseBurstTextures(textures: BurstGpuTextures | null | undefined): void {
     if (!textures) return;
+
     if (!this.gl.isContextLost()) {
       this.gl.deleteTexture(textures.sourceTex);
+
       if (textures.tintedTex) this.gl.deleteTexture(textures.tintedTex);
     }
   }

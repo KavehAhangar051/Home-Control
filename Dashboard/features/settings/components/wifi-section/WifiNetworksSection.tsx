@@ -68,11 +68,14 @@ export function WifiNetworksSection() {
 
     if (!isCloudflareEnabled()) {
       showToast(successMsg, "success");
+
       if (closeFormOnSuccess) resetDraft();
+
       return;
     }
 
     setIsSaving(true);
+
     try {
       const { result } = await persistStoreConfigToCloudflare({
         overrides: {
@@ -101,6 +104,7 @@ export function WifiNetworksSection() {
 
     if (isAdding && isMaxReached) {
       showToast(`حداکثر ${MAX_WIFI_NETWORKS} شبکه وای‌فای پشتیبانی می‌شود.`, "error");
+
       return;
     }
 
@@ -110,7 +114,9 @@ export function WifiNetworksSection() {
       existingNetworks: wifiNetworks,
       editingNetworkId: editingId,
     });
+
     setErrors(validationErrors);
+
     if (Object.keys(validationErrors).length > 0) return;
 
     const cleanSsid = tempSsid.trim();
@@ -122,7 +128,9 @@ export function WifiNetworksSection() {
         ssid: cleanSsid,
         ...(cleanPassword ? { password: cleanPassword } : {}),
       };
+
       void commitNetworks([...wifiNetworks, created], `شبکه «${cleanSsid}» ذخیره شد.`, true);
+
       return;
     }
 
@@ -136,6 +144,7 @@ export function WifiNetworksSection() {
             }
           : net,
       );
+
       void commitNetworks(nextNetworks, `تغییرات شبکه «${cleanSsid}» ذخیره شد.`, true);
     }
   };
@@ -144,9 +153,11 @@ export function WifiNetworksSection() {
     if (isSaving) return;
     soundManager.playClick();
     const nextNetworks = wifiNetworks.filter((net) => net.id !== target.id);
+
     if (editingId === target.id) {
       resetDraft();
     }
+
     void commitNetworks(
       nextNetworks,
       nextNetworks.length === 0
@@ -240,11 +251,13 @@ export function WifiNetworksSection() {
                       tempSsid={tempSsid}
                       setTempSsid={(val) => {
                         setTempSsid(val);
+
                         if (errors.ssid) setErrors((prev) => ({ ...prev, ssid: undefined }));
                       }}
                       tempPassword={tempPassword}
                       setTempPassword={(val) => {
                         setTempPassword(val);
+
                         if (errors.password)
                           setErrors((prev) => ({ ...prev, password: undefined }));
                       }}
@@ -276,11 +289,13 @@ export function WifiNetworksSection() {
                     tempSsid={tempSsid}
                     setTempSsid={(val) => {
                       setTempSsid(val);
+
                       if (errors.ssid) setErrors((prev) => ({ ...prev, ssid: undefined }));
                     }}
                     tempPassword={tempPassword}
                     setTempPassword={(val) => {
                       setTempPassword(val);
+
                       if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
                     }}
                     errors={errors}

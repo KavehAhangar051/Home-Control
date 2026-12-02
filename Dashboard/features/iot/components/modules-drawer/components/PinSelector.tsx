@@ -14,6 +14,7 @@ import { toAsciiDigits } from "@/lib/persianText";
 const RECOMMENDED_DIGITAL_OUTPUT_PINS = [
   4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,
 ] as const;
+
 const RECOMMENDED_DIGITAL_INPUT_PINS = [
   34, 35, 36, 39, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,
 ] as const;
@@ -43,10 +44,13 @@ export default function PinSelector({
   const isInvalid = Boolean(validation && !validation.isValid);
   const hasWarning = Boolean(validation?.isValid && validation.isWarning);
   const fieldError = validationMessage || (isInvalid ? validation?.message : undefined);
+
   const pinDescribedBy = [
     fieldError ? "esp32-hardware-pin-error" : null,
     hasWarning ? "esp32-hardware-pin-warning" : null,
-  ].filter(Boolean).join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const suggestedPins: readonly number[] = isAnalogInput
     ? ADC1_ALLOWED_PINS
@@ -166,7 +170,9 @@ export default function PinSelector({
             );
 
             return isUsed ? (
-              <span key={pinNum} className="inline-flex">{pinButton}</span>
+              <span key={pinNum} className="inline-flex">
+                {pinButton}
+              </span>
             ) : (
               <Tooltip key={pinNum}>
                 <TooltipTrigger render={pinButton} />

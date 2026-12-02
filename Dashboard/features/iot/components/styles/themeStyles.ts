@@ -120,16 +120,19 @@ export function computeThemeCssVariables({
   const resolvedAccent3 = !isDark && isDefaultAccent3 ? "#171717" : accent3;
   const opaqueAccent3 = toSixDigitHex(resolvedAccent3, isDark ? "#ededed" : "#171717");
   const opaqueAccent4 = toSixDigitHex(accent4, "#3b82f6");
+
   const resolvedAccent3Foreground = getContrastingForeground(
     opaqueAccent3,
     isDark ? "#0f0f10" : "#ffffff",
   );
+
   const resolvedAccent3Dark = computeAccentHoverHex(
     opaqueAccent3,
     isDefaultAccent3,
     isDark,
     resolvedAccent3Foreground,
   );
+
   const resolvedAccent4Foreground = getContrastingForeground(opaqueAccent4, "#ffffff");
   const mutedTextColor = isDark ? "#96969d" : "#636369";
 
@@ -247,6 +250,7 @@ export function getStaticThemeRules(isDark: boolean): string {
 
 export function getThemeStyles(params: ThemeStylesParams): string {
   const vars = computeThemeCssVariables(params);
+
   const declarations = Object.entries(vars)
     .map(([key, value]) => `      ${key}: ${value};`)
     .join("\n");

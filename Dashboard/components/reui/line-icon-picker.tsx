@@ -50,6 +50,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<IconCategoryId>(ICON_CATEGORIES[0].id);
   const [hoveredEntry, setHoveredEntry] = useState<IconCatalogEntry | null>(null);
+
   const [visibleCategories, setVisibleCategories] = useState<Set<IconCategoryId>>(
     () => new Set([ICON_CATEGORIES[0].id]),
   );
@@ -77,10 +78,12 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
     if (isSearching) return;
 
     const root = listRef.current;
+
     if (!root || typeof IntersectionObserver === "undefined") {
       const frame = window.requestAnimationFrame(() => {
         setVisibleCategories(new Set(ICON_CATEGORIES.map((category) => category.id)));
       });
+
       return () => window.cancelAnimationFrame(frame);
     }
 
@@ -91,6 +94,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
           .map((entry) => {
             if (!(entry.target instanceof HTMLElement)) return null;
             const categoryId = entry.target.dataset.categoryId;
+
             return isIconCategoryId(categoryId) ? categoryId : null;
           })
           .filter((categoryId): categoryId is IconCategoryId => categoryId !== null);
@@ -98,7 +102,9 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
         if (newlyVisible.length === 0) return;
         setVisibleCategories((current) => {
           const next = new Set(current);
+
           for (const categoryId of newlyVisible) next.add(categoryId);
+
           return next.size === current.size ? current : next;
         });
       },
@@ -107,6 +113,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
 
     ICON_CATEGORIES.forEach((category) => {
       const section = sectionRefs.current[category.id];
+
       if (section) observer.observe(section);
     });
 
@@ -121,6 +128,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
       requestAnimationFrame(() => {
         const container = listRef.current;
         const sectionEl = sectionRefs.current[categoryId];
+
         if (!container || !sectionEl) return;
 
         container.scrollTo({
@@ -135,6 +143,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
   const handleListScroll = useCallback(() => {
     if (isSearching) return;
     const container = listRef.current;
+
     if (!container) return;
 
     const scrollTop = container.scrollTop + 28;
@@ -142,6 +151,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
 
     for (const category of ICON_CATEGORIES) {
       const sectionEl = sectionRefs.current[category.id];
+
       if (sectionEl && sectionEl.offsetTop <= scrollTop) {
         currentId = category.id;
       }
@@ -251,6 +261,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                 <div className="grid grid-cols-6 gap-1.5 px-3 sm:grid-cols-8">
                   {searchResults.map((item) => {
                     const isSelected = value === item.key;
+
                     return (
                       <label
                         key={item.key}
@@ -332,6 +343,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                   <div className="grid grid-cols-6 gap-1.5 px-3 sm:grid-cols-8">
                     {category.items.map((item) => {
                       const isSelected = value === item.key;
+
                       return (
                         <label
                           key={item.key}

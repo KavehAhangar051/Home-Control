@@ -81,28 +81,35 @@ export function AnalogRangeRuleCard({
   const minPercent = adcValueToPercent(rule.minValue, adcResolution);
   const maxPercent = adcValueToPercent(rule.maxValue, adcResolution);
   const leftTrackPct = Math.min(100, Math.max(0, (lowBound / maxAdcValue) * 100));
+
   const widthTrackPct = Math.max(
     2,
     Math.min(100 - leftTrackPct, ((highBound - lowBound) / maxAdcValue) * 100),
   );
 
   const normalizedTargetPin = String(rule.targetPin ?? "").trim();
+
   const matchedTargetSeg = normalizedTargetPin
     ? outputSegments.find((s) => s.pin.trim() === normalizedTargetPin)
     : undefined;
+
   const hasOrphanTargetPin = Boolean(normalizedTargetPin) && !matchedTargetSeg;
 
   const isAnalogTarget =
     isAnalogOutputSegment(matchedTargetSeg) || hasExplicitAnalogTargetValue(rule.targetValue);
+
   const targetPwmResolution = clampPwmResolution(
     pinsPwmResolution[normalizedTargetPin] ?? matchedTargetSeg?.pwmResolution,
   );
+
   const targetMaxDuty = getAnalogMaxDuty(targetPwmResolution);
+
   const currentPwmDuty = hasExplicitAnalogTargetValue(rule.targetValue)
     ? clampAnalogValue(rule.targetValue, targetPwmResolution)
     : rule.actionState
       ? percentToAnalogDuty(50, targetPwmResolution)
       : 0;
+
   const currentPwmPercent = analogDutyToPercent(currentPwmDuty, targetPwmResolution);
 
   const handleTargetPinChange = (nextPin: string) => {
@@ -110,6 +117,7 @@ export function AnalogRangeRuleCard({
 
     if (isAnalogOutputSegment(nextSeg)) {
       const nextRes = clampPwmResolution(pinsPwmResolution[nextPin] ?? nextSeg?.pwmResolution);
+
       const nextDuty = hasExplicitAnalogTargetValue(rule.targetValue)
         ? clampAnalogValue(rule.targetValue, nextRes)
         : rule.actionState
@@ -239,9 +247,11 @@ export function AnalogRangeRuleCard({
               value={rule.minValue}
               onChange={(e) => {
                 const parsed = Number.parseInt(e.target.value, 10);
+
                 const next = Number.isFinite(parsed)
                   ? Math.min(maxAdcValue, Math.max(0, parsed))
                   : 0;
+
                 onUpdate({ minValue: next });
               }}
               className="bg-bg-primary p-2.5 rounded-lg text-xs text-left font-mono tabular-nums"
@@ -267,9 +277,11 @@ export function AnalogRangeRuleCard({
               value={rule.maxValue}
               onChange={(e) => {
                 const parsed = Number.parseInt(e.target.value, 10);
+
                 const next = Number.isFinite(parsed)
                   ? Math.min(maxAdcValue, Math.max(0, parsed))
                   : 0;
+
                 onUpdate({ maxValue: next });
               }}
               className="bg-bg-primary p-2.5 rounded-lg text-xs text-left font-mono tabular-nums"
@@ -295,9 +307,11 @@ export function AnalogRangeRuleCard({
               value={rule.hysteresis}
               onChange={(e) => {
                 const parsed = Number.parseInt(e.target.value, 10);
+
                 const next = Number.isFinite(parsed)
                   ? Math.min(maxHysteresis, Math.max(0, parsed))
                   : 0;
+
                 onUpdate({ hysteresis: next });
               }}
               className="bg-bg-primary p-2.5 rounded-lg text-xs text-left font-mono tabular-nums"
@@ -454,10 +468,12 @@ export function AnalogRangeRuleCard({
                 value={currentPwmDuty}
                 onChange={(e) => {
                   const parsed = Number.parseInt(e.target.value, 10);
+
                   const clamped = clampAnalogValue(
                     Number.isFinite(parsed) ? parsed : 0,
                     targetPwmResolution,
                   );
+
                   onUpdate({ targetValue: clamped, actionState: clamped > 0 });
                 }}
                 className="h-7 w-24 bg-card-bg-solid px-2 text-xs font-mono tabular-nums"

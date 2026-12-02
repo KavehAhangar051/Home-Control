@@ -76,7 +76,9 @@ export function resolveCanvasNodeMotionState(
 
   if (dragTiltDeg === 0) {
     if (dragScale === 1.016) return MOTION_DRAG_1016;
+
     if (dragScale === 1.018) return MOTION_DRAG_1018;
+
     if (dragScale === 1.022) return MOTION_DRAG_1022;
   }
 
@@ -114,6 +116,7 @@ export function findNodeTiltElement(nodeId: string): HTMLElement | null {
     typeof CSS !== "undefined" && CSS.escape instanceof Function ? CSS.escape(nodeId) : nodeId;
 
   const nodeRoot = document.querySelector<HTMLElement>(`[data-canvas-node-id="${escapedId}"]`);
+
   if (!nodeRoot) return null;
 
   return nodeRoot.querySelector<HTMLElement>('[data-canvas-node-motion="true"]') ?? nodeRoot;
@@ -130,10 +133,12 @@ export function setNodeDragTiltCssVar(element: HTMLElement | null, tiltDeg: numb
     if (element.style.rotate) {
       element.style.removeProperty("rotate");
     }
+
     return;
   }
 
   const rotateValue = `0 0 1 ${tiltDeg}deg`;
+
   if (element.style.rotate !== rotateValue) {
     element.style.rotate = rotateValue;
   }
@@ -156,6 +161,7 @@ export function areSheetAnimationsAllowed(): boolean {
 }
 
 const cachedMotionNodesByContainer = new WeakMap<HTMLElement, HTMLElement[]>();
+
 const panMotionStateByContainer = new WeakMap<
   HTMLElement,
   { tilt: number; shiftX: number; shiftY: number; lastTs: number }
@@ -163,12 +169,14 @@ const panMotionStateByContainer = new WeakMap<
 
 function getContainerMotionNodes(container: HTMLElement): HTMLElement[] {
   let cached = cachedMotionNodesByContainer.get(container);
+
   if (!cached || cached.length === 0 || !cached[0]?.isConnected) {
     cached = Array.from(
       container.querySelectorAll<HTMLElement>('[data-canvas-node-motion="true"]'),
     );
     cachedMotionNodesByContainer.set(container, cached);
   }
+
   return cached;
 }
 
@@ -198,6 +206,7 @@ export function setSheetPanMotionCssVars(
 
   if (!areSheetAnimationsAllowed()) {
     clearSheetPanMotionCssVars(container);
+
     return;
   }
 
@@ -207,6 +216,7 @@ export function setSheetPanMotionCssVars(
 
   const now = typeof performance !== "undefined" ? performance.now() : 0;
   let motionState = panMotionStateByContainer.get(container);
+
   if (!motionState) {
     motionState = { tilt: 0, shiftX: 0, shiftY: 0, lastTs: now };
     panMotionStateByContainer.set(container, motionState);
@@ -239,9 +249,11 @@ export function setSheetPanMotionCssVars(
 
   for (let i = 0; i < nodes.length; i++) {
     const el = nodes[i];
+
     if (el.style.rotate !== rotateValue) {
       el.style.rotate = rotateValue;
     }
+
     if (el.style.translate !== translateValue) {
       el.style.translate = translateValue;
     }
@@ -256,7 +268,9 @@ export function clearSheetPanMotionCssVars(container: HTMLElement | null): void 
 
   for (let i = 0; i < nodes.length; i++) {
     const el = nodes[i];
+
     if (el.style.rotate) el.style.removeProperty("rotate");
+
     if (el.style.translate) el.style.removeProperty("translate");
   }
 }
@@ -296,6 +310,7 @@ export function findMagneticInputPort({
     }
 
     canConnect ??= createWorkflowConnectionValidator(edges, nodes, sourceId);
+
     if (!canConnect(candidate.id)) {
       continue;
     }

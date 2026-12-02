@@ -59,6 +59,7 @@ export function useThemeToggle({
   const setIsDark = useIoTStore((s) => s.setIsDark);
   const reduce = useDashboardReducedMotion();
   const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+
   const isAndroidChrome =
     /Android/i.test(userAgent) &&
     /Chrome\/[\d.]+/i.test(userAgent) &&

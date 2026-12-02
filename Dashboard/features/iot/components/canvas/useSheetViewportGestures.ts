@@ -96,6 +96,7 @@ function isInteractiveControlTarget(target: HTMLElement | null): boolean {
 
 function canScrollElementVertically(scrollEl: HTMLElement | null, deltaY: number): boolean {
   if (!scrollEl?.isConnected) return false;
+
   if (scrollEl.scrollHeight <= scrollEl.clientHeight + 2) return false;
 
   if (deltaY > 0) {
@@ -111,16 +112,19 @@ function canScrollElementVertically(scrollEl: HTMLElement | null, deltaY: number
 
 function installOneShotClickSuppressor(container: HTMLElement) {
   let timerId: number | null = null;
+
   const suppressClick = (clickEvent: MouseEvent) => {
     clickEvent.preventDefault();
     clickEvent.stopPropagation();
     cleanup();
   };
+
   const cleanup = () => {
     if (timerId !== null) {
       window.clearTimeout(timerId);
       timerId = null;
     }
+
     container.removeEventListener("click", suppressClick, true);
   };
 
@@ -162,6 +166,7 @@ export function useSheetViewportGestures({
   const computeGridStyleRef = React.useRef(computeGridStyle);
   const isLockedRef = React.useRef(isLocked);
   const cachedReadoutsRef = React.useRef<HTMLElement[] | null>(null);
+
   const containerRectRef = React.useRef<{
     left: number;
     top: number;
@@ -213,6 +218,7 @@ export function useSheetViewportGestures({
         y: Math.round(finalVp.y * 10) / 10,
         zoom: clampCanvasZoom(finalVp.zoom),
       };
+
       viewportRef.current = normalized;
 
       if (worldPlaneRef.current) {
@@ -248,6 +254,7 @@ export function useSheetViewportGestures({
   );
 
   const animatorRef = React.useRef<SheetViewportAnimator | null>(null);
+
   if (!animatorRef.current) {
     animatorRef.current = createSheetViewportAnimator({
       getContainer: () => containerRef.current,
@@ -297,6 +304,7 @@ export function useSheetViewportGestures({
     };
 
     let rectFrameId: number | null = null;
+
     const scheduleRectUpdate = () => {
       if (rectFrameId !== null) return;
 
@@ -314,6 +322,7 @@ export function useSheetViewportGestures({
 
     return () => {
       observer.disconnect();
+
       if (rectFrameId !== null) cancelAnimationFrame(rectFrameId);
       window.removeEventListener("resize", scheduleRectUpdate);
       window.removeEventListener("scroll", scheduleRectUpdate, true);
@@ -362,6 +371,7 @@ export function useSheetViewportGestures({
         cancelAnimationFrame(frameId);
         frameId = null;
       }
+
       pendingPanEvent = null;
     };
 
@@ -376,6 +386,7 @@ export function useSheetViewportGestures({
       const touchEntries = touchPointers.entries();
       const firstTouch = touchEntries.next().value;
       const secondTouch = touchEntries.next().value;
+
       if (!firstTouch || !secondTouch) return;
 
       const [p1Id, p1] = firstTouch;
@@ -407,10 +418,12 @@ export function useSheetViewportGestures({
 
     const applyPinchFrame = () => {
       frameId = null;
+
       if (gesture.mode !== "pinch") return;
 
       const p1 = touchPointers.get(gesture.p1Id);
       const p2 = touchPointers.get(gesture.p2Id);
+
       if (!p1 || !p2) return;
 
       const rect = containerRectRef.current ?? el.getBoundingClientRect();
@@ -427,6 +440,7 @@ export function useSheetViewportGestures({
           gesture.worldX = (midX - curr.x) / curr.zoom;
           gesture.worldY = (midY - curr.y) / curr.zoom;
         }
+
         return;
       }
 
@@ -434,6 +448,7 @@ export function useSheetViewportGestures({
 
       const candidateZoom = clampCanvasZoom(gesture.startZoom * (dist / gesture.startDist));
       const frameRatio = candidateZoom / Math.max(0.1, gesture.lastZoom);
+
       if (frameRatio > 1.8 || frameRatio < 0.55) {
         return;
       }
@@ -457,6 +472,7 @@ export function useSheetViewportGestures({
         gesture.lastX = moveEvent.clientX;
         gesture.lastY = moveEvent.clientY;
         gesture.lastTime = now;
+
         return;
       }
 
@@ -491,6 +507,7 @@ export function useSheetViewportGestures({
             lastY: moveEvent.clientY,
             hasExceededThreshold: true,
           };
+
           return;
         }
 
@@ -544,12 +561,14 @@ export function useSheetViewportGestures({
 
       // SAFETY: PointerEvent target in DOM is an HTMLElement
       const target = e.target as HTMLElement | null;
+
       if (isAlwaysBlockedInputTarget(target)) return;
 
       touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
       if (touchPointers.size >= 2) {
         initializePinchFromTouches();
+
         return;
       }
 
@@ -559,6 +578,7 @@ export function useSheetViewportGestures({
       primeReadoutCache();
 
       const scrollArea = target?.closest<HTMLElement>("[data-canvas-scroll-area='true']") ?? null;
+
       const validScrollArea =
         scrollArea && scrollArea.scrollHeight > scrollArea.clientHeight + 2 ? scrollArea : null;
 
@@ -588,6 +608,7 @@ export function useSheetViewportGestures({
 
     startSinglePanRef.current = (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.pointerType === "touch") return;
+
       if (gesture.mode !== "idle") return;
 
       // SAFETY: PointerEvent target in DOM is an HTMLElement
@@ -646,6 +667,7 @@ export function useSheetViewportGestures({
     const onWindowPointerMove = (moveEvent: PointerEvent) => {
       if (moveEvent.pointerType === "touch") {
         const touchPoint = touchPointers.get(moveEvent.pointerId);
+
         if (touchPoint) {
           touchPoint.x = moveEvent.clientX;
           touchPoint.y = moveEvent.clientY;
@@ -658,11 +680,13 @@ export function useSheetViewportGestures({
         if (frameId === null) {
           frameId = requestAnimationFrame(applyPinchFrame);
         }
+
         return;
       }
 
       if (gesture.mode === "scroll-child" && moveEvent.pointerId === gesture.pointerId) {
         applyScrollChildMove(moveEvent);
+
         return;
       }
 
@@ -670,15 +694,18 @@ export function useSheetViewportGestures({
         // Safety if mouse button was released outside window without pointerup
         if (moveEvent.pointerType === "mouse" && moveEvent.buttons === 0) {
           finishActivePointer(moveEvent, false);
+
           return;
         }
 
         pendingPanEvent = moveEvent;
+
         if (frameId === null) {
           frameId = requestAnimationFrame(() => {
             frameId = null;
             const latest = pendingPanEvent;
             pendingPanEvent = null;
+
             if (latest) applyPanMove(latest);
           });
         }
@@ -706,6 +733,7 @@ export function useSheetViewportGestures({
 
         if (touchPointers.size === 1) {
           const remainingTouch = touchPointers.entries().next().value;
+
           if (!remainingTouch) return;
 
           const [remId, remPos] = remainingTouch;
@@ -732,23 +760,27 @@ export function useSheetViewportGestures({
           };
           setIsPanning(false);
           commitFinalViewport(postPinchVp);
+
           return;
         }
 
         gesture = { mode: "idle" };
         setIsPanning(false);
         commitFinalViewport(postPinchVp);
+
         return;
       }
 
       if (gesture.mode === "scroll-child" && endEvent.pointerId === gesture.pointerId) {
         gesture = { mode: "idle" };
+
         return;
       }
 
       if (gesture.mode === "pan" && endEvent.pointerId === gesture.pointerId) {
         const latestPending = pendingPanEvent;
         cancelFrame();
+
         if (allowInertia && latestPending && gesture.hasExceededThreshold) {
           applyPanMove(latestPending);
         }
@@ -766,6 +798,7 @@ export function useSheetViewportGestures({
           ) {
             onBackgroundClickRef.current?.();
           }
+
           return;
         }
 
@@ -787,10 +820,13 @@ export function useSheetViewportGestures({
     const resetOrphanGestures = () => {
       cancelFrame();
       touchPointers.clear();
+
       const wasActive =
         gesture.mode === "pinch" || (gesture.mode === "pan" && gesture.hasExceededThreshold);
+
       gesture = { mode: "idle" };
       setIsPanning(false);
+
       if (wasActive) {
         commitFinalViewport(viewportRef.current);
       }

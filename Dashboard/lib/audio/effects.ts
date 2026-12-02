@@ -35,6 +35,7 @@ function playTone(ctx: AudioContext, config: ToneConfig) {
   const t = (config.startTime ?? ctx.currentTime) + leadIn;
   const duration = isMobile && config.duration < 0.03 ? MOBILE_MIN_CLICK_DURATION : config.duration;
   const attack = Math.min(config.attackTime ?? 0.01, duration * 0.4);
+
   const peakGain = isMobile
     ? Math.min(MOBILE_MAX_GAIN, config.peakGain * MOBILE_GAIN_MULTIPLIER)
     : config.peakGain;
@@ -59,6 +60,7 @@ function playTone(ctx: AudioContext, config: ToneConfig) {
     osc.disconnect();
     gain.disconnect();
   };
+
   osc.start(t);
   osc.stop(t + duration + 0.005);
 }

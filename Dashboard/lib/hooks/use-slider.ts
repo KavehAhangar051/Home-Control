@@ -89,9 +89,11 @@ export function useSlider({
   const commit = useCallback(
     (next: number) => {
       const clean = snapSliderValue(next, lo, hi, stride);
+
       if (clean === latestValueRef.current) return clean;
 
       latestValueRef.current = clean;
+
       if (!controlled) setInternal(clean);
       onValueChange?.(clean);
 
@@ -226,9 +228,11 @@ export function useSlider({
       activePointerIdRef.current = null;
       draggingRef.current = false;
       dragRectRef.current = null;
+
       if (trackRef.current && pointerId !== null) {
         releasePointer(trackRef.current, pointerId);
       }
+
       setDragging(false);
       onValueCommit?.(latestValueRef.current);
     };

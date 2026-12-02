@@ -104,6 +104,7 @@ export default function DashboardContainer() {
 
   useEffect(() => {
     let cancelIdle: (() => void) | null = null;
+
     const rafId = window.requestAnimationFrame(() => {
       cancelIdle = scheduleIdleTask(() => {
         setHasFinePointer(window.matchMedia("(pointer: fine)").matches);

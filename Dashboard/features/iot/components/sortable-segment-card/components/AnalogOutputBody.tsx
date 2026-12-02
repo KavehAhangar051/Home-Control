@@ -100,6 +100,7 @@ function AnalogOutputBody({
           clearTimeout(pendingTimerRef.current);
           pendingTimerRef.current = null;
         }
+
         lastSentAtRef.current = now;
         void handleSetPinAnalogValue(segment.pin, clamped, { persistToCloud: false });
       } else if (pendingTimerRef.current === null) {
@@ -157,6 +158,7 @@ function AnalogOutputBody({
         : "bg-text-muted opacity-45";
 
   const autoOffValue = segment.auto_off || 0;
+
   const showAutoOffBadge =
     !isUltraCompact && autoOffValue > 0 && (countdown === null || countdown === undefined);
 

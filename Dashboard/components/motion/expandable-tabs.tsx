@@ -316,6 +316,7 @@ export function ExpandableTabs({
 
   const { barHeight, tabWidth, panelDockGap, activePaddingStart, iconWidth, activePaddingEnd } =
     EXPANDABLE_TABS_METRICS;
+
   const effectiveTrailingWidth = trailing ? trailingWidth : 0;
   const closedSize = computeClosedShellSize(items.length, effectiveTrailingWidth);
   const openLabelWidth = visualOpenId ? (labelWidths[visualOpenId] ?? 0) : 0;
@@ -434,6 +435,7 @@ export function ExpandableTabs({
               const showPill = isOpenTab || isCurrentRoute;
               const labelWidth = labelWidths[item.id] ?? 0;
               const activeTabWidth = Math.min(computeActiveTabWidth(labelWidth), maxActiveTabWidth);
+
               const fittedLabelWidth = Math.max(
                 0,
                 Math.min(

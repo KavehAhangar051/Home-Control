@@ -50,14 +50,18 @@ export function useSegmentUpdates() {
     (id: string, rule: SegmentRule) => {
       const store = useIoTStore.getState();
       const targetSegment = store.segments.find((segment) => segment.id === id);
+
       if (!targetSegment || !isReadOnlyInputSegment(targetSegment)) {
         store.showToast("سگمنت ورودی موردنظر در داشبورد پیدا نشد.", "error");
+
         return;
       }
 
       const inputPin = Number(targetSegment.pin);
+
       if (!isValidManagedPin(inputPin)) {
         store.showToast("شماره پایه سگمنت ورودی معتبر نیست.", "error");
+
         return;
       }
 
@@ -68,8 +72,10 @@ export function useSegmentUpdates() {
           targetSegment.adcResolution,
           store.segments,
         );
+
         if (rangeError !== null) {
           store.showToast(`خطا در بازه آنالوگ: ${rangeError}`, "error");
+
           return;
         }
 
@@ -77,8 +83,10 @@ export function useSegmentUpdates() {
           ...rule,
           active: isSegmentRuleActive(rule),
         };
+
         setSegments((prev) => prev.map((s) => (s.id === id ? { ...s, rule: nextRule } : s)));
         publishUpdateAnalogRangeRulesCommand(inputPin, rule.analogRanges, store.segments);
+
         return;
       }
 
@@ -96,6 +104,7 @@ export function useSegmentUpdates() {
         ...rule,
         active: isSegmentRuleActive(rule),
       };
+
       setSegments((prev) => prev.map((s) => (s.id === id ? { ...s, rule: nextRule } : s)));
       publishUpdateRuleCommand(
         inputPin,
@@ -114,11 +123,13 @@ export function useSegmentUpdates() {
 
       if (!targetSegment || !isAnalogInputSegment(targetSegment)) {
         store.showToast("سگمنت ورودی آنالوگ موردنظر پیدا نشد.", "error");
+
         return false;
       }
 
       if (!isVirtualSegment(targetSegment) && !isValidAdc1Pin(targetSegment.pin)) {
         store.showToast("پایه انتخاب‌شده جزء کانال‌های مجاز ADC1 نیست.", "error");
+
         return false;
       }
 

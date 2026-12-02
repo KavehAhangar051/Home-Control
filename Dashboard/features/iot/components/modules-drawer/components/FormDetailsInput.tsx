@@ -39,9 +39,11 @@ export default function FormDetailsInput({
   const groupSelectId = `${baseId}-group-select`;
   const groupNewId = `${baseId}-group-new`;
   const [isNewGroup, setIsNewGroup] = useState(existingGroups.length === 0);
+
   const [existingGroupDraft, setExistingGroupDraft] = useState(() =>
     existingGroups.includes(groupName) ? groupName : (existingGroups[0] ?? groupName),
   );
+
   const [newGroupDraft, setNewGroupDraft] = useState(existingGroups.length === 0 ? groupName : "");
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
 
@@ -49,9 +51,11 @@ export default function FormDetailsInput({
     if (existingGroups.length === 0 || existingGroups.includes(existingGroupDraft)) return;
 
     const fallbackGroup = existingGroups[0];
+
     if (!fallbackGroup) return;
 
     setExistingGroupDraft(fallbackGroup);
+
     if (!isNewGroup) setGroupName(fallbackGroup);
   }, [existingGroups, existingGroupDraft, isNewGroup, setGroupName]);
 
