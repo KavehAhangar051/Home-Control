@@ -28,6 +28,8 @@ type MqttLocalOverrides = {
   brokerPortInput?: string;
   baseTopic?: string;
   qos?: 0 | 1 | 2;
+  username?: string;
+  password?: string;
 };
 
 const subscribeMqttDefaults = () => () => {};
@@ -37,6 +39,8 @@ interface ParsedMqttDefaults {
   brokerUrl: string;
   baseTopic: string;
   qos: 0 | 1 | 2;
+  username: string;
+  password: string;
   pageProtocol: string;
 }
 
@@ -47,6 +51,8 @@ function getClientMqttSettingsSnapshot(): string {
     brokerUrl: settings.brokerUrl,
     baseTopic: settings.baseTopic,
     qos: settings.qos,
+    username: settings.username,
+    password: settings.password,
     pageProtocol: typeof window !== "undefined" ? window.location.protocol : "",
   });
 }
@@ -57,10 +63,12 @@ function resolveSavedMqttValues(
 ): MqttDraftValues {
   return {
     brokerWsUrl: mqttConfig?.broker_ws_url ?? initialSettings?.brokerUrl ?? "",
-    brokerHost: mqttConfig?.broker_host ?? (initialSettings ? "broker.emqx.io" : ""),
-    brokerPort: mqttConfig?.broker_port ?? 1883,
+    brokerHost: mqttConfig?.broker_host ?? (initialSettings ? "broker.mqtty.com" : ""),
+    brokerPort: mqttConfig?.broker_port ?? 8883,
     baseTopic: mqttConfig?.base_topic ?? initialSettings?.baseTopic ?? "",
     qos: mqttConfig?.qos ?? initialSettings?.qos ?? 1,
+    username: mqttConfig?.username ?? initialSettings?.username ?? "",
+    password: mqttConfig?.password ?? initialSettings?.password ?? "",
   };
 }
 
@@ -116,20 +124,26 @@ export default function MqttSection() {
   const brokerPort = parseMqttPortInput(brokerPortInput);
   const baseTopic = overrides.baseTopic ?? savedValues.baseTopic;
   const qos = overrides.qos ?? savedValues.qos;
+  const username = overrides.username ?? savedValues.username;
+  const password = overrides.password ?? savedValues.password;
 
   const isDirty =
     brokerWsUrl !== savedValues.brokerWsUrl ||
     brokerHost !== savedValues.brokerHost ||
     brokerPortInput.trim() !== String(savedValues.brokerPort) ||
     baseTopic !== savedValues.baseTopic ||
-    qos !== savedValues.qos;
+    qos !== savedValues.qos ||
+    username !== savedValues.username ||
+    password !== savedValues.password;
 
   const isDefaultSettings =
     brokerWsUrl.trim() === MQTT_DEFAULT_SETTINGS.brokerWsUrl &&
     brokerHost.trim() === MQTT_DEFAULT_SETTINGS.brokerHost &&
     brokerPort === MQTT_DEFAULT_SETTINGS.brokerPort &&
     baseTopic.trim() === MQTT_DEFAULT_SETTINGS.baseTopic &&
-    qos === MQTT_DEFAULT_SETTINGS.qos;
+    qos === MQTT_DEFAULT_SETTINGS.qos &&
+    username === MQTT_DEFAULT_SETTINGS.username &&
+    password === MQTT_DEFAULT_SETTINGS.password;
 
   const clearValidationError = (field: keyof MqttValidationErrors) => {
     setValidationErrors((previous) => {
@@ -165,6 +179,9 @@ export default function MqttSection() {
     setOverrides((prev) => ({ ...prev, qos: val }));
   };
 
+  const setUsername = (val: string) => setOverrides((prev) => ({ ...prev, username: val }));
+  const setPassword = (val: string) => setOverrides((prev) => ({ ...prev, password: val }));
+
   const applyPreset = (preset: MqttBrokerPreset) => {
     soundManager.playClick();
     setValidationErrors((prev) => ({
@@ -190,6 +207,8 @@ export default function MqttSection() {
       brokerPortInput: String(MQTT_DEFAULT_SETTINGS.brokerPort),
       baseTopic: MQTT_DEFAULT_SETTINGS.baseTopic,
       qos: MQTT_DEFAULT_SETTINGS.qos,
+      username: MQTT_DEFAULT_SETTINGS.username,
+      password: MQTT_DEFAULT_SETTINGS.password,
     });
   };
 
@@ -241,6 +260,8 @@ export default function MqttSection() {
         broker_port: brokerPort,
         base_topic: trimmedTopic,
         qos,
+        username: username.trim(),
+        password,
       };
 
       setMqttConfig(newMqttConfig);
@@ -297,6 +318,10 @@ export default function MqttSection() {
           brokerPort={brokerPort}
           brokerPortInput={brokerPortInput}
           setBrokerPortInput={setBrokerPortInput}
+          username={username}
+          setUsername={setUsername}
+          password={password}
+          setPassword={setPassword}
           pageProtocol={initialSettings?.pageProtocol}
           onApplyPreset={applyPreset}
           errors={validationErrors}
@@ -330,7 +355,7 @@ export default function MqttSection() {
                 disabled={isSaving}
                 className="min-h-11 text-text-secondary hover:text-text-primary"
               >
-                پیش‌فرض EMQX
+                پیش‌فرض mqtty
               </Button>
             )}
 
