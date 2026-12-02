@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, Shapes, X } from "lucide-react";
+import { Search, Shapes as ShapesIcon, X } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
@@ -27,6 +27,9 @@ import {
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { cn } from "@/lib/utils";
+
+const isIconCategoryId = (value: string | undefined): value is IconCategoryId =>
+  value !== undefined && ICON_CATEGORIES.some((category) => category.id === value);
 
 export interface LineIconPickerProps {
   value?: string;
@@ -85,7 +88,12 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
       (entries) => {
         const newlyVisible = entries
           .filter((entry) => entry.isIntersecting)
-          .map((entry) => (entry.target as HTMLElement).dataset.categoryId as IconCategoryId);
+          .map((entry) => {
+            if (!(entry.target instanceof HTMLElement)) return null;
+            const categoryId = entry.target.dataset.categoryId;
+            return isIconCategoryId(categoryId) ? categoryId : null;
+          })
+          .filter((categoryId): categoryId is IconCategoryId => categoryId !== null);
 
         if (newlyVisible.length === 0) return;
         setVisibleCategories((current) => {
@@ -264,7 +272,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                           if (event.detail > 0) onCommit?.(item.key);
                         }}
                         onKeyUp={(event) => {
-                          if (event.key === " " || event.key === "Enter") {
+                          if (event.key === "Enter") {
                             event.preventDefault();
                             onCommit?.(item.key);
                           }
@@ -345,7 +353,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                             if (event.detail > 0) onCommit?.(item.key);
                           }}
                           onKeyUp={(event) => {
-                            if (event.key === " " || event.key === "Enter") {
+                            if (event.key === "Enter") {
                               event.preventDefault();
                               onCommit?.(item.key);
                             }
@@ -395,7 +403,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
           </>
         ) : (
           <div className="flex min-w-0 items-center gap-2 text-text-muted">
-            <Shapes className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <ShapesIcon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span className="truncate text-xs">یک آیکون انتخاب کنید</span>
           </div>
         )}
