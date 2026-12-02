@@ -177,6 +177,10 @@ export default function AuxNodeModal() {
         element.inert = wasInert;
       });
       document.body.style.overflow = previousOverflow;
+      if (!dialogRef.current) {
+        previousFocusRef.current?.focus();
+        previousFocusRef.current = null;
+      }
     };
   }, [isModalActive, portalRoot, closeAuxNodeModal]);
 
