@@ -222,6 +222,7 @@ export function Select({
 
       const nativeEvent = new Event("change", { bubbles: true });
       let propagationStopped = false;
+
       const syntheticEvent: React.ChangeEvent<HTMLSelectElement> = {
         bubbles: nativeEvent.bubbles,
         cancelable: nativeEvent.cancelable,

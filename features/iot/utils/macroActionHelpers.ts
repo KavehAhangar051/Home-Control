@@ -175,6 +175,7 @@ export function resolveAnalogSegmentMacroDispatch(
       typeof action.stepDelta === "number" && Number.isFinite(action.stepDelta)
         ? action.stepDelta
         : 0;
+
     const unit: MacroAnalogStepUnit = action.stepUnit === "raw" ? "raw" : "percent";
     const nextDuty = resolveMacroAnalogStepTarget(currentDuty, delta, unit, resolution);
     const nextOn = nextDuty > 0;

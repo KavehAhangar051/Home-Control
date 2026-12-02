@@ -439,6 +439,7 @@ export function normalizeEmojibaseData(
 
   const categories: EmojiPickerData["categories"] = {};
   const messages = options.messages;
+
   const groups =
     messages !== null && typeof messages === "object" && "groups" in messages
       ? messages.groups
