@@ -468,7 +468,7 @@ export function DashboardIconPicker({
                               closePicker();
                             }
                           }}
-                          placeholder="یا متن کوتاه دلخواه (مثلاً 💡 یا ON)"
+                          placeholder="یا متن کوتاه دلخواه (مثلاً 💡 یا ON)…"
                           className="h-11 flex-1 text-right font-sans text-sm"
                         />
                         {customDraft.trim().length > 0 && (
