@@ -48,6 +48,15 @@ jobs:
           git add app components features lib
           git commit -m "style(anti-slop): apply phase 1 readable spacing fixes"
 
+          if [[ -n "$(git status --porcelain)" ]]; then
+            git stash push --include-untracked --message "temporary rtk state before anti-slop rebase"
+          fi
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "::error::Unexpected working-tree changes remain after stashing generated state."
+            git status --short
+            exit 1
+          fi
+
           for attempt in 1 2 3 4 5; do
             git fetch origin main
             git rebase origin/main
