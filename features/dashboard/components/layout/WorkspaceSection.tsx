@@ -111,10 +111,7 @@ const OtaSection = dynamic(() => import("@/features/settings/components/ota-sect
 
 type WorkspaceSectionView = "modules" | "automations" | "settings";
 
-function useActiveSubsectionMeta(view: WorkspaceSectionView): {
-  title: string;
-  icon: LucideIcon;
-} {
+function useActiveSubsectionMeta(view: WorkspaceSectionView) {
   const activeModulesTab = useIoTStore((state) => state.activeModulesTab);
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
   const rawActiveSettingsTab = useIoTStore((state) => state.activeSettingsTab);

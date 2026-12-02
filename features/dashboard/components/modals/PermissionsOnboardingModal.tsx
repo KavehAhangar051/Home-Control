@@ -77,13 +77,7 @@ const PERMISSION_ITEMS: readonly PermissionDescriptor[] = [
   },
 ];
 
-function formatStatusLabel(
-  status?: PermissionStateStatus,
-  detail?: string,
-): {
-  text: string;
-  toneClass: string;
-} {
+function formatStatusLabel(status?: PermissionStateStatus, detail?: string) {
   switch (status) {
     case "granted":
       return { text: detail ?? "فعال و تاییدشده", toneClass: "text-success" };

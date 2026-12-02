@@ -57,11 +57,7 @@ function buildEffectTargets(params: {
   fade: EffectFade;
   zoom: EffectZoom;
   blur: EffectBlur;
-}): {
-  hidden: TargetAndTransition;
-  visible: TargetAndTransition;
-  willChange: string;
-} {
+}) {
   const { slide, fade, zoom, blur } = params;
   const hidden: TargetAndTransition = {};
   const visible: TargetAndTransition = {};
