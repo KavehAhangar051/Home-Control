@@ -215,6 +215,7 @@ export default function AddSegmentHardwareStep({
               type="button"
               onClick={onTogglePwmAdvanced}
               aria-expanded={showPwmAdvanced}
+              aria-controls="pwm-advanced-settings"
               className={cn(
                 "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 py-2.5 text-sm font-semibold text-text-primary hover:border-text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                 animationsEnabled ? "transition-colors" : "transition-none",
@@ -248,7 +249,7 @@ export default function AddSegmentHardwareStep({
               </span>
             </button>
 
-            <AutoHeight deps={[showPwmAdvanced]} className="-mx-1 px-1 py-0.5">
+            <AutoHeight id="pwm-advanced-settings" deps={[showPwmAdvanced]} className="-mx-1 px-1 py-0.5">
               {showPwmAdvanced && (
                 <Effect
                   key="pwm-advanced"
