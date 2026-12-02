@@ -97,44 +97,10 @@ export function useServiceWorkerRegistration(): void {
       /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
       window.matchMedia("(display-mode: standalone)").matches;
 
-    // Capacitor's Android WebView must never be controlled by the dashboard
-    // PWA worker: it can prevent Capacitor's native plugin bridge injection.
-    // Also remove registrations left behind by older APK builds and reload
-    // once so the WebView starts without a controlling Service Worker.
+    // Native WebViews must not register the PWA worker. The updater bootstrap
+    // removes any legacy registration before acknowledging the native bundle.
     if (Capacitor.isNativePlatform()) {
-      const nativeCleanupMarker = "capacitor-sw-cleanup";
-      let cancelled = false;
-
-      void (async () => {
-        try {
-          const wasControlled = await bypassDashboardServiceWorker();
-          if (cancelled) return;
-
-          const reloadUrl = new URL(window.location.href);
-          const alreadyReloaded = reloadUrl.searchParams.get(nativeCleanupMarker) === "1";
-
-          if (wasControlled && !alreadyReloaded) {
-            reloadUrl.searchParams.set(nativeCleanupMarker, "1");
-            window.location.replace(reloadUrl.href);
-            return;
-          }
-
-          if (alreadyReloaded) {
-            reloadUrl.searchParams.delete(nativeCleanupMarker);
-            window.history.replaceState(window.history.state, "", reloadUrl.href);
-          }
-
-          debugLog.info("Capacitor", "PWA Service Worker is disabled in the native runtime.", {
-            controlledBeforeCleanup: wasControlled,
-            serviceWorkerController: Boolean(navigator.serviceWorker?.controller),
-          });
-        } catch (error) {
-          debugLog.error("Capacitor", "Could not remove a legacy PWA Service Worker.", error);
-        }
-      })();
-
       return () => {
-        cancelled = true;
         window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
         window.removeEventListener("appinstalled", handleAppInstalled);
       };
