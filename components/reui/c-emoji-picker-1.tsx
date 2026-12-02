@@ -158,7 +158,7 @@ export function CEmojiPicker1({
 
   if (bare) {
     return (
-      <div className={cn("w-full min-w-0", reduceMotion && "[&_*]:!transition-none", className)}>
+      <div className={cn("w-full min-w-0", reduceMotion && "[&_*]:!transition-none [&_*]:!animate-none", className)}>
         {picker}
       </div>
     );
@@ -168,7 +168,7 @@ export function CEmojiPicker1({
     <Card
       className={cn(
         "w-fit max-w-full overflow-hidden py-0 [container-type:normal]!",
-        reduceMotion && "[&_*]:!transition-none",
+        reduceMotion && "[&_*]:!transition-none [&_*]:!animate-none",
         className,
       )}
     >
