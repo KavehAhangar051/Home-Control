@@ -226,6 +226,7 @@ export default function AddSegmentForm({
 
               <div
                 id="add-segment-step-status"
+                role="status"
                 tabIndex={-1}
                 className="mt-3 space-y-1 outline-none"
                 aria-live="polite"
