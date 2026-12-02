@@ -6,6 +6,7 @@
  */
 
 import { cancelIdleStorageWrite, scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
+import { isJsonBoolean, isJsonObject } from "@/lib/json";
 import {
   isValidSpatialCameraState,
   normalizeSpatialTransform,
@@ -65,13 +66,15 @@ export function readStoredSpatialSettings(): SpatialSettings {
 
     if (!raw) return { ...DEFAULT_SPATIAL_SETTINGS };
 
-    const parsed = JSON.parse(raw) as Partial<SpatialSettings>;
+    const parsed: unknown = JSON.parse(raw);
+
+    if (!isJsonObject(parsed)) return { ...DEFAULT_SPATIAL_SETTINGS };
 
     return {
       schemaVersion: SPATIAL_SCHEMA_VERSION,
       subMode: parsed.subMode === "groups" ? "groups" : "segments",
-      snapToGrid: typeof parsed.snapToGrid === "boolean" ? parsed.snapToGrid : true,
-      isLocked: typeof parsed.isLocked === "boolean" ? parsed.isLocked : false,
+      snapToGrid: isJsonBoolean(parsed.snapToGrid) ? parsed.snapToGrid : true,
+      isLocked: isJsonBoolean(parsed.isLocked) ? parsed.isLocked : false,
       navMode: parsed.navMode === "pan" ? "pan" : "orbit",
     };
   } catch {
@@ -104,9 +107,9 @@ export function readStoredSpatialLayout(
 
     if (!raw) return null;
 
-    const parsed = JSON.parse(raw) as Partial<StoredSpatialLayoutPayload>;
+    const parsed: unknown = JSON.parse(raw);
 
-    if (!parsed || typeof parsed.nodes !== "object" || Array.isArray(parsed.nodes)) {
+    if (!isJsonObject(parsed) || !isJsonObject(parsed.nodes)) {
       return null;
     }
 
@@ -116,7 +119,7 @@ export function readStoredSpatialLayout(
     for (let i = 0; i < entries.length; i++) {
       const [id, rawNode] = entries[i];
 
-      if (!rawNode || typeof rawNode !== "object") continue;
+      if (!isJsonObject(rawNode)) continue;
 
       const kind = resolveSpatialNodeKind(id);
 
@@ -170,9 +173,9 @@ export function readStoredSpatialCamera(subMode: SpatialSubMode): SpatialCameraS
 
     if (!raw) return null;
 
-    const parsed = JSON.parse(raw) as Partial<StoredSpatialCameraPayload>;
+    const parsed: unknown = JSON.parse(raw);
 
-    if (!parsed?.camera || !isValidSpatialCameraState(parsed.camera)) {
+    if (!isJsonObject(parsed) || !isValidSpatialCameraState(parsed.camera)) {
       return null;
     }
 

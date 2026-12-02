@@ -416,7 +416,7 @@ export class SpatialSceneEngine {
 
     if (Math.abs(event.deltaY) < 0.5) return;
 
-    const targetEl = event.target as HTMLElement | null;
+    const targetEl = event.target instanceof HTMLElement ? event.target : null;
     const scrollArea = targetEl?.closest<HTMLElement>("[data-canvas-scroll-area]");
 
     if (scrollArea && scrollArea.scrollHeight > scrollArea.clientHeight + 2) {
@@ -435,7 +435,7 @@ export class SpatialSceneEngine {
   };
 
   private handleKeyDown = (event: KeyboardEvent): void => {
-    const target = event.target as HTMLElement | null;
+    const target = event.target instanceof HTMLElement ? event.target : null;
 
     if (
       target &&
@@ -869,6 +869,7 @@ export class SpatialSceneEngine {
   }
 
   private afterSoftwareDraw(cb: () => void): void {
+    // SAFETY: this renderer is initialized with a WebGL2 context before software-draw synchronization.
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
 
     if (gl.fenceSync) {
