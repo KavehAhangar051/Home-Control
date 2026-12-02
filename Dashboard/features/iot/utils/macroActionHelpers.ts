@@ -103,8 +103,11 @@ export function normalizeMacroHttpRequest(
   };
 
   if (label) normalizedRequest.label = label;
+
   if (contentType) normalizedRequest.contentType = contentType;
+
   if (headers && headers.length > 0) normalizedRequest.headers = headers;
+
   if (body !== undefined) normalizedRequest.body = body;
 
   return normalizedRequest;

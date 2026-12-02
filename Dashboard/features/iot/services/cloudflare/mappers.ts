@@ -287,6 +287,7 @@ export function normalizeSegmentRule(
     };
 
     if (action.actionType !== undefined) normalizedAction.actionType = action.actionType;
+
     if (action.delay !== undefined) normalizedAction.delay = action.delay;
 
     if (hasExplicitAnalogTargetValue(rawTargetValue)) {
