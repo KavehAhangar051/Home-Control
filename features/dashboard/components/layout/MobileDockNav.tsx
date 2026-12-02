@@ -462,7 +462,6 @@ export default function MobileDockNav() {
           onTabClick={handleTabClick}
           activeNavId={activeWorkspaceView}
           dir="rtl"
-          labels={{ label: "بخش‌های داشبورد" }}
           trailing={
             <>
               <DockSeparator className="!mx-0" />
