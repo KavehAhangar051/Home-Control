@@ -914,6 +914,7 @@ The Settings OTA section selects the update mechanism by runtime: Capacitor nati
 - The compatibility mode is limited to Android Chrome viewports below 768px. It preserves ordinary CSS and Motion animations according to the user's explicit dashboard setting; it skips only the full-viewport WebGL grain stage and native View Transition snapshots. The same Dissolve grain choreography runs through the existing Canvas2D renderer. Route/workspace changes use DOM-based WAAPI, while theme changes apply directly and retain the Motion-driven icon swap. Layout, dashboard state and device interactions remain unchanged.
 - Dashboard-level MotionConfig and the shared PageTransition primitive preserve user-enabled CSS/Motion animations and use the DOM-based WAAPI route/workspace fallback on Android Chrome. Theme changes also bypass native full-viewport View Transition snapshots on this browser; the icon swap remains Motion-driven. Only the WebGL grain renderer and native snapshot animations are omitted; Dissolve/Toast grain effects remain enabled through Canvas2D.
 - Other mobile browsers and desktop keep the existing motion and visual effects.
+- Shared `Effect` and `Blur` wrappers preserve caller-supplied DOM/accessibility props in the disabled-motion state while bypassing their entrance/exit targets; the reduced branch explicitly disables initial/animate/exit motion and applies a zero-duration transition. This prevents loss of IDs, ARIA labels, event handlers and data attributes when the preference is off.
 
 
 ## Dashboard motion preference (2 December 2026)
