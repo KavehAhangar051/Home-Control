@@ -151,9 +151,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
   useEffect(() => {
     if (!formError) return;
-    const activeStep = document.querySelector<HTMLElement>(
-      `[data-automation-step="${step}"]`,
-    );
+    const activeStep = document.querySelector<HTMLElement>(`[data-automation-step="${step}"]`);
     activeStep
       ?.querySelector<HTMLElement>(
         'input:not([type="checkbox"]):not([disabled]), [role="combobox"], button:not([disabled])',
@@ -311,13 +309,12 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                     slideOffset={slideOffset}
                     reduceMotion={reduceMotion}
                   >
-                    <section
-                      data-automation-step="0"
-                      aria-label="تنظیم محرک"
-                      className="space-y-5"
-                    >
+                    <section data-automation-step="0" aria-label="تنظیم محرک" className="space-y-5">
                       <div className="space-y-1.5">
-                        <Label htmlFor={titleId} className="block text-sm font-bold text-text-primary">
+                        <Label
+                          htmlFor={titleId}
+                          className="block text-sm font-bold text-text-primary"
+                        >
                           عنوان اتوماسیون
                         </Label>
                         <Input
@@ -476,11 +473,13 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                           onChange={(nextConditions, nextLogic) => {
                             const cleaned = nextConditions
                               .filter((condition) => condition.parameter !== "time_range")
-                              .map(({ failureMessage: _ignored, parameter, sourcePin, ...rest }) => ({
-                                ...rest,
-                                parameter: parameter as SegmentConditionParameter,
-                                sourcePin: sourcePin ?? "",
-                              }));
+                              .map(
+                                ({ failureMessage: _ignored, parameter, sourcePin, ...rest }) => ({
+                                  ...rest,
+                                  parameter: parameter as SegmentConditionParameter,
+                                  sourcePin: sourcePin ?? "",
+                                }),
+                              );
                             setSegmentConditions(cleaned);
                             if (nextLogic) setSegmentConditionLogic(nextLogic);
                             if (formError) setFormError("");
