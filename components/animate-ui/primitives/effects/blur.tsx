@@ -7,6 +7,8 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { EASE_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
+type InViewMargin = NonNullable<Parameters<typeof useInView>[1]>["margin"];
+
 export interface BlurProps extends HTMLMotionProps<"div"> {
   /** Starting optical blur radius in px. Default: `8`. */
   initialBlur?: number;
@@ -17,7 +19,7 @@ export interface BlurProps extends HTMLMotionProps<"div"> {
   /** Trigger reveal when entering the viewport instead of immediately on mount. Default: `false`. */
   inView?: boolean;
   /** IntersectionObserver rootMargin when `inView` is enabled. Default: `"0px"`. */
-  inViewMargin?: string;
+  inViewMargin?: InViewMargin;
   /** Only trigger `inView` reveal once. Default: `true`. */
   inViewOnce?: boolean;
 }
@@ -65,9 +67,7 @@ function BlurInView({
 
   const isInView = useInView(ref, {
     once: inViewOnce,
-    margin: inViewMargin as Parameters<typeof useInView>[1] extends { margin?: infer M }
-      ? M
-      : never,
+    margin: inViewMargin,
   });
 
   const safeInitialBlur = Math.min(Math.max(0, initialBlur), MAX_BLUR_PX);
@@ -128,9 +128,9 @@ function Blur({
 
   if (reduceMotion) {
     return (
-      <div className={className} style={style as React.CSSProperties}>
-        {children as React.ReactNode}
-      </div>
+      <m.div className={className} style={style}>
+        {children}
+      </m.div>
     );
   }
 

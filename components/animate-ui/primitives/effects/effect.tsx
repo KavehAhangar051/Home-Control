@@ -17,6 +17,8 @@ export type EffectZoom = boolean | { initialScale?: number; scale?: number };
 
 export type EffectBlur = boolean | { initialBlur?: number; blur?: number };
 
+type InViewMargin = NonNullable<Parameters<typeof useInView>[1]>["margin"];
+
 export interface EffectProps extends HTMLMotionProps<"div"> {
   /** Composable directional translation (GPU translate3d). */
   slide?: EffectSlide;
@@ -31,7 +33,7 @@ export interface EffectProps extends HTMLMotionProps<"div"> {
   /** Trigger animation when entering the viewport instead of immediately on mount. Default: `false`. */
   inView?: boolean;
   /** IntersectionObserver rootMargin when `inView` is enabled. Default: `"0px"`. */
-  inViewMargin?: string;
+  inViewMargin?: InViewMargin;
   /** Only trigger `inView` once. Default: `true`. */
   inViewOnce?: boolean;
 }
@@ -147,9 +149,7 @@ function EffectInView({
 
   const isInView = useInView(ref, {
     once: inViewOnce,
-    margin: inViewMargin as Parameters<typeof useInView>[1] extends { margin?: infer M }
-      ? M
-      : never,
+    margin: inViewMargin,
   });
 
   const { hidden, visible, willChange } = buildEffectTargets({
@@ -203,9 +203,9 @@ function Effect({
 
   if (reduceMotion) {
     return (
-      <div className={className} style={style as React.CSSProperties}>
-        {children as React.ReactNode}
-      </div>
+      <m.div className={className} style={style}>
+        {children}
+      </m.div>
     );
   }
 

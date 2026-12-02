@@ -41,6 +41,10 @@ type DocumentWithViewTransition = Document & {
   startViewTransition?: (cb: () => void | Promise<void>) => ViewTransitionHandle;
 };
 
+function hasViewTransition(doc: Document): doc is DocumentWithViewTransition {
+  return typeof Reflect.get(doc, "startViewTransition") === "function";
+}
+
 // Full, unmistakable GPU-composited timings across the Animate UI effect catalog.
 const EFFECT_DEFAULT_DURATION_MS: Record<ConcretePageTransitionEffect, number> = {
   fade: 260,
@@ -237,8 +241,7 @@ function PageTransition({
   const lastRandomEffectRef = useRef<ConcretePageTransitionEffect | null>(null);
 
   const supportsViewTransition =
-    typeof document !== "undefined" &&
-    typeof (document as DocumentWithViewTransition).startViewTransition === "function";
+    typeof document !== "undefined" && hasViewTransition(document);
 
   // Android Chrome uses the DOM-based WAAPI fallback; native full-screen snapshots remain disabled.
   const canUseNativeViewTransition = supportsViewTransition && !isAndroidChrome;
@@ -285,7 +288,7 @@ function PageTransition({
   useLayoutEffect(() => {
     if (resolvedKey === committedKey) return;
 
-    const doc = typeof document !== "undefined" ? (document as DocumentWithViewTransition) : null;
+    const doc = typeof document !== "undefined" && hasViewTransition(document) ? document : null;
     const root = doc?.documentElement ?? null;
     const container = containerRef.current;
 
