@@ -82,7 +82,9 @@ export default function FormDetailsInput({
           />
           {titleSuggestions.length > 0 && (
             <fieldset className="space-y-2">
-              <legend className="text-xs font-semibold text-text-secondary">پیشنهادهای سریع نام</legend>
+              <legend className="text-xs font-semibold text-text-secondary">
+                پیشنهادهای سریع نام
+              </legend>
               <div className="flex flex-wrap gap-2">
                 {titleSuggestions.map((suggestion) => (
                   <button
