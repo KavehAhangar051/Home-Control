@@ -185,7 +185,6 @@ export default function VirtualPinSelector({
 
         <Input
           id="virtual-remote-pin-input"
-          aria-label="شماره پایه روی برد کمکی"
           type="text"
           inputMode="numeric"
           autoComplete="off"
@@ -206,7 +205,7 @@ export default function VirtualPinSelector({
           شماره GPIO را وارد کنید یا یکی از پایه‌های آزاد پیشنهادی را انتخاب کنید.
         </p>
         {fieldError && (
-          <p id="virtual-remote-pin-error" role="alert" className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]">
+          <p id="virtual-remote-pin-error"  className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]">
             <Cpu className="mt-1 size-4 shrink-0" aria-hidden="true" />
             <span>{fieldError}</span>
           </p>
