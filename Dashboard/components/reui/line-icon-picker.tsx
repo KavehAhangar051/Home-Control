@@ -45,6 +45,9 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<IconCategoryId>(ICON_CATEGORIES[0].id);
   const [hoveredEntry, setHoveredEntry] = useState<IconCatalogEntry | null>(null);
+  const [visibleCategories, setVisibleCategories] = useState<Set<IconCategoryId>>(
+    () => new Set([ICON_CATEGORIES[0].id]),
+  );
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -64,6 +67,41 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
   );
 
   const previewEntry = hoveredEntry ?? selectedEntry ?? null;
+
+  useEffect(() => {
+    if (isSearching) return;
+
+    const root = listRef.current;
+    if (!root || typeof IntersectionObserver === "undefined") {
+      const frame = window.requestAnimationFrame(() => {
+        setVisibleCategories(new Set(ICON_CATEGORIES.map((category) => category.id)));
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const newlyVisible = entries
+          .filter((entry) => entry.isIntersecting)
+          .map((entry) => (entry.target as HTMLElement).dataset.categoryId as IconCategoryId);
+
+        if (newlyVisible.length === 0) return;
+        setVisibleCategories((current) => {
+          const next = new Set(current);
+          newlyVisible.forEach((categoryId) => next.add(categoryId));
+          return next.size === current.size ? current : next;
+        });
+      },
+      { root, rootMargin: "180px 0px" },
+    );
+
+    ICON_CATEGORIES.forEach((category) => {
+      const section = sectionRefs.current[category.id];
+      if (section) observer.observe(section);
+    });
+
+    return () => observer.disconnect();
+  }, [isSearching]);
 
   const handleCategoryClick = useCallback((categoryId: IconCategoryId) => {
     setQuery("");
@@ -248,6 +286,7 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
                 ref={(node) => {
                   sectionRefs.current[category.id] = node;
                 }}
+                data-category-id={category.id}
                 aria-labelledby={`icon-folder-${category.id}`}
                 className="pb-2"
               >
@@ -282,11 +321,15 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
                             : "text-text-secondary hover:bg-card-hover-bg hover:text-text-primary",
                         )}
                       >
-                        {React.createElement(getSegmentIcon(item.key), {
-                          strokeWidth: 1.75,
-                          className: "size-5",
-                          "aria-hidden": true,
-                        })}
+                        {visibleCategories.has(category.id) ? (
+                          React.createElement(getSegmentIcon(item.key), {
+                            strokeWidth: 1.75,
+                            className: "size-5",
+                            "aria-hidden": true,
+                          })
+                        ) : (
+                          <span className="size-5" aria-hidden="true" />
+                        )}
                       </button>
                     );
                   })}

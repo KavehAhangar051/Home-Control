@@ -106,7 +106,7 @@ export function DashboardIconPicker({
     selectedIcon && !hasIcon(selectedIcon) ? "emoji" : "hugeicons",
   );
   const [customDraft, setCustomDraft] = useState(selectedIcon);
-  const [selectedIconLabel, setSelectedIconLabel] = useState<string | null>(null);
+  const [selectedIconLabel, setSelectedIconLabel] = useState<{ key: string; label: string } | null>(null);
 
   const openPicker = () => {
     setCustomDraft(selectedIcon);
@@ -120,17 +120,19 @@ export function DashboardIconPicker({
   useEffect(() => {
     let cancelled = false;
 
-    if (!selectedIcon || !hasIcon(selectedIcon)) {
-      setSelectedIconLabel(null);
-      return;
-    }
+    if (!selectedIcon || !hasIcon(selectedIcon)) return;
 
     void import("@/features/iot/utils/iconCatalog")
       .then(({ getIconPersianLabel }) => {
-        if (!cancelled) setSelectedIconLabel(getIconPersianLabel(selectedIcon) ?? selectedIcon);
+        if (!cancelled) {
+          setSelectedIconLabel({
+            key: selectedIcon,
+            label: getIconPersianLabel(selectedIcon) ?? selectedIcon,
+          });
+        }
       })
       .catch(() => {
-        if (!cancelled) setSelectedIconLabel(selectedIcon);
+        if (!cancelled) setSelectedIconLabel({ key: selectedIcon, label: selectedIcon });
       });
 
     return () => {
@@ -141,6 +143,9 @@ export function DashboardIconPicker({
   const closePicker = useCallback(() => {
     setIsOpen(false);
   }, []);
+
+  const resolvedSelectedIconLabel =
+    selectedIconLabel?.key === selectedIcon ? selectedIconLabel.label : null;
 
   useEffect(() => {
     if (!isModalActive) return;
@@ -447,7 +452,7 @@ export function DashboardIconPicker({
           aria-haspopup="dialog"
           aria-expanded={isOpen}
           aria-controls={dialogId}
-          aria-label={`${label}: ${getSelectedLabel(selectedIcon, selectedIconLabel)}`}
+          aria-label={`${label}: ${getSelectedLabel(selectedIcon, resolvedSelectedIconLabel)}`}
           onClick={openPicker}
           className="flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 font-sans text-sm text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
@@ -456,7 +461,7 @@ export function DashboardIconPicker({
             <span
               className={selectedIcon ? "truncate font-medium" : "truncate text-text-secondary"}
             >
-              {getSelectedLabel(selectedIcon, selectedIconLabel)}
+              {getSelectedLabel(selectedIcon, resolvedSelectedIconLabel)}
             </span>
           </span>
           <ChevronDown
