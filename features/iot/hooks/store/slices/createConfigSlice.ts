@@ -319,7 +319,11 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
         !currentMqtt ||
         currentMqtt.broker_ws_url !== config.mqtt.broker_ws_url ||
         currentMqtt.base_topic !== config.mqtt.base_topic ||
-        currentMqtt.qos !== config.mqtt.qos;
+        currentMqtt.qos !== config.mqtt.qos ||
+        currentMqtt.broker_host !== config.mqtt.broker_host ||
+        currentMqtt.broker_port !== config.mqtt.broker_port ||
+        currentMqtt.username !== config.mqtt.username ||
+        currentMqtt.password !== config.mqtt.password;
 
       if (changed) {
         import("@/features/iot/services/mqttService")
