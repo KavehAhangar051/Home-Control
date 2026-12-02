@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, useReducedMotion } from "motion/react";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 import { Card } from "@/components/ui/card";
@@ -62,6 +62,8 @@ export default function AddSegmentForm({
   const isSmUp = useMediaQuery("(min-width: 640px)");
   const [stepDirection, setStepDirection] = useState<1 | -1>(1);
   const [showPwmAdvanced, setShowPwmAdvanced] = useState(false);
+  const wizardId = useId();
+  const stepStatusId = `add-segment-step-status-${wizardId}`;
 
   const {
     step,
@@ -134,24 +136,24 @@ export default function AddSegmentForm({
       : groupName.trim() || groupsOrder[0] || "Test";
 
   const handleNext = useCallback(() => {
-    document.getElementById("add-segment-step-status")?.focus({ preventScroll: true });
+    document.getElementById(stepStatusId)?.focus({ preventScroll: true });
     setStepDirection(1);
     goToNextStep();
-  }, [goToNextStep]);
+  }, [goToNextStep, stepStatusId]);
 
   const handlePrev = useCallback(() => {
-    document.getElementById("add-segment-step-status")?.focus({ preventScroll: true });
+    document.getElementById(stepStatusId)?.focus({ preventScroll: true });
     setStepDirection(-1);
     goToPrevStep();
-  }, [goToPrevStep]);
+  }, [goToPrevStep, stepStatusId]);
 
   const handleStepClick = useCallback(
     (targetIndex: number) => {
-      document.getElementById("add-segment-step-status")?.focus({ preventScroll: true });
+      document.getElementById(stepStatusId)?.focus({ preventScroll: true });
       setStepDirection(targetIndex >= step ? 1 : -1);
       goToStep(targetIndex);
     },
-    [goToStep, step],
+    [goToStep, step, stepStatusId],
   );
   const canNavigateToStep = useCallback(
     (index: number) => index <= maxUnlockedStep,
@@ -257,7 +259,7 @@ export default function AddSegmentForm({
               />
 
               <div
-                id="add-segment-step-status"
+                id={stepStatusId}
                 role="status"
                 tabIndex={-1}
                 className="mt-3 space-y-1 outline-none"
