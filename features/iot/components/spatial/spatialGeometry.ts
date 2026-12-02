@@ -530,23 +530,23 @@ export function computeSpatialFitCamera(
   };
 }
 
-export function isValidSpatialCameraState(
-  input: Partial<SpatialCameraState> | null | undefined,
-): input is SpatialCameraState {
-  if (!input?.position || !input.target) return false;
+export function isValidSpatialCameraState(input: unknown): input is SpatialCameraState {
+  if (!isJsonObject(input) || !isJsonObject(input.position) || !isJsonObject(input.target)) {
+    return false;
+  }
 
-  const p = input.position;
-  const t = input.target;
+  const position = input.position;
+  const target = input.target;
 
   return (
-    Number.isFinite(p.x) &&
-    Number.isFinite(p.y) &&
-    Number.isFinite(p.z) &&
-    p.z >= 0.35 &&
-    Number.isFinite(t.x) &&
-    Number.isFinite(t.y) &&
-    Number.isFinite(t.z) &&
-    Number.isFinite(input.fov)
+    isJsonNumber(position.x) &&
+    isJsonNumber(position.y) &&
+    isJsonNumber(position.z) &&
+    position.z >= 0.35 &&
+    isJsonNumber(target.x) &&
+    isJsonNumber(target.y) &&
+    isJsonNumber(target.z) &&
+    isJsonNumber(input.fov)
   );
 }
 
