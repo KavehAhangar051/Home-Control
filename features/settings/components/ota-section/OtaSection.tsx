@@ -124,9 +124,17 @@ export default function OtaSection() {
         setActiveVersion(current?.bundle?.version || current?.bundle?.id || builtin || "نامشخص");
         setNativeVersion(current?.native || builtin || "نامشخص");
 
-        if (!builtin && !current) {
+        const versionErrors = [
+          ...(builtinResult.status === "rejected"
+            ? [`getBuiltinVersion: ${getErrorMessage(builtinResult.reason)}`]
+            : []),
+          ...(currentResult.status === "rejected"
+            ? [`current: ${getErrorMessage(currentResult.reason)}`]
+            : []),
+        ];
+        if (versionErrors.length > 0) {
           setVersionWarning(
-            "پلاگین Native بارگذاری شد، اما به درخواست‌های نسخه پاسخ نداد. بررسی OTA همچنان قابل اجراست.",
+            `دریافت اطلاعات نسخه با مشکل مواجه شد؛ بررسی OTA همچنان قابل اجراست. ${versionErrors.join(" | ")}`,
           );
         }
       })
@@ -167,7 +175,10 @@ export default function OtaSection() {
 
       // Version inspection is useful for presentation and deduplication, but
       // it must not block OTA discovery when the native plugin cannot report it.
-      const currentResult = await readCurrentBundle(CapacitorUpdater).catch(() => null);
+      const currentResult = await readCurrentBundle(CapacitorUpdater).catch((reason: unknown) => {
+        setVersionWarning(getErrorMessage(reason));
+        return null;
+      });
 
       if (currentResult) {
         const currentVersion =
