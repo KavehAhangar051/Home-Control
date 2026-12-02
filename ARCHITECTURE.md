@@ -522,27 +522,16 @@ When uncertain, prefer inspecting existing patterns and protocol documents over 
   - The stationary `Dock` shell no longer forces an additional `transform-gpu` promotion; only its moving active pill retains a scoped transform hint. The existing backdrop filter may still require browser-managed compositing/raster resources, and the dock surface styling is unchanged.
   - In the `"lite"` tier, the `circle-blur` theme transition switches to the non-blurred circle reveal and overrides the injected `will-change: clip-path, filter` with `will-change: clip-path` plus `filter: none`, avoiding an unnecessary filter promotion while retaining the circular reveal.
 
-## 9. Android APK build
+## 9. Android native development and distribution
 
-The Android shell uses Capacitor 8.6.2 and packages the existing static Next.js export; it does not duplicate the React UI or change the MQTT/WebSocket application services.
+The Android shell uses Capacitor 8.6.3 and packages the existing static Next.js export; it does not duplicate the React UI or change MQTT/WebSocket application services.
 
 - `capacitor.config.json` declares the native application ID/name and points `webDir` to `out`.
 - `bun run android:prepare` installs the pinned Capacitor 8 packages without changing `package.json` or `bun.lock`, then generates the Android platform if it is not present.
-- `bun run android:apk` runs the production static export, synchronizes Capacitor assets, and invokes Gradle `assembleDebug`.
-- `android/app/build/outputs/apk/debug/app-debug.apk` is the installable debug artifact.
-- `.github/workflows/android-apk.yml` builds on GitHub-hosted Ubuntu and uploads the APK as a workflow artifact. The workflow uses Node.js 22, Java 21, and Android SDK API 36. Google's Android CLI installs Platform Tools, Android Platform 36, and Build Tools 36.0.0 via `android sdk install`, avoiding the deprecated `sdkmanager` interface. GitHub Actions use Node 24-compatible major versions (`checkout@v7`, `setup-node@v7`, `setup-java@v6`, `upload-artifact@v6`).
-
-This is an APK-only development pipeline. It intentionally excludes AAB, release signing, Google Play, OTA updates, and GitHub Releases. The generated Android project is created during preparation/CI rather than committed in this initial APK-only bootstrap. The first successful CI build and real-device validation are still required before claiming native runtime compatibility.
-
-
-## 10. Android APK distribution
-
-- The `Android APK` workflow runs on pushes to `main` and manual dispatch, builds only `app-debug.apk`, and retains the Actions artifact for 30 days.
-- After artifact upload, the workflow creates a GitHub **pre-release** and attaches the same APK. It uses the built-in GitHub CLI and the workflow token with `contents: write`; no third-party release action is required.
-- Release tags and Actions artifact names include both `<run-number>` and `<run-attempt>`. Including the attempt number keeps reruns of the same workflow run from colliding with an existing tag, release, or artifact. Pre-releases are explicitly excluded from the repository's Latest release.
-- The attached file is an **unsigned debug APK** for development and manual device validation. A GitHub Release does not make it a production-signed APK; release signing remains out of scope until separately approved.
-- GitHub Packages is not used because this deliverable is a downloadable APK asset, not a package-registry artifact.
-
+- `scripts/prepare-android.mjs` restores the custom `MainActivity` and stable AndroidX WebKit 1.16.0 dependency after platform generation.
+- `bun run android:debug-apk` builds the static dashboard, synchronizes Capacitor assets, and invokes Gradle `assembleDebug` for local development.
+- Automated CI publishes only `home-control-ota.zip`. Android APK/ZIP distribution and production signing are currently paused; the `/download/` page explains how to install the browser-based dashboard on Android.
+- OTA updates web assets only. Native code, permissions, Capacitor plugins, and Android configuration require a separately distributed native APK.
 
 ## 29. WebGL 2 3D LUT rendering foundation (20 November 2026)
 
