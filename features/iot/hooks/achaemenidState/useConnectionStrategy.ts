@@ -11,7 +11,6 @@ import { notifyPinCommandAck } from "@/features/iot/services/pinAckBus";
 import { debugLog } from "@/lib/debug";
 import { computeFullJitterDelayMs } from "@/lib/resilience";
 import {
-  isJsonBoolean,
   isJsonNumber,
   isJsonObject,
   isJsonString,

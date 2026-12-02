@@ -450,7 +450,7 @@ function normalizeAuxNodesList(
   const normalized: NonNullable<EspConfig["auxNodes"]> = [];
 
   for (const rawNode of rawNodes) {
-    if (!rawNode) continue;
+    if (!isJsonObject(rawNode)) continue;
     const clean = normalizeAuxNodeRecord(rawNode);
 
     if (!clean || seenIds.has(clean.nodeId)) continue;
