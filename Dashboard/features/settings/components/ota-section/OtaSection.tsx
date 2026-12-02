@@ -34,11 +34,46 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "عملیات ناموفق بود. دوباره تلاش کنید.";
 }
 
-async function readCurrentBundle(CapacitorUpdater: Awaited<ReturnType<typeof getCapacitorUpdater>>) {
-  return Promise.race([
-    CapacitorUpdater.current().catch(() => null),
-    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 5000)),
-  ]);
+function withTimeout<T>(operation: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timeoutId = window.setTimeout(() => reject(new Error(message)), timeoutMs);
+    operation.then(
+      (value) => {
+        window.clearTimeout(timeoutId);
+        resolve(value);
+      },
+      (reason: unknown) => {
+        window.clearTimeout(timeoutId);
+        reject(reason);
+      },
+    );
+  });
+}
+
+async function readCurrentBundle(
+  CapacitorUpdater: Awaited<ReturnType<typeof getCapacitorUpdater>>,
+) {
+  return withTimeout(
+    CapacitorUpdater.current(),
+    6000,
+    "پلاگین Native به درخواست دریافت نسخه فعال پاسخ نداد (current).",
+  );
+}
+
+async function fetchLatestReleaseWithTimeout() {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+
+  try {
+    return await fetchLatestOtaRelease(controller.signal);
+  } catch (reason) {
+    if (controller.signal.aborted) {
+      throw new Error("اتصال به GitHub پس از ۱۵ ثانیه پاسخ نداد. اینترنت یا دسترسی به GitHub را بررسی کنید.");
+    }
+    throw reason;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 }
 
 export default function OtaSection() {
@@ -49,6 +84,7 @@ export default function OtaSection() {
   const [nativeVersion, setNativeVersion] = useState("—");
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [versionWarning, setVersionWarning] = useState<string | null>(null);
   const [downloadedBundleId, setDownloadedBundleId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,31 +100,46 @@ export default function OtaSection() {
 
     let isMounted = true;
 
-    void getCapacitorUpdater()
-      .then((CapacitorUpdater) => {
-        void CapacitorUpdater.getBuiltinVersion()
-          .then((builtin) => {
-            if (!isMounted) return;
-            setNativeVersion(builtin.version || "نامشخص");
-            setActiveVersion((current) => current === "در حال دریافت..." ? builtin.version : current);
-          })
-          .catch(() => {
-            if (isMounted) setNativeVersion("نامشخص");
-          });
+    void withTimeout(
+      getCapacitorUpdater(),
+      6000,
+      "بارگذاری رابط پلاگین CapacitorUpdater بیش از ۶ ثانیه طول کشید.",
+    )
+      .then(async (CapacitorUpdater) => {
+        const [builtinResult, currentResult] = await Promise.allSettled([
+          withTimeout(
+            CapacitorUpdater.getBuiltinVersion(),
+            6000,
+            "پلاگین به درخواست getBuiltinVersion پاسخ نداد.",
+          ),
+          readCurrentBundle(CapacitorUpdater),
+        ]);
+        if (!isMounted) return;
 
-        void readCurrentBundle(CapacitorUpdater).then((current) => {
-          if (!isMounted || !current) return;
-          setActiveVersion(
-            current.bundle?.version || current.bundle?.id || "نسخه داخلی",
+        const builtin =
+          builtinResult.status === "fulfilled" ? builtinResult.value.version : null;
+        const current =
+          currentResult.status === "fulfilled" ? currentResult.value : null;
+
+        setActiveVersion(
+          current?.bundle?.version ||
+            current?.bundle?.id ||
+            builtin ||
+            "نامشخص",
+        );
+        setNativeVersion(current?.native || builtin || "نامشخص");
+
+        if (!builtin && !current) {
+          setVersionWarning(
+            "پلاگین Native بارگذاری شد، اما به درخواست‌های نسخه پاسخ نداد. بررسی OTA همچنان قابل اجراست.",
           );
-          setNativeVersion(current.native || "نامشخص");
-        });
+        }
       })
       .catch((reason: unknown) => {
-        if (isMounted) {
-          setError(getErrorMessage(reason));
-          setStatus("error");
-        }
+        if (!isMounted) return;
+        setActiveVersion("نامشخص");
+        setNativeVersion("نامشخص");
+        setVersionWarning(getErrorMessage(reason));
       });
 
     return () => {
@@ -99,14 +150,19 @@ export default function OtaSection() {
   const checkForUpdates = useCallback(async () => {
     setStatus("checking");
     setError(null);
+    setVersionWarning(null);
     setRelease(null);
     setDownloadedBundleId(null);
     setProgress(0);
 
     try {
       const [latest, CapacitorUpdater] = await Promise.all([
-        fetchLatestOtaRelease(),
-        getCapacitorUpdater(),
+        fetchLatestReleaseWithTimeout(),
+        withTimeout(
+          getCapacitorUpdater(),
+          6000,
+          "بارگذاری پلاگین CapacitorUpdater بیش از ۶ ثانیه طول کشید.",
+        ),
       ]);
 
       if (!latest) {
@@ -116,7 +172,7 @@ export default function OtaSection() {
 
       // Version inspection is useful for presentation and deduplication, but
       // it must not block OTA discovery when the native plugin cannot report it.
-      const currentResult = await readCurrentBundle(CapacitorUpdater);
+      const currentResult = await readCurrentBundle(CapacitorUpdater).catch(() => null);
 
       if (currentResult) {
         const currentVersion =
@@ -130,7 +186,11 @@ export default function OtaSection() {
         }
       }
 
-      const existingBundles = await CapacitorUpdater.list().catch(() => ({ bundles: [] }));
+      const existingBundles = await withTimeout(
+        CapacitorUpdater.list(),
+        6000,
+        "پلاگین Native به درخواست فهرست بسته‌های نصب‌شده پاسخ نداد.",
+      ).catch(() => ({ bundles: [] }));
       const downloadedBundle = existingBundles.bundles.find(
         (bundle) => bundle.version === latest.version && bundle.status === "success",
       );
@@ -165,11 +225,15 @@ export default function OtaSection() {
         setProgress(Math.max(0, Math.min(100, Math.round(event.percent))));
       });
 
-      const bundle = await CapacitorUpdater.download({
-        url: release.downloadUrl,
-        version: release.version,
-        checksum: release.sha256,
-      });
+      const bundle = await withTimeout(
+        CapacitorUpdater.download({
+          url: release.downloadUrl,
+          version: release.version,
+          checksum: release.sha256,
+        }),
+        5 * 60 * 1000,
+        "دریافت بسته OTA بیش از ۵ دقیقه طول کشید. اتصال شبکه را بررسی و دوباره تلاش کنید.",
+      );
 
       setDownloadedBundleId(bundle.id);
       setProgress(100);
@@ -257,6 +321,15 @@ export default function OtaSection() {
         }
       >
         <div className="space-y-4">
+          {versionWarning && !error && (
+            <div
+              role="status"
+              className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6 text-amber-600"
+            >
+              {versionWarning}
+            </div>
+          )}
+
           {error && (
             <Effect
               key={`ota-error-${error}`}
@@ -403,7 +476,7 @@ export default function OtaSection() {
         ) : (
           <RefreshCw className="size-4" aria-hidden="true" />
         )}
-        بررسی نسخه جدید
+        {status === "checking" ? "در حال بررسی ارتباط با GitHub و پلاگین Native..." : "بررسی نسخه جدید"}
       </button>
 
       <p className="text-[11px] leading-6 text-text-muted">
