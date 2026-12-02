@@ -4,7 +4,6 @@
 #include <Utilities/logging.h>
 #include <Optimization/CompilerTraits.h>
 #include <WiFi.h>
-#include <time.h>
 #ifndef UNIUNO_NATIVE_TEST
 #include "MqttRootCA.h"
 #endif
@@ -123,29 +122,14 @@ void AchaemenidMQTT::connect() {
   if (WiFi.status() != WL_CONNECTED || _mqttClient.connected() || _reconnectAfterDisconnect) return;
   if (!_config.isValid()) return;
 
-#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
-  // Certificate validation requires a synchronized clock. If NTP is blocked,
-  // keep TLS encryption but fall back to an unverified server certificate.
-  static unsigned long tlsWaitStartedMs = 0;
-  static unsigned long lastTimeWaitLogMs = 0;
-  static bool tlsInsecureFallbackApplied = false;
-  if (time(nullptr) < 1700000000) {
-    if (tlsWaitStartedMs == 0) tlsWaitStartedMs = millis();
-    if (millis() - tlsWaitStartedMs < 15000) {
-      if (millis() - lastTimeWaitLogMs >= 5000) {
-        Serial.println("[MQTT] Waiting for SNTP time before starting TLS handshake...");
-        lastTimeWaitLogMs = millis();
-      }
-      _connManager.scheduleImmediateReconnect(1.0F);
-      return;
-    }
-    if (!tlsInsecureFallbackApplied) {
-      _mqttClient.setInsecure();
-      tlsInsecureFallbackApplied = true;
-      Serial.println("[MQTT] SNTP unavailable; continuing with encrypted TLS without certificate verification.");
-    }
-  } else {
-    tlsWaitStartedMs = 0;
+#ifndef UNIUNO_NATIVE_TEST
+  // Prefer CA validation; after repeated TLS failures, retain encryption but
+  // fall back to an unverified certificate so an unsynchronized clock won't block MQTT.
+  if (_tlsFirstAttemptMs == 0) _tlsFirstAttemptMs = millis();
+  if (!_tlsInsecureFallbackApplied && millis() - _tlsFirstAttemptMs >= 15000) {
+    _mqttClient.setInsecure();
+    _tlsInsecureFallbackApplied = true;
+    Serial.println("[MQTT] TLS fallback enabled: encrypted transport without certificate verification.");
   }
 #endif
   Serial.printf("[MQTT] Connecting to %s:%u (TLS)...\n", _config.server.c_str(),
@@ -238,6 +222,9 @@ HOT_PATH void AchaemenidMQTT::processQueue() {
 }
 
 void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
+#ifndef UNIUNO_NATIVE_TEST
+  _tlsFirstAttemptMs = 0;
+#endif
   (void)sessionPresent;
   Serial.println("[MQTT] Connected to MQTT broker (TLS).");
 #ifdef ESP32

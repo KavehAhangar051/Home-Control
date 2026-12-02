@@ -79,6 +79,10 @@ private:
   bool _configured = false;
   bool _reconnectAfterDisconnect = false;
   bool _subscribed = false;
+#ifndef UNIUNO_NATIVE_TEST
+  uint32_t _tlsFirstAttemptMs = 0;
+  bool _tlsInsecureFallbackApplied = false;
+#endif
 
   void _onMqttConnect(bool sessionPresent);
   void _onMqttDisconnect();
