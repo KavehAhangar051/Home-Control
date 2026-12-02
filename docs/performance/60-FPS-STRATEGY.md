@@ -48,6 +48,13 @@ Average FPS alone is insufficient. Review dropped/partially presented frames, fr
 - Canvas & Workflow gestures (`useSheetViewportGestures.ts`, `useCanvasNodeInteractions.ts`, `useWorkflowInteractions.ts`, `useWorkflowStudio.ts`): pointer move, resize, wheel zoom, and 2-finger pinch zoom are coalesced to `requestAnimationFrame`; transient viewport changes avoid per-frame `localStorage` serialization; node drag tilt updates non-inherited `rotate`/`translate` without forcing React parent re-renders.
 - Infinite background loops (`usePageVisibility.ts`, `app/globals.css`, `CanvasWiresLayer.tsx`, `WorkflowWiresSvg.tsx`): hidden tabs pause CSS keyframes; Canvas and Workflow wire particles use `CompositedBezierParticle`, which samples cubic Bezier paths only when geometry changes and animates equal-distance `translate3d`/opacity keyframes through the Web Animations API. The shared component pauses its animations while the document is hidden and respects `prefers-reduced-motion`. These transform/opacity animations are compositor candidates; actual compositor promotion remains browser-dependent. The explicit `"lite"` tier continues to suppress decorative wire particles when the user selects reduced animation settings.
 
+## Mobile lifecycle and diagnostics guardrails
+
+- Treat `visibilitychange`, `pagehide`, `freeze`, `pageshow`, and `resume` as overlapping browser lifecycle signals. Apply one idempotent visibility transition so duplicate hidden events cannot emit repeated MQTT offline presence commands; visible restoration must still call the existing throttled MQTT resume controller.
+- Keep the Long Animation Frame observer where available and collect the Long Tasks API as a separate compatibility signal on browsers that expose it. Do not add a permanent `requestAnimationFrame` polling loop or use these diagnostics to silently downgrade the user's explicit animation preference.
+- Label event-timing maxima as diagnostic approximations, not official INP. The Long Task blocking contribution is the sum of `max(duration - 50ms, 0)` per observed task and must not be reported as official TBT.
+- Browser support for Long Tasks and LoAF varies; unsupported entries are omitted through `PerformanceObserver.supportedEntryTypes`. No runtime metric is claimed without a Lighthouse/CrUX/device capture.
+
 ## Verification protocol
 
 Use equivalent Chromium desktop (`1440x900`) and mobile (`390x844`, 4x/6x CPU throttle or simulated weak-device tier) sessions for comparisons. Cover:

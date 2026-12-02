@@ -14,8 +14,17 @@ export function usePageVisibility() {
   const setIsPageVisible = useIoTStore((state) => state.setIsPageVisible);
 
   useEffect(() => {
-    const handleVisibilityChange = () => {
-      const isVisible = !document.hidden;
+    let lastVisibility: boolean | null = null;
+
+    const applyVisibility = (isVisible: boolean, shouldResume = false) => {
+      if (lastVisibility === isVisible) {
+        if (isVisible && shouldResume) {
+          notifyMqttResume();
+        }
+        return;
+      }
+
+      lastVisibility = isVisible;
       syncDocumentPageHidden(isVisible);
       setIsPageVisible(isVisible);
 
@@ -26,6 +35,10 @@ export function usePageVisibility() {
       }
     };
 
+    const handleVisibilityChange = () => {
+      applyVisibility(!document.hidden);
+    };
+
     const handleOnline = () => {
       if (!document.hidden) {
         notifyMqttResume();
@@ -33,36 +46,30 @@ export function usePageVisibility() {
     };
 
     const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        const isVisible = !document.hidden;
-        syncDocumentPageHidden(isVisible);
-        setIsPageVisible(isVisible);
-
-        if (isVisible) {
-          notifyMqttResume();
-        }
-      }
+      applyVisibility(!document.hidden, event.persisted);
     };
 
     const handlePageHide = () => {
-      syncDocumentPageHidden(false);
-      setIsPageVisible(false);
-      publishPresence(false);
+      applyVisibility(false);
+    };
+
+    const handleFreeze = () => {
+      applyVisibility(false);
     };
 
     const handleResume = () => {
       if (!document.hidden) {
-        syncDocumentPageHidden(true);
-        setIsPageVisible(true);
-        notifyMqttResume();
+        applyVisibility(true, true);
       }
     };
 
     const initialVisible = !document.hidden;
+    lastVisibility = initialVisible;
     syncDocumentPageHidden(initialVisible);
     setIsPageVisible(initialVisible);
 
     document.addEventListener("visibilitychange", handleVisibilityChange, { passive: true });
+    document.addEventListener("freeze", handleFreeze, { passive: true });
     document.addEventListener("resume", handleResume, { passive: true });
     window.addEventListener("online", handleOnline, { passive: true });
     window.addEventListener("pageshow", handlePageShow, { passive: true });
@@ -70,6 +77,7 @@ export function usePageVisibility() {
 
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      document.removeEventListener("freeze", handleFreeze);
       document.removeEventListener("resume", handleResume);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("pageshow", handlePageShow);
