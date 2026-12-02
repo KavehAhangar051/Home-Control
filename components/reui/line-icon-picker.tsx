@@ -272,7 +272,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                           if (event.detail > 0) onCommit?.(item.key);
                         }}
                         onKeyUp={(event) => {
-                          if (event.key === " " || event.key === "Enter") {
+                          if (event.key === "Enter") {
                             event.preventDefault();
                             onCommit?.(item.key);
                           }
@@ -353,7 +353,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                             if (event.detail > 0) onCommit?.(item.key);
                           }}
                           onKeyUp={(event) => {
-                            if (event.key === " " || event.key === "Enter") {
+                            if (event.key === "Enter") {
                               event.preventDefault();
                               onCommit?.(item.key);
                             }
