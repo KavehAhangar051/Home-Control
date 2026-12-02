@@ -13,14 +13,14 @@ export type HapticPattern =
   | "error";
 
 const HAPTIC_PATTERNS: Record<HapticPattern, number | number[]> = {
-  tap: 24,
-  toggleOn: 30,
-  toggleOff: [22, 36, 20],
-  push: 32,
-  macro: [26, 40, 34],
-  voice: 36,
-  success: [24, 42, 32],
-  error: [40, 50, 40, 50, 40],
+  tap: 36,
+  toggleOn: 40,
+  toggleOff: [32, 38, 28],
+  push: 42,
+  macro: [34, 42, 38],
+  voice: 42,
+  success: [32, 42, 38],
+  error: [46, 52, 46, 52, 46],
 };
 
 /**
