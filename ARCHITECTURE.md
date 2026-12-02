@@ -7,6 +7,7 @@
 - `.github/workflows/release-retention.yml` runs after successful product releases, weekly, or manually. It retains the five newest OTA releases and their matching tags while preserving unrelated manually maintained releases and tags.
 - Native code, permissions and Capacitor plugin changes require a new signed APK. The OTA archive remains web assets only; no OTA/backend/device protocol contract is changed.
 - **APK discovery:** the static-export route `app/download/page.tsx` is the public download hub (`/Home-Control-Dashboard/download/` on GitHub Pages). It offers stable `releases/latest/download/` links for `Home-Control-Dashboard.apk` and `Home-Control-Dashboard-Android.zip`; the ZIP is verified to contain the exact same APK. `OtaSection` exposes the same download card for both browser/PWA and Capacitor users, while the OTA client continues to select only `home-control-ota.zip`.
+- The download card checks the latest published GitHub Release asset list before showing either download link. Missing native assets are shown as an unavailable state rather than exposing a dead direct-download URL; a temporary GitHub API failure is separately recoverable with a retry action.
 
 # Architecture and Engineering Guide
 
