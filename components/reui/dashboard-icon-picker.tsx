@@ -138,12 +138,13 @@ export function DashboardIconPicker({
 
   const openPicker = () => {
     setCustomDraft(selectedIcon);
-    if (selectedIcon) {
-      setIconMode(hasIcon(selectedIcon) ? "hugeicons" : "emoji");
-    }
-    if (hasIcon(selectedIcon) || iconMode === "hugeicons") {
-      void loadIconCatalog().catch(() => undefined);
-    }
+    const nextIconMode = selectedIcon
+      ? hasIcon(selectedIcon)
+        ? "hugeicons"
+        : "emoji"
+      : iconMode;
+    setIconMode(nextIconMode);
+    if (nextIconMode === "hugeicons") void loadIconCatalog().catch(() => undefined);
     setIsModalActive(true);
     setIsOpen(true);
   };
