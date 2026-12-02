@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 import { fetchLatestOtaRelease, type OtaRelease } from "./otaReleaseService";
+import PwaUpdateManager from "./PwaUpdateManager";
 
 type OtaStatus =
   | "idle"
@@ -270,20 +271,7 @@ export default function OtaSection() {
   }, [downloadedBundleId]);
 
   if (!isNative) {
-    return (
-      <section className="space-y-4" dir="rtl">
-        <div className="flex items-center gap-3 rounded-2xl border border-border-color bg-card-bg p-4">
-          <Smartphone className="size-5 shrink-0 text-accent3" aria-hidden="true" />
-          <div className="space-y-1">
-            <h2 className="text-sm font-bold text-text-primary">به‌روزرسانی اپلیکیشن</h2>
-            <p className="text-xs leading-6 text-text-secondary">
-              این قابلیت فقط در نسخه Native اندروید در دسترس است. نسخه وب از طریق GitHub Pages
-              به‌روزرسانی می‌شود.
-            </p>
-          </div>
-        </div>
-      </section>
-    );
+    return <PwaUpdateManager />;
   }
 
   return (
