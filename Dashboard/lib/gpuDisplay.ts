@@ -54,11 +54,13 @@ export function notifyDisplayDprChange(): number {
   return nextDpr;
 }
 
-let cachedBackendCapability: {
+export interface GpuVramCapability {
   backend: GpuRenderBackend;
   maxTextureSize: number;
   max3dTextureSize: number;
-} | null = null;
+}
+
+let cachedBackendCapability: GpuVramCapability | null = null;
 
 /** Snaps a raw measured Hz frequency to the closest standard display refresh rate. */
 export function snapRefreshRateHz(rawHz: number): number {
@@ -104,11 +106,7 @@ export function snapToDevicePixel(value: number, dpr = cachedDpr): number {
  * Probes WebGL2 / WebGL VRAM texture limits once and immediately releases the probe context
  * so the dashboard never wastes persistent WebGL context slots.
  */
-export function probeGpuVramCapability(): {
-  backend: GpuRenderBackend;
-  maxTextureSize: number;
-  max3dTextureSize: number;
-} {
+export function probeGpuVramCapability(): GpuVramCapability {
   if (cachedBackendCapability) return cachedBackendCapability;
 
   if (typeof document === "undefined") {

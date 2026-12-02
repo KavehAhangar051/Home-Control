@@ -49,7 +49,7 @@ const PERSIAN_EMOJI_PICKER_I18N: EmojiPickerI18nOverrides = {
   },
 };
 
-const OFFLINE_EMOJI_HINTS: Record<string, { label: string; tags: string[] }> = {
+const OFFLINE_EMOJI_HINTS = {
   "⚡": { label: "high voltage power", tags: ["electricity", "energy", "switch", "برق"] },
   "🚀": { label: "rocket", tags: ["fast", "boost", "سریع"] },
   "💡": { label: "light bulb lamp", tags: ["light", "led", "room", "چراغ", "لامپ"] },
@@ -86,7 +86,7 @@ const OFFLINE_EMOJI_HINTS: Record<string, { label: string; tags: string[] }> = {
   "🎙️": { label: "studio microphone voice", tags: ["mic", "audio", "میکروفون"] },
   "🎚️": { label: "level slider dimmer", tags: ["pwm", "control", "دیمر"] },
   "🎛️": { label: "control knobs", tags: ["panel", "iot", "کنترل"] },
-};
+} satisfies Record<string, { label: string; tags: string[] }>;
 
 const OFFLINE_EMOJI_PICKER_DATA: EmojiPickerData = {
   locale: "en",

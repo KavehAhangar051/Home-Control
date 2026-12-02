@@ -300,7 +300,7 @@ const GROUPS: Array<EmojiPickerCategory | null> = [
   "flags",
 ];
 
-const MESSAGE_GROUPS: Record<string, EmojiPickerCategory> = {
+const MESSAGE_GROUPS = {
   "smileys-emotion": "smileys",
   "people-body": "people",
   "animals-nature": "nature",
@@ -310,7 +310,7 @@ const MESSAGE_GROUPS: Record<string, EmojiPickerCategory> = {
   objects: "objects",
   symbols: "symbols",
   flags: "flags",
-};
+} satisfies Record<string, EmojiPickerCategory>;
 
 const ENGLISH_ONLY_SHORTCODES = new Set(["github", "iamcal"]);
 
@@ -1037,7 +1037,7 @@ function indexAt(items: Array<{ top: number }>, offset: number) {
 /*                                    Icons                                   */
 /* -------------------------------------------------------------------------- */
 
-const CATEGORY_ICONS: Record<string, ReactNode> = {
+const CATEGORY_ICONS = {
   recent: <ClockIcon aria-hidden="true" />,
   smileys: <SmileIcon aria-hidden="true" />,
   people: <UserRoundIcon aria-hidden="true" />,
@@ -1049,7 +1049,7 @@ const CATEGORY_ICONS: Record<string, ReactNode> = {
   symbols: <HeartIcon aria-hidden="true" />,
   flags: <FlagIcon aria-hidden="true" />,
   custom: <SparklesIcon aria-hidden="true" />,
-};
+} satisfies Record<string, ReactNode>;
 
 const TRIGGER_ICON = <SmilePlusIcon aria-hidden="true" />;
 

@@ -493,18 +493,19 @@ export function createElasticSlider(
     const o = p();
     const big = Math.max(o.step, (o.max - o.min) / 10);
 
-    const delta: Record<string, number> = {
+    const delta = {
       ArrowRight: o.step,
       ArrowUp: o.step,
       ArrowLeft: -o.step,
       ArrowDown: -o.step,
       PageUp: big,
       PageDown: -big,
-    };
+    } satisfies Record<string, number>;
 
     let v: number | null = null;
+    const deltaValue = delta[e.key];
 
-    if (e.key in delta) v = snap(last + delta[e.key]);
+    if (deltaValue !== undefined) v = snap(last + deltaValue);
     else if (e.key === "Home") v = o.min;
     else if (e.key === "End") v = o.max;
 
