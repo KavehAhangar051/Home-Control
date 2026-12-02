@@ -18,6 +18,8 @@ export interface DashboardFontOption {
   englishName: string;
   description: string;
   cssVar: string;
+  cssFamily: string;
+  googleFontsHref?: string;
   sampleText: string;
   isDefault?: boolean;
 }
@@ -29,6 +31,7 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
     englishName: "Dana",
     description: "فونت پیش‌فرض داشبورد، متعادل با ارقام فارسی یکپارچه",
     cssVar: "var(--font-dana)",
+    cssFamily: "var(--font-dana)",
     sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — 12:45",
     isDefault: true,
   },
@@ -38,6 +41,9 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
     englishName: "Vazirmatn",
     description: "مدرن، خوانا و استاندارد برای رابط‌های کاربری فارسی",
     cssVar: "var(--font-vazirmatn)",
+    cssFamily: '"Vazirmatn"',
+    googleFontsHref:
+      "https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap",
     sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — 12:45",
   },
   {
@@ -46,6 +52,9 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
     englishName: "IBM Plex Sans Arabic",
     description: "دقیق، مهندسی‌شده و مناسب پنل‌های کنترل و وضعیت",
     cssVar: "var(--font-ibm-plex-sans-arabic)",
+    cssFamily: '"IBM Plex Sans Arabic"',
+    googleFontsHref:
+      "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap",
     sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — 12:45",
   },
   {
@@ -54,6 +63,9 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
     englishName: "Noto Sans Arabic",
     description: "کلاسیک، شفاف و خوانا در اندازه‌های کوچک و متوسط",
     cssVar: "var(--font-noto-sans-arabic)",
+    cssFamily: '"Noto Sans Arabic"',
+    googleFontsHref:
+      "https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap",
     sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — 12:45",
   },
   {
@@ -62,6 +74,9 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
     englishName: "Rubik",
     description: "هندسی با گوشه‌های نرم و ظاهر امروزی",
     cssVar: "var(--font-rubik)",
+    cssFamily: '"Rubik"',
+    googleFontsHref:
+      "https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap",
     sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — 12:45",
   },
   {
@@ -70,9 +85,66 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
     englishName: "Readex Pro",
     description: "فشرده، منظم و خوش‌فرم برای کارت‌ها و برچسب‌های کوتاه",
     cssVar: "var(--font-readex-pro)",
+    cssFamily: '"Readex Pro"',
+    googleFontsHref:
+      "https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap",
     sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — 12:45",
   },
 ] as const;
+
+const loadedFontIds = new Set<DashboardFontId>([DEFAULT_DASHBOARD_FONT]);
+let hasGoogleFontsPreconnect = false;
+
+function ensureGoogleFontsPreconnect(): void {
+  if (hasGoogleFontsPreconnect || typeof document === "undefined") return;
+  hasGoogleFontsPreconnect = true;
+
+  const head = document.head;
+
+  if (!head.querySelector('link[data-dashboard-font-preconnect="googleapis"]')) {
+    const apiLink = document.createElement("link");
+    apiLink.rel = "preconnect";
+    apiLink.href = "https://fonts.googleapis.com";
+    apiLink.dataset.dashboardFontPreconnect = "googleapis";
+    head.appendChild(apiLink);
+  }
+
+  if (!head.querySelector('link[data-dashboard-font-preconnect="gstatic"]')) {
+    const staticLink = document.createElement("link");
+    staticLink.rel = "preconnect";
+    staticLink.href = "https://fonts.gstatic.com";
+    staticLink.crossOrigin = "anonymous";
+    staticLink.dataset.dashboardFontPreconnect = "gstatic";
+    head.appendChild(staticLink);
+  }
+}
+
+/**
+ * Loads an optional secondary webfont stylesheet strictly on demand so default Dana sessions
+ * never parse or retain hundreds of unused `@font-face` declarations in memory.
+ */
+export function ensureDashboardFontLoaded(id?: string | null): void {
+  if (typeof document === "undefined") return;
+
+  const option = getDashboardFontOption(id);
+
+  if (!option.googleFontsHref || loadedFontIds.has(option.id)) return;
+  loadedFontIds.add(option.id);
+
+  ensureGoogleFontsPreconnect();
+
+  const existing = document.head.querySelector<HTMLLinkElement>(
+    `link[data-dashboard-font="${option.id}"]`,
+  );
+
+  if (existing) return;
+
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = option.googleFontsHref;
+  link.dataset.dashboardFont = option.id;
+  document.head.appendChild(link);
+}
 
 export function resolveDashboardFontId(value?: string | null): DashboardFontId {
   if (!value) return DEFAULT_DASHBOARD_FONT;
@@ -98,7 +170,11 @@ export function getDashboardFontOption(id?: string | null): DashboardFontOption 
 export function getDashboardFontFamilyCss(id?: string | null): string {
   const option = getDashboardFontOption(id);
 
-  return `${option.cssVar}, system-ui, -apple-system, sans-serif`;
+  if (option.id === DEFAULT_DASHBOARD_FONT) {
+    return `${option.cssFamily}, system-ui, -apple-system, sans-serif`;
+  }
+
+  return `${option.cssFamily}, var(--font-dana), system-ui, -apple-system, sans-serif`;
 }
 
 /**
@@ -125,13 +201,22 @@ export function persistDashboardFont(fontId: DashboardFontId): void {
 
 /**
  * Applies the selected font CSS variables directly to the document root
- * so Tailwind utilities and portals reflect the selection immediately.
+ * and triggers on-demand stylesheet loading for non-default fonts.
  */
 export function applyDashboardFontToDocument(fontId: DashboardFontId): void {
   if (typeof document === "undefined") return;
 
-  const fontCss = getDashboardFontFamilyCss(fontId);
+  const option = getDashboardFontOption(fontId);
+  ensureDashboardFontLoaded(option.id);
 
+  const fontCss = getDashboardFontFamilyCss(option.id);
+
+  if (option.id !== DEFAULT_DASHBOARD_FONT) {
+    const varName = option.cssVar.slice(4, -1);
+    document.documentElement.style.setProperty(varName, option.cssFamily);
+  }
+
+  document.documentElement.dataset.font = option.id;
   document.documentElement.style.setProperty("--selected-font", fontCss);
   document.documentElement.style.setProperty("--font-sans", fontCss);
 }

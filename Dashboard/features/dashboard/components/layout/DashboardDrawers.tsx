@@ -14,6 +14,9 @@ const AuxNodeModal = dynamic(
   { ssr: false },
 );
 
+const DRAWER_UNMOUNT_DELAY_MS = 380;
+const MODAL_UNMOUNT_DELAY_MS = 320;
+
 export default function DashboardDrawers() {
   const isAutomationsMenuOpen = useIoTStore((s) => s.isAutomationsMenuOpen);
   const setIsAutomationsMenuOpen = useIoTStore((s) => s.setIsAutomationsMenuOpen);
@@ -21,20 +24,32 @@ export default function DashboardDrawers() {
   const closeAuxNodeModal = useIoTStore((s) => s.closeAuxNodeModal);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const isDark = useIoTStore((s) => s.isDark);
-  const [hasOpenedAutomations, setHasOpenedAutomations] = React.useState(isAutomationsMenuOpen);
-  const [hasOpenedAuxModal, setHasOpenedAuxModal] = React.useState(isAuxNodeModalOpen);
+  const [mountAutomations, setMountAutomations] = React.useState(isAutomationsMenuOpen);
+  const [mountAuxModal, setMountAuxModal] = React.useState(isAuxNodeModalOpen);
 
   React.useEffect(() => {
     if (isAutomationsMenuOpen) {
-      setHasOpenedAutomations(true);
+      setMountAutomations(true);
+      return;
     }
-  }, [isAutomationsMenuOpen]);
+    const timer = window.setTimeout(
+      () => setMountAutomations(false),
+      animationsEnabled ? DRAWER_UNMOUNT_DELAY_MS : 0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [isAutomationsMenuOpen, animationsEnabled]);
 
   React.useEffect(() => {
     if (isAuxNodeModalOpen) {
-      setHasOpenedAuxModal(true);
+      setMountAuxModal(true);
+      return;
     }
-  }, [isAuxNodeModalOpen]);
+    const timer = window.setTimeout(
+      () => setMountAuxModal(false),
+      animationsEnabled ? MODAL_UNMOUNT_DELAY_MS : 0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [isAuxNodeModalOpen, animationsEnabled]);
 
   return (
     <>
@@ -44,7 +59,7 @@ export default function DashboardDrawers() {
         onReset={() => setIsAutomationsMenuOpen(false)}
       >
         <React.Suspense fallback={null}>
-          {(hasOpenedAutomations || isAutomationsMenuOpen) && (
+          {(mountAutomations || isAutomationsMenuOpen) && (
             <AutomationsDrawer
               isOpen={isAutomationsMenuOpen}
               onClose={() => setIsAutomationsMenuOpen(false)}
@@ -61,7 +76,7 @@ export default function DashboardDrawers() {
         onReset={closeAuxNodeModal}
       >
         <React.Suspense fallback={null}>
-          {(hasOpenedAuxModal || isAuxNodeModalOpen) && <AuxNodeModal />}
+          {(mountAuxModal || isAuxNodeModalOpen) && <AuxNodeModal />}
         </React.Suspense>
       </ErrorBoundary>
     </>

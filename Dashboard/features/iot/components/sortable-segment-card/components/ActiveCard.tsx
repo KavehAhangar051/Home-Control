@@ -93,7 +93,7 @@ function ActiveCard({
       initial={shouldAnimate ? CARD_MOTION_INITIAL : false}
       animate={CARD_MOTION_ANIMATE}
       exit={shouldAnimate ? CARD_MOTION_EXIT : { opacity: 0, transition: { duration: 0 } }}
-      className="relative h-full [backface-visibility:hidden] transform-gpu will-change-transform"
+      className="relative h-full"
     >
       <Card
         className={`@container/segment group relative flex h-full flex-col justify-between !overflow-visible !gap-0 !rounded-xl !p-0 !ring-0 border transition-[border-color,background-color] duration-200 ease-[var(--ease-out)] ${activeSurfaceClass}`}

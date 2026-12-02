@@ -1167,6 +1167,9 @@ export class SpatialSceneEngine {
     this.pool.dispose();
     this.envTexture?.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.width = 0;
+    this.renderer.domElement.height = 0;
     this.renderer.domElement.remove();
   }
 }

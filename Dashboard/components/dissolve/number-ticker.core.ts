@@ -96,7 +96,7 @@ const CSS = `
 :where(.dissolve-ticker-text) { font-weight: 600; letter-spacing: -0.01em; color: var(--dissolve-foreground, rgb(28 28 30)); }
 :where([data-tabular] .dissolve-ticker-text) { font-variant-numeric: tabular-nums; }
 :where(.dissolve-ticker-col) { display: block; overflow: hidden; flex: none; }
-:where(.dissolve-ticker-roll) { display: block; will-change: transform; backface-visibility: hidden; }
+:where(.dissolve-ticker-roll) { display: block; }
 :where(.dissolve-ticker-cell) { display: block; text-align: center; }
 :where(.dissolve-ticker-probe) { position: absolute; visibility: hidden; }
 :where(.dissolve-ticker-affix) { flex: none; }

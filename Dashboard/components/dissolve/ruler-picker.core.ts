@@ -103,8 +103,8 @@ const CSS = `
 :where(.dissolve-ruler-head) { display: flex; align-items: flex-end; justify-content: center; gap: 6px; direction: ltr; }
 :where(.dissolve-ruler-value) { font-weight: 700; letter-spacing: -1px; }
 :where(.dissolve-ruler-unit) { font-weight: 600; color: var(--dissolve-muted, rgb(142 142 147)); line-height: 1; }
-:where(.dissolve-ruler-canvas) { display: block; cursor: grab; touch-action: pan-y; outline: none; border-radius: 8px; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
-:where(.dissolve-ruler-canvas[data-dragging]) { cursor: grabbing; }
+:where(.dissolve-ruler-canvas) { display: block; cursor: grab; touch-action: pan-y; outline: none; border-radius: 8px; }
+:where(.dissolve-ruler-canvas[data-dragging]) { cursor: grabbing; will-change: transform; backface-visibility: hidden; }
 :where(.dissolve-ruler-canvas:focus-visible) { outline: 2px solid var(--dissolve-accent, var(--accent3, rgb(10 132 255))); outline-offset: 2px; }
 `;
 
@@ -667,6 +667,8 @@ export function createRulerPicker(
       sc.dispose();
       g = null;
       tk?.destroy();
+      cv.width = 0;
+      cv.height = 0;
       head.remove();
       cv.remove();
       host.removeAttribute("data-disabled");

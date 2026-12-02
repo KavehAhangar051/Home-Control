@@ -2,72 +2,41 @@
 
 /**
  * @file lib/hooks/use-gpu-display.ts
- * @description Synchronizes native display resolution, DPR, GPU backend, and measured native
- * refresh rate (60Hz–360Hz) onto `document.documentElement` with zero idle polling.
+ * @description Synchronizes live display `devicePixelRatio` (`--display-dpr` and DPR subscribers)
+ * across monitor/zoom changes without allocating an eager WebGL2 probe context on startup.
  */
 
 import { useEffect } from "react";
-import {
-  type GpuDisplayProfile,
-  notifyDisplayDprChange,
-  probeNativeRefreshRate,
-  readDisplayProfile,
-} from "@/lib/gpuDisplay";
+import { getDisplayDpr, notifyDisplayDprChange } from "@/lib/gpuDisplay";
 
-function applyDisplayProfileToRoot(profile: GpuDisplayProfile): void {
+function applyDisplayDprToRoot(dpr: number): void {
   if (typeof document === "undefined") return;
 
   const root = document.documentElement;
-  const dprStr = String(profile.dpr);
-  const fpsStr = String(profile.refreshRateHz);
-  const resStr = `${profile.physicalWidth}x${profile.physicalHeight}`;
+  const dprStr = String(dpr);
 
-  const webGpuStr = profile.hasWebGpu ? "true" : "false";
-
-  if (root.dataset.displayDpr !== dprStr) root.dataset.displayDpr = dprStr;
-
-  if (root.dataset.displayFps !== fpsStr) root.dataset.displayFps = fpsStr;
-
-  if (root.dataset.displayRes !== resStr) root.dataset.displayRes = resStr;
-
-  if (root.dataset.gpuBackend !== profile.backend) root.dataset.gpuBackend = profile.backend;
-
-  if (root.dataset.colorGamut !== profile.colorGamut) root.dataset.colorGamut = profile.colorGamut;
-
-  if (root.dataset.dynamicRange !== profile.dynamicRange) {
-    root.dataset.dynamicRange = profile.dynamicRange;
+  if (root.dataset.displayDpr !== dprStr) {
+    root.dataset.displayDpr = dprStr;
   }
 
-  if (root.dataset.webgpu !== webGpuStr) root.dataset.webgpu = webGpuStr;
-
   root.style.setProperty("--display-dpr", dprStr);
-  root.style.setProperty("--display-fps", fpsStr);
 }
 
 /**
- * Observes native display resolution, DPR switches (e.g. dragging window between 1080p & 4K monitors),
- * and probes native refresh rate once per display change so every dashboard layer renders at
- * full native resolution and native FPS.
+ * Observes native display DPR switches (e.g. moving window between 1080p & 4K monitors or zoom)
+ * and updates `--display-dpr` + subscribed canvas surfaces with zero boot WebGL2 allocation.
  */
 export function useGpuDisplayObserver(): void {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    let currentHz = 60;
-    let cancelProbe: (() => void) | null = null;
     let dprMediaQuery: MediaQueryList | null = null;
+    let lastDpr = getDisplayDpr();
 
-    const syncProfile = () => {
-      applyDisplayProfileToRoot(readDisplayProfile(currentHz));
-    };
-
-    const runRefreshProbe = () => {
-      if (document.hidden) return;
-      cancelProbe?.();
-      cancelProbe = probeNativeRefreshRate((measuredHz) => {
-        currentHz = measuredHz;
-        syncProfile();
-      });
+    const syncDpr = (broadcast: boolean) => {
+      const nextDpr = broadcast ? notifyDisplayDprChange() : getDisplayDpr();
+      lastDpr = nextDpr;
+      applyDisplayDprToRoot(nextDpr);
     };
 
     const bindDprListener = () => {
@@ -81,32 +50,26 @@ export function useGpuDisplayObserver(): void {
     };
 
     const handleDprChange = () => {
-      notifyDisplayDprChange();
-      syncProfile();
-      runRefreshProbe();
+      syncDpr(true);
       bindDprListener();
     };
 
-    const handleResize = () => {
-      syncProfile();
-    };
-
     const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        syncProfile();
+      if (document.hidden) return;
+      const nextDpr = getDisplayDpr();
+
+      if (nextDpr !== lastDpr) {
+        syncDpr(true);
+        bindDprListener();
       }
     };
 
-    syncProfile();
-    runRefreshProbe();
+    syncDpr(false);
     bindDprListener();
 
-    window.addEventListener("resize", handleResize, { passive: true });
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      cancelProbe?.();
-      window.removeEventListener("resize", handleResize);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       dprMediaQuery?.removeEventListener("change", handleDprChange);
     };

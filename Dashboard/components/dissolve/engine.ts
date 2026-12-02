@@ -21,6 +21,8 @@ import { snapshot } from "./engine.snapshot";
 export { MAX_GRAINS, snapshot };
 
 export const DPR = getDisplayDpr();
+const getStageDpr = () => Math.min(2, getDisplayDpr());
+const STAGE_IDLE_DISPOSE_MS = 4500;
 const DEFAULT_END = 1.2;
 
 /** Per grain: lx, ly, r1, r2, r3, r4, delay, life, then the variant's extra slots. */
@@ -224,10 +226,34 @@ type Stage = {
   gctx: CanvasRenderingContext2D;
   flap: HTMLCanvasElement;
   fctx: CanvasRenderingContext2D;
+  ensureOverlaySized: () => number;
+  shrink2dLayers: () => void;
   cleanup: () => void;
 };
 
 let stage: Stage | null = null;
+let idleDisposeTimer: ReturnType<typeof setTimeout> | null = null;
+
+function cancelIdleStageDispose() {
+  if (idleDisposeTimer !== null) {
+    clearTimeout(idleDisposeTimer);
+    idleDisposeTimer = null;
+  }
+}
+
+function scheduleIdleStageDispose() {
+  cancelIdleStageDispose();
+
+  if (!stage || bursts.size > 0) return;
+
+  idleDisposeTimer = setTimeout(() => {
+    idleDisposeTimer = null;
+
+    if (bursts.size === 0) {
+      disposeEngine();
+    }
+  }, STAGE_IDLE_DISPOSE_MS);
+}
 
 const canvas2d = (
   canvas: HTMLCanvasElement,
@@ -244,10 +270,13 @@ const canvas2d = (
 
 /**
  * The full viewport stage every burst draws on: a primary WebGL2 instanced VRAM canvas for
- * GPU-accelerated grain bursts plus a 2D overlay canvas for goo/custom variants and fallback.
- * Both track native physical display resolution (`getDisplayDpr()`) across resize & DPR changes.
+ * GPU-accelerated grain bursts plus an on-demand 2D overlay canvas for goo/custom variants and
+ * fallback. All backing stores shrink to 0x0 as soon as bursts settle and the full stage is
+ * reclaimed after brief idleness or tab hide so resting VRAM/RAM usage stays at 0.
  */
 function ensureStage(): Stage {
+  cancelIdleStageDispose();
+
   if (stage) return stage;
   const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
 
@@ -262,6 +291,8 @@ function ensureStage(): Stage {
   const overlay = document.createElement("canvas");
   overlay.className = "dissolve-overlay";
   overlay.setAttribute("aria-hidden", "true");
+  overlay.width = 0;
+  overlay.height = 0;
 
   const overlayStyle: Partial<CSSStyleDeclaration> = {
     position: "fixed",
@@ -271,27 +302,61 @@ function ensureStage(): Stage {
     zIndex: "var(--dissolve-overlay-z, 2147483000)",
   };
 
-  // Do not force a full-viewport compositor layer on Android; keep the same Canvas2D particle output.
-  if (!isAndroidChrome) {
-    overlayStyle.transform = "translate3d(0, 0, 0)";
-    overlayStyle.backfaceVisibility = "hidden";
-  }
-
   Object.assign(overlay.style, overlayStyle);
   document.body.appendChild(overlay);
 
-  const resize = () => {
-    const liveDpr = getDisplayDpr();
-    overlay.width = Math.round(innerWidth * liveDpr);
-    overlay.height = Math.round(innerHeight * liveDpr);
+  const ensureOverlaySized = () => {
+    const stageDpr = getStageDpr();
+    const pw = Math.round(innerWidth * stageDpr);
+    const ph = Math.round(innerHeight * stageDpr);
+
+    if (overlay.width !== pw || overlay.height !== ph) {
+      overlay.width = pw;
+      overlay.height = ph;
+    }
+
     overlay.style.width = `${innerWidth}px`;
     overlay.style.height = `${innerHeight}px`;
+
+    return stageDpr;
+  };
+
+  const shrink2dLayers = () => {
+    if (overlay.width || overlay.height) {
+      overlay.width = 0;
+      overlay.height = 0;
+      overlay.style.width = "0px";
+      overlay.style.height = "0px";
+    }
+
+    if (goo.width || goo.height) {
+      goo.width = 0;
+      goo.height = 0;
+    }
+
+    if (flap.width || flap.height) {
+      flap.width = 0;
+      flap.height = 0;
+    }
+  };
+
+  const resize = () => {
+    if (overlay.width > 0 || overlay.height > 0) {
+      ensureOverlaySized();
+    }
+
     gl?.resize();
   };
 
-  resize();
+  const handleVisibilityChange = () => {
+    if (document.hidden && bursts.size === 0) {
+      disposeEngine();
+    }
+  };
+
   addEventListener("resize", resize, { passive: true });
   window.visualViewport?.addEventListener("resize", resize);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
   const unsubscribeDpr = subscribeDisplayDpr(resize);
 
   // Goo recipe: grains drawn offscreen, composited through blur + an alpha threshold
@@ -308,6 +373,7 @@ function ensureStage(): Stage {
   const goo = document.createElement("canvas");
   goo.width = goo.height = 0;
   const flap = document.createElement("canvas");
+  flap.width = flap.height = 0;
   stage = {
     overlay,
     ctx: canvas2d(overlay),
@@ -316,14 +382,16 @@ function ensureStage(): Stage {
     gctx: canvas2d(goo),
     flap,
     fctx: canvas2d(flap),
+    ensureOverlaySized,
+    shrink2dLayers,
     cleanup: () => {
+      cancelIdleStageDispose();
       removeEventListener("resize", resize);
       window.visualViewport?.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       unsubscribeDpr();
       svg.remove();
-      overlay.width = overlay.height = 0;
-      goo.width = goo.height = 0;
-      flap.width = flap.height = 0;
+      shrink2dLayers();
       overlay.remove();
       gl?.dispose();
     },
@@ -959,11 +1027,12 @@ const peel: GrainVariant = {
       flap.height = overlay.height;
     }
 
+    const stageDpr = getStageDpr();
     fctx.setTransform(1, 0, 0, 1, 0, 0);
     fctx.clearRect(0, 0, flap.width, flap.height);
-    // world = DPR * T(P.x + off) * [lift about the reflected fold midpoint] * Reflect
-    fctx.translate((P.x + offX) * DPR, (P.y + offY) * DPR);
-    fctx.scale(DPR, DPR);
+    // world = stageDpr * T(P.x + off) * [lift about the reflected fold midpoint] * Reflect
+    fctx.translate((P.x + offX) * stageDpr, (P.y + offY) * stageDpr);
+    fctx.scale(stageDpr, stageDpr);
     fctx.translate(mx + tx, my + ty);
     fctx.rotate(rot);
     fctx.scale(sc, sc);
@@ -1580,9 +1649,19 @@ const shatter: CustomVariant = {
           const ca = Math.cos(ang),
             sa = Math.sin(ang);
 
+          const stageDpr = getStageDpr();
+          const srcDpr = source.width > 0 ? source.width / Math.max(1, w) : stageDpr;
+
           // shard space: translate to the centroid, rotate, squash y by the flip
-          ctx.setTransform(ca * DPR, sa * DPR, -sa * fy * DPR, ca * fy * DPR, px * DPR, py * DPR);
-          pattern.setTransform(new DOMMatrix([1 / DPR, 0, 0, 1 / DPR, -s.gx, -s.gy]));
+          ctx.setTransform(
+            ca * stageDpr,
+            sa * stageDpr,
+            -sa * fy * stageDpr,
+            ca * fy * stageDpr,
+            px * stageDpr,
+            py * stageDpr,
+          );
+          pattern.setTransform(new DOMMatrix([1 / srcDpr, 0, 0, 1 / srcDpr, -s.gx, -s.gy]));
           path(s.pts);
           ctx.globalAlpha = a;
           ctx.fillStyle = pattern;
@@ -1613,7 +1692,8 @@ const shatter: CustomVariant = {
             const cx = X + M.ox,
               cy = Y + M.oy;
 
-            ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+            const stageDpr = getStageDpr();
+            ctx.setTransform(stageDpr, 0, 0, stageDpr, 0, 0);
             const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
             grad.addColorStop(0, "rgba(255,255,255,0.95)");
             grad.addColorStop(1, "rgba(255,255,255,0)");
@@ -1936,6 +2016,12 @@ function disposeBurstResources(b: Burst) {
     stage?.gl?.releaseBurstTextures(b.gpuTextures);
     b.gpuTextures = null;
   }
+
+  if ("tinted" in b && b.tinted) {
+    b.tinted.width = 0;
+    b.tinted.height = 0;
+    b.tinted = null;
+  }
 }
 
 /** Adds a burst to the loop and wires the handle (scrub, hold, cancel). */
@@ -1956,6 +2042,11 @@ function launch(b: Burst, handle: BurstHandle) {
     bursts.delete(b);
     disposeBurstResources(b);
     b.finish();
+
+    if (bursts.size === 0) {
+      stage?.shrink2dLayers();
+      scheduleIdleStageDispose();
+    }
   };
 
   bursts.add(b);
@@ -1981,12 +2072,16 @@ export function cancelAll() {
   }
 
   bursts.clear();
+  stage?.shrink2dLayers();
   stage?.gl?.clear();
+  scheduleIdleStageDispose();
 }
 
 /** Cancels active work and releases all DOM, observer, Canvas2D and WebGL stage resources. */
 export function disposeEngine() {
+  cancelIdleStageDispose();
   cancelAll();
+  cancelIdleStageDispose();
   const current = stage;
 
   if (!current) return;
@@ -2040,8 +2135,9 @@ const o: Out = { cx: 0, cy: 0, s: 1, rot: 0, a: 1, k: 0, shade: 1, dark: 0, pape
 
 function frame(now: number) {
   frameId = 0;
-  const { overlay, ctx, gl, goo, gctx } = ensureStage();
-  const liveDpr = getDisplayDpr();
+  const st = ensureStage();
+  const { overlay, ctx, gl, goo, gctx } = st;
+  let stageDpr = getStageDpr();
   let used2d = false;
   let glBegan = false;
 
@@ -2063,6 +2159,7 @@ function frame(now: number) {
     if ("draw" in b) {
       if (!used2d) {
         used2d = true;
+        stageDpr = st.ensureOverlaySized();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, overlay.width, overlay.height);
       }
@@ -2138,6 +2235,7 @@ function frame(now: number) {
     // Canvas 2D path for goo/post custom variants or non-WebGL2 environments
     if (!used2d) {
       used2d = true;
+      stageDpr = st.ensureOverlaySized();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, overlay.width, overlay.height);
     }
@@ -2152,12 +2250,12 @@ function frame(now: number) {
       gctx.clearRect(0, 0, goo.width, goo.height);
     }
 
-    const dx = (P.x + offX) * liveDpr,
-      dy = (P.y + offY) * liveDpr;
+    const dx = (P.x + offX) * stageDpr,
+      dy = (P.y + offY) * stageDpr;
 
     const batchResting =
       v === rain &&
-      srcDpr === liveDpr &&
+      srcDpr === stageDpr &&
       Number.isInteger(sg) &&
       Number.isInteger(dx) &&
       Number.isInteger(dy);
@@ -2204,10 +2302,10 @@ function frame(now: number) {
 
       if (o.a <= 0.01 || o.s <= 0) continue;
 
-      const cs = (o.rot === 0 ? 1 : lookupCos(o.rot)) * o.s * liveDpr,
-        sn = (o.rot === 0 ? 0 : lookupSin(o.rot)) * o.s * liveDpr;
+      const cs = (o.rot === 0 ? 1 : lookupCos(o.rot)) * o.s * stageDpr,
+        sn = (o.rot === 0 ? 0 : lookupSin(o.rot)) * o.s * stageDpr;
 
-      x.setTransform(cs, sn, -sn, cs, (o.cx + offX) * liveDpr, (o.cy + offY) * liveDpr);
+      x.setTransform(cs, sn, -sn, cs, (o.cx + offX) * stageDpr, (o.cy + offY) * stageDpr);
       x.globalAlpha = o.a > 1 ? 1 : o.a;
 
       const sx = d[k] * srcDpr - sg / 2,
@@ -2244,7 +2342,7 @@ function frame(now: number) {
 
     if (v.goo) {
       // Blur grows from 0 so the first frame is the exact view; it starts once the wax flows.
-      const r = Math.min(1, Math.max(0, (raw - 0.2) / 0.5)) * v.goo * liveDpr;
+      const r = Math.min(1, Math.max(0, (raw - 0.2) / 0.5)) * v.goo * stageDpr;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
@@ -2255,8 +2353,7 @@ function frame(now: number) {
   }
 
   if (!used2d && overlay.width > 0) {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    st.shrink2dLayers();
   }
 
   if (!glBegan && gl) {
@@ -2267,11 +2364,9 @@ function frame(now: number) {
 
   if (bursts.size) frameId = requestAnimationFrame(frame);
   else {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    st.shrink2dLayers();
     gl?.clear();
     running = false;
-
-    if (goo.width) goo.width = goo.height = 0;
+    scheduleIdleStageDispose();
   }
 }

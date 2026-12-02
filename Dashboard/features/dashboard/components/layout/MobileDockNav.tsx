@@ -7,7 +7,6 @@
  * floating voice button on screens narrower than `md` (768px).
  */
 
-import dynamic from "next/dynamic";
 import {
   Box,
   ChevronLeft,
@@ -16,6 +15,7 @@ import {
   PanelsTopLeft,
   Workflow,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DockItem, DockSeparator } from "@/components/motion/dock";
 import { ExpandableTabs, type ExpandableTabsItem } from "@/components/motion/expandable-tabs";
@@ -38,6 +38,7 @@ import type { Macro, WorkspaceDisplayMode, WorkspaceView } from "@/features/iot/
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
+import { preloadWorkspaceSection } from "./preloadWorkspaceSection";
 
 type MobileDockTabId = WorkspaceView | "macros";
 
@@ -237,6 +238,10 @@ export default function MobileDockNav() {
         setOpenPanel((current) => (current === "macros" ? null : "macros"));
 
         return;
+      }
+
+      if (clicked !== "home") {
+        preloadWorkspaceSection();
       }
 
       const result = resolveMobileDockTabAction<MobileDockTabId>({

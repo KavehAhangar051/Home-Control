@@ -1,12 +1,12 @@
 "use client";
 
 import AudioInitializer from "@/components/AudioInitializer";
-import { MotionConfig } from "motion/react";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import DashboardStyles from "@/features/iot/components/DashboardStyles";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { usePageVisibility } from "@/features/iot/hooks/usePageVisibility";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { useCrossTabSync } from "@/lib/hooks/use-cross-tab-sync";
@@ -14,7 +14,6 @@ import { useGpuDisplayObserver } from "@/lib/hooks/use-gpu-display";
 import { usePerformanceTierObserver } from "@/lib/hooks/use-performance-tier";
 import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import DashboardDrawers from "./DashboardDrawers";
-import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import DashboardMain from "./DashboardMain";
 
 const SIDEBAR_PLACEHOLDER_WIDTHS = ["w-24", "w-20", "w-28", "w-16"] as const;
@@ -112,22 +111,9 @@ export default function DashboardContainer() {
       }, 300);
     });
 
-    const unlockOnFirstGesture = () => {
-      void import("@/lib/audio/context").then(({ audioContextManager }) => {
-        audioContextManager.unlock();
-      });
-      window.removeEventListener("pointerdown", unlockOnFirstGesture);
-      window.removeEventListener("keydown", unlockOnFirstGesture);
-    };
-
-    window.addEventListener("pointerdown", unlockOnFirstGesture, { once: true, passive: true });
-    window.addEventListener("keydown", unlockOnFirstGesture, { once: true, passive: true });
-
     return () => {
       window.cancelAnimationFrame(rafId);
       cancelIdle?.();
-      window.removeEventListener("pointerdown", unlockOnFirstGesture);
-      window.removeEventListener("keydown", unlockOnFirstGesture);
     };
   }, []);
 
@@ -137,39 +123,37 @@ export default function DashboardContainer() {
       {isPostPaintReady && hasFinePointer && animationsEnabled && (
         <CustomCursor enabled={animationsEnabled} />
       )}
-      <MotionConfig reducedMotion={!animationsEnabled ? "always" : "never"}>
-        <div className="style-nova bg-bg-main text-text-secondary min-h-dvh relative font-sans leading-relaxed selection:bg-accent3-medium selection:text-text-primary overflow-x-clip">
-          <div>
-            <DashboardStyles
-              accent3={accent3}
-              accent4={accent4}
-              isDark={isDark}
-              animationsEnabled={animationsEnabled}
-              darkBlackness={darkBlackness}
-              lightWhiteness={lightWhiteness}
-              selectedFont={selectedFont}
-            />
+      <div className="style-nova bg-bg-main text-text-secondary min-h-dvh relative font-sans leading-relaxed selection:bg-accent3-medium selection:text-text-primary overflow-x-clip">
+        <div>
+          <DashboardStyles
+            accent3={accent3}
+            accent4={accent4}
+            isDark={isDark}
+            animationsEnabled={animationsEnabled}
+            darkBlackness={darkBlackness}
+            lightWhiteness={lightWhiteness}
+            selectedFont={selectedFont}
+          />
 
-            <a
-              href="#dashboard-workspace-scroll"
-              className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[250] focus:rounded-xl focus:border focus:border-accent3 focus:bg-card-bg-solid focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-text-primary focus:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-            >
-              پرش به محتوای اصلی
-            </a>
+          <a
+            href="#dashboard-workspace-scroll"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[250] focus:rounded-xl focus:border focus:border-accent3 focus:bg-card-bg-solid focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-text-primary focus:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          >
+            پرش به محتوای اصلی
+          </a>
 
-            <div className="relative z-10 flex flex-row items-stretch w-full h-dvh overflow-hidden">
-              {isDesktopViewport ? <DashboardHeader /> : <DashboardHeaderPlaceholder />}
-              <div className="flex-1 min-w-0 flex flex-col justify-between w-full h-dvh overflow-hidden mx-auto">
-                <DashboardMain />
-              </div>
+          <div className="relative z-10 flex flex-row items-stretch w-full h-dvh overflow-hidden">
+            {isDesktopViewport ? <DashboardHeader /> : <DashboardHeaderPlaceholder />}
+            <div className="flex-1 min-w-0 flex flex-col justify-between w-full h-dvh overflow-hidden mx-auto">
+              <DashboardMain />
             </div>
-
-            <DashboardDrawers />
-            {isPostPaintReady && <ScrollToTopButton />}
-            {isPostPaintReady && <DeferredPlatformRuntime />}
           </div>
+
+          <DashboardDrawers />
+          {isPostPaintReady && <ScrollToTopButton />}
+          {isPostPaintReady && <DeferredPlatformRuntime />}
         </div>
-      </MotionConfig>
+      </div>
     </TooltipProvider>
   );
 }

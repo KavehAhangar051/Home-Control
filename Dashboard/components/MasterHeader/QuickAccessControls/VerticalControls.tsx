@@ -4,6 +4,7 @@ import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion, type Variants } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { preloadWorkspaceSection } from "@/features/dashboard/components/layout/preloadWorkspaceSection";
 import {
   AUTOMATIONS_TABS,
   MODULES_TABS,
@@ -176,6 +177,8 @@ export default function VerticalControls({
           <Button
             variant="ghost"
             type="button"
+            onPointerEnter={view !== "home" ? preloadWorkspaceSection : undefined}
+            onFocus={view !== "home" ? preloadWorkspaceSection : undefined}
             onClick={() => handleParentClick(view, hasChildren)}
             className={`${itemClass} ${
               isParentActive
