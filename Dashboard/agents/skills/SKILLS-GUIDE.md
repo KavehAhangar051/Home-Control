@@ -1,5 +1,7 @@
 # راهنمای کامل Skillها
 
+> **همگام‌سازی تخصصی UI/UX و بهینه‌سازی فرانت‌اند — ۲۰۲۶-۱۲-۰۲:** مهارت‌های `better-*` و `interface-review` از مخزن بالادستی `jakubkrehel/skills`، مهارت `impeccable` از `pbakaus/impeccable`، مهارت `frontend-ui-engineering` از منبع اصلی و قوانین وب از Vercel به‌روزرسانی شده‌اند. `better-motion` نیز به‌عنوان مالک مستقل بررسی حرکت اضافه شده است. قواعد پروژه در `AGENTS.md` و `DESIGN.md` بر توصیه‌های عمومی اولویت دارند.
+
 این فایل راهنمایی مفصل از تمام Skillهای پروژه است؛ طوری نوشته شده که با خواندنش دقیقاً بفهمید هر Skill چه کاری انجام می‌دهد و **کجا / چه زمانی / چرا** باید از آن استفاده کنید. برای هر Skill توضیح هدف، کاربرد و موقعیت استفاده داده شده است.
 
 قانون کلی موقع انتخاب Skill: اگر بیش از یک Skill مُهم به نظر می‌رسد، مناسب‌ترین را با ترکیب حداقلی انتخاب کن؛ طبق دستورالعمل‌ها هر Skill انتخاب‌شده را واقعاً بخوان و اجرا کن، کورکورانه از Skill برای اجرا استفاده نکن.
@@ -334,8 +336,9 @@
 - **better-layout** — گروه‌بندی، تراز، ترتیب خواندن، progressive disclosure و جزئیات layout.
 - **better-typography** — نوع‌سنجی: scale و spacing، variable fonts، OpenType features، wrapping و truncation.
 - **better-ui** — پولیش کلی UI: border radius، optical alignment، عمق سطح، icons و hit areas.
+- **better-motion** — بررسی حرکت و transition، رفتار drag، ورود/خروج، انیمیشن layout، interruption و هزینه عملکردی motion.
 - **better-writing** — بهبود copy محصول و پیام در پروژه.
-- **better-interface** — ترکیب همه better-* ها در یک بازبینی (accessibility, layout, writing, typography, color, UI polish).
+- **better-interface** — ترکیب همه better-* ها در یک بازبینی (accessibility, layout, writing, typography, color, UI polish و motion).
 
 **کی استفاده:** هر کدام در حوزه تخصصی‌اش هنگام ساخت/ویرایش UI؛ better-interface به عنوان بازبینی جامع.
 
@@ -378,6 +381,11 @@
 **چیست:** لندینگ‌پیج‌هایِ scroll-driven و درجه‌یک برای برندهای خدماتی/محصول/غذا — قهرمان‌های dimensional با هواپیماهای مستقل، motion محدود و کامپوزیشن موبایل جداگانه. خروجی: HTML سمنتیک و verify بصری.
 
 **کی استفاده:** وقتی کاربر می‌گوید «scrollytelling»، «layered hero»، «premium hero»، «Apple-style landing page»، «سایتی که اسکرول ویدیو پخش کند».
+
+### better-motion
+**چیست:** بازبینی دقیق motion موجود، شامل drag، layout animation، ورود/خروج، transition، interruption، reduced motion و هزینه رندر.
+
+**کی استفاده:** ممیزی و اصلاح انیمیشن‌های یک بخش موجود؛ در کنار `motion-design` که اصول ساخت و choreography حرکت را پوشش می‌دهد.
 
 ### motion-design
 **چیست:** اصول Motion Design — timing، easing، choreography و اصول انیمیشن دیزنی برای UI.
@@ -740,6 +748,7 @@
 | طراحی کامپوننت‌های React با prop زیاد | composition-patterns |
 | طراحی UI از صفر | impeccable، frontend-design، frontend-ui-engineering، landing-page-design |
 | بازبینی UI/WCAG | impeccable، rams، web-design-guidelines، better-accessibility، interface-review، better-interface |
+| ممیزی motion و transition | better-motion، motion-design، better-accessibility |
 | ساخت سیستم رنگ | better-colors، impeccable |
 | بهبود copy و حذف لحن AI از متن | better-writing، review-prose، humanizer، lieflat-less-ai-tone، copywriting |
 | نقشه ابعادی / Spec Sheet / آناتومی کامپوننت و انیمیشن آن | dimensional-drawing، dimensional-drawing-motion |
