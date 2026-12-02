@@ -288,6 +288,7 @@ export function ActionConditionsEditor({
                     id={paramId}
                     value={cond.parameter}
                     onChange={(e) => {
+                      // SAFETY: this Select's options are built from the supported MacroConditionParameter values.
                       const nextParam = e.target.value as MacroConditionParameter;
 
                       const rebuilt = createDefaultMacroCondition(
@@ -481,11 +482,13 @@ export function ActionConditionsEditor({
                                 (cond.parameter === "analog_output" ? "is_on" : "gt")
                               }
                               onChange={(e) => {
+                                // SAFETY: the current Select options come from the matching numeric/output operator label set.
                                 const nextOp = e.target.value as MacroAnalogOutputOperator;
                                 handleUpdateCondition(idx, {
                                   ...cond,
                                   operator:
                                     cond.parameter === "analog_input"
+                                      // SAFETY: analog-input mode renders only MacroNumericOperator options.
                                       ? (nextOp as MacroNumericOperator)
                                       : nextOp,
                                 });
@@ -669,6 +672,7 @@ export function RuleGuardConditionsEditor({
           .filter((c) => c.parameter !== "time_range")
           .map(({ failureMessage: _ignored, parameter, sourcePin, ...rest }) => ({
             ...rest,
+            // SAFETY: time_range is filtered out immediately above; all remaining values are hardware segment parameters.
             parameter: parameter as SegmentConditionParameter,
             sourcePin: sourcePin ?? "",
           }));

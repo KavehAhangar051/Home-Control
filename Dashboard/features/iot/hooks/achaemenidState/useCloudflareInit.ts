@@ -33,6 +33,12 @@ export interface RefreshCloudflareConfigEventDetail {
 
 type RefreshConfigEvent = CustomEvent<RefreshCloudflareConfigEventDetail>;
 
+function isRefreshConfigEvent(event: Event): event is RefreshConfigEvent {
+  if (!(event instanceof CustomEvent)) return false;
+
+  return event.detail === undefined || event.detail === null || typeof event.detail === "object";
+}
+
 const getServerWorkerUrlSnapshot = () => "";
 
 interface UseCloudflareInitProps {
@@ -199,7 +205,9 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
 
   useEffect(() => {
     const handleManualRefresh = (event: Event) => {
-      const refreshEvent = event as RefreshConfigEvent;
+      if (!isRefreshConfigEvent(event)) return;
+
+      const refreshEvent = event;
 
       resetCloudflareCircuitBreaker();
 

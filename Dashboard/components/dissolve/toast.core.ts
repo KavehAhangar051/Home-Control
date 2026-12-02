@@ -670,7 +670,7 @@ export function isToastMessage(input: ToastOptions | string): input is string {
   return typeof input === "string";
 }
 
-function createToast(host: HTMLElement, initial: ToastProps = {}): ToastInstance {
+export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastInstance {
   injectStyle("dissolve-toast", CSS);
   const props = propsOf(DEFAULTS, initial);
   const p = () => props.current;
