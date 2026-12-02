@@ -356,12 +356,18 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
   ): Promise<boolean> {
     const clampedValue = Math.min(4095, Math.max(0, Math.round(value)));
 
-    const wsPayload = {
+    const wsPayload: {
+      command: "set_state";
+      pin: number;
+      value: number;
+      timer?: number;
+    } = {
       command: "set_state",
       pin: Number(pin) | 0,
       value: clampedValue,
-      ...(options?.autoOff !== undefined ? { timer: options.autoOff } : {}),
     };
+
+    if (options?.autoOff !== undefined) wsPayload.timer = options.autoOff;
 
     const hardwareSent = this.dispatchHardwareCommand(
       wsPayload,
@@ -471,16 +477,27 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     const normalized = normalizeAnalogInputConfig(config);
 
+    const configPayload: {
+      command: "config_analog_input";
+      pin: number;
+      sint: number;
+      delta: number;
+      ath: number;
+      atl: number;
+      res?: number;
+    } = {
+      command: "config_analog_input",
+      pin: pinNum,
+      sint: normalized.adcSampleIntervalMs,
+      delta: normalized.adcDeltaThreshold,
+      ath: normalized.adcHighThreshold,
+      atl: normalized.adcLowThreshold,
+    };
+
+    if (includeRes) configPayload.res = normalized.adcResolution;
+
     return this.dispatchHardwareCommand(
-      {
-        command: "config_analog_input",
-        pin: pinNum,
-        sint: normalized.adcSampleIntervalMs,
-        delta: normalized.adcDeltaThreshold,
-        ath: normalized.adcHighThreshold,
-        atl: normalized.adcLowThreshold,
-        ...(includeRes ? { res: normalized.adcResolution } : {}),
-      },
+      configPayload,
       () =>
         this.deps.publishUpdateAnalogInputConfigCommand(
           pinNum,

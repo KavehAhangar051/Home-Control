@@ -10,6 +10,7 @@ import { m } from "motion/react";
 import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import {
   createContext,
+  type CSSProperties,
   type PointerEvent,
   type ReactNode,
   useContext,
@@ -97,11 +98,12 @@ export function DockItem({
     />
   ) : null;
 
-  const sharedStyle = {
+  const sharedStyle: CSSProperties = {
     width: size,
     height: size,
-    ...(touchAction ? { touchAction } : {}),
   };
+
+  if (touchAction) sharedStyle.touchAction = touchAction;
 
   const sharedClass = cn(
     "relative isolate flex shrink-0 items-center justify-center rounded-[18px] text-text-secondary transition-colors duration-150",
