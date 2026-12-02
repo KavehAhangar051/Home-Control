@@ -8,6 +8,7 @@ import {
   getCloudflareWorkerUrl,
   isCloudflareEnabled,
   normalizeCloudflareWorkerUrl,
+  resetCloudflareCircuitBreaker,
   setCloudflareWorkerUrl,
   subscribeCloudflareWorkerUrl,
   syncCloudflareWorkerUrlFromStorage,
@@ -182,6 +183,8 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   useEffect(() => {
     const handleManualRefresh = (event: Event) => {
       const refreshEvent = event as RefreshConfigEvent;
+
+      resetCloudflareCircuitBreaker();
 
       if (refreshEvent.detail?.clearCacheBeforeFetch) {
         clearLocalCache();

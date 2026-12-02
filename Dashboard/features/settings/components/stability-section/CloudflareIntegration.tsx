@@ -13,6 +13,7 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   buildCloudflareConfigUrl,
   getCloudflareWorkerUrl,
+  isMixedContentWorkerUrl,
   normalizeCloudflareWorkerUrl,
   setCloudflareWorkerUrl,
   subscribeCloudflareWorkerUrl,
@@ -72,6 +73,18 @@ export default function CloudflareIntegration({
       return;
     }
 
+    if (isMixedContentWorkerUrl(normalizedUrl)) {
+      toast.show({
+        title: "خطای Mixed Content در صفحه HTTPS",
+        message:
+          "داشبورد با HTTPS باز شده است و مرورگر درخواست به نشانی HTTP ناامن را مسدود می‌کند. لطفاً نشانی ورکر را با https:// وارد کنید.",
+        tone: "error",
+      });
+      triggerHaptic("error");
+
+      return;
+    }
+
     const previousUrl = getCloudflareWorkerUrl();
     const urlChanged = previousUrl !== normalizedUrl;
 
@@ -105,6 +118,17 @@ export default function CloudflareIntegration({
   const handleRefreshConfig = async () => {
     if (!activeWorkerUrl) {
       toast.show({ title: "ابتدا نشانی معتبر Cloudflare Worker را تنظیم کنید.", tone: "error" });
+      return;
+    }
+
+    if (isMixedContentWorkerUrl(activeWorkerUrl)) {
+      toast.show({
+        title: "خطای Mixed Content در صفحه HTTPS",
+        message:
+          "مرورگر در صفحه HTTPS اجازه ارسال درخواست به نشانی HTTP ناامن را نمی‌دهد. لطفاً نشانی ورکر را به https:// تغییر دهید.",
+        tone: "error",
+      });
+      triggerHaptic("error");
       return;
     }
 

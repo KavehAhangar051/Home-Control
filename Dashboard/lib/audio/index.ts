@@ -68,6 +68,10 @@ if (typeof window !== "undefined") {
   });
 
   window.addEventListener("error", (event) => {
+    if (typeof event.message === "string" && event.message.startsWith("ResizeObserver loop")) {
+      return;
+    }
+
     debugLog.error("Runtime", "Uncaught browser error.", {
       message: event.message,
       filename: event.filename,

@@ -14,6 +14,7 @@ import {
   cloudflareCircuitBreaker,
   fetchConfigFromCloudflare,
   getCloudflareReliabilityHealth,
+  resetCloudflareCircuitBreaker,
   saveConfigToCloudflare,
   updateBatchPinsOnCloudflare,
   updatePinOnCloudflare,
@@ -21,6 +22,7 @@ import {
 import {
   getCloudflareWorkerUrl,
   isCloudflareEnabled,
+  isMixedContentWorkerUrl,
   isValidCloudflareWorkerUrl,
   normalizeCloudflareWorkerUrl,
   setCloudflareWorkerUrl,
@@ -238,6 +240,11 @@ describe("Phase 1 Safety Net: Cloudflare Worker Config & API Client", () => {
       assert.equal(isValidCloudflareWorkerUrl("not-a-valid-url"), false);
       assert.equal(isValidCloudflareWorkerUrl("https://user:pass@example.workers.dev"), false);
 
+      assert.equal(isMixedContentWorkerUrl("http://db.home-control.enddev.ir", "https:"), true);
+      assert.equal(isMixedContentWorkerUrl("https://db.home-control.enddev.ir", "https:"), false);
+      assert.equal(isMixedContentWorkerUrl("http://localhost:8787", "https:"), false);
+      assert.equal(isMixedContentWorkerUrl("http://db.home-control.enddev.ir", "http:"), false);
+
       setCloudflareWorkerUrl("");
       assert.equal(getCloudflareWorkerUrl(), "");
       assert.equal(isCloudflareEnabled(), false);
@@ -251,6 +258,19 @@ describe("Phase 1 Safety Net: Cloudflare Worker Config & API Client", () => {
     setCloudflareWorkerUrl("https://broken-worker.example.workers.dev");
 
     try {
+      for (let i = 0; i < 3; i++) {
+        await assert.rejects(() =>
+          fetchConfigFromCloudflare({
+            retryAttempts: 1,
+            fetchFn: async () => new Response("Service Unavailable", { status: 503 }),
+          }),
+        );
+      }
+      assert.equal(cloudflareCircuitBreaker.getState(), "OPEN");
+
+      resetCloudflareCircuitBreaker();
+      assert.equal(cloudflareCircuitBreaker.getState(), "CLOSED");
+
       for (let i = 0; i < 3; i++) {
         await assert.rejects(() =>
           fetchConfigFromCloudflare({
