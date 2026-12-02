@@ -43,6 +43,11 @@ export default function PinSelector({
   const isInvalid = Boolean(validation && !validation.isValid);
   const hasWarning = Boolean(validation?.isValid && validation.isWarning);
   const fieldError = validationMessage || (isInvalid ? validation?.message : undefined);
+  const pinDescribedBy = [
+    "esp32-hardware-pin-hint",
+    fieldError ? "esp32-hardware-pin-error" : null,
+    hasWarning ? "esp32-hardware-pin-warning" : null,
+  ].filter(Boolean).join(" ");
 
   const suggestedPins: readonly number[] = isAnalogInput
     ? ADC1_ALLOWED_PINS
@@ -87,11 +92,7 @@ export default function PinSelector({
           autoComplete="off"
           spellCheck={false}
           aria-invalid={Boolean(fieldError) || undefined}
-          aria-describedby={
-            fieldError || hasWarning
-              ? "esp32-hardware-pin-hint esp32-hardware-pin-feedback"
-              : "esp32-hardware-pin-hint"
-          }
+          aria-describedby={pinDescribedBy}
           placeholder={
             isAnalogInput
               ? "مثال: 34 یا 32…"
@@ -112,8 +113,8 @@ export default function PinSelector({
 
         {fieldError && (
           <p
-            id="esp32-hardware-pin-feedback"
-            
+            id="esp32-hardware-pin-error"
+            role="alert"
             className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]"
           >
             <Info className="mt-1 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -123,7 +124,7 @@ export default function PinSelector({
 
         {hasWarning && validation && (
           <p
-            id="esp32-hardware-pin-feedback"
+            id="esp32-hardware-pin-warning"
             role="status"
             className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-xs leading-6 text-warning-foreground sm:text-[13px]"
           >
@@ -157,7 +158,6 @@ export default function PinSelector({
 
             const pinButton = (
               <button
-                key={pinNum}
                 type="button"
                 disabled={isUsed}
                 aria-pressed={isSelected}
