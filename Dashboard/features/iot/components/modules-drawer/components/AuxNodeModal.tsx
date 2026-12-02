@@ -359,7 +359,7 @@ export default function AuxNodeModal() {
 
               <form onSubmit={handleSubmit} autoComplete="off" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                 {isCapacityFull && (
-                  <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
                     <Info className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>حداکثر ظرفیت ثبت برد کمکی ({MAX_AUX_NODES} عدد) تکمیل شده است.</span>
                   </div>
@@ -377,7 +377,7 @@ export default function AuxNodeModal() {
                       id={nameCounterId}
                       className={`font-mono text-[11px] tabular-nums ${
                         nameByteLength > AUX_NODE_NAME_MAX_BYTES
-                          ? "text-warning"
+                          ? "text-warning-foreground"
                           : "text-text-muted"
                       }`}
                       dir="ltr"
@@ -403,7 +403,7 @@ export default function AuxNodeModal() {
                     className="h-11 rounded-lg text-right font-sans text-base sm:text-sm"
                   />
                   {duplicateGroup && (
-                    <p id={nameErrorId} className="text-xs leading-5 text-destructive">
+                    <p id={nameErrorId} className="text-sm leading-5 text-destructive">
                       این نام گروه قبلاً استفاده شده است.
                     </p>
                   )}
@@ -447,10 +447,10 @@ export default function AuxNodeModal() {
                     className="h-11 rounded-lg text-left font-mono text-base tracking-wider uppercase sm:text-sm"
                   />
                   {mac.trim().length > 0 && macCheck && !macCheck.ok && (
-                    <p id={macErrorId} className="text-xs leading-5 text-destructive">{macCheck.error}</p>
+                    <p id={macErrorId} className="text-sm leading-5 text-destructive">{macCheck.error}</p>
                   )}
                   {duplicateMac && (
-                    <p id={macDuplicateId} className="text-xs leading-5 text-destructive">
+                    <p id={macDuplicateId} className="text-sm leading-5 text-destructive">
                       این آدرس MAC قبلاً برای برد دیگری ثبت شده است.
                     </p>
                   )}
@@ -467,6 +467,7 @@ export default function AuxNodeModal() {
                     <Select
                       id={chipId}
                       name="aux-node-chip-type"
+                      className="h-11 font-sans text-base sm:text-sm"
                       value={chipType}
                       onChange={(e) => handleChipChange(e.target.value as AuxChipType)}
                       className="rounded-lg font-sans text-xs"
@@ -526,7 +527,7 @@ export default function AuxNodeModal() {
                   <div
                     id={formErrorId}
                     role={formErrorField === "form" ? "alert" : undefined}
-                    className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                    className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
                   >
                     <Info className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>{formError}</span>
