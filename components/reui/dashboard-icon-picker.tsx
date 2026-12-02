@@ -2,7 +2,16 @@
 
 import { Shapes, Smile, X } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
-import React, { type CSSProperties, Suspense, lazy, useCallback, useEffect, useId, useRef, useState } from "react";
+import React, {
+  type CSSProperties,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
@@ -31,10 +40,14 @@ export interface DashboardIconPickerProps {
 }
 
 const LazyEmojiPicker = lazy(() =>
-  import("@/components/reui/c-emoji-picker-1").then((module) => ({ default: module.CEmojiPicker1 })),
+  import("@/components/reui/c-emoji-picker-1").then((module) => ({
+    default: module.CEmojiPicker1,
+  })),
 );
 const LazyLineIconPicker = lazy(() =>
-  import("@/components/reui/line-icon-picker").then((module) => ({ default: module.LineIconPicker })),
+  import("@/components/reui/line-icon-picker").then((module) => ({
+    default: module.LineIconPicker,
+  })),
 );
 
 const EMOJI_PANEL_STYLE = {
@@ -106,7 +119,9 @@ export function DashboardIconPicker({
     selectedIcon && !hasIcon(selectedIcon) ? "emoji" : "hugeicons",
   );
   const [customDraft, setCustomDraft] = useState(selectedIcon);
-  const [selectedIconLabel, setSelectedIconLabel] = useState<{ key: string; label: string } | null>(null);
+  const [selectedIconLabel, setSelectedIconLabel] = useState<{ key: string; label: string } | null>(
+    null,
+  );
 
   const openPicker = () => {
     setCustomDraft(selectedIcon);
@@ -434,25 +449,25 @@ export function DashboardIconPicker({
                       }
                     >
                       {iconMode === "emoji" ? (
-                      <LazyEmojiPicker
-                        bare
-                        columns="auto"
-                        size="lg"
-                        value={selectedIcon && !hasIcon(selectedIcon) ? selectedIcon : null}
-                        onValueChange={(picked) => {
-                          onSelectIcon(picked ?? "");
-                          if (picked) closePicker();
-                        }}
-                        panelStyle={EMOJI_PANEL_STYLE}
-                      />
-                    ) : (
-                      <LazyLineIconPicker
-                        value={hasIcon(selectedIcon) ? selectedIcon : undefined}
-                        onSelect={(picked) => {
-                          onSelectIcon(picked);
-                          closePicker();
-                        }}
-                      />
+                        <LazyEmojiPicker
+                          bare
+                          columns="auto"
+                          size="lg"
+                          value={selectedIcon && !hasIcon(selectedIcon) ? selectedIcon : null}
+                          onValueChange={(picked) => {
+                            onSelectIcon(picked ?? "");
+                            if (picked) closePicker();
+                          }}
+                          panelStyle={EMOJI_PANEL_STYLE}
+                        />
+                      ) : (
+                        <LazyLineIconPicker
+                          value={hasIcon(selectedIcon) ? selectedIcon : undefined}
+                          onSelect={(picked) => {
+                            onSelectIcon(picked);
+                            closePicker();
+                          }}
+                        />
                       )}
                     </Suspense>
                   </div>
