@@ -140,7 +140,33 @@ export function DashboardIconPicker({
     if (!isOpen) return;
 
     previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      triggerRef.current ??
+      (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+
+    const portalRoot = dialogRef.current?.parentElement;
+    const inerted: Array<{ element: HTMLElement; wasInert: boolean }> = [];
+    for (const child of Array.from(document.body.children)) {
+      if (!(child instanceof HTMLElement) || child === portalRoot) continue;
+      inerted.push({ element: child, wasInert: child.inert });
+      child.inert = true;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const focusableElements = () => {
+      if (!dialogRef.current) return [];
+      return Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter(
+        (element) =>
+          element.getClientRects().length > 0 &&
+          !element.closest('[hidden], [inert], [aria-hidden="true"]'),
+      );
+    };
+
     const focusFrame = window.requestAnimationFrame(() => {
       dialogRef.current?.querySelector<HTMLElement>("[data-dialog-initial-focus]")?.focus();
     });
@@ -155,9 +181,7 @@ export function DashboardIconPicker({
 
       if (event.key !== "Tab" || !dialogRef.current) return;
 
-      const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-      );
+      const focusable = focusableElements();
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
 
@@ -173,10 +197,24 @@ export function DashboardIconPicker({
       }
     };
 
+    const handleFocusIn = (event: FocusEvent) => {
+      if (
+        dialogRef.current &&
+        event.target instanceof Node &&
+        !dialogRef.current.contains(event.target)
+      ) {
+        (focusableElements()[0] ?? dialogRef.current).focus();
+      }
+    };
+
     document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("focusin", handleFocusIn, true);
     return () => {
       window.cancelAnimationFrame(focusFrame);
       document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("focusin", handleFocusIn, true);
+      document.body.style.overflow = previousOverflow;
+      for (const { element, wasInert } of inerted) element.inert = wasInert;
     };
   }, [isOpen, closePicker]);
 
