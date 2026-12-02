@@ -169,6 +169,7 @@ export function normalizeSpatialTransform(
 
   const x = Number.isFinite(input.x) ? Number(input.x) : fallback.x;
   const y = Number.isFinite(input.y) ? Number(input.y) : fallback.y;
+
   const dims = clampSpatialDimensions(
     kind,
     input.width ?? fallback.width,
@@ -176,6 +177,7 @@ export function normalizeSpatialTransform(
     input.depth ?? fallback.depth,
     snapEnabled,
   );
+
   const order =
     typeof input.order === "number" && Number.isFinite(input.order) && input.order >= 1
       ? Math.round(input.order)
@@ -233,14 +235,17 @@ export function migrateCanvasNodesToSpatial(
     const kind = resolveSpatialNodeKind(id);
     const cx = rect.x + rect.width / 2;
     const cy = rect.y + rect.height / 2;
+
     const worldX = snapSpatialCoordinate(
       ((cx - centerX) / SPATIAL_PX_PER_UNIT) * scaleFactor,
       true,
     );
+
     const worldY = snapSpatialCoordinate(
       ((cy - centerY) / SPATIAL_PX_PER_UNIT) * scaleFactor,
       true,
     );
+
     const dims = clampSpatialDimensions(
       kind,
       rect.width / SPATIAL_PX_PER_UNIT,
@@ -288,6 +293,7 @@ export function buildDefaultSpatialNodes(
 
     const groupNames = Array.from(segmentCounts.keys());
     const count = groupNames.length;
+
     if (count === 0) return nodes;
 
     const cols = Math.min(3, Math.max(1, Math.ceil(Math.sqrt(count))));
@@ -299,24 +305,30 @@ export function buildDefaultSpatialNodes(
       const segCount = segmentCounts.get(groupName) ?? 0;
       const internalRows = Math.max(1, Math.ceil(segCount / 2));
       const rawH = Math.min(5.2, Math.max(2.32, 0.96 + internalRows * 1.2));
+
       return clampSpatialDimensions("group", cellW, rawH, SPATIAL_GROUP_DEPTH, true).height;
     });
 
     const rowCount = Math.ceil(count / cols);
     const rowMaxHeights: number[] = [];
+
     for (let r = 0; r < rowCount; r++) {
       let maxH = 0;
+
       for (let c = 0; c < cols; c++) {
         const idx = r * cols + c;
+
         if (idx < count) {
           maxH = Math.max(maxH, heights[idx]);
         }
       }
+
       rowMaxHeights.push(maxH);
     }
 
     const totalHeight =
       rowMaxHeights.reduce((acc, h) => acc + h, 0) + Math.max(0, rowCount - 1) * gapY;
+
     let cursorY = -totalHeight / 2;
 
     for (let r = 0; r < rowCount; r++) {
@@ -328,6 +340,7 @@ export function buildDefaultSpatialNodes(
         const idx = r * cols + c;
         const groupName = groupNames[idx];
         const x = (c - (colsInRow - 1) / 2) * (cellW + gapX);
+
         const dims = clampSpatialDimensions(
           "group",
           cellW,
@@ -354,6 +367,7 @@ export function buildDefaultSpatialNodes(
   }
 
   const count = segments.length;
+
   if (count === 0) return nodes;
 
   const cols = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(count * 1.25))));
@@ -410,6 +424,7 @@ export function computeSpatialBounds(
 
   for (let i = 0; i < visibleIds.length; i++) {
     const node = nodes[visibleIds[i]];
+
     if (!node) continue;
 
     found += 1;
@@ -474,6 +489,7 @@ export function computeSpatialFitCamera(
 
   const paddingFactor = safeAspect < 0.85 ? 1.32 : 1.18;
   const rawDistance = (bounds.radius / Math.sin(Math.max(0.2, limitingHalfFov))) * paddingFactor;
+
   const distance = Math.min(
     SPATIAL_MAX_CAMERA_DISTANCE * 0.85,
     Math.max(SPATIAL_MIN_CAMERA_DISTANCE + 1.4, rawDistance),
@@ -555,6 +571,7 @@ export function resolveSpatialFloorCollisions({
   maxFloorExtent = 58,
 }: ResolveSpatialCollisionsOptions): ResolveSpatialCollisionsResult {
   const activeIds = visibleIds.filter((id) => Boolean(nodes[id]));
+
   if (activeIds.length <= 1) {
     return { nodes, changedIds: [] };
   }
@@ -585,7 +602,9 @@ export function resolveSpatialFloorCollisions({
 
   const chooseSign = (delta: number, dirFallback: number, idxA: number, idxB: number) => {
     if (Math.abs(delta) > 1e-4) return delta > 0 ? 1 : -1;
+
     if (Math.abs(dirFallback) > 1e-4) return dirFallback > 0 ? 1 : -1;
+
     return idxB > idxA ? 1 : -1;
   };
 
@@ -596,6 +615,7 @@ export function resolveSpatialFloorCollisions({
     visited[anchorIndex] = 1;
 
     let head = 0;
+
     while (head < queue.length) {
       const a = queue[head++];
 
@@ -617,6 +637,7 @@ export function resolveSpatialFloorCollisions({
             const sign = chooseSign(dy, moveDirY, a, b);
             ys[b] = clampFloor(ys[a] + sign * minDistY);
           }
+
           visited[b] = 1;
           queue.push(b);
         }
@@ -626,6 +647,7 @@ export function resolveSpatialFloorCollisions({
 
   // Phase 2: Iterative relaxation to resolve any secondary branch overlaps cleanly
   const maxIterations = 14;
+
   for (let iter = 0; iter < maxIterations; iter++) {
     let hadOverlap = false;
 
@@ -646,6 +668,7 @@ export function resolveSpatialFloorCollisions({
 
         if (overlapX <= overlapY) {
           const sign = chooseSign(dx, moveDirX, i, j);
+
           if (iFixed) {
             xs[j] = clampFloor(xs[i] + sign * minDistX);
           } else if (jFixed) {
@@ -657,6 +680,7 @@ export function resolveSpatialFloorCollisions({
           }
         } else {
           const sign = chooseSign(dy, moveDirY, i, j);
+
           if (iFixed) {
             ys[j] = clampFloor(ys[i] + sign * minDistY);
           } else if (jFixed) {
@@ -684,6 +708,7 @@ export function resolveSpatialFloorCollisions({
       if (!nextNodes) {
         nextNodes = { ...nodes };
       }
+
       const id = activeIds[i];
       nextNodes[id] = {
         ...nodes[id],

@@ -157,6 +157,7 @@ export function buildValidatedAutomationDraft(
   }
 
   const { time, days, repeatCount, conditionType } = timingResult.value;
+
   const normalizedSegmentConditions = Array.isArray(input.segmentConditions)
     ? input.segmentConditions
         .map((c) => normalizeRuleGuardCondition(c))
@@ -309,14 +310,17 @@ export function useAutomationForm() {
 
   const handleSave = () => {
     const currentSegments = useIoTStore.getState().segments;
+
     for (let i = 0; i < segmentConditions.length; i++) {
       const condErr = validateConditionEntry(
         segmentConditions[i],
         segmentConditions.length > 1 ? `شرط سگمنت ${i + 1}` : "شرط سگمنت",
         currentSegments,
       );
+
       if (condErr) {
         showToast(condErr, "error");
+
         return false;
       }
     }

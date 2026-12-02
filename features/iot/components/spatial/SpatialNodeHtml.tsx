@@ -199,8 +199,10 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
     });
 
   const lastPulseAtRef = useRef(0);
+
   const triggerBounce = useCallback(() => {
     const now = performance.now();
+
     if (now - lastPulseAtRef.current < 110) return;
     lastPulseAtRef.current = now;
     onTogglePulse(nodeId);
@@ -209,6 +211,7 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
   const prevPinOnRef = useRef(effectivePinOn);
   useEffect(() => {
     onActiveChange(nodeId, effectivePinOn);
+
     if (prevPinOnRef.current !== effectivePinOn) {
       prevPinOnRef.current = effectivePinOn;
       triggerBounce();
@@ -311,6 +314,7 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
           onPointerDown={(event) => {
             if (event.button !== 0) return;
             event.stopPropagation();
+
             if (!isLocked) {
               onStartDrag(nodeId, event);
             } else {
@@ -529,6 +533,7 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
             for (const seg of groupSegments) {
               if (seg.type !== "placeholder" && seg.pin) {
                 if (!isReadOnlyInputSegment(seg)) controllable += 1;
+
                 if (state.pinsState[seg.pin]) active += 1;
               }
             }
@@ -550,8 +555,10 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
     );
 
   const lastGroupPulseRef = useRef(0);
+
   const triggerGroupBounce = useCallback(() => {
     const now = performance.now();
+
     if (now - lastGroupPulseRef.current < 110) return;
     lastGroupPulseRef.current = now;
     onTogglePulse(nodeId);
@@ -598,12 +605,15 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
 
   const handleScrollAreaWheel = React.useCallback((event: React.WheelEvent<HTMLDivElement>) => {
     const scrollEl = event.currentTarget.querySelector<HTMLElement>("[data-canvas-scroll-area]");
+
     if (!scrollEl) return;
 
     const canScroll = scrollEl.scrollHeight > scrollEl.clientHeight + 2;
+
     if (!canScroll) return;
 
     const atTop = scrollEl.scrollTop <= 0 && event.deltaY < 0;
+
     const atBottom =
       scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 1 && event.deltaY > 0;
 
@@ -638,6 +648,7 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
           onPointerDown={(event) => {
             if (event.button !== 0) return;
             event.stopPropagation();
+
             if (!isLocked) {
               onStartDrag(nodeId, event);
             } else {

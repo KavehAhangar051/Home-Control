@@ -38,10 +38,12 @@ const VALID_HTTP_METHOD_SET = new Set<string>(VALID_MACRO_HTTP_METHODS);
 export function isValidHttpUrl(raw?: string | null): boolean {
   if (!raw || typeof raw !== "string") return false;
   const trimmed = raw.trim();
+
   if (!trimmed) return false;
 
   try {
     const parsed = new URL(trimmed);
+
     return (
       (parsed.protocol === "http:" || parsed.protocol === "https:") &&
       parsed.hostname.trim().length > 0
@@ -60,12 +62,14 @@ export function normalizeMacroHttpRequest(
   const upperMethod = String(raw.method ?? "GET")
     .trim()
     .toUpperCase();
+
   const method: MacroHttpMethod = VALID_HTTP_METHOD_SET.has(upperMethod)
     ? (upperMethod as MacroHttpMethod)
     : "GET";
 
   const url = typeof raw.url === "string" ? raw.url.trim() : "";
   const label = typeof raw.label === "string" && raw.label.trim() ? raw.label.trim() : undefined;
+
   const contentType =
     typeof raw.contentType === "string" && raw.contentType.trim()
       ? raw.contentType.trim()
@@ -123,6 +127,7 @@ export function resolveMacroAnalogStepTarget(
 
   const currentPercent = analogDutyToPercent(currentDuty, safeRes);
   const nextPercent = Math.min(100, Math.max(0, currentPercent + safeDelta));
+
   return percentToAnalogDuty(nextPercent, safeRes);
 }
 
@@ -159,6 +164,7 @@ export function resolveAnalogSegmentMacroDispatch(
   if (action.analogMode === "power") {
     const nextOn = action.powerToggle ? !currentBool : Boolean(action.actionOn);
     runningBoolByPin.set(targetPin, nextOn);
+
     return { kind: "digital", targetPin, actionOn: nextOn };
   }
 
@@ -169,6 +175,7 @@ export function resolveAnalogSegmentMacroDispatch(
     const nextOn = nextDuty > 0;
     runningAnalogByPin.set(targetPin, nextDuty);
     runningBoolByPin.set(targetPin, nextOn);
+
     return { kind: "analog", targetPin, targetValue: nextDuty, actionOn: nextOn };
   }
 
@@ -177,11 +184,13 @@ export function resolveAnalogSegmentMacroDispatch(
     const nextOn = clampedDuty > 0;
     runningAnalogByPin.set(targetPin, clampedDuty);
     runningBoolByPin.set(targetPin, nextOn);
+
     return { kind: "analog", targetPin, targetValue: clampedDuty, actionOn: nextOn };
   }
 
   const nextOn = Boolean(action.actionOn);
   runningBoolByPin.set(targetPin, nextOn);
+
   return { kind: "digital", targetPin, actionOn: nextOn };
 }
 
@@ -193,16 +202,19 @@ function attachNormalizedConditions(
   ) => MacroActionCondition | undefined,
 ): MacroAction {
   const hasConditionsArray = Array.isArray(source.conditions);
+
   const normalizedConditions = hasConditionsArray
     ? source
         .conditions!.map((cond) => normalizeCondition(cond))
         .filter((cond): cond is MacroActionCondition => Boolean(cond))
     : undefined;
+
   const normalizedLegacy =
     !hasConditionsArray && source.condition ? normalizeCondition(source.condition) : undefined;
 
   if (normalizedConditions && normalizedConditions.length > 0) {
     target.conditions = normalizedConditions;
+
     if (source.conditionLogic === "or" && normalizedConditions.length > 1) {
       target.conditionLogic = "or";
     }
@@ -226,6 +238,7 @@ export function normalizeExtendedMacroAction(
       url: "",
       timeoutMs: DEFAULT_MACRO_HTTP_TIMEOUT_MS,
     };
+
     return attachNormalizedConditions(
       {
         actionKind: "http",
@@ -240,9 +253,11 @@ export function normalizeExtendedMacroAction(
 
   if (action.analogMode === "step") {
     const stepUnit: MacroAnalogStepUnit = action.stepUnit === "raw" ? "raw" : "percent";
+
     const stepDelta = Number.isFinite(action.stepDelta)
       ? Math.round(action.stepDelta as number)
       : 0;
+
     return attachNormalizedConditions(
       {
         targetPin: String(action.targetPin ?? "").trim(),
@@ -284,6 +299,7 @@ export function validateAnalogStepOrPowerAction(
 
   if (action.analogMode === "step") {
     const delta = action.stepDelta;
+
     if (typeof delta !== "number" || !Number.isFinite(delta) || delta === 0) {
       return `عملیات ${indexLabel}: مقدار تغییر پله‌ای نباید صفر یا نامعتبر باشد.`;
     }
@@ -315,6 +331,7 @@ export function validateHttpMacroAction(
   ) => string | null,
 ): string | null {
   const req = action.httpRequest;
+
   if (!req || !isValidHttpUrl(req.url)) {
     return `عملیات ${indexLabel}: نشانی HTTP/HTTPS معتبر وارد کنید.`;
   }
@@ -322,6 +339,7 @@ export function validateHttpMacroAction(
   const upperMethod = String(req.method ?? "GET")
     .trim()
     .toUpperCase() as MacroHttpMethod;
+
   if (!VALID_HTTP_METHOD_SET.has(upperMethod)) {
     return `عملیات ${indexLabel}: متد HTTP انتخاب‌شده معتبر نیست.`;
   }
@@ -348,6 +366,7 @@ export function validateHttpMacroAction(
   }
 
   const actionConditions = getConditions(action);
+
   for (let cIdx = 0; cIdx < actionConditions.length; cIdx++) {
     const condError = validateCondition(
       actionConditions[cIdx],
@@ -356,6 +375,7 @@ export function validateHttpMacroAction(
         : `عملیات ${indexLabel}`,
       segments,
     );
+
     if (condError) return condError;
   }
 

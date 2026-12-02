@@ -30,6 +30,7 @@ export default function BackupRestoreSection() {
 
     try {
       const bundle = buildDashboardBackupBundle();
+
       const result = await saveJsonWithFilePicker({
         filename: buildBackupFilename(),
         description: "پشتیبان کامل داشبورد کنترل خانه",
@@ -58,6 +59,7 @@ export default function BackupRestoreSection() {
 
     try {
       const bundle = buildDashboardBackupBundle();
+
       const result = await shareJsonPayload({
         title: "پشتیبان داشبورد کنترل خانه",
         text: "فایل پیکربندی کامل داشبورد هوشمند (EspConfig + Trellis + Workflows)",
@@ -104,8 +106,10 @@ export default function BackupRestoreSection() {
       );
     } catch (error) {
       triggerHaptic("error");
+
       const message =
         error instanceof Error ? error.message : "فایل انتخاب‌شده معتبر یا قابل بازیابی نیست.";
+
       showToast(message, "error");
     } finally {
       setBusyAction(null);

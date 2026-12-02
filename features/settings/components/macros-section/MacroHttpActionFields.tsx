@@ -63,6 +63,7 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
       ...(current.headers ?? []),
       { id: `hdr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, key: "", value: "" },
     ];
+
     patchRequest({ headers: nextHeaders });
   };
 
@@ -70,6 +71,7 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
     const nextHeaders = (current.headers ?? []).map((h, i) =>
       i === hIdx ? { ...h, [field]: value } : h,
     );
+
     patchRequest({ headers: nextHeaders });
   };
 

@@ -7,7 +7,9 @@
  */
 
 export type GpuRenderBackend = "webgl2" | "webgl" | "compositor";
+
 export type DisplayColorGamut = "rec2020" | "p3" | "srgb";
+
 export type DisplayDynamicRange = "high" | "standard";
 
 export interface GpuDisplayProfile {
@@ -168,6 +170,7 @@ export function upload3dColorLutTexture(
   rgbaData: Uint8Array,
 ): WebGLTexture | null {
   const tex = gl.createTexture();
+
   if (!tex) return null;
 
   gl.bindTexture(gl.TEXTURE_3D, tex);
@@ -200,6 +203,7 @@ export function detectDisplayColorGamut(): DisplayColorGamut {
   }
 
   if (window.matchMedia("(color-gamut: rec2020)").matches) return "rec2020";
+
   if (window.matchMedia("(color-gamut: p3)").matches) return "p3";
 
   return "srgb";
@@ -282,6 +286,7 @@ export function probeNativeRefreshRate(
 
     if (lastTs > 0) {
       const dt = ts - lastTs;
+
       // Accept valid display intervals between ~2.2ms (450Hz) and 40ms (25Hz)
       if (dt >= 2.2 && dt <= 40) {
         deltas.push(dt);
@@ -306,6 +311,7 @@ export function probeNativeRefreshRate(
 
   return () => {
     cancelled = true;
+
     if (rafId !== null) {
       cancelAnimationFrame(rafId);
       rafId = null;

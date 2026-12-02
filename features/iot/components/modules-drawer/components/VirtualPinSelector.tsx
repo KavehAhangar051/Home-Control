@@ -87,13 +87,16 @@ export default function VirtualPinSelector({
 
   const chipMeta = AUX_CHIP_META[selectedNode.chipType];
   const isNodeFull = usedCount >= selectedNode.pinCapacity;
+
   const availableSuggestedPins = chipMeta.suggestedPins.filter(
     (pin) => !occupiedRemotePins.has(pin),
   ).length;
+
   const capacityPercent =
     selectedNode.pinCapacity > 0
       ? Math.min(100, Math.round((usedCount / selectedNode.pinCapacity) * 100))
       : 0;
+
   const parsedRemote = remotePin.trim() === "" ? null : Number(remotePin.trim());
   const fieldError = validationMessage?.trim();
 
@@ -121,6 +124,7 @@ export default function VirtualPinSelector({
           value={selectedNode.nodeId}
           onChange={(e) => {
             const nextId = Number.parseInt(e.target.value, 10);
+
             if (!Number.isNaN(nextId)) {
               onSelectNodeId(nextId);
               onChangeRemotePin("");
@@ -130,6 +134,7 @@ export default function VirtualPinSelector({
         >
           {auxNodes.map((node) => {
             const meta = AUX_CHIP_META[node.chipType];
+
             return (
               <option key={node.nodeId} value={node.nodeId} className="bg-card-bg-solid">
                 {node.name} ({meta.shortLabel})
@@ -187,16 +192,17 @@ export default function VirtualPinSelector({
           spellCheck={false}
           placeholder="مثال: 2…"
           aria-invalid={Boolean(fieldError) || undefined}
-          aria-describedby={
-            fieldError ? "virtual-remote-pin-error" : undefined
-          }
+          aria-describedby={fieldError ? "virtual-remote-pin-error" : undefined}
           dir="ltr"
           value={remotePin}
           onChange={(e) => onChangeRemotePin(toAsciiDigits(e.target.value).replace(/[^0-9]/g, ""))}
           className="h-11 font-mono text-base tabular-nums text-start placeholder:font-sans placeholder:text-sm sm:text-sm sm:placeholder:text-xs"
         />
         {fieldError && (
-          <p id="virtual-remote-pin-error" className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]">
+          <p
+            id="virtual-remote-pin-error"
+            className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]"
+          >
             <Cpu className="mt-1 size-4 shrink-0" aria-hidden="true" />
             <span>{fieldError}</span>
           </p>
@@ -224,7 +230,7 @@ export default function VirtualPinSelector({
 
               const pinButton = (
                 <button
-                key={pinNum}
+                  key={pinNum}
                   type="button"
                   disabled={isOccupied}
                   aria-pressed={isSelected}
@@ -245,7 +251,9 @@ export default function VirtualPinSelector({
               );
 
               return isOccupied ? (
-                <span key={pinNum} className="inline-flex">{pinButton}</span>
+                <span key={pinNum} className="inline-flex">
+                  {pinButton}
+                </span>
               ) : (
                 <Tooltip key={pinNum}>
                   <TooltipTrigger render={pinButton} />

@@ -66,6 +66,7 @@ export default function MacrosSection() {
 
   const addAction = () => {
     const firstOutput = outputs[0];
+
     if (!firstOutput) {
       setFormError("");
       setActions((current) => [
@@ -83,10 +84,12 @@ export default function MacrosSection() {
           draftId: crypto.randomUUID(),
         },
       ]);
+
       return;
     }
 
     const isAnalog = isAnalogOutputSegment(firstOutput);
+
     const defaultDuty = isAnalog
       ? percentToAnalogDuty(
           50,
@@ -119,9 +122,11 @@ export default function MacrosSection() {
   const saveMacro = () => {
     const cleanActions: MacroAction[] = actions.map(({ draftId: _draftId, ...action }) => action);
     const validationError = validateMacroDraft(title, cleanActions, segments);
+
     if (validationError) {
       setFormError(validationError);
       showToast(validationError, "error");
+
       return;
     }
 
@@ -143,6 +148,7 @@ export default function MacrosSection() {
 
   const removeMacro = (id: string) => {
     setMacros((current) => current.filter((macro) => macro.id !== id));
+
     if (editingId === id) resetEditor();
     showToast("دکمه سفارشی حذف شد.", "success");
   };
@@ -210,6 +216,7 @@ export default function MacrosSection() {
                     maxLength={40}
                     onChange={(event) => {
                       setTitle(event.target.value);
+
                       if (formError) setFormError("");
                     }}
                     placeholder="مثال: حالت سینما"
@@ -301,7 +308,9 @@ export default function MacrosSection() {
                 a.analogMode === "power" ||
                 hasExplicitAnalogTargetValue(a.targetValue)),
           ).length;
+
           const httpCount = macro.actions.filter((a) => a.actionKind === "http").length;
+
           const conditionedCount = macro.actions.filter((a) =>
             getMacroActionConditions(a).some((c) => c.enabled),
           ).length;

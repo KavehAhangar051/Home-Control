@@ -172,11 +172,14 @@ export function useAchaemenidDnd({
       ) {
         const groupId = String(source.initialGroup);
         const store = useIoTStore.getState();
+
         const groupSegmentIds = store.segments
           .filter((segment) => (segment.group || "Test") === groupId)
           .map((segment) => segment.id);
+
         const remaining = new Set(groupSegmentIds);
         const savedOrder = store.segmentOrderByGroup[groupId] ?? [];
+
         const currentOrder = [
           ...savedOrder.filter((id) => remaining.delete(id)),
           ...groupSegmentIds.filter((id) => remaining.delete(id)),

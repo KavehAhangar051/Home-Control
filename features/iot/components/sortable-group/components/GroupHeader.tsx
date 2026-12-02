@@ -66,9 +66,11 @@ export default function GroupHeader({
 }: GroupHeaderProps) {
   const isMobile = useMediaQuery("(max-width: 639px)");
   const auxNode = useIoTStore((state) => findAuxNodeByGroup(state.auxNodes, id));
+
   const auxUsedCount = useIoTStore((state) =>
     auxNode ? getAuxNodeActiveSegmentCount(state.segments, auxNode.nodeId) : 0,
   );
+
   const openAuxNodeModal = useIoTStore((state) => state.openAuxNodeModal);
 
   const {

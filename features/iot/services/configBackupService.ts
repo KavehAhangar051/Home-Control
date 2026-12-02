@@ -165,6 +165,7 @@ export async function restoreDashboardBackup(raw: unknown): Promise<RestoreDashb
           typeof item.name === "string" &&
           isObjectRecord(item.document),
       );
+
       usePreferencesStore.setState({ savedTrellisLayouts: validLayouts.slice(0, 12) });
       layoutsCount = validLayouts.length;
     }

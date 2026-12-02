@@ -118,6 +118,7 @@ export function useWorkflowInteractions({
   const startNodeDrag = React.useCallback(
     (nodeId: string, e: React.PointerEvent<HTMLElement>) => {
       const currentWorkflow = activeWorkflowRef.current;
+
       if (e.button !== 0 || isLocked || !currentWorkflow) return;
 
       e.stopPropagation();
@@ -164,6 +165,7 @@ export function useWorkflowInteractions({
           onRecordUndoSnapshot?.();
           bringNodeToFront(nodeId, { transient: true });
           setDraggingNodeId(nodeId);
+
           if (!isTouch) setNodeDragTiltCssVar(tiltEl, 0);
         }
 
@@ -177,11 +179,13 @@ export function useWorkflowInteractions({
         if (!isTouch) {
           setNodeDragTiltCssVar(tiltEl, computeDragTiltDeg(moveEvent.clientX - lastClientX));
         }
+
         lastClientX = moveEvent.clientX;
 
         if (nextX === lastAppliedX && nextY === lastAppliedY) {
           return;
         }
+
         lastAppliedX = nextX;
         lastAppliedY = nextY;
 
@@ -303,6 +307,7 @@ export function useWorkflowInteractions({
 
       const onCancel = (cancelEvent: PointerEvent) => {
         if (cancelEvent.pointerId !== activePointerId) return;
+
         if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
         pendingMove = null;
@@ -343,6 +348,7 @@ export function useWorkflowInteractions({
   const startNodeResize = React.useCallback(
     (nodeId: string, e: React.PointerEvent<HTMLElement>) => {
       const currentWorkflow = activeWorkflowRef.current;
+
       if (e.button !== 0 || isLocked || !currentWorkflow) return;
 
       e.stopPropagation();
@@ -403,6 +409,7 @@ export function useWorkflowInteractions({
         ) {
           return;
         }
+
         lastAppliedX = nextX;
         lastAppliedWidth = clamped.width;
         lastAppliedHeight = clamped.height;
@@ -449,6 +456,7 @@ export function useWorkflowInteractions({
         window.removeEventListener("pointercancel", onCancel);
         window.removeEventListener("pointerdown", onMultiTouchAbort, true);
         window.removeEventListener("blur", onAbort);
+
         if (hasExceededThreshold) {
           onCommitInteraction();
         }
@@ -463,6 +471,7 @@ export function useWorkflowInteractions({
 
       const onCancel = (cancelEvent: PointerEvent) => {
         if (cancelEvent.pointerId !== activePointerId) return;
+
         if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
         pendingMove = null;
@@ -502,6 +511,7 @@ export function useWorkflowInteractions({
   const connectNodes = React.useCallback(
     (sourceId: string, targetId: string, targetPortIndex?: number) => {
       const currentWorkflow = activeWorkflowRef.current;
+
       if (!currentWorkflow) return;
 
       if (
@@ -532,6 +542,7 @@ export function useWorkflowInteractions({
   const handleStartPortConnect = React.useCallback(
     (sourceNodeId: string, e: React.PointerEvent<HTMLButtonElement>) => {
       const currentWorkflow = activeWorkflowRef.current;
+
       if (e.button !== 0 || !currentWorkflow) return;
 
       e.stopPropagation();

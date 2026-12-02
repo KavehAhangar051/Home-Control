@@ -194,10 +194,12 @@ export function normalizeAdcThresholds(
   resolution?: number | null,
 ): { adcHighThreshold: number; adcLowThreshold: number } {
   const maxVal = getAdcMaxValue(resolution);
+
   const rawHigh =
     highThreshold === undefined || highThreshold === null || !Number.isFinite(highThreshold)
       ? DEFAULT_ADC_HIGH_THRESHOLD
       : Math.round(highThreshold);
+
   const adcHighThreshold = Math.min(maxVal, Math.max(0, rawHigh));
 
   if (adcHighThreshold === 0) {
@@ -208,6 +210,7 @@ export function normalizeAdcThresholds(
     lowThreshold === undefined || lowThreshold === null || !Number.isFinite(lowThreshold)
       ? DEFAULT_ADC_LOW_THRESHOLD
       : Math.round(lowThreshold);
+
   const adcLowThreshold = Math.min(adcHighThreshold, Math.max(0, rawLow));
 
   return { adcHighThreshold, adcLowThreshold };
@@ -220,6 +223,7 @@ export function normalizeAnalogInputConfig(
   const adcResolution = clampAdcResolution(options?.adcResolution);
   const adcSampleIntervalMs = clampAdcSampleInterval(options?.adcSampleIntervalMs);
   const adcDeltaThreshold = clampAdcDeltaThreshold(options?.adcDeltaThreshold, adcResolution);
+
   const { adcHighThreshold, adcLowThreshold } = normalizeAdcThresholds(
     options?.adcHighThreshold,
     options?.adcLowThreshold,
@@ -269,6 +273,7 @@ export function getSuggestedAnalogHysteresis(resolution?: number | null): number
   const res = clampAdcResolution(resolution);
 
   if (res <= 8) return DEFAULT_ANALOG_HYSTERESIS_8BIT;
+
   if (res <= 10) return 15;
 
   return DEFAULT_ANALOG_HYSTERESIS_12BIT;

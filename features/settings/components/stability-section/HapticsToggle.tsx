@@ -20,6 +20,7 @@ export default function HapticsToggle({ animationsEnabled }: HapticsToggleProps)
   const handleToggle = () => {
     const nextVal = !hapticsEnabled;
     setHapticsEnabled(nextVal);
+
     if (nextVal) soundManager.playToggleOn();
     else soundManager.playToggleOff();
     triggerHaptic(nextVal ? "toggleOn" : "toggleOff", { force: true });

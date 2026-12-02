@@ -20,6 +20,7 @@ const getHydratedServerSnapshot = () => false;
  */
 export default function ClockWidget({ variant, isSidebarCollapsed }: ClockWidgetProps) {
   const isPageVisible = useIoTStore((state) => state.isPageVisible);
+
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
     getHydratedClientSnapshot,

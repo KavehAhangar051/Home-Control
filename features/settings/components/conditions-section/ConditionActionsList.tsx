@@ -20,6 +20,7 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
   const [rowKeys, setRowKeys] = useState<string[]>(() =>
     actions.map((_, pos) => `act-${pos}-${Math.random().toString(36).slice(2, 8)}`),
   );
+
   const showToast = useIoTStore((state) => state.showToast);
   const isHigh = type === "high";
   const colorClasses = isHigh ? "text-accent3" : "text-text-primary";
@@ -43,6 +44,7 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
     const unusedHold = DIGITAL_HOLD_TIME_VALUES.find(
       (hold) => !actions.some((action) => action.reqHold === hold),
     );
+
     const defaultHold = unusedHold ?? 0;
 
     setRowKeys((prev) => [

@@ -52,6 +52,7 @@ export function RangeSlider({ showTicks = true, className, ...options }: RangeSl
 
   const smooth = useSpring(target, SPRING_GLIDE);
   const pos = reduce ? target : smooth;
+
   const thumbX = useTransform([pos, trackWidth], ([p, w]: number[]) => {
     return 5 + (Math.max(0, w - 14) * p) / 100;
   });

@@ -21,6 +21,7 @@ export function usePageVisibility() {
         if (isVisible && shouldResume) {
           notifyMqttResume();
         }
+
         return;
       }
 

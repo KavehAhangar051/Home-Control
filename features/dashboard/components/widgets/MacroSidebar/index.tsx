@@ -15,6 +15,7 @@ import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
 export { filterVisibleMacros } from "./macro-visibility";
+
 export { isMultiCharTextIcon, MacroGlyph } from "./macro-utils";
 
 interface MacroSidebarProps {
@@ -51,6 +52,7 @@ export default function MacroSidebar({
 
   const onCloseMenu = useEffectEvent((restoreFocus = false) => {
     setIsOpen(false);
+
     if (restoreFocus) {
       triggerRef.current?.focus({ preventScroll: true });
     }
@@ -78,6 +80,7 @@ export default function MacroSidebar({
       const items = Array.from(
         menuRef.current.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'),
       );
+
       if (items.length === 0) return;
 
       const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);

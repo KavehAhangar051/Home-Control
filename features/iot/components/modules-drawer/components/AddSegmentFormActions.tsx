@@ -124,7 +124,9 @@ export default function AddSegmentFormActions({
             <span
               className={cn(
                 "flex size-7 items-center justify-center rounded-lg bg-accent3-foreground/15",
-                animationsEnabled ? "transition-transform duration-200 ease-[var(--ease-out)]" : "transition-none",
+                animationsEnabled
+                  ? "transition-transform duration-200 ease-[var(--ease-out)]"
+                  : "transition-none",
                 "motion-reduce:transition-none",
                 !reduceMotion && "group-hover:scale-105",
               )}

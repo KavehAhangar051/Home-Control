@@ -34,7 +34,9 @@ import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
 import type { Segment } from "../core/types";
 
 export type SegmentSourceMode = "local" | "virtual";
+
 export type AddSegmentWizardStep = 0 | 1 | 2;
+
 type AddSegmentErrorField = "form" | "local-pin" | "remote-pin" | "adc-threshold";
 
 export type OnAddSegmentFn = (
@@ -67,16 +69,20 @@ export function useAddSegmentForm(
   const [sourceMode, setSourceModeState] = useState<SegmentSourceMode>(() =>
     targetPlaceholder?.isVirtual && targetPlaceholder.nodeId ? "virtual" : "local",
   );
+
   const [selectedNodeId, setSelectedNodeIdState] = useState<number | null>(
     () => targetPlaceholder?.nodeId ?? auxNodes[0]?.nodeId ?? null,
   );
+
   const [remotePin, setRemotePinState] = useState("");
   const [selectedType, setSelectedTypeState] = useState("gpio_toggle");
   const [targetPin, setTargetPinState] = useState("");
   const [customTitle, setCustomTitle] = useState("");
+
   const [groupName, setGroupName] = useState(
     () => targetPlaceholder?.group || (groupsOrder.length > 0 ? groupsOrder[0] : "Test"),
   );
+
   const [segmentIcon, setSegmentIcon] = useState("");
   const [groupIcon, setGroupIcon] = useState("");
   const [errorText, setErrorText] = useState("");
@@ -100,14 +106,17 @@ export function useAddSegmentForm(
     setErrorText(message);
     setErrorField(field);
   };
+
   const [buttonMode, setButtonMode] = useState<"switch" | "push">("switch");
   const [pwmResolution, setPwmResolution] = useState<number>(DEFAULT_PWM_RESOLUTION);
   const [pwmFrequency, setPwmFrequency] = useState<number>(DEFAULT_PWM_FREQUENCY);
   const [initialPercent, setInitialPercent] = useState<number>(0);
   const [adcResolution, setAdcResolution] = useState<number>(DEFAULT_ADC_RESOLUTION);
+
   const [adcSampleIntervalMs, setAdcSampleIntervalMs] = useState<number>(
     DEFAULT_ADC_SAMPLE_INTERVAL_MS,
   );
+
   const [adcDeltaThreshold, setAdcDeltaThreshold] = useState<number>(DEFAULT_ADC_DELTA_THRESHOLD);
   const [adcHighThreshold, setAdcHighThresholdState] = useState<number>(DEFAULT_ADC_HIGH_THRESHOLD);
   const [adcLowThreshold, setAdcLowThresholdState] = useState<number>(DEFAULT_ADC_LOW_THRESHOLD);
@@ -164,16 +173,25 @@ export function useAddSegmentForm(
     clearValidationError();
     setStep(0);
     setMaxUnlockedStep(0);
+
     if (placeholderIsVirtual && placeholderNodeId !== null) {
       setSourceModeState("virtual");
       setSelectedNodeIdState(placeholderNodeId);
       setRemotePinState("");
+
       if (placeholderGroup) setGroupName(placeholderGroup);
     } else {
       setSourceModeState("local");
+
       if (placeholderGroup) setGroupName(placeholderGroup);
     }
-  }, [placeholderId, placeholderIsVirtual, placeholderNodeId, placeholderGroup, clearValidationError]);
+  }, [
+    placeholderId,
+    placeholderIsVirtual,
+    placeholderNodeId,
+    placeholderGroup,
+    clearValidationError,
+  ]);
 
   const effectiveNodeId =
     selectedNodeId !== null && auxNodes.some((n) => n.nodeId === selectedNodeId)
@@ -209,49 +227,73 @@ export function useAddSegmentForm(
     clearValidationError();
 
     const activeTotal = segments.filter((s) => s.type !== "placeholder").length;
+
     if (activeTotal >= MAX_TOTAL_SEGMENTS) {
-      setValidationError(`حداکثر ظرفیت کل هاب مرکزی (${MAX_TOTAL_SEGMENTS} قطعه فعال) تکمیل شده است.`);
+      setValidationError(
+        `حداکثر ظرفیت کل هاب مرکزی (${MAX_TOTAL_SEGMENTS} قطعه فعال) تکمیل شده است.`,
+      );
+
       return false;
     }
 
     const isAnalogInput = isAnalogInputType(selectedType);
+
     if (isAnalogInput && adcHighThreshold > 0 && adcLowThreshold > adcHighThreshold) {
-      setValidationError("آستانه پایین (ATL) نمی‌تواند از آستانه بالا (ATH) بزرگ‌تر باشد.", "adc-threshold");
+      setValidationError(
+        "آستانه پایین (ATL) نمی‌تواند از آستانه بالا (ATH) بزرگ‌تر باشد.",
+        "adc-threshold",
+      );
+
       return false;
     }
 
     if (sourceMode === "virtual") {
       if (!selectedAuxNode) {
         setValidationError("ابتدا یک برد کمکی (ESP) انتخاب یا ثبت کنید.");
+
         return false;
       }
 
       const usedOnNode = getAuxNodeActiveSegmentCount(segments, selectedAuxNode.nodeId);
+
       if (usedOnNode >= selectedAuxNode.pinCapacity) {
         setValidationError(
           `ظرفیت برد کمکی «${selectedAuxNode.name}» (${selectedAuxNode.pinCapacity} پایه) تکمیل شده است.`,
         );
+
         return false;
       }
 
       const trimmedRemote = remotePin.trim();
+
       if (!trimmedRemote) {
-        setValidationError("شماره پایه روی برد کمکی را وارد یا از پایه‌های پیشنهادی انتخاب کنید.", "remote-pin");
+        setValidationError(
+          "شماره پایه روی برد کمکی را وارد یا از پایه‌های پیشنهادی انتخاب کنید.",
+          "remote-pin",
+        );
+
         return false;
       }
 
       const parsedRemote = Number(trimmedRemote);
+
       if (!isValidRemotePin(parsedRemote)) {
-        setValidationError("شماره پایه روی برد کمکی باید عددی صحیح بین ۰ تا ۳۹ باشد.", "remote-pin");
+        setValidationError(
+          "شماره پایه روی برد کمکی باید عددی صحیح بین ۰ تا ۳۹ باشد.",
+          "remote-pin",
+        );
+
         return false;
       }
 
       const occupied = getOccupiedRemotePins(segments, selectedAuxNode.nodeId);
+
       if (occupied.has(parsedRemote)) {
         setValidationError(
           `پایه GPIO ${parsedRemote} روی برد «${selectedAuxNode.name}» قبلاً استفاده شده است.`,
           "remote-pin",
         );
+
         return false;
       }
 
@@ -259,14 +301,21 @@ export function useAddSegmentForm(
     }
 
     const finalPin = targetPin.trim();
+
     if (!finalPin) {
-      setValidationError("شماره پایه (GPIO) را وارد یا از پایه‌های پیشنهادی انتخاب کنید.", "local-pin");
+      setValidationError(
+        "شماره پایه (GPIO) را وارد یا از پایه‌های پیشنهادی انتخاب کنید.",
+        "local-pin",
+      );
+
       return false;
     }
 
     const validation = validateEsp32Pin(finalPin, selectedType);
+
     if (!validation.isValid) {
       setValidationError(validation.message, "local-pin");
+
       return false;
     }
 
@@ -276,6 +325,7 @@ export function useAddSegmentForm(
 
     if (segments.some((s) => s.type !== "placeholder" && s.pin === finalPin)) {
       setValidationError(`قطعه دیگری برای پایه GPIO ${finalPin} قبلاً ثبت شده است.`, "local-pin");
+
       return false;
     }
 
@@ -288,6 +338,7 @@ export function useAddSegmentForm(
     if (step === 0) {
       setStep(1);
       setMaxUnlockedStep((prev) => (prev === 0 ? 1 : prev));
+
       return;
     }
 
@@ -310,12 +361,14 @@ export function useAddSegmentForm(
     if (clamped <= step) {
       clearValidationError();
       setStep(clamped);
+
       return;
     }
 
     if (clamped === 1 && maxUnlockedStep >= 1) {
       clearValidationError();
       setStep(1);
+
       return;
     }
 
@@ -329,11 +382,13 @@ export function useAddSegmentForm(
 
     if (step < 2) {
       goToNextStep();
+
       return;
     }
 
     if (!validateHardwareStep(true)) {
       setStep(1);
+
       return;
     }
 
@@ -341,6 +396,7 @@ export function useAddSegmentForm(
     const isAnalogInput = isAnalogInputType(selectedType);
     const resolvedResolution = clampPwmResolution(pwmResolution);
     const resolvedFrequency = clampPwmFrequency(pwmFrequency);
+
     const analogConfig: AnalogSegmentOptions | undefined = isAnalogOutput
       ? {
           pwmResolution: resolvedResolution,
@@ -361,6 +417,7 @@ export function useAddSegmentForm(
 
     if (sourceMode === "virtual" && selectedAuxNode) {
       const parsedRemote = Number(remotePin.trim());
+
       const defaultTitle =
         selectedType === "input"
           ? `ورودی دیجیتال (GPIO ${parsedRemote})`
@@ -389,6 +446,7 @@ export function useAddSegmentForm(
       );
     } else {
       const finalPin = targetPin.trim();
+
       const defaultTitle =
         selectedType === "input"
           ? `ورودی دیجیتال (GPIO ${finalPin})`

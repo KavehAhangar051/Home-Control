@@ -34,6 +34,7 @@ function StepLoadingFallback({ label }: { label: string }) {
 }
 
 const STEP_LABELS = [...WIZARD_STEP_LABELS];
+
 interface AddSegmentFormProps {
   onAddSegment: OnAddSegmentFn;
   onClose: () => void;
@@ -55,6 +56,7 @@ export default function AddSegmentForm({
   const isSmUp = useMediaQuery("(min-width: 640px)");
   const [stepDirection, setStepDirection] = useState<1 | -1>(1);
   const [showPwmAdvanced, setShowPwmAdvanced] = useState(false);
+
   const {
     step,
     maxUnlockedStep,
@@ -115,6 +117,7 @@ export default function AddSegmentForm({
       ),
     [segments],
   );
+
   const handleNext = useCallback(() => {
     setStepDirection(1);
     goToNextStep();
@@ -132,17 +135,21 @@ export default function AddSegmentForm({
     },
     [goToStep, step],
   );
+
   const maxNavigableStep = Math.max(step, maxUnlockedStep);
+
   const canNavigateToStep = useCallback(
     (index: number) => index <= maxNavigableStep,
     [maxNavigableStep],
   );
+
   const handleProgressStepPress = useCallback(
     (index: number) => {
       if (canNavigateToStep(index)) handleStepClick(index);
     },
     [canNavigateToStep, handleStepClick],
   );
+
   const preloadNextStep = useCallback(() => {
     if (step === 0) void loadHardwareStep().catch(() => undefined);
     else if (step === 1) void loadDetailsStep().catch(() => undefined);

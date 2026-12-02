@@ -159,8 +159,10 @@ export function useCanvasController({
     (updater: CanvasViewport | ((prev: CanvasViewport) => CanvasViewport)) => {
       const next = updater instanceof Function ? updater(viewportRef.current) : updater;
       const current = viewportRef.current;
+
       if (current.x === next.x && current.y === next.y && current.zoom === next.zoom) {
         writeStoredCanvasViewport(activeSubMode, next);
+
         return;
       }
 
@@ -175,6 +177,7 @@ export function useCanvasController({
     (updater: CanvasViewport | ((prev: CanvasViewport) => CanvasViewport)) => {
       const next = updater instanceof Function ? updater(viewportRef.current) : updater;
       const current = viewportRef.current;
+
       if (current.x === next.x && current.y === next.y && current.zoom === next.zoom) return;
 
       viewportRef.current = next;
@@ -252,6 +255,7 @@ export function useCanvasController({
     });
 
     topZIndexRef.current = result.nextTopZIndex;
+
     if (!areCanvasNodeRectsEqual(nodesRef.current, result.nodes)) {
       nodesRef.current = result.nodes;
       setNodes(result.nodes);

@@ -24,6 +24,7 @@ function StoreToastBridge() {
 
 export function GlobalToastProvider({ children }: { children: ReactNode }) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
+
   return (
     <ToastProvider
       position="bottom-right"

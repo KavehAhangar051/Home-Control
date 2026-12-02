@@ -84,6 +84,7 @@ export function useSegmentManagement({
       virtualOptions?: VirtualSegmentAddOptions,
     ) => {
       const storeBefore = useIoTStore.getState();
+
       const decision = planAddSegment({
         input: {
           type,
@@ -133,6 +134,7 @@ export function useSegmentManagement({
               initialValue: created.analogValue ?? 0,
             }
           : undefined;
+
         const adcMeta = isAnalogInput
           ? {
               adcResolution: created.adcResolution,
@@ -201,6 +203,7 @@ export function useSegmentManagement({
   const handleCreateAuxNode = useCallback(
     (input: CreateAuxNodeInput): boolean => {
       const store = useIoTStore.getState();
+
       const plan = planCreateAuxNode({
         input,
         auxNodes: store.auxNodes,
@@ -212,6 +215,7 @@ export function useSegmentManagement({
 
       if (!plan.ok) {
         store.showToast(plan.errorMessage, "error");
+
         return false;
       }
 
@@ -241,6 +245,7 @@ export function useSegmentManagement({
   const handleUpdateAuxNode = useCallback(
     (nodeId: number, input: CreateAuxNodeInput): boolean => {
       const store = useIoTStore.getState();
+
       const plan = planUpdateAuxNode({
         nodeId,
         input,
@@ -253,6 +258,7 @@ export function useSegmentManagement({
 
       if (!plan.ok) {
         store.showToast(plan.errorMessage, "error");
+
         return false;
       }
 
@@ -318,6 +324,7 @@ export function useSegmentManagement({
   const handleRemoveSegment = useCallback(
     (id: string) => {
       const store = useIoTStore.getState();
+
       const { removed, nextSegments } = planRemoveSegmentWithAuxRestore({
         id,
         segments: store.segments,
@@ -353,15 +360,18 @@ export function useSegmentManagement({
           ),
         );
         store.showToast(`برد کمکی «${auxNode.name}» و سگمنت‌های آن حذف شدند.`, "success");
+
         return;
       }
 
       const currentSegments = store.segments;
+
       for (const segment of currentSegments) {
         if (resolveSegmentGroup(segment.group) === groupId && segment.type !== "placeholder") {
           publishDeleteSegmentCommand(segment.id, segment.pin);
         }
       }
+
       setGroupsOrder(
         (prev) => planRemoveGroup({ groupsOrder: prev, segments: [], groupId }).nextGroupsOrder,
       );

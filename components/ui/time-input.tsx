@@ -151,6 +151,7 @@ export function TimeInput({
 
           if (/^\d{2}:\d{2}$/.test(filtered)) {
             const normalized = normalizeTypedTime(filtered, `${hour}:${minute}`);
+
             if (normalized !== value) onChange(normalized);
           }
         }}

@@ -114,6 +114,7 @@ export function useSpatialController({
       // Deterministic, read-only first-entry migration from 2D Free Canvas
       if (stored === null) {
         const canvasNodes = readStoredCanvasNodes(subMode);
+
         if (canvasNodes) {
           migrated = migrateCanvasNodesToSpatial(canvasNodes, subMode);
         }
@@ -139,6 +140,7 @@ export function useSpatialController({
       });
 
       const finalNodes = resolved.nodes;
+
       if (
         (result.shouldPersist || resolved.changedIds.length > 0) &&
         Object.keys(finalNodes).length > 0
@@ -154,6 +156,7 @@ export function useSpatialController({
   const [nodes, setNodes] = useState<Record<string, SpatialNodeTransform>>(() =>
     buildReconciledMap(settings.subMode, {}, settings.snapToGrid),
   );
+
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
 
@@ -170,7 +173,9 @@ export function useSpatialController({
         subModeChanged ? {} : prev,
         settings.snapToGrid,
       );
+
       nodesRef.current = next;
+
       return next;
     });
   }, [settings.subMode, settings.snapToGrid, buildReconciledMap]);
@@ -178,6 +183,7 @@ export function useSpatialController({
   const resolveInitialCamera = useCallback(
     (subMode: SpatialSubMode, aspect = 1.5): SpatialCameraState => {
       const storedCam = readStoredSpatialCamera(subMode);
+
       if (storedCam) return storedCam;
 
       return computeSpatialFitCamera(
@@ -195,6 +201,7 @@ export function useSpatialController({
       const next: SpatialSettings = { ...prev, ...partial };
       settingsRef.current = next;
       writeStoredSpatialSettings(next);
+
       return next;
     });
   }, []);
@@ -205,18 +212,22 @@ export function useSpatialController({
 
   const handleSelectNode = useCallback((nodeId: string | null) => {
     setSelectedNodeId(nodeId);
+
     if (!nodeId) return;
 
     const existing = nodesRef.current[nodeId];
+
     if (!existing) return;
 
     const nextOrder = topOrderRef.current++;
+
     if (existing.order >= nextOrder - 1) return;
 
     const updated: Record<string, SpatialNodeTransform> = {
       ...nodesRef.current,
       [nodeId]: { ...existing, order: nextOrder },
     };
+
     nodesRef.current = updated;
     setNodes(updated);
     writeStoredSpatialLayout(settingsRef.current.subMode, updated);
@@ -224,6 +235,7 @@ export function useSpatialController({
 
   const handleFitView = useCallback(() => {
     const engine = engineRef.current;
+
     if (!engine) return;
 
     const targetCam = computeSpatialFitCamera(
@@ -232,11 +244,13 @@ export function useSpatialController({
       engine.getViewportAspect(),
       "oblique",
     );
+
     engine.flyToCamera(targetCam);
   }, [engineRef]);
 
   const handleTopView = useCallback(() => {
     const engine = engineRef.current;
+
     if (!engine) return;
 
     const targetCam = computeSpatialFitCamera(
@@ -245,11 +259,13 @@ export function useSpatialController({
       engine.getViewportAspect(),
       "top",
     );
+
     engine.flyToCamera(targetCam);
   }, [engineRef]);
 
   const handleResetCamera = useCallback(() => {
     const engine = engineRef.current;
+
     if (!engine) return;
 
     const targetCam = computeSpatialFitCamera(
@@ -258,6 +274,7 @@ export function useSpatialController({
       engine.getViewportAspect(),
       "oblique",
     );
+
     engine.flyToCamera(targetCam);
   }, [engineRef]);
 
@@ -285,11 +302,14 @@ export function useSpatialController({
           : visibleSegments.map((s) => spatialSegmentNodeId(s.id));
 
       const engine = engineRef.current;
+
       if (engine) {
         const storedCam = readStoredSpatialCamera(nextSubMode);
+
         const targetCam =
           storedCam ??
           computeSpatialFitCamera(nextNodes, nextVisibleIds, engine.getViewportAspect(), "oblique");
+
         engine.flyToCamera(targetCam);
       }
     },
@@ -310,6 +330,7 @@ export function useSpatialController({
     }
 
     const engine = engineRef.current;
+
     if (engine) {
       const targetCam = computeSpatialFitCamera(
         defaults,
@@ -317,6 +338,7 @@ export function useSpatialController({
         engine.getViewportAspect(),
         "oblique",
       );
+
       engine.flyToCamera(targetCam);
     }
   }, [engineRef, groupsOrder, segments]);
@@ -328,6 +350,7 @@ export function useSpatialController({
     prevFilterRef.current = selectedGroupFilter;
 
     const engine = engineRef.current;
+
     if (!engine || visibleNodeIds.length === 0) return;
 
     const targetCam = computeSpatialFitCamera(
@@ -336,6 +359,7 @@ export function useSpatialController({
       engine.getViewportAspect(),
       "oblique",
     );
+
     engine.flyToCamera(targetCam);
   }, [engineRef, selectedGroupFilter, visibleNodeIds]);
 
@@ -348,9 +372,11 @@ export function useSpatialController({
       const engine = engineRef.current;
       const startSnapshot = nodesRef.current;
       const startNode = startSnapshot[nodeId];
+
       if (!engine || !startNode) return;
 
       const startHit = engine.raycastTopPlane(event.clientX, event.clientY, startNode.depth);
+
       if (!startHit) return;
 
       const grabOffsetX = startHit.x - startNode.x;
@@ -363,10 +389,12 @@ export function useSpatialController({
       setDraggingNodeId(nodeId);
 
       let latestTransform: SpatialNodeTransform = { ...startNode, order: nextOrder, z: 0 };
+
       let liveNodesMap: Record<string, SpatialNodeTransform> = {
         ...startSnapshot,
         [nodeId]: latestTransform,
       };
+
       const touchedIds = new Set<string>([nodeId]);
       let pendingClientX = event.clientX;
       let pendingClientY = event.clientY;
@@ -375,6 +403,7 @@ export function useSpatialController({
       const flushMove = () => {
         rafId = 0;
         const hit = engine.raycastTopPlane(pendingClientX, pendingClientY, startNode.depth);
+
         if (!hit) return;
 
         const snap = settingsRef.current.snapToGrid;
@@ -430,6 +459,7 @@ export function useSpatialController({
 
         frameChangedIds.forEach((changedId) => {
           const transform = liveNodesMap[changedId];
+
           if (transform) {
             engine.updateNodeTransformLive(changedId, transform);
           }
@@ -440,6 +470,7 @@ export function useSpatialController({
         if (moveEvent.pointerId !== activePointerId) return;
         pendingClientX = moveEvent.clientX;
         pendingClientY = moveEvent.clientY;
+
         if (!rafId) {
           rafId = requestAnimationFrame(flushMove);
         }
@@ -456,6 +487,7 @@ export function useSpatialController({
           cancelAnimationFrame(rafId);
           rafId = 0;
         }
+
         window.removeEventListener("pointermove", handlePointerMove);
         window.removeEventListener("pointerup", handlePointerEnd);
         window.removeEventListener("pointercancel", handlePointerCancel);
@@ -468,6 +500,7 @@ export function useSpatialController({
         const nextNodes = commit ? liveNodesMap : startSnapshot;
         touchedIds.forEach((touchedId) => {
           const transform = nextNodes[touchedId];
+
           if (transform) {
             engine.updateNodeTransformLive(touchedId, transform);
           }
@@ -507,17 +540,21 @@ export function useSpatialController({
       const engine = engineRef.current;
       const startSnapshot = nodesRef.current;
       const startNode = startSnapshot[nodeId];
+
       if (!engine || !startNode) return;
 
       const isVerticalResize = direction === "z";
+
       const startVerticalHit = isVerticalResize
         ? engine.raycastVerticalHeightPlane(event.clientX, event.clientY, startNode)
         : null;
+
       const startTopHit = isVerticalResize
         ? null
         : engine.raycastTopPlane(event.clientX, event.clientY, startNode.depth);
 
       if (isVerticalResize && !startVerticalHit) return;
+
       if (!isVerticalResize && !startTopHit) return;
 
       const activePointerId = event.pointerId;
@@ -534,10 +571,12 @@ export function useSpatialController({
       setResizingNodeId(nodeId);
 
       let latestTransform: SpatialNodeTransform = { ...startNode, order: nextOrder, z: 0 };
+
       let liveNodesMap: Record<string, SpatialNodeTransform> = {
         ...startSnapshot,
         [nodeId]: latestTransform,
       };
+
       let pendingClientX = event.clientX;
       let pendingClientY = event.clientY;
       let rafId = 0;
@@ -548,9 +587,11 @@ export function useSpatialController({
 
         if (isVerticalResize && startVerticalHit) {
           const hit = engine.raycastVerticalHeightPlane(pendingClientX, pendingClientY, startNode);
+
           if (!hit) return;
 
           const deltaZ = hit.z - startVerticalHit.z;
+
           const clamped = clampSpatialDimensions(
             kind,
             startNode.width,
@@ -573,10 +614,12 @@ export function useSpatialController({
           engine.updateNodeTransformLive(nodeId, latestTransform);
           nodesRef.current = liveNodesMap;
           setNodes(liveNodesMap);
+
           return;
         }
 
         const hit = engine.raycastTopPlane(pendingClientX, pendingClientY, startNode.depth);
+
         if (!hit) return;
 
         let targetW = startNode.width;
@@ -592,6 +635,7 @@ export function useSpatialController({
             startNode.depth,
             snap,
           );
+
           targetW = clamped.width;
           targetX = startLeft + targetW / 2;
         } else if (direction === "w" || direction === "nw" || direction === "sw") {
@@ -602,6 +646,7 @@ export function useSpatialController({
             startNode.depth,
             snap,
           );
+
           targetW = clamped.width;
           targetX = startRight - targetW / 2;
         }
@@ -614,6 +659,7 @@ export function useSpatialController({
             startNode.depth,
             snap,
           );
+
           targetH = clamped.height;
           targetY = startTop + targetH / 2;
         } else if (direction === "n" || direction === "ne" || direction === "nw") {
@@ -624,6 +670,7 @@ export function useSpatialController({
             startNode.depth,
             snap,
           );
+
           targetH = clamped.height;
           targetY = startBottom - targetH / 2;
         }
@@ -658,9 +705,11 @@ export function useSpatialController({
         latestTransform = liveNodesMap[nodeId] ?? latestTransform;
 
         engine.updateNodeTransformLive(nodeId, latestTransform);
+
         for (let i = 0; i < resolved.changedIds.length; i++) {
           const pushedId = resolved.changedIds[i];
           const pushedTransform = liveNodesMap[pushedId];
+
           if (pushedTransform) {
             engine.updateNodeTransformLive(pushedId, pushedTransform);
           }
@@ -674,6 +723,7 @@ export function useSpatialController({
         if (moveEvent.pointerId !== activePointerId) return;
         pendingClientX = moveEvent.clientX;
         pendingClientY = moveEvent.clientY;
+
         if (!rafId) {
           rafId = requestAnimationFrame(flushResize);
         }
@@ -684,6 +734,7 @@ export function useSpatialController({
           cancelAnimationFrame(rafId);
           rafId = 0;
         }
+
         window.removeEventListener("pointermove", handlePointerMove);
         window.removeEventListener("pointerup", handlePointerEnd);
         window.removeEventListener("pointercancel", handlePointerCancel);
@@ -721,6 +772,7 @@ export function useSpatialController({
       if (event.ctrlKey || event.metaKey || event.altKey) return;
 
       const target = event.target as HTMLElement | null;
+
       if (
         target &&
         (target.tagName === "INPUT" ||
@@ -733,30 +785,35 @@ export function useSpatialController({
 
       if (event.key === "Escape") {
         setSelectedNodeId(null);
+
         return;
       }
 
       if (event.code === "KeyF") {
         event.preventDefault();
         handleFitView();
+
         return;
       }
 
       if (event.code === "KeyT") {
         event.preventDefault();
         handleTopView();
+
         return;
       }
 
       if (event.code === "KeyR") {
         event.preventDefault();
         handleResetCamera();
+
         return;
       }
 
       if (event.key === "+" || event.key === "=" || event.code === "NumpadAdd") {
         event.preventDefault();
         handleZoomIn();
+
         return;
       }
 
@@ -767,6 +824,7 @@ export function useSpatialController({
     };
 
     window.addEventListener("keydown", handleKeyDown);
+
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleFitView, handleResetCamera, handleTopView, handleZoomIn, handleZoomOut]);
 

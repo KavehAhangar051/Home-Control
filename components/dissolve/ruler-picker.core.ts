@@ -86,12 +86,14 @@ const DEFAULTS = {
 
 /** How far past a bound the ruler follows the pointer. */
 const RUBBER = 0.3;
+
 /** Graduation lengths, the wake stretch near the needle, the top margin. */
 const MINOR = 12,
   HALF = 18,
   MAJOR = 26,
   WAKE = 4,
   TOP = 10;
+
 /** Min ms between two step vibrations. */
 const TICK_GAP = 25;
 
@@ -108,22 +110,29 @@ const CSS = `
 
 function decimalsOf(step: number) {
   const s = String(step);
+
   if (s.includes("e-")) return Number(s.split("e-")[1]);
   const dot = s.indexOf(".");
+
   return dot < 0 ? 0 : s.length - dot - 1;
 }
 
 type Sample = [number, number];
+
 function sample(list: Sample[], x: number) {
   const now = performance.now();
   list.push([now, x]);
+
   while (list.length > 2 && now - list[0][0] > 80) list.shift();
 }
+
 function velocity(list: Sample[]) {
   if (list.length < 2) return 0;
+
   const a = list[0],
     b = list[list.length - 1],
     dt = (b[0] - a[0]) / 1000;
+
   return dt > 0 ? (b[1] - a[1]) / dt : 0;
 }
 
@@ -158,12 +167,14 @@ export function createRulerPicker(
     W = 0,
     H = 0,
     dpr = 1;
+
   const toValue = (i: number) => Number((p().min + i * p().step).toFixed(decimals));
   const toIndex = (v: number) => clamp(Math.round((v - p().min) / p().step), 0, count);
   const label = (v: number) => (p().format ? p().format!(v) : v.toFixed(decimals));
 
   let C = { ink: "", muted: "", needle: "" };
   let fontFamily = "system-ui, sans-serif";
+
   const readColors = () => {
     C = {
       ink: resolveTokenColor(host, "foreground", "rgb(28 28 30)"),
@@ -174,16 +185,19 @@ export function createRulerPicker(
   };
 
   let emitted = p().value;
+
   let off = 0,
     vel = 0,
     wake = 0,
     lastOff = 0,
     last = 0,
     raf = 0;
+
   let mode: "idle" | "drag" | "decay" | "anim" = "idle";
   /** A user gesture moves the ruler: steps crossed report and buzz. */
   let live = false;
   let anim: { from: number; to: number; ms: number; t0: number; done?: () => void } | null = null;
+
   let shown = 0,
     tkAt = 0,
     crossed = 0,
@@ -247,6 +261,7 @@ export function createRulerPicker(
     // After the ticker's own stylesheet, so the value weight wins over the ticker default.
     injectStyle("dissolve-ruler-picker", CSS);
   }
+
   const valueClass = () =>
     "dissolve-ruler-value" + (p().valueClassName ? " " + p().valueClassName : "");
 
@@ -280,14 +295,19 @@ export function createRulerPicker(
     ctx.font = `500 ${compact ? 11 : 12}px ${fontFamily}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
+
     for (let i = first; i <= lastI; i++) {
       const x = cx + i * sp - off,
         d = x - cx;
+
       const e = Math.min(1, Math.abs(d) / cx);
       const fade = 1 - e * e * e;
+
       if (fade <= 0.01) continue;
+
       const major = i % majorEvery === 0,
         half = !major && halfEvery > 0 && i % halfEvery === 0;
+
       const len = (major ? majorH : half ? halfH : minorH) + wakeAmp * wake * lookupRulerWake(d);
       const tw = major ? 2 : 1.5;
       // Pixel aligned, so graduations stay sharp while they move.
@@ -296,12 +316,14 @@ export function createRulerPicker(
       ctx.fillStyle = major ? C.ink : C.muted;
       rr(ctx, px, top, tw, len, tw / 2);
       ctx.fill();
+
       if (major && showLabels) {
         ctx.globalAlpha = fade;
         ctx.fillStyle = C.muted;
         ctx.fillText(label(toValue(i)), Math.round(x * dpr) / dpr, labelY);
       }
     }
+
     ctx.globalAlpha = 1;
     ctx.fillStyle = C.needle;
     rr(ctx, Math.round((cx - 2) * dpr) / dpr, 0, 4, top + majorH + wakeAmp + (compact ? 3 : 4), 2);
@@ -311,6 +333,7 @@ export function createRulerPicker(
   function buzz(kind: "step" | "major" | "bound") {
     if (!p().haptics) return;
     const now = performance.now();
+
     if (kind !== "bound" && now - lastTick < TICK_GAP) return;
     lastTick = now;
     vibrate(kind === "bound" ? 12 : kind === "major" ? 8 : 4);
@@ -319,16 +342,21 @@ export function createRulerPicker(
   /** Steps crossed and bounds hit while the user moves the ruler. */
   function track() {
     const i = clamp(Math.round(off / sp), 0, count);
+
     if (i !== crossed) {
       crossed = i;
+
       if (live) {
         p().onChanging?.(toValue(i));
         buzz(i % p().majorEvery === 0 ? "major" : "step");
       }
     }
+
     const e = off <= 0.01 ? -1 : off >= maxOff - 0.01 ? 1 : 0;
+
     if (e !== edge) {
       edge = e;
+
       if (e && live) buzz("bound");
     }
   }
@@ -336,8 +364,10 @@ export function createRulerPicker(
   /** The rolling value, coalesced on fast flings; the last value always lands. */
   function readout(force: boolean) {
     const i = clamp(Math.round(off / sp), 0, count);
+
     if (i === shown && !force) return;
     const now = performance.now();
+
     if (!force && now - tkAt < 60) return;
     shown = i;
     tkAt = now;
@@ -349,6 +379,7 @@ export function createRulerPicker(
     live = false;
     const i = clamp(Math.round(off / sp), 0, count);
     const v = toValue(i);
+
     if (v !== emitted) {
       emitted = v;
       p().onChange?.(v);
@@ -357,20 +388,25 @@ export function createRulerPicker(
 
   function tick(now: number) {
     raf = 0;
+
     if (!sc.alive) return;
     const dt = Math.max(1, Math.min(64, now - last));
     last = now;
+
     if (mode === "decay") {
       vel *= lookupRulerVelocityDecay(dt);
       off += (vel * dt) / 1000;
+
       if (off <= 0 || off >= maxOff) {
         off = clamp(off, 0, maxOff);
         vel = 0;
       }
+
       if (Math.abs(vel) < 18) settle();
     } else if (mode === "anim" && anim) {
       const k = anim.ms > 0 ? clamp((now - anim.t0) / anim.ms) : 1;
       off = anim.from + (anim.to - anim.from) * CALM(k);
+
       if (k >= 1) {
         const a = anim;
         anim = null;
@@ -378,6 +414,7 @@ export function createRulerPicker(
         a.done?.();
       }
     }
+
     const speed = (Math.abs(off - lastOff) / dt) * 1000;
     lastOff = off;
     const target = isReduced() ? 0 : Math.min(speed / 1500, 1);
@@ -385,14 +422,17 @@ export function createRulerPicker(
     track();
     draw();
     readout(mode === "idle");
+
     if (mode !== "idle" || wake > 0 || shown !== clamp(Math.round(off / sp), 0, count)) kick();
   }
+
   function kick() {
     if (!raf && sc.alive) {
       last = last || performance.now();
       raf = requestAnimationFrame(tick);
     }
   }
+
   sc.onDispose(() => cancelAnimationFrame(raf));
 
   function animTo(to: number, ms: number, done?: () => void) {
@@ -401,21 +441,26 @@ export function createRulerPicker(
     last = performance.now();
     kick();
   }
+
   function settle() {
     const i = clamp(Math.round(off / sp), 0, count);
     animTo(i * sp, isReduced() ? 0 : 300, commit);
   }
+
   function release(v: number) {
     // Released past a bound: glide back, the bound is a step so no extra snap.
     if (off < 0 || off > maxOff) return animTo(off < 0 ? 0 : maxOff, isReduced() ? 0 : 420, commit);
+
     if (isReduced()) return settle();
     mode = "decay";
     vel = v;
     last = performance.now();
     kick();
   }
+
   const rubber = (x: number) =>
     x < 0 ? x * RUBBER : x > maxOff ? maxOff + (x - maxOff) * RUBBER : x;
+
   const unrubber = (o: number) =>
     o < 0 ? o / RUBBER : o > maxOff ? maxOff + (o - maxOff) / RUBBER : o;
 
@@ -428,6 +473,7 @@ export function createRulerPicker(
     on: boolean;
     samples: Sample[];
   } | null = null;
+
   const onDown = (e: PointerEvent) => {
     if (p().disabled || e.button > 0) return;
     mode = "drag";
@@ -437,46 +483,59 @@ export function createRulerPicker(
     g = { x0: e.clientX, y0: e.clientY, px: e.clientX, raw: unrubber(off), on: false, samples: [] };
     sample(g.samples, e.clientX);
   };
+
   const onMove = (e: PointerEvent) => {
     if (!g) return;
+
     const dx = e.clientX - g.x0,
       dy = e.clientY - g.y0;
+
     if (!g.on) {
       if (e.pointerType !== "mouse" && Math.abs(dy) > 12 && Math.abs(dx) <= 4) {
         g = null;
         settle();
+
         return;
       }
+
       if (Math.abs(dx) <= 4) return;
       g.on = true;
       g.px = e.clientX;
+
       try {
         cv.setPointerCapture(e.pointerId);
       } catch {
         /* synthetic pointers cannot be captured */
       }
+
       cv.toggleAttribute("data-dragging", true);
     }
+
     sample(g.samples, e.clientX);
     g.raw -= e.clientX - g.px;
     g.px = e.clientX;
     off = rubber(g.raw);
     kick();
   };
+
   const onUp = (e: PointerEvent) => {
     if (!g) return;
     const st = g;
     g = null;
     cv.removeAttribute("data-dragging");
+
     if (!st.on || e.type === "pointercancel") return settle();
     sample(st.samples, e.clientX);
     release(clamp(-velocity(st.samples), -6000, 6000));
   };
+
   // Wheel and trackpad: the dominant axis scrolls the ruler, a snap follows once it rests.
   let wheelT: ReturnType<typeof setTimeout> | undefined;
+
   const onWheel = (e: WheelEvent) => {
     if (p().disabled) return;
     const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+
     if (!d) return;
     e.preventDefault();
     mode = "drag";
@@ -487,40 +546,51 @@ export function createRulerPicker(
     clearTimeout(wheelT);
     wheelT = setTimeout(() => sc.alive && settle(), 140);
   };
+
   sc.onDispose(() => clearTimeout(wheelT));
+
   const onKey = (e: KeyboardEvent) => {
     if (p().disabled) return;
+
     if (e.key === "Home" || e.key === "End") {
       e.preventDefault();
       live = false;
       const target = e.key === "Home" ? 0 : count;
       animTo(target * sp, isReduced() ? 0 : 260, commit);
+
       return;
     }
+
     if (e.key === "PageUp" || e.key === "PageDown") {
       e.preventDefault();
       live = false;
       const dir = e.key === "PageUp" ? 1 : -1;
       const i = clamp(Math.round((anim ? anim.to : off) / sp) + dir * p().majorEvery, 0, count);
       animTo(i * sp, isReduced() ? 0 : 260, commit);
+
       return;
     }
+
     const k =
       e.key === "ArrowRight" || e.key === "ArrowUp"
         ? 1
         : e.key === "ArrowLeft" || e.key === "ArrowDown"
           ? -1
           : 0;
+
     if (!k) return;
     e.preventDefault();
     live = false;
+
     const i = clamp(
       Math.round((anim ? anim.to : off) / sp) + k * (e.shiftKey ? p().majorEvery : 1),
       0,
       count,
     );
+
     animTo(i * sp, isReduced() ? 0 : 260, commit);
   };
+
   cv.addEventListener("pointerdown", onDown);
   cv.addEventListener("pointermove", onMove);
   cv.addEventListener("pointerup", onUp);
@@ -536,11 +606,13 @@ export function createRulerPicker(
     size();
     draw();
   });
+
   const ro = new ResizeObserver(() => {
     if (host.clientWidth === W) return;
     size();
     draw();
   });
+
   ro.observe(host);
   sc.onDispose(() => ro.disconnect());
 
@@ -554,9 +626,12 @@ export function createRulerPicker(
   return {
     update(next) {
       const changed = props.update(next);
+
       if (!changed.size) return;
       const has = (...keys: (keyof RulerPickerProps)[]) => keys.some((k) => changed.has(k));
+
       if (changed.has("disabled")) syncDisabled();
+
       if (has("min", "max", "step", "tickSpacing")) {
         mode = "idle";
         anim = null;
@@ -569,17 +644,22 @@ export function createRulerPicker(
           animTo(toIndex(emitted) * sp, isReduced() ? 0 : 420);
         }
       }
+
       if (has("fontSize", "showValue", "unit", "min", "max", "step")) readoutEl();
       else {
         if (changed.has("valueClassName")) tk?.update({ textClassName: valueClass() });
+
         if (changed.has("reducedMotion"))
           tk?.update({ reducedMotion: isReduced(), duration: isReduced() ? 0 : 420 });
       }
+
       if (has("ariaLabel", "unit")) {
         const o = p();
         cv.setAttribute("aria-label", o.ariaLabel ?? (o.unit ? `Value in ${o.unit}` : "Value"));
       }
+
       if (has("format", "formatValueText", "unit")) aria();
+
       if (has("height", "showValue")) size();
       draw();
     },

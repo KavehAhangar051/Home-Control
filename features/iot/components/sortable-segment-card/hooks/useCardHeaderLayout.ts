@@ -25,6 +25,7 @@ export function useCardHeaderLayout(segmentId: string) {
   const setIsSettingsOpen = useCallback(
     (open: boolean) => {
       setShowAutoOffMenuState(false);
+
       if (open) setMenuPositionState(null);
       setOpenSegmentMenuId(open ? segmentId : null);
     },

@@ -157,6 +157,7 @@ export const HUE_RGB_LUT: Float32Array = (() => {
 
   for (let deg = 0; deg <= 360; deg++) {
     const sector = (deg % 360) / 60;
+
     const f = (n: number) => {
       const k = (n + sector) % 6;
 
@@ -224,10 +225,12 @@ export const WAVE_CREST_LUT: Float32Array = (() => {
 /** O(1) Gaussian bell lookup with linear interpolation for WaveSlider bars. */
 export function lookupWaveCrest(distance: number): number {
   const d = distance < 0 ? -distance : distance;
+
   if (d >= WAVE_MAX_DISTANCE) return 0;
 
   const scaled = d * WAVE_INV_STEP;
   const idx = scaled | 0;
+
   if (idx >= WAVE_LUT_STEPS) return WAVE_CREST_LUT[WAVE_LUT_STEPS];
 
   const frac = scaled - idx;
@@ -255,6 +258,7 @@ export const EASE_OUT_CUBIC_LUT: Float32Array = (() => {
 /** O(1) easeOutCubic lookup with linear interpolation for sub-frame 120Hz–360Hz precision. */
 export function lookupEaseOutCubic(progress: number): number {
   if (progress <= 0) return 0;
+
   if (progress >= 1) return 1;
 
   const scaled = progress * EASE_LUT_STEPS;
@@ -305,6 +309,7 @@ export const CURSOR_LERP_LUT: Float32Array = (() => {
 
 function sampleDtTable(table: Float32Array, dtMs: number): number {
   if (dtMs <= 0) return table[0];
+
   if (dtMs >= DT_MAX_MS) return table[DT_LUT_STEPS];
 
   const scaled = dtMs * DT_INV_STEP;
@@ -524,10 +529,12 @@ export const RULER_WAKE_LUT: Float32Array = (() => {
 /** O(1) interpolated Gaussian wake lookup for RulerPicker graduation stretch near the needle. */
 export function lookupRulerWake(distancePx: number): number {
   const d = distancePx < 0 ? -distancePx : distancePx;
+
   if (d >= RULER_WAKE_MAX_DIST) return 0;
 
   const scaled = d * RULER_WAKE_INV_STEP;
   const idx = scaled | 0;
+
   if (idx >= RULER_WAKE_STEPS) return RULER_WAKE_LUT[RULER_WAKE_STEPS];
 
   const frac = scaled - idx;
@@ -590,6 +597,7 @@ export function createBezierLut(
     for (let i = 0; i < 8; i++) {
       const err = evalX(t) - x;
       const d = evalDX(t);
+
       if (Math.abs(err) < 1e-6 || Math.abs(d) < 1e-6) break;
       t -= err / d;
     }
@@ -611,6 +619,7 @@ export function createBezierLut(
 
   return (x: number) => {
     if (x <= 0) return 0;
+
     if (x >= 1) return 1;
 
     const scaled = x * BEZIER_CURVE_STEPS;

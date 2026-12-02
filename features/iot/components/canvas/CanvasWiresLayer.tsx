@@ -46,10 +46,12 @@ function getCachedWireGeometry(
   }
 
   const cached = byTarget.get(targetRect);
+
   if (cached) return cached;
 
   const geometry = buildBezierWireGeometry(sourceRect, targetRect);
   byTarget.set(targetRect, geometry);
+
   return geometry;
 }
 
@@ -165,9 +167,11 @@ export default React.memo(function CanvasWiresLayer({
       ),
     ),
   );
+
   const isLiteTier = useIsLitePerformanceTier();
 
   const showParticles = animationsEnabled && !isLiteTier;
+
   const wireGeometryById = React.useMemo(() => {
     const geometryById = new Map<string, BezierWireGeometry>();
 
@@ -189,6 +193,7 @@ export default React.memo(function CanvasWiresLayer({
 
     for (let index = 0; index < connections.length; index += 1) {
       const connection = connections[index];
+
       if (!connection) continue;
 
       const sourceRect = nodes[connection.sourceId];

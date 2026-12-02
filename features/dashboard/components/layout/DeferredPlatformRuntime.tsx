@@ -49,6 +49,7 @@ export default function DeferredPlatformRuntime() {
               "ارتباط داشبورد با کنترلر ESP32 دوباره آنلاین شد.",
             );
           }
+
           seenOnlineAtLeastOnce = true;
         } else if (seenOnlineAtLeastOnce && prevIsLocal) {
           notifyWhenBackgrounded(

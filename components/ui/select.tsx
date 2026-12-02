@@ -37,7 +37,9 @@ function fromInternalValue(internal: string | null): string {
 
 function extractNodeText(node: React.ReactNode): string {
   if (node === null || node === undefined || typeof node === "boolean") return "";
+
   if (typeof node === "string" || typeof node === "number") return String(node);
+
   if (Array.isArray(node)) return node.map(extractNodeText).join("");
 
   if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
@@ -51,6 +53,7 @@ function parseOptionElement(
   element: React.ReactElement<React.OptionHTMLAttributes<HTMLOptionElement>>,
 ): ParsedSelectOption {
   const textLabel = extractNodeText(element.props.children).trim();
+
   const rawValue =
     element.props.value !== undefined && element.props.value !== null
       ? String(element.props.value)
@@ -93,6 +96,7 @@ function parseSelectChildren(children: React.ReactNode): {
         const parsed = parseOptionElement(
           child as React.ReactElement<React.OptionHTMLAttributes<HTMLOptionElement>>,
         );
+
         entries.push(parsed);
         optionMap.set(parsed.internalValue, parsed);
 
@@ -108,6 +112,7 @@ function parseSelectChildren(children: React.ReactNode): {
             const parsed = parseOptionElement(
               groupChild as React.ReactElement<React.OptionHTMLAttributes<HTMLOptionElement>>,
             );
+
             groupOptions.push(parsed);
             optionMap.set(parsed.internalValue, parsed);
           }
@@ -207,11 +212,13 @@ export function Select({
       if (!onChange) return;
 
       const nextExternal = fromInternalValue(nextInternal);
+
       const syntheticTarget = {
         value: nextExternal,
         name: name ?? "",
         id: selectId,
       };
+
       const syntheticEvent = {
         target: syntheticTarget,
         currentTarget: syntheticTarget,
@@ -223,6 +230,7 @@ export function Select({
   );
 
   const selectedOption = controlledValue !== undefined ? optionMap.get(controlledValue) : undefined;
+
   const isPlaceholderSelected =
     selectedOption !== undefined &&
     (selectedOption.value === "" || Boolean(selectedOption.disabled));

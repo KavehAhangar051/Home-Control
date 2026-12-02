@@ -98,6 +98,7 @@ export function InlineSlider({
   const dragFrame = useRef<number | null>(null);
   const pendingDragValue = useRef<number | null>(null);
   const trackWidthMv = useMotionValue(292);
+
   const gesture = useRef<{
     id: number;
     left: number;
@@ -205,6 +206,7 @@ export function InlineSlider({
 
   const fillRight = useTransform([handleX, trackWidthMv], ([x, width]: number[]) => {
     const localEndX = Math.max(HANDLE_START, width - HANDLE_END_INSET);
+
     return x >= localEndX ? width - 2 : x + 8;
   });
 
@@ -238,6 +240,7 @@ export function InlineSlider({
       x + 2 >= bounds.start && x - 2 <= bounds.end;
 
     const labelBounds = { start: TEXT_INSET, end: TEXT_INSET + geometry.labelWidth };
+
     const readoutBounds = {
       start: geometry.width - TEXT_INSET - geometry.readoutWidth,
       end: geometry.width - TEXT_INSET,
@@ -362,6 +365,7 @@ export function InlineSlider({
           endX,
           Math.max(HANDLE_START, (event.clientX - active.left) / active.scale - active.offset),
         );
+
         active.x = x;
         handleX.set(x);
         // Use the same piecewise map as the resting stops, so value and

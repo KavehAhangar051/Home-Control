@@ -24,8 +24,10 @@ export default function SliderStyleSection() {
   const [previewValue, setPreviewValue] = useState(64);
 
   const isDefaultSelected = sliderStyle === DEFAULT_SLIDER_STYLE;
+
   const activeOption =
     SLIDER_STYLE_OPTIONS.find((item) => item.id === sliderStyle) ?? SLIDER_STYLE_OPTIONS[0];
+
   const previewVariant: SliderVariant = sliderStyle === "auto" ? "inline" : sliderStyle;
 
   return (

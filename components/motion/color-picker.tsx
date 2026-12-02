@@ -358,9 +358,11 @@ function useDrag(onPoint: (x: number, y: number) => void, onEnd: () => void, dis
   const thumbRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
   const activePointerIdRef = useRef<number | null>(null);
+
   const dragRectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(
     null,
   );
+
   const onPointRef = useRef(onPoint);
   const onEndRef = useRef(onEnd);
   onPointRef.current = onPoint;
@@ -375,6 +377,7 @@ function useDrag(onPoint: (x: number, y: number) => void, onEnd: () => void, dis
       cancelAnimationFrame(pointFrameRef.current);
       pointFrameRef.current = null;
     }
+
     pendingPointRef.current = null;
   }, []);
 
@@ -386,6 +389,7 @@ function useDrag(onPoint: (x: number, y: number) => void, onEnd: () => void, dis
     const x = clamp((clientX - rect.left) / rect.width, 0, 1);
     const y = clamp((clientY - rect.top) / rect.height, 0, 1);
     const previous = lastAppliedPointRef.current;
+
     if (previous?.x === x && previous.y === y) return;
 
     lastAppliedPointRef.current = { x, y };
@@ -432,9 +436,11 @@ function useDrag(onPoint: (x: number, y: number) => void, onEnd: () => void, dis
       activePointerIdRef.current = null;
       draggingRef.current = false;
       dragRectRef.current = null;
+
       if (railRef.current && pointerId !== null) {
         releasePointer(railRef.current, pointerId);
       }
+
       setDragging(false);
       onEndRef.current();
     };
@@ -485,6 +491,7 @@ function useDrag(onPoint: (x: number, y: number) => void, onEnd: () => void, dis
         if (draggingRef.current && activePointerIdRef.current === event.pointerId) {
           flushPoint(event.clientX, event.clientY);
         }
+
         end(event);
       },
       onPointerCancel: end,

@@ -24,8 +24,11 @@ export const PAGE_TRANSITION_EFFECTS = [
 ] as const;
 
 export type ConcretePageTransitionEffect = (typeof PAGE_TRANSITION_EFFECTS)[number];
+
 export type PageTransitionEffect = ConcretePageTransitionEffect | "random";
+
 export type PageTransitionDirection = "forward" | "back" | "auto";
+
 export type PageTransitionMode = "auto" | "view-transition" | "compositor";
 
 interface ViewTransitionHandle {
@@ -87,7 +90,9 @@ function pickRandomEffect(
   const pool = previous
     ? PAGE_TRANSITION_EFFECTS.filter((item) => item !== previous)
     : PAGE_TRANSITION_EFFECTS;
+
   const index = Math.floor(Math.random() * pool.length);
+
   return pool[index] ?? "fade";
 }
 
@@ -104,6 +109,7 @@ function resolveDirection(
   if (pageOrder && pageOrder.length > 0) {
     const prevIndex = pageOrder.indexOf(prevKey);
     const nextIndex = pageOrder.indexOf(nextKey);
+
     if (prevIndex !== -1 && nextIndex !== -1 && prevIndex !== nextIndex) {
       return nextIndex > prevIndex ? "forward" : "back";
     }
@@ -153,6 +159,7 @@ function runCompositorEntrance(
     if (activeWaapiRef.current === anim) {
       activeWaapiRef.current = null;
     }
+
     container.style.willChange = "";
     container.style.backfaceVisibility = "";
   };
@@ -212,10 +219,12 @@ function PageTransition({
   const resolvedKey: React.Key = pageKey ?? pathname;
 
   const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+
   const isAndroidChrome =
     /Android/i.test(userAgent) &&
     /Chrome\/[\d.]+/i.test(userAgent) &&
     !/(EdgA|OPR|SamsungBrowser|MiuiBrowser)/i.test(userAgent);
+
   const reduceMotion = useDashboardReducedMotion();
 
   const [committedKey, setCommittedKey] = useState<React.Key>(resolvedKey);
@@ -230,6 +239,7 @@ function PageTransition({
   const supportsViewTransition =
     typeof document !== "undefined" &&
     typeof (document as DocumentWithViewTransition).startViewTransition === "function";
+
   // Android Chrome uses the DOM-based WAAPI fallback; native full-screen snapshots remain disabled.
   const canUseNativeViewTransition = supportsViewTransition && !isAndroidChrome;
 
@@ -254,9 +264,11 @@ function PageTransition({
     lastCommittedNodeRef.current = children;
 
     const pending = pendingWaapiRef.current;
+
     if (pending && pending.key === resolvedKey) {
       pendingWaapiRef.current = null;
       const container = containerRef.current;
+
       if (container && !reduceMotion) {
         runCompositorEntrance(
           container,
@@ -281,6 +293,7 @@ function PageTransition({
       activeTransitionRef.current.skipTransition?.();
       activeTransitionRef.current = null;
     }
+
     if (activeWaapiRef.current) {
       activeWaapiRef.current.cancel();
       activeWaapiRef.current = null;
@@ -291,10 +304,12 @@ function PageTransition({
     if (reduceMotion || !doc || !root || !container) {
       pendingWaapiRef.current = null;
       setCommittedKey(resolvedKey);
+
       return;
     }
 
     const themeTransitionInFlight = Boolean(root.dataset.beuiVt);
+
     const preferNative =
       mode !== "compositor" &&
       !themeTransitionInFlight &&
@@ -316,11 +331,13 @@ function PageTransition({
         );
         setCommittedKey(resolvedKey);
       }
+
       return;
     }
 
     const concreteEffect: ConcretePageTransitionEffect =
       effect === "random" ? pickRandomEffect(lastRandomEffectRef.current) : effect;
+
     if (effect === "random") {
       lastRandomEffectRef.current = concreteEffect;
     }
@@ -332,10 +349,12 @@ function PageTransition({
         containerRef.current.style.viewTransitionName = "";
         containerRef.current.style.contain = "";
       }
+
       if (root.dataset.pageTransition === concreteEffect) {
         root.removeAttribute("data-page-transition");
         root.removeAttribute("data-page-transition-dir");
         root.style.removeProperty("--page-transition-duration");
+
         if (concreteEffect === "iris") {
           root.style.removeProperty("--page-transition-x");
           root.style.removeProperty("--page-transition-y");
@@ -349,12 +368,14 @@ function PageTransition({
     root.dataset.pageTransition = concreteEffect;
     root.dataset.pageTransitionDir = resolvedDir;
     root.style.setProperty("--page-transition-duration", `${durationMs}ms`);
+
     if (concreteEffect === "iris") {
       root.style.setProperty("--page-transition-x", `${lastPointerOrigin.x}%`);
       root.style.setProperty("--page-transition-y", `${lastPointerOrigin.y}%`);
     }
 
     let transition: ViewTransitionHandle;
+
     try {
       transition = doc.startViewTransition(() => {
         flushSync(() => {
@@ -365,6 +386,7 @@ function PageTransition({
       cleanup();
       pendingWaapiRef.current = { key: resolvedKey, dir: resolvedDir };
       setCommittedKey(resolvedKey);
+
       return;
     }
 
@@ -376,6 +398,7 @@ function PageTransition({
         if (activeTransitionRef.current === transition) {
           activeTransitionRef.current = null;
         }
+
         cleanup();
       });
   }, [
@@ -397,10 +420,12 @@ function PageTransition({
         activeTransitionRef.current.skipTransition?.();
         activeTransitionRef.current = null;
       }
+
       if (activeWaapiRef.current) {
         activeWaapiRef.current.cancel();
         activeWaapiRef.current = null;
       }
+
       if (typeof document !== "undefined") {
         const root = document.documentElement;
         root.removeAttribute("data-page-transition");

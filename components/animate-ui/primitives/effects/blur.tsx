@@ -31,6 +31,7 @@ export interface BlurListProps extends Omit<BlurProps, "children"> {
 const DEFAULT_INITIAL_BLUR_PX = 8;
 const MAX_BLUR_PX = 16;
 const MAX_STAGGER_BUDGET_MS = 450;
+
 const DEFAULT_BLUR_TRANSITION: Transition = {
   duration: 0.34,
   ease: EASE_OUT,
@@ -39,9 +40,12 @@ const DEFAULT_BLUR_TRANSITION: Transition = {
 function buildBlurTransition(transition: Transition | undefined, delayMs: number): Transition {
   const base = transition ?? DEFAULT_BLUR_TRANSITION;
   const extraDelay = delayMs > 0 ? delayMs / 1000 : 0;
+
   if (extraDelay === 0) return base;
+
   const baseDelay =
     typeof base === "object" && "delay" in base && typeof base.delay === "number" ? base.delay : 0;
+
   return { ...base, delay: baseDelay + extraDelay };
 }
 
@@ -58,6 +62,7 @@ function BlurInView({
   ...props
 }: Omit<BlurProps, "inView">) {
   const ref = React.useRef<HTMLDivElement | null>(null);
+
   const isInView = useInView(ref, {
     once: inViewOnce,
     margin: inViewMargin as Parameters<typeof useInView>[1] extends { margin?: infer M }
@@ -185,6 +190,7 @@ function Blur({
  */
 function Blurs({ children, delay = 0, holdDelay = 0, ...props }: BlurListProps) {
   const items = React.Children.toArray(children);
+
   const cappedHold =
     items.length > 1 && holdDelay > 0
       ? Math.min(holdDelay, Math.floor(MAX_STAGGER_BUDGET_MS / (items.length - 1)))

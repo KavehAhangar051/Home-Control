@@ -39,11 +39,13 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
 
       {(() => {
         const seenKeys = new Map<string, number>();
+
         return actions.map((act, index) => {
           const baseKey =
             act.targetPin !== undefined
               ? `pin-${act.targetPin}-${act.actionOn ? "on" : "off"}`
               : `macro-${act.targetMacro ?? "empty"}`;
+
           const occurrence = (seenKeys.get(baseKey) ?? 0) + 1;
           seenKeys.set(baseKey, occurrence);
           const itemKey = occurrence === 1 ? baseKey : `${baseKey}#${occurrence}`;

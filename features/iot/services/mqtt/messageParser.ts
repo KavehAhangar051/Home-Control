@@ -183,9 +183,11 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         (data.id !== undefined || data.nodeId !== undefined)
       ) {
         const parsedNodeId = Number(data.id ?? data.nodeId);
+
         if (Number.isInteger(parsedNodeId) && parsedNodeId >= 0 && parsedNodeId <= 16) {
           const parsedCap = Number(data.cap);
           const parsedChip = Number(data.chip);
+
           return {
             kind: "aux_node_ack",
             action: data.action,
@@ -254,9 +256,11 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         // A state snapshot is authoritative: missing timer metadata means
         // that the pin has no restorable Dashboard auto-off countdown.
         const normalizedTimers: Record<string, number> = {};
+
         for (const key in normalizedStates) {
           if (Object.hasOwn(normalizedStates, key)) normalizedTimers[key] = 0;
         }
+
         const rawTimers = data.timers ?? {};
 
         for (const key in rawTimers) {
@@ -269,11 +273,14 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         }
 
         let normalizedValues: Record<string, number> | undefined;
+
         if (data.values && !Array.isArray(data.values)) {
           normalizedValues = {};
+
           for (const key in data.values) {
             if (Object.hasOwn(data.values, key)) {
               const num = Number(data.values[key]);
+
               if (Number.isFinite(num)) {
                 normalizedValues[key] = Math.min(4095, Math.max(0, Math.round(num)));
               }
@@ -282,11 +289,14 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         }
 
         let normalizedResolutions: Record<string, number> | undefined;
+
         if (data.resolutions && !Array.isArray(data.resolutions)) {
           normalizedResolutions = {};
+
           for (const key in data.resolutions) {
             if (Object.hasOwn(data.resolutions, key)) {
               const res = Number(data.resolutions[key]);
+
               if (Number.isFinite(res) && res >= 8 && res <= 12) {
                 normalizedResolutions[key] = Math.round(res);
               }
@@ -295,11 +305,14 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         }
 
         let normalizedIds: Record<string, string> | undefined;
+
         if (data.ids && typeof data.ids === "object" && !Array.isArray(data.ids)) {
           normalizedIds = {};
+
           for (const key in data.ids) {
             if (Object.hasOwn(data.ids, key) && typeof data.ids[key] === "string") {
               const trimmed = data.ids[key].trim();
+
               if (trimmed.length > 0 && trimmed.length <= 31) {
                 normalizedIds[key] = trimmed;
               }
@@ -308,15 +321,19 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         }
 
         let normalizedVirtual: Record<string, ParsedStateSyncVirtualEntry> | undefined;
+
         if (data.virtual && typeof data.virtual === "object" && !Array.isArray(data.virtual)) {
           normalizedVirtual = {};
+
           for (const key in data.virtual) {
             if (!Object.hasOwn(data.virtual, key)) continue;
             const rawEntry = data.virtual[key];
+
             if (rawEntry && typeof rawEntry === "object" && !Array.isArray(rawEntry)) {
               const record = rawEntry as { node?: unknown; rpin?: unknown };
               const node = Number(record.node);
               const rpin = Number(record.rpin);
+
               if (
                 Number.isInteger(node) &&
                 node >= 1 &&
@@ -332,11 +349,15 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         }
 
         let normalizedNodes: ParsedStateSyncNodeEntry[] | undefined;
+
         if (Array.isArray(data.nodes)) {
           normalizedNodes = [];
+
           for (let i = 0; i < data.nodes.length; i++) {
             const rawNode = data.nodes[i];
+
             if (!rawNode || typeof rawNode !== "object" || Array.isArray(rawNode)) continue;
+
             const rec = rawNode as {
               id?: unknown;
               mac?: unknown;
@@ -345,6 +366,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
               name?: unknown;
               online?: unknown;
             };
+
             const id = Number(rec.id);
             const cap = Number(rec.cap);
             const chip = Number(rec.chip);

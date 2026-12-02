@@ -218,6 +218,7 @@ async function sendWorkerPostOnce(
     const serializedBody = JSON.stringify(payload);
     // Browser Fetch `keepalive` enforces a strict 64 KiB body cap; use conservative UTF-8 estimate.
     const canKeepalive = serializedBody.length * 3 < 60_000;
+
     const fetchInit: RequestInit & { priority?: "high" | "low" | "auto" } = {
       method: "POST",
       headers: {

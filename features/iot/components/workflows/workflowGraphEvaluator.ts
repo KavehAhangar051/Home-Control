@@ -22,6 +22,7 @@ export function createWorkflowConnectionValidator(
   sourceId: string,
 ): (targetId: string) => boolean {
   const nodeById = new Map<string, WorkflowNode>();
+
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
     nodeById.set(node.id, node);
@@ -29,9 +30,11 @@ export function createWorkflowConnectionValidator(
 
   const outgoingByNode = new Map<string, string[]>();
   const sourceTargets = new Set<string>();
+
   for (let i = 0; i < edges.length; i++) {
     const edge = edges[i];
     const outgoing = outgoingByNode.get(edge.sourceId);
+
     if (outgoing) outgoing.push(edge.targetId);
     else outgoingByNode.set(edge.sourceId, [edge.targetId]);
 
@@ -45,7 +48,9 @@ export function createWorkflowConnectionValidator(
     if (!sourceId || !targetId || sourceId === targetId) return false;
 
     const targetNode = nodeById.get(targetId);
+
     if (!targetNode || isTriggerWorkflowNodeKind(targetNode.kind)) return false;
+
     if (sourceTargets.has(targetId)) return false;
 
     visited.clear();
@@ -54,15 +59,19 @@ export function createWorkflowConnectionValidator(
     queue.push(targetId);
 
     let head = 0;
+
     while (head < queue.length) {
       const currentId = queue[head++];
+
       if (currentId === sourceId) return false;
 
       const outgoing = outgoingByNode.get(currentId);
+
       if (!outgoing) continue;
 
       for (let i = 0; i < outgoing.length; i++) {
         const nextId = outgoing[i];
+
         if (visited.has(nextId)) continue;
         visited.add(nextId);
         queue.push(nextId);

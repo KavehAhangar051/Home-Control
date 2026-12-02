@@ -271,6 +271,7 @@ export const ICON_CATALOG_BY_KEY: ReadonlyMap<string, IconCatalogEntry> = new Ma
 
 export function getIconCatalogEntry(iconKey?: string): IconCatalogEntry | undefined {
   if (!iconKey) return undefined;
+
   return ICON_CATALOG_BY_KEY.get(iconKey);
 }
 
@@ -280,6 +281,7 @@ export function getIconPersianLabel(iconKey?: string): string | undefined {
 
 export function searchIconCatalog(query: string): IconCatalogEntry[] {
   const normalized = query.trim().toLowerCase();
+
   if (!normalized) return [];
 
   const terms = normalized.split(/\s+/).filter(Boolean);
@@ -320,5 +322,6 @@ export function searchIconCatalog(query: string): IconCatalogEntry[] {
   }
 
   scored.sort((a, b) => b.score - a.score);
+
   return scored.map((entryItem) => entryItem.item);
 }

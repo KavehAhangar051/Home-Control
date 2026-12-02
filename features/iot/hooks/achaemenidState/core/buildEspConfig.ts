@@ -97,6 +97,7 @@ export function buildEspConfig(params: EspConfigBuildSource): EspConfig {
  */
 export function buildEspCfgV2Text(config: Pick<EspConfig, "segments" | "auxNodes">): string {
   const auxNodes = Array.isArray(config.auxNodes) ? config.auxNodes : [];
+
   const activeSegments = (config.segments || []).filter(
     (segment) => segment.type !== "placeholder" && String(segment.pin ?? "").trim() !== "",
   );
@@ -104,31 +105,41 @@ export function buildEspCfgV2Text(config: Pick<EspConfig, "segments" | "auxNodes
   const lines: string[] = ["ESP_CFG_V2"];
 
   lines.push(`E n=${auxNodes.length}`);
+
   for (const node of auxNodes) {
     const chipCode = AUX_CHIP_CODE_MAP[node.chipType] ?? 0;
+
     const safeName = truncateUtf8String(
       (node.name || `Node_${node.nodeId}`).trim().replaceAll(/\s+/g, "_"),
       AUX_NODE_NAME_MAX_BYTES,
     );
+
     lines.push(
       `E id=${node.nodeId} mac=${node.mac} cap=${node.pinCapacity} chip=${chipCode} name=${safeName || `Node_${node.nodeId}`}`,
     );
   }
 
   lines.push(`C n=${activeSegments.length}`);
+
   for (const seg of activeSegments) {
     const stateVal = seg.state ? 1 : 0;
     const parts = ["S", `id=${seg.id}`, `type=${seg.type}`, `pin=${seg.pin}`, `state=${stateVal}`];
 
     if (isAnalogOutputType(seg.type)) {
       if (seg.pwmResolution !== undefined) parts.push(`res=${seg.pwmResolution}`);
+
       if (seg.pwmFrequency !== undefined) parts.push(`freq=${seg.pwmFrequency}`);
+
       if (seg.analogValue !== undefined) parts.push(`val=${seg.analogValue}`);
     } else if (isAnalogInputType(seg.type)) {
       if (seg.adcResolution !== undefined) parts.push(`res=${seg.adcResolution}`);
+
       if (seg.adcSampleIntervalMs !== undefined) parts.push(`int=${seg.adcSampleIntervalMs}`);
+
       if (seg.adcDeltaThreshold !== undefined) parts.push(`delta=${seg.adcDeltaThreshold}`);
+
       if (seg.adcHighThreshold !== undefined) parts.push(`hi=${seg.adcHighThreshold}`);
+
       if (seg.adcLowThreshold !== undefined) parts.push(`lo=${seg.adcLowThreshold}`);
     }
 

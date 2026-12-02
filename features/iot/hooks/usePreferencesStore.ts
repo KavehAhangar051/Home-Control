@@ -106,6 +106,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           savedTrellisLayouts: [],
           saveTrellisLayout: ({ name, preset, document }) => {
             const trimmed = name.trim() || "چیدمان سفارشی";
+
             const entry: SavedTrellisLayout = {
               id: `trellis-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
               name: trimmed,

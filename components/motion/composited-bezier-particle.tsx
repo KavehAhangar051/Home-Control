@@ -76,10 +76,12 @@ function registerAnimation(animation: Animation): () => void {
 function getCurveKeyframes(curve: CubicBezierCurve): Keyframe[] {
   const key = `${curve.startX},${curve.startY},${curve.control1X},${curve.control1Y},${curve.control2X},${curve.control2Y},${curve.endX},${curve.endY}`;
   const cached = keyframeCache.get(key);
+
   if (cached) return cached;
 
   const points = sampleEqualArcCubicBezier(curve, 24);
   const lastIndex = points.length - 1;
+
   const keyframes: Keyframe[] = points.map((pt, index) => {
     const t = index / lastIndex;
     const opacity = t < 0.08 ? t / 0.08 : t > 0.92 ? (1 - t) / 0.08 : 1;
@@ -92,6 +94,7 @@ function getCurveKeyframes(curve: CubicBezierCurve): Keyframe[] {
 
   if (keyframeCache.size >= KEYFRAME_CACHE_LIMIT) {
     const oldestKey = keyframeCache.keys().next().value;
+
     if (oldestKey !== undefined) keyframeCache.delete(oldestKey);
   }
 
@@ -119,6 +122,7 @@ export const CompositedBezierParticle = React.memo(function CompositedBezierPart
     if (prefersReducedMotion) return;
 
     const el = particleRef.current;
+
     if (!el || typeof el.animate !== "function") return;
 
     const keyframes = getCurveKeyframes(curve);

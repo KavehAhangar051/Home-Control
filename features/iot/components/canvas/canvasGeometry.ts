@@ -474,10 +474,12 @@ export function computeCenteredFitViewport(
 
   const boundsWidth = Math.max(minBoundsWidth, maxX - minX);
   const boundsHeight = Math.max(minBoundsHeight, maxY - minY);
+
   const availableWidth = Math.max(
     FIT_MIN_AVAILABLE_EXTENT,
     containerWidth - insetLeft - insetRight,
   );
+
   const availableHeight = Math.max(
     FIT_MIN_AVAILABLE_EXTENT,
     containerHeight - insetTop - insetBottom,

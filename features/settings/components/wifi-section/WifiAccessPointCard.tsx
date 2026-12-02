@@ -222,11 +222,14 @@ export function WifiAccessPointCard() {
           : "اکسس‌پوینت به حالت پیش‌فرض دستگاه بازنشانی شد.",
         "success",
       );
+
       if (keepEditorOpenOnFailure) closeEditor();
+
       return;
     }
 
     setIsSaving(true);
+
     try {
       const { result } = await persistStoreConfigToCloudflare({
         overrides: { wifiApConfig: nextConfig },
@@ -254,10 +257,13 @@ export function WifiAccessPointCard() {
       ssid: tempSsid,
       password: tempPassword,
     });
+
     setErrors(validationErrors);
+
     if (Object.keys(validationErrors).length > 0) return;
 
     const trimmedSsid = tempSsid.trim();
+
     const nextConfig: WifiAccessPointConfig =
       !trimmedSsid && !tempPassword
         ? { ssid: "", password: "" }
@@ -300,11 +306,13 @@ export function WifiAccessPointCard() {
                 tempSsid={tempSsid}
                 setTempSsid={(val) => {
                   setTempSsid(val);
+
                   if (errors.ssid) setErrors((prev) => ({ ...prev, ssid: undefined }));
                 }}
                 tempPassword={tempPassword}
                 setTempPassword={(val) => {
                   setTempPassword(val);
+
                   if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
                 }}
                 errors={errors}

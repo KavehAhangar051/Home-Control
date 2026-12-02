@@ -107,6 +107,7 @@ function buildRoundedSlabGeometry(
   const innerR = Math.max(0.02, cornerRadius - safeBevelS);
 
   const shape = createRoundedRectShape(innerW, innerL, innerR);
+
   const geom = new THREE.ExtrudeGeometry(shape, {
     depth: coreDepth,
     steps: 1,
@@ -126,12 +127,14 @@ function buildRoundedSlabGeometry(
     const minY = geom.boundingBox.min.y;
     const actualH = geom.boundingBox.max.y - minY;
     geom.translate(0, -minY, 0);
+
     if (actualH > 1e-4 && Math.abs(actualH - safeH) > 1e-4) {
       geom.scale(1, safeH / actualH, 1);
     }
   }
 
   geom.computeVertexNormals();
+
   return geom;
 }
 
@@ -147,6 +150,7 @@ function createRoundedContactShadowTexture(): THREE.CanvasTexture | null {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
+
   if (!ctx) return null;
 
   ctx.clearRect(0, 0, size, size);
@@ -176,6 +180,7 @@ function createRoundedContactShadowTexture(): THREE.CanvasTexture | null {
 
   // Multi-shell Gaussian-like falloff from outer penumbra to tight core occlusion
   const layers = 18;
+
   for (let i = 0; i < layers; i++) {
     const t = i / (layers - 1);
     const inset = 6 + t * 34;
@@ -201,6 +206,7 @@ function createMicroGrainTexture(base: number, variance: number): THREE.CanvasTe
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
+
   if (!ctx) return null;
 
   const img = ctx.createImageData(size, size);
@@ -496,6 +502,7 @@ export function applySpatialNodePressOffset(entry: SpatialNodeMeshEntry, offsetY
     entry.statusRing.position.set(0, entry.baseRingY, 0);
     entry.topBezel.position.set(0, entry.baseBezelY, 0);
     entry.frontFaceAnchor.position.set(0, entry.baseFaceY, 0);
+
     return;
   }
 
@@ -517,6 +524,7 @@ export function applySpatialNodePressOffset(entry: SpatialNodeMeshEntry, offsetY
     entry.statusRing.position.set(0, bodyY + actualBodyH, 0);
     entry.topBezel.position.set(0, bodyY + actualBodyH + ringDelta, 0);
     entry.frontFaceAnchor.position.set(0, bodyY + actualBodyH + ringDelta + faceDelta, 0);
+
     return;
   }
 
@@ -557,6 +565,7 @@ export function syncSpatialNodeMeshTransform(
     oldBezel.dispose();
 
     positionNodeTiers(entry, transform, tiers.footH, tiers.bodyH, tiers.grooveH, tiers.bezelH);
+
     return;
   }
 
@@ -580,6 +589,7 @@ export function syncSpatialNodeMeshVisualState(
     entry.statusRingMaterial.emissive.copy(palette.accentPrimary);
     entry.statusRingMaterial.emissiveIntensity = palette.isDark ? 0.72 : 0.34;
     entry.bezelMaterial.color.copy(palette.chassisBezel).lerp(palette.accentPrimary, 0.45);
+
     return;
   }
 
@@ -588,6 +598,7 @@ export function syncSpatialNodeMeshVisualState(
     entry.statusRingMaterial.emissive.copy(palette.accentPrimary);
     entry.statusRingMaterial.emissiveIntensity = palette.isDark ? 0.48 : 0.22;
     entry.bezelMaterial.color.copy(palette.chassisBezel).lerp(palette.accentPrimary, 0.32);
+
     return;
   }
 
@@ -596,6 +607,7 @@ export function syncSpatialNodeMeshVisualState(
     entry.statusRingMaterial.emissive.copy(palette.accentPrimary);
     entry.statusRingMaterial.emissiveIntensity = palette.isDark ? 0.34 : 0.14;
     entry.bezelMaterial.color.copy(palette.chassisBezel).lerp(palette.accentPrimary, 0.18);
+
     return;
   }
 
@@ -604,6 +616,7 @@ export function syncSpatialNodeMeshVisualState(
     entry.statusRingMaterial.emissive.copy(palette.accentSecondary);
     entry.statusRingMaterial.emissiveIntensity = palette.isDark ? 0.24 : 0.1;
     entry.bezelMaterial.color.copy(palette.chassisBezel).lerp(palette.accentSecondary, 0.22);
+
     return;
   }
 

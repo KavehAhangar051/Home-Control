@@ -94,6 +94,7 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
       // The canonical segment list stays shared; only this browser's display
       // order is applied when building the sortable group.
       const savedOrder = state.segmentOrderByGroup[groupName] ?? [];
+
       if (savedOrder.length === 0) return ids;
 
       const remaining = new Set(ids);

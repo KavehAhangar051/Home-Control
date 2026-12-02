@@ -137,11 +137,13 @@ export const buildAddSegmentFrame = (
   const isAnalogOutput = isAnalogOutputType(type);
   const isAnalogInput = isAnalogInputType(type);
   const baseSize = 3 + idBytes.length + 1 + typeBytes.length + 1;
+
   const extSize = isAnalogOutput
     ? ANALOG_SEGMENT_EXT_SIZE
     : isAnalogInput
       ? ANALOG_INPUT_SEGMENT_EXT_SIZE
       : 0;
+
   const buf = new Uint8Array(baseSize + extSize);
 
   buf[0] = MQTT_OPCODES.ADD_SEGMENT;
@@ -200,6 +202,7 @@ export const buildUpsertAuxNodeFrame = (
   }
 
   const macRes = parseAndValidateMac(node.mac);
+
   if (!macRes.ok) {
     throw new RangeError(macRes.error);
   }
@@ -253,6 +256,7 @@ export const buildDeleteAuxNodeFrame = (
     typeof cascadeOrOptions === "object"
       ? (cascadeOrOptions.cascadeSegments ?? true)
       : cascadeOrOptions;
+
   const mac = typeof cascadeOrOptions === "object" ? cascadeOrOptions.mac : macArg;
 
   const parsedMac = mac ? parseAndValidateMac(mac) : null;
@@ -284,6 +288,7 @@ export const publishDeleteAuxNodeCommand = (
     typeof cascadeOrOptions === "object"
       ? (cascadeOrOptions.cascadeSegments ?? true)
       : cascadeOrOptions;
+
   const mac = typeof cascadeOrOptions === "object" ? cascadeOrOptions.mac : macArg;
   const buf = buildDeleteAuxNodeFrame(nodeId, cascadeSegments, mac);
 
@@ -315,11 +320,13 @@ export const buildAddVirtualSegmentFrame = (input: AddVirtualSegmentFrameInput):
   const isAnalogOutput = isAnalogOutputType(input.type);
   const isAnalogInput = isAnalogInputType(input.type);
   const baseSize = 5 + idBytes.length + 1 + typeBytes.length + 1;
+
   const extSize = isAnalogOutput
     ? ANALOG_SEGMENT_EXT_SIZE
     : isAnalogInput
       ? ANALOG_INPUT_SEGMENT_EXT_SIZE
       : 0;
+
   const buf = new Uint8Array(baseSize + extSize);
 
   buf[0] = MQTT_OPCODES.ADD_VIRTUAL_SEGMENT;
@@ -374,6 +381,7 @@ export const buildUpdateAnalogInputConfigFrame = (
     config.adcResolution !== undefined &&
     Number.isFinite(config.adcResolution) &&
     config.adcResolution > 0;
+
   const normalized = normalizeAnalogInputConfig({
     ...config,
     adcResolution: includeResolution ? clampAdcResolution(config.adcResolution) : undefined,
@@ -382,6 +390,7 @@ export const buildUpdateAnalogInputConfigFrame = (
   const buf = new Uint8Array(
     includeResolution ? ANALOG_INPUT_CONFIG_WITH_RES_SIZE : ANALOG_INPUT_CONFIG_BASE_SIZE,
   );
+
   const view = new DataView(buf.buffer);
 
   buf[0] = MQTT_OPCODES.UPDATE_ANALOG_INPUT_CONFIG;
@@ -429,8 +438,10 @@ export const publishReadAnalogInputCommand = (pin: number): boolean => {
 
 export const buildDeleteSegmentFrame = (id: string, pin?: number | string): Uint8Array => {
   const idBytes = textEncoder.encode(id.slice(0, 31));
+
   const parsedPin =
     pin !== undefined && pin !== null && String(pin).trim() !== "" ? Number(pin) : Number.NaN;
+
   const hasValidPin = isValidManagedPin(parsedPin);
 
   const buf = new Uint8Array(1 + idBytes.length + 1 + (hasValidPin ? 1 : 0));
@@ -484,9 +495,11 @@ function encodeConditionListForWire(
     .slice(0, MAX_RULE_CONDITIONS_PER_ACTION);
 
   const items: EncodedRuleCondition[] = [];
+
   for (let i = 0; i < enabled.length; i++) {
     const c = enabled[i];
     const parsedPin = Number.parseInt(String(c.sourcePin).trim(), 10);
+
     if (!isValidManagedPin(parsedPin)) continue;
 
     if (c.parameter === "digital_input" || c.parameter === "digital_output") {
@@ -501,6 +514,7 @@ function encodeConditionListForWire(
 
     const op: MacroAnalogOutputOperator =
       c.operator ?? (c.parameter === "analog_output" ? "is_on" : "gt");
+
     const opCode = RULE_CONDITION_OP_CODE[op] ?? 2;
 
     if (op === "is_on" || op === "is_off") {
@@ -510,6 +524,7 @@ function encodeConditionListForWire(
 
     const matchedSeg = segments?.find((s) => s.pin.trim() === String(parsedPin));
     const rawValInput = Number.isFinite(c.value) ? Math.max(0, Math.round(c.value as number)) : 0;
+
     const rawMaxInput = Number.isFinite(c.maxValue)
       ? Math.max(0, Math.round(c.maxValue as number))
       : rawValInput;
@@ -519,8 +534,10 @@ function encodeConditionListForWire(
         if (c.parameter === "analog_input") {
           return percentToAdcValue(v, clampAdcResolution(matchedSeg?.adcResolution));
         }
+
         return percentToAnalogDuty(v, clampPwmResolution(matchedSeg?.pwmResolution));
       }
+
       return Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, v));
     };
 
@@ -535,6 +552,7 @@ function encodeConditionListForWire(
   }
 
   const logicBit = logic === "or" ? 0x10 : 0x00;
+
   return {
     metaByte: (items.length & 0x0f) | logicBit,
     items,
@@ -576,6 +594,7 @@ function writeRuleAnalogActionChunk(
   for (let i = 0; i < actions.length; i++) {
     const a = actions[i];
     const hasAnalog = hasExplicitAnalogTargetValue(a.targetValue);
+
     const clampedTargetValue = hasExplicitAnalogTargetValue(a.targetValue)
       ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(a.targetValue)))
       : RULE_TARGET_VALUE_BOOLEAN;
@@ -679,6 +698,7 @@ export const buildUpdateRuleConditionalFrame = (
 
   const hi = encodeSide(highActions);
   const lo = encodeSide(lowActions);
+
   const sideBytes = (side: ReturnType<typeof encodeSide>) =>
     side.reduce(
       (sum, entry) =>
@@ -694,9 +714,11 @@ export const buildUpdateRuleConditionalFrame = (
 
   const writeSide = (side: ReturnType<typeof encodeSide>) => {
     buf[offset++] = side.length;
+
     for (let i = 0; i < side.length; i++) {
       const { action: a, cond } = side[i];
       const hasAnalog = hasExplicitAnalogTargetValue(a.targetValue);
+
       const clampedTargetValue = hasExplicitAnalogTargetValue(a.targetValue)
         ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(a.targetValue)))
         : RULE_TARGET_VALUE_BOOLEAN;
@@ -711,6 +733,7 @@ export const buildUpdateRuleConditionalFrame = (
       view.setInt16(offset, clampedTargetValue, true);
       offset += 2;
       buf[offset++] = cond.metaByte;
+
       for (let c = 0; c < cond.items.length; c++) {
         const item = cond.items[c];
         buf[offset++] = item.sourcePin & 0xff;
@@ -725,6 +748,7 @@ export const buildUpdateRuleConditionalFrame = (
 
   writeSide(hi);
   writeSide(lo);
+
   return buf;
 };
 
@@ -739,6 +763,7 @@ export const publishUpdateRuleCommand = (
     lowActions.length > 4 ||
     highActions.some((a) => hasEnabledGuardConditions(a.conditions)) ||
     lowActions.some((a) => hasEnabledGuardConditions(a.conditions));
+
   const usesAnalogTargets =
     highActions.some((a) => hasExplicitAnalogTargetValue(a.targetValue)) ||
     lowActions.some((a) => hasExplicitAnalogTargetValue(a.targetValue));
@@ -787,9 +812,11 @@ export const encodeUpdateAnalogRangeRulesFrame = (
   }
 
   const activeRanges = ranges.filter((r) => r.enabled !== false).slice(0, MAX_ANALOG_RANGE_RULES);
+
   const buf = new Uint8Array(
     ANALOG_RANGE_HEADER_SIZE + activeRanges.length * ANALOG_RANGE_RECORD_SIZE,
   );
+
   const view = new DataView(buf.buffer);
 
   buf[0] = MQTT_OPCODES.UPDATE_ANALOG_RANGE_RULES;
@@ -800,24 +827,31 @@ export const encodeUpdateAnalogRangeRulesFrame = (
 
   for (let i = 0; i < activeRanges.length; i++) {
     const r = activeRanges[i];
+
     const minVal = Math.max(
       0,
       Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.min(r.minValue, r.maxValue))),
     );
+
     const maxVal = Math.max(
       0,
       Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.max(r.minValue, r.maxValue))),
     );
+
     const hysteresis = Math.max(0, Math.min(2047, Math.round(r.hysteresis ?? 0)));
+
     const parsedTargetPin =
       typeof r.targetPin === "number"
         ? r.targetPin
         : Number.parseInt(String(r.targetPin).trim(), 10);
+
     const targetPin = Number.isInteger(parsedTargetPin) ? parsedTargetPin : -1;
     const hasAnalogTarget = hasExplicitAnalogTargetValue(r.targetValue);
+
     const targetValue = hasExplicitAnalogTargetValue(r.targetValue)
       ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(r.targetValue)))
       : RULE_TARGET_VALUE_BOOLEAN;
+
     const actionState = hasAnalogTarget ? targetValue > 0 : Boolean(r.actionState);
     const actionType = (r.actionType ?? 0) & 0x03;
     const triggerMode = (r.triggerMode ?? 0) & 0x01;
@@ -872,26 +906,34 @@ export const encodeUpdateAnalogRangeRulesConditionalFrame = (
   buf[2] = activeRanges.length & 0xff;
 
   let offset = ANALOG_RANGE_HEADER_SIZE;
+
   for (let i = 0; i < activeRanges.length; i++) {
     const { range: r, cond } = activeRanges[i];
+
     const minVal = Math.max(
       0,
       Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.min(r.minValue, r.maxValue))),
     );
+
     const maxVal = Math.max(
       0,
       Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.max(r.minValue, r.maxValue))),
     );
+
     const hysteresis = Math.max(0, Math.min(2047, Math.round(r.hysteresis ?? 0)));
+
     const parsedTargetPin =
       typeof r.targetPin === "number"
         ? r.targetPin
         : Number.parseInt(String(r.targetPin).trim(), 10);
+
     const targetPin = Number.isInteger(parsedTargetPin) ? parsedTargetPin : -1;
     const hasAnalogTarget = hasExplicitAnalogTargetValue(r.targetValue);
+
     const targetValue = hasExplicitAnalogTargetValue(r.targetValue)
       ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(r.targetValue)))
       : RULE_TARGET_VALUE_BOOLEAN;
+
     const actionState = hasAnalogTarget ? targetValue > 0 : Boolean(r.actionState);
     const actionType = (r.actionType ?? 0) & 0x03;
     const triggerMode = (r.triggerMode ?? 0) & 0x01;

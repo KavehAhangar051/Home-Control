@@ -64,15 +64,19 @@ export default function ConditionsSection() {
 
             const handleSave = () => {
               const inputPin = Number(segment.pin);
+
               if (!isValidManagedPin(inputPin)) {
                 showToast("شماره پایه قطعه ورودی معتبر نیست.", "error");
+
                 return;
               }
 
               if (isAnalogInput) {
                 const nextRanges = rule.analogRanges || [];
+
                 const effectiveAdcResolution =
                   pinsPwmResolution[segment.pin] ?? segment.adcResolution;
+
                 const rangeError = validateAnalogRangeRuleList(
                   nextRanges,
                   segment.pin,
@@ -82,6 +86,7 @@ export default function ConditionsSection() {
 
                 if (rangeError !== null) {
                   showToast(rangeError, "error");
+
                   return;
                 }
 
@@ -94,17 +99,20 @@ export default function ConditionsSection() {
                 };
 
                 updateSegmentRule(segment.id, nextRule);
+
                 const delivered = publishUpdateAnalogRangeRulesCommand(
                   inputPin,
                   nextRanges,
                   segments,
                 );
+
                 showToast(
                   delivered
                     ? "قوانین چندبازه‌ای آنالوگ ثبت و به دستگاه ارسال شدند."
                     : "قوانین چندبازه‌ای ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
                   "success",
                 );
+
                 return;
               }
 
@@ -114,6 +122,7 @@ export default function ConditionsSection() {
 
               if (digitalError !== null) {
                 showToast(`خطا در پایه: ${digitalError}`, "error");
+
                 return;
               }
 
@@ -125,12 +134,14 @@ export default function ConditionsSection() {
               };
 
               updateSegmentRule(segment.id, nextRule);
+
               const delivered = publishUpdateRuleCommand(
                 inputPin,
                 nextRule.highActions,
                 nextRule.lowActions,
                 segments,
               );
+
               showToast(
                 delivered
                   ? "شرط‌ها با موفقیت ثبت و به دستگاه ارسال شدند."

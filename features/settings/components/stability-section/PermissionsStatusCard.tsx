@@ -52,9 +52,11 @@ function getStatusText(status?: PermissionStateStatus): {
  */
 export default function PermissionsStatusCard() {
   const showToast = useIoTStore((s) => s.showToast);
+
   const [statuses, setStatuses] = useState<
     Partial<Record<DashboardPermissionId, DashboardPermissionSnapshot>>
   >({});
+
   const [hasCookie, setHasCookie] = useState(false);
 
   const refresh = useCallback(async () => {

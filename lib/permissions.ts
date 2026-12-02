@@ -83,6 +83,7 @@ function readCookieValue(name: string): string | null {
 
   for (const rawPart of parts) {
     const part = rawPart.trim();
+
     if (part.startsWith(prefix)) {
       return part.slice(prefix.length);
     }
@@ -103,6 +104,7 @@ export function readDashboardConsent(): DashboardConsentRecord | null {
   if (cookieRaw) {
     try {
       const parsed: unknown = JSON.parse(decodeURIComponent(cookieRaw));
+
       if (isValidConsentRecord(parsed)) return parsed;
     } catch {
       // Ignore malformed cookie and fall through to localStorage
@@ -111,6 +113,7 @@ export function readDashboardConsent(): DashboardConsentRecord | null {
 
   try {
     const storedRaw = window.localStorage.getItem(DASHBOARD_CONSENT_COOKIE);
+
     if (!storedRaw) return null;
     const parsed: unknown = JSON.parse(storedRaw);
 
@@ -254,6 +257,7 @@ async function probeMicrophonePermission(): Promise<DashboardPermissionSnapshot>
   }
 
   const saved = readDashboardConsent();
+
   if (saved?.permissions.microphone) {
     return { id: "microphone", status: "granted", detail: "تاییدشده در راه‌اندازی" };
   }
@@ -267,6 +271,7 @@ function probeAudioPermission(): DashboardPermissionSnapshot {
   }
 
   const hasAudioApi = "AudioContext" in window || "webkitAudioContext" in window;
+
   if (!hasAudioApi) {
     return { id: "audio", status: "unsupported" };
   }
@@ -276,6 +281,7 @@ function probeAudioPermission(): DashboardPermissionSnapshot {
   }
 
   const saved = readDashboardConsent();
+
   if (saved?.permissions.audio) {
     return { id: "audio", status: "granted", detail: "آماده با اولین لمس" };
   }
@@ -364,6 +370,7 @@ async function requestMicrophoneAccess(): Promise<PermissionStateStatus> {
       if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
         return "denied";
       }
+
       if (error.name === "NotFoundError" || error.name === "NotSupportedError") {
         return "unsupported";
       }
@@ -379,12 +386,14 @@ async function requestNotificationAccess(): Promise<PermissionStateStatus> {
   }
 
   if (Notification.permission === "granted") return "granted";
+
   if (Notification.permission === "denied") return "denied";
 
   try {
     const result = await Notification.requestPermission();
 
     if (result === "granted") return "granted";
+
     if (result === "denied") return "denied";
 
     return "prompt";
@@ -407,8 +416,10 @@ export async function requestSelectedDashboardPermissions(
   }
 
   const storagePromise = requestStoragePersistence();
+
   const micPromise =
     mode === "all" && selection.microphone ? requestMicrophoneAccess() : Promise.resolve(null);
+
   const notificationPromise =
     mode === "all" && selection.notifications ? requestNotificationAccess() : Promise.resolve(null);
 
@@ -461,9 +472,11 @@ export async function requestSelectedDashboardPermissions(
   };
 
   const blockedIds: DashboardPermissionId[] = [];
+
   if (mode === "all" && selection.microphone && statuses.microphone.status === "denied") {
     blockedIds.push("microphone");
   }
+
   if (mode === "all" && selection.notifications && statuses.notifications.status === "denied") {
     blockedIds.push("notifications");
   }
@@ -487,10 +500,13 @@ export async function requestSelectedDashboardPermissions(
  */
 export function notifyWhenBackgrounded(title: string, body: string): void {
   if (typeof window === "undefined" || typeof document === "undefined") return;
+
   if (document.visibilityState !== "hidden") return;
+
   if (!("Notification" in window) || Notification.permission !== "granted") return;
 
   const consent = readDashboardConsent();
+
   if (consent && !consent.permissions.notifications) return;
 
   try {

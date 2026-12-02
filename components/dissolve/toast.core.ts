@@ -246,6 +246,7 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
 
   for (const rawParagraph of paragraphs) {
     const paragraph = rawParagraph.trim();
+
     if (!paragraph) continue;
 
     const words = paragraph.split(/\s+/);
@@ -253,8 +254,10 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
 
     const flushWordByChar = (word: string) => {
       let chunk = "";
+
       for (const ch of Array.from(word)) {
         const next = chunk + ch;
+
         if (chunk && ctx.measureText(next).width > limit) {
           out.push(chunk);
           chunk = ch;
@@ -262,6 +265,7 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
           chunk = next;
         }
       }
+
       current = chunk;
     };
 
@@ -272,14 +276,17 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
         } else {
           flushWordByChar(word);
         }
+
         continue;
       }
 
       const candidate = `${current} ${word}`;
+
       if (ctx.measureText(candidate).width <= limit) {
         current = candidate;
       } else {
         out.push(current);
+
         if (ctx.measureText(word).width <= limit) {
           current = word;
         } else {
@@ -326,6 +333,7 @@ function layoutOf(
     const titleLines = wrapLines(ctx, o.title, textMaxW);
 
     let messageLines: string[] = [];
+
     if (o.message) {
       ctx.font = `400 12px ${font}`;
       messageLines = wrapLines(ctx, o.message, textMaxW);
@@ -345,6 +353,7 @@ function layoutOf(
     const close: HitBox = { x: closeX, y: footerY, w: closeW, h: pillH };
 
     let action: HitBox | null = null;
+
     if (o.action) {
       const actionW = Math.ceil(ctx.measureText(o.action.label).width) + 20;
       const actionX = rtl ? close.x + close.w + pillGap : close.x - pillGap - actionW;
@@ -374,6 +383,7 @@ function layoutOf(
   const pillY = (h - pillH) / 2;
 
   let action: HitBox | null = null;
+
   if (o.action) {
     ctx.font = `600 11.5px ${font}`;
     const aw = Math.ceil(ctx.measureText(o.action.label).width) + 20;
@@ -394,6 +404,7 @@ function layoutOf(
 
   let messageW = 0;
   let messageNeedsMore = false;
+
   if (o.message) {
     ctx.font = `400 11.5px ${font}`;
     messageW = ctx.measureText(singleMessage).width;
@@ -402,9 +413,11 @@ function layoutOf(
 
   const hasOverflow = titleNeedsMore || messageNeedsMore;
   let more: HitBox | null = null;
+
   if (hasOverflow) {
     ctx.font = `600 11.5px ${font}`;
     const mw = Math.ceil(ctx.measureText(MORE_LABEL).width) + 18;
+
     const mx = rtl
       ? action
         ? action.x + action.w + pillGap
@@ -412,6 +425,7 @@ function layoutOf(
       : action
         ? action.x - pillGap - mw
         : w - edgePad - mw;
+
     more = { x: mx, y: pillY, w: mw, h: pillH };
   }
 
@@ -422,6 +436,7 @@ function layoutOf(
         ? action.x + action.w + 8
         : 12
     : dotClearance;
+
   const textRight = rtl ? w - dotClearance : more ? more.x - 8 : action ? action.x - 8 : w - 12;
   const textMaxW = Math.max(36, textRight - textLeft);
 
@@ -535,6 +550,7 @@ function draw(ctx: CanvasRenderingContext2D, L: Layout, o: ToastOptions, k: Look
 
   if (expanded) {
     let cursorY = 12 + 14;
+
     for (const line of L.titleLines) {
       drawText(line, tx, cursorY, 13, 600, 1, align);
       cursorY += 20;
@@ -542,6 +558,7 @@ function draw(ctx: CanvasRenderingContext2D, L: Layout, o: ToastOptions, k: Look
 
     if (L.messageLines.length > 0) {
       cursorY += 4;
+
       for (const line of L.messageLines) {
         drawText(line, tx, cursorY, 12, 400, 0.82, align);
         cursorY += 18;
@@ -562,15 +579,18 @@ function draw(ctx: CanvasRenderingContext2D, L: Layout, o: ToastOptions, k: Look
     if (close) {
       drawPill(ctx, close, CLOSE_LABEL, k, rtl, 0.18, 0.24);
     }
+
     if (action && o.action) {
       drawPill(ctx, action, o.action.label, k, rtl, 0.14, 0.18);
     }
+
     return;
   }
 
   // Collapsed single-line preview: smooth edge fade instead of '...' ellipsis when overflowing
   const [bgR, bgG, bgB, bgA] = rgbOf(k.bg);
   const fadeW = Math.min(20, Math.max(10, (textRight - textLeft) * 0.22));
+
   const drawClippedLine = (
     str: string,
     y: number,
@@ -589,11 +609,13 @@ function draw(ctx: CanvasRenderingContext2D, L: Layout, o: ToastOptions, k: Look
       const grad = rtl
         ? ctx.createLinearGradient(textLeft, 0, textLeft + fadeW, 0)
         : ctx.createLinearGradient(textRight - fadeW, 0, textRight, 0);
+
       grad.addColorStop(rtl ? 0 : 1, `rgba(${bgR}, ${bgG}, ${bgB}, ${bgA})`);
       grad.addColorStop(rtl ? 1 : 0, `rgba(${bgR}, ${bgG}, ${bgB}, 0)`);
       ctx.fillStyle = grad;
       ctx.fillRect(rtl ? textLeft : textRight - fadeW, y - size - 4, fadeW, size + 10);
     }
+
     ctx.restore();
   };
 
@@ -613,6 +635,7 @@ function draw(ctx: CanvasRenderingContext2D, L: Layout, o: ToastOptions, k: Look
   if (more) {
     drawPill(ctx, more, MORE_LABEL, k, rtl, 0.14, 0.22);
   }
+
   if (action && o.action) {
     drawPill(ctx, action, o.action.label, k, rtl, 0.16);
   }
@@ -632,10 +655,13 @@ type Item = {
 
 function resolveDotColor(probe: Element, tone: ToastTone): string {
   const [dissolveToken, fallback, cssVar] = DOT[tone] ?? DOT.default;
+
   if (cssVar) {
     const custom = getComputedStyle(probe).getPropertyValue(cssVar).trim();
+
     if (custom) return resolveCssColor(probe, custom, fallback);
   }
+
   return resolveTokenColor(probe, dissolveToken, fallback);
 }
 
@@ -656,29 +682,35 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
 
   const place = () => {
     const cur = p();
+
     const effectivePosition: ToastPosition =
       cur.position ?? (cur.top !== undefined ? "top-center" : "bottom-right");
+
     host.dataset.pos = effectivePosition;
     host.toggleAttribute("data-reduced", skipMotion());
     host.style.setProperty("--dissolve-toast-bottom", `${cur.bottom}px`);
     host.style.setProperty("--dissolve-toast-inset", `${cur.inset}px`);
+
     if (cur.top !== undefined) {
       host.style.setProperty("--dissolve-toast-top", `${cur.top}px`);
     } else {
       host.style.removeProperty("--dissolve-toast-top");
     }
   };
+
   place();
 
   function show(input: ToastOptions | string) {
     const o: ToastOptions = typeof input === "string" ? { title: input } : input;
     const id = next++;
+
     if (!sc.alive || !o.title.trim()) return id;
 
     const w = Math.max(
       220,
       Math.round(host.clientWidth || Math.min(COMPACT_WIDTH, window.innerWidth - 24)),
     );
+
     const fixed = getComputedStyle(host).position === "fixed";
     const rtl = getComputedStyle(host).direction === "rtl";
 
@@ -693,6 +725,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
     const cs = getComputedStyle(probe);
     const font = fontOf(host);
     const tone: ToastTone = o.tone ?? "default";
+
     const look: Look = {
       bg: cs.backgroundColor,
       fg: cs.color,
@@ -702,12 +735,15 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
     };
 
     const probeCtx = probe.getContext("2d");
+
     if (!probeCtx) {
       slot.remove();
+
       return id;
     }
 
     let currentLayout = layoutOf(probeCtx, w, o, font, rtl, false);
+
     const createCardCanvas = (layout: Layout, initialOpacity: string) => {
       const c = snapshot(w, layout.h, (ctx) => draw(ctx, layout, o, look));
       c.className = cls;
@@ -720,6 +756,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
       });
       c.tabIndex = 0;
       c.setAttribute("role", layout.expanded ? "dialog" : "button");
+
       return c;
     };
 
@@ -742,15 +779,19 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
             ? `${srText} — حالت بیشتر باز است؛ برای بستن روی ${CLOSE_LABEL} کلیک کنید یا Escape بزنید، Enter برای ${o.action.label}`
             : `${srText} — حالت بیشتر باز است؛ برای بستن روی ${CLOSE_LABEL} کلیک کنید یا Escape بزنید`,
         );
+
         return;
       }
+
       if (layout.more) {
         cardEl.setAttribute(
           "aria-label",
           `${srText} — روی ${MORE_LABEL} کلیک کنید یا کلید Space بزنید برای متن کامل، کلید Escape برای بستن`,
         );
+
         return;
       }
+
       cardEl.setAttribute(
         "aria-label",
         o.action
@@ -758,6 +799,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
           : `${srText} — کلیک یا کلید Escape برای بستن`,
       );
     };
+
     syncAriaLabel(currentCard, currentLayout);
 
     const defaultDuration = o.action ? 4200 : tone === "error" ? 3400 : 2400;
@@ -783,6 +825,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
         const target = currentCard;
         const r = rectOf(target);
         target.style.opacity = "0";
+
         if (!skipMotion() && !p().disableGrain) {
           try {
             const { play } = await import("./engine");
@@ -795,6 +838,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
         } else if (!skipMotion()) {
           await sc.wait(200);
         }
+
         if (!sc.alive) return;
         // The stack closes up smoothly (320 ms cubic-bezier).
         slot.style.height = `${slot.offsetHeight}px`;
@@ -803,9 +847,11 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
         await sc.wait(skipMotion() ? 0 : 330);
         slot.remove();
         const idx = items.indexOf(it);
+
         if (idx >= 0) items.splice(idx, 1);
       },
     };
+
     items.push(it);
 
     const pauseTimer = () => {
@@ -827,6 +873,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
       ) {
         return;
       }
+
       it.startedAt = performance.now();
       it.timer = setTimeout(() => {
         it.timer = undefined;
@@ -842,6 +889,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
     const coordsOf = (cardEl: HTMLCanvasElement, e: MouseEvent) => {
       const b = cardEl.getBoundingClientRect();
       const s = b.width / cardEl.offsetWidth || 1;
+
       return { x: (e.clientX - b.left) / s, y: (e.clientY - b.top) / s };
     };
 
@@ -857,6 +905,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
       const wasFocused = document.activeElement === prevCard;
 
       const measureCtx = document.createElement("canvas").getContext("2d");
+
       if (!measureCtx) return;
 
       const nextLayout = layoutOf(measureCtx, w, o, font, rtl, true);
@@ -906,8 +955,10 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
       cardEl.addEventListener("pointermove", (e) => {
         if (!currentLayout.expanded) return;
         const { x, y } = coordsOf(cardEl, e);
+
         const overButton =
           hitTest(currentLayout.close, x, y) || hitTest(currentLayout.action, x, y);
+
         cardEl.style.cursor = overButton ? "pointer" : "default";
       });
 
@@ -917,22 +968,28 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
         if (currentLayout.expanded) {
           if (hitTest(currentLayout.close, x, y)) {
             void it.leave();
+
             return;
           }
+
           if (hitTest(currentLayout.action, x, y)) {
             triggerAction();
             void it.leave();
           }
+
           return;
         }
 
         if (hitTest(currentLayout.more, x, y)) {
           expand();
+
           return;
         }
+
         if (hitTest(currentLayout.action, x, y)) {
           triggerAction();
         }
+
         void it.leave();
       });
 
@@ -940,19 +997,26 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
         if (e.key === "Escape") {
           e.preventDefault();
           void it.leave();
+
           return;
         }
+
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
+
           if (!currentLayout.expanded && currentLayout.more && (e.key === " " || !o.action)) {
             expand();
+
             return;
           }
+
           if (e.key === "Enter" && o.action) {
             triggerAction();
             void it.leave();
+
             return;
           }
+
           if (!currentLayout.expanded) {
             void it.leave();
           }
@@ -965,8 +1029,10 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
     // Over the limit, the oldest non-expanded toast leaves as dust instead of vanishing.
     const live = items.filter((x) => !x.gone);
     const excess = Math.max(0, live.length - p().max);
+
     if (excess > 0) {
       const evictable = live.filter((x) => !x.expanded && x.id !== id);
+
       for (const old of evictable.slice(0, excess)) {
         void old.leave();
       }
@@ -974,7 +1040,9 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
 
     void (async () => {
       await frame();
+
       if (!sc.alive || it.gone) return;
+
       if (!skipMotion() && !p().disableGrain) {
         try {
           const { play } = await import("./engine");
@@ -992,6 +1060,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
           // Keep the toast visible if the optional animation chunk cannot be loaded.
         }
       }
+
       if (!sc.alive || it.gone) return;
       currentCard.style.opacity = "1";
       entered = true;
@@ -1012,10 +1081,12 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
         x.gone = true;
         x.slot.remove();
       }
+
       items.length = 0;
     },
     update(nextProps) {
       const changed = props.update(nextProps);
+
       if (
         changed.has("top") ||
         changed.has("bottom") ||
@@ -1028,10 +1099,12 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
     },
     destroy() {
       sc.dispose();
+
       for (const x of items) {
         clearTimeout(x.timer);
         x.slot.remove();
       }
+
       items.length = 0;
       delete host.dataset.dissolve;
       delete host.dataset.pos;

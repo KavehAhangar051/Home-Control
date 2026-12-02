@@ -35,6 +35,7 @@ export function FluidSlider({
   ...options
 }: FluidSliderProps) {
   const reduce = useDashboardReducedMotion();
+
   const { percent, current, dragging, trackProps, sliderProps } = useSlider({
     ...options,
     formatValueText: options.formatValueText ?? format,

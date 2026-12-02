@@ -68,6 +68,7 @@ export default React.memo(function WorkflowWiresSvg({
       if (!source || !target) continue;
 
       const start = getPortAnchor(source, "out");
+
       const end = getPortAnchor(
         target,
         "in",
@@ -94,6 +95,7 @@ export default React.memo(function WorkflowWiresSvg({
           connectingDraft.pointerWorldY,
         )
       : null;
+
   const draftBezierCurve =
     showParticles && connectingDraft?.magneticTargetId ? draftGeometry : null;
 
@@ -106,6 +108,7 @@ export default React.memo(function WorkflowWiresSvg({
       >
         {edges.map((edge) => {
           const geometry = geometryByEdgeId.get(edge.id);
+
           if (!geometry) return null;
 
           return (
@@ -142,6 +145,7 @@ export default React.memo(function WorkflowWiresSvg({
             if (!activeEdgeIds.has(edge.id) || hoveredEdgeId === edge.id) return null;
 
             const curve = geometryByEdgeId.get(edge.id);
+
             if (!curve) return null;
 
             return (

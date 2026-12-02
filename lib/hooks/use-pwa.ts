@@ -13,6 +13,7 @@ export interface BeforeInstallPromptEvent extends Event {
 let cachedDeferredPrompt: BeforeInstallPromptEvent | null = null;
 const promptListeners = new Set<() => void>();
 const SERVICE_WORKER_BYPASS_RELOAD_KEY = "home-control:sw-bypass-reloaded";
+
 const DASHBOARD_CACHE_PREFIXES = [
   "home-control-pwa-",
   "home-control-shell-",
@@ -27,6 +28,7 @@ function notifyPromptListeners() {
 function subscribeOnline(callback: () => void): () => void {
   window.addEventListener("online", callback);
   window.addEventListener("offline", callback);
+
   return () => {
     window.removeEventListener("online", callback);
     window.removeEventListener("offline", callback);
@@ -51,6 +53,7 @@ async function bypassDashboardServiceWorker(): Promise<boolean> {
 
   const expectedScope = new URL("./", window.location.href).href;
   const registrations = await navigator.serviceWorker.getRegistrations();
+
   const dashboardRegistrations = registrations.filter(
     (registration) => registration.scope === expectedScope,
   );
@@ -106,9 +109,11 @@ export function useServiceWorkerRegistration(): void {
       void (async () => {
         try {
           const wasControlled = await bypassDashboardServiceWorker();
+
           if (cancelled) return;
 
           const reloadUrl = new URL(window.location.href);
+
           const alreadyReloaded =
             reloadUrl.searchParams.get("sw-bypass-reloaded") === "1" ||
             (() => {
@@ -121,18 +126,22 @@ export function useServiceWorkerRegistration(): void {
 
           if (wasControlled && !alreadyReloaded) {
             reloadUrl.searchParams.set("sw-bypass-reloaded", "1");
+
             try {
               sessionStorage.setItem(SERVICE_WORKER_BYPASS_RELOAD_KEY, "1");
             } catch {
               // The URL marker still prevents a reload loop without session storage.
             }
+
             window.location.replace(reloadUrl.href);
+
             return;
           }
 
           if (!wasControlled) {
             reloadUrl.searchParams.delete("sw-bypass-reloaded");
             window.history.replaceState(window.history.state, "", reloadUrl.href);
+
             try {
               sessionStorage.removeItem(SERVICE_WORKER_BYPASS_RELOAD_KEY);
             } catch {
@@ -197,6 +206,7 @@ function detectStandalone(): boolean {
   if (typeof window === "undefined") return false;
   // SAFETY: Safari exposes the non-standard standalone flag on its Navigator instance.
   const nav = navigator as Navigator & { standalone?: boolean };
+
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
     window.matchMedia("(display-mode: minimal-ui)").matches ||
@@ -209,6 +219,7 @@ function detectIOS(): boolean {
   const ua = navigator.userAgent;
   const isAppleMobile = /iPad|iPhone|iPod/.test(ua);
   const isIpadOS = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+
   return isAppleMobile || isIpadOS;
 }
 
@@ -226,6 +237,7 @@ export interface PWAInstallState {
 export function usePWAInstall(): PWAInstallState {
   const [isStandalone, setIsStandalone] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(
     () => cachedDeferredPrompt,
   );
@@ -253,6 +265,7 @@ export function usePWAInstall(): PWAInstallState {
 
   const install = useCallback(async (): Promise<"accepted" | "dismissed" | "unavailable"> => {
     const promptEvent = deferredPrompt ?? cachedDeferredPrompt;
+
     if (!promptEvent) return "unavailable";
 
     await promptEvent.prompt();

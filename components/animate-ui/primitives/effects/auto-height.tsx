@@ -22,9 +22,11 @@ const HEIGHT_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 function resolveDurationMs(transition?: Transition): number {
   if (!transition || typeof transition !== "object") return DEFAULT_DURATION_MS;
+
   if ("duration" in transition && typeof transition.duration === "number") {
     return Math.max(0, Math.round(transition.duration * 1000));
   }
+
   return DEFAULT_DURATION_MS;
 }
 
@@ -70,6 +72,7 @@ function AutoHeight({
   useLayoutEffect(() => {
     const outer = outerRef.current;
     const inner = innerRef.current;
+
     if (!outer || !inner) return;
 
     const initialHeight = snapToDevicePixel(inner.offsetHeight, getDisplayDpr());
@@ -80,6 +83,7 @@ function AutoHeight({
     }
 
     const durationMs = durationMsRef.current;
+
     if (durationMs <= 0) return;
 
     isTransitioningRef.current = true;
@@ -91,6 +95,7 @@ function AutoHeight({
 
     rafRef.current = window.requestAnimationFrame(() => {
       rafRef.current = null;
+
       if (!outerRef.current) return;
       outerRef.current.style.transition = `height ${durationMs}ms ${HEIGHT_EASE}`;
       outerRef.current.style.height = `${initialHeight}px`;
@@ -109,6 +114,7 @@ function AutoHeight({
   useEffect(() => {
     const outer = outerRef.current;
     const inner = innerRef.current;
+
     if (!outer || !inner || typeof ResizeObserver === "undefined") return;
 
     const releaseStyles = () => {
@@ -116,6 +122,7 @@ function AutoHeight({
         window.clearTimeout(settleTimerRef.current);
         settleTimerRef.current = null;
       }
+
       isTransitioningRef.current = false;
       delete outer.dataset.autoHeightActive;
       outer.style.height = "";
@@ -134,6 +141,7 @@ function AutoHeight({
 
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0];
+
       if (!entry) return;
 
       const rawHeight =
@@ -146,6 +154,7 @@ function AutoHeight({
 
       if (prevHeight === null) {
         lastHeightRef.current = nextHeight;
+
         return;
       }
 
@@ -157,6 +166,7 @@ function AutoHeight({
       // stay at native `height: auto` and stay synced so both never fight each other.
       if (!isTransitioningRef.current && inner.querySelector('[data-auto-height-active="true"]')) {
         lastHeightRef.current = nextHeight;
+
         return;
       }
 
@@ -165,9 +175,11 @@ function AutoHeight({
 
       if (shouldSnap) {
         lastHeightRef.current = nextHeight;
+
         if (isTransitioningRef.current) {
           releaseStyles();
         }
+
         return;
       }
 
@@ -182,6 +194,7 @@ function AutoHeight({
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
+
       if (settleTimerRef.current !== null) {
         window.clearTimeout(settleTimerRef.current);
         settleTimerRef.current = null;
@@ -196,6 +209,7 @@ function AutoHeight({
 
       rafRef.current = window.requestAnimationFrame(() => {
         rafRef.current = null;
+
         if (!outerRef.current) return;
         outerRef.current.style.transition = `height ${durationMs}ms ${HEIGHT_EASE}`;
         outerRef.current.style.height = `${nextHeight}px`;
@@ -208,14 +222,17 @@ function AutoHeight({
     return () => {
       observer.disconnect();
       outer.removeEventListener("transitionend", handleTransitionEnd);
+
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
+
       if (settleTimerRef.current !== null) {
         window.clearTimeout(settleTimerRef.current);
         settleTimerRef.current = null;
       }
+
       releaseStyles();
     };
   }, []);

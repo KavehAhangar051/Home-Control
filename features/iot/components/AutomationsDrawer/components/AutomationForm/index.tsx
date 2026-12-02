@@ -162,23 +162,28 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
   const validateTrigger = (): boolean => {
     if (!title.trim()) {
       setFormError("عنوان اتوماسیون را وارد کنید");
+
       return false;
     }
 
     if (autoType === "timer") {
       const dHours = Number(delayHours) || 0;
       const dMins = Number(delayMinutes) || 0;
+
       if (dHours === 0 && dMins === 0) {
         setFormError("مدت تاخیر (ساعت یا دقیقه) را مشخص کنید");
+
         return false;
       }
     } else if (autoType === "weather") {
       if (!intervalMinutes) {
         setFormError("بازه بررسی آب‌وهوا را مشخص کنید");
+
         return false;
       }
     } else if (!time || days.length === 0) {
       setFormError("ساعت اجرا و حداقل یک روز هفته را انتخاب کنید");
+
       return false;
     }
 
@@ -195,6 +200,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
           ? "شهر و آستانه دما را برای محرک آب‌وهوا کامل کنید"
           : "نام شهر و آستانه دما را برای شرط آب‌وهوا وارد کنید",
       );
+
       return false;
     }
 
@@ -204,8 +210,10 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
         segmentConditions.length > 1 ? `شرط قطعه ${i + 1}` : "شرط قطعه",
         segments,
       );
+
       if (condErr) {
         setFormError(condErr);
+
         return false;
       }
     }
@@ -216,14 +224,18 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
   const validateActions = (): boolean => {
     if (actions.length === 0) {
       setFormError("حداقل یک عملیات به لیست اضافه کنید");
+
       return false;
     }
+
     return true;
   };
 
   const handleNext = () => {
     setFormError("");
+
     if (step === 0 && !validateTrigger()) return;
+
     if (step === 1 && !validateConditions()) return;
 
     setStepDirection(1);
@@ -245,9 +257,11 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
     if (targetIndex > step) {
       if (step === 0 && !validateTrigger()) return;
+
       if (targetIndex >= 2 && !validateConditions()) {
         setStepDirection(1);
         setStep(1);
+
         return;
       }
     }
@@ -258,16 +272,21 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
   const handleRuleSave = () => {
     setFormError("");
+
     if (!validateTrigger()) {
       setStepDirection(-1);
       setStep(0);
+
       return;
     }
+
     if (!validateConditions()) {
       setStepDirection(-1);
       setStep(1);
+
       return;
     }
+
     if (!validateActions()) return;
 
     if (handleSave()) {
@@ -291,6 +310,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
       <form
         onSubmit={(event) => {
           event.preventDefault();
+
           if (step < STEP_LABELS.length - 1) handleNext();
           else handleRuleSave();
         }}
@@ -348,6 +368,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                           value={title}
                           onChange={(event) => {
                             setTitle(event.target.value);
+
                             if (formError) setFormError("");
                           }}
                           placeholder="مثال: آبیاری صبحگاهی"
@@ -361,6 +382,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                           {TRIGGER_MODE_OPTIONS.map((option) => {
                             const OptionIcon = option.icon;
                             const isSelected = autoType === option.value;
+
                             return (
                               <button
                                 key={option.value}
@@ -505,8 +527,11 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                                   sourcePin: sourcePin ?? "",
                                 }),
                               );
+
                             setSegmentConditions(cleaned);
+
                             if (nextLogic) setSegmentConditionLogic(nextLogic);
+
                             if (formError) setFormError("");
                           }}
                         />

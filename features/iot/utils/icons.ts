@@ -28,8 +28,10 @@ const lazy = <TMod>(
 };
 
 let lucideIconsPromise: Promise<typeof import("./lucideSegmentIcons")> | null = null;
+
 const loadLucideSegmentIcons = () => {
   lucideIconsPromise ??= import("./lucideSegmentIcons");
+
   return lucideIconsPromise;
 };
 

@@ -127,6 +127,7 @@ export default function useSegmentButtonProps({
     window.addEventListener("blur", handleBlurAbort);
 
     touchStateRef.current = tracker;
+
     return tracker;
   };
 
@@ -134,14 +135,17 @@ export default function useSegmentButtonProps({
     return () => {
       touchStateRef.current?.cleanupListeners();
       touchStateRef.current = null;
+
       if (pushHoldTimerRef.current !== null) {
         clearTimeout(pushHoldTimerRef.current);
         pushHoldTimerRef.current = null;
       }
+
       if (pushPulseTimerRef.current !== null) {
         clearTimeout(pushPulseTimerRef.current);
         pushPulseTimerRef.current = null;
       }
+
       if (touchClearTimerRef.current !== null) {
         clearTimeout(touchClearTimerRef.current);
         touchClearTimerRef.current = null;
@@ -162,6 +166,7 @@ export default function useSegmentButtonProps({
       if (!isPressedRef.current) return;
 
       isPressedRef.current = false;
+
       if (withHaptic) triggerHaptic("tap");
       onSetPinState?.(pin, false);
     };
@@ -172,8 +177,10 @@ export default function useSegmentButtonProps({
 
         if (e.pointerType === "touch") {
           clearTouchHoldTimer();
+
           const tracker = beginTouchGestureTracking(e.pointerId, e.clientX, e.clientY, () => {
             clearTouchHoldTimer();
+
             if (isPressedRef.current) {
               isPressedRef.current = false;
               onSetPinState?.(pin, false);
@@ -182,11 +189,13 @@ export default function useSegmentButtonProps({
 
           pushHoldTimerRef.current = setTimeout(() => {
             pushHoldTimerRef.current = null;
+
             if (touchStateRef.current !== tracker || tracker.cancelled) return;
             isPressedRef.current = true;
             triggerHaptic("push");
             onSetPinState?.(pin, true);
           }, TOUCH_PUSH_HOLD_DELAY_MS);
+
           return;
         }
 
@@ -205,6 +214,7 @@ export default function useSegmentButtonProps({
           touchStateRef.current.cancelled = true;
           touchStateRef.current.cleanupListeners();
         }
+
         releasePushPin(e, false);
       },
       onClick: (e?: React.MouseEvent<HTMLButtonElement>) => {
@@ -214,15 +224,18 @@ export default function useSegmentButtonProps({
 
         if (!tracker || e?.defaultPrevented || tracker.cancelled) {
           e?.stopPropagation();
+
           return;
         }
 
         // Clean momentary pulse when a touch tap completes before hold delay
         e?.stopPropagation();
+
         if (pushPulseTimerRef.current !== null) {
           clearTimeout(pushPulseTimerRef.current);
           pushPulseTimerRef.current = null;
         }
+
         triggerHaptic("push");
         onSetPinState?.(pin, true);
         pushPulseTimerRef.current = setTimeout(() => {
@@ -251,6 +264,7 @@ export default function useSegmentButtonProps({
 
       if (e.pointerType === "touch") {
         beginTouchGestureTracking(e.pointerId, e.clientX, e.clientY);
+
         return;
       }
 

@@ -164,6 +164,7 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
         onContextMenu={studio.handleCanvasContextMenu}
         onScroll={(e) => {
           if (e.currentTarget.scrollLeft !== 0) e.currentTarget.scrollLeft = 0;
+
           if (e.currentTarget.scrollTop !== 0) e.currentTarget.scrollTop = 0;
         }}
         onDragOver={(e) => e.preventDefault()}

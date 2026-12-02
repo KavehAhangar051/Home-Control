@@ -46,6 +46,7 @@ function applyChangedCssVars(
   for (const key in nextVars) {
     if (Object.hasOwn(nextVars, key)) {
       const value = nextVars[key];
+
       if (appliedCache[key] !== value) {
         rootStyle.setProperty(key, value);
         appliedCache[key] = value;
@@ -135,6 +136,7 @@ function DashboardStyles({
         cancelAnimationFrame(pendingRafRef.current);
         pendingRafRef.current = null;
       }
+
       applyChangedCssVars(root.style, themeVars, appliedVarsRef.current);
 
       return;
@@ -147,9 +149,11 @@ function DashboardStyles({
     pendingRafRef.current = requestAnimationFrame(() => {
       pendingRafRef.current = null;
       const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+
       if (metaThemeColor && themeVars["--bg-main"]) {
         metaThemeColor.setAttribute("content", themeVars["--bg-main"]);
       }
+
       applyChangedCssVars(document.documentElement.style, themeVars, appliedVarsRef.current);
     });
 

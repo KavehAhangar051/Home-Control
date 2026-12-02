@@ -75,10 +75,12 @@ export default function CanvasWorkspace({
 
   const handleZoomIn = React.useCallback(() => handleZoomBy(0.15), [handleZoomBy]);
   const handleZoomOut = React.useCallback(() => handleZoomBy(-0.15), [handleZoomBy]);
+
   const handleToggleSnap = React.useCallback(
     () => updateSettings({ snapToGrid: !settings.snapToGrid }),
     [settings.snapToGrid, updateSettings],
   );
+
   const handleToggleLock = React.useCallback(
     () => updateSettings({ isLocked: !settings.isLocked }),
     [settings.isLocked, updateSettings],
@@ -118,6 +120,7 @@ export default function CanvasWorkspace({
       onContextMenu={handleCanvasContextMenu}
       onScroll={(e) => {
         if (e.currentTarget.scrollLeft !== 0) e.currentTarget.scrollLeft = 0;
+
         if (e.currentTarget.scrollTop !== 0) e.currentTarget.scrollTop = 0;
       }}
       style={{

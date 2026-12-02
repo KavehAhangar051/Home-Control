@@ -219,14 +219,17 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     mqttSend: () => boolean,
   ): boolean {
     const ws = this.deps.getLocalWs();
+
     if (this.deps.getIsLocalWebSocketConnected() && ws?.readyState === WS_OPEN_READY_STATE) {
       try {
         ws.send(JSON.stringify(wsPayload));
+
         return true;
       } catch (error) {
         console.warn("[DeviceSync] Local WebSocket send failed; falling back to MQTT.", error);
       }
     }
+
     return mqttSend();
   }
 
@@ -355,6 +358,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     options?: AnalogPinSyncOptions,
   ): Promise<boolean> {
     const clampedValue = Math.min(4095, Math.max(0, Math.round(value)));
+
     const wsPayload = {
       command: "set_state",
       pin: Number(pin) | 0,
@@ -462,10 +466,12 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
   updateAnalogInputConfig(pin: string, config: AnalogInputSegmentOptions): boolean {
     const pinNum = Number(pin) | 0;
+
     const includeRes =
       config.adcResolution !== undefined &&
       Number.isFinite(config.adcResolution) &&
       config.adcResolution > 0;
+
     const normalized = normalizeAnalogInputConfig(config);
 
     return this.dispatchHardwareCommand(

@@ -209,9 +209,11 @@ export function getMacroActionConditions(
   action?: Pick<MacroAction, "condition" | "conditions"> | null,
 ): MacroActionCondition[] {
   if (!action) return [];
+
   if (Array.isArray(action.conditions)) {
     return action.conditions;
   }
+
   return action.condition ? [action.condition] : [];
 }
 
@@ -221,6 +223,7 @@ export function isRangeOperator(op?: MacroAnalogOutputOperator): boolean {
 
 export function isControllableMacroOutput(segment?: MacroSegmentSnapshot | null): boolean {
   if (!segment) return false;
+
   if (segment.type === "placeholder" || isReadOnlyInputSegment(segment)) return false;
 
   return segment.pin.trim().length > 0;
@@ -235,15 +238,19 @@ export function parseClockTimeMinutes(raw?: string | null): number | null {
   if (!raw || typeof raw !== "string") return null;
   const trimmed = raw.trim();
   const colonIdx = trimmed.indexOf(":");
+
   if (colonIdx <= 0 || colonIdx !== trimmed.lastIndexOf(":")) return null;
 
   const hStr = trimmed.slice(0, colonIdx);
   const mStr = trimmed.slice(colonIdx + 1);
+
   if (hStr.length < 1 || hStr.length > 2 || mStr.length !== 2) return null;
+
   if (!/^\d+$/.test(hStr) || !/^\d+$/.test(mStr)) return null;
 
   const hours = Number.parseInt(hStr, 10);
   const minutes = Number.parseInt(mStr, 10);
+
   if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
 
   return hours * 60 + minutes;
@@ -273,6 +280,7 @@ function compareNumericValue(
 
       return current >= lo && current <= hi;
     }
+
     case "outside": {
       const boundB = secondaryMax ?? primaryValue;
       const lo = Math.min(primaryValue, boundB);
@@ -312,6 +320,7 @@ export function createDefaultMacroCondition(
         expectedState: true,
       };
     }
+
     case "analog_input": {
       const firstAdc = segments.find((s) => isAnalogInputSegment(s) && s.pin.trim().length > 0);
 
@@ -324,6 +333,7 @@ export function createDefaultMacroCondition(
         maxValue: 80,
       };
     }
+
     case "digital_output": {
       const firstDigitalOut = segments.find((s) => isDigitalMacroOutput(s));
 
@@ -333,6 +343,7 @@ export function createDefaultMacroCondition(
         expectedState: true,
       };
     }
+
     case "analog_output": {
       const firstPwmOut = segments.find((s) => isAnalogOutputSegment(s) && s.pin.trim().length > 0);
 
@@ -391,14 +402,17 @@ export function evaluateMacroCondition(
     case "digital_input":
     case "digital_output": {
       const pin = String(condition.sourcePin ?? "").trim();
+
       if (!pin) {
         return { passed: false, fallbackReason: "پایه مرجع شرط انتخاب نشده است." };
       }
 
       const segment = context.segments.find((s) => s.pin.trim() === pin);
+
       const liveState = Object.hasOwn(context.pinsState, pin)
         ? Boolean(context.pinsState[pin])
         : Boolean(segment?.state);
+
       const expected = Boolean(condition.expectedState);
       const passed = liveState === expected;
 
@@ -412,24 +426,30 @@ export function evaluateMacroCondition(
 
     case "analog_input": {
       const pin = String(condition.sourcePin ?? "").trim();
+
       if (!pin) {
         return { passed: false, fallbackReason: "سنسور آنالوگ مرجع شرط انتخاب نشده است." };
       }
 
       const segment = context.segments.find((s) => s.pin.trim() === pin);
+
       const resolution = clampAdcResolution(
         context.pinsPwmResolution?.[pin] ?? segment?.adcResolution,
       );
+
       const rawValue = Object.hasOwn(context.pinsAnalogValue, pin)
         ? context.pinsAnalogValue[pin]
         : (segment?.analogValue ?? 0);
+
       const unit: MacroValueUnit = condition.unit === "raw" ? "raw" : "percent";
       const currentVal = unit === "percent" ? adcValueToPercent(rawValue, resolution) : rawValue;
+
       const op: MacroNumericOperator =
         condition.operator &&
         VALID_NUMERIC_OPERATORS.has(condition.operator as MacroNumericOperator)
           ? (condition.operator as MacroNumericOperator)
           : "gt";
+
       const primary = Number.isFinite(condition.value) ? (condition.value as number) : 0;
       const passed = compareNumericValue(currentVal, op, primary, condition.maxValue);
 
@@ -443,20 +463,25 @@ export function evaluateMacroCondition(
 
     case "analog_output": {
       const pin = String(condition.sourcePin ?? "").trim();
+
       if (!pin) {
         return { passed: false, fallbackReason: "خروجی آنالوگ مرجع شرط انتخاب نشده است." };
       }
 
       const segment = context.segments.find((s) => s.pin.trim() === pin);
+
       const resolution = clampPwmResolution(
         context.pinsPwmResolution?.[pin] ?? segment?.pwmResolution,
       );
+
       const rawDuty = Object.hasOwn(context.pinsAnalogValue, pin)
         ? context.pinsAnalogValue[pin]
         : (segment?.analogValue ?? 0);
+
       const isOn = Object.hasOwn(context.pinsState, pin)
         ? Boolean(context.pinsState[pin]) || rawDuty > 0
         : rawDuty > 0 || Boolean(segment?.state);
+
       const op: MacroAnalogOutputOperator =
         condition.operator && VALID_ANALOG_OUTPUT_OPERATORS.has(condition.operator)
           ? condition.operator
@@ -509,21 +534,27 @@ export function evaluateMacroConditionList(
   targetTitle: string,
 ): { passed: boolean; message?: string } {
   const enabled = conditions.filter((c) => c.enabled);
+
   if (enabled.length === 0) {
     return { passed: true };
   }
 
   const failureMessages: string[] = [];
+
   if (logic === "or") {
     for (let i = 0; i < enabled.length; i++) {
       const cond = enabled[i];
       const res = evaluateMacroCondition(cond, context);
+
       if (res.passed) {
         return { passed: true };
       }
+
       const msg = cond.failureMessage?.trim() || res.fallbackReason;
+
       if (msg) failureMessages.push(msg);
     }
+
     return {
       passed: false,
       message: failureMessages[0] || `هیچ‌یک از شرط‌های «${targetTitle}» برقرار نیست.`,
@@ -533,8 +564,10 @@ export function evaluateMacroConditionList(
   for (let i = 0; i < enabled.length; i++) {
     const cond = enabled[i];
     const res = evaluateMacroCondition(cond, context);
+
     if (!res.passed) {
       const msg = cond.failureMessage?.trim() || res.fallbackReason;
+
       if (msg) failureMessages.push(msg);
     }
   }
@@ -558,6 +591,7 @@ export function evaluateMacroExecution(
     | { kind: "digital"; targetPin: string; actionOn: boolean }
     | { kind: "analog"; targetPin: string; targetValue: number; actionOn: boolean }
   >();
+
   const blockedActions: MacroBlockedAction[] = [];
   const httpActions: MacroHttpDispatchAction[] = [];
   const runningAnalogByPin = new Map<string, number>();
@@ -566,16 +600,20 @@ export function evaluateMacroExecution(
 
   for (let i = 0; i < macro.actions.length; i++) {
     const rawAction = macro.actions[i];
+
     if (rawAction.actionKind === "http") {
       const httpCfg = normalizeMacroHttpRequest(rawAction.httpRequest);
+
       if (!httpCfg?.url) continue;
       const actionLabel = httpCfg.label || `${httpCfg.method} ${httpCfg.url}`;
+
       const evalResult = evaluateMacroConditionList(
         getMacroActionConditions(rawAction),
         rawAction.conditionLogic,
         context,
         actionLabel,
       );
+
       if (!evalResult.passed) {
         blockedActions.push({
           action: rawAction,
@@ -584,16 +622,20 @@ export function evaluateMacroExecution(
         });
         continue;
       }
+
       passedCount += 1;
       httpActions.push({ index: i, request: httpCfg });
       continue;
     }
+
     const action = macro.actions[i];
     const targetPin = String(action.targetPin ?? "").trim();
+
     if (!targetPin) continue;
 
     const targetSeg = context.segments.find((s) => s.pin.trim() === targetPin);
     const actionConditions = getMacroActionConditions(action);
+
     const evalResult = evaluateMacroConditionList(
       actionConditions,
       action.conditionLogic,
@@ -633,6 +675,7 @@ export function evaluateMacroExecution(
       const resolution = clampPwmResolution(
         context.pinsPwmResolution?.[targetPin] ?? targetSeg?.pwmResolution,
       );
+
       const clampedDuty = clampAnalogValue(action.targetValue, resolution);
       resolvedByPin.set(targetPin, {
         kind: "analog",
@@ -645,6 +688,7 @@ export function evaluateMacroExecution(
         MAX_ANALOG_OUTPUT_VALUE,
         Math.max(0, Math.round(action.targetValue)),
       );
+
       resolvedByPin.set(targetPin, {
         kind: "analog",
         targetPin,
@@ -711,6 +755,7 @@ export function normalizeMacroActionCondition(
     normalized.endTime =
       parseClockTimeMinutes(raw.endTime) !== null ? raw.endTime!.trim() : "06:00";
     normalized.timeMode = raw.timeMode === "outside" ? "outside" : "inside";
+
     if (Array.isArray(raw.days) && raw.days.length > 0) {
       normalized.days = Array.from(
         new Set(raw.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)),
@@ -733,6 +778,7 @@ export function normalizeMacroActionCondition(
       raw.operator && VALID_NUMERIC_OPERATORS.has(raw.operator as MacroNumericOperator)
         ? (raw.operator as MacroNumericOperator)
         : "gt";
+
     const unit: MacroValueUnit = raw.unit === "raw" ? "raw" : "percent";
     const val = Number.isFinite(raw.value) ? Math.max(0, Math.round(raw.value as number)) : 0;
 
@@ -743,11 +789,14 @@ export function normalizeMacroActionCondition(
 
     if (isRangeOperator(op)) {
       const clampedVal = normalized.value;
+
       const maxVal = Number.isFinite(raw.maxValue)
         ? Math.max(0, Math.round(raw.maxValue as number))
         : clampedVal;
+
       const clampedMax =
         unit === "percent" ? Math.min(100, maxVal) : Math.min(MAX_ANALOG_OUTPUT_VALUE, maxVal);
+
       normalized.value = Math.min(clampedVal, clampedMax);
       normalized.maxValue = Math.max(clampedVal, clampedMax);
     }
@@ -758,6 +807,7 @@ export function normalizeMacroActionCondition(
   // analog_output
   const op: MacroAnalogOutputOperator =
     raw.operator && VALID_ANALOG_OUTPUT_OPERATORS.has(raw.operator) ? raw.operator : "is_on";
+
   normalized.operator = op;
 
   if (op !== "is_on" && op !== "is_off") {
@@ -769,11 +819,14 @@ export function normalizeMacroActionCondition(
 
     if (isRangeOperator(op)) {
       const clampedVal = normalized.value;
+
       const maxVal = Number.isFinite(raw.maxValue)
         ? Math.max(0, Math.round(raw.maxValue as number))
         : clampedVal;
+
       const clampedMax =
         unit === "percent" ? Math.min(100, maxVal) : Math.min(MAX_ANALOG_OUTPUT_VALUE, maxVal);
+
       normalized.value = Math.min(clampedVal, clampedMax);
       normalized.maxValue = Math.max(clampedVal, clampedMax);
     }
@@ -789,8 +842,10 @@ export function normalizeRuleGuardCondition(
   raw?: Partial<RuleGuardCondition> | null,
 ): RuleGuardCondition | undefined {
   if (!raw || typeof raw !== "object") return undefined;
+
   const parameter: SegmentConditionParameter =
     raw.parameter && VALID_SEGMENT_PARAMETERS.has(raw.parameter) ? raw.parameter : "digital_input";
+
   const normalized = normalizeMacroActionCondition({
     enabled: raw.enabled,
     parameter,
@@ -802,8 +857,10 @@ export function normalizeRuleGuardCondition(
     maxValue: raw.maxValue,
     failureMessage: "",
   });
+
   if (!normalized) return undefined;
   const { failureMessage: _ignored, parameter: segParam, sourcePin, ...rest } = normalized;
+
   return {
     ...rest,
     parameter: segParam as SegmentConditionParameter,
@@ -822,17 +879,22 @@ export function normalizeMacroRecord(raw: Macro): Macro {
           action,
           normalizeMacroActionCondition,
         );
+
         if (normalizedExtended) return normalizedExtended;
         const hasAnalog = hasExplicitAnalogTargetValue(action.targetValue);
+
         const clampedTargetValue = hasExplicitAnalogTargetValue(action.targetValue)
           ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)))
           : undefined;
+
         const hasConditionsArray = Array.isArray(action.conditions);
+
         const normalizedConditions = hasConditionsArray
           ? action
               .conditions!.map((c) => normalizeMacroActionCondition(c))
               .filter((c): c is MacroActionCondition => Boolean(c))
           : undefined;
+
         const normalizedLegacyCondition =
           !hasConditionsArray && action.condition
             ? normalizeMacroActionCondition(action.condition)
@@ -849,6 +911,7 @@ export function normalizeMacroRecord(raw: Macro): Macro {
 
         if (normalizedConditions && normalizedConditions.length > 0) {
           nextAction.conditions = normalizedConditions;
+
           if (action.conditionLogic === "or" && normalizedConditions.length > 1) {
             nextAction.conditionLogic = "or";
           }
@@ -886,10 +949,12 @@ export function validateConditionEntry(
     ) {
       return `${labelPrefix}: ساعت شروع و پایان شرط زمان را به‌درستی وارد کنید.`;
     }
+
     return null;
   }
 
   const sourcePin = String(cond.sourcePin ?? "").trim();
+
   if (!sourcePin) {
     return `${labelPrefix}: سگمنت مرجع شرط را انتخاب کنید.`;
   }
@@ -899,6 +964,7 @@ export function validateConditionEntry(
   }
 
   const sourceSeg = segments.find((s) => s.pin.trim() === sourcePin && s.type !== "placeholder");
+
   if (!sourceSeg) {
     return `${labelPrefix}: سگمنت مرجع شرط (GPIO ${sourcePin}) در داشبورد وجود ندارد.`;
   }
@@ -906,12 +972,16 @@ export function validateConditionEntry(
   if (cond.parameter === "analog_input") {
     const maxLimit =
       cond.unit === "raw" ? getAdcMaxValue(clampAdcResolution(sourceSeg.adcResolution)) : 100;
+
     const val = cond.value ?? -1;
+
     if (!Number.isFinite(val) || val < 0 || val > maxLimit) {
       return `${labelPrefix}: مقدار شرط سنسور آنالوگ باید بین ۰ تا ${maxLimit} باشد.`;
     }
+
     if (isRangeOperator(cond.operator)) {
       const maxV = cond.maxValue ?? -1;
+
       if (!Number.isFinite(maxV) || maxV < 0 || maxV > maxLimit || val > maxV) {
         return `${labelPrefix}: بازه شرط سنسور آنالوگ معتبر نیست (حداقل نباید از حداکثر بیشتر باشد).`;
       }
@@ -923,12 +993,16 @@ export function validateConditionEntry(
   ) {
     const maxLimit =
       cond.unit === "raw" ? getAnalogMaxDuty(clampPwmResolution(sourceSeg.pwmResolution)) : 100;
+
     const val = cond.value ?? -1;
+
     if (!Number.isFinite(val) || val < 0 || val > maxLimit) {
       return `${labelPrefix}: مقدار شرط خروجی آنالوگ باید بین ۰ تا ${maxLimit} باشد.`;
     }
+
     if (isRangeOperator(cond.operator)) {
       const maxV = cond.maxValue ?? -1;
+
       if (!Number.isFinite(maxV) || maxV < 0 || maxV > maxLimit || val > maxV) {
         return `${labelPrefix}: بازه شرط خروجی آنالوگ معتبر نیست.`;
       }
@@ -954,6 +1028,7 @@ export function validateMacroDraft(
   for (let i = 0; i < actions.length; i++) {
     const action = actions[i];
     const indexLabel = i + 1;
+
     if (action.actionKind === "http") {
       const httpError = validateHttpMacroAction(
         action,
@@ -962,10 +1037,13 @@ export function validateMacroDraft(
         getMacroActionConditions,
         validateConditionEntry,
       );
+
       if (httpError) return httpError;
       continue;
     }
+
     const targetPin = String(action.targetPin ?? "").trim();
+
     const targetSegment = segments.find(
       (segment) => isControllableMacroOutput(segment) && segment.pin.trim() === targetPin,
     );
@@ -979,12 +1057,14 @@ export function validateMacroDraft(
       (action.analogMode === "step" || action.analogMode === "power")
     ) {
       const analogStepError = validateAnalogStepOrPowerAction(action, indexLabel, targetSegment);
+
       if (analogStepError) return analogStepError;
     } else if (
       isAnalogOutputSegment(targetSegment) &&
       hasExplicitAnalogTargetValue(action.targetValue)
     ) {
       const maxDuty = getAnalogMaxDuty(clampPwmResolution(targetSegment.pwmResolution));
+
       if (
         !Number.isInteger(action.targetValue) ||
         action.targetValue < 0 ||
@@ -995,6 +1075,7 @@ export function validateMacroDraft(
     }
 
     const actionConditions = getMacroActionConditions(action);
+
     for (let cIdx = 0; cIdx < actionConditions.length; cIdx++) {
       const condError = validateConditionEntry(
         actionConditions[cIdx],
@@ -1003,6 +1084,7 @@ export function validateMacroDraft(
           : `عملیات ${indexLabel}`,
         segments,
       );
+
       if (condError) return condError;
     }
   }

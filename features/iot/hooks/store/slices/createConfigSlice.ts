@@ -28,6 +28,7 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
   upsertAuxNode: (node) =>
     set((state) => {
       const exists = state.auxNodes.some((n) => n.nodeId === node.nodeId);
+
       return {
         auxNodes: exists
           ? state.auxNodes.map((n) => (n.nodeId === node.nodeId ? node : n))
@@ -45,8 +46,10 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
       if (state.auxNodes.length === 0 || nodes.length === 0) return state;
 
       const statusById = new Map<number, boolean>();
+
       for (let i = 0; i < nodes.length; i++) {
         const entry = nodes[i];
+
         if (typeof entry.online === "boolean") {
           statusById.set(entry.id, entry.online);
         }
@@ -55,12 +58,16 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
       if (statusById.size === 0) return state;
 
       let changed = false;
+
       const next = state.auxNodes.map((node) => {
         const nextOnline = statusById.get(node.nodeId);
+
         if (nextOnline !== undefined && node.online !== nextOnline) {
           changed = true;
+
           return { ...node, online: nextOnline };
         }
+
         return node;
       });
 
@@ -78,20 +85,25 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
     const legacySegmentOrderByGroup: Record<string, string[]> = {};
     const incomingGroups: string[] = [];
     const incomingGroupSet = new Set<string>();
+
     const recordIncomingGroup = (rawGroup?: string | null) => {
       const group = resolveSegmentGroup(rawGroup);
+
       if (!incomingGroupSet.has(group)) {
         incomingGroupSet.add(group);
         incomingGroups.push(group);
       }
+
       return group;
     };
 
     for (const segment of normalizedSegments) {
       const group = recordIncomingGroup(segment.group);
+
       if (!legacySegmentOrderByGroup[group]) {
         legacySegmentOrderByGroup[group] = [];
       }
+
       legacySegmentOrderByGroup[group].push(segment.id);
     }
 
@@ -114,6 +126,7 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
     // overwrites a user's local presentation preferences, while groupsOrder
     // stays reconciled with groups present in synced segments.
     const savedPreferences = usePreferencesStore.getState();
+
     const preferredGroupsOrder = savedPreferences.hasMigratedLegacyDashboardSettings
       ? get().groupsOrder
       : explicitLayoutGroups.length > 0
@@ -122,6 +135,7 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
 
     const reconciledGroupsOrder: string[] = [];
     const seenGroups = new Set<string>();
+
     const pushGroup = (group: string) => {
       if (!seenGroups.has(group)) {
         seenGroups.add(group);
@@ -134,9 +148,11 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
         pushGroup(group);
       }
     }
+
     for (const group of explicitLayoutGroups) {
       pushGroup(group);
     }
+
     for (const group of incomingGroups) {
       pushGroup(group);
     }
@@ -292,7 +308,7 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
       return {
         segments: normalizedSegments,
         auxNodes: normalizedAuxNodes,
-        ...(migratedPersonalSettings ?? {}),
+        ...migratedPersonalSettings,
         groupsOrder: reconciledGroupsOrder,
         selectedGroupFilter: nextSelectedGroupFilter,
         automations: config.automations || [],

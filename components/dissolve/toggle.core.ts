@@ -142,6 +142,7 @@ function grainGrid(d: number, thumbRadius: number) {
         const y = (j + 0.5) * p;
         const dx = Math.max(Math.abs(x - r) - (r - cr), 0);
         const dy = Math.max(Math.abs(y - r) - (r - cr), 0);
+
         if (cr > 0 && dx * dx + dy * dy > innerCr * innerCr) continue;
         const k = out.length;
         // Top rows arc up, bottom rows down: the cloud breathes open in flight, then closes.
@@ -167,6 +168,7 @@ function lerpRgbString(from: RGBA, to: RGBA, t: number): string {
   const g = Math.round(from[1] + (to[1] - from[1]) * t);
   const b = Math.round(from[2] + (to[2] - from[2]) * t);
   const a = from[3] + (to[3] - from[3]) * t;
+
   return a >= 0.995 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${a.toFixed(3)})`;
 }
 
@@ -181,8 +183,10 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
   const isInteractive = p().interactive !== false;
 
   host.dataset.dissolve = "toggle";
+
   if (isInteractive) {
     host.setAttribute("role", "switch");
+
     if (!host.hasAttribute("tabindex") && !(host instanceof HTMLButtonElement)) host.tabIndex = 0;
   } else {
     host.setAttribute("aria-hidden", "true");
@@ -303,6 +307,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       height: `${H}px`,
       borderRadius: `${s.radius}px`,
     });
+
     for (const t of [ghost, thumb]) {
       Object.assign(t.style, {
         width: `${d}px`,
@@ -321,6 +326,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     grainScatter = new Float32Array(N);
     grainArc = new Float32Array(N);
     grainJitter = new Float32Array(N);
+
     for (let i = 0; i < N; i++) {
       const g = grid[i];
       grainU[i] = g[0] / d;
@@ -329,6 +335,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       grainArc[i] = g[2] * ARC;
       grainJitter[i] = g[3] * STAGGER * 0.4;
     }
+
     dpr = getDisplayDpr();
     cv.width = Math.round((W + PAD * 2) * dpr);
     cv.height = Math.round((H + PAD * 2) * dpr);
@@ -356,8 +363,10 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
 
       const wasFlying = flying;
       onFrom = onA;
+
       const fromSrc =
         wasFlying && !reduced ? currentGrainRgb : target === 1 ? offThumbRgb : onThumbRgb;
+
       flightFromRgb[0] = fromSrc[0];
       flightFromRgb[1] = fromSrc[1];
       flightFromRgb[2] = fromSrc[2];
@@ -383,6 +392,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       slideFrom = thumbX;
       startAt = now;
       flying = true;
+
       if (!reduced) {
         thumbX = toX;
         thumbA = 0;
@@ -404,6 +414,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       ghostA = 0;
       onA = target;
       flying = false;
+
       return apply();
     }
 
@@ -411,7 +422,9 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       thumbX = slideFrom + (toX - slideFrom) * CALM(clamp(since / SLIDE));
       thumbA = 1;
       ghostA = 0;
+
       if (since >= SLIDE) flying = false;
+
       return apply();
     }
 
@@ -421,12 +434,14 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     const fromLum = relativeLuminance(flightFromRgb);
     const toLum = relativeLuminance(flightToRgb);
     const polarityFlips = Math.abs(fromLum - toLum) > 0.45;
+
     // When thumb polarity flips (e.g. light thumb -> dark thumb on monochrome accents),
     // ease the grain tint slightly later than the track midpoint and add a crisp hairline rim
     // so flying grains never wash out into matching mid-gray over the transitioning track.
     const colorT = polarityFlips
       ? clamp((since - GHOST_OUT * 0.8) / (THUMB_AT - GHOST_OUT * 0.4))
       : trackProgress;
+
     const easedColorT = colorT * colorT * (3 - 2 * colorT);
 
     currentGrainRgb[0] = flightFromRgb[0] + (flightToRgb[0] - flightFromRgb[0]) * easedColorT;
@@ -438,6 +453,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     const midPeak = polarityFlips ? lookupSinPi(easedColorT) : 0;
     const hasRim = midPeak > 0.08;
     const grainLum = relativeLuminance(currentGrainRgb);
+
     if (hasRim) {
       ctx.lineWidth = 0.75;
       ctx.strokeStyle =
@@ -471,6 +487,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       ctx.beginPath();
       ctx.arc(D[o] + PAD, D[o + 1] + PAD, halfDot * D[o + 3], 0, tau);
       ctx.fill();
+
       if (hasRim) ctx.stroke();
     }
 
@@ -480,6 +497,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
 
     if (since >= END) {
       flying = false;
+
       for (let i = 0; i < N; i++) D[i * 4 + 2] = 0;
       ctx.clearRect(0, 0, CW, CH);
       thumbA = 1;
@@ -497,39 +515,50 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
 
   function set(t: number, user = true) {
     if (user && p().disabled) return;
+
     if (t === target) return;
     target = t;
     req = true;
     syncAria();
     kick();
+
     if (!user) return;
+
     if (p().haptics) vibrate(4);
     p().onValueChange?.(t === 1);
   }
 
   // Interactive gesture + keyboard handlers (only attached in standalone mode)
   let ptr: { id: number; x: number; y: number; drag: boolean } | null = null;
+
   const onDown = (e: PointerEvent) => {
     if (e.button > 0 || p().disabled) return;
     ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, drag: false };
   };
+
   const onMove = (e: PointerEvent) => {
     if (!ptr || ptr.id !== e.pointerId || ptr.drag) return;
     const dx = Math.abs(e.clientX - ptr.x);
     const dy = Math.abs(e.clientY - ptr.y);
+
     if (dy > 12 && dy > dx) {
       ptr = null;
+
       return;
     }
+
     if (dx < 6) return;
     ptr.drag = true;
+
     try {
       host.setPointerCapture(e.pointerId);
     } catch {}
   };
+
   const onEnd = (e: PointerEvent) => {
     if (!ptr || ptr.id !== e.pointerId) return;
     const dx = e.clientX - ptr.x;
+
     if (e.type === "pointerup") {
       if (ptr.drag) {
         if (dx > SWIPE) set(1);
@@ -538,13 +567,17 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
         set(1 - target);
       }
     }
+
     ptr = null;
   };
+
   const onClick = (e: MouseEvent) => {
     if (e.detail === 0) set(1 - target);
   };
+
   const onKey = (e: KeyboardEvent) => {
     if (host instanceof HTMLButtonElement) return;
+
     if (e.key !== " " && e.key !== "Enter") return;
     e.preventDefault();
     set(1 - target);
@@ -573,6 +606,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
 
   const label = () => {
     if (!isInteractive) return;
+
     if (p().accessibilityLabel) host.setAttribute("aria-label", p().accessibilityLabel!);
     else host.removeAttribute("aria-label");
   };
@@ -586,8 +620,11 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
   return {
     update(next) {
       const changed = props.update(next);
+
       if (changed.has("size")) layout();
+
       if (changed.has("value") && p().value !== undefined) set(p().value ? 1 : 0, false);
+
       if (
         changed.has("onColor") ||
         changed.has("offColor") ||
@@ -597,11 +634,14 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
         paint();
         kick();
       }
+
       if (changed.has("disabled")) disable();
+
       if (changed.has("accessibilityLabel")) label();
     },
     destroy() {
       sc.dispose();
+
       if (isInteractive) {
         host.removeEventListener("pointerdown", onDown);
         host.removeEventListener("pointermove", onMove);
@@ -610,10 +650,12 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
         host.removeEventListener("click", onClick);
         host.removeEventListener("keydown", onKey);
       }
+
       onLayer.remove();
       ghost.remove();
       thumb.remove();
       cv.remove();
+
       for (const k of [
         "position",
         "display",
@@ -636,6 +678,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       ]) {
         host.style.removeProperty(k);
       }
+
       for (const a of [
         "role",
         "aria-checked",
@@ -646,6 +689,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       ]) {
         host.removeAttribute(a);
       }
+
       if (isInteractive && !(host instanceof HTMLButtonElement)) host.removeAttribute("tabindex");
     },
   };

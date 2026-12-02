@@ -96,6 +96,7 @@ const OFFLINE_EMOJI_PICKER_DATA: EmojiPickerData = {
   },
   emojis: SUGGESTED_EMOJIS.map((emoji, index) => {
     const hint = OFFLINE_EMOJI_HINTS[emoji];
+
     return {
       id: `offline_${index}_${emoji.codePointAt(0)?.toString(16) ?? index}`,
       emoji,
@@ -158,7 +159,13 @@ export function CEmojiPicker1({
 
   if (bare) {
     return (
-      <div className={cn("w-full min-w-0", reduceMotion && "[&_*]:!transition-none [&_*]:!animate-none", className)}>
+      <div
+        className={cn(
+          "w-full min-w-0",
+          reduceMotion && "[&_*]:!transition-none [&_*]:!animate-none",
+          className,
+        )}
+      >
         {picker}
       </div>
     );

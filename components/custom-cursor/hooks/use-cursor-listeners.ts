@@ -143,6 +143,7 @@ export function useHardwareCursorListeners({
 
       // Keep loop running only while cursor position OR 3D tilt/scale is still settling
       const distSq = dx * dx + dy * dy;
+
       const is3DSettling =
         Math.abs(dRotX) > 0.05 ||
         Math.abs(dRotY) > 0.05 ||
@@ -183,6 +184,7 @@ export function useHardwareCursorListeners({
 
       isLoopRunning = true;
       lastFrameTs = 0;
+
       if (rafId !== null) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(animate);
     };
@@ -213,6 +215,7 @@ export function useHardwareCursorListeners({
 
     const onPointerMove = (e: PointerEvent) => {
       setHardwareCursorHidden(true);
+
       if (isVisible && targetX === e.clientX && targetY === e.clientY) return;
 
       targetX = e.clientX;
@@ -270,6 +273,7 @@ export function useHardwareCursorListeners({
       // Snap on press as well as on move, so the first slider value and the
       // visible cursor already agree on the initial pointerdown frame.
       const cursor = cursorRef.current;
+
       if (cursor) {
         const rx = snapToDevicePixel(targetX, cachedDpr);
         const ry = snapToDevicePixel(targetY, cachedDpr);
@@ -325,6 +329,7 @@ export function useHardwareCursorListeners({
     const onVisibilityChange = () => {
       if (document.hidden) {
         hideCustomCursor();
+
         if (rafId !== null) cancelAnimationFrame(rafId);
         rafId = null;
         isLoopRunning = false;

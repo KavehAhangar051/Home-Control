@@ -41,6 +41,7 @@ class AudioContextManager {
       source.onended = () => {
         source.disconnect();
       };
+
       this.primed = true;
     } catch {
       // Ignore hardware priming failures before user gesture unlock

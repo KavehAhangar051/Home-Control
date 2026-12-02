@@ -29,6 +29,7 @@ function shallowEqualRecord(
   b: Record<string, string | undefined> | undefined,
 ): boolean {
   if (a === b) return true;
+
   if (!a || !b) return false;
 
   const keysA = Object.keys(a);
@@ -38,6 +39,7 @@ function shallowEqualRecord(
 
   for (let i = 0; i < keysA.length; i++) {
     const key = keysA[i];
+
     if (a[key] !== b[key]) return false;
   }
 

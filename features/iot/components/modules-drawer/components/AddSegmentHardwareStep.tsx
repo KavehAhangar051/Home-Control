@@ -249,7 +249,11 @@ export default function AddSegmentHardwareStep({
               </span>
             </button>
 
-            <AutoHeight id="pwm-advanced-settings" deps={[showPwmAdvanced]} className="-mx-1 px-1 py-0.5">
+            <AutoHeight
+              id="pwm-advanced-settings"
+              deps={[showPwmAdvanced]}
+              className="-mx-1 px-1 py-0.5"
+            >
               {showPwmAdvanced && (
                 <Effect
                   key="pwm-advanced"
@@ -267,7 +271,7 @@ export default function AddSegmentHardwareStep({
                       </Label>
                       <Select
                         id="pwm-resolution-select"
-                         name="segment-pwm-resolution"
+                        name="segment-pwm-resolution"
                         aria-label="دقت PWM"
                         value={pwmResolution}
                         onChange={(e) => setPwmResolution(Number.parseInt(e.target.value, 10))}
@@ -313,6 +317,7 @@ export default function AddSegmentHardwareStep({
                         value={pwmFrequency}
                         onChange={(e) => {
                           const parsed = Number.parseInt(e.target.value, 10);
+
                           if (!Number.isNaN(parsed)) setPwmFrequency(parsed);
                         }}
                         className="h-11 rounded-xl text-start font-mono text-base tabular-nums sm:text-sm"
