@@ -1,0 +1,192 @@
+"use client";
+
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { debugLog } from "@/lib/debug";
+
+export interface BeforeInstallPromptEvent extends Event {
+  readonly platforms: string[];
+  readonly userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+  prompt: () => Promise<void>;
+}
+
+let cachedDeferredPrompt: BeforeInstallPromptEvent | null = null;
+const promptListeners = new Set<() => void>();
+
+function notifyPromptListeners() {
+  for (const listener of promptListeners) {
+    listener();
+  }
+}
+
+function subscribeOnline(callback: () => void): () => void {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
+
+function getOnlineSnapshot(): boolean {
+  return typeof navigator !== "undefined" ? navigator.onLine : true;
+}
+
+function getServerOnlineSnapshot(): boolean {
+  return true;
+}
+
+/**
+ * SSR-safe reactive online/offline network status hook.
+ */
+export function useOnlineStatus(): boolean {
+  return useSyncExternalStore(subscribeOnline, getOnlineSnapshot, getServerOnlineSnapshot);
+}
+
+/**
+ * Registers the static Service Worker (`./sw.js`) in production builds
+ * and captures `beforeinstallprompt` globally even before Settings is opened.
+ */
+export function useServiceWorkerRegistration(): void {
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const handleBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      cachedDeferredPrompt = event as BeforeInstallPromptEvent;
+      notifyPromptListeners();
+    };
+
+    const handleAppInstalled = () => {
+      cachedDeferredPrompt = null;
+      notifyPromptListeners();
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleAppInstalled);
+
+    const isMobileDevice =
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+      window.matchMedia("(display-mode: standalone)").matches;
+
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+      if (isMobileDevice) {
+        navigator.serviceWorker
+          .register("./sw.js", { scope: "./", updateViaCache: "none" })
+          .then((registration) => {
+            debugLog.info("PWA", "Mobile Service Worker registered.", {
+              scope: registration.scope,
+              waiting: Boolean(registration.waiting),
+            });
+            void registration.update().catch((error: unknown) => {
+              debugLog.warn("PWA", "Background update check failed.", error);
+            });
+          })
+          .catch((error) => {
+            debugLog.warn("PWA", "Mobile Service Worker registration failed.", error);
+          });
+      } else {
+        void navigator.serviceWorker.getRegistration("./").then((registration) => {
+          if (registration?.active?.scriptURL.endsWith("/sw.js")) {
+            void registration.unregister();
+            debugLog.info("PWA", "Removed legacy desktop Service Worker registration.");
+          }
+        }).catch((error: unknown) => {
+          debugLog.warn("PWA", "Desktop Service Worker cleanup failed.", error);
+        });
+      }
+    }
+
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", handleAppInstalled);
+    };
+  }, []);
+}
+
+function detectStandalone(): boolean {
+  if (typeof window === "undefined") return false;
+
+  const nav = navigator as Navigator & { standalone?: boolean };
+
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: minimal-ui)").matches ||
+    nav.standalone === true
+  );
+}
+
+function detectIOS(): boolean {
+  if (typeof navigator === "undefined") return false;
+
+  const ua = navigator.userAgent;
+  const isAppleMobile = /iPad|iPhone|iPod/.test(ua);
+  const isIpadOS = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+
+  return isAppleMobile || isIpadOS;
+}
+
+export interface PWAInstallState {
+  isStandalone: boolean;
+  isInstallable: boolean;
+  isIOS: boolean;
+  install: () => Promise<"accepted" | "dismissed" | "unavailable">;
+}
+
+/**
+ * Exposes PWA installation capability, standalone status, iOS Safari fallback detection,
+ * and one-click native install prompt trigger.
+ */
+export function usePWAInstall(): PWAInstallState {
+  const [isStandalone, setIsStandalone] = useState(false);
+  const [isIOS, setIsIOS] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(
+    () => cachedDeferredPrompt,
+  );
+
+  useEffect(() => {
+    setIsStandalone(detectStandalone());
+    setIsIOS(detectIOS());
+    setDeferredPrompt(cachedDeferredPrompt);
+
+    const syncPrompt = () => {
+      setDeferredPrompt(cachedDeferredPrompt);
+      setIsStandalone(detectStandalone());
+    };
+
+    promptListeners.add(syncPrompt);
+
+    const mediaQuery = window.matchMedia("(display-mode: standalone)");
+    const handleDisplayModeChange = () => setIsStandalone(detectStandalone());
+    mediaQuery.addEventListener?.("change", handleDisplayModeChange);
+
+    return () => {
+      promptListeners.delete(syncPrompt);
+      mediaQuery.removeEventListener?.("change", handleDisplayModeChange);
+    };
+  }, []);
+
+  const install = useCallback(async (): Promise<"accepted" | "dismissed" | "unavailable"> => {
+    const promptEvent = deferredPrompt ?? cachedDeferredPrompt;
+
+    if (!promptEvent) return "unavailable";
+
+    await promptEvent.prompt();
+    const { outcome } = await promptEvent.userChoice;
+
+    if (outcome === "accepted") {
+      cachedDeferredPrompt = null;
+      setDeferredPrompt(null);
+      notifyPromptListeners();
+    }
+
+    return outcome;
+  }, [deferredPrompt]);
+
+  return {
+    isStandalone,
+    isInstallable: !isStandalone && deferredPrompt !== null,
+    isIOS,
+    install,
+  };
+}
