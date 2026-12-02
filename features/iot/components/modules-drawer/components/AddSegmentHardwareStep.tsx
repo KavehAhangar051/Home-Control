@@ -61,6 +61,8 @@ interface AddSegmentHardwareStepProps {
   adcLowThreshold: number;
   setAdcLowThreshold: (val: number) => void;
   applyAdcPreset: (preset: AnalogInputPreset) => void;
+  errorText?: string;
+  errorField?: "form" | "local-pin" | "remote-pin" | "adc-threshold";
   animationsEnabled: boolean;
 }
 
@@ -102,6 +104,8 @@ export default function AddSegmentHardwareStep({
   adcLowThreshold,
   setAdcLowThreshold,
   applyAdcPreset,
+  errorText,
+  errorField,
   animationsEnabled,
 }: AddSegmentHardwareStepProps) {
   const typeMeta = getSegmentTypeMeta(selectedType);
@@ -130,6 +134,8 @@ export default function AddSegmentHardwareStep({
           onChangeRemotePin={onChangeRemotePin}
           segments={segments}
           onOpenAuxNodeModal={onOpenAuxNodeModal}
+          validationMessage={errorField === "remote-pin" ? errorText : undefined}
+          animationsEnabled={animationsEnabled}
         />
       ) : (
         <PinSelector
@@ -137,6 +143,8 @@ export default function AddSegmentHardwareStep({
           setCustomPin={setTargetPin}
           selectedType={selectedType}
           usedPins={usedPins}
+          validationMessage={errorField === "local-pin" ? errorText : undefined}
+          animationsEnabled={animationsEnabled}
         />
       )}
 
@@ -187,7 +195,9 @@ export default function AddSegmentHardwareStep({
                     aria-pressed={initialPercent === preset}
                     onClick={() => setInitialPercent(preset)}
                     className={cn(
-                      "min-h-8 cursor-pointer rounded-lg border px-2.5 font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                      "min-h-11 cursor-pointer rounded-lg border px-2.5 font-mono text-xs font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                      animationsEnabled ? "transition-colors" : "transition-none",
+                      "motion-reduce:transition-none",
                       initialPercent === preset
                         ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
                         : "border-border-color bg-bg-main text-text-secondary hover:border-text-muted/60 hover:text-text-primary",
@@ -205,7 +215,11 @@ export default function AddSegmentHardwareStep({
               type="button"
               onClick={onTogglePwmAdvanced}
               aria-expanded={showPwmAdvanced}
-              className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:border-text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              className={cn(
+                "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 py-2.5 text-sm font-semibold text-text-primary hover:border-text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                animationsEnabled ? "transition-colors" : "transition-none",
+                "motion-reduce:transition-none",
+              )}
             >
               <span className="flex items-center gap-2">
                 <Settings2
@@ -224,7 +238,8 @@ export default function AddSegmentHardwareStep({
                 </span>
                 <ChevronDown
                   className={cn(
-                    "size-4 text-text-secondary transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none",
+                    "size-4 text-text-secondary ease-[var(--ease-out)] motion-reduce:transition-none",
+                    animationsEnabled ? "transition-transform duration-200" : "transition-none",
                     showPwmAdvanced && "rotate-180",
                   )}
                   strokeWidth={1.75}
@@ -306,7 +321,9 @@ export default function AddSegmentHardwareStep({
                             type="button"
                             onClick={() => setPwmFrequency(preset)}
                             className={cn(
-                              "min-h-8 cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                              "min-h-11 cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-xs font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                              animationsEnabled ? "transition-colors" : "transition-none",
+                              "motion-reduce:transition-none",
                               pwmFrequency === preset
                                 ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
                                 : "border-border-color bg-card-bg-solid text-text-secondary hover:text-text-primary",
@@ -341,6 +358,7 @@ export default function AddSegmentHardwareStep({
           adcLowThreshold={adcLowThreshold}
           setAdcLowThreshold={setAdcLowThreshold}
           onApplyPreset={applyAdcPreset}
+          validationMessage={errorField === "adc-threshold" ? errorText : undefined}
           animationsEnabled={animationsEnabled}
         />
       )}
