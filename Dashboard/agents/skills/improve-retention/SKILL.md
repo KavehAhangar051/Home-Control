@@ -1,10 +1,10 @@
 ---
 name: improve-retention
-description: 'Diagnose and fix retention problems using behavior design (B=MAP). Use when the user mentions "users sign up but dont stick around", "activation rate", "onboarding friction", "retention metrics", "why users dont complete", "churn analysis", or "aha moment". Also trigger when analyzing cohort retention curves, designing activation milestones, reducing time-to-value for new users, or investigating why users quit after their first session. Covers the Ability Chain, prompt design, and tiny behaviors that compound. For habit loops and variable rewards, see hooked-ux. For intrinsic motivation, see drive-motivation.'
+description: 'Behavior-design framework for diagnosing activation and retention problems. Use when analyzing onboarding friction, time-to-value, cohort retention, activation milestones, churn, or why users stop completing a product flow. Apply the Fogg Behavior Model with ethical, user-beneficial prompts and low-friction actions; avoid manipulative habit loops and dark patterns. Use interaction-design for concrete interaction patterns.'
 license: MIT
 metadata:
   author: wondelai
-  version: "1.4.0"
+  version: "1.4.1"
 ---
 
 # Behavior Design Framework
@@ -233,3 +233,8 @@ Based on BJ Fogg's behavior design research:
 ## About the Author
 
 **BJ Fogg, PhD** founded the Behavior Design Lab at Stanford University, where he has researched behavior change since 1998. He created the Fogg Behavior Model (B=MAP), coined the term "behavior design", and trained thousands of innovators — including Instagram co-founder Mike Krieger. *Tiny Habits* distills two decades of that research: lasting change comes from behaviors that are tiny, anchored, and celebrated.
+
+
+## Home-Control Dashboard ethical and technical boundaries
+
+Use behavior design only to help users complete their own intended home-control and automation tasks. Never optimize for compulsive engagement, unnecessary screen time, variable-reward loops, or notifications that do not serve a user-selected purpose. Do not introduce analytics, cohort tracking, telemetry, or personal-data collection without explicit approval and a documented privacy need. Preserve local-first controls, device safety, accessibility, and existing backend contracts. For interaction implementation, use the installed `interaction-design`, `better-interface`, and `improve-app` skills; do not assume the unbundled `hooked-ux` or `drive-motivation` skills are available.

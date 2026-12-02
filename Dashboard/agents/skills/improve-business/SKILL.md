@@ -262,3 +262,8 @@ Close the tracker: every phase `done` or `skipped: reason`, and carry each open 
 - Follow the repository's `AGENTS.md` and work directly on `main`; do not create branches, worktrees, or pull requests.
 - For code or UX recommendations, read the relevant project architecture and design documents first. Preserve existing hardware behavior, payloads, validation, persistence, Cloudflare Worker and database contracts.
 - Do not add tests, dependencies, caching, or architectural changes contrary to `AGENTS.md`; use the repository's required verification gates and report anything that could not be run.
+
+
+## Home-Control Dashboard scope boundary
+
+This skill is for explicit business-strategy, operating-model, pricing, or team-management requests. Do not trigger it for ordinary dashboard UI, code quality, performance, or device-control development. Its named companion frameworks are not installed in this repository; do not claim to invoke them or install them globally. Use only locally available skills where a genuine match exists, otherwise apply the phase brief transparently. Do not create business strategy artifacts or change product pricing, telemetry, data collection, or business behavior without explicit user direction. Repository architecture, privacy, testing, and main-only rules remain binding.
