@@ -50,6 +50,19 @@ const LazyLineIconPicker = lazy(() =>
   })),
 );
 
+let iconCatalogPromise: Promise<typeof import("@/features/iot/utils/iconCatalog")> | null = null;
+
+function loadIconCatalog() {
+  if (!iconCatalogPromise) {
+    iconCatalogPromise = import("@/features/iot/utils/iconCatalog").catch((error: unknown) => {
+      iconCatalogPromise = null;
+      throw error;
+    });
+  }
+
+  return iconCatalogPromise;
+}
+
 const EMOJI_PANEL_STYLE = {
   "--emoji-picker-list-height": "clamp(220px, 44dvh, 340px)",
 } as CSSProperties;
@@ -79,7 +92,7 @@ function renderSelectedGlyph(selectedIcon: string) {
 function getSelectedLabel(selectedIcon: string, selectedIconLabel: string | null): string {
   if (!selectedIcon) return "انتخاب آیکون یا ایموجی";
   if (hasIcon(selectedIcon)) {
-    return selectedIconLabel ?? selectedIcon;
+    return selectedIconLabel ?? "آیکون انتخاب‌شده";
   }
   return selectedIcon.trim().length > 2 && /^[\w.-]+$/.test(selectedIcon.trim())
     ? "برچسب دلخواه"
@@ -128,16 +141,38 @@ export function DashboardIconPicker({
     if (selectedIcon) {
       setIconMode(hasIcon(selectedIcon) ? "hugeicons" : "emoji");
     }
+    if (hasIcon(selectedIcon) || iconMode === "hugeicons") {
+      void loadIconCatalog().catch(() => undefined);
+    }
     setIsModalActive(true);
     setIsOpen(true);
   };
 
+  const closePicker = useCallback(() => {
+    setIsOpen(false);
+  }, []);
+
+  const handleSelectLineIcon = useCallback(
+    (picked: string) => {
+      onSelectIcon(picked);
+      void loadIconCatalog()
+        .then(({ getIconPersianLabel }) => {
+          setSelectedIconLabel({
+            key: picked,
+            label: getIconPersianLabel(picked) ?? picked,
+          });
+        })
+        .catch(() => setSelectedIconLabel({ key: picked, label: picked }));
+      closePicker();
+    },
+    [closePicker, onSelectIcon],
+  );
+
   useEffect(() => {
+    if (!isOpen || !selectedIcon || !hasIcon(selectedIcon)) return;
+
     let cancelled = false;
-
-    if (!selectedIcon || !hasIcon(selectedIcon)) return;
-
-    void import("@/features/iot/utils/iconCatalog")
+    void loadIconCatalog()
       .then(({ getIconPersianLabel }) => {
         if (!cancelled) {
           setSelectedIconLabel({
@@ -153,11 +188,7 @@ export function DashboardIconPicker({
     return () => {
       cancelled = true;
     };
-  }, [selectedIcon]);
-
-  const closePicker = useCallback(() => {
-    setIsOpen(false);
-  }, []);
+  }, [isOpen, selectedIcon]);
 
   const resolvedSelectedIconLabel =
     selectedIconLabel?.key === selectedIcon ? selectedIconLabel.label : null;
@@ -463,10 +494,7 @@ export function DashboardIconPicker({
                       ) : (
                         <LazyLineIconPicker
                           value={hasIcon(selectedIcon) ? selectedIcon : undefined}
-                          onSelect={(picked) => {
-                            onSelectIcon(picked);
-                            closePicker();
-                          }}
+                          onSelect={handleSelectLineIcon}
                         />
                       )}
                     </Suspense>

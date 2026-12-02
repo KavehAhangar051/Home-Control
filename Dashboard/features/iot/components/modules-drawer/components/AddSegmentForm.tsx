@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 import { Card } from "@/components/ui/card";
@@ -12,13 +12,27 @@ import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 import type { Segment } from "../core/types";
 import { type OnAddSegmentFn, useAddSegmentForm } from "../hooks/useAddSegmentForm";
-import AddSegmentDetailsStep from "./AddSegmentDetailsStep";
 import AddSegmentFormActions from "./AddSegmentFormActions";
-import AddSegmentHardwareStep from "./AddSegmentHardwareStep";
 import AddSegmentPreviewPanel from "./AddSegmentPreviewPanel";
 import AddSegmentTypeStep from "./AddSegmentTypeStep";
 import AddSegmentWizardStepFrame from "./AddSegmentWizardStepFrame";
 import { WIZARD_STEP_LABELS } from "./segmentWizardMeta";
+
+const loadHardwareStep = () => import("./AddSegmentHardwareStep");
+const loadDetailsStep = () => import("./AddSegmentDetailsStep");
+const LazyHardwareStep = lazy(loadHardwareStep);
+const LazyDetailsStep = lazy(loadDetailsStep);
+
+function StepLoadingFallback({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      className="flex min-h-48 items-center justify-center rounded-xl bg-bg-main px-4 py-8 text-sm text-text-secondary"
+    >
+      در حال آماده‌سازی {label}…
+    </div>
+  );
+}
 
 const STEP_LABELS = [...WIZARD_STEP_LABELS];
 const STEP_DESCRIPTIONS = [
@@ -139,6 +153,24 @@ export default function AddSegmentForm({
     },
     [goToStep, step],
   );
+  const canNavigateToStep = useCallback(
+    (index: number) => index <= maxUnlockedStep,
+    [maxUnlockedStep],
+  );
+  const handleProgressStepPress = useCallback(
+    (index: number) => {
+      if (canNavigateToStep(index)) handleStepClick(index);
+    },
+    [canNavigateToStep, handleStepClick],
+  );
+  const preloadNextStep = useCallback(() => {
+    if (step === 0) void loadHardwareStep().catch(() => undefined);
+    else if (step === 1) void loadDetailsStep().catch(() => undefined);
+  }, [step]);
+
+  useEffect(() => {
+    preloadNextStep();
+  }, [preloadNextStep]);
 
   const slideOffset = stepDirection * -14;
 
@@ -218,9 +250,9 @@ export default function AddSegmentForm({
                 current={step}
                 size={isSmUp ? "lg" : "md"}
                 reducedMotion={reduceMotion}
-                onStepPress={(index) => {
-                  if (index <= Math.max(step, maxUnlockedStep)) handleStepClick(index);
-                }}
+                ariaLabel="مراحل افزودن قطعه"
+                onStepPress={handleProgressStepPress}
+                canStepPress={canNavigateToStep}
                 labelClassName="font-sans"
               />
 
@@ -262,7 +294,8 @@ export default function AddSegmentForm({
 
                     {step === 1 && (
                       <AddSegmentWizardStepFrame key="add-segment-step-1" slideOffset={slideOffset} reduceMotion={reduceMotion}>
-<AddSegmentHardwareStep
+<Suspense fallback={<StepLoadingFallback label="تنظیمات سخت‌افزاری" />}>
+                          <LazyHardwareStep
                           selectedType={selectedType}
                           sourceMode={sourceMode}
                           auxNodes={auxNodes}
@@ -300,12 +333,14 @@ export default function AddSegmentForm({
                           errorField={errorField}
                           animationsEnabled={animationsEnabled}
                         />
+                        </Suspense>
                     </AddSegmentWizardStepFrame>
                     )}
 
                     {step === 2 && (
                       <AddSegmentWizardStepFrame key="add-segment-step-2" slideOffset={slideOffset} reduceMotion={reduceMotion}>
-<AddSegmentDetailsStep
+<Suspense fallback={<StepLoadingFallback label="نام‌گذاری قطعه" />}>
+                          <LazyDetailsStep
                           selectedType={selectedType}
                           customTitle={customTitle}
                           setCustomTitle={setCustomTitle}
@@ -321,6 +356,7 @@ export default function AddSegmentForm({
                           }
                           mobilePreview={<AddSegmentPreviewPanel {...previewProps} compact />}
                         />
+                        </Suspense>
                     </AddSegmentWizardStepFrame>
                     )}
                   </AnimatePresence>
@@ -334,6 +370,7 @@ export default function AddSegmentForm({
                   animationsEnabled={animationsEnabled}
                   onPrevious={handlePrev}
                   onNext={handleNext}
+                  onNextIntent={preloadNextStep}
                 />
 
               </div>

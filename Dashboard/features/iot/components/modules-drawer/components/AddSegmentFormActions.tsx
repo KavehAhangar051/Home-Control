@@ -23,6 +23,7 @@ interface AddSegmentFormActionsProps {
   animationsEnabled: boolean;
   onPrevious: () => void;
   onNext: () => void;
+  onNextIntent: () => void;
 }
 
 export default function AddSegmentFormActions({
@@ -33,6 +34,7 @@ export default function AddSegmentFormActions({
   animationsEnabled,
   onPrevious,
   onNext,
+  onNextIntent,
 }: AddSegmentFormActionsProps) {
   return (
     <div className="space-y-4">
@@ -94,6 +96,9 @@ export default function AddSegmentFormActions({
             key="add-segment-next-btn"
             type="button"
             onClick={onNext}
+            onPointerEnter={onNextIntent}
+            onPointerDown={onNextIntent}
+            onFocus={onNextIntent}
             whileTap={reduceMotion ? undefined : { scale: 0.98 }}
             transition={SPRING_PRESS}
             className={cn(

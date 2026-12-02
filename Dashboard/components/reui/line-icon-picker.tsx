@@ -2,7 +2,7 @@
 
 import { Search, Shapes, X } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Empty,
   EmptyDescription,
@@ -42,6 +42,7 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
   const prefersReducedMotion = useReducedMotion();
   const reduceMotion = !animationsEnabled || Boolean(prefersReducedMotion);
+  const iconRadioGroupName = useId();
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<IconCategoryId>(ICON_CATEGORIES[0].id);
   const [hoveredEntry, setHoveredEntry] = useState<IconCatalogEntry | null>(null);
@@ -176,8 +177,9 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
         </InputGroup>
       </div>
 
-      <nav
-        aria-label="پوشه‌های آیکون خطی"
+      <div
+        role="group"
+        aria-label="دسته‌بندی آیکون‌ها"
         className="grid shrink-0 grid-cols-6 border-b border-border-color px-2 sm:grid-cols-8"
       >
         {ICON_CATEGORIES.map((category) => {
@@ -216,15 +218,15 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
             </Tooltip>
           );
         })}
-      </nav>
+      </div>
 
       <div
         ref={listRef}
         onScroll={handleListScroll}
-        role="listbox"
-        aria-label="فهرست آیکون‌های خطی"
         className="relative h-[clamp(220px,44dvh,340px)] min-h-48 overflow-y-auto overscroll-contain custom-scrollbar"
       >
+        <fieldset className="min-w-0 border-0 p-0">
+          <legend className="sr-only">انتخاب آیکون خطی</legend>
         {isSearching ? (
           searchResults.length > 0 ? (
             <section aria-label="نتایج جستجوی آیکون" className="pb-3">
@@ -238,18 +240,12 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
                 {searchResults.map((item) => {
                   const isSelected = value === item.key;
                   return (
-                    <button
+                    <label
                       key={item.key}
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      aria-label={`${item.label} (${item.key})`}
                       onMouseEnter={() => setHoveredEntry(item)}
-                      onFocus={() => setHoveredEntry(item)}
                       onMouseLeave={() => setHoveredEntry(null)}
-                      onClick={() => onSelect(item.key)}
                       className={cn(
-                        "flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                        "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
                         !reduceMotion && "transition-colors",
                         "motion-reduce:transition-none",
                         isSelected
@@ -257,12 +253,22 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
                           : "text-text-secondary hover:bg-card-hover-bg hover:text-text-primary",
                       )}
                     >
+                      <input
+                        type="radio"
+                        name={iconRadioGroupName}
+                        value={item.key}
+                        checked={isSelected}
+                        onChange={() => onSelect(item.key)}
+                        onFocus={() => setHoveredEntry(item)}
+                        aria-label={`${item.label} (${item.key})`}
+                        className="sr-only"
+                      />
                       {React.createElement(getSegmentIcon(item.key), {
                         strokeWidth: 1.75,
                         className: "size-5",
                         "aria-hidden": true,
                       })}
-                    </button>
+                    </label>
                   );
                 })}
               </div>
@@ -306,25 +312,29 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
                   {category.items.map((item) => {
                     const isSelected = value === item.key;
                     return (
-                      <button
+                      <label
                         key={item.key}
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        aria-label={`${item.label} (${item.key})`}
                         onMouseEnter={() => setHoveredEntry(item)}
-                        onFocus={() => setHoveredEntry(item)}
                         onMouseLeave={() => setHoveredEntry(null)}
-                        onClick={() => onSelect(item.key)}
                         className={cn(
-                          "flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                        !reduceMotion && "transition-colors",
-                        "motion-reduce:transition-none",
+                          "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
+                          !reduceMotion && "transition-colors",
+                          "motion-reduce:transition-none",
                           isSelected
                             ? "bg-accent3/15 text-accent3 ring-1 ring-accent3/50"
                             : "text-text-secondary hover:bg-card-hover-bg hover:text-text-primary",
                         )}
                       >
+                        <input
+                          type="radio"
+                          name={iconRadioGroupName}
+                          value={item.key}
+                          checked={isSelected}
+                          onChange={() => onSelect(item.key)}
+                          onFocus={() => setHoveredEntry(item)}
+                          aria-label={`${item.label} (${item.key})`}
+                          className="sr-only"
+                        />
                         {visibleCategories.has(category.id) ? (
                           React.createElement(getSegmentIcon(item.key), {
                             strokeWidth: 1.75,
@@ -334,7 +344,7 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
                         ) : (
                           <span className="size-5" aria-hidden="true" />
                         )}
-                      </button>
+                      </label>
                     );
                   })}
                 </div>
@@ -342,6 +352,7 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
             ))}
           </div>
         )}
+        </fieldset>
       </div>
 
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-border-color px-3 select-none">
