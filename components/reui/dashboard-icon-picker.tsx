@@ -262,6 +262,7 @@ export function DashboardIconPicker({
                         : { duration: 0.34, ease: EASE_DRAWER }
                   }
                   ref={dialogRef}
+                  id={dialogId}
                   role="dialog"
                   aria-modal="true"
                   aria-labelledby={titleId}
@@ -312,10 +313,7 @@ export function DashboardIconPicker({
                       <button
                         type="button"
                         aria-pressed={iconMode === "hugeicons"}
-                        onClick={() => {
-                          warmIconCatalog();
-                          setIconMode("hugeicons");
-                        }}
+                        onClick={() => setIconMode("hugeicons")}
                         className={cn(
                           "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                           iconMode === "hugeicons"
@@ -383,8 +381,19 @@ export function DashboardIconPicker({
                   </div>
 
                   <div className="min-h-0 flex-1 overflow-hidden">
-                    {iconMode === "emoji" ? (
-                      <CEmojiPicker1
+                    <Suspense
+                      fallback={
+                        <div
+                          role="status"
+                          aria-live="polite"
+                          className="flex min-h-[clamp(220px,44dvh,340px)] items-center justify-center px-4 py-8 text-sm text-text-secondary"
+                        >
+                          در حال بارگذاری فهرست آیکون‌ها…
+                        </div>
+                      }
+                    >
+                      {iconMode === "emoji" ? (
+                      <LazyEmojiPicker
                         bare
                         columns="auto"
                         size="lg"
@@ -396,14 +405,15 @@ export function DashboardIconPicker({
                         panelStyle={EMOJI_PANEL_STYLE}
                       />
                     ) : (
-                      <LineIconPicker
+                      <LazyLineIconPicker
                         value={hasIcon(selectedIcon) ? selectedIcon : undefined}
                         onSelect={(picked) => {
                           onSelectIcon(picked);
                           closePicker();
                         }}
                       />
-                    )}
+                      )}
+                    </Suspense>
                   </div>
                 </m.div>
               </m.div>
@@ -426,9 +436,8 @@ export function DashboardIconPicker({
           type="button"
           aria-haspopup="dialog"
           aria-expanded={isOpen}
-          aria-label={label}
-          onMouseEnter={warmIconCatalog}
-          onFocus={warmIconCatalog}
+          aria-controls={dialogId}
+          aria-label={`${label}: ${getSelectedLabel(selectedIcon, selectedIconLabel)}`}
           onClick={openPicker}
           className="flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 font-sans text-sm text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
@@ -437,7 +446,7 @@ export function DashboardIconPicker({
             <span
               className={selectedIcon ? "truncate font-medium" : "truncate text-text-secondary"}
             >
-              {getSelectedLabel(selectedIcon)}
+              {getSelectedLabel(selectedIcon, selectedIconLabel)}
             </span>
           </span>
           <ChevronDown
