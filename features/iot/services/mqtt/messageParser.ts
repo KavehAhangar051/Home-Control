@@ -399,9 +399,13 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         };
 
         if (normalizedValues !== undefined) stateSync.values = normalizedValues;
+
         if (normalizedResolutions !== undefined) stateSync.resolutions = normalizedResolutions;
+
         if (normalizedIds !== undefined) stateSync.ids = normalizedIds;
+
         if (normalizedVirtual !== undefined) stateSync.virtual = normalizedVirtual;
+
         if (normalizedNodes !== undefined) stateSync.nodes = normalizedNodes;
 
         return stateSync;
