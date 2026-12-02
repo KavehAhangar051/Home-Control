@@ -51,6 +51,18 @@ The latest completed compatibility run before the current unverified edits is [r
 - The changed-file formatting check failed on a line wrap in `features/settings/components/ota-section/AndroidDownloadCard.tsx`; that format-only issue is included in the current cleanup commit.
 - Existing domain/protocol tests were skipped because the formatting step failed.
 
-The current `main` head contains additional targeted cleanup after this run, including JSON-boundary validation, explicit optional-field assignments, browser capability checks, type-guard helpers, DOM event narrowing, and safety justifications. Those edits must be verified by the next compatibility run before their results are considered complete. The current branch head is `0cbde904e9321ea5f3626e822ffaa1e25d673371`; the follow-up CI run must report that exact SHA (or a descendant) before this snapshot is superseded.
+The current `main` head contains additional targeted cleanup after this run, including JSON-boundary validation, explicit optional-field assignments, browser capability checks, type-guard helpers, DOM event narrowing, and safety justifications. Those edits must be verified by the next compatibility run before their results are considered complete. The current branch head is `7f1060307466445b208f2b80957d295bbc23fc9f`; the follow-up CI run must report that exact SHA (or a descendant) before this snapshot is superseded.
 
 The upstream production implementation was not wholesale copied: no pristine common base is recoverable, and local semantic adaptations remain project-owned. The 18 RuleTester suites validate the local generic rule implementations against the pinned upstream test cases; they do not imply application cleanup is complete. Do not lower severities, suppress remaining findings, or claim completion until the latest run has been reviewed.
+
+
+## Intermediate CI after the first cleanup batch — 2 December 2026
+
+[Run 46922243930](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/runs/46922243930) checked commit `0db2026cf5f2cacf71537b73771643100197015f`.
+
+- Biome lint and all 18 generic RuleTester suites passed.
+- Oxlint reported **71 errors and 10 warnings** across the application: 19 runtime-`typeof`, 50 missing assertion-safety justifications, 1 native accumulating-spread, and 1 readable-spacing finding.
+- Typecheck stopped on two calls in `lib/asyncScheduler.ts` where `Boolean(optionalMethod)` did not narrow the optional scheduler API. The implementation was changed afterward to direct truthiness guards; the current head has not yet had a completed verification run.
+- The formatting and domain/protocol test steps were skipped after the typecheck failure.
+
+The subsequent commits continue the same conservative cleanup: explicit type predicates, JSON-boundary validation, event-target narrowing, and documented cast invariants. The branch remains unverified until a compatibility run completes against `7f1060307466445b208f2b80957d295bbc23fc9f` or a descendant.

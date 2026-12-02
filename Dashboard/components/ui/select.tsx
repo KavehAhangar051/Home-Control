@@ -105,6 +105,7 @@ function parseSelectChildren(children: React.ReactNode): ParsedSelectChildren {
 
   const walk = (nodes: React.ReactNode) => {
     React.Children.forEach(nodes, (child) => {
+
       if (!React.isValidElement(child)) return;
 
       if (child.type === React.Fragment) {
