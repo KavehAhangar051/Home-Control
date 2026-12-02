@@ -50,6 +50,8 @@ Average FPS alone is insufficient. Review dropped/partially presented frames, fr
 
 ## Mobile lifecycle and diagnostics guardrails
 
+- Imperative Canvas camera motion (fit-view, smooth zoom, inertia and drag tilt) must share `data-dashboard-motion` as its single preference gate. Never add a second OS `prefers-reduced-motion` check; when the dashboard setting is enabled, preserve the full interaction motion even if the OS preference requests reduced motion.
+
 - The user's `animationsEnabled` setting is the single authority for Motion runtime behavior. Every nested `MotionConfig` must preserve `reducedMotion="never"` when enabled and `"always"` when disabled; do not add `useReducedMotion()` or `reducedMotion="user"` as a second gate. This is required so OS-level reduced-motion settings do not silently disable animations the user explicitly enabled in Dashboard Settings.
 
 - Treat `visibilitychange`, `pagehide`, `freeze`, `pageshow`, and `resume` as overlapping browser lifecycle signals. Apply one idempotent visibility transition so duplicate hidden events cannot emit repeated MQTT offline presence commands; visible restoration must still call the existing throttled MQTT resume controller.

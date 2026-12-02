@@ -28,6 +28,8 @@
 
 ## Mobile page lifecycle and runtime diagnostics
 
+- Canvas viewport flight, focal zoom, pan inertia and drag-tilt gating must use `document.documentElement.dataset.dashboardMotion`, the same pre-hydration/live marker used by `MotionProvider` and Dissolve. Do not gate these paths with `matchMedia("(prefers-reduced-motion: reduce)")`: the explicit dashboard preference is authoritative. Missing marker defaults to enabled, matching the early bootstrap default.
+
 - `usePageVisibility` treats `visibilitychange`, `pagehide`, Page Lifecycle `freeze`, `pageshow`, and `resume` as overlapping signals for one visibility state. A transition guard updates the shared store and publishes offline presence only once per hidden transition; a restored or resumed visible page still requests MQTT recovery/synchronization. This avoids duplicate offline presence frames when Android emits both visibility and page lifecycle events.
 - `window.__dashboardPerf.getReport()` exposes Long Animation Frame data where supported and Long Task counts, worst duration, and summed blocking contribution (`max(duration - 50ms, 0)`) where the Long Tasks API is supported. The blocking sum is diagnostic only; it is not presented as official Total Blocking Time or field INP.
 - Browser/device performance values remain unmeasured until captured from Lighthouse, CrUX, or a real-device trace. Source-level diagnostics must not be described as measured performance improvements.

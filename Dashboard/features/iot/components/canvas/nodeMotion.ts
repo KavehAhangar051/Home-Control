@@ -145,24 +145,14 @@ export function clearNodeDragTiltCssVar(element: HTMLElement | null): void {
 }
 
 /**
- * Checks whether canvas/sheet motion animations are enabled both in user preferences
- * (`document.documentElement.dataset.animationsEnabled`) and OS `prefers-reduced-motion`.
+ * Uses the dashboard's explicit motion preference for imperative Canvas/sheet animations.
+ * RuntimeDiagnosticsBootstrap sets this before hydration and MotionProvider keeps it in sync.
+ * The OS media preference must not override a choice the user explicitly enabled in Settings.
  */
-let reducedMotionQuery: MediaQueryList | null = null;
-
 export function areSheetAnimationsAllowed(): boolean {
-  if (typeof document === "undefined" || typeof window === "undefined") return false;
+  if (typeof document === "undefined") return false;
 
-  if (document.documentElement.dataset.animationsEnabled === "false") {
-    return false;
-  }
-
-  if (typeof window.matchMedia === "function") {
-    reducedMotionQuery ??= window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (reducedMotionQuery.matches) return false;
-  }
-
-  return true;
+  return document.documentElement.dataset.dashboardMotion !== "reduced";
 }
 
 const cachedMotionNodesByContainer = new WeakMap<HTMLElement, HTMLElement[]>();
