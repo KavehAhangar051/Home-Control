@@ -150,9 +150,9 @@ function isCookieStoreLike(value: unknown): value is CookieStoreLike {
 }
 
 function getCookieStore(): CookieStoreLike | undefined {
-  if (typeof window === "undefined") return undefined;
+  if (typeof window === "undefined" || !("cookieStore" in window)) return undefined;
 
-  const cookieStore: unknown = Reflect.get(window, "cookieStore");
+  const cookieStore = window.cookieStore;
 
   return isCookieStoreLike(cookieStore) ? cookieStore : undefined;
 }

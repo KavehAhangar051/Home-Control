@@ -54,13 +54,13 @@ function isAbortError(cause: unknown): boolean {
 function hasSaveFilePicker(
   win: Window,
 ): win is Window & Required<Pick<WindowWithFileSystemAccess, "showSaveFilePicker">> {
-  return typeof Reflect.get(win, "showSaveFilePicker") === "function";
+  return "showSaveFilePicker" in win && typeof win.showSaveFilePicker === "function";
 }
 
 function hasOpenFilePicker(
   win: Window,
 ): win is Window & Required<Pick<WindowWithFileSystemAccess, "showOpenFilePicker">> {
-  return typeof Reflect.get(win, "showOpenFilePicker") === "function";
+  return "showOpenFilePicker" in win && typeof win.showOpenFilePicker === "function";
 }
 
 export function isFileSystemAccessSupported(): boolean {
