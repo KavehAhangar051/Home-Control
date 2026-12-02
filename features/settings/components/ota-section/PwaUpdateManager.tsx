@@ -31,8 +31,6 @@ export default function PwaUpdateManager() {
 
     setEligible(true);
     let mounted = true;
-    let currentRegistration: ServiceWorkerRegistration | null = null;
-
     const handleControllerChange = () => {
       if (applyingRef.current) window.location.reload();
     };
@@ -43,12 +41,10 @@ export default function PwaUpdateManager() {
       .getRegistration("./")
       .then((current) => {
         if (!mounted || !current) return;
-        currentRegistration = current;
         setRegistration(current);
         syncWaitingWorker(current);
 
-        current.addEventListener("updatefound", () => {
-          const installing = current.installing;
+        const observeInstallingWorker = (installing: ServiceWorker | null) => {
           if (!installing) return;
           setState("checking");
           installing.addEventListener("statechange", () => {
@@ -61,7 +57,10 @@ export default function PwaUpdateManager() {
               setError("دریافت نسخه جدید Service Worker ناموفق بود. دوباره تلاش کنید.");
             }
           });
-        });
+        };
+
+        observeInstallingWorker(current.installing);
+        current.addEventListener("updatefound", () => observeInstallingWorker(current.installing));
       })
       .catch((reason: unknown) => {
         if (mounted) {
@@ -73,7 +72,7 @@ export default function PwaUpdateManager() {
     return () => {
       mounted = false;
       navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
-      void currentRegistration;
+
     };
   }, [syncWaitingWorker]);
 
@@ -82,10 +81,13 @@ export default function PwaUpdateManager() {
     setState("checking");
 
     try {
-      const current = registration ?? (await navigator.serviceWorker.getRegistration("./"));
-      if (!current) {
-        throw new Error("Service Worker هنوز ثبت نشده است. اتصال اینترنت را بررسی و صفحه را دوباره باز کنید.");
-      }
+      const current =
+        registration ??
+        (await navigator.serviceWorker.getRegistration("./")) ??
+        (await navigator.serviceWorker.register("./sw.js", {
+          scope: "./",
+          updateViaCache: "none",
+        }));
 
       setRegistration(current);
       await current.update();
