@@ -2,6 +2,8 @@
 
 A browser-based dashboard for monitoring and controlling ESP32-based home-automation devices. The project focuses on a modular React UI, device communication over MQTT/WebSocket transports, and configurable dashboard/settings experiences.
 
+**[دانلود اپلیکیشن اندروید](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/)** · [دریافت مستقیم APK](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest/download/Home-Control-Dashboard.apk) · [دریافت ZIP](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest/download/Home-Control-Dashboard-Android.zip)
+
 ## Features and project areas
 
 - Multi-workspace dashboard and IoT UI (`Grid`, `Trellis`, infinite `Canvas`, 3D `Spatial`, and node-based `Workflows` studio).
@@ -83,28 +85,23 @@ Keep source, documentation, lockfiles, and required static assets under version 
 
 No license is declared in this repository yet. Do not assume the code is available for unrestricted reuse until a license is added.
 
-## Android APK (debug)
+## Android app download
 
-The Android app is built from the same Next.js dashboard using Capacitor 8. The Android platform is generated locally/inside CI; the web bundle is exported to `out/` and packaged into the APK.
+The Android application is distributed as a **signed release APK**. Use the dedicated [Android download page](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/) for the direct APK and ZIP links.
 
-Requirements: Node.js 22+, Bun 1.4.4, Java 21, and Android SDK Platform 36.
+- [Download the latest APK](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest/download/Home-Control-Dashboard.apk) — install this file directly on Android.
+- [Download the Android ZIP](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest/download/Home-Control-Dashboard-Android.zip) — contains the exact same APK.
+- [View the latest release notes](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest).
 
-Prepare the Capacitor Android platform and build an installable debug APK:
+The stable download URLs always resolve to the matching asset in the latest published, non-draft, non-prerelease GitHub Release. The same download card is available in **Settings → به‌روزرسانی اپلیکیشن** inside the dashboard.
 
-```bash
-bun install --frozen-lockfile
-bun run android:prepare
-bun run android:apk
-```
+The Android app is built from the same Next.js dashboard using Capacitor 8. The native platform is generated in CI, the web bundle is exported to `out/`, and Gradle produces the signed release APK. Requirements for local builds: Node.js 22+, Bun 1.4.4, Java 21, and Android SDK Platform 36.
 
-The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+The `android:prepare` command also runs `scripts/prepare-android.mjs` after Capacitor generates the Android platform. This idempotent step restores the project's custom `MainActivity` and adds the stable AndroidX WebKit 1.16.0 dependency on every prepare. The Android build sets `CAPACITOR_BUILD=true`, which removes/omits generated `.gz` and `.br` sidecars from `out/` before Capacitor sync.
 
-The `android:prepare` command also runs `scripts/prepare-android.mjs` after Capacitor generates the Android platform. This idempotent step restores the project's custom `MainActivity` and adds the stable AndroidX WebKit 1.16.0 dependency on every prepare, so native startup optimizations are reproducible in CI and on fresh local clones. The custom activity schedules Android System WebView's background-capable startup before Capacitor inflates its WebView layout; Capacitor's normal bridge and plugin initialization remain unchanged. The Android build sets `CAPACITOR_BUILD=true`, which removes/omits generated `.gz` and `.br` sidecars from `out/` before Capacitor sync; these web-server compression variants must not be bundled as Android assets alongside their original files.
+The `.github/workflows/ota-release.yml` workflow builds the OTA bundle and signed Android release from the same `main` commit. It stamps a unique Android version, verifies the APK signature with `apksigner`, checks alignment with `zipalign`, packages the exact APK into `Home-Control-Dashboard-Android.zip`, compares the APK and ZIP contents by SHA-256, and publishes both files as assets of the same OTA release. APK and ZIP receive GitHub Artifact Attestations before publication. Android signing uses the persistent repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`; the same keystore must be retained for future in-place upgrades.
 
-The `Android APK` GitHub Actions workflow runs on application, asset, and build-configuration changes pushed to `main` (documentation-only changes are ignored) and can also be started manually from the Actions tab. It installs Google's Android CLI and uses `android sdk install` for Platform Tools, Android Platform 36, and Build Tools 36.0.0; this avoids the deprecated `sdkmanager` interface. The workflow uses Node.js 22, Java 21, the official Gradle setup action to cache Gradle distributions and dependencies between builds, and current Node 24-compatible GitHub Actions; it uploads the debug APK as a downloadable artifact (30-day retention), and attaches the same APK to a uniquely tagged GitHub **pre-release**. Artifact names and release tags include `<run-number>-<run-attempt>`, so workflow reruns do not collide. Releases are explicitly marked as unsigned debug builds, not production-signed releases. This pipeline produces **APK only**: it does not build an AAB, configure release signing, publish to Google Play, or depend on GitHub Pages.
-
-Capacitor Core, CLI, and Android packages are installed with Bun's `--no-save` option at 8.6.3. The OTA runtime plugin `@capgo/capacitor-updater` is installed at 8.54.2 by the Android preparation and CI workflows; the application manifest and lockfile remain unchanged.
-
+This pipeline publishes **APK + ZIP + OTA bundle**. It does not build an AAB or publish to Google Play. OTA updates only web assets; native code, permissions, Capacitor plugins, and Android configuration require a new APK.
 
 ## Android OTA bundle updates
 
@@ -123,7 +120,7 @@ The OTA workflow ignores documentation-only pushes to avoid rebuilding and publi
 
 - Dependabot checks the Bun dependency graph and GitHub Actions every Monday. Minor and patch updates are grouped to keep review volume manageable; major updates remain separate.
 - CodeQL scans JavaScript/TypeScript source and GitHub Actions workflows on pushes and pull requests to `main`, with a weekly scheduled scan.
-- The Android debug APK and OTA ZIP receive GitHub Artifact Attestations. These signed provenance records associate each artifact with the repository workflow and source commit; they do not turn the debug APK into a production-signed app.
+- The signed Android release APK, its ZIP archive, and the OTA ZIP receive GitHub Artifact Attestations. These provenance records associate each artifact with the repository workflow and source commit.
 - GitHub Pages exports omit standalone `.gz` and `.br` sidecars. The sidecars are retained for the repository's own compression-aware static server, while Android assets also omit them to avoid duplicate packaged files.
 
 ### Verify downloaded release artifacts
@@ -131,16 +128,20 @@ The OTA workflow ignores documentation-only pushes to avoid rebuilding and publi
 Install the [GitHub CLI](https://cli.github.com/) and authenticate with access to the public repository, then verify the exact downloaded file before installing or applying it:
 
 ```bash
-gh attestation verify ./app-debug.apk \
+gh attestation verify ./Home-Control-Dashboard.apk \
   --repo KavehAhangar051/Home-Control-Dashboard \
-  --signer-workflow KavehAhangar051/Home-Control-Dashboard/.github/workflows/android-apk.yml
+  --signer-workflow KavehAhangar051/Home-Control-Dashboard/.github/workflows/ota-release.yml
+
+gh attestation verify ./Home-Control-Dashboard-Android.zip \
+  --repo KavehAhangar051/Home-Control-Dashboard \
+  --signer-workflow KavehAhangar051/Home-Control-Dashboard/.github/workflows/ota-release.yml
 
 gh attestation verify ./home-control-ota.zip \
   --repo KavehAhangar051/Home-Control-Dashboard \
   --signer-workflow KavehAhangar051/Home-Control-Dashboard/.github/workflows/ota-release.yml
 ```
 
-The CI workflows run the same checks before uploading or publishing each artifact and require the signer to be the matching workflow on `main`. Verification establishes artifact integrity and build provenance; it does not prove that the application is vulnerability-free or that a debug APK is production-signed.
+The CI workflow performs these checks before publication and requires the signer to be the matching workflow on `main`. Verification establishes artifact integrity and build provenance; it does not prove that the application is vulnerability-free.
 
 ## Mobile PWA installation and updates
 

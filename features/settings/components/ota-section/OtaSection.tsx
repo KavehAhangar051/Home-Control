@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 import { fetchLatestOtaRelease, type OtaRelease } from "./otaReleaseService";
+import AndroidDownloadCard from "./AndroidDownloadCard";
 import PwaUpdateManager from "./PwaUpdateManager";
 
 type OtaStatus =
@@ -270,11 +271,17 @@ export default function OtaSection() {
   }, [downloadedBundleId]);
 
   if (!isNative) {
-    return <PwaUpdateManager />;
+    return (
+      <div className="space-y-4">
+        <AndroidDownloadCard />
+        <PwaUpdateManager />
+      </div>
+    );
   }
 
   return (
     <section className="space-y-4" dir="rtl">
+      <AndroidDownloadCard />
       <div className="flex items-start gap-3 rounded-2xl border border-border-color bg-card-bg p-4">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent3" aria-hidden="true" />
         <div className="min-w-0 space-y-1">
