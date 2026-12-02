@@ -85,3 +85,8 @@ A change can pass one axis and fail the other:
 - Code that does exactly what the issue asked but breaks the project's conventions → **Spec pass, Standards fail.**
 
 Reporting them separately stops one axis from masking the other.
+
+
+## Home-Control Dashboard Add Segment review overlay
+
+Use the current `main` baseline immediately before the Add Segment UI batch as the fixed point. Review Standards and Spec separately against `AGENTS.md`, `ARCHITECTURE.md`, and `DESIGN.md`; if sub-agent execution is unavailable, perform both axes explicitly without claiming parallel agents. Check that the diff changes only Add Segment and its directly consumed picker/skill documentation. Treat the unchanged `useAddSegmentForm` domain contract as a hard boundary: GPIO/pin rules, board capacity, ADC normalization, segment payload, store actions, MQTT, persistence and device routing must remain unchanged. Report evidence-backed findings only.

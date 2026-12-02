@@ -227,3 +227,8 @@ It adds a few minutes, so make it only when the user wants it.
 - [ ] The first screen is composed as a whole with no dead empty band
 - [ ] No looping or bouncy motion, one easing curve, no animated layout properties
 - [ ] Template check. If you swapped the product name for another product's, would the screen still fit? If yes, push the direction harder in the copy, the visual and the signature detail
+
+
+## Home-Control Dashboard Add Segment overlay
+
+Use this skill as a critique and refinement pass, not permission to redesign the product. Preserve the Corporate/Premium dashboard identity, existing semantic tokens, canonical HugeIcons, single bezel surface, RTL typography and three-step hardware workflow. Do not apply generic graphite/ink palettes, generic icon sets, arbitrary spacing scales, emoji navigation icons, gradients, glow, extra cards or decorative motion where they conflict with `DESIGN.md`. User-selected emoji inside the dedicated icon picker remains valid content. Keep all changes within Add Segment and its directly consumed pickers.

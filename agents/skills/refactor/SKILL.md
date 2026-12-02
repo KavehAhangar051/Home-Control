@@ -643,3 +643,8 @@ Use this skill when:
 | Introduce Null Object                         | Eliminate null checks                 |
 | Replace Type Code with Class/Enum             | Strong typing                         |
 | Replace Inheritance with Delegation           | Composition over inheritance          |
+
+
+## Home-Control Dashboard Add Segment overlay
+
+Refactor only the Add Segment UI layer and directly consumed pickers. Preserve the existing hook's domain ownership and all observable hardware behavior. Prefer surgical edits and explicit helpers; avoid extracting abstractions without a second real use. Keep lazy-loading boundaries, React Compiler behavior, modal lifecycle, fieldset/radio semantics, RTL, focus restoration, and both reduced-motion gates intact. Verify each batch against `DESIGN.md` and the full diff.

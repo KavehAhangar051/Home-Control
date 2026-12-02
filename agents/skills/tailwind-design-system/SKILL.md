@@ -184,3 +184,8 @@ Base styles → Variants → Sizes → States → Overrides
 
 Detailed pattern documentation lives in `references/details.md`. Read that file when the navigation tier above is insufficient.
 
+
+
+## Home-Control Dashboard Add Segment overlay
+
+Use the repository's existing Tailwind v4 setup and `@container` / `@min-[...]` variants for reusable form sub-layouts; do not use viewport breakpoints for a component whose width is controlled by the drawer. Reuse semantic tokens from `app/globals.css`, `baseStyles.ts`, and `themeStyles.ts`; never introduce raw color values or parallel tokens. Keep the `bezel-shell` > `bezel-core` form surface, canonical HugeIcons, established radius/spacing, RTL logical properties, and focus rings. Respect `DESIGN.md`; do not apply the generic palette or card recipes from this skill over the product's existing visual system.
