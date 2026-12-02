@@ -779,7 +779,11 @@ Hard-won invariants established while eliminating all remaining native browser t
 - `scripts/compress-export.mjs` still generates Gzip/Brotli sidecars for the compression-aware local static server. It removes/skips those sidecars for GitHub Pages exports (where static sidecars are not content-negotiated) and Capacitor Android packaging (where duplicate asset variants are unnecessary).
 - CI verifies each attested artifact with `gh attestation verify` before publication, pinning the expected signer workflow path and `refs/heads/main`; a failed or missing attestation blocks the upload/release step.
 
-## Permissions Onboarding Mobile Layout (2 December 2026)\n\n- The first-visit dashboard permissions dialog uses a mobile bottom-sheet alignment with dynamic viewport and safe-area-aware outer spacing. The dialog shell is height-constrained and non-scrolling; its permission list is the independently scrollable region, while the confirmation actions remain visible in a fixed footer region. The desktop centered-dialog presentation, permission selection, browser permission requests, consent persistence, and onboarding completion flow are unchanged.\n\n## Mobile Navigation and Macro Code Boundaries (1 December 2026)
+## Permissions Onboarding Mobile Layout (2 December 2026)
+
+- The first-visit dashboard permissions dialog uses a mobile bottom-sheet alignment with dynamic viewport and safe-area-aware outer spacing. The dialog shell is height-constrained and non-scrolling; its permission list is the independently scrollable region, while the confirmation actions remain visible in a fixed footer region. The desktop centered-dialog presentation, permission selection, browser permission requests, consent persistence, and onboarding completion flow are unchanged.
+
+## Mobile Navigation and Macro Code Boundaries (1 December 2026)
 
 - `DashboardMain` loads `MobileDockNav` only after a browser media-query check confirms a viewport below 768px. Desktop sessions therefore do not request the mobile dock, voice-command gesture, or expandable-tab modules. The mobile dock remains mounted only while the viewport is in the mobile range; resizing across the breakpoint updates that state.
 - The mobile dock's macro list uses the pure `macro-visibility.ts` filter, which has no icon-registry or UI dependency. Mobile navigation can determine whether a macro tab exists without importing the icon registry or macro glyph renderer.
