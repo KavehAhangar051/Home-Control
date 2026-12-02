@@ -1,6 +1,7 @@
 "use client";
 
 import { Search, Shapes, X } from "lucide-react";
+import { useReducedMotion } from "motion/react";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   Empty,
@@ -24,6 +25,7 @@ import {
   searchIconCatalog,
 } from "@/features/iot/utils/iconCatalog";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { cn } from "@/lib/utils";
 
 export interface LineIconPickerProps {
@@ -37,6 +39,9 @@ export interface LineIconPickerProps {
  * search bar -> folder tab bar -> sticky folder sections -> live preview footer.
  */
 export function LineIconPicker({ value, onSelect, className }: LineIconPickerProps) {
+  const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
+  const prefersReducedMotion = useReducedMotion();
+  const reduceMotion = !animationsEnabled || Boolean(prefersReducedMotion);
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<IconCategoryId>(ICON_CATEGORIES[0].id);
   const [hoveredEntry, setHoveredEntry] = useState<IconCatalogEntry | null>(null);
@@ -71,10 +76,10 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
 
       container.scrollTo({
         top: sectionEl.offsetTop,
-        behavior: "smooth",
+        behavior: reduceMotion ? "auto" : "smooth",
       });
     });
-  }, []);
+  }, [reduceMotion]);
 
   const handleListScroll = useCallback(() => {
     if (isSearching) return;
@@ -97,7 +102,7 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
   return (
     <div className={cn("flex min-h-0 w-full flex-col bg-card-bg-solid", className)}>
       <div className="shrink-0 px-3 pt-2.5 pb-2">
-        <InputGroup className="h-10 rounded-xl bg-bg-main">
+        <InputGroup className="h-11 rounded-xl bg-bg-main">
           <InputGroupAddon>
             <Search className="size-4 text-text-muted" aria-hidden="true" />
           </InputGroupAddon>
@@ -135,7 +140,7 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
 
       <nav
         aria-label="پوشه‌های آیکون خطی"
-        className="grid shrink-0 grid-cols-8 border-b border-border-color px-2"
+        className="grid shrink-0 grid-cols-6 border-b border-border-color px-2 sm:grid-cols-8"
       >
         {ICON_CATEGORIES.map((category) => {
           const CategoryIcon = category.icon;
@@ -151,7 +156,9 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
                     aria-label={category.label}
                     aria-pressed={isActive}
                     className={cn(
-                      "relative flex min-h-10 cursor-pointer items-center justify-center rounded-t-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                      "relative flex min-h-11 cursor-pointer items-center justify-center rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                      animationsEnabled ? "transition-colors" : "transition-none",
+                      "motion-reduce:transition-none",
                       isActive
                         ? "text-accent3"
                         : "text-text-muted hover:bg-card-hover-bg hover:text-text-primary",
