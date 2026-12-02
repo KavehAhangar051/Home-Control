@@ -11,7 +11,10 @@ import { Edit2, Info, Thermometer } from "@/components/ui/hugeicons-groups/contr
 import { Clock, Clock3, Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { SegmentConditionParameter } from "@/features/iot/hooks/store/types";
+import type {
+  MacroConditionParameter,
+  SegmentConditionParameter,
+} from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { validateConditionEntry } from "@/features/iot/utils/macroEngine";
@@ -37,6 +40,12 @@ import {
   WeatherConditionFields,
   WeatherIntervalFields,
 } from "./AutomationFields";
+
+function isSegmentCondition<T extends { parameter: MacroConditionParameter }>(
+  condition: T,
+): condition is T & { parameter: SegmentConditionParameter } {
+  return condition.parameter !== "time_range";
+}
 
 interface TriggerModeOption {
   value: "schedule" | "timer" | "weather";
@@ -519,11 +528,11 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                           maxConditions={6}
                           onChange={(nextConditions, nextLogic) => {
                             const cleaned = nextConditions
-                              .filter((condition) => condition.parameter !== "time_range")
+                              .filter(isSegmentCondition)
                               .map(
                                 ({ failureMessage: _ignored, parameter, sourcePin, ...rest }) => ({
                                   ...rest,
-                                  parameter: parameter as SegmentConditionParameter,
+                                  parameter,
                                   sourcePin: sourcePin ?? "",
                                 }),
                               );
