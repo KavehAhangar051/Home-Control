@@ -7,6 +7,7 @@ import {
   shareJsonPayload,
 } from "@/lib/fileTransfer";
 import { triggerHaptic } from "@/lib/haptics";
+import { isJsonValue } from "@/lib/json";
 import {
   cloneClipboardNodesAndEdges,
   parseImportedWorkflowsPayload,
@@ -373,6 +374,7 @@ export function useWorkflowHistoryAndClipboard({
       });
 
       if (!picked) return;
+      if (!isJsonValue(picked.data)) throw new Error("ساختار فایل گردش کار معتبر نیست.");
 
       setStudioState((prev) => {
         const existingIds = new Set(prev.workflows.map((w) => w.id));

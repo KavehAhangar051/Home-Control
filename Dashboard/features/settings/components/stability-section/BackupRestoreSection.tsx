@@ -14,6 +14,7 @@ import {
   shareJsonPayload,
 } from "@/lib/fileTransfer";
 import { triggerHaptic } from "@/lib/haptics";
+import { isJsonValue } from "@/lib/json";
 
 function buildBackupFilename(): string {
   const datePart = new Date().toISOString().slice(0, 10);
@@ -97,6 +98,8 @@ export default function BackupRestoreSection() {
 
         return;
       }
+
+      if (!isJsonValue(picked.data)) throw new Error("ساختار فایل پشتیبان معتبر نیست.");
 
       const summary = await restoreDashboardBackup(picked.data);
       triggerHaptic("success");
