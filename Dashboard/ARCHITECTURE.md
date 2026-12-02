@@ -1,13 +1,10 @@
-## Unified Android and OTA releases (2 December 2026)
+## Android and OTA releases (2 December 2026)
 
-- Every successful main release builds the static Capacitor-compatible dashboard bundle and a signed Android `release` APK from the same source commit. A single GitHub Release contains `home-control-ota.zip`, `Home-Control-Dashboard.apk`, and `Home-Control-Dashboard-Android.zip`.
-- The Android ZIP contains the exact same APK distributed as the standalone asset; CI verifies the archive and compares SHA-256 digests before publishing. Both APK and ZIP have GitHub build-provenance attestations.
-- Android release signing uses the persistent repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. The same keystore must be retained for all future upgrades; replacing it breaks Android in-place update compatibility.
-- OTA discovery continues to consume only the specifically named `home-control-ota.zip`; the APK and Android ZIP are separate release assets and are never included in the OTA payload.
+- Every successful main release builds and publishes the static Capacitor-compatible dashboard bundle as `home-control-ota.zip`. Automated Android APK/ZIP publication is currently paused.
+- OTA discovery consumes only the specifically named `home-control-ota.zip`; native Android packages are not included in the OTA payload.
 - `.github/workflows/release-retention.yml` runs after successful product releases, weekly, or manually. It retains the five newest OTA releases and their matching tags while preserving unrelated manually maintained releases and tags.
-- Native code, permissions and Capacitor plugin changes require a new signed APK. The OTA archive remains web assets only; no OTA/backend/device protocol contract is changed.
-- **APK discovery:** the static-export route `app/download/page.tsx` is the public download hub (`/Home-Control-Dashboard/download/` on GitHub Pages). It offers stable `releases/latest/download/` links for `Home-Control-Dashboard.apk` and `Home-Control-Dashboard-Android.zip`; the ZIP is verified to contain the exact same APK. `OtaSection` exposes the same download card for both browser/PWA and Capacitor users, while the OTA client continues to select only `home-control-ota.zip`.
-- The download card checks the latest published GitHub Release asset list before showing either download link. Missing native assets are shown as an unavailable state rather than exposing a dead direct-download URL; a temporary GitHub API failure is separately recoverable with a retry action.
+- Native code, permissions and Capacitor plugin changes require a separately distributed native APK; OTA remains web assets only. No OTA/backend/device protocol contract is changed.
+- **Android access:** the static-export route `app/download/page.tsx` (`/Home-Control-Dashboard/download/` on GitHub Pages) explains how to install the dashboard as a browser-based web app on Android. `OtaSection` exposes the same guidance for browser/PWA and Capacitor users; native APK distribution is currently paused.
 
 # Architecture and Engineering Guide
 
