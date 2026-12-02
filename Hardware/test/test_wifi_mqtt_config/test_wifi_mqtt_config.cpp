@@ -77,9 +77,9 @@ void test_network_config_validation_helpers() {
 
   // MQTT sanitization & normalization
   TEST_ASSERT_EQUAL_INT(8883, sanitizeMqttPort(8883));
-  TEST_ASSERT_EQUAL_INT(1883, sanitizeMqttPort(0));
-  TEST_ASSERT_EQUAL_INT(1883, sanitizeMqttPort(-5));
-  TEST_ASSERT_EQUAL_INT(1883, sanitizeMqttPort(70000));
+  TEST_ASSERT_EQUAL_INT(8883, sanitizeMqttPort(0));
+  TEST_ASSERT_EQUAL_INT(8883, sanitizeMqttPort(-5));
+  TEST_ASSERT_EQUAL_INT(8883, sanitizeMqttPort(70000));
 
   TEST_ASSERT_EQUAL_INT(0, sanitizeMqttQos(0));
   TEST_ASSERT_EQUAL_INT(2, sanitizeMqttQos(2));
@@ -189,7 +189,7 @@ void test_acp_mqtt_validation_clamping_and_credentials() {
                              res));
   TEST_ASSERT_TRUE(res.mqtt.valid);
   TEST_ASSERT_EQUAL_STRING("mqtt.example.com", res.mqtt.host);
-  TEST_ASSERT_EQUAL_INT(1883, res.mqtt.port);
+  TEST_ASSERT_EQUAL_INT(8883, res.mqtt.port);
   TEST_ASSERT_EQUAL_STRING("Smart/Home", res.mqtt.baseTopic);
   TEST_ASSERT_EQUAL_INT(1, res.mqtt.qos);
   TEST_ASSERT_EQUAL_STRING("iot user", res.mqtt.user);

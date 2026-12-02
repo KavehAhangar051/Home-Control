@@ -82,11 +82,11 @@
 
 /// Fallback MQTT settings (used only when NVS has no stored broker configuration)
 #ifndef ACHAEMENID_FALLBACK_MQTT_HOST
-#define ACHAEMENID_FALLBACK_MQTT_HOST "broker.emqx.io"
+#define ACHAEMENID_FALLBACK_MQTT_HOST "broker.mqtty.com"
 #endif
 
 #ifndef ACHAEMENID_FALLBACK_MQTT_PORT
-#define ACHAEMENID_FALLBACK_MQTT_PORT 1883
+#define ACHAEMENID_FALLBACK_MQTT_PORT 8883
 #endif
 
 #ifndef ACHAEMENID_FALLBACK_MQTT_TOPIC

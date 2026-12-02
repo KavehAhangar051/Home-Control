@@ -8,7 +8,7 @@
 namespace uniuno {
 namespace net_config {
 
-constexpr int kDefaultMqttPort = 1883;
+constexpr int kDefaultMqttPort = 8883;
 constexpr int kDefaultMqttQos = 1;
 constexpr uint32_t kMaxMqttReconnectDelayMs = 60000UL;
 
@@ -50,7 +50,7 @@ inline bool isValidSoftApCredential(const char* ssid, const char* password) {
 }
 
 /**
- * @brief Clamps/sanitizes an MQTT TCP port to valid range [1..65535], defaulting to 1883.
+ * @brief Clamps/sanitizes an MQTT TCP port to valid range [1..65535], defaulting to 8883 (MQTT over TLS).
  */
 inline int sanitizeMqttPort(int rawPort) {
   return (rawPort >= 1 && rawPort <= 65535) ? rawPort : kDefaultMqttPort;
