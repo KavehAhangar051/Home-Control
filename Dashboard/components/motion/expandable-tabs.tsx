@@ -376,9 +376,8 @@ export function ExpandableTabs({
         </div>
 
         {/* Animated content viewport clipped cleanly above the bottom dock bar */}
-        <div
+        <section
           id={`${panelId}-panel`}
-          role="region"
           aria-labelledby={active ? `${panelId}-${active.id}-trigger` : undefined}
           inert={!active}
           className={cn(
@@ -417,7 +416,7 @@ export function ExpandableTabs({
               </m.div>
             ) : null}
           </AnimatePresence>
-        </div>
+        </section>
 
         {/* Bottom Dock Tab Bar */}
         <div
