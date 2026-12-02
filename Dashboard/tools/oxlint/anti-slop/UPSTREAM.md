@@ -51,18 +51,20 @@ The latest completed compatibility run before the current unverified edits is [r
 - The changed-file formatting check failed on a line wrap in `features/settings/components/ota-section/AndroidDownloadCard.tsx`; that format-only issue is included in the current cleanup commit.
 - Existing domain/protocol tests were skipped because the formatting step failed.
 
-The current `main` head contains additional targeted cleanup after this run, including JSON-boundary validation, explicit optional-field assignments, browser capability checks, type-guard helpers, DOM event narrowing, and safety justifications. Those edits must be verified by the next compatibility run before their results are considered complete. The current branch head is `7f1060307466445b208f2b80957d295bbc23fc9f`; the follow-up CI run must report that exact SHA (or a descendant) before this snapshot is superseded.
+The current `main` head contains additional targeted cleanup after this run, including JSON-boundary validation, explicit optional-field assignments, browser capability checks, type-guard helpers, DOM event narrowing, and safety justifications. Those edits must be verified by the next compatibility run before their results are considered complete. The current branch head is `b678e91e8edf33ea075e18fb31728f1d7fe7c609`; the follow-up CI run must report that exact SHA (or a descendant) before this snapshot is superseded.
 
 The upstream production implementation was not wholesale copied: no pristine common base is recoverable, and local semantic adaptations remain project-owned. The 18 RuleTester suites validate the local generic rule implementations against the pinned upstream test cases; they do not imply application cleanup is complete. Do not lower severities, suppress remaining findings, or claim completion until the latest run has been reviewed.
 
 
-## Intermediate CI after the first cleanup batch — 2 December 2026
+## Latest completed CI snapshot — 2 December 2026
 
-[Run 46922243930](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/runs/46922243930) checked commit `0db2026cf5f2cacf71537b73771643100197015f`.
+[Run 46922690489](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/runs/46922690489) checked ancestor commit `72de43683c6759b1871d9823026dae61544e09ed`.
 
 - Biome lint and all 18 generic RuleTester suites passed.
-- Oxlint reported **71 errors and 10 warnings** across the application: 19 runtime-`typeof`, 50 missing assertion-safety justifications, 1 native accumulating-spread, and 1 readable-spacing finding.
-- Typecheck stopped on two calls in `lib/asyncScheduler.ts` where `Boolean(optionalMethod)` did not narrow the optional scheduler API. The implementation was changed afterward to direct truthiness guards; the current head has not yet had a completed verification run.
-- The formatting and domain/protocol test steps were skipped after the typecheck failure.
+- Oxlint reported **55 errors and 8 warnings** across 538 files: 50 assertion-safety findings, 3 runtime-`typeof` findings, 1 accumulating-spread finding, and 1 readable-spacing finding.
+- Typecheck failed on a missing `createToast` export and a non-boolean return from `isWebShareSupported`. Both have been corrected on the current branch.
+- Formatting and existing domain/protocol tests were skipped after typecheck failed.
 
-The subsequent commits continue the same conservative cleanup: explicit type predicates, JSON-boundary validation, event-target narrowing, and documented cast invariants. The branch remains unverified until a compatibility run completes against `7f1060307466445b208f2b80957d295bbc23fc9f` or a descendant.
+Since that run, the current branch has also replaced most remaining runtime narrowing with domain validators/type guards, removed or justified assertion sites in the UI/Dissolve layers, fixed the known spacing and accumulating-spread findings, and corrected the two typecheck failures. These edits are on `main` through `b678e91e8edf33ea075e18fb31728f1d7fe7c609`; no completed compatibility run has verified that exact head yet. Do not infer that the remaining assertion-safety findings are all resolved until Oxlint is rerun and reviewed.
+
+The diagnostic step remains `continue-on-error` by design while cleanup proceeds. Do not lower severities or suppress findings to obtain a green workflow. Completion requires a fresh run on the current head with typecheck, formatting, RuleTester, and the existing domain/protocol tests all completing successfully, plus a reviewed Oxlint report.

@@ -31,12 +31,23 @@ export interface RefreshCloudflareConfigEventDetail {
   clearCacheBeforeFetch?: boolean;
 }
 
-type RefreshConfigEvent = CustomEvent<RefreshCloudflareConfigEventDetail>;
+type RefreshConfigEvent = CustomEvent<RefreshCloudflareConfigEventDetail | null | undefined>;
 
 function isRefreshConfigEvent(event: Event): event is RefreshConfigEvent {
   if (!(event instanceof CustomEvent)) return false;
 
-  return event.detail === undefined || event.detail === null || typeof event.detail === "object";
+  const detail: unknown = event.detail;
+
+  if (detail === null || detail === undefined) return true;
+  if (typeof detail !== "object") return false;
+
+  if ("clearCacheBeforeFetch" in detail && typeof detail.clearCacheBeforeFetch !== "boolean") {
+    return false;
+  }
+
+  if ("resolve" in detail && typeof detail.resolve !== "function") return false;
+
+  return true;
 }
 
 const getServerWorkerUrlSnapshot = () => "";

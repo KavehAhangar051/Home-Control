@@ -666,7 +666,7 @@ function resolveDotColor(probe: Element, tone: ToastTone): string {
 }
 
 /** A toast stack in host, pinned to the bottom-right corner by default. */
-export function isToastMessage(input: ToastOptions | string): input is string {
+function isToastMessage(input: ToastOptions | string): input is string {
   return typeof input === "string";
 }
 
