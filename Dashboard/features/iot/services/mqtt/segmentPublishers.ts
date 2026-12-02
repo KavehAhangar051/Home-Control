@@ -1,10 +1,5 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
 import type { AddVirtualSegmentCommand, AnalogRangeRule, UpsertAuxNodeCommand } from "../ports";
-export type {
-  AddVirtualSegmentCommand as AddVirtualSegmentFrameInput,
-  AnalogRangeRule as AnalogRangeRuleFrameInput,
-  UpsertAuxNodeCommand as UpsertAuxNodeFrameInput,
-} from "../ports";
 import {
   AUX_CHIP_CODE_MAP,
   type AuxNodeConfig,
@@ -61,6 +56,12 @@ import {
   RULE_CONDITIONAL_ACTION_BASE_SIZE,
   RULE_TARGET_VALUE_BOOLEAN,
 } from "./protocol";
+
+export type {
+  AddVirtualSegmentCommand as AddVirtualSegmentFrameInput,
+  AnalogRangeRule as AnalogRangeRuleFrameInput,
+  UpsertAuxNodeCommand as UpsertAuxNodeFrameInput,
+} from "../ports";
 
 const textEncoder = new TextEncoder();
 
