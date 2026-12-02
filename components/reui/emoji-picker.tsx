@@ -24,7 +24,6 @@ import type {
 } from "react";
 import { cn } from "@/lib/utils";
 import {
-  isJsonBoolean,
   isJsonNumber,
   isJsonObject,
   isJsonString,

@@ -1,4 +1,5 @@
 import type { GroupsSlice, Segment } from "@/features/iot/hooks/store/types";
+import { isJsonNumber, isJsonString } from "@/lib/json";
 import {
   AUX_CHIP_CODE_MAP,
   AUX_CHIP_FROM_CODE,
@@ -319,11 +320,11 @@ function isAuxChipType(value: string): value is AuxChipType {
 }
 
 export function resolveAuxChipType(raw: string | number | undefined): AuxChipType {
-  if (typeof raw === "number" && Number.isInteger(raw)) {
-    return AUX_CHIP_FROM_CODE[raw as keyof typeof AUX_CHIP_FROM_CODE] ?? "unknown";
+  if (isJsonNumber(raw) && Number.isInteger(raw)) {
+    return Object.entries(AUX_CHIP_FROM_CODE).find(([code]) => Number(code) === raw)?.[1] ?? "unknown";
   }
 
-  if (typeof raw === "string" && isAuxChipType(raw)) {
+  if (isJsonString(raw) && isAuxChipType(raw)) {
     return raw;
   }
 
@@ -337,7 +338,7 @@ export function normalizeAuxNodeRecord(raw: Partial<AuxNodeConfig>): AuxNodeConf
     return null;
   }
 
-  const macRes = typeof raw.mac === "string" ? parseAndValidateMac(raw.mac) : null;
+  const macRes = raw.mac ? parseAndValidateMac(raw.mac) : null;
 
   if (!macRes?.ok) {
     return null;
@@ -352,12 +353,11 @@ export function normalizeAuxNodeRecord(raw: Partial<AuxNodeConfig>): AuxNodeConf
   const chipType = resolveAuxChipType(raw.chipType);
 
   const name = truncateUtf8String(
-    typeof raw.name === "string" && raw.name.trim() ? raw.name : `برد کمکی ${nodeId}`,
+    raw.name?.trim() || `برد کمکی ${nodeId}`,
     AUX_NODE_NAME_MAX_BYTES,
   );
 
-  const groupName =
-    typeof raw.groupName === "string" && raw.groupName.trim() ? raw.groupName.trim() : name;
+  const groupName = raw.groupName?.trim() || name;
 
   return {
     nodeId,
@@ -366,7 +366,7 @@ export function normalizeAuxNodeRecord(raw: Partial<AuxNodeConfig>): AuxNodeConf
     pinCapacity,
     chipType,
     groupName,
-    ...(typeof raw.online === "boolean" ? { online: raw.online } : {}),
+    ...(raw.online !== undefined ? { online: raw.online } : {}),
   };
 }
 

@@ -15,6 +15,7 @@ import {
   hasExplicitAnalogTargetValue,
   percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
+import { isJsonNumber } from "@/lib/json";
 import type {
   MacroEvaluationContext,
   MacroSegmentSnapshot,
@@ -40,7 +41,7 @@ function isMacroHttpMethod(value: string): value is MacroHttpMethod {
 
 /** Returns true only when `raw` parses as an `http:` or `https:` URL with a non-empty host. */
 export function isValidHttpUrl(raw?: string | null): boolean {
-  if (!raw || typeof raw !== "string") return false;
+  if (!raw) return false;
   const trimmed = raw.trim();
 
   if (!trimmed) return false;
@@ -61,7 +62,7 @@ export function isValidHttpUrl(raw?: string | null): boolean {
 export function normalizeMacroHttpRequest(
   raw?: Partial<MacroHttpRequestConfig> | null,
 ): MacroHttpRequestConfig | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
+  if (!raw) return undefined;
 
   const upperMethod = String(raw.method ?? "GET")
     .trim()
@@ -69,34 +70,23 @@ export function normalizeMacroHttpRequest(
 
   const method: MacroHttpMethod = isMacroHttpMethod(upperMethod) ? upperMethod : "GET";
 
-  const url = typeof raw.url === "string" ? raw.url.trim() : "";
-  const label = typeof raw.label === "string" && raw.label.trim() ? raw.label.trim() : undefined;
-
-  const contentType =
-    typeof raw.contentType === "string" && raw.contentType.trim()
-      ? raw.contentType.trim()
-      : undefined;
-
-  const headers: MacroHttpHeader[] | undefined = Array.isArray(raw.headers)
-    ? raw.headers
-        .filter((h): h is MacroHttpHeader => Boolean(h && typeof h === "object"))
-        .map((h) => ({
-          ...(typeof h.id === "string" && h.id ? { id: h.id } : {}),
-          key: String(h.key ?? "").trim(),
-          value: String(h.value ?? ""),
-        }))
-        .filter((h) => h.key.length > 0)
-    : undefined;
-
-  const timeoutMs =
-    typeof raw.timeoutMs === "number" && Number.isFinite(raw.timeoutMs)
-      ? Math.min(
-          MAX_MACRO_HTTP_TIMEOUT_MS,
-          Math.max(MIN_MACRO_HTTP_TIMEOUT_MS, Math.round(raw.timeoutMs)),
-        )
-      : DEFAULT_MACRO_HTTP_TIMEOUT_MS;
-
-  const body = typeof raw.body === "string" ? raw.body : undefined;
+  const url = raw.url?.trim() ?? "";
+  const label = raw.label?.trim() || undefined;
+  const contentType = raw.contentType?.trim() || undefined;
+  const headers: MacroHttpHeader[] | undefined = raw.headers
+    ?.map((header) => ({
+      ...(header.id ? { id: header.id } : {}),
+      key: header.key.trim(),
+      value: header.value,
+    }))
+    .filter((header) => header.key.length > 0);
+  const timeoutMs = isJsonNumber(raw.timeoutMs)
+    ? Math.min(
+        MAX_MACRO_HTTP_TIMEOUT_MS,
+        Math.max(MIN_MACRO_HTTP_TIMEOUT_MS, Math.round(raw.timeoutMs)),
+      )
+    : DEFAULT_MACRO_HTTP_TIMEOUT_MS;
+  const body = raw.body;
 
   return {
     ...(label ? { label } : {}),
@@ -171,10 +161,7 @@ export function resolveAnalogSegmentMacroDispatch(
   }
 
   if (action.analogMode === "step") {
-    const delta =
-      typeof action.stepDelta === "number" && Number.isFinite(action.stepDelta)
-        ? action.stepDelta
-        : 0;
+    const delta = isJsonNumber(action.stepDelta) ? action.stepDelta : 0;
 
     const unit: MacroAnalogStepUnit = action.stepUnit === "raw" ? "raw" : "percent";
     const nextDuty = resolveMacroAnalogStepTarget(currentDuty, delta, unit, resolution);
@@ -260,10 +247,7 @@ export function normalizeExtendedMacroAction(
   if (action.analogMode === "step") {
     const stepUnit: MacroAnalogStepUnit = action.stepUnit === "raw" ? "raw" : "percent";
 
-    const stepDelta =
-      typeof action.stepDelta === "number" && Number.isFinite(action.stepDelta)
-        ? Math.round(action.stepDelta)
-        : 0;
+    const stepDelta = isJsonNumber(action.stepDelta) ? Math.round(action.stepDelta) : 0;
 
     return attachNormalizedConditions(
       {
@@ -307,7 +291,7 @@ export function validateAnalogStepOrPowerAction(
   if (action.analogMode === "step") {
     const delta = action.stepDelta;
 
-    if (typeof delta !== "number" || !Number.isFinite(delta) || delta === 0) {
+    if (!isJsonNumber(delta) || delta === 0) {
       return `عملیات ${indexLabel}: مقدار تغییر پله‌ای نباید صفر یا نامعتبر باشد.`;
     }
 

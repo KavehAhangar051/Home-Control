@@ -1,3 +1,4 @@
+import { isJsonNumber } from "@/lib/json";
 import type {
   ConditionLogic,
   Macro,
@@ -245,7 +246,7 @@ export function isDigitalMacroOutput(segment?: MacroSegmentSnapshot | null): boo
 
 /** Parses strict `"HH:MM"` into minutes since midnight (`0..1439`), or `null` if invalid. */
 export function parseClockTimeMinutes(raw?: string | null): number | null {
-  if (!raw || typeof raw !== "string") return null;
+  if (!raw) return null;
   const trimmed = raw.trim();
   const colonIdx = trimmed.indexOf(":");
 
@@ -455,12 +456,12 @@ export function evaluateMacroCondition(
       const currentVal = unit === "percent" ? adcValueToPercent(rawValue, resolution) : rawValue;
 
       const op: MacroNumericOperator =
-        typeof condition.operator === "string" && isMacroNumericOperator(condition.operator)
+        isMacroNumericOperator(condition.operator)
           ? condition.operator
           : "gt";
 
       const primary =
-        typeof condition.value === "number" && Number.isFinite(condition.value)
+        isJsonNumber(condition.value)
           ? condition.value
           : 0;
 
@@ -755,7 +756,7 @@ export function evaluateMacroExecution(
 export function normalizeMacroActionCondition(
   raw?: Partial<MacroActionCondition> | null,
 ): MacroActionCondition | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
+  if (!raw) return undefined;
 
   const parameter: MacroConditionParameter =
     raw.parameter && VALID_PARAMETERS.has(raw.parameter) ? raw.parameter : "time_range";
@@ -763,7 +764,7 @@ export function normalizeMacroActionCondition(
   const normalized: MacroActionCondition = {
     enabled: raw.enabled !== false,
     parameter,
-    failureMessage: typeof raw.failureMessage === "string" ? raw.failureMessage.trim() : "",
+    failureMessage: raw.failureMessage?.trim() ?? "",
   };
 
   if (parameter === "time_range") {
@@ -792,14 +793,14 @@ export function normalizeMacroActionCondition(
 
   if (parameter === "analog_input") {
     const op: MacroNumericOperator =
-      typeof raw.operator === "string" && isMacroNumericOperator(raw.operator)
+      isMacroNumericOperator(raw.operator)
         ? raw.operator
         : "gt";
 
     const unit: MacroValueUnit = raw.unit === "raw" ? "raw" : "percent";
 
     const val =
-      typeof raw.value === "number" && Number.isFinite(raw.value)
+      isJsonNumber(raw.value)
         ? Math.max(0, Math.round(raw.value))
         : 0;
 
@@ -812,7 +813,7 @@ export function normalizeMacroActionCondition(
       const clampedVal = normalized.value;
 
       const maxVal =
-        typeof raw.maxValue === "number" && Number.isFinite(raw.maxValue)
+        isJsonNumber(raw.maxValue)
           ? Math.max(0, Math.round(raw.maxValue))
           : clampedVal;
 
