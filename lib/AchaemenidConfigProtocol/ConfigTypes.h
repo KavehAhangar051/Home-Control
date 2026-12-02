@@ -383,7 +383,7 @@ struct MqttConfig {
     baseTopic[0] = '\0';
     user[0] = '\0';
     password[0] = '\0';
-    port = 1883;
+    port = 8883;
     qos = 1;
     valid = false;
   }
