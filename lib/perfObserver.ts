@@ -50,6 +50,10 @@ interface LongAnimationFrameEntry extends PerformanceEntry {
   blockingDuration?: number;
 }
 
+interface EventPerformanceObserverInit extends PerformanceObserverInit {
+  durationThreshold: number;
+}
+
 interface EventTimingEntry extends PerformanceEntry {
   interactionId?: number;
 }
@@ -151,18 +155,19 @@ export function usePerfObserver(): void {
         if (!isLayoutShiftEntry(entry)) continue;
 
         if (!entry.hadRecentInput) {
-          snapshot.cls = Math.round((snapshot.cls + shift.value) * 10000) / 10000;
+          snapshot.cls = Math.round((snapshot.cls + entry.value) * 10000) / 10000;
           snapshot.updatedAt = Date.now();
         }
       }
     });
 
-    observeType(
-      "event",
-      { type: "event", buffered: true, durationThreshold: 16 } satisfies PerformanceObserverInit & {
-        durationThreshold: number;
-      },
-      (entries) => {
+    const eventObserverOptions: EventPerformanceObserverInit = {
+      type: "event",
+      buffered: true,
+      durationThreshold: 16,
+    };
+
+    observeType("event", eventObserverOptions, (entries) => {
         for (const entry of entries) {
           if (!isEventTimingEntry(entry) || !entry.interactionId) continue;
 

@@ -49,7 +49,7 @@ function isObjectRecord(value: unknown): value is JsonObject {
   return isJsonObject(value);
 }
 
-function isLayoutDocument(value: JsonValue): value is SavedTrellisLayout["document"] {
+function isLayoutDocument(value: unknown): value is SavedTrellisLayout["document"] {
   if (!isJsonObject(value)) return false;
 
   return (
@@ -66,7 +66,7 @@ function isLayoutDocument(value: JsonValue): value is SavedTrellisLayout["docume
   );
 }
 
-function isSavedTrellisLayout(value: JsonValue): value is SavedTrellisLayout {
+function isSavedTrellisLayout(value: unknown): value is SavedTrellisLayout {
   if (!isJsonObject(value)) return false;
 
   return (

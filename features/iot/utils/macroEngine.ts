@@ -206,9 +206,9 @@ const VALID_ANALOG_OUTPUT_OPERATORS = new Set<MacroAnalogOutputOperator>([
 ]);
 
 function isSegmentConditionParameter(
-  value: MacroConditionParameter,
+  value: MacroConditionParameter | undefined,
 ): value is SegmentConditionParameter {
-  return VALID_SEGMENT_PARAMETERS.has(value);
+  return typeof value === "string" && VALID_SEGMENT_PARAMETERS.has(value);
 }
 
 function isMacroNumericOperator(value: string): value is MacroNumericOperator {
