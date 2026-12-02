@@ -156,6 +156,7 @@ export default function PinSelector({
 
             const pinButton = (
               <button
+                key={pinNum}
                 type="button"
                 disabled={isUsed}
                 aria-pressed={isSelected}
