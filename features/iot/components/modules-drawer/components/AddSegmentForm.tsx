@@ -62,7 +62,8 @@ export default function AddSegmentForm({
   const isSmUp = useMediaQuery("(min-width: 640px)");
   const [stepDirection, setStepDirection] = useState<1 | -1>(1);
   const [showPwmAdvanced, setShowPwmAdvanced] = useState(false);
-  const stepStatusId = `add-segment-step-status-${useId()}`;
+  const wizardId = useId();
+  const stepStatusId = `add-segment-step-status-${wizardId}`;
 
   const {
     step,
