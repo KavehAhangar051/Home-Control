@@ -33,6 +33,21 @@ The latest pre-remediation compatibility run was [run 46908726020](https://githu
 - Biome lint and TypeScript typecheck completed successfully. The latest changed-file Biome formatting verification failed on that commit; this is separate from the Anti-Slop diagnostic count.
 - Oxlint examined 537 files and reported **2,939 errors and 4 warnings across 191 files**. The workflow currently marks the Oxlint step `continue-on-error`, so its green conclusion does not mean Anti-Slop passed.
 - Diagnostic breakdown: 2,491 readable-spacing findings; 156 runtime-`typeof` findings; 128 missing assertion-safety justifications; 61 known-value-widening findings; 38 conditional-empty-object-spread findings; 24 unknown-parameter findings; 25 symbol-name findings; 8 unsafe-dictionary findings; 3 array filter/map findings; 2 unknown-return findings; 2 chained-assertion findings; and 1 native accumulating-spread finding.
-- The plugin tree does not currently contain its own generic RuleTester suite. The nested ESLint Stylistic provenance file documents the focused test paths, but those files are not present in the current installed plugin tree; do not treat that old statement as current test evidence.
+- The generic plugin now has 18 RuleTester suites, ported from `dmmulroy/anti-slop@63dbb09f73438e550a6991dc6d778f979ffbf183` into `tools/oxlint/anti-slop/rules/*.test.ts`. They cover every registered generic rule; optional Effect tests remain excluded because the Effect plugin is not registered. The test entry point is `tools/oxlint/anti-slop/tests/run.ts` and the root command is `bun run test:anti-slop`.
+- Oxlint's `RuleTester` requires Node.js with raw-transfer support; Bun 1.4.4 fails at runtime. CI therefore installs Node.js 24 and invokes the test command through the repository `r` wrapper. The RuleTester suite passed in [compatibility run 46919360649](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/runs/46919360649), commit `9a2ab0beb58224af7902923398589d310f1a0941`.
 
 Do not lower rule severity, suppress the baseline, or claim completion until the application findings have been reviewed and resolved. Run the repository's Bun commands through the `r` wrapper as required by `AGENTS.md`; after any readability autofix, run Biome formatting and repeat Oxlint to verify stability.
+
+
+## Current verification snapshot — 2 December 2026
+
+The latest compatibility run with the RuleTester suite is [run 46919360649](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/runs/46919360649), on commit `9a2ab0beb58224af7902923398589d310f1a0941`.
+
+- Biome lint passed.
+- All 18 generic RuleTester suites passed under Node.js 24.
+- Oxlint examined 538 files and reported **208 errors and 7 warnings**. Its CI step remains diagnostic-only with `continue-on-error`; this is not a passing application baseline.
+- Error breakdown: 74 runtime-`typeof`; 67 missing assertion-safety justifications; 38 conditional-empty-object-spread; 25 symbol-name findings; 3 array filter/map; and 1 accumulating-spread.
+- TypeScript typecheck failed at `features/iot/services/cloudflare/mappers.ts:453` because `isJsonObject` is not defined. This is outside the vendored plugin and was not modified as part of this Anti-Slop pass.
+- Formatting verification and the diagnostic domain/protocol test step were skipped by the workflow after the typecheck failure.
+
+The upstream production implementation was not wholesale copied: no pristine common base is recoverable, and local semantic adaptations remain project-owned. The added RuleTester coverage validates the current local implementations against upstream generic behavior; any test that codifies a deliberate local deviation must be adjusted only with a focused explanation and regression case. Do not lower severities, suppress the remaining baseline, or claim application cleanup is complete.
