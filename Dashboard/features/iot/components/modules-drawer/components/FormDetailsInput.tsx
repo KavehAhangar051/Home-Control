@@ -16,7 +16,7 @@ interface FormDetailsInputProps {
   setGroupIcon: (val: string) => void;
   existingGroups: string[];
   lockedGroupName?: string;
-  titleSuggestions?: string[];
+  titleSuggestions?: readonly string[];
 }
 
 export default function FormDetailsInput({
