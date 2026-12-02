@@ -1621,7 +1621,7 @@ const shatter: CustomVariant = {
   },
 };
 
-export const VARIANTS: Record<string, Variant> = {
+export const VARIANTS = {
   dust,
   sand,
   ember,
@@ -1638,7 +1638,7 @@ export const VARIANTS: Record<string, Variant> = {
   melt,
   morph: { grain: 4, custom: true },
   shatter,
-};
+} satisfies Record<string, Variant>;
 
 /* ---------- params (core.ts buildParams) ---------- */
 
