@@ -452,7 +452,7 @@ export function DashboardIconPicker({
                         <LazyEmojiPicker
                           bare
                           columns="auto"
-                          size="lg"
+                          size="xl"
                           value={selectedIcon && !hasIcon(selectedIcon) ? selectedIcon : null}
                           onValueChange={(picked) => {
                             onSelectIcon(picked ?? "");

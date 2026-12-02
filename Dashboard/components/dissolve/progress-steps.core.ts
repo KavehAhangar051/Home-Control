@@ -60,6 +60,10 @@ export type ProgressStepsProps = {
   current?: number;
   /** Called with the index of a pressed step. Steps are not pressable without it. */
   onStepPress?: (index: number) => void;
+  /** Optional accessible name for the progress indicator or interactive step group. */
+  ariaLabel?: string;
+  /** Return false to disable a step target without removing its visual position. */
+  canStepPress?: (index: number) => boolean;
   /** Disc, line and type size (18, 22 or 28 px discs), or bar thickness (3, 4 or 6 px). Default 'md'. */
   size?: ProgressStepsSize;
   /** A short vibration on every change of current, where the browser has it. Default true. */
@@ -172,6 +176,7 @@ const CSS = `
 :where(.dissolve-steps-hit) { position: absolute; top: 0; bottom: 0; outline: none; }
 :where(.dissolve-steps-hit:focus:not(:focus-visible)) { outline: none; }
 :where(.dissolve-steps-hit:focus-visible) { outline: 2px solid var(--ring, var(--dissolve-accent)); outline-offset: 2px; border-radius: 10px; }
+:where(.dissolve-steps-hit:disabled) { cursor: default !important; pointer-events: none; }
 `;
 
 /** Hit areas are form controls: page resets beat :where(), so their look is inline. */
@@ -200,12 +205,14 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
   const sc = scope();
 
   host.dataset.dissolve = "progress-steps";
-  host.setAttribute("role", "progressbar");
 
   const row = el("div", "dissolve-steps-row");
+  row.setAttribute("aria-hidden", "true");
   const cv = el("canvas", "dissolve-steps-grains");
+  cv.setAttribute("aria-hidden", "true");
   const ctx = cv.getContext("2d")!;
   const labelsRow = el("div", "dissolve-steps-labels");
+  labelsRow.setAttribute("aria-hidden", "true");
   const hits = el("div");
   hits.style.cssText = "position:absolute;inset:0;pointer-events:none";
   host.append(row, labelsRow, hits);
@@ -311,8 +318,6 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     M = grid.length;
     D = new Float32Array(M * 4);
     F = new Float32Array(M * 4);
-    host.setAttribute("aria-valuemin", "0");
-    host.setAttribute("aria-valuemax", String(n));
   }
 
   const isRtl = () => getComputedStyle(host).direction === "rtl";
@@ -405,14 +410,38 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     });
   }
 
+  function syncSemantics(current: number) {
+    const interactive = Boolean(p().onStepPress);
+    host.setAttribute("role", interactive ? "group" : "progressbar");
+    host.setAttribute("aria-label", p().ariaLabel?.trim() || (interactive ? "Steps" : "Progress"));
+
+    if (interactive) {
+      host.removeAttribute("aria-valuemin");
+      host.removeAttribute("aria-valuemax");
+      host.removeAttribute("aria-valuenow");
+      host.removeAttribute("aria-valuetext");
+    } else {
+      host.setAttribute("aria-valuemin", "0");
+      host.setAttribute("aria-valuemax", String(n));
+      host.setAttribute("aria-valuenow", String(current));
+      if (labels?.[current]) host.setAttribute("aria-valuetext", labels[current]);
+      else host.removeAttribute("aria-valuetext");
+    }
+
+    Array.from(hits.children).forEach((child, index) => {
+      if (!(child instanceof HTMLButtonElement)) return;
+      child.disabled = p().canStepPress ? !p().canStepPress(index) : false;
+      if (index === current) child.setAttribute("aria-current", "step");
+      else child.removeAttribute("aria-current");
+    });
+  }
+
   function syncLabels() {
     texts.forEach((t, i) => {
       t.classList.toggle("is-reached", i <= target);
       t.classList.toggle("is-current", i === target);
     });
-    host.setAttribute("aria-valuenow", String(target));
-    if (labels?.[target]) host.setAttribute("aria-valuetext", labels[target]);
-    else host.removeAttribute("aria-valuetext");
+    syncSemantics(target);
   }
 
   function frame(now: number) {
@@ -588,6 +617,8 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       }
       if (changed.has("onStepPress") && !!p().onStepPress !== hits.childElementCount > 0)
         buildHits();
+      if (changed.has("onStepPress") || changed.has("canStepPress") || changed.has("ariaLabel"))
+        syncSemantics(target);
       if (changed.has("current")) go(clampCur(p().current));
       if (changed.has("activeColor") || changed.has("trackColor")) {
         paint();
@@ -606,6 +637,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
         "aria-valuemax",
         "aria-valuenow",
         "aria-valuetext",
+        "aria-label",
         "data-dissolve",
       ])
         host.removeAttribute(a);
@@ -641,9 +673,10 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
 
   host.dataset.dissolve = "progress-steps";
   host.dataset.variant = "bars";
-  host.setAttribute("role", "progressbar");
   const wrap = el("div", "dissolve-bars");
+  wrap.setAttribute("aria-hidden", "true");
   const cv = el("canvas", "dissolve-bars-dust");
+  cv.setAttribute("aria-hidden", "true");
   const ctx = cv.getContext("2d")!;
   const hits = el("div", "dissolve-bars-hits");
   host.append(wrap, hits);
@@ -817,10 +850,30 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
   const { kick } = loop(sc, host, frame, () => req || flying);
 
   const syncAria = (c: number) => {
-    host.setAttribute("aria-valuenow", String(c));
-    const t = labels?.[Math.min(c, n - 1)];
-    if (t) host.setAttribute("aria-valuetext", t);
-    else host.removeAttribute("aria-valuetext");
+    const interactive = Boolean(p().onStepPress);
+    host.setAttribute("role", interactive ? "group" : "progressbar");
+    host.setAttribute("aria-label", p().ariaLabel?.trim() || (interactive ? "Steps" : "Progress"));
+
+    if (interactive) {
+      host.removeAttribute("aria-valuemin");
+      host.removeAttribute("aria-valuemax");
+      host.removeAttribute("aria-valuenow");
+      host.removeAttribute("aria-valuetext");
+    } else {
+      host.setAttribute("aria-valuemin", "0");
+      host.setAttribute("aria-valuemax", String(n));
+      host.setAttribute("aria-valuenow", String(c));
+      const t = labels?.[Math.min(c, n - 1)];
+      if (t) host.setAttribute("aria-valuetext", t);
+      else host.removeAttribute("aria-valuetext");
+    }
+
+    Array.from(hits.children).forEach((child, index) => {
+      if (!(child instanceof HTMLButtonElement)) return;
+      child.disabled = p().canStepPress ? !p().canStepPress(index) : false;
+      if (index === c) child.setAttribute("aria-current", "step");
+      else child.removeAttribute("aria-current");
+    });
   };
 
   const ro = new ResizeObserver(() => {
@@ -854,10 +907,13 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
         if (!same) {
           build();
           to = fillOf(p().current);
+          syncAria(Math.round(p().current));
           paint();
           layout();
         }
       }
+      if (changed.has("onStepPress") || changed.has("canStepPress") || changed.has("ariaLabel"))
+        syncAria(Math.round(p().current));
       if (changed.has("current")) {
         const t = fillOf(p().current);
         syncAria(Math.round(p().current));
@@ -884,6 +940,7 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
         "aria-valuemax",
         "aria-valuenow",
         "aria-valuetext",
+        "aria-label",
         "data-dissolve",
         "data-variant",
       ])
