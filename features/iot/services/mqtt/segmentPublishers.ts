@@ -520,10 +520,10 @@ function encodeConditionListForWire(
     }
 
     const matchedSeg = segments?.find((s) => s.pin.trim() === String(parsedPin));
-    const rawValInput = Number.isFinite(c.value) ? Math.max(0, Math.round(c.value as number)) : 0;
+    const rawValInput = isJsonNumber(c.value) ? Math.max(0, Math.round(c.value)) : 0;
 
-    const rawMaxInput = Number.isFinite(c.maxValue)
-      ? Math.max(0, Math.round(c.maxValue as number))
+    const rawMaxInput = isJsonNumber(c.maxValue)
+      ? Math.max(0, Math.round(c.maxValue))
       : rawValInput;
 
     const resolveVal = (v: number): number => {

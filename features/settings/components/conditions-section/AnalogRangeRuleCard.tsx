@@ -34,6 +34,10 @@ import {
 
 const PWM_RANGE_PERCENT_PRESETS = [0, 25, 50, 75, 100] as const;
 
+function isRuleActionType(value: number): value is RuleActionType {
+  return value === 0 || value === 1 || value === 2;
+}
+
 interface AnalogRangeRuleCardProps {
   rule: AnalogRangeRule;
   index: number;
@@ -339,7 +343,7 @@ export function AnalogRangeRuleCard({
               <button
                 type="button"
                 aria-pressed={rule.triggerMode === 0}
-                onClick={() => onUpdate({ triggerMode: 0 as AnalogRangeTriggerMode })}
+                onClick={() => onUpdate({ triggerMode: 0 })}
                 className={`rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors cursor-pointer ${
                   rule.triggerMode === 0
                     ? "bg-accent3 text-accent3-foreground"
@@ -351,7 +355,7 @@ export function AnalogRangeRuleCard({
               <button
                 type="button"
                 aria-pressed={rule.triggerMode === 1}
-                onClick={() => onUpdate({ triggerMode: 1 as AnalogRangeTriggerMode })}
+                onClick={() => onUpdate({ triggerMode: 1 })}
                 className={`rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors cursor-pointer ${
                   rule.triggerMode === 1
                     ? "bg-accent3 text-accent3-foreground"
@@ -514,7 +518,11 @@ export function AnalogRangeRuleCard({
               aria-label={`نوع عملیات بازه ${index + 1}`}
               value={rule.actionType}
               onChange={(e) => {
-                const nextType = Number.parseInt(e.target.value, 10) as RuleActionType;
+                const parsedType = Number.parseInt(e.target.value, 10);
+
+                if (!isRuleActionType(parsedType)) return;
+
+                const nextType = parsedType;
                 onUpdate({
                   actionType: nextType,
                   delay: nextType > 0 ? Math.max(1, rule.delay || 5) : 0,
