@@ -1804,7 +1804,7 @@ let frameId = 0;
  */
 export function play(opts: PlayOptions): BurstHandle {
   const preset = opts.preset ?? "dust";
-  const v = isVariantPreset(preset) ? VARIANTS[preset] : undefined;
+  const v: Variant | undefined = isVariantPreset(preset) ? VARIANTS[preset] : undefined;
   let resolveDone!: () => void;
   const done = new Promise<void>((r) => (resolveDone = r));
   const handle: BurstHandle = { done, aux: { a0: 0, a1: 0 }, set() {}, release() {}, cancel() {} };

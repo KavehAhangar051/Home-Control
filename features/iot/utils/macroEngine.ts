@@ -205,7 +205,9 @@ const VALID_ANALOG_OUTPUT_OPERATORS = new Set<MacroAnalogOutputOperator>([
   "outside",
 ]);
 
-function isSegmentConditionParameter(value: string): value is SegmentConditionParameter {
+function isSegmentConditionParameter(
+  value: MacroConditionParameter,
+): value is SegmentConditionParameter {
   return VALID_SEGMENT_PARAMETERS.has(value);
 }
 
@@ -864,10 +866,9 @@ export function normalizeRuleGuardCondition(
 ): RuleGuardCondition | undefined {
   if (!raw || typeof raw !== "object") return undefined;
 
-  const parameter: SegmentConditionParameter =
-    typeof raw.parameter === "string" && isSegmentConditionParameter(raw.parameter)
-      ? raw.parameter
-      : "digital_input";
+  const parameter: SegmentConditionParameter = isSegmentConditionParameter(raw.parameter)
+    ? raw.parameter
+    : "digital_input";
 
   const normalized = normalizeMacroActionCondition({
     enabled: raw.enabled,

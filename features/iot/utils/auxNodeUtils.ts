@@ -318,7 +318,7 @@ function isAuxChipType(value: string): value is AuxChipType {
   return Object.hasOwn(AUX_CHIP_CODE_MAP, value);
 }
 
-export function resolveAuxChipType(raw: string | number): AuxChipType {
+export function resolveAuxChipType(raw: string | number | undefined): AuxChipType {
   if (typeof raw === "number" && Number.isInteger(raw)) {
     return AUX_CHIP_FROM_CODE[raw as keyof typeof AUX_CHIP_FROM_CODE] ?? "unknown";
   }

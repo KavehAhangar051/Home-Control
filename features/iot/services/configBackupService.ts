@@ -21,6 +21,7 @@ import type { EspConfig } from "@/features/iot/services/esp32Config";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import { isJsonObject, type JsonValue, type JsonObject } from "@/lib/json";
 import { resolveSliderStyle, type SliderStylePreference } from "@/lib/sliderStyles";
+import { isTrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
 
 export const DASHBOARD_BACKUP_SCHEMA = "home-control-backup-v1";
 export const WORKFLOWS_UPDATED_EVENT = "iot-workflows-updated";
@@ -46,6 +47,37 @@ export interface RestoreDashboardResult {
 
 function isObjectRecord(value: unknown): value is JsonObject {
   return isJsonObject(value);
+}
+
+function isLayoutDocument(value: JsonValue): value is SavedTrellisLayout["document"] {
+  if (!isJsonObject(value)) return false;
+
+  return (
+    value.schema === 1 &&
+    (value.version === undefined ||
+      typeof value.version === "string" ||
+      typeof value.version === "number") &&
+    (value.root === null || isJsonObject(value.root)) &&
+    Array.isArray(value.floating) &&
+    value.floating.every(isJsonObject) &&
+    Array.isArray(value.hidden) &&
+    value.hidden.every(isJsonObject) &&
+    isJsonObject(value.views)
+  );
+}
+
+function isSavedTrellisLayout(value: JsonValue): value is SavedTrellisLayout {
+  if (!isJsonObject(value)) return false;
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    typeof value.preset === "string" &&
+    isTrellisLayoutPreset(value.preset) &&
+    typeof value.updatedAt === "number" &&
+    "document" in value &&
+    isLayoutDocument(value.document)
+  );
 }
 
 /**
@@ -100,7 +132,7 @@ export function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBund
                 ? resolveSliderStyle(raw.preferences.sliderStyle)
                 : undefined,
             savedTrellisLayouts: Array.isArray(raw.preferences.savedTrellisLayouts)
-              ? (raw.preferences.savedTrellisLayouts as SavedTrellisLayout[])
+              ? raw.preferences.savedTrellisLayouts.filter(isSavedTrellisLayout)
               : undefined,
           }
         : undefined,
