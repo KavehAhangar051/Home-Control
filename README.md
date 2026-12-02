@@ -2,7 +2,7 @@
 
 A browser-based dashboard for monitoring and controlling ESP32-based home-automation devices. The project focuses on a modular React UI, device communication over MQTT/WebSocket transports, and configurable dashboard/settings experiences.
 
-**[دانلود اپلیکیشن اندروید](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/)**
+**[دسترسی به داشبورد در اندروید](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/)**
 
 ## Features and project areas
 
@@ -85,22 +85,13 @@ Keep source, documentation, lockfiles, and required static assets under version 
 
 No license is declared in this repository yet. Do not assume the code is available for unrestricted reuse until a license is added.
 
-## Android app download
+## Android access and OTA updates
 
-The Android application is distributed as a **signed release APK**. Use the dedicated [Android download page](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/) for the direct APK and ZIP links.
+A standalone Android APK is not currently published. Use the [Android access page](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/) to open the dashboard and install its web app from a supported Android browser (Chrome: **Install app** or **Add to Home screen**). The same guidance is available in **Settings → به‌روزرسانی اپلیکیشن**.
 
-The download page checks the latest published release and only displays an APK or ZIP link when that exact asset is present. The stable direct asset URLs use GitHub's `releases/latest/download/` endpoint; [release notes](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest) remain available separately.
+The Capacitor Android platform remains in the repository and can be prepared locally with `bun run android:prepare`. The preparation script restores the custom `MainActivity` and stable AndroidX WebKit 1.16.0 dependency. Local debug builds remain available with `bun run android:debug-apk`; they are for development, not production distribution.
 
-The stable download URLs always resolve to the matching asset in the latest published, non-draft, non-prerelease GitHub Release. The same download card is available in **Settings → به‌روزرسانی اپلیکیشن** inside the dashboard.
-
-The Android app is built from the same Next.js dashboard using Capacitor 8. The native platform is generated in CI, the web bundle is exported to `out/`, and Gradle produces the signed release APK. Requirements for local builds: Node.js 22+, Bun 1.4.4, Java 21, and Android SDK Platform 36.
-
-The `android:prepare` command also runs `scripts/prepare-android.mjs` after Capacitor generates the Android platform. This idempotent step restores the project's custom `MainActivity` and adds the stable AndroidX WebKit 1.16.0 dependency on every prepare. The Android build sets `CAPACITOR_BUILD=true`, which removes/omits generated `.gz` and `.br` sidecars from `out/` before Capacitor sync.
-
-The `.github/workflows/ota-release.yml` workflow builds the OTA bundle and signed Android release from the same `main` commit. It stamps a unique Android version, verifies the APK signature with `apksigner`, checks alignment with `zipalign`, packages the exact APK into `Home-Control-Dashboard-Android.zip`, compares the APK and ZIP contents by SHA-256, and publishes both files as assets of the same OTA release. APK and ZIP receive GitHub Artifact Attestations before publication. Android signing uses the persistent repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`; the same keystore must be retained for future in-place upgrades.
-The Android release job requires all four persistent signing secrets to be configured under **Settings → Secrets and variables → Actions**. If any are missing, CI stops before publishing APK/ZIP assets; the OTA web bundle can still be published. Never commit or share the keystore or its passwords in source files or chat.
-
-This pipeline publishes **APK + ZIP + OTA bundle**. It does not build an AAB or publish to Google Play. OTA updates only web assets; native code, permissions, Capacitor plugins, and Android configuration require a new APK.
+The `.github/workflows/ota-release.yml` workflow builds and publishes only `home-control-ota.zip` from `main`. It does not build, sign, or publish Android APK/ZIP assets. OTA updates only web assets; native code, permissions, Capacitor plugins, and Android configuration still require a separately distributed native APK.
 
 ## Android OTA bundle updates
 
@@ -119,32 +110,24 @@ The OTA workflow ignores documentation-only pushes to avoid rebuilding and publi
 
 - Dependabot checks the Bun dependency graph and GitHub Actions every Monday. Minor and patch updates are grouped to keep review volume manageable; major updates remain separate.
 - CodeQL scans JavaScript/TypeScript source and GitHub Actions workflows on pushes and pull requests to `main`, with a weekly scheduled scan.
-- The signed Android release APK, its ZIP archive, and the OTA ZIP receive GitHub Artifact Attestations. These provenance records associate each artifact with the repository workflow and source commit.
+- The OTA ZIP receives a GitHub Artifact Attestation associating the artifact with the repository workflow and source commit.
 - GitHub Pages exports omit standalone `.gz` and `.br` sidecars. The sidecars are retained for the repository's own compression-aware static server, while Android assets also omit them to avoid duplicate packaged files.
 
-### Verify downloaded release artifacts
+### Verify the downloaded OTA bundle
 
-Install the [GitHub CLI](https://cli.github.com/) and authenticate with access to the public repository, then verify the exact downloaded file before installing or applying it:
+Install the [GitHub CLI](https://cli.github.com/) and authenticate with access to the public repository, then verify the downloaded OTA file:
 
 ```bash
-gh attestation verify ./Home-Control-Dashboard.apk \
-  --repo KavehAhangar051/Home-Control-Dashboard \
-  --signer-workflow KavehAhangar051/Home-Control-Dashboard/.github/workflows/ota-release.yml
-
-gh attestation verify ./Home-Control-Dashboard-Android.zip \
-  --repo KavehAhangar051/Home-Control-Dashboard \
-  --signer-workflow KavehAhangar051/Home-Control-Dashboard/.github/workflows/ota-release.yml
-
 gh attestation verify ./home-control-ota.zip \
   --repo KavehAhangar051/Home-Control-Dashboard \
   --signer-workflow KavehAhangar051/Home-Control-Dashboard/.github/workflows/ota-release.yml
 ```
 
-The CI workflow performs these checks before publication and requires the signer to be the matching workflow on `main`. Verification establishes artifact integrity and build provenance; it does not prove that the application is vulnerability-free.
+The CI workflow performs this check before publication and requires the signer to be the matching workflow on `main`. Verification establishes artifact integrity and build provenance; it does not prove that the application is vulnerability-free.
 
 ## Mobile PWA installation and updates
 
-The mobile dashboard can be installed from a supported browser using the web app manifest. On mobile browsers, the Service Worker caches the application shell and static assets for offline startup while leaving API, MQTT, WebSocket, and cross-origin traffic outside Cache Storage. A new Service Worker is downloaded in the background and waits until the user selects **Apply update** in Settings. Desktop browsers do not register this mobile-only update worker. Capacitor and the Android APK workflow remain available as a separate native distribution path.
+The mobile dashboard can be installed from a supported browser using the web app manifest. On mobile browsers, the Service Worker caches the application shell and static assets for offline startup while leaving API, MQTT, WebSocket, and cross-origin traffic outside Cache Storage. A new Service Worker is downloaded in the background and waits until the user selects **Apply update** in Settings. Desktop browsers do not register this mobile-only update worker. Capacitor remains available as a native development path; standalone APK distribution is currently paused.
 
 ## Mobile PWA installation and updates
 
