@@ -279,7 +279,8 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     s = PROGRESS_STEPS_SIZES[o.size] ?? PROGRESS_STEPS_SIZES.md;
     labels = typeof o.steps === "number" ? null : o.steps;
     n = Math.max(2, typeof o.steps === "number" ? Math.floor(o.steps) : o.steps.length);
-    rowH = s.disc + (s.ring + RING_W) * 2;
+    const visualRowHeight = s.disc + (s.ring + RING_W) * 2;
+    rowH = p().onStepPress ? Math.max(44, visualRowHeight) : visualRowHeight;
     row.replaceChildren();
     nodes = [];
     fills = [];
@@ -412,6 +413,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
 
   function syncSemantics(current: number) {
     const interactive = Boolean(p().onStepPress);
+    host.dataset.interactive = String(interactive);
     host.setAttribute("role", interactive ? "group" : "progressbar");
     host.setAttribute("aria-label", p().ariaLabel?.trim() || (interactive ? "Steps" : "Progress"));
 
@@ -640,6 +642,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
         "aria-valuetext",
         "aria-label",
         "data-dissolve",
+        "data-interactive",
       ])
         host.removeAttribute(a);
     },
@@ -656,6 +659,7 @@ const BAR_PAD = 14;
 
 const BAR_CSS = `
 :where([data-dissolve="progress-steps"][data-variant="bars"]) { display: flex; align-items: center; min-height: 24px; }
+:where([data-dissolve="progress-steps"][data-variant="bars"][data-interactive="true"]) { min-height: 44px; }
 :where(.dissolve-bars) { position: relative; flex: 1; display: flex; }
 :where(.dissolve-bar) { position: relative; flex: 1; overflow: hidden; border-radius: 999px; }
 :where(.dissolve-bar-fill) { position: absolute; inset: 0; transform-origin: left center; will-change: transform; }
@@ -852,6 +856,7 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
 
   const syncAria = (c: number) => {
     const interactive = Boolean(p().onStepPress);
+    host.dataset.interactive = String(interactive);
     host.setAttribute("role", interactive ? "group" : "progressbar");
     host.setAttribute("aria-label", p().ariaLabel?.trim() || (interactive ? "Steps" : "Progress"));
 
@@ -945,6 +950,7 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
         "aria-label",
         "data-dissolve",
         "data-variant",
+        "data-interactive",
       ])
         host.removeAttribute(a);
     },
