@@ -119,7 +119,12 @@ void AchaemenidMQTT::begin(const String& server, uint16_t port, const String& ba
 void AchaemenidMQTT::connect() {
   if (WiFi.status() != WL_CONNECTED || _mqttClient.connected() || _reconnectAfterDisconnect) return;
   if (!_config.isValid()) return;
-  Serial.printf("[MQTT] Connecting to %s:%u...\n", _config.server.c_str(), static_cast<unsigned int>(_config.port));
+  Serial.printf("[MQTT] Connecting to %s:%u (TLS)...\n", _config.server.c_str(), static_cast<unsigned int>(_config.port));
+#ifdef ESP32
+  Serial.printf("[MQTT] Heap before TLS connect: free=%lu min=%lu\n",
+                static_cast<unsigned long>(ESP.getFreeHeap()),
+                static_cast<unsigned long>(ESP.getMinFreeHeap()));
+#endif
   _mqttClient.connect();
 }
 
@@ -205,7 +210,12 @@ HOT_PATH void AchaemenidMQTT::processQueue() {
 
 void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
   (void)sessionPresent;
-  Serial.println("[MQTT] Connected to MQTT broker!");
+  Serial.println("[MQTT] Connected to MQTT broker (TLS).");
+#ifdef ESP32
+  Serial.printf("[MQTT] Heap after TLS handshake: free=%lu min=%lu\n",
+                static_cast<unsigned long>(ESP.getFreeHeap()),
+                static_cast<unsigned long>(ESP.getMinFreeHeap()));
+#endif
   _reconnectAfterDisconnect = false;
   _connManager.onConnect();
 
