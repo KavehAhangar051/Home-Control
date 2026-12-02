@@ -69,3 +69,8 @@ Use active voice as default. A CTA says exactly what happens when it is used: "S
 Treat failure and emptiness as moments for direction, not mood. Explain what went wrong and how to fix it, in the interface's voice rather than a person's. Errors don't apologize, and they are never vague about what happened. An empty screen is an invitation to act.
 
 Keep the tone conversational: plain verbs, sentence case, no filler, with tone matched to the brand and the audience. Let each written element do exactly one job.
+
+
+## Existing dashboard refinement constraint
+
+When this skill is used on Home-Control Dashboard's Add Segment flow, do not treat it as a new visual concept. Preserve the committed `DESIGN.md` world, RTL hierarchy, semantic tokens, existing Dissolve/Animate UI primitives, and the hardware wizard's three-step sequence. Design improvements must reduce friction in the actual GPIO/board/type/name/group tasks; no generic dashboard cards, arbitrary gradients, decorative illustrations, or behavior changes. Read `AGENTS.md` and `DESIGN.md` first and keep all domain logic in the existing form hook.

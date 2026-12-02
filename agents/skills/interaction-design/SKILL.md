@@ -318,3 +318,8 @@ function AnimatedComponent() {
 - **Blocking Interactions**: Never prevent user input during animations
 - **Memory Leaks**: Clean up animation listeners on unmount
 - **Flash of Content**: Use `will-change` sparingly for optimization
+
+
+## Add Segment interaction contract
+
+Every decision must have a clear affordance, immediate state feedback and a recoverable path. Keep mutually exclusive choices as true radio groups; use chips for quick names; make the selected icon/group visible in the live summary; expose GPIO availability and board capacity before submit; associate validation with the invalid field; and preserve drafts when navigating steps. Do not change hardware validation, capacity calculation, default names, payloads or store actions. Keep the primary action unambiguous and avoid adding modal interruptions when inline disclosure suffices.

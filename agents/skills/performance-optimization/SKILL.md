@@ -494,3 +494,8 @@ After any performance-related change:
 - [ ] Any new cache states what it keys on and how it goes stale
 - [ ] The measured user-facing metric has a synthetic budget or field monitor that can detect regression
 - [ ] Existing tests still pass (optimization didn't break behavior)
+
+
+## Add Segment performance boundary
+
+Profile before optimizing and report source-only risks as hypotheses, not measured gains. Preserve the existing React Compiler, Turbopack and LazyMotion architecture; avoid manual memoization unless profiling or correctness requires it. Defer the emoji/icon catalog until the picker opens, lazy-load non-critical step modules only where existing imports permit, and load categorized line icons as their section approaches. Do not delay the first paint of the wizard, GPIO selection or live preview. Avoid broad `will-change`, `transition-all`, per-render derived allocations in hot grids, and repeated scans of pin occupancy when a stable Set already exists. Compare the final bundle/CI output against the baseline; do not claim a performance win without measurement.

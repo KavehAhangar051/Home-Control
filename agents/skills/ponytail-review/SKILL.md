@@ -55,3 +55,8 @@ pass, not this one. A single smoke test or `assert`-based
 self-check is the ponytail minimum, not bloat, never flag it for deletion.
 Does not apply the fixes, only lists them.
 "stop ponytail-review" or "normal mode": revert to verbose review style.
+
+
+## Add Segment over-engineering review
+
+Review the Add Segment diff for duplicated domain logic, unnecessary state/effects/memoization, one-use abstractions and eager picker imports. Prefer existing dashboard primitives and existing form hook ownership. Do not remove modal accessibility lifecycle, true radio semantics, RTL handling, motion gates, hardware safeguards or visible disabled-state explanations. No behavioral change is permitted during simplification.

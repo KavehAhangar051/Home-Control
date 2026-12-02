@@ -156,3 +156,8 @@ Measure before trusting any rule here — V8 behavior shifts between versions; u
 [15]: https://nodejs.org/en/learn/diagnostics/memory/using-heap-snapshot
 [16]: https://tc39.es/ecma262/
 [17]: https://github.com/evanwashere/mitata
+
+
+## Add Segment JavaScript scope
+
+Treat GPIO selection and icon search as potential hot paths, but optimize only after identifying repeated work or unnecessary allocations in the actual implementation. Prefer existing Set/Map occupancy lookups, stable module-level metadata and lazy module boundaries where justified. Avoid memoization that duplicates React Compiler behavior, avoid micro-optimizing one-time form validation, and preserve the exact pin/board validation order and payload semantics. Do not claim a speedup without profiling or a reproducible benchmark.

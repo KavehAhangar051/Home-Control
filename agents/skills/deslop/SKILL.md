@@ -14,3 +14,8 @@ This includes:
 - Any other style that is inconsistent with the file
 
 Report at the end with only a 1-3 sentence summary of what you changed
+
+
+## Add Segment cleanup boundary
+
+Compare only the Add Segment implementation changes against `main`. Remove redundant comments, duplicate validation or defensive branches, inconsistent styling, and abstractions introduced solely for this task. Never remove real hardware constraints, accessibility behavior, RTL handling, motion preference gates, or existing design-system primitives. Preserve the hook's domain logic exactly.

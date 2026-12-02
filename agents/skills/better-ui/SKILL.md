@@ -65,3 +65,8 @@ Icons use `currentColor` and take hover, selected and disabled states from CSS c
 **Verification.** Without a browser, read every state the component defines from the code, such as hover, pressed, selected, loading and empty. With one, walk each state in both themes. Report every check you could not run as `Not verified`.
 
 A standalone review takes its severity ladder and format from [reporting.md](reporting.md).
+
+
+## Add Segment surface contract
+
+Use the existing `bezel-shell` > `bezel-core` form surface, current button radius/spacing, canonical HugeIcons groups, semantic tokens, and the project's no-redundant-card rule. Do not add a nested card, decorative side stripe, glow halo, or generic emoji glyph in place of the icon system; user-selected emoji in the dedicated emoji picker remains valid content. All icon choices, quick-name chips and buttons need visible selected/hover/focus/disabled states and the established 44px touch target. Disabled GPIO explanations must be visible adjacent copy, not hover-only tooltip content.

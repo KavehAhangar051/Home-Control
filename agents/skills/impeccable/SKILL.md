@@ -91,3 +91,8 @@ After init writes PRODUCT.md, resume without rerunning `impeccable context`; ini
 **Foundations:** `{{command_prefix}}impeccable foundations` runs `{{scripts_path}}/impeccable foundations` and walks the user through the product-foundations roadmap (secrets, 404 page, icons, CI and more); `{{command_prefix}}impeccable foundations <id>` fixes that one item. Load [reference/foundations.md](reference/foundations.md) when the user invokes it.
 
 **Never repair drift as a side effect of a design task.** A `CONTEXT_STALE` finding is reported, not acted on, unless the user asks. The one exception is a finding marked `auto`, which the next write to that file performs anyway. <!-- rule:skill-drift-not-a-side-quest -->
+
+
+## Home-Control Dashboard execution overlay
+
+The Add Segment wizard is an existing **Operate** surface. Refinement must preserve its product identity, task order, hardware semantics, copy meaning, component vocabulary, and behavior outside the requested flow. Read `AGENTS.md`, `ARCHITECTURE.md`, and the Add Segment sections in `DESIGN.md`; their rules supersede generic patterns. Use the existing design system and official Dissolve/Animate UI primitives. Do not introduce new cards, generic wizard patterns, gradients, or decorative motion. Before UI edits, apply `reference/craft-floor.md`; use `reference/operate.md` and the audit/critique/polish guidance as distinct passes. When browser rendering tools are unavailable, state that visual inspection could not be performed rather than claiming it passed. No Playwright.

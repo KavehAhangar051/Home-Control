@@ -162,3 +162,8 @@ Expert frontend developer specializing in React 19+, Next.js 15+, and modern web
 - "Create an accessible data table with sorting and filtering"
 - "Implement real-time updates with WebSockets and React Query"
 - "Build a PWA with offline capabilities and push notifications"
+
+
+## Add Segment project overlay
+
+Optimize only the Add Segment flow. Measure before claiming gains; inspect initial client bundle, deferred icon/emoji loading, GPIO list work, rendering and compositing. Keep React Compiler, LazyMotion, official UI primitives and the existing step architecture. Preserve all domain state, hardware validation, payloads and store actions. Source inspection alone yields potential-impact findings, never measured Core Web Vitals.

@@ -82,3 +82,8 @@ The space is a look, not a correctness setting. Default to `in oklab`, and reach
 **Verification.** Without a browser: token values, the gamut of every declared color, both theme blocks present and contrast computed from the declared token pair. With one: the background actually rendered behind the text, including opacity and any image beneath it, measured in both light and dark. Report every check you could not run as `Not verified`.
 
 A standalone review takes its severity ladder and format from [reporting.md](reporting.md).
+
+
+## Home-Control Dashboard color contract
+
+For the Add Segment flow, inspect every state in both `.light` and `.dark` using the existing semantic tokens from `app/globals.css` and `themeStyles.ts`. Do not add raw hex/OKLCH values or invent a parallel palette. Measure contrast against the actual painted surface; keep errors, warnings, success, selection, disabled and focus distinguishable without color alone. Preserve the existing `--accent3` primary-action/selection convention and `--success` saved feedback convention. A color-only change is not a substitute for an accessible label or icon.

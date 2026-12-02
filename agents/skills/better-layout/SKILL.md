@@ -86,3 +86,8 @@ Never park a critical action where resizing, zoom or scrolling clips it. Keep it
 **Verification.** Without a browser, check logical properties in place of physical ones, container and media queries against the supported viewport list and DOM order against visual order. With one, check every supported width, 320px, 200% zoom and the RTL mirror. Report every check you could not run as `Not verified`.
 
 A standalone review takes its severity ladder and format from [reporting.md](reporting.md).
+
+
+## Add Segment layout contract
+
+Inspect the owning drawer/container width before choosing breakpoints. Validate at 320px, narrow mobile, tablet, desktop and 200% zoom. Use one-column choices and stacked actions until the actual available width supports columns; preserve the large-screen live preview rail and compact small-screen preview. Use `min-w-0`, `minmax(0,1fr)`, logical inline/block properties, safe-area insets, and content-driven heights. Long Persian labels, generated names, errors and helper copy must wrap without clipping. Preserve the established RTL order and mixed LTR GPIO/technical values.
