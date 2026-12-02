@@ -23,6 +23,8 @@ interface PinSelectorProps {
   setCustomPin: (val: string) => void;
   selectedType?: string;
   usedPins?: ReadonlySet<string>;
+  validationMessage?: string;
+  animationsEnabled?: boolean;
 }
 
 export default function PinSelector({
@@ -30,6 +32,8 @@ export default function PinSelector({
   setCustomPin,
   selectedType = "gpio_toggle",
   usedPins,
+  validationMessage,
+  animationsEnabled = true,
 }: PinSelectorProps) {
   const trimmedPin = customPin.trim();
   const validation = trimmedPin ? validateEsp32Pin(trimmedPin, selectedType) : null;
@@ -38,6 +42,7 @@ export default function PinSelector({
   const isDigitalInput = selectedType === "input";
   const isInvalid = Boolean(validation && !validation.isValid);
   const hasWarning = Boolean(validation?.isValid && validation.isWarning);
+  const fieldError = validationMessage || (isInvalid ? validation?.message : undefined);
 
   const suggestedPins: readonly number[] = isAnalogInput
     ? ADC1_ALLOWED_PINS
@@ -80,9 +85,9 @@ export default function PinSelector({
           inputMode="numeric"
           autoComplete="off"
           spellCheck={false}
-          aria-invalid={isInvalid || undefined}
+          aria-invalid={Boolean(fieldError) || undefined}
           aria-describedby={
-            isInvalid || hasWarning
+            fieldError || hasWarning
               ? "esp32-hardware-pin-hint esp32-hardware-pin-feedback"
               : "esp32-hardware-pin-hint"
           }
@@ -104,14 +109,14 @@ export default function PinSelector({
           می‌توانید پایه را دستی وارد کنید یا از فهرست پایه‌های پیشنهادی پایین انتخاب کنید.
         </p>
 
-        {isInvalid && validation && (
+        {fieldError && (
           <p
             id="esp32-hardware-pin-feedback"
             role="alert"
             className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]"
           >
             <Info className="mt-1 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>{validation.message}</span>
+            <span>{fieldError}</span>
           </p>
         )}
 
@@ -119,7 +124,7 @@ export default function PinSelector({
           <p
             id="esp32-hardware-pin-feedback"
             role="status"
-            className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-xs leading-6 text-amber-800 dark:text-amber-300 sm:text-[13px]"
+            className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-xs leading-6 text-warning-foreground sm:text-[13px]"
           >
             <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>{validation.message}</span>
@@ -156,7 +161,7 @@ export default function PinSelector({
                 aria-pressed={isSelected}
                 aria-label={tooltipText}
                 onClick={() => setCustomPin(pinStr)}
-                className={`min-h-11 min-w-11 rounded-xl border px-3 font-mono text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                className={`min-h-11 min-w-11 rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                   isSelected
                     ? "border-accent3 bg-accent3 font-bold text-accent3-foreground"
                     : isUsed
@@ -168,11 +173,11 @@ export default function PinSelector({
               </button>
             );
 
-            return (
+            return isUsed ? (
+              <span key={pinNum} className="inline-flex">{pinButton}</span>
+            ) : (
               <Tooltip key={pinNum}>
-                <TooltipTrigger
-                  render={isUsed ? <span className="inline-flex">{pinButton}</span> : pinButton}
-                />
+                <TooltipTrigger render={pinButton} />
                 <TooltipContent>{tooltipText}</TooltipContent>
               </Tooltip>
             );
