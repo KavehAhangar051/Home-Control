@@ -6,8 +6,6 @@ import {
   lookupRelativeLuminance,
 } from "@/lib/gpuLut";
 
-type ThemeCssVariables = { [property: `--${string}`]: string };
-
 interface ThemeStylesParams {
   accent3: string;
   accent4: string;
@@ -112,7 +110,7 @@ export function computeThemeCssVariables({
   darkBlackness = 70,
   lightWhiteness = 70,
   selectedFont,
-}: ThemeStylesParams): ThemeCssVariables {
+}: ThemeStylesParams) {
   const selectedFontFamily = getDashboardFontFamilyCss(selectedFont);
   const palette = isDark ? lookupDarkPalette(darkBlackness) : lookupLightPalette(lightWhiteness);
 

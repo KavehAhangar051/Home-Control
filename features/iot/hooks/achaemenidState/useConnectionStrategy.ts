@@ -163,7 +163,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
   let reconnectAttempt = 0;
   let candidateIndex = 0;
   let candidateFailures = 0;
-  let synchronizedTimers: Record<string, number> = {};
+  const synchronizedTimers = new Map<string, number>();
   let isConnected = false;
   let isMounted = true;
   const WS_CONNECTING = 0;
@@ -295,10 +295,10 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           deps.setPinsState(data.states);
           // Missing timer metadata in a full snapshot must clear any previous
           // countdown instead of falling back to the configured full duration.
-          synchronizedTimers = {};
+          synchronizedTimers.clear();
 
           for (const pin of Object.keys(data.states)) {
-            synchronizedTimers[pin] = 0;
+            synchronizedTimers.set(pin, 0);
           }
 
           if (data.timers && typeof data.timers === "object") {
@@ -309,12 +309,14 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
               const isPinOn =
                 pinState === true || pinState === 1 || pinState === "1" || pinState === "true";
 
-              synchronizedTimers[pin] =
-                isPinOn && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 0;
+              synchronizedTimers.set(
+                pin,
+                isPinOn && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 0,
+              );
             }
           }
 
-          deps.setAutoOffRemaining?.(synchronizedTimers);
+          deps.setAutoOffRemaining?.(Object.fromEntries(synchronizedTimers));
 
           if (data.values && typeof data.values === "object" && !Array.isArray(data.values)) {
             const syncedValues: Record<string, number> = {};
@@ -377,7 +379,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             }
           }
 
-          console.log("[LocalWS] Received full state sync:", data.states, synchronizedTimers);
+          console.log("[LocalWS] Received full state sync:", data.states, Object.fromEntries(synchronizedTimers));
         } else if (data.type === "aux_node_ack") {
           const actionText =
             data.action === "delete"
@@ -430,8 +432,8 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             deps.setPinsPwmResolution?.((prev) => ({ ...prev, [pinKey]: res }));
           }
 
-          synchronizedTimers = { ...synchronizedTimers, [pinKey]: 0 };
-          deps.setAutoOffRemaining?.(synchronizedTimers);
+          synchronizedTimers.set(pinKey, 0);
+          deps.setAutoOffRemaining?.(Object.fromEntries(synchronizedTimers));
           dispatchLocalStateFn(pinKey, pinBool);
         }
       } catch (e) {
