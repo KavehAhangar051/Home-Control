@@ -103,12 +103,12 @@ export function useAddSegmentForm(
   const [adcHighThreshold, setAdcHighThresholdState] = useState<number>(DEFAULT_ADC_HIGH_THRESHOLD);
   const [adcLowThreshold, setAdcLowThresholdState] = useState<number>(DEFAULT_ADC_LOW_THRESHOLD);
 
-  const setAdcHighThreshold = useCallback((next: number) => {
+  const setAdcHighThreshold = useCallback((next: number | ((prev: number) => number)) => {
     setAdcHighThresholdState(next);
     clearValidationError();
   }, [clearValidationError]);
 
-  const setAdcLowThreshold = useCallback((next: number) => {
+  const setAdcLowThreshold = useCallback((next: number | ((prev: number) => number)) => {
     setAdcLowThresholdState(next);
     clearValidationError();
   }, [clearValidationError]);
