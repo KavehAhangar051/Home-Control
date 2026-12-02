@@ -11,17 +11,21 @@ export interface BeforeInstallPromptEvent extends Event {
 
 let cachedDeferredPrompt: BeforeInstallPromptEvent | null = null;
 const promptListeners = new Set<() => void>();
+const SERVICE_WORKER_BYPASS_RELOAD_KEY = "home-control:sw-bypass-reloaded";
+const DASHBOARD_CACHE_PREFIXES = [
+  "home-control-pwa-",
+  "home-control-shell-",
+  "home-control-pages-",
+  "home-control-fonts-",
+];
 
 function notifyPromptListeners() {
-  for (const listener of promptListeners) {
-    listener();
-  }
+  for (const listener of promptListeners) listener();
 }
 
 function subscribeOnline(callback: () => void): () => void {
   window.addEventListener("online", callback);
   window.addEventListener("offline", callback);
-
   return () => {
     window.removeEventListener("online", callback);
     window.removeEventListener("offline", callback);
@@ -36,16 +40,38 @@ function getServerOnlineSnapshot(): boolean {
   return true;
 }
 
-/**
- * SSR-safe reactive online/offline network status hook.
- */
+/** SSR-safe reactive online/offline network status hook. */
 export function useOnlineStatus(): boolean {
   return useSyncExternalStore(subscribeOnline, getOnlineSnapshot, getServerOnlineSnapshot);
 }
 
+async function bypassDashboardServiceWorker(): Promise<boolean> {
+  if (!("serviceWorker" in navigator)) return false;
+
+  const expectedScope = new URL("./", window.location.href).href;
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  const dashboardRegistrations = registrations.filter(
+    (registration) => registration.scope === expectedScope,
+  );
+
+  await Promise.all(dashboardRegistrations.map((registration) => registration.unregister()));
+
+  if ("caches" in window) {
+    const cacheNames = await caches.keys();
+    await Promise.all(
+      cacheNames
+        .filter((name) => DASHBOARD_CACHE_PREFIXES.some((prefix) => name.startsWith(prefix)))
+        .map((name) => caches.delete(name)),
+    );
+  }
+
+  return Boolean(navigator.serviceWorker.controller);
+}
+
 /**
- * Registers the static Service Worker (`./sw.js`) in production builds
- * and captures `beforeinstallprompt` globally even before Settings is opened.
+ * Registers the static Service Worker in production builds.
+ * The ?bypass-sw=1 switch temporarily unregisters this dashboard's worker
+ * and clears only its own CacheStorage for mobile troubleshooting.
  */
 export function useServiceWorkerRegistration(): void {
   useEffect(() => {
@@ -68,6 +94,57 @@ export function useServiceWorkerRegistration(): void {
     const isMobileDevice =
       /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
       window.matchMedia("(display-mode: standalone)").matches;
+
+    const bypassServiceWorker =
+      new URLSearchParams(window.location.search).get("bypass-sw") === "1";
+
+    if (bypassServiceWorker && "serviceWorker" in navigator) {
+      let cancelled = false;
+
+      void (async () => {
+        try {
+          const wasControlled = await bypassDashboardServiceWorker();
+          if (cancelled) return;
+
+          let alreadyReloaded = false;
+          try {
+            alreadyReloaded = sessionStorage.getItem(SERVICE_WORKER_BYPASS_RELOAD_KEY) === "1";
+          } catch {
+            // Session storage may be unavailable in restricted browser contexts.
+          }
+
+          if (wasControlled && !alreadyReloaded) {
+            try {
+              sessionStorage.setItem(SERVICE_WORKER_BYPASS_RELOAD_KEY, "1");
+            } catch {
+              // Avoid a reload loop if session storage is unavailable.
+            }
+            window.location.reload();
+            return;
+          }
+
+          if (!wasControlled) {
+            try {
+              sessionStorage.removeItem(SERVICE_WORKER_BYPASS_RELOAD_KEY);
+            } catch {
+              // Ignore restricted session storage.
+            }
+          }
+
+          debugLog.info("PWA", "Service Worker bypass is active for this dashboard session.", {
+            controlled: Boolean(navigator.serviceWorker.controller),
+          });
+        } catch (error) {
+          debugLog.warn("PWA", "Could not bypass the dashboard Service Worker.", error);
+        }
+      })();
+
+      return () => {
+        cancelled = true;
+        window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+        window.removeEventListener("appinstalled", handleAppInstalled);
+      };
+    }
 
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       if (isMobileDevice) {
@@ -106,9 +183,7 @@ export function useServiceWorkerRegistration(): void {
 
 function detectStandalone(): boolean {
   if (typeof window === "undefined") return false;
-
   const nav = navigator as Navigator & { standalone?: boolean };
-
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
     window.matchMedia("(display-mode: minimal-ui)").matches ||
@@ -118,11 +193,9 @@ function detectStandalone(): boolean {
 
 function detectIOS(): boolean {
   if (typeof navigator === "undefined") return false;
-
   const ua = navigator.userAgent;
   const isAppleMobile = /iPad|iPhone|iPod/.test(ua);
   const isIpadOS = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-
   return isAppleMobile || isIpadOS;
 }
 
@@ -155,7 +228,6 @@ export function usePWAInstall(): PWAInstallState {
     };
 
     promptListeners.add(syncPrompt);
-
     const mediaQuery = window.matchMedia("(display-mode: standalone)");
     const handleDisplayModeChange = () => setIsStandalone(detectStandalone());
     mediaQuery.addEventListener?.("change", handleDisplayModeChange);
@@ -168,7 +240,6 @@ export function usePWAInstall(): PWAInstallState {
 
   const install = useCallback(async (): Promise<"accepted" | "dismissed" | "unavailable"> => {
     const promptEvent = deferredPrompt ?? cachedDeferredPrompt;
-
     if (!promptEvent) return "unavailable";
 
     await promptEvent.prompt();
