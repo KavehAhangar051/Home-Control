@@ -43,7 +43,7 @@ Reserve directional slides for hierarchical navigation (list → detail) and ord
 ## Availability
 
 - **Next.js:** Do **not** install `react@canary` — the App Router already bundles React canary internally. `ViewTransition` works out of the box. `npm ls react` may show a stable-looking version; this is expected.
-- **Without Next.js:** Install `react@canary react-dom@canary` (`ViewTransition` is not in stable React).
+- **Without Next.js:** Use stable `react` and `react-dom` 19.3 or newer (`ViewTransition` and `addTransitionType` became stable in React 19.3). Earlier stable React versions do not include these APIs.
 - Browser support: Chromium 125+ (React needs the v2 object form of `startViewTransition`), Firefox 144+, Safari 18.2+. Graceful degradation on unsupported browsers.
 
 ---
@@ -330,3 +330,9 @@ Always add the reduced motion CSS from [references/css-recipes.md](references/cs
 ## Full Compiled Document
 
 For the complete guide with all reference files expanded: `AGENTS.md`
+
+## Home-Control Dashboard integration override
+
+- Follow `AGENTS.md`: use the existing Animate UI `PageTransition` / `PageTransitionShared` primitives for page and major-view transitions. Do not add a parallel hand-rolled View Transition system where those primitives already own the behavior.
+- Keep the existing `ThemeToggle` isolated from page transitions. Keep real-time IoT controls, GPIO interactions, telemetry, Canvas surfaces, and workflow nodes immediate; do not delay device interaction for decorative motion.
+- Respect both the project's `animationsEnabled` setting and `prefers-reduced-motion`. Verify the actual installed React version and API support before using any React-native ViewTransition API; do not assume a canary requirement when the stable version supports it.

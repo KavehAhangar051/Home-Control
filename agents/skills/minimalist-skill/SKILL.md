@@ -1,6 +1,4 @@
----
-name: minimalist-skill
-description: Clean editorial-style interfaces. Warm monochrome palette, typographic contrast, flat bento grids, muted pastels. No gradients, no heavy shadows.
+${1}minimalist-skill${2}description: Clean editorial-style interfaces. Warm monochrome palette, typographic contrast, flat bento grids, muted pastels. No gradients, no heavy shadows.
 ---
 
 # Protocol: Premium Utilitarian Minimalism UI Architect
