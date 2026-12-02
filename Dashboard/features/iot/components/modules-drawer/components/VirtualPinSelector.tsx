@@ -95,7 +95,7 @@ export default function VirtualPinSelector({
           <button
             type="button"
             onClick={onOpenAuxNodeModal}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-accent3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px]"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-3 text-xs font-semibold text-accent3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px]"
           >
             <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
             <span>برد جدید</span>

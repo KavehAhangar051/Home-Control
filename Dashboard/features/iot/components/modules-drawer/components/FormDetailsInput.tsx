@@ -84,7 +84,7 @@ export default function FormDetailsInput({
                 type="button"
                 aria-pressed={!isNewGroup}
                 onClick={() => setIsNewGroup(false)}
-                className={`min-h-10 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
+                className={`min-h-11 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
                   !isNewGroup
                     ? "bg-accent3 text-accent3-foreground"
                     : "text-text-secondary hover:text-text-primary"
@@ -96,7 +96,7 @@ export default function FormDetailsInput({
                 type="button"
                 aria-pressed={isNewGroup}
                 onClick={() => setIsNewGroup(true)}
-                className={`min-h-10 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
+                className={`min-h-11 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
                   isNewGroup
                     ? "bg-accent3 text-accent3-foreground"
                     : "text-text-secondary hover:text-text-primary"

@@ -47,9 +47,7 @@ export default function PinSelector({
         ? RECOMMENDED_DIGITAL_INPUT_PINS
         : RECOMMENDED_DIGITAL_OUTPUT_PINS;
 
-  const availableSuggestedPins = suggestedPins.filter(
-    (pin) => !usedPins?.has(String(pin)),
-  ).length;
+  const availableSuggestedPins = suggestedPins.filter((pin) => !usedPins?.has(String(pin))).length;
 
   const suggestionTitle = isAnalogInput
     ? "پایه‌های مجاز ADC1 (بدون تداخل با WiFi)"
@@ -151,7 +149,7 @@ export default function PinSelector({
                 aria-pressed={isSelected}
                 aria-label={tooltipText}
                 onClick={() => setCustomPin(pinStr)}
-                className={`min-h-10 min-w-11 rounded-xl border px-3 font-mono text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                className={`min-h-11 min-w-11 rounded-xl border px-3 font-mono text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                   isSelected
                     ? "border-accent3 bg-accent3 font-bold text-accent3-foreground"
                     : isUsed

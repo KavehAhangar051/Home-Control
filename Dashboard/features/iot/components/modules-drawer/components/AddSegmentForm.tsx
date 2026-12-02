@@ -226,22 +226,22 @@ export default function AddSegmentForm({
           <div className="border-b border-border-color/80 pb-3.5 pt-0.5 sm:pb-5 sm:pt-1">
             <div className="mb-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-text-primary">بردهای کمکی</p>
+                <p className="text-xs font-semibold text-text-primary">افزودن قطعه جدید</p>
                 <p className="mt-0.5 text-[11px] text-text-muted">
-                  مدیریت بردهای متصل به ESP32 اصلی
+                  انتخاب برد مرکزی یا یکی از بردهای کمکی
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => openAuxNodeModal()}
-                className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border-color bg-card-bg-solid px-3 text-xs font-semibold text-text-primary transition-colors hover:border-accent3 hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border-color bg-card-bg-solid px-3 text-xs font-semibold text-text-primary transition-colors hover:border-accent3 hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
                 <Cpu
                   className="size-3.5 shrink-0 text-accent3"
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />
-                <span>افزودن برد</span>
+                <span>افزودن برد کمکی</span>
               </button>
             </div>
             <ProgressSteps
@@ -498,7 +498,8 @@ export default function AddSegmentForm({
                       اتصال و تنظیمات سخت‌افزاری
                     </h2>
                     <p className="text-xs leading-5 text-text-secondary sm:text-[13px]">
-                      برای {selectedTypeMeta.label} یک پایه آزاد انتخاب کنید. پایه‌های اشغال‌شده قابل انتخاب نیستند.
+                      برای {selectedTypeMeta.label} یک پایه آزاد انتخاب کنید. پایه‌های اشغال‌شده قابل
+                      انتخاب نیستند.
                     </p>
                   </div>
 
