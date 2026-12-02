@@ -36,7 +36,8 @@ export function GlobalToastProvider({ children }: { children: ReactNode }) {
       bottom={20}
       inset={20}
       max={3}
-      reducedMotion={!animationsEnabled || isAndroidChrome}
+      reducedMotion={!animationsEnabled}
+      disableGrain={isAndroidChrome}
     >
       <StoreToastBridge />
       {children}
