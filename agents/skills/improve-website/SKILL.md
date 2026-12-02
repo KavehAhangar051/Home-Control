@@ -286,6 +286,6 @@ When the friction lives in the product, not the marketing site, continue with th
 - Do not add tests, dependencies, caching, or architectural changes contrary to `AGENTS.md`; use the repository's required verification gates and report anything that could not be run.
 
 
-## Existing project artifact preservation
+## Home-Control Dashboard scope boundary
 
-Keep the existing `EXPERIMENTS.md` artifact and its useful content when following this workflow; the upstream default artifact set does not replace this project-specific experiment log.
+This skill is for public marketing websites and acquisition/conversion work, not the Home-Control Dashboard product interface. For product-dashboard UI, use `improve-app` with the relevant UI/UX skills and follow `AGENTS.md`, `ARCHITECTURE.md`, and `DESIGN.md`. Do not assume an `EXPERIMENTS.md` artifact exists; inspect the repository before referencing or creating any workflow artifact. Do not introduce analytics, tracking, A/B tests, new dependencies, or user-data collection unless explicitly requested and approved. Never use Playwright; follow the repository's existing verification policy.

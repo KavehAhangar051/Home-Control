@@ -560,3 +560,14 @@ export async function GET(request: Request) {
 ```
 
 **Remember**: Backend patterns enable scalable, maintainable server-side applications. Choose patterns that fit your complexity level.
+
+
+## Home-Control Dashboard architecture override
+
+The dashboard repository is a **static-export Next.js browser application**, not a conventional Next.js server application. Read `ARCHITECTURE.md` before applying backend patterns. Device communication is initiated from the browser through MQTT over WebSocket and the local WebSocket transport; Cloudflare Worker and database behavior is governed by the companion backend repositories and the integrated architecture documentation.
+
+- Treat the examples above (Express, Next.js API routes, Supabase, PostgreSQL, Redis, JWT, market entities, and in-memory queues) as generic illustrations only. They are not project dependencies or implementation instructions.
+- Do not add `app/api/*`, server-only assumptions, new backend services, storage providers, authentication systems, or cache layers to the dashboard without explicit architectural authorization.
+- For Worker/DB changes, inspect the actual companion repository and current contracts first. Never infer schema, endpoint, auth, retry, transaction, or payload details from these examples.
+- Preserve ESP32 command formats, GPIO validation, MQTT topics, WebSocket messages, Cloudflare Worker request/response shapes, persistence semantics, and failure handling exactly unless the user explicitly requests a contract change.
+- Prefer the smallest compatible change and report which repository owns the implementation; do not pretend a dashboard-only edit changes Worker or database behavior.
