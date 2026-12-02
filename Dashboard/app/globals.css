@@ -943,6 +943,12 @@ textarea:-webkit-autofill {
     will-change: auto !important;
   }
 
+  /* Full-viewport grain canvases can corrupt the page compositor on affected Android GPUs. */
+  html[data-mobile-safe-mode="true"] canvas.dissolve-overlay {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
   html[data-mobile-safe-mode="true"]::view-transition,
   html[data-mobile-safe-mode="true"]::view-transition-group(*),
   html[data-mobile-safe-mode="true"]::view-transition-old(*),

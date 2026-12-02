@@ -146,6 +146,11 @@ export async function dissolveElement(
  */
 export function DissolveProvider({ children }: { children: ReactNode }) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
+  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const isAndroidChrome =
+    /Android/i.test(userAgent) &&
+    /Chrome\/[\d.]+/i.test(userAgent) &&
+    !/(EdgA|OPR|SamsungBrowser|MiuiBrowser)/i.test(userAgent);
 
   useEffect(() => {
     return () => {
@@ -159,7 +164,7 @@ export function DissolveProvider({ children }: { children: ReactNode }) {
       options: DissolveOptions = {},
       onCaptured?: () => void,
     ): Promise<BurstHandle | null> => {
-      if (!useIoTStore.getState().animationsEnabled || reducedMotion()) {
+      if (isAndroidChrome || !useIoTStore.getState().animationsEnabled || reducedMotion()) {
         return null;
       }
       return dissolveElement(node, options, onCaptured);
@@ -169,7 +174,7 @@ export function DissolveProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<DissolveContextValue>(
     () => ({
-      enabled: animationsEnabled,
+      enabled: animationsEnabled && !isAndroidChrome,
       playNode,
     }),
     [animationsEnabled, playNode],
