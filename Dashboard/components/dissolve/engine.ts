@@ -229,8 +229,18 @@ type Stage = {
 
 let stage: Stage | null = null;
 
-const canvas2d = (c: HTMLCanvasElement, opts?: CanvasRenderingContext2DSettings) =>
-  c.getContext("2d", opts) as CanvasRenderingContext2D;
+const canvas2d = (
+  canvas: HTMLCanvasElement,
+  options?: CanvasRenderingContext2DSettings,
+): CanvasRenderingContext2D => {
+  const context = canvas.getContext("2d", options);
+
+  if (!context) {
+    throw new Error("Canvas2D context is unavailable for the Dissolve renderer.");
+  }
+
+  return context;
+};
 
 /**
  * The full viewport stage every burst draws on: a primary WebGL2 instanced VRAM canvas for

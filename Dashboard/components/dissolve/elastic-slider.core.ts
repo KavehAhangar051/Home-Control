@@ -295,6 +295,7 @@ export function createElasticSlider(
       x.val.style.height = `${line}px`;
       x.val.style.lineHeight = `${line}px`;
 
+      // SAFETY: this value container is exclusively populated with span elements by this core.
       const nodes = Array.from(x.val.children) as HTMLElement[];
 
       if (
@@ -319,9 +320,11 @@ export function createElasticSlider(
             const d = el("span", "dissolve-es-digit");
             d.style.height = `${line}px`;
             d.innerHTML = `<span>${parsed.kind === "f" ? PERSIAN_DIGITS : ASCII_DIGITS}</span>`;
+            // SAFETY: d.innerHTML above creates one span as the digit column's first child.
             const col = d.firstElementChild as HTMLElement;
 
             for (let j = 0; j < col.children.length; j++) {
+              // SAFETY: the digit column is populated only with span cells from the digit constants.
               const cell = col.children[j] as HTMLElement;
               cell.style.height = cell.style.lineHeight = `${line}px`;
             }
@@ -344,6 +347,7 @@ export function createElasticSlider(
           const parsed = digitIndex(chars[i]);
 
           if (parsed) {
+            // SAFETY: n is a digit element created above with a single span column child.
             const col = n.firstElementChild as HTMLElement;
             col.style.transition = reduced ? "none" : "";
             col.style.transform = `translate3d(0, ${-parsed.index * line}px, 0)`;

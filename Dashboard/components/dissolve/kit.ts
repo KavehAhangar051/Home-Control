@@ -248,8 +248,11 @@ export const hash = (i: number, k: number) => {
 };
 
 /** '#RRGGBB' to [r, g, b], 0..255. */
-export const hex = (c: string) =>
-  [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) as [number, number, number];
+export const hex = (c: string): [number, number, number] => [
+  parseInt(c.slice(1, 3), 16),
+  parseInt(c.slice(3, 5), 16),
+  parseInt(c.slice(5, 7), 16),
+];
 
 /** Blend of two '#RRGGBB' colors, as an rgb() string. */
 export const mix = (a: string, b: string, t: number) => {
@@ -553,6 +556,10 @@ export function loop(sc: Scope, node: Element, fn: (now: number) => void, active
  * want(dx, dy) claims it on its first move. A claimed touch keeps the page still to its end.
  * Returns () => whether the touch in progress is claimed. Aborting signal removes the listeners.
  */
+function isTouchEvent(event: Event): event is TouchEvent {
+  return "touches" in event && Array.isArray(event.touches);
+}
+
 export function claimTouch(
   node: Element,
   want: (dx: number, dy: number) => boolean,
@@ -562,7 +569,9 @@ export function claimTouch(
   node.addEventListener(
     "touchstart",
     (e) => {
-      const { touches } = e as TouchEvent;
+      if (!isTouchEvent(e)) return;
+
+      const { touches } = e;
       t = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY, on: null } : null;
     },
     { passive: true, signal },
@@ -573,7 +582,9 @@ export function claimTouch(
       if (!t) return;
 
       if (t.on === null) {
-        const p = (e as TouchEvent).touches[0],
+        if (!isTouchEvent(e)) return;
+
+        const p = e.touches[0],
           dx = p.clientX - t.x,
           dy = p.clientY - t.y;
 
@@ -673,7 +684,9 @@ export async function capture(node: HTMLElement, dpr = getDisplayDpr()) {
       const b = svg.getBoundingClientRect();
 
       if (!b.width || !b.height) return null;
-      const copy = svg.cloneNode(true) as SVGElement;
+      const copy = svg.cloneNode(true);
+
+      if (!(copy instanceof SVGElement)) return null;
       copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
       copy.setAttribute("width", String(b.width));
       copy.setAttribute("height", String(b.height));
@@ -777,10 +790,10 @@ export async function capture(node: HTMLElement, dpr = getDisplayDpr()) {
     }
 
     for (const child of e.childNodes) {
-      if (child.nodeType === Node.ELEMENT_NODE) walk(child as Element, a);
-      else if (child.nodeType === Node.TEXT_NODE) {
+      if (child instanceof Element) walk(child, a);
+      else if (child instanceof Text) {
         ctx.globalAlpha = a;
-        text(child as Text, cs);
+        text(child, cs);
       }
     }
 

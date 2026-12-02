@@ -87,10 +87,13 @@ export type ProgressStepsInstance = {
   destroy: () => void;
 };
 
-const DEFAULTS = {
-  steps: 3 as string[] | number,
+const DEFAULTS: Pick<
+  ProgressStepsProps,
+  "steps" | "current" | "size" | "haptics"
+> = {
+  steps: 3,
   current: 0,
-  size: "md" as ProgressStepsSize,
+  size: "md",
   haptics: true,
 };
 
