@@ -1,3 +1,15 @@
+> **همگام‌سازی محتوایی و ممیزی بالادستی — ۲۰۲۶-۱۲-۰۲ (فاز دوم):** تعداد فایل‌های اصلی Skill در مخزن ۱۲۱ است. نسخه‌های قابل‌ردیابی با commit مشخص بررسی شدند و فقط مواردی که واقعاً تغییر بالادستی داشتند جایگزین شدند؛ مهارت‌های محلی و سفارشی بدون منبع قطعی، کورکورانه بازنویسی نشدند.
+>
+> - `brainstorming` با نسخه جاری `obra/superpowers` همگام شد؛ دستورالعمل اختصاصی این مخزن برای کار مستقیم روی `main` و حفظ قراردادهای سخت‌افزار/بک‌اند به انتهای آن افزوده شد.
+> - `react-view-transitions` با نسخه جاری `vercel-labs/agent-skills` به‌روزرسانی شد؛ پشتیبانی پایدار React 19.3+ جایگزین الزام قدیمی Canary شد و قواعد `PageTransition` پروژه حفظ شدند.
+> - `performance-optimization` با نسخه جاری `addyosmani/agent-skills` جایگزین شد و دو مرجع عملیاتی `references/optimization-patterns.md` و `references/shared/performance-checklist.md` اضافه شدند؛ محدودیت‌های عدم تغییر قراردادهای دستگاه، Worker، DB و freshness صریح شدند.
+> - `impeccable` از نسخه بالادستی 4.13.0 و موتور 0.1.34 به‌روزرسانی شد؛ ۱۳ مرجع، launcherهای macOS/Linux و Windows، live-browser و checksumها همگام شدند. Frontmatter مخصوص Claude، مسیرهای `{{scripts_path}}`، rule markerهای محلی و گاردریل‌های drift پروژه حفظ شدند.
+> - هشت مهارت `better-*` با `jakubkrehel/skills` تطبیق داده شدند؛ محتوای بالادستی در نسخه محلی موجود بود و افزوده‌های پروژه حفظ شدند. `frontend-ui-engineering` و `react-best-practices` نیز تمام خطوط نسخه بالادستی را دربر داشتند و بازنویسی غیرضروری نشدند.
+> - شش مهارت `3d-skill` با `Moh4696/open-3d-skills` byte-for-byte یکسان بودند. مهارت‌های جدید آن مخزن وارد نشدند؛ ابزارهای مبتنی بر Playwright با ممنوعیت صریح `AGENTS.md` ناسازگارند و افزودن قابلیت جدید خارج از درخواست «به‌روزرسانی» بود.
+> - مهارت‌های `dispatching-parallel-agents`، `finishing-a-development-branch`، `receiving-code-review`، `requesting-code-review`، `systematic-debugging`، `test-driven-development` و `using-superpowers` با نسخه بالادستی Superpowers تطبیق داده شدند؛ نسخه‌های سفارشی `finishing-a-development-branch` و `subagent-driven-development` برای سیاست main-only حفظ شدند.
+>
+> **منابع و commitهای مبنا:** `obra/superpowers@22f0b463e7a5e579904dd6211a520321035526f7`؛ `vercel-labs/agent-skills@5a37a6329fbad3666c3207392a6a7c0110e92efb`؛ `addyosmani/agent-skills@e997ac5b9a74eab332d5e9793bb38a38c8cfdd74`؛ `pbakaus/impeccable@b5394650b94dbf5e6d03baa8765070bff6aa8d86`؛ `jakubkrehel/skills@672ae44ace6aaed65b86cbb1e2fd6fbea0e79578`؛ `Moh4696/open-3d-skills@abb53d2322de84e18c644c4fb43bbddd2cb6ca7e`.
+
 > **ممیزی سراسری ساختار Skillها — ۲۰۲۶-۱۲-۰۲:** فهرست مخزن شامل ۱۲۱ فایل `SKILL.md` است. بررسی شناسه‌ها ۱۰ مورد اختلاف میان نام frontmatter و پوشه را مشخص کرد؛ نام‌های `react-best-practices`، `composition-patterns`، `anti-slop`، `gpt-tasteskill`، `minimalist-skill`، `output-skill`، `soft-skill`، `taste-skill`، `react-view-transitions` و `redesign-skill` با مسیر واقعی پوشه همسان شدند. محتوای اختصاصی و فایل‌های همراه حفظ شدند؛ مهارت‌های vendored نباید بدون تأیید منبع و commit دقیق و ادغام تغییرات محلی، کورکورانه جایگزین شوند.
 >
 > **قواعد نگهداری:** مطابق Agent Skills، `name` باید ۱ تا ۶۴ نویسه، lowercase و هم‌نام پوشه باشد؛ `description` باید ۱ تا ۱۰۲۴ نویسه و شامل «چه کاری» و «چه زمانی» باشد. فایل اصلی ترجیحاً زیر ۵۰۰ خط بماند؛ محتوای مرجع طولانی به فایل‌های همراه منتقل و با مسیر نسبی مستقیم از `SKILL.md` ارجاع داده شود. فیلدهای اختصاصی یک پلتفرم را از frontmatter مشترک حذف نکن مگر اینکه جایگزین سازگار همان پلتفرم فراهم شده باشد. قبل از هر sync، upstream و commit دقیق را ثبت، تفاوت‌های محلی را حفظ، ارجاع‌های داخلی را بررسی و ساختار را اعتبارسنجی کن.
@@ -43,7 +55,7 @@
 
 **کی استفاده:** بعد از هر بار نوشتن کد، پیش از کنار رفتن (از آن استفاده می‌کنیم تا کد تمیز بماند).
 
-### anti-slop (نصبنام `install-anti-slop`)
+### anti-slop
 **چیست:** افزونه‌های Oxlint ضدّ اسلُپ را نصب، پیکربندی، به‌روزرسانی یا ارتقا می‌دهد؛ هم‌چنین برای مهاجرت بین نصب‌ها حفظ سفارشی‌سازی‌های محلی کاربرد دارد.
 
 **کی استفاده:** هنگام افزودن anti-slop، گرفتن قوانین/فیکس‌های بالادستی یا مهاجرت یک نصب موجود. برای اجرای خود lint نیست — خودش فریزپ است.
@@ -720,9 +732,14 @@
 
 ## نکات تکمیلی (ترتیب صحیح استفاده از workflow فوق)
 
-1. **brainstorming** (the what & the why) → 2. **writing-plans** (گام‌به‌گام) → 3. **using-git-worktrees** (ایزوله) → 4. **subagent-driven-development / executing-plans** (اجرا) → 5. **verification** (verify-loop / verification-before-completion / requesting-code-review) → 6. **code-review** (بازبینی) → 7. **finishing-a-development-branch** (ادغام).
+1. **brainstorming** — کشف نیاز و طراحی متناسب با اندازه کار؛ برای تغییرات کوچک، تشریفات را کوتاه نگه دار.
+2. **طرح اجرایی کوتاه و قابل‌تأیید** — فایل‌ها، دامنه، ریسک‌ها و گیت‌های پذیرش را مشخص کن. در این مخزن مهارت مستقل `writing-plans` نصب نیست؛ طرح را با قالب روشن و مستقیم ثبت کن.
+3. **subagent-driven-development** یا اجرای مرحله‌ای مستقیم — فقط کارهای مستقل را موازی کن؛ محدودیت `main` و نبود worktree/branch را رعایت کن.
+4. **systematic-debugging** — برای خطاها، ابتدا علت ریشه‌ای را با شواهد پیدا کن.
+5. **requesting-code-review / receiving-code-review** و گیت‌های `AGENTS.md` — correctness، امنیت، دسترس‌پذیری و حفظ قراردادها را بررسی کن.
+6. **finishing-a-development-branch** — فقط بخش‌های قابل‌استفاده این مهارت را اجرا کن؛ در این مخزن هیچ branch/PR/merge ساخته نمی‌شود و کار روی `main` تکمیل می‌شود.
 
-قانون: قبل از هر چیز خلاقانه brainstorming، بعد از بازبینی verify-loop، قبل از ادعای تمام verification-before-completion و قبل از merge code-review انجام می‌شود.
+قانون: قبل از ادعای اتمام، خروجی واقعی lint/format/typecheck و CI موجود را بررسی کن؛ مهارت مستقلی با نام `verification-before-completion` در این مخزن نصب نیست، بنابراین گیت‌های `AGENTS.md` مرجع قطعی تأیید هستند.
 
 ---
 
