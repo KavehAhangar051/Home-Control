@@ -1,10 +1,10 @@
 ---
 name: improve-app
-description: 'Guided journey from a shipped app that works but feels rough to a product that fits the job, flows without friction, reads clearly, and persuades honestly. Orchestrates nine skills phase by phase - jobs-to-be-done, ux-heuristics, design-everyday-things, refactoring-ui, microinteractions, made-to-stick, influence-psychology, high-perf-browser, steve-jobs-design-review - asking the user questions at every decision point and recording results in the project docs/ folder (CUSTOMER.md, DESIGN.md, POSITIONING.md, IMPROVE-APP-PLAN.md) so the journey resumes across sessions. Use when the user wants to fix a clunky product, cut UX friction, sharpen in-app copy, or says ''the app works but feels rough''. Not for code, tests, or hardening - use improve-code-quality (fresh prototype) or remove-technical-debt (aged); no app yet, create-app; needs growth loops, grow-app; marketing-site friction, improve-website; one leaking flow, conversion-optimization. For one framework in isolation, invoke that skill directly.'
+description: 'Resumable product-experience improvement workflow for shipped applications. Use when reducing in-app friction, improving usability, clarifying UI copy, or reviewing an existing product interface. Routes work through available repository skills for brainstorming, accessibility, interaction design, visual design, writing, performance, and quality review. Follow local architecture, UX, privacy, and testing policies before applying generic phases.'
 license: MIT
 metadata:
   author: wondelai
-  version: "2.0.2"
+  version: "2.0.3"
 ---
 
 # Improve an App
@@ -28,15 +28,15 @@ constituent skills carry the method — invoke them rather than improvising thei
 
 | Phase | Skill | Question it answers | Artifact |
 |---|---|---|---|
-| 1 | jobs-to-be-done | What job is the app hired for, and where does it underdeliver? | Extends docs/CUSTOMER.md — GATE |
-| 2 | ux-heuristics | Where does the interface make users stop and think? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
-| 3 | design-everyday-things | Where do users act wrong because the design misled them? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
-| 4 | refactoring-ui | Does the app look as clear as it works? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
-| 5 | microinteractions | Does every action feel alive, or dead? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
-| 6 | made-to-stick | Do the in-app words land, or read as jargon? | Extends docs/POSITIONING.md, docs/EXPERIMENTS.md |
-| 7 | influence-psychology | Do the paywall and upgrade moments persuade honestly? | Extends docs/POSITIONING.md, docs/EXPERIMENTS.md |
-| 8 | high-perf-browser | Does the app feel fast where users touch it? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
-| 9 | steve-jobs-design-review | Is the whole experience insanely great, or just better? | Extends docs/PRODUCT.md, docs/DESIGN.md, docs/EXPERIMENTS.md |
+| 1 | brainstorming | What job is the app hired for, and where does it underdeliver? | Extends docs/CUSTOMER.md — GATE |
+| 2 | better-interface | Where does the interface make users stop and think? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
+| 3 | interaction-design | Where do users act wrong because the design misled them? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
+| 4 | impeccable | Does the app look as clear as it works? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
+| 5 | better-motion | Does every action feel alive, or dead? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
+| 6 | better-writing | Do the in-app words land, or read as jargon? | Extends docs/POSITIONING.md, docs/EXPERIMENTS.md |
+| 7 | better-writing | Do the paywall and upgrade moments persuade honestly? | Extends docs/POSITIONING.md, docs/EXPERIMENTS.md |
+| 8 | web-performance-auditor | Does the app feel fast where users touch it? | Extends docs/DESIGN.md, docs/EXPERIMENTS.md |
+| 9 | interface-review | Is the whole experience insanely great, or just better? | Extends docs/PRODUCT.md, docs/DESIGN.md, docs/EXPERIMENTS.md |
 
 ## Operating Rules
 
@@ -69,13 +69,13 @@ the plan. Done when `docs/IMPROVE-APP-PLAN.md` exists with every phase statused 
 
 ## Phases
 
-### Phase 1 — Re-anchor on the job the app is hired for (jobs-to-be-done) — GATE
+### Phase 1 — Re-anchor on the job the app is hired for (brainstorming) — GATE
 
 **Purpose:** Name the job users hire the app for and where it underdelivers, before any screen changes; Phases 2-9 may only fix what an audit or finding in Phases 1-3 flags.
 
 **Brief (fallback):** Customers hire a product to make progress in a circumstance. State the job as "When [situation], I want to [motivation], so I can [outcome]" — never naming the app; every job has three dimensions (functional, emotional, social), and omitting one loses why users stay. Track first use vs repeated use (Big Hire vs Little Hire), and map alternatives including non-consumption and improvised workarounds.
 
-**Invoke:** Use the `jobs-to-be-done` skill with the app, its usage data, and the roughest flow from intake. Ask for the job statement, the three dimensions with where the app underdelivers on each, and the alternatives users switch to.
+**Invoke:** Use the `brainstorming` skill with the app, its usage data, and the roughest flow from intake. Ask for the job statement, the three dimensions with where the app underdelivers on each, and the alternatives users switch to.
 
 **Decide with the user:** (1) Confirm the job statement reads without the product name. (2) Which underdelivered dimension is worst — functional, emotional, or social? (3) Is the leak a Big Hire (onboarding) or Little Hire (daily use) failure?
 
@@ -83,13 +83,13 @@ the plan. Done when `docs/IMPROVE-APP-PLAN.md` exists with every phase statused 
 
 **Done when:** the job is stated without the product name, all three dimensions carry an underdelivery note, alternatives are logged, and Phase 1 shows done — only then are Phases 2-9 unlocked.
 
-### Phase 2 — Remove the friction that makes users think (ux-heuristics)
+### Phase 2 — Remove the friction that makes users think (better-interface)
 
 **Purpose:** Cut cognitive load on the flows that leak users — find where the interface makes people stop and puzzle.
 
 **Brief (fallback):** "Don't Make Me Think" — users scan, satisfice, and muddle through. Run a heuristic evaluation against Nielsen's 10 heuristics; rate each issue 0-4 and order by severity × how often users hit it, so catastrophes outrank cosmetics. Apply the Trunk Test to key screens (what app, what screen, my options, where am I, where's search?), cut half the words then half again, and fix forms with inline validation and error messages that say what, why, and how.
 
-**Invoke:** Use the `ux-heuristics` skill on the highest-leak flow with the Phase 1 job and dimensions. Ask for a severity-rated evaluation, a Trunk Test result per key screen, and rewritten label, form, and error copy.
+**Invoke:** Use the `better-interface` skill on the highest-leak flow with the Phase 1 job and dimensions. Ask for a severity-rated evaluation, a Trunk Test result per key screen, and rewritten label, form, and error copy.
 
 **Decide with the user:** Which severity-4 and -3 issues get fixed now versus backlogged? Confirm fixes run by severity × frequency, not by ease.
 
@@ -97,13 +97,13 @@ the plan. Done when `docs/IMPROVE-APP-PLAN.md` exists with every phase statused 
 
 **Done when:** every issue carries a 0-4 severity and a fix, the Trunk Test passes on each key screen or is logged, and severity-4 issues have an owner.
 
-### Phase 3 — Design out the errors (design-everyday-things)
+### Phase 3 — Design out the errors (interaction-design)
 
 **Purpose:** Make the wrong action hard and every outcome legible — where users act wrong, the design misled them, not the user.
 
 **Brief (fallback):** There is no human error, only bad design. Bridge two gulfs: Execution ("how do I do this?") with clear signifiers and constraints (date picker over free text, Submit disabled until valid); Evaluation ("what happened?") with feedback under 0.1s and visible system state. Distinguish slips (right intent, wrong action) from mistakes (wrong intent); prefer undo over are-you-sure dialogs, and write error messages that say what went wrong and how to fix it, never blame.
 
-**Invoke:** Use the `design-everyday-things` skill on the core flows (onboarding, the primary action, destructive actions). Ask for weak signifiers, where a constraint makes an error impossible, feedback gaps, and message rewrites.
+**Invoke:** Use the `interaction-design` skill on the core flows (onboarding, the primary action, destructive actions). Ask for weak signifiers, where a constraint makes an error impossible, feedback gaps, and message rewrites.
 
 **Decide with the user:** Where should a constraint replace an error message, and where should undo replace a confirmation dialog?
 
@@ -111,13 +111,13 @@ the plan. Done when `docs/IMPROVE-APP-PLAN.md` exists with every phase statused 
 
 **Done when:** each core flow has signifier/constraint/feedback fixes logged, error messages meet the what/why/how checklist, and destructive actions offer undo.
 
-### Phase 4 — Make it look as clear as it works (refactoring-ui)
+### Phase 4 — Make it look as clear as it works (impeccable)
 
 **Purpose:** Give the screens a professional visual hierarchy so nothing amateur undercuts the flows you just fixed.
 
 **Brief (fallback):** Great UI is systems, not talent. Design in grayscale first: establish hierarchy with size, weight, and contrast before any color — combine levers, don't multiply (all three only for the one hero element). Enforce a spacing scale (4/8/16/24/32/48/64) where gaps between groups exceed gaps within them; constrain text to 45-75 chars and forms to 300-500px. Add color last: 5-9 shades per hue, grays tinted, not pure black.
 
-**Invoke:** Use the `refactoring-ui` skill on the key screens with the Phase 2-3 findings and current design tokens. Ask for a grayscale hierarchy pass, spacing-scale corrections, a systematic palette, and the exact token/CSS changes.
+**Invoke:** Use the `impeccable` skill on the key screens with the Phase 2-3 findings and current design tokens. Ask for a grayscale hierarchy pass, spacing-scale corrections, a systematic palette, and the exact token/CSS changes.
 
 **Decide with the user:** Fix within the current design system or introduce new tokens? Confirm color work waits until the grayscale layout reads.
 
@@ -125,13 +125,13 @@ the plan. Done when `docs/IMPROVE-APP-PLAN.md` exists with every phase statused 
 
 **Done when:** the key screens read in grayscale, the spacing scale is applied, one primary action dominates each screen, and the token decisions are recorded.
 
-### Phase 5 — Make every action feel alive (microinteractions)
+### Phase 5 — Make every action feel alive (better-motion)
 
 **Purpose:** Give the moments users touch every day the feedback that separates a product they tolerate from one they love.
 
 **Brief (fallback):** Every microinteraction has four parts — Trigger, Rules, Feedback, Loops & Modes. The common failure is missing or late feedback: direct manipulation needs a response under 100ms, usually by animating the element the user touched (a button depresses to "Saving…"), not a separate toast. Map every state — empty, loading, partial, full, error, disabled — and use the least feedback that communicates, scaled to the event's significance.
 
-**Invoke:** Use the `microinteractions` skill on the most-used interactions (save, submit, toggle, delete, load). Ask for a Trigger/Rules/Feedback/Loops audit, the exact feedback each needs, a full state map, and one signature moment.
+**Invoke:** Use the `better-motion` skill on the most-used interactions (save, submit, toggle, delete, load). Ask for a Trigger/Rules/Feedback/Loops audit, the exact feedback each needs, a full state map, and one signature moment.
 
 **Decide with the user:** (1) Which interactions to polish first. (2) The one signature moment worth extra craft — apply the removal test: would the product feel materially worse without it?
 
@@ -139,13 +139,13 @@ the plan. Done when `docs/IMPROVE-APP-PLAN.md` exists with every phase statused 
 
 **Done when:** each audited interaction has its four parts and required feedback logged, every state is mapped, the signature moment passes the removal test, and fixes are rows with status.
 
-### Phase 6 — Sharpen the in-app words (made-to-stick)
+### Phase 6 — Sharpen the in-app words (better-writing)
 
 **Purpose:** Make the copy users read inside the app — onboarding, empty states, errors, CTAs, tooltips — concrete, clear, and jargon-free.
 
 **Brief (fallback):** Beat the Curse of Knowledge: once you know the product you can't imagine not knowing it. Score key in-app copy on SUCCESs (Simple, Unexpected, Concrete, Credible, Emotional, Stories). Concrete beats abstract: "Users open the app 8 times a day," not "increase engagement." Simple is the Commander's Intent — the one thing a screen must land; if a label needs a manual, rewrite the label.
 
-**Invoke:** Use the `made-to-stick` skill with the onboarding copy, empty states, error strings, CTAs, and tooltips plus the Phase 1 job language. Ask for a SUCCESs score per surface with concrete de-jargoned rewrites and the Commander's Intent for each screen.
+**Invoke:** Use the `better-writing` skill with the onboarding copy, empty states, error strings, CTAs, and tooltips plus the Phase 1 job language. Ask for a SUCCESs score per surface with concrete de-jargoned rewrites and the Commander's Intent for each screen.
 
 **Decide with the user:** Which abstractions become which concrete specifics, and what is the one thing each screen must land?
 
@@ -153,13 +153,13 @@ the plan. Done when `docs/IMPROVE-APP-PLAN.md` exists with every phase statused 
 
 **Done when:** each in-app surface has a SUCCESs score and a concrete rewrite, jargon is gone, the Commander's Intent per screen is named, and the messages are logged by surface.
 
-### Phase 7 — Persuade honestly at the decision points (influence-psychology)
+### Phase 7 — Persuade honestly at the decision points (better-writing)
 
 **Purpose:** Make the in-app marketing surfaces — paywalls, upgrade prompts, trial nudges, social proof, badges — persuade with true evidence, not tricks.
 
 **Brief (fallback):** People decide with mental shortcuts — seven principles trigger "yes": reciprocity, commitment, social proof, authority, liking, scarcity, unity. Apply them where the user decides (paywall, upgrade, trial end); layer principles, keep every claim truthful, keep the decision reversible. Ethics gate: any fabricated proof, fake scarcity, or hidden-cost dark pattern is disqualifying — a tactic that only works if the user doesn't know the strategy is manipulation, not persuasion.
 
-**Invoke:** Use the `influence-psychology` skill on the upsell surfaces from intake. Ask which principles fit each decision point, the honest copy for each, and a reversibility check — flag any cue that needs evidence you don't have.
+**Invoke:** Use the `better-writing` skill on the upsell surfaces from intake. Ask which principles fit each decision point, the honest copy for each, and a reversibility check — flag any cue that needs evidence you don't have.
 
 **Decide with the user:** (1) Which principle leads at each surface. (2) For each scarcity or social-proof cue: is it true today? If not, cut it or make it true before shipping.
 
@@ -167,13 +167,13 @@ the plan. Done when `docs/IMPROVE-APP-PLAN.md` exists with every phase statused 
 
 **Done when:** each upsell surface names its lead principle and honest copy, every scarcity/social-proof claim is verified true or cut, decisions are reversible, and changes are queued as experiments.
 
-### Phase 8 — Make it feel fast where users touch it (high-perf-browser)
+### Phase 8 — Make it feel fast where users touch it (web-performance-auditor)
 
 **Purpose:** Fix perceived slowness on the interactions and entry views users feel — speed is part of the experience, not a back-end afterthought.
 
 **Brief (fallback):** Latency, not bandwidth, is the bottleneck — most pain is too many round trips. Target the field metrics: INP under 200ms on key interactions (break long tasks, defer non-critical JS), LCP under 2.5s on entry views (preload the hero, raise fetchpriority), CLS under 0.1 (reserve space with explicit dimensions). Where real latency remains, hide it with skeleton screens and optimistic UI so the interface responds before the server does.
 
-**Invoke:** Use the `high-perf-browser` skill on the slowest key interaction and entry view with a trace or Lighthouse run if available. Ask for the INP long tasks, the LCP element, layout-shift sources, and an impact-ordered fix list including where skeletons or optimistic UI apply.
+**Invoke:** Use the `web-performance-auditor` skill on the slowest key interaction and entry view with a trace or Lighthouse run if available. Ask for the INP long tasks, the LCP element, layout-shift sources, and an impact-ordered fix list including where skeletons or optimistic UI apply.
 
 **Decide with the user:** Which interactions and views to measure first, and confirm the field-metric targets as the lines in the sand.
 
@@ -181,13 +181,13 @@ the plan. Done when `docs/IMPROVE-APP-PLAN.md` exists with every phase statused 
 
 **Done when:** INP/LCP/CLS baselines are recorded as performance rows, targets are set (INP < 200ms, LCP < 2.5s, CLS < 0.1), and each fix is ordered by impact with skeleton/optimistic-UI fallbacks noted where latency remains.
 
-### Phase 9 — Submit it to a brutal, honest review (steve-jobs-design-review)
+### Phase 9 — Submit it to a brutal, honest review (interface-review)
 
 **Purpose:** Judge the whole experience cold against "insanely great, or not done" — and decide what to subtract.
 
 **Brief (fallback):** Start from the customer experience and work back. Experience the product cold as a new user, name the One Thing it must do, count steps-to-value, and deliver a binary verdict with a ranked cut list and fix list. Focusing is saying no — every feature is a candidate for deletion. Audit the back of the fence: empty states, error copy, 404, billing, cancellation, receipt email — held to the hero-screen bar.
 
-**Invoke:** Use the `steve-jobs-design-review` skill on the whole app after Phases 1-8. Ask for a cold walkthrough, the One Thing, the step count to core value, a binary verdict, a ranked cut and fix list, and a back-of-the-fence audit.
+**Invoke:** Use the `interface-review` skill on the whole app after Phases 1-8. Ask for a cold walkthrough, the One Thing, the step count to core value, a binary verdict, a ranked cut and fix list, and a back-of-the-fence audit.
 
 **Decide with the user:** (1) Accept the cut list — which features to actually remove. (2) Which back-of-the-fence fixes ship now versus later.
 
@@ -202,7 +202,7 @@ the plan. Done when `docs/IMPROVE-APP-PLAN.md` exists with every phase statused 
 | ios-hig-design | the app ships natively on iOS | Extends docs/DESIGN.md |
 | lean-ux | a risky fix deserves a cheap experiment before a full build | Extends docs/EXPERIMENTS.md |
 | continuous-discovery | improvement ideas come from opinions, not weekly user contact | Extends docs/CUSTOMER.md |
-| improve-retention | first-run activation friction shows up in the audits (full retention engine: grow-app) | Extends docs/PRODUCT.md |
+| improve-retention | first-run activation friction shows up in the audits (full retention engine: improve-retention) | Extends docs/PRODUCT.md |
 | web-typography | the app is text-heavy and reading comfort drives the experience | Extends docs/DESIGN.md |
 | inspired-product | the backlog is a feature list with no outcomes behind it | Extends docs/PRODUCT.md |
 
@@ -212,12 +212,12 @@ Optional phases follow the same operating rules — load and use each listed ski
 
 | Mistake | Fix |
 |---|---|
-| Polishing visuals before removing friction — a beautiful screen on a confusing flow loses users at the same rate. | Run Phases 2-3 (ux-heuristics, design-everyday-things) first; no visual change ships without a Phase 1-3 finding behind it. |
-| Adding color before the grayscale layout works. | Grayscale first, color last; if the screen fails desaturated, no palette saves it (refactoring-ui). |
-| Treating "user error" as the user's fault and stacking on more warnings. | Prevent slips with constraints and forgive them with undo, not are-you-sure dialogs (design-everyday-things). |
-| Rewriting copy from internal language nobody outside the team tested. | De-jargon against the SUCCESs pass, then ship the rewrite as an EXPERIMENTS card, not a guess (made-to-stick). |
-| Fake scarcity or invented social proof in upgrade prompts. | Every scarcity cue and testimonial must be true; replace any tactic that needs invented evidence with one that uses evidence you have (influence-psychology). |
-| Shipping the fixes and skipping the brutal end-to-end review. | Run Phase 9 cold as a new user; a binary verdict with a ranked cut list catches what phase-by-phase fixes miss (steve-jobs-design-review). |
+| Polishing visuals before removing friction — a beautiful screen on a confusing flow loses users at the same rate. | Run Phases 2-3 (better-interface, interaction-design) first; no visual change ships without a Phase 1-3 finding behind it. |
+| Adding color before the grayscale layout works. | Grayscale first, color last; if the screen fails desaturated, no palette saves it (impeccable). |
+| Treating "user error" as the user's fault and stacking on more warnings. | Prevent slips with constraints and forgive them with undo, not are-you-sure dialogs (interaction-design). |
+| Rewriting copy from internal language nobody outside the team tested. | De-jargon against the SUCCESs pass, then ship the rewrite as an EXPERIMENTS card, not a guess (better-writing). |
+| Fake scarcity or invented social proof in upgrade prompts. | Every scarcity cue and testimonial must be true; replace any tactic that needs invented evidence with one that uses evidence you have (better-writing). |
+| Shipping the fixes and skipping the brutal end-to-end review. | Run Phase 9 cold as a new user; a binary verdict with a ranked cut list catches what phase-by-phase fixes miss (interface-review). |
 
 ## Completing the Journey
 
@@ -233,8 +233,8 @@ Close the tracker: every phase `done` / `skipped: reason` / `deferred: reason`, 
 the owning artifacts rather than left in the plan.
 
 Forward routing: when the experience holds up and the goal shifts to habit, retention, and growth loops,
-continue with the `grow-app` skill. When the audits keep hitting code-level causes (slow queries, crashes, untestable
-modules), continue with the `improve-code-quality` or `remove-technical-debt` skill. When the marketing site is the
+continue with the `improve-retention` skill. When the audits keep hitting code-level causes (slow queries, crashes, untestable
+modules), continue with the `improve-code-quality` or `improve-code-quality` skill. When the marketing site is the
 next weakest surface, continue with the `improve-website` skill.
 
 ## Home-Control Dashboard integration override
@@ -242,3 +242,13 @@ next weakest surface, continue with the `improve-website` skill.
 - Follow the repository's `AGENTS.md` and work directly on `main`; do not create branches, worktrees, or pull requests.
 - For code or UX recommendations, read the relevant project architecture and design documents first. Preserve existing hardware behavior, payloads, validation, persistence, Cloudflare Worker and database contracts.
 - Do not add tests, dependencies, caching, or architectural changes contrary to `AGENTS.md`; use the repository's required verification gates and report anything that could not be run.
+
+
+## Home-Control Dashboard execution override
+
+- This skill applies to the shipped dashboard product UI, not the public marketing website. Follow `AGENTS.md`, `ARCHITECTURE.md`, and `DESIGN.md`; preserve the established Persian RTL visual system and existing interaction primitives.
+- Use only installed skills named in this repository. The phase routing above is mapped to available local skills; do not install missing upstream companions or invoke global installers.
+- Do not create `CUSTOMER.md`, `POSITIONING.md`, `IMPROVE-APP-PLAN.md`, or other planning artifacts by default. Read existing project documentation first and create/update a planning artifact only when the user explicitly asks for a resumable product strategy plan.
+- Do not add analytics, tracking, A/B tests, new dependencies, tests, or data collection unless explicitly authorized and consistent with `docs/TESTING.md` and privacy constraints.
+- Do not alter ESP32 commands, MQTT/WebSocket messages, GPIO validation, stores, persistence, Cloudflare Worker or database contracts during a presentation-layer pass. Never use Playwright.
+- Complete the approved scope in one coherent pass; ask only when a genuinely blocking product decision is missing.
