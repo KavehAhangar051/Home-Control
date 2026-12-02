@@ -164,37 +164,35 @@ export function buildValidatedAutomationDraft(
         .filter((c): c is RuleGuardCondition => Boolean(c))
     : [];
 
-  return {
-    ok: true,
-    automation: {
-      id: input.editingId || `auto_${now.getTime()}`,
-      title: input.title,
-      time,
-      days,
-      repeatCount,
-
-      targetTimestamp:
-        input.autoType === "timer"
-          ? now.getTime() +
-            ((Number(input.delayHours) || 0) * 60 + (Number(input.delayMinutes) || 0)) * 60_000
-          : undefined,
-      intervalMinutes: finalIntervalMinutes,
-      conditionType,
-      city: input.city,
-      temperatureThreshold: finalTempThresh,
-      temperatureCondition: input.temperatureCondition,
-      ...(normalizedSegmentConditions.length > 0
-        ? {
-            segmentConditions: normalizedSegmentConditions,
-            ...(input.segmentConditionLogic === "or" && normalizedSegmentConditions.length > 1
-              ? { segmentConditionLogic: "or" as const }
-              : {}),
-          }
-        : {}),
-      actions: input.actions,
-      enabled: true,
-    },
+  const automation: Automation = {
+    id: input.editingId || `auto_${now.getTime()}`,
+    title: input.title,
+    time,
+    days,
+    repeatCount,
+    targetTimestamp:
+      input.autoType === "timer"
+        ? now.getTime() +
+          ((Number(input.delayHours) || 0) * 60 + (Number(input.delayMinutes) || 0)) * 60_000
+        : undefined,
+    intervalMinutes: finalIntervalMinutes,
+    conditionType,
+    city: input.city,
+    temperatureThreshold: finalTempThresh,
+    temperatureCondition: input.temperatureCondition,
+    actions: input.actions,
+    enabled: true,
   };
+
+  if (normalizedSegmentConditions.length > 0) {
+    automation.segmentConditions = normalizedSegmentConditions;
+
+    if (input.segmentConditionLogic === "or" && normalizedSegmentConditions.length > 1) {
+      automation.segmentConditionLogic = "or";
+    }
+  }
+
+  return { ok: true, automation };
 }
 
 export function useAutomationForm() {

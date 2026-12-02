@@ -259,37 +259,37 @@ export function planAddSegment(params: {
     mode: isAnalogOutput || isAnalogInput ? "switch" : input.mode || "switch",
     auto_off: isAnalogInput ? 0 : input.auto_off || 0,
     icon: input.icon,
-    ...(isVirtual && resolvedNodeId !== undefined
-      ? {
-          isVirtual: true,
-          nodeId: resolvedNodeId,
-          ...(resolvedRemotePin !== undefined ? { remotePin: resolvedRemotePin } : {}),
-        }
-      : {}),
-    ...(isAnalogOutput && analogResolution !== undefined && analogFrequency !== undefined
-      ? {
-          pwmResolution: analogResolution,
-          pwmFrequency: analogFrequency,
-          analogValue: analogInitialValue ?? 0,
-          lastNonZeroValue:
-            analogInitialValue && analogInitialValue > 0
-              ? analogInitialValue
-              : getAnalogMaxDuty(analogResolution),
-          state: Boolean(analogInitialValue && analogInitialValue > 0),
-        }
-      : {}),
-    ...(isAnalogInput && adcConfig
-      ? {
-          adcResolution: adcConfig.adcResolution,
-          adcSampleIntervalMs: adcConfig.adcSampleIntervalMs,
-          adcDeltaThreshold: adcConfig.adcDeltaThreshold,
-          adcHighThreshold: adcConfig.adcHighThreshold,
-          adcLowThreshold: adcConfig.adcLowThreshold,
-          analogValue: 0,
-          state: false,
-        }
-      : {}),
   };
+
+  if (isVirtual && resolvedNodeId !== undefined) {
+    newSegment.isVirtual = true;
+    newSegment.nodeId = resolvedNodeId;
+
+    if (resolvedRemotePin !== undefined) {
+      newSegment.remotePin = resolvedRemotePin;
+    }
+  }
+
+  if (isAnalogOutput && analogResolution !== undefined && analogFrequency !== undefined) {
+    newSegment.pwmResolution = analogResolution;
+    newSegment.pwmFrequency = analogFrequency;
+    newSegment.analogValue = analogInitialValue ?? 0;
+    newSegment.lastNonZeroValue =
+      analogInitialValue && analogInitialValue > 0
+        ? analogInitialValue
+        : getAnalogMaxDuty(analogResolution);
+    newSegment.state = Boolean(analogInitialValue && analogInitialValue > 0);
+  }
+
+  if (isAnalogInput && adcConfig) {
+    newSegment.adcResolution = adcConfig.adcResolution;
+    newSegment.adcSampleIntervalMs = adcConfig.adcSampleIntervalMs;
+    newSegment.adcDeltaThreshold = adcConfig.adcDeltaThreshold;
+    newSegment.adcHighThreshold = adcConfig.adcHighThreshold;
+    newSegment.adcLowThreshold = adcConfig.adcLowThreshold;
+    newSegment.analogValue = 0;
+    newSegment.state = false;
+  }
 
   const nextSegments = [...segments];
   let replacedPlaceholder = false;

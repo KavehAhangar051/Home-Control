@@ -1,6 +1,7 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
+import { isJsonBoolean, isJsonString } from "@/lib/json";
 import {
   AlarmClock,
   AlertTriangle,
@@ -117,18 +118,28 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     "aria-label": ariaLabel,
     role,
   }: HugeIconProps) => {
-    return React.createElement(Icon, {
+    const iconProps: React.ComponentPropsWithRef<typeof Icon> = {
       ref,
       size: Number(size) || 24,
       strokeWidth,
-      ...(color !== undefined ? { color } : {}),
       className,
-      ...(typeof ariaHidden === "boolean" || ariaHidden === "true" || ariaHidden === "false"
-        ? { "aria-hidden": ariaHidden }
-        : {}),
-      ...(typeof ariaLabel === "string" ? { "aria-label": ariaLabel } : {}),
-      ...(typeof role === "string" ? { role } : {}),
-    });
+    };
+
+    if (color !== undefined) iconProps.color = color;
+
+    if (
+      isJsonBoolean(ariaHidden) ||
+      ariaHidden === "true" ||
+      ariaHidden === "false"
+    ) {
+      iconProps["aria-hidden"] = ariaHidden;
+    }
+
+    if (isJsonString(ariaLabel)) iconProps["aria-label"] = ariaLabel;
+
+    if (isJsonString(role)) iconProps.role = role;
+
+    return React.createElement(Icon, iconProps);
   };
 
   Wrapped.displayName = `LucideSegmentIcon(${displayName})`;

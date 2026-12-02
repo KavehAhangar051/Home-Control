@@ -297,7 +297,12 @@ export function createElasticSlider(
 
       const nodes = Array.from(x.val.children) as HTMLElement[];
 
-      if (x.val.dataset.shape !== glyphSignature || nodes.length !== chars.length || force || lineChanged) {
+      if (
+        x.val.dataset.shape !== glyphSignature ||
+        nodes.length !== chars.length ||
+        force ||
+        lineChanged
+      ) {
         x.val.dataset.shape = glyphSignature;
         x.val.replaceChildren(
           ...chars.map((c) => {

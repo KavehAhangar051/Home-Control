@@ -327,7 +327,9 @@ function isAuxChipType(value: string): value is AuxChipType {
 
 export function resolveAuxChipType(raw: string | number | undefined): AuxChipType {
   if (isJsonNumber(raw) && Number.isInteger(raw)) {
-    return Object.entries(AUX_CHIP_FROM_CODE).find(([code]) => Number(code) === raw)?.[1] ?? "unknown";
+    return (
+      Object.entries(AUX_CHIP_FROM_CODE).find(([code]) => Number(code) === raw)?.[1] ?? "unknown"
+    );
   }
 
   if (isJsonString(raw) && isAuxChipType(raw)) {
