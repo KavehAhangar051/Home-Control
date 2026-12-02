@@ -249,7 +249,9 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
                       onMouseLeave={() => setHoveredEntry(null)}
                       onClick={() => onSelect(item.key)}
                       className={cn(
-                        "flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                        "flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                        !reduceMotion && "transition-colors",
+                        "motion-reduce:transition-none",
                         isSelected
                           ? "bg-accent3/15 text-accent3 ring-1 ring-accent3/50"
                           : "text-text-secondary hover:bg-card-hover-bg hover:text-text-primary",
@@ -315,7 +317,9 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
                         onMouseLeave={() => setHoveredEntry(null)}
                         onClick={() => onSelect(item.key)}
                         className={cn(
-                          "flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          "flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                        !reduceMotion && "transition-colors",
+                        "motion-reduce:transition-none",
                           isSelected
                             ? "bg-accent3/15 text-accent3 ring-1 ring-accent3/50"
                             : "text-text-secondary hover:bg-card-hover-bg hover:text-text-primary",
