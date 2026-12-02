@@ -165,9 +165,8 @@ export function DashboardIconPicker({
           });
         })
         .catch(() => setSelectedIconLabel({ key: picked, label: picked }));
-      closePicker();
     },
-    [closePicker, onSelectIcon],
+    [onSelectIcon],
   );
 
   useEffect(() => {
@@ -518,6 +517,7 @@ export function DashboardIconPicker({
                         <LazyLineIconPicker
                           value={hasIcon(selectedIcon) ? selectedIcon : undefined}
                           onSelect={handleSelectLineIcon}
+                          onCommit={() => closePicker()}
                         />
                       )}
                     </Suspense>
