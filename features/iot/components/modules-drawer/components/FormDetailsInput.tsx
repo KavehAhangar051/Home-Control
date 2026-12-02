@@ -16,6 +16,7 @@ interface FormDetailsInputProps {
   setGroupIcon: (val: string) => void;
   existingGroups: string[];
   lockedGroupName?: string;
+  titleSuggestions?: string[];
 }
 
 export default function FormDetailsInput({
@@ -29,9 +30,11 @@ export default function FormDetailsInput({
   setGroupIcon,
   existingGroups,
   lockedGroupName,
+  titleSuggestions = [],
 }: FormDetailsInputProps) {
   const baseId = useId();
   const titleId = `${baseId}-title`;
+  const titleSuggestionsId = `${baseId}-title-suggestions`;
   const groupSelectId = `${baseId}-group-select`;
   const groupNewId = `${baseId}-group-new`;
   const [isNewGroup, setIsNewGroup] = useState(existingGroups.length === 0);
@@ -51,10 +54,18 @@ export default function FormDetailsInput({
             id={titleId}
             type="text"
             placeholder="مثال: چراغ پذیرایی یا پمپ حیاط"
+            list={titleSuggestions.length > 0 ? titleSuggestionsId : undefined}
             value={customTitle}
             onChange={(e) => setCustomTitle(e.target.value)}
             className="h-11 text-start font-sans text-base sm:text-sm"
           />
+          {titleSuggestions.length > 0 && (
+            <datalist id={titleSuggestionsId}>
+              {titleSuggestions.map((suggestion) => (
+                <option key={suggestion} value={suggestion} />
+              ))}
+            </datalist>
+          )}
           <p className="text-xs leading-5 text-text-secondary">
             اگر نامی وارد نکنید، نام پیش‌فرض بر اساس نوع قطعه و شماره GPIO ساخته می‌شود.
           </p>
