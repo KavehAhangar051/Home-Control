@@ -958,12 +958,15 @@ export function normalizeMacroRecord(raw: Macro): Macro {
       })
     : [];
 
-  return {
+  const normalizedMacro: Macro = {
     id: String(raw.id ?? ""),
     title: String(raw.title ?? "").trim(),
-    ...(raw.icon ? { icon: raw.icon } : {}),
     actions: normalizedActions,
   };
+
+  if (raw.icon) normalizedMacro.icon = raw.icon;
+
+  return normalizedMacro;
 }
 
 /**

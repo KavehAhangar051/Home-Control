@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import {
@@ -286,17 +287,20 @@ export function useSegmentManagement({
     (groupId: string) => {
       const store = useIoTStore.getState();
       const auxNode = findAuxNodeByGroup(store.auxNodes, groupId);
-      setSegments([
-        ...store.segments,
-        {
-          id: createSegmentId(),
-          type: "placeholder",
-          pin: "",
-          title: auxNode ? "جایگاه خالی برد کمکی" : "جایگاه خالی",
-          group: groupId,
-          ...(auxNode ? { isVirtual: true, nodeId: auxNode.nodeId } : {}),
-        },
-      ]);
+      const placeholder: Segment = {
+        id: createSegmentId(),
+        type: "placeholder",
+        pin: "",
+        title: auxNode ? "جایگاه خالی برد کمکی" : "جایگاه خالی",
+        group: groupId,
+      };
+
+      if (auxNode) {
+        placeholder.isVirtual = true;
+        placeholder.nodeId = auxNode.nodeId;
+      }
+
+      setSegments([...store.segments, placeholder]);
     },
     [setSegments],
   );

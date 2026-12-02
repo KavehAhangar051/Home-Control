@@ -126,8 +126,9 @@ export function WifiNetworksSection() {
       const created: WifiNetwork = {
         id: `wifi_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         ssid: cleanSsid,
-        ...(cleanPassword ? { password: cleanPassword } : {}),
       };
+
+      if (cleanPassword) created.password = cleanPassword;
 
       void commitNetworks([...wifiNetworks, created], `شبکه «${cleanSsid}» ذخیره شد.`, true);
 

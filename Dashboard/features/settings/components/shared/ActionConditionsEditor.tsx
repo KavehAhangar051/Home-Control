@@ -515,20 +515,21 @@ export function ActionConditionsEditor({
                                   const nextUnit: MacroValueUnit =
                                     e.target.value === "raw" ? "raw" : "percent";
 
-                                  handleUpdateCondition(idx, {
+                                  const nextCondition: MacroActionCondition = {
                                     ...cond,
                                     unit: nextUnit,
                                     value:
                                       nextUnit === "percent" ? 50 : Math.round(rawMaxLimit / 2),
-                                    ...(isRangeOperator(cond.operator)
-                                      ? {
-                                          maxValue:
-                                            nextUnit === "percent"
-                                              ? 80
-                                              : Math.round(rawMaxLimit * 0.8),
-                                        }
-                                      : {}),
-                                  });
+                                  };
+
+                                  if (isRangeOperator(cond.operator)) {
+                                    nextCondition.maxValue =
+                                      nextUnit === "percent"
+                                        ? 80
+                                        : Math.round(rawMaxLimit * 0.8);
+                                  }
+
+                                  handleUpdateCondition(idx, nextCondition);
                                 }}
                                 className="bg-bg-primary text-xs"
                               >

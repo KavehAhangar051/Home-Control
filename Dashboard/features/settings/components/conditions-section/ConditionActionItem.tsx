@@ -136,12 +136,15 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
                 id={stateId}
                 aria-label="وضعیت خروجی"
                 value={action.actionOn ? "1" : "0"}
-                onChange={(e) =>
-                  onUpdate({
+                onChange={(e) => {
+                  const updates: Partial<ConditionAction> = {
                     actionOn: e.target.value === "1",
-                    ...(isAnalogTarget ? { targetValue: -1 } : {}),
-                  })
-                }
+                  };
+
+                  if (isAnalogTarget) updates.targetValue = -1;
+
+                  onUpdate(updates);
+                }}
                 className="bg-bg-primary p-2.5 rounded-lg text-xs"
               >
                 <option value="1">{isAnalogTarget ? "روشن (بازیابی آخرین شدت)" : "روشن"}</option>
