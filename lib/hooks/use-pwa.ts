@@ -79,6 +79,7 @@ export function useServiceWorkerRegistration(): void {
 
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
+      // SAFETY: Chrome emits this event with the documented beforeinstallprompt fields.
       cachedDeferredPrompt = event as BeforeInstallPromptEvent;
       notifyPromptListeners();
     };
@@ -141,8 +142,8 @@ export function useServiceWorkerRegistration(): void {
           debugLog.info("PWA", "Service Worker bypass is active for this dashboard session.", {
             controlled: Boolean(navigator.serviceWorker.controller),
           });
-        } catch (error) {
-          debugLog.warn("PWA", "Could not bypass the dashboard Service Worker.", error);
+        } catch {
+          debugLog.warn("PWA", "Could not bypass the dashboard Service Worker.");
         }
       })();
 
@@ -170,14 +171,17 @@ export function useServiceWorkerRegistration(): void {
             debugLog.warn("PWA", "Mobile Service Worker registration failed.", error);
           });
       } else {
-        void navigator.serviceWorker.getRegistration("./").then((registration) => {
-          if (registration?.active?.scriptURL.endsWith("/sw.js")) {
-            void registration.unregister();
-            debugLog.info("PWA", "Removed legacy desktop Service Worker registration.");
-          }
-        }).catch((error: unknown) => {
-          debugLog.warn("PWA", "Desktop Service Worker cleanup failed.", error);
-        });
+        void navigator.serviceWorker
+          .getRegistration("./")
+          .then((registration) => {
+            if (registration?.active?.scriptURL.endsWith("/sw.js")) {
+              void registration.unregister();
+              debugLog.info("PWA", "Removed legacy desktop Service Worker registration.");
+            }
+          })
+          .catch((error: unknown) => {
+            debugLog.warn("PWA", "Desktop Service Worker cleanup failed.", error);
+          });
       }
     }
 
@@ -190,6 +194,7 @@ export function useServiceWorkerRegistration(): void {
 
 function detectStandalone(): boolean {
   if (typeof window === "undefined") return false;
+  // SAFETY: Safari exposes the non-standard standalone flag on its Navigator instance.
   const nav = navigator as Navigator & { standalone?: boolean };
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
