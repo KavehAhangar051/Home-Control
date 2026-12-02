@@ -7,7 +7,8 @@
  * for RTL, LazyMotion (`m.*`), lite-tier performance stepping, and viewport clamping.
  */
 
-import { AnimatePresence, m, type PanInfo, useReducedMotion, type Variants } from "motion/react";
+import { AnimatePresence, m, type PanInfo, type Variants } from "motion/react";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import {
   type ReactNode,
   useCallback,
@@ -260,7 +261,7 @@ export function ExpandableTabs({
   labels,
 }: ExpandableTabsProps) {
   const t = useMessages("expandableTabs", expandableTabsMessages, labels);
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   const pillLayoutId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportWidth = useViewportWidth();

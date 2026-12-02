@@ -5,7 +5,8 @@
  * @description Motion-powered modular loader supporting terminal ASCII spinners (including ascii-line), geometric morphs, and pulse effects.
  */
 
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { EASE_IN_OUT } from "@/lib/ease";
@@ -208,7 +209,7 @@ export function Loader({
   label = "Loading",
   className,
 }: LoaderProps): React.JSX.Element {
-  const reduce = useReducedMotion() ?? false;
+  const reduce = useDashboardReducedMotion() ?? false;
   // ASCII line has 4 frames. 0.8s cycle gives 200ms/frame (50ms faster than standard 250ms/frame).
   const effectiveSpeed = speed ?? (variant === "ascii-line" ? 0.8 : 1);
   const VariantComponent = isAsciiVariant(variant) ? null : VARIANT_COMPONENTS[variant];

@@ -8,8 +8,9 @@
  * paint invalidations and a single shared `visibilitychange` controller.
  */
 
-import { useReducedMotion } from "motion/react";
+
 import React, { useEffect, useRef } from "react";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import { type CubicBezierCurve, sampleEqualArcCubicBezier } from "@/lib/gpuLut";
 import { cn } from "@/lib/utils";
 
@@ -110,7 +111,7 @@ export const CompositedBezierParticle = React.memo(function CompositedBezierPart
   className,
   children,
 }: CompositedBezierParticleProps) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useDashboardReducedMotion();
   const particleRef = useRef<HTMLDivElement | null>(null);
 
   const { startX, startY, control1X, control1Y, control2X, control2Y, endX, endY } = curve;

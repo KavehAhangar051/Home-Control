@@ -1,7 +1,8 @@
 "use client";
 // beui.dev/components/motion/range-slider
 
-import { animate, m, useMotionValue, useMotionValueEvent, useReducedMotion } from "motion/react";
+import { animate, m, useMotionValue, useMotionValueEvent } from "motion/react";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import { type KeyboardEvent, useEffect, useMemo, useRef } from "react";
 import { type SliderOptions, snapSliderValue, useSlider } from "@/lib/hooks/use-slider";
 import { TOUCH_GESTURE_CLASS } from "@/lib/touch";
@@ -34,7 +35,7 @@ export function RulerSlider({
   className,
   ...options
 }: RulerSliderProps) {
-  const reduce = useReducedMotion();
+  const reduce = useDashboardReducedMotion();
   // Decimal places the step implies, so 0.5 reads "72.5" and 1 reads "72".
   // Fixed width keeps the readout from jittering as the value rolls; tick
   // labels stay trimmed so a whole-number scale is not littered with ".0".
