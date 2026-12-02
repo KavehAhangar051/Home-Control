@@ -121,10 +121,7 @@ export function resolveMobileDockTabAction<TView extends string>(params: {
   activeWorkspaceView: TView;
   openPanelId: TView | null;
   directNavigateViews?: readonly TView[];
-}): {
-  nextOpenPanelId: TView | null;
-  navigateToView: TView | null;
-} {
+}) {
   const { clickedTabId, activeWorkspaceView, openPanelId, directNavigateViews = [] } = params;
 
   if (directNavigateViews.includes(clickedTabId) && activeWorkspaceView !== clickedTabId) {

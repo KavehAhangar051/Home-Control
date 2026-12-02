@@ -9,7 +9,7 @@ const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
 const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
 const QUICK_PRESETS = ["06:00", "08:00", "12:00", "18:00", "21:00", "00:00"] as const;
 
-function parseTimeParts(value: string): { hour: string; minute: string } {
+function parseTimeParts(value: string) {
   const match = /^(\d{1,2}):(\d{1,2})$/.exec(value.trim());
 
   if (!match) {

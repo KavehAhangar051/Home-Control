@@ -192,7 +192,7 @@ export function normalizeAdcThresholds(
   highThreshold?: number | null,
   lowThreshold?: number | null,
   resolution?: number | null,
-): { adcHighThreshold: number; adcLowThreshold: number } {
+) {
   const maxVal = getAdcMaxValue(resolution);
 
   const rawHigh =

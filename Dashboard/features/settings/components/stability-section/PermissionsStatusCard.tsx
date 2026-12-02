@@ -30,10 +30,7 @@ const STATUS_ROWS: ReadonlyArray<{
   { id: "wakeLock", label: "روشن‌ماندن نمایشگر", Icon: Monitor },
 ];
 
-function getStatusText(status?: PermissionStateStatus): {
-  label: string;
-  className: string;
-} {
+function getStatusText(status?: PermissionStateStatus) {
   switch (status) {
     case "granted":
       return { label: "مجاز", className: "text-success" };
