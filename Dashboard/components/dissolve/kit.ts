@@ -184,10 +184,13 @@ export function propsOf<P extends object, D extends Partial<P>>(defaults: D, ini
   let raw: Partial<P> = { ...initial };
 
   const resolve = () => {
-    const out: Record<string, unknown> = { ...defaults };
+    const out = { ...defaults };
 
-    for (const [k, v] of Object.entries(raw)) if (v !== undefined) out[k] = v;
+    for (const [key, value] of Object.entries(raw)) {
+      if (value !== undefined) Object.assign(out, { [key]: value });
+    }
 
+    // SAFETY: defaults and raw are constrained to P; defined own properties from raw complete the defaulted P shape.
     return out as Resolved<P, D>;
   };
 
@@ -195,13 +198,19 @@ export function propsOf<P extends object, D extends Partial<P>>(defaults: D, ini
     current: resolve(),
     update(next: Partial<P>) {
       raw = { ...raw, ...next };
-      const prev = box.current as Record<string, unknown>;
+      const previous = new Map<string, unknown>(Object.entries(box.current));
       box.current = resolve();
-      const cur = box.current as Record<string, unknown>;
+      const current = new Map<string, unknown>(Object.entries(box.current));
+      const changed = new Set<keyof P>();
 
-      return new Set(
-        [...Object.keys(prev), ...Object.keys(cur)].filter((k) => prev[k] !== cur[k]),
-      ) as Set<keyof P>;
+      for (const key of new Set([...previous.keys(), ...current.keys()])) {
+        if (previous.get(key) !== current.get(key)) {
+          // SAFETY: Object.entries enumerates own string keys of the typed P props snapshot.
+          changed.add(key as keyof P);
+        }
+      }
+
+      return changed;
     },
   };
 

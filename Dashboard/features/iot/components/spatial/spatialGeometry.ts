@@ -213,7 +213,7 @@ export function normalizeSpatialTransform(
 export function migrateCanvasNodesToSpatial(
   canvasNodes: Record<string, CanvasNodeRect>,
   subMode: SpatialSubMode,
-): Record<string, SpatialNodeTransform> {
+) {
   const entries = Object.entries(canvasNodes).filter(([id, rect]) => {
     if (!rect || !Number.isFinite(rect.x) || !Number.isFinite(rect.y)) return false;
 
@@ -288,7 +288,7 @@ export function buildDefaultSpatialNodes(
   subMode: SpatialSubMode,
   groupsOrder: string[],
   segments: Segment[],
-): Record<string, SpatialNodeTransform> {
+) {
   const nodes: Record<string, SpatialNodeTransform> = {};
 
   if (subMode === "groups") {
