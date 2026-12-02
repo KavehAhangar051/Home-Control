@@ -10,7 +10,7 @@ This document is the primary technical guide for contributors and coding agents 
 
 ## Android Chrome black-screen mitigation (2 December 2026)
 
-- Android Chrome now avoids native View Transition snapshots in the shared `PageTransition` primitive and uses the existing WAAPI compositor entrance path instead. Desktop browsers and other mobile browsers retain the native path. This is a platform-scoped rendering mitigation; it does not change dashboard navigation or application state.
+- Android Chrome now skips route/workspace transitions and runs the dashboard in a mobile compatibility rendering mode from the first HTML script. CSS animations, transitions, filters, backdrop filters, masks, blend modes, perspective and forced GPU hints are disabled only on narrow Android Chrome viewports. Other browsers and desktop retain the full visual effects. This is a platform-scoped rendering mitigation; it does not change dashboard navigation or application state.
 - `?diagnostics=1` is now bootstrapped with a `beforeInteractive` script in the root layout, independently of React hydration. Its plain DOM panel remains available when the React tree fails to hydrate or render and exposes selectable diagnostic text without relying on the Clipboard API.
 - The Service Worker extension matchers now correctly recognize dotted file extensions, so public static JS/CSS/media assets are eligible for the intended cache policy. The existing cache limits and Worker/API exclusions remain unchanged.
 - The Android Chrome workaround is based on isolating the native snapshot/compositor path as a likely rendering failure point; it must still be confirmed on the affected Redmi device. Chromium has documented Android GPU/compositing regressions in related rendering contexts, but the public WebView issue is not proof of this exact Chrome failure.
@@ -883,3 +883,11 @@ The Settings OTA section selects the update mechanism by runtime: Capacitor nati
 - Add Segment copy contract: type cards use the Persian functional labels «خروجی دیجیتال»، «خروجی PWM»، «ورودی دیجیتال» and «ورودی آنالوگ»; the digital-output summary is «خاموش و روشن کردن تجهیزات و المان‌ها». Decorative technical badges such as `GPIO OUT · Digital` are omitted from type-selection cards, while required GPIO/ADC/PWM identifiers remain available in hardware configuration. Visible progress, selected values and graphic states are not repeated in helper prose; the semantic current-step announcement and accessible field associations remain intact.
 - Copy simplification is presentation-only: it must not rename persisted segment types, alter `useAddSegmentForm`, change hardware validation, or modify ESP32 payloads, MQTT topics, auxiliary-node routing, Cloudflare persistence or store actions.
 - Content guidance follows [GOV.UK interface writing](https://www.gov.uk/service-manual/design/writing-for-user-interfaces), [GOV.UK labels and legends](https://design-system.service.gov.uk/get-started/labels-legends-headings/), [DWP hint-text guidance](https://design-system.dwp.gov.uk/guidance/hint-text) and [Nielsen Norman Group microcopy principles](https://www.nngroup.com/articles/3-cs-microcopy/).
+
+
+## Android Chrome compatibility rendering mode (2 December 2026)
+
+- The parser-executed bootstrap detects Android Chrome before React hydration and enables the mobile compatibility CSS mode automatically; users no longer need a query parameter or diagnostic panel.
+- The compatibility mode is limited to viewports below 768px and disables CSS animation/transition effects, filters, backdrop filters, mask layers, blend modes, perspective and forced GPU hints. It preserves layout, colors, dashboard state and device interactions.
+- Dashboard-level MotionConfig and the shared PageTransition primitive suppress JavaScript-driven route/workspace motion on Android Chrome as well, avoiding WAAPI transform layers during startup and navigation.
+- Other mobile browsers and desktop keep the existing motion and visual effects.

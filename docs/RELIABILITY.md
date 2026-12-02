@@ -36,5 +36,8 @@
 
 - The diagnostics bootstrap is emitted as a parser-executed inline script in the root document, not through React hydration or next/script. It records early script, stylesheet, promise, CSP, and React-boundary errors and mounts a selectable DOM report panel after body exists.
 - The bypass-sw=1 recovery path runs in the same early bootstrap. It unregisters only registrations whose scope exactly matches this dashboard, deletes only dashboard-owned CacheStorage prefixes, and performs one reload when the current document was controlled. This remains usable when the dashboard React tree fails before useServiceWorkerRegistration() can mount.
-- The safe-mode=1 flag activates a mobile-only visual fallback that disables CSS animations, transitions, filters, backdrop filters, and forced will-change without changing layout geometry, application state, Worker configuration, or device commands.
+- Android Chrome automatically activates a mobile-only compatibility mode before React hydration. It disables CSS and Motion route animations, filters, backdrop filters, masks, blend modes, perspective and forced GPU hints while preserving layout geometry, application state, Worker configuration and device commands. The safe-mode=1 query flag remains available to force the same CSS fallback on other browsers.
 - The Service Worker cache namespace is versioned to home-control-pwa-v4 so the next installation cannot silently keep v3 shell/static assets after a code update.
+
+
+- The compatibility mode is scoped to Android Chrome and viewports below 768px; desktop and other mobile browsers retain the existing visual effects. This is an intentional rendering trade-off for affected Chromium/GPU combinations.

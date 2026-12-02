@@ -214,7 +214,12 @@ function PageTransition({
 
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const isAndroidChrome =
+    /Android/i.test(userAgent) &&
+    /Chrome\/[\d.]+/i.test(userAgent) &&
+    !/(EdgA|OPR|SamsungBrowser|MiuiBrowser)/i.test(userAgent);
+  const reduceMotion = isAndroidChrome || !animationsEnabled || Boolean(prefersReduced);
 
   const [committedKey, setCommittedKey] = useState<React.Key>(resolvedKey);
 
@@ -228,13 +233,7 @@ function PageTransition({
   const supportsViewTransition =
     typeof document !== "undefined" &&
     typeof (document as DocumentWithViewTransition).startViewTransition === "function";
-  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
-  const isAndroidChrome =
-    /Android/i.test(userAgent) &&
-    /Chrome\/[\d.]+/i.test(userAgent) &&
-    !/(EdgA|OPR|SamsungBrowser|MiuiBrowser)/i.test(userAgent);
-  // Android Chrome uses the compositor-only WAAPI path instead of native
-  // full-page snapshots, avoiding a GPU snapshot layer on affected devices.
+  // Android Chrome skips route/workspace motion entirely to avoid unstable GPU layers.
   const canUseNativeViewTransition = supportsViewTransition && !isAndroidChrome;
 
   // Attach pointer listener lazily only if `iris` or `random` is configured.
