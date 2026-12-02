@@ -298,7 +298,7 @@ export default function AddSegmentPreviewPanel({
             <div className="flex items-center justify-between gap-3 border-t border-border-color/70 pt-3">
               <span className="text-xs font-medium text-text-secondary">
                 <span id="segment-preview-push-status" role="status" aria-live="polite" aria-atomic="true">
-                  {previewActive ? "وصل لحظه‌ای" : "شستی لحظه‌ای"}
+                  {previewActive ? "فشرده (پیش‌نمایش)" : "رها (پیش‌نمایش)"}
                 </span>
               </span>
               <button
