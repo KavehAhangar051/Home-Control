@@ -1,6 +1,7 @@
 #include "AchaemenidNetwork.h"
 #include <Utilities/logging.h>
 #include <WiFi.h>
+#include <time.h>
 
 namespace uniuno {
 
@@ -27,6 +28,14 @@ IRAM_ATTR Future<void, void, Error> AchaemenidNetwork::connectAsync() {
     IPAddress ip = WiFi.localIP();
     INFOF("[AchaemenidNetwork] Successfully connected to WiFi! Network: %s, IP: %d.%d.%d.%d", WiFi.SSID().c_str(),
           ip[0], ip[1], ip[2], ip[3]);
+#ifdef ESP32
+    static bool sntpConfigured = false;
+    if (!sntpConfigured) {
+      configTime(0, 0, "pool.ntp.org", "time.cloudflare.com", "time.google.com");
+      sntpConfigured = true;
+      INFO("[Time] SNTP synchronization started for TLS certificate validation.");
+    }
+#endif
   });
 }
 
