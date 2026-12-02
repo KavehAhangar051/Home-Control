@@ -158,6 +158,16 @@ export type EmojiPickerRecentEntry = { id: string; count: number };
 /** GitHub and Slack (`iamcal`) codes are English only; `emojibase` and `cldr` follow the locale. */
 export type EmojiPickerShortcodePreset = "github" | "iamcal" | "emojibase" | "cldr";
 
+const SHORTCODE_PRESETS = ["github", "iamcal", "emojibase", "cldr"] as const satisfies readonly EmojiPickerShortcodePreset[];
+
+function isEmojiPickerShortcodePreset(value: string): value is EmojiPickerShortcodePreset {
+  return SHORTCODE_PRESETS.some((preset) => preset === value);
+}
+
+function isEmojiPickerSkinTone(value: number): value is EmojiPickerSkinTone {
+  return Number.isInteger(value) && value >= 0 && value <= 5;
+}
+
 export type EmojiPickerSize = "sm" | "default" | "lg" | "xl";
 
 export type EmojiPickerDataStatus = "idle" | "loading" | "ready" | "error";
@@ -579,7 +589,7 @@ export function useEmojiPickerData(options: UseEmojiPickerDataOptions = {}): Emo
   useEffect(() => {
     if (attempt < 0 || provided || !enabled || dataReady.has(key)) return;
     let alive = true;
-    const shortcodes = presetKey ? (presetKey.split("+") as EmojiPickerShortcodePreset[]) : false;
+    const shortcodes = presetKey ? presetKey.split("+").filter(isEmojiPickerShortcodePreset) : false;
     loadEmojiPickerData({ locale, url, shortcodes }).then(
       (data) => alive && setResult({ key, data }),
       (cause: unknown) => alive && setResult({ key, error: cause }),
@@ -675,7 +685,11 @@ function detectSupport(emojis: EmojiPickerEmoji[]): EmojiSupport {
     }
 
     const versions = [...samples.keys()].sort((a, b) => b - a);
-    const found = versions.find((version) => drawsAsEmoji(context, samples.get(version) as string));
+    const found = versions.find((version) => {
+      const sample = samples.get(version);
+
+      return sample !== undefined && drawsAsEmoji(context, sample);
+    });
 
     if (found !== undefined) {
       support = {
@@ -867,7 +881,7 @@ const storageListeners = new Map<string, Set<() => void>>();
 const storageMemory = new Map<string, string>();
 
 function readStored(key: string): string | null {
-  if (storageMemory.has(key)) return storageMemory.get(key) as string;
+  if (storageMemory.has(key)) return storageMemory.get(key) ?? null;
 
   try {
     return window.localStorage.getItem(key);
@@ -950,9 +964,7 @@ function parseRecent(raw: string | null): EmojiPickerRecentEntry[] | null {
 function parseTone(raw: string | null): EmojiPickerSkinTone | null {
   const tone = Number(raw);
 
-  return raw !== null && Number.isInteger(tone) && tone >= 0 && tone <= 5
-    ? (tone as EmojiPickerSkinTone)
-    : null;
+  return raw !== null && isEmojiPickerSkinTone(tone) ? tone : null;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1090,7 +1102,7 @@ const CATEGORY_ICONS = {
 } satisfies Record<string, ReactNode>;
 
 function isEmojiPickerCategory(key: string): key is EmojiPickerCategory {
-  return (EMOJI_PICKER_CATEGORIES as readonly string[]).includes(key);
+  return EMOJI_PICKER_CATEGORIES.some((category) => category === key);
 }
 
 function isCategoryIconKey(key: string): key is keyof typeof CATEGORY_ICONS {
@@ -1959,8 +1971,8 @@ function categoryLabel(
   overrides: EmojiPickerI18nOverrides | undefined,
   data: EmojiPickerData | null,
 ) {
-  if (!(EMOJI_PICKER_CATEGORIES as string[]).includes(key)) return undefined;
-  const category = key as EmojiPickerCategory;
+  if (!isEmojiPickerCategory(key)) return undefined;
+  const category = key;
 
   return (
     overrides?.labels?.[category] ??
@@ -2259,7 +2271,7 @@ export function EmojiPickerPanel({ className, style, children, ...props }: Emoji
       "--emoji-picker-columns": context.columnCount,
       "--emoji-picker-list-height": `${header + VISIBLE_ROWS * cell + gutter}px`,
       ...style,
-    } as CSSProperties,
+    } satisfies CSSProperties & { [key: `--emoji-picker-${string}`]: string | number | undefined },
     className: cn(
       /* Sized from the columns: the list hides its scrollbar, so nothing
          else takes width. */
@@ -2511,7 +2523,11 @@ export function EmojiPickerSkinTone({
           <DropdownMenuLabel>{labels.skinTone}</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={String(tone)}
-            onValueChange={(next) => context.setSkinTone(Number(next) as EmojiPickerSkinTone)}
+            onValueChange={(next) => {
+              const nextTone = parseTone(next);
+
+              if (nextTone !== null) context.setSkinTone(nextTone);
+            }}
           >
             {TONES.map((option) => (
               <DropdownMenuRadioItem key={option} value={String(option)} closeOnClick>
@@ -3076,15 +3092,16 @@ export function EmojiPickerPreview({ className, ...props }: EmojiPickerPreviewPr
   const context = useEmojiPickerContext("EmojiPickerPreview");
   const { labels, functions } = context.i18n;
 
+  const firstValue = context.values[0] ?? "";
   const fallback =
-    !context.multiple && context.values[0] ? context.findByValue(context.values[0]) : undefined;
+    !context.multiple && firstValue ? context.findByValue(firstValue) : undefined;
 
   const emoji = context.activeEmoji ?? fallback ?? null;
 
   const value = emoji
     ? context.activeEmoji
       ? getEmojiValue(emoji, emoji.skins ? context.skinTone : 0)
-      : (context.values[0] as string)
+      : firstValue
     : "";
 
   const shortcode = emoji?.shortcodes[0];
