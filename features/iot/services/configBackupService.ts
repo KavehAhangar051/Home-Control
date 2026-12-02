@@ -28,7 +28,7 @@ import {
 import { isCloudflareEnabled } from "@/features/iot/services/cloudflareService";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
-import { isJsonObject, type JsonValue, type JsonObject } from "@/lib/json";
+import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, type JsonValue, type JsonObject } from "@/lib/json";
 import { resolveSliderStyle, type SliderStylePreference } from "@/lib/sliderStyles";
 import { isTrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
 
@@ -66,8 +66,8 @@ function isLayoutDocument(
   return (
     value.schema === 1 &&
     (value.version === undefined ||
-      typeof value.version === "string" ||
-      typeof value.version === "number") &&
+      isJsonString(value.version) ||
+      isJsonNumber(value.version)) &&
     (value.root === null || isJsonObject(value.root)) &&
     Array.isArray(value.floating) &&
     value.floating.every(isJsonObject) &&
@@ -81,11 +81,11 @@ function isSavedTrellisLayout(value: unknown): value is JsonValue & SavedTrellis
   if (!isJsonObject(value)) return false;
 
   return (
-    typeof value.id === "string" &&
-    typeof value.name === "string" &&
-    typeof value.preset === "string" &&
+    isJsonString(value.id) &&
+    isJsonString(value.name) &&
+    isJsonString(value.preset) &&
     isTrellisLayoutPreset(value.preset) &&
-    typeof value.updatedAt === "number" &&
+    isJsonNumber(value.updatedAt) &&
     "document" in value &&
     isLayoutDocument(value.document)
   );
@@ -116,32 +116,32 @@ function isWorkflowNode(value: unknown): value is WorkflowNode {
   if (!isJsonObject(value)) return false;
 
   return (
-    typeof value.id === "string" &&
-    typeof value.kind === "string" &&
+    isJsonString(value.id) &&
+    isJsonString(value.kind) &&
     WORKFLOW_NODE_KINDS.has(value.kind) &&
-    typeof value.x === "number" &&
-    typeof value.y === "number" &&
-    typeof value.width === "number" &&
-    typeof value.height === "number" &&
-    typeof value.zIndex === "number" &&
-    typeof value.label === "string" &&
-    (!("segmentId" in value) || typeof value.segmentId === "string") &&
+    isJsonNumber(value.x) &&
+    isJsonNumber(value.y) &&
+    isJsonNumber(value.width) &&
+    isJsonNumber(value.height) &&
+    isJsonNumber(value.zIndex) &&
+    isJsonString(value.label) &&
+    (!("segmentId" in value) || isJsonString(value.segmentId)) &&
     (!("actionMode" in value) ||
-      (typeof value.actionMode === "string" && WORKFLOW_ACTION_MODES.has(value.actionMode))) &&
-    (!("groupName" in value) || typeof value.groupName === "string") &&
-    (!("isCustomGroup" in value) || typeof value.isCustomGroup === "boolean") &&
+      (isJsonString(value.actionMode) && WORKFLOW_ACTION_MODES.has(value.actionMode))) &&
+    (!("groupName" in value) || isJsonString(value.groupName)) &&
+    (!("isCustomGroup" in value) || isJsonBoolean(value.isCustomGroup)) &&
     (!("memberSegmentIds" in value) ||
-      (Array.isArray(value.memberSegmentIds) && value.memberSegmentIds.every((item) => typeof item === "string"))) &&
+      (Array.isArray(value.memberSegmentIds) && value.memberSegmentIds.every((item) => isJsonString(item)))) &&
     (!("groupEvalMode" in value) ||
-      (typeof value.groupEvalMode === "string" && WORKFLOW_GROUP_EVAL_MODES.has(value.groupEvalMode))) &&
-    (!("timerSeconds" in value) || typeof value.timerSeconds === "number") &&
+      (isJsonString(value.groupEvalMode) && WORKFLOW_GROUP_EVAL_MODES.has(value.groupEvalMode))) &&
+    (!("timerSeconds" in value) || isJsonNumber(value.timerSeconds)) &&
     (!("timerMode" in value) ||
-      (typeof value.timerMode === "string" && WORKFLOW_TIMER_MODES.has(value.timerMode))) &&
-    (!("scheduleTime" in value) || typeof value.scheduleTime === "string") &&
+      (isJsonString(value.timerMode) && WORKFLOW_TIMER_MODES.has(value.timerMode))) &&
+    (!("scheduleTime" in value) || isJsonString(value.scheduleTime)) &&
     (!("scheduleDays" in value) ||
-      (Array.isArray(value.scheduleDays) && value.scheduleDays.every((day) => typeof day === "number"))) &&
-    (!("inputCount" in value) || typeof value.inputCount === "number") &&
-    (!("parentGroupId" in value) || typeof value.parentGroupId === "string")
+      (Array.isArray(value.scheduleDays) && value.scheduleDays.every((day) => isJsonNumber(day)))) &&
+    (!("inputCount" in value) || isJsonNumber(value.inputCount)) &&
+    (!("parentGroupId" in value) || isJsonString(value.parentGroupId))
   );
 }
 
@@ -149,10 +149,10 @@ function isWorkflowEdge(value: unknown): value is WorkflowEdge {
   if (!isJsonObject(value)) return false;
 
   return (
-    typeof value.id === "string" &&
-    typeof value.sourceId === "string" &&
-    typeof value.targetId === "string" &&
-    (!("targetPortIndex" in value) || typeof value.targetPortIndex === "number")
+    isJsonString(value.id) &&
+    isJsonString(value.sourceId) &&
+    isJsonString(value.targetId) &&
+    (!("targetPortIndex" in value) || isJsonNumber(value.targetPortIndex))
   );
 }
 
@@ -160,17 +160,17 @@ function isWorkflowDefinition(value: unknown): value is WorkflowDefinition {
   if (!isJsonObject(value) || !isJsonObject(value.viewport)) return false;
 
   return (
-    typeof value.id === "string" &&
-    typeof value.name === "string" &&
-    typeof value.enabled === "boolean" &&
+    isJsonString(value.id) &&
+    isJsonString(value.name) &&
+    isJsonBoolean(value.enabled) &&
     Array.isArray(value.nodes) &&
     value.nodes.every(isWorkflowNode) &&
     Array.isArray(value.edges) &&
     value.edges.every(isWorkflowEdge) &&
-    typeof value.viewport.x === "number" &&
-    typeof value.viewport.y === "number" &&
-    typeof value.viewport.zoom === "number" &&
-    typeof value.updatedAt === "number"
+    isJsonNumber(value.viewport.x) &&
+    isJsonNumber(value.viewport.y) &&
+    isJsonNumber(value.viewport.zoom) &&
+    isJsonNumber(value.updatedAt)
   );
 }
 
@@ -180,7 +180,7 @@ function isWorkflowStudioState(value: unknown): value is WorkflowStudioState {
   return (
     Array.isArray(value.workflows) &&
     value.workflows.every(isWorkflowDefinition) &&
-    (typeof value.activeWorkflowId === "string" || value.activeWorkflowId === null)
+    (isJsonString(value.activeWorkflowId) || value.activeWorkflowId === null)
   );
 }
 
@@ -219,20 +219,21 @@ export function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBund
   }
 
   if (raw.schema === DASHBOARD_BACKUP_SCHEMA && isObjectRecord(raw.espConfig)) {
+    // SAFETY: isObjectRecord above confirms a recursively JSON-safe object; the Cloudflare mapper normalizes its domain fields.
     const normalizedConfig = deserializeFromCloudflare(raw.espConfig as CloudflareRawPayload);
 
     return {
       schema: DASHBOARD_BACKUP_SCHEMA,
-      exportedAt: typeof raw.exportedAt === "string" ? raw.exportedAt : new Date().toISOString(),
+      exportedAt: isJsonString(raw.exportedAt) ? raw.exportedAt : new Date().toISOString(),
       espConfig: normalizedConfig,
       preferences: isObjectRecord(raw.preferences)
         ? {
             hapticsEnabled:
-              typeof raw.preferences.hapticsEnabled === "boolean"
+              isJsonBoolean(raw.preferences.hapticsEnabled)
                 ? raw.preferences.hapticsEnabled
                 : undefined,
             sliderStyle:
-              typeof raw.preferences.sliderStyle === "string"
+              isJsonString(raw.preferences.sliderStyle)
                 ? resolveSliderStyle(raw.preferences.sliderStyle)
                 : undefined,
             savedTrellisLayouts: Array.isArray(raw.preferences.savedTrellisLayouts)
@@ -260,6 +261,7 @@ export function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBund
   return {
     schema: DASHBOARD_BACKUP_SCHEMA,
     exportedAt: new Date().toISOString(),
+    // SAFETY: raw is a validated JSON object with at least one recognized config root; the mapper normalizes its fields.
     espConfig: deserializeFromCloudflare(raw as CloudflareRawPayload),
   };
 }
@@ -286,11 +288,11 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
   if (bundle.preferences) {
     const prefs = usePreferencesStore.getState();
 
-    if (typeof bundle.preferences.hapticsEnabled === "boolean") {
+    if (bundle.preferences.hapticsEnabled !== undefined) {
       prefs.setHapticsEnabled(bundle.preferences.hapticsEnabled);
     }
 
-    if (typeof bundle.preferences.sliderStyle === "string") {
+    if (bundle.preferences.sliderStyle !== undefined) {
       prefs.setSliderStyle(bundle.preferences.sliderStyle);
     }
 

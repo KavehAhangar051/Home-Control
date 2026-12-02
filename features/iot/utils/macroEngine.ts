@@ -1,4 +1,4 @@
-import { isJsonNumber } from "@/lib/json";
+import { isJsonNumber, isJsonObject } from "@/lib/json";
 import type {
   ConditionLogic,
   Macro,
@@ -521,7 +521,7 @@ export function evaluateMacroCondition(
       const currentVal = unit === "percent" ? analogDutyToPercent(rawDuty, resolution) : rawDuty;
 
       const primary =
-        typeof condition.value === "number" && Number.isFinite(condition.value)
+        isJsonNumber(condition.value)
           ? condition.value
           : 0;
 
@@ -834,7 +834,7 @@ export function normalizeMacroActionCondition(
     const unit: MacroValueUnit = raw.unit === "raw" ? "raw" : "percent";
 
     const val =
-      typeof raw.value === "number" && Number.isFinite(raw.value)
+      isJsonNumber(raw.value)
         ? Math.max(0, Math.round(raw.value))
         : 0;
 
@@ -846,7 +846,7 @@ export function normalizeMacroActionCondition(
       const clampedVal = normalized.value;
 
       const maxVal =
-        typeof raw.maxValue === "number" && Number.isFinite(raw.maxValue)
+        isJsonNumber(raw.maxValue)
           ? Math.max(0, Math.round(raw.maxValue))
           : clampedVal;
 
@@ -867,7 +867,7 @@ export function normalizeMacroActionCondition(
 export function normalizeRuleGuardCondition(
   raw?: Partial<RuleGuardCondition> | null,
 ): RuleGuardCondition | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
+  if (!isJsonObject(raw)) return undefined;
 
   const parameter: SegmentConditionParameter = isSegmentConditionParameter(raw.parameter)
     ? raw.parameter

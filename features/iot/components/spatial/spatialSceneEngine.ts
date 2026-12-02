@@ -8,6 +8,7 @@
  */
 
 import * as THREE from "three";
+import { isJsonString } from "@/lib/json";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { getDisplayDpr, subscribeDisplayDpr } from "@/lib/gpuDisplay";
@@ -851,7 +852,7 @@ export class SpatialSceneEngine {
 
     const hitId = hits[0].object.userData.spatialNodeId;
 
-    return typeof hitId === "string" ? hitId : null;
+    return isJsonString(hitId) ? hitId : null;
   }
 
   public requestRender(): void {
@@ -870,7 +871,7 @@ export class SpatialSceneEngine {
   private afterSoftwareDraw(cb: () => void): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
 
-    if (typeof gl.fenceSync === "function") {
+    if (gl.fenceSync) {
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
 
