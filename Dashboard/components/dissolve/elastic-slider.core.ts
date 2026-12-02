@@ -502,10 +502,10 @@ export function createElasticSlider(
       PageDown: -big,
     } satisfies Record<string, number>;
 
+    const isDeltaKey = (key: string): key is keyof typeof delta => Object.hasOwn(delta, key);
     let v: number | null = null;
-    const deltaValue = delta[e.key];
 
-    if (deltaValue !== undefined) v = snap(last + deltaValue);
+    if (isDeltaKey(e.key)) v = snap(last + delta[e.key]);
     else if (e.key === "Home") v = o.min;
     else if (e.key === "End") v = o.max;
 
