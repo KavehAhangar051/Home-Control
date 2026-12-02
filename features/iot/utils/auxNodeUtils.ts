@@ -675,16 +675,18 @@ export function planUpdateAuxNode(params: {
  * Pure domain planner for removing a segment while restoring a virtual placeholder slot
  * when a virtual segment inside an existing Auxiliary ESP node group is deleted.
  */
+interface RemoveSegmentWithAuxRestorePlan {
+  removed: Segment | undefined;
+  nextSegments: Segment[];
+  restoredPlaceholder: Segment | null;
+}
+
 export function planRemoveSegmentWithAuxRestore(params: {
   id: string;
   segments: readonly Segment[];
   auxNodes: readonly AuxNodeConfig[];
   createId: () => string;
-}): {
-  removed: Segment | undefined;
-  nextSegments: Segment[];
-  restoredPlaceholder: Segment | null;
-} {
+}): RemoveSegmentWithAuxRestorePlan {
   const { id, segments, auxNodes, createId } = params;
   const idx = segments.findIndex((s) => s.id === id);
 

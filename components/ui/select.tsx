@@ -25,6 +25,11 @@ interface ParsedSelectGroup {
 
 type ParsedSelectEntry = ParsedSelectOption | ParsedSelectGroup;
 
+interface ParsedSelectChildren {
+  entries: ParsedSelectEntry[];
+  optionMap: Map<string, ParsedSelectOption>;
+}
+
 function toInternalValue(raw: string): string {
   return raw === "" ? EMPTY_VALUE_SENTINEL : raw;
 }
@@ -74,10 +79,7 @@ function parseOptionElement(
  * so callers can keep using standard JSX `<option>` syntax while rendering a fully
  * themed Base UI custom dropdown instead of a native OS popup.
  */
-function parseSelectChildren(children: React.ReactNode): {
-  entries: ParsedSelectEntry[];
-  optionMap: Map<string, ParsedSelectOption>;
-} {
+function parseSelectChildren(children: React.ReactNode): ParsedSelectChildren {
   const entries: ParsedSelectEntry[] = [];
   const optionMap = new Map<string, ParsedSelectOption>();
 

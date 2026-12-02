@@ -470,11 +470,16 @@ interface EncodedRuleCondition {
   maxValue: number;
 }
 
+interface EncodedRuleConditionList {
+  metaByte: number;
+  items: EncodedRuleCondition[];
+}
+
 function encodeConditionListForWire(
   conditions?: readonly RuleGuardCondition[],
   logic?: ConditionLogic,
   segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution">[],
-): { metaByte: number; items: EncodedRuleCondition[] } {
+): EncodedRuleConditionList {
   const enabled = (conditions ?? [])
     .filter((c) => c.enabled !== false && String(c.sourcePin ?? "").trim().length > 0)
     .slice(0, MAX_RULE_CONDITIONS_PER_ACTION);
