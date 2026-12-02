@@ -344,3 +344,8 @@ After building UI, check what you can with the project's own tooling, and review
 - [ ] Follows the project's design system (spacing, colors, typography)
 - [ ] The rendered result passes a final UI-specific finish-gate review
 - [ ] No accessibility warnings in dev tools or axe-core
+
+
+## Home-Control Dashboard execution overlay
+
+For this repository, `AGENTS.md`, `ARCHITECTURE.md`, and the owning section of `DESIGN.md` override generic examples in this skill. Treat the Add Segment flow as an established Operate surface, not a greenfield redesign. Preserve its three-step hardware workflow, existing visual identity, RTL conventions, semantic tokens, Dissolve UI and Animate UI primitives. Keep all hardware validation, draft state, payload construction, persistence, and store actions in the existing form hook; presentation components must not recreate domain rules. Use dashboard `Select`, `Checkbox`, `TimeInput`, `Tooltip`, `Toggle`, and `DashboardSlider` primitives, never raw native chrome. The details step uses explicit quick-name chips, not native `datalist`. Mutually exclusive choices use labelled native fieldsets and radio inputs. Follow WCAG 2.2 AA and verify reflow at 320 CSS px, keyboard operation, focus visibility, error association, and both reduced-motion controls. Do not write visual-style tests or use Playwright; run repository verification once after the complete batch.

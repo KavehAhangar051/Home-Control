@@ -780,3 +780,33 @@
 | سئو و رشد ارگانیک | seo/* |
 | ثبت دانسته‌ها/آموزش | learnings، learn (autoharness) |
 
+
+
+## اجرای متمرکز Skillها برای فرم افزودن قطعه جدید — ۲۰۲۶-۱۲-۰۲
+
+این مجموعه به‌عنوان لایه اجرایی پروژه به Skillهای عمومی اضافه شد؛ قواعد `AGENTS.md`، `ARCHITECTURE.md` و بخش Add Segment در `DESIGN.md` اولویت دارند. اجرای این Skillها فقط به `features/iot/components/modules-drawer/` و pickerهای مستقیمی که این فرم مصرف می‌کند محدود است.
+
+### مرحله UI/UX (به‌ترتیب اجرا)
+
+1. `impeccable` — حالت Operate، خواندن `operate.md` و `craft-floor.md`، ارزیابی، ممیزی فنی و پرداخت نهایی.
+2. `frontend-ui-engineering` و `frontend-design` — معماری ترکیبی، کیفیت طراحی، طراحی مرجع‌محور و حفظ هویت موجود.
+3. `better-interface` — تجمیع گزارش رتبه‌بندی‌شده؛ `interface-review` — بازبینی تغییرات و رگرسیون‌ها.
+4. `better-accessibility` و `rams` — WCAG 2.2 AA، کیبورد، فوکوس، فرم، دیالوگ و screen reader.
+5. `better-layout` و `responsive-design` — ریسپانسیو مبتنی بر عرض کانتینر، 320px، RTL، zoom و safe area.
+6. `better-colors` — کنتراست و توکن‌های semantic در هر دو تم.
+7. `better-typography` و `better-writing` — متن فارسی واقعی، خوانایی، خطا و پیشنهاد نام.
+8. `better-ui` — سطوح، آیکون‌ها، حالت‌های تعاملی و جزئیات بصری.
+9. `better-motion` و `interaction-design` و `motion-design` — بازخورد، ریتم، انیمیشن و کاهش حرکت.
+
+### مرحله بهینه‌سازی و کیفیت (به‌ترتیب اجرا)
+
+10. `performance-optimization` و `web-performance-auditor` — اندازه‌گیری/ممیزی بارگذاری، تعامل، رندر و bundle؛ بدون ادعای عدد اندازه‌گیری‌نشده.
+11. `react-best-practices` و `react-doctor` — معماری React، رندر، state/effect، split/lazy loading و صحت.
+12. `optimize-javascript` و `application-performance-frontend-developer` — تحلیل hot pathها و هزینه allocation/DOM؛ فقط با شواهد.
+13. `deslop` و `simplify` و `ponytail-review` — پاک‌سازی diff و حذف پیچیدگی بدون تغییر رفتار.
+14. `code-review-and-quality` — بازبینی نهایی correctness، maintainability، accessibility، performance و security.
+15. `verification-before-completion` / گیت‌های CI موجود — lint، format، typecheck و بررسی نتیجه واقعی CI.
+
+**گیت‌های ثابت:** هیچ تغییری در منطق سخت‌افزار، ظرفیت، GPIO/ADC validation، payload، persistence یا store action مجاز نیست؛ `datalist` بومی ممنوع و quick-name chips لازم است؛ انتخاب‌های چندگزینه‌ای باید fieldset/radio واقعی باشند؛ modal باید portal + focus containment + inert background + scroll lock تا پایان خروج + focus restoration داشته باشد؛ picker باید lazy-load شود؛ همه کنترل‌های مهم 44px و فرم در 320px/RTL/200% zoom قابل استفاده باشد؛ `animationsEnabled` و `prefers-reduced-motion` هر دو رعایت شوند. از Playwright و تست‌های صرفاً بصری استفاده نشود.
+
+این جدول اجرای مهارت‌ها را برای همین سطح feature مشخص می‌کند و جایگزین خواندن فایل `SKILL.md` و referenceهای هر مهارت نیست.

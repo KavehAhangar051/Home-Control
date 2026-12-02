@@ -182,3 +182,8 @@ Identify the framework and rendering model (React, Vue, Svelte, Angular, Next.js
 - **Invoke directly when:** the user wants a performance-focused pass on a web application, a specific component, a route, or a live URL.
 - **Invoke via:** `/webperf` (dedicated performance audit command). Not included in `/ship` fan-out — performance audits apply to web applications only, not to utility libraries or CLI tools, so adding it to a global pre-launch fan-out would create noise in non-web projects.
 - **Do not invoke from another persona.** If `code-reviewer` flags a performance concern that warrants a deeper pass, surface that recommendation in the report; the user or a slash command initiates the deeper pass. See [agents/README.md](README.md).
+
+
+## Add Segment audit boundary
+
+Audit only the Add Segment flow and its directly imported child components. Inspect initial bundle cost, lazy-loading boundaries for icon/emoji content and steps, React render churn in GPIO grids, layout/paint-heavy motion, modal scroll/focus behavior, and 320px reflow. Distinguish structural risks from measured results; do not invent INP/LCP/CLS values. Use the repository's existing performance instrumentation and CI artifacts if available. Playwright is prohibited; if runtime profiling is unavailable, state that clearly.

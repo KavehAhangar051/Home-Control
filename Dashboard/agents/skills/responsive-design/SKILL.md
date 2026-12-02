@@ -71,3 +71,8 @@ Design from the smallest usable container outward. Breakpoints should respond to
 - Sticky preview rails that obscure keyboard focus
 - Mobile 100vh sheets that jump when browser chrome changes
 - Eagerly importing large icon/emoji pickers in the primary form bundle
+
+
+## Add Segment responsive implementation overlay
+
+Use the actual drawer/container width, not device labels, to choose breakpoints. Keep one-column options until two columns remain readable and touchable; stack the action row on narrow widths; preserve preview rail on wide layouts and compact preview on small layouts. Ensure all children can shrink (`min-w-0`, `minmax(0,1fr)`), use logical RTL-safe properties, dynamic viewport units and safe-area insets for dialogs, and test the flow at 320px and 200% zoom. Do not introduce horizontal scrolling for ordinary form content.

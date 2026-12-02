@@ -140,3 +140,8 @@ A placeholder shows a realistic example in the format the field accepts, `name@e
 **Verification.** Check every label against the action it invokes, every error for a stated fix and every term against the inventory. Read locale files as well as components. Report strings supplied by the server or a CMS that you could not see as `Not verified`.
 
 A standalone review takes its severity ladder and format from [reporting.md](reporting.md).
+
+
+## Add Segment copy contract
+
+Write concise Persian UI copy that names the action, target and recovery. Remove copy that merely repeats a label or visible value. GPIO/PWM/ADC/ATL/ATH and auxiliary-board constraints should be explained only where they change the user's decision. Replace native datalist suggestions with explicit quick-name chips, generated from the existing type-aware title suggestions without altering persisted values. Errors state what is wrong and how to recover; avoid adding claims about device capabilities not supported by the existing domain code.

@@ -182,3 +182,8 @@ Speed hides flaws. Replay every animation you built or changed at a tenth of its
 **Verification.** Without a browser, read every animated state from the code with its properties, durations, easings and origin. With one, walk each state, reverse it mid-flight and replay it slowed as [slow-motion.md](slow-motion.md) describes. Report every check you could not run as `Not verified`.
 
 A standalone review takes its severity ladder and format from [reporting.md](reporting.md).
+
+
+## Add Segment motion contract
+
+Keep the project's Corporate/Premium motion language and existing `AutoHeight`, `Effect`/`Effects`, `Blur`/`Blurs`, `ProgressSteps`, and `PageTransition` primitives where appropriate. Gate every authored entrance, exit, press, disclosure and scroll behavior on both `animationsEnabled` and `prefers-reduced-motion`. Never hand-animate `height: 0 -> auto`, animate layout properties in frequent interactions, add blanket `transition-all`, or leave `will-change` active at rest. The GPIO grid, live preview controls and real-time telemetry remain immediate; motion must not delay hardware interaction or focus.

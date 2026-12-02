@@ -330,3 +330,8 @@ Select ONE archetype per project. Apply consistently.
 - [state-feedback.md](patterns/state-feedback.md) — Success, error, loading, hover
 - [ambient-continuous.md](patterns/ambient-continuous.md) — Looping, breathing, parallax
 - [multi-element.md](patterns/multi-element.md) — Stagger + choreography recipes
+
+
+## Add Segment project motion override
+
+This product uses the committed Corporate/Premium motion system, not the generic playful recipes above. Keep existing project easings, durations and Animate UI/Dissolve primitives; respect both the dashboard animation setting and OS reduced-motion preference. Never add decorative choreography to GPIO controls or the live preview, and never block focus, scrolling or form completion while an animation runs. Use `AutoHeight` for dynamic height and existing effects for enter/exit; do not author `height: auto` animation manually.

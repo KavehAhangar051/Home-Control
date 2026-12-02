@@ -345,3 +345,8 @@ After review is complete:
 - [ ] Tests pass
 - [ ] Build succeeds
 - [ ] The verification story is documented (what changed, how it was verified)
+
+
+## Add Segment review checklist
+
+Review the complete Add Segment diff across correctness, maintainability, accessibility, performance and security. Explicitly confirm that hardware pin validation, board capacity, ADC thresholds, generated names, payload shape, persistence and store actions are unchanged. Check every modal lifecycle, every choice group, all disabled/error/loading/empty states, and 320px/RTL behavior. Distinguish source-level potential performance impact from measured improvement; do not broaden review to unrelated dashboard features.

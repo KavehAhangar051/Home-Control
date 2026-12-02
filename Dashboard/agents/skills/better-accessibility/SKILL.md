@@ -128,3 +128,8 @@ Text must survive 200% resize (1.4.4), and the page must reflow at 320px width w
 **Verification.** Without a browser: accessible names on every interactive element, keyboard handlers on non-native controls, focus styles, `prefers-reduced-motion` guards and form labels bound to their inputs. With one: tab the flow in order, read computed names and roles from the accessibility tree, confirm a visible focus indicator at every stop and run an automated audit. Report every check you could not run as `Not verified`.
 
 A standalone review takes its severity ladder and format from [reporting.md](reporting.md).
+
+
+## Home-Control Dashboard Add Segment checks
+
+Apply WCAG 2.2 AA, plus the project's 44px preferred touch-target baseline. Keep hardware/type/behavior/group/icon-mode choices as labelled fieldsets with native radio inputs; do not simulate radio groups with `role=tab`, `role=group`, or independently tabbable buttons. Use dashboard form primitives and never raw native select/time/checkbox chrome. Replace native `datalist` with explicit keyboard-operable quick-name chips. Any icon or auxiliary-board modal must be portaled, contain focus, make background content inert, lock background scrolling through its exit animation, restore focus to its trigger, and remain usable with the virtual keyboard and safe areas. Associate inline errors to their fields, announce changes without duplicate live regions, and ensure focus is not hidden by sticky preview/action areas. Test keyboard-only and screen-reader semantics; do not use Playwright.

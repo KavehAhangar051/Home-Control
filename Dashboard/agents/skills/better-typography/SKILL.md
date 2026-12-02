@@ -154,3 +154,8 @@ Keep text selectable by default. `::selection` can carry brand into the reading 
 **Verification.** Without a browser, check declared size and weight per heading level, descending within each semantic section. Check declared line-height, units and measure. Check truncation rules against realistic string lengths. With one, compare computed values, then resize the viewport with real content to catch wrapping, lone last-line words and truncation. Report every check you could not run as `Not verified`.
 
 A standalone review takes its severity ladder and format from [reporting.md](reporting.md).
+
+
+## Add Segment typography contract
+
+Check real Persian copy, not placeholder Latin text. Labels, helper/error messages, chip text, board names and generated segment titles must wrap naturally at 320px and 200% zoom. Keep the project's established font family and scale; use tabular/monospace only for GPIO, numeric telemetry and technical identifiers. Inputs must avoid iOS focus zoom by retaining at least 16px rendered input text on narrow screens. Do not truncate meaningful hardware names or validation messages without a way to reveal the full value.

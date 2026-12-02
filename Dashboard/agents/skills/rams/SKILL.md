@@ -82,3 +82,8 @@ For each finding include severity, exact file/line, user impact, WCAG criterion 
 3. Preserve the existing visual language and application behavior.
 4. Fix critical accessibility issues before visual polish.
 5. Re-check the changed implementation after fixes; do not report an issue as resolved without verifying the source.
+
+
+## Add Segment project-specific checks
+
+Use the complete Add Segment flow as the review target. In addition to WCAG 2.2 AA, enforce the dashboard's preferred 44px touch targets, Persian/RTL and mixed-direction GPIO text, 320px reflow, 200% zoom, dark/light token contrast, and both motion preferences. Check actual native radio-group semantics, field-associated validation, disabled-pin explanations, modal inertness/scroll lock/focus restoration, and that the live preview remains keyboard operable. Do not review unrelated automation or runtime control surfaces.

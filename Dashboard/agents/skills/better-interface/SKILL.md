@@ -130,3 +130,8 @@ Treat a review request as read-only. Do not edit source unless the user also ask
 ## Review output format
 
 The format lives in [review-format.md](review-format.md): scope and coverage, the findings table, verification and the verdict. A review is not finished until its findings are reported there.
+
+
+## Add Segment complete-flow review contract
+
+Resolve scope to the complete Add Segment flow: type/source board, hardware and GPIO/behavior, details/group/icon, live preview, auxiliary-board modal and all empty/error/disabled/loading/success states. Review each `better-*` domain independently, then consolidate by user impact. Respect `AGENTS.md`, `ARCHITECTURE.md`, and `DESIGN.md`; do not report deliberate project conventions as defects. Treat 320px clipping, keyboard-inaccessible paths, missing accessible names, broken focus containment, and reduced-motion violations as blockers. Do not expand into automation or other dashboard sections.

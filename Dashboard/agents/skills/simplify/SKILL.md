@@ -49,3 +49,8 @@ Your refinement process:
 6. Document only significant changes that affect understanding
 
 You operate autonomously and proactively, refining code immediately after it's written or modified without requiring explicit requests. Your goal is to ensure all code meets the highest standards of elegance and maintainability while preserving its complete functionality.
+
+
+## Add Segment simplification boundary
+
+Simplify changed Add Segment code without changing observable behavior. Keep the existing hook as the single owner of form state, validation and segment creation. Prefer explicit named helpers over nested ternaries; do not introduce new state for values derivable from existing props/state. Keep modal focus lifecycle, inertness, scroll lock, radio semantics and lazy loading correct. Respect repository lint/format rules rather than generic style suggestions that conflict with `AGENTS.md`.

@@ -39,3 +39,8 @@ npx -y react-doctor@latest . --verbose
 - **75+**: Great
 - **50-74**: Needs work
 - **0-49**: Critical
+
+
+## Add Segment project scan boundary
+
+Run diagnostics against the changed Add Segment modules and classify findings by actual impact. Preserve the project's React Compiler and existing component architecture; avoid adding dependencies or automatic mass fixes. Prioritize conditional hook usage, unstable keys in pin/icon lists, unnecessary Effects, event-handler derived state, heavy picker bundles, missing reduced-motion handling, and accessibility regressions. Confirm every suggested change against `AGENTS.md` and `DESIGN.md` before applying it.

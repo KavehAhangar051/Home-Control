@@ -147,3 +147,8 @@ Each rule file contains:
 ## Full Compiled Document
 
 For the complete guide with all rules expanded: `AGENTS.md`
+
+
+## Home-Control Dashboard React override
+
+The project enables React Compiler in production; do not add `useMemo`/`useCallback` reflexively. Follow existing feature boundaries and split Add Segment steps into focused modules while keeping state and domain validation in `useAddSegmentForm`. Keep transient picker/dialog UI state local. Lazy-load expensive emoji/icon data only on opening, and prefetch the next wizard step only through existing interaction intent if supported. Avoid inline component definitions, unstable list keys, unnecessary Effects, and duplicated derived state. Do not move hardware state or persistence into presentation components.

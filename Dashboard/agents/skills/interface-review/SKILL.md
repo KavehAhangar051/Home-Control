@@ -147,3 +147,8 @@ Then `Pre-existing` findings, at most three, highest severity first, stated plai
 | MEDIUM | Typography | `src/Toolbar.tsx:7` | Numeric badges use proportional figures; predates this change |
 
 Verification and the verdict follow in `better-interface`'s format.
+
+
+## Add Segment change-review boundary
+
+For this task, review the complete Add Segment flow and every directly owned child: step files, preview rail, GPIO selectors, ADC panel, auxiliary-board modal, icon picker and form hook. Inspect the full diff and current `DESIGN.md` contract. Separate pre-existing issues from regressions, report only evidence-backed findings, and do not modify automation, segment runtime controls, MQTT, stores, or hardware payload semantics. Browser-based Playwright testing is prohibited by `AGENTS.md`.
