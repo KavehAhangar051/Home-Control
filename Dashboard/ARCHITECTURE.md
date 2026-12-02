@@ -2,6 +2,12 @@
 
 This document is the primary technical guide for contributors and coding agents working on **Home-Control-Dashboard**. It describes the repository as it currently exists; when implementation and documentation disagree, inspect the source and update this guide rather than assuming an undocumented feature exists.
 
+## Mobile Chrome Runtime Diagnostics (2 December 2026)
+
+- ?diagnostics=1 enables an opt-in runtime report for JavaScript errors, unhandled Promise rejections, failed script/stylesheet loads, and React ErrorBoundary catches. The report includes browser/viewport/DPR, online state, and Service Worker control status; it intentionally excludes the configured Cloudflare Worker URL and local configuration data.
+- ?bypass-sw=1 is a temporary diagnostic switch. It unregisters only the dashboard Service Worker whose scope matches the current dashboard path and deletes only dashboard-owned CacheStorage entries. If the current document is controlled, it reloads once so the next navigation can be tested without that worker. It does not modify Cloudflare settings, local dashboard preferences, Worker/DB contracts, or ESP32 state.
+- Both query switches are opt-in and do not change normal PWA registration or runtime behavior when absent. Use them to distinguish a Service Worker/cache issue from an application runtime/rendering issue on Android Chrome.
+
 ## 1. Project purpose
 
 Home-Control-Dashboard is a browser-based control and configuration dashboard for ESP32-based home automation. Its UI is built with Next.js and React, while device communication is handled from the browser through MQTT and WebSocket connections. The repository includes dashboard, IoT, settings, audio, and shared UI modules.

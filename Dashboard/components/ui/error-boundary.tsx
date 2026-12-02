@@ -22,13 +22,10 @@ function areResetKeysEqual(
   nextKeys?: ReadonlyArray<unknown>,
 ): boolean {
   if (prevKeys === nextKeys) return true;
-
   if (!prevKeys || !nextKeys || prevKeys.length !== nextKeys.length) return false;
-
   for (let i = 0; i < prevKeys.length; i++) {
     if (!Object.is(prevKeys[i], nextKeys[i])) return false;
   }
-
   return true;
 }
 
@@ -50,10 +47,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     props: ErrorBoundaryProps,
     state: ErrorBoundaryState,
   ): Partial<ErrorBoundaryState> | null {
-    if (areResetKeysEqual(state.prevResetKeys, props.resetKeys)) {
-      return null;
-    }
-
+    if (areResetKeysEqual(state.prevResetKeys, props.resetKeys)) return null;
     return state.hasError
       ? { hasError: false, errorMessage: "", prevResetKeys: props.resetKeys }
       : { prevResetKeys: props.resetKeys };
@@ -68,6 +62,17 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error("[ErrorBoundary] Caught rendering error:", error, info.componentStack);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("home-control:runtime-error", {
+          detail: {
+            message: error.message || "خطای غیرمنتظره در رندر React",
+            stack: error.stack,
+            componentStack: info.componentStack,
+          },
+        }),
+      );
+    }
   }
 
   private handleReset = (): void => {
@@ -76,12 +81,9 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   };
 
   render(): ReactNode {
-    if (!this.state.hasError) {
-      return this.props.children;
-    }
+    if (!this.state.hasError) return this.props.children;
 
     const title = this.props.fallbackTitle ?? "بروز خطا در نمایش این بخش";
-
     const description =
       this.props.fallbackDescription ??
       "در بارگذاری یا اجرای این قسمت مشکلی پیش آمد. می‌توانید دوباره تلاش کنید.";
@@ -102,7 +104,6 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             </p>
           )}
         </div>
-
         <Button
           type="button"
           variant="accent"
