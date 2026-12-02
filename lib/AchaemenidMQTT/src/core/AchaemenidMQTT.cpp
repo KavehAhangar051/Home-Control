@@ -4,6 +4,7 @@
 #include <Utilities/logging.h>
 #include <Optimization/CompilerTraits.h>
 #include <WiFi.h>
+#include <time.h>
 #ifndef UNIUNO_NATIVE_TEST
 #include "MqttRootCA.h"
 #endif
@@ -121,6 +122,19 @@ void AchaemenidMQTT::begin(const String& server, uint16_t port, const String& ba
 void AchaemenidMQTT::connect() {
   if (WiFi.status() != WL_CONNECTED || _mqttClient.connected() || _reconnectAfterDisconnect) return;
   if (!_config.isValid()) return;
+
+#ifdef ESP32
+  // TLS certificate validation requires a synchronized wall clock.
+  if (time(nullptr) < 1700000000) {
+    static unsigned long lastTimeWaitLogMs = 0;
+    if (millis() - lastTimeWaitLogMs >= 5000) {
+      Serial.println("[MQTT] Waiting for SNTP time before starting TLS handshake...");
+      lastTimeWaitLogMs = millis();
+    }
+    _connManager.scheduleImmediateReconnect(1.0F);
+    return;
+  }
+#endif
   Serial.printf("[MQTT] Connecting to %s:%u (TLS)...\n", _config.server.c_str(),
                 static_cast<unsigned int>(_config.port));
 #ifdef ESP32
