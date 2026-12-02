@@ -159,6 +159,34 @@
 
 ---
 
+## فاز ۴: Object Pooling، پردازش موازی دوهسته‌ای (Core 0 / Core 1) و حذف کپی داده‌های بزرگ
+
+در این فاز سه اصل مهندسی کارایی بدون افزودن تسک اضافی FreeRTOS (صفر بایت استک اضافه) پیاده‌سازی شد:
+
+1. **Object Pooling (`include/Optimization/ObjectPool.h`):**
+   - پیاده‌سازی `uniuno::StaticObjectPool<T, Capacity>` با بیت‌مسک O(1) (`__builtin_ctz`) و اشاره‌گر RAII (`PooledPtr`) همراه با fallback امن `acquireOrHeap()`.
+   - جایگزینی `new`/`delete` مکرر `SegmentUpdateRuleRequestEvent` (~736 B) در `RuleParsers.cpp` و `WsClientParser.cpp` با `uniuno::ruleEventPool()` (قابل تنظیم با `ACHAEMENID_RULE_EVENT_POOL_SLOTS` در `ProjectConfig.h`).
+2. **پردازش موازی واقعی روی دو هسته ESP32 (`include/Optimization/FramedSpscRing.h` + `ProjectConfig.h`):**
+   - انتقال `CONFIG_ASYNC_TCP_RUNNING_CORE` از هسته `1` به **هسته `0` (`PRO_CPU`)** هم‌تراز با `Wi-Fi`، `LwIP` و `wsConnect` TLS (`ACHAEMENID_ASYNC_TCP_CORE = 0`, `ACHAEMENID_WS_CONNECT_CORE = 0`) تا **هسته `1` (`APP_CPU`)** به‌طور انحصاری در اختیار `loop()` (GPIO/ADC/Timers/RuleEngine) باشد.
+   - افزودن حلقه Lock-Free و Wait-Free به نام `FramedSpscRing<2048>` (تراز ۴ بایتی، خاتمه خودکار `\0` برای مصرف بدون کپی و جداسازی Cache-Line روی `head_`/`tail_`) برای تحویل بدون Race Condition پیام‌های MQTT از Core 0 به Core 1؛ گیت بررسی داخل `LOOP_IRAM_ATTR void loop()` تنها ~۲ سیکل CPU مصرف می‌کند.
+   - تمام تنظیمات از طریق بخش ۷ فایل `include/ProjectConfig.h` (`ACHAEMENID_MQTT_DUAL_CORE_QUEUE`، `ACHAEMENID_MQTT_RX_RING_BYTES`، `ACHAEMENID_ASYNC_TCP_CORE`) قابل تغییر یا بازگردانی هستند.
+3. **پرهیز از کپی داده‌های بزرگ و حذف `String` از مسیرهای داغ:**
+   - تغییر خروجی `PinManager::getRuleByPin()` و `PinStateManager::getRuleByPin()` از کپی ارزشی `RuleConfig` (~724 B) به `const RuleConfig&`، `getPendingHoldAction()` به `const RuleAction&` و سازنده `RuleEngine(const RuleContext&)`.
+   - کش کردن `stateTopic` یک‌بار در `AchaemenidMQTT::begin()` و افزودن `publishState(const char*, size_t)` برای حذف ۳ تا ۴ تخصیص Heap `String` در هر تغییر وضعیت پین (`EventHandlers.cpp` و `WebSocketClient::syncPinState()`).
+   - بازنویسی کامل `WsClientParser` و `WsServerParser` روی `const char*` (ارسال `msg.c_str()` بدون کپی `msg.data()`).
+
+### نتیجه نهایی پس از فاز ۴ (اندازه‌گیری‌شده از ELF و `firmware.bin`)
+- **`esp32dev` (Core v2):**
+  - RAM استاتیک (`.data + .bss`): **`83,436 B`** (`25.5%` — شامل `+2,952 B` حافظه استاتیک قطعی و بدون Fragmentation برای `FramedSpscRing<2048>`، `ruleEventPool` و `stateTopic` کش‌شده)
+  - IRAM (`.iram0.text`): **`85,103 B`** (تنها `+4 B` برای گیت Lock-Free دوهسته‌ای داخل `loop()`)
+  - Flash گزارش PlatformIO: **`1,146,553 B`** (`58.3%`, **`-12 B`** کمتر از فاز ۳) | `firmware.bin`: **`1,153,136 B`** (`0 B` تغییر)
+- **`esp32dev_core3` (Core v3):**
+  - RAM استاتیک (`.data + .bss`): **`88,988 B`** (`27.2%`, `+2,936 B` حافظه استاتیک قطعی برای صف Lock-Free و Pool)
+  - IRAM (`.iram0.text`): **`91,931 B`** (**`-8 B`** کمتر از فاز ۳)
+  - Flash: **`1,288,727 B`** (`65.5%`) | `firmware.bin`: **`1,293,264 B`** (`+416 B` همراه با تغییرات جدید لاگ SoftAP و WebSocket محلی STA)
+
+---
+
 ## نکته مهم هنگام بازگردانی تغییرات
 
 پس از تغییر هر توکن در `include/ProjectConfig.h`، با یکی از محیط‌های کامپایل کامل بیلد بگیرید تا باینری‌های `firmware/prebuilt/` هم به‌روزرسانی شوند:

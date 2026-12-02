@@ -24,7 +24,7 @@
 │   ├── GpioSwitch/               # کنترل کلیدهای دیجیتال (Active-High / Active-Low)
 │   └── PinManager/               # رجیستری پین‌ها، اسکن بیتی GPIO، تایمرهای Auto-Off و خروجی State JSON
 ├── include/                      # لایه‌های پایه و کتابخانه‌های بهینه‌سازی‌شده (Optimization، Events، Timer، AsyncTCP، WiFi، ...)
-├── test/                         # ۸ مجموعه تست بومی (۱۳۲ تست در هر دو محیط native و native_core3)
+├── test/                         # ۹ مجموعه تست بومی (۱۴۴ تست در هر دو محیط native و native_core3)
 ├── .github/workflows/ci.yml      # پایپ‌لاین CI (فرمت، تست‌های بومی، clang-tidy، بیلد Core v2/v3 و وب)
 ├── docs/                         # مستندات فنی پروتکل‌ها، داشبورد، حافظه و ابزارهای Clang
 ├── tools/                        # اسکریپت‌های wrapper برای RTK (r / rtk.sh)، PlatformIO (pio.sh) و Clang (cpp.sh)
@@ -82,12 +82,13 @@ bun run r -- bash ./tools/cpp.sh lint
 
 | محیط | RAM استاتیک (`.data + .bss`) | Flash / `firmware.bin` | IRAM (`.iram0.text`) |
 | :--- | :--- | :--- | :--- |
-| **`esp32dev` (Core v2)** | `80,484 B` (`24.6%` از `327,680 B`) | `1,146,565 B` (`58.3%`) / `firmware.bin: 1,153,136 B` | `85,099 B` |
-| **`esp32dev_core3` (Core v3)** | `86,052 B` (`26.3%` از `327,680 B`) | `1,288,063 B` (`65.5%`) / `firmware.bin: 1,292,848 B` | `91,939 B` |
+| **`esp32dev` (Core v2)** | `83,436 B` (`25.5%` از `327,680 B`) | `1,146,553 B` (`58.3%`) / `firmware.bin: 1,153,136 B` | `85,103 B` |
+| **`esp32dev_core3` (Core v3)** | `88,988 B` (`27.2%` از `327,680 B`) | `1,288,727 B` (`65.5%`) / `firmware.bin: 1,293,264 B` | `91,931 B` |
 
-- **منبع واحد تنظیمات (`include/ProjectConfig.h`):** تمام فلگ‌ها و توکن‌های پرتکرار پروژه (آدرس WSS/MQTT، پورتال Captive، تایمرها، سطح لاگ، اندازه استک‌ها، بودجه SBO و ویژگی‌های اختیاری مثل `ACHAEMENID_ENABLE_ESP_NOW`) در این یک فایل با صفر سربار Compile-Time متمرکز شده‌اند و با `-D ACHAEMENID_...=...` نیز قابل override هستند.
-- **مسیرهای داغ صفر-سربار (IRAM Hot Path):** تمام چک‌های دوره‌ای `loop()` (`BootManager::isPollDue()`، `isWsPollDue()`، `isWatchdogFeedDue()` و اسکن تک‌مرحله‌ای رجیسترهای GPIO) مستقیماً در IRAM اینلاین شده‌اند؛ در تیک‌های عادی هیچ فراخوانی به Flash یا `callx8` غیرمستقیم انجام نمی‌شود.
-- **Zero-Heap SBO & Hardware Crypto:** کالبک‌های `FastFunction<..., 16>` (`32 B` کل، صفر تخصیص Heap تأییدشده با `nm`)، `-fno-exceptions` و `-fno-rtti` روی واحدهای C++ و شتاب‌دهنده سخت‌افزاری `mbedtls_sha1` برای Handshake وب‌سوکت فعال است.
+- **منبع واحد تنظیمات (`include/ProjectConfig.h`):** تمام فلگ‌ها و توکن‌های پرتکرار پروژه (آدرس WSS/MQTT، پورتال Captive، تایمرها، سطح لاگ، اندازه استک‌ها، نگاشت هسته‌های CPU، اندازه بافر SPSC و Object Pool) در این یک فایل با صفر سربار Compile-Time متمرکز شده‌اند و با `-D ACHAEMENID_...=...` نیز قابل override هستند.
+- **معماری دوهسته‌ای بدون قفل (`FramedSpscRing` + Core 0 / Core 1):** تسک‌های شبکه و پروتکل (`Wi-Fi`، `LwIP`، `AsyncTCP`/MQTT و `wsConnect` TLS) روی **Core 0 (PRO_CPU)** و حلقه بلادرنگ `loop()` (GPIO/ADC/Timers/RuleEngine) روی **Core 1 (APP_CPU)** اجرا می‌شوند؛ تحویل فرمان‌های MQTT بین دو هسته از طریق حلقه Lock-Free `FramedSpscRing<2048>` با چک ~۲ سیکلی داخل IRAM انجام می‌شود.
+- **Object Pooling و Zero-Copy در مسیرهای داغ:** تخصیص‌های تکراری `SegmentUpdateRuleRequestEvent` (~736 B) با `StaticObjectPool` (O(1) با `__builtin_ctz`) حذف شد، کپی‌های ۷۲۴ بایتی `RuleConfig` در `PinManager::getRuleByPin()` به `const RuleConfig&` تبدیل شد، و ارسال/پارس MQTT و WebSocket (کلاینت و سرور) به `const char*` و `publishState()` بدون تخصیص `String` روی Heap بازنویسی شدند.
+- **مسیرهای داغ صفر-سربار (IRAM Hot Path) & Zero-Heap SBO:** تمام چک‌های دوره‌ای `loop()` مستقیماً در IRAM اینلاین شده‌اند؛ کالبک‌های `FastFunction<..., 16>` (`32 B` کل)، `-fno-exceptions`/`-fno-rtti` و شتاب‌دهنده سخت‌افزاری `mbedtls_sha1` فعال هستند.
 
 ---
 
