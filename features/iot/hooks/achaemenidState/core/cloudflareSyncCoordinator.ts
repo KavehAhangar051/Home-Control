@@ -8,7 +8,7 @@ export interface CloudflareInitSyncDeps {
   isBypassed: () => boolean;
   fetchConfig: (timeoutMs: number) => Promise<EspConfig | null>;
   readLocalCache: () => EspConfig | null;
-  writeLocalCache: (config: EspConfig) => void;
+  writeLocalCache: (config: EspConfig) => boolean;
   clearLocalCache: () => void;
   applyConfig: (config: EspConfig) => void;
   onWorkerUrlChange: (url: string) => void;
@@ -16,6 +16,7 @@ export interface CloudflareInitSyncDeps {
   onSyncStatus: (loading: boolean, progress: number, message: string) => void;
   onBumpRemoteEpoch: () => void;
   onReady: () => void;
+  onRemoteConfigApplied?: (cachePersisted: boolean) => void;
   sleep?: (ms: number) => Promise<void>;
   warn?: (tag: string, msg: string, cause?: unknown) => void;
   info?: (tag: string, msg: string, cause?: unknown) => void;
@@ -175,14 +176,21 @@ export async function executeCloudflareInitSync(
           deps.onWorkerUrlChange(cfConfig.worker_url);
         }
 
-        if (deps.configLocalCacheEnabled) {
-          deps.writeLocalCache(cfConfig);
-        }
+        const cachePersisted = deps.configLocalCacheEnabled
+          ? deps.writeLocalCache(cfConfig)
+          : false;
 
         // A successful Worker response is authoritative, even if its signature matches the cache.
         deps.applyConfig(cfConfig);
         deps.onBumpRemoteEpoch();
-        deps.onSyncStatus(false, 100, "آخرین تنظیمات دریافتی از سرور اعمال و کش شد.");
+        deps.onSyncStatus(
+          false,
+          100,
+          cachePersisted
+            ? "تنظیمات جدید از دیتابیس دریافت و حافظه محلی به‌روزرسانی شد."
+            : "تنظیمات جدید از دیتابیس دریافت شد؛ ذخیره حافظه محلی ناموفق بود.",
+        );
+        deps.onRemoteConfigApplied?.(cachePersisted);
 
         if (!hasAppliedCache) {
           deps.onReady();
