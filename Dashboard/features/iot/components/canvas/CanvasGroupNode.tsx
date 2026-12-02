@@ -286,33 +286,27 @@ export default React.memo(function CanvasGroupNode({
   onUpdateSegmentAutoOff,
   onSetupPlaceholder,
 }: CanvasGroupNodeProps) {
-  const {
-    groupIcon,
-    auxNode,
-    auxUsedCount,
-    openAuxNodeModal,
-    activeCount,
-    controllableCount,
-  } = useIoTStore(
-    useShallow(
-      React.useCallback(
-        (state) => {
-          const auxNode = findAuxNodeByGroup(state.auxNodes, groupName);
+  const { groupIcon, auxNode, auxUsedCount, openAuxNodeModal, activeCount, controllableCount } =
+    useIoTStore(
+      useShallow(
+        React.useCallback(
+          (state) => {
+            const auxNode = findAuxNodeByGroup(state.auxNodes, groupName);
 
-          return {
-            groupIcon: state.groupConfigs[groupName]?.icon,
-            auxNode,
-            auxUsedCount: auxNode
-              ? getAuxNodeActiveSegmentCount(state.segments, auxNode.nodeId)
-              : 0,
-            openAuxNodeModal: state.openAuxNodeModal,
-            ...countGroupSegments(groupSegments, state.pinsState),
-          };
-        },
-        [groupName, groupSegments],
+            return {
+              groupIcon: state.groupConfigs[groupName]?.icon,
+              auxNode,
+              auxUsedCount: auxNode
+                ? getAuxNodeActiveSegmentCount(state.segments, auxNode.nodeId)
+                : 0,
+              openAuxNodeModal: state.openAuxNodeModal,
+              ...countGroupSegments(groupSegments, state.pinsState),
+            };
+          },
+          [groupName, groupSegments],
+        ),
       ),
-    ),
-  );
+    );
 
   const borderClass = resolveGroupBorderClass(isDragging, isSelected, activeCount);
   const zIndex = isDragging ? 950 : isSelected ? 890 : rect.zIndex;

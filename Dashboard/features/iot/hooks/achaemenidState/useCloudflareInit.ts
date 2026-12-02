@@ -159,12 +159,14 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
             }
           },
           onRemoteConfigApplied: (cachePersisted) => {
-            useIoTStore.getState().showToast(
-              cachePersisted
-                ? "تنظیمات جدید از دیتابیس دریافت شد و حافظه محلی به‌روزرسانی شد."
-                : "تنظیمات جدید از دیتابیس دریافت شد، اما ذخیره‌سازی حافظه محلی ناموفق بود.",
-              cachePersisted ? "success" : "error",
-            );
+            useIoTStore
+              .getState()
+              .showToast(
+                cachePersisted
+                  ? "تنظیمات جدید از دیتابیس دریافت شد و حافظه محلی به‌روزرسانی شد."
+                  : "تنظیمات جدید از دیتابیس دریافت شد، اما ذخیره‌سازی حافظه محلی ناموفق بود.",
+                cachePersisted ? "success" : "error",
+              );
           },
           clearLocalCache,
           applyConfig: handleApplyEspConfig,

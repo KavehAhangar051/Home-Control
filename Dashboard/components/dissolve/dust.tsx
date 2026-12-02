@@ -13,14 +13,7 @@ import {
 } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { getDisplayDpr } from "@/lib/gpuDisplay";
-import type {
-  Box,
-  BurstHandle,
-  DissolvePreset,
-  Origin,
-  PlayOptions,
-  Point,
-} from "./engine";
+import type { Box, BurstHandle, DissolvePreset, Origin, PlayOptions, Point } from "./engine";
 import { MAX_GRAINS } from "./engine.constants";
 import { capture, reducedMotion } from "./kit";
 
