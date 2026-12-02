@@ -89,7 +89,7 @@ function isSavedTrellisLayout(value: unknown): value is SavedTrellisLayout {
   );
 }
 
-const WORKFLOW_NODE_KINDS = new Set<WorkflowNodeKind>([
+const WORKFLOW_NODE_KINDS = new Set<string>([
   "trigger_manual",
   "trigger_schedule",
   "segment",
@@ -99,22 +99,22 @@ const WORKFLOW_NODE_KINDS = new Set<WorkflowNodeKind>([
   "logic_not",
   "timer",
 ]);
-const WORKFLOW_ACTION_MODES = new Set<WorkflowActionMode>([
+const WORKFLOW_ACTION_MODES = new Set<string>([
   "condition_only",
   "turn_on",
   "turn_off",
   "toggle",
 ]);
-const WORKFLOW_GROUP_EVAL_MODES = new Set<WorkflowGroupEvalMode>(["any_on", "all_on"]);
-const WORKFLOW_TIMER_MODES = new Set<WorkflowTimerMode>(["delay", "hold"]);
+const WORKFLOW_GROUP_EVAL_MODES = new Set<string>(["any_on", "all_on"]);
+const WORKFLOW_TIMER_MODES = new Set<string>(["delay", "hold"]);
 
-function isWorkflowNode(value: JsonValue): value is WorkflowNode {
+function isWorkflowNode(value: unknown): value is WorkflowNode {
   if (!isJsonObject(value)) return false;
 
   return (
     typeof value.id === "string" &&
     typeof value.kind === "string" &&
-    WORKFLOW_NODE_KINDS.has(value.kind as WorkflowNodeKind) &&
+    WORKFLOW_NODE_KINDS.has(value.kind) &&
     typeof value.x === "number" &&
     typeof value.y === "number" &&
     typeof value.width === "number" &&
@@ -123,16 +123,16 @@ function isWorkflowNode(value: JsonValue): value is WorkflowNode {
     typeof value.label === "string" &&
     (!("segmentId" in value) || typeof value.segmentId === "string") &&
     (!("actionMode" in value) ||
-      (typeof value.actionMode === "string" && WORKFLOW_ACTION_MODES.has(value.actionMode as WorkflowActionMode))) &&
+      (typeof value.actionMode === "string" && WORKFLOW_ACTION_MODES.has(value.actionMode))) &&
     (!("groupName" in value) || typeof value.groupName === "string") &&
     (!("isCustomGroup" in value) || typeof value.isCustomGroup === "boolean") &&
     (!("memberSegmentIds" in value) ||
       (Array.isArray(value.memberSegmentIds) && value.memberSegmentIds.every((item) => typeof item === "string"))) &&
     (!("groupEvalMode" in value) ||
-      (typeof value.groupEvalMode === "string" && WORKFLOW_GROUP_EVAL_MODES.has(value.groupEvalMode as WorkflowGroupEvalMode))) &&
+      (typeof value.groupEvalMode === "string" && WORKFLOW_GROUP_EVAL_MODES.has(value.groupEvalMode))) &&
     (!("timerSeconds" in value) || typeof value.timerSeconds === "number") &&
     (!("timerMode" in value) ||
-      (typeof value.timerMode === "string" && WORKFLOW_TIMER_MODES.has(value.timerMode as WorkflowTimerMode))) &&
+      (typeof value.timerMode === "string" && WORKFLOW_TIMER_MODES.has(value.timerMode))) &&
     (!("scheduleTime" in value) || typeof value.scheduleTime === "string") &&
     (!("scheduleDays" in value) ||
       (Array.isArray(value.scheduleDays) && value.scheduleDays.every((day) => typeof day === "number"))) &&
@@ -141,7 +141,7 @@ function isWorkflowNode(value: JsonValue): value is WorkflowNode {
   );
 }
 
-function isWorkflowEdge(value: JsonValue): value is WorkflowEdge {
+function isWorkflowEdge(value: unknown): value is WorkflowEdge {
   if (!isJsonObject(value)) return false;
 
   return (
@@ -152,7 +152,7 @@ function isWorkflowEdge(value: JsonValue): value is WorkflowEdge {
   );
 }
 
-function isWorkflowDefinition(value: JsonValue): value is WorkflowDefinition {
+function isWorkflowDefinition(value: unknown): value is WorkflowDefinition {
   if (!isJsonObject(value) || !isJsonObject(value.viewport)) return false;
 
   return (
@@ -170,7 +170,7 @@ function isWorkflowDefinition(value: JsonValue): value is WorkflowDefinition {
   );
 }
 
-function isWorkflowStudioState(value: JsonValue): value is WorkflowStudioState {
+function isWorkflowStudioState(value: unknown): value is WorkflowStudioState {
   if (!isJsonObject(value)) return false;
 
   return (
