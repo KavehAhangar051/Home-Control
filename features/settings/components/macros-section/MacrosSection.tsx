@@ -98,15 +98,16 @@ export default function MacrosSection() {
       : undefined;
 
     setFormError("");
-    setActions((current) => [
-      ...current,
-      {
-        targetPin: firstOutput.pin,
-        actionOn: true,
-        ...(defaultDuty !== undefined ? { targetValue: defaultDuty } : {}),
-        draftId: crypto.randomUUID(),
-      },
-    ]);
+
+    const newAction: DraftMacroAction = {
+      targetPin: firstOutput.pin,
+      actionOn: true,
+      draftId: crypto.randomUUID(),
+    };
+
+    if (defaultDuty !== undefined) newAction.targetValue = defaultDuty;
+
+    setActions((current) => [...current, newAction]);
   };
 
   const updateAction = (index: number, updates: Partial<MacroAction>) => {
@@ -130,12 +131,15 @@ export default function MacrosSection() {
       return;
     }
 
-    const macro = normalizeMacroRecord({
+    const macroDraft: Macro = {
       id: editingId === "new" ? `macro_${Date.now()}` : (editingId ?? `macro_${Date.now()}`),
       title: title.trim(),
-      ...(icon.trim() ? { icon: icon.trim() } : {}),
       actions: cleanActions,
-    });
+    };
+
+    if (icon.trim()) macroDraft.icon = icon.trim();
+
+    const macro = normalizeMacroRecord(macroDraft);
 
     setMacros((current) =>
       editingId === "new"
