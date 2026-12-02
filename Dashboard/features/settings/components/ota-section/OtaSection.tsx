@@ -68,7 +68,9 @@ async function fetchLatestReleaseWithTimeout() {
     return await fetchLatestOtaRelease(controller.signal);
   } catch (reason) {
     if (controller.signal.aborted) {
-      throw new Error("اتصال به GitHub پس از ۱۵ ثانیه پاسخ نداد. اینترنت یا دسترسی به GitHub را بررسی کنید.");
+      throw new Error(
+        "اتصال به GitHub پس از ۱۵ ثانیه پاسخ نداد. اینترنت یا دسترسی به GitHub را بررسی کنید.",
+      );
     }
     throw reason;
   } finally {
@@ -116,17 +118,10 @@ export default function OtaSection() {
         ]);
         if (!isMounted) return;
 
-        const builtin =
-          builtinResult.status === "fulfilled" ? builtinResult.value.version : null;
-        const current =
-          currentResult.status === "fulfilled" ? currentResult.value : null;
+        const builtin = builtinResult.status === "fulfilled" ? builtinResult.value.version : null;
+        const current = currentResult.status === "fulfilled" ? currentResult.value : null;
 
-        setActiveVersion(
-          current?.bundle?.version ||
-            current?.bundle?.id ||
-            builtin ||
-            "نامشخص",
-        );
+        setActiveVersion(current?.bundle?.version || current?.bundle?.id || builtin || "نامشخص");
         setNativeVersion(current?.native || builtin || "نامشخص");
 
         if (!builtin && !current) {
@@ -476,7 +471,9 @@ export default function OtaSection() {
         ) : (
           <RefreshCw className="size-4" aria-hidden="true" />
         )}
-        {status === "checking" ? "در حال بررسی ارتباط با GitHub و پلاگین Native..." : "بررسی نسخه جدید"}
+        {status === "checking"
+          ? "در حال بررسی ارتباط با GitHub و پلاگین Native..."
+          : "بررسی نسخه جدید"}
       </button>
 
       <p className="text-[11px] leading-6 text-text-muted">
