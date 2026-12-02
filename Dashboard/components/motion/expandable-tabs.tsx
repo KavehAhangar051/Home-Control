@@ -21,7 +21,6 @@ import {
 } from "react";
 import { EASE_IN, EASE_OUT, EXIT_DURATION, SPRING_LAYOUT } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
-import { useMessages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
   type BoxSize,
@@ -31,12 +30,6 @@ import {
   computeTargetShellSize,
   EXPANDABLE_TABS_METRICS,
 } from "./expandable-tabs-layout";
-
-export const expandableTabsMessages = {
-  label: "نوار ناوبری سریع",
-};
-
-export type ExpandableTabsMessages = typeof expandableTabsMessages;
 
 export type ExpandableTabsItem = {
   id: string;
@@ -78,7 +71,6 @@ export interface ExpandableTabsProps {
   dir?: "rtl" | "ltr";
   className?: string;
   classNames?: ExpandableTabsClassNames;
-  labels?: Partial<ExpandableTabsMessages>;
 }
 
 const SHELL_SPRING = { type: "spring", duration: 0.5, bounce: 0.06 } as const;
@@ -258,9 +250,7 @@ export function ExpandableTabs({
   dir = "rtl",
   className,
   classNames,
-  labels,
 }: ExpandableTabsProps) {
-  const t = useMessages("expandableTabs", expandableTabsMessages, labels);
   const reduce = useDashboardReducedMotion();
   const pillLayoutId = useId();
   const panelId = useId();
@@ -388,7 +378,7 @@ export function ExpandableTabs({
         {/* Animated content viewport clipped cleanly above the bottom dock bar */}
         <div
           id={`${panelId}-panel`}
-          role={active ? "region" : undefined}
+          role="region"
           aria-labelledby={active ? `${panelId}-${active.id}-trigger` : undefined}
           inert={!active}
           className={cn(
@@ -439,8 +429,6 @@ export function ExpandableTabs({
           style={{ height: barHeight }}
         >
           <div
-            role="group"
-            aria-label={t("label")}
             className="flex min-w-0 flex-1 items-center justify-between gap-0.5"
           >
             {items.map((item) => {
