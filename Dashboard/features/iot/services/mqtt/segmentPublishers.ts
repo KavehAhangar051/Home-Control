@@ -1,4 +1,5 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { isJsonNumber } from "@/lib/json";
 import type { AddVirtualSegmentCommand, AnalogRangeRule, UpsertAuxNodeCommand } from "../ports";
 import {
   AUX_CHIP_CODE_MAP,
@@ -224,6 +225,12 @@ export interface DeleteAuxNodeFrameOptions {
   mac?: string;
 }
 
+function isDeleteAuxNodeFrameOptions(
+  value: boolean | DeleteAuxNodeFrameOptions,
+): value is DeleteAuxNodeFrameOptions {
+  return typeof value === "object" && value !== null;
+}
+
 /**
  * Builds Opcode `0x10` (`DELETE_AUX_NODE`) binary frame:
  * `[0x10][nodeId:u8 (0..16)][flags:u8 (bit0=cascadeSegments)][optional mac:6B]`.
@@ -238,11 +245,11 @@ export const buildDeleteAuxNodeFrame = (
   }
 
   const cascadeSegments =
-    typeof cascadeOrOptions === "object"
+    isDeleteAuxNodeFrameOptions(cascadeOrOptions)
       ? (cascadeOrOptions.cascadeSegments ?? true)
       : cascadeOrOptions;
 
-  const mac = typeof cascadeOrOptions === "object" ? cascadeOrOptions.mac : macArg;
+  const mac = isDeleteAuxNodeFrameOptions(cascadeOrOptions) ? cascadeOrOptions.mac : macArg;
 
   const parsedMac = mac ? parseAndValidateMac(mac) : null;
   const hasValidMac = Boolean(parsedMac?.ok);
@@ -270,11 +277,11 @@ export const publishDeleteAuxNodeCommand = (
   macArg?: string,
 ): boolean => {
   const cascadeSegments =
-    typeof cascadeOrOptions === "object"
+    isDeleteAuxNodeFrameOptions(cascadeOrOptions)
       ? (cascadeOrOptions.cascadeSegments ?? true)
       : cascadeOrOptions;
 
-  const mac = typeof cascadeOrOptions === "object" ? cascadeOrOptions.mac : macArg;
+  const mac = isDeleteAuxNodeFrameOptions(cascadeOrOptions) ? cascadeOrOptions.mac : macArg;
   const buf = buildDeleteAuxNodeFrame(nodeId, cascadeSegments, mac);
 
   return publishMqttCommand(
@@ -816,7 +823,7 @@ export const encodeUpdateAnalogRangeRulesFrame = (
     const hysteresis = Math.max(0, Math.min(2047, Math.round(r.hysteresis ?? 0)));
 
     const parsedTargetPin =
-      typeof r.targetPin === "number"
+      isJsonNumber(r.targetPin)
         ? r.targetPin
         : Number.parseInt(String(r.targetPin).trim(), 10);
 

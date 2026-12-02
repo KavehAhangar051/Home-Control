@@ -8,6 +8,7 @@
 
 import type { CanvasNodeRect } from "@/features/iot/components/canvas/canvasTypes";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { isJsonNumber, isJsonObject } from "@/lib/json";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import type {
   SpatialCameraState,
@@ -170,30 +171,28 @@ export function clampSpatialDimensions(
 }
 
 export function normalizeSpatialTransform(
-  input: Partial<SpatialNodeTransform> | null | undefined,
+  input: unknown,
   kind: SpatialNodeKind,
   fallback: SpatialNodeTransform,
   snapEnabled = false,
 ): SpatialNodeTransform {
-  if (!input || typeof input !== "object") {
+  if (!isJsonObject(input)) {
     return { ...fallback, z: 0 };
   }
 
-  const x = Number.isFinite(input.x) ? Number(input.x) : fallback.x;
-  const y = Number.isFinite(input.y) ? Number(input.y) : fallback.y;
+  const x = isJsonNumber(input.x) ? input.x : fallback.x;
+  const y = isJsonNumber(input.y) ? input.y : fallback.y;
 
   const dims = clampSpatialDimensions(
     kind,
-    input.width ?? fallback.width,
-    input.height ?? fallback.height,
-    input.depth ?? fallback.depth,
+    isJsonNumber(input.width) ? input.width : fallback.width,
+    isJsonNumber(input.height) ? input.height : fallback.height,
+    isJsonNumber(input.depth) ? input.depth : fallback.depth,
     snapEnabled,
   );
 
   const order =
-    typeof input.order === "number" && Number.isFinite(input.order) && input.order >= 1
-      ? Math.round(input.order)
-      : fallback.order;
+    isJsonNumber(input.order) && input.order >= 1 ? Math.round(input.order) : fallback.order;
 
   return {
     x: snapSpatialCoordinate(Math.max(-60, Math.min(60, x)), snapEnabled),

@@ -8,6 +8,7 @@
  */
 
 import * as THREE from "three";
+import { isJsonString } from "@/lib/json";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { getDisplayDpr, subscribeDisplayDpr } from "@/lib/gpuDisplay";
@@ -415,7 +416,7 @@ export class SpatialSceneEngine {
 
     if (Math.abs(event.deltaY) < 0.5) return;
 
-    const targetEl = event.target as HTMLElement | null;
+    const targetEl = event.target instanceof HTMLElement ? event.target : null;
     const scrollArea = targetEl?.closest<HTMLElement>("[data-canvas-scroll-area]");
 
     if (scrollArea && scrollArea.scrollHeight > scrollArea.clientHeight + 2) {
@@ -434,7 +435,7 @@ export class SpatialSceneEngine {
   };
 
   private handleKeyDown = (event: KeyboardEvent): void => {
-    const target = event.target as HTMLElement | null;
+    const target = event.target instanceof HTMLElement ? event.target : null;
 
     if (
       target &&
@@ -851,7 +852,7 @@ export class SpatialSceneEngine {
 
     const hitId = hits[0].object.userData.spatialNodeId;
 
-    return typeof hitId === "string" ? hitId : null;
+    return isJsonString(hitId) ? hitId : null;
   }
 
   public requestRender(): void {
@@ -868,9 +869,10 @@ export class SpatialSceneEngine {
   }
 
   private afterSoftwareDraw(cb: () => void): void {
+    // SAFETY: this renderer is initialized with a WebGL2 context before software-draw synchronization.
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
 
-    if (typeof gl.fenceSync === "function") {
+    if (gl.fenceSync) {
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
 
