@@ -316,7 +316,7 @@ export function findAuxNodeByGroup(
 
 export function resolveAuxChipType(raw: unknown): AuxChipType {
   if (typeof raw === "number" && Number.isInteger(raw)) {
-    return AUX_CHIP_FROM_CODE[raw] ?? "unknown";
+    return AUX_CHIP_FROM_CODE[raw as keyof typeof AUX_CHIP_FROM_CODE] ?? "unknown";
   }
 
   if (typeof raw === "string" && raw in AUX_CHIP_CODE_MAP) {
