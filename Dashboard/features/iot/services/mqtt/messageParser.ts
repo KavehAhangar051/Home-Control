@@ -1,3 +1,5 @@
+import type { JsonValue } from "@/lib/json";
+
 export type RawPinStateValue = boolean | number | string | null | undefined;
 
 export interface ParsedStateSyncVirtualEntry {
@@ -28,10 +30,10 @@ export interface MqttStateSyncPayload {
   states?: Record<string, RawPinStateValue>;
   values?: Record<string, RawPinStateValue>;
   resolutions?: Record<string, RawPinStateValue>;
-  ids?: Record<string, unknown>;
+  ids?: Record<string, JsonValue>;
   timers?: Record<string, RawPinStateValue>;
-  virtual?: Record<string, unknown>;
-  nodes?: unknown[];
+  virtual?: Record<string, JsonValue>;
+  nodes?: JsonValue[];
   pin?: string | number;
   state?: RawPinStateValue;
   source?: string;

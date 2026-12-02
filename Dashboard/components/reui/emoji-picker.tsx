@@ -23,6 +23,7 @@ import type {
   RefObject,
 } from "react";
 import { cn } from "@/lib/utils";
+import { isJsonValue, type JsonValue } from "@/lib/json";
 
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -329,14 +330,6 @@ export type EmojiPickerDataOptions = {
   shortcodes?: EmojiPickerShortcodePreset | EmojiPickerShortcodePreset[] | false;
 };
 
-type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue };
-
 type RawSkin = { emoji?: JsonValue; tone?: JsonValue; version?: JsonValue };
 
 type RawEmoji = {
@@ -349,22 +342,6 @@ type RawEmoji = {
   version?: JsonValue;
   skins?: JsonValue;
 };
-
-function isJsonValue(value: unknown): value is JsonValue {
-  if (
-    value === null ||
-    typeof value === "string" ||
-    typeof value === "boolean" ||
-    (typeof value === "number" && Number.isFinite(value))
-  ) {
-    return true;
-  }
-
-  if (Array.isArray(value)) return value.every(isJsonValue);
-  if (typeof value === "object") return Object.values(value).every(isJsonValue);
-
-  return false;
-}
 
 function isRawEmojiRecord(value: JsonValue): value is RawEmoji {
   return value !== null && typeof value === "object" && !Array.isArray(value);

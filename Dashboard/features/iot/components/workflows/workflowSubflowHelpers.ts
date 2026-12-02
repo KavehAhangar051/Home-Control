@@ -2,13 +2,14 @@ import { snapCanvasCoordinate } from "@/features/iot/components/canvas/canvasGeo
 import { clampWorkflowNodeSize, createWorkflowId } from "./workflowEngine";
 import { hydrateWorkflowDefinition } from "./workflowStorage";
 import type { WorkflowDefinition, WorkflowEdge, WorkflowNode } from "./workflowTypes";
+import { isJsonObject, type JsonValue, type JsonObject } from "@/lib/json";
 
 const SUBFLOW_HEADER_CLEARANCE = 44;
 const SUBFLOW_SIDE_PADDING = 24;
 const SUBFLOW_BOTTOM_PADDING = 24;
 
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function isObjectRecord(value: unknown): value is JsonObject {
+  return isJsonObject(value);
 }
 
 /**
@@ -293,10 +294,10 @@ export function cloneClipboardNodesAndEdges(params: {
  * Supports single workflow files, workflow arrays, `WorkflowStudioState`, or full dashboard backups.
  */
 export function parseImportedWorkflowsPayload(
-  raw: unknown,
+  raw: JsonValue,
   existingIds: ReadonlySet<string>,
 ): WorkflowDefinition[] {
-  const rawCandidates: unknown[] = [];
+  const rawCandidates: JsonValue[] = [];
 
   if (Array.isArray(raw)) {
     rawCandidates.push(...raw);

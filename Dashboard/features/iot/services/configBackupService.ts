@@ -19,6 +19,7 @@ import {
 import { isCloudflareEnabled } from "@/features/iot/services/cloudflareService";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
+import { isJsonObject, type JsonValue, type JsonObject } from "@/lib/json";
 import { resolveSliderStyle, type SliderStylePreference } from "@/lib/sliderStyles";
 
 export const DASHBOARD_BACKUP_SCHEMA = "home-control-backup-v1";
@@ -43,8 +44,8 @@ export interface RestoreDashboardResult {
   layoutsCount: number;
 }
 
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function isObjectRecord(value: unknown): value is JsonObject {
+  return isJsonObject(value);
 }
 
 /**
@@ -76,7 +77,7 @@ export function buildDashboardBackupBundle(): DashboardBackupBundle {
  * Accepts either a full `DashboardBackupBundle` (`home-control-backup-v1`)
  * or a standalone `EspConfig` / `CloudflareSerializedConfig` file.
  */
-export function parseDashboardBackupPayload(raw: unknown): DashboardBackupBundle {
+export function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
   if (!isObjectRecord(raw)) {
     throw new Error("ساختار فایل JSON معتبر نیست.");
   }
@@ -131,7 +132,7 @@ export function parseDashboardBackupPayload(raw: unknown): DashboardBackupBundle
  * Restores a validated backup bundle into `useIoTStore`, `usePreferencesStore`,
  * `workflowStorage`, local cache, and (when configured) Cloudflare KV.
  */
-export async function restoreDashboardBackup(raw: unknown): Promise<RestoreDashboardResult> {
+export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDashboardResult> {
   const bundle = parseDashboardBackupPayload(raw);
 
   useIoTStore.getState().applyEspConfig(bundle.espConfig);
