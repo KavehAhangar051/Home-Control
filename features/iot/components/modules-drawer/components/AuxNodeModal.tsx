@@ -471,10 +471,9 @@ export default function AuxNodeModal() {
                     <Select
                       id={chipId}
                       name="aux-node-chip-type"
-                      className="h-11 font-sans text-base sm:text-sm"
+                      className="h-11 rounded-lg font-sans text-base sm:text-sm"
                       value={chipType}
                       onChange={(e) => handleChipChange(e.target.value as AuxChipType)}
-                      className="rounded-lg font-sans text-xs"
                     >
                       {AUX_CHIP_OPTIONS.map((opt) => (
                         <option
