@@ -78,6 +78,11 @@ export default function VirtualPinSelector({
 
   const chipMeta = AUX_CHIP_META[selectedNode.chipType];
   const isNodeFull = usedCount >= selectedNode.pinCapacity;
+  const freePinCount = Math.max(0, selectedNode.pinCapacity - usedCount);
+  const capacityPercent =
+    selectedNode.pinCapacity > 0
+      ? Math.min(100, Math.round((usedCount / selectedNode.pinCapacity) * 100))
+      : 0;
   const parsedRemote = remotePin.trim() === "" ? null : Number(remotePin.trim());
 
   return (
@@ -126,9 +131,32 @@ export default function VirtualPinSelector({
             {chipMeta.label} · {selectedNode.mac}
           </span>
           <span className={isNodeFull ? "font-semibold text-destructive" : "tabular-nums"}>
-            پایه‌های اختصاص‌یافته: {usedCount} از {selectedNode.pinCapacity}
+            {usedCount} از {selectedNode.pinCapacity} پایه استفاده شده
           </span>
         </div>
+        <div
+          className="h-1.5 overflow-hidden rounded-full bg-secondary"
+          role="progressbar"
+          aria-label="ظرفیت استفاده‌شده برد کمکی"
+          aria-valuemin={0}
+          aria-valuemax={selectedNode.pinCapacity}
+          aria-valuenow={usedCount}
+          aria-valuetext={`${usedCount} از ${selectedNode.pinCapacity} پایه استفاده شده`}
+        >
+          <div
+            className="h-full rounded-full bg-accent3 transition-[width] duration-200 motion-reduce:transition-none"
+            style={{ width: `${capacityPercent}%` }}
+          />
+        </div>
+        <p
+          className={`text-xs leading-5 ${
+            isNodeFull ? "font-semibold text-destructive" : "text-text-secondary"
+          }`}
+        >
+          {isNodeFull
+            ? "ظرفیت این برد تکمیل شده است؛ یک برد دیگر انتخاب کنید یا ظرفیت را آزاد کنید."
+            : `${freePinCount} پایه دیگر برای افزودن قطعه در دسترس است.`}
+        </p>
       </div>
 
       <div className="space-y-2.5">

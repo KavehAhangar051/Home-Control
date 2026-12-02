@@ -58,6 +58,11 @@ import VirtualPinSelector from "./VirtualPinSelector";
 const PWM_FREQUENCY_PRESETS = [1000, 5000, 20000] as const;
 
 const WIZARD_STEP_LABELS = ["نوع قطعه", "پایه و رفتار", "نام و گروه"];
+const WIZARD_STEP_DESCRIPTIONS = [
+  "نوع قطعه و بردی را که روی آن نصب شده انتخاب کنید.",
+  "یک پایه آزاد انتخاب کنید و رفتار یا تنظیمات سخت‌افزاری آن را مشخص کنید.",
+  "نام و گروه نمایش را نهایی کنید؛ تنظیمات قبلی در دسترس می‌مانند.",
+] as const;
 
 interface SegmentTypeOption {
   value: "gpio_toggle" | "analog_output" | "input" | "analog_input";
@@ -215,11 +220,11 @@ export default function AddSegmentForm({
   const slideOffset = stepDirection * -14;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} aria-label="افزودن قطعه جدید" className="space-y-4">
       <div className="min-w-0 sm:bezel-shell">
         <Card className="bezel-core !gap-4 !p-3.5 sm:!gap-6 sm:!p-6 lg:!p-7">
           <div className="border-b border-border-color/80 pb-3.5 pt-0.5 sm:pb-5 sm:pt-1">
-            <div className="mb-3 hidden items-center justify-between gap-3 md:flex">
+            <div className="mb-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-text-primary">بردهای کمکی</p>
                 <p className="mt-0.5 text-[11px] text-text-muted">
@@ -251,6 +256,9 @@ export default function AddSegmentForm({
               }}
               labelClassName="font-sans"
             />
+            <p className="mt-3 text-xs leading-5 text-text-secondary" aria-live="polite">
+              مرحله {step + 1} از {WIZARD_STEP_LABELS.length} · {WIZARD_STEP_DESCRIPTIONS[step]}
+            </p>
           </div>
 
           <AutoHeight
@@ -276,7 +284,12 @@ export default function AddSegmentForm({
                   className="space-y-4 sm:space-y-6"
                 >
                   <div className="space-y-2.5 sm:space-y-3">
-                    <h2 className="text-sm font-bold text-text-primary sm:text-base">نوع قطعه</h2>
+                    <div className="space-y-1">
+                      <h2 className="text-sm font-bold text-text-primary sm:text-base">نوع قطعه</h2>
+                      <p className="text-xs leading-5 text-text-secondary sm:text-[13px]">
+                        کاری را که قطعه متصل انجام می‌دهد انتخاب کنید.
+                      </p>
+                    </div>
                     <fieldset aria-label="نوع قطعه" className="grid grid-cols-2 gap-2.5 sm:gap-3">
                       {SEGMENT_TYPE_OPTIONS.map((option) => {
                         const Icon = option.icon;
@@ -352,15 +365,13 @@ export default function AddSegmentForm({
 
                   <div className="space-y-2.5 sm:space-y-3">
                     <h3 className="text-sm font-bold text-text-primary sm:text-base">برد متصل</h3>
-                    <div
-                      role="tablist"
+                    <fieldset
                       aria-label="انتخاب برد مبدأ قطعه"
-                      className="grid grid-cols-2 gap-2.5 sm:gap-3"
+                      className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3"
                     >
                       <button
                         type="button"
-                        role="tab"
-                        aria-selected={sourceMode === "local"}
+                        aria-pressed={sourceMode === "local"}
                         onClick={() => setSourceMode("local")}
                         className={cn(
                           "flex min-h-14 cursor-pointer items-center gap-2.5 rounded-xl border p-2.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:min-h-16 sm:gap-3.5 sm:p-4",
@@ -408,8 +419,7 @@ export default function AddSegmentForm({
 
                       <button
                         type="button"
-                        role="tab"
-                        aria-selected={sourceMode === "virtual"}
+                        aria-pressed={sourceMode === "virtual"}
                         onClick={() => setSourceMode("virtual")}
                         className={cn(
                           "flex min-h-14 cursor-pointer items-center gap-2.5 rounded-xl border p-2.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:min-h-16 sm:gap-3.5 sm:p-4",
@@ -461,7 +471,7 @@ export default function AddSegmentForm({
                           <Check className="size-3" strokeWidth={2.5} />
                         </span>
                       </button>
-                    </div>
+                    </fieldset>
                   </div>
                 </m.div>
               )}
@@ -483,9 +493,14 @@ export default function AddSegmentForm({
                   transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
                   className="space-y-5 sm:space-y-7"
                 >
-                  <h2 className="text-base font-bold leading-snug text-balance text-text-primary sm:text-xl">
-                    اتصال و تنظیمات سخت‌افزاری
-                  </h2>
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold leading-snug text-balance text-text-primary sm:text-xl">
+                      اتصال و تنظیمات سخت‌افزاری
+                    </h2>
+                    <p className="text-xs leading-5 text-text-secondary sm:text-[13px]">
+                      برای {selectedTypeMeta.label} یک پایه آزاد انتخاب کنید. پایه‌های اشغال‌شده قابل انتخاب نیستند.
+                    </p>
+                  </div>
 
                   {sourceMode === "virtual" ? (
                     <VirtualPinSelector
@@ -818,7 +833,7 @@ export default function AddSegmentForm({
                 transition={SPRING_PRESS}
                 className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-5 font-sans text-sm font-bold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset"
               >
-                <span>مرحله بعد</span>
+                <span>{step === 0 ? "ادامه: اتصال سخت‌افزاری" : "ادامه: نام‌گذاری"}</span>
                 <ChevronLeft className="size-4" strokeWidth={2} aria-hidden="true" />
               </m.button>
             ) : (
