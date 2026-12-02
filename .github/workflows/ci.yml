@@ -30,8 +30,8 @@ jobs:
       - name: Check C/C++ formatting (clang-format)
         run: |
           find firmware include lib test \
-            -type f \( -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) \
-            ! -path 'test/mocks/*' ! -path '*/test/mocks/*' ! -path '*/original/*' \
+            -type d \( -path '*/test/mocks' -o -path '*/original' \) -prune -o \
+            -type f \( -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) -print \
             | sort | xargs -r clang-format --dry-run --Werror
 
       - name: Run native unit tests (Core v2 & Core v3 mocks)
