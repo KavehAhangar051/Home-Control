@@ -329,23 +329,59 @@ export type EmojiPickerDataOptions = {
   shortcodes?: EmojiPickerShortcodePreset | EmojiPickerShortcodePreset[] | false;
 };
 
-type RawSkin = { emoji?: unknown; tone?: unknown; version?: unknown };
+type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+
+type RawSkin = { emoji?: JsonValue; tone?: JsonValue; version?: JsonValue };
 
 type RawEmoji = {
-  label?: unknown;
-  hexcode?: unknown;
-  emoji?: unknown;
-  tags?: unknown;
-  group?: unknown;
-  order?: unknown;
-  version?: unknown;
-  skins?: unknown;
+  label?: JsonValue;
+  hexcode?: JsonValue;
+  emoji?: JsonValue;
+  tags?: JsonValue;
+  group?: JsonValue;
+  order?: JsonValue;
+  version?: JsonValue;
+  skins?: JsonValue;
 };
 
-const asNumber = (value: unknown) =>
+function isJsonValue(value: unknown): value is JsonValue {
+  if (
+    value === null ||
+    typeof value === "string" ||
+    typeof value === "boolean" ||
+    (typeof value === "number" && Number.isFinite(value))
+  ) {
+    return true;
+  }
+
+  if (Array.isArray(value)) return value.every(isJsonValue);
+  if (typeof value === "object") return Object.values(value).every(isJsonValue);
+
+  return false;
+}
+
+function isRawEmojiRecord(value: JsonValue): value is RawEmoji {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isRawEmojiArray(value: JsonValue): value is RawEmoji[] {
+  return Array.isArray(value) && value.every(isRawEmojiRecord);
+}
+
+function isRawSkinArray(value: JsonValue | undefined): value is RawSkin[] {
+  return Array.isArray(value) && value.every(isRawEmojiRecord);
+}
+
+const asNumber = (value: JsonValue | undefined) =>
   typeof value === "number" && Number.isFinite(value) ? value : 0;
 
-const asStrings = (value: unknown): string[] =>
+const asStrings = (value: JsonValue | undefined): string[] =>
   Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string")
     : typeof value === "string"
@@ -357,10 +393,14 @@ const asStrings = (value: unknown): string[] =>
  * picker data. Entries it cannot read are dropped rather than trusted.
  */
 export function normalizeEmojibaseData(
-  raw: unknown,
-  options: { locale?: string; messages?: unknown; shortcodes?: unknown[] } = {},
+  raw: JsonValue,
+  options: {
+    locale?: string;
+    messages?: JsonValue;
+    shortcodes?: Array<JsonValue | undefined>;
+  } = {},
 ): EmojiPickerData {
-  if (!Array.isArray(raw)) throw new Error("Unexpected emoji data");
+  if (!isRawEmojiArray(raw)) throw new Error("Unexpected emoji data");
   const locale = options.locale ?? "en";
   const codes = new Map<string, string[]>();
 
@@ -376,7 +416,7 @@ export function normalizeEmojibaseData(
 
   const sorted: Array<EmojiPickerEmoji & { order: number }> = [];
 
-  for (const item of raw as RawEmoji[]) {
+  for (const item of raw) {
     const category = typeof item?.group === "number" ? GROUPS[item.group] : undefined;
 
     if (!category) continue;
@@ -390,7 +430,7 @@ export function normalizeEmojibaseData(
     const skins: string[] = [];
     let skinVersion = 0;
 
-    for (const skin of (Array.isArray(item.skins) ? item.skins : []) as RawSkin[]) {
+    for (const skin of isRawSkinArray(item.skins) ? item.skins : []) {
       const tone = skin?.tone;
 
       if (typeof tone !== "number" || tone < 1 || tone > 5) continue;
@@ -476,12 +516,16 @@ async function fetchEmojiPickerData(options: EmojiPickerDataOptions): Promise<Em
 
   const base = (options.url ?? EMOJI_PICKER_DATA_URL).replace(/\/+$/, "");
 
-  const json = async (path: string) => {
+  const json = async (path: string): Promise<JsonValue> => {
     const response = await fetch(`${base}/${path}`);
 
     if (!response.ok) throw new Error(`${response.status} for ${path}`);
 
-    return response.json() as Promise<unknown>;
+    const payload: unknown = await response.json();
+
+    if (!isJsonValue(payload)) throw new Error(`Invalid JSON payload for ${path}`);
+
+    return payload;
   };
 
   /* Only the emoji themselves are required; names and codes degrade. */
@@ -516,9 +560,9 @@ export function loadEmojiPickerData(
 
         return data;
       },
-      (error: unknown) => {
+      (cause: unknown) => {
         dataCache.delete(key);
-        throw error;
+        throw cause;
       },
     );
     dataCache.set(key, pending);
@@ -563,7 +607,7 @@ export function useEmojiPickerData(options: UseEmojiPickerDataOptions = {}): Emo
     const shortcodes = presetKey ? (presetKey.split("+") as EmojiPickerShortcodePreset[]) : false;
     loadEmojiPickerData({ locale, url, shortcodes }).then(
       (data) => alive && setResult({ key, data }),
-      (error: unknown) => alive && setResult({ key, error }),
+      (cause: unknown) => alive && setResult({ key, error: cause }),
     );
 
     return () => {
