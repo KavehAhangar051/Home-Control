@@ -164,14 +164,13 @@ export function DashboardIconPicker({
     return () => {
       window.cancelAnimationFrame(focusFrame);
       document.removeEventListener("keydown", handleKeyDown);
-      previousFocusRef.current?.focus();
     };
   }, [isOpen, closePicker]);
 
   const sheetPortal =
     typeof document !== "undefined"
       ? createPortal(
-          <AnimatePresence>
+          <AnimatePresence onExitComplete={() => previousFocusRef.current?.focus()}>
             {isOpen && (
               <m.div
                 key="dashboard-icon-picker-backdrop"
@@ -257,11 +256,8 @@ export function DashboardIconPicker({
                   </div>
 
                   <div className="space-y-2.5 border-b border-border-color bg-bg-main/50 px-3.5 py-2.5">
-                    <div
-                      role="group"
-                      aria-label="نوع آیکون"
-                      className="grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1"
-                    >
+                    <fieldset className="grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
+                      <legend className="sr-only">نوع آیکون</legend>
                       <button
                         type="button"
                         aria-pressed={iconMode === "hugeicons"}
@@ -293,7 +289,7 @@ export function DashboardIconPicker({
                         <Smile className="size-3.5" strokeWidth={1.85} aria-hidden="true" />
                         <span>ایموجی</span>
                       </button>
-                    </div>
+                    </fieldset>
 
                     {allowCustomText && (
                       <div className="flex items-center gap-2">
