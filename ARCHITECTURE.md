@@ -840,3 +840,11 @@ The browser-installed mobile experience uses the existing Next.js static export 
 The Service Worker precaches the application shell and uses network-first navigation with cached-page/shell fallback. Same-origin static assets and fonts use cache-first delivery. API paths, worker endpoints, MQTT/WebSocket traffic, and cross-origin requests bypass Cache Storage. Previous versioned and legacy PWA caches are removed only after the replacement worker activates.
 
 The Settings OTA section selects the update mechanism by runtime: Capacitor native builds retain the Capgo updater flow; mobile browser/PWA builds use the Service Worker waiting-worker flow; desktop browsers do not register this mobile Service Worker. The PWA update flow downloads the new worker and its shell before activation, but activation remains user-confirmed. This browser-managed update mechanism is separate from native APK/plugin updates.
+
+## Mobile PWA updates
+
+The browser-installed mobile experience uses the existing Next.js static export and web app manifest; Capacitor remains available for the separate native Android build. The mobile Service Worker is registered only for mobile user agents and uses versioned Cache Storage namespaces. A newly installed worker remains in the browser's `waiting` state until the user explicitly chooses **Apply update** in Settings. The waiting worker receives `SKIP_WAITING`, activates, claims the client, and the page reloads on `controllerchange`.
+
+The Service Worker stages the application shell and its referenced Next.js scripts/styles before activation. Navigation uses network-first delivery with cached-page/shell fallback. Same-origin static assets and fonts use cache-first delivery. API paths, worker endpoints, MQTT/WebSocket traffic, and cross-origin requests bypass Cache Storage. Previous versioned and legacy PWA caches are removed only after the replacement worker activates.
+
+The Settings OTA section selects the update mechanism by runtime: Capacitor native builds retain the Capgo updater flow; mobile browser/PWA builds use the Service Worker waiting-worker flow; desktop browsers do not register this mobile Service Worker. PWA update discovery/download occurs in the background, but activation remains user-confirmed. This browser-managed update mechanism is separate from native APK/plugin updates.
