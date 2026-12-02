@@ -120,17 +120,20 @@ export default function AddSegmentForm({
       : groupName.trim() || groupsOrder[0] || "Test";
 
   const handleNext = useCallback(() => {
+    document.getElementById("add-segment-step-status")?.focus({ preventScroll: true });
     setStepDirection(1);
     goToNextStep();
   }, [goToNextStep]);
 
   const handlePrev = useCallback(() => {
+    document.getElementById("add-segment-step-status")?.focus({ preventScroll: true });
     setStepDirection(-1);
     goToPrevStep();
   }, [goToPrevStep]);
 
   const handleStepClick = useCallback(
     (targetIndex: number) => {
+      document.getElementById("add-segment-step-status")?.focus({ preventScroll: true });
       setStepDirection(targetIndex >= step ? 1 : -1);
       goToStep(targetIndex);
     },
@@ -221,7 +224,13 @@ export default function AddSegmentForm({
                 labelClassName="font-sans"
               />
 
-              <div className="mt-3 space-y-1" aria-live="polite" aria-atomic="true">
+              <div
+                id="add-segment-step-status"
+                tabIndex={-1}
+                className="mt-3 space-y-1 outline-none"
+                aria-live="polite"
+                aria-atomic="true"
+              >
                 <p className="text-[11px] font-semibold tabular-nums text-text-secondary">
                   مرحله {step + 1} از {STEP_LABELS.length}
                 </p>
