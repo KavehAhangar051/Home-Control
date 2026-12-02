@@ -55,6 +55,23 @@ interface PartitionedBatchActions {
   cfActions: Array<{ pin: string; state: boolean }>;
 }
 
+interface AnalogPinHardwarePayload {
+  command: "set_state";
+  pin: number;
+  value: number;
+  timer?: number;
+}
+
+interface AnalogInputConfigHardwarePayload {
+  command: "config_analog_input";
+  pin: number;
+  sint: number;
+  delta: number;
+  ath: number;
+  atl: number;
+  res?: number;
+}
+
 export class DeviceCommandAdapter implements IDeviceCommandPort {
   publishPinCommand(pinId: string, value: boolean, timer?: number): boolean {
     return mqttPublishPin(pinId, value, timer);
@@ -356,12 +373,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
   ): Promise<boolean> {
     const clampedValue = Math.min(4095, Math.max(0, Math.round(value)));
 
-    const wsPayload: {
-      command: "set_state";
-      pin: number;
-      value: number;
-      timer?: number;
-    } = {
+    const wsPayload: AnalogPinHardwarePayload = {
       command: "set_state",
       pin: Number(pin) | 0,
       value: clampedValue,
@@ -477,15 +489,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     const normalized = normalizeAnalogInputConfig(config);
 
-    const configPayload: {
-      command: "config_analog_input";
-      pin: number;
-      sint: number;
-      delta: number;
-      ath: number;
-      atl: number;
-      res?: number;
-    } = {
+    const configPayload: AnalogInputConfigHardwarePayload = {
       command: "config_analog_input",
       pin: pinNum,
       sint: normalized.adcSampleIntervalMs,
@@ -496,13 +500,11 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     if (includeRes) configPayload.res = normalized.adcResolution;
 
-    return this.dispatchHardwareCommand(
-      configPayload,
-      () =>
-        this.deps.publishUpdateAnalogInputConfigCommand(
-          pinNum,
-          includeRes ? normalized : { ...normalized, adcResolution: undefined },
-        ),
+    return this.dispatchHardwareCommand(configPayload, () =>
+      this.deps.publishUpdateAnalogInputConfigCommand(
+        pinNum,
+        includeRes ? normalized : { ...normalized, adcResolution: undefined },
+      ),
     );
   }
 }

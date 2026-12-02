@@ -524,9 +524,7 @@ export function ActionConditionsEditor({
 
                                   if (isRangeOperator(cond.operator)) {
                                     nextCondition.maxValue =
-                                      nextUnit === "percent"
-                                        ? 80
-                                        : Math.round(rawMaxLimit * 0.8);
+                                      nextUnit === "percent" ? 80 : Math.round(rawMaxLimit * 0.8);
                                   }
 
                                   handleUpdateCondition(idx, nextCondition);
