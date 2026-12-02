@@ -102,7 +102,6 @@ export function useAddSegmentForm(
   const [adcDeltaThreshold, setAdcDeltaThreshold] = useState<number>(DEFAULT_ADC_DELTA_THRESHOLD);
   const [adcHighThreshold, setAdcHighThreshold] = useState<number>(DEFAULT_ADC_HIGH_THRESHOLD);
   const [adcLowThreshold, setAdcLowThreshold] = useState<number>(DEFAULT_ADC_LOW_THRESHOLD);
-  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const setSourceMode = (next: SegmentSourceMode) => {
     setSourceModeState(next);
@@ -403,7 +402,6 @@ export function useAddSegmentForm(
     setAdcDeltaThreshold(DEFAULT_ADC_DELTA_THRESHOLD);
     setAdcHighThreshold(DEFAULT_ADC_HIGH_THRESHOLD);
     setAdcLowThreshold(DEFAULT_ADC_LOW_THRESHOLD);
-    setShowAdvanced(false);
     clearValidationError();
     setStep(0);
     setMaxUnlockedStep(0);
@@ -457,8 +455,6 @@ export function useAddSegmentForm(
     adcLowThreshold,
     setAdcLowThreshold,
     applyAdcPreset,
-    showAdvanced,
-    setShowAdvanced,
     groupsOrder,
     handleSubmit,
   };
