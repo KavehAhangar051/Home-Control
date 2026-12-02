@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { Capacitor } from "@capacitor/core";
 import { debugLog } from "@/lib/debug";
 
 export interface BeforeInstallPromptEvent extends Event {
@@ -95,6 +96,15 @@ export function useServiceWorkerRegistration(): void {
     const isMobileDevice =
       /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
       window.matchMedia("(display-mode: standalone)").matches;
+
+    // Native WebViews must not register the PWA worker. The updater bootstrap
+    // removes any legacy registration before acknowledging the native bundle.
+    if (Capacitor.isNativePlatform()) {
+      return () => {
+        window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+        window.removeEventListener("appinstalled", handleAppInstalled);
+      };
+    }
 
     const bypassServiceWorker =
       new URLSearchParams(window.location.search).get("bypass-sw") === "1";
