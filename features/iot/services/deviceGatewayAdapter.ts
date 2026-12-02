@@ -99,10 +99,7 @@ export class DeviceCommandAdapter implements IDeviceCommandPort {
     return mqttReadAnalogInput(pin);
   }
 
-  publishUpdateAnalogRangeRules(
-    inputPin: number,
-    ranges: readonly AnalogRangeRule[],
-  ): boolean {
+  publishUpdateAnalogRangeRules(inputPin: number, ranges: readonly AnalogRangeRule[]): boolean {
     return mqttUpdateAnalogRangeRules(inputPin, ranges);
   }
 

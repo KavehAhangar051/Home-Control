@@ -1,9 +1,5 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
-import type {
-  AddVirtualSegmentCommand,
-  AnalogRangeRule,
-  UpsertAuxNodeCommand,
-} from "../ports";
+import type { AddVirtualSegmentCommand, AnalogRangeRule, UpsertAuxNodeCommand } from "../ports";
 export type {
   AddVirtualSegmentCommand as AddVirtualSegmentFrameInput,
   AnalogRangeRule as AnalogRangeRuleFrameInput,
@@ -176,9 +172,7 @@ export const publishAddSegmentCommand = (
  * Builds Opcode `0x0F` (`UPSERT_AUX_NODE`) binary frame:
  * `[0x0F][nodeId:u8 (1..16)][mac:6B][pinCapacity:u8 (1..32)][chipType:u8 (0..5)][name_utf8(<=31B)...][0x00]`.
  */
-export const buildUpsertAuxNodeFrame = (
-  node: UpsertAuxNodeCommand | AuxNodeConfig,
-): Uint8Array => {
+export const buildUpsertAuxNodeFrame = (node: UpsertAuxNodeCommand | AuxNodeConfig): Uint8Array => {
   if (!Number.isInteger(node.nodeId) || node.nodeId < 1 || node.nodeId > MAX_AUX_NODES) {
     throw new RangeError(`Invalid auxiliary nodeId: ${node.nodeId}`);
   }
