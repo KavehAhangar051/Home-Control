@@ -8,7 +8,14 @@
  */
 
 import dynamic from "next/dynamic";
-import { ChevronLeft, LayoutGrid, type LucideIcon, PanelsTopLeft, Workflow } from "lucide-react";
+import {
+  Box,
+  ChevronLeft,
+  LayoutGrid,
+  type LucideIcon,
+  PanelsTopLeft,
+  Workflow,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DockItem, DockSeparator } from "@/components/motion/dock";
 import { ExpandableTabs, type ExpandableTabsItem } from "@/components/motion/expandable-tabs";
@@ -42,6 +49,7 @@ const DISPLAY_MODE_OPTIONS: ReadonlyArray<{
   { id: "grid", label: "ستونی", icon: LayoutGrid },
   { id: "trellis", label: "آزاد", icon: PanelsTopLeft },
   { id: "canvas", label: "شیت بوم", icon: Workflow },
+  { id: "spatial", label: "سه‌بعدی", icon: Box },
 ];
 
 const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home"];
@@ -247,7 +255,7 @@ export default function MobileDockNav() {
               <span className="block px-1 text-[11px] font-medium text-text-muted">
                 فرم نمایش داشبورد
               </span>
-              <div className="grid grid-cols-3 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
                 {DISPLAY_MODE_OPTIONS.map((option) => {
                   const Icon = option.icon;
                   const isActive = workspaceDisplayMode === option.id;

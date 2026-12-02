@@ -114,14 +114,62 @@ function TrellisModeSkeleton() {
   );
 }
 
+function SpatialModeSkeleton() {
+  return (
+    <section
+      dir="rtl"
+      aria-busy="true"
+      aria-label="در حال بارگذاری فضای سه‌بعدی"
+      className="relative flex size-full min-h-[480px] flex-1 flex-col items-center justify-between overflow-hidden bg-bg-main p-6 md:p-10"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 opacity-35"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, var(--border-color) 1px, transparent 1px), linear-gradient(to bottom, var(--border-color) 1px, transparent 1px)",
+          backgroundSize: "40px 40px",
+          transform: "perspective(560px) rotateX(62deg) scale(1.45)",
+          transformOrigin: "center bottom",
+        }}
+      />
+
+      <div className="relative z-10 my-auto grid w-full max-w-3xl grid-cols-1 gap-6 sm:grid-cols-3">
+        {[0, 1, 2].map((idx) => (
+          <div
+            key={idx}
+            className="flex flex-col rounded-2xl border border-border-color bg-card-bg-solid p-3.5 shadow-lg"
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-border-color/60 pb-2">
+              <div className="h-3 w-16 rounded bg-text-muted/20 animate-pulse" />
+              <div className="size-5 rounded-md bg-text-muted/15 animate-pulse" />
+            </div>
+            <SegmentCardSkeleton />
+          </div>
+        ))}
+      </div>
+
+      <div className="relative z-10 mx-auto flex items-center gap-2 rounded-2xl border border-border-color bg-card-bg-solid/95 px-3 py-1.5 shadow-md">
+        <div className="h-7 w-24 rounded-lg bg-text-muted/15 animate-pulse" />
+        <div className="h-7 w-20 rounded-lg bg-text-muted/15 animate-pulse" />
+        <div className="h-7 w-16 rounded-lg bg-text-muted/15 animate-pulse" />
+      </div>
+    </section>
+  );
+}
+
 /**
  * Renders an element-matched workspace skeleton aligned to the active layout mode
- * (columnar grid, trellis split-pane, or infinite dot-grid canvas).
+ * (columnar grid, trellis split-pane, infinite dot-grid canvas, or 3D spatial floor).
  */
 export default function WorkspaceSkeleton({
   groupsCols = 2,
   mode = "grid",
 }: WorkspaceSkeletonProps) {
+  if (mode === "spatial") {
+    return <SpatialModeSkeleton />;
+  }
+
   if (mode === "canvas") {
     return <CanvasModeSkeleton />;
   }

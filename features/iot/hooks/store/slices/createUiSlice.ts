@@ -10,7 +10,7 @@ export function readSavedDisplayMode(): WorkspaceDisplayMode {
   try {
     const saved = window.localStorage.getItem(DISPLAY_MODE_STORAGE_KEY);
 
-    if (saved === "trellis" || saved === "grid" || saved === "canvas") {
+    if (saved === "trellis" || saved === "grid" || saved === "canvas" || saved === "spatial") {
       return saved;
     }
   } catch {

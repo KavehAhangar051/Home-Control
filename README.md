@@ -4,7 +4,7 @@ A browser-based dashboard for monitoring and controlling ESP32-based home-automa
 
 ## Features and project areas
 
-- Multi-workspace dashboard and IoT UI (`Grid`, `Trellis`, infinite `Canvas`, and node-based `Workflows` studio).
+- Multi-workspace dashboard and IoT UI (`Grid`, `Trellis`, infinite `Canvas`, 3D `Spatial`, and node-based `Workflows` studio).
 - IoT feature modules for ESP32 device communication over MQTT (WebSocket), local WebSocket, and Cloudflare KV sync.
 - Settings UI for theme/appearance presets (Light/Dark View Transitions, accents, contrast), typography, stability/FPS mode, and broker configuration.
 - Responsive RTL navigation: vertical right-rail header (`MasterHeader`) + footer on desktop (`md:`+), and a floating bottom Dock with upward-expanding `ExpandableTabs` panels and integrated voice trigger (`MobileDockNav`) on mobile (`< md`), alongside browser Web Audio feedback (`lib/audio`).
@@ -18,7 +18,7 @@ Device availability depends on the ESP32 firmware, network connectivity, broker/
 - Tailwind CSS v4 and PostCSS
 - Zustand 5 (`features/iot/hooks/useIoTStore.ts`) for client and hardware state
 - MQTT.js (async WebSocket transport) and native WebSocket client
-- Motion 14 (`LazyMotion` + async `domMax` + `AnimateView`), `@dnd-kit/react` / `@dnd-kit/dom`, Base UI, and `@danfessler/trellis-react`
+- Motion 14 (`LazyMotion` + async `domMax` + `AnimateView`), `@dnd-kit/react` / `@dnd-kit/dom`, Base UI, `@danfessler/trellis-react`, and `three` (WebGL 3D Spatial workspace)
 - Biome (lint/format), Oxlint diagnostic audit, and `node:test` deterministic suite
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the current source layout, module responsibilities, communication constraints, and contributor guidance. See [DESIGN.md](DESIGN.md) for verified UI conventions, [docs/dimensional-drawings/index.html](docs/dimensional-drawings/index.html) for source-derived monochrome UI dimensional drawings (`UI-SEG-001`, `UI-DOCK-001`, `UI-GRP-001`), and [docs/TECHNOLOGY-ROADMAP.md](docs/TECHNOLOGY-ROADMAP.md) / [docs/performance/60-FPS-STRATEGY.md](docs/performance/60-FPS-STRATEGY.md) for the active optimization direction.

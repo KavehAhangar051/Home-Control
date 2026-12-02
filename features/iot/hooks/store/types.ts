@@ -239,7 +239,7 @@ export interface SystemSlice {
   setMqttConfig: (config: MqttConfig | null) => void;
 }
 
-export type WorkspaceDisplayMode = "grid" | "trellis" | "canvas";
+export type WorkspaceDisplayMode = "grid" | "trellis" | "canvas" | "spatial";
 
 export interface UiSlice {
   workspaceDisplayMode: WorkspaceDisplayMode;

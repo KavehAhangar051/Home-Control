@@ -22,7 +22,7 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
           <div className="min-w-0">
             <span className="text-xs font-medium text-text-primary">حالت نمایش فضا</span>
             <p className="mt-0.5 text-[11px] text-text-muted">
-              ستونی، پنجره‌های آزاد یا بوم بی‌نهایت
+              ستونی، پنجره‌های آزاد، شیت بوم یا فضای سه‌بعدی
             </p>
           </div>
 
