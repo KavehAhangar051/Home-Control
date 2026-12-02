@@ -42,7 +42,7 @@ type DocumentWithViewTransition = Document & {
 };
 
 function hasViewTransition(doc: Document): doc is DocumentWithViewTransition {
-  return typeof Reflect.get(doc, "startViewTransition") === "function";
+  return "startViewTransition" in doc && typeof doc.startViewTransition === "function";
 }
 
 // Full, unmistakable GPU-composited timings across the Animate UI effect catalog.
