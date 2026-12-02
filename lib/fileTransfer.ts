@@ -51,11 +51,15 @@ function isAbortError(cause: unknown): boolean {
   return cause instanceof DOMException && cause.name === "AbortError";
 }
 
-function hasSaveFilePicker(win: Window): win is WindowWithFileSystemAccess {
+function hasSaveFilePicker(
+  win: Window,
+): win is Window & Required<Pick<WindowWithFileSystemAccess, "showSaveFilePicker">> {
   return typeof Reflect.get(win, "showSaveFilePicker") === "function";
 }
 
-function hasOpenFilePicker(win: Window): win is WindowWithFileSystemAccess {
+function hasOpenFilePicker(
+  win: Window,
+): win is Window & Required<Pick<WindowWithFileSystemAccess, "showOpenFilePicker">> {
   return typeof Reflect.get(win, "showOpenFilePicker") === "function";
 }
 
