@@ -10,7 +10,11 @@ import {
   type ReliabilityHealthSnapshot,
   retryWithBackoff,
 } from "@/lib/resilience";
-import { getCloudflareWorkerUrl, isCloudflareEnabled } from "./config";
+import {
+  getCloudflareWorkerUrl,
+  isCloudflareEnabled,
+  subscribeCloudflareWorkerUrl,
+} from "./config";
 import { deserializeFromCloudflare, serializeToCloudflare } from "./mappers";
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -20,6 +24,14 @@ export const cloudflareCircuitBreaker = new CircuitBreaker({
   failureThreshold: 3,
   resetTimeoutMs: 30_000,
 });
+
+subscribeCloudflareWorkerUrl(() => {
+  cloudflareCircuitBreaker.reset();
+});
+
+export function buildCloudflareConfigUrl(baseUrl: string): string {
+  return `${baseUrl}/config`;
+}
 
 export function getCloudflareReliabilityHealth(): ReliabilityHealthSnapshot {
   return getReliabilityHealthSnapshot({ cloudflare: cloudflareCircuitBreaker });
@@ -56,6 +68,7 @@ function isRetryableCloudflareError(cause: unknown): boolean {
 
 async function fetchCloudflareConfigOnce(
   url: string,
+  baseUrl: string,
   executeFetch: FetchFn,
   timeoutMs: number,
 ): Promise<EspConfig> {
@@ -84,7 +97,7 @@ async function fetchCloudflareConfigOnce(
     const data = await res.json();
     const parsed = deserializeFromCloudflare(data);
     // Keep active endpoint authoritative; older saved configs may contain legacy URL.
-    parsed.worker_url = getCloudflareWorkerUrl();
+    parsed.worker_url = baseUrl;
 
     return parsed;
   } finally {
@@ -93,7 +106,8 @@ async function fetchCloudflareConfigOnce(
 }
 
 /**
- * Fetch the latest Worker configuration without reusing browser HTTP cache or ordinary URL-keyed edge entries.
+ * Fetch the latest Worker configuration directly from `<workerUrl>/config`
+ * without reusing browser HTTP cache.
  */
 export async function fetchConfigFromCloudflare(
   options?: CloudflareRequestOptions,
@@ -101,8 +115,7 @@ export async function fetchConfigFromCloudflare(
   if (!isCloudflareEnabled()) return null;
 
   const baseUrl = getCloudflareWorkerUrl();
-  const url = new URL(`${baseUrl}/config`);
-  url.searchParams.set("_fresh", String(Date.now()));
+  const configUrl = buildCloudflareConfigUrl(baseUrl);
   const executeFetch = options?.fetchFn ?? globalThis.fetch;
   const breaker = options?.circuitBreaker ?? cloudflareCircuitBreaker;
   const timeoutMs = options?.timeoutMs ?? REQUEST_TIMEOUT_MS;
@@ -113,13 +126,16 @@ export async function fetchConfigFromCloudflare(
   try {
     const config = await breaker.execute(
       () =>
-        retryWithBackoff(() => fetchCloudflareConfigOnce(url.toString(), executeFetch, timeoutMs), {
-          maxAttempts: retryAttempts,
-          baseDelayMs: 250,
-          maxDelayMs: 2000,
-          isRetryable: isRetryableCloudflareError,
-          onRetry: () => recordIntegrationRetry("cloudflare"),
-        }),
+        retryWithBackoff(
+          () => fetchCloudflareConfigOnce(configUrl, baseUrl, executeFetch, timeoutMs),
+          {
+            maxAttempts: retryAttempts,
+            baseDelayMs: 250,
+            maxDelayMs: 2000,
+            isRetryable: isRetryableCloudflareError,
+            onRetry: () => recordIntegrationRetry("cloudflare"),
+          },
+        ),
       { shouldCountFailure: isRetryableCloudflareError },
     );
 

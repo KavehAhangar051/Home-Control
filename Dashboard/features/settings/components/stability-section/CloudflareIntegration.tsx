@@ -1,85 +1,116 @@
 "use client";
 
-import { useState } from "react";
-import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { type FormEvent, useState, useSyncExternalStore } from "react";
 import { useReducedMotion } from "motion/react";
-import { triggerHaptic } from "@/lib/haptics";
+import { useToast } from "@/components/dissolve/toast";
+import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { CloudLightning, Server } from "@/components/ui/hugeicons-groups/controls";
 import { Globe } from "@/components/ui/hugeicons-groups/media";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { persistStoreConfigToCloudflare } from "@/features/iot/hooks/achaemenidState/core/buildEspConfig";
+import { REFRESH_CLOUDFLARE_CONFIG_EVENT } from "@/features/iot/hooks/achaemenidState/useCloudflareInit";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { useToast } from "@/components/dissolve/toast";
 import {
+  buildCloudflareConfigUrl,
   getCloudflareWorkerUrl,
-  isCloudflareEnabled,
+  normalizeCloudflareWorkerUrl,
   setCloudflareWorkerUrl,
+  subscribeCloudflareWorkerUrl,
 } from "@/features/iot/services/cloudflareService";
+import { triggerHaptic } from "@/lib/haptics";
 
 interface CloudflareIntegrationProps {
   isDark?: boolean;
 }
 
+const getServerWorkerUrlSnapshot = () => "";
+
+function requestRemoteConfigSync(clearCacheBeforeFetch: boolean): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    window.dispatchEvent(
+      new CustomEvent(REFRESH_CLOUDFLARE_CONFIG_EVENT, {
+        detail: { resolve, clearCacheBeforeFetch },
+      }),
+    );
+  });
+}
+
 export default function CloudflareIntegration({
   isDark: _isDark = true,
 }: CloudflareIntegrationProps) {
-  const [cfUrl, setCfUrl] = useState(() => getCloudflareWorkerUrl());
+  const activeWorkerUrl = useSyncExternalStore(
+    subscribeCloudflareWorkerUrl,
+    getCloudflareWorkerUrl,
+    getServerWorkerUrlSnapshot,
+  );
+  const [cfUrl, setCfUrl] = useState(() => activeWorkerUrl);
   const prefersReducedMotion = useReducedMotion();
   const toast = useToast();
   const manualSaveMode = useIoTStore((s) => s.manualSaveMode);
   const setManualSaveMode = useIoTStore((s) => s.setManualSaveMode);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const [isRefreshingConfig, setIsRefreshingConfig] = useState(false);
+  const [isSavingUrl, setIsSavingUrl] = useState(false);
 
   const handleManualSaveModeChange = (enabled: boolean) => {
     setManualSaveMode(enabled);
     triggerHaptic(enabled ? "toggleOn" : "toggleOff");
   };
 
-  const [isSavingUrl, setIsSavingUrl] = useState(false);
+  const handleSaveUrl = async (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault();
 
-  const handleSaveUrl = async () => {
-    if (!cfUrl || cfUrl.includes("YOUR_SUBDOMAIN") || cfUrl.length < 10) {
-      toast.show({ title: "لطفاً یک آدرس معتبر وارد کنید.", tone: "error" });
+    const normalizedUrl = normalizeCloudflareWorkerUrl(cfUrl);
+
+    if (!normalizedUrl) {
+      toast.show({
+        title: "لطفاً یک نشانی معتبر (شروع با https:// یا http://) وارد کنید.",
+        tone: "error",
+      });
+      triggerHaptic("error");
 
       return;
     }
+
+    const previousUrl = getCloudflareWorkerUrl();
+    const urlChanged = previousUrl !== normalizedUrl;
 
     setIsSavingUrl(true);
-    setCloudflareWorkerUrl(cfUrl);
-
-    if (!isCloudflareEnabled()) {
-      setIsSavingUrl(false);
-
-      return;
-    }
+    const savedUrl = setCloudflareWorkerUrl(normalizedUrl);
+    setCfUrl(savedUrl);
 
     try {
-      await persistStoreConfigToCloudflare({
-        successToast: "آدرس ورکر جدید با موفقیت ذخیره شد.",
-        errorToast: "خطا در ذخیره آدرس ورکر جدید.",
-      });
-    } catch (error) {
-      console.error("Failed to persist Cloudflare worker URL", error);
-    }
+      const refreshed = await requestRemoteConfigSync(urlChanged);
 
-    setIsSavingUrl(false);
+      if (!refreshed) {
+        toast.show({
+          title: "نشانی ذخیره شد، اما دریافت اطلاعات از مسیر /config انجام نشد.",
+          tone: "error",
+        });
+        triggerHaptic("error");
+
+        return;
+      }
+
+      toast.show({
+        title: "نشانی ذخیره شد و اطلاعات از مسیر /config دریافت و اعمال شد.",
+        tone: "success",
+      });
+      triggerHaptic("success");
+    } finally {
+      setIsSavingUrl(false);
+    }
   };
 
   const handleRefreshConfig = async () => {
-    if (!isCloudflareEnabled()) {
+    if (!activeWorkerUrl) {
       toast.show({ title: "ابتدا نشانی معتبر Cloudflare Worker را تنظیم کنید.", tone: "error" });
       return;
     }
 
     setIsRefreshingConfig(true);
     try {
-      const refreshed = await new Promise<boolean>((resolve) => {
-        window.dispatchEvent(
-          new CustomEvent("home-control:refresh-cloudflare-config", { detail: { resolve } }),
-        );
-      });
+      const refreshed = await requestRemoteConfigSync(false);
       if (!refreshed) {
         toast.show({ title: "دریافت تنظیمات از سرور انجام نشد؛ نسخه فعلی حفظ شد.", tone: "error" });
         triggerHaptic("error");
@@ -92,7 +123,8 @@ export default function CloudflareIntegration({
     }
   };
 
-  const isCfConnected = isCloudflareEnabled();
+  const isCfConnected = activeWorkerUrl !== "";
+  const activeConfigEndpoint = isCfConnected ? buildCloudflareConfigUrl(activeWorkerUrl) : "";
 
   return (
     <div className="pt-1 sm:pt-2 space-y-3.5 sm:space-y-4 text-right">
@@ -101,17 +133,19 @@ export default function CloudflareIntegration({
         <span className="text-[11px] text-text-tertiary">همگام‌سازی تنظیمات و چیدمان‌ها</span>
       </div>
       <p className="text-xs leading-5 text-text-secondary">
-        نشانی پایه Cloudflare Worker را وارد کنید. داشبورد برای دریافت و ذخیره تنظیمات و چیدمان‌ها از
-        این سرویس استفاده می‌کند.
+        نشانی پایه Cloudflare Worker را وارد کنید. پس از ذخیره، داشبورد مستقیماً به مسیر{" "}
+        <code dir="ltr" className="font-mono text-[11px] text-text-primary">
+          /config
+        </code>{" "}
+        درخواست می‌زند و اطلاعات دیتابیس را همگام‌سازی می‌کند.
       </p>
-      <div className="flex flex-col-reverse sm:flex-row gap-2">
+      <form onSubmit={handleSaveUrl} className="flex flex-col-reverse sm:flex-row gap-2">
         <button
-          type="button"
-          onClick={handleSaveUrl}
-          disabled={isSavingUrl}
+          type="submit"
+          disabled={isSavingUrl || isRefreshingConfig}
           className="min-h-10 sm:min-h-0 px-4 py-2.5 bg-accent3/20 text-accent3 hover:bg-accent3 hover:text-accent3-foreground border border-accent3/30 rounded-xl text-xs font-bold transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.96] disabled:opacity-50 shrink-0"
         >
-          {isSavingUrl ? "در حال ذخیره..." : "ذخیره آدرس"}
+          {isSavingUrl ? "در حال دریافت..." : "ذخیره آدرس"}
         </button>
         <div className="relative flex-1 min-w-0">
           <Label htmlFor="cloudflare-worker-url" className="sr-only">
@@ -126,11 +160,11 @@ export default function CloudflareIntegration({
             dir="ltr"
             value={cfUrl}
             onChange={(e) => setCfUrl(e.target.value)}
-            placeholder="https://home-control-db.kamyarahangar157.workers.dev"
+            placeholder="https://my-worker.workers.dev"
             className="w-full py-2.5 pr-10 pl-3 border-border-color rounded-xl bg-bg-main text-xs text-text-primary placeholder:text-text-muted focus:border-accent3 font-mono"
           />
         </div>
-      </div>
+      </form>
       <div className="p-3 rounded-xl border border-border-color bg-card-hover-bg flex items-center justify-between">
         <label htmlFor="manual-save-mode" className="flex items-center cursor-pointer gap-3 w-full">
           <span className="relative shrink-0">
@@ -161,7 +195,7 @@ export default function CloudflareIntegration({
         <button
           type="button"
           onClick={handleRefreshConfig}
-          disabled={isRefreshingConfig || !isCfConnected}
+          disabled={isRefreshingConfig || isSavingUrl || !isCfConnected}
           className="w-full min-h-11 rounded-xl border border-accent3/35 bg-accent3/15 px-4 py-2.5 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isRefreshingConfig
@@ -176,17 +210,24 @@ export default function CloudflareIntegration({
       <div
         className={`p-3 rounded-xl border flex items-center justify-between text-right text-xs ${isCfConnected ? "bg-success-soft border-success/40 text-success" : "bg-card-hover-bg border-border-color text-text-tertiary"}`}
       >
-        <div className="flex items-center gap-2 justify-start w-full">
+        <div className="flex items-center gap-2 justify-start w-full min-w-0">
           {isCfConnected ? (
             <CloudLightning aria-hidden="true" className="size-4 text-success shrink-0" />
           ) : (
             <Server aria-hidden="true" className="size-4 text-text-tertiary shrink-0" />
           )}
-          <span className="font-medium leading-relaxed">
-            {isCfConnected
-              ? "نشانی Cloudflare Worker ثبت شده است"
-              : "نشانی Worker تنظیم نشده است؛ داده‌ها در حافظه محلی مرورگر ذخیره می‌شوند."}
-          </span>
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <span className="font-medium leading-relaxed">
+              {isCfConnected
+                ? "نشانی Cloudflare Worker ثبت شده است"
+                : "نشانی Worker تنظیم نشده است؛ داده‌ها در حافظه محلی مرورگر ذخیره می‌شوند."}
+            </span>
+            {isCfConnected ? (
+              <span dir="ltr" className="font-mono text-[11px] opacity-85 truncate text-right">
+                {activeConfigEndpoint}
+              </span>
+            ) : null}
+          </div>
         </div>
       </div>
     </div>

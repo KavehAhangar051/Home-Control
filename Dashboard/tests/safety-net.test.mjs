@@ -10,6 +10,8 @@ import {
 } from "../features/iot/hooks/achaemenidState/usePinOperations.ts";
 import { useIoTStore } from "../features/iot/hooks/useIoTStore.ts";
 import {
+  buildCloudflareConfigUrl,
+  cloudflareCircuitBreaker,
   fetchConfigFromCloudflare,
   getCloudflareReliabilityHealth,
   saveConfigToCloudflare,
@@ -19,6 +21,8 @@ import {
 import {
   getCloudflareWorkerUrl,
   isCloudflareEnabled,
+  isValidCloudflareWorkerUrl,
+  normalizeCloudflareWorkerUrl,
   setCloudflareWorkerUrl,
 } from "../features/iot/services/cloudflare/config.ts";
 import {
@@ -211,34 +215,56 @@ describe("Phase 1 Safety Net: MQTT Incoming Payload Parsers", () => {
 });
 
 describe("Phase 1 Safety Net: Cloudflare Worker Config & API Client", () => {
-  it("normalizes trailing slashes, migrates legacy URLs, and toggles enabled status", () => {
+  it("defaults to empty when unset, normalizes slashes and /config suffix, and rejects invalid URLs", () => {
     const originalUrl = getCloudflareWorkerUrl();
     try {
-      setCloudflareWorkerUrl("https://api.agkalaa.ir/");
+      assert.equal(originalUrl, "");
+      assert.equal(isCloudflareEnabled(), false);
+
+      setCloudflareWorkerUrl("https://custom-worker.example.workers.dev///");
+      assert.equal(getCloudflareWorkerUrl(), "https://custom-worker.example.workers.dev");
       assert.equal(
-        getCloudflareWorkerUrl(),
-        "https://home-control-db.kamyarahangar157.workers.dev",
+        buildCloudflareConfigUrl(getCloudflareWorkerUrl()),
+        "https://custom-worker.example.workers.dev/config",
       );
       assert.equal(isCloudflareEnabled(), true);
 
-      setCloudflareWorkerUrl("https://custom-worker.example.workers.dev/");
+      setCloudflareWorkerUrl("https://custom-worker.example.workers.dev/config/");
       assert.equal(getCloudflareWorkerUrl(), "https://custom-worker.example.workers.dev");
       assert.equal(isCloudflareEnabled(), true);
 
+      assert.equal(normalizeCloudflareWorkerUrl("javascript:alert(1)"), "");
+      assert.equal(normalizeCloudflareWorkerUrl("https://my.YOUR_SUBDOMAIN.workers.dev"), "");
+      assert.equal(isValidCloudflareWorkerUrl("not-a-valid-url"), false);
+      assert.equal(isValidCloudflareWorkerUrl("https://user:pass@example.workers.dev"), false);
+
       setCloudflareWorkerUrl("");
+      assert.equal(getCloudflareWorkerUrl(), "");
       assert.equal(isCloudflareEnabled(), false);
     } finally {
       setCloudflareWorkerUrl(originalUrl);
     }
   });
 
-  it("fetches and normalizes Cloudflare config and stamps active worker_url", async () => {
+  it("fetches exact <workerUrl>/config, stamps active worker_url, and resets circuit breaker on URL change", async () => {
     const originalUrl = getCloudflareWorkerUrl();
-    setCloudflareWorkerUrl("https://custom-worker.example.workers.dev");
+    setCloudflareWorkerUrl("https://broken-worker.example.workers.dev");
 
     try {
+      for (let i = 0; i < 3; i++) {
+        await assert.rejects(() =>
+          fetchConfigFromCloudflare({
+            retryAttempts: 1,
+            fetchFn: async () => new Response("Service Unavailable", { status: 503 }),
+          }),
+        );
+      }
+      assert.equal(cloudflareCircuitBreaker.getState(), "OPEN");
+
+      setCloudflareWorkerUrl("https://custom-worker.example.workers.dev");
+      assert.equal(cloudflareCircuitBreaker.getState(), "CLOSED");
+
       const config = await fetchConfigFromCloudflare({
-        circuitBreaker: new CircuitBreaker({ serviceName: "test-fetch" }),
         fetchFn: async (input) => {
           assert.equal(input, "https://custom-worker.example.workers.dev/config");
 
@@ -359,7 +385,10 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
     const adapter = new LiveDeviceSyncAdapter({
       getIsLocal: () => true,
       getIsLocalWebSocketConnected: () => false,
-      getLocalWs: () => ({ readyState: 1, send: () => assert.fail("MQTT-online flag must not select WS") }),
+      getLocalWs: () => ({
+        readyState: 1,
+        send: () => assert.fail("MQTT-online flag must not select WS"),
+      }),
       getSegments: () => [{ pin: "4", mode: "switch" }],
       getShowToast: () => (msg, type) => toasts.push({ msg, type }),
       publishPinCommand: () => false,
