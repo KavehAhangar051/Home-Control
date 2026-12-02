@@ -240,6 +240,23 @@ function PageTransition({
   const pendingWaapiRef = useRef<{ key: React.Key; dir: "forward" | "back" } | null>(null);
   const lastRandomEffectRef = useRef<ConcretePageTransitionEffect | null>(null);
 
+  // Stop custom WAAPI and native View Transition motion immediately when the dashboard preference turns off.
+  useLayoutEffect(() => {
+    if (!reduceMotion) return;
+
+    pendingWaapiRef.current = null;
+
+    if (activeTransitionRef.current) {
+      activeTransitionRef.current.skipTransition?.();
+      activeTransitionRef.current = null;
+    }
+
+    if (activeWaapiRef.current) {
+      activeWaapiRef.current.cancel();
+      activeWaapiRef.current = null;
+    }
+  }, [reduceMotion]);
+
   const supportsViewTransition =
     typeof document !== "undefined" && hasViewTransition(document);
 

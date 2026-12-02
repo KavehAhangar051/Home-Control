@@ -130,3 +130,8 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 ## Compositor layer discipline
 
 - Do not keep `will-change` on frequently mounted ActionSwap labels/icons, Dock indicators, or ExpandableTabs shells/panels at rest. Let Motion/browser animation machinery promote the elements when an actual transform/opacity transition runs; never hint `width` or `height` as compositor properties. Retain a persistent hint only when a reproducible first-frame stutter has been measured on the target surface.
+
+
+## Page-transition interruption
+
+- If the user disables dashboard animations while a route/workspace transition is running, cancel the active WAAPI animation and skip any native View Transition snapshot immediately. Clear queued entrances so re-enabling animations never replays a stale navigation effect; route content and navigation state still commit normally.
