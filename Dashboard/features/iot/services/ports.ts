@@ -4,14 +4,49 @@
  * external delivery, hardware protocols (MQTT / WebSocket), and cloud APIs.
  */
 
-import type { AuxNodeConfig, EspConfig } from "@/features/iot/services/config/types";
 import type {
-  AddVirtualSegmentFrameInput,
-  AnalogRangeRuleFrameInput,
-  UpsertAuxNodeFrameInput,
-} from "@/features/iot/services/mqtt/segmentPublishers";
+  AuxChipType,
+  AuxNodeConfig,
+  ConditionLogic,
+  EspConfig,
+  RuleGuardCondition,
+} from "@/features/iot/services/config/types";
 import type { AnalogInputSegmentOptions } from "@/features/iot/utils/analogInput";
 import type { AnalogSegmentOptions } from "@/features/iot/utils/analogOutput";
+
+export interface UpsertAuxNodeCommand {
+  nodeId: number;
+  mac: string;
+  pinCapacity: number;
+  chipType: AuxChipType;
+  name: string;
+}
+
+export interface AddVirtualSegmentCommand {
+  virtualPin: number;
+  nodeId: number;
+  remotePin: number;
+  id: string;
+  type: string;
+  initState?: boolean;
+  analogOptions?: AnalogSegmentOptions;
+  analogInputOptions?: AnalogInputSegmentOptions;
+}
+
+export interface AnalogRangeRule {
+  minValue: number;
+  maxValue: number;
+  hysteresis?: number;
+  triggerMode: 0 | 1 | number;
+  targetPin: string | number;
+  actionState?: boolean;
+  targetValue?: number | null;
+  actionType?: 0 | 1 | 2 | number;
+  delay?: number;
+  enabled?: boolean;
+  conditions?: RuleGuardCondition[];
+  conditionLogic?: ConditionLogic;
+}
 
 export interface PinAction {
   pin: string;
@@ -39,14 +74,14 @@ export interface IDeviceCommandPort {
     analogOptions?: AnalogSegmentOptions,
     analogInputOptions?: AnalogInputSegmentOptions,
   ): void;
-  publishAddVirtualSegment(input: AddVirtualSegmentFrameInput): boolean;
-  publishUpsertAuxNode(node: UpsertAuxNodeFrameInput | AuxNodeConfig): boolean;
+  publishAddVirtualSegment(input: AddVirtualSegmentCommand): boolean;
+  publishUpsertAuxNode(node: UpsertAuxNodeCommand | AuxNodeConfig): boolean;
   publishDeleteAuxNode(nodeId: number, cascadeSegments?: boolean, mac?: string): boolean;
   publishUpdateAnalogInputConfig(pin: number, config: AnalogInputSegmentOptions): boolean;
   publishReadAnalogInput(pin: number): boolean;
   publishUpdateAnalogRangeRules(
     inputPin: number,
-    ranges: readonly AnalogRangeRuleFrameInput[],
+    ranges: readonly AnalogRangeRule[],
   ): boolean;
   publishDeleteSegment(id: string, pin?: number | string): void;
   publishPresence(isVisible: boolean): void;

@@ -13,6 +13,8 @@
 | Shallow pass-through wrapper (`pinSyncUtils.ts`) over `defaultDeviceSyncGateway` | `features/iot/hooks/achaemenidState/core/pinSyncUtils.ts` | Shallow module | Medium | S | P1 | Resolved & deleted (Phase 4) |
 | 3 empty `catch {}` blocks swallowing speech/clipboard errors silently | `VoiceCommandButton/useVoiceCommandHandler.ts`, `hooks/useVoiceCommand.ts` | Broken window | Low | XS | P1 | Resolved (Phase 2) |
 | Optional Local WebSocket host preference storage failures were silently ignored | `features/iot/hooks/achaemenidState/useConnectionStrategy.ts` | Diagnostics / fallback observability | Low | XS | P1 | Resolved: both read/write failures now emit scoped diagnostics while discovery continues |
+| Application device-command port imported input types from the concrete MQTT frame encoder | `features/iot/services/ports.ts`, `mqtt/segmentPublishers.ts` | Dependency direction / information leakage | Medium | S | P1 | Resolved: command contracts are owned by `ports.ts`; MQTT retains compatibility type re-exports |
+| MQTT broker-setting localStorage failures were silently ignored | `features/iot/services/mqtt/client.ts` | Diagnostics / fallback observability | Low | XS | P1 | Resolved: scoped warning is emitted and existing defaults remain active |
 | `LiveDeviceSyncAdapter` duplicated WS/MQTT/CF/Toast flow and imported `useIoTStore` directly | `features/iot/services/deviceGatewayAdapter.ts` | Duplication / Boundary | High | M | P1 | Resolved (Phases 4–5) |
 | `mqtt/client.ts`, `mqtt/init.ts`, `deviceGatewayAdapter.ts` depended directly on React Zustand hook `useIoTStore` | `features/iot/services/*` | Dependency inversion | Medium | M | P2 | Resolved via `storeBridge.ts` (Phase 5) |
 | Duplicated `DEFAULT_DEVICE_INFO` & `"1.2.0"` schema version across mappers and `buildEspConfig` | `cloudflare/mappers.ts`, `core/buildEspConfig.ts` | Duplicated knowledge | Medium | S | P1 | Resolved via `config/defaults.ts` (Phase 6) |
@@ -29,6 +31,8 @@
 | Duplicated random segment ID generation & monolithic `handleAddSegment` | `useSegmentManagement.ts` | Extract `createSegmentId` & `ensureGroupRegistered` | Done |
 | Inline SpeechRecognition setup & empty catch blocks | `useVoiceCommand.ts`, `useVoiceCommandHandler.ts` | Extract helpers + log diagnostics via `debugLog` | Done |
 | Silent Local WebSocket host-preference storage failures | `useConnectionStrategy.ts` | Preserve optional discovery fallback and log scoped diagnostics | Done |
+| Port depended on concrete MQTT frame-input types | `ports.ts`, `mqtt/segmentPublishers.ts` | Move application command contracts to the port; keep adapter compatibility exports | Done |
+| Silent MQTT broker-preference storage failures | `mqtt/client.ts` | Preserve defaults and log scoped diagnostics | Done |
 | Long reactive effect + duplicated pulse-clear timeout | `useWorkflowRuntime.ts` | Extract `pruneStaleTimerLatches`, `buildWorkflowNodeMap`, `schedulePulseClear` | Done |
 | Shallow wrapper `pinSyncUtils.ts` | `achaemenidState/core/pinSyncUtils.ts` | Deleted; depend on `IDeviceSyncPort` directly | Done |
 | Duplicated WS/MQTT/CF toast orchestration | `deviceGatewayAdapter.ts` | Extract `dispatchHardwareCommand`, `persistToCloudflareWithToast`, `notifyIfOffline` | Done |

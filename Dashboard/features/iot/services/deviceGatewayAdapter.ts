@@ -20,8 +20,6 @@ import {
   publishPinCommand as mqttPublishPin,
 } from "./mqtt/pinPublishers";
 import {
-  type AddVirtualSegmentFrameInput,
-  type AnalogRangeRuleFrameInput,
   publishAddSegmentCommand as mqttAddSegment,
   publishAddVirtualSegmentCommand as mqttAddVirtualSegment,
   publishDeleteAuxNodeCommand as mqttDeleteAuxNode,
@@ -30,11 +28,12 @@ import {
   publishUpdateAnalogInputConfigCommand as mqttUpdateAnalogInputConfig,
   publishUpdateAnalogRangeRulesCommand as mqttUpdateAnalogRangeRules,
   publishUpsertAuxNodeCommand as mqttUpsertAuxNode,
-  type UpsertAuxNodeFrameInput,
 } from "./mqtt/segmentPublishers";
 import { publishPresence as mqttPublishPresence } from "./mqtt/systemPublishers";
 import type {
   AckResponse,
+  AddVirtualSegmentCommand,
+  AnalogRangeRule,
   AnalogPinSyncOptions,
   BatchPinSyncOptions,
   IConfigStoragePort,
@@ -42,6 +41,7 @@ import type {
   IDeviceSyncPort,
   PinAction,
   SinglePinSyncOptions,
+  UpsertAuxNodeCommand,
 } from "./ports";
 import { getIoTStoreSnapshot } from "./storeBridge";
 import {
@@ -79,11 +79,11 @@ export class DeviceCommandAdapter implements IDeviceCommandPort {
     mqttAddSegment(id, type, pin, value, analogOptions, analogInputOptions);
   }
 
-  publishAddVirtualSegment(input: AddVirtualSegmentFrameInput): boolean {
+  publishAddVirtualSegment(input: AddVirtualSegmentCommand): boolean {
     return mqttAddVirtualSegment(input);
   }
 
-  publishUpsertAuxNode(node: UpsertAuxNodeFrameInput | AuxNodeConfig): boolean {
+  publishUpsertAuxNode(node: UpsertAuxNodeCommand | AuxNodeConfig): boolean {
     return mqttUpsertAuxNode(node);
   }
 
@@ -101,7 +101,7 @@ export class DeviceCommandAdapter implements IDeviceCommandPort {
 
   publishUpdateAnalogRangeRules(
     inputPin: number,
-    ranges: readonly AnalogRangeRuleFrameInput[],
+    ranges: readonly AnalogRangeRule[],
   ): boolean {
     return mqttUpdateAnalogRangeRules(inputPin, ranges);
   }
