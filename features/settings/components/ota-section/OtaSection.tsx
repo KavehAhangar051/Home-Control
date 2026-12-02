@@ -8,7 +8,6 @@ import {
   LoaderCircle,
   RefreshCw,
   ShieldCheck,
-  Smartphone,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
