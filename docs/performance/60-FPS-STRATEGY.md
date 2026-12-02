@@ -50,6 +50,8 @@ Average FPS alone is insufficient. Review dropped/partially presented frames, fr
 
 ## Mobile lifecycle and diagnostics guardrails
 
+- The user's `animationsEnabled` setting is the single authority for Motion runtime behavior. Every nested `MotionConfig` must preserve `reducedMotion="never"` when enabled and `"always"` when disabled; do not add `useReducedMotion()` or `reducedMotion="user"` as a second gate. This is required so OS-level reduced-motion settings do not silently disable animations the user explicitly enabled in Dashboard Settings.
+
 - Treat `visibilitychange`, `pagehide`, `freeze`, `pageshow`, and `resume` as overlapping browser lifecycle signals. Apply one idempotent visibility transition so duplicate hidden events cannot emit repeated MQTT offline presence commands; visible restoration must still call the existing throttled MQTT resume controller.
 - Keep the Long Animation Frame observer where available and collect the Long Tasks API as a separate compatibility signal on browsers that expose it. Do not add a permanent `requestAnimationFrame` polling loop or use these diagnostics to silently downgrade the user's explicit animation preference.
 - Label event-timing maxima as diagnostic approximations, not official INP. The Long Task blocking contribution is the sum of `max(duration - 50ms, 0)` per observed task and must not be reported as official TBT.

@@ -1,6 +1,5 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
 import React, { useDeferredValue } from "react";
 import { PageTransition } from "@/components/animate-ui/primitives/effects";
@@ -138,8 +137,7 @@ export default function DashboardWorkspace() {
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReducedMotion = useReducedMotion();
-  const shouldAnimateWorkspace = animationsEnabled && !prefersReducedMotion;
+  const shouldAnimateWorkspace = animationsEnabled;
 
   const segmentsLength = useIoTStore((s) => s.segments.length);
   const selectedGroupFilter = useIoTStore((s) => s.selectedGroupFilter);

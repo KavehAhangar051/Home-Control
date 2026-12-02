@@ -136,7 +136,7 @@ export default function DashboardContainer() {
       {isPostPaintReady && hasFinePointer && animationsEnabled && (
         <CustomCursor enabled={animationsEnabled} />
       )}
-      <MotionConfig reducedMotion={!animationsEnabled ? "always" : "user"}>
+      <MotionConfig reducedMotion={!animationsEnabled ? "always" : "never"}>
         <div className="style-nova bg-bg-main text-text-secondary min-h-dvh relative font-sans leading-relaxed selection:bg-accent3-medium selection:text-text-primary overflow-x-clip">
           <div>
             <DashboardStyles
