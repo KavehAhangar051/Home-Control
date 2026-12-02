@@ -144,3 +144,7 @@ The CI workflows run the same checks before uploading or publishing each artifac
 ## Mobile PWA installation and updates
 
 The mobile dashboard can be installed from a supported browser using the web app manifest. On mobile browsers, the Service Worker caches the application shell and static assets for offline startup while leaving API, MQTT, WebSocket, and cross-origin traffic outside Cache Storage. A new Service Worker is downloaded in the background and waits until the user selects **Apply update** in Settings. Desktop browsers do not register this mobile-only update worker. Capacitor and the Android APK workflow remain available as a separate native distribution path.
+
+## Mobile PWA installation and updates
+
+The mobile dashboard can be installed from a supported browser using the web app manifest. On mobile browsers, the Service Worker stages the application shell and referenced Next.js scripts/styles for offline startup while leaving API, MQTT, WebSocket, and cross-origin traffic outside Cache Storage. A new Service Worker is downloaded in the background and waits until the user selects **Apply update** in Settings. Desktop browsers do not register this mobile-only update worker. Capacitor and the Android APK workflow remain available as a separate native distribution path.
