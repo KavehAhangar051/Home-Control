@@ -87,7 +87,6 @@ export default function VirtualPinSelector({
 
   const chipMeta = AUX_CHIP_META[selectedNode.chipType];
   const isNodeFull = usedCount >= selectedNode.pinCapacity;
-  const freePinCount = Math.max(0, selectedNode.pinCapacity - usedCount);
   const availableSuggestedPins = chipMeta.suggestedPins.filter(
     (pin) => !occupiedRemotePins.has(pin),
   ).length;
@@ -130,11 +129,10 @@ export default function VirtualPinSelector({
           className="h-11 font-sans text-base sm:text-sm"
         >
           {auxNodes.map((node) => {
-            const nodeUsed = getAuxNodeActiveSegmentCount(segments, node.nodeId);
             const meta = AUX_CHIP_META[node.chipType];
             return (
               <option key={node.nodeId} value={node.nodeId} className="bg-card-bg-solid">
-                {node.name} ({meta.shortLabel} · {nodeUsed}/{node.pinCapacity})
+                {node.name} ({meta.shortLabel})
               </option>
             );
           })}
@@ -163,15 +161,11 @@ export default function VirtualPinSelector({
             style={{ transform: `scaleX(${capacityPercent / 100})` }}
           />
         </div>
-        <p
-          className={`text-xs leading-5 ${
-            isNodeFull ? "font-semibold text-destructive" : "text-text-secondary"
-          }`}
-        >
-          {isNodeFull
-            ? "ظرفیت این برد تکمیل شده است؛ یک برد دیگر انتخاب کنید یا ظرفیت را آزاد کنید."
-            : `${freePinCount} پایه دیگر برای افزودن قطعه در دسترس است.`}
-        </p>
+        {isNodeFull && (
+          <p className="text-xs font-semibold leading-5 text-destructive">
+            ظرفیت این برد تکمیل شده است؛ یک برد دیگر انتخاب کنید یا ظرفیت را آزاد کنید.
+          </p>
+        )}
       </div>
 
       <div className="space-y-2.5">
@@ -194,18 +188,13 @@ export default function VirtualPinSelector({
           placeholder="مثال: 2…"
           aria-invalid={Boolean(fieldError) || undefined}
           aria-describedby={
-            fieldError
-              ? "virtual-remote-pin-hint virtual-remote-pin-error"
-              : "virtual-remote-pin-hint"
+            fieldError ? "virtual-remote-pin-error" : undefined
           }
           dir="ltr"
           value={remotePin}
           onChange={(e) => onChangeRemotePin(toAsciiDigits(e.target.value).replace(/[^0-9]/g, ""))}
           className="h-11 font-mono text-base tabular-nums text-start placeholder:font-sans placeholder:text-sm sm:text-sm sm:placeholder:text-xs"
         />
-        <p id="virtual-remote-pin-hint" className="text-xs leading-5 text-text-secondary">
-          شماره GPIO را وارد کنید یا یکی از پایه‌های آزاد پیشنهادی را انتخاب کنید.
-        </p>
         {fieldError && (
           <p id="virtual-remote-pin-error" className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]">
             <Cpu className="mt-1 size-4 shrink-0" aria-hidden="true" />

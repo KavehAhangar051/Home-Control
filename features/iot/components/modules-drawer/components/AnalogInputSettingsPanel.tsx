@@ -147,7 +147,7 @@ export default function AnalogInputSettingsPanel({
               className="hidden font-mono text-xs font-medium tabular-nums text-text-secondary sm:inline"
               dir="ltr"
             >
-              {adcResolution}-bit · {adcSampleIntervalMs}ms · Δ{adcDeltaThreshold}
+              {adcSampleIntervalMs}ms · Δ{adcDeltaThreshold}
             </span>
             <ChevronDown
               strokeWidth={1.75}
@@ -395,9 +395,8 @@ export default function AnalogInputSettingsPanel({
                   </p>
                 ) : (
                   <p className="text-xs leading-6 text-text-secondary">
-                    {adcHighThreshold === 0
-                      ? "با مقدار ۰ برای ATH فقط عدد سنسور نمایش داده می‌شود. برای اجرای شرط، آستانه بالا و پایین را تنظیم کنید."
-                      : `تریگر هیسترزیس فعال است: بالای ${adcHighThreshold} وضعیت فعال و پایین ${adcLowThreshold} وضعیت غیرفعال می‌شود.`}
+                    {adcHighThreshold === 0 &&
+                      "با مقدار ۰ برای ATH فقط عدد سنسور نمایش داده می‌شود. برای اجرای شرط، آستانه بالا و پایین را تنظیم کنید."}
                   </p>
                 )}
               </div>
