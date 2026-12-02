@@ -113,3 +113,9 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 - [GOV.UK Design System — Labels, legends and headings](https://design-system.service.gov.uk/get-started/labels-legends-headings/): avoid repeating the same question visually while preserving a clear accessible structure.
 - [DWP Design System — Hint text](https://design-system.dwp.gov.uk/guidance/hint-text): add hint text only for a clear user need and keep it short.
 - [Nielsen Norman Group — The 3 C's of Informational Microcopy](https://www.nngroup.com/articles/3-cs-microcopy/): prioritize clarity, then concision; do not shorten copy at the expense of understanding.
+
+
+## Shared motion primitive behavior
+
+- `Effect` and `Blur` preserve caller-provided DOM, accessibility and event props when dashboard animations are disabled. Their reduced branch skips the primitive's entrance/exit choreography and uses a zero-duration transition without dropping attributes such as `id`, `role`, `aria-*`, `data-*` or event handlers.
+- Keep reduced-motion rendering semantically equivalent to the animated state: only the motion should change, never the element's accessible name, behavior, identity or caller-provided attributes. The persisted dashboard animation preference remains authoritative, and live IoT controls stay immediate.

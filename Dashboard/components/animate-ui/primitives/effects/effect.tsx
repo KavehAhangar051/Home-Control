@@ -203,7 +203,15 @@ function Effect({
 
   if (reduceMotion) {
     return (
-      <m.div className={className} style={style}>
+      <m.div
+        {...props}
+        className={cn(className)}
+        style={style}
+        initial={false}
+        animate={undefined}
+        exit={undefined}
+        transition={{ duration: 0 }}
+      >
         {children}
       </m.div>
     );
