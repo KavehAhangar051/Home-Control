@@ -1,6 +1,7 @@
 import type { MqttClient } from "mqtt";
 import type { MqttConfig } from "@/features/iot/hooks/store/types";
 import { getIoTStoreSnapshot } from "../storeBridge";
+import { debugLog } from "@/lib/debug";
 
 export let client: MqttClient | null = null;
 
@@ -60,8 +61,8 @@ export const getMqttSettings = (deps: MqttSettingsDeps = {}): MqttResolvedSettin
         }
       }
     }
-  } catch {
-    // Ignore storage read failures
+  } catch (error) {
+    debugLog.warn("MQTT", "Could not read saved broker settings; using available defaults.", error);
   }
 
   const qosVal = mqttConfig?.qos ?? storedQos;

@@ -1,7 +1,16 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
+import type {
+  AddVirtualSegmentCommand,
+  AnalogRangeRule,
+  UpsertAuxNodeCommand,
+} from "../ports";
+export type {
+  AddVirtualSegmentCommand as AddVirtualSegmentFrameInput,
+  AnalogRangeRule as AnalogRangeRuleFrameInput,
+  UpsertAuxNodeCommand as UpsertAuxNodeFrameInput,
+} from "../ports";
 import {
   AUX_CHIP_CODE_MAP,
-  type AuxChipType,
   type AuxNodeConfig,
   type ConditionLogic,
   type MacroAnalogOutputOperator,
@@ -68,25 +77,6 @@ export interface RuleActionFrameInput {
   targetValue?: number | null;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
-}
-
-export interface UpsertAuxNodeFrameInput {
-  nodeId: number;
-  mac: string;
-  pinCapacity: number;
-  chipType: AuxChipType;
-  name: string;
-}
-
-export interface AddVirtualSegmentFrameInput {
-  virtualPin: number;
-  nodeId: number;
-  remotePin: number;
-  id: string;
-  type: string;
-  initState?: boolean;
-  analogOptions?: AnalogSegmentOptions;
-  analogInputOptions?: AnalogInputSegmentOptions;
 }
 
 function writeTrailingSegmentMetadata(
@@ -187,7 +177,7 @@ export const publishAddSegmentCommand = (
  * `[0x0F][nodeId:u8 (1..16)][mac:6B][pinCapacity:u8 (1..32)][chipType:u8 (0..5)][name_utf8(<=31B)...][0x00]`.
  */
 export const buildUpsertAuxNodeFrame = (
-  node: UpsertAuxNodeFrameInput | AuxNodeConfig,
+  node: UpsertAuxNodeCommand | AuxNodeConfig,
 ): Uint8Array => {
   if (!Number.isInteger(node.nodeId) || node.nodeId < 1 || node.nodeId > MAX_AUX_NODES) {
     throw new RangeError(`Invalid auxiliary nodeId: ${node.nodeId}`);
@@ -224,7 +214,7 @@ export const buildUpsertAuxNodeFrame = (
 };
 
 export const publishUpsertAuxNodeCommand = (
-  node: UpsertAuxNodeFrameInput | AuxNodeConfig,
+  node: UpsertAuxNodeCommand | AuxNodeConfig,
 ): boolean => {
   const buf = buildUpsertAuxNodeFrame(node);
 
@@ -302,7 +292,7 @@ export const publishDeleteAuxNodeCommand = (
  * Builds Opcode `0x11` (`ADD_VIRTUAL_SEGMENT`) binary frame:
  * `[0x11][virtualPin:u8 (40..127)][nodeId:u8 (1..16)][remotePin:u8 (0..39)][initState:u8][id...][0x00][type...][0x00][optional 5B PWM or 9B ADC metadata]`.
  */
-export const buildAddVirtualSegmentFrame = (input: AddVirtualSegmentFrameInput): Uint8Array => {
+export const buildAddVirtualSegmentFrame = (input: AddVirtualSegmentCommand): Uint8Array => {
   if (!isVirtualPin(input.virtualPin)) {
     throw new RangeError(`Invalid virtualPin (expected 40..127): ${input.virtualPin}`);
   }
@@ -360,7 +350,7 @@ export const buildAddVirtualSegmentFrame = (input: AddVirtualSegmentFrameInput):
   return buf;
 };
 
-export const publishAddVirtualSegmentCommand = (input: AddVirtualSegmentFrameInput): boolean => {
+export const publishAddVirtualSegmentCommand = (input: AddVirtualSegmentCommand): boolean => {
   const buf = buildAddVirtualSegmentFrame(input);
 
   return publishMqttCommand(
@@ -783,21 +773,6 @@ export const publishUpdateRuleCommand = (
   return publishMqttCommand(buf, `Published ${label}: input_pin=${inputPin} size=${buf.length}b`);
 };
 
-export interface AnalogRangeRuleFrameInput {
-  minValue: number;
-  maxValue: number;
-  hysteresis?: number;
-  triggerMode: 0 | 1 | number;
-  targetPin: string | number;
-  actionState?: boolean;
-  targetValue?: number | null;
-  actionType?: 0 | 1 | 2 | number;
-  delay?: number;
-  enabled?: boolean;
-  conditions?: RuleGuardCondition[];
-  conditionLogic?: ConditionLogic;
-}
-
 /**
  * Encodes Opcode `0x0E` (`UPDATE_ANALOG_RANGE_RULES`) Little-Endian binary frame:
  * Header: `[0x0E][inputPin:u8][rangeCount:u8]` + `rangeCount * 12` bytes.
@@ -805,7 +780,7 @@ export interface AnalogRangeRuleFrameInput {
  */
 export const encodeUpdateAnalogRangeRulesFrame = (
   inputPin: number,
-  ranges: readonly AnalogRangeRuleFrameInput[] = [],
+  ranges: readonly AnalogRangeRule[] = [],
 ): Uint8Array => {
   if (!isValidManagedPin(inputPin)) {
     throw new RangeError(`Invalid input pin (expected 0..127): ${inputPin}`);
@@ -879,7 +854,7 @@ export const buildUpdateAnalogRangeRulesFrame = encodeUpdateAnalogRangeRulesFram
  */
 export const encodeUpdateAnalogRangeRulesConditionalFrame = (
   inputPin: number,
-  ranges: readonly AnalogRangeRuleFrameInput[] = [],
+  ranges: readonly AnalogRangeRule[] = [],
   segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution">[],
 ): Uint8Array => {
   if (!isValidManagedPin(inputPin)) {
@@ -965,7 +940,7 @@ export const encodeUpdateAnalogRangeRulesConditionalFrame = (
 
 export const publishUpdateAnalogRangeRulesCommand = (
   inputPin: number,
-  ranges: readonly AnalogRangeRuleFrameInput[] = [],
+  ranges: readonly AnalogRangeRule[] = [],
   segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution">[],
 ): boolean => {
   const usesConditional = ranges.some(
