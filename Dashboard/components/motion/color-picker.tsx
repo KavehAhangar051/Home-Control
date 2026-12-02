@@ -3,7 +3,18 @@
 
 import { Pipette } from "lucide-react";
 import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
-import { AnimatePresence, arc, LayoutGroup, type MotionValue, m, type Transition, useAnimate, useSpring, useTransform, useVelocity } from "motion/react";
+import {
+  AnimatePresence,
+  arc,
+  LayoutGroup,
+  type MotionValue,
+  m,
+  type Transition,
+  useAnimate,
+  useSpring,
+  useTransform,
+  useVelocity,
+} from "motion/react";
 import {
   Children,
   type ComponentPropsWithRef,

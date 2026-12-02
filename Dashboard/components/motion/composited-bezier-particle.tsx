@@ -8,7 +8,6 @@
  * paint invalidations and a single shared `visibilitychange` controller.
  */
 
-
 import React, { useEffect, useRef } from "react";
 import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import { type CubicBezierCurve, sampleEqualArcCubicBezier } from "@/lib/gpuLut";

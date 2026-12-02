@@ -1,7 +1,14 @@
 "use client";
 // beui.dev/components/motion/range-slider
 
-import { AnimatePresence, m, useMotionValue, useSpring, useTransform, useVelocity } from "motion/react";
+import {
+  AnimatePresence,
+  m,
+  useMotionValue,
+  useSpring,
+  useTransform,
+  useVelocity,
+} from "motion/react";
 import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import { useEffect, useLayoutEffect } from "react";
 import { SPRING_GLIDE, SPRING_PANEL, SPRING_PRESS } from "@/lib/ease";

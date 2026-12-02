@@ -1,7 +1,6 @@
 "use client";
 // beui.dev/components/motion/range-slider
 
-
 import { useMemo } from "react";
 import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import { lookupWaveCrest } from "@/lib/gpuLut";
