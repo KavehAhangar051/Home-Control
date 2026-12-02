@@ -2,7 +2,11 @@
 
 #include <Arduino.h>
 #include <ProjectConfig.h>
+#ifdef UNIUNO_NATIVE_TEST
 #include <AsyncMqttClient.h>
+#else
+#include <espMqttClient.h>
+#endif
 #include <Optimization/FastFunction.h>
 #include <Optimization/FramedSpscRing.h>
 #include "MqttConfig.h"
@@ -59,7 +63,11 @@ public:
 #endif
 
 private:
+#ifdef UNIUNO_NATIVE_TEST
   AsyncMqttClient _mqttClient;
+#else
+  espMqttClientSecure _mqttClient;
+#endif
   MqttConfig _config;
   MqttConnectionManager _connManager;
   MessageCallback _messageCallback;
@@ -73,9 +81,8 @@ private:
   bool _subscribed = false;
 
   void _onMqttConnect(bool sessionPresent);
-  void _onMqttDisconnect(AsyncMqttClientDisconnectReason reason);
-  void _onMqttMessage(char* topic, char* payload, AsyncMqttClientMessageProperties properties, size_t len, size_t index,
-                      size_t total);
+  void _onMqttDisconnect();
+  void _onMqttMessage(const char* topic, const uint8_t* payload, size_t len, size_t index, size_t total);
 };
 
 } // namespace uniuno

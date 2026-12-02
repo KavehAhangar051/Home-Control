@@ -1,7 +1,6 @@
 #pragma once
 
 #include <Ticker.h>
-#include <AsyncMqttClient.h>
 #include <WiFi.h>
 
 namespace uniuno {
