@@ -2,22 +2,14 @@
 
 import { Shapes, Smile, X } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
-import React, { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
+import React, { type CSSProperties, Suspense, lazy, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CEmojiPicker1 } from "@/components/reui/c-emoji-picker-1";
-import { LineIconPicker } from "@/components/reui/line-icon-picker";
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
-import { getIconPersianLabel } from "@/features/iot/utils/iconCatalog";
-import {
-  AVAILABLE_ICONS,
-  getSegmentIcon,
-  hasIcon,
-  preloadSegmentIcons,
-} from "@/features/iot/utils/icons";
+import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import {
   EASE_DRAWER,
   TRANSITION_BACKDROP_ENTER,
@@ -37,6 +29,13 @@ export interface DashboardIconPickerProps {
   inputId?: string;
   className?: string;
 }
+
+const LazyEmojiPicker = lazy(() =>
+  import("@/components/reui/c-emoji-picker-1").then((module) => ({ default: module.CEmojiPicker1 })),
+);
+const LazyLineIconPicker = lazy(() =>
+  import("@/components/reui/line-icon-picker").then((module) => ({ default: module.LineIconPicker })),
+);
 
 const EMOJI_PANEL_STYLE = {
   "--emoji-picker-list-height": "clamp(220px, 44dvh, 340px)",
@@ -64,10 +63,10 @@ function renderSelectedGlyph(selectedIcon: string) {
   return <span className="text-base leading-none">{selectedIcon}</span>;
 }
 
-function getSelectedLabel(selectedIcon: string): string {
+function getSelectedLabel(selectedIcon: string, selectedIconLabel: string | null): string {
   if (!selectedIcon) return "انتخاب آیکون یا ایموجی";
   if (hasIcon(selectedIcon)) {
-    return getIconPersianLabel(selectedIcon) ?? selectedIcon;
+    return selectedIconLabel ?? selectedIcon;
   }
   return selectedIcon.trim().length > 2 && /^[\w.-]+$/.test(selectedIcon.trim())
     ? "برچسب دلخواه"
@@ -95,39 +94,85 @@ export function DashboardIconPicker({
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const generatedId = useId();
   const titleId = `dashboard-icon-title-${generatedId}`;
+  const dialogId = `dashboard-icon-dialog-${generatedId}`;
   const textInputId = inputId ?? `dashboard-icon-input-${generatedId}`;
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [isModalActive, setIsModalActive] = useState(false);
   const [iconMode, setIconMode] = useState<"emoji" | "hugeicons">(() =>
     selectedIcon && !hasIcon(selectedIcon) ? "emoji" : "hugeicons",
   );
   const [customDraft, setCustomDraft] = useState(selectedIcon);
-
-  const warmIconCatalog = () => {
-    preloadSegmentIcons(AVAILABLE_ICONS);
-  };
+  const [selectedIconLabel, setSelectedIconLabel] = useState<string | null>(null);
 
   const openPicker = () => {
-    warmIconCatalog();
     setCustomDraft(selectedIcon);
     if (selectedIcon) {
       setIconMode(hasIcon(selectedIcon) ? "hugeicons" : "emoji");
     }
+    setIsModalActive(true);
     setIsOpen(true);
   };
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!selectedIcon || !hasIcon(selectedIcon)) {
+      setSelectedIconLabel(null);
+      return;
+    }
+
+    void import("@/features/iot/utils/iconCatalog")
+      .then(({ getIconPersianLabel }) => {
+        if (!cancelled) setSelectedIconLabel(getIconPersianLabel(selectedIcon) ?? selectedIcon);
+      })
+      .catch(() => {
+        if (!cancelled) setSelectedIconLabel(selectedIcon);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedIcon]);
 
   const closePicker = useCallback(() => {
     setIsOpen(false);
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isModalActive) return;
 
     previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      triggerRef.current ??
+      (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+
+    const portalRoot = dialogRef.current?.parentElement;
+    const inerted: Array<{ element: HTMLElement; wasInert: boolean }> = [];
+    for (const child of Array.from(document.body.children)) {
+      if (!(child instanceof HTMLElement) || child === portalRoot) continue;
+      inerted.push({ element: child, wasInert: child.inert });
+      child.inert = true;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const focusableElements = () => {
+      if (!dialogRef.current) return [];
+      return Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter(
+        (element) =>
+          element.getClientRects().length > 0 &&
+          !element.closest('[hidden], [inert], [aria-hidden="true"]'),
+      );
+    };
+
     const focusFrame = window.requestAnimationFrame(() => {
       dialogRef.current?.querySelector<HTMLElement>("[data-dialog-initial-focus]")?.focus();
     });
@@ -142,9 +187,7 @@ export function DashboardIconPicker({
 
       if (event.key !== "Tab" || !dialogRef.current) return;
 
-      const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-      );
+      const focusable = focusableElements();
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
 
@@ -160,17 +203,35 @@ export function DashboardIconPicker({
       }
     };
 
+    const handleFocusIn = (event: FocusEvent) => {
+      if (
+        dialogRef.current &&
+        event.target instanceof Node &&
+        !dialogRef.current.contains(event.target)
+      ) {
+        (focusableElements()[0] ?? dialogRef.current).focus();
+      }
+    };
+
     document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("focusin", handleFocusIn, true);
     return () => {
       window.cancelAnimationFrame(focusFrame);
       document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("focusin", handleFocusIn, true);
+      document.body.style.overflow = previousOverflow;
+      for (const { element, wasInert } of inerted) element.inert = wasInert;
     };
-  }, [isOpen, closePicker]);
+  }, [isModalActive, closePicker]);
+
+  useEffect(() => {
+    if (!isModalActive) previousFocusRef.current?.focus();
+  }, [isModalActive]);
 
   const sheetPortal =
     typeof document !== "undefined"
       ? createPortal(
-          <AnimatePresence onExitComplete={() => previousFocusRef.current?.focus()}>
+          <AnimatePresence onExitComplete={() => setIsModalActive(false)}>
             {isOpen && (
               <m.div
                 key="dashboard-icon-picker-backdrop"
@@ -211,6 +272,7 @@ export function DashboardIconPicker({
                         : { duration: 0.34, ease: EASE_DRAWER }
                   }
                   ref={dialogRef}
+                  id={dialogId}
                   role="dialog"
                   aria-modal="true"
                   aria-labelledby={titleId}
@@ -261,10 +323,7 @@ export function DashboardIconPicker({
                       <button
                         type="button"
                         aria-pressed={iconMode === "hugeicons"}
-                        onClick={() => {
-                          warmIconCatalog();
-                          setIconMode("hugeicons");
-                        }}
+                        onClick={() => setIconMode("hugeicons")}
                         className={cn(
                           "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                           iconMode === "hugeicons"
@@ -332,8 +391,19 @@ export function DashboardIconPicker({
                   </div>
 
                   <div className="min-h-0 flex-1 overflow-hidden">
-                    {iconMode === "emoji" ? (
-                      <CEmojiPicker1
+                    <Suspense
+                      fallback={
+                        <div
+                          role="status"
+                          aria-live="polite"
+                          className="flex min-h-[clamp(220px,44dvh,340px)] items-center justify-center px-4 py-8 text-sm text-text-secondary"
+                        >
+                          در حال بارگذاری فهرست آیکون‌ها…
+                        </div>
+                      }
+                    >
+                      {iconMode === "emoji" ? (
+                      <LazyEmojiPicker
                         bare
                         columns="auto"
                         size="lg"
@@ -345,14 +415,15 @@ export function DashboardIconPicker({
                         panelStyle={EMOJI_PANEL_STYLE}
                       />
                     ) : (
-                      <LineIconPicker
+                      <LazyLineIconPicker
                         value={hasIcon(selectedIcon) ? selectedIcon : undefined}
                         onSelect={(picked) => {
                           onSelectIcon(picked);
                           closePicker();
                         }}
                       />
-                    )}
+                      )}
+                    </Suspense>
                   </div>
                 </m.div>
               </m.div>
@@ -375,9 +446,8 @@ export function DashboardIconPicker({
           type="button"
           aria-haspopup="dialog"
           aria-expanded={isOpen}
-          aria-label={label}
-          onMouseEnter={warmIconCatalog}
-          onFocus={warmIconCatalog}
+          aria-controls={dialogId}
+          aria-label={`${label}: ${getSelectedLabel(selectedIcon, selectedIconLabel)}`}
           onClick={openPicker}
           className="flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 font-sans text-sm text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
@@ -386,7 +456,7 @@ export function DashboardIconPicker({
             <span
               className={selectedIcon ? "truncate font-medium" : "truncate text-text-secondary"}
             >
-              {getSelectedLabel(selectedIcon)}
+              {getSelectedLabel(selectedIcon, selectedIconLabel)}
             </span>
           </span>
           <ChevronDown
