@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   id-token: write
   attestations: write
   artifact-metadata: write
@@ -25,6 +25,11 @@ jobs:
     name: Build and publish OTA bundle
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     outputs:
       release-tag: ${{ steps.release.outputs.tag }}
     steps:
@@ -90,7 +95,188 @@ jobs:
           set -euo pipefail
           TAG="ota-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           TITLE="Home Control Dashboard ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-          NOTES="$(printf 'Automated Home Control Dashboard OTA release.\n\n- Source commit: `%s`\n- Workflow run: %s (attempt %s)\n- Android APK distribution is currently paused; this release contains the OTA web bundle only.\n\n### OTA download\n- `home-control-ota.zip`: Capacitor OTA web assets only. Native code, permissions and plugin changes require an APK.' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT")"
+          NOTES="$(printf 'Automated Home Control Dashboard OTA release.\n\n- Source commit: `%s`\n- Workflow run: %s (attempt %s)\n- Home-Control-Dashboard.apk: installable Android Release APK. It uses a temporary CI signing key; reinstall is required for each new APK version.\n\n### OTA download\n- `home-control-ota.zip`: Capacitor OTA web assets only. Native code, permissions and plugin changes require an APK.' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT")"
           gh release create "$TAG" home-control-ota.zip --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
+
+
+  build-android:
+    name: Build and verify Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v7
+        with:
+          ref: \${{ github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install dashboard dependencies
+        run: bun ci
+
+      - name: Prepare Capacitor Android project
+        run: bun run android:prepare
+
+      - name: Create temporary Android release signing key
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/home-control-release-\${GITHUB_RUN_ID}.jks"
+          STORE_PASSWORD="$(openssl rand -hex 32)"
+          KEY_ALIAS="home-control-release"
+          keytool -genkeypair -noprompt -v \
+            -keystore "$KEYSTORE_PATH" \
+            -storetype JKS \
+            -storepass "$STORE_PASSWORD" \
+            -keypass "$STORE_PASSWORD" \
+            -alias "$KEY_ALIAS" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Home Control Dashboard, OU=Temporary CI Release, O=Home Control, C=US"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$STORE_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Stamp unique Android version
+        env:
+          ANDROID_BUILD_NUMBER: \${{ github.run_number }}
+          ANDROID_BUILD_ATTEMPT: \${{ github.run_attempt }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          gradle_file = Path("android/app/build.gradle")
+          source = gradle_file.read_text()
+          build_number = int(os.environ["ANDROID_BUILD_NUMBER"])
+          attempt = int(os.environ["ANDROID_BUILD_ATTEMPT"])
+          version_code = build_number * 100 + attempt
+          version_name = f"1.0.{build_number}.{attempt}"
+          source, code_count = re.subn(
+              r"(?m)^(\\s*versionCode\\s+)\\d+\\s*$",
+              lambda match: f"{match.group(1)}{version_code}",
+              source, count=1,
+          )
+          source, name_count = re.subn(
+              r"""(?m)^(\\s*versionName\\s+)(?:"[^"]*"|'[^']*')\\s*$""",
+              lambda match: f'{match.group(1)}"{version_name}"',
+              source, count=1,
+          )
+          if code_count != 1 or name_count != 1:
+              raise SystemExit("Could not stamp Android versionCode/versionName.")
+          gradle_file.write_text(source)
+          print(f"Android APK version: {version_name} (versionCode {version_code})")
+          PY
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x android/gradlew
+
+      - name: Configure Gradle and restore build cache
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build Android web assets
+        env:
+          CAPACITOR_BUILD: "true"
+          GITHUB_PAGES: "false"
+          DISABLE_HMR: "false"
+        run: |
+          bun run build
+          test -s out/index.html
+
+      - name: Build signed Android Release APK
+        run: |
+          set -euo pipefail
+          bun run android:sync
+          cd android
+          ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Verify and stage Android APK
+        run: |
+          set -euo pipefail
+          APK_SOURCE="android/app/build/outputs/apk/release/app-release.apk"
+          APK_OUTPUT="Home-Control-Dashboard.apk"
+          test -s "$APK_SOURCE"
+          BUILD_TOOLS_VERSION="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\\n' | sort -V | tail -n 1)"
+          APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
+          ZIPALIGN="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/zipalign"
+          cp "$APK_SOURCE" "$APK_OUTPUT"
+          "$APKSIGNER" verify --verbose --print-certs "$APK_OUTPUT"
+          "$ZIPALIGN" -c -v 4 "$APK_OUTPUT"
+          sha256sum "$APK_OUTPUT"
+
+      - name: Attest Android APK provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: Home-Control-Dashboard.apk
+
+      - name: Verify Android APK provenance
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          gh attestation verify Home-Control-Dashboard.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
+            --source-ref "refs/heads/main"
+
+      - name: Upload APK as a fallback workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Home-Control-Dashboard-APK
+          path: Home-Control-Dashboard.apk
+          if-no-files-found: error
+          retention-days: 90
+
+  publish-android:
+    name: Attach APK to GitHub Release
+    needs:
+      - build-ota
+      - build-android
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: Home-Control-Dashboard-APK
+          path: release-assets
+
+      - name: Attach APK to the OTA release
+        env:
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ needs.build-ota.outputs.release-tag }}
+        run: |
+          set -euo pipefail
+          test -s release-assets/Home-Control-Dashboard.apk
+          gh release upload "$RELEASE_TAG" release-assets/Home-Control-Dashboard.apk --clobber

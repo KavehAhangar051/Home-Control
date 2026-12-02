@@ -1,10 +1,10 @@
 ## Android and OTA releases (2 December 2026)
 
-- Every successful main release builds and publishes the static Capacitor-compatible dashboard bundle as `home-control-ota.zip`. Automated Android APK/ZIP publication is currently paused.
+- Every successful main release builds and publishes the static Capacitor-compatible dashboard bundle as `home-control-ota.zip`. The release workflow also builds a signed, non-debuggable Android APK with a temporary CI signing key and attaches it to the same GitHub Release.
 - OTA discovery consumes only the specifically named `home-control-ota.zip`; native Android packages are not included in the OTA payload.
 - `.github/workflows/release-retention.yml` runs after successful product releases, weekly, or manually. It retains the five newest OTA releases and their matching tags while preserving unrelated manually maintained releases and tags.
 - Native code, permissions and Capacitor plugin changes require a separately distributed native APK; OTA remains web assets only. No OTA/backend/device protocol contract is changed.
-- **Android access:** the static-export route `app/download/page.tsx` (`/Home-Control-Dashboard/download/` on GitHub Pages) explains how to install the dashboard as a browser-based web app on Android. `OtaSection` exposes the same guidance for browser/PWA and Capacitor users; native APK distribution is currently paused.
+- **Android download:** the static-export route `app/download/page.tsx` (`/Home-Control-Dashboard/download/` on GitHub Pages) and `AndroidDownloadCard` link to the latest `Home-Control-Dashboard.apk` GitHub Release asset. The APK is built as a non-debuggable Release variant and signed with a fresh CI-only key per run; no signing secrets are required. Because the key is not persisted, installing an updated APK requires uninstalling the previous version, which may erase app-local data. A 90-day Actions artifact is retained as a fallback if Release asset publishing is blocked.
 
 # Architecture and Engineering Guide
 
@@ -532,7 +532,7 @@ The Android shell uses Capacitor 8.6.3 and packages the existing static Next.js 
 - `bun run android:prepare` installs the pinned Capacitor 8 packages without changing `package.json` or `bun.lock`, then generates the Android platform if it is not present.
 - `scripts/prepare-android.mjs` restores the custom `MainActivity` and stable AndroidX WebKit 1.16.0 dependency after platform generation.
 - `bun run android:debug-apk` builds the static dashboard, synchronizes Capacitor assets, and invokes Gradle `assembleDebug` for local development.
-- Automated CI publishes only `home-control-ota.zip`. Android APK/ZIP distribution and production signing are currently paused; the `/download/` page explains how to install the browser-based dashboard on Android.
+- Automated CI publishes `home-control-ota.zip` and a signed Android Release APK. The APK uses a fresh CI-only signing key for each run, so users must uninstall the previous APK before installing an update; app-local data may be lost.
 - OTA updates web assets only. Native code, permissions, Capacitor plugins, and Android configuration require a separately distributed native APK.
 
 ## 29. WebGL 2 3D LUT rendering foundation (20 November 2026)
