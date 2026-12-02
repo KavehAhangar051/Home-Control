@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 import { Card } from "@/components/ui/card";
@@ -119,20 +119,23 @@ export default function AddSegmentForm({
       ? selectedAuxNode?.groupName || "—"
       : groupName.trim() || groupsOrder[0] || "Test";
 
-  const handleNext = () => {
+  const handleNext = useCallback(() => {
     setStepDirection(1);
     goToNextStep();
-  };
+  }, [goToNextStep]);
 
-  const handlePrev = () => {
+  const handlePrev = useCallback(() => {
     setStepDirection(-1);
     goToPrevStep();
-  };
+  }, [goToPrevStep]);
 
-  const handleStepClick = (targetIndex: number) => {
-    setStepDirection(targetIndex >= step ? 1 : -1);
-    goToStep(targetIndex);
-  };
+  const handleStepClick = useCallback(
+    (targetIndex: number) => {
+      setStepDirection(targetIndex >= step ? 1 : -1);
+      goToStep(targetIndex);
+    },
+    [goToStep, step],
+  );
 
   const slideOffset = stepDirection * -14;
 
