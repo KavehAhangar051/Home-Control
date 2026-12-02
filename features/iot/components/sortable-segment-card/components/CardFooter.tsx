@@ -38,13 +38,13 @@ function getStatusDotClass(
   isPending = false,
   isAckFlashing = false,
 ): string {
-  if (isAckFlashing) return "bg-success ring-4 ring-success/35 scale-125 transform-gpu";
+  if (isAckFlashing) return "bg-success ring-4 ring-success/35 scale-125";
 
-  if (isPending) return "bg-accent3 animate-pulse transform-gpu";
+  if (isPending) return "bg-accent3 animate-pulse";
 
   if (!isPinOn) return "bg-text-muted opacity-45";
 
-  return mode === "push" ? "bg-accent3 animate-ping transform-gpu" : "bg-success";
+  return mode === "push" ? "bg-accent3 animate-ping" : "bg-success";
 }
 
 function PushModeBadge({ isPinOn, isSmallTrack }: { isPinOn: boolean; isSmallTrack: boolean }) {
@@ -116,7 +116,7 @@ function CardFooter({
       {/* RTL Right: Minimal Live Status + Signature GPIO Keycap Metadata */}
       <div className="flex items-center gap-1.5 min-w-0 text-right">
         <span
-          className={`size-2 rounded-full shrink-0 transition-[background-color,transform,opacity] duration-200 transform-gpu ${dotClass}`}
+          className={`size-2 rounded-full shrink-0 transition-[background-color,transform,opacity] duration-200 ${dotClass}`}
         />
         <span
           className={`font-sans font-medium tabular-nums truncate ${

@@ -155,12 +155,65 @@ function grainGrid(d: number, thumbRadius: number) {
   }
 }
 
+type ToggleGrainPreset = {
+  grid: [number, number, number, number][];
+  dot: number;
+  grainU: Float32Array;
+  grainRun: Float32Array;
+  grainScatter: Float32Array;
+  grainArc: Float32Array;
+  grainJitter: Float32Array;
+};
+
+const TOGGLE_GRAIN_PRESET_CACHE = new Map<ToggleSize, ToggleGrainPreset>();
+
+function getToggleGrainPreset(sizeKey: ToggleSize): ToggleGrainPreset {
+  const cached = TOGGLE_GRAIN_PRESET_CACHE.get(sizeKey);
+
+  if (cached) return cached;
+
+  const s = TOGGLE_SIZES[sizeKey] ?? TOGGLE_SIZES.md;
+  const d = s.height - s.inset * 2;
+  const { grid, dot } = grainGrid(d, s.thumbRadius);
+  const count = grid.length;
+  const grainU = new Float32Array(count);
+  const grainRun = new Float32Array(count);
+  const grainScatter = new Float32Array(count);
+  const grainArc = new Float32Array(count);
+  const grainJitter = new Float32Array(count);
+
+  for (let i = 0; i < count; i++) {
+    const g = grid[i];
+    grainU[i] = g[0] / d;
+    grainRun[i] = RUN * (0.85 + 0.3 * hash(i, 9));
+    grainScatter[i] = (hash(i, 5) - 0.5) * SCATTER;
+    grainArc[i] = g[2] * ARC;
+    grainJitter[i] = g[3] * STAGGER * 0.4;
+  }
+
+  const preset: ToggleGrainPreset = {
+    grid,
+    dot,
+    grainU,
+    grainRun,
+    grainScatter,
+    grainArc,
+    grainJitter,
+  };
+  TOGGLE_GRAIN_PRESET_CACHE.set(sizeKey, preset);
+
+  return preset;
+}
+
 const CSS = `
-:where([data-dissolve="toggle"]) { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
+:where([data-dissolve="toggle"]) { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 :where([data-dissolve="toggle"]:focus-visible) { outline: 2px solid var(--dissolve-accent, var(--accent3, rgb(10 132 255))); outline-offset: 2px; }
-:where(.dissolve-toggle-on) { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; will-change: opacity; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
-:where(.dissolve-toggle-thumb) { position: absolute; left: 0; will-change: transform, opacity; pointer-events: none; backface-visibility: hidden; }
-:where(.dissolve-toggle-grains) { position: absolute; pointer-events: none; z-index: 2; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
+:where(.dissolve-toggle-on) { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+:where(.dissolve-toggle-thumb) { position: absolute; left: 0; pointer-events: none; }
+:where(.dissolve-toggle-grains) { position: absolute; pointer-events: none; z-index: 2; }
+:where([data-dissolve="toggle"][data-flying]) :where(.dissolve-toggle-on) { will-change: opacity; }
+:where([data-dissolve="toggle"][data-flying]) :where(.dissolve-toggle-thumb) { will-change: transform, opacity; backface-visibility: hidden; }
+:where([data-dissolve="toggle"][data-flying]) :where(.dissolve-toggle-grains) { will-change: transform; backface-visibility: hidden; }
 `;
 
 function lerpRgbString(from: RGBA, to: RGBA, t: number): string {
@@ -211,7 +264,9 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
   const ghost = el("div", "dissolve-toggle-thumb");
   const thumb = el("div", "dissolve-toggle-thumb");
   const cv = el("canvas", "dissolve-toggle-grains");
-  const ctx = cv.getContext("2d");
+  cv.width = 0;
+  cv.height = 0;
+  let ctx: CanvasRenderingContext2D | null = null;
   host.append(onLayer, ghost, thumb, cv);
 
   // Track & thumb geometry from preset
@@ -225,13 +280,51 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
   let grid: [number, number, number, number][] = [];
   let dot = 0;
   let N = 0;
-  let D = new Float32Array(0);
-  let F = new Float32Array(0);
-  let grainU = new Float32Array(0);
-  let grainRun = new Float32Array(0);
-  let grainScatter = new Float32Array(0);
-  let grainArc = new Float32Array(0);
-  let grainJitter = new Float32Array(0);
+  let D: Float32Array | null = null;
+  let F: Float32Array | null = null;
+  let grainU: Float32Array = new Float32Array(0);
+  let grainRun: Float32Array = new Float32Array(0);
+  let grainScatter: Float32Array = new Float32Array(0);
+  let grainArc: Float32Array = new Float32Array(0);
+  let grainJitter: Float32Array = new Float32Array(0);
+
+  const ensureFlightBuffers = () => {
+    const needed = N * 4;
+
+    if (!D || D.length !== needed) {
+      D = new Float32Array(needed);
+      F = new Float32Array(needed);
+    }
+  };
+
+  const ensureCanvasReady = () => {
+    dpr = Math.min(2, getDisplayDpr());
+    const cw = Math.round((W + PAD * 2) * dpr);
+    const ch = Math.round((H + PAD * 2) * dpr);
+
+    if (cv.width !== cw || cv.height !== ch) {
+      cv.width = cw;
+      cv.height = ch;
+    }
+
+    if (!ctx) {
+      ctx = cv.getContext("2d");
+    }
+
+    return ctx;
+  };
+
+  const releaseCanvas = () => {
+    if (cv.width || cv.height) {
+      cv.width = 0;
+      cv.height = 0;
+    }
+  };
+
+  const setFlyingState = (nextFlying: boolean) => {
+    flying = nextFlying;
+    host.toggleAttribute("data-flying", nextFlying);
+  };
 
   // Flight animation state
   let target = (p().value ?? p().defaultValue) ? 1 : 0;
@@ -292,9 +385,10 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     }
   }
 
-  /** Sizes the square track, square thumb, and grain canvas, and snaps to current state. */
+  /** Sizes the square track, square thumb, and grain metadata, keeping the canvas 0x0 at rest. */
   function layout() {
-    const s = TOGGLE_SIZES[p().size] ?? TOGGLE_SIZES.md;
+    const sizeKey = p().size;
+    const s = TOGGLE_SIZES[sizeKey] ?? TOGGLE_SIZES.md;
     W = s.width;
     H = s.height;
     inset = s.inset;
@@ -317,36 +411,28 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       });
     }
 
-    ({ grid, dot } = grainGrid(d, s.thumbRadius));
+    const preset = getToggleGrainPreset(sizeKey);
+    grid = preset.grid;
+    dot = preset.dot;
     N = grid.length;
-    D = new Float32Array(N * 4);
-    F = new Float32Array(N * 4);
-    grainU = new Float32Array(N);
-    grainRun = new Float32Array(N);
-    grainScatter = new Float32Array(N);
-    grainArc = new Float32Array(N);
-    grainJitter = new Float32Array(N);
+    grainU = preset.grainU;
+    grainRun = preset.grainRun;
+    grainScatter = preset.grainScatter;
+    grainArc = preset.grainArc;
+    grainJitter = preset.grainJitter;
+    D = null;
+    F = null;
 
-    for (let i = 0; i < N; i++) {
-      const g = grid[i];
-      grainU[i] = g[0] / d;
-      grainRun[i] = RUN * (0.85 + 0.3 * hash(i, 9));
-      grainScatter[i] = (hash(i, 5) - 0.5) * SCATTER;
-      grainArc[i] = g[2] * ARC;
-      grainJitter[i] = g[3] * STAGGER * 0.4;
-    }
-
-    dpr = getDisplayDpr();
-    cv.width = Math.round((W + PAD * 2) * dpr);
-    cv.height = Math.round((H + PAD * 2) * dpr);
+    dpr = Math.min(2, getDisplayDpr());
     cv.style.cssText = `left:${-PAD}px;top:${-PAD}px;width:${W + PAD * 2}px;height:${H + PAD * 2}px`;
+    releaseCanvas();
 
-    flying = req = false;
+    req = false;
+    setFlyingState(false);
     thumbX = target ? onX : offX;
     thumbA = 1;
     ghostA = 0;
     onA = target;
-    ctx?.clearRect(0, 0, cv.width, cv.height);
     apply();
   }
 
@@ -376,14 +462,18 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       ghost.style.background = target === 1 ? offThumbCss : onThumbCss;
       thumb.style.background = target === 1 ? onThumbCss : offThumbCss;
 
-      if (wasFlying && !reduced) {
-        F.set(D);
-      } else {
-        for (let i = 0; i < N; i++) {
-          F[i * 4] = thumbX + grid[i][0];
-          F[i * 4 + 1] = inset + grid[i][1];
-          F[i * 4 + 2] = 1;
-          F[i * 4 + 3] = 1;
+      if (!reduced) {
+        ensureFlightBuffers();
+
+        if (wasFlying && D && F) {
+          F.set(D);
+        } else if (F) {
+          for (let i = 0; i < N; i++) {
+            F[i * 4] = thumbX + grid[i][0];
+            F[i * 4 + 1] = inset + grid[i][1];
+            F[i * 4 + 2] = 1;
+            F[i * 4 + 3] = 1;
+          }
         }
       }
 
@@ -391,7 +481,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       ghostA0 = thumbA;
       slideFrom = thumbX;
       startAt = now;
-      flying = true;
+      setFlyingState(true);
 
       if (!reduced) {
         thumbX = toX;
@@ -403,30 +493,34 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     const trackProgress = FLOW(clamp(since / (reduced ? SLIDE : TRACK)));
     onA = onFrom + (target - onFrom) * trackProgress;
 
-    if (ctx) {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, CW, CH);
-    }
-
     if (dashboardMotionDisabled) {
       thumbX = toX;
       thumbA = 1;
       ghostA = 0;
       onA = target;
-      flying = false;
+      setFlyingState(false);
+      releaseCanvas();
 
       return apply();
     }
 
-    if (reduced || !ctx) {
+    const activeCtx = reduced ? null : ensureCanvasReady();
+
+    if (reduced || !activeCtx || !D || !F) {
       thumbX = slideFrom + (toX - slideFrom) * CALM(clamp(since / SLIDE));
       thumbA = 1;
       ghostA = 0;
 
-      if (since >= SLIDE) flying = false;
+      if (since >= SLIDE) {
+        setFlyingState(false);
+        releaseCanvas();
+      }
 
       return apply();
     }
+
+    activeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    activeCtx.clearRect(0, 0, CW, CH);
 
     // Leading edge first: grains at the front of the thumb in the travel direction depart first.
     const dir = toX >= ghostX ? 1 : -1;
@@ -448,15 +542,15 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     currentGrainRgb[1] = flightFromRgb[1] + (flightToRgb[1] - flightFromRgb[1]) * easedColorT;
     currentGrainRgb[2] = flightFromRgb[2] + (flightToRgb[2] - flightFromRgb[2]) * easedColorT;
     currentGrainRgb[3] = flightFromRgb[3] + (flightToRgb[3] - flightFromRgb[3]) * easedColorT;
-    ctx.fillStyle = lerpRgbString(flightFromRgb, flightToRgb, easedColorT);
+    activeCtx.fillStyle = lerpRgbString(flightFromRgb, flightToRgb, easedColorT);
 
     const midPeak = polarityFlips ? lookupSinPi(easedColorT) : 0;
     const hasRim = midPeak > 0.08;
     const grainLum = relativeLuminance(currentGrainRgb);
 
     if (hasRim) {
-      ctx.lineWidth = 0.75;
-      ctx.strokeStyle =
+      activeCtx.lineWidth = 0.75;
+      activeCtx.strokeStyle =
         grainLum > 0.5
           ? `rgba(0,0,0,${(0.32 * midPeak).toFixed(3)})`
           : `rgba(255,255,255,${(0.34 * midPeak).toFixed(3)})`;
@@ -483,23 +577,23 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       D[o + 3] = (F[o + 3] + (1 - F[o + 3]) * e) * (1 - SHRINK * bump);
 
       if (D[o + 2] <= 0.003) continue;
-      ctx.globalAlpha = D[o + 2];
-      ctx.beginPath();
-      ctx.arc(D[o] + PAD, D[o + 1] + PAD, halfDot * D[o + 3], 0, tau);
-      ctx.fill();
+      activeCtx.globalAlpha = D[o + 2];
+      activeCtx.beginPath();
+      activeCtx.arc(D[o] + PAD, D[o + 1] + PAD, halfDot * D[o + 3], 0, tau);
+      activeCtx.fill();
 
-      if (hasRim) ctx.stroke();
+      if (hasRim) activeCtx.stroke();
     }
 
-    ctx.globalAlpha = 1;
+    activeCtx.globalAlpha = 1;
     ghostA = ghostA0 * (1 - clamp(since / GHOST_OUT));
     thumbA = clamp((since - THUMB_AT) / THUMB_IN);
 
     if (since >= END) {
-      flying = false;
+      setFlyingState(false);
 
       for (let i = 0; i < N; i++) D[i * 4 + 2] = 0;
-      ctx.clearRect(0, 0, CW, CH);
+      releaseCanvas();
       thumbA = 1;
       ghostA = 0;
     }
@@ -651,6 +745,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
         host.removeEventListener("keydown", onKey);
       }
 
+      releaseCanvas();
       onLayer.remove();
       ghost.remove();
       thumb.remove();
@@ -686,6 +781,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
         "aria-label",
         "aria-hidden",
         "data-dissolve",
+        "data-flying",
       ]) {
         host.removeAttribute(a);
       }

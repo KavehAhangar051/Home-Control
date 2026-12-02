@@ -161,26 +161,6 @@ export default function DashboardWorkspace() {
     preloadWorkspaceEngine(workspaceDisplayMode);
   }, [activeWorkspaceView, workspaceDisplayMode]);
 
-  // Warm the shared WorkspaceSection chunk during browser idle time so the first switch
-  // away from Home never stalls on JS chunk download/parse mid-PageTransition.
-  React.useEffect(() => {
-    if (!isFullyReady || activeWorkspaceView !== "home") return;
-
-    const preloadSection = () => {
-      void import("./WorkspaceSection");
-    };
-
-    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-      const idleId = window.requestIdleCallback(preloadSection, { timeout: 1800 });
-
-      return () => window.cancelIdleCallback(idleId);
-    }
-
-    const timerId = globalThis.setTimeout(preloadSection, 900);
-
-    return () => globalThis.clearTimeout(timerId);
-  }, [activeWorkspaceView, isFullyReady]);
-
   const isTrellisMode =
     (displayedDisplayMode === "trellis" ||
       displayedDisplayMode === "canvas" ||

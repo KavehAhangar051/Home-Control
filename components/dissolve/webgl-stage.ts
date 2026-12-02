@@ -199,7 +199,7 @@ export class WebGLDissolveStage {
       stencil: false,
       premultipliedAlpha: true,
       preserveDrawingBuffer: false,
-      powerPreference: "high-performance",
+      powerPreference: "default",
       desynchronized: true,
     });
 
@@ -333,7 +333,7 @@ export class WebGLDissolveStage {
   }
 
   resize(): void {
-    const dpr = getDisplayDpr();
+    const dpr = Math.min(2, getDisplayDpr());
     this.cssW = Math.max(1, window.innerWidth);
     this.cssH = Math.max(1, window.innerHeight);
     const pw = Math.round(this.cssW * dpr);

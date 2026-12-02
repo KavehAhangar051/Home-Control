@@ -317,7 +317,8 @@
 @theme inline {
   --font-sans: var(--selected-font, var(--font-dana)), "Dana", system-ui, -apple-system, sans-serif;
   --font-mono:
-    ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Monaco, Consolas, "Liberation Mono",
+    monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -406,13 +407,38 @@
     @apply border-border;
   }
 
+  :root {
+    accent-color: var(--accent3);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   html,
   body {
     overscroll-behavior: none;
+    font-synthesis-weight: none;
+    font-synthesis-style: none;
+    font-optical-sizing: auto;
+    font-kerning: normal;
+  }
+
+  /* Unify Persian numerals, kerning, and contextual ligatures across Dana weights */
+  html:not([data-font]),
+  html[data-font="dana"] {
+    font-feature-settings:
+      "ss02" 1,
+      "kern" 1,
+      "liga" 1,
+      "calt" 1;
   }
 
   body {
     @apply bg-background text-foreground antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-kerning: normal;
   }
 
   button,
@@ -425,8 +451,20 @@
 
   h1,
   h2,
-  h3 {
+  h3,
+  h4 {
     text-wrap: balance;
+    text-rendering: optimizeLegibility;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  time,
+  [data-slot="badge"],
+  [data-numeric="true"] {
+    font-variant-numeric: tabular-nums;
   }
 
   input,
@@ -435,8 +473,39 @@
     caret-color: var(--accent4);
   }
 
+  input[type="number"] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--text-primary);
+    box-shadow: 0 0 0 1000px var(--bg-main) inset;
+    transition: background-color 9999s ease-in-out 0s;
+  }
+
   a {
     text-underline-offset: 0.22em;
+    text-underline-position: from-font;
+    text-decoration-thickness: from-font;
   }
 
   code,
@@ -444,11 +513,14 @@
   kbd,
   samp,
   .font-mono {
-    font-variant-numeric: tabular-nums;
+    font-feature-settings:
+      "tnum" 1,
+      "zero" 1;
+    font-variant-numeric: tabular-nums slashed-zero;
   }
 
   ::selection {
-    background-color: var(--accent3-medium);
+    background-color: color-mix(in oklab, var(--accent3) 26%, transparent);
     color: var(--text-primary);
   }
 
@@ -575,37 +647,23 @@
   backface-visibility: hidden;
 }
 
-/* Hardware-promoted VRAM compositor layers for cards, tiles, toggles, Dissolve canvases and surfaces */
-.switch-toggle,
-.cn-card,
-[data-slot="card"],
+/* Contain overscroll inside floating overlays without forcing permanent idle VRAM layers */
 [data-slot="dialog-content"],
 [data-slot="popover-content"],
 [data-slot="dropdown-menu-content"],
 [data-slot="drawer-content"],
-[data-slot="tooltip-content"],
-[data-slot="select-content"],
-[data-dissolve="toggle"],
-[data-dissolve="elastic-slider"],
-[data-dissolve="ruler-picker"],
-[data-dissolve="progress-steps"],
-[data-dissolve="toast"],
-[data-dissolve="number-ticker"],
-.bezel-shell,
-.bezel-core {
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
+[data-slot="select-content"] {
+  overscroll-behavior: contain;
 }
 
-/* Native Popover API entry/exit transitions (GPU-composited 3D transforms) */
+/* Native Popover API entry/exit transitions */
 [popover] {
   transition:
     opacity 0.14s var(--ease-in),
     transform 0.14s var(--ease-in),
     display 0.14s allow-discrete;
   opacity: 0;
-  transform: scale3d(0.96, 0.96, 1) translateZ(0);
-  backface-visibility: hidden;
+  transform: scale3d(0.96, 0.96, 1);
 }
 
 [popover]:popover-open {
@@ -614,13 +672,13 @@
     transform 0.2s var(--ease-out),
     display 0.2s allow-discrete;
   opacity: 1;
-  transform: scale3d(1, 1, 1) translateZ(0);
+  transform: scale3d(1, 1, 1);
 }
 
 @starting-style {
   [popover]:popover-open {
     opacity: 0;
-    transform: scale3d(0.96, 0.96, 1) translateZ(0);
+    transform: scale3d(0.96, 0.96, 1);
   }
 }
 
@@ -634,42 +692,20 @@
 }
 
 .header-title-marquee .header-title-marquee-track {
-  backface-visibility: hidden;
   will-change: transform;
   animation: header-title-marquee 10s linear infinite;
 }
 
-.animate-port-wakeup,
-.animate-slide-in,
-.animate-slide-out,
-.animate-dialog-in,
-.animate-dialog-out,
-.animate-fade-in,
-.animate-fade-out {
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  will-change: transform, opacity;
-}
-
-/* Keep always-running status indicators, spinners, and perimeter sparks on GPU VRAM layers */
-.animate-pulse {
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  will-change: opacity;
-  contain: layout style;
-}
-
+/* Keep continuous indicators contained without forcing permanent extra compositor layers at rest */
+.animate-pulse,
 .animate-ping,
 .animate-spin {
-  backface-visibility: hidden;
-  will-change: transform, opacity;
   contain: layout style;
 }
 
 .animate-node-spark,
 .animate-node-spark-fast {
-  backface-visibility: hidden;
-  will-change: transform;
+  contain: layout style;
 }
 
 /* Pause infinite decorative animations when the browser tab is hidden */
@@ -870,44 +906,6 @@ html[data-perf-tier="lite"] [class*="backdrop-blur"] {
     ) {
     cursor: not-allowed;
   }
-}
-
-/* Harmonize remaining native browser chrome before and alongside runtime theme injection */
-:root {
-  accent-color: var(--accent3);
-}
-
-::selection {
-  background-color: color-mix(in oklab, var(--accent3) 26%, transparent);
-  color: var(--text-primary);
-}
-
-input[type="number"] {
-  appearance: textfield;
-  -moz-appearance: textfield;
-}
-
-input[type="number"]::-webkit-inner-spin-button,
-input[type="number"]::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-input[type="search"]::-webkit-search-decoration,
-input[type="search"]::-webkit-search-cancel-button,
-input[type="search"]::-webkit-search-results-button,
-input[type="search"]::-webkit-search-results-decoration {
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-input:-webkit-autofill,
-input:-webkit-autofill:hover,
-input:-webkit-autofill:focus,
-textarea:-webkit-autofill {
-  -webkit-text-fill-color: var(--text-primary);
-  box-shadow: 0 0 0 1000px var(--bg-main) inset;
-  transition: background-color 9999s ease-in-out 0s;
 }
 
 /* Mobile recovery mode: remove expensive visual compositor effects without changing layout. */

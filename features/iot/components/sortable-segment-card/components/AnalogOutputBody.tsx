@@ -150,9 +150,9 @@ function AnalogOutputBody({
     : "bg-secondary text-text-secondary border border-border-color";
 
   const statusDotClass = isAckFlashing
-    ? "bg-success ring-4 ring-success/35 scale-125 transform-gpu"
+    ? "bg-success ring-4 ring-success/35 scale-125"
     : isPending
-      ? "bg-accent3 animate-pulse transform-gpu"
+      ? "bg-accent3 animate-pulse"
       : effectiveOn
         ? "bg-success"
         : "bg-text-muted opacity-45";
@@ -209,7 +209,7 @@ function AnalogOutputBody({
           {!isUltraCompact && (
             <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[11px] text-text-muted">
               <span
-                className={`size-1.5 rounded-full shrink-0 transition-[background-color,transform,opacity] duration-200 transform-gpu ${statusDotClass}`}
+                className={`size-1.5 rounded-full shrink-0 transition-[background-color,transform,opacity] duration-200 ${statusDotClass}`}
               />
               <span className="truncate tabular-nums">
                 {countdown !== null && countdown !== undefined

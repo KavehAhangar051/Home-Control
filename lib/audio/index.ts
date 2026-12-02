@@ -41,6 +41,8 @@ if (typeof window !== "undefined") {
       if (document.visibilityState === "visible") {
         audioContextManager.markNeedsReprime();
         attachUnlockListeners();
+      } else if (!soundManager.isAmbientPlaying) {
+        audioContextManager.suspend();
       }
     });
   }

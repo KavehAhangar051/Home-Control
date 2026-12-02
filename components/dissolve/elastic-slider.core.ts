@@ -113,12 +113,12 @@ const TAP = 6;
 const CSS = `
 :where([data-dissolve="elastic-slider"]) { position: relative; display: block; direction: ltr; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 :where([data-dissolve="elastic-slider"]:focus-visible) { outline: 2px solid var(--dissolve-accent, var(--accent3, rgb(10 132 255))); outline-offset: 3px; border-radius: 14px; }
-:where(.dissolve-es-track) { position: absolute; inset: 0; overflow: hidden; will-change: transform; backface-visibility: hidden; }
-:where(.dissolve-es-fill) { position: absolute; inset: 0; will-change: transform; backface-visibility: hidden; }
+:where(.dissolve-es-track) { position: absolute; inset: 0; overflow: hidden; }
+:where(.dissolve-es-fill) { position: absolute; inset: 0; }
 :where(.dissolve-es-text) { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; letter-spacing: -0.012em; white-space: nowrap; pointer-events: none; }
-:where(.dissolve-es-text) > * { will-change: transform; backface-visibility: hidden; }
-:where(.dissolve-es-clip) { position: absolute; top: 0; bottom: 0; overflow: hidden; pointer-events: none; will-change: transform; backface-visibility: hidden; }
-:where(.dissolve-es-clip) > .dissolve-es-text { inset: 0 auto 0 auto; will-change: transform; backface-visibility: hidden; }
+:where(.dissolve-es-clip) { position: absolute; top: 0; bottom: 0; overflow: hidden; pointer-events: none; }
+:where(.dissolve-es-clip) > .dissolve-es-text { inset: 0 auto 0 auto; }
+:where([data-dissolve="elastic-slider"][data-active]) :where(.dissolve-es-track, .dissolve-es-fill, .dissolve-es-clip, .dissolve-es-clip > .dissolve-es-text, .dissolve-es-text > *) { will-change: transform; backface-visibility: hidden; }
 :where(.dissolve-es-left) { display: inline-flex; align-items: center; min-width: 0; }
 :where(.dissolve-es-left) > span { overflow: hidden; text-overflow: ellipsis; }
 :where(.dissolve-es-icon) { display: inline-flex; align-items: center; justify-content: center; flex: none; }
@@ -248,6 +248,35 @@ export function createElasticSlider(
     clip.style.transform = `translate3d(${shift}px, 0, 0)`;
     inked.t.style.transform = `translate3d(${-shift}px, 0, 0)`;
   };
+
+  let activeReleaseTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const setActiveLayer = (active: boolean) => {
+    if (activeReleaseTimer !== null) {
+      clearTimeout(activeReleaseTimer);
+      activeReleaseTimer = null;
+    }
+
+    host.toggleAttribute("data-active", active);
+  };
+
+  const releaseActiveLayerSoon = () => {
+    if (activeReleaseTimer !== null) clearTimeout(activeReleaseTimer);
+    activeReleaseTimer = setTimeout(() => {
+      activeReleaseTimer = null;
+
+      if (!ptr) {
+        host.removeAttribute("data-active");
+      }
+    }, 450);
+  };
+
+  sc.onDispose(() => {
+    if (activeReleaseTimer !== null) {
+      clearTimeout(activeReleaseTimer);
+      activeReleaseTimer = null;
+    }
+  });
 
   const fillP = value(sc, (last - p().min) / span(), render);
   const over = value(sc, 0, render);
@@ -432,6 +461,7 @@ export function createElasticSlider(
   const onDown = (e: PointerEvent) => {
     if (e.button > 0 || p().disabled) return;
     W = host.clientWidth;
+    setActiveLayer(true);
     ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, q0: fillP.v, drag: false };
 
     if (isReduced()) press.set(1);
@@ -484,9 +514,11 @@ export function createElasticSlider(
     if (isReduced()) {
       over.set(0);
       press.set(0);
+      setActiveLayer(false);
     } else {
       over.spring(0, BOUNCE);
       press.spring(0, SETTLE);
+      releaseActiveLayerSoon();
     }
 
     if (commit) {
@@ -610,6 +642,7 @@ export function createElasticSlider(
         "aria-label",
         "aria-disabled",
         "data-dissolve",
+        "data-active",
       ]) {
         host.removeAttribute(a);
       }

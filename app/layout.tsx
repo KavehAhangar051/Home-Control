@@ -1,11 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import {
-  IBM_Plex_Sans_Arabic,
-  Noto_Sans_Arabic,
-  Readex_Pro,
-  Rubik,
-  Vazirmatn,
-} from "next/font/google";
 import localFont from "next/font/local";
 import { PageTransition } from "@/components/animate-ui/primitives/effects";
 import { MotionProvider } from "@/components/MotionProvider";
@@ -41,57 +34,14 @@ const dana = localFont({
   display: "swap",
   adjustFontFallback: false,
   declarations: [
-    { prop: "size-adjust", value: "96%" },
+    { prop: "size-adjust", value: "97%" },
     { prop: "ascent-override", value: "96%" },
-    { prop: "descent-override", value: "36%" },
+    { prop: "descent-override", value: "35%" },
     { prop: "line-gap-override", value: "0%" },
   ],
 });
 
-const vazirmatn = Vazirmatn({
-  subsets: ["arabic", "latin"],
-  variable: "--font-vazirmatn",
-  display: "swap",
-  preload: false,
-});
-
-const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-ibm-plex-sans-arabic",
-  display: "swap",
-  preload: false,
-});
-
-const notoSansArabic = Noto_Sans_Arabic({
-  subsets: ["arabic", "latin"],
-  variable: "--font-noto-sans-arabic",
-  display: "swap",
-  preload: false,
-});
-
-const rubik = Rubik({
-  subsets: ["arabic", "latin"],
-  variable: "--font-rubik",
-  display: "swap",
-  preload: false,
-});
-
-const readexPro = Readex_Pro({
-  subsets: ["arabic", "latin"],
-  variable: "--font-readex-pro",
-  display: "swap",
-  preload: false,
-});
-
-const FONT_VARIABLES = [
-  dana.variable,
-  vazirmatn.variable,
-  ibmPlexSansArabic.variable,
-  notoSansArabic.variable,
-  rubik.variable,
-  readexPro.variable,
-].join(" ");
+const FONT_VARIABLES = dana.variable;
 
 export const viewport: Viewport = {
   width: "device-width",

@@ -123,7 +123,7 @@ export function probeGpuVramCapability(): GpuVramCapability {
       antialias: false,
       depth: false,
       stencil: false,
-      powerPreference: "high-performance",
+      powerPreference: "default",
       preserveDrawingBuffer: false,
     });
 
@@ -139,7 +139,7 @@ export function probeGpuVramCapability(): GpuVramCapability {
     const gl = canvas.getContext("webgl", {
       alpha: false,
       antialias: false,
-      powerPreference: "high-performance",
+      powerPreference: "default",
     });
 
     if (gl) {

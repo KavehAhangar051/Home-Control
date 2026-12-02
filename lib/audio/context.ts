@@ -104,6 +104,19 @@ class AudioContextManager {
   }
 
   /**
+   * Suspends an active Web Audio context when backgrounded without ambient playback
+   * to free audio thread & DSP buffers until the next user interaction.
+   */
+  public suspend(): void {
+    const ctx = this.audioCtx;
+    if (ctx?.state !== "running") return;
+    this.primed = false;
+    void ctx.suspend().catch(() => {
+      // Ignore transient suspension failures
+    });
+  }
+
+  /**
    * Executes a synth scheduling callback only once the AudioContext is actively running,
    * preventing short tones from being scheduled at stale timestamps while suspended.
    */
