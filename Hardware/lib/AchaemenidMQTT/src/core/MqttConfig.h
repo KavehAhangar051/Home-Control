@@ -11,10 +11,10 @@ namespace uniuno {
  */
 struct MqttConfig {
   uniuno::StaticString<64> server;
-  uint16_t port = 1883;
+  uint16_t port = 8883;
   uint8_t qos = 0;
-  uniuno::StaticString<32> user;
-  uniuno::StaticString<32> password;
+  uniuno::StaticString<64> user;
+  uniuno::StaticString<64> password;
 
   uniuno::StaticString<64> clientId;
   uniuno::StaticString<64> baseTopic;

@@ -370,8 +370,8 @@ struct SegmentConfig {
 struct MqttConfig {
   char host[64];
   char baseTopic[64];
-  char user[32];
-  char password[32];
+  char user[64];
+  char password[64];
 
   int port;
   int qos;
@@ -383,7 +383,7 @@ struct MqttConfig {
     baseTopic[0] = '\0';
     user[0] = '\0';
     password[0] = '\0';
-    port = 1883;
+    port = 8883;
     qos = 1;
     valid = false;
   }

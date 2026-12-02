@@ -4,6 +4,9 @@
 #include <Utilities/logging.h>
 #include <Optimization/CompilerTraits.h>
 #include <WiFi.h>
+#ifndef UNIUNO_NATIVE_TEST
+#include "MqttRootCA.h"
+#endif
 #include <cstdio>
 #include <cstring>
 #ifdef ESP32
@@ -12,20 +15,34 @@
 
 namespace uniuno {
 
-AchaemenidMQTT::AchaemenidMQTT() : _connManager(this) {
+AchaemenidMQTT::AchaemenidMQTT()
+#ifdef UNIUNO_NATIVE_TEST
+    : _connManager(this)
+#else
+    : _mqttClient(1, 0), _connManager(this)
+#endif
+{
   String mac = WiFi.macAddress();
   mac.replace(":", "");
   char cidBuf[32];
   std::snprintf(cidBuf, sizeof(cidBuf), "ESP32-%s", mac.c_str());
   _config.clientId = cidBuf;
 
+#ifndef UNIUNO_NATIVE_TEST
+  _mqttClient.setCACert(MQTTY_ROOT_CA);
+#endif
   _mqttClient.onConnect([this](bool sessionPresent) { this->_onMqttConnect(sessionPresent); });
-
-  _mqttClient.onDisconnect([this](AsyncMqttClientDisconnectReason reason) { this->_onMqttDisconnect(reason); });
-
-  _mqttClient.onMessage([this](char* topic, char* payload, AsyncMqttClientMessageProperties properties, size_t len,
-                               size_t index,
-                               size_t total) { this->_onMqttMessage(topic, payload, properties, len, index, total); });
+#ifdef UNIUNO_NATIVE_TEST
+  _mqttClient.onDisconnect([this](AsyncMqttClientDisconnectReason) { this->_onMqttDisconnect(); });
+  _mqttClient.onMessage([this](char* topic, char* payload, AsyncMqttClientMessageProperties, size_t len, size_t index, size_t total) {
+    this->_onMqttMessage(topic, reinterpret_cast<const uint8_t*>(payload), len, index, total);
+  });
+#else
+  _mqttClient.onDisconnect([this](espMqttClientTypes::DisconnectReason) { this->_onMqttDisconnect(); });
+  _mqttClient.onMessage([this](const espMqttClientTypes::MessageProperties&, const char* topic, const uint8_t* payload, size_t len, size_t index, size_t total) {
+    this->_onMqttMessage(topic, payload, len, index, total);
+  });
+#endif
 }
 
 AchaemenidMQTT::~AchaemenidMQTT() {}
@@ -72,7 +89,11 @@ void AchaemenidMQTT::begin(const char* server, uint16_t port, const char* baseTo
     _mqttClient.setCredentials(nullptr, nullptr);
   }
 
+  #ifdef UNIUNO_NATIVE_TEST
   _mqttClient.setWill(_config.willTopic.c_str(), _config.qos, true, "offline");
+#else
+  _mqttClient.setWill(_config.willTopic.c_str(), _config.qos, true, reinterpret_cast<const uint8_t*>("offline"), sizeof("offline") - 1);
+#endif
   _mqttClient.setKeepAlive(15);
 
   if (configChanged) {
@@ -133,7 +154,7 @@ void AchaemenidMQTT::subscribe(const String& topic) {
 bool AchaemenidMQTT::publish(const char* topic, const uint8_t* payload, size_t length, bool retained) {
   if (LIKELY(topic != nullptr && _mqttClient.connected())) {
     const uint16_t packetId =
-        _mqttClient.publish(topic, _config.qos, retained, reinterpret_cast<const char*>(payload), length);
+        _mqttClient.publish(topic, _config.qos, retained, payload, length);
     return packetId != 0;
   }
   return false;
@@ -199,8 +220,7 @@ void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
   }
 }
 
-void AchaemenidMQTT::_onMqttDisconnect(AsyncMqttClientDisconnectReason reason) {
-  (void)reason;
+void AchaemenidMQTT::_onMqttDisconnect() {
   _subscribed = false;
   if (_reconnectAfterDisconnect) {
     _reconnectAfterDisconnect = false;
@@ -212,14 +232,13 @@ void AchaemenidMQTT::_onMqttDisconnect(AsyncMqttClientDisconnectReason reason) {
   _connManager.onDisconnect();
 }
 
-HOT_PATH IRAM_ATTR void AchaemenidMQTT::_onMqttMessage(char* /*topic*/, char* payload,
-                                                       AsyncMqttClientMessageProperties /*properties*/, size_t len,
-                                                       size_t index, size_t total) {
+HOT_PATH IRAM_ATTR void AchaemenidMQTT::_onMqttMessage(const char* /*topic*/, const uint8_t* payload,
+                                                       size_t len, size_t index, size_t total) {
   if (UNLIKELY(!_messageCallback || payload == nullptr || total == 0)) return;
 
   // Fast path: 99.9% of MQTT commands arrive in a single TCP segment (index == 0 && len == total).
   if (LIKELY(index == 0 && len == total && total <= MAX_COMMAND_PAYLOAD)) {
-    const uint8_t* raw = reinterpret_cast<const uint8_t*>(payload);
+    const uint8_t* raw = payload;
 #if ACHAEMENID_MQTT_DUAL_CORE_QUEUE
     if (UNLIKELY(!_rxRing.push(raw, total))) {
       Serial.printf("[MQTT] RX ring full; dropped %u-byte command (total dropped=%lu)\n", static_cast<unsigned>(total),
