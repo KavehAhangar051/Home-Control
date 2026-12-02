@@ -7,7 +7,7 @@ on:
     branches: ["main"]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   lint-and-typecheck:
@@ -24,6 +24,41 @@ jobs:
         run: bun ci
       - name: Install Capacitor updater for typecheck
         run: bun install @capacitor/core@8.6.2 @capgo/capacitor-updater@8.54.2 --no-save
+      - name: One-time Anti-Slop readable-spacing autofix
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'ANTI_SLOP_AUTOFIX_PHASE_1') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          set +e
+          bun run r -- oxlint --fix app components features lib
+          oxlint_status=$?
+          set -e
+          echo "Oxlint autofix exit status: $oxlint_status"
+
+          bun run r -- bun run format
+
+          if [[ -z "$(git status --porcelain -- app components features lib)" ]]; then
+            echo "No application files changed by the autofix."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app components features lib
+          git commit -m "style(anti-slop): apply phase 1 readable spacing fixes"
+
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep 3
+          done
+
+          echo "::error::Unable to push phase 1 autofix after five non-force retries."
+          exit 1
       - name: Biome lint
         run: bun run lint
       - name: Oxlint diagnostic report
