@@ -61,10 +61,11 @@ self.addEventListener("install", (event) => {
       .then((cache) =>
         Promise.all(
           PRECACHE_PATHS.map(async (path) => {
+            const request = new Request(new URL(path, self.registration.scope), { cache: "reload" });
             try {
-              const response = await fetch(new Request(path, { cache: "reload" }));
+              const response = await fetch(request);
               if (!response.ok) throw new Error(`Precache failed: ${path}`);
-              await cache.put(path, response);
+              await cache.put(request, response);
             } catch (error) {
               // A missing optional icon must not prevent an otherwise valid update.
               if (path === "./") throw error;
