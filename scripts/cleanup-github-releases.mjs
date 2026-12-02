@@ -142,9 +142,9 @@ async function main() {
   });
 
   await runPool(tagDeletions, 4, async (ref) => {
-    const encodedRef = encodeURIComponent(ref.slice("refs/".length));
+    const tagName = ref.slice("refs/tags/".length);
     const response = await request(
-      "/repos/" + REPOSITORY + "/git/refs/" + encodedRef,
+      "/repos/" + REPOSITORY + "/git/refs/tags/" + encodeURIComponent(tagName),
       { method: "DELETE" },
     );
     console.info(
