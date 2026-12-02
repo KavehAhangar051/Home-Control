@@ -1,3 +1,4 @@
+import { isJsonNumber } from "@/lib/json";
 "use client";
 
 import { useId } from "react";
@@ -49,7 +50,7 @@ export function MacroAnalogActionFields({
   const currentPercent = analogDutyToPercent(currentDuty, pwmResolution);
 
   const stepUnit: MacroAnalogStepUnit = action.stepUnit === "raw" ? "raw" : "percent";
-  const stepDelta = Number.isFinite(action.stepDelta) ? (action.stepDelta as number) : 10;
+  const stepDelta = isJsonNumber(action.stepDelta) ? action.stepDelta : 10;
   const maxStepBound = stepUnit === "percent" ? 100 : maxDuty;
 
   const handleModeChange = (nextMode: MacroAnalogMode) => {
