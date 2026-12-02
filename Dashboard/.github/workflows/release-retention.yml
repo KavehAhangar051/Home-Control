@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   cleanup:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
     name: Retain current OTA releases and prune build noise
     runs-on: ubuntu-latest
     timeout-minutes: 20
