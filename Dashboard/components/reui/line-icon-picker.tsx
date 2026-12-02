@@ -178,8 +178,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
         </InputGroup>
       </div>
 
-      <div
-        role="group"
+      <nav
         aria-label="دسته‌بندی آیکون‌ها"
         className="grid shrink-0 grid-cols-6 border-b border-border-color px-2 sm:grid-cols-8"
       >
@@ -219,7 +218,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
             </Tooltip>
           );
         })}
-      </div>
+      </nav>
 
       <div
         ref={listRef}
@@ -245,12 +244,6 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                       key={item.key}
                       onMouseEnter={() => setHoveredEntry(item)}
                       onMouseLeave={() => setHoveredEntry(null)}
-                      onClick={(event) => {
-                        if (event.detail > 0) {
-                          onSelect(item.key);
-                          onCommit?.(item.key);
-                        }
-                      }}
                       className={cn(
                         "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
                         !reduceMotion && "transition-colors",
@@ -266,10 +259,12 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                         value={item.key}
                         checked={isSelected}
                         onChange={() => onSelect(item.key)}
+                        onClick={(event) => {
+                          if (event.detail > 0) onCommit?.(item.key);
+                        }}
                         onKeyUp={(event) => {
                           if (event.key === " " || event.key === "Enter") {
                             event.preventDefault();
-                            onSelect(item.key);
                             onCommit?.(item.key);
                           }
                         }}
@@ -330,12 +325,6 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                         key={item.key}
                         onMouseEnter={() => setHoveredEntry(item)}
                         onMouseLeave={() => setHoveredEntry(null)}
-                        onClick={(event) => {
-                        if (event.detail > 0) {
-                          onSelect(item.key);
-                          onCommit?.(item.key);
-                        }
-                      }}
                         className={cn(
                           "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
                           !reduceMotion && "transition-colors",
@@ -351,10 +340,12 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                           value={item.key}
                           checked={isSelected}
                           onChange={() => onSelect(item.key)}
+                          onClick={(event) => {
+                            if (event.detail > 0) onCommit?.(item.key);
+                          }}
                           onKeyUp={(event) => {
                             if (event.key === " " || event.key === "Enter") {
                               event.preventDefault();
-                              onSelect(item.key);
                               onCommit?.(item.key);
                             }
                           }}
