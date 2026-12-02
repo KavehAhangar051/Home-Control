@@ -297,10 +297,13 @@ export default function AddSegmentPreviewPanel({
           {isToggle && buttonMode === "push" && (
             <div className="flex items-center justify-between gap-3 border-t border-border-color/70 pt-3">
               <span className="text-xs font-medium text-text-secondary">
-                {previewActive ? "وصل لحظه‌ای" : "شستی لحظه‌ای"}
+                <span id="segment-preview-push-status" role="status" aria-live="polite" aria-atomic="true">
+                  {previewActive ? "وصل لحظه‌ای" : "شستی لحظه‌ای"}
+                </span>
               </span>
               <button
                 type="button"
+                aria-describedby="segment-preview-push-status"
                 onPointerDown={(event) => {
                   if (event.button === 0) setPreviewActive(true);
                 }}
@@ -319,7 +322,7 @@ export default function AddSegmentPreviewPanel({
                 }}
                 onBlur={() => setPreviewActive(false)}
                 className={cn(
-                  "inline-flex h-8 cursor-pointer select-none items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  "inline-flex min-h-11 cursor-pointer select-none items-center gap-1.5 rounded-lg border px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                   !reduceMotion && "transition-colors",
                   "motion-reduce:transition-none",
                   previewActive
@@ -431,7 +434,7 @@ export default function AddSegmentPreviewPanel({
                 <button
                   type="button"
                   onClick={() => onJumpToStep(0)}
-                  className="cursor-pointer text-[11px] font-medium text-accent3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 rounded-sm"
+                  className="inline-flex min-h-11 cursor-pointer items-center rounded-sm px-2 text-[11px] font-medium text-accent3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   تغییر
                 </button>
@@ -449,7 +452,7 @@ export default function AddSegmentPreviewPanel({
                 <button
                   type="button"
                   onClick={() => onJumpToStep(1)}
-                  className="cursor-pointer rounded-sm font-sans text-[11px] font-medium text-accent3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  className="inline-flex min-h-11 cursor-pointer items-center rounded-sm px-2 font-sans text-[11px] font-medium text-accent3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   تغییر
                 </button>
