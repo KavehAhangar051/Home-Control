@@ -26,6 +26,8 @@ interface VirtualPinSelectorProps {
   onChangeRemotePin: (val: string) => void;
   segments: Segment[];
   onOpenAuxNodeModal: () => void;
+  validationMessage?: string;
+  animationsEnabled?: boolean;
 }
 
 export default function VirtualPinSelector({
@@ -36,6 +38,8 @@ export default function VirtualPinSelector({
   onChangeRemotePin,
   segments,
   onOpenAuxNodeModal,
+  validationMessage,
+  animationsEnabled = true,
 }: VirtualPinSelectorProps) {
   const selectedNode = useMemo(
     () => auxNodes.find((n) => n.nodeId === selectedNodeId) ?? auxNodes[0] ?? null,
@@ -87,6 +91,7 @@ export default function VirtualPinSelector({
       ? Math.min(100, Math.round((usedCount / selectedNode.pinCapacity) * 100))
       : 0;
   const parsedRemote = remotePin.trim() === "" ? null : Number(remotePin.trim());
+  const fieldError = validationMessage?.trim();
 
   return (
     <div className="space-y-6">
@@ -180,7 +185,8 @@ export default function VirtualPinSelector({
           autoComplete="off"
           spellCheck={false}
           placeholder="مثال: 2"
-          aria-describedby="virtual-remote-pin-hint"
+          aria-invalid={Boolean(fieldError) || undefined}
+          aria-describedby={fieldError ? "virtual-remote-pin-hint virtual-remote-pin-error" : "virtual-remote-pin-hint"}
           dir="ltr"
           value={remotePin}
           onChange={(e) => onChangeRemotePin(toAsciiDigits(e.target.value).replace(/[^0-9]/g, ""))}
@@ -189,6 +195,12 @@ export default function VirtualPinSelector({
         <p id="virtual-remote-pin-hint" className="text-xs leading-5 text-text-secondary">
           شماره GPIO را وارد کنید یا یکی از پایه‌های آزاد پیشنهادی را انتخاب کنید.
         </p>
+        {fieldError && (
+          <p id="virtual-remote-pin-error" role="alert" className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]">
+            <Cpu className="mt-1 size-4 shrink-0" aria-hidden="true" />
+            <span>{fieldError}</span>
+          </p>
+        )}
 
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -217,7 +229,7 @@ export default function VirtualPinSelector({
                   aria-pressed={isSelected}
                   aria-label={tooltipText}
                   onClick={() => onChangeRemotePin(String(pinNum))}
-                  className={`inline-flex min-h-11 min-w-12 items-center justify-center rounded-xl border px-3 font-mono text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                  className={`inline-flex min-h-11 min-w-12 items-center justify-center rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                     isOccupied
                       ? "cursor-not-allowed border-border-color/60 bg-bg-main text-text-muted/45 line-through"
                       : isSelected
@@ -231,18 +243,21 @@ export default function VirtualPinSelector({
                 </button>
               );
 
-              return (
+              return isOccupied ? (
+                <span key={pinNum} className="inline-flex">{pinButton}</span>
+              ) : (
                 <Tooltip key={pinNum}>
-                  <TooltipTrigger
-                    render={
-                      isOccupied ? <span className="inline-flex">{pinButton}</span> : pinButton
-                    }
-                  />
+                  <TooltipTrigger render={pinButton} />
                   <TooltipContent>{tooltipText}</TooltipContent>
                 </Tooltip>
               );
             })}
           </div>
+          {occupiedRemotePins.size > 0 && (
+            <p className="text-xs leading-5 text-text-secondary">
+              پایه‌های خط‌خورده قبلاً روی این برد استفاده شده‌اند و قابل انتخاب نیستند.
+            </p>
+          )}
           {parsedRemote !== null && chipMeta.pinNotes?.[parsedRemote] && (
             <p className="text-xs leading-6 text-text-secondary">
               نکته پایه {parsedRemote}: {chipMeta.pinNotes[parsedRemote]}
