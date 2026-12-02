@@ -19,7 +19,7 @@ AchaemenidMQTT::AchaemenidMQTT()
 #ifdef UNIUNO_NATIVE_TEST
     : _connManager(this)
 #else
-    : _mqttClient(1, 0), _connManager(this)
+    : _mqttClient(true, 1, 0), _connManager(this)
 #endif
 {
   String mac = WiFi.macAddress();
