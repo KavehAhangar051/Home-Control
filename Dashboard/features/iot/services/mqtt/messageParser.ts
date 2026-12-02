@@ -1,4 +1,10 @@
-import type { JsonValue } from "@/lib/json";
+import {
+  isJsonBoolean,
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  type JsonValue,
+} from "@/lib/json";
 
 export type RawPinStateValue = boolean | number | string | null | undefined;
 
@@ -112,15 +118,11 @@ function resolveMqttPinId(rawPin: string | number): string {
 }
 
 function parseOptionalNumericValue(raw: RawPinStateValue): number | undefined {
-  return typeof raw === "number" && Number.isFinite(raw)
-    ? Math.min(4095, Math.max(0, Math.round(raw)))
-    : undefined;
+  return isJsonNumber(raw) ? Math.min(4095, Math.max(0, Math.round(raw))) : undefined;
 }
 
 function parseOptionalResolution(raw: RawPinStateValue): number | undefined {
-  return typeof raw === "number" && Number.isFinite(raw) && raw >= 8 && raw <= 12
-    ? Math.round(raw)
-    : undefined;
+  return isJsonNumber(raw) && raw >= 8 && raw <= 12 ? Math.round(raw) : undefined;
 }
 
 /**
@@ -143,7 +145,7 @@ export function parseMqttStatusMessage(payload: Uint8Array): ParsedMqttStatusMes
       const data = JSON.parse(strPayload) as { status?: unknown; ip?: unknown };
 
       if (data.status === "online") {
-        const ipText = typeof data.ip === "string" ? data.ip : "";
+        const ipText = isJsonString(data.ip) ? data.ip : "";
 
         return {
           kind: "online",
@@ -195,7 +197,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
             action: data.action,
             id: parsedNodeId,
             nodeId: parsedNodeId,
-            ...(typeof data.mac === "string" && data.mac.trim().length > 0
+            ...(isJsonString(data.mac) && data.mac.trim().length > 0
               ? { mac: data.mac.trim().toUpperCase() }
               : {}),
             ...(Number.isInteger(parsedCap) && parsedCap >= 1 && parsedCap <= 32
@@ -308,11 +310,11 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
         let normalizedIds: Record<string, string> | undefined;
 
-        if (data.ids && typeof data.ids === "object" && !Array.isArray(data.ids)) {
+        if (isJsonObject(data.ids)) {
           normalizedIds = {};
 
           for (const key in data.ids) {
-            if (Object.hasOwn(data.ids, key) && typeof data.ids[key] === "string") {
+            if (Object.hasOwn(data.ids, key) && isJsonString(data.ids[key])) {
               const trimmed = data.ids[key].trim();
 
               if (trimmed.length > 0 && trimmed.length <= 31) {
@@ -324,17 +326,16 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
         let normalizedVirtual: Record<string, ParsedStateSyncVirtualEntry> | undefined;
 
-        if (data.virtual && typeof data.virtual === "object" && !Array.isArray(data.virtual)) {
+        if (isJsonObject(data.virtual)) {
           normalizedVirtual = {};
 
           for (const key in data.virtual) {
             if (!Object.hasOwn(data.virtual, key)) continue;
             const rawEntry = data.virtual[key];
 
-            if (rawEntry && typeof rawEntry === "object" && !Array.isArray(rawEntry)) {
-              const record = rawEntry as { node?: unknown; rpin?: unknown };
-              const node = Number(record.node);
-              const rpin = Number(record.rpin);
+            if (isJsonObject(rawEntry)) {
+              const node = Number(rawEntry.node);
+              const rpin = Number(rawEntry.rpin);
 
               if (
                 Number.isInteger(node) &&
@@ -358,22 +359,15 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
           for (let i = 0; i < data.nodes.length; i++) {
             const rawNode = data.nodes[i];
 
-            if (!rawNode || typeof rawNode !== "object" || Array.isArray(rawNode)) continue;
+            if (!isJsonObject(rawNode)) continue;
 
-            const rec = rawNode as {
-              id?: unknown;
-              mac?: unknown;
-              cap?: unknown;
-              chip?: unknown;
-              name?: unknown;
-              online?: unknown;
-            };
+            const rec = rawNode;
 
             const id = Number(rec.id);
             const cap = Number(rec.cap);
             const chip = Number(rec.chip);
-            const mac = typeof rec.mac === "string" ? rec.mac.trim().toUpperCase() : "";
-            const name = typeof rec.name === "string" ? rec.name.trim() : "";
+            const mac = isJsonString(rec.mac) ? rec.mac.trim().toUpperCase() : "";
+            const name = isJsonString(rec.name) ? rec.name.trim() : "";
 
             if (Number.isInteger(id) && id >= 1 && id <= 16 && mac.length > 0) {
               normalizedNodes.push({
@@ -382,7 +376,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
                 cap: Number.isInteger(cap) && cap >= 1 && cap <= 32 ? cap : 4,
                 chip: Number.isInteger(chip) && chip >= 0 && chip <= 5 ? chip : 0,
                 name,
-                ...(typeof rec.online === "boolean" ? { online: rec.online } : {}),
+                ...(isJsonBoolean(rec.online) ? { online: rec.online } : {}),
               });
             }
           }
