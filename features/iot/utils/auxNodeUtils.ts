@@ -356,6 +356,7 @@ export function normalizeAuxNodeRecord(
 
   const chipTypeValue =
     isJsonString(raw.chipType) || isJsonNumber(raw.chipType) ? raw.chipType : undefined;
+
   const chipType = resolveAuxChipType(chipTypeValue);
 
   const name = truncateUtf8String(

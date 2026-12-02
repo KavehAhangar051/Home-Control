@@ -110,7 +110,9 @@ function isCapacitorNativeRuntime(): boolean {
   const capacitor = getCapacitorRuntime();
 
   if (!capacitor) return false;
+
   if (capacitor.isNativePlatform) return capacitor.isNativePlatform();
+
   if (capacitor.isNative !== undefined) return capacitor.isNative;
 
   return capacitor.getPlatform ? capacitor.getPlatform() !== "web" : false;
@@ -286,6 +288,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
       try {
         const parsed: unknown = JSON.parse(event.data);
+
         if (!isJsonObject(parsed)) return;
 
         const data = parsed;
@@ -421,6 +424,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
         ) {
           const pinKey = data.pin.toString();
           const numericValue = isJsonNumber(data.value) ? data.value : undefined;
+
           const analogVal =
             numericValue === undefined
               ? undefined

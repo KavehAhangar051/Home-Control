@@ -73,6 +73,7 @@ export function normalizeMacroHttpRequest(
   const url = raw.url?.trim() ?? "";
   const label = raw.label?.trim() || undefined;
   const contentType = raw.contentType?.trim() || undefined;
+
   const headers: MacroHttpHeader[] | undefined = raw.headers
     ?.map((header) => ({
       ...(header.id ? { id: header.id } : {}),
@@ -80,12 +81,14 @@ export function normalizeMacroHttpRequest(
       value: header.value,
     }))
     .filter((header) => header.key.length > 0);
+
   const timeoutMs = isJsonNumber(raw.timeoutMs)
     ? Math.min(
         MAX_MACRO_HTTP_TIMEOUT_MS,
         Math.max(MIN_MACRO_HTTP_TIMEOUT_MS, Math.round(raw.timeoutMs)),
       )
     : DEFAULT_MACRO_HTTP_TIMEOUT_MS;
+
   const body = raw.body;
 
   return {
