@@ -55,7 +55,7 @@ export default function FormDetailsInput({
             name="segment-title"
             type="text"
             autoComplete="off"
-            placeholder="مثال: چراغ پذیرایی یا پمپ حیاط"
+            placeholder="مثال: چراغ پذیرایی یا پمپ حیاط…"
             value={customTitle}
             onChange={(e) => setCustomTitle(e.target.value)}
             className="h-11 text-start font-sans text-base sm:text-sm"
@@ -184,7 +184,7 @@ export default function FormDetailsInput({
                 name="segment-group-new"
                 type="text"
                 autoComplete="off"
-                placeholder="مثال: پذیرایی، آشپزخانه، حیاط"
+                placeholder="مثال: پذیرایی، آشپزخانه، حیاط…"
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
                 className="h-11 text-start font-sans text-base sm:text-sm"
