@@ -1,3 +1,10 @@
+## GitHub release and tag retention (2 December 2026)
+
+- OTA bundles are published as automated `ota-<run>-<attempt>` releases because the dashboard's OTA discovery reads the GitHub Releases API and selects the newest non-prerelease OTA asset by publication time. Keep the five newest OTA releases and their matching tags to provide a short rollback window.
+- Android debug APKs remain downloadable as GitHub Actions artifacts for 30 days and are not product releases. Do not publish one GitHub Release/tag per debug build; this avoids confusing unsigned development builds with deployable app versions.
+- `.github/workflows/release-retention.yml` runs after successful OTA/Android workflows, weekly, or manually. Its idempotent script removes older automated OTA releases/tags and all obsolete `android-build-*` releases/tags while preserving unrelated manually maintained releases and tags.
+- Release retention affects GitHub distribution metadata only. It does not rewrite source history, delete workflow artifacts, alter OTA payloads already installed on devices, or change Capacitor updater/backend/device contracts.
+
 # Architecture and Engineering Guide
 
 This document is the primary technical guide for contributors and coding agents working on **Home-Control-Dashboard**. It describes the repository as it currently exists; when implementation and documentation disagree, inspect the source and update this guide rather than assuming an undocumented feature exists.
