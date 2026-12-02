@@ -26,6 +26,10 @@ interface MacroHttpActionFieldsProps {
   onChange: (request: MacroHttpRequestConfig) => void;
 }
 
+function isMacroHttpMethod(value: string): value is MacroHttpMethod {
+  return VALID_MACRO_HTTP_METHODS.some((method) => method === value);
+}
+
 const CONTENT_TYPE_PRESETS = [
   "application/json",
   "text/plain",
@@ -108,7 +112,9 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
               id={methodId}
               aria-label={`متد درخواست عملیات ${index + 1}`}
               value={current.method}
-              onChange={(e) => patchRequest({ method: e.target.value as MacroHttpMethod })}
+              onChange={(e) => {
+                if (isMacroHttpMethod(e.target.value)) patchRequest({ method: e.target.value });
+              }}
               className="bg-card-bg-solid font-mono text-xs"
               dir="ltr"
             >

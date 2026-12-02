@@ -73,7 +73,9 @@ export default function TrellisChromeBar({
     if (!showHiddenMenu && !showLayoutsMenu) return;
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (barRef.current && !barRef.current.contains(event.target as Node)) {
+      const target = event.target instanceof Node ? event.target : null;
+
+      if (barRef.current && target && !barRef.current.contains(target)) {
         onClosePopovers();
       }
     };

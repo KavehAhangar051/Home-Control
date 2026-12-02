@@ -41,6 +41,16 @@ import { cn } from "@/lib/utils";
 
 type MobileDockTabId = WorkspaceView | "macros";
 
+function isMobileDockTabId(value: string | null): value is MobileDockTabId {
+  return (
+    value === "home" ||
+    value === "modules" ||
+    value === "automations" ||
+    value === "settings" ||
+    value === "macros"
+  );
+}
+
 const DISPLAY_MODE_OPTIONS: ReadonlyArray<{
   id: WorkspaceDisplayMode;
   label: string;
@@ -219,7 +229,9 @@ export default function MobileDockNav() {
   const handleTabClick = useCallback(
     (id: string) => {
       triggerHaptic("tap");
-      const clicked = id as MobileDockTabId;
+      if (!isMobileDockTabId(id)) return;
+
+      const clicked = id;
 
       if (clicked === "macros") {
         setOpenPanel((current) => (current === "macros" ? null : "macros"));
@@ -458,7 +470,10 @@ export default function MobileDockNav() {
         <ExpandableTabs
           items={items}
           value={openPanel}
-          onValueChange={(next) => setOpenPanel(next as MobileDockTabId | null)}
+          onValueChange={(next) => {
+            if (isMobileDockTabId(next)) setOpenPanel(next);
+            else if (next === null) setOpenPanel(null);
+          }}
           onTabClick={handleTabClick}
           activeNavId={activeWorkspaceView}
           dir="rtl"
