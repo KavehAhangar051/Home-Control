@@ -492,7 +492,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     const since = now - startAt;
     const goal = levelsFor(n, b);
     if (dashboardMotionDisabled) {
-      L.set(goal);
+      for (let i = 0; i < L.length; i++) L[i] = goal[i];
       flying = false;
       origin = b;
       return apply();
