@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useReducedMotion } from "motion/react";
 import { Edit2 } from "@/components/ui/hugeicons-groups/controls";
 import { Layers, Zap } from "@/components/ui/hugeicons-groups/shell";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
@@ -43,6 +44,7 @@ interface AddSegmentPreviewPanelProps {
   adcLowThreshold: number;
   activeSegmentCount: number;
   compact?: boolean;
+  animationsEnabled?: boolean;
 }
 
 /**
@@ -72,8 +74,11 @@ export default function AddSegmentPreviewPanel({
   adcLowThreshold,
   activeSegmentCount,
   compact = false,
+  animationsEnabled = true,
 }: AddSegmentPreviewPanelProps) {
   const [previewActive, setPreviewActive] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
+  const reduceMotion = !animationsEnabled || Boolean(prefersReducedMotion);
 
   const typeMeta = getSegmentTypeMeta(selectedType);
   const TypeFallbackIcon = typeMeta.icon;
@@ -131,7 +136,9 @@ export default function AddSegmentPreviewPanel({
     return (
       <div
         className={cn(
-          "rounded-xl border p-3.5 transition-colors",
+          "rounded-xl border p-3.5",
+          !reduceMotion && "transition-colors",
+          "motion-reduce:transition-none",
           isCardLit ? "border-accent3 bg-card-bg" : "border-border-color bg-bg-main",
         )}
       >
@@ -139,7 +146,9 @@ export default function AddSegmentPreviewPanel({
           <div className="flex min-w-0 items-center gap-3">
             <span
               className={cn(
-                "flex size-10 shrink-0 items-center justify-center rounded-xl border transition-colors",
+                "flex size-10 shrink-0 items-center justify-center rounded-xl border",
+                !reduceMotion && "transition-colors",
+                "motion-reduce:transition-none",
                 isCardLit
                   ? "border-accent3/30 bg-accent3 text-accent3-foreground"
                   : "border-border-color bg-card-bg-solid text-accent3",
@@ -170,10 +179,14 @@ export default function AddSegmentPreviewPanel({
           <button
             type="button"
             onClick={() => onJumpToStep(1)}
-            className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+            className={cn(
+              "inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs font-semibold text-accent3 hover:bg-accent3/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+              !reduceMotion && "transition-colors",
+              "motion-reduce:transition-none",
+            )}
           >
             <Edit2 className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>ویرایش پایه</span>
+            <span>ویرایش اتصال</span>
           </button>
         </div>
       </div>
@@ -198,7 +211,9 @@ export default function AddSegmentPreviewPanel({
         {/* Live Segment Card Surface mirroring ActiveCard */}
         <div
           className={cn(
-            "relative flex flex-col justify-between gap-4 rounded-xl border p-4 transition-[border-color,background-color] duration-200 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.06)]",
+            "relative flex flex-col justify-between gap-4 rounded-xl border p-4 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.06)]",
+            !reduceMotion && "transition-[border-color,background-color] duration-200",
+            "motion-reduce:transition-none",
             isCardLit ? "border-accent3 bg-card-bg" : "border-border-color bg-bg-main",
           )}
         >
@@ -206,7 +221,9 @@ export default function AddSegmentPreviewPanel({
             <div className="flex min-w-0 items-center gap-3">
               <span
                 className={cn(
-                  "flex size-10 shrink-0 items-center justify-center rounded-xl border transition-colors",
+                  "flex size-10 shrink-0 items-center justify-center rounded-xl border",
+                !reduceMotion && "transition-colors",
+                "motion-reduce:transition-none",
                   isCardLit
                     ? "border-accent3/35 bg-accent3 text-accent3-foreground"
                     : "border-border-color bg-card-bg-solid text-text-primary",
@@ -234,7 +251,9 @@ export default function AddSegmentPreviewPanel({
             <span
               aria-hidden="true"
               className={cn(
-                "mt-1 size-2 shrink-0 rounded-full transition-colors",
+                "mt-1 size-2 shrink-0 rounded-full",
+                !reduceMotion && "transition-colors",
+                "motion-reduce:transition-none",
                 isCardLit ? "bg-accent3" : "bg-text-muted/40",
               )}
             />
@@ -253,7 +272,9 @@ export default function AddSegmentPreviewPanel({
                 aria-label="تست پیش‌نمایش کلید"
                 onClick={() => setPreviewActive((v) => !v)}
                 className={cn(
-                  "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-[7px] border p-[2px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-[7px] border p-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  !reduceMotion && "transition-colors",
+                  "motion-reduce:transition-none",
                   previewActive
                     ? "border-accent3 bg-accent3"
                     : "border-border-color bg-card-bg-solid",
@@ -261,7 +282,9 @@ export default function AddSegmentPreviewPanel({
               >
                 <span
                   className={cn(
-                    "block size-[18px] rounded-[4px] transition-transform duration-200",
+                    "block size-[18px] rounded-[4px]",
+                    !reduceMotion && "transition-transform duration-200",
+                    "motion-reduce:transition-none",
                     previewActive
                       ? "-translate-x-5 bg-accent3-foreground"
                       : "translate-x-0 bg-text-secondary/70",
@@ -278,12 +301,27 @@ export default function AddSegmentPreviewPanel({
               </span>
               <button
                 type="button"
-                onPointerDown={() => setPreviewActive(true)}
+                onPointerDown={(event) => {
+                  if (event.button === 0) setPreviewActive(true);
+                }}
                 onPointerUp={() => setPreviewActive(false)}
                 onPointerLeave={() => setPreviewActive(false)}
+                onPointerCancel={() => setPreviewActive(false)}
+                onLostPointerCapture={() => setPreviewActive(false)}
+                onKeyDown={(event) => {
+                  if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+                    event.preventDefault();
+                    setPreviewActive(true);
+                  }
+                }}
+                onKeyUp={(event) => {
+                  if (event.key === " " || event.key === "Enter") setPreviewActive(false);
+                }}
                 onBlur={() => setPreviewActive(false)}
                 className={cn(
-                  "inline-flex h-8 cursor-pointer select-none items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  "inline-flex h-8 cursor-pointer select-none items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  !reduceMotion && "transition-colors",
+                  "motion-reduce:transition-none",
                   previewActive
                     ? "border-accent3 bg-accent3 text-accent3-foreground"
                     : "border-border-color bg-card-bg-solid text-text-primary hover:border-accent3/60",
@@ -305,8 +343,8 @@ export default function AddSegmentPreviewPanel({
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-secondary" dir="ltr">
                 <div
-                  className="h-full rounded-full bg-accent3 transition-[width] duration-200"
-                  style={{ width: `${initialPercent}%` }}
+                  className={cn("h-full w-full origin-left rounded-full bg-accent3", !reduceMotion && "transition-transform duration-200", "motion-reduce:transition-none")}
+                  style={{ transform: `scaleX(${initialPercent / 100})` }}
                 />
               </div>
               <div
@@ -446,24 +484,35 @@ export default function AddSegmentPreviewPanel({
           <span
             className={cn(
               "font-mono font-semibold tabular-nums",
-              isNearCapacity ? "text-amber-700 dark:text-amber-300" : "text-text-primary",
+              isNearCapacity ? "text-warning-foreground" : "text-text-primary",
             )}
             dir="ltr"
           >
             {activeSegmentCount} / {MAX_TOTAL_SEGMENTS}
           </span>
         </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary" dir="ltr">
+        <div
+          className="h-1.5 w-full overflow-hidden rounded-full bg-secondary"
+          role="progressbar"
+          aria-label="ظرفیت مصرف‌شده هاب مرکزی"
+          aria-valuemin={0}
+          aria-valuemax={MAX_TOTAL_SEGMENTS}
+          aria-valuenow={Math.min(activeSegmentCount, MAX_TOTAL_SEGMENTS)}
+          aria-valuetext={`${activeSegmentCount} از ${MAX_TOTAL_SEGMENTS} قطعه فعال`}
+          dir="ltr"
+        >
           <div
             className={cn(
-              "h-full rounded-full transition-[width] duration-300",
+              "h-full w-full origin-left rounded-full",
+              !reduceMotion && "transition-transform duration-300",
+              "motion-reduce:transition-none",
               activeSegmentCount >= MAX_TOTAL_SEGMENTS
                 ? "bg-destructive"
                 : isNearCapacity
-                  ? "bg-amber-500"
+                  ? "bg-warning"
                   : "bg-accent3/80",
             )}
-            style={{ width: `${capacityPercent}%` }}
+            style={{ transform: `scaleX(${capacityPercent / 100})` }}
           />
         </div>
       </div>
