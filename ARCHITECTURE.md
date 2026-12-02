@@ -889,5 +889,5 @@ The Settings OTA section selects the update mechanism by runtime: Capacitor nati
 
 - The parser-executed bootstrap detects Android Chrome before React hydration and enables the mobile compatibility CSS mode automatically; users no longer need a query parameter or diagnostic panel.
 - The compatibility mode is limited to viewports below 768px and disables CSS animation/transition effects, filters, backdrop filters, mask layers, blend modes, perspective and forced GPU hints. It preserves layout, colors, dashboard state and device interactions.
-- Dashboard-level MotionConfig and the shared PageTransition primitive suppress JavaScript-driven route/workspace motion on Android Chrome as well, avoiding WAAPI transform layers during startup and navigation.
+- Dashboard-level MotionConfig and the shared PageTransition primitive preserve user-enabled CSS/Motion animations and use the DOM-based WAAPI route/workspace fallback on Android Chrome. Theme changes also bypass native full-viewport View Transition snapshots on this browser; the icon swap remains Motion-driven. Only the Dissolve/WebGL grain canvas and native snapshot animations are omitted.
 - Other mobile browsers and desktop keep the existing motion and visual effects.

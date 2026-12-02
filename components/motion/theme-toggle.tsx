@@ -59,6 +59,11 @@ export function useThemeToggle({
   const setIsDark = useIoTStore((s) => s.setIsDark);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const reduce = (useReducedMotion() ?? false) || !animationsEnabled;
+  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const isAndroidChrome =
+    /Android/i.test(userAgent) &&
+    /Chrome\/[\d.]+/i.test(userAgent) &&
+    !/(EdgA|OPR|SamsungBrowser|MiuiBrowser)/i.test(userAgent);
 
   const mounted = useSyncExternalStore(
     emptySubscribe,
@@ -116,7 +121,13 @@ export function useThemeToggle({
   const toggle = (originOverride?: string) => {
     const next = isDark ? "light" : "dark";
 
-    if (reduce || typeof document === "undefined" || !("startViewTransition" in document)) {
+    // Android Chrome uses the direct theme update to avoid full-viewport native snapshots.
+    if (
+      isAndroidChrome ||
+      reduce ||
+      typeof document === "undefined" ||
+      !("startViewTransition" in document)
+    ) {
       if (typeof document !== "undefined") {
         const root = document.documentElement;
         root.classList.add("theme-switching");
