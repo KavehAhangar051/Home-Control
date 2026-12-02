@@ -483,7 +483,12 @@ export default function AuxNodeModal() {
                       name="aux-node-chip-type"
                       className="h-11 rounded-lg font-sans text-base sm:text-sm"
                       value={chipType}
-                      onChange={(e) => handleChipChange(e.target.value as AuxChipType)}
+                      onChange={(e) => {
+                        const option = AUX_CHIP_OPTIONS.find(
+                          (candidate) => candidate.chipType === e.target.value,
+                        );
+                        if (option) handleChipChange(option.chipType);
+                      }}
                     >
                       {AUX_CHIP_OPTIONS.map((opt) => (
                         <option

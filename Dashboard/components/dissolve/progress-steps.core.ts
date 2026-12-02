@@ -428,9 +428,10 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       else host.removeAttribute("aria-valuetext");
     }
 
+    const canStepPress = p().canStepPress;
     Array.from(hits.children).forEach((child, index) => {
       if (!(child instanceof HTMLButtonElement)) return;
-      child.disabled = p().canStepPress ? !p().canStepPress(index) : false;
+      child.disabled = canStepPress ? !canStepPress(index) : false;
       if (index === current) child.setAttribute("aria-current", "step");
       else child.removeAttribute("aria-current");
     });
@@ -868,9 +869,10 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
       else host.removeAttribute("aria-valuetext");
     }
 
+    const canStepPress = p().canStepPress;
     Array.from(hits.children).forEach((child, index) => {
       if (!(child instanceof HTMLButtonElement)) return;
-      child.disabled = p().canStepPress ? !p().canStepPress(index) : false;
+      child.disabled = canStepPress ? !canStepPress(index) : false;
       if (index === c) child.setAttribute("aria-current", "step");
       else child.removeAttribute("aria-current");
     });
