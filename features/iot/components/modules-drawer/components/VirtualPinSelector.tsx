@@ -152,7 +152,7 @@ export default function VirtualPinSelector({
           aria-valuetext={`${usedCount} از ${selectedNode.pinCapacity} پایه استفاده شده`}
         >
           <div
-            className="h-full rounded-full bg-accent3 transition-[width] duration-200 motion-reduce:transition-none"
+            className={`h-full rounded-full bg-accent3 ${animationsEnabled ? "transition-[width] duration-200" : "transition-none"} motion-reduce:transition-none`}
             style={{ width: `${capacityPercent}%` }}
           />
         </div>
@@ -186,7 +186,11 @@ export default function VirtualPinSelector({
           spellCheck={false}
           placeholder="مثال: 2"
           aria-invalid={Boolean(fieldError) || undefined}
-          aria-describedby={fieldError ? "virtual-remote-pin-hint virtual-remote-pin-error" : "virtual-remote-pin-hint"}
+          aria-describedby={
+            fieldError
+              ? "virtual-remote-pin-hint virtual-remote-pin-error"
+              : "virtual-remote-pin-hint"
+          }
           dir="ltr"
           value={remotePin}
           onChange={(e) => onChangeRemotePin(toAsciiDigits(e.target.value).replace(/[^0-9]/g, ""))}
