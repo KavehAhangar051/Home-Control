@@ -209,7 +209,7 @@ export function detectDisplayColorGamut(): DisplayColorGamut {
 
 /** Detects HDR display capability (`high` vs `standard`) via CSS Media Queries Level 5. */
 export function detectDisplayDynamicRange(): DisplayDynamicRange {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+  if (typeof window === "undefined" || !window.matchMedia) {
     return "standard";
   }
 

@@ -6,7 +6,12 @@ export function snapshot(w: number, h: number, fn: (ctx: CanvasRenderingContext2
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(w * liveDpr);
   canvas.height = Math.ceil(h * liveDpr);
-  const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+  const context = canvas.getContext("2d");
+
+  if (!context) {
+    throw new Error("Canvas2D context is unavailable for the Dissolve snapshot.");
+  }
+
   context.scale(liveDpr, liveDpr);
   fn(context);
 

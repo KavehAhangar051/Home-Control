@@ -1,3 +1,4 @@
+import { isJsonNumber } from "@/lib/json";
 import { useId } from "react";
 import { RulerPicker } from "@/components/dissolve/ruler-picker";
 import { Button } from "@/components/ui/button";
@@ -200,7 +201,7 @@ export function WeatherConditionFields({
   const hapticsEnabled = usePreferencesStore((s) => s.hapticsEnabled);
 
   const rulerTempValue =
-    typeof temperatureThreshold === "number" && Number.isFinite(temperatureThreshold)
+    isJsonNumber(temperatureThreshold)
       ? Math.min(WEATHER_TEMP_MAX, Math.max(WEATHER_TEMP_MIN, temperatureThreshold))
       : WEATHER_TEMP_DEFAULT;
 

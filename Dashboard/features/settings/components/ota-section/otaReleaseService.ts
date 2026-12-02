@@ -1,3 +1,5 @@
+import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
+
 const RELEASES_API =
   "https://api.github.com/repos/KavehAhangar051/Home-Control-Dashboard/releases?per_page=100";
 
@@ -36,14 +38,35 @@ export interface OtaRelease {
   publishedAt: string | null;
 }
 
-function isGitHubRelease(value: unknown): value is GitHubRelease {
-  if (!value || typeof value !== "object") return false;
-  const release = value as Partial<GitHubRelease>;
+function isNullableJsonString(value: unknown): value is string | null {
+  return value === null || isJsonString(value);
+}
+
+function isGitHubReleaseAsset(value: unknown): value is GitHubReleaseAsset {
+  if (!isJsonObject(value)) return false;
 
   return (
-    typeof release.tag_name === "string" &&
-    typeof release.html_url === "string" &&
-    Array.isArray(release.assets)
+    isJsonString(value.name) &&
+    isJsonString(value.browser_download_url) &&
+    isNullableJsonString(value.digest) &&
+    isJsonNumber(value.size)
+  );
+}
+
+function isGitHubRelease(value: unknown): value is GitHubRelease {
+  if (!isJsonObject(value)) return false;
+
+  return (
+    isJsonString(value.tag_name) &&
+    isNullableJsonString(value.name) &&
+    isNullableJsonString(value.body) &&
+    isJsonString(value.html_url) &&
+    isJsonBoolean(value.draft) &&
+    isJsonBoolean(value.prerelease) &&
+    isNullableJsonString(value.published_at) &&
+    isJsonString(value.created_at) &&
+    Array.isArray(value.assets) &&
+    value.assets.every(isGitHubReleaseAsset)
   );
 }
 

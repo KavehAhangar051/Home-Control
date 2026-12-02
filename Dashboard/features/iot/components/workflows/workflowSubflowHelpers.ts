@@ -317,6 +317,7 @@ export function parseImportedWorkflowsPayload(
   for (const candidate of rawCandidates) {
     if (!isObjectRecord(candidate)) continue;
 
+    // SAFETY: candidate is a parsed JSON object; hydrateWorkflowDefinition validates the workflow's required root fields and normalizes its contents.
     const hydrated = hydrateWorkflowDefinition(candidate as Partial<WorkflowDefinition>);
 
     if (!hydrated) continue;
