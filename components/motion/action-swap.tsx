@@ -95,7 +95,7 @@ function ActionSwapText({ value, children, animation = "blur", className }: Acti
                 key={item.id}
                 custom={item.delay}
                 variants={CASCADE_LETTER_VARIANTS}
-                className="inline-block whitespace-pre will-change-transform"
+                className="inline-block whitespace-pre"
               >
                 {item.char}
               </m.span>
@@ -110,7 +110,6 @@ function ActionSwapText({ value, children, animation = "blur", className }: Acti
             exit={reduce ? undefined : "exit"}
             className={cn(
               "absolute start-0 top-[0.08em] inline-block max-w-full truncate",
-              reduce ? undefined : "will-change-transform",
             )}
           >
             {children}
@@ -150,7 +149,6 @@ export function ActionSwapIcon({
           exit={reduce ? undefined : "exit"}
           className={cn(
             "col-start-1 row-start-1 inline-flex items-center justify-center",
-            reduce ? undefined : "will-change-transform",
           )}
         >
           {children}
