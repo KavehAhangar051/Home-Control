@@ -1,6 +1,6 @@
 "use client";
 
-import { Shapes, Smile, X } from "lucide-react";
+import { Shapes as ShapesIcon, Smile, X } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import React, {
   type CSSProperties,
@@ -56,16 +56,19 @@ function loadIconCatalog() {
   if (!iconCatalogPromise) {
     iconCatalogPromise = import("@/features/iot/utils/iconCatalog").catch((error: unknown) => {
       iconCatalogPromise = null;
-      throw error;
+      if (error instanceof Error) throw error;
+      throw new Error("بارگذاری فهرست آیکون‌ها ناموفق بود.");
     });
   }
 
   return iconCatalogPromise;
 }
 
-const EMOJI_PANEL_STYLE = {
+type CSSPropertiesWithVars = CSSProperties & Record<`--${string}`, string>;
+
+const EMOJI_PANEL_STYLE: CSSPropertiesWithVars = {
   "--emoji-picker-list-height": "clamp(220px, 44dvh, 340px)",
-} as CSSProperties;
+};
 
 function renderSelectedGlyph(selectedIcon: string) {
   if (!selectedIcon) return null;
@@ -419,7 +422,7 @@ export function DashboardIconPicker({
                           onChange={() => setIconMode("hugeicons")}
                           className="sr-only"
                         />
-                        <Shapes className="size-3.5" strokeWidth={1.85} aria-hidden="true" />
+                        <ShapesIcon className="size-3.5" strokeWidth={1.85} aria-hidden="true" />
                         <span>آیکون خطی</span>
                       </label>
                       <label
