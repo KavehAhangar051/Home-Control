@@ -303,6 +303,39 @@ describe("Phase 1 Safety Net: Cloudflare Worker Config & API Client", () => {
       assert.equal(config.worker_url, "https://custom-worker.example.workers.dev");
       assert.equal(config.segments.length, 1);
       assert.equal(config.segments[0].pin, "2");
+
+      // Worker payloads now serialize `layout.groups_order: []` while storing segment group names
+      // inside `segments_definition`; applying the config must populate `groupsOrder` so every
+      // workspace view renders the synced segments even on a fresh browser or after switching Workers.
+      const espPayloadConfig = await fetchConfigFromCloudflare({
+        fetchFn: async () =>
+          new Response(
+            JSON.stringify({
+              version: "1.2.0",
+              layout: { groups_order: [], groups_cols: 1, group_configs: {} },
+              segments_definition: [
+                { id: "gpio_2", type: "gpio_toggle", pin: "2", title: "لد روی برد", group: "ESP" },
+                { id: "gpio_4", type: "analog_output", pin: "4", title: "PWM LED", group: "ESP" },
+                { id: "gpio_13", type: "input", pin: "13", title: "PIR", group: "Hall" },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+      });
+
+      assert.ok(espPayloadConfig);
+      useIoTStore.getState().setGroupsOrder(["StaleGroup"]);
+      useIoTStore.getState().setSelectedGroupFilter("StaleGroup");
+      useIoTStore.getState().applyEspConfig(espPayloadConfig);
+
+      assert.equal(useIoTStore.getState().segments.length, 3);
+      assert.deepEqual(useIoTStore.getState().groupsOrder, ["ESP", "Hall"]);
+      assert.equal(useIoTStore.getState().selectedGroupFilter, null);
+
+      // Re-applying preserves browser-local ordering for active groups.
+      useIoTStore.getState().setGroupsOrder(["Hall", "ESP"]);
+      useIoTStore.getState().applyEspConfig(espPayloadConfig);
+      assert.deepEqual(useIoTStore.getState().groupsOrder, ["Hall", "ESP"]);
     } finally {
       setCloudflareWorkerUrl(originalUrl);
     }

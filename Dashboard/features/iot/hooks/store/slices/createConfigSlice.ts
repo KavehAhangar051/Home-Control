@@ -1,5 +1,9 @@
 import type { StateCreator } from "zustand";
-import { normalizeSegmentRecord } from "@/features/iot/services/cloudflare/mappers";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import {
+  normalizeSegmentRecord,
+  resolveSegmentGroup,
+} from "@/features/iot/services/cloudflare/mappers";
 import {
   clampAdcResolution,
   clampAdcValue,
@@ -11,7 +15,6 @@ import {
   getAnalogMaxDuty,
   isAnalogOutputSegment,
 } from "@/features/iot/utils/analogOutput";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import type { ConfigSlice, IoTStoreState } from "../types";
 
 export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice> = (set, get) => ({
@@ -68,28 +71,80 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
     if (!config) return;
 
     const normalizedSegments = (config.segments || []).map(normalizeSegmentRecord);
+    const normalizedAuxNodes = Array.isArray(config.auxNodes) ? config.auxNodes : [];
 
-    // Preserve the old server segment order as this browser's initial personal
-    // ordering. The canonical shared segment records remain untouched.
+    // Preserve the server segment order as this browser's initial personal
+    // ordering and collect every active group referenced by synced segments/aux nodes.
     const legacySegmentOrderByGroup: Record<string, string[]> = {};
+    const incomingGroups: string[] = [];
+    const incomingGroupSet = new Set<string>();
+    const recordIncomingGroup = (rawGroup?: string | null) => {
+      const group = resolveSegmentGroup(rawGroup);
+      if (!incomingGroupSet.has(group)) {
+        incomingGroupSet.add(group);
+        incomingGroups.push(group);
+      }
+      return group;
+    };
+
     for (const segment of normalizedSegments) {
-      const group = segment.group || "Test";
+      const group = recordIncomingGroup(segment.group);
       if (!legacySegmentOrderByGroup[group]) {
         legacySegmentOrderByGroup[group] = [];
       }
       legacySegmentOrderByGroup[group].push(segment.id);
     }
 
+    for (const node of normalizedAuxNodes) {
+      if (node.groupName?.trim()) {
+        recordIncomingGroup(node.groupName);
+      }
+    }
+
+    const explicitLayoutGroups = Array.isArray(config.layout?.groups_order)
+      ? config.layout.groups_order
+          .map((g) => (typeof g === "string" ? g.trim() : ""))
+          .filter((g) => g.length > 0)
+      : [];
+
+    const validGroupSet = new Set<string>([...incomingGroups, ...explicitLayoutGroups]);
+
     // One-time migration: preserve the old shared layout/appearance as this
     // browser's initial personal defaults. After this, remote config never
-    // overwrites a user's local presentation preferences.
+    // overwrites a user's local presentation preferences, while groupsOrder
+    // stays reconciled with groups present in synced segments.
     const savedPreferences = usePreferencesStore.getState();
+    const preferredGroupsOrder = savedPreferences.hasMigratedLegacyDashboardSettings
+      ? get().groupsOrder
+      : explicitLayoutGroups.length > 0
+        ? explicitLayoutGroups
+        : savedPreferences.groupsOrder;
+
+    const reconciledGroupsOrder: string[] = [];
+    const seenGroups = new Set<string>();
+    const pushGroup = (group: string) => {
+      if (!seenGroups.has(group)) {
+        seenGroups.add(group);
+        reconciledGroupsOrder.push(group);
+      }
+    };
+
+    for (const group of preferredGroupsOrder) {
+      if (validGroupSet.has(group)) {
+        pushGroup(group);
+      }
+    }
+    for (const group of explicitLayoutGroups) {
+      pushGroup(group);
+    }
+    for (const group of incomingGroups) {
+      pushGroup(group);
+    }
+
     const migratedPersonalSettings = savedPreferences.hasMigratedLegacyDashboardSettings
       ? null
       : {
-          groupsOrder: Array.isArray(config.layout?.groups_order)
-            ? config.layout.groups_order
-            : savedPreferences.groupsOrder,
+          groupsOrder: reconciledGroupsOrder,
           segmentOrderByGroup:
             Object.keys(legacySegmentOrderByGroup).length > 0
               ? legacySegmentOrderByGroup
@@ -229,10 +284,17 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
         }
       }
 
+      const nextSelectedGroupFilter =
+        state.selectedGroupFilter && !seenGroups.has(state.selectedGroupFilter)
+          ? null
+          : state.selectedGroupFilter;
+
       return {
         segments: normalizedSegments,
-        auxNodes: Array.isArray(config.auxNodes) ? config.auxNodes : [],
+        auxNodes: normalizedAuxNodes,
         ...(migratedPersonalSettings ?? {}),
+        groupsOrder: reconciledGroupsOrder,
+        selectedGroupFilter: nextSelectedGroupFilter,
         automations: config.automations || [],
         macros: config.macros || [],
         voiceCommands: config.voiceCommands || [],
