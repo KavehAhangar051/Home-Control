@@ -8,4 +8,4 @@ license: MIT
 
 Use this skill when a task needs practical DDD guidance for subdomains, bounded contexts, context mapping, aggregates, domain events, or tactical modeling with restrained ceremony.
 
-Before making design or code decisions, read and apply [domain-driven-design-distilled.mini.md](domain-driven-design-distilled.mini.md). Use [domain-driven-design-distilled.md](domain-driven-design-distilled.md) only as a deeper reference when the mini rules are not enough for the current DDD tradeoff.
+Before making design or code decisions, read and apply [domain-driven-design-distilled.md](domain-driven-design-distilled.md).
