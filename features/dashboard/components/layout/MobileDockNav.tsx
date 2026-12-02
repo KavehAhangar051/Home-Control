@@ -292,7 +292,7 @@ export default function MobileDockNav() {
                     aria-pressed={selectedGroupFilter === null}
                     onClick={() => handleSelectGroupFilter(null)}
                     className={cn(
-                      "min-h-11 cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150",
+                      "min-h-11 cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                       selectedGroupFilter === null
                         ? "border-accent3 bg-accent3/15 text-text-primary"
                         : "border-border-color bg-bg-main text-text-secondary hover:text-text-primary",
@@ -310,7 +310,7 @@ export default function MobileDockNav() {
                         aria-pressed={isSelected}
                         onClick={() => handleSelectGroupFilter(group)}
                         className={cn(
-                          "min-h-11 max-w-[11rem] cursor-pointer truncate rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150",
+                          "min-h-11 max-w-[11rem] cursor-pointer truncate rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                           isSelected
                             ? "border-accent3 bg-accent3/15 text-text-primary"
                             : "border-border-color bg-bg-main text-text-secondary hover:text-text-primary",

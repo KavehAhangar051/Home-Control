@@ -234,7 +234,7 @@ function MobileSubsectionTabs<T extends string>({
               type="button"
               onClick={() => onSelect(tab.id)}
               aria-current={isActive ? "page" : undefined}
-              className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 ease-out ${
+              className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                 useSegmentedGrid ? "justify-center" : "shrink-0 snap-start"
               } ${
                 isActive
@@ -298,7 +298,7 @@ function ModulesWorkspace() {
                   clearTargetPlaceholder();
                   setActiveWorkspaceView("home");
                 }}
-                className="cursor-pointer rounded-md border border-border-color bg-card-bg px-3 py-1 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary"
+                className="cursor-pointer rounded-md border border-border-color bg-card-bg px-3 py-1 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
                 انصراف و بازگشت
               </button>
