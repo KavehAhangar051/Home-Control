@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { VirtualSegmentAddOptions } from "@/features/iot/hooks/achaemenidState/useSegmentManagement";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
@@ -82,10 +82,10 @@ export function useAddSegmentForm(
   const [errorText, setErrorText] = useState("");
   const [errorField, setErrorField] = useState<AddSegmentErrorField>("form");
 
-  const clearValidationError = () => {
+  const clearValidationError = useCallback(() => {
     setErrorText("");
     setErrorField("form");
-  };
+  }, []);
 
   const setValidationError = (message: string, field: AddSegmentErrorField = "form") => {
     setErrorText(message);
@@ -149,7 +149,7 @@ export function useAddSegmentForm(
       setSourceModeState("local");
       if (placeholderGroup) setGroupName(placeholderGroup);
     }
-  }, [placeholderId, placeholderIsVirtual, placeholderNodeId, placeholderGroup]);
+  }, [placeholderId, placeholderIsVirtual, placeholderNodeId, placeholderGroup, clearValidationError]);
 
   const effectiveNodeId =
     selectedNodeId !== null && auxNodes.some((n) => n.nodeId === selectedNodeId)
