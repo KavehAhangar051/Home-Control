@@ -119,3 +119,9 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 
 - `Effect` and `Blur` preserve caller-provided DOM, accessibility and event props when dashboard animations are disabled. Their reduced branch skips the primitive's entrance/exit choreography and uses a zero-duration transition without dropping attributes such as `id`, `role`, `aria-*`, `data-*` or event handlers.
 - Keep reduced-motion rendering semantically equivalent to the animated state: only the motion should change, never the element's accessible name, behavior, identity or caller-provided attributes. The persisted dashboard animation preference remains authoritative, and live IoT controls stay immediate.
+
+
+## Dynamic-height motion preference changes
+
+- `AutoHeight` observes content size and animates only while the persisted dashboard animation preference is enabled. Turning animations off mid-transition cancels pending frame/timer work and clears temporary height/overflow/contain styles immediately; content remains fully visible and returns to natural height without waiting for a transition to finish.
+- Turning animations back on affects subsequent content-size changes only. It must not replay a stale entrance or delay a form, IoT control, focus change, or navigation action.
