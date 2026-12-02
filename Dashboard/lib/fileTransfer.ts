@@ -1,3 +1,5 @@
+import { isJsonValue, type JsonValue } from "@/lib/json";
+
 /**
  * Native browser file I/O and sharing utilities powered by the
  * File System Access API (`showSaveFilePicker` / `showOpenFilePicker`) and
@@ -49,14 +51,20 @@ function isAbortError(cause: unknown): boolean {
   return cause instanceof DOMException && cause.name === "AbortError";
 }
 
+function hasSaveFilePicker(win: Window): win is WindowWithFileSystemAccess {
+  return typeof Reflect.get(win, "showSaveFilePicker") === "function";
+}
+
+function hasOpenFilePicker(win: Window): win is WindowWithFileSystemAccess {
+  return typeof Reflect.get(win, "showOpenFilePicker") === "function";
+}
+
 export function isFileSystemAccessSupported(): boolean {
   if (globalThis.window === undefined) return false;
 
-  const win = globalThis.window as WindowWithFileSystemAccess;
+  const win = globalThis.window;
 
-  return (
-    typeof win.showSaveFilePicker === "function" && typeof win.showOpenFilePicker === "function"
-  );
+  return hasSaveFilePicker(win) && hasOpenFilePicker(win);
 }
 
 export function isWebShareSupported(): boolean {
@@ -80,9 +88,9 @@ export async function saveJsonWithFilePicker(options: {
   }
 
   const serialized = JSON.stringify(options.data, null, 2);
-  const win = globalThis.window as WindowWithFileSystemAccess;
+  const win = globalThis.window;
 
-  if (typeof win.showSaveFilePicker === "function") {
+  if (hasSaveFilePicker(win)) {
     try {
       const handle = await win.showSaveFilePicker({
         suggestedName: options.filename,
@@ -122,14 +130,14 @@ export async function saveJsonWithFilePicker(options: {
  * Opens and parses a JSON file from disk using `showOpenFilePicker` when available,
  * falling back to a temporary `<input type="file" accept=".json,application/json">`.
  */
-export async function openJsonWithFilePicker<T = unknown>(options?: {
+export async function openJsonWithFilePicker(options?: {
   description?: string;
-}): Promise<{ data: T; filename: string; method: "fs-access" | "input" } | null> {
+}): Promise<{ data: JsonValue; filename: string; method: "fs-access" | "input" } | null> {
   if (globalThis.window === undefined) return null;
 
-  const win = globalThis.window as WindowWithFileSystemAccess;
+  const win = globalThis.window;
 
-  if (typeof win.showOpenFilePicker === "function") {
+  if (hasOpenFilePicker(win)) {
     try {
       const handles = await win.showOpenFilePicker({
         multiple: false,
@@ -145,8 +153,12 @@ export async function openJsonWithFilePicker<T = unknown>(options?: {
       const file = await handle.getFile();
       const text = await file.text();
 
+      const data: unknown = JSON.parse(text);
+
+      if (!isJsonValue(data)) throw new Error("فایل JSON شامل مقدار نامعتبر است.");
+
       return {
-        data: JSON.parse(text) as T,
+        data,
         filename: file.name,
         method: "fs-access",
       };
@@ -176,8 +188,12 @@ export async function openJsonWithFilePicker<T = unknown>(options?: {
 
       try {
         const text = await file.text();
+        const data: unknown = JSON.parse(text);
+
+        if (!isJsonValue(data)) throw new Error("فایل JSON شامل مقدار نامعتبر است.");
+
         resolve({
-          data: JSON.parse(text) as T,
+          data,
           filename: file.name,
           method: "input",
         });

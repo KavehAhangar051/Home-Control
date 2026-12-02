@@ -54,6 +54,31 @@ interface EventTimingEntry extends PerformanceEntry {
   interactionId?: number;
 }
 
+function isLayoutShiftEntry(entry: PerformanceEntry): entry is LayoutShiftEntry {
+  return (
+    entry.entryType === "layout-shift" &&
+    "value" in entry &&
+    typeof entry.value === "number" &&
+    "hadRecentInput" in entry &&
+    typeof entry.hadRecentInput === "boolean"
+  );
+}
+
+function isEventTimingEntry(entry: PerformanceEntry): entry is EventTimingEntry {
+  return (
+    entry.entryType === "event" &&
+    "interactionId" in entry &&
+    typeof entry.interactionId === "number"
+  );
+}
+
+function isLongAnimationFrameEntry(entry: PerformanceEntry): entry is LongAnimationFrameEntry {
+  return (
+    entry.entryType === "long-animation-frame" &&
+    (!("blockingDuration" in entry) || typeof entry.blockingDuration === "number")
+  );
+}
+
 function createInitialSnapshot(supportedTypes: string[]): DashboardPerfSnapshot {
   return {
     lcpMs: null,
@@ -123,9 +148,9 @@ export function usePerfObserver(): void {
 
     observeType("layout-shift", { type: "layout-shift", buffered: true }, (entries) => {
       for (const entry of entries) {
-        const shift = entry as LayoutShiftEntry;
+        if (!isLayoutShiftEntry(entry)) continue;
 
-        if (!shift.hadRecentInput && typeof shift.value === "number") {
+        if (!entry.hadRecentInput) {
           snapshot.cls = Math.round((snapshot.cls + shift.value) * 10000) / 10000;
           snapshot.updatedAt = Date.now();
         }
@@ -134,12 +159,12 @@ export function usePerfObserver(): void {
 
     observeType(
       "event",
-      { type: "event", buffered: true, durationThreshold: 16 } as PerformanceObserverInit,
+      { type: "event", buffered: true, durationThreshold: 16 } satisfies PerformanceObserverInit & {
+        durationThreshold: number;
+      },
       (entries) => {
         for (const entry of entries) {
-          const eventEntry = entry as EventTimingEntry;
-
-          if (!eventEntry.interactionId) continue;
+          if (!isEventTimingEntry(entry) || !entry.interactionId) continue;
 
           const duration = Math.round(entry.duration * 10) / 10;
           snapshot.interactionCount += 1;
@@ -175,11 +200,12 @@ export function usePerfObserver(): void {
       { type: "long-animation-frame", buffered: true },
       (entries) => {
         for (const entry of entries) {
-          const loaf = entry as LongAnimationFrameEntry;
-          const duration = Math.round(loaf.duration * 10) / 10;
+          if (!isLongAnimationFrameEntry(entry)) continue;
+
+          const duration = Math.round(entry.duration * 10) / 10;
 
           const blocking =
-            Math.round((loaf.blockingDuration ?? Math.max(0, duration - 50)) * 10) / 10;
+            Math.round((entry.blockingDuration ?? Math.max(0, duration - 50)) * 10) / 10;
 
           snapshot.loafCount += 1;
           snapshot.loafTotalBlockingMs =
