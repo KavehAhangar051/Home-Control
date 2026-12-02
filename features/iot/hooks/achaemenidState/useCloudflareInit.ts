@@ -1,23 +1,38 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
+  CLOUDFLARE_WORKER_URL_STORAGE_KEY,
   fetchConfigFromCloudflare,
   getCloudflareWorkerUrl,
   isCloudflareEnabled,
+  normalizeCloudflareWorkerUrl,
   setCloudflareWorkerUrl,
+  subscribeCloudflareWorkerUrl,
+  syncCloudflareWorkerUrlFromStorage,
 } from "@/features/iot/services/cloudflareService";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
 import { cancelIdleStorageWrite } from "@/lib/asyncScheduler";
 import { debugLog } from "@/lib/debug";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 
-import { executeBypassFallback, executeCloudflareInitSync } from "./core/cloudflareSyncCoordinator";
+import {
+  type CloudflareInitSyncOptions,
+  executeBypassFallback,
+  executeCloudflareInitSync,
+} from "./core/cloudflareSyncCoordinator";
 
-const REFRESH_CONFIG_EVENT = "home-control:refresh-cloudflare-config";
+export const REFRESH_CLOUDFLARE_CONFIG_EVENT = "home-control:refresh-cloudflare-config";
 
-type RefreshConfigEvent = CustomEvent<{ resolve?: (success: boolean) => void }>;
+export interface RefreshCloudflareConfigEventDetail {
+  resolve?: (success: boolean) => void;
+  clearCacheBeforeFetch?: boolean;
+}
+
+type RefreshConfigEvent = CustomEvent<RefreshCloudflareConfigEventDetail>;
+
+const getServerWorkerUrlSnapshot = () => "";
 
 interface UseCloudflareInitProps {
   mounted: boolean;
@@ -29,12 +44,27 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   const setSyncStatus = useIoTStore((state) => state.setSyncStatus);
   const [isFullyReady, setIsFullyReady] = useState(false);
   const [remoteSyncEpoch, setRemoteSyncEpoch] = useState(0);
-  const [workerUrl, setWorkerUrlState] = useState(() => getCloudflareWorkerUrl());
+  const workerUrl = useSyncExternalStore(
+    subscribeCloudflareWorkerUrl,
+    getCloudflareWorkerUrl,
+    getServerWorkerUrlSnapshot,
+  );
   const bypassedRef = useRef(false);
 
   const handleWorkerUrlChange = useCallback((url: string) => {
-    setWorkerUrlState(url);
     setCloudflareWorkerUrl(url);
+  }, []);
+
+  const clearLocalCache = useCallback(() => {
+    if (globalThis.window === undefined) return;
+
+    cancelIdleStorageWrite("cached_esp_config");
+
+    try {
+      localStorage.removeItem("cached_esp_config");
+    } catch (error) {
+      debugLog.warn("ConfigSync", "Could not clear the configuration cache.", error);
+    }
   }, []);
 
   const readLocalCache = useCallback((): EspConfig | null => {
@@ -46,7 +76,18 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       if (!cached) return null;
 
       // SAFETY: cached_esp_config holds serialized EspConfig structure
-      return JSON.parse(cached) as EspConfig;
+      const parsed = JSON.parse(cached) as EspConfig;
+      const activeUrl = getCloudflareWorkerUrl();
+
+      if (activeUrl && parsed.worker_url) {
+        const cachedWorkerUrl = normalizeCloudflareWorkerUrl(parsed.worker_url);
+
+        if (cachedWorkerUrl && cachedWorkerUrl !== activeUrl) {
+          return null;
+        }
+      }
+
+      return parsed;
     } catch (error) {
       debugLog.error("ConfigSync", "Could not read optional configuration cache.", error);
 
@@ -90,7 +131,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   ]);
 
   const initCloudflareSync = useCallback(
-    async (options?: { hydrateCache?: boolean }) => {
+    async (options?: CloudflareInitSyncOptions) => {
       bypassedRef.current = false;
 
       return executeCloudflareInitSync(
@@ -113,17 +154,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
               debugLog.error("ConfigSync", "Could not replace configuration cache.", error);
             }
           },
-          clearLocalCache: () => {
-            if (globalThis.window === undefined) return;
-
-            cancelIdleStorageWrite("cached_esp_config");
-
-            try {
-              localStorage.removeItem("cached_esp_config");
-            } catch (error) {
-              debugLog.warn("ConfigSync", "Could not clear the legacy configuration cache.", error);
-            }
-          },
+          clearLocalCache,
           applyConfig: handleApplyEspConfig,
           onWorkerUrlChange: handleWorkerUrlChange,
           onResetEmptyState: resetEmptyState,
@@ -138,6 +169,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
     },
     [
       bumpRemoteEpoch,
+      clearLocalCache,
       handleApplyEspConfig,
       handleWorkerUrlChange,
       markReady,
@@ -151,15 +183,33 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
     const handleManualRefresh = (event: Event) => {
       const refreshEvent = event as RefreshConfigEvent;
 
-      void initCloudflareSync({ hydrateCache: false })
+      if (refreshEvent.detail?.clearCacheBeforeFetch) {
+        clearLocalCache();
+      }
+
+      void initCloudflareSync({
+        hydrateCache: false,
+        preserveCurrentStateOnFailure: true,
+        requestTimeoutMs: 8000,
+      })
         .then((outcome) => refreshEvent.detail?.resolve?.(outcome.kind === "remote_applied"))
         .catch(() => refreshEvent.detail?.resolve?.(false));
     };
 
-    window.addEventListener(REFRESH_CONFIG_EVENT, handleManualRefresh);
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === CLOUDFLARE_WORKER_URL_STORAGE_KEY) {
+        syncCloudflareWorkerUrlFromStorage();
+      }
+    };
 
-    return () => window.removeEventListener(REFRESH_CONFIG_EVENT, handleManualRefresh);
-  }, [initCloudflareSync]);
+    window.addEventListener(REFRESH_CLOUDFLARE_CONFIG_EVENT, handleManualRefresh);
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      window.removeEventListener(REFRESH_CLOUDFLARE_CONFIG_EVENT, handleManualRefresh);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, [clearLocalCache, initCloudflareSync]);
 
   useEffect(() => {
     let cancelled = false;

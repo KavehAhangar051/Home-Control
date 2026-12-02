@@ -1,57 +1,136 @@
-const DEFAULT_WORKER_URL = "https://home-control-db.kamyarahangar157.workers.dev";
-const LEGACY_WORKER_URLS = ["https://api.agkalaa.ir", "https://apii.agkalaa.ir"];
+export const CLOUDFLARE_WORKER_URL_STORAGE_KEY = "cloudflare_worker_url";
 
-let inMemoryWorkerUrl = DEFAULT_WORKER_URL;
+type WorkerUrlListener = () => void;
 
-function normalizeWorkerUrl(url: string): string {
-  const normalized = url.trim().replace(/\/$/, "");
+const listeners = new Set<WorkerUrlListener>();
 
-  return LEGACY_WORKER_URLS.includes(normalized) ? DEFAULT_WORKER_URL : normalized;
-}
+let inMemoryWorkerUrl = "";
+let isWorkerEnabled = false;
 
-let isWorkerEnabled = inMemoryWorkerUrl !== "" && !inMemoryWorkerUrl.includes("YOUR_SUBDOMAIN");
+/**
+ * Normalizes and validates a user-provided Cloudflare Worker base URL.
+ * Accepts only `http:` / `https:` URLs without embedded credentials or placeholders,
+ * and strips query/hash, trailing slashes, and any trailing `/config` suffix so
+ * endpoint requests always resolve cleanly to `<baseUrl>/config`.
+ */
+export function normalizeCloudflareWorkerUrl(url: string): string {
+  const trimmed = url.trim();
 
-function updateWorkerState(url: string) {
-  inMemoryWorkerUrl = normalizeWorkerUrl(url);
-  isWorkerEnabled = inMemoryWorkerUrl !== "" && !inMemoryWorkerUrl.includes("YOUR_SUBDOMAIN");
-}
+  if (!trimmed || trimmed.includes("YOUR_SUBDOMAIN")) {
+    return "";
+  }
 
-if (typeof window !== "undefined") {
   try {
-    const saved = window.localStorage.getItem("cloudflare_worker_url");
+    const parsed = new URL(trimmed);
 
-    if (saved) {
-      updateWorkerState(saved);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return "";
+    }
 
-      if (inMemoryWorkerUrl !== saved) {
-        window.localStorage.setItem("cloudflare_worker_url", inMemoryWorkerUrl);
-      }
+    if (!parsed.hostname || parsed.username || parsed.password) {
+      return "";
+    }
+
+    const cleanedPath = parsed.pathname.replace(/\/+$/, "").replace(/\/config$/i, "");
+
+    return `${parsed.origin}${cleanedPath}`;
+  } catch {
+    return "";
+  }
+}
+
+export function isValidCloudflareWorkerUrl(url: string): boolean {
+  return normalizeCloudflareWorkerUrl(url) !== "";
+}
+
+function notifyListeners() {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function updateWorkerState(url: string): boolean {
+  const nextUrl = normalizeCloudflareWorkerUrl(url);
+  const changed = nextUrl !== inMemoryWorkerUrl;
+
+  inMemoryWorkerUrl = nextUrl;
+  isWorkerEnabled = nextUrl !== "";
+
+  if (changed) {
+    notifyListeners();
+  }
+
+  return changed;
+}
+
+/**
+ * Reads the persisted Worker URL from `localStorage` and synchronizes in-memory state.
+ * First-time sessions start empty (`""`) until the user explicitly configures a Worker URL.
+ */
+export function syncCloudflareWorkerUrlFromStorage(): string {
+  if (typeof window === "undefined") {
+    return inMemoryWorkerUrl;
+  }
+
+  try {
+    const saved = window.localStorage.getItem(CLOUDFLARE_WORKER_URL_STORAGE_KEY);
+
+    if (!saved) {
+      updateWorkerState("");
+
+      return inMemoryWorkerUrl;
+    }
+
+    updateWorkerState(saved);
+
+    if (inMemoryWorkerUrl === "") {
+      window.localStorage.removeItem(CLOUDFLARE_WORKER_URL_STORAGE_KEY);
+    } else if (inMemoryWorkerUrl !== saved) {
+      window.localStorage.setItem(CLOUDFLARE_WORKER_URL_STORAGE_KEY, inMemoryWorkerUrl);
     }
   } catch {
     // Ignore storage access failures in restricted iframe/privacy contexts
   }
-} else if (typeof process !== "undefined" && process.env) {
-  updateWorkerState(process.env.NEXT_PUBLIC_CLOUDFLARE_WORKER_URL || DEFAULT_WORKER_URL);
+
+  return inMemoryWorkerUrl;
+}
+
+if (typeof window !== "undefined") {
+  syncCloudflareWorkerUrlFromStorage();
+}
+
+export function subscribeCloudflareWorkerUrl(listener: WorkerUrlListener): () => void {
+  listeners.add(listener);
+
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 export function getCloudflareWorkerUrl(): string {
   return inMemoryWorkerUrl;
 }
 
-export function setCloudflareWorkerUrl(url: string) {
+export function setCloudflareWorkerUrl(url: string): string {
   updateWorkerState(url);
 
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem("cloudflare_worker_url", inMemoryWorkerUrl);
+      if (inMemoryWorkerUrl === "") {
+        window.localStorage.removeItem(CLOUDFLARE_WORKER_URL_STORAGE_KEY);
+      } else {
+        window.localStorage.setItem(CLOUDFLARE_WORKER_URL_STORAGE_KEY, inMemoryWorkerUrl);
+      }
     } catch {
       // Ignore storage access failures in restricted iframe/privacy contexts
     }
   }
+
+  return inMemoryWorkerUrl;
 }
 
 /**
- * Checks if the Cloudflare Worker URL is actually customized/active rather than the placeholder.
+ * Checks if a valid Cloudflare Worker URL has been configured by the user.
  */
 export function isCloudflareEnabled(): boolean {
   return isWorkerEnabled;

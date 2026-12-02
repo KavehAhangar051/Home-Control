@@ -149,11 +149,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning className={`${FONT_VARIABLES} dark`}>
       <head>
-        <link
-          rel="preconnect"
-          href="https://home-control-db.kamyarahangar157.workers.dev"
-          crossOrigin="anonymous"
-        />
         <link rel="preconnect" href="https://broker.emqx.io" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://broker.emqx.io" />
       </head>

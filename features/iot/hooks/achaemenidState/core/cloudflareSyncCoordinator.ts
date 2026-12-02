@@ -25,6 +25,7 @@ export type CloudflareInitSyncOutcome =
   | { kind: "remote_applied"; attempts: number }
   | { kind: "cache_recovered" }
   | { kind: "empty_fallback" }
+  | { kind: "refresh_failed" }
   | { kind: "aborted_by_bypass" };
 
 export function executeBypassFallback(
@@ -74,16 +75,24 @@ function isValidCachedConfig(config: EspConfig | null): config is EspConfig {
   return Boolean(config && Array.isArray(config.segments) && config.layout);
 }
 
+export interface CloudflareInitSyncOptions {
+  hydrateCache?: boolean;
+  preserveCurrentStateOnFailure?: boolean;
+  requestTimeoutMs?: number;
+}
+
 /**
  * Uses local configuration only as an instant/offline fallback; every successful Worker
  * response is authoritative and replaces the cached snapshot.
  */
 export async function executeCloudflareInitSync(
   deps: CloudflareInitSyncDeps,
-  options?: { hydrateCache?: boolean },
+  options?: CloudflareInitSyncOptions,
 ): Promise<CloudflareInitSyncOutcome> {
   const maxAttempts = Math.max(1, deps.maxAttempts ?? 2);
   const hydrateCache = options?.hydrateCache ?? true;
+  const preserveCurrentStateOnFailure = options?.preserveCurrentStateOnFailure ?? false;
+  const firstAttemptTimeoutMs = options?.requestTimeoutMs ?? 3000;
 
   const sleep =
     deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -110,6 +119,12 @@ export async function executeCloudflareInitSync(
   if (!deps.isCloudflareEnabled()) {
     deps.warn?.("ConfigSync", "Cloudflare is disabled; no default configuration will be applied.");
 
+    if (preserveCurrentStateOnFailure) {
+      deps.onSyncStatus(false, 0, "نشانی Cloudflare Worker تنظیم نشده است.");
+
+      return { kind: "refresh_failed" };
+    }
+
     if (hasAppliedCache) {
       deps.onSyncStatus(false, 100, "اتصال به سرور برقرار نیست؛ تنظیمات کش‌شده بارگذاری شد.");
 
@@ -121,6 +136,12 @@ export async function executeCloudflareInitSync(
 
   if (!deps.isOnline()) {
     deps.warn?.("ConfigSync", "Browser offline detected; bypassing remote configuration wait.");
+
+    if (preserveCurrentStateOnFailure) {
+      deps.onSyncStatus(false, 0, "اتصال اینترنت برقرار نیست؛ نسخه فعلی حفظ شد.");
+
+      return { kind: "refresh_failed" };
+    }
 
     if (hasAppliedCache) {
       deps.onSyncStatus(false, 100, "اتصال به سرور برقرار نیست؛ تنظیمات کش‌شده بارگذاری شد.");
@@ -136,13 +157,13 @@ export async function executeCloudflareInitSync(
   while (!deps.isBypassed() && attemptCount < maxAttempts) {
     attemptCount++;
     deps.onSyncStatus(
-      !hasAppliedCache,
+      !hasAppliedCache && !preserveCurrentStateOnFailure,
       Math.min(25 + attemptCount * 35, 95),
       `در حال دریافت تنظیمات از سرور ابری (تلاش ${attemptCount} از ${maxAttempts})...`,
     );
 
     try {
-      const timeoutMs = attemptCount === 1 ? 3000 : 1800;
+      const timeoutMs = attemptCount === 1 ? firstAttemptTimeoutMs : 1800;
       const cfConfig = await deps.fetchConfig(timeoutMs);
 
       if (cfConfig && Array.isArray(cfConfig.segments) && cfConfig.layout) {
@@ -202,6 +223,12 @@ export async function executeCloudflareInitSync(
 
   if (deps.isBypassed()) {
     return { kind: "aborted_by_bypass" };
+  }
+
+  if (preserveCurrentStateOnFailure) {
+    deps.onSyncStatus(false, 0, "دریافت تنظیمات از سرور انجام نشد؛ نسخه فعلی حفظ شد.");
+
+    return { kind: "refresh_failed" };
   }
 
   if (hasAppliedCache || (hydrateCache && isValidCachedConfig(deps.readLocalCache()))) {
