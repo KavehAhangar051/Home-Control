@@ -221,6 +221,7 @@ export default function AddSegmentForm({
     <TooltipProvider delay={350}>
       <form
         onSubmit={handleSubmit}
+        autoComplete="off"
         aria-label="افزودن قطعه جدید"
         className="w-full min-w-0 space-y-4"
       >

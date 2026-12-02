@@ -117,6 +117,7 @@ export default function VirtualPinSelector({
 
         <Select
           id="virtual-aux-node-select"
+          name="segment-auxiliary-board"
           aria-label="انتخاب برد کمکی"
           value={selectedNode.nodeId}
           onChange={(e) => {
@@ -185,6 +186,7 @@ export default function VirtualPinSelector({
 
         <Input
           id="virtual-remote-pin-input"
+          name="segment-remote-gpio"
           type="text"
           inputMode="numeric"
           autoComplete="off"

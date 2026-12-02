@@ -181,6 +181,7 @@ export default function AnalogInputSettingsPanel({
                     </Label>
                     <Select
                       id="adc-resolution-select"
+                       name="segment-adc-resolution"
                                   value={adcResolution}
                       onChange={(e) => onResolutionChange(Number.parseInt(e.target.value, 10))}
                       className="h-11 font-sans text-base sm:text-sm"
@@ -212,7 +213,9 @@ export default function AnalogInputSettingsPanel({
                     </Label>
                     <Input
                       id="adc-interval-input"
+                      name="segment-adc-sample-interval"
                       type="number"
+                      autoComplete="off"
                       min={MIN_ADC_SAMPLE_INTERVAL_MS}
                       max={MAX_ADC_SAMPLE_INTERVAL_MS}
                       step={50}
@@ -237,7 +240,9 @@ export default function AnalogInputSettingsPanel({
                     </Label>
                     <Input
                       id="adc-delta-input"
+                      name="segment-adc-delta-threshold"
                       type="number"
+                      autoComplete="off"
                       min={MIN_ADC_DELTA_THRESHOLD}
                       max={maxVal}
                       value={adcDeltaThreshold}
@@ -259,6 +264,8 @@ export default function AnalogInputSettingsPanel({
                     </Label>
                     <Input
                       id="adc-high-threshold-input"
+                      name="segment-adc-high-threshold"
+                      autoComplete="off"
                       aria-invalid={hasInvalidThresholds || undefined}
                       aria-describedby={hasInvalidThresholds ? "adc-threshold-error" : undefined}
                       type="number"
@@ -292,6 +299,8 @@ export default function AnalogInputSettingsPanel({
                     </Label>
                     <Input
                       id="adc-low-threshold-input"
+                      name="segment-adc-low-threshold"
+                      autoComplete="off"
                       aria-invalid={hasInvalidThresholds || undefined}
                       aria-describedby={hasInvalidThresholds ? "adc-threshold-error" : undefined}
                       type="number"

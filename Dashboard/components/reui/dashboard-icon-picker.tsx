@@ -452,6 +452,8 @@ export function DashboardIconPicker({
                         </label>
                         <Input
                           id={textInputId}
+                          name={textInputId}
+                          autoComplete="off"
                           value={customDraft}
                           maxLength={24}
                           onChange={(event) => {

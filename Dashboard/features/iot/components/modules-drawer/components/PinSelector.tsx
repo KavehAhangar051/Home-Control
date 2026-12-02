@@ -81,6 +81,7 @@ export default function PinSelector({
 
         <Input
           id="esp32-hardware-pin"
+          name="segment-local-gpio"
           type="text"
           inputMode="numeric"
           autoComplete="off"

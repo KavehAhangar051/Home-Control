@@ -267,6 +267,7 @@ export default function AddSegmentHardwareStep({
                       </Label>
                       <Select
                         id="pwm-resolution-select"
+                         name="segment-pwm-resolution"
                         aria-label="دقت PWM"
                         value={pwmResolution}
                         onChange={(e) => setPwmResolution(Number.parseInt(e.target.value, 10))}
@@ -302,6 +303,8 @@ export default function AddSegmentHardwareStep({
                       </Label>
                       <Input
                         id="pwm-frequency-input"
+                        name="segment-pwm-frequency"
+                        autoComplete="off"
                         aria-label="فرکانس PWM بر حسب هرتز"
                         type="number"
                         min={MIN_PWM_FREQUENCY}

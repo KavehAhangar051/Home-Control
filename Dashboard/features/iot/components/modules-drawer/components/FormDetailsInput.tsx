@@ -52,7 +52,9 @@ export default function FormDetailsInput({
           </div>
           <Input
             id={titleId}
+            name="segment-title"
             type="text"
+            autoComplete="off"
             placeholder="مثال: چراغ پذیرایی یا پمپ حیاط"
             value={customTitle}
             onChange={(e) => setCustomTitle(e.target.value)}
@@ -158,6 +160,7 @@ export default function FormDetailsInput({
         ) : !isNewGroup && existingGroups.length > 0 ? (
           <Select
             id={groupSelectId}
+            name="segment-group-existing"
             aria-label="انتخاب گروه موجود"
             value={groupName}
             onChange={(e) => setGroupName(e.target.value)}
@@ -178,7 +181,9 @@ export default function FormDetailsInput({
               </Label>
               <Input
                 id={groupNewId}
+                name="segment-group-new"
                 type="text"
+                autoComplete="off"
                 placeholder="مثال: پذیرایی، آشپزخانه، حیاط"
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
