@@ -1,7 +1,8 @@
 "use client";
 
-import { LazyMotion } from "motion/react";
-import type { ReactNode } from "react";
+import { LazyMotion, MotionConfig } from "motion/react";
+import { useLayoutEffect, type ReactNode } from "react";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 
 interface MotionProviderProps {
   children: ReactNode;
@@ -9,10 +10,20 @@ interface MotionProviderProps {
 
 const loadDomMax = () => import("motion/react").then((mod) => mod.domMax);
 
-/**
- * Wraps client subtrees with Motion's async `LazyMotion` runtime (`domMax`) so all
- * `m.*` elements load gesture/layout features without blocking initial HTML hydration.
- */
+/** Keeps CSS, Motion and imperative animation engines on the same persisted dashboard preference. */
 export function MotionProvider({ children }: MotionProviderProps) {
-  return <LazyMotion features={loadDomMax}>{children}</LazyMotion>;
+  const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.dashboardMotion = animationsEnabled ? "enabled" : "reduced";
+  }, [animationsEnabled]);
+
+  return (
+    <MotionConfig
+      reducedMotion={animationsEnabled ? "never" : "always"}
+      transition={animationsEnabled ? undefined : { duration: 0 }}
+    >
+      <LazyMotion features={loadDomMax}>{children}</LazyMotion>
+    </MotionConfig>
+  );
 }

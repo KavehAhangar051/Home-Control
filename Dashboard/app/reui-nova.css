@@ -80,13 +80,7 @@
     transition-timing-function: var(--ease-in);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .cn-tooltip-content {
-      transition: none;
-    }
-  }
-
-  .cn-tooltip-content[data-starting-style][data-side="left"],
+.cn-tooltip-content[data-starting-style][data-side="left"],
   .cn-tooltip-content[data-ending-style][data-side="left"] {
     transform: scale3d(0.96, 0.96, 1) translate3d(0.35rem, 0, 0);
   }

@@ -74,7 +74,7 @@ export type ProgressStepsProps = {
   trackColor?: string;
   /** Label classes (font, tracking...). The colors come from the theme tokens. */
   labelClassName?: string;
-  /** Optional override for reduced motion (e.g. dashboard animations toggle). Defaults to system prefers-reduced-motion. */
+  /** Optional override for reduced motion; the dashboard animation setting is authoritative. */
   reducedMotion?: boolean;
 };
 
@@ -453,8 +453,9 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       req = flying = false;
       return;
     }
-    const reduced = Boolean(p().reducedMotion) || reducedMotion(),
-      b = target,
+    const dashboardMotionDisabled = reducedMotion();
+    const reduced = Boolean(p().reducedMotion) || dashboardMotionDisabled;
+    const b = target,
       cy = rowH / 2 + PAD;
     if (req) {
       req = false;
@@ -490,6 +491,12 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     const total = STAGGER + run * 1.15 + FADE;
     const since = now - startAt;
     const goal = levelsFor(n, b);
+    if (dashboardMotionDisabled) {
+      L.set(goal);
+      flying = false;
+      origin = b;
+      return apply();
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, rowH + PAD * 2);
 

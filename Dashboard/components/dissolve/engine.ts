@@ -230,19 +230,30 @@ const canvas2d = (c: HTMLCanvasElement, opts?: CanvasRenderingContext2DSettings)
  */
 function ensureStage(): Stage {
   if (stage) return stage;
-  const gl = WebGLDissolveStage.create(MAX_GRAINS);
+  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const isAndroidChrome =
+    /Android/i.test(userAgent) &&
+    /Chrome\/[\d.]+/i.test(userAgent) &&
+    !/(EdgA|OPR|SamsungBrowser|MiuiBrowser)/i.test(userAgent);
+  // Android Chrome uses the Canvas2D grain renderer to avoid the full-screen WebGL canvas
+  // that triggered compositor black screens on affected mobile GPUs.
+  const gl = isAndroidChrome ? null : WebGLDissolveStage.create(MAX_GRAINS);
   const overlay = document.createElement("canvas");
   overlay.className = "dissolve-overlay";
   overlay.setAttribute("aria-hidden", "true");
-  Object.assign(overlay.style, {
+  const overlayStyle: Partial<CSSStyleDeclaration> = {
     position: "fixed",
     left: "0",
     top: "0",
     pointerEvents: "none",
     zIndex: "var(--dissolve-overlay-z, 2147483000)",
-    transform: "translate3d(0, 0, 0)",
-    backfaceVisibility: "hidden",
-  });
+  };
+  // Do not force a full-viewport compositor layer on Android; keep the same Canvas2D particle output.
+  if (!isAndroidChrome) {
+    overlayStyle.transform = "translate3d(0, 0, 0)";
+    overlayStyle.backfaceVisibility = "hidden";
+  }
+  Object.assign(overlay.style, overlayStyle);
   document.body.appendChild(overlay);
   const resize = () => {
     const liveDpr = getDisplayDpr();

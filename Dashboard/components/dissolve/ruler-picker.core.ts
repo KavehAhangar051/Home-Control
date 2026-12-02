@@ -21,7 +21,7 @@ import {
   onDisplayChange,
   onThemeChange,
   propsOf,
-  reducedMotion as osReducedMotion,
+  reducedMotion as dashboardMotionReduced,
   resolveTokenColor,
   rr,
   scope,
@@ -61,7 +61,7 @@ export type RulerPickerProps = {
   haptics?: boolean;
   /** Disables drag, wheel, and keyboard interaction. Default false. */
   disabled?: boolean;
-  /** Disables momentum, wake stretch, and digit rolling (combined with OS reduced-motion). */
+  /** Disables momentum, wake stretch, and digit rolling when dashboard animations are disabled. */
   reducedMotion?: boolean;
   /** Value classes (weight, color...). */
   valueClassName?: string;
@@ -135,7 +135,7 @@ export function createRulerPicker(
   const props = propsOf(DEFAULTS, initial);
   const p = () => props.current;
   const sc = scope();
-  const isReduced = () => p().reducedMotion || osReducedMotion();
+  const isReduced = () => p().reducedMotion || dashboardMotionReduced();
 
   host.dataset.dissolve = "ruler-picker";
   const head = el("div", "dissolve-ruler-head");

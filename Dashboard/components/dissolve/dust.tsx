@@ -142,16 +142,10 @@ export async function dissolveElement(
 /**
  * Root provider for the `dissolve-ui` web grain engine.
  * Mount once in the root layout (`app/layout.tsx`). Automatically skips bursts when either
- * dashboard `animationsEnabled` is off or OS `prefers-reduced-motion: reduce` is enabled.
+ * the explicit dashboard `animationsEnabled` setting is off.
  */
 export function DissolveProvider({ children }: { children: ReactNode }) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
-  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
-  const isAndroidChrome =
-    /Android/i.test(userAgent) &&
-    /Chrome\/[\d.]+/i.test(userAgent) &&
-    !/(EdgA|OPR|SamsungBrowser|MiuiBrowser)/i.test(userAgent);
-
   useEffect(() => {
     return () => {
       cancelAll();
@@ -164,20 +158,20 @@ export function DissolveProvider({ children }: { children: ReactNode }) {
       options: DissolveOptions = {},
       onCaptured?: () => void,
     ): Promise<BurstHandle | null> => {
-      if (isAndroidChrome || !useIoTStore.getState().animationsEnabled || reducedMotion()) {
+      if (!useIoTStore.getState().animationsEnabled || reducedMotion()) {
         return null;
       }
       return dissolveElement(node, options, onCaptured);
     },
-    [isAndroidChrome],
+    [],
   );
 
   const value = useMemo<DissolveContextValue>(
     () => ({
-      enabled: animationsEnabled && !isAndroidChrome,
+      enabled: animationsEnabled,
       playNode,
     }),
-    [animationsEnabled, isAndroidChrome, playNode],
+    [animationsEnabled, playNode],
   );
 
   return <DissolveContext.Provider value={value}>{children}</DissolveContext.Provider>;

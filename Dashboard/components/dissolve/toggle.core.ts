@@ -23,7 +23,7 @@ import {
   onDisplayChange,
   onThemeChange,
   propsOf,
-  reducedMotion as systemReducedMotion,
+  reducedMotion as dashboardMotionReduced,
   resolveCssColor,
   rgbOf,
   scope,
@@ -61,7 +61,7 @@ export type ToggleProps = {
   thumbColor?: string;
   /** Thumb & grain color when off. Defaults to dashboard foreground token. */
   offThumbColor?: string;
-  /** Forces the simple reduced-motion slide (combines with OS prefers-reduced-motion). */
+  /** Forces the simple reduced-motion slide when dashboard animations are disabled. */
   reducedMotion?: boolean;
   /** When false, renders as a non-interactive indicator inside a parent button/toggle. Default true. */
   interactive?: boolean;
@@ -345,7 +345,8 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
 
   function frame(now: number) {
     if (!req && !flying) return;
-    const reduced = Boolean(p().reducedMotion) || systemReducedMotion();
+    const dashboardMotionDisabled = dashboardMotionReduced();
+    const reduced = Boolean(p().reducedMotion) || dashboardMotionDisabled;
     const toX = target ? onX : offX;
     const CW = W + PAD * 2;
     const CH = H + PAD * 2;
@@ -395,6 +396,15 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     if (ctx) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, CW, CH);
+    }
+
+    if (dashboardMotionDisabled) {
+      thumbX = toX;
+      thumbA = 1;
+      ghostA = 0;
+      onA = target;
+      flying = false;
+      return apply();
     }
 
     if (reduced || !ctx) {

@@ -16,7 +16,7 @@ import {
   injectStyle,
   onThemeChange,
   propsOf,
-  reducedMotion as systemReducedMotion,
+  reducedMotion as dashboardMotionReduced,
   resolveTokenColor,
   rgbOf,
   scope,
@@ -61,7 +61,7 @@ export type ElasticSliderProps = {
   size?: ElasticSliderSize;
   /** A short vibration at the ends, and on every step when there are 20 steps or fewer. Default true. */
   haptics?: boolean;
-  /** Forces reduced-motion mode (combines with OS prefers-reduced-motion). */
+  /** Forces reduced-motion mode when dashboard animations are disabled. */
   reducedMotion?: boolean;
   /** No sliding, the track shows at half opacity. Default false. */
   disabled?: boolean;
@@ -150,7 +150,7 @@ export function createElasticSlider(
   const props = propsOf(DEFAULTS, initial);
   const p = () => props.current;
   const sc = scope();
-  const isReduced = () => Boolean(p().reducedMotion) || systemReducedMotion();
+  const isReduced = () => Boolean(p().reducedMotion) || dashboardMotionReduced();
 
   host.dataset.dissolve = "elastic-slider";
   host.setAttribute("role", "slider");

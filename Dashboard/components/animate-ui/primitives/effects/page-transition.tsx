@@ -1,11 +1,10 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { cn } from "@/lib/utils";
 
 /**
@@ -212,14 +211,12 @@ function PageTransition({
   const pathname = usePathname() || "/";
   const resolvedKey: React.Key = pageKey ?? pathname;
 
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
   const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
   const isAndroidChrome =
     /Android/i.test(userAgent) &&
     /Chrome\/[\d.]+/i.test(userAgent) &&
     !/(EdgA|OPR|SamsungBrowser|MiuiBrowser)/i.test(userAgent);
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
 
   const [committedKey, setCommittedKey] = useState<React.Key>(resolvedKey);
 
@@ -440,9 +437,7 @@ function PageTransitionShared({
   children,
   ...props
 }: PageTransitionSharedProps) {
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
 
   return (
     <div

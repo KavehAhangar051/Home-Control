@@ -9,9 +9,10 @@ import { createBezierLut } from "@/lib/gpuLut";
 
 /* ---------- environment ---------- */
 
-/** prefers-reduced-motion, read live. False outside the browser. */
+/** Reads the explicit dashboard motion preference for imperative animation cores. */
 export const reducedMotion = () =>
-  typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  typeof document !== "undefined" &&
+  document.documentElement.dataset.dashboardMotion === "reduced";
 
 /** A haptic where the browser has one (Android Chrome). Silent elsewhere and before the first tap. */
 export function vibrate(pattern: number | number[]) {
