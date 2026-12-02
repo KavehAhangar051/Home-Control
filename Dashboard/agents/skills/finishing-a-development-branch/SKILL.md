@@ -223,3 +223,8 @@ place. If your platform provides a workspace-exit tool, use it.
 | "The merged-result failure is probably flaky" | A failing merged result stops everything. Branch and worktree stay put while you investigate. |
 | "The base branch is obviously main" | Confirm the fork point or ask. Merging into the wrong base is expensive to undo. |
 | "The push was rejected — force-push will fix it" | A rejected push means the remote moved. Investigate; force-push only on your human partner's explicit request. |
+
+
+## Home-Control Dashboard integration override
+
+This repository's project instruction explicitly requires all work to be committed directly to `main`. That rule overrides this skill's generic branch/PR menu: do not create a feature branch, PR, merge or ask the user to choose an integration option. Complete the approved scope on `main`, verify CI status, and report the resulting commit and any still-running checks. Never claim a green suite while relevant checks remain pending.

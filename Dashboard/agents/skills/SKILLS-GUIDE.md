@@ -810,3 +810,16 @@
 **گیت‌های ثابت:** هیچ تغییری در منطق سخت‌افزار، ظرفیت، GPIO/ADC validation، payload، persistence یا store action مجاز نیست؛ `datalist` بومی ممنوع و quick-name chips لازم است؛ انتخاب‌های چندگزینه‌ای باید fieldset/radio واقعی باشند؛ modal باید portal + focus containment + inert background + scroll lock تا پایان خروج + focus restoration داشته باشد؛ picker باید lazy-load شود؛ همه کنترل‌های مهم 44px و فرم در 320px/RTL/200% zoom قابل استفاده باشد؛ `animationsEnabled` و `prefers-reduced-motion` هر دو رعایت شوند. از Playwright و تست‌های صرفاً بصری استفاده نشود.
 
 این جدول اجرای مهارت‌ها را برای همین سطح feature مشخص می‌کند و جایگزین خواندن فایل `SKILL.md` و referenceهای هر مهارت نیست.
+
+
+### Additional skills executed for this Add Segment pass
+
+- `web-design-guidelines` — reviewed its bundled guideline snapshot and applied form/focus/motion/touch/content/performance checks.
+- `unslop` — audited surfaces, type, icons, spacing, copy and motion against product identity; only evidence-backed refinements retained.
+- `frontend-mobile-development-frontend-developer` + `tailwind-design-system` — responsive behavior, Tailwind v4 container queries, semantic tokens, React Compiler and lazy boundaries.
+- `clean-code` + `clean-architecture` + `refactor` — corrected stale references to missing mini files; used the actual full references and enforced presentation/domain separation.
+- `code-review` — Standards and Spec axes applied against the pre-batch `main` baseline and project docs.
+- `knip` — existing Knip CI audit used as the authoritative unused-code check; no new dependencies or dynamic-import removals.
+- `finishing-a-development-branch` — adapted to the repository's main-only commit policy; CI completion is reported truthfully.
+
+Skills that require a Sleek API key, install/update a vendored Oxlint plugin, create new animation primitives, or implement React's native View Transition API were reviewed for scope and not invoked because they do not apply to this existing wizard refinement.

@@ -143,3 +143,8 @@ npx knip --reporter json
 - Watch for monorepo setups — may need `--workspace` flag
 - Some frameworks need plugins enabled in config
 - Knip does not handle unused imports/variables inside files — use ESLint or Biome for that
+
+
+## Home-Control Dashboard Add Segment overlay
+
+Run the repository's existing Knip workflow/CI after the complete UI batch; do not install a second Knip version or change its configuration for a feature-local UI task. A passing Knip audit is evidence that the batch introduced no newly-unused exports/files/dependencies, not a performance benchmark. Do not delete dynamically imported wizard steps, icon catalogs or route entry points based on static reachability guesses.

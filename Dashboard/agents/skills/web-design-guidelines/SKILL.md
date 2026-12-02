@@ -49,3 +49,8 @@ When a user provides a file or pattern argument:
 4. Output findings using the format specified in the guidelines
 
 If no files specified, ask the user which files to review.
+
+
+## Home-Control Dashboard Add Segment review overlay
+
+Before reviewing, read `references/command.md`, then `AGENTS.md` and the Add Segment section in `DESIGN.md`. Review the complete flow and directly consumed pickers only. Respect the project's design-system constraints: semantic tokens, HugeIcons, 44px preferred targets, RTL and mixed LTR values, native fieldset/radio semantics, quick-name chips, modal focus/inert/scroll lifecycle, and reduced-motion preferences. Distinguish WCAG 2.2 AA requirements from the project's stricter design preferences. Do not prescribe generic gradients, cards, native chrome, or Playwright/visual-only tests.

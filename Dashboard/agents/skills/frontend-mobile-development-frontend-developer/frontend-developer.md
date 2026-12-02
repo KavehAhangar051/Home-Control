@@ -162,3 +162,8 @@ Expert frontend developer specializing in React 19+, Next.js 15+, and modern web
 - "Create an accessible data table with sorting and filtering"
 - "Implement real-time updates with WebSockets and React Query"
 - "Build a PWA with offline capabilities and push notifications"
+
+
+## Home-Control Dashboard Add Segment overlay
+
+For this existing React 19/Next.js dashboard, read `AGENTS.md`, `ARCHITECTURE.md`, and `DESIGN.md` first. Preserve the three-step Add Segment workflow and the `useAddSegmentForm` ownership of all domain state, hardware validation, payload construction and store actions. Use the existing Dissolve/Animate UI primitives, Tailwind v4 semantic tokens, React Compiler assumptions and lazy step/icon chunks. Make responsive decisions from actual drawer/container width with Tailwind container queries, preserve RTL and mixed LTR technical values, and verify 320px reflow, 200% zoom, safe areas and keyboard/screen-reader operation. Meet the project's preferred 44px targets, WCAG 2.2 AA, and both `animationsEnabled` and `prefers-reduced-motion`. Do not add dependencies, Playwright tests or visual-only tests.
