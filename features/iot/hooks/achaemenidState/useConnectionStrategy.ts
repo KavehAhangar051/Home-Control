@@ -10,6 +10,13 @@ import {
 import { notifyPinCommandAck } from "@/features/iot/services/pinAckBus";
 import { debugLog } from "@/lib/debug";
 import { computeFullJitterDelayMs } from "@/lib/resilience";
+import {
+  isJsonBoolean,
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  type JsonValue,
+} from "@/lib/json";
 
 const LOCAL_WS_RECONNECT_BASE_MS = 1000;
 const LOCAL_WS_RECONNECT_MAX_MS = 30_000;
@@ -41,8 +48,7 @@ export function resolveLocalWebSocketCandidates(
   let rememberedHost: string | null = null;
 
   try {
-    const activeStorage =
-      storage !== undefined ? storage : typeof window !== "undefined" ? window.localStorage : null;
+    const activeStorage = storage !== undefined ? storage : globalThis.window?.localStorage ?? null;
 
     rememberedHost = activeStorage?.getItem(LOCAL_WS_HOST_STORAGE_KEY) ?? null;
   } catch (error) {
@@ -75,24 +81,55 @@ export function resolveLocalWebSocketCandidates(
   return candidates;
 }
 
+interface CapacitorRuntime {
+  isNativePlatform?: () => boolean;
+  isNative?: boolean;
+  getPlatform?: () => string;
+}
+
+function isCapacitorRuntime(value: unknown): value is CapacitorRuntime {
+  if (value === null || typeof value !== "object") return false;
+
+  return (
+    (!("isNativePlatform" in value) || typeof value.isNativePlatform === "function") &&
+    (!("isNative" in value) || typeof value.isNative === "boolean") &&
+    (!("getPlatform" in value) || typeof value.getPlatform === "function")
+  );
+}
+
+function getCapacitorRuntime(): CapacitorRuntime | undefined {
+  const browserWindow = globalThis.window;
+
+  if (!browserWindow || !("Capacitor" in browserWindow)) return undefined;
+
+  const capacitor: unknown = browserWindow.Capacitor;
+
+  return isCapacitorRuntime(capacitor) ? capacitor : undefined;
+}
+
 function isCapacitorNativeRuntime(): boolean {
-  if (typeof window === "undefined") return false;
+  const capacitor = getCapacitorRuntime();
 
-  const capacitor = (
-    window as Window & {
-      Capacitor?: {
-        isNativePlatform?: () => boolean;
-        isNative?: boolean;
-        getPlatform?: () => string;
-      };
-    }
-  ).Capacitor;
+  if (!capacitor) return false;
+  if (capacitor.isNativePlatform) return capacitor.isNativePlatform();
+  if (capacitor.isNative !== undefined) return capacitor.isNative;
 
-  if (typeof capacitor?.isNativePlatform === "function") return capacitor.isNativePlatform();
+  return capacitor.getPlatform ? capacitor.getPlatform() !== "web" : false;
+}
 
-  if (typeof capacitor?.isNative === "boolean") return capacitor.isNative;
+function isPinIdentifier(value: JsonValue | undefined): value is string | number {
+  return isJsonString(value) || isJsonNumber(value);
+}
 
-  return typeof capacitor?.getPlatform === "function" && capacitor.getPlatform() !== "web";
+function parsePinStateMap(value: JsonValue | undefined): Record<string, boolean> | null {
+  if (!isJsonObject(value)) return null;
+
+  return Object.fromEntries(
+    Object.entries(value).map(([pin, state]) => [
+      pin,
+      state === true || state === 1 || state === "1" || state === "true",
+    ]),
+  );
 }
 
 export interface LocalWebSocketLike {
@@ -249,15 +286,13 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       if (!isMounted) return;
 
       try {
-        const data = JSON.parse(event.data);
+        const parsed: unknown = JSON.parse(event.data);
+        if (!isJsonObject(parsed)) return;
 
-        if (
-          data.type === "state_sync" &&
-          data.states &&
-          typeof data.states === "object" &&
-          !Array.isArray(data.states) &&
-          !isConnected
-        ) {
+        const data = parsed;
+        const pinStates = parsePinStateMap(data.states);
+
+        if (data.type === "state_sync" && pinStates && !isConnected) {
           isConnected = true;
           reconnectAttempt = 0;
           candidateFailures = 0;
@@ -273,11 +308,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
           try {
             const activeStorage =
-              deps.storage !== undefined
-                ? deps.storage
-                : typeof window !== "undefined"
-                  ? window.localStorage
-                  : null;
+              deps.storage !== undefined ? deps.storage : globalThis.window?.localStorage ?? null;
 
             activeStorage?.setItem(LOCAL_WS_HOST_STORAGE_KEY, host);
           } catch (error) {
@@ -291,20 +322,20 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           console.info("[LocalWS] ESP32 state handshake confirmed; local transport is active.");
         }
 
-        if (data.type === "state_sync" && data.states) {
-          deps.setPinsState(data.states);
+        if (data.type === "state_sync" && pinStates) {
+          deps.setPinsState(pinStates);
           // Missing timer metadata in a full snapshot must clear any previous
           // countdown instead of falling back to the configured full duration.
           synchronizedTimers.clear();
 
-          for (const pin of Object.keys(data.states)) {
+          for (const pin of Object.keys(pinStates)) {
             synchronizedTimers.set(pin, 0);
           }
 
-          if (data.timers && typeof data.timers === "object") {
+          if (isJsonObject(data.timers)) {
             for (const [pin, value] of Object.entries(data.timers)) {
               const seconds = Number(value);
-              const pinState = data.states[pin];
+              const pinState = pinStates[pin];
 
               const isPinOn =
                 pinState === true || pinState === 1 || pinState === "1" || pinState === "true";
@@ -318,7 +349,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
           deps.setAutoOffRemaining?.(Object.fromEntries(synchronizedTimers));
 
-          if (data.values && typeof data.values === "object" && !Array.isArray(data.values)) {
+          if (isJsonObject(data.values)) {
             const syncedValues: Record<string, number> = {};
 
             for (const [pin, val] of Object.entries(data.values)) {
@@ -345,11 +376,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             });
           }
 
-          if (
-            data.resolutions &&
-            typeof data.resolutions === "object" &&
-            !Array.isArray(data.resolutions)
-          ) {
+          if (isJsonObject(data.resolutions)) {
             const syncedResolutions: Record<string, number> = {};
 
             for (const [pin, res] of Object.entries(data.resolutions)) {
@@ -367,7 +394,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             const parsedNodes: Array<{ id: number; online: boolean }> = [];
 
             for (const entry of data.nodes) {
-              if (!entry || typeof entry !== "object") continue;
+              if (!isJsonObject(entry)) continue;
               const id = Number(entry.id);
 
               if (!Number.isInteger(id) || id < 1 || id > 16) continue;
@@ -387,19 +414,19 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
               : `برد کمکی #${data.id ?? ""} در حافظه ESP32 مرکزی ذخیره شد.`;
 
           deps.showToast?.(actionText, "success");
-        } else if (data.type === "command_ack" && data.pin !== undefined) {
+        } else if (data.type === "command_ack" && isPinIdentifier(data.pin)) {
           // Command receipt confirmations NEVER mutate pin state, analog value, or timers.
           (deps.onCommandAck ?? notifyPinCommandAck)(data.pin.toString());
         } else if (
-          data.pin !== undefined &&
+          isPinIdentifier(data.pin) &&
           (data.state !== undefined || data.value !== undefined)
         ) {
           const pinKey = data.pin.toString();
-          const hasAnalogVal = typeof data.value === "number" && Number.isFinite(data.value);
-
-          const analogVal = hasAnalogVal
-            ? Math.min(4095, Math.max(0, Math.round(data.value)))
-            : undefined;
+          const numericValue = isJsonNumber(data.value) ? data.value : undefined;
+          const analogVal =
+            numericValue === undefined
+              ? undefined
+              : Math.min(4095, Math.max(0, Math.round(numericValue)));
 
           const pinBool =
             data.state !== undefined
@@ -423,8 +450,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           }
 
           if (
-            typeof data.resolution === "number" &&
-            Number.isFinite(data.resolution) &&
+            isJsonNumber(data.resolution) &&
             data.resolution >= 8 &&
             data.resolution <= 12
           ) {
