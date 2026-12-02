@@ -172,8 +172,8 @@ export default function AddSegmentForm({
   }, [step]);
 
   useEffect(() => {
-    preloadNextStep();
-  }, [preloadNextStep]);
+    if (step === 1) preloadNextStep();
+  }, [preloadNextStep, step]);
 
   const slideOffset = stepDirection * -14;
 
