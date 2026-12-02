@@ -15,21 +15,10 @@ interface DashboardRuntimeErrorDetail {
   componentStack?: string;
 }
 
-function describeReason(reason: unknown): string {
-  if (reason instanceof Error) {
-    return [reason.name + ": " + reason.message, reason.stack].filter(Boolean).join("\n");
-  }
-  if (typeof reason === "string") return reason;
-  try {
-    return JSON.stringify(reason);
-  } catch {
-    return String(reason);
-  }
-}
-
 function getRuntimeEnvironment(): string {
-  const viewport = window.innerWidth + "×" + window.innerHeight;
-  const screenSize = window.screen.width + "×" + window.screen.height;
+  const viewport = `${window.innerWidth}×${window.innerHeight}`;
+  const screenSize = `${window.screen.width}×${window.screen.height}`;
+
   const serviceWorkerState =
     !("serviceWorker" in navigator)
       ? "unsupported"
@@ -38,11 +27,11 @@ function getRuntimeEnvironment(): string {
         : "not-controlled";
 
   return [
-    "Browser: " + navigator.userAgent,
-    "Viewport: " + viewport + "; screen: " + screenSize + "; DPR: " + window.devicePixelRatio,
-    "Online: " + navigator.onLine + "; Service Worker: " + serviceWorkerState,
-    "URL: " + window.location.origin + window.location.pathname,
-    "Time: " + new Date().toISOString(),
+    `Browser: ${navigator.userAgent}`,
+    `Viewport: ${viewport}; screen: ${screenSize}; DPR: ${window.devicePixelRatio}`,
+    `Online: ${navigator.onLine}; Service Worker: ${serviceWorkerState}`,
+    `URL: ${window.location.origin}${window.location.pathname}`,
+    `Time: ${new Date().toISOString()}`,
   ].join("\n");
 }
 
@@ -60,6 +49,7 @@ export default function RuntimeDiagnostics() {
   useEffect(() => {
     const diagnosticsEnabled =
       new URLSearchParams(window.location.search).get("diagnostics") === "1";
+
     setEnabled(diagnosticsEnabled);
     setOpen(diagnosticsEnabled);
     setEnvironment(getRuntimeEnvironment());
@@ -75,10 +65,11 @@ export default function RuntimeDiagnostics() {
           source: "JavaScript",
           message: event.message || "خطای نامشخص JavaScript",
           detail: [
-            event.filename ? event.filename + ":" + event.lineno + ":" + event.colno : "",
+            event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : "",
             event.error instanceof Error ? event.error.stack : "",
           ].filter(Boolean).join("\n"),
         });
+
         return;
       }
 
@@ -102,11 +93,12 @@ export default function RuntimeDiagnostics() {
       addIssue({
         source: "Unhandled Promise",
         message: "یک Promise بدون مدیریت خطا رد شد.",
-        detail: describeReason(event.reason),
+        detail: String(event.reason),
       });
     };
 
     const handleReactError = (event: Event) => {
+      // SAFETY: this event is dispatched only by ErrorBoundary with DashboardRuntimeErrorDetail.
       const detail = (event as CustomEvent<DashboardRuntimeErrorDetail>).detail;
       addIssue({
         source: "React Error Boundary",
@@ -132,7 +124,7 @@ export default function RuntimeDiagnostics() {
     "Home Control Dashboard — Runtime Diagnostic",
     environment,
     ...issues.map((issue, index) =>
-      "\n[" + (index + 1) + "] " + issue.source + "\n" + issue.message + "\n" + (issue.detail || ""),
+      `\n[${index + 1}] ${issue.source}\n${issue.message}\n${issue.detail || ""}`,
     ),
   ].join("\n");
 
@@ -141,6 +133,7 @@ export default function RuntimeDiagnostics() {
       setCopyStatus("متن گزارش را لمس و کپی کنید.");
       return;
     }
+
     void navigator.clipboard.writeText(report).then(
       () => setCopyStatus("گزارش کپی شد."),
       () => setCopyStatus("کپی خودکار ممکن نیست؛ متن گزارش را دستی کپی کنید."),
@@ -159,7 +152,7 @@ export default function RuntimeDiagnostics() {
           <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2.5">
             <div className="min-w-0">
               <h2 className="text-xs font-bold">
-                {issues.length > 0 ? "Runtime errors (" + issues.length + ")" : "Runtime diagnostics"}
+                {issues.length > 0 ? `Runtime errors (${issues.length})` : "Runtime diagnostics"}
               </h2>
               <p className="mt-0.5 text-[10px] text-white/65">
                 {issues.length > 0 ? "اطلاعات خطا برای بررسی" : "حالت تشخیص فعال است"}
