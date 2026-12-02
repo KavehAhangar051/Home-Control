@@ -155,9 +155,10 @@ export default function AddSegmentForm({
     },
     [goToStep, step, stepStatusId],
   );
+  const maxNavigableStep = Math.max(step, maxUnlockedStep);
   const canNavigateToStep = useCallback(
-    (index: number) => index <= maxUnlockedStep,
-    [maxUnlockedStep],
+    (index: number) => index <= maxNavigableStep,
+    [maxNavigableStep],
   );
   const handleProgressStepPress = useCallback(
     (index: number) => {
