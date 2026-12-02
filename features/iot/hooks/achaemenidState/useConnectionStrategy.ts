@@ -9,6 +9,7 @@ import {
 } from "@/features/iot/services/localWs/client";
 import { notifyPinCommandAck } from "@/features/iot/services/pinAckBus";
 import { computeFullJitterDelayMs } from "@/lib/resilience";
+import { debugLog } from "@/lib/debug";
 
 const LOCAL_WS_RECONNECT_BASE_MS = 1000;
 const LOCAL_WS_RECONNECT_MAX_MS = 30_000;
@@ -39,7 +40,9 @@ export function resolveLocalWebSocketCandidates(
     const activeStorage =
       storage !== undefined ? storage : typeof window !== "undefined" ? window.localStorage : null;
     rememberedHost = activeStorage?.getItem(LOCAL_WS_HOST_STORAGE_KEY) ?? null;
-  } catch {}
+  } catch (error) {
+    debugLog.warn("LocalWS", "Could not read the remembered host; using discovery defaults.", error);
+  }
   const seen = new Set<string>();
   const candidates: string[] = [];
   // Prefer the current STA address, then try the fixed SoftAP address before mDNS.
@@ -246,7 +249,9 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
                   ? window.localStorage
                   : null;
             activeStorage?.setItem(LOCAL_WS_HOST_STORAGE_KEY, host);
-          } catch {}
+          } catch (error) {
+            debugLog.warn("LocalWS", "Could not remember the connected host; discovery remains available.", error);
+          }
           console.info("[LocalWS] ESP32 state handshake confirmed; local transport is active.");
         }
 
