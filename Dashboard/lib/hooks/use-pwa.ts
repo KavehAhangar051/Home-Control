@@ -106,24 +106,31 @@ export function useServiceWorkerRegistration(): void {
           const wasControlled = await bypassDashboardServiceWorker();
           if (cancelled) return;
 
-          let alreadyReloaded = false;
-          try {
-            alreadyReloaded = sessionStorage.getItem(SERVICE_WORKER_BYPASS_RELOAD_KEY) === "1";
-          } catch {
-            // Session storage may be unavailable in restricted browser contexts.
-          }
+          const reloadUrl = new URL(window.location.href);
+          const alreadyReloaded =
+            reloadUrl.searchParams.get("sw-bypass-reloaded") === "1" ||
+            (() => {
+              try {
+                return sessionStorage.getItem(SERVICE_WORKER_BYPASS_RELOAD_KEY) === "1";
+              } catch {
+                return false;
+              }
+            })();
 
           if (wasControlled && !alreadyReloaded) {
+            reloadUrl.searchParams.set("sw-bypass-reloaded", "1");
             try {
               sessionStorage.setItem(SERVICE_WORKER_BYPASS_RELOAD_KEY, "1");
             } catch {
-              // Avoid a reload loop if session storage is unavailable.
+              // The URL marker still prevents a reload loop without session storage.
             }
-            window.location.reload();
+            window.location.replace(reloadUrl.href);
             return;
           }
 
           if (!wasControlled) {
+            reloadUrl.searchParams.delete("sw-bypass-reloaded");
+            window.history.replaceState(window.history.state, "", reloadUrl.href);
             try {
               sessionStorage.removeItem(SERVICE_WORKER_BYPASS_RELOAD_KEY);
             } catch {
