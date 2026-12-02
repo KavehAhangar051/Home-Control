@@ -53,6 +53,9 @@ export default function FormDetailsInput({
             onChange={(e) => setCustomTitle(e.target.value)}
             className="h-11 text-start font-sans text-base sm:text-sm"
           />
+          <p className="text-xs leading-5 text-text-secondary">
+            اگر نامی وارد نکنید، نام پیش‌فرض بر اساس نوع قطعه و شماره GPIO ساخته می‌شود.
+          </p>
         </div>
 
         <IconPicker label="آیکون قطعه" selectedIcon={segmentIcon} onSelectIcon={setSegmentIcon} />
@@ -60,12 +63,17 @@ export default function FormDetailsInput({
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label
-            htmlFor={!isNewGroup && existingGroups.length > 0 ? groupSelectId : groupNewId}
-            className="text-sm font-bold text-text-primary"
-          >
-            گروه و اتاق نمایش
-          </Label>
+          <div className="space-y-1">
+            <Label
+              htmlFor={!isNewGroup && existingGroups.length > 0 ? groupSelectId : groupNewId}
+              className="text-sm font-bold text-text-primary"
+            >
+              گروه و اتاق نمایش
+            </Label>
+            <p className="text-xs leading-5 text-text-secondary">
+              گروه مشخص می‌کند قطعه در کدام بخش داشبورد نمایش داده شود.
+            </p>
+          </div>
 
           {!lockedGroupName && existingGroups.length > 0 && (
             <fieldset
@@ -76,7 +84,7 @@ export default function FormDetailsInput({
                 type="button"
                 aria-pressed={!isNewGroup}
                 onClick={() => setIsNewGroup(false)}
-                className={`min-h-8 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
+                className={`min-h-10 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
                   !isNewGroup
                     ? "bg-accent3 text-accent3-foreground"
                     : "text-text-secondary hover:text-text-primary"
@@ -88,7 +96,7 @@ export default function FormDetailsInput({
                 type="button"
                 aria-pressed={isNewGroup}
                 onClick={() => setIsNewGroup(true)}
-                className={`min-h-8 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
+                className={`min-h-10 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
                   isNewGroup
                     ? "bg-accent3 text-accent3-foreground"
                     : "text-text-secondary hover:text-text-primary"

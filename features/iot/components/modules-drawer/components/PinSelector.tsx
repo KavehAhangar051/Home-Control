@@ -47,6 +47,10 @@ export default function PinSelector({
         ? RECOMMENDED_DIGITAL_INPUT_PINS
         : RECOMMENDED_DIGITAL_OUTPUT_PINS;
 
+  const availableSuggestedPins = suggestedPins.filter(
+    (pin) => !usedPins?.has(String(pin)),
+  ).length;
+
   const suggestionTitle = isAnalogInput
     ? "پایه‌های مجاز ADC1 (بدون تداخل با WiFi)"
     : isAnalogOutput
@@ -119,9 +123,14 @@ export default function PinSelector({
       </div>
 
       <div className="space-y-2.5">
-        <span className="block text-xs font-semibold text-text-secondary sm:text-[13px]">
-          {suggestionTitle}
-        </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-text-secondary sm:text-[13px]">
+            {suggestionTitle}
+          </span>
+          <span className="text-[11px] tabular-nums text-text-muted sm:text-xs">
+            {availableSuggestedPins} پایه آزاد از {suggestedPins.length}
+          </span>
+        </div>
         <div className="flex flex-wrap gap-2" dir="ltr">
           {suggestedPins.map((pinNum) => {
             const pinStr = String(pinNum);
@@ -164,6 +173,11 @@ export default function PinSelector({
             );
           })}
         </div>
+        {usedPins && usedPins.size > 0 && (
+          <p className="text-xs leading-5 text-text-secondary">
+            پایه‌های خط‌خورده قبلاً به قطعه دیگری اختصاص داده شده‌اند و قابل انتخاب نیستند.
+          </p>
+        )}
 
         {isAnalogInput && (
           <p className="text-xs leading-6 text-text-secondary">
