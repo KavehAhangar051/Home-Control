@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import IconPicker from "./IconPicker";
 
 interface FormDetailsInputProps {
@@ -34,6 +35,7 @@ export default function FormDetailsInput({
   const groupSelectId = `${baseId}-group-select`;
   const groupNewId = `${baseId}-group-new`;
   const [isNewGroup, setIsNewGroup] = useState(existingGroups.length === 0);
+  const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
 
   return (
     <div className="space-y-6">
@@ -82,7 +84,7 @@ export default function FormDetailsInput({
                 type="button"
                 aria-pressed={!isNewGroup}
                 onClick={() => setIsNewGroup(false)}
-                className={`min-h-11 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
+                className={`min-h-11 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
                   !isNewGroup
                     ? "bg-accent3 text-accent3-foreground"
                     : "text-text-secondary hover:text-text-primary"
@@ -94,7 +96,7 @@ export default function FormDetailsInput({
                 type="button"
                 aria-pressed={isNewGroup}
                 onClick={() => setIsNewGroup(true)}
-                className={`min-h-11 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
+                className={`min-h-11 cursor-pointer rounded-lg px-3 text-xs font-semibold whitespace-nowrap ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px] ${
                   isNewGroup
                     ? "bg-accent3 text-accent3-foreground"
                     : "text-text-secondary hover:text-text-primary"

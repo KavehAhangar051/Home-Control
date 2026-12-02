@@ -98,6 +98,8 @@ export function DashboardIconPicker({
   const textInputId = inputId ?? `dashboard-icon-input-${generatedId}`;
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [iconMode, setIconMode] = useState<"emoji" | "hugeicons">(() =>
     selectedIcon && !hasIcon(selectedIcon) ? "emoji" : "hugeicons",
@@ -119,36 +121,60 @@ export function DashboardIconPicker({
 
   const closePicker = useCallback(() => {
     setIsOpen(false);
-    requestAnimationFrame(() => {
-      triggerRef.current?.focus();
-    });
   }, []);
 
   useEffect(() => {
     if (!isOpen) return;
 
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusFrame = window.requestAnimationFrame(() => {
+      dialogRef.current?.querySelector<HTMLElement>("[data-dialog-initial-focus]")?.focus();
+    });
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         event.stopPropagation();
         closePicker();
+        return;
+      }
+
+      if (event.key !== "Tab" || !dialogRef.current) return;
+
+      const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+      );
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (!first || !last) {
+        event.preventDefault();
+        dialogRef.current.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [isOpen, closePicker]);
 
   const sheetPortal =
     typeof document !== "undefined"
       ? createPortal(
-          <AnimatePresence>
+          <AnimatePresence onExitComplete={() => previousFocusRef.current?.focus()}>
             {isOpen && (
               <m.div
                 key="dashboard-icon-picker-backdrop"
                 dir="rtl"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby={titleId}
                 initial={reduceMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={
@@ -184,9 +210,14 @@ export function DashboardIconPicker({
                         ? TRANSITION_ENTER_MODAL
                         : { duration: 0.34, ease: EASE_DRAWER }
                   }
-                  style={{ willChange: "transform, opacity" }}
+                  ref={dialogRef}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby={titleId}
+                  tabIndex={-1}
+                  style={reduceMotion ? undefined : { willChange: "transform, opacity" }}
                   onClick={(event) => event.stopPropagation()}
-                  className="flex max-h-[86dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-b-0 border-border-color bg-card-bg-solid text-right shadow-2xl pb-[env(safe-area-inset-bottom)] md:max-h-[82dvh] md:max-w-lg md:rounded-2xl md:border-b md:pb-0"
+                  className="flex max-h-[min(86dvh,720px)] w-full flex-col overflow-hidden overscroll-contain rounded-t-3xl border border-b-0 border-border-color bg-card-bg-solid pb-[env(safe-area-inset-bottom)] text-right shadow-2xl md:max-h-[min(82dvh,680px)] md:max-w-lg md:rounded-2xl md:border-b md:pb-0"
                 >
                   <div className="flex justify-center pt-2.5 pb-1 md:hidden" aria-hidden="true">
                     <span className="h-1 w-10 rounded-full bg-border-color" />
@@ -207,7 +238,7 @@ export function DashboardIconPicker({
                             onSelectIcon("");
                             closePicker();
                           }}
-                          className="min-h-9 cursor-pointer rounded-lg border border-border-color bg-bg-main px-2.5 text-xs font-medium text-text-secondary transition-colors hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                          className="min-h-11 cursor-pointer rounded-lg border border-border-color bg-bg-main px-3 text-xs font-medium text-text-secondary transition-colors hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none"
                         >
                           حذف آیکون
                         </button>
@@ -216,7 +247,8 @@ export function DashboardIconPicker({
                         type="button"
                         onClick={closePicker}
                         aria-label="بستن پنجره انتخاب آیکون"
-                        className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                        data-dialog-initial-focus
+                        className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none"
                       >
                         <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
                       </button>
@@ -224,21 +256,17 @@ export function DashboardIconPicker({
                   </div>
 
                   <div className="space-y-2.5 border-b border-border-color bg-bg-main/50 px-3.5 py-2.5">
-                    <div
-                      role="tablist"
-                      aria-label="نوع آیکون"
-                      className="grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1"
-                    >
+                    <fieldset className="grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
+                      <legend className="sr-only">نوع آیکون</legend>
                       <button
                         type="button"
-                        role="tab"
-                        aria-selected={iconMode === "hugeicons"}
+                        aria-pressed={iconMode === "hugeicons"}
                         onClick={() => {
                           warmIconCatalog();
                           setIconMode("hugeicons");
                         }}
                         className={cn(
-                          "inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                           iconMode === "hugeicons"
                             ? "bg-accent3 text-accent3-foreground shadow-2xs"
                             : "text-text-secondary hover:text-text-primary",
@@ -249,11 +277,10 @@ export function DashboardIconPicker({
                       </button>
                       <button
                         type="button"
-                        role="tab"
-                        aria-selected={iconMode === "emoji"}
+                        aria-pressed={iconMode === "emoji"}
                         onClick={() => setIconMode("emoji")}
                         className={cn(
-                          "inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                           iconMode === "emoji"
                             ? "bg-accent3 text-accent3-foreground shadow-2xs"
                             : "text-text-secondary hover:text-text-primary",
@@ -262,7 +289,7 @@ export function DashboardIconPicker({
                         <Smile className="size-3.5" strokeWidth={1.85} aria-hidden="true" />
                         <span>ایموجی</span>
                       </button>
-                    </div>
+                    </fieldset>
 
                     {allowCustomText && (
                       <div className="flex items-center gap-2">
@@ -286,7 +313,7 @@ export function DashboardIconPicker({
                             }
                           }}
                           placeholder="یا متن کوتاه دلخواه (مثلاً 💡 یا ON)"
-                          className="h-9 flex-1 text-right font-sans text-xs"
+                          className="h-11 flex-1 text-right font-sans text-sm"
                         />
                         {customDraft.trim().length > 0 && (
                           <button
@@ -295,7 +322,7 @@ export function DashboardIconPicker({
                               onSelectIcon(customDraft.trim());
                               closePicker();
                             }}
-                            className="min-h-9 shrink-0 cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground transition-opacity hover:opacity-90"
+                            className="min-h-11 shrink-0 cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground transition-opacity hover:opacity-90 motion-reduce:transition-none"
                           >
                             اعمال
                           </button>

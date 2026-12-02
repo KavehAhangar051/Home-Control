@@ -25,7 +25,11 @@ const BUTTON_MODES = [
   },
 ] as const;
 
-export default function ButtonModeSelector({ buttonMode, setButtonMode }: ButtonModeSelectorProps) {
+export default function ButtonModeSelector({
+  buttonMode,
+  setButtonMode,
+  animationsEnabled = true,
+}: ButtonModeSelectorProps) {
   return (
     <fieldset className="space-y-3">
       <legend className="text-sm font-bold text-text-primary">رفتار کلید کنترل</legend>
@@ -41,7 +45,9 @@ export default function ButtonModeSelector({ buttonMode, setButtonMode }: Button
               aria-pressed={isSelected}
               onClick={() => setButtonMode(option.value)}
               className={cn(
-                "flex min-h-20 cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:p-4",
+                "flex min-h-20 cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:p-4",
+                animationsEnabled ? "transition-colors" : "transition-none",
+                "motion-reduce:transition-none",
                 isSelected
                   ? "border-accent3 bg-accent3/10 ring-1 ring-accent3/25"
                   : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg",
