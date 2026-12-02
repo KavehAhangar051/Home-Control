@@ -1,10 +1,10 @@
 ---
 name: improve-code-quality
-description: 'Guided journey from a working-but-untested vibe-coded prototype to a production-ready product with tests, clean structure, a business-rules boundary, and resilience at scale. Orchestrates nine skills phase by phase - working-with-legacy-code, clean-code, refactoring-patterns, software-design-philosophy, clean-architecture, pragmatic-programmer, release-it, system-design, ddia-systems - asking the user questions at every decision point and recording results in the project docs/ folder (TESTING.md, TECH-DEBT.md, IMPROVE-CODE-QUALITY-PLAN.md) so the journey resumes across sessions. Use when the user wants to harden an AI-generated prototype, add tests before refactoring, make code safe to change, or says ''this works on my machine but I am scared to touch it''. For an aged codebase, remove-technical-debt; for greenfield structure, design-code-architecture; for a product and UX pass, improve-app; to optimize speed and structure, architecture-optimization. For one framework in isolation, invoke that skill directly.'
+description: 'Resumable workflow for hardening an existing codebase: improve readability, behavior-preserving structure, architecture, reliability, and data integrity. Use when reducing technical risk or planning a systematic quality pass. Coordinates available repository skills for legacy code, clean code, refactoring, software design, architecture, reliability, and data systems. Follow local engineering, testing, and deployment policies before applying generic phases.'
 license: MIT
 metadata:
   author: wondelai
-  version: "1.0.2"
+  version: "1.0.3"
 ---
 
 # Improve Code Quality
@@ -27,22 +27,22 @@ before tests, scaling before sizing) is the exact failure mode this ordering exi
 
 | Phase | Skill | Question it answers | Artifact |
 |---|---|---|---|
-| 1 | working-with-legacy-code | Can I change this code without breaking it unknowingly? | Creates docs/TESTING.md + docs/TECH-DEBT.md — GATE |
+| 1 | working-effectively-with-legacy-code | Can I change this code without breaking it unknowingly? | Creates docs/TESTING.md + docs/TECH-DEBT.md — GATE |
 | 2 | clean-code | Is this readable to the next person (and agent)? | Extends docs/TECH-DEBT.md |
-| 3 | refactoring-patterns | Can I reshape structure without changing behavior? | Extends docs/TECH-DEBT.md |
-| 4 | software-design-philosophy | Is complexity hidden behind deep modules? | Extends docs/TECH-DEBT.md |
+| 3 | refactoring | Can I reshape structure without changing behavior? | Extends docs/TECH-DEBT.md |
+| 4 | a-philosophy-of-software-design | Is complexity hidden behind deep modules? | Extends docs/TECH-DEBT.md |
 | 5 | clean-architecture | Do business rules depend on the framework, or vice versa? | Extends docs/ARCHITECTURE.md |
-| 6 | pragmatic-programmer | What habits keep it clean after we stop? | Extends docs/TECH-DEBT.md |
+| 6 | the-pragmatic-programmer | What habits keep it clean after we stop? | Extends docs/TECH-DEBT.md |
 | 7 | release-it | Will it survive a hostile production? | Creates docs/RELIABILITY.md |
-| 8 | system-design | Is it sized for the load we actually have? | Extends docs/ARCHITECTURE.md + docs/RELIABILITY.md |
-| 9 | ddia-systems | Is the data layer correct and durable under concurrency? | Extends docs/ARCHITECTURE.md |
+| 8 | improve-codebase-architecture | Is it sized for the load we actually have? | Extends docs/ARCHITECTURE.md + docs/RELIABILITY.md |
+| 9 | designing-data-intensive-applications | Is the data layer correct and durable under concurrency? | Extends docs/ARCHITECTURE.md |
 
 ## Operating Rules
 
 1. **Resume first.** Before anything else, read `docs/IMPROVE-CODE-QUALITY-PLAN.md` and every artifact in the Journey Map. If the tracker exists, summarize the journey state in 3-5 lines and ask which phase to enter. Done when the user has confirmed an entry point. A journey with a tracker is resumed, never restarted.
 2. **Intake on first run only.** No tracker: run the Intake below, then create `docs/IMPROVE-CODE-QUALITY-PLAN.md` with every phase statused `pending | in-progress | awaiting-evidence | done | deferred: reason | skipped: reason`. Done when the tracker exists and the user has confirmed the phase plan.
 3. **Phase entry.** Announce: what the phase does, the decision it forces, the artifact it produces, rough effort. Offer proceed / skip / defer — phases marked GATE may be deferred, never skipped. Mark the phase `in-progress` on proceed. Done when the user chose.
-4. **Skill invocation and fallback.** Load the phase's skill and use it: each phase's Invoke line names the skill by slug — use that skill to run the phase. If it is not available, offer: `npx skills add wondelai/skills/<slug> --global`. If the user declines, run the phase from its Brief — the minimum viable method. State which mode you are in.
+4. **Skill invocation and fallback.** Load the phase's skill and use it: each phase's Invoke line names the skill by slug — use that skill to run the phase. If it is not available, offer: `npx skills add wondelai/skills/<slug> --global`. If the required skill is not installed, use the phase Brief and state the fallback. Do not install skills globally or run package-manager install commands unless the user explicitly requests installation.
 5. **In-phase decisions.** Ask every question under "Decide with the user" — with concrete options and your recommendation. Record the choice in the tracker's Key Decisions. A decision made silently is a defect.
 6. **Phase exit.** Present the draft artifact content for sign-off before writing. On approval: write or extend the docs/ files, update the tracker (status, Key Decisions, Next Actions). Done when the files are written and the phase row shows `done`.
 7. **Artifact discipline.** Read before writing; create a file only if missing, otherwise extend — add or update your sections, preserve everyone else's. Files are UPPERCASE in `docs/`. Every recommendation lands as a checkbox or a table row with owner and priority. See [references/artifact-templates.md](references/artifact-templates.md) when creating a docs/ file for the first time — create it from the full skeleton (all section headings), then fill the sections your phase names.
@@ -68,7 +68,7 @@ Done when `docs/IMPROVE-CODE-QUALITY-PLAN.md` exists with every phase statused a
 
 Phases run in the listed order — each assumes the previous phase's artifact exists. Any phase can be entered, skipped, or deferred per the Operating Rules, but Phase 1 gates them all: nothing downstream touches unpinned code.
 
-### Phase 1 — Build the safety net (working-with-legacy-code) — GATE
+### Phase 1 — Build the safety net (working-effectively-with-legacy-code) — GATE
 
 **Purpose:** Pin current behavior at the change points so every later phase is verifiable. No phase may touch code absent from the Safety Net Map.
 
@@ -79,7 +79,7 @@ buried call), then write characterization tests that photograph actual behavior 
 wrong, read the failure, pin the real value. When full coverage isn't feasible in time, Sprout/Wrap
 the new code and track the untested host as debt.
 
-**Invoke:** Use the `working-with-legacy-code` skill with the starting module chosen at intake. Ask for an effect
+**Invoke:** Use the `working-effectively-with-legacy-code` skill with the starting module chosen at intake. Ask for an effect
 sketch from the entry method, the seams, and the smallest characterization-test set that pins current
 signup / billing / core behavior.
 
@@ -108,7 +108,7 @@ context in every thrown error.
 
 **Done when:** the module scores 8+ or every gap below 8 is a Smell Inventory row with a fix, conventions are recorded, and the Phase 1 tests still pass.
 
-### Phase 3 — Apply named refactorings (refactoring-patterns)
+### Phase 3 — Apply named refactorings (refactoring)
 
 **Purpose:** Turn "clean it up" into named, behavior-preserving transformations executed in small steps.
 
@@ -119,7 +119,7 @@ Conditional with Polymorphism, Introduce Parameter Object. Workflow: tests green
 tests green, commit; a red test means revert, not debug. Preparatory Refactoring (make the change
 easy, then make the easy change) and the Rule of Three guard against premature abstraction.
 
-**Invoke:** Use the `refactoring-patterns` skill with a smelly function and the Phase 1 tests. Ask it to name each smell, cite the transformation, and apply one at a time with tests run between each.
+**Invoke:** Use the `refactoring` skill with a smelly function and the Phase 1 tests. Ask it to name each smell, cite the transformation, and apply one at a time with tests run between each.
 
 **Decide with the user:** Scope — which smells to address this pass, whether an upcoming feature warrants a Preparatory Refactoring at its insertion point first, and whether the refactored module joins the CI gate list in TESTING.md.
 
@@ -127,7 +127,7 @@ easy, then make the easy change) and the Rule of Three guard against premature a
 
 **Done when:** targeted smells show a named refactoring and `done` / `ticketed` status, tests are green, and structural changes landed in structure-only commits.
 
-### Phase 4 — Reduce complexity with deep modules (software-design-philosophy)
+### Phase 4 — Reduce complexity with deep modules (a-philosophy-of-software-design)
 
 **Purpose:** Fight the classitis an unsupervised agent creates — hide real machinery behind simple interfaces instead of multiplying shallow classes.
 
@@ -138,7 +138,7 @@ share state. Watch information leakage (one decision reflected in many modules) 
 decomposition (organizing by order-of-execution, not by knowledge). This is the tactical→strategic
 flip: invest 10-20% to keep the design clean.
 
-**Invoke:** Use the `software-design-philosophy` skill with the module set touched so far. Ask which classes are shallow, where information leaks across boundaries, and how to consolidate into deeper modules with simpler interfaces.
+**Invoke:** Use the `a-philosophy-of-software-design` skill with the module set touched so far. Ask which classes are shallow, where information leaks across boundaries, and how to consolidate into deeper modules with simpler interfaces.
 
 **Decide with the user:** Which consolidations to make now versus defer, guarding against over-merging unrelated concerns.
 
@@ -165,7 +165,7 @@ inside the service first.
 
 **Done when:** every Dependency Rule violation is a tracked row with a fix, at least the highest-risk vendor is wrapped, business-rule tests run with no framework, and tests are green.
 
-### Phase 6 — Lock in the habits (pragmatic-programmer)
+### Phase 6 — Lock in the habits (the-pragmatic-programmer)
 
 **Purpose:** Set the meta-principles that keep the codebase changeable after this journey ends.
 
@@ -176,7 +176,7 @@ a tracked ticket — never an untracked `// TODO`. Reversibility: wrap third-par
 own interfaces. Tracer bullets: build the next feature as one thin real end-to-end slice, not layer
 by layer.
 
-**Invoke:** Use the `pragmatic-programmer` skill across the codebase. Ask it to flag duplicated knowledge (ignoring coincidental duplication) and any broken windows or untracked TODOs that need boarding up.
+**Invoke:** Use the `the-pragmatic-programmer` skill across the codebase. Ask it to flag duplicated knowledge (ignoring coincidental duplication) and any broken windows or untracked TODOs that need boarding up.
 
 **Decide with the user:** The debt budget per iteration and the broken-windows policy — what gets fixed now versus ticketed.
 
@@ -199,11 +199,11 @@ expand-contract migrations. Add deep health checks, RED metrics, symptom-based a
 
 **Decide with the user:** Breaker thresholds, which dependencies get dedicated pools, and the alert symptoms and thresholds (error rate, latency).
 
-**Artifact:** Create docs/RELIABILITY.md with `## Integration-Point Audit` (dependency | timeout | circuit breaker | bulkhead | retry policy | status), `## Health Checks & Metrics`, and `## Deploy vs Release`. Update the tracker.
+**Artifact:** Extend the existing `docs/RELIABILITY.md` without replacing its verified integration inventory. Add `## Integration-Point Audit` (dependency | timeout | circuit breaker | bulkhead | retry policy | status), `## Health Checks & Metrics`, and `## Deploy vs Release`. Update the tracker.
 
 **Done when:** every outbound call has a timeout, critical dependencies have breakers and bulkheads, a deep health check + RED metrics + symptom alerts exist, steady-state cleanup is scheduled for accumulating cruft, a release can be rolled back without a redeploy, and the audit table has no open rows for critical paths.
 
-### Phase 8 — Size for real load (system-design)
+### Phase 8 — Size for real load (improve-codebase-architecture)
 
 **Purpose:** Scale deliberately from requirements and numbers, not reactively — add machinery only when estimates justify it.
 
@@ -214,7 +214,7 @@ invalidation) for read-heavy paths, then read replicas, and shard only as a last
 message queue to decouple slow work from the request path. Reach for known designs (rate limiter →
 token bucket returning `429 Retry-After`).
 
-**Invoke:** Use the `system-design` skill with the load reality from intake. Ask for average and peak QPS, yearly storage, which component bottlenecks first, and a priority-ordered list of cache / queue / replica moves without over-engineering.
+**Invoke:** Use the `improve-codebase-architecture` skill with the load reality from intake. Ask for average and peak QPS, yearly storage, which component bottlenecks first, and a priority-ordered list of cache / queue / replica moves without over-engineering.
 
 **Decide with the user:** Which scaling moves to make now versus defer, tied to the actual numbers (don't build for 50k users while at 50), and name the first slow workload to move behind a message queue, if any.
 
@@ -222,7 +222,7 @@ token bucket returning `429 Retry-After`).
 
 **Done when:** the QPS and storage numbers are recorded, the first bottleneck is named, and each scaling move is either applied or deferred with the triggering number written down.
 
-### Phase 9 — Get the data layer right (ddia-systems)
+### Phase 9 — Get the data layer right (designing-data-intensive-applications)
 
 **Purpose:** Protect the data that outlives the code — correctness under concurrency, and datastore choices made by requirement, not habit.
 
@@ -233,7 +233,7 @@ Replication lag means read-your-writes and monotonic-reads must be deliberate on
 Match data model to access pattern; polyglot persistence is often correct; separate system-of-record
 from derived data (CDC / event sourcing) rather than dual writes.
 
-**Invoke:** Use the `ddia-systems` skill with the database from intake and the replica plan from Phase 8. Ask it to find write-skew-prone read-then-write paths, state the actual default isolation level and its anomalies, and fix the risky paths.
+**Invoke:** Use the `designing-data-intensive-applications` skill with the database from intake and the replica plan from Phase 8. Ask it to find write-skew-prone read-then-write paths, state the actual default isolation level and its anomalies, and fix the risky paths.
 
 **Decide with the user:** Which paths need locking versus a serializable transaction, and whether a new workload (search, feed) justifies a second datastore kept in sync by CDC.
 
@@ -253,12 +253,12 @@ Optional phases follow the same operating rules — load and use each listed ski
 
 | Mistake | Fix |
 |---|---|
-| Cleaning up before writing a single test | Pin behavior with characterization tests in Phase 1 (working-with-legacy-code) first; the safety net gates every later phase. |
-| Letting the agent "modularize" into a swarm of tiny classes | Apply software-design-philosophy's deep-module rule — merge shallow classes that travel together; reduce interfaces, don't multiply them. |
+| Cleaning up before writing a single test | Pin behavior with characterization tests in Phase 1 (working-effectively-with-legacy-code) first; the safety net gates every later phase. |
+| Letting the agent "modularize" into a swarm of tiny classes | Apply a-philosophy-of-software-design's deep-module rule — merge shallow classes that travel together; reduce interfaces, don't multiply them. |
 | Calling external APIs with no timeout | In Phase 7 (release-it) add connect + read timeouts on every outbound call, plus a circuit breaker on critical dependencies. |
-| Scaling before sizing anything | Do back-of-envelope estimation first (system-design); the numbers usually say a cache and a read replica are years of runway. |
+| Scaling before sizing anything | Do back-of-envelope estimation first (improve-codebase-architecture); the numbers usually say a cache and a read replica are years of runway. |
 | Mistaking microservices for architecture | Apply the Dependency Rule inside the service first (clean-architecture); services sharing one data model are a distributed monolith. |
-| Assuming the database is serializable | Check the actual default isolation level and lock read-then-write paths (ddia-systems) — write skew passes every single-user test. |
+| Assuming the database is serializable | Check the actual default isolation level and lock read-then-write paths (designing-data-intensive-applications) — write skew passes every single-user test. |
 
 ## Completing the Journey
 
@@ -272,7 +272,7 @@ Exit checklist — every box tied to an artifact:
 - [ ] Database isolation level known and read-then-write paths locked (ARCHITECTURE.md Data & Storage Decisions).
 - [ ] No untracked hacks remain; every deferred item is a Debt Ledger row with priority (TECH-DEBT.md).
 
-Close the tracker: every phase `done` or `skipped: reason`, with remaining Next Actions carried into the TECH-DEBT.md Debt Ledger so nothing is lost. Then route forward: when the codebase is old and large rather than young and messy, continue with the `remove-technical-debt` skill; when the next system deserves deliberate structure from day one, continue with the `design-code-architecture` skill.
+Close the tracker: every phase `done` or `skipped: reason`, with remaining Next Actions carried into the TECH-DEBT.md Debt Ledger so nothing is lost. Then route forward: when the codebase is old and large rather than young and messy, continue with the `refactoring` skill; when the next system deserves deliberate structure from day one, continue with the `clean-architecture` skill.
 
 ## Home-Control Dashboard integration override
 
