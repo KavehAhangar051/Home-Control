@@ -1,4 +1,4 @@
-const SW_VERSION = "home-control-pwa-v3";
+const SW_VERSION = "home-control-pwa-v4";
 const SHELL_CACHE_NAME = `${SW_VERSION}-shell`;
 const PAGE_CACHE_NAME = `${SW_VERSION}-pages`;
 const FONT_CACHE_NAME = `${SW_VERSION}-fonts`;

@@ -30,3 +30,11 @@
 - **Feature Flags (`lib/featureFlags.ts`):** Runtime feature toggles (such as `audioLocalCache`) separate deployment of static assets from activation.
 - **Static Export Deploy (`npm run build` / `.github/workflows/deploy-pages.yml`):** Generates deterministic static artifacts in `out/` with `GITHUB_PAGES=true` basePath compatibility.
 - **Expand-Contract Schema Compatibility:** `cloudflare/mappers.ts` retains dual-read backward compatibility for legacy Cloudflare/ESP32 config payloads while writing canonical `1.2.0` payloads, allowing safe zero-downtime firmware/frontend upgrades and rollbacks.
+
+
+## Mobile blank-screen recovery
+
+- The diagnostics bootstrap is emitted as a parser-executed inline script in the root document, not through React hydration or next/script. It records early script, stylesheet, promise, CSP, and React-boundary errors and mounts a selectable DOM report panel after body exists.
+- The bypass-sw=1 recovery path runs in the same early bootstrap. It unregisters only registrations whose scope exactly matches this dashboard, deletes only dashboard-owned CacheStorage prefixes, and performs one reload when the current document was controlled. This remains usable when the dashboard React tree fails before useServiceWorkerRegistration() can mount.
+- The safe-mode=1 flag activates a mobile-only visual fallback that disables CSS animations, transitions, filters, backdrop filters, and forced will-change without changing layout geometry, application state, Worker configuration, or device commands.
+- The Service Worker cache namespace is versioned to home-control-pwa-v4 so the next installation cannot silently keep v3 shell/static assets after a code update.

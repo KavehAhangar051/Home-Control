@@ -923,3 +923,25 @@ textarea:-webkit-autofill {
   box-shadow: 0 0 0 1000px var(--bg-main) inset;
   transition: background-color 9999s ease-in-out 0s;
 }
+
+
+/* Mobile recovery mode: remove expensive visual compositor effects without changing layout. */
+@media (max-width: 767px) {
+  html[data-mobile-safe-mode="true"] *,
+  html[data-mobile-safe-mode="true"] *::before,
+  html[data-mobile-safe-mode="true"] *::after {
+    animation: none !important;
+    transition: none !important;
+    filter: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    will-change: auto !important;
+  }
+
+  html[data-mobile-safe-mode="true"]::view-transition,
+  html[data-mobile-safe-mode="true"]::view-transition-group(*),
+  html[data-mobile-safe-mode="true"]::view-transition-old(*),
+  html[data-mobile-safe-mode="true"]::view-transition-new(*) {
+    animation: none !important;
+  }
+}
