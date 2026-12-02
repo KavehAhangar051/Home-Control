@@ -238,7 +238,7 @@ export default function PermissionsOnboardingModal() {
           }
           transition={reduceMotion ? { duration: 0 } : TRANSITION_BACKDROP_ENTER}
           onClick={() => void handleCloseAsEssential()}
-          className="fixed inset-0 z-[185] flex items-center justify-center bg-black/65 p-3 backdrop-blur-[2px] sm:p-5"
+          className="fixed inset-0 z-[185] flex items-end justify-center bg-black/65 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:items-center sm:p-5"
         >
           <m.div
             key="permissions-onboarding-dialog"
@@ -255,8 +255,8 @@ export default function PermissionsOnboardingModal() {
             className="w-full max-w-xl"
           >
             <div className="bezel-shell">
-              <Card className="bezel-core max-h-[90dvh] overflow-y-auto bg-card-bg-solid text-right shadow-2xl">
-                <CardHeader className="border-b border-border-color pb-4">
+              <Card className="bezel-core flex max-h-[calc(100dvh-1rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden overscroll-contain bg-card-bg-solid text-right shadow-2xl">
+                <CardHeader className="shrink-0 border-b border-border-color px-4 pb-3 pt-4 sm:px-6 sm:pb-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">
                       <CardTitle
@@ -287,7 +287,7 @@ export default function PermissionsOnboardingModal() {
                   </div>
                 </CardHeader>
 
-                <CardContent className="p-0">
+                <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-0">
                   <div className="divide-y divide-border-color">
                     {PERMISSION_ITEMS.map(({ id, title, description, required, Icon }, index) => {
                       const snapshot = statuses[id];
@@ -309,7 +309,7 @@ export default function PermissionsOnboardingModal() {
                                   delay: 0.1 + getStaggerDelay(index, 0.03, 0.16),
                                 }
                           }
-                          className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6"
+                          className="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-6 sm:py-3.5"
                         >
                           <div className="flex min-w-0 flex-1 items-start gap-3">
                             <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-primary">
@@ -394,7 +394,7 @@ export default function PermissionsOnboardingModal() {
                   )}
                 </CardContent>
 
-                <CardFooter className="flex flex-col-reverse gap-2.5 border-t border-border-color px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                <CardFooter className="sticky bottom-0 z-10 flex shrink-0 flex-col-reverse gap-2.5 border-t border-border-color bg-card-bg-solid px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
                   <Button
                     type="button"
                     variant="outline"
