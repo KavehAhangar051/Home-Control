@@ -119,7 +119,7 @@ export default function DashboardBreadcrumb() {
               type="button"
               onClick={() => openAuxNodeModal()}
               aria-label="افزودن برد کمکی (ESP)"
-              className="group/aux inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border-color bg-card-bg px-2.5 text-xs font-medium text-text-primary transition-colors duration-150 hover:border-accent4 hover:bg-accent4 hover:text-accent4-foreground md:hidden"
+              className="group/aux inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border-color bg-card-bg px-2.5 py-2 text-xs font-medium text-text-primary transition-colors duration-150 hover:border-accent4 hover:bg-accent4 hover:text-accent4-foreground md:hidden"
             >
               <Cpu
                 className="size-3.5 shrink-0 text-accent4 group-hover/aux:text-accent4-foreground"

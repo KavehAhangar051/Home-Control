@@ -263,6 +263,7 @@ export function ExpandableTabs({
   const t = useMessages("expandableTabs", expandableTabsMessages, labels);
   const reduce = useDashboardReducedMotion();
   const pillLayoutId = useId();
+  const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportWidth = useViewportWidth();
   const [trailingRef, trailingWidth] = useElementWidth();
@@ -361,7 +362,7 @@ export function ExpandableTabs({
           contain: "layout style",
         }}
         className={cn(
-          "relative max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[26px] border border-border-color bg-card-bg-solid/95 shadow-2xl backdrop-blur-xl transform-gpu",
+          "relative max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[26px] border border-border-color bg-card-bg-solid/95 px-1.5 shadow-2xl backdrop-blur-xl transform-gpu",
           className,
           classNames?.root,
         )}
@@ -386,6 +387,10 @@ export function ExpandableTabs({
 
         {/* Animated content viewport clipped cleanly above the bottom dock bar */}
         <div
+          id={`${panelId}-panel`}
+          role={active ? "region" : undefined}
+          aria-labelledby={active ? `${panelId}-${active.id}-trigger` : undefined}
+          inert={!active}
           className={cn(
             "absolute inset-x-0 top-0 z-10 overflow-hidden px-2.5 pt-2",
             classNames?.panel,
@@ -427,17 +432,16 @@ export function ExpandableTabs({
         {/* Bottom Dock Tab Bar */}
         <div
           className={cn(
-            "absolute inset-x-0 bottom-0 z-20 flex w-full items-center justify-between gap-1 px-2 py-1.5 transition-colors duration-150",
+            "absolute inset-x-0 bottom-0 z-20 flex w-full items-center justify-between gap-0.5 px-0 py-1.5 transition-colors duration-150",
             active && "border-t border-border-color/60",
             classNames?.bar,
           )}
           style={{ height: barHeight }}
         >
           <div
-            role="tablist"
+            role="group"
             aria-label={t("label")}
-            aria-orientation="horizontal"
-            className="flex min-w-0 flex-1 items-center justify-between gap-1"
+            className="flex min-w-0 flex-1 items-center justify-between gap-0.5"
           >
             {items.map((item) => {
               const isOpenTab = item.id === visualOpenId;
@@ -457,8 +461,9 @@ export function ExpandableTabs({
                 <m.button
                   key={item.id}
                   type="button"
-                  role="tab"
-                  aria-selected={isOpenTab}
+                  id={`${panelId}-${item.id}-trigger`}
+                  aria-expanded={isOpenTab}
+                  aria-controls={`${panelId}-panel`}
                   aria-current={item.id === activeNavId ? "page" : undefined}
                   aria-label={item.label}
                   onClick={() => {
@@ -476,7 +481,7 @@ export function ExpandableTabs({
                   }}
                   transition={reduce ? { duration: 0 } : TAB_CHANGE_SPRING}
                   className={cn(
-                    "relative isolate flex h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[18px] px-2 text-xs font-medium outline-none select-none",
+                    "relative isolate flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[18px] px-2 text-xs font-medium outline-none select-none",
                     "focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid",
                     isOpenTab && "min-w-0 justify-start ps-3 pe-3.5",
                     showPill ? "text-text-primary" : "text-text-muted hover:text-text-primary",
@@ -527,7 +532,7 @@ export function ExpandableTabs({
           </div>
 
           {trailing ? (
-            <div ref={trailingRef} className="flex shrink-0 items-center gap-1">
+            <div ref={trailingRef} className="flex shrink-0 items-center gap-0.5">
               {trailing}
             </div>
           ) : null}
