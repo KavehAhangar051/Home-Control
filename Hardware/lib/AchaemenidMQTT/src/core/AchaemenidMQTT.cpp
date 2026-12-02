@@ -34,14 +34,15 @@ AchaemenidMQTT::AchaemenidMQTT()
   _mqttClient.onConnect([this](bool sessionPresent) { this->_onMqttConnect(sessionPresent); });
 #ifdef UNIUNO_NATIVE_TEST
   _mqttClient.onDisconnect([this](AsyncMqttClientDisconnectReason) { this->_onMqttDisconnect(); });
-  _mqttClient.onMessage([this](char* topic, char* payload, AsyncMqttClientMessageProperties, size_t len, size_t index, size_t total) {
-    this->_onMqttMessage(topic, reinterpret_cast<const uint8_t*>(payload), len, index, total);
-  });
+  _mqttClient.onMessage(
+      [this](char* topic, char* payload, AsyncMqttClientMessageProperties, size_t len, size_t index, size_t total) {
+        this->_onMqttMessage(topic, reinterpret_cast<const uint8_t*>(payload), len, index, total);
+      });
 #else
   _mqttClient.onDisconnect([this](espMqttClientTypes::DisconnectReason) { this->_onMqttDisconnect(); });
-  _mqttClient.onMessage([this](const espMqttClientTypes::MessageProperties&, const char* topic, const uint8_t* payload, size_t len, size_t index, size_t total) {
-    this->_onMqttMessage(topic, payload, len, index, total);
-  });
+  _mqttClient.onMessage(
+      [this](const espMqttClientTypes::MessageProperties&, const char* topic, const uint8_t* payload, size_t len,
+             size_t index, size_t total) { this->_onMqttMessage(topic, payload, len, index, total); });
 #endif
 }
 
@@ -89,10 +90,11 @@ void AchaemenidMQTT::begin(const char* server, uint16_t port, const char* baseTo
     _mqttClient.setCredentials(nullptr, nullptr);
   }
 
-  #ifdef UNIUNO_NATIVE_TEST
+#ifdef UNIUNO_NATIVE_TEST
   _mqttClient.setWill(_config.willTopic.c_str(), _config.qos, true, "offline");
 #else
-  _mqttClient.setWill(_config.willTopic.c_str(), _config.qos, true, reinterpret_cast<const uint8_t*>("offline"), sizeof("offline") - 1);
+  _mqttClient.setWill(_config.willTopic.c_str(), _config.qos, true,
+                      reinterpret_cast<const uint8_t*>("offline"), sizeof("offline") - 1);
 #endif
   _mqttClient.setKeepAlive(15);
 
@@ -119,7 +121,8 @@ void AchaemenidMQTT::begin(const String& server, uint16_t port, const String& ba
 void AchaemenidMQTT::connect() {
   if (WiFi.status() != WL_CONNECTED || _mqttClient.connected() || _reconnectAfterDisconnect) return;
   if (!_config.isValid()) return;
-  Serial.printf("[MQTT] Connecting to %s:%u (TLS)...\n", _config.server.c_str(), static_cast<unsigned int>(_config.port));
+  Serial.printf("[MQTT] Connecting to %s:%u (TLS)...\n", _config.server.c_str(),
+                static_cast<unsigned int>(_config.port));
 #ifdef ESP32
   Serial.printf("[MQTT] Heap before TLS connect: free=%lu min=%lu\n",
                 static_cast<unsigned long>(ESP.getFreeHeap()),
@@ -162,7 +165,8 @@ bool AchaemenidMQTT::publish(const char* topic, const uint8_t* payload, size_t l
     const uint16_t packetId = _mqttClient.publish(topic, _config.qos, retained,
                                                   reinterpret_cast<const char*>(payload), length);
 #else
-    const uint16_t packetId = _mqttClient.publish(topic, _config.qos, retained, payload, length);
+    const uint16_t packetId =
+        _mqttClient.publish(topic, _config.qos, retained, payload, length);
 #endif
     return packetId != 0;
   }
@@ -172,7 +176,8 @@ bool AchaemenidMQTT::publish(const char* topic, const uint8_t* payload, size_t l
 bool AchaemenidMQTT::publish(const char* topic, const char* payload, bool retained) {
   if (LIKELY(topic != nullptr && payload != nullptr && _mqttClient.connected())) {
 #ifdef UNIUNO_NATIVE_TEST
-    const uint16_t packetId = _mqttClient.publish(topic, _config.qos, retained, payload, std::strlen(payload));
+    const uint16_t packetId =
+        _mqttClient.publish(topic, _config.qos, retained, payload, std::strlen(payload));
 #else
     const uint16_t packetId = _mqttClient.publish(topic, _config.qos, retained,
                                                   reinterpret_cast<const uint8_t*>(payload), std::strlen(payload));
@@ -251,8 +256,8 @@ void AchaemenidMQTT::_onMqttDisconnect() {
   _connManager.onDisconnect();
 }
 
-HOT_PATH IRAM_ATTR void AchaemenidMQTT::_onMqttMessage(const char* /*topic*/, const uint8_t* payload,
-                                                       size_t len, size_t index, size_t total) {
+HOT_PATH IRAM_ATTR void AchaemenidMQTT::_onMqttMessage(const char* /*topic*/, const uint8_t* payload, size_t len,
+                                                       size_t index, size_t total) {
   if (UNLIKELY(!_messageCallback || payload == nullptr || total == 0)) return;
 
   // Fast path: 99.9% of MQTT commands arrive in a single TCP segment (index == 0 && len == total).
