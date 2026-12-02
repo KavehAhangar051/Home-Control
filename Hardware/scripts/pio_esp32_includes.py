@@ -42,5 +42,5 @@ if framework_dir:
             env.Append(CPPPATH=[src_dir])
 
 # Apply -fno-rtti strictly to C++ units before lib_deps environments are cloned
-env.AppendUnique(CXXFLAGS=["-fno-rtti"])
+env.AppendUnique(CXXFLAGS=["-fno-rtti", "-include", os.path.join(include_dir, "AlgorithmCompat.h")])
 
