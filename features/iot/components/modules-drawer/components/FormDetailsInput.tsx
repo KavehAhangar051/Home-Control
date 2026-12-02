@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { cn } from "@/lib/utils";
 import IconPicker from "./IconPicker";
 
 interface FormDetailsInputProps {
