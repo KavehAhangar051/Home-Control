@@ -333,12 +333,9 @@ export function DashboardIconPicker({
                   <div className="space-y-2.5 border-b border-border-color bg-bg-main/50 px-3.5 py-2.5">
                     <fieldset className="grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
                       <legend className="sr-only">نوع آیکون</legend>
-                      <button
-                        type="button"
-                        aria-pressed={iconMode === "hugeicons"}
-                        onClick={() => setIconMode("hugeicons")}
+                      <label
                         className={cn(
-                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
                           animationsEnabled ? "transition-colors" : "transition-none",
                           "motion-reduce:transition-none",
                           iconMode === "hugeicons"
@@ -346,15 +343,20 @@ export function DashboardIconPicker({
                             : "text-text-secondary hover:text-text-primary",
                         )}
                       >
+                        <input
+                          type="radio"
+                          name="icon-picker-mode"
+                          value="hugeicons"
+                          checked={iconMode === "hugeicons"}
+                          onChange={() => setIconMode("hugeicons")}
+                          className="sr-only"
+                        />
                         <Shapes className="size-3.5" strokeWidth={1.85} aria-hidden="true" />
                         <span>آیکون خطی</span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={iconMode === "emoji"}
-                        onClick={() => setIconMode("emoji")}
+                      </label>
+                      <label
                         className={cn(
-                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
                           animationsEnabled ? "transition-colors" : "transition-none",
                           "motion-reduce:transition-none",
                           iconMode === "emoji"
@@ -362,9 +364,17 @@ export function DashboardIconPicker({
                             : "text-text-secondary hover:text-text-primary",
                         )}
                       >
+                        <input
+                          type="radio"
+                          name="icon-picker-mode"
+                          value="emoji"
+                          checked={iconMode === "emoji"}
+                          onChange={() => setIconMode("emoji")}
+                          className="sr-only"
+                        />
                         <Smile className="size-3.5" strokeWidth={1.85} aria-hidden="true" />
                         <span>ایموجی</span>
-                      </button>
+                      </label>
                     </fieldset>
 
                     {allowCustomText && (
