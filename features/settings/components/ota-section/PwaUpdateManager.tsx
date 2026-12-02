@@ -1,0 +1,192 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertCircle, CheckCircle2, Download, LoaderCircle, RefreshCw, Smartphone } from "lucide-react";
+import { isCapacitorNativeRuntime } from "../ota-section/capacitorUpdaterBridge";
+
+type UpdateState = "idle" | "checking" | "available" | "applying" | "error";
+
+function isMobileBrowser(): boolean {
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+
+export default function PwaUpdateManager() {
+  const [eligible, setEligible] = useState(false);
+  const [state, setState] = useState<UpdateState>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
+  const applyingRef = useRef(false);
+
+  const syncWaitingWorker = useCallback((current: ServiceWorkerRegistration) => {
+    if (current.waiting) {
+      setState("available");
+      setError(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isCapacitorNativeRuntime() || !isMobileBrowser() || !("serviceWorker" in navigator)) {
+      return;
+    }
+
+    setEligible(true);
+    let mounted = true;
+    let currentRegistration: ServiceWorkerRegistration | null = null;
+
+    const handleControllerChange = () => {
+      if (applyingRef.current) window.location.reload();
+    };
+
+    navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
+
+    void navigator.serviceWorker
+      .getRegistration("./")
+      .then((current) => {
+        if (!mounted || !current) return;
+        currentRegistration = current;
+        setRegistration(current);
+        syncWaitingWorker(current);
+
+        current.addEventListener("updatefound", () => {
+          const installing = current.installing;
+          if (!installing) return;
+          setState("checking");
+          installing.addEventListener("statechange", () => {
+            if (!mounted) return;
+            if (installing.state === "installed" && current.waiting) {
+              setState("available");
+              setError(null);
+            } else if (installing.state === "redundant") {
+              setState("error");
+              setError("دریافت نسخه جدید Service Worker ناموفق بود. دوباره تلاش کنید.");
+            }
+          });
+        });
+      })
+      .catch((reason: unknown) => {
+        if (mounted) {
+          setState("error");
+          setError(reason instanceof Error ? reason.message : "دسترسی به Service Worker ناموفق بود.");
+        }
+      });
+
+    return () => {
+      mounted = false;
+      navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+      void currentRegistration;
+    };
+  }, [syncWaitingWorker]);
+
+  const checkForUpdates = useCallback(async () => {
+    setError(null);
+    setState("checking");
+
+    try {
+      const current = registration ?? (await navigator.serviceWorker.getRegistration("./"));
+      if (!current) {
+        throw new Error("Service Worker هنوز ثبت نشده است. اتصال اینترنت را بررسی و صفحه را دوباره باز کنید.");
+      }
+
+      setRegistration(current);
+      await current.update();
+      syncWaitingWorker(current);
+
+      if (!current.waiting && !current.installing) {
+        setState("idle");
+      }
+    } catch (reason) {
+      setState("error");
+      setError(reason instanceof Error ? reason.message : "بررسی نسخه جدید ناموفق بود.");
+    }
+  }, [registration, syncWaitingWorker]);
+
+  const applyUpdate = useCallback(() => {
+    const waiting = registration?.waiting;
+    if (!waiting) {
+      setState("error");
+      setError("نسخه آماده فعال‌سازی پیدا نشد. دوباره نسخه جدید را بررسی کنید.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "نسخه جدید آماده است. برای اعمال آن، داشبورد یک‌بار بارگذاری مجدد می‌شود. ابتدا عملیات جاری دستگاه‌ها را تمام کنید. ادامه می‌دهید؟",
+    );
+    if (!confirmed) return;
+
+    applyingRef.current = true;
+    setState("applying");
+    waiting.postMessage({ type: "SKIP_WAITING" });
+  }, [registration]);
+
+  if (!eligible) return null;
+
+  return (
+    <section className="space-y-4" dir="rtl">
+      <div className="flex items-start gap-3 rounded-2xl border border-border-color bg-card-bg p-4">
+        <Smartphone className="mt-0.5 size-5 shrink-0 text-accent3" aria-hidden="true" />
+        <div className="min-w-0 space-y-1">
+          <h2 className="text-sm font-bold text-text-primary">به‌روزرسانی PWA موبایل</h2>
+          <p className="text-xs leading-6 text-text-secondary">
+            نسخه جدید به‌صورت خودکار دریافت و آماده می‌شود؛ فعال‌سازی فقط با تأیید شما انجام خواهد شد.
+            نسخه وب دسکتاپ و کدهای Native تغییری نمی‌کنند.
+          </p>
+        </div>
+      </div>
+
+      {error && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs leading-6 text-red-500">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {state === "available" && (
+        <div className="space-y-3 rounded-2xl border border-accent3/40 bg-accent3/5 p-4">
+          <div className="flex items-center gap-2 text-sm font-semibold text-text-primary">
+            <CheckCircle2 className="size-5 text-accent3" aria-hidden="true" />
+            نسخه جدید دریافت و آماده اعمال است
+          </div>
+          <p className="text-xs leading-6 text-text-secondary">
+            نسخه فعلی تا زمان تأیید شما فعال می‌ماند. با اعمال نسخه جدید، صفحه یک‌بار بارگذاری مجدد می‌شود.
+          </p>
+          <button
+            type="button"
+            onClick={applyUpdate}
+            className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90"
+          >
+            <Download className="size-4" aria-hidden="true" />
+            اعمال نسخه جدید
+          </button>
+        </div>
+      )}
+
+      {state === "applying" && (
+        <div role="status" className="flex items-center gap-2 rounded-xl border border-border-color bg-card-bg p-3 text-xs text-text-secondary">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          در حال فعال‌سازی نسخه جدید...
+        </div>
+      )}
+
+      {state === "idle" && (
+        <div className="flex items-center gap-2 rounded-xl border border-border-color bg-card-bg p-3 text-xs text-text-secondary">
+          <CheckCircle2 className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
+          برای بررسی نسخه جدید، دکمه زیر را بزنید.
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={checkForUpdates}
+        disabled={state === "checking" || state === "applying"}
+        className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-card-hover-bg disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {state === "checking" ? (
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <RefreshCw className="size-4" aria-hidden="true" />
+        )}
+        {state === "checking" ? "در حال بررسی و دریافت نسخه..." : "بررسی نسخه جدید"}
+      </button>
+    </section>
+  );
+}
