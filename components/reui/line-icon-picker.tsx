@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 export interface LineIconPickerProps {
   value?: string;
   onSelect: (iconKey: string) => void;
+  onCommit?: (iconKey: string) => void;
   className?: string;
 }
 
@@ -38,7 +39,7 @@ export interface LineIconPickerProps {
  * Categorized, searchable Line Icon picker matching `@reui/emoji-picker` structure:
  * search bar -> folder tab bar -> sticky folder sections -> live preview footer.
  */
-export function LineIconPicker({ value, onSelect, className }: LineIconPickerProps) {
+export function LineIconPicker({ value, onSelect, onCommit, className }: LineIconPickerProps) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
   const prefersReducedMotion = useReducedMotion();
   const reduceMotion = !animationsEnabled || Boolean(prefersReducedMotion);
@@ -244,6 +245,7 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
                       key={item.key}
                       onMouseEnter={() => setHoveredEntry(item)}
                       onMouseLeave={() => setHoveredEntry(null)}
+                      onClick={() => onCommit?.(item.key)}
                       className={cn(
                         "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
                         !reduceMotion && "transition-colors",
@@ -316,6 +318,7 @@ export function LineIconPicker({ value, onSelect, className }: LineIconPickerPro
                         key={item.key}
                         onMouseEnter={() => setHoveredEntry(item)}
                         onMouseLeave={() => setHoveredEntry(null)}
+                        onClick={() => onCommit?.(item.key)}
                         className={cn(
                           "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
                           !reduceMotion && "transition-colors",
