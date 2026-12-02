@@ -1,9 +1,11 @@
-## GitHub release and tag retention (2 December 2026)
+## Unified Android and OTA releases (2 December 2026)
 
-- OTA bundles are published as automated `ota-<run>-<attempt>` releases because the dashboard's OTA discovery reads the GitHub Releases API and selects the newest non-prerelease OTA asset by publication time. Keep the five newest OTA releases and their matching tags to provide a short rollback window.
-- Android debug APKs remain downloadable as GitHub Actions artifacts for 30 days and are not product releases. Do not publish one GitHub Release/tag per debug build; this avoids confusing unsigned development builds with deployable app versions.
-- `.github/workflows/release-retention.yml` runs after successful OTA/Android workflows, weekly, or manually. Its idempotent script removes older automated OTA releases/tags and all obsolete `android-build-*` releases/tags while preserving unrelated manually maintained releases and tags.
-- Release retention affects GitHub distribution metadata only. It does not rewrite source history, delete workflow artifacts, alter OTA payloads already installed on devices, or change Capacitor updater/backend/device contracts.
+- Every successful main release builds the static Capacitor-compatible dashboard bundle and a signed Android `release` APK from the same source commit. A single GitHub Release contains `home-control-ota.zip`, `Home-Control-Dashboard.apk`, and `Home-Control-Dashboard-Android.zip`.
+- The Android ZIP contains the exact same APK distributed as the standalone asset; CI verifies the archive and compares SHA-256 digests before publishing. Both APK and ZIP have GitHub build-provenance attestations.
+- Android release signing uses the persistent repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. The same keystore must be retained for all future upgrades; replacing it breaks Android in-place update compatibility.
+- OTA discovery continues to consume only the specifically named `home-control-ota.zip`; the APK and Android ZIP are separate release assets and are never included in the OTA payload.
+- `.github/workflows/release-retention.yml` runs after successful product releases, weekly, or manually. It retains the five newest OTA releases and their matching tags while preserving unrelated manually maintained releases and tags.
+- Native code, permissions and Capacitor plugin changes require a new signed APK. The OTA archive remains web assets only; no OTA/backend/device protocol contract is changed.
 
 # Architecture and Engineering Guide
 

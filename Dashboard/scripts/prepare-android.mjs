@@ -142,9 +142,49 @@ async function prepareWebKitDependency() {
   console.info("[Android] Added " + WEBKIT_DEPENDENCY + ".");
 }
 
+
+async function configureReleaseSigning() {
+  let gradle = await readFile(APP_GRADLE, "utf8");
+  const marker = "// Home Control: persistent release signing configuration.";
+
+  if (gradle.includes(marker)) {
+    console.info("[Android] Release signing configuration is already present.");
+    return;
+  }
+
+  gradle += `
+
+${marker}
+android {
+    signingConfigs {
+        release {
+            def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+`;
+  await writeFile(APP_GRADLE, gradle);
+  console.info("[Android] Configured environment-backed release APK signing.");
+}
+
 async function main() {
   await prepareMainActivity();
   await prepareWebKitDependency();
+  await configureReleaseSigning();
   console.info("[Android] Native Capacitor optimizations are ready.");
 }
 

@@ -10,7 +10,6 @@ on:
   workflow_run:
     workflows:
       - Publish OTA Bundle
-      - Android APK
     types:
       - completed
   workflow_dispatch:
