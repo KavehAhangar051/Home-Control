@@ -139,3 +139,13 @@ I can still help you with this task directly! Would you like me to proceed?
 If this is something you do often, you could create your own skill:
 npx skills init my-xyz-skill
 ```
+
+## Home-Control Dashboard repository policy
+
+When this skill is used inside Home-Control Dashboard, repository governance takes precedence over generic installation examples:
+
+- Search and evaluate candidate skills first; do not install or update them automatically.
+- Never use `npx skills add`, global installation, package-manager execution, or third-party installer scripts unless the project owner explicitly requests that installation.
+- Before adopting a skill, verify its source repository, exact commit, license, required tools, scripts, references, and compatibility with `AGENTS.md`.
+- Preserve local modifications and project-specific rules; compare upstream changes before syncing. Work only on `main` and do not create branches or worktrees.
+- Reject skills that require prohibited tools (including Playwright), unsafe shell/network behavior, secrets, or changes to hardware/backend contracts.

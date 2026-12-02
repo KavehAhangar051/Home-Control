@@ -283,4 +283,4 @@ Close the tracker: every phase `done` or `skipped: reason`, with remaining Next 
 
 ## Existing project artifact preservation
 
-Keep the existing `RELIABILITY.md` artifact and its useful content when following this workflow; the upstream default artifact set does not replace this project-specific record.
+Keep the existing `docs/RELIABILITY.md` artifact and its verified integration inventory; extend it in place and do not create a duplicate root-level `RELIABILITY.md`.
