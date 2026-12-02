@@ -34,7 +34,6 @@ export default function FormDetailsInput({
 }: FormDetailsInputProps) {
   const baseId = useId();
   const titleId = `${baseId}-title`;
-  const titleSuggestionsId = `${baseId}-title-suggestions`;
   const groupSelectId = `${baseId}-group-select`;
   const groupNewId = `${baseId}-group-new`;
   const [isNewGroup, setIsNewGroup] = useState(existingGroups.length === 0);
@@ -54,17 +53,32 @@ export default function FormDetailsInput({
             id={titleId}
             type="text"
             placeholder="مثال: چراغ پذیرایی یا پمپ حیاط"
-            list={titleSuggestions.length > 0 ? titleSuggestionsId : undefined}
             value={customTitle}
             onChange={(e) => setCustomTitle(e.target.value)}
             className="h-11 text-start font-sans text-base sm:text-sm"
           />
           {titleSuggestions.length > 0 && (
-            <datalist id={titleSuggestionsId}>
-              {titleSuggestions.map((suggestion) => (
-                <option key={suggestion} value={suggestion} />
-              ))}
-            </datalist>
+            <fieldset className="space-y-2">
+              <legend className="text-xs font-semibold text-text-secondary">پیشنهادهای سریع نام</legend>
+              <div className="flex flex-wrap gap-2">
+                {titleSuggestions.map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    aria-pressed={customTitle === suggestion}
+                    aria-label={`استفاده از نام پیشنهادی ${suggestion}`}
+                    onClick={() => setCustomTitle(suggestion)}
+                    className={`min-h-11 cursor-pointer rounded-lg border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none ${
+                      customTitle === suggestion
+                        ? "border-accent3 bg-accent3/10 text-accent3"
+                        : "border-border-color bg-bg-main text-text-secondary hover:border-accent3/50 hover:text-text-primary"
+                    }`}
+                  >
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
           )}
           <p className="text-xs leading-5 text-text-secondary">
             اگر نامی وارد نکنید، نام پیش‌فرض بر اساس نوع قطعه و شماره GPIO ساخته می‌شود.
