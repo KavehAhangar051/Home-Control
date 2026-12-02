@@ -337,7 +337,9 @@ export function validateHttpMacroAction(
     return `عملیات ${indexLabel}: نشانی HTTP/HTTPS معتبر وارد کنید.`;
   }
 
-  const upperMethod = String(req.method ?? "GET").trim().toUpperCase();
+  const upperMethod = String(req.method ?? "GET")
+    .trim()
+    .toUpperCase();
 
   if (!isMacroHttpMethod(upperMethod)) {
     return `عملیات ${indexLabel}: متد HTTP انتخاب‌شده معتبر نیست.`;

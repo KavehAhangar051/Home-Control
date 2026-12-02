@@ -316,15 +316,11 @@ export function normalizeSegmentRule(
   };
 
   const highActions = rule.highActions
-    ? rule.highActions
-        .slice(0, MAX_RULE_ACTIONS_PER_SIDE)
-        .map(normalizeAction)
+    ? rule.highActions.slice(0, MAX_RULE_ACTIONS_PER_SIDE).map(normalizeAction)
     : [];
 
   const lowActions = rule.lowActions
-    ? rule.lowActions
-        .slice(0, MAX_RULE_ACTIONS_PER_SIDE)
-        .map(normalizeAction)
+    ? rule.lowActions.slice(0, MAX_RULE_ACTIONS_PER_SIDE).map(normalizeAction)
     : [];
 
   const analogRanges = Array.isArray(rule.analogRanges)
@@ -485,14 +481,12 @@ function buildNormalizedPreferences(
     header_position: prefs?.header_position || "top",
     dashboard_width: prefs?.dashboard_width || 1,
     dashboard_bg_color: prefs?.dashboard_bg_color,
-    dark_blackness:
-      isJsonNumber(prefs?.dark_blackness)
-        ? Math.min(100, Math.max(0, Math.round(prefs.dark_blackness)))
-        : 70,
-    light_whiteness:
-      isJsonNumber(prefs?.light_whiteness)
-        ? Math.min(100, Math.max(0, Math.round(prefs.light_whiteness)))
-        : 70,
+    dark_blackness: isJsonNumber(prefs?.dark_blackness)
+      ? Math.min(100, Math.max(0, Math.round(prefs.dark_blackness)))
+      : 70,
+    light_whiteness: isJsonNumber(prefs?.light_whiteness)
+      ? Math.min(100, Math.max(0, Math.round(prefs.light_whiteness)))
+      : 70,
     dashboard_bg_opacity: prefs?.dashboard_bg_opacity,
     manual_save_mode: prefs?.manual_save_mode ?? false,
     cuneiform_opacity: prefs?.cuneiform_opacity ?? 0.08,
