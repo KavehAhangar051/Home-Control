@@ -884,13 +884,13 @@ export function normalizeRuleGuardCondition(
 
   if (!normalized) return undefined;
   const { failureMessage: _ignored, sourcePin, ...rest } = normalized;
-  const parameter = isSegmentConditionParameter(normalized.parameter)
+  const normalizedParameter = isSegmentConditionParameter(normalized.parameter)
     ? normalized.parameter
     : "digital_input";
 
   return {
     ...rest,
-    parameter,
+    parameter: normalizedParameter,
     sourcePin: sourcePin ?? "",
   };
 }
