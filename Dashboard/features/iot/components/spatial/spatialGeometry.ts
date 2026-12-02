@@ -80,6 +80,18 @@ export function spatialGroupNodeId(groupName: string): string {
   return `group:${groupName}`;
 }
 
+export interface ThreeCoordinates {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface SpatialDimensions {
+  width: number;
+  height: number;
+  depth: number;
+}
+
 export function resolveSpatialNodeKind(nodeId: string): SpatialNodeKind {
   return nodeId.startsWith("group:") ? "group" : "segment";
 }
@@ -88,14 +100,14 @@ export function resolveSpatialNodeKind(nodeId: string): SpatialNodeKind {
  * Converts a Z-up domain vector `(x, y, z)` to Three.js Y-up renderer coordinates `(tx, ty, tz)`.
  * Ground plane `z = 0` maps strictly to `ty = 0`.
  */
-export function domainToThreeCoords(v: SpatialVec3): { x: number; y: number; z: number } {
+export function domainToThreeCoords(v: SpatialVec3): ThreeCoordinates {
   return { x: v.x, y: v.z, z: v.y };
 }
 
 /**
  * Converts Three.js Y-up renderer coordinates `(tx, ty, tz)` back to Z-up domain coordinates.
  */
-export function threeToDomainCoords(v: { x: number; y: number; z: number }): SpatialVec3 {
+export function threeToDomainCoords(v: ThreeCoordinates): SpatialVec3 {
   return {
     x: roundSpatial(v.x),
     y: roundSpatial(v.z),
@@ -131,7 +143,7 @@ export function clampSpatialDimensions(
   height: number,
   depth?: number,
   snapEnabled = false,
-): { width: number; height: number; depth: number } {
+): SpatialDimensions {
   const limits = SPATIAL_BOUNDS[kind];
   const rawW = Number.isFinite(width) ? width : limits.defaultWidth;
   const rawH = Number.isFinite(height) ? height : limits.defaultHeight;

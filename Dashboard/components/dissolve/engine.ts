@@ -1100,6 +1100,11 @@ const sortedCells = (lum: Float32Array) => Array.from(lum.keys()).sort((a, b) =>
 
 export type MorphOptions = { grain?: number; duration?: number; reverse?: boolean };
 
+export interface MorphResult {
+  done: Promise<void>;
+  aux: Aux;
+}
+
 /**
  * Morphs view A into view B: grains are paired by brightness rank and fly along a curve,
  * A fading out while B fades in. reverse plays B back into A.
@@ -1108,7 +1113,7 @@ export function morph(
   a: Snapshot,
   b: Snapshot,
   { grain = 4, duration = 1100, reverse = false }: MorphOptions = {},
-): { done: Promise<void>; aux: Aux } {
+): MorphResult {
   let resolveDone!: () => void;
   const done = new Promise<void>((r) => (resolveDone = r));
   const aux = { a0: 0, a1: 0 };
