@@ -55,7 +55,9 @@ export default function ButtonModeSelector({
             >
               <span
                 className={cn(
-                  "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border transition-colors",
+                  "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border",
+                  animationsEnabled ? "transition-colors" : "transition-none",
+                  "motion-reduce:transition-none",
                   isSelected
                     ? "border-accent3/30 bg-accent3 text-accent3-foreground"
                     : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -72,7 +74,9 @@ export default function ButtonModeSelector({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                      "flex size-5 shrink-0 items-center justify-center rounded-full border",
+                      animationsEnabled ? "transition-colors" : "transition-none",
+                      "motion-reduce:transition-none",
                       isSelected
                         ? "border-accent3 bg-accent3 text-accent3-foreground"
                         : "border-border-color bg-transparent text-transparent",
