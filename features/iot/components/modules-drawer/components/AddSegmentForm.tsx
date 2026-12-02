@@ -5,16 +5,14 @@ import { useEffect, useMemo, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 import { Card } from "@/components/ui/card";
-import { Cpu } from "@/components/ui/hugeicons-groups/controls";
+import { Cpu, Info } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronLeft, ChevronRight, Plus } from "@/components/ui/hugeicons-groups/shell";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import {
   DURATION,
-  EASE_IN,
   EASE_IN_OUT,
-  EASE_OUT,
   ERROR_SHAKE_KEYFRAMES,
   SPRING_PRESS,
   TRANSITION_ENTER_QUICK,
@@ -27,6 +25,7 @@ import AddSegmentDetailsStep from "./AddSegmentDetailsStep";
 import AddSegmentHardwareStep from "./AddSegmentHardwareStep";
 import AddSegmentPreviewPanel from "./AddSegmentPreviewPanel";
 import AddSegmentTypeStep from "./AddSegmentTypeStep";
+import AddSegmentWizardStepFrame from "./AddSegmentWizardStepFrame";
 import { WIZARD_STEP_LABELS } from "./segmentWizardMeta";
 
 const STEP_LABELS = [...WIZARD_STEP_LABELS];
@@ -105,8 +104,6 @@ export default function AddSegmentForm({
     adcLowThreshold,
     setAdcLowThreshold,
     applyAdcPreset,
-    showAdvanced,
-    setShowAdvanced,
     groupsOrder,
     handleSubmit,
   } = useAddSegmentForm(segments, onAddSegment, onClose, targetPlaceholder);
@@ -223,7 +220,6 @@ export default function AddSegmentForm({
                 current={step}
                 size={isSmUp ? "lg" : "md"}
                 reducedMotion={reduceMotion}
-                haptics={false}
                 onStepPress={(index) => {
                   if (index <= Math.max(step, maxUnlockedStep)) handleStepClick(index);
                 }}
@@ -241,27 +237,13 @@ export default function AddSegmentForm({
             <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] lg:gap-0">
               <div className="min-w-0 space-y-4 lg:pe-6">
                 <AutoHeight
-                  deps={[step, selectedType, sourceMode, showPwmAdvanced, showAdvanced]}
+                  deps={[step, selectedType, sourceMode, showPwmAdvanced]}
                   className="-mx-1 px-1 py-0.5"
                 >
                   <AnimatePresence mode="wait" initial={false}>
                     {step === 0 && (
-                      <m.div
-                        key="add-segment-step-0"
-                        initial={reduceMotion ? false : { opacity: 0, x: slideOffset }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={
-                          reduceMotion
-                            ? { opacity: 0, transition: { duration: 0 } }
-                            : {
-                                opacity: 0,
-                                x: -slideOffset,
-                                transition: { duration: 0.14, ease: EASE_IN },
-                              }
-                        }
-                        transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
-                      >
-                        <AddSegmentTypeStep
+                      <AddSegmentWizardStepFrame key="add-segment-step-0" slideOffset={slideOffset} reduceMotion={reduceMotion}>
+<AddSegmentTypeStep
                           selectedType={selectedType}
                           setSelectedType={setSelectedType}
                           sourceMode={sourceMode}
@@ -270,26 +252,12 @@ export default function AddSegmentForm({
                           onOpenAuxNodeModal={openAuxNodeModal}
                           animationsEnabled={animationsEnabled}
                         />
-                      </m.div>
+                    </AddSegmentWizardStepFrame>
                     )}
 
                     {step === 1 && (
-                      <m.div
-                        key="add-segment-step-1"
-                        initial={reduceMotion ? false : { opacity: 0, x: slideOffset }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={
-                          reduceMotion
-                            ? { opacity: 0, transition: { duration: 0 } }
-                            : {
-                                opacity: 0,
-                                x: -slideOffset,
-                                transition: { duration: 0.14, ease: EASE_IN },
-                              }
-                        }
-                        transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
-                      >
-                        <AddSegmentHardwareStep
+                      <AddSegmentWizardStepFrame key="add-segment-step-1" slideOffset={slideOffset} reduceMotion={reduceMotion}>
+<AddSegmentHardwareStep
                           selectedType={selectedType}
                           sourceMode={sourceMode}
                           auxNodes={auxNodes}
@@ -327,26 +295,12 @@ export default function AddSegmentForm({
                           errorField={errorField}
                           animationsEnabled={animationsEnabled}
                         />
-                      </m.div>
+                    </AddSegmentWizardStepFrame>
                     )}
 
                     {step === 2 && (
-                      <m.div
-                        key="add-segment-step-2"
-                        initial={reduceMotion ? false : { opacity: 0, x: slideOffset }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={
-                          reduceMotion
-                            ? { opacity: 0, transition: { duration: 0 } }
-                            : {
-                                opacity: 0,
-                                x: -slideOffset,
-                                transition: { duration: 0.14, ease: EASE_IN },
-                              }
-                        }
-                        transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
-                      >
-                        <AddSegmentDetailsStep
+                      <AddSegmentWizardStepFrame key="add-segment-step-2" slideOffset={slideOffset} reduceMotion={reduceMotion}>
+<AddSegmentDetailsStep
                           selectedType={selectedType}
                           customTitle={customTitle}
                           setCustomTitle={setCustomTitle}
@@ -362,7 +316,7 @@ export default function AddSegmentForm({
                           }
                           mobilePreview={<AddSegmentPreviewPanel {...previewProps} compact />}
                         />
-                      </m.div>
+                    </AddSegmentWizardStepFrame>
                     )}
                   </AnimatePresence>
                 </AutoHeight>
@@ -393,7 +347,7 @@ export default function AddSegmentForm({
                       }
                       className="flex items-start gap-2.5 rounded-xl border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive"
                     >
-                      <span className="mt-0.5 shrink-0" aria-hidden="true">!</span>
+                      <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                       <span className="font-sans leading-6">{errorText}</span>
                     </m.div>
                   )}
