@@ -20,12 +20,18 @@ jobs:
         uses: actions/checkout@v7.0.1
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+      - name: Setup Node.js for Oxlint RuleTester
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - name: Install dependencies
         run: bun ci
       - name: Install Capacitor updater for typecheck
         run: bun install @capacitor/core@8.6.2 @capgo/capacitor-updater@8.54.2 --no-save
       - name: Biome lint
         run: bun run lint
+      - name: Anti-Slop RuleTester suite
+        run: bun run r -- bun run test:anti-slop
       - name: Oxlint diagnostic report
         run: bun run lint:ox
         continue-on-error: true

@@ -125,3 +125,8 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 
 - `AutoHeight` observes content size and animates only while the persisted dashboard animation preference is enabled. Turning animations off mid-transition cancels pending frame/timer work and clears temporary height/overflow/contain styles immediately; content remains fully visible and returns to natural height without waiting for a transition to finish.
 - Turning animations back on affects subsequent content-size changes only. It must not replay a stale entrance or delay a form, IoT control, focus change, or navigation action.
+
+
+## Compositor layer discipline
+
+- Do not keep `will-change` on frequently mounted ActionSwap labels/icons, Dock indicators, or ExpandableTabs shells/panels at rest. Let Motion/browser animation machinery promote the elements when an actual transform/opacity transition runs; never hint `width` or `height` as compositor properties. Retain a persistent hint only when a reproducible first-frame stutter has been measured on the target surface.

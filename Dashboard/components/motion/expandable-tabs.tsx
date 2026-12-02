@@ -348,7 +348,6 @@ export function ExpandableTabs({
         transition={reduce ? { duration: 0 } : SHELL_SPRING}
         style={{
           transformOrigin: "bottom center",
-          willChange: "transform, width, height",
           backfaceVisibility: "hidden",
           contain: "layout style",
         }}
@@ -405,7 +404,6 @@ export function ExpandableTabs({
                 className="w-full touch-pan-x"
                 style={{
                   transformOrigin: "top center",
-                  willChange: "transform, opacity",
                   backfaceVisibility: "hidden",
                 }}
               >
@@ -480,7 +478,7 @@ export function ExpandableTabs({
                     <m.span
                       layoutId={pillLayoutId}
                       transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
-                      style={{ willChange: "transform", backfaceVisibility: "hidden" }}
+                      style={{ backfaceVisibility: "hidden" }}
                       className={cn(
                         "absolute inset-0 -z-10 rounded-[18px] border border-sidebar-border/80 bg-sidebar-hover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
                         classNames?.pill,
