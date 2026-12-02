@@ -192,10 +192,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
           const parsedCap = Number(data.cap);
           const parsedChip = Number(data.chip);
 
-          const acknowledgement: Extract<
-            ParsedMqttStateMessage,
-            { kind: "aux_node_ack" }
-          > = {
+          const acknowledgement: Extract<ParsedMqttStateMessage, { kind: "aux_node_ack" }> = {
             kind: "aux_node_ack",
             action: data.action,
             id: parsedNodeId,
