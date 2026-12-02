@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { Check, Info } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronDown, Settings2 } from "@/components/ui/hugeicons-groups/shell";
@@ -148,7 +149,11 @@ export default function AnalogInputSettingsPanel({
             <ChevronDown
               strokeWidth={1.75}
               aria-hidden="true"
-              className={`size-4 text-text-secondary transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${showAdvancedAdc || hasInvalidThresholds ? "rotate-180" : ""}`}
+              className={cn(
+                "size-4 text-text-secondary ease-[var(--ease-out)] motion-reduce:transition-none",
+                animationsEnabled ? "transition-transform duration-200" : "transition-none",
+                (showAdvancedAdc || hasInvalidThresholds) && "rotate-180",
+              )}
             />
           </span>
         </button>
