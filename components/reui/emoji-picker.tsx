@@ -151,7 +151,7 @@ export type EmojiPickerRecentEntry = { id: string; count: number };
 /** GitHub and Slack (`iamcal`) codes are English only; `emojibase` and `cldr` follow the locale. */
 export type EmojiPickerShortcodePreset = "github" | "iamcal" | "emojibase" | "cldr";
 
-export type EmojiPickerSize = "sm" | "default" | "lg";
+export type EmojiPickerSize = "sm" | "default" | "lg" | "xl";
 
 export type EmojiPickerDataStatus = "idle" | "loading" | "ready" | "error";
 
@@ -863,6 +863,7 @@ const SIZES: Record<EmojiPickerSize, SizeTokens> = {
   sm: sizeOf(26, 16, 28),
   default: sizeOf(30, 20, 28),
   lg: sizeOf(38, 26, 32),
+  xl: sizeOf(44, 32, 36),
 };
 
 const VISIBLE_ROWS = 7;
