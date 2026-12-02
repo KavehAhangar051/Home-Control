@@ -305,7 +305,11 @@ export function DashboardIconPicker({
                             onSelectIcon("");
                             closePicker();
                           }}
-                          className="min-h-11 cursor-pointer rounded-lg border border-border-color bg-bg-main px-3 text-xs font-medium text-text-secondary transition-colors hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none"
+                          className={cn(
+                            "min-h-11 cursor-pointer rounded-lg border border-border-color bg-bg-main px-3 text-xs font-medium text-text-secondary hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                            animationsEnabled ? "transition-colors" : "transition-none",
+                            "motion-reduce:transition-none",
+                          )}
                         >
                           حذف آیکون
                         </button>
@@ -315,7 +319,11 @@ export function DashboardIconPicker({
                         onClick={closePicker}
                         aria-label="بستن پنجره انتخاب آیکون"
                         data-dialog-initial-focus
-                        className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none"
+                        className={cn(
+                          "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          animationsEnabled ? "transition-colors" : "transition-none",
+                          "motion-reduce:transition-none",
+                        )}
                       >
                         <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
                       </button>
@@ -330,7 +338,9 @@ export function DashboardIconPicker({
                         aria-pressed={iconMode === "hugeicons"}
                         onClick={() => setIconMode("hugeicons")}
                         className={cn(
-                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          animationsEnabled ? "transition-colors" : "transition-none",
+                          "motion-reduce:transition-none",
                           iconMode === "hugeicons"
                             ? "bg-accent3 text-accent3-foreground shadow-2xs"
                             : "text-text-secondary hover:text-text-primary",
@@ -344,7 +354,9 @@ export function DashboardIconPicker({
                         aria-pressed={iconMode === "emoji"}
                         onClick={() => setIconMode("emoji")}
                         className={cn(
-                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          animationsEnabled ? "transition-colors" : "transition-none",
+                          "motion-reduce:transition-none",
                           iconMode === "emoji"
                             ? "bg-accent3 text-accent3-foreground shadow-2xs"
                             : "text-text-secondary hover:text-text-primary",
@@ -386,7 +398,11 @@ export function DashboardIconPicker({
                               onSelectIcon(customDraft.trim());
                               closePicker();
                             }}
-                            className="min-h-11 shrink-0 cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground transition-opacity hover:opacity-90 motion-reduce:transition-none"
+                            className={cn(
+                              "min-h-11 shrink-0 cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground hover:opacity-90",
+                              animationsEnabled ? "transition-opacity" : "transition-none",
+                              "motion-reduce:transition-none",
+                            )}
                           >
                             اعمال
                           </button>
@@ -454,7 +470,11 @@ export function DashboardIconPicker({
           aria-controls={dialogId}
           aria-label={`${label}: ${getSelectedLabel(selectedIcon, resolvedSelectedIconLabel)}`}
           onClick={openPicker}
-          className="flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 font-sans text-sm text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          className={cn(
+            "flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 font-sans text-sm text-text-primary hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+            animationsEnabled ? "transition-colors" : "transition-none",
+            "motion-reduce:transition-none",
+          )}
         >
           <span className="flex min-w-0 items-center gap-2.5">
             {renderSelectedGlyph(selectedIcon)}
@@ -479,7 +499,11 @@ export function DashboardIconPicker({
                   type="button"
                   onClick={() => onSelectIcon("")}
                   aria-label={`پاک کردن ${label}`}
-                  className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  className={cn(
+                    "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-color bg-bg-main text-text-secondary hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                    animationsEnabled ? "transition-colors" : "transition-none",
+                    "motion-reduce:transition-none",
+                  )}
                 >
                   <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
