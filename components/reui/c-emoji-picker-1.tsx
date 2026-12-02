@@ -88,6 +88,10 @@ const OFFLINE_EMOJI_HINTS = {
   "🎛️": { label: "control knobs", tags: ["panel", "iot", "کنترل"] },
 } satisfies Record<string, { label: string; tags: string[] }>;
 
+function isOfflineEmojiHintKey(emoji: string): emoji is keyof typeof OFFLINE_EMOJI_HINTS {
+  return Object.hasOwn(OFFLINE_EMOJI_HINTS, emoji);
+}
+
 const OFFLINE_EMOJI_PICKER_DATA: EmojiPickerData = {
   locale: "en",
   categories: {
@@ -95,7 +99,7 @@ const OFFLINE_EMOJI_PICKER_DATA: EmojiPickerData = {
     symbols: "Symbols",
   },
   emojis: SUGGESTED_EMOJIS.map((emoji, index) => {
-    const hint = OFFLINE_EMOJI_HINTS[emoji];
+    const hint = isOfflineEmojiHintKey(emoji) ? OFFLINE_EMOJI_HINTS[emoji] : undefined;
 
     return {
       id: `offline_${index}_${emoji.codePointAt(0)?.toString(16) ?? index}`,

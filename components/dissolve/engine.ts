@@ -1790,6 +1790,10 @@ function tintLayer(source: HTMLCanvasElement, tint: Tint) {
 
 /* ---------- play + loop ---------- */
 
+function isVariantPreset(preset: string): preset is keyof typeof VARIANTS {
+  return Object.hasOwn(VARIANTS, preset);
+}
+
 const bursts = new Set<Burst>();
 let running = false;
 let frameId = 0;
@@ -1799,7 +1803,8 @@ let frameId = 0;
  * gone, aux feeds gesture driven variants (charge, peel), set(p) scrubs, release() plays on.
  */
 export function play(opts: PlayOptions): BurstHandle {
-  const v = VARIANTS[opts.preset ?? "dust"];
+  const preset = opts.preset ?? "dust";
+  const v = isVariantPreset(preset) ? VARIANTS[preset] : undefined;
   let resolveDone!: () => void;
   const done = new Promise<void>((r) => (resolveDone = r));
   const handle: BurstHandle = { done, aux: { a0: 0, a1: 0 }, set() {}, release() {}, cancel() {} };

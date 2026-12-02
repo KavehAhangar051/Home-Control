@@ -312,6 +312,10 @@ const MESSAGE_GROUPS = {
   flags: "flags",
 } satisfies Record<string, EmojiPickerCategory>;
 
+function isMessageGroupKey(key: string): key is keyof typeof MESSAGE_GROUPS {
+  return Object.hasOwn(MESSAGE_GROUPS, key);
+}
+
 const ENGLISH_ONLY_SHORTCODES = new Set(["github", "iamcal"]);
 
 /* The locale lands in a URL path, so only a BCP 47 shape gets through. */
@@ -417,14 +421,29 @@ export function normalizeEmojibaseData(
   const emojis = sorted.map(({ order: _order, ...emoji }) => emoji);
 
   const categories: EmojiPickerData["categories"] = {};
-  const groups = (options.messages as { groups?: unknown } | undefined)?.groups;
+  const messages = options.messages;
+  const groups =
+    messages !== null && typeof messages === "object" && "groups" in messages
+      ? messages.groups
+      : undefined;
 
   for (const group of Array.isArray(groups) ? groups : []) {
-    const key = MESSAGE_GROUPS[group?.key];
-
-    if (key && typeof group.message === "string" && group.message) {
-      categories[key] = group.message.charAt(0).toLocaleUpperCase(locale) + group.message.slice(1);
+    if (
+      group === null ||
+      typeof group !== "object" ||
+      !("key" in group) ||
+      typeof group.key !== "string" ||
+      !isMessageGroupKey(group.key) ||
+      !("message" in group) ||
+      typeof group.message !== "string" ||
+      !group.message
+    ) {
+      continue;
     }
+
+    const category = MESSAGE_GROUPS[group.key];
+    categories[category] =
+      group.message.charAt(0).toLocaleUpperCase(locale) + group.message.slice(1);
   }
 
   return { locale, emojis, categories };
@@ -1051,6 +1070,14 @@ const CATEGORY_ICONS = {
   custom: <SparklesIcon aria-hidden="true" />,
 } satisfies Record<string, ReactNode>;
 
+function isEmojiPickerCategory(key: string): key is EmojiPickerCategory {
+  return (EMOJI_PICKER_CATEGORIES as readonly string[]).includes(key);
+}
+
+function isCategoryIconKey(key: string): key is keyof typeof CATEGORY_ICONS {
+  return Object.hasOwn(CATEGORY_ICONS, key);
+}
+
 const TRIGGER_ICON = <SmilePlusIcon aria-hidden="true" />;
 
 const SEARCH_ICON = <SearchIcon aria-hidden="true" />;
@@ -1508,7 +1535,9 @@ export function EmojiPicker(props: EmojiPickerProps) {
               categoryLabel(key, labels, i18nProp, data) ??
               labels.custom),
         emojis,
-        icon: customCategory?.icon ?? CATEGORY_ICONS[key] ?? CATEGORY_ICONS.custom,
+        icon:
+          customCategory?.icon ??
+          (isCategoryIconKey(key) ? CATEGORY_ICONS[key] : CATEGORY_ICONS.custom),
       });
     }
 
@@ -1518,11 +1547,11 @@ export function EmojiPicker(props: EmojiPickerProps) {
   const placeholderTabs = useMemo(
     () =>
       (categories ?? EMOJI_PICKER_CATEGORIES).flatMap((key) =>
-        (EMOJI_PICKER_CATEGORIES as string[]).includes(key)
+        isEmojiPickerCategory(key)
           ? [
               {
                 id: key,
-                label: labels[key as EmojiPickerCategory],
+                label: labels[key],
                 emojis: [],
                 icon: CATEGORY_ICONS[key],
               },
