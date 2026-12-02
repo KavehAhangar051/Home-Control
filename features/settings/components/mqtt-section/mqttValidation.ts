@@ -13,10 +13,12 @@ export interface MqttDraftValues {
   brokerPort: number;
   baseTopic: string;
   qos: 0 | 1 | 2;
+  username: string;
+  password: string;
 }
 
 export interface MqttBrokerPreset {
-  id: "emqx" | "hivemq" | "local";
+  id: "mqtty" | "emqx" | "hivemq" | "local";
   label: string;
   summary: string;
   brokerWsUrl: string;
@@ -25,14 +27,24 @@ export interface MqttBrokerPreset {
 }
 
 export const MQTT_DEFAULT_SETTINGS: MqttDraftValues = {
-  brokerWsUrl: "wss://broker.emqx.io:8084/mqtt",
-  brokerHost: "broker.emqx.io",
-  brokerPort: 1883,
+  brokerWsUrl: "wss://broker.mqtty.com:8884/mqtt",
+  brokerHost: "broker.mqtty.com",
+  brokerPort: 8883,
   baseTopic: "KamyarIoT/Achaemenid",
   qos: 1,
+  username: "",
+  password: "",
 };
 
 export const MQTT_BROKER_PRESETS: readonly MqttBrokerPreset[] = [
+  {
+    id: "mqtty",
+    label: "mqtty",
+    summary: "بروکر اختصاصی پروژه با MQTT/TLS و WebSocket امن",
+    brokerWsUrl: "wss://broker.mqtty.com:8884/mqtt",
+    brokerHost: "broker.mqtty.com",
+    brokerPort: 8883,
+  },
   {
     id: "emqx",
     label: "EMQX عمومی",

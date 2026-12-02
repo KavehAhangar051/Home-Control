@@ -18,6 +18,10 @@ interface MqttFormFieldsProps {
   brokerPort: number;
   brokerPortInput: string;
   setBrokerPortInput: (val: string) => void;
+  username: string;
+  setUsername: (val: string) => void;
+  password: string;
+  setPassword: (val: string) => void;
   pageProtocol?: string;
   onApplyPreset: (preset: MqttBrokerPreset) => void;
   errors: MqttValidationErrors;
@@ -31,6 +35,10 @@ export function MqttFormFields({
   brokerPort,
   brokerPortInput,
   setBrokerPortInput,
+  username,
+  setUsername,
+  password,
+  setPassword,
   pageProtocol,
   onApplyPreset,
   errors,
@@ -62,14 +70,13 @@ export function MqttFormFields({
             تنظیمات بروکر
           </h3>
           <p className="text-xs leading-5 text-text-secondary">
-            مرورگر با WebSocket و برد ESP32 با TCP به یک سرور مشترک وصل می‌شوند. هر دو نشانی باید به
-            یک بروکر اشاره کنند.
+            مرورگر با WebSocket امن و برد ESP32 با MQTT/TLS به یک بروکر مشترک متصل می‌شوند.
           </p>
         </div>
 
         <div className="space-y-2">
           <span className="block text-xs font-semibold text-text-secondary">انتخاب سریع سرور</span>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-1">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
             {MQTT_BROKER_PRESETS.map((preset) => {
               const isActive = activePresetId === preset.id;
 
@@ -269,6 +276,16 @@ export function MqttFormFields({
                 </p>
               )}
             </div>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="mqtt-username" className="text-sm font-bold text-text-primary">نام کاربری Credential</Label>
+            <Input id="mqtt-username" type="text" dir="ltr" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(event) => setUsername(event.target.value)} className="h-11 bg-card-bg-solid font-mono text-base sm:text-sm" placeholder="mq-…" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="mqtt-password" className="text-sm font-bold text-text-primary">رمز عبور Credential</Label>
+            <Input id="mqtt-password" type="password" dir="ltr" autoComplete="new-password" spellCheck={false} value={password} onChange={(event) => setPassword(event.target.value)} className="h-11 bg-card-bg-solid font-mono text-base sm:text-sm" placeholder="••••••••••••" />
           </div>
         </div>
       </div>
