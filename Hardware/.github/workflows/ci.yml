@@ -27,14 +27,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install platformio clang-format clang-tidy
 
-      - name: Show MQTT adapter clang-format diff
-        run: |
-          clang-format lib/AchaemenidMQTT/src/core/AchaemenidMQTT.cpp | diff -u lib/AchaemenidMQTT/src/core/AchaemenidMQTT.cpp - || true
-
       - name: Check C/C++ formatting (clang-format)
         run: |
           find firmware include lib test \
-            -type d \( -path '*/test/mocks' -o -path '*/original' \) -prune -o \
+            -type d \( -path 'test/mocks' -o -path '*/test/mocks' -o -path '*/original' \) -prune -o \
             -type f \( -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) -print \
             | sort | xargs -r clang-format --dry-run --Werror
 
