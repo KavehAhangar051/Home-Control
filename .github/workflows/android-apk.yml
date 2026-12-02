@@ -65,6 +65,45 @@ jobs:
       - name: Prepare Capacitor Android project
         run: bun run android:prepare
 
+      - name: Stamp unique Android native version
+        env:
+          ANDROID_BUILD_NUMBER: ${{ github.run_number }}
+          ANDROID_BUILD_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          gradle_file = Path("android/app/build.gradle")
+          source = gradle_file.read_text()
+          build_number = int(os.environ["ANDROID_BUILD_NUMBER"])
+          attempt = int(os.environ["ANDROID_BUILD_ATTEMPT"])
+          version_code = build_number * 100 + attempt
+          version_name = f"1.0.{build_number}.{attempt}"
+
+          source, code_count = re.subn(
+              r"(?m)^(\\s*versionCode\\s+)\\d+\\s*$",
+              lambda match: f"{match.group(1)}{version_code}",
+              source,
+              count=1,
+          )
+          source, name_count = re.subn(
+              r"""(?m)^(\\s*versionName\\s+)[\\"'][^\\"']*[\\"']\\s*$""",
+              lambda match: f'{match.group(1)}"{version_name}"',
+              source,
+              count=1,
+          )
+          if code_count != 1 or name_count != 1:
+              raise SystemExit(
+                  f"Could not stamp Android version in {gradle_file}: "
+                  f"versionCode matches={code_count}, versionName matches={name_count}"
+              )
+
+          gradle_file.write_text(source)
+          print(f"Android native version: {version_name} (versionCode {version_code})")
+          PY
+
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
