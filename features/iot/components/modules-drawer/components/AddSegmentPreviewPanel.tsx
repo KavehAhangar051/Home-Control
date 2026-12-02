@@ -434,7 +434,7 @@ export default function AddSegmentPreviewPanel({
                 <button
                   type="button"
                   onClick={() => onJumpToStep(0)}
-                  className="cursor-pointer text-[11px] font-medium text-accent3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 rounded-sm"
+                  className="inline-flex min-h-11 cursor-pointer items-center rounded-sm px-2 text-[11px] font-medium text-accent3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   تغییر
                 </button>
@@ -452,7 +452,7 @@ export default function AddSegmentPreviewPanel({
                 <button
                   type="button"
                   onClick={() => onJumpToStep(1)}
-                  className="cursor-pointer rounded-sm font-sans text-[11px] font-medium text-accent3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  className="inline-flex min-h-11 cursor-pointer items-center rounded-sm px-2 font-sans text-[11px] font-medium text-accent3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   تغییر
                 </button>
