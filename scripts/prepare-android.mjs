@@ -153,31 +153,32 @@ async function configureTemporaryReleaseSigning() {
     return;
   }
 
-  gradle += \`
-
-\${marker}
-android {
-    signingConfigs {
-        release {
-            def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
-            if (keystorePath) {
-                storeFile file(keystorePath)
-                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
-            }
-        }
-    }
-
-    buildTypes {
-        release {
-            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
-                signingConfig signingConfigs.release
-            }
-        }
-    }
-}
-\`;
+  gradle += [
+    "",
+    marker,
+    "android {",
+    "    signingConfigs {",
+    "        release {",
+    '            def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")',
+    "            if (keystorePath) {",
+    "                storeFile file(keystorePath)",
+    '                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+    '                keyAlias System.getenv("ANDROID_KEY_ALIAS")',
+    '                keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+    "            }",
+    "        }",
+    "    }",
+    "",
+    "    buildTypes {",
+    "        release {",
+    '            if (System.getenv("ANDROID_KEYSTORE_PATH")) {',
+    "                signingConfig signingConfigs.release",
+    "            }",
+    "        }",
+    "    }",
+    "}",
+    "",
+  ].join("\n");
   await writeFile(APP_GRADLE, gradle);
   console.info("[Android] Configured environment-backed temporary release signing.");
 }
