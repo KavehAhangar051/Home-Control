@@ -91,10 +91,9 @@ export function useCrossTabSync(): void {
     // persisted preference restoration, but skip browser-only cross-tab sync.
     if (Capacitor.isNativePlatform()) return;
 
-    const tabId =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `tab-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const tabId = globalThis.crypto?.randomUUID
+      ? globalThis.crypto.randomUUID()
+      : `tab-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
     let isApplyingRemote = false;
     let lastBroadcasted = selectSyncedUiPayload();

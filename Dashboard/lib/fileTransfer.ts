@@ -74,7 +74,7 @@ export function isFileSystemAccessSupported(): boolean {
 export function isWebShareSupported(): boolean {
   if (globalThis.navigator === undefined) return false;
 
-  return Boolean(globalThis.navigator.share);
+  return globalThis.navigator.share;
 }
 
 /**
@@ -236,14 +236,14 @@ export async function shareJsonPayload(options: {
 
   const serialized = JSON.stringify(options.data, null, 2);
 
-  if (Boolean(globalThis.navigator.share)) {
+  if (globalThis.navigator.share) {
     try {
       const file = new File([serialized], options.filename, {
         type: "application/json",
       });
 
       if (
-        Boolean(globalThis.navigator.canShare) &&
+        globalThis.navigator.canShare &&
         globalThis.navigator.canShare({ files: [file] })
       ) {
         await globalThis.navigator.share({

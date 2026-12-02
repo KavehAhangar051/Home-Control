@@ -19,7 +19,7 @@ function isMobileAudioDevice(): boolean {
   if (typeof window === "undefined") return false;
 
   const coarsePointer =
-    Boolean(window.matchMedia) && window.matchMedia("(pointer: coarse)").matches;
+    window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
 
   return coarsePointer || window.innerWidth < 768;
 }
