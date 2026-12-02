@@ -463,6 +463,7 @@ export function evaluateMacroCondition(
         typeof condition.value === "number" && Number.isFinite(condition.value)
           ? condition.value
           : 0;
+
       const passed = compareNumericValue(currentVal, op, primary, condition.maxValue);
 
       return {
@@ -521,6 +522,7 @@ export function evaluateMacroCondition(
 
       const unit: MacroValueUnit = condition.unit === "raw" ? "raw" : "percent";
       const currentVal = unit === "percent" ? analogDutyToPercent(rawDuty, resolution) : rawDuty;
+
       const primary =
         typeof condition.value === "number" && Number.isFinite(condition.value)
           ? condition.value
@@ -795,6 +797,7 @@ export function normalizeMacroActionCondition(
         : "gt";
 
     const unit: MacroValueUnit = raw.unit === "raw" ? "raw" : "percent";
+
     const val =
       typeof raw.value === "number" && Number.isFinite(raw.value)
         ? Math.max(0, Math.round(raw.value))
@@ -835,6 +838,7 @@ export function normalizeMacroActionCondition(
       typeof raw.value === "number" && Number.isFinite(raw.value)
         ? Math.max(0, Math.round(raw.value))
         : 0;
+
     normalized.unit = unit;
     normalized.value =
       unit === "percent" ? Math.min(100, val) : Math.min(MAX_ANALOG_OUTPUT_VALUE, val);
@@ -884,6 +888,7 @@ export function normalizeRuleGuardCondition(
 
   if (!normalized) return undefined;
   const { failureMessage: _ignored, sourcePin, ...rest } = normalized;
+
   const normalizedParameter = isSegmentConditionParameter(normalized.parameter)
     ? normalized.parameter
     : "digital_input";

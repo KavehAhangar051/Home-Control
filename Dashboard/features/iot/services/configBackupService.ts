@@ -101,12 +101,14 @@ const WORKFLOW_NODE_KINDS = new Set<string>([
   "logic_not",
   "timer",
 ]);
+
 const WORKFLOW_ACTION_MODES = new Set<string>([
   "condition_only",
   "turn_on",
   "turn_off",
   "toggle",
 ]);
+
 const WORKFLOW_GROUP_EVAL_MODES = new Set<string>(["any_on", "all_on"]);
 const WORKFLOW_TIMER_MODES = new Set<string>(["delay", "hold"]);
 

@@ -22,6 +22,7 @@ export function isJsonValue(value: unknown): value is JsonValue {
   }
 
   if (Array.isArray(value)) return value.every(isJsonValue);
+
   if (typeof value === "object") return Object.values(value).every(isJsonValue);
 
   return false;

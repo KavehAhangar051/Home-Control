@@ -374,6 +374,7 @@ export function useWorkflowHistoryAndClipboard({
       });
 
       if (!picked) return;
+
       if (!isJsonValue(picked.data)) throw new Error("ساختار فایل گردش کار معتبر نیست.");
 
       setStudioState((prev) => {
