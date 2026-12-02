@@ -1,10 +1,9 @@
 "use client";
 
 import type { Transition } from "motion/react";
-import { useReducedMotion } from "motion/react";
 import type * as React from "react";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { getDisplayDpr, snapToDevicePixel } from "@/lib/gpuDisplay";
 
 export interface AutoHeightProps extends React.ComponentPropsWithoutRef<"div"> {
@@ -51,9 +50,7 @@ function AutoHeight({
   style,
   ...props
 }: AutoHeightProps) {
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
 
   const outerRef = useRef<HTMLDivElement | null>(null);
   const innerRef = useRef<HTMLDivElement | null>(null);

@@ -17,7 +17,7 @@ import {
   el,
   injectStyle,
   propsOf,
-  reducedMotion as osReducedMotion,
+  reducedMotion as dashboardMotionReduced,
   scope,
   value,
   type Value,
@@ -45,7 +45,7 @@ export type NumberTickerProps = {
   stagger?: number;
   /** Tabular figures, so digits never change width. Default true. */
   tabular?: boolean;
-  /** Skips rolling motion when true (combined with OS prefers-reduced-motion). */
+  /** Skips rolling motion when dashboard animations are disabled. */
   reducedMotion?: boolean;
   /** Number classes (color, weight, family...). Default weight 600 in the foreground token. */
   textClassName?: string;
@@ -150,7 +150,7 @@ export function createNumberTicker(
   const props = propsOf(DEFAULTS, initial);
   const p = () => props.current;
   const sc = scope();
-  const isReduced = () => p().reducedMotion || osReducedMotion();
+  const isReduced = () => p().reducedMotion || dashboardMotionReduced();
 
   host.dataset.dissolve = "number-ticker";
   host.setAttribute("role", "img");

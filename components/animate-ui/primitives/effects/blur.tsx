@@ -1,9 +1,9 @@
 "use client";
 
 import type { HTMLMotionProps, Transition } from "motion/react";
-import { m, useInView, useReducedMotion } from "motion/react";
+import { m, useInView } from "motion/react";
 import * as React from "react";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { EASE_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
@@ -119,9 +119,7 @@ function Blur({
   children,
   ...props
 }: BlurProps) {
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
 
   if (reduceMotion) {
     return (

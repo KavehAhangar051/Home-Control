@@ -6,13 +6,13 @@
  * Supports rectangle, circle, circle-blur, and blinds animation variants.
  */
 
-import { useReducedMotion } from "motion/react";
 import { type ComponentPropsWithoutRef, useEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { ActionSwapIcon } from "@/components/motion/action-swap";
 import { Moon, Sun } from "@/components/ui/hugeicons-groups/shell";
 import { Toggle } from "@/components/ui/toggle";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { cn } from "@/lib/utils";
 import {
   CIRCLE_ORIGIN,
@@ -57,8 +57,7 @@ export function useThemeToggle({
 } = {}) {
   const storeIsDark = useIoTStore((s) => s.isDark);
   const setIsDark = useIoTStore((s) => s.setIsDark);
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const reduce = (useReducedMotion() ?? false) || !animationsEnabled;
+  const reduce = useDashboardReducedMotion();
   const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
   const isAndroidChrome =
     /Android/i.test(userAgent) &&

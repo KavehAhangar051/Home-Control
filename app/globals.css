@@ -688,29 +688,15 @@ html[data-page-hidden="true"] .animate-spin {
   animation-play-state: paused;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .header-title-marquee-track {
-    animation: none;
-  }
-
-  .animate-node-spark,
-  .animate-node-spark-fast,
-  .animate-port-wakeup,
-  .animate-fade-in,
-  .animate-fade-out,
-  .animate-slide-in,
-  .animate-slide-out,
-  .animate-dialog-in,
-  .animate-dialog-out,
-  .animate-pulse,
-  .animate-ping,
-  .animate-spin {
-    animation: none;
-  }
-
-  [popover] {
-    transition: none;
-  }
+html[data-dashboard-motion="reduced"],
+html[data-dashboard-motion="reduced"] *,
+html[data-dashboard-motion="reduced"] *::before,
+html[data-dashboard-motion="reduced"] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: Explicit dashboard motion-off preference must stop CSS motion globally. */
+  animation: none !important;
+  /* biome-ignore lint/complexity/noImportantStyles: Explicit dashboard motion-off preference must stop CSS transitions globally. */
+  transition: none !important;
+  scroll-behavior: auto !important;
 }
 
 @media (prefers-contrast: more) {
@@ -930,7 +916,7 @@ textarea:-webkit-autofill {
   /* Keep normal CSS motion enabled; only the known full-viewport grain layer is unsafe here. */
 
   /* Full-viewport grain canvases can corrupt the page compositor on affected Android GPUs. */
-  html[data-mobile-safe-mode="true"] canvas.dissolve-overlay {
+  html[data-mobile-safe-mode="true"] canvas.dissolve-overlay-webgl {
     display: none !important;
     visibility: hidden !important;
   }

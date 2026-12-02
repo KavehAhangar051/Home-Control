@@ -19,7 +19,7 @@ import {
   injectStyle,
   propsOf,
   rectOf,
-  reducedMotion as osReducedMotion,
+  reducedMotion as dashboardMotionReduced,
   resolveCssColor,
   resolveTokenColor,
   rgbOf,
@@ -68,7 +68,7 @@ export type ToastProps = {
   top?: number;
   /** Toasts on screen at once; over it, the oldest non-expanded toast leaves as dust. Default 3. */
   max?: number;
-  /** Disable motion when app-level animations are off (OS reduced motion is also checked). */
+  /** Disable motion when the dashboard-level animation preference is off. */
   reducedMotion?: boolean;
   /** Keep lightweight CSS toast motion while skipping the full-viewport grain/WebGL burst. */
   disableGrain?: boolean;
@@ -204,11 +204,6 @@ const CSS = `
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  :where(.dissolve-toast-slot) {
-    transition: none;
-  }
 }
 :where([data-dissolve="toast"][data-reduced] .dissolve-toast-slot),
 :where([data-dissolve="toast"][data-reduced] .dissolve-toast-card) {
@@ -657,7 +652,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
   host.setAttribute("role", "region");
   host.setAttribute("aria-label", "اعلان‌ها");
 
-  const skipMotion = () => p().reducedMotion || osReducedMotion();
+  const skipMotion = () => p().reducedMotion || dashboardMotionReduced();
 
   const place = () => {
     const cur = p();

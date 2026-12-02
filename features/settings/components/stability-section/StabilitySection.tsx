@@ -103,7 +103,7 @@ export default function StabilitySection({
       >
         <ChevronLeft
           aria-hidden="true"
-          className="size-4 text-accent3 transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
+          className="size-4 text-accent3 transition-transform duration-200 ease-[var(--ease-out)]"
           style={{ transform: isExpanded ? "rotate(-90deg)" : "rotate(0deg)" }}
         />
         <div className="flex items-center gap-2">

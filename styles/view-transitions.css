@@ -37,16 +37,11 @@ html[data-perf-tier="lite"][data-beui-vt="circle-blur"]::view-transition-new(roo
   filter: none;
 }
 
-/* Accessibility: Reduced Motion */
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(*),
-  ::view-transition-new(*),
-  ::view-transition-group(*) {
-    /* biome-ignore lint/complexity/noImportantStyles: Required for reduced-motion accessibility */
-    animation-duration: 0s !important;
-    /* biome-ignore lint/complexity/noImportantStyles: Required for reduced-motion accessibility */
-    animation-delay: 0s !important;
-  }
+/* Accessibility and user preference: transitions are disabled only when the dashboard setting is off. */
+html[data-dashboard-motion="reduced"]::view-transition-old(*),
+html[data-dashboard-motion="reduced"]::view-transition-new(*),
+html[data-dashboard-motion="reduced"]::view-transition-group(*) {
+  animation: none !important;
 }
 
 /* ============================================================================
