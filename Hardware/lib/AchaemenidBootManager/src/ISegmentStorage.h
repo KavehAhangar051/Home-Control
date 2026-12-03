@@ -2,6 +2,8 @@
 
 #include <ConfigTypes.h>
 
+class PinManager;
+
 namespace uniuno {
 
 class ISegmentStorage {
@@ -12,7 +14,10 @@ public:
    * @brief Save segment configuration.
    * @param parsed The parsed configuration result.
    */
-  virtual void saveSegmentConfig(const ParseResult& parsed) = 0;
+  virtual bool saveSegmentConfig(const ParseResult& parsed) = 0;
+
+  /** Save the live PinManager registry without allocating a MAX_SEGMENTS ParseResult snapshot. */
+  virtual bool saveSegmentConfig(const PinManager& pinManager) = 0;
 
   /**
    * @brief Load segment configuration.
