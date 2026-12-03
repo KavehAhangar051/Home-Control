@@ -229,12 +229,12 @@ export function bezier(x1: number, y1: number, x2: number, y2: number): Ease {
 export const CALM = bezier(0.32, 0.72, 0, 1);
 
 /** SplitButton SOFT. */
-export const SPLIT = bezier(0.45, 0, 0.2, 1);
+const SPLIT = bezier(0.45, 0, 0.2, 1);
 
 /** Reanimated withTiming default. */
-export const QUAD: Ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
-export const IN_OUT_CUBIC: Ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-export const OUT_CUBIC: Ease = (t) => 1 - (1 - t) ** 3;
+const QUAD: Ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+const IN_OUT_CUBIC: Ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const OUT_CUBIC: Ease = (t) => 1 - (1 - t) ** 3;
 
 /* ---------- numbers and colors ---------- */
 
@@ -248,14 +248,14 @@ export const hash = (i: number, k: number) => {
 };
 
 /** '#RRGGBB' to [r, g, b], 0..255. */
-export const hex = (c: string): [number, number, number] => [
+const hex = (c: string): [number, number, number] => [
   parseInt(c.slice(1, 3), 16),
   parseInt(c.slice(3, 5), 16),
   parseInt(c.slice(5, 7), 16),
 ];
 
 /** Blend of two '#RRGGBB' colors, as an rgb() string. */
-export const mix = (a: string, b: string, t: number) => {
+const mix = (a: string, b: string, t: number) => {
   const A = hex(a),
     B = hex(b);
 
@@ -436,7 +436,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
  * A type="button" with no look of its own, set inline: page resets and Tailwind preflight beat any
  * :where() rule on form controls, so the component's stylesheet styles what is inside it.
  */
-export function plainButton(cls = "", html = "") {
+function plainButton(cls = "", html = "") {
   const b = el("button", cls, html);
   b.type = "button";
   Object.assign(b.style, {
@@ -459,11 +459,11 @@ export const rectOf = (node: Element) => {
 };
 
 /** rectOf with the canvas itself as the source: what play() takes for a canvas already on screen. */
-export const boxOf = (node: HTMLCanvasElement) => ({ source: node, ...rectOf(node) });
+const boxOf = (node: HTMLCanvasElement) => ({ source: node, ...rectOf(node) });
 export const frame = () => new Promise<number>(requestAnimationFrame);
 
 /** Tracks whether node is on screen. on: the current state; shown() resolves once it is. */
-export function onScreen(sc: Scope, node: Element, onChange?: (on: boolean) => void) {
+function onScreen(sc: Scope, node: Element, onChange?: (on: boolean) => void) {
   let waiting: (() => void)[] = [];
 
   const st = {
@@ -495,7 +495,7 @@ export function onScreen(sc: Scope, node: Element, onChange?: (on: boolean) => v
  * last call (or at the start). A hidden node (width 0) is ignored. Stops with the scope or the
  * returned function.
  */
-export function onWidth(
+function onWidth(
   sc: Scope | null,
   node: Element,
   fn: () => void,
@@ -560,7 +560,7 @@ function isTouchEvent(event: Event): event is TouchEvent {
   return event instanceof TouchEvent;
 }
 
-export function claimTouch(
+function claimTouch(
   node: Element,
   want: (dx: number, dy: number) => boolean,
   signal?: AbortSignal,
@@ -622,7 +622,7 @@ export function rr(
 }
 
 /** Words of text broken into lines no wider than maxW, in the context's current font. */
-export function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
+function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
   const words = text.split(" "),
     lines: string[] = [];
 
@@ -643,7 +643,7 @@ export function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) 
 }
 
 /** str, cut with an ellipsis to fit maxW in the context's current font. */
-export function fit(ctx: CanvasRenderingContext2D, str: string, maxW: number) {
+function fit(ctx: CanvasRenderingContext2D, str: string, maxW: number) {
   if (ctx.measureText(str).width <= maxW) return str;
   let out = str;
 

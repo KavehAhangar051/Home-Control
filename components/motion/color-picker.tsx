@@ -185,7 +185,7 @@ function usePickerContext(component: string) {
 }
 
 /** Current color and a setter, for custom parts inside a ColorPicker. */
-export function useColorPicker() {
+function useColorPicker() {
   const { hex, rgba, hsva, alpha, disabled, update, commit } = usePickerContext("useColorPicker");
 
   return {
@@ -890,7 +890,7 @@ export function ColorPickerAlpha({ label, ...props }: ColorPickerAlphaProps) {
 export type ColorPickerSwatchProps = Omit<ComponentPropsWithRef<"span">, "children">;
 
 /** The current color over a transparency checkerboard. Decorative. */
-export function ColorPickerSwatch({ className, style, ...props }: ColorPickerSwatchProps) {
+function ColorPickerSwatch({ className, style, ...props }: ColorPickerSwatchProps) {
   const { hex } = usePickerContext("ColorPickerSwatch");
 
   return (
@@ -1074,7 +1074,7 @@ export interface ColorPickerChannelsProps extends Omit<ComponentPropsWithRef<"di
 }
 
 /** Numeric RGB or HSL fields, plus an opacity field when alpha is enabled. Arrow keys nudge. */
-export function ColorPickerChannels({
+function ColorPickerChannels({
   format = "rgb",
   className,
   ...props
