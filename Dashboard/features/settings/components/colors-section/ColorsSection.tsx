@@ -140,7 +140,7 @@ export default function ColorsSection() {
           }}
           spacing={2}
           aria-label="انتخاب افکت تغییر تم"
-          className="grid w-full grid-cols-2 sm:grid-cols-4"
+          className="grid w-full grid-cols-2 sm:grid-cols-3"
           dir="rtl"
         >
           <ToggleGroupItem
@@ -160,12 +160,6 @@ export default function ColorsSection() {
             className="min-h-11 rounded-lg text-xs aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary"
           >
             مستطیل
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="blinds"
-            className="min-h-11 rounded-lg text-xs aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary"
-          >
-            کرکره‌ای
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
