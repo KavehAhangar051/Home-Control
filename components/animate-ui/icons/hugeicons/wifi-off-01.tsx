@@ -130,7 +130,5 @@ function WifiOff01(props: WifiOff01Props) {
 
 export {
   WifiOff01,
-  WifiOff01 as WifiOff01Icon,
   type WifiOff01Props,
-  type WifiOff01Props as WifiOff01IconProps,
 };

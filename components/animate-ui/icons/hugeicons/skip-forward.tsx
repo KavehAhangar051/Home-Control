@@ -55,7 +55,5 @@ function SkipForward(props: SkipForwardProps) {
 
 export {
   SkipForward,
-  SkipForward as SkipForwardIcon,
   type SkipForwardProps,
-  type SkipForwardProps as SkipForwardIconProps,
 };
