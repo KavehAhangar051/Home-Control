@@ -224,14 +224,6 @@ jobs:
           cd android
           ./gradlew --no-daemon --stacktrace assembleRelease
 
-      - name: Verify optimized Android R8 output
-        run: |
-          set -euo pipefail
-          MAPPING_FILE="android/app/build/outputs/mapping/release/mapping.txt"
-          test -s "$MAPPING_FILE"
-          cp "$MAPPING_FILE" "Home-Control-Dashboard-mapping.txt"
-          sha256sum "$MAPPING_FILE" "Home-Control-Dashboard.apk"
-
       - name: Verify and stage Android APK
         run: |
           set -euo pipefail
@@ -245,6 +237,14 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$APK_OUTPUT"
           "$ZIPALIGN" -c -v 4 "$APK_OUTPUT"
           sha256sum "$APK_OUTPUT"
+
+      - name: Verify optimized Android R8 output
+        run: |
+          set -euo pipefail
+          MAPPING_FILE="android/app/build/outputs/mapping/release/mapping.txt"
+          test -s "$MAPPING_FILE"
+          cp "$MAPPING_FILE" "Home-Control-Dashboard-mapping.txt"
+          sha256sum "$MAPPING_FILE" "Home-Control-Dashboard.apk"
 
       - name: Attest Android APK provenance
         uses: actions/attest@v4
