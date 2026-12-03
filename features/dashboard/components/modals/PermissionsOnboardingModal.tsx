@@ -120,7 +120,9 @@ export default function PermissionsOnboardingModal() {
       storage: true,
       microphone: saved ? saved.permissions.microphone : probed.microphone.status !== "denied",
       audio: saved ? saved.permissions.audio : true,
-      notifications: saved ? saved.permissions.notifications : probed.notifications.status !== "denied",
+      notifications: saved
+        ? saved.permissions.notifications
+        : probed.notifications.status !== "denied",
       wakeLock: probed.wakeLock.status === "granted" || Boolean(saved?.permissions.wakeLock),
     });
   }, []);
