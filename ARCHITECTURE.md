@@ -69,6 +69,7 @@ This document is the primary technical guide for contributors and coding agents 
 ## Native WebView runtime overhead (2 December 2026)
 
 - Browser-only cross-tab synchronization (BroadcastChannel, store subscription and storage listener) is skipped inside Capacitor native runtimes. The persisted workspace display mode is still restored before this guard, so native startup keeps the same persisted UI state without setting up synchronization for sibling browser tabs that cannot share the WebView origin.
+- Native app foreground/background transitions are additionally observed through the official `@capacitor/app` `appStateChange` event. It feeds the existing page-visibility transition path, so MQTT presence, resume synchronization, wake-lock handling and animation lifecycle continue to share one deduplicated state source; browser visibility/page lifecycle events remain as fallback. The listener is removed on unmount and does not alter MQTT payloads or device command semantics.
 - PWA installation prompt listeners and Service Worker registration are browser-only. Native WebViews return before registering beforeinstallprompt / appinstalled listeners; the existing updater bootstrap remains responsible for cleaning up legacy dashboard Service Workers and caches.
 - MQTT visibility/resume handling, device state, persistence, and OTA readiness remain unchanged.
 

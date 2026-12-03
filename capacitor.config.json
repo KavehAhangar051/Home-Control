@@ -19,6 +19,7 @@
     }
   },
   "includePlugins": [
+    "@capacitor/app",
     "@capgo/capacitor-updater"
   ]
 }
