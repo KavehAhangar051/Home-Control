@@ -41,7 +41,7 @@ export interface RgbChannels {
 // 1. Hex Byte LUT (0..255 -> "00".."ff")
 // ---------------------------------------------------------------------------
 
-export const HEX_BYTE_LUT: readonly string[] = Array.from({ length: 256 }, (_, i) =>
+const HEX_BYTE_LUT: readonly string[] = Array.from({ length: 256 }, (_, i) =>
   i < 16 ? `0${i.toString(16)}` : i.toString(16),
 );
 
@@ -56,7 +56,7 @@ export function byteToHex(value: number): string {
 // 2. WCAG 2.1 sRGB -> Linear Luminance LUT (eliminates Math.pow(..., 2.4))
 // ---------------------------------------------------------------------------
 
-export const SRGB_TO_LINEAR_LUT: Float32Array = (() => {
+const SRGB_TO_LINEAR_LUT: Float32Array = (() => {
   const table = new Float32Array(256);
 
   for (let i = 0; i < 256; i++) {
@@ -130,12 +130,12 @@ function buildLightPaletteEntry(whiteness: number): ThemeSurfacePalette {
   return { deepest, bg, card, cardSolid: card, cardHover, border };
 }
 
-export const DARK_PALETTE_LUT: readonly ThemeSurfacePalette[] = Array.from(
+const DARK_PALETTE_LUT: readonly ThemeSurfacePalette[] = Array.from(
   { length: 101 },
   (_, i) => buildDarkPaletteEntry(i),
 );
 
-export const LIGHT_PALETTE_LUT: readonly ThemeSurfacePalette[] = Array.from(
+const LIGHT_PALETTE_LUT: readonly ThemeSurfacePalette[] = Array.from(
   { length: 101 },
   (_, i) => buildLightPaletteEntry(i),
 );
@@ -158,7 +158,7 @@ export function lookupLightPalette(whiteness = 70): ThemeSurfacePalette {
 // 4. Hue -> Pure RGB Sector LUT (361 degrees x 3 normalized channels)
 // ---------------------------------------------------------------------------
 
-export const HUE_RGB_LUT: Float32Array = (() => {
+const HUE_RGB_LUT: Float32Array = (() => {
   const table = new Float32Array(361 * 3);
 
   for (let deg = 0; deg <= 360; deg++) {
@@ -212,7 +212,7 @@ const WAVE_MAX_DISTANCE = 12;
 const WAVE_LUT_STEPS = 240; // 0.05-bar resolution
 const WAVE_INV_STEP = WAVE_LUT_STEPS / WAVE_MAX_DISTANCE;
 
-export const WAVE_CREST_LUT: Float32Array = (() => {
+const WAVE_CREST_LUT: Float32Array = (() => {
   const table = new Float32Array(WAVE_LUT_STEPS + 1);
   const denom = 2 * WAVE_SPREAD * WAVE_SPREAD;
 
@@ -246,7 +246,7 @@ export function lookupWaveCrest(distance: number): number {
 
 const EASE_LUT_STEPS = 256;
 
-export const EASE_OUT_CUBIC_LUT: Float32Array = (() => {
+const EASE_OUT_CUBIC_LUT: Float32Array = (() => {
   const table = new Float32Array(EASE_LUT_STEPS + 1);
 
   for (let i = 0; i <= EASE_LUT_STEPS; i++) {
@@ -276,7 +276,7 @@ const DT_INV_STEP = DT_LUT_STEPS / DT_MAX_MS;
 const INERTIA_FRICTION_PER_60HZ_FRAME = 0.915;
 const CURSOR_LERP_PER_60HZ_FRAME = 0.26;
 
-export const ZOOM_ALPHA_LUT: Float32Array = (() => {
+const ZOOM_ALPHA_LUT: Float32Array = (() => {
   const table = new Float32Array(DT_LUT_STEPS + 1);
 
   for (let i = 0; i <= DT_LUT_STEPS; i++) {
@@ -287,7 +287,7 @@ export const ZOOM_ALPHA_LUT: Float32Array = (() => {
   return table;
 })();
 
-export const INERTIA_DECAY_LUT: Float32Array = (() => {
+const INERTIA_DECAY_LUT: Float32Array = (() => {
   const table = new Float32Array(DT_LUT_STEPS + 1);
 
   for (let i = 0; i <= DT_LUT_STEPS; i++) {
@@ -298,7 +298,7 @@ export const INERTIA_DECAY_LUT: Float32Array = (() => {
   return table;
 })();
 
-export const CURSOR_LERP_LUT: Float32Array = (() => {
+const CURSOR_LERP_LUT: Float32Array = (() => {
   const table = new Float32Array(DT_LUT_STEPS + 1);
 
   for (let i = 0; i <= DT_LUT_STEPS; i++) {
@@ -343,7 +343,7 @@ export function lookupCursorLerpAlpha(dtMs: number): number {
 const BEZIER_FINE_SAMPLES = 48;
 
 /** Packed `[B0, B1, B2, B3]` Bernstein polynomial weights for `t = i / 48`. */
-export const BEZIER_BASIS_LUT: Float32Array = (() => {
+const BEZIER_BASIS_LUT: Float32Array = (() => {
   const table = new Float32Array((BEZIER_FINE_SAMPLES + 1) * 4);
 
   for (let i = 0; i <= BEZIER_FINE_SAMPLES; i++) {
@@ -435,7 +435,7 @@ export function sampleEqualArcCubicBezier(
 const SIN_PI_STEPS = 256;
 
 /** Precomputed `sin(pi * t)` LUT for Dissolve grain arcs, shrink bells, and stream swells. */
-export const SIN_PI_LUT: Float32Array = (() => {
+const SIN_PI_LUT: Float32Array = (() => {
   const table = new Float32Array(SIN_PI_STEPS + 1);
 
   for (let i = 0; i <= SIN_PI_STEPS; i++) {
@@ -464,7 +464,7 @@ const TWO_PI = Math.PI * 2;
 const INV_TWO_PI = TRIG_STEPS / TWO_PI;
 
 /** Packed `[sin, cos]` unit-circle LUT (1024 segments, ~0.35 deg step + linear interpolation). */
-export const TRIG_UNIT_LUT: Float32Array = (() => {
+const TRIG_UNIT_LUT: Float32Array = (() => {
   const table = new Float32Array((TRIG_STEPS + 1) * 2);
 
   for (let i = 0; i <= TRIG_STEPS; i++) {
@@ -516,7 +516,7 @@ const RULER_WAKE_STEPS = 256;
 const RULER_WAKE_INV_STEP = RULER_WAKE_STEPS / RULER_WAKE_MAX_DIST;
 
 /** Precomputed Gaussian graduation wake bell `exp(-d^2 / (2 * 24^2))` for RulerPicker. */
-export const RULER_WAKE_LUT: Float32Array = (() => {
+const RULER_WAKE_LUT: Float32Array = (() => {
   const table = new Float32Array(RULER_WAKE_STEPS + 1);
   const denom = 2 * RULER_WAKE_SIGMA * RULER_WAKE_SIGMA;
 
@@ -545,7 +545,7 @@ export function lookupRulerWake(distancePx: number): number {
 }
 
 /** Precomputed `0.997 ** dt` momentum friction LUT for RulerPicker across 60Hz–360Hz. */
-export const RULER_DECAY_LUT: Float32Array = (() => {
+const RULER_DECAY_LUT: Float32Array = (() => {
   const table = new Float32Array(DT_LUT_STEPS + 1);
 
   for (let i = 0; i <= DT_LUT_STEPS; i++) {
