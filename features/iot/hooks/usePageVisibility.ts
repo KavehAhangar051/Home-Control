@@ -32,13 +32,12 @@ export function usePageVisibility() {
     let isDisposed = false;
     const nativeAppListeners: Array<{ remove: () => Promise<void> }> = [];
 
-    const registerNativeListener = (
-      registration: Promise<{ remove: () => Promise<void> }>,
-    ) => {
+    const registerNativeListener = (registration: Promise<{ remove: () => Promise<void> }>) => {
       void registration
         .then((listener) => {
           if (isDisposed) {
             void listener.remove();
+
             return;
           }
 
@@ -131,10 +130,13 @@ export function usePageVisibility() {
 
     return () => {
       isDisposed = true;
+
       for (const listener of nativeAppListeners) {
         void listener.remove();
       }
+
       nativeAppListeners.length = 0;
+
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       document.removeEventListener("freeze", handleFreeze);
       document.removeEventListener("resume", handleResume);
