@@ -46,17 +46,21 @@ function runAndroidThemeReveal(origin: string, oldThemeColor: string, blur: bool
     zIndex: "2147483647",
     pointerEvents: "none",
     backgroundColor: oldThemeColor,
-    clipPath: `circle(150% at ${origin})`,
+    clipPath: `circle(0% at ${origin})`,
     contain: "strict",
-    willChange: "clip-path, filter",
+    willChange: "clip-path, filter, opacity",
   });
   document.body.appendChild(overlay);
 
   const blurRadius = blur ? (document.documentElement.dataset.perfTier === "lite" ? 4 : 8) : 0;
   const animation = overlay.animate(
     [
-      { clipPath: `circle(150% at ${origin})`, filter: "blur(0px)" },
-      { clipPath: `circle(0% at ${origin})`, filter: `blur(${blurRadius}px)` },
+      {
+        clipPath: `circle(0% at ${origin})`,
+        filter: `blur(${blurRadius}px)`,
+        opacity: blur ? 0.2 : 0.14,
+      },
+      { clipPath: `circle(150% at ${origin})`, filter: "blur(0px)", opacity: 0 },
     ],
     { duration: 700, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" },
   );
