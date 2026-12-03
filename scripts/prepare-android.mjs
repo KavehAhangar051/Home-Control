@@ -231,6 +231,13 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     }
 
     private String notificationStatus() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            String permission = permissionStatus("notifications");
+            if (!"granted".equals(permission)) {
+                return permission;
+            }
+        }
+
         NotificationManager manager =
             (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
 
@@ -245,11 +252,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             }
         }
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            return "granted";
-        }
-
-        return permissionStatus("notifications");
+        return "granted";
     }
 
     private void resolvePermission(PluginCall call, String alias) {
