@@ -17,8 +17,8 @@
   },
   "entry": [
     "public/sw.js!",
-    "tools/oxlint/anti-slop/effect/index.ts",
-    "tests/**/*.test.mjs"
+    "tests/**/*.test.mjs",
+    "tools/oxlint/anti-slop/index.ts"
   ],
   "ignoreBinaries": [
     "cap"
