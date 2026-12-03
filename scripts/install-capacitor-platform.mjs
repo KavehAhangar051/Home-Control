@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 const capacitorVersion = packageJson.dependencies?.["@capacitor/core"];
 const updaterVersion = packageJson.dependencies?.["@capgo/capacitor-updater"];
+const appPluginVersion = packageJson.dependencies?.["@capacitor/app"];
 
 function requireExactVersion(name, version) {
   if (typeof version !== "string" || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
@@ -24,11 +25,12 @@ function runBun(args) {
 
 const capacitorMajor = requireExactVersion("@capacitor/core", capacitorVersion);
 const updaterMajor = requireExactVersion("@capgo/capacitor-updater", updaterVersion);
+const appPluginMajor = requireExactVersion("@capacitor/app", appPluginVersion);
 
-if (capacitorMajor !== updaterMajor) {
+if (capacitorMajor !== updaterMajor || capacitorMajor !== appPluginMajor) {
   throw new Error(
-    "Capacitor " + capacitorVersion + " is incompatible with Capgo Updater " + updaterVersion +
-    ". Install a matching major for both packages before preparing Android.",
+    "Capacitor " + capacitorVersion + " is incompatible with App plugin " + appPluginVersion +
+    " and Capgo Updater " + updaterVersion + ". Install matching major versions before preparing Android.",
   );
 }
 
