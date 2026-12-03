@@ -18,7 +18,9 @@
     ]
   },
   "entry": [
-    "tools/oxlint/anti-slop/index.ts",
     "tools/oxlint/anti-slop/effect/index.ts"
+  ],
+  "ignoreBinaries": [
+    "cap"
   ]
 }

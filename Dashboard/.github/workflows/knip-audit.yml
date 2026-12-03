@@ -28,5 +28,5 @@ jobs:
             ${{ runner.os }}-bun-
       - name: Install dependencies
         run: bun ci
-      - name: Run Knip
+      - name: Report Knip findings (non-blocking)
         run: bunx --bun knip --cache --no-exit-code
