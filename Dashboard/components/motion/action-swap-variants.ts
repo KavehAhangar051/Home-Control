@@ -5,7 +5,6 @@
 
 import type { Variants } from "motion/react";
 import { EASE_IN, EASE_OUT, EXIT_DURATION, getExitDuration, SPRING_SWAP } from "@/lib/ease";
-import type { ActionSwapButtonSize, ActionSwapButtonVariant } from "./action-swap-types";
 
 /** Animations with a single-element variant set (cascade animates per letter). */
 export type CoreAnimation = "blur" | "roll";
@@ -16,35 +15,6 @@ const ICON_BLUR_TRANSITION = { type: "spring", duration: 0.3, bounce: 0 } as con
 const ICON_BLUR_EXIT_TRANSITION = { duration: EXIT_DURATION.quick, ease: EASE_IN } as const;
 const ROLL_TRANSITION = SPRING_SWAP;
 const ROLL_EXIT_TRANSITION = { duration: EXIT_DURATION.quick, ease: EASE_IN } as const;
-export const CASCADE_STAGGER = 0.025;
-
-export const CASCADE_LETTER_VARIANTS: Variants = {
-  initial: { opacity: 0, y: "105%" },
-  animate: (delay = 0) => ({
-    opacity: 1,
-    y: "0%",
-    transition: { ...SPRING_SWAP, delay },
-  }),
-  exit: (delay = 0) => ({
-    opacity: 0,
-    y: "-105%",
-    transition: { duration: EXIT_DURATION.quick, ease: EASE_IN, delay: delay * 0.5 },
-  }),
-};
-
-export const TEXT_VARIANTS: Record<CoreAnimation, Variants> = {
-  blur: {
-    initial: { opacity: 0, scale: 0.94 },
-    animate: { opacity: 1, scale: 1, transition: BLUR_ENTER_TRANSITION },
-    exit: { opacity: 0, scale: 0.94, transition: BLUR_EXIT_TRANSITION },
-  },
-  roll: {
-    initial: { opacity: 0, y: "90%" },
-    animate: { opacity: 1, y: "0%", transition: ROLL_TRANSITION },
-    exit: { opacity: 0, y: "-90%", transition: ROLL_EXIT_TRANSITION },
-  },
-};
-
 export const ICON_VARIANTS: Record<CoreAnimation, Variants> = {
   blur: {
     initial: { opacity: 0, scale: 0.25 },
@@ -58,16 +28,3 @@ export const ICON_VARIANTS: Record<CoreAnimation, Variants> = {
   },
 };
 
-export const VARIANT_CLASS: Record<ActionSwapButtonVariant, string> = {
-  primary: "bg-primary text-primary-foreground hover:bg-primary/90",
-  secondary: "border border-border bg-card text-foreground hover:border-border",
-  outline: "border border-border bg-transparent text-foreground hover:bg-primary/5",
-  ghost: "text-muted-foreground hover:bg-primary/5 hover:text-foreground",
-};
-
-export const SIZE_CLASS: Record<ActionSwapButtonSize, string> = {
-  sm: "h-8 gap-1.5 rounded-full px-3 text-xs",
-  md: "h-10 gap-2 rounded-full px-4 text-sm",
-  lg: "h-12 gap-2.5 rounded-full px-5 text-base",
-  icon: "size-10 rounded-full",
-};

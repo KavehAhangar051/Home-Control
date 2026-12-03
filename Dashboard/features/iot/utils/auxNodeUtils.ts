@@ -10,8 +10,8 @@ import {
 
 export const LOCAL_GPIO_MIN = 0;
 export const LOCAL_GPIO_MAX = 39;
-export const VIRTUAL_PIN_MIN = 40;
-export const VIRTUAL_PIN_MAX = 127;
+const VIRTUAL_PIN_MIN = 40;
+const VIRTUAL_PIN_MAX = 127;
 export const MAX_AUX_NODES = 16;
 export const MAX_AUX_PIN_CAPACITY = 32;
 export const MAX_TOTAL_SEGMENTS = 48;

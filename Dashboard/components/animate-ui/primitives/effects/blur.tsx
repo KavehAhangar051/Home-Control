@@ -25,12 +25,6 @@ export interface BlurProps extends HTMLMotionProps<"div"> {
   inViewOnce?: boolean;
 }
 
-export interface BlurListProps extends Omit<BlurProps, "children"> {
-  children: React.ReactNode;
-  /** Stagger step in milliseconds between siblings. Default: `0`. */
-  holdDelay?: number;
-}
-
 const DEFAULT_INITIAL_BLUR_PX = 8;
 const MAX_BLUR_PX = 16;
 const MAX_STAGGER_BUDGET_MS = 450;

@@ -18,9 +18,8 @@ import { type BurstGpuTextures, INSTANCE_FLOATS, WebGLDissolveStage } from "./we
 import { MAX_GRAINS } from "./engine.constants";
 import { snapshot } from "./engine.snapshot";
 
-export { MAX_GRAINS, snapshot };
 
-export const DPR = getDisplayDpr();
+const DPR = getDisplayDpr();
 const getStageDpr = () => Math.min(2, getDisplayDpr());
 const STAGE_IDLE_DISPOSE_MS = 4500;
 const DEFAULT_END = 1.2;
@@ -1188,7 +1187,7 @@ export interface MorphResult {
  * Morphs view A into view B: grains are paired by brightness rank and fly along a curve,
  * A fading out while B fades in. reverse plays B back into A.
  */
-export function morph(
+function morph(
   a: Snapshot,
   b: Snapshot,
   { grain = 4, duration = 1100, reverse = false }: MorphOptions = {},
@@ -1710,7 +1709,7 @@ const shatter: CustomVariant = {
   },
 };
 
-export const VARIANTS = {
+const VARIANTS = {
   dust,
   sand,
   ember,
@@ -2056,7 +2055,7 @@ function launch(b: Burst, handle: BurstHandle) {
 }
 
 /** Drops every running burst at once (page change, re-render). Their promises resolve. */
-export function cancelAll() {
+function cancelAll() {
   if (frameId) {
     cancelAnimationFrame(frameId);
     frameId = 0;
@@ -2076,7 +2075,7 @@ export function cancelAll() {
 }
 
 /** Cancels active work and releases all DOM, observer, Canvas2D and WebGL stage resources. */
-export function disposeEngine() {
+function disposeEngine() {
   cancelIdleStageDispose();
   cancelAll();
   cancelIdleStageDispose();
