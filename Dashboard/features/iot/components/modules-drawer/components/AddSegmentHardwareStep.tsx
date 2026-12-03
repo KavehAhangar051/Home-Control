@@ -1,0 +1,363 @@
+"use client";
+
+import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
+import { DashboardSlider } from "@/components/motion/dashboard-slider";
+import { ChevronDown, Settings2 } from "@/components/ui/hugeicons-groups/shell";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import type { AuxNodeConfig } from "@/features/iot/services/config/types";
+import { isAnalogInputType } from "@/features/iot/utils/analogInput";
+import {
+  getAnalogMaxDuty,
+  isAnalogOutputType,
+  MAX_PWM_FREQUENCY,
+  MIN_PWM_FREQUENCY,
+  percentToAnalogDuty,
+} from "@/features/iot/utils/analogOutput";
+import { cn } from "@/lib/utils";
+import type { Segment } from "../core/types";
+import type { SegmentSourceMode } from "../hooks/useAddSegmentForm";
+import AnalogInputSettingsPanel from "./AnalogInputSettingsPanel";
+import ButtonModeSelector from "./ButtonModeSelector";
+import PinSelector from "./PinSelector";
+import { formatPwmFrequency, getSegmentTypeMeta } from "./segmentWizardMeta";
+import VirtualPinSelector from "./VirtualPinSelector";
+
+const PWM_FREQUENCY_PRESETS = [1000, 5000, 20000] as const;
+const PWM_INTENSITY_PRESETS = [0, 25, 50, 100] as const;
+
+interface AddSegmentHardwareStepProps {
+  selectedType: string;
+  sourceMode: SegmentSourceMode;
+  auxNodes: AuxNodeConfig[];
+  selectedNodeId: number | null;
+  onSelectNodeId: (nodeId: number) => void;
+  remotePin: string;
+  onChangeRemotePin: (val: string) => void;
+  targetPin: string;
+  setTargetPin: (val: string) => void;
+  segments: Segment[];
+  onOpenAuxNodeModal: () => void;
+  buttonMode: "switch" | "push";
+  setButtonMode: (mode: "switch" | "push") => void;
+  pwmResolution: number;
+  setPwmResolution: (val: number) => void;
+  pwmFrequency: number;
+  setPwmFrequency: (val: number) => void;
+  initialPercent: number;
+  setInitialPercent: (val: number) => void;
+  showPwmAdvanced: boolean;
+  onTogglePwmAdvanced: () => void;
+  adcResolution: number;
+  handleAdcResolutionChange: (val: number) => void;
+  adcSampleIntervalMs: number;
+  setAdcSampleIntervalMs: (val: number) => void;
+  adcDeltaThreshold: number;
+  setAdcDeltaThreshold: (val: number) => void;
+  analogInputSource: "sensor" | "resistor";
+  setAnalogInputSource: (val: "sensor" | "resistor") => void;
+  errorText?: string;
+  errorField?: "form" | "local-pin" | "remote-pin";
+  animationsEnabled: boolean;
+}
+
+/**
+ * Step 1 of AddSegmentForm: GPIO / virtual pin assignment and type-specific
+ * hardware behavior (button mode, PWM output parameters, or ADC1 sensor config).
+ */
+export default function AddSegmentHardwareStep({
+  selectedType,
+  sourceMode,
+  auxNodes,
+  selectedNodeId,
+  onSelectNodeId,
+  remotePin,
+  onChangeRemotePin,
+  targetPin,
+  setTargetPin,
+  segments,
+  onOpenAuxNodeModal,
+  buttonMode,
+  setButtonMode,
+  pwmResolution,
+  setPwmResolution,
+  pwmFrequency,
+  setPwmFrequency,
+  initialPercent,
+  setInitialPercent,
+  showPwmAdvanced,
+  onTogglePwmAdvanced,
+  adcResolution,
+  handleAdcResolutionChange,
+  adcSampleIntervalMs,
+  setAdcSampleIntervalMs,
+  adcDeltaThreshold,
+  setAdcDeltaThreshold,
+  analogInputSource,
+  setAnalogInputSource,
+  errorText,
+  errorField,
+  animationsEnabled,
+}: AddSegmentHardwareStepProps) {
+  const typeMeta = getSegmentTypeMeta(selectedType);
+  const isAnalogOutput = isAnalogOutputType(selectedType);
+  const isAnalogInput = isAnalogInputType(selectedType);
+  const maxDuty = getAnalogMaxDuty(pwmResolution);
+  const initialDuty = percentToAnalogDuty(initialPercent, pwmResolution);
+
+  return (
+    <div className="space-y-6 sm:space-y-7 @container">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base font-bold leading-snug text-text-primary sm:text-lg">
+          اتصال و تنظیمات سخت‌افزاری
+        </h2>
+        <span className="text-xs text-text-secondary">
+          {typeMeta.label} · {sourceMode === "virtual" ? "برد کمکی" : "برد مرکزی"}
+        </span>
+      </div>
+
+      {sourceMode === "virtual" ? (
+        <VirtualPinSelector
+          auxNodes={auxNodes}
+          selectedNodeId={selectedNodeId}
+          onSelectNodeId={onSelectNodeId}
+          remotePin={remotePin}
+          onChangeRemotePin={onChangeRemotePin}
+          segments={segments}
+          onOpenAuxNodeModal={onOpenAuxNodeModal}
+          validationMessage={errorField === "remote-pin" ? errorText : undefined}
+          animationsEnabled={animationsEnabled}
+        />
+      ) : (
+        <PinSelector
+          customPin={targetPin}
+          setCustomPin={setTargetPin}
+          selectedType={selectedType}
+          segments={segments}
+          validationMessage={errorField === "local-pin" ? errorText : undefined}
+          animationsEnabled={animationsEnabled}
+        />
+      )}
+
+      {selectedType === "gpio_toggle" && (
+        <ButtonModeSelector
+          buttonMode={buttonMode}
+          setButtonMode={setButtonMode}
+          animationsEnabled={animationsEnabled}
+        />
+      )}
+
+      {isAnalogOutput && (
+        <div className="space-y-6">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-bold text-text-primary">مقدار اولیه خروجی</span>
+              <span
+                className="font-mono text-sm font-semibold tabular-nums text-text-primary"
+                dir="ltr"
+              >
+                {initialPercent}% ({initialDuty}/{maxDuty})
+              </span>
+            </div>
+
+            <DashboardSlider
+              defaultVariant="bubble"
+              min={0}
+              max={100}
+              step={1}
+              value={initialPercent}
+              onValueChange={setInitialPercent}
+              label="شدت اولیه"
+              format={(val) => `${val}%`}
+              unit="%"
+              aria-label="مقدار اولیه خروجی آنالوگ"
+              formatValueText={(val) => `${val} درصد`}
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs leading-5 text-text-secondary">
+                پس از ساخت قطعه فوراً روی ESP32 اعمال می‌شود.
+              </p>
+              <div className="flex items-center gap-1.5" dir="ltr">
+                {PWM_INTENSITY_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    aria-pressed={initialPercent === preset}
+                    onClick={() => setInitialPercent(preset)}
+                    className={cn(
+                      "min-h-11 cursor-pointer rounded-lg border px-2.5 font-mono text-xs font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                      animationsEnabled ? "transition-colors" : "transition-none",
+                      "motion-reduce:transition-none",
+                      initialPercent === preset
+                        ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
+                        : "border-border-color bg-bg-main text-text-secondary hover:border-text-muted/60 hover:text-text-primary",
+                    )}
+                  >
+                    {preset}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <button
+              type="button"
+              onClick={onTogglePwmAdvanced}
+              aria-expanded={showPwmAdvanced}
+              aria-controls="pwm-advanced-settings"
+              className={cn(
+                "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 py-2.5 text-sm font-semibold text-text-primary hover:border-text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                animationsEnabled ? "transition-colors" : "transition-none",
+                "motion-reduce:transition-none",
+              )}
+            >
+              <span className="flex items-center gap-2">
+                <Settings2
+                  className="size-4 shrink-0 text-accent3"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>تنظیمات پیشرفته PWM</span>
+              </span>
+              <span className="flex items-center gap-2.5">
+                <span
+                  className="font-mono text-xs font-medium tabular-nums text-text-secondary"
+                  dir="ltr"
+                >
+                  {pwmResolution}-bit · {formatPwmFrequency(pwmFrequency)}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    "size-4 text-text-secondary ease-[var(--ease-out)] motion-reduce:transition-none",
+                    animationsEnabled ? "transition-transform duration-200" : "transition-none",
+                    showPwmAdvanced && "rotate-180",
+                  )}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </span>
+            </button>
+
+            <AutoHeight
+              id="pwm-advanced-settings"
+              deps={[showPwmAdvanced]}
+              className="-mx-1 px-1 py-0.5"
+            >
+              {showPwmAdvanced && (
+                <Effect
+                  key="pwm-advanced"
+                  fade
+                  slide={{ direction: "down", offset: 6 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <div className="grid grid-cols-1 gap-4 pt-4 @min-[520px]:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label
+                        htmlFor="pwm-resolution-select"
+                        className="block text-sm font-bold text-text-primary"
+                      >
+                        دقت PWM (بیت)
+                      </Label>
+                      <Select
+                        id="pwm-resolution-select"
+                        name="segment-pwm-resolution"
+                        aria-label="دقت PWM"
+                        value={pwmResolution}
+                        onChange={(e) => setPwmResolution(Number.parseInt(e.target.value, 10))}
+                        className="h-11 rounded-xl font-sans text-base sm:text-sm"
+                      >
+                        <option value={8} className="bg-card-bg-solid">
+                          ۸ بیت (۰ تا ۲۵۵ — پیش‌فرض)
+                        </option>
+                        <option value={9} className="bg-card-bg-solid">
+                          ۹ بیت (۰ تا ۵۱۱)
+                        </option>
+                        <option value={10} className="bg-card-bg-solid">
+                          ۱۰ بیت (۰ تا ۱۰۲۳)
+                        </option>
+                        <option value={11} className="bg-card-bg-solid">
+                          ۱۱ بیت (۰ تا ۲۰۴۷)
+                        </option>
+                        <option value={12} className="bg-card-bg-solid">
+                          ۱۲ بیت (۰ تا ۴۰۹۵)
+                        </option>
+                      </Select>
+                      <p className="text-xs leading-5 text-text-secondary">
+                        بیت بالاتر پله‌های نرم‌تری برای دیمر روی ESP32 ایجاد می‌کند.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label
+                        htmlFor="pwm-frequency-input"
+                        className="block text-sm font-bold text-text-primary"
+                      >
+                        فرکانس PWM (Hz)
+                      </Label>
+                      <Input
+                        id="pwm-frequency-input"
+                        name="segment-pwm-frequency"
+                        autoComplete="off"
+                        aria-label="فرکانس PWM بر حسب هرتز"
+                        type="number"
+                        min={MIN_PWM_FREQUENCY}
+                        max={MAX_PWM_FREQUENCY}
+                        step={100}
+                        value={pwmFrequency}
+                        onChange={(e) => {
+                          const parsed = Number.parseInt(e.target.value, 10);
+
+                          if (!Number.isNaN(parsed)) setPwmFrequency(parsed);
+                        }}
+                        className="h-11 rounded-xl text-start font-mono text-base tabular-nums sm:text-sm"
+                        dir="ltr"
+                      />
+                      <div className="flex items-center gap-2" dir="ltr">
+                        {PWM_FREQUENCY_PRESETS.map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setPwmFrequency(preset)}
+                            className={cn(
+                              "min-h-11 cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-xs font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                              animationsEnabled ? "transition-colors" : "transition-none",
+                              "motion-reduce:transition-none",
+                              pwmFrequency === preset
+                                ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
+                                : "border-border-color bg-card-bg-solid text-text-secondary hover:text-text-primary",
+                            )}
+                          >
+                            {formatPwmFrequency(preset)}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-xs leading-5 text-text-secondary">
+                        برای LED معمولاً 5kHz و برای فن بی‌صدا 20kHz مناسب است.
+                      </p>
+                    </div>
+                  </div>
+                </Effect>
+              )}
+            </AutoHeight>
+          </div>
+        </div>
+      )}
+
+      {isAnalogInput && (
+        <AnalogInputSettingsPanel
+          adcResolution={adcResolution}
+          onResolutionChange={handleAdcResolutionChange}
+          adcSampleIntervalMs={adcSampleIntervalMs}
+          setAdcSampleIntervalMs={setAdcSampleIntervalMs}
+          adcDeltaThreshold={adcDeltaThreshold}
+          setAdcDeltaThreshold={setAdcDeltaThreshold}
+          analogInputSource={analogInputSource}
+          setAnalogInputSource={setAnalogInputSource}
+        />
+      )}
+    </div>
+  );
+}
