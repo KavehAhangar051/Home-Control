@@ -63,20 +63,6 @@ function hasOpenFilePicker(
   return "showOpenFilePicker" in win && typeof win.showOpenFilePicker === "function";
 }
 
-function isFileSystemAccessSupported(): boolean {
-  if (globalThis.window === undefined) return false;
-
-  const win = globalThis.window;
-
-  return hasSaveFilePicker(win) && hasOpenFilePicker(win);
-}
-
-function isWebShareSupported(): boolean {
-  if (globalThis.navigator === undefined) return false;
-
-  return Boolean(globalThis.navigator.share);
-}
-
 /**
  * Serializes `data` as formatted JSON and saves it to disk using `showSaveFilePicker`
  * when available, falling back to a synthetic `<a download>` anchor when unsupported

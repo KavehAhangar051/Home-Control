@@ -329,12 +329,3 @@ function fluidValue(
 }
 
 /** Standardized fluid typography scale generated via `fluidValue`. */
-const fluidTypeScale = {
-  xs: fluidValue(0.75, 0.8125),
-  sm: fluidValue(0.8125, 0.9375),
-  base: fluidValue(0.9375, 1.0625),
-  lg: fluidValue(1.0625, 1.25),
-  xl: fluidValue(1.25, 1.625),
-  "2xl": fluidValue(1.5, 2.25),
-  "3xl": fluidValue(1.875, 2.75),
-} as const;
