@@ -30,7 +30,25 @@ export function usePageVisibility() {
   useEffect(() => {
     let lastVisibility: boolean | null = null;
     let isDisposed = false;
-    let nativeAppListener: { remove: () => Promise<void> } | null = null;
+    const nativeAppListeners: Array<{ remove: () => Promise<void> }> = [];
+
+    const registerNativeListener = (
+      registration: Promise<{ remove: () => Promise<void> }>,
+    ) => {
+      void registration
+        .then((listener) => {
+          if (isDisposed) {
+            void listener.remove();
+            return;
+          }
+
+          nativeAppListeners.push(listener);
+        })
+        .catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : String(error);
+          console.warn("[HomeControl:Lifecycle] Native lifecycle listener unavailable.", message);
+        });
+    };
 
     const applyVisibility = (isVisible: boolean, shouldResume = false) => {
       if (lastVisibility === isVisible) {
@@ -81,20 +99,23 @@ export function usePageVisibility() {
     };
 
     if (Capacitor.isNativePlatform()) {
-      void App.addListener("appStateChange", ({ isActive }) => {
-        applyVisibility(isActive);
-      })
-        .then((listener) => {
-          if (isDisposed) {
-            void listener.remove();
-            return;
-          }
-
-          nativeAppListener = listener;
-        })
-        .catch((error: unknown) => {
-          console.warn("[HomeControl:Lifecycle] Native app-state listener unavailable.", error);
-        });
+      // pause fires at Activity.onPause, earlier than appStateChange's Android onStop signal.
+      // This stops decorative CSS and Canvas/WebGL work as soon as Android backgrounds the app.
+      registerNativeListener(
+        App.addListener("pause", () => {
+          applyVisibility(false);
+        }),
+      );
+      registerNativeListener(
+        App.addListener("resume", () => {
+          applyVisibility(true, true);
+        }),
+      );
+      registerNativeListener(
+        App.addListener("appStateChange", ({ isActive }) => {
+          applyVisibility(isActive);
+        }),
+      );
     }
 
     const initialVisible = !document.hidden;
@@ -111,7 +132,10 @@ export function usePageVisibility() {
 
     return () => {
       isDisposed = true;
-      if (nativeAppListener) void nativeAppListener.remove();
+      for (const listener of nativeAppListeners) {
+        void listener.remove();
+      }
+      nativeAppListeners.length = 0;
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       document.removeEventListener("freeze", handleFreeze);
       document.removeEventListener("resume", handleResume);
