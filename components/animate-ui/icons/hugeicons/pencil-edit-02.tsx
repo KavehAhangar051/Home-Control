@@ -64,7 +64,5 @@ function PencilEdit02(props: PencilEdit02Props) {
 
 export {
   PencilEdit02,
-  PencilEdit02 as PencilEdit02Icon,
   type PencilEdit02Props,
-  type PencilEdit02Props as PencilEdit02IconProps,
 };

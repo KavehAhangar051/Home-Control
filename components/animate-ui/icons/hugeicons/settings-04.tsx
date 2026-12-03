@@ -124,7 +124,5 @@ function Settings04(props: Settings04Props) {
 
 export {
   Settings04,
-  Settings04 as Settings04Icon,
   type Settings04Props,
-  type Settings04Props as Settings04IconProps,
 };
