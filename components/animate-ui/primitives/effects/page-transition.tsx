@@ -495,4 +495,4 @@ function PageTransitionShared({
   );
 }
 
-export { PageTransition, PageTransitionShared };
+export { PageTransition };

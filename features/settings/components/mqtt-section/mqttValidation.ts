@@ -146,7 +146,7 @@ export function getMqttConnectionWarnings(fields: {
   };
 }
 
-export function validateMqttConnectionFields(fields: {
+function validateMqttConnectionFields(fields: {
   brokerWsUrl: string;
   brokerHost: string;
   brokerPort: number;
@@ -184,7 +184,7 @@ export function validateMqttConnectionFields(fields: {
   return errors;
 }
 
-export function validateMqttMessageFields(baseTopic: string): MqttValidationErrors {
+function validateMqttMessageFields(baseTopic: string): MqttValidationErrors {
   const errors: MqttValidationErrors = {};
   const trimmedTopic = baseTopic.trim();
 
