@@ -12,23 +12,6 @@ export type DisplayColorGamut = "rec2020" | "p3" | "srgb";
 
 export type DisplayDynamicRange = "high" | "standard";
 
-export interface GpuDisplayProfile {
-  dpr: number;
-  logicalWidth: number;
-  logicalHeight: number;
-  physicalWidth: number;
-  physicalHeight: number;
-  screenPhysicalWidth: number;
-  screenPhysicalHeight: number;
-  refreshRateHz: number;
-  backend: GpuRenderBackend;
-  hasWebGpu: boolean;
-  colorGamut: DisplayColorGamut;
-  dynamicRange: DisplayDynamicRange;
-  maxTextureSize: number;
-  max3dTextureSize: number;
-}
-
 const STANDARD_REFRESH_RATES = [60, 75, 90, 120, 144, 165, 180, 240, 360] as const;
 
 let cachedDpr = 1;

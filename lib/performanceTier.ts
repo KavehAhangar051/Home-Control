@@ -7,28 +7,6 @@
 
 export type PerformanceTier = "full" | "lite";
 
-export interface HardwareHints {
-  hardwareConcurrency?: number;
-  deviceMemory?: number;
-  saveData?: boolean;
-  prefersReducedData?: boolean;
-}
-
-export interface FrameDropMonitorOptions {
-  /** Frame delta in ms above which a frame counts as dropped for a 60 Hz budget (default: 28 ms). */
-  slowFrameMs?: number;
-  /** Ignore single pauses larger than this (tab switch, modal pause, debugger breakpoint; default: 250 ms). */
-  outlierPauseMs?: number;
-  /** Sliding window size in frames (default: 16). */
-  windowSize?: number;
-  /** Number of slow frames within `windowSize` required to downgrade to `lite` (default: 6). */
-  downgradeSlowCount?: number;
-  /** Consecutive fast frames (`<= recoveryFrameMs`) required before promoting back to `full` (default: 90). */
-  recoveryStreakFrames?: number;
-  /** Frame delta threshold considered smooth for recovery (default: 20 ms). */
-  recoveryFrameMs?: number;
-}
-
 const DEFAULT_SLOW_FRAME_MS = 28;
 const DEFAULT_OUTLIER_PAUSE_MS = 250;
 const DEFAULT_WINDOW_SIZE = 16;
