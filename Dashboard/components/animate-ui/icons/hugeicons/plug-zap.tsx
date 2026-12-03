@@ -121,7 +121,5 @@ function PlugZap(props: PlugZapProps) {
 
 export {
   PlugZap,
-  PlugZap as PlugZapIcon,
   type PlugZapProps,
-  type PlugZapProps as PlugZapIconProps,
 };

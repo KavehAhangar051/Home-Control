@@ -246,7 +246,5 @@ function SlidersHorizontal(props: SlidersHorizontalProps) {
 
 export {
   SlidersHorizontal,
-  SlidersHorizontal as SlidersHorizontalIcon,
   type SlidersHorizontalProps,
-  type SlidersHorizontalProps as SlidersHorizontalIconProps,
 };

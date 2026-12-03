@@ -62,4 +62,4 @@ function Save(props: SaveProps) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export { Save, Save as SaveIcon, type SaveProps, type SaveProps as SaveIconProps };
+export { Save, type SaveProps };

@@ -252,4 +252,4 @@ function Router(props: RouterProps) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export { Router, Router as RouterIcon, type RouterProps, type RouterProps as RouterIconProps };
+export { Router, type RouterProps };

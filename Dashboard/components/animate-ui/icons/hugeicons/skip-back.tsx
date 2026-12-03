@@ -55,7 +55,5 @@ function SkipBack(props: SkipBackProps) {
 
 export {
   SkipBack,
-  SkipBack as SkipBackIcon,
   type SkipBackProps,
-  type SkipBackProps as SkipBackIconProps,
 };

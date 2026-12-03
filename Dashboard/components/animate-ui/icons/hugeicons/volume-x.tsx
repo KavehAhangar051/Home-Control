@@ -86,7 +86,5 @@ function VolumeX(props: VolumeXProps) {
 
 export {
   VolumeX,
-  VolumeX as VolumeXIcon,
   type VolumeXProps,
-  type VolumeXProps as VolumeXIconProps,
 };
