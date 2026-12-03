@@ -101,4 +101,5 @@ export function useAchaemenidState() {
   };
 }
 
+/** @alias */
 export const useDashboardState = useAchaemenidState;
