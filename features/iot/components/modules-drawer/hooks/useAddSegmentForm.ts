@@ -394,9 +394,9 @@ export function useAddSegmentForm(
         selectedType === "input"
           ? `ورودی دیجیتال (GPIO ${parsedRemote})`
           : isAnalogOutput
-            ? `دیمر PWM (GPIO ${parsedRemote})`
+            ? `خروجی آنالوگ (GPIO ${parsedRemote})`
             : isAnalogInput
-              ? `سنسور آنالوگ (GPIO ${parsedRemote})`
+              ? `ورودی آنالوگ (GPIO ${parsedRemote})`
               : `کلید کنترل (GPIO ${parsedRemote})`;
 
       onAddSegment(
@@ -423,9 +423,9 @@ export function useAddSegmentForm(
         selectedType === "input"
           ? `ورودی دیجیتال (GPIO ${finalPin})`
           : isAnalogOutput
-            ? `دیمر PWM (GPIO ${finalPin})`
+            ? `خروجی آنالوگ (GPIO ${finalPin})`
             : isAnalogInput
-              ? `سنسور آنالوگ (GPIO ${finalPin})`
+              ? `ورودی آنالوگ (GPIO ${finalPin})`
               : `کلید کنترل (GPIO ${finalPin})`;
 
       onAddSegment(
