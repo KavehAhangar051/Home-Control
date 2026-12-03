@@ -20,9 +20,9 @@ import {
 } from "./elastic-slider.core";
 import { useDissolveCore } from "./react";
 
-export { ELASTIC_SLIDER_SIZES };
+{ ELASTIC_SLIDER_SIZES };
 
-export type { ElasticSliderSize };
+type { ElasticSliderSize };
 
 export type ElasticSliderProps = CoreProps & {
   /**
