@@ -325,7 +325,7 @@ function isAuxChipType(value: string): value is AuxChipType {
   return Object.hasOwn(AUX_CHIP_CODE_MAP, value);
 }
 
-export function resolveAuxChipType(raw: string | number | undefined): AuxChipType {
+function resolveAuxChipType(raw: string | number | undefined): AuxChipType {
   if (isJsonNumber(raw) && Number.isInteger(raw)) {
     return (
       Object.entries(AUX_CHIP_FROM_CODE).find(([code]) => Number(code) === raw)?.[1] ?? "unknown"
@@ -387,7 +387,7 @@ export function normalizeAuxNodeRecord(
   return normalizedNode;
 }
 
-export function createVirtualPlaceholder(
+function createVirtualPlaceholder(
   nodeId: number,
   groupName: string,
   createId: () => string,

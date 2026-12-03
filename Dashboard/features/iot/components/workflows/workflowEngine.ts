@@ -32,12 +32,10 @@ export {
   canConnectWorkflowPorts,
   createWorkflowConnectionValidator,
   DEFAULT_WORKFLOW_VIEWPORT,
-  type EvaluateWorkflowOptions,
   evaluateWorkflowGraph,
   isTriggerWorkflowNodeKind,
   normalizeWorkflowNodeLabel,
   readStoredWorkflowState,
-  WORKFLOWS_STORAGE_KEY,
   writeStoredWorkflowState,
 };
 

@@ -511,12 +511,12 @@ export const getSegmentIcon = (icon?: string): HugeIconComponent => {
   return CpuIcon;
 };
 
-export const preloadSegmentIcons = (icons: readonly string[]): void => {
+const preloadSegmentIcons = (icons: readonly string[]): void => {
   iconRegistry.preloadIcons(icons);
 };
 
 // Preserve the historical picker order (Cpu first, then the remaining 54 icons in order)
-export const AVAILABLE_ICONS: string[] = [
+const AVAILABLE_ICONS: string[] = [
   "Cpu",
   ...Object.keys(LAZY_ICON_LOADERS).slice(0, 38),
   "Layers",
