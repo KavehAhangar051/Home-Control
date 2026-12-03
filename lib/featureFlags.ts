@@ -7,5 +7,7 @@ export const FEATURE_FLAGS = {
   audioLocalCache: true,
   debugLogging: true,
   // Destructive configuration reset is opt-in and never enabled in production builds.
-  developerReset: process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_ENABLE_DEV_RESET === "true",
+  developerReset:
+    process.env.NODE_ENV === "development" &&
+    process.env.NEXT_PUBLIC_ENABLE_DEV_RESET === "true",
 } as const;
