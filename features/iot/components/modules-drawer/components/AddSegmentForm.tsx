@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence } from "motion/react";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -109,21 +109,6 @@ export default function AddSegmentForm({
     handleSubmit,
   } = useAddSegmentForm(segments, onAddSegment, onClose, targetPlaceholder);
 
-  const usedPins = useMemo(
-    () =>
-      new Set(
-        segments
-          .filter(
-            (segment) =>
-              segment.type !== "placeholder" &&
-              !segment.isVirtual &&
-              segment.pin.trim().length > 0 &&
-              Number.isInteger(Number(segment.pin.trim())),
-          )
-          .map((segment) => String(Number(segment.pin.trim()))),
-      ),
-    [segments],
-  );
 
   const handleNext = useCallback(() => {
     setStepDirection(1);
@@ -273,7 +258,6 @@ export default function AddSegmentForm({
                           onChangeRemotePin={setRemotePin}
                           targetPin={targetPin}
                           setTargetPin={setTargetPin}
-                          usedPins={usedPins}
                           segments={segments}
                           onOpenAuxNodeModal={openAuxNodeModal}
                           buttonMode={buttonMode}

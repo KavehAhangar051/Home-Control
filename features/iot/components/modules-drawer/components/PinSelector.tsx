@@ -32,7 +32,6 @@ interface PinSelectorProps {
   customPin: string;
   setCustomPin: (val: string) => void;
   selectedType?: string;
-  usedPins?: ReadonlySet<string>;
   segments: Segment[];
   validationMessage?: string;
   animationsEnabled?: boolean;
@@ -42,7 +41,6 @@ export default function PinSelector({
   customPin,
   setCustomPin,
   selectedType = "gpio_toggle",
-  usedPins,
   segments,
   validationMessage,
   animationsEnabled = true,
@@ -52,17 +50,21 @@ export default function PinSelector({
   const isAnalogOutput = isAnalogOutputType(selectedType);
   const isAnalogInput = isAnalogInputType(selectedType);
   const isDigitalInput = selectedType === "input";
+  const occupiedSegments = new Map<string, Segment>();
+
+  for (const segment of segments) {
+    if (segment.type === "placeholder" || segment.isVirtual || !segment.pin.trim()) continue;
+
+    const pinNumber = Number(segment.pin.trim());
+
+    if (Number.isInteger(pinNumber)) {
+      occupiedSegments.set(String(pinNumber), segment);
+    }
+  }
+
   const normalizedPin = trimmedPin ? String(Number(trimmedPin)) : "";
-  const occupiedSegment = normalizedPin
-    ? segments.find(
-        (segment) =>
-          segment.type !== "placeholder" &&
-          !segment.isVirtual &&
-          segment.pin.trim() !== "" &&
-          String(Number(segment.pin.trim())) === normalizedPin,
-      )
-    : undefined;
-  const isUsedPin = Boolean(occupiedSegment || (normalizedPin && usedPins?.has(normalizedPin)));
+  const occupiedSegment = occupiedSegments.get(normalizedPin);
+  const isUsedPin = Boolean(occupiedSegment);
   const isInvalid = Boolean(validation && !validation.isValid);
   const hasWarning = Boolean(validation?.isValid && validation.isWarning);
   const occupiedMessage = occupiedSegment
@@ -88,7 +90,7 @@ export default function PinSelector({
         ? RECOMMENDED_DIGITAL_INPUT_PINS
         : RECOMMENDED_DIGITAL_OUTPUT_PINS;
 
-  const availableSuggestedPins = suggestedPins.filter((pin) => !usedPins?.has(String(pin))).length;
+  const availableSuggestedPins = suggestedPins.filter((pin) => !occupiedSegments.has(String(pin))).length;
 
   const suggestionTitle = isAnalogInput
     ? "پایه‌های مجاز ADC1 (بدون تداخل با WiFi)"
@@ -168,14 +170,8 @@ export default function PinSelector({
           {suggestedPins.map((pinNum) => {
             const pinStr = String(pinNum);
             const isSelected = trimmedPin === pinStr;
-            const usedSegment = segments.find(
-              (segment) =>
-                segment.type !== "placeholder" &&
-                !segment.isVirtual &&
-                segment.pin.trim() !== "" &&
-                String(Number(segment.pin.trim())) === pinStr,
-            );
-            const isUsed = Boolean(usedSegment || usedPins?.has(pinStr));
+            const usedSegment = occupiedSegments.get(pinStr);
+            const isUsed = Boolean(usedSegment);
             const isInputOnly = ADC_INPUT_ONLY_PINS.has(pinNum);
 
             const usedDetails = usedSegment
@@ -202,10 +198,10 @@ export default function PinSelector({
                 aria-label={tooltipText}
                 onClick={() => setCustomPin(pinStr)}
                 className={`min-h-11 min-w-11 rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
-                  isSelected
-                    ? "border-accent3 bg-accent3 font-bold text-accent3-foreground"
-                    : isUsed
-                      ? "cursor-not-allowed border-border-color/60 bg-bg-main text-text-muted/45 line-through"
+                  isUsed
+                    ? "cursor-not-allowed border-border-color/60 bg-bg-main text-text-muted/45 line-through"
+                    : isSelected
+                      ? "border-accent3 bg-accent3 font-bold text-accent3-foreground"
                       : "cursor-pointer border-border-color bg-bg-main text-text-primary hover:border-accent3/60 hover:bg-card-hover-bg"
                 }`}
               >

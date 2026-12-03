@@ -37,7 +37,6 @@ interface AddSegmentHardwareStepProps {
   onChangeRemotePin: (val: string) => void;
   targetPin: string;
   setTargetPin: (val: string) => void;
-  usedPins: ReadonlySet<string>;
   segments: Segment[];
   onOpenAuxNodeModal: () => void;
   buttonMode: "switch" | "push";
@@ -80,7 +79,6 @@ export default function AddSegmentHardwareStep({
   onChangeRemotePin,
   targetPin,
   setTargetPin,
-  usedPins,
   segments,
   onOpenAuxNodeModal,
   buttonMode,
@@ -142,7 +140,6 @@ export default function AddSegmentHardwareStep({
           customPin={targetPin}
           setCustomPin={setTargetPin}
           selectedType={selectedType}
-          usedPins={usedPins}
           segments={segments}
           validationMessage={errorField === "local-pin" ? errorText : undefined}
           animationsEnabled={animationsEnabled}
