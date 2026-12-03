@@ -1,11 +1,10 @@
 /**
  * @file components/motion/theme-toggle-config.ts
- * @description View Transition styles, keyframe definitions, and origin maps for ThemeToggle.
+ * @description Circle and rectangle View Transition styles and origin maps for ThemeToggle.
  */
 
-import { EASE_OUT_CSS } from "@/lib/ease";
-
-export type ThemeVariant = "rectangle" | "circle" | "circle-blur" | "blinds";
+export const THEME_VARIANTS = ["circle-blur", "circle", "rectangle"] as const;
+export type ThemeVariant = (typeof THEME_VARIANTS)[number];
 
 export type RectStart =
   | "top-left"
@@ -40,28 +39,9 @@ html[data-beui-vt="circle"]::view-transition-new(root) {
 }
 html[data-beui-vt="circle-blur"]::view-transition-new(root) {
   mix-blend-mode: normal;
-  /* The full-page snapshot exists only for this transition; avoid idle layer promotion. */
   animation: beui-circle-blur-reveal 700ms ${CIRCLE_EASE_CSS};
-}
-html[data-beui-vt="blinds"]::view-transition-old(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-@property --beui-vt-slat {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 72px;
-}
-html[data-beui-vt="blinds"]::view-transition-new(root) {
-  mix-blend-mode: normal;
-  mask-image: linear-gradient(
-    90deg,
-    #000 0 var(--beui-vt-slat),
-    transparent calc(var(--beui-vt-slat) + 20px)
-  );
-  mask-size: 72px 100%;
-  mask-repeat: repeat;
-  animation: beui-blinds-reveal 700ms ${EASE_OUT_CSS};
+  /* Scoped to the short-lived full-page snapshot, never promoted at rest. */
+  will-change: filter;
 }
 @keyframes beui-rect-reveal {
   from { clip-path: var(--beui-vt-from, inset(100% 0 0 0)); }
@@ -74,10 +54,6 @@ html[data-beui-vt="blinds"]::view-transition-new(root) {
 @keyframes beui-circle-blur-reveal {
   from { clip-path: circle(0% at var(--beui-vt-origin, 50% 100%)); filter: blur(8px); }
   to   { clip-path: circle(150% at var(--beui-vt-origin, 50% 100%)); filter: blur(0px); }
-}
-@keyframes beui-blinds-reveal {
-  from { --beui-vt-slat: -20px; }
-  to   { --beui-vt-slat: 72px; }
 }
 `;
 
