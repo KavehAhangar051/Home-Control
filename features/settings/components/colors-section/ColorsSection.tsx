@@ -128,6 +128,8 @@ export default function ColorsSection() {
       <div className="space-y-2.5 border-b border-border-color pb-4">
         <h4 className="text-xs font-semibold text-text-secondary">افکت تغییر تم</h4>
         <ToggleGroup
+          variant="outline"
+          size="sm"
           value={[themeTransitionVariant]}
           onValueChange={(values) => {
             const nextVariant = values[0] as ThemeVariant | undefined;
@@ -141,7 +143,7 @@ export default function ColorsSection() {
           className="grid w-full grid-cols-2 sm:grid-cols-4"
           dir="rtl"
         >
-          <ToggleGroupItem value="circle-blur" className="min-h-10 rounded-lg text-xs">
+          <ToggleGroupItem value="circle-blur" className="min-h-11 rounded-lg text-xs aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary">
             دایره بلور
           </ToggleGroupItem>
           <ToggleGroupItem value="circle" className="min-h-10 rounded-lg text-xs">
