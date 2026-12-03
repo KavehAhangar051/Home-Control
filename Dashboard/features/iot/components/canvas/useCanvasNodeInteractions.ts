@@ -73,7 +73,7 @@ interface ComputeResizedNodeRectOptions {
   snapToGrid: boolean;
 }
 
-export function computeResizedNodeRect({
+function computeResizedNodeRect({
   startRect,
   snappedRightEdge,
   snappedBottomEdge,

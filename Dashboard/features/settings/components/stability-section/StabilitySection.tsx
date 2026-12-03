@@ -15,7 +15,7 @@ import PwaInstallCard from "./PwaInstallCard";
 import type { StabilitySectionProps } from "./types";
 import WakeLockToggle from "./WakeLockToggle";
 
-export function StabilitySectionContent({
+function StabilitySectionContent({
   animationsEnabled,
   setAnimationsEnabled,
   animationsFps,
