@@ -488,8 +488,8 @@ export function ActionConditionsEditor({
                                   ...cond,
                                   operator:
                                     cond.parameter === "analog_input"
-                                      // SAFETY: analog-input mode renders only MacroNumericOperator options.
-                                      ? (nextOp as MacroNumericOperator)
+                                      ? // SAFETY: analog-input mode renders only MacroNumericOperator options.
+                                        (nextOp as MacroNumericOperator)
                                       : nextOp,
                                 });
                               }}

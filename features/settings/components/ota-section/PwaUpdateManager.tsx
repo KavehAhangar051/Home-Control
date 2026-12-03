@@ -1,14 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Download,
-  LoaderCircle,
-  RefreshCw,
-  Smartphone,
-} from "lucide-react";
+import { AlertCircle, CheckCircle2, LoaderCircle, RefreshCw, Smartphone } from "lucide-react";
+import { HoldConfirmButton } from "@/components/microinteractions";
 import { isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 
 type UpdateState = "idle" | "checking" | "available" | "applying" | "error";
@@ -74,9 +68,7 @@ export default function PwaUpdateManager() {
       .catch((cause: unknown) => {
         if (mounted) {
           setState("error");
-          setError(
-            cause instanceof Error ? cause.message : "دسترسی به Service Worker ناموفق بود.",
-          );
+          setError(cause instanceof Error ? cause.message : "دسترسی به Service Worker ناموفق بود.");
         }
       });
 
@@ -122,12 +114,6 @@ export default function PwaUpdateManager() {
       return;
     }
 
-    const confirmed = window.confirm(
-      "نسخه جدید آماده است. برای اعمال آن، داشبورد یک‌بار بارگذاری مجدد می‌شود. ابتدا عملیات جاری دستگاه‌ها را تمام کنید. ادامه می‌دهید؟",
-    );
-
-    if (!confirmed) return;
-
     applyingRef.current = true;
     setState("applying");
     waiting.postMessage({ type: "SKIP_WAITING" });
@@ -168,14 +154,21 @@ export default function PwaUpdateManager() {
             نسخه فعلی تا زمان تأیید شما فعال می‌ماند. با اعمال نسخه جدید، صفحه یک‌بار بارگذاری مجدد
             می‌شود.
           </p>
-          <button
-            type="button"
-            onClick={applyUpdate}
-            className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90"
-          >
-            <Download className="size-4" aria-hidden="true" />
-            اعمال نسخه جدید
-          </button>
+          <HoldConfirmButton
+            label="نگه دارید برای اعمال نسخه جدید"
+            holdingLabel="همچنان نگه دارید…"
+            confirmedLabel="در حال فعال‌سازی"
+            dialog={{
+              label: "تأیید فعال‌سازی نسخه جدید",
+              question:
+                "نسخه جدید آماده است. برای اعمال آن، داشبورد یک‌بار بارگذاری مجدد می‌شود. ابتدا عملیات جاری دستگاه‌ها را تمام کنید. ادامه می‌دهید؟",
+              cancel: "انصراف",
+              confirm: "اعمال نسخه جدید",
+            }}
+            onConfirm={applyUpdate}
+            className="w-full"
+            buttonClassName="w-full"
+          />
         </div>
       )}
 

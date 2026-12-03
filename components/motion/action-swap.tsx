@@ -108,9 +108,7 @@ function ActionSwapText({ value, children, animation = "blur", className }: Acti
             initial={reduce ? false : "initial"}
             animate={reduce ? { opacity: 1, scale: 1, y: 0 } : "animate"}
             exit={reduce ? undefined : "exit"}
-            className={cn(
-              "absolute start-0 top-[0.08em] inline-block max-w-full truncate",
-            )}
+            className={cn("absolute start-0 top-[0.08em] inline-block max-w-full truncate")}
           >
             {children}
           </m.span>
@@ -147,9 +145,7 @@ export function ActionSwapIcon({
           initial={reduce ? false : "initial"}
           animate={reduce ? { opacity: 1, scale: 1, y: 0 } : "animate"}
           exit={reduce ? undefined : "exit"}
-          className={cn(
-            "col-start-1 row-start-1 inline-flex items-center justify-center",
-          )}
+          className={cn("col-start-1 row-start-1 inline-flex items-center justify-center")}
         >
           {children}
         </m.span>

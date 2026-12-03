@@ -1,8 +1,10 @@
 "use client";
 
 import { AnimatePresence, m } from "motion/react";
-import { ChevronLeft, ChevronRight, Plus } from "@/components/ui/hugeicons-groups/shell";
+// Source: https://microinteractions.dev/chevron-morph/
+import { CHEVRON_MORPH_HOST_CLASSES, ChevronMorphIcon } from "@/components/microinteractions";
 import { Info } from "@/components/ui/hugeicons-groups/controls";
+import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import {
   DURATION,
   EASE_IN_OUT,
@@ -81,12 +83,13 @@ export default function AddSegmentFormActions({
             type="button"
             onClick={onPrevious}
             className={cn(
+              CHEVRON_MORPH_HOST_CLASSES,
               "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-bg-main px-4 text-sm font-semibold text-text-primary hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:w-auto",
               animationsEnabled ? "transition-colors" : "transition-none",
               "motion-reduce:transition-none",
             )}
           >
-            <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            <ChevronMorphIcon direction="previous" className="size-4" />
             <span>مرحله قبل</span>
           </button>
         )}
@@ -102,12 +105,13 @@ export default function AddSegmentFormActions({
             whileTap={reduceMotion ? undefined : { scale: 0.98 }}
             transition={SPRING_PRESS}
             className={cn(
+              CHEVRON_MORPH_HOST_CLASSES,
               "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-5 font-sans text-sm font-bold text-accent3-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none sm:w-auto",
               animationsEnabled ? "transition-opacity" : "transition-none",
             )}
           >
             <span>{step === 0 ? "ادامه: اتصال سخت‌افزاری" : "ادامه: نام‌گذاری"}</span>
-            <ChevronLeft className="size-4" strokeWidth={2} aria-hidden="true" />
+            <ChevronMorphIcon direction="next" className="size-4" />
           </m.button>
         ) : (
           <m.button

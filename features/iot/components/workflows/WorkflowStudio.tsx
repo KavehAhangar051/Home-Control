@@ -3,7 +3,10 @@
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import React from "react";
 import { createPortal } from "react-dom";
+// Source: https://microinteractions.dev/resize-handle/
+import { ResizableSidebar } from "@/components/microinteractions";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { usePortalTarget } from "@/lib/hooks/use-portal-target";
 import { useWorkflowStudio } from "./useWorkflowStudio";
@@ -31,6 +34,7 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
   const prefersReduced = useReducedMotion();
   const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
   const showToast = useIoTStore((s) => s.showToast);
+  const isDesktop = useMediaQuery("(min-width: 768px)");
 
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const footerSlot = usePortalTarget("dashboard-footer-center");
@@ -145,171 +149,198 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
         onImportWorkflow={studio.handleImportWorkflow}
       />
 
-      {/* Left-Side n8n Node Palette Panel */}
-      <WorkflowPalettePanel
-        isOpen={studio.isPaletteOpen}
-        onClose={() => studio.setIsPaletteOpen(false)}
-        segments={segments}
-        groupsOrder={groupsOrder}
-        animationsEnabled={animationsEnabled}
-        onAddNode={(payload) => studio.handleAddNode(payload)}
-      />
-
-      {/* Canvas Area */}
-      <section
-        ref={containerRef}
-        dir="ltr"
-        aria-label="بوم طراحی گردش کار"
-        onPointerDown={studio.handleCanvasPointerDown}
-        onContextMenu={studio.handleCanvasContextMenu}
-        onScroll={(e) => {
-          if (e.currentTarget.scrollLeft !== 0) e.currentTarget.scrollLeft = 0;
-
-          if (e.currentTarget.scrollTop !== 0) e.currentTarget.scrollTop = 0;
-        }}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={handleCanvasDrop}
-        style={{
-          touchAction: "none",
-          overscrollBehavior: "none",
-        }}
-        className={`relative min-h-0 w-full flex-1 overflow-clip select-none ${
-          studio.isPanning ? "cursor-grabbing" : "cursor-default"
-        }`}
-      >
-        {/* GPU-composited dot grid layer */}
-        <div
-          ref={studio.gridLayerRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute z-0 will-change-transform"
-          style={studio.initialGridStyle}
+      {/* Mobile & Tablet Overlay Node Palette Drawer */}
+      {!isDesktop && (
+        <WorkflowPalettePanel
+          isOpen={studio.isPaletteOpen}
+          onClose={() => studio.setIsPaletteOpen(false)}
+          segments={segments}
+          groupsOrder={groupsOrder}
+          animationsEnabled={animationsEnabled}
+          onAddNode={(payload) => studio.handleAddNode(payload)}
         />
-        {/* Mobile & Tablet Connecting Banner */}
-        <AnimatePresence>
-          {studio.connectingFromId && (
-            <m.div
-              key="connecting-banner"
-              dir="rtl"
-              initial={reduceMotion ? false : { opacity: 0, scale: 0.95, y: -6 }}
-              animate={{
-                opacity: 1,
-                scale: 1,
-                y: 0,
-                transition: reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK,
-              }}
-              exit={
-                reduceMotion
-                  ? { opacity: 0, transition: { duration: 0 } }
-                  : { opacity: 0, scale: 0.96, y: -4, transition: TRANSITION_EXIT_QUICK }
-              }
-              onPointerDown={(e) => e.stopPropagation()}
-              className="absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-accent3/45 bg-card-bg-solid px-3 py-1.5 text-[11px] font-bold text-accent3 shadow-lg transform-gpu lg:hidden"
-            >
-              <span className="whitespace-nowrap">پورت ورودی گره مقصد را انتخاب کنید</span>
-              <button
-                type="button"
-                onClick={() => studio.setConnectingFromId(null)}
-                className="cursor-pointer rounded-md bg-accent3 px-2 py-0.5 text-[10px] text-accent3-foreground transition-transform duration-150 ease-[var(--ease-out)] pointer-fine:active:scale-[0.97] motion-reduce:transition-none"
-              >
-                لغو
-              </button>
-            </m.div>
-          )}
-        </AnimatePresence>
+      )}
 
-        {/* Subtle Empty Canvas Guide when workflow has 0 nodes */}
-        <AnimatePresence>
-          {wf.nodes.length === 0 && (
-            <m.div
-              key="empty-canvas-guide"
-              dir="rtl"
-              initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
-              animate={{
-                opacity: 1,
-                scale: 1,
-                transition: reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK,
-              }}
-              exit={
-                reduceMotion
-                  ? { opacity: 0, transition: { duration: 0 } }
-                  : { opacity: 0, scale: 0.96, transition: TRANSITION_EXIT_QUICK }
-              }
-              className="pointer-events-none absolute inset-0 flex items-center justify-center p-6"
-            >
-              <div className="max-w-sm rounded-2xl border border-dashed border-border-color bg-card-bg-solid/95 px-5 py-4 text-center shadow-xs">
-                <p className="text-xs font-bold text-text-primary">بوم مدار آماده سیم‌کشی است</p>
-                <p className="mt-1 text-[11px] leading-5 text-text-muted">
-                  از کتابخانه سمت چپ، گیت‌های منطقی (AND / OR / NOT)، محرک‌ها یا قطعات را به داخل بوم
-                  بکشید. برای جابه‌جایی صفحه، روی بوم کلیک راست کرده و بکشید.
-                </p>
-              </div>
-            </m.div>
-          )}
-        </AnimatePresence>
-
-        {/* Transformed Infinite Plane */}
-        <div
-          ref={studio.worldPlaneRef}
-          style={{
-            transform: `translate3d(${wf.viewport.x}px, ${wf.viewport.y}px, 0) scale3d(${wf.viewport.zoom}, ${wf.viewport.zoom}, 1)`,
-            transformOrigin: "0 0",
-            willChange: "transform",
-            backfaceVisibility: "hidden",
-          }}
-          className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
-        >
-          <WorkflowWiresSvg
-            nodes={wf.nodes}
-            edges={wf.edges}
-            activeEdgeIds={studio.evaluation.activeEdgeIds}
-            selectedEdgeId={studio.selectedEdgeId}
-            connectingDraft={studio.connectingDraft}
-            animationsEnabled={animationsEnabled}
-            onSelectEdge={studio.setSelectedEdgeId}
-            onDeleteEdge={studio.handleDeleteEdge}
-          />
-
-          {wf.nodes.map((node) => (
-            <div key={node.id} className="pointer-events-auto">
-              <WorkflowNodeCard
-                node={node}
+      {/* Desktop Resizable Split Sidebar + Permanently Mounted Canvas Area */}
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        <ResizableSidebar
+          dir="ltr"
+          defaultWidth={288}
+          mainMinWidth={320}
+          sidebarOpen={isDesktop && studio.isPaletteOpen}
+          handleLabel="تغییر عرض کتابخانه گره‌ها"
+          sidebar={
+            isDesktop ? (
+              <WorkflowPalettePanel
+                embedded
+                isOpen={studio.isPaletteOpen}
+                onClose={() => studio.setIsPaletteOpen(false)}
                 segments={segments}
-                pinsState={
-                  node.kind === "segment" || node.kind === "group" ? pinsState : EMPTY_PINS_STATE
-                }
-                outputSignal={Boolean(studio.evaluation.nodeOutputs.get(node.id))}
-                incomingCount={incomingCountByNode.get(node.id) ?? 0}
-                timerCountdown={studio.timerCountdowns.get(node.id) ?? null}
-                isSelected={studio.selectedNodeId === node.id}
-                isDragging={
-                  studio.draggingNodeId === node.id ||
-                  (Boolean(node.parentGroupId) && studio.draggingNodeId === node.parentGroupId)
-                }
-                isLocked={studio.isLocked}
+                groupsOrder={groupsOrder}
                 animationsEnabled={animationsEnabled}
-                isConnectingSource={studio.connectingFromId === node.id}
-                isMagneticTarget={studio.connectingDraft?.magneticTargetId === node.id}
-                isConnectTargetHighlight={
-                  Boolean(studio.connectingFromId) && studio.connectingFromId !== node.id
-                }
-                subflowChildCount={subflowChildCountByGroup.get(node.id) ?? 0}
-                onSelect={studio.bringNodeToFront}
-                onStartDrag={studio.startNodeDrag}
-                onStartResize={studio.startNodeResize}
-                onDeleteNode={studio.handleDeleteNode}
-                onUpdateNode={studio.handleUpdateNode}
-                onStartPortConnect={studio.handleStartPortConnect}
-                onCompletePortConnect={studio.handleCompletePortConnect}
-                onTogglePin={onTogglePin}
-                onTriggerManualPulse={studio.handleTriggerManualPulse}
-                onToggleSubflowGroup={studio.handleToggleSubflowGroup}
+                onAddNode={(payload) => studio.handleAddNode(payload)}
               />
-            </div>
-          ))}
-        </div>
+            ) : null
+          }
+        >
+          <section
+            ref={containerRef}
+            dir="ltr"
+            aria-label="بوم طراحی گردش کار"
+            onPointerDown={studio.handleCanvasPointerDown}
+            onContextMenu={studio.handleCanvasContextMenu}
+            onScroll={(e) => {
+              if (e.currentTarget.scrollLeft !== 0) e.currentTarget.scrollLeft = 0;
 
-        {footerSlot ? createPortal(footerControls, footerSlot) : footerControls}
-      </section>
+              if (e.currentTarget.scrollTop !== 0) e.currentTarget.scrollTop = 0;
+            }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={handleCanvasDrop}
+            style={{
+              touchAction: "none",
+              overscrollBehavior: "none",
+            }}
+            className={`relative min-h-0 w-full flex-1 overflow-clip select-none ${
+              studio.isPanning ? "cursor-grabbing" : "cursor-default"
+            }`}
+          >
+            {/* GPU-composited dot grid layer */}
+            <div
+              ref={studio.gridLayerRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute z-0 will-change-transform"
+              style={studio.initialGridStyle}
+            />
+            {/* Mobile & Tablet Connecting Banner */}
+            <AnimatePresence>
+              {studio.connectingFromId && (
+                <m.div
+                  key="connecting-banner"
+                  dir="rtl"
+                  initial={reduceMotion ? false : { opacity: 0, scale: 0.95, y: -6 }}
+                  animate={{
+                    opacity: 1,
+                    scale: 1,
+                    y: 0,
+                    transition: reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK,
+                  }}
+                  exit={
+                    reduceMotion
+                      ? { opacity: 0, transition: { duration: 0 } }
+                      : { opacity: 0, scale: 0.96, y: -4, transition: TRANSITION_EXIT_QUICK }
+                  }
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-accent3/45 bg-card-bg-solid px-3 py-1.5 text-[11px] font-bold text-accent3 shadow-lg transform-gpu lg:hidden"
+                >
+                  <span className="whitespace-nowrap">پورت ورودی گره مقصد را انتخاب کنید</span>
+                  <button
+                    type="button"
+                    onClick={() => studio.setConnectingFromId(null)}
+                    className="cursor-pointer rounded-md bg-accent3 px-2 py-0.5 text-[10px] text-accent3-foreground transition-transform duration-150 ease-[var(--ease-out)] pointer-fine:active:scale-[0.97] motion-reduce:transition-none"
+                  >
+                    لغو
+                  </button>
+                </m.div>
+              )}
+            </AnimatePresence>
+
+            {/* Subtle Empty Canvas Guide when workflow has 0 nodes */}
+            <AnimatePresence>
+              {wf.nodes.length === 0 && (
+                <m.div
+                  key="empty-canvas-guide"
+                  dir="rtl"
+                  initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
+                  animate={{
+                    opacity: 1,
+                    scale: 1,
+                    transition: reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK,
+                  }}
+                  exit={
+                    reduceMotion
+                      ? { opacity: 0, transition: { duration: 0 } }
+                      : { opacity: 0, scale: 0.96, transition: TRANSITION_EXIT_QUICK }
+                  }
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center p-6"
+                >
+                  <div className="max-w-sm rounded-2xl border border-dashed border-border-color bg-card-bg-solid/95 px-5 py-4 text-center shadow-xs">
+                    <p className="text-xs font-bold text-text-primary">بوم مدار آماده سیم‌کشی است</p>
+                    <p className="mt-1 text-[11px] leading-5 text-text-muted">
+                      از کتابخانه سمت چپ، گیت‌های منطقی (AND / OR / NOT)، محرک‌ها یا قطعات را به داخل
+                      بوم بکشید. برای جابه‌جایی صفحه، روی بوم کلیک راست کرده و بکشید.
+                    </p>
+                  </div>
+                </m.div>
+              )}
+            </AnimatePresence>
+
+            {/* Transformed Infinite Plane */}
+            <div
+              ref={studio.worldPlaneRef}
+              style={{
+                transform: `translate3d(${wf.viewport.x}px, ${wf.viewport.y}px, 0) scale3d(${wf.viewport.zoom}, ${wf.viewport.zoom}, 1)`,
+                transformOrigin: "0 0",
+                willChange: "transform",
+                backfaceVisibility: "hidden",
+              }}
+              className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
+            >
+              <WorkflowWiresSvg
+                nodes={wf.nodes}
+                edges={wf.edges}
+                activeEdgeIds={studio.evaluation.activeEdgeIds}
+                selectedEdgeId={studio.selectedEdgeId}
+                connectingDraft={studio.connectingDraft}
+                animationsEnabled={animationsEnabled}
+                onSelectEdge={studio.setSelectedEdgeId}
+                onDeleteEdge={studio.handleDeleteEdge}
+              />
+
+              {wf.nodes.map((node) => (
+                <div key={node.id} className="pointer-events-auto">
+                  <WorkflowNodeCard
+                    node={node}
+                    segments={segments}
+                    pinsState={
+                      node.kind === "segment" || node.kind === "group"
+                        ? pinsState
+                        : EMPTY_PINS_STATE
+                    }
+                    outputSignal={Boolean(studio.evaluation.nodeOutputs.get(node.id))}
+                    incomingCount={incomingCountByNode.get(node.id) ?? 0}
+                    timerCountdown={studio.timerCountdowns.get(node.id) ?? null}
+                    isSelected={studio.selectedNodeId === node.id}
+                    isDragging={
+                      studio.draggingNodeId === node.id ||
+                      (Boolean(node.parentGroupId) && studio.draggingNodeId === node.parentGroupId)
+                    }
+                    isLocked={studio.isLocked}
+                    animationsEnabled={animationsEnabled}
+                    isConnectingSource={studio.connectingFromId === node.id}
+                    isMagneticTarget={studio.connectingDraft?.magneticTargetId === node.id}
+                    isConnectTargetHighlight={
+                      Boolean(studio.connectingFromId) && studio.connectingFromId !== node.id
+                    }
+                    subflowChildCount={subflowChildCountByGroup.get(node.id) ?? 0}
+                    onSelect={studio.bringNodeToFront}
+                    onStartDrag={studio.startNodeDrag}
+                    onStartResize={studio.startNodeResize}
+                    onDeleteNode={studio.handleDeleteNode}
+                    onUpdateNode={studio.handleUpdateNode}
+                    onStartPortConnect={studio.handleStartPortConnect}
+                    onCompletePortConnect={studio.handleCompletePortConnect}
+                    onTogglePin={onTogglePin}
+                    onTriggerManualPulse={studio.handleTriggerManualPulse}
+                    onToggleSubflowGroup={studio.handleToggleSubflowGroup}
+                  />
+                </div>
+              ))}
+            </div>
+
+            {footerSlot ? createPortal(footerControls, footerSlot) : footerControls}
+          </section>
+        </ResizableSidebar>
+      </div>
     </div>
   );
 }

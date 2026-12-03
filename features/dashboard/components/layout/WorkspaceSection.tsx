@@ -4,10 +4,12 @@ import type { LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { Activity, useDeferredValue } from "react";
 import { AutoHeight, Blur, Effect } from "@/components/animate-ui/primitives/effects";
+// Source: https://microinteractions.dev/tab-indicator/
+import { TabIndicator } from "@/components/microinteractions";
 import { Alert } from "@/components/reui/alert";
-import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { Card, CardContent } from "@/components/ui/card";
 import { Container } from "@/components/ui/grid";
+import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
   AUTOMATIONS_TABS,
@@ -203,53 +205,31 @@ function MobileSubsectionTabs<T extends string>({
   onSelect: (id: T) => void;
   ariaLabel: string;
 }) {
-  const useSegmentedGrid = items.length <= 3;
-
   return (
-    <nav
+    <TabIndicator
+      tabsOnly
+      stretch={items.length <= 3}
       aria-label={ariaLabel}
-      className={`min-w-0 rounded-xl border border-border-color/85 bg-card-bg-solid p-1 shadow-xs md:hidden ${
-        useSegmentedGrid
-          ? ""
-          : "overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
-      }`}
-    >
-      <div
-        className={
-          useSegmentedGrid
-            ? `grid gap-1 ${items.length === 2 ? "grid-cols-2" : "grid-cols-3"}`
-            : "flex min-w-max snap-x snap-mandatory items-center gap-1"
-        }
-      >
-        {items.map((tab) => {
-          const isActive = tab.id === activeId;
-          const TabIcon = tab.icon;
+      value={activeId}
+      onValueChange={(nextId) => onSelect(nextId as T)}
+      className="md:hidden shadow-xs"
+      tabs={items.map((tab) => {
+        const TabIcon = tab.icon;
+        const isActive = tab.id === activeId;
 
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onSelect(tab.id)}
-              aria-current={isActive ? "page" : undefined}
-              className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
-                useSegmentedGrid ? "justify-center" : "shrink-0 snap-start"
-              } ${
-                isActive
-                  ? "border-accent3 bg-accent3/12 font-semibold text-text-primary shadow-2xs"
-                  : "border-transparent text-text-secondary hover:bg-card-hover-bg hover:text-text-primary"
-              }`}
-            >
-              <TabIcon
-                aria-hidden="true"
-                strokeWidth={1.75}
-                className={`size-3.5 shrink-0 ${isActive ? "text-accent3" : "text-text-muted"}`}
-              />
-              <span className="truncate">{tab.compactTitle}</span>
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+        return {
+          value: tab.id,
+          label: tab.compactTitle,
+          icon: (
+            <TabIcon
+              aria-hidden="true"
+              strokeWidth={1.75}
+              className={`size-3.5 shrink-0 ${isActive ? "text-accent3" : "text-text-muted"}`}
+            />
+          ),
+        };
+      })}
+    />
   );
 }
 

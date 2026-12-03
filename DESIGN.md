@@ -139,3 +139,11 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 ## Page-transition interruption
 
 - If the user disables dashboard animations while a route/workspace transition is running, cancel the active WAAPI animation and skip any native View Transition snapshot immediately. Clear queued entrances so re-enabling animations never replays a stale navigation effect; route content and navigation state still commit normally.
+
+
+## Tuned microinteractions (`components/microinteractions/`)
+
+- Shared zero-dependency microinteraction primitives adapted from `microinteractions.dev` preserve exact tuned timings, easings, and thresholds while following semantic dashboard tokens, Persian RTL ergonomics, and `data-dashboard-motion="reduced"`:
+  - **Destructive / update confirmation (`HoldConfirmButton`):** Replaces native `window.confirm` in `OtaSection` and `PwaUpdateManager` with a 1,200ms press-and-hold bar (with keyboard/screen-reader confirmation fallback and `[data-hold-progress]` exempted from zero-duration reduced-motion collapse).
+  - **Action & navigation feedback (`TextSwapLabel`, `ChevronMorphIcon`, `PluckedLink`, `TabIndicator`, `WormDots`):** Hover/focus label swaps on `AndroidDownloadCard` and `BackupRestoreSection`; 190ms chevron-to-arrow morph on `AddSegmentFormActions`, `AutomationForm`, and `/download`; width-tuned plucked underline on release and `/download` links; 250ms zero-layout-shift `TabIndicator` on mobile subsection bars in `WorkspaceSection`; scrubbable `WormDots` driving `WelcomeStageshow` in `WelcomePortal`.
+  - **Selection, values, disclosure & resize (`GooeyRadioGroup`, `FaqPanel`, `ResizableSidebar`, `Select`, `BubbleSlider`):** 340ms metaball transfer radios on `MqttQosSelector` and `ButtonModeSelector`; single-panel sliding `FaqPanel` on `/download`; pointer-tracking `ResizableSidebar` on desktop `WorkflowStudio` palette; 70ms opacity-only / instant-close pointer-aware `Select`; and edge-clamped `BubbleSlider` value pills with 1:1 thumb-pinned arrows.

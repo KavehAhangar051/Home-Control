@@ -1,5 +1,12 @@
-import { ArrowRight, Smartphone } from "lucide-react";
-import Link from "next/link";
+import { Smartphone } from "lucide-react";
+// Sources: https://microinteractions.dev/plucked-underline/ , https://microinteractions.dev/chevron-morph/ , https://microinteractions.dev/faq-panel/
+import {
+  CHEVRON_MORPH_HOST_CLASSES,
+  ChevronMorphIcon,
+  type FaqItem,
+  FaqPanel,
+  PluckedNextLink,
+} from "@/components/microinteractions";
 import AndroidAppStageshow from "@/components/stageshow/AndroidAppStageshow";
 import AndroidDownloadCard from "@/features/settings/components/ota-section/AndroidDownloadCard";
 
@@ -8,19 +15,40 @@ export const metadata = {
   description: "دانلود مستقیم آخرین فایل نصب اپلیکیشن Home Control برای اندروید.",
 };
 
+const DOWNLOAD_FAQ_ITEMS: readonly FaqItem[] = [
+  {
+    value: "install-upgrade",
+    question: "چرا پیش از نصب نسخه جدید باید نسخه قبلی را حذف کرد؟",
+    answer:
+      "فایل APK در هر انتشار با کلید امضای موقت CI ساخته می‌شود؛ بنابراین برای جلوگیری از خطای Package conflicts، ابتدا نسخه قبلی را حذف و سپس فایل جدید را نصب کنید.",
+  },
+  {
+    value: "apk-source",
+    question: "فایل نصب از چه منبعی دریافت می‌شود؟",
+    answer:
+      "دکمه دانلود مستقیماً به آخرین انتشار رسمی مخزن GitHub متصل است و همیشه جدیدترین خروجی Android Capacitor را دریافت می‌کند.",
+  },
+  {
+    value: "ota-vs-apk",
+    question: "تفاوت به‌روزرسانی OTA با نصب مجدد APK چیست؟",
+    answer:
+      "بخش به‌روزرسانی در تنظیمات، سیستم‌عامل وب و میان‌افزار ESP32 را ارتقا می‌دهد؛ اما تغییرات پوسته اندروید و دسترسی‌های بومی با نصب فایل APK جدید اعمال می‌شوند.",
+  },
+];
+
 export default function DownloadPage() {
   return (
     <main
       dir="rtl"
       className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col justify-center gap-6 px-4 py-6 sm:px-6 sm:py-10"
     >
-      <Link
+      <PluckedNextLink
         href="/"
-        className="inline-flex min-h-10 w-fit items-center gap-2 rounded-lg px-2 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
+        className={`${CHEVRON_MORPH_HOST_CLASSES} w-fit text-text-secondary hover:text-text-primary`}
       >
-        <ArrowRight className="size-4" aria-hidden="true" />
-        بازگشت به داشبورد
-      </Link>
+        <ChevronMorphIcon direction="previous" className="size-4" />
+        <span>بازگشت به داشبورد</span>
+      </PluckedNextLink>
 
       <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-12">
         <div className="flex flex-col gap-6">
@@ -40,9 +68,7 @@ export default function DownloadPage() {
 
           <AndroidDownloadCard />
 
-          <p className="text-xs leading-6 text-text-secondary">
-            فایل APK از آخرین انتشار رسمی دریافت می‌شود. نصب نسخه جدید نیازمند حذف نسخه قبلی است.
-          </p>
+          <FaqPanel items={DOWNLOAD_FAQ_ITEMS} defaultValue="install-upgrade" />
         </div>
 
         <AndroidAppStageshow />

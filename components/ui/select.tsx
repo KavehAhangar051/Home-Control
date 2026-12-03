@@ -1,4 +1,5 @@
 "use client";
+// Adapted with https://microinteractions.dev/aligned-select/
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import * as React from "react";
@@ -105,7 +106,6 @@ function parseSelectChildren(children: React.ReactNode): ParsedSelectChildren {
 
   const walk = (nodes: React.ReactNode) => {
     React.Children.forEach(nodes, (child) => {
-
       if (!React.isValidElement(child)) return;
 
       if (child.type === React.Fragment) {
@@ -213,6 +213,15 @@ export function Select({
   const generatedId = React.useId();
   const selectId = id ?? generatedId;
   const errorId = `${selectId}-error`;
+  const [isFinePointer, setIsFinePointer] = React.useState(false);
+
+  React.useEffect(() => {
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const sync = () => setIsFinePointer(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const { entries, optionMap } = React.useMemo(() => parseSelectChildren(children), [children]);
 
@@ -351,10 +360,10 @@ export function Select({
 
         <SelectPrimitive.Portal>
           <SelectPrimitive.Positioner
-            alignItemWithTrigger={false}
+            alignItemWithTrigger={isFinePointer}
             side="bottom"
             align="start"
-            sideOffset={6}
+            sideOffset={isFinePointer ? 0 : 6}
             className="isolate z-[120] outline-none"
           >
             <SelectPrimitive.Popup
@@ -362,7 +371,7 @@ export function Select({
               onPointerDown={(e) => e.stopPropagation()}
               data-slot="select-content"
               className={cn(
-                "z-[120] max-h-(--available-height) min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-1.5rem))] origin-(--transform-origin) overflow-hidden rounded-xl border border-border-color bg-card-bg-solid p-1 text-text-primary shadow-xl ring-1 ring-foreground/5 outline-none duration-150 data-closed:duration-100 data-open:[animation-timing-function:var(--ease-out)] data-closed:[animation-timing-function:var(--ease-in)] data-[side=bottom]:slide-in-from-top-1.5 data-[side=top]:slide-in-from-bottom-1.5 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none",
+                "z-[120] max-h-(--available-height) min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-border-color bg-card-bg-solid p-1 text-text-primary shadow-xl ring-1 ring-foreground/5 outline-none data-open:animate-in data-open:fade-in-0 data-open:duration-70 data-open:[animation-timing-function:cubic-bezier(0,0,0.58,1)] data-closed:duration-0 data-closed:animate-none motion-reduce:animate-none",
                 contentClassName,
               )}
             >

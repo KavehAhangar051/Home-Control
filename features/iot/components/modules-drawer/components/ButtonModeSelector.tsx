@@ -1,6 +1,9 @@
-import { Check, Power } from "@/components/ui/hugeicons-groups/controls";
+"use client";
+// Source: https://microinteractions.dev/gooey-radio-group/
+
+import { GooeyRadioGroup } from "@/components/microinteractions";
+import { Power } from "@/components/ui/hugeicons-groups/controls";
 import { Zap } from "@/components/ui/hugeicons-groups/shell";
-import { cn } from "@/lib/utils";
 
 interface ButtonModeSelectorProps {
   buttonMode: "switch" | "push";
@@ -25,82 +28,48 @@ const BUTTON_MODES = [
   },
 ] as const;
 
-export default function ButtonModeSelector({
-  buttonMode,
-  setButtonMode,
-  animationsEnabled = true,
-}: ButtonModeSelectorProps) {
+export default function ButtonModeSelector({ buttonMode, setButtonMode }: ButtonModeSelectorProps) {
+  const activeOption =
+    BUTTON_MODES.find((option) => option.value === buttonMode) ?? BUTTON_MODES[0];
+
   return (
-    <fieldset className="space-y-3 @container">
-      <legend className="text-sm font-bold text-text-primary">رفتار کلید کنترل</legend>
-      <div className="grid grid-cols-1 gap-3 @min-[420px]:grid-cols-2">
-        {BUTTON_MODES.map((option) => {
-          const isSelected = buttonMode === option.value;
+    <div className="space-y-2 text-right">
+      <GooeyRadioGroup
+        name="segment-button-mode"
+        legend="رفتار کلید کنترل"
+        value={buttonMode}
+        onValueChange={(nextValue) => {
+          if (nextValue === "switch" || nextValue === "push") {
+            setButtonMode(nextValue);
+          }
+        }}
+        options={BUTTON_MODES.map((option) => {
           const Icon = option.icon;
-          const hintId = `button-mode-${option.value}-hint`;
+          const isSelected = buttonMode === option.value;
 
-          return (
-            <label
-              key={option.value}
-              className={cn(
-                "flex min-h-20 cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 sm:p-4",
-                animationsEnabled ? "transition-colors" : "transition-none",
-                "motion-reduce:transition-none",
-                isSelected
-                  ? "border-accent3 bg-accent3/10 ring-1 ring-accent3/25"
-                  : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg",
-              )}
-            >
-              <input
-                type="radio"
-                name="segment-button-mode"
-                value={option.value}
-                checked={isSelected}
-                onChange={() => setButtonMode(option.value)}
-                aria-describedby={hintId}
-                className="sr-only"
-              />
+          return {
+            value: option.value,
+            label: option.title,
+            description: option.description,
+            badge: (
               <span
-                className={cn(
-                  "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border",
-                  animationsEnabled ? "transition-colors" : "transition-none",
-                  "motion-reduce:transition-none",
+                className={
                   isSelected
-                    ? "border-accent3/30 bg-accent3 text-accent3-foreground"
-                    : "border-border-color bg-card-bg-solid text-text-secondary",
-                )}
+                    ? "inline-flex size-7 items-center justify-center rounded-lg bg-accent3/15 text-accent3"
+                    : "inline-flex size-7 items-center justify-center rounded-lg text-text-muted"
+                }
+                aria-hidden="true"
               >
-                <Icon className="size-4.5" strokeWidth={1.75} aria-hidden="true" />
+                <Icon className="size-4" strokeWidth={1.8} />
               </span>
-
-              <span className="min-w-0 flex-1 space-y-1">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-bold leading-5 text-text-primary sm:text-[15px]">
-                    {option.title}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "flex size-5 shrink-0 items-center justify-center rounded-full border",
-                      animationsEnabled ? "transition-colors" : "transition-none",
-                      "motion-reduce:transition-none",
-                      isSelected
-                        ? "border-accent3 bg-accent3 text-accent3-foreground"
-                        : "border-border-color bg-transparent text-transparent",
-                    )}
-                  >
-                    <Check className="size-3" strokeWidth={2.5} />
-                  </span>
-                </span>
-                <span id={hintId} className="block text-xs leading-5 text-text-secondary">
-                  {option.description}
-                </span>
-                <span className="block text-[11px] text-text-muted">{option.examples}</span>
-              </span>
-            </label>
-          );
+            ),
+          };
         })}
-      </div>
-    </fieldset>
+      />
+      <p className="text-xs leading-5 text-text-secondary">
+        <span className="sm:hidden">{activeOption.description} — </span>
+        <span className="text-text-muted">کاربردها: {activeOption.examples}</span>
+      </p>
+    </div>
   );
 }

@@ -22,6 +22,31 @@
   initial-value: 60;
 }
 
+/* Source: https://microinteractions.dev/worm-dots/ */
+@property --wd-dot {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 6px;
+}
+
+@property --wd-pill {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 12px;
+}
+
+@property --wd-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 24px;
+}
+
+@property --wd-ring {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 16px;
+}
+
 :root,
 .dark {
   color-scheme: dark;
@@ -725,12 +750,12 @@ html[data-page-hidden="true"] .animate-spin {
 }
 
 html[data-dashboard-motion="reduced"],
-html[data-dashboard-motion="reduced"] *,
+html[data-dashboard-motion="reduced"] *:not([data-hold-progress]),
 html[data-dashboard-motion="reduced"] *::before,
 html[data-dashboard-motion="reduced"] *::after {
   /* biome-ignore lint/complexity/noImportantStyles: Explicit dashboard motion-off preference must stop CSS motion globally. */
   animation: none !important;
-  /* biome-ignore lint/complexity/noImportantStyles: Explicit dashboard motion-off preference must stop CSS transitions globally. */
+  /* biome-ignore lint/complexity/noImportantStyles: Explicit dashboard motion-off preference must stop CSS transitions globally while keeping hold-confirm progress fill accurate. */
   transition: none !important;
   scroll-behavior: auto !important;
 }

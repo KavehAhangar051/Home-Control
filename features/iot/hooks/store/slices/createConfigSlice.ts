@@ -166,40 +166,33 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
             Object.keys(legacySegmentOrderByGroup).length > 0
               ? legacySegmentOrderByGroup
               : savedPreferences.segmentOrderByGroup,
-          groupConfigs:
-            isJsonObject(config.layout?.group_configs)
-              ? config.layout.group_configs
-              : savedPreferences.groupConfigs,
-          groupsCols:
-            isJsonNumber(config.layout?.groups_cols)
-              ? config.layout.groups_cols
-              : savedPreferences.groupsCols,
+          groupConfigs: isJsonObject(config.layout?.group_configs)
+            ? config.layout.group_configs
+            : savedPreferences.groupConfigs,
+          groupsCols: isJsonNumber(config.layout?.groups_cols)
+            ? config.layout.groups_cols
+            : savedPreferences.groupsCols,
           isDark: config.preferences?.theme_mode
             ? config.preferences.theme_mode !== "light"
             : savedPreferences.isDark,
           accent3: config.preferences?.accent_color_3 || savedPreferences.accent3,
           accent4: config.preferences?.accent_color_4 || savedPreferences.accent4,
-          darkBlackness:
-            isJsonNumber(config.preferences?.dark_blackness)
-              ? Math.min(100, Math.max(0, Math.round(config.preferences.dark_blackness)))
-              : savedPreferences.darkBlackness,
-          lightWhiteness:
-            isJsonNumber(config.preferences?.light_whiteness)
-              ? Math.min(100, Math.max(0, Math.round(config.preferences.light_whiteness)))
-              : savedPreferences.lightWhiteness,
-          animationsEnabled:
-            isJsonBoolean(config.preferences?.animations_enabled)
-              ? config.preferences.animations_enabled
-              : savedPreferences.animationsEnabled,
-          animationsFps:
-            isJsonNumber(config.preferences?.animations_fps)
-              ? config.preferences.animations_fps
-              : savedPreferences.animationsFps,
+          darkBlackness: isJsonNumber(config.preferences?.dark_blackness)
+            ? Math.min(100, Math.max(0, Math.round(config.preferences.dark_blackness)))
+            : savedPreferences.darkBlackness,
+          lightWhiteness: isJsonNumber(config.preferences?.light_whiteness)
+            ? Math.min(100, Math.max(0, Math.round(config.preferences.light_whiteness)))
+            : savedPreferences.lightWhiteness,
+          animationsEnabled: isJsonBoolean(config.preferences?.animations_enabled)
+            ? config.preferences.animations_enabled
+            : savedPreferences.animationsEnabled,
+          animationsFps: isJsonNumber(config.preferences?.animations_fps)
+            ? config.preferences.animations_fps
+            : savedPreferences.animationsFps,
           headerTitle: config.preferences?.header_title || savedPreferences.headerTitle,
-          manualSaveMode:
-            isJsonBoolean(config.preferences?.manual_save_mode)
-              ? config.preferences.manual_save_mode
-              : savedPreferences.manualSaveMode,
+          manualSaveMode: isJsonBoolean(config.preferences?.manual_save_mode)
+            ? config.preferences.manual_save_mode
+            : savedPreferences.manualSaveMode,
         };
 
     if (migratedPersonalSettings) {
