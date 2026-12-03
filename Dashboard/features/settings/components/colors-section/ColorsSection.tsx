@@ -143,16 +143,28 @@ export default function ColorsSection() {
           className="grid w-full grid-cols-2 sm:grid-cols-4"
           dir="rtl"
         >
-          <ToggleGroupItem value="circle-blur" className="min-h-11 rounded-lg text-xs aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary">
+          <ToggleGroupItem
+            value="circle-blur"
+            className="min-h-11 rounded-lg text-xs aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary"
+          >
             دایره بلور
           </ToggleGroupItem>
-          <ToggleGroupItem value="circle" className="min-h-10 rounded-lg text-xs">
+          <ToggleGroupItem
+            value="circle"
+            className="min-h-11 rounded-lg text-xs aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary"
+          >
             دایره
           </ToggleGroupItem>
-          <ToggleGroupItem value="rectangle" className="min-h-10 rounded-lg text-xs">
+          <ToggleGroupItem
+            value="rectangle"
+            className="min-h-11 rounded-lg text-xs aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary"
+          >
             مستطیل
           </ToggleGroupItem>
-          <ToggleGroupItem value="blinds" className="min-h-10 rounded-lg text-xs">
+          <ToggleGroupItem
+            value="blinds"
+            className="min-h-11 rounded-lg text-xs aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary"
+          >
             کرکره‌ای
           </ToggleGroupItem>
         </ToggleGroup>
