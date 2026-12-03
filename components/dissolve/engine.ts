@@ -351,6 +351,8 @@ function ensureStage(): Stage {
 
   const handleVisibilityChange = () => {
     if (document.hidden) {
+      if (hiddenAt !== null) return;
+
       if (bursts.size === 0) {
         disposeEngine();
         return;
@@ -434,6 +436,12 @@ function ensureStage(): Stage {
       gl?.dispose();
     },
   };
+
+  if (document.hidden) {
+    hiddenAt = performance.now();
+    overlay.style.visibility = "hidden";
+    if (gl) gl.canvas.style.visibility = "hidden";
+  }
 
   return stage;
 }
@@ -2118,6 +2126,7 @@ export function disposeEngine() {
   cancelIdleStageDispose();
   cancelAll();
   cancelIdleStageDispose();
+  hiddenAt = null;
   const current = stage;
 
   if (!current) return;
