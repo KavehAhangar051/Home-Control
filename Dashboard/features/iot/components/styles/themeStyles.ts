@@ -248,17 +248,3 @@ export function getStaticThemeRules(isDark: boolean): string {
   `;
 }
 
-function getThemeStyles(params: ThemeStylesParams): string {
-  const vars = computeThemeCssVariables(params);
-
-  const declarations = Object.entries(vars)
-    .map(([key, value]) => `      ${key}: ${value};`)
-    .join("\n");
-
-  return `
-    :root {
-${declarations}
-    }
-${getStaticThemeRules(params.isDark)}
-  `;
-}

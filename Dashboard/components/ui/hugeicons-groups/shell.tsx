@@ -4,7 +4,6 @@ import { Add01 } from "@/components/animate-ui/icons/hugeicons/add-01";
 import { ArrowDown01 } from "@/components/animate-ui/icons/hugeicons/arrow-down-01";
 import { ArrowLeft01 } from "@/components/animate-ui/icons/hugeicons/arrow-left-01";
 import { ArrowRight01 } from "@/components/animate-ui/icons/hugeicons/arrow-right-01";
-import { ArrowUp01 } from "@/components/animate-ui/icons/hugeicons/arrow-up-01";
 import { Cancel01 } from "@/components/animate-ui/icons/hugeicons/cancel-01";
 import { CheckmarkCircle02 } from "@/components/animate-ui/icons/hugeicons/checkmark-circle-02";
 import { CircleX } from "@/components/animate-ui/icons/hugeicons/circle-x";
@@ -45,7 +44,6 @@ export const PanelLeftClose = /*#__PURE__*/ createHugeIcon(PanelLeftCloseIcon, "
 export const ChevronLeft = /*#__PURE__*/ createHugeIcon(ArrowLeft01, "ChevronLeft");
 export const ChevronRight = /*#__PURE__*/ createHugeIcon(ArrowRight01, "ChevronRight");
 export const ChevronDown = /*#__PURE__*/ createHugeIcon(ArrowDown01, "ChevronDown");
-const ChevronUp = /*#__PURE__*/ createHugeIcon(ArrowUp01, "ChevronUp");
 export const ArrowUp = /*#__PURE__*/ createHugeIcon(ArrowUp01, "ArrowUp");
 
 export const Plus = /*#__PURE__*/ createHugeIcon(Add01, "Plus");

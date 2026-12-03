@@ -316,11 +316,6 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
 
 const defaultStateQueue = createStateUpdateQueue();
 
-interface MqttHandlerClient {
-  subscribe: (topic: string) => void;
-  publish: (topic: string, payload: Buffer, options: { qos: 0 | 1 | 2 }) => void;
-}
-
 export interface MqttMessageHandlerDeps {
   commandTopic: string;
   stateTopic: string;
