@@ -5,7 +5,11 @@ import { create } from "zustand";
 import { createJSONStorage, devtools, persist, subscribeWithSelector } from "zustand/middleware";
 import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
 import { DEFAULT_DASHBOARD_FONT, type DashboardFontId } from "@/lib/fonts";
-import { DEFAULT_THEME_VARIANT, type ThemeVariant } from "@/components/motion/theme-toggle-config";
+import {
+  DEFAULT_THEME_VARIANT,
+  THEME_VARIANTS,
+  type ThemeVariant,
+} from "@/components/motion/theme-toggle-config";
 import {
   DEFAULT_SLIDER_STYLE,
   resolveSliderStyle,
@@ -142,7 +146,19 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 1,
+          version: 2,
+          migrate: (persistedState) => {
+            const persisted = persistedState as Partial<PreferencesStoreState> & {
+              themeTransitionVariant?: string;
+            };
+            const themeTransitionVariant = THEME_VARIANTS.includes(
+              persisted.themeTransitionVariant as ThemeVariant,
+            )
+              ? (persisted.themeTransitionVariant as ThemeVariant)
+              : DEFAULT_THEME_VARIANT;
+
+            return { ...persisted, themeTransitionVariant } as PreferencesStoreState;
+          },
           storage: createJSONStorage(() =>
             typeof window !== "undefined" ? window.localStorage : noopStorage,
           ),

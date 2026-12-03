@@ -40,6 +40,7 @@ html[data-beui-vt="circle"]::view-transition-new(root) {
 }
 html[data-beui-vt="circle-blur"]::view-transition-new(root) {
   mix-blend-mode: normal;
+  /* The full-page snapshot exists only for this transition; avoid idle layer promotion. */
   animation: beui-circle-blur-reveal 700ms ${CIRCLE_EASE_CSS};
 }
 html[data-beui-vt="blinds"]::view-transition-old(root) {

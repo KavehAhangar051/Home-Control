@@ -147,6 +147,8 @@ export function useThemeToggle({
 
     vt.finished.finally(() => {
       root.removeAttribute("data-beui-vt");
+      root.style.removeProperty("--beui-vt-from");
+      root.style.removeProperty("--beui-vt-origin");
       root.classList.remove("theme-switching");
     });
   };
