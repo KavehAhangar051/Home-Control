@@ -117,11 +117,7 @@ export function useThemeToggle({
   const toggle = () => {
     const next = isDark ? "light" : "dark";
 
-    if (
-      reduce ||
-      typeof document === "undefined" ||
-      !("startViewTransition" in document)
-    ) {
+    if (reduce || typeof document === "undefined" || !("startViewTransition" in document)) {
       setIsDark(next === "dark");
       return;
     }
