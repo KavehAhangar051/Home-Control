@@ -57,7 +57,5 @@ function Globe02(props: Globe02Props) {
 
 export {
   Globe02,
-  Globe02 as Globe02Icon,
   type Globe02Props,
-  type Globe02Props as Globe02IconProps,
 };

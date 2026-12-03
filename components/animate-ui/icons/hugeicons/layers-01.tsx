@@ -90,7 +90,5 @@ function Layers01(props: Layers01Props) {
 
 export {
   Layers01,
-  Layers01 as Layers01Icon,
   type Layers01Props,
-  type Layers01Props as Layers01IconProps,
 };

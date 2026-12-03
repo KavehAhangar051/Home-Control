@@ -118,7 +118,5 @@ function MoreVertical(props: MoreVerticalProps) {
 
 export {
   MoreVertical,
-  MoreVertical as MoreVerticalIcon,
   type MoreVerticalProps,
-  type MoreVerticalProps as MoreVerticalIconProps,
 };
