@@ -46,8 +46,12 @@ export default function AnalogInputSettingsPanel({
           onChange={(event) => setAnalogInputSource(event.target.value as "sensor" | "resistor")}
           className="h-11 font-sans text-base sm:text-sm"
         >
-          <option value="sensor" className="bg-card-bg-solid">سنسور آنالوگ</option>
-          <option value="resistor" className="bg-card-bg-solid">مقاومت معمولی</option>
+          <option value="sensor" className="bg-card-bg-solid">
+            سنسور آنالوگ
+          </option>
+          <option value="resistor" className="bg-card-bg-solid">
+            مقاومت معمولی
+          </option>
         </Select>
         <p className="text-xs leading-5 text-text-secondary">
           این انتخاب فقط برای تفسیر مقدار در داشبورد است و تنظیمات یا رفتار ESP32 را تغییر نمی‌دهد.
@@ -63,7 +67,10 @@ export default function AnalogInputSettingsPanel({
         </div>
         <div className="grid grid-cols-1 gap-4 @container @min-[480px]:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="adc-resolution-select" className="text-sm font-semibold text-text-primary">
+            <Label
+              htmlFor="adc-resolution-select"
+              className="text-sm font-semibold text-text-primary"
+            >
               دقت خواندن ADC (بیت)
             </Label>
             <Select
