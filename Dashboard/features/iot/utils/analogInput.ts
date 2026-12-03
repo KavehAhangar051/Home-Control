@@ -40,9 +40,18 @@ const DEFAULT_ANALOG_HYSTERESIS_8BIT = 5;
 export const DIGITAL_HOLD_TIME_VALUES = [0, -1, 3, 5, 10] as const;
 
 export type AnalogInputSource = "sensor" | "resistor";
+export type AnalogInterpretationModel = "raw" | "lm35";
+export type AnalogDisplayMode = "text" | "gauge";
+
+export interface AnalogInputInterpretationConfig {
+  model: AnalogInterpretationModel;
+  displayMode: AnalogDisplayMode;
+  lm35Calibration: { rawAt0C: number; rawAt100C: number };
+}
 
 export interface AnalogInputSegmentOptions {
   source?: AnalogInputSource;
+  interpretation?: AnalogInputInterpretationConfig;
   adcResolution?: number;
   adcSampleIntervalMs?: number;
   adcDeltaThreshold?: number;
@@ -56,6 +65,104 @@ export interface NormalizedAnalogInputConfig {
   adcDeltaThreshold: number;
   adcHighThreshold: number;
   adcLowThreshold: number;
+}
+
+/**
+ * LM35 outputs 10mV/°C. This starting point estimates the ADC count for 100°C
+ * from the ESP32 original-chip ADC_11db range (~3100mV); calibrate on the target board.
+ */
+export function getDefaultAnalogInputInterpretation(
+  resolution?: number | null,
+): AnalogInputInterpretationConfig {
+  const maxValue = getAdcMaxValue(resolution);
+  return {
+    model: "raw",
+    displayMode: "text",
+    lm35Calibration: { rawAt0C: 0, rawAt100C: Math.max(1, Math.round((maxValue * 1000) / 3100)) },
+  };
+}
+
+export function normalizeAnalogInputInterpretation(
+  raw?: {
+    model?: AnalogInterpretationModel;
+    displayMode?: AnalogDisplayMode;
+    lm35Calibration?: { rawAt0C?: number; rawAt100C?: number };
+  } | null,
+  source: AnalogInputSource = "sensor",
+  resolution?: number | null,
+): AnalogInputInterpretationConfig {
+  const defaults = getDefaultAnalogInputInterpretation(resolution);
+  const maxValue = getAdcMaxValue(resolution);
+  const rawZero = raw?.lm35Calibration?.rawAt0C;
+  const rawHundred = raw?.lm35Calibration?.rawAt100C;
+  const rawAt0C = Number.isFinite(rawZero)
+    ? Math.min(maxValue, Math.max(0, Math.round(Number(rawZero))))
+    : defaults.lm35Calibration.rawAt0C;
+  const rawAt100C = Number.isFinite(rawHundred)
+    ? Math.min(maxValue, Math.max(0, Math.round(Number(rawHundred))))
+    : defaults.lm35Calibration.rawAt100C;
+  const calibrationIsValid = rawAt100C > rawAt0C;
+
+  return {
+    model: source === "sensor" && raw?.model === "lm35" ? "lm35" : "raw",
+    displayMode: raw?.displayMode === "gauge" ? "gauge" : "text",
+    lm35Calibration: calibrationIsValid ? { rawAt0C, rawAt100C } : defaults.lm35Calibration,
+  };
+}
+
+export function rescaleAnalogInputInterpretation(
+  interpretation: AnalogInputInterpretationConfig,
+  source: AnalogInputSource,
+  fromResolution: number,
+  toResolution: number,
+): AnalogInputInterpretationConfig {
+  const fromMax = getAdcMaxValue(fromResolution);
+  const toMax = getAdcMaxValue(toResolution);
+  return normalizeAnalogInputInterpretation(
+    {
+      ...interpretation,
+      lm35Calibration: {
+        rawAt0C: Math.round((interpretation.lm35Calibration.rawAt0C / fromMax) * toMax),
+        rawAt100C: Math.round((interpretation.lm35Calibration.rawAt100C / fromMax) * toMax),
+      },
+    },
+    source,
+    toResolution,
+  );
+}
+
+export function analogInputRawToDisplayValue(
+  rawValue: number,
+  interpretation?: AnalogInputInterpretationConfig | null,
+  resolution?: number | null,
+): number {
+  const config = normalizeAnalogInputInterpretation(interpretation, "sensor", resolution);
+  const raw = clampAdcValue(rawValue, resolution);
+  if (config.model !== "lm35") return raw;
+  const { rawAt0C, rawAt100C } = config.lm35Calibration;
+  return Math.min(150, Math.max(0, ((raw - rawAt0C) * 100) / (rawAt100C - rawAt0C)));
+}
+
+export function analogInputDisplayToRawValue(
+  displayValue: number,
+  interpretation?: AnalogInputInterpretationConfig | null,
+  resolution?: number | null,
+): number {
+  const config = normalizeAnalogInputInterpretation(interpretation, "sensor", resolution);
+  if (config.model !== "lm35") return clampAdcValue(displayValue, resolution);
+  const temperature = Number.isFinite(displayValue) ? Math.min(150, Math.max(0, displayValue)) : 0;
+  const { rawAt0C, rawAt100C } = config.lm35Calibration;
+  return clampAdcValue(rawAt0C + (temperature / 100) * (rawAt100C - rawAt0C), resolution);
+}
+
+export function getAnalogInputDisplayRange(
+  interpretation?: AnalogInputInterpretationConfig | null,
+  resolution?: number | null,
+): { min: number; max: number; unit: string; precision: number } {
+  const config = normalizeAnalogInputInterpretation(interpretation, "sensor", resolution);
+  return config.model === "lm35"
+    ? { min: 0, max: 150, unit: "°C", precision: 1 }
+    : { min: 0, max: getAdcMaxValue(resolution), unit: "ADC", precision: 0 };
 }
 
 /** Returns true when a segment type string represents an ESP32 ADC1 analog input. */

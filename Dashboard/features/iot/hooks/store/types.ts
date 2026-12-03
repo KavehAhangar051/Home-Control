@@ -23,6 +23,7 @@ export type {
 } from "@/features/iot/services/config/types";
 
 import type { DashboardFontId } from "@/lib/fonts";
+import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
 
 export type {
   AuxNodeConfig,
@@ -102,6 +103,7 @@ export interface Segment {
   pwmFrequency?: number;
   adcResolution?: number;
   analogInputSource?: "sensor" | "resistor";
+  analogInterpretation?: AnalogInputInterpretationConfig;
   adcSampleIntervalMs?: number;
   adcDeltaThreshold?: number;
   adcHighThreshold?: number;

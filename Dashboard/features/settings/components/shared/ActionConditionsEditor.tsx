@@ -23,7 +23,9 @@ import type {
 import {
   clampAdcResolution,
   getAdcMaxValue,
+  getAnalogInputDisplayRange,
   isAnalogInputSegment,
+  normalizeAnalogInputInterpretation,
   isDigitalInputSegment,
   MAX_RULE_CONDITIONS_PER_ACTION,
 } from "@/features/iot/utils/analogInput";
@@ -235,7 +237,23 @@ export function ActionConditionsEditor({
                 ? getAdcMaxValue(clampAdcResolution(selectedSegment?.adcResolution))
                 : getAnalogMaxDuty(clampPwmResolution(selectedSegment?.pwmResolution));
 
-            const numericMax = cond.unit === "raw" ? rawMaxLimit : 100;
+            const selectedInterpretation = normalizeAnalogInputInterpretation(
+              selectedSegment?.analogInterpretation,
+              selectedSegment?.analogInputSource ?? "sensor",
+              selectedSegment?.adcResolution,
+            );
+            const canUseInterpretedUnit =
+              cond.parameter === "analog_input" && selectedInterpretation.model === "lm35";
+            const interpretedRange = getAnalogInputDisplayRange(
+              selectedInterpretation,
+              selectedSegment?.adcResolution,
+            );
+            const numericMax =
+              cond.unit === "raw"
+                ? rawMaxLimit
+                : cond.unit === "interpreted" && canUseInterpretedUnit
+                  ? interpretedRange.max
+                  : 100;
 
             const showNumericFields =
               cond.parameter === "analog_input" ||
@@ -513,29 +531,23 @@ export function ActionConditionsEditor({
                               </Label>
                               <Select
                                 id={unitId}
-                                value={cond.unit === "raw" ? "raw" : "percent"}
+                                value={cond.unit === "raw" ? "raw" : cond.unit === "interpreted" && canUseInterpretedUnit ? "interpreted" : "percent"}
                                 onChange={(e) => {
-                                  const nextUnit: MacroValueUnit =
-                                    e.target.value === "raw" ? "raw" : "percent";
-
+                                  const nextUnit = e.target.value as MacroValueUnit;
+                                  const unitMax = nextUnit === "raw" ? rawMaxLimit : nextUnit === "interpreted" ? interpretedRange.max : 100;
                                   const nextCondition: MacroActionCondition = {
                                     ...cond,
                                     unit: nextUnit,
-                                    value:
-                                      nextUnit === "percent" ? 50 : Math.round(rawMaxLimit / 2),
+                                    value: nextUnit === "interpreted" ? 25 : Math.round(unitMax * 0.5),
                                   };
-
-                                  if (isRangeOperator(cond.operator)) {
-                                    nextCondition.maxValue =
-                                      nextUnit === "percent" ? 80 : Math.round(rawMaxLimit * 0.8);
-                                  }
-
+                                  if (isRangeOperator(cond.operator)) nextCondition.maxValue = Math.round(unitMax * 0.8);
                                   handleUpdateCondition(idx, nextCondition);
                                 }}
                                 className="bg-bg-primary text-xs"
                               >
                                 <option value="percent">درصد (۰ تا ۱۰۰٪)</option>
                                 <option value="raw">مقدار خام (۰ تا {rawMaxLimit})</option>
+                                {canUseInterpretedUnit && <option value="interpreted">دمای تفسیرشده (۰ تا ۱۵۰°C)</option>}
                               </Select>
                             </div>
                           )}
@@ -557,9 +569,10 @@ export function ActionConditionsEditor({
                                 dir="ltr"
                                 min={0}
                                 max={numericMax}
+                                 step={cond.unit === "interpreted" ? 0.1 : 1}
                                 value={cond.value ?? 0}
                                 onChange={(e) => {
-                                  const parsed = Number.parseInt(e.target.value, 10);
+                                  const parsed = cond.unit === "interpreted" ? Number.parseFloat(e.target.value) : Number.parseInt(e.target.value, 10);
                                   handleUpdateCondition(idx, {
                                     ...cond,
                                     value: Number.isFinite(parsed)
@@ -585,9 +598,10 @@ export function ActionConditionsEditor({
                                   dir="ltr"
                                   min={0}
                                   max={numericMax}
+                                 step={cond.unit === "interpreted" ? 0.1 : 1}
                                   value={cond.maxValue ?? numericMax}
                                   onChange={(e) => {
-                                    const parsed = Number.parseInt(e.target.value, 10);
+                                    const parsed = cond.unit === "interpreted" ? Number.parseFloat(e.target.value) : Number.parseInt(e.target.value, 10);
                                     handleUpdateCondition(idx, {
                                       ...cond,
                                       maxValue: Number.isFinite(parsed)

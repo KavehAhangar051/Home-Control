@@ -8,10 +8,14 @@ import { defaultDeviceSyncGateway } from "@/features/iot/services/deviceGatewayA
 import {
   adcValueToPercent,
   adcValueToVoltage,
+  analogInputDisplayToRawValue,
+  analogInputRawToDisplayValue,
   clampAdcResolution,
   clampAdcValue,
   getAdcMaxValue,
+  getAnalogInputDisplayRange,
   getSuggestedAnalogHysteresis,
+  normalizeAnalogInputInterpretation,
   isReadOnlyInputSegment,
   MAX_ANALOG_RANGE_RULES,
   RULE_ANALOG_VALUE_UNSET,
@@ -52,6 +56,18 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   const liveValue = clampAdcValue(liveAnalogValue ?? segment.analogValue ?? 0, resolution);
   const livePercent = adcValueToPercent(liveValue, resolution);
   const liveVoltage = adcValueToVoltage(liveValue, resolution);
+  const interpretation = normalizeAnalogInputInterpretation(segment.analogInterpretation, segment.analogInputSource ?? "sensor", resolution);
+  const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
+  const toDisplay = (raw: number) => analogInputRawToDisplayValue(raw, interpretation, resolution);
+  const toRaw = (display: number) => analogInputDisplayToRawValue(display, interpretation, resolution);
+  const displayLiveValue = toDisplay(liveValue);
+  const displayPercent = Math.min(100, Math.max(0, ((displayLiveValue - displayRange.min) / (displayRange.max - displayRange.min)) * 100));
+  const displayRanges = ranges.map((range) => {
+    const displayMin = toDisplay(range.minValue);
+    const displayMax = toDisplay(range.maxValue);
+    const displayHysteresis = Math.max(0, toDisplay(Math.min(maxAdcValue, range.minValue + range.hysteresis)) - displayMin);
+    return { ...range, minValue: displayMin, maxValue: displayMax, hysteresis: displayHysteresis };
+  });
 
   const outputSegments = segments.filter(
     (s) =>
@@ -85,18 +101,25 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
       : RULE_ANALOG_VALUE_UNSET;
 
     // Suggest an unused upper portion if earlier ranges already exist
-    const lastMax =
-      ranges.length > 0 ? Math.max(...ranges.map((r) => Math.max(r.minValue, r.maxValue))) : 0;
-
-    const suggestedMin = lastMax > 0 && lastMax < maxAdcValue - 100 ? lastMax + 100 : 0;
-
-    const suggestedMax =
-      suggestedMin > 0 ? maxAdcValue : Math.min(maxAdcValue, Math.round(maxAdcValue * 0.5));
+    const lastMax = displayRanges.length > 0
+      ? Math.max(...displayRanges.map((range) => Math.max(range.minValue, range.maxValue)))
+      : 0;
+    const suggestedMin = lastMax > 0 && lastMax < displayRange.max * 0.9
+      ? lastMax + displayRange.max * 0.1
+      : displayRange.min;
+    const suggestedMax = suggestedMin > displayRange.min
+      ? displayRange.max
+      : Math.round(displayRange.max * 0.5);
+    const rawSuggestedHysteresis = getSuggestedAnalogHysteresis(resolution);
+    const calibrationOrigin = interpretation.model === "lm35" ? interpretation.lm35Calibration.rawAt0C : 0;
+    const displayHysteresis = Math.max(0, toDisplay(Math.min(maxAdcValue, calibrationOrigin + rawSuggestedHysteresis)) - toDisplay(calibrationOrigin));
+    const rawMin = toRaw(suggestedMin);
+    const rawMax = toRaw(suggestedMax);
 
     const newRange: AnalogRangeRule = {
-      minValue: suggestedMin,
-      maxValue: suggestedMax,
-      hysteresis: getSuggestedAnalogHysteresis(resolution),
+      minValue: rawMin,
+      maxValue: rawMax,
+      hysteresis: Math.max(0, toRaw(suggestedMin + displayHysteresis) - rawMin),
       triggerMode: 0,
       targetPin: defaultPin,
       actionState: true,
@@ -114,7 +137,14 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   };
 
   const handleUpdateRange = (index: number, updates: Partial<AnalogRangeRule>) => {
-    const next = ranges.map((r, i) => (i === index ? { ...r, ...updates } : r));
+    const next = ranges.map((range, i) => {
+      if (i !== index) return range;
+      const merged = { ...displayRanges[i], ...updates };
+      const rawMin = toRaw(merged.minValue);
+      const rawMax = toRaw(merged.maxValue);
+      const rawHysteresis = Math.max(0, toRaw(merged.minValue + merged.hysteresis) - rawMin);
+      return { ...range, ...updates, minValue: rawMin, maxValue: rawMax, hysteresis: rawHysteresis };
+    });
     onUpdate(next);
   };
 
@@ -134,7 +164,8 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
               dir="ltr"
               className="rounded-md border border-border-color bg-card-bg-solid px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-accent3"
             >
-              {liveValue} / {maxAdcValue} ({livePercent}%)
+              {displayRange.precision > 0 ? displayLiveValue.toFixed(displayRange.precision) : Math.round(displayLiveValue)} {displayRange.unit}
+            <span className="text-[10px] text-text-muted">· ADC {liveValue}/{maxAdcValue} ({livePercent}%)</span>
             </span>
             <span dir="ltr" className="font-mono text-[11px] text-text-muted tabular-nums">
               ~{liveVoltage}V
@@ -157,9 +188,9 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
         <meter
           className="sr-only"
           min={0}
-          max={maxAdcValue}
-          value={liveValue}
-          aria-label={`مقدار زنده سنسور ${segment.title}`}
+          max={displayRange.max}
+          value={displayLiveValue}
+          aria-label={`مقدار تفسیرشده سنسور ${segment.title}`}
         />
 
         <div
@@ -167,16 +198,17 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
           aria-hidden="true"
           className="relative h-3 w-full overflow-hidden rounded-md border border-border-color bg-card-bg-solid"
         >
-          {keyedRanges.map(({ range: r, rowKey }) => {
+          {keyedRanges.map(({ pos, rowKey }) => {
+            const r = displayRanges[pos];
             if (r.enabled === false) return null;
             const lo = Math.min(r.minValue, r.maxValue);
             const hi = Math.max(r.minValue, r.maxValue);
-            const isActive = liveValue >= lo && liveValue <= hi;
-            const leftPct = Math.min(100, Math.max(0, (lo / maxAdcValue) * 100));
+            const isActive = displayLiveValue >= lo && displayLiveValue <= hi;
+            const leftPct = Math.min(100, Math.max(0, ((lo - displayRange.min) / (displayRange.max - displayRange.min)) * 100));
 
             const widthPct = Math.max(
               1.5,
-              Math.min(100 - leftPct, ((hi - lo) / maxAdcValue) * 100),
+              Math.min(100 - leftPct, ((hi - lo) / (displayRange.max - displayRange.min)) * 100),
             );
 
             return (
@@ -191,7 +223,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
           })}
           <div
             className="relative z-10 h-full w-full origin-left bg-accent3/80 transition-transform duration-200 ease-out"
-            style={{ transform: `scaleX(${livePercent / 100})` }}
+            style={{ transform: `scaleX(${displayPercent / 100})` }}
           />
         </div>
       </div>
@@ -231,15 +263,16 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
         </div>
       ) : (
         <div className="space-y-3">
-          {keyedRanges.map(({ range, pos, rowKey }) => (
+          {keyedRanges.map(({ pos, rowKey }) => (
             <AnalogRangeRuleCard
               key={rowKey}
-              rule={range}
+              rule={displayRanges[pos]}
               index={pos}
               inputPin={segment.pin}
-              adcResolution={resolution}
-              maxAdcValue={maxAdcValue}
-              liveValue={liveValue}
+              maxAdcValue={displayRange.max}
+              liveValue={displayLiveValue}
+              valueUnit={displayRange.unit}
+              valuePrecision={displayRange.precision}
               outputSegments={outputSegments}
               onUpdate={(updates) => handleUpdateRange(pos, updates)}
               onRemove={() => handleRemoveRange(pos)}

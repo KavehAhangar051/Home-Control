@@ -14,6 +14,7 @@ import type {
 } from "@/features/iot/services/config/types";
 import {
   adcValueToPercent,
+  analogInputRawToDisplayValue,
   clampAdcResolution,
   getAdcMaxValue,
   isAnalogInputSegment,
@@ -39,6 +40,8 @@ export interface MacroSegmentSnapshot {
   analogValue?: number;
   pwmResolution?: number;
   adcResolution?: number;
+  analogInputSource?: "sensor" | "resistor";
+  analogInterpretation?: import("@/features/iot/utils/analogInput").AnalogInputInterpretationConfig;
 }
 
 export interface MacroEvaluationContext {
@@ -449,8 +452,13 @@ export function evaluateMacroCondition(
         ? context.pinsAnalogValue[pin]
         : (segment?.analogValue ?? 0);
 
-      const unit: MacroValueUnit = condition.unit === "raw" ? "raw" : "percent";
-      const currentVal = unit === "percent" ? adcValueToPercent(rawValue, resolution) : rawValue;
+      const unit: MacroValueUnit = condition.unit ?? "percent";
+      const currentVal =
+        unit === "raw"
+          ? rawValue
+          : unit === "interpreted" && segment?.analogInterpretation?.model === "lm35"
+            ? analogInputRawToDisplayValue(rawValue, segment.analogInterpretation, resolution)
+            : adcValueToPercent(rawValue, resolution);
 
       const op: MacroNumericOperator = isMacroNumericOperator(condition.operator)
         ? condition.operator
@@ -785,14 +793,14 @@ function normalizeMacroActionCondition(
   if (parameter === "analog_input") {
     const op: MacroNumericOperator = isMacroNumericOperator(raw.operator) ? raw.operator : "gt";
 
-    const unit: MacroValueUnit = raw.unit === "raw" ? "raw" : "percent";
-
-    const val = isJsonNumber(raw.value) ? Math.max(0, Math.round(raw.value)) : 0;
+    const unit: MacroValueUnit =
+      raw.unit === "raw" || raw.unit === "interpreted" ? raw.unit : "percent";
+    const val = isJsonNumber(raw.value) ? Math.max(0, raw.value) : 0;
+    const unitMax = unit === "raw" ? MAX_ANALOG_OUTPUT_VALUE : unit === "interpreted" ? 150 : 100;
 
     normalized.operator = op;
     normalized.unit = unit;
-    normalized.value =
-      unit === "percent" ? Math.min(100, val) : Math.min(MAX_ANALOG_OUTPUT_VALUE, val);
+    normalized.value = Math.min(unitMax, val);
 
     if (isRangeOperator(op)) {
       const clampedVal = normalized.value;
@@ -801,8 +809,7 @@ function normalizeMacroActionCondition(
         ? Math.max(0, Math.round(raw.maxValue))
         : clampedVal;
 
-      const clampedMax =
-        unit === "percent" ? Math.min(100, maxVal) : Math.min(MAX_ANALOG_OUTPUT_VALUE, maxVal);
+      const clampedMax = Math.min(unitMax, maxVal);
 
       normalized.value = Math.min(clampedVal, clampedMax);
       normalized.maxValue = Math.max(clampedVal, clampedMax);
@@ -988,7 +995,13 @@ export function validateConditionEntry(
 
   if (cond.parameter === "analog_input") {
     const maxLimit =
-      cond.unit === "raw" ? getAdcMaxValue(clampAdcResolution(sourceSeg.adcResolution)) : 100;
+      cond.unit === "raw"
+        ? getAdcMaxValue(clampAdcResolution(sourceSeg.adcResolution))
+        : cond.unit === "interpreted" && sourceSeg.analogInterpretation?.model === "lm35"
+          ? 150
+          : cond.unit === "interpreted"
+            ? -1
+            : 100;
 
     const val = cond.value ?? -1;
 

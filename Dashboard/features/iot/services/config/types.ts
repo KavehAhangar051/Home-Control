@@ -1,3 +1,5 @@
+import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
+
 export type MacroConditionParameter =
   | "time_range"
   | "digital_input"
@@ -13,7 +15,7 @@ export type MacroNumericOperator = "gt" | "gte" | "lt" | "lte" | "eq" | "between
 
 export type MacroAnalogOutputOperator = "is_on" | "is_off" | MacroNumericOperator;
 
-export type MacroValueUnit = "raw" | "percent";
+export type MacroValueUnit = "raw" | "percent" | "interpreted";
 
 export interface RuleGuardCondition {
   enabled: boolean;
@@ -219,6 +221,8 @@ export interface EspConfig {
     adcDeltaThreshold?: number;
     adcHighThreshold?: number;
     adcLowThreshold?: number;
+    analogInputSource?: "sensor" | "resistor";
+    analogInterpretation?: AnalogInputInterpretationConfig;
     isVirtual?: boolean;
     nodeId?: number;
     remotePin?: number;

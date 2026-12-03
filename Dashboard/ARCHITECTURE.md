@@ -992,3 +992,8 @@ The existing Node suite is executed as a non-blocking diagnostic because several
 
 - The header marquee's `will-change: transform` hint is released when the marquee is hovered and paused, when `data-dashboard-motion="reduced"` disables motion, and when the page is hidden. The running animation keeps its existing transform, duration, and infinite loop.
 - Do not apply blanket `translateZ(0)` or `will-change` promotion to static UI. Keep hints scoped to active motion and let the browser manage ordinary transform/opacity animation layers.
+
+
+## Analog input interpretation engine (3 December 2026)
+
+The dashboard owns sensor interpretation metadata for `analog_input` segments. The first physical sensor model is LM35, with two-point raw ADC calibration, text/Gauge presentation, and a shared forward/inverse conversion contract. Raw ADC telemetry remains available for diagnostics and the ESP32 protocol is unchanged. Analog range rules continue to be stored and transmitted in raw counts; the conditions editor displays interpreted units and converts edited boundaries back to raw counts before validation and device publication. Macro guard conditions support interpreted LM35 thresholds and convert them at the dashboard/device boundary. See [Analog Interpretation Spec](docs/ANALOG_INTERPRETATION_SPEC.md) for the conversion, calibration, and compatibility contract.

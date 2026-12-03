@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  analogInputDisplayToRawValue,
+  analogInputRawToDisplayValue,
+  getAnalogInputDisplayRange,
+  normalizeAnalogInputInterpretation,
+  rescaleAnalogInputInterpretation,
+} from "../features/iot/utils/analogInput.ts";
+import { evaluateMacroCondition } from "../features/iot/utils/macroEngine.ts";
+
+const lm35 = {
+  model: "lm35",
+  displayMode: "text",
+  lm35Calibration: { rawAt0C: 100, rawAt100C: 1100 },
+};
+
+describe("Analog interpretation engine", () => {
+  it("converts LM35 raw ADC readings to Celsius and back with the same calibration", () => {
+    assert.equal(analogInputRawToDisplayValue(600, lm35, 12), 50);
+    assert.equal(analogInputDisplayToRawValue(50, lm35, 12), 600);
+    assert.equal(analogInputDisplayToRawValue(25.5, lm35, 12), 355);
+  });
+
+  it("clamps the supported single-supply LM35 display range", () => {
+    assert.equal(analogInputRawToDisplayValue(4095, lm35, 12), 150);
+    assert.equal(analogInputRawToDisplayValue(0, lm35, 12), 0);
+    assert.deepEqual(getAnalogInputDisplayRange(lm35, 12), {
+      min: 0,
+      max: 150,
+      unit: "°C",
+      precision: 1,
+    });
+  });
+
+  it("rejects invalid calibration points and disables sensor interpretation for resistor inputs", () => {
+    const invalid = normalizeAnalogInputInterpretation({
+      ...lm35,
+      lm35Calibration: { rawAt0C: 1000, rawAt100C: 100 },
+    }, "sensor", 12);
+    assert.notEqual(invalid.lm35Calibration.rawAt100C, 100);
+    assert.equal(normalizeAnalogInputInterpretation(lm35, "resistor", 12).model, "raw");
+  });
+
+  it("rescales calibration raw counts when ADC resolution changes", () => {
+    const scaled = rescaleAnalogInputInterpretation(lm35, "sensor", 12, 10);
+    assert.equal(scaled.lm35Calibration.rawAt0C, 25);
+    assert.equal(scaled.lm35Calibration.rawAt100C, 275);
+    assert.equal(analogInputRawToDisplayValue(150, scaled, 10), 50);
+  });
+
+  it("evaluates dashboard macro conditions against interpreted temperature", () => {
+    const result = evaluateMacroCondition(
+      {
+        enabled: true,
+        parameter: "analog_input",
+        sourcePin: "34",
+        operator: "between",
+        unit: "interpreted",
+        value: 45,
+        maxValue: 55,
+      },
+      {
+        segments: [{
+          id: "lm35-room",
+          pin: "34",
+          title: "دمای اتاق",
+          type: "analog_input",
+          adcResolution: 12,
+          analogInterpretation: lm35,
+        }],
+        pinsState: {},
+        pinsAnalogValue: { "34": 600 },
+      },
+    );
+    assert.equal(result.passed, true);
+  });
+});
