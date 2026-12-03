@@ -140,14 +140,14 @@ export function MacroActionCard({
     <div className="space-y-3 rounded-xl border border-border-color bg-card-bg-solid p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color/70 pb-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-lg border border-border-color bg-bg-primary px-2 py-0.5 text-[11px] font-bold text-text-primary">
+          <span className="rounded-lg border border-border-color bg-bg-primary px-2 py-0.5 text-xs font-bold text-text-primary">
             عملیات {index + 1}
           </span>
-          <span className="rounded-md border border-border-color bg-secondary px-2 py-0.5 text-[10px] font-medium text-text-secondary">
+          <span className="rounded-md border border-border-color bg-secondary px-2 py-0.5 text-xs font-medium text-text-secondary">
             {badgeLabel}
           </span>
           {activeConditionsCount > 0 && (
-            <span className="rounded-md border border-accent3/40 bg-accent3/15 px-2 py-0.5 text-[10px] font-semibold text-accent3">
+            <span className="rounded-md border border-accent3/40 bg-accent3/15 px-2 py-0.5 text-xs font-semibold text-accent3">
               {activeConditionsCount === 1 ? "شرط‌دار" : `${activeConditionsCount} شرط`}
             </span>
           )}

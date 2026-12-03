@@ -168,9 +168,9 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
               className="rounded-md border border-border-color bg-card-bg-solid px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-accent3"
             >
               {displayRange.precision > 0 ? displayLiveValue.toFixed(displayRange.precision) : Math.round(displayLiveValue)} {displayRange.unit}
-            <span className="text-[10px] text-text-muted">· ADC {liveValue}/{maxAdcValue} ({livePercent}%)</span>
+            <span className="text-xs text-text-muted">· ADC {liveValue}/{maxAdcValue} ({livePercent}%)</span>
             </span>
-            <span dir="ltr" className="font-mono text-[11px] text-text-muted tabular-nums">
+            <span dir="ltr" className="font-mono text-xs text-text-muted tabular-nums">
               ~{liveVoltage}V
             </span>
           </div>
@@ -178,7 +178,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
             type="button"
             onClick={handleRefreshSensor}
             aria-label={`به‌روزرسانی آنی سنسور ${segment.title}`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border-color bg-card-bg-solid px-2.5 py-1 text-[11px] font-medium text-text-secondary hover:border-accent3/60 hover:text-text-primary transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border-color bg-card-bg-solid px-2.5 py-1 text-xs font-medium text-text-secondary hover:border-accent3/60 hover:text-text-primary transition-colors cursor-pointer"
           >
             <RefreshCw
               aria-hidden="true"
@@ -237,7 +237,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
           <h4 className="font-bold text-sm text-text-primary">بازه‌های شرط آنالوگ</h4>
           <span
             dir="ltr"
-            className="rounded-md border border-border-color bg-bg-primary px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-text-secondary"
+            className="rounded-md border border-border-color bg-bg-primary px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-text-secondary"
           >
             {ranges.length} / {MAX_ANALOG_RANGE_RULES}
           </span>
@@ -254,7 +254,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
       </div>
 
       {isMaxReached && (
-        <p className="text-[11px] text-amber-700 dark:text-amber-300">
+        <p className="text-xs text-amber-700 dark:text-amber-300">
           حداکثر ۶ بازه شرط هم‌زمان برای هر سنسور آنالوگ پشتیبانی می‌شود.
         </p>
       )}

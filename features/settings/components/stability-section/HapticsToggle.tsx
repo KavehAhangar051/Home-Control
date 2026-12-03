@@ -52,7 +52,7 @@ export default function HapticsToggle({ animationsEnabled }: HapticsToggleProps)
             />
             بازخورد لمسی
           </span>
-          <span className="block font-sans text-[11px] leading-relaxed text-text-muted sm:text-xs sm:text-text-secondary">
+          <span className="block font-sans text-xs leading-relaxed text-text-muted sm:text-xs sm:text-text-secondary">
             {supported
               ? hapticsEnabled
                 ? "روشن · لرزش کوتاه هنگام استفاده از کنترل‌ها و اجرای ماکروها"

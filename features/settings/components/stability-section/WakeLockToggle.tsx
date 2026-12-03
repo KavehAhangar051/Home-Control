@@ -59,7 +59,7 @@ export default function WakeLockToggle({ animationsEnabled }: WakeLockToggleProp
             />
             بیدار نگه‌داشتن نمایشگر
           </span>
-          <span className="block font-sans text-[11px] leading-relaxed text-text-muted sm:text-xs sm:text-text-secondary">
+          <span className="block font-sans text-xs leading-relaxed text-text-muted sm:text-xs sm:text-text-secondary">
             {supported
               ? wakeLockEnabled
                 ? "روشن · جلوگیری از خاموش‌شدن خودکار نمایشگر"

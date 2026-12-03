@@ -93,7 +93,7 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
       {hasClickCoexistence && (
         <div
           role="note"
-          className="mb-3 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300"
+          className="mb-3 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-amber-800 dark:text-amber-300"
         >
           <Info aria-hidden="true" className="size-4 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
