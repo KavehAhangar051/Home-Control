@@ -84,6 +84,22 @@ This roadmap is evidence-driven. A technique is retained only when profiling or 
 
 The first implementation targets workflow magnetic-port validation. The old path rebuilt outgoing adjacency for every nearby candidate. The new path builds the index once per pointer-frame scan and reuses traversal buffers for each candidate. This reduces repeated graph setup work; runtime impact remains to be benchmarked.
 
+## Android WebView battery and memory baseline
+
+Do not infer battery savings from source changes or from the host app process alone. Android WebView uses a multi-process architecture: JavaScript, DOM and layout work can live in a separate renderer process, while GPU rendering is integrated into the app's browser/HWUI process. Capture both sides under the same device, brightness, refresh rate, network, thermal state and workload.
+
+Recommended repeatable run:
+
+1. Connect one physical Android device with USB debugging and record its Android version and System WebView version.
+2. Before a controlled run, optionally reset the device's accumulated battery statistics with `adb shell dumpsys batterystats --reset`; this resets system diagnostic history and should only be done when intentionally starting a new measurement.
+3. Capture the host process with `adb shell dumpsys meminfo <package-id>`.
+4. Locate the WebView renderer using `adb shell dumpsys activity processes <package-id>` and its `SandboxedProcessService` / `webview:sandboxed_process` entry; capture that PID separately with `adb shell dumpsys meminfo <renderer-pid>`.
+5. Capture rendered-frame statistics with `adb shell dumpsys gfxinfo <package-id> framestats` and battery attribution with `adb shell dumpsys batterystats <package-id>`.
+6. Repeat the same fixed idle, foreground-interaction and background-idle scenarios. Compare host and renderer memory, frame distributions, CPU time, wake locks and battery counters; do not compare runs with different brightness, network or thermal conditions.
+7. For attribution, record a Perfetto trace with Android `am`, `view`, `webview`, `wm` and system scheduling/power probes plus Chromium `android_webview`, `blink` and `v8` categories. Use Chrome DevTools Memory on `chrome://inspect/#devices` for renderer JavaScript heap and allocation timelines.
+
+`dumpsys meminfo <package-id>` does not include the isolated renderer's full footprint. Likewise, a Java heap snapshot does not represent Chromium native allocations. Do not introduce renderer-priority changes or force global GPU layers without a complete renderer-termination recovery path and device traces.
+
 ## References
 
 - [Optimize long tasks — web.dev](https://web.dev/articles/optimize-long-tasks/)
