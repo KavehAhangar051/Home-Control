@@ -835,8 +835,7 @@ bool loadLegacyConfig(Preferences& prefs, ParseResult& out) {
  * Persist the complete segment registry using two banks. The active-bank
  * pointer changes only after all records and metadata in the inactive bank exist.
  */
-template <typename SegmentProvider>
-bool saveSegmentConfigSnapshot(SegmentProvider provider) {
+bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinManager) {
   Preferences prefs;
   if (!prefs.begin(NVS_NAMESPACE, false)) {
     Serial.println("[SegStorage] Failed to open Segment Preferences for writing");
@@ -853,7 +852,12 @@ bool saveSegmentConfigSnapshot(SegmentProvider provider) {
 
   for (int i = 0; i < MAX_SEGMENTS; ++i) {
     SegmentConfig segmentSnapshot;
-    if (!provider(i, segmentSnapshot)) continue;
+    if (parsed != nullptr) {
+      segmentSnapshot = parsed->segments[i];
+      if (!segmentSnapshot.valid) continue;
+    } else if (pinManager == nullptr || !pinManager->exportConfigSegmentAt(i, segmentSnapshot)) {
+      continue;
+    }
     if (savedCount >= MAX_SEGMENTS) {
       writeOk = false;
       break;
@@ -992,16 +996,11 @@ bool saveSegmentConfigSnapshot(SegmentProvider provider) {
 }
 
 bool NvsSegmentStorage::saveSegmentConfig(const ParseResult& parsed) {
-  return saveSegmentConfigSnapshot([&parsed](int index, SegmentConfig& out) {
-    out = parsed.segments[index];
-    return out.valid;
-  });
+  return saveSegmentConfigSnapshot(&parsed, nullptr);
 }
 
 bool NvsSegmentStorage::saveSegmentConfig(const PinManager& pinManager) {
-  return saveSegmentConfigSnapshot([&pinManager](int index, SegmentConfig& out) {
-    return pinManager.exportConfigSegmentAt(index, out);
-  });
+  return saveSegmentConfigSnapshot(nullptr, &pinManager);
 }
 
 /**
