@@ -3,7 +3,6 @@
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
 import { cn } from "@/lib/utils";
 import {
-  type ToggleSize,
   type ToggleVariant,
   type ToggleVariantsProps,
   toggleVariants,
