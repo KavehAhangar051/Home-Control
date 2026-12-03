@@ -48,21 +48,6 @@ export function getSegmentTypeMeta(selectedType: string): SegmentTypeOption {
   return SEGMENT_TYPE_OPTIONS.find((opt) => opt.value === selectedType) ?? SEGMENT_TYPE_OPTIONS[0];
 }
 
-export function getDefaultSegmentTitle(selectedType: string, pinDisplay: string): string {
-  const suffix = pinDisplay ? ` (GPIO ${pinDisplay})` : "";
-
-  switch (selectedType) {
-    case "input":
-      return `ورودی دیجیتال${suffix}`;
-    case "analog_output":
-      return `دیمر PWM${suffix}`;
-    case "analog_input":
-      return `سنسور آنالوگ${suffix}`;
-    default:
-      return `کلید کنترل${suffix}`;
-  }
-}
-
 export function formatPwmFrequency(hz: number): string {
   if (hz >= 1000) {
     const khz = hz / 1000;

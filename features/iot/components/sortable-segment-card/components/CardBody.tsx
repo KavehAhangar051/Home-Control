@@ -30,7 +30,7 @@ interface CardBodyProps {
   countdown?: number | null;
 }
 
-export function InputSegmentBody({
+function InputSegmentBody({
   segment,
   isPinOn,
   isCompact = false,

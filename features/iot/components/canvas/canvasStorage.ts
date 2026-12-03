@@ -28,11 +28,6 @@ function resolveCanvasStorage(storage?: CanvasStorageLike | null): CanvasStorage
   return typeof window !== "undefined" ? window.localStorage : null;
 }
 
-export function resetCanvasStorageMemoryCache(): void {
-  memoryNodesCache.clear();
-  memoryViewportCache.clear();
-}
-
 /**
  * Reads persisted canvas settings for a workspace scope (`home` or `workflows`),
  * falling back to safe defaults on SSR or malformed storage data.
@@ -168,16 +163,6 @@ export function replaceStoredCanvasNodes(
   } catch {
     // Ignore storage write errors
   }
-}
-
-export function writeStoredCanvasNodes(
-  subMode: CanvasSubMode,
-  nextNodes: Record<string, CanvasNodeRect>,
-  storage?: CanvasStorageLike | null,
-): void {
-  const existing = readStoredCanvasNodes(subMode, storage) ?? {};
-  const merged = { ...existing, ...nextNodes };
-  replaceStoredCanvasNodes(subMode, merged, storage);
 }
 
 export interface ReconcileCanvasNodesParams {

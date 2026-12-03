@@ -25,45 +25,6 @@ function moveItem<T>(items: T[], fromIndex: number, toIndex: number): T[] {
   return next;
 }
 
-export function computeSegmentDragOverIndices(
-  segments: readonly Pick<Segment, "id" | "group">[],
-  activeId: string,
-  overId: string,
-): { activeIndex: number; overIndex: number } | null {
-  let activeSeg: Pick<Segment, "id" | "group"> | undefined;
-  let overSeg: Pick<Segment, "id" | "group"> | undefined;
-  let activeIndex = -1;
-  let overIndex = -1;
-
-  for (let i = 0; i < segments.length; i++) {
-    const segment = segments[i];
-
-    if (segment.id === activeId) {
-      activeSeg = segment;
-      activeIndex = i;
-    }
-
-    if (segment.id === overId) {
-      overSeg = segment;
-      overIndex = i;
-    }
-
-    if (activeSeg && overSeg) break;
-  }
-
-  if (!activeSeg || !overSeg) return null;
-
-  if (resolveSegmentGroup(activeSeg.group) !== resolveSegmentGroup(overSeg.group)) {
-    return null;
-  }
-
-  if (activeIndex === -1 || overIndex === -1 || activeIndex === overIndex) {
-    return null;
-  }
-
-  return { activeIndex, overIndex };
-}
-
 export type DragEndDecision =
   | { kind: "none" }
   | { kind: "remove_group"; groupId: string }
@@ -72,7 +33,7 @@ export type DragEndDecision =
 
 export type DragEntityType = NonNullable<DragEndEvent["operation"]["source"]>["type"] | undefined;
 
-export function resolveDragEndDecision(
+function resolveDragEndDecision(
   activeId: string,
   activeType: DragEntityType,
   overId: string | null,
