@@ -1644,7 +1644,6 @@ export function ColorPickerContent({
                           initial={item.initial}
                           animate={item.animate}
                           exit={PANEL_ITEM_EXIT}
-                          style={{ willChange: "transform, opacity" }}
                           transition={{
                             ...SPRING_LAYOUT,
                             delay: PANEL_DELAY + row * PANEL_STAGGER,

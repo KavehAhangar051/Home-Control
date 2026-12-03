@@ -37,7 +37,7 @@ const DEFAULT_TIMER_SECONDS = 5;
 
 interface ActiveTimerEntry {
   ownerWorkflowId: string | null;
-  remaining: number;
+  deadlineAt: number;
   mode: "delay" | "hold";
 }
 
@@ -118,6 +118,7 @@ export function useWorkflowRuntime({
   }));
 
   const [scheduleNow, setScheduleNow] = React.useState<Date>(() => new Date());
+  const isPageVisible = useIoTStore((state) => state.isPageVisible);
 
   const manualPulseIds =
     manualPulseState.workflowId === activeWorkflowId ? manualPulseState.value : EMPTY_PULSE_IDS;
@@ -176,14 +177,14 @@ export function useWorkflowRuntime({
   );
 
   React.useEffect(() => {
-    if (!hasScheduleNode || globalThis.window === undefined) return;
+    if (!hasScheduleNode || !isPageVisible || globalThis.window === undefined) return;
 
     const intervalId = globalThis.window.setInterval(() => {
       setScheduleNow(new Date());
     }, SCHEDULE_TICK_INTERVAL_MS);
 
     return () => globalThis.window.clearInterval(intervalId);
-  }, [hasScheduleNode]);
+  }, [hasScheduleNode, isPageVisible]);
 
   // Scope pinsState to only pins referenced by the active workflow so unrelated MQTT pin
   // updates never force a full DAG re-evaluation.
@@ -293,9 +294,15 @@ export function useWorkflowRuntime({
   );
 
   const ensureSharedTimerTicker = React.useCallback(() => {
-    if (sharedTimerIntervalRef.current !== null || globalThis.window === undefined) return;
+    if (
+      sharedTimerIntervalRef.current !== null ||
+      !isPageVisible ||
+      globalThis.window === undefined
+    ) {
+      return;
+    }
 
-    sharedTimerIntervalRef.current = globalThis.window.setInterval(() => {
+    const tick = () => {
       const entries = activeTimerEntriesRef.current;
       const currentWorkflowId = activeWorkflowIdRef.current;
 
@@ -318,10 +325,10 @@ export function useWorkflowRuntime({
           continue;
         }
 
-        entry.remaining -= 1;
+        const remaining = Math.max(0, Math.ceil((entry.deadlineAt - Date.now()) / 1000));
 
-        if (entry.remaining > 0) {
-          countdownUpdates.push({ nodeId, remaining: entry.remaining });
+        if (remaining > 0) {
+          countdownUpdates.push({ nodeId, remaining });
         } else {
           entries.delete(nodeId);
           countdownUpdates.push({ nodeId, remaining: null });
@@ -372,8 +379,26 @@ export function useWorkflowRuntime({
           });
         }, DELAY_OUTPUT_PULSE_MS);
       }
-    }, TIMER_TICK_INTERVAL_MS);
-  }, [scheduleTimeout, updateScopedMap]);
+    };
+
+    // Reconcile elapsed wall-clock time immediately after returning from the background.
+    tick();
+
+    if (activeTimerEntriesRef.current.size > 0) {
+      sharedTimerIntervalRef.current = globalThis.window.setInterval(tick, TIMER_TICK_INTERVAL_MS);
+    }
+  }, [isPageVisible, scheduleTimeout, updateScopedMap]);
+
+  React.useEffect(() => {
+    setScheduleNow(new Date());
+
+    if (isPageVisible) {
+      ensureSharedTimerTicker();
+    } else if (sharedTimerIntervalRef.current !== null) {
+      globalThis.window?.clearInterval(sharedTimerIntervalRef.current);
+      sharedTimerIntervalRef.current = null;
+    }
+  }, [ensureSharedTimerTicker, isPageVisible]);
 
   const startTimerNode = React.useCallback(
     (node: WorkflowNode) => {
@@ -395,7 +420,7 @@ export function useWorkflowRuntime({
 
       activeTimerEntriesRef.current.set(node.id, {
         ownerWorkflowId,
-        remaining: duration,
+        deadlineAt: Date.now() + duration * 1000,
         mode,
       });
 

@@ -408,12 +408,12 @@ export default function AuxNodeModal() {
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor={nameId} className="text-sm font-semibold text-text-secondary">
+                    <Label htmlFor={nameId} className="text-sm font-semibold text-text-primary">
                       نام برد کمکی و گروه آن
                     </Label>
                     <span
                       id={nameCounterId}
-                      className={`font-mono text-[11px] tabular-nums ${
+                      className={`font-mono text-xs tabular-nums ${
                         nameByteLength > AUX_NODE_NAME_MAX_BYTES
                           ? "text-warning-foreground"
                           : "text-text-muted"
@@ -457,7 +457,7 @@ export default function AuxNodeModal() {
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor={macId} className="text-sm font-semibold text-text-secondary">
+                    <Label htmlFor={macId} className="text-sm font-semibold text-text-primary">
                       آدرس MAC برد
                     </Label>
                     <AnimatePresence mode="wait">
@@ -472,7 +472,7 @@ export default function AuxNodeModal() {
                               : { opacity: 0, scale: 0.94, transition: TRANSITION_EXIT_QUICK }
                           }
                           transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-success"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-success"
                         >
                           <Check className="size-3" />
                           معتبر
@@ -526,7 +526,7 @@ export default function AuxNodeModal() {
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor={chipId} className="text-sm font-semibold text-text-secondary">
+                    <Label htmlFor={chipId} className="text-sm font-semibold text-text-primary">
                       نوع میکروکنترلر
                     </Label>
                     <Select
@@ -558,7 +558,7 @@ export default function AuxNodeModal() {
                     <div className="flex items-center justify-between gap-1">
                       <Label
                         htmlFor={capacityId}
-                        className="text-sm font-semibold text-text-secondary"
+                        className="text-sm font-semibold text-text-primary"
                       >
                         تعداد پایه‌های قابل استفاده (۱ تا {MAX_AUX_PIN_CAPACITY})
                       </Label>

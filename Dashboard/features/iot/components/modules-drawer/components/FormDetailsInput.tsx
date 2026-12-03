@@ -69,7 +69,7 @@ export default function FormDetailsInput({
       <div className="grid grid-cols-1 items-start gap-4 @min-[560px]:grid-cols-2">
         <div className="space-y-2">
           <div className="flex items-center gap-1.5">
-            <Label htmlFor={titleId} className="text-sm font-bold text-text-primary">
+            <Label htmlFor={titleId} className="text-sm font-semibold text-text-primary">
               نام قطعه
             </Label>
             <span className="text-xs font-normal text-text-secondary">(اختیاری)</span>
@@ -122,7 +122,7 @@ export default function FormDetailsInput({
           <div className="space-y-1">
             <Label
               htmlFor={!isNewGroup && existingGroups.length > 0 ? groupSelectId : groupNewId}
-              className="text-sm font-bold text-text-primary"
+              className="text-sm font-semibold text-text-primary"
             >
               گروه و اتاق نمایش
             </Label>
