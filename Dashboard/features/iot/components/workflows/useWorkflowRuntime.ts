@@ -337,7 +337,9 @@ export function useWorkflowRuntime({
           const remaining = Math.max(0, Math.ceil((entry.deadlineAt - Date.now()) / 1000));
 
           if (remaining > 0) {
-            countdownUpdates.push({ nodeId, remaining });
+            if (isPageVisible) {
+              countdownUpdates.push({ nodeId, remaining });
+            }
           } else {
             entries.delete(nodeId);
             countdownUpdates.push({ nodeId, remaining: null });
