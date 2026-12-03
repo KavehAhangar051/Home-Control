@@ -89,16 +89,12 @@ export default function DashboardContainer() {
   const accent4 = useIoTStore((s) => s.accent4);
   const isDark = useIoTStore((s) => s.isDark);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const animationsFps = useIoTStore((s) => s.animationsFps);
-  const isPageVisible = useIoTStore((s) => s.isPageVisible);
   const darkBlackness = useIoTStore((s) => s.darkBlackness);
   const lightWhiteness = useIoTStore((s) => s.lightWhiteness);
   const selectedFont = useIoTStore((s) => s.selectedFont);
 
   usePerformanceTierObserver({
     animationsEnabled,
-    animationsFps,
-    isPageVisible,
   });
 
   useEffect(() => {
