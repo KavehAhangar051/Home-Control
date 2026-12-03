@@ -12,8 +12,6 @@ export type DisplayColorGamut = "rec2020" | "p3" | "srgb";
 
 export type DisplayDynamicRange = "high" | "standard";
 
-const STANDARD_REFRESH_RATES = [60, 75, 90, 120, 144, 165, 180, 240, 360] as const;
-
 let cachedDpr = 1;
 const dprListeners = new Set<(dpr: number) => void>();
 
@@ -35,12 +33,6 @@ export function notifyDisplayDprChange(): number {
   }
 
   return nextDpr;
-}
-
-export interface GpuVramCapability {
-  backend: GpuRenderBackend;
-  maxTextureSize: number;
-  max3dTextureSize: number;
 }
 
 let cachedBackendCapability: GpuVramCapability | null = null;

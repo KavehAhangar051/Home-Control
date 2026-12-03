@@ -6,7 +6,6 @@
 
 import {
   isCloudflareEnabled,
-  saveConfigToCloudflare,
   updateAnalogPinOnCloudflare,
   updateBatchPinsOnCloudflare,
   updatePinOnCloudflare,
@@ -28,7 +27,6 @@ import {
 } from "./mqtt/segmentPublishers";
 import type {
   AckResponse,
-  AnalogRangeRule,
   AnalogPinSyncOptions,
   BatchPinSyncOptions,
   IConfigStoragePort,
