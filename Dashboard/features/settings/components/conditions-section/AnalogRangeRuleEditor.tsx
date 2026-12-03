@@ -14,6 +14,7 @@ import {
   clampAdcValue,
   getAdcMaxValue,
   getAnalogInputDisplayRange,
+  getMaxAnalogHysteresis,
   getSuggestedAnalogHysteresis,
   normalizeAnalogInputInterpretation,
   isReadOnlyInputSegment,
@@ -60,6 +61,9 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
   const toDisplay = (raw: number) => analogInputRawToDisplayValue(raw, interpretation, resolution);
   const toRaw = (display: number) => analogInputDisplayToRawValue(display, interpretation, resolution);
+  const calibrationOrigin = interpretation.model === "lm35" ? interpretation.lm35Calibration.rawAt0C : 0;
+  const maxRawHysteresis = getMaxAnalogHysteresis(resolution);
+  const maxHysteresisDisplay = Math.max(0, toDisplay(Math.min(maxAdcValue, calibrationOrigin + maxRawHysteresis)) - toDisplay(calibrationOrigin));
   const displayLiveValue = toDisplay(liveValue);
   const displayPercent = Math.min(100, Math.max(0, ((displayLiveValue - displayRange.min) / (displayRange.max - displayRange.min)) * 100));
   const displayRanges = ranges.map((range) => {
@@ -111,7 +115,6 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
       ? displayRange.max
       : Math.round(displayRange.max * 0.5);
     const rawSuggestedHysteresis = getSuggestedAnalogHysteresis(resolution);
-    const calibrationOrigin = interpretation.model === "lm35" ? interpretation.lm35Calibration.rawAt0C : 0;
     const displayHysteresis = Math.max(0, toDisplay(Math.min(maxAdcValue, calibrationOrigin + rawSuggestedHysteresis)) - toDisplay(calibrationOrigin));
     const rawMin = toRaw(suggestedMin);
     const rawMax = toRaw(suggestedMax);
@@ -273,6 +276,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
               liveValue={displayLiveValue}
               valueUnit={displayRange.unit}
               valuePrecision={displayRange.precision}
+              maxHysteresis={maxHysteresisDisplay}
               outputSegments={outputSegments}
               onUpdate={(updates) => handleUpdateRange(pos, updates)}
               onRemove={() => handleRemoveRange(pos)}
