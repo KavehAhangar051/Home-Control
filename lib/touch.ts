@@ -47,7 +47,7 @@ export const TOUCH_GESTURE_CLASS = "select-none [-webkit-touch-callout:none]";
  * the other, and losing a selection is a nuisance; where the miss costs a
  * *gesture* instead, the surface pairs it with `holdSelection` on the press.
  */
-export const TOUCH_GESTURE_CONTENT_CLASS =
+const TOUCH_GESTURE_CONTENT_CLASS =
   "[-webkit-touch-callout:none] pointer-coarse:select-none";
 
 /**
@@ -61,7 +61,7 @@ export const TOUCH_GESTURE_CONTENT_CLASS =
  * takes selection away for the whole session is a surface whose text nobody
  * can copy.
  */
-export function holdSelection(element: HTMLElement) {
+function holdSelection(element: HTMLElement) {
   element.style.setProperty("user-select", "none");
   element.style.setProperty("-webkit-user-select", "none");
 
@@ -112,5 +112,5 @@ export function releasePointer(element: Element, pointerId: number) {
  * `lib/hooks/use-hover-gesture` does that, and hover surfaces should use it
  * rather than asking this question twice.
  */
-export const isHoveringPointer = (event: { pointerType: string; buttons: number }) =>
+const isHoveringPointer = (event: { pointerType: string; buttons: number }) =>
   event.pointerType !== "touch" && event.buttons === 0;

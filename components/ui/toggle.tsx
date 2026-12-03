@@ -9,8 +9,6 @@ import {
   toggleVariants,
 } from "./toggle-variants";
 
-export type { ToggleSize, ToggleVariant, ToggleVariantsProps };
-
 function Toggle({
   className,
   variant = "default",

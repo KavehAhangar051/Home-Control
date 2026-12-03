@@ -40,7 +40,7 @@ const DEFAULT_RECOVERY_FRAME_MS = 20;
  * Evaluates static device hints to determine whether heavy GPU blur/filter passes
  * should start in `lite` tier or run at `full` fidelity.
  */
-export function evaluateHardwareBaseline(hints: HardwareHints): PerformanceTier {
+function evaluateHardwareBaseline(hints: HardwareHints): PerformanceTier {
   if (hints.saveData || hints.prefersReducedData) {
     return "lite";
   }
@@ -69,7 +69,7 @@ export function evaluateHardwareBaseline(hints: HardwareHints): PerformanceTier 
 /**
  * Reads browser hardware/network hints safely without throwing in SSR or restricted WebViews.
  */
-export function readBrowserHardwareHints(): HardwareHints {
+function readBrowserHardwareHints(): HardwareHints {
   if (typeof globalThis.navigator === "undefined") {
     return {};
   }
@@ -111,7 +111,7 @@ export function resolveEffectivePerformanceTier(params: {
 /**
  * Sliding-window frame duration tracker with hysteresis to avoid rapid tier oscillation.
  */
-export class FrameDropMonitor {
+class FrameDropMonitor {
   private readonly slowFrameMs: number;
   private readonly outlierPauseMs: number;
   private readonly windowSize: number;
