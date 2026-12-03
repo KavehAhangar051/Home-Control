@@ -9,6 +9,7 @@ import {
   isAnalogInputType,
 } from "@/features/iot/utils/analogInput";
 import { isAnalogOutputType, RECOMMENDED_PWM_PINS } from "@/features/iot/utils/analogOutput";
+import { getEsp32PinMetadata } from "@/features/iot/utils/esp32PinMetadata";
 import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
 import { toAsciiDigits } from "@/lib/persianText";
 import type { Segment } from "../core/types";
@@ -28,44 +29,6 @@ const SEGMENT_TYPE_LABELS: Record<string, string> = {
 const RECOMMENDED_DIGITAL_INPUT_PINS = [
   34, 35, 36, 39, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,
 ] as const;
-interface PinHardwareMetadata {
-  role: string;
-  note?: string;
-}
-
-const PIN_HARDWARE_METADATA: Readonly<Record<number, PinHardwareMetadata>> = {
-  0: { role: "ADC2_CH1 · پایه راه‌اندازی (Strapping)", note: "سطح این پایه هنگام روشن‌شدن برد خوانده می‌شود و اتصال نامناسب می‌تواند بوت را مختل کند." },
-  1: { role: "UART0 TX · ارسال سریال", note: "به‌صورت پیش‌فرض برای ارسال گزارش و ارتباط سریال استفاده می‌شود." },
-  2: { role: "ADC2_CH2 · RTC_GPIO12 · پایه راه‌اندازی", note: "هنگام بوت نقش Strapping دارد؛ همچنین ADC2 هنگام فعال بودن Wi-Fi برای ورودی آنالوگ قابل استفاده نیست." },
-  3: { role: "UART0 RX · دریافت سریال", note: "به‌صورت پیش‌فرض برای دریافت داده و ارتباط سریال استفاده می‌شود." },
-  4: { role: "ADC2_CH0 · RTC_GPIO10", note: "ADC2 هنگام فعال بودن Wi-Fi برای ورودی آنالوگ قابل استفاده نیست." },
-  5: { role: "پایه راه‌اندازی (Strapping)", note: "بار الکتریکی متصل به این پایه می‌تواند روی وضعیت راه‌اندازی برد اثر بگذارد." },
-  12: { role: "ADC2_CH5 · JTAG · پایه راه‌اندازی", note: "برای تنظیمات بوت و دیباگ JTAG کاربرد دارد؛ پیش از اتصال سخت‌افزار جانبی بررسی شود." },
-  13: { role: "ADC2_CH4 · JTAG", note: "یکی از پایه‌های رابط دیباگ JTAG است." },
-  14: { role: "ADC2_CH6 · JTAG", note: "یکی از پایه‌های رابط دیباگ JTAG است." },
-  15: { role: "ADC2_CH3 · JTAG · پایه راه‌اندازی", note: "هم‌زمان نقش Strapping و JTAG دارد؛ اتصال جانبی ممکن است روی بوت یا دیباگ اثر بگذارد." },
-  16: { role: "GPIO عمومی · وابسته به ماژول", note: "در بعضی ماژول‌های ESP32 برای PSRAM استفاده می‌شود؛ سازگاری را با مدل دقیق ماژول بررسی کنید." },
-  17: { role: "GPIO عمومی · وابسته به ماژول", note: "در بعضی ماژول‌های ESP32 برای PSRAM استفاده می‌شود؛ سازگاری را با مدل دقیق ماژول بررسی کنید." },
-  18: { role: "GPIO عمومی · قابل استفاده برای ورودی/خروجی دیجیتال" },
-  19: { role: "GPIO عمومی · قابل استفاده برای ورودی/خروجی دیجیتال" },
-  21: { role: "GPIO عمومی · قابل استفاده برای ورودی/خروجی دیجیتال" },
-  22: { role: "GPIO عمومی · قابل استفاده برای ورودی/خروجی دیجیتال" },
-  23: { role: "GPIO عمومی · قابل استفاده برای ورودی/خروجی دیجیتال" },
-  25: { role: "ADC2_CH8 · RTC_GPIO6", note: "ADC2 هنگام فعال بودن Wi-Fi برای ورودی آنالوگ قابل استفاده نیست." },
-  26: { role: "ADC2_CH9 · RTC_GPIO7", note: "ADC2 هنگام فعال بودن Wi-Fi برای ورودی آنالوگ قابل استفاده نیست." },
-  27: { role: "ADC2_CH7 · RTC_GPIO17", note: "ADC2 هنگام فعال بودن Wi-Fi برای ورودی آنالوگ قابل استفاده نیست." },
-  32: { role: "ADC1_CH4 · RTC_GPIO9" },
-  33: { role: "ADC1_CH5 · RTC_GPIO8" },
-  34: { role: "ADC1_CH6 · فقط ورودی (Input-only)", note: "خروجی دیجیتال/PWM ندارد و Pull-up/Pull-down داخلی نیز پشتیبانی نمی‌شود." },
-  35: { role: "ADC1_CH7 · فقط ورودی (Input-only)", note: "خروجی دیجیتال/PWM ندارد و Pull-up/Pull-down داخلی نیز پشتیبانی نمی‌شود." },
-  36: { role: "ADC1_CH0 · فقط ورودی (Input-only)", note: "خروجی دیجیتال/PWM ندارد و Pull-up/Pull-down داخلی نیز پشتیبانی نمی‌شود." },
-  39: { role: "ADC1_CH3 · فقط ورودی (Input-only)", note: "خروجی دیجیتال/PWM ندارد و Pull-up/Pull-down داخلی نیز پشتیبانی نمی‌شود." },
-};
-
-function getPinHardwareMetadata(pin: number): PinHardwareMetadata {
-  return PIN_HARDWARE_METADATA[pin] ?? { role: "GPIO عمومی" };
-}
-
 interface PinSelectorProps {
   customPin: string;
   setCustomPin: (val: string) => void;
@@ -140,6 +103,10 @@ export default function PinSelector({
       : isDigitalInput
         ? "پایه‌های پیشنهادی ورودی دیجیتال"
         : "پایه‌های ایمن و پیشنهادی ESP32";
+  const inspectedSegment =
+    inspectedPin === null ? undefined : occupiedSegments.get(String(inspectedPin));
+  const inspectedHardwareMetadata =
+    inspectedPin === null ? undefined : getEsp32PinMetadata(inspectedPin);
 
   return (
     <div className="space-y-5">
@@ -228,7 +195,7 @@ export default function PinSelector({
                   .filter(Boolean)
                   .join(" · ")
               : "";
-            const hardwareMetadata = getPinHardwareMetadata(pinNum);
+            const hardwareMetadata = getEsp32PinMetadata(pinNum);
             const pinInfoLabel = [
               `GPIO ${pinStr}`,
               hardwareMetadata.role,
@@ -286,30 +253,50 @@ export default function PinSelector({
             dir="rtl"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-sm font-bold tabular-nums text-text-primary" dir="ltr">
+              <span
+                className="font-mono text-sm font-bold tabular-nums text-text-primary"
+                dir="ltr"
+              >
                 GPIO {inspectedPin}
               </span>
-              <span className={`rounded-md px-2 py-1 text-[11px] font-semibold ${occupiedSegments.has(String(inspectedPin)) ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}>
+              <span
+                className={`rounded-md px-2 py-1 text-[11px] font-semibold ${occupiedSegments.has(String(inspectedPin)) ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}
+              >
                 {occupiedSegments.has(String(inspectedPin)) ? "اشغال‌شده" : "آزاد"}
               </span>
             </div>
-            {(() => {
-              const segment = occupiedSegments.get(String(inspectedPin));
-              return segment ? (
-                <div className="grid gap-1 text-xs leading-5 text-text-secondary">
-                  <p><span className="font-semibold text-text-primary">قطعه:</span> {segment.title || "بدون نام"}</p>
-                  <p><span className="font-semibold text-text-primary">نوع:</span> {SEGMENT_TYPE_LABELS[segment.type] || "قطعه ثبت‌شده"}</p>
-                  {segment.group && <p><span className="font-semibold text-text-primary">گروه:</span> {segment.group}</p>}
-                  <p><span className="font-semibold text-text-primary">شناسه:</span> <bdi dir="ltr" className="font-mono">{segment.id}</bdi></p>
-                </div>
-              ) : (
-                <p className="text-xs leading-5 text-text-secondary">این پایه در حال حاضر به قطعه دیگری اختصاص داده نشده است.</p>
-              );
-            })()}
+            {inspectedSegment ? (
+              <div className="grid gap-1 text-xs leading-5 text-text-secondary">
+                <p>
+                  <span className="font-semibold text-text-primary">قطعه:</span>{" "}
+                  {inspectedSegment.title || "بدون نام"}
+                </p>
+                <p>
+                  <span className="font-semibold text-text-primary">نوع:</span>{" "}
+                  {SEGMENT_TYPE_LABELS[inspectedSegment.type] || "قطعه ثبت‌شده"}
+                </p>
+                {inspectedSegment.group && (
+                  <p>
+                    <span className="font-semibold text-text-primary">گروه:</span>{" "}
+                    {inspectedSegment.group}
+                  </p>
+                )}
+                <p>
+                  <span className="font-semibold text-text-primary">شناسه:</span>{" "}
+                  <bdi dir="ltr" className="font-mono">
+                    {inspectedSegment.id}
+                  </bdi>
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs leading-5 text-text-secondary">
+                این پایه در حال حاضر به قطعه دیگری اختصاص داده نشده است.
+              </p>
+            )}
             <div className="border-t border-border-color/70 pt-2 text-xs leading-5 text-text-secondary">
-              <p className="font-semibold text-text-primary">{getPinHardwareMetadata(inspectedPin).role}</p>
-              {getPinHardwareMetadata(inspectedPin).note && (
-                <p className="mt-1">{getPinHardwareMetadata(inspectedPin).note}</p>
+              <p className="font-semibold text-text-primary">{inspectedHardwareMetadata?.role}</p>
+              {inspectedHardwareMetadata?.note && (
+                <p className="mt-1">{inspectedHardwareMetadata.note}</p>
               )}
             </div>
           </div>
