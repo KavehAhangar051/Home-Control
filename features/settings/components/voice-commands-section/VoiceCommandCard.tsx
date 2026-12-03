@@ -158,7 +158,7 @@ export function VoiceCommandEditCard({
   );
 }
 
-export function VoiceCommandCard({
+function VoiceCommandCard({
   cmd,
   isEditing,
   onEditStart,

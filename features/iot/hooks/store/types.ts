@@ -1,4 +1,5 @@
 import type {
+  AuxChipType,
   AuxNodeConfig,
   ConditionLogic,
   EspConfig,
@@ -25,7 +26,6 @@ export type {
 import type { DashboardFontId } from "@/lib/fonts";
 
 export type {
-  AuxChipType,
   AuxNodeConfig,
   ConditionLogic,
   Macro,
