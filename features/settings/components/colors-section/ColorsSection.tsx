@@ -149,16 +149,16 @@ export default function ColorsSection() {
           dir="rtl"
         >
           <ToggleGroupItem value="circle-blur" className="min-h-10 rounded-lg text-xs">
-            Circle blur
+            دایره بلور
           </ToggleGroupItem>
           <ToggleGroupItem value="circle" className="min-h-10 rounded-lg text-xs">
-            Circle
+            دایره
           </ToggleGroupItem>
           <ToggleGroupItem value="rectangle" className="min-h-10 rounded-lg text-xs">
-            Rectangle
+            مستطیل
           </ToggleGroupItem>
           <ToggleGroupItem value="blinds" className="min-h-10 rounded-lg text-xs">
-            Blinds
+            کرکره‌ای
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
