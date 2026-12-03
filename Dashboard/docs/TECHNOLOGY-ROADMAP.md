@@ -1,7 +1,7 @@
 # Technology Refresh and Engineering Direction
 
 **Status:** Active engineering direction  
-**Last reviewed:** 18 November 2026
+**Last reviewed:** 3 December 2026
 
 ## Product direction
 
@@ -47,13 +47,13 @@ Re-check the lockfile before every dependency update. Do not copy this table as 
 
 - React Compiler is already enabled. Manual `memo`, `useMemo` and `useCallback` additions should be justified by profiling or semantics, not habit.
 - Workspace transitions use `useDeferredValue` over the Zustand-selected view and Motion's `AnimateView`, which is built on React's native `ViewTransition`. Do not assume wrapping an external-store update in `startTransition` makes it non-blocking.
-- Respect both the app animation setting and `prefers-reduced-motion`.
+- The persisted dashboard `animationsEnabled` preference is authoritative: when enabled, dashboard CSS, Motion, WAAPI and Dissolve animations remain enabled regardless of the OS `prefers-reduced-motion` setting; when disabled, shared motion primitives and CSS transitions are suppressed. Android Chrome uses the documented Canvas2D/DOM fallback for unsupported full-viewport WebGL and native View Transition paths.
 - Browser E2E automation tools are not used in this workflow; the project owner performs hands-on UI verification.
 
 ### Testing and verification
 
-- The deterministic Node suite is valuable for protocol, state, resilience and concurrency contracts, but the recorded post-loader-fix result was 69/71 because of two MQTT binary-frame expectations.
-- Keep these tests. Diagnose the two MQTT failures instead of weakening assertions or deleting coverage.
+- The deterministic Node suite remains useful for protocol, state, resilience and concurrency contracts. The latest recorded CI run (3 Dec 2026) reports 106 tests: 96 passing and 10 diagnostic failures across configuration, MQTT settings/lifecycle, discovery ordering, binary-frame compatibility, store hydration, Cloudflare persistence and SWR expectations. See [Testing](TESTING.md) for the exact failing assertions.
+- Reconcile each expectation against the current firmware/Worker and application contracts; do not weaken implementation behavior merely to force a green test count.
 - Report lint and typecheck separately. Existing tests remain diagnostic; new test authoring is not part of routine work unless explicitly requested. The project owner performs hands-on UI/device verification.
 - Tests are diagnostic/regression tooling, not a required production build gate per the project owner's direction. Do not wait for GitHub Pages deployment to continue engineering work.
 
@@ -69,8 +69,8 @@ Re-check the lockfile before every dependency update. Do not copy this table as 
 
 - [x] Run the Knip dependency audit and record unused dependency candidates (17 Nov 2026).
 - [x] Include the custom Oxlint plugin entry points and `tools/` source in Knip's project graph to avoid false unused-dependency reports.
-- [x] Re-run Knip after correcting its graph: 11 unused-file candidates, 139 exports, 99 exported types, 9 duplicate exports, no unused dependencies, and no unresolved imports.
-- [ ] Investigate the two known MQTT binary-frame test failures and add/adjust tests only when the expected protocol behavior is confirmed.
+- [x] Re-run Knip after correcting its graph (historical 18 Nov result: 11 unused-file candidates, 139 exports, 99 exported types, 9 duplicate exports, no unused dependencies, and no unresolved imports). The latest 3 Dec CI result supersedes those counts: zero unused files and dependencies; 217 unused exports and 89 exported types remain for manual, contract-aware review.
+- [ ] Reconcile the 10 diagnostic test failures listed in [Testing](TESTING.md) with owner-reviewed domain contracts; change assertions only after confirming expected behavior.
 - [x] Capture and document the first Turbopack client/server bundle baseline from the named `before` snapshot (17 Nov 2026); see [Bundle Analysis Baseline](performance/BUNDLE-BASELINE-2026-11-17.md). The report identifies the MQTT runtime as async and the sortable DnD hook as an unnecessary eager dependency of the dashboard state hook.
 - [x] Inventory direct dependencies and locked resolutions; review the first Knip report.
 - [ ] Review unused exports/files without bulk-deleting public or feature APIs.
@@ -117,7 +117,9 @@ Re-check the lockfile before every dependency update. Do not copy this table as 
 - Update this document when a decision is implemented, reversed or superseded.
 
 
-## Engineering direction — next execution cycle (18 November 2026)
+## Engineering direction — next execution cycle (historical baseline, 18 November 2026)
+
+> This section records the decisions and evidence available on 18 November. Later execution logs and the 3 December technical-debt/testing records take precedence where status differs.
 
 The recent modernization work has established the following baseline:
 
