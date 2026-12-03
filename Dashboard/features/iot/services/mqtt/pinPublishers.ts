@@ -50,7 +50,7 @@ export const publishPinCommand = (pinId: string, value: boolean, timer?: number)
  * Builds the 8-byte Little-Endian Opcode `0x0A` (`SET_ANALOG_OUTPUT`) binary frame:
  * `[0x0A][pin:u8][value:u16LE (0..4095)][timerSeconds:i32LE (-1 = disabled)]`.
  */
-export const buildAnalogOutputCommandFrame = (
+const buildAnalogOutputCommandFrame = (
   pinId: string,
   value: number,
   timer?: number,

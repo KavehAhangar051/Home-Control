@@ -9,7 +9,7 @@ import { useSegmentManagement } from "./achaemenidState/useSegmentManagement";
 import { useSegmentUpdates } from "./achaemenidState/useSegmentUpdates";
 import { useIoTStore } from "./useIoTStore";
 
-export function useAchaemenidState() {
+function useAchaemenidState() {
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const handleApplyEspConfig = useIoTStore((s) => s.applyEspConfig);
 
