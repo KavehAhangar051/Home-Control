@@ -101,12 +101,15 @@
 #define ACHAEMENID_FALLBACK_MQTT_QOS 1
 #endif
 
+// Never commit broker credentials. Supply these locally in an untracked
+// ProjectConfig.local.h (or via private build flags) after including this file.
+// Rotate any credential that has appeared in source control or chat history.
 #ifndef ACHAEMENID_FALLBACK_MQTT_USER
-#define ACHAEMENID_FALLBACK_MQTT_USER "Kamyar"
+#define ACHAEMENID_FALLBACK_MQTT_USER ""
 #endif
 
 #ifndef ACHAEMENID_FALLBACK_MQTT_PASS
-#define ACHAEMENID_FALLBACK_MQTT_PASS "Kamyar@8778@KKS"
+#define ACHAEMENID_FALLBACK_MQTT_PASS ""
 #endif
 
 /// Captive Portal and mDNS defaults
