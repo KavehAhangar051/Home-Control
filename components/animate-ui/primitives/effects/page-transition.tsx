@@ -465,9 +465,4 @@ function PageTransition({
   );
 }
 
-export interface PageTransitionSharedProps extends React.ComponentPropsWithoutRef<"div"> {
-  /** Unique View Transition shared-element identifier linking outgoing and incoming views. */
-  name: string;
-}
-
 export { PageTransition };

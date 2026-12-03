@@ -1166,31 +1166,6 @@ function useEmojiPickerContext(part: string) {
   return context;
 }
 
-export type EmojiPickerApi = {
-  data: EmojiPickerData | null;
-  status: EmojiPickerDataStatus;
-  retry: () => void;
-  /** The emoji the grid can show: custom ones, then the data after version, flag and `filter` checks. */
-  emojis: EmojiPickerEmoji[];
-  query: string;
-  setQuery: (query: string) => void;
-  skinTone: EmojiPickerSkinTone;
-  setSkinTone: (tone: EmojiPickerSkinTone) => void;
-  /** The highlighted emoji: hovered, or reached with the arrow keys. */
-  activeEmoji: EmojiPickerEmoji | null;
-  /** Single mode: the value, or `null`. Multiple mode: the first value. */
-  value: string | null;
-  values: string[];
-  /** The recent section's emoji, in display order. */
-  recent: EmojiPickerEmoji[];
-  /** Same as clicking the emoji's cell. */
-  select: (emoji: EmojiPickerEmoji) => void;
-  /** Empties the value. */
-  clear: () => void;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-};
-
 /* -------------------------------------------------------------------------- */
 /*                                    Root                                    */
 /* -------------------------------------------------------------------------- */

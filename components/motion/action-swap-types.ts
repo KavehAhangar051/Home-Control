@@ -19,26 +19,6 @@ export type ActionSwapButtonSize = "sm" | "md" | "lg" | "icon";
 
 export type ActionSwapAnimation = "blur" | "roll" | "cascade";
 
-export interface ActionSwapButtonProps
-  extends Omit<HTMLMotionProps<"button">, "children" | "onChange"> {
-  items: ActionSwapItem[];
-  value?: string;
-  defaultValue?: string;
-  onValueChange?: (value: string, item: ActionSwapItem) => void;
-  variant?: ActionSwapButtonVariant;
-  size?: ActionSwapButtonSize;
-  animation?: ActionSwapAnimation;
-  iconOnly?: boolean;
-  cycle?: boolean;
-}
-
-export interface ActionSwapTextProps {
-  value: string;
-  children: ReactNode;
-  animation?: ActionSwapAnimation;
-  className?: string;
-}
-
 export interface ActionSwapIconProps {
   value: string;
   children: ReactNode;
