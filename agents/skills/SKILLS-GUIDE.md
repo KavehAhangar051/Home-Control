@@ -324,9 +324,9 @@
 **کی استفاده:** هنگام نوشتن/بازبینی/refactor کد React یا Next — data fetching، bundle optimization و بهبود عملکرد. ابتدا `SKILL.md` بالادستی و سپس فقط Rule مرتبط از `rules/` خوانده شود؛ برای ممیزی گسترده، `AGENTS.md` بالادستی نیز مطالعه شود. گاردریل‌های محلی داخل `agents/skills/react-best-practices/SKILL.md` مقدم‌اند.
 
 ### react-view-transitions
-**چیست:** پیاده‌سازی transition های نرم و native-feeling با View Transition API — کامپوننت `<ViewTransition>`، `addTransitionType` و CSS pseudo-elementها؛ شامل transition صفحه، route، element مشترک، ورود/خروج و مرتب‌سازی لیست.
+**چیست:** راهنمای Vercel برای View Transition API در React. پنج reference و سند تجمیعی `AGENTS.md` مستقیماً از `vercel-labs/agent-skills@5a37a6329fbad3666c3207392a6a7c0110e92efb` خوانده می‌شوند؛ در مخزن محلی کپی نمی‌شوند. `SKILL.md` و `AGENTS.md` محلی فقط مسیر مطالعه و گاردریل‌های Home-Control را نگه می‌دارند.
 
-**کی استفاده:** هر جا انیمیشن بین state/page/رَیوت می‌خواهید بدون کتابخانه سوم.
+**کی استفاده:** هر جا انیمیشن بین state/page/route در React مطرح است. ابتدا `SKILL.md` محلی؛ سپس فقط reference مرتبط از GitHub. برای دید کامل، `AGENTS.md` بالادستی را بخوان؛ هیچ نصب یا clone انجام نده.
 
 ### composition-patterns
 **چیست:** الگوهای ترکیب React که مقیاس می‌گیرند — avoidance از boolean prop proliferation، compound components، render props، context providerها و React 19 API changes.

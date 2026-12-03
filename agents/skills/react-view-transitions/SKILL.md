@@ -9,6 +9,9 @@ metadata:
 
 # React View Transitions
 
+
+> **Remote source:** The five companion references and compiled `AGENTS.md` are read directly from [vercel-labs/agent-skills@5a37a6329fbad3666c3207392a6a7c0110e92efb](https://github.com/vercel-labs/agent-skills/tree/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions). Do not install, clone, vendor, or copy the upstream skill. Read only the relevant reference for the current task; use the upstream compiled `AGENTS.md` only when a complete single-document view is needed. The Home-Control-specific rules below remain authoritative for this project.
+
 Animate between UI states using the browser's native `document.startViewTransition`. Declare *what* with `<ViewTransition>`, trigger *when* with `startTransition` / `useDeferredValue` / `Suspense`, control *how* with CSS classes. Unsupported browsers skip animations gracefully.
 
 ## When to Animate
@@ -50,7 +53,7 @@ Reserve directional slides for hierarchical navigation (list → detail) and ord
 
 ## Implementation Workflow
 
-When adding view transitions to an existing app, **follow [references/implementation.md](references/implementation.md) step by step.** Start with the audit — do not skip it. Use [references/css-recipes.md](references/css-recipes.md) for the applicable CSS and adapt it to the app.
+When adding view transitions to an existing app, **follow [references/implementation.md](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions/references/implementation.md) step by step.** Start with the audit — do not skip it. Use [references/css-recipes.md](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions/references/css-recipes.md) for the applicable CSS and adapt it to the app.
 
 ---
 
@@ -118,7 +121,7 @@ If `default` is `"none"`, all triggers are off unless explicitly listed.
 - `::view-transition-group(.class)` — container
 - `::view-transition-image-pair(.class)` — old + new pair
 
-See [references/css-recipes.md](references/css-recipes.md) for ready-to-use animation recipes.
+See [references/css-recipes.md](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions/references/css-recipes.md) for ready-to-use animation recipes.
 
 ---
 
@@ -233,7 +236,7 @@ Trigger inside `startTransition`. Avoid wrapper `<div>`s between list and VT.
 
 ### Layout Displacement Morph
 
-Only content inside an activated boundary animates position — everything else teleports to its new layout spot. Wrap the sibling content below a growing/shrinking list in a bare `<ViewTransition>` so it glides instead of jumping. See [Layout Displacement Morph](references/patterns.md#layout-displacement-morph).
+Only content inside an activated boundary animates position — everything else teleports to its new layout spot. Wrap the sibling content below a growing/shrinking list in a bare `<ViewTransition>` so it glides instead of jumping. See [Layout Displacement Morph](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions/references/patterns.md#layout-displacement-morph).
 
 ### Composing Shared Elements with List Identity
 
@@ -280,7 +283,7 @@ Directional reveal:
 </Suspense>
 ```
 
-For more patterns, see [references/patterns.md](references/patterns.md).
+For more patterns, see [references/patterns.md](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions/references/patterns.md).
 
 ---
 
@@ -303,29 +306,29 @@ They coexist because they fire at different moments. `default="none"` on both pr
 
 ### Nested VT Limitation
 
-When a parent VT mounts/unmounts **as one unit** with nested VTs inside it, the nested ones do not fire their own enter/exit — only the outermost VT animates. (A child VT mounted inside a *persistent* parent VT fires enter/exit normally.) Per-item staggered animations during page navigation are not currently available in Next.js; see [troubleshooting](references/troubleshooting.md) for the upstream experimental status.
+When a parent VT mounts/unmounts **as one unit** with nested VTs inside it, the nested ones do not fire their own enter/exit — only the outermost VT animates. (A child VT mounted inside a *persistent* parent VT fires enter/exit normally.) Per-item staggered animations during page navigation are not currently available in Next.js; see [troubleshooting](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions/references/troubleshooting.md) for the upstream experimental status.
 
 ---
 
 ## Next.js Integration
 
-For Next.js integration (`transitionTypes` on `next/link` and `useRouter`, App Router patterns, Server Components), see [references/nextjs.md](references/nextjs.md).
+For Next.js integration (`transitionTypes` on `next/link` and `useRouter`, App Router patterns, Server Components), see [references/nextjs.md](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions/references/nextjs.md).
 
 ---
 
 ## Accessibility
 
-Always add the reduced motion CSS from [references/css-recipes.md](references/css-recipes.md#reduced-motion) to your global stylesheet.
+Always add the reduced motion CSS from [references/css-recipes.md](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions/references/css-recipes.md#reduced-motion) to your global stylesheet.
 
 ---
 
 ## Reference Files
 
-- **[references/implementation.md](references/implementation.md)** — Step-by-step implementation workflow.
-- **[references/patterns.md](references/patterns.md)** — Patterns, animation timing, and events API.
-- **[references/troubleshooting.md](references/troubleshooting.md)** — Symptom-driven debugging and runtime limitations.
-- **[references/css-recipes.md](references/css-recipes.md)** — Ready-to-use CSS animation recipes.
-- **[references/nextjs.md](references/nextjs.md)** — Next.js App Router patterns and Server Component details.
+- **[references/implementation.md](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions/references/implementation.md)** — Step-by-step implementation workflow.
+- **[references/patterns.md](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions/references/patterns.md)** — Patterns, animation timing, and events API.
+- **[references/troubleshooting.md](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions/references/troubleshooting.md)** — Symptom-driven debugging and runtime limitations.
+- **[references/css-recipes.md](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions/references/css-recipes.md)** — Ready-to-use CSS animation recipes.
+- **[references/nextjs.md](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-view-transitions/references/nextjs.md)** — Next.js App Router patterns and Server Component details.
 
 ## Full Compiled Document
 
