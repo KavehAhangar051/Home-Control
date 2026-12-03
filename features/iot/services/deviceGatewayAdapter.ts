@@ -17,7 +17,6 @@ import {
   publishPinCommand as mqttPublishPin,
 } from "./mqtt/pinPublishers";
 import {
-  publishAddVirtualSegmentCommand as mqttAddVirtualSegment,
   publishDeleteAuxNodeCommand as mqttDeleteAuxNode,
   publishDeleteSegmentCommand as mqttDeleteSegment,
   publishReadAnalogInputCommand as mqttReadAnalogInput,
@@ -29,7 +28,6 @@ import type {
   AckResponse,
   AnalogPinSyncOptions,
   BatchPinSyncOptions,
-  IConfigStoragePort,
   IDeviceCommandPort,
   IDeviceSyncPort,
   PinAction,
