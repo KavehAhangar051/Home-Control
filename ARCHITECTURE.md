@@ -29,7 +29,7 @@ This document is the primary technical guide for contributors and coding agents 
 
 ## Android and OTA releases (2 December 2026)
 
-- Every successful main release builds and publishes the static Capacitor-compatible dashboard bundle as `home-control-ota.zip`. The release workflow also builds a signed, non-debuggable Android APK with a temporary CI signing key and attaches it to the same GitHub Release.
+- Every successful main release builds and publishes the static Capacitor-compatible dashboard bundle as `home-control-ota.zip`. The release workflow also builds a signed, non-debuggable Android APK with a temporary CI signing key and attaches it to the same GitHub Release. The separate APK-publication job passes `GITHUB_REPOSITORY` explicitly to `gh release upload`, because that job downloads an artifact without checking out a Git working tree.
 - OTA discovery consumes only the specifically named `home-control-ota.zip`; native Android packages are not included in the OTA payload.
 - `.github/workflows/release-retention.yml` runs after successful product releases, weekly, or manually. It retains the five newest OTA releases and their matching tags while preserving unrelated manually maintained releases and tags.
 - Native code, permissions and Capacitor plugin changes require a separately distributed native APK; OTA remains web assets only. No OTA/backend/device protocol contract is changed.
