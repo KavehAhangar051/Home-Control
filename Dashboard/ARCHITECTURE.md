@@ -27,6 +27,13 @@ This document is the primary technical guide for contributors and coding agents 
 - The Knip report after including the repository's Node regression tests (3 December 2026) lists no unused files or dependencies and no unannotated duplicate aliases. Remaining unused exports are reviewed in small batches; remove only internal helpers with no consumers, and preserve domain/protocol contracts and intentional component entry points.
 - Knip CI intentionally uses `--no-exit-code` as a diagnostic report. A successful workflow means analysis completed; it does not mean the repository has zero unused exports or files. Review the report categories before removing public-looking exports or domain code.
 
+## Capacitor version policy (3 December 2026)
+
+- `package.json` and `bun.lock` are the single source of truth for `@capacitor/core` and `@capgo/capacitor-updater`. The OTA workflow must consume the locked dependencies from `bun ci`; it must not reinstall hard-coded Capacitor versions after dependency installation.
+- `scripts/install-capacitor-platform.mjs` installs the generated Android platform and CLI at the exact `@capacitor/core` version, and refuses to proceed when the Capgo updater major does not match the Capacitor major. This prevents a native build from silently mixing incompatible bridge/plugin generations.
+- Current compatible line: Capacitor `8.6.3` with Capgo Updater `8.54.2`. Capacitor 9 is not adopted yet: the installed updater release declares `@capacitor/core: ^8.0.0` and Capgo's published compatibility matrix currently documents updater major 8 for Capacitor 8, with no matching v9 release. Do not bypass this gate or ship a native binary until the updater publishes a compatible major.
+- A Capacitor 9 migration is a coordinated native toolchain change, not a package-only bump: update the Android SDK workflow to API 37, migrate the generated Gradle/AGP project to the Capacitor 9 requirements, enable and verify R8 on release builds, and validate the updater and OTA rollback path before publishing. Keep the existing Capacitor 8 line until those prerequisites are available.
+
 ## Android and OTA releases (2 December 2026)
 
 - Every successful main release builds and publishes the static Capacitor-compatible dashboard bundle as `home-control-ota.zip`. The release workflow also builds a signed, non-debuggable Android APK with a temporary CI signing key and attaches it to the same GitHub Release. The separate APK-publication job passes `GITHUB_REPOSITORY` explicitly to `gh release upload`, because that job downloads an artifact without checking out a Git working tree.
