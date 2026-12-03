@@ -140,7 +140,7 @@ export default function ColorsSection() {
           }}
           spacing={2}
           aria-label="انتخاب افکت تغییر تم"
-          className="grid w-full grid-cols-2 sm:grid-cols-3"
+          className="grid w-full grid-cols-2 sm:grid-cols-4"
           dir="rtl"
         >
           <ToggleGroupItem
