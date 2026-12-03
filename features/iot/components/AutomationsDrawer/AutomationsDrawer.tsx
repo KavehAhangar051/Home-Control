@@ -1,7 +1,8 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect } from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Alert } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
 import { Info } from "@/components/ui/hugeicons-groups/controls";
@@ -29,8 +30,8 @@ export default function AutomationsDrawer({
   isDark,
   animationsEnabled = true,
 }: AutomationsDrawerProps) {
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const dashboardReduced = useDashboardReducedMotion();
+  const reduceMotion = !animationsEnabled || dashboardReduced;
   const backdropBackground = isDark ? "rgba(9, 9, 11, 0.68)" : "rgba(24, 24, 27, 0.18)";
 
   useEffect(() => {
@@ -81,7 +82,7 @@ export default function AutomationsDrawer({
               : { x: "100%", opacity: 0.9, transition: TRANSITION_EXIT_MODAL }
           }
           transition={reduceMotion ? { duration: 0 } : SPRING_PANEL}
-          style={{ contain: "layout style", backfaceVisibility: "hidden", willChange: "transform" }}
+          style={{ contain: "layout style" }}
           className="fixed top-0 right-0 size-full max-w-md bg-background border-l border-border rounded-l-xl shadow-2xl z-50 flex flex-col overflow-hidden"
           dir="rtl"
         >

@@ -1,8 +1,10 @@
 "use client";
 
 import { ChevronLeft, type LucideIcon } from "lucide-react";
-import { AnimatePresence, m, useReducedMotion, type Variants } from "motion/react";
-import { useState } from "react";
+import { AnimatePresence, m, type Variants } from "motion/react";
+import { useId, useState } from "react";
+import { AutoHeight } from "@/components/animate-ui/primitives/effects";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { preloadWorkspaceSection } from "@/features/dashboard/components/layout/preloadWorkspaceSection";
 import {
@@ -14,7 +16,7 @@ import {
 } from "@/features/dashboard/navigation";
 import type { WorkspaceView } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { EASE_IN, EASE_IN_OUT, EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
+import { EASE_IN, EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import SidebarTooltip from "../SidebarTooltip";
 import VoiceCommandButton from "../VoiceCommandButton";
 import type { QuickAccessControlsProps } from "./types";
@@ -28,14 +30,14 @@ interface SubMenuItem {
 const SUBMENU_VARIANTS: Variants = {
   closed: {
     transition: {
-      staggerChildren: 0.015,
+      staggerChildren: 0.014,
       staggerDirection: -1,
     },
   },
   open: {
     transition: {
-      delayChildren: 0.03,
-      staggerChildren: 0.035,
+      delayChildren: 0.02,
+      staggerChildren: 0.024,
     },
   },
 };
@@ -43,9 +45,9 @@ const SUBMENU_VARIANTS: Variants = {
 const SUBMENU_ITEM_VARIANTS: Variants = {
   closed: {
     opacity: 0,
-    y: -6,
+    y: -5,
     transition: {
-      duration: 0.16,
+      duration: 0.12,
       ease: EASE_IN,
     },
   },
@@ -53,7 +55,7 @@ const SUBMENU_ITEM_VARIANTS: Variants = {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.16,
+      duration: 0.18,
       ease: EASE_OUT,
     },
   },
@@ -90,8 +92,9 @@ export default function VerticalControls({
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
 
   const activeSettingsTab = resolveSettingsTabId(rawActiveSettingsTab);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = Boolean(prefersReduced) || !animationsEnabled;
+  const dashboardReduced = useDashboardReducedMotion();
+  const reduceMotion = dashboardReduced || !animationsEnabled;
+  const submenuLayoutId = useId();
 
   const [accordionState, setAccordionState] = useState<{
     forView: WorkspaceView;
@@ -205,41 +208,19 @@ export default function VerticalControls({
           </Button>
         </SidebarTooltip>
 
-        <AnimatePresence initial={false}>
-          {isExpanded && subItems && (
-            <m.div
-              key={`${view}-submenu`}
-              style={{ contain: "layout style", backfaceVisibility: "hidden" }}
-              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-              animate={{
-                height: "auto",
-                opacity: 1,
-                transition: reduceMotion
-                  ? { duration: 0 }
-                  : {
-                      height: { duration: 0.24, ease: EASE_OUT },
-                      opacity: { duration: 0.18, ease: EASE_OUT },
-                    },
-              }}
-              exit={
-                reduceMotion
-                  ? { opacity: 0, transition: { duration: 0 } }
-                  : {
-                      height: 0,
-                      opacity: 0,
-                      transition: {
-                        height: { duration: 0.24, ease: EASE_IN_OUT },
-                        opacity: { duration: 0.2, ease: EASE_IN },
-                      },
-                    }
-              }
-              className="hidden overflow-hidden md:block"
-            >
+        <AutoHeight
+          deps={[isExpanded, view]}
+          transition={{ duration: 0.24 }}
+          className="hidden md:block"
+        >
+          <AnimatePresence initial={false}>
+            {isExpanded && subItems && (
               <m.ul
+                key={`${view}-submenu`}
                 variants={reduceMotion ? undefined : SUBMENU_VARIANTS}
                 initial={reduceMotion ? false : "closed"}
                 animate={reduceMotion ? { opacity: 1 } : "open"}
-                exit={reduceMotion ? { opacity: 0 } : "closed"}
+                exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : "closed"}
                 aria-label={`زیرمنوی ${meta.title}`}
                 className="relative mt-1 mr-4 flex min-w-0 flex-col gap-0.5 border-r border-sidebar-border pr-2"
               >
@@ -265,7 +246,7 @@ export default function VerticalControls({
                       >
                         {isSubActive && (
                           <m.div
-                            layoutId="sidebar-submenu-active-bg"
+                            layoutId={reduceMotion ? undefined : submenuLayoutId}
                             transition={reduceMotion ? { duration: 0 } : SPRING_LAYOUT}
                             className="absolute inset-0 rounded-md border border-sidebar-border bg-sidebar-hover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                           />
@@ -285,9 +266,9 @@ export default function VerticalControls({
                   );
                 })}
               </m.ul>
-            </m.div>
-          )}
-        </AnimatePresence>
+            )}
+          </AnimatePresence>
+        </AutoHeight>
       </div>
     );
   };

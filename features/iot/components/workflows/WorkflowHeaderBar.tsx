@@ -12,12 +12,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import React from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Select } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import type { WorkflowDefinition } from "./workflowTypes";
 
@@ -56,9 +56,7 @@ export default function WorkflowHeaderBar({
   onShareWorkflow,
   onImportWorkflow,
 }: WorkflowHeaderBarProps) {
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
   const [editingWorkflowId, setEditingWorkflowId] = React.useState<string | null>(null);
   const [draftName, setDraftName] = React.useState(activeWorkflow.name);
   const isEditingName = editingWorkflowId === activeWorkflow.id;

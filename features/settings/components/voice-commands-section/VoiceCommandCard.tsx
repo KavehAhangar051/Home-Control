@@ -1,6 +1,7 @@
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
 import type React from "react";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Edit2 } from "@/components/ui/hugeicons-groups/controls";
 import { Mic } from "@/components/ui/hugeicons-groups/shell";
@@ -11,7 +12,6 @@ import type {
   Segment,
   VoiceCommand,
 } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
 import { VoiceCommandEditor } from "./VoiceCommandEditor";
 
@@ -39,9 +39,7 @@ function VoiceCommandCardFrame({
   frameRef?: React.RefObject<HTMLDivElement | null>;
   dissolving?: boolean;
 }) {
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
 
   return (
     <m.div

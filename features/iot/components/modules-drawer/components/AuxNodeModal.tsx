@@ -1,8 +1,10 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { AutoHeight } from "@/components/animate-ui/primitives/effects";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Check, Cpu, Info } from "@/components/ui/hugeicons-groups/controls";
 import { X } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
@@ -22,10 +24,14 @@ import {
   parseAndValidateMac,
 } from "@/features/iot/utils/auxNodeUtils";
 import {
+  EASE_IN_OUT,
+  ERROR_SHAKE_KEYFRAMES,
   TRANSITION_BACKDROP_ENTER,
   TRANSITION_BACKDROP_EXIT,
   TRANSITION_ENTER_MODAL,
+  TRANSITION_ENTER_QUICK,
   TRANSITION_EXIT_MODAL,
+  TRANSITION_EXIT_QUICK,
 } from "@/lib/ease";
 
 const utf8Encoder = new TextEncoder();
@@ -39,9 +45,7 @@ export default function AuxNodeModal() {
   const auxNodes = useIoTStore((s) => s.auxNodes);
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
   const segments = useIoTStore((s) => s.segments);
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
   const { handleCreateAuxNode, handleUpdateAuxNode } = useDashboardActions();
 
   const editingNode = useMemo(
@@ -358,7 +362,6 @@ export default function AuxNodeModal() {
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            style={reduceMotion ? undefined : { willChange: "transform, opacity" }}
             onClick={(e) => e.stopPropagation()}
             className="bezel-shell flex max-h-[min(88dvh,720px)] w-full max-w-md flex-col overflow-hidden shadow-2xl"
           >
@@ -457,12 +460,25 @@ export default function AuxNodeModal() {
                     <Label htmlFor={macId} className="text-sm font-semibold text-text-secondary">
                       آدرس MAC برد
                     </Label>
-                    {macCheck?.ok && !duplicateMac && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success">
-                        <Check className="size-3" />
-                        معتبر
-                      </span>
-                    )}
+                    <AnimatePresence mode="wait">
+                      {macCheck?.ok && !duplicateMac && (
+                        <m.span
+                          key="aux-mac-valid"
+                          initial={reduceMotion ? false : { opacity: 0, scale: 0.9, x: -4 }}
+                          animate={{ opacity: 1, scale: 1, x: 0 }}
+                          exit={
+                            reduceMotion
+                              ? { opacity: 0, transition: { duration: 0 } }
+                              : { opacity: 0, scale: 0.94, transition: TRANSITION_EXIT_QUICK }
+                          }
+                          transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-success"
+                        >
+                          <Check className="size-3" />
+                          معتبر
+                        </m.span>
+                      )}
+                    </AnimatePresence>
                   </div>
                   <p id={macHintId} className="text-xs leading-5 text-text-secondary">
                     آدرس MAC شناسه یکتای برد در شبکه است؛ آن را از تنظیمات یا برچسب همان برد وارد
@@ -586,16 +602,41 @@ export default function AuxNodeModal() {
                   </span>
                 </div>
 
-                {formError && formErrorField === "form" && (
-                  <div
-                    id={formErrorId}
-                    role={formErrorField === "form" ? "alert" : undefined}
-                    className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                  >
-                    <Info className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{formError}</span>
-                  </div>
-                )}
+                <AutoHeight deps={[formError, formErrorField]}>
+                  <AnimatePresence mode="wait">
+                    {formError && formErrorField === "form" && (
+                      <m.div
+                        key={`aux-form-error-${formError}`}
+                        id={formErrorId}
+                        role="alert"
+                        initial={reduceMotion ? false : { opacity: 0, y: -4 }}
+                        animate={
+                          reduceMotion
+                            ? { opacity: 1, y: 0 }
+                            : {
+                                opacity: 1,
+                                y: 0,
+                                x: [...ERROR_SHAKE_KEYFRAMES],
+                                transition: {
+                                  opacity: TRANSITION_ENTER_QUICK,
+                                  y: TRANSITION_ENTER_QUICK,
+                                  x: { duration: 0.34, ease: EASE_IN_OUT },
+                                },
+                              }
+                        }
+                        exit={
+                          reduceMotion
+                            ? { opacity: 0, transition: { duration: 0 } }
+                            : { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
+                        }
+                        className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                      >
+                        <Info className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <span>{formError}</span>
+                      </m.div>
+                    )}
+                  </AnimatePresence>
+                </AutoHeight>
 
                 <div className="flex items-center justify-end gap-2 border-t border-border-color pt-3">
                   <button

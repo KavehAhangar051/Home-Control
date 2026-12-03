@@ -128,7 +128,7 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
   { id: "layout", title: "چیدمان و عنوان", compactTitle: "چیدمان", icon: LayoutGrid },
   {
     id: "colors",
-    title: "شخصی‌سازی ظاهر و فونت داشبورد",
+    title: "شخصی‌سازی ظاهر داشبورد",
     compactTitle: "شخصی‌سازی داشبورد",
     icon: Palette,
   },

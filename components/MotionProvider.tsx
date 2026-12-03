@@ -23,6 +23,7 @@ export function MotionProvider({ children }: MotionProviderProps) {
       reducedMotion={animationsEnabled ? "never" : "always"}
       transition={animationsEnabled ? undefined : { duration: 0 }}
     >
+      {/* Keep strict off: @animate-ui/react/icons internally uses motion.create inside Slot; first-party code still uses m.* */}
       <LazyMotion features={loadDomMax}>{children}</LazyMotion>
     </MotionConfig>
   );

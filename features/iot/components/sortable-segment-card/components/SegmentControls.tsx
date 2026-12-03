@@ -1,12 +1,12 @@
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type React from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isAnalogOutputSegment } from "@/features/iot/utils/analogOutput";
-import { DURATION, EASE_IN_OUT, TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
+import { DURATION, EASE_AMBIENT, TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import type { SegmentData } from "../core/types";
 
 interface SegmentControlsProps {
@@ -41,9 +41,7 @@ export default function SegmentControls({
   autoOffButtonRef,
   autoOffMenuRef,
 }: SegmentControlsProps) {
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
   const autoOffValue = segment.auto_off || 0;
   const isAnalog = isAnalogOutputSegment(segment);
 
@@ -117,17 +115,19 @@ export default function SegmentControls({
                   <m.svg
                     aria-hidden="true"
                     animate={
-                      autoOffValue > 0 && !reduceMotion ? { rotate: [0, -10, 10, -10, 10, 0] } : {}
+                      autoOffValue > 0 && !reduceMotion
+                        ? { rotate: [0, -4, 4, -2, 0] }
+                        : { rotate: 0 }
                     }
                     transition={
                       autoOffValue > 0 && !reduceMotion
                         ? {
                             repeat: Infinity,
                             duration: DURATION.ambient,
-                            ease: EASE_IN_OUT,
-                            repeatDelay: 1,
+                            ease: EASE_AMBIENT,
+                            repeatDelay: 2.6,
                           }
-                        : {}
+                        : { duration: 0 }
                     }
                     style={{
                       willChange: autoOffValue > 0 && !reduceMotion ? "transform" : undefined,
@@ -166,6 +166,7 @@ export default function SegmentControls({
       <AnimatePresence>
         {onUpdateSegmentAutoOff && showAutoOffMenu && (
           <m.div
+            key="auto-off-menu"
             ref={autoOffMenuRef}
             initial={reduceMotion ? false : { opacity: 0, y: -4, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}

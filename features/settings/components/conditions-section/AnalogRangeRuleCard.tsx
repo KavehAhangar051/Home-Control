@@ -1,10 +1,10 @@
 "use client";
 
 import { useId } from "react";
-import { useReducedMotion } from "motion/react";
 import { triggerHaptic } from "@/lib/haptics";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,7 +62,7 @@ export function AnalogRangeRuleCard({
   onRemove,
 }: AnalogRangeRuleCardProps) {
   const baseId = useId();
-  const prefersReducedMotion = useReducedMotion();
+  const reduceMotion = useDashboardReducedMotion();
   const minId = `${baseId}-min`;
   const maxId = `${baseId}-max`;
   const hystId = `${baseId}-hyst`;
@@ -73,7 +73,6 @@ export function AnalogRangeRuleCard({
 
   const segments = useIoTStore((state) => state.segments);
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
-  const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
 
   const isEnabled = rule.enabled !== false;
   const maxHysteresis = getMaxAnalogHysteresis(adcResolution);
@@ -194,7 +193,7 @@ export function AnalogRangeRuleCard({
               size="xs"
               onColor="var(--accent3)"
               offColor="var(--bg-main)"
-              reducedMotion={!animationsEnabled || Boolean(prefersReducedMotion)}
+              reducedMotion={reduceMotion}
             />
           </button>
           <DeleteButton

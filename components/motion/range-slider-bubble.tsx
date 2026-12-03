@@ -11,7 +11,7 @@ import {
   useVelocity,
 } from "motion/react";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { SPRING_GLIDE, SPRING_PANEL, SPRING_PRESS } from "@/lib/ease";
+import { SPRING_GLIDE, SPRING_PANEL, SPRING_PRESS, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { type SliderOptions, useSlider } from "@/lib/hooks/use-slider";
 import { TOUCH_GESTURE_CLASS } from "@/lib/touch";
 import { cn } from "@/lib/utils";
@@ -98,22 +98,30 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
 
   const smooth = useSpring(target, SPRING_GLIDE);
   const pos = reduce ? target : smooth;
-  const fillScaleX = useTransform(pos, (v) => v / 100);
-  const thumbX = useTransform([pos, trackWidth], ([v, w]: number[]) => (v / 100) * w);
+  const fillScaleX = useTransform(pos, [0, 100], [0, 1]);
+  const thumbX = useTransform(() => (pos.get() / 100) * trackWidth.get());
 
   // Clamp the floating bubble center strictly inside [halfBubble, trackWidth - halfBubble]
   // while keeping the pointer arrow anchored 1:1 over the thumb.
-  const bubbleX = useTransform([thumbX, trackWidth, bubbleWidth], ([tx, tw, bw]: number[]) => {
+  const bubbleX = useTransform(() => {
+    const tx = thumbX.get();
+    const tw = trackWidth.get();
+    const bw = bubbleWidth.get();
+
     if (tw <= 0 || bw <= 0) return tx;
     if (bw >= tw) return tw / 2;
     const half = bw / 2;
+
     return Math.min(Math.max(tx, half), tw - half);
   });
 
-  const arrowOffsetX = useTransform([thumbX, bubbleX, bubbleWidth], ([tx, bx, bw]: number[]) => {
+  const arrowOffsetX = useTransform(() => {
+    const bw = bubbleWidth.get();
+
     if (bw <= 0) return 0;
     const maxOffset = Math.max(0, bw / 2 - 10);
-    return Math.min(Math.max(tx - bx, -maxOffset), maxOffset);
+
+    return Math.min(Math.max(thumbX.get() - bubbleX.get(), -maxOffset), maxOffset);
   });
 
   // One spring drives the whole reaction: lean is signed, squash reads its
@@ -125,9 +133,9 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
     SPRING_TILT,
   );
 
-  const tilt = useTransform(lean, (v) => v * 16);
-  const squash = useTransform(lean, (v) => 1 + Math.abs(v) * 0.18);
-  const stretch = useTransform(lean, (v) => 1 - Math.abs(v) * 0.12);
+  const tilt = useTransform(lean, [-1, 1], [-16, 16]);
+  const squash = useTransform(lean, [-1, 0, 1], [1.18, 1, 1.18]);
+  const stretch = useTransform(lean, [-1, 0, 1], [0.88, 1, 0.88]);
 
   return (
     <div
@@ -150,13 +158,21 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
       >
         <m.div
           className="pointer-events-none absolute inset-0 origin-left rounded-full bg-accent3"
-          style={{ scaleX: fillScaleX, willChange: "transform", backfaceVisibility: "hidden" }}
+          style={{
+            scaleX: fillScaleX,
+            willChange: dragging ? "transform" : undefined,
+            backfaceVisibility: "hidden",
+          }}
         />
 
         {/* thumb — translates horizontally via GPU x without CSS left/width reflow */}
         <m.div
           className="pointer-events-none absolute left-0 top-1/2"
-          style={{ x: thumbX, willChange: "transform", backfaceVisibility: "hidden" }}
+          style={{
+            x: thumbX,
+            willChange: dragging ? "transform" : undefined,
+            backfaceVisibility: "hidden",
+          }}
         >
           <m.div
             className="size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent3 bg-card-bg-solid shadow-sm [backface-visibility:hidden]"
@@ -168,21 +184,26 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
         {/* edge-aware bubble — clamped inside track width while arrow tracks thumbX 1:1 */}
         <m.div
           className="pointer-events-none absolute bottom-6 left-0 z-20"
-          style={{ x: bubbleX, willChange: "transform", backfaceVisibility: "hidden" }}
+          style={{
+            x: bubbleX,
+            willChange: dragging ? "transform" : undefined,
+            backfaceVisibility: "hidden",
+          }}
         >
           <div className="-translate-x-1/2">
             <AnimatePresence>
               {dragging ? (
                 <m.div
+                  key="slider-bubble"
                   ref={bubbleRef}
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.4, y: 10 }}
+                  initial={reduce ? false : { opacity: 0, scale: 0.4, y: 10 }}
                   animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
                   exit={
                     reduce
-                      ? { opacity: 0, transition: { duration: 0.12 } }
-                      : { opacity: 0, scale: 0.5, y: 8, transition: { duration: 0.12 } }
+                      ? { opacity: 0, transition: { duration: 0 } }
+                      : { opacity: 0, scale: 0.5, y: 8, transition: TRANSITION_EXIT_QUICK }
                   }
-                  transition={reduce ? { duration: 0.12 } : SPRING_PANEL}
+                  transition={reduce ? { duration: 0 } : SPRING_PANEL}
                   style={
                     reduce
                       ? undefined

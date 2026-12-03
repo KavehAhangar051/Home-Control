@@ -210,10 +210,10 @@ function AnalogInputBody({
                 >
                   {/* Active Sensor Level Fill (GPU-composited scaleX avoids main-thread width reflow) */}
                   <div
-                    className={`h-full w-full origin-left transition-[transform,background-color] duration-200 ease-out will-change-transform [backface-visibility:hidden] ${
+                    className={`h-full w-full origin-left transition-[transform,background-color] duration-200 ease-out ${
                       isAlertHigh ? "bg-accent3" : "bg-accent3/75"
                     }`}
-                    style={{ transform: `scaleX(${percent / 100}) translateZ(0)` }}
+                    style={{ transform: `scaleX(${percent / 100})` }}
                   />
 
                   {/* Schmitt-Trigger Hysteresis Dead-Zone Band (atl .. ath) */}

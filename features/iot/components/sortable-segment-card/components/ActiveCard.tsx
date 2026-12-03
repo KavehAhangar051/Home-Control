@@ -1,5 +1,6 @@
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
 import React from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Card } from "@/components/ui/card";
 import { SPRING_LAYOUT, TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
 import type { SortableSegmentCardProps } from "../core/types";
@@ -53,8 +54,8 @@ function ActiveCard({
   densityFactor,
   handleRef,
 }: ActiveCardProps) {
-  const prefersReduced = useReducedMotion();
-  const shouldAnimate = animationsEnabled && !prefersReduced;
+  const dashboardReduced = useDashboardReducedMotion();
+  const shouldAnimate = animationsEnabled && !dashboardReduced;
   const mode = segment.mode || "switch";
 
   const { effectivePinOn, isPending, handleTogglePinOptimistic, handleSetPinStateOptimistic } =

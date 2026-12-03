@@ -53,8 +53,8 @@ export function FluidSlider({
   // Percentage transforms are relative to each layer's own padding-box width,
   // making fill and counter-translated inverted label exact at any CSS scale/zoom
   // without ResizeObserver or getBoundingClientRect() double-scaling bugs.
-  const fillX = useTransform(pos, (v) => `${v - 100}%`);
-  const labelCounterX = useTransform(pos, (v) => `${100 - v}%`);
+  const fillX = useTransform(pos, [0, 100], ["-100%", "0%"]);
+  const labelCounterX = useTransform(pos, [0, 100], ["100%", "0%"]);
 
   const labelRowClass = compact
     ? "px-3 text-xs font-medium"
@@ -102,14 +102,22 @@ export function FluidSlider({
       <m.div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden rounded-full bg-accent3"
-        style={{ x: fillX, willChange: "transform", backfaceVisibility: "hidden" }}
+        style={{
+          x: fillX,
+          willChange: dragging ? "transform" : undefined,
+          backfaceVisibility: "hidden",
+        }}
       >
         <m.div
           className={cn(
             "pointer-events-none absolute inset-0 flex items-center justify-between gap-2 text-accent3-foreground",
             labelRowClass,
           )}
-          style={{ x: labelCounterX, willChange: "transform", backfaceVisibility: "hidden" }}
+          style={{
+            x: labelCounterX,
+            willChange: dragging ? "transform" : undefined,
+            backfaceVisibility: "hidden",
+          }}
         >
           {row}
         </m.div>

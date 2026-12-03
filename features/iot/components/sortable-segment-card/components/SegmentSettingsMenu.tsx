@@ -1,6 +1,7 @@
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import React from "react";
 import { createPortal } from "react-dom";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
@@ -68,11 +69,9 @@ export default function SegmentSettingsMenu({
   countdown,
   autoOffMenuProps,
 }: SegmentSettingsMenuProps) {
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);
   const livePwmResolution = useIoTStore((s) => s.pinsPwmResolution[segment.pin]);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
   const isAnalogOutput = isAnalogOutputSegment(segment);
   const isAnalogInput = isAnalogInputSegment(segment);
   const isReadOnlyInput = isReadOnlyInputSegment(segment);

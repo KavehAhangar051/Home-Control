@@ -2,8 +2,8 @@
 
 import * as LucideIcons from "lucide-react";
 import { Search, X } from "lucide-react";
-import { useReducedMotion } from "motion/react";
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import {
   Empty,
   EmptyDescription,
@@ -26,7 +26,6 @@ import {
   searchIconCatalog,
 } from "@/features/iot/utils/iconCatalog";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { cn } from "@/lib/utils";
 
 const IconModeGlyph = LucideIcons["Shapes"];
@@ -46,9 +45,8 @@ export interface LineIconPickerProps {
  * search bar -> folder tab bar -> sticky folder sections -> live preview footer.
  */
 export function LineIconPicker({ value, onSelect, onCommit, className }: LineIconPickerProps) {
-  const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
-  const prefersReducedMotion = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReducedMotion);
+  const reduceMotion = useDashboardReducedMotion();
+  const animationsEnabled = !reduceMotion;
   const iconRadioGroupName = useId();
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<IconCategoryId>(ICON_CATEGORIES[0].id);

@@ -1,8 +1,9 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import React from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { DURATION, EASE_DRAWER, EASE_IN, EXIT_DURATION, SPRING_LAYOUT } from "@/lib/ease";
 import { normalizePersianSearch } from "@/lib/persianText";
@@ -47,8 +48,9 @@ export default function WorkflowPalettePanel({
 }: WorkflowPalettePanelProps) {
   const [query, setQuery] = React.useState("");
   const [categoryFilter, setCategoryFilter] = React.useState<PaletteCategoryFilter>("all");
-  const prefersReducedMotion = useReducedMotion();
-  const shouldAnimateMotion = animationsEnabled && !prefersReducedMotion;
+  const dashboardReduced = useDashboardReducedMotion();
+  const shouldAnimateMotion = animationsEnabled && !dashboardReduced;
+  const categoryPillLayoutId = React.useId();
   const normalizedQuery = normalizePersianSearch(query);
 
   const matchesSearch = React.useCallback(
@@ -166,7 +168,7 @@ export default function WorkflowPalettePanel({
               >
                 {active && (
                   <m.span
-                    layoutId={shouldAnimateMotion ? "workflow-palette-category-pill" : undefined}
+                    layoutId={shouldAnimateMotion ? categoryPillLayoutId : undefined}
                     transition={SPRING_LAYOUT}
                     aria-hidden="true"
                     className="absolute inset-0 rounded-md bg-card-bg-solid shadow-xs"
@@ -266,7 +268,7 @@ export default function WorkflowPalettePanel({
           }
           onPointerDown={(e) => e.stopPropagation()}
           onContextMenu={(e) => e.stopPropagation()}
-          className="absolute top-12 bottom-0 left-0 z-30 flex w-[288px] max-w-[86vw] flex-col border-r border-border-color bg-card-bg-solid shadow-xl transform-gpu will-change-transform"
+          className="absolute top-12 bottom-0 left-0 z-30 flex w-[288px] max-w-[86vw] flex-col border-r border-border-color bg-card-bg-solid shadow-xl"
         >
           {panelContent}
         </m.aside>

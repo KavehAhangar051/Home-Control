@@ -1,5 +1,6 @@
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
 import type { PointerEvent } from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Mic } from "@/components/ui/hugeicons-groups/shell";
 import { SPRING_PRESS } from "@/lib/ease";
 import type { VoiceCommandButtonProps } from "./types";
@@ -18,8 +19,8 @@ export default function HorizontalVoiceButton({
   handlePointerUp,
   handlePointerCancel,
 }: HorizontalVoiceButtonProps) {
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const dashboardReduced = useDashboardReducedMotion();
+  const reduceMotion = !animationsEnabled || dashboardReduced;
 
   return (
     <m.button

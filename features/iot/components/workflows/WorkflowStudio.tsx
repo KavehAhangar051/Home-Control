@@ -1,10 +1,11 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import React from "react";
 import { createPortal } from "react-dom";
 // Source: https://microinteractions.dev/resize-handle/
 import { ResizableSidebar } from "@/components/microinteractions";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
@@ -31,8 +32,7 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
   const pinsState = useIoTStore((s) => s.pinsState);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
   const showToast = useIoTStore((s) => s.showToast);
   const isDesktop = useMediaQuery("(min-width: 768px)");
 
