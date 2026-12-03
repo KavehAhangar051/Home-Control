@@ -436,11 +436,14 @@ export function useWorkflowRuntime({
       }
 
       if (Number.isFinite(nextDeadline)) {
-        sharedTimerDeadlineTimeoutRef.current = browserWindow.setTimeout(() => {
-          sharedTimerDeadlineTimeoutRef.current = null;
-          tick();
-          ensureSharedTimerTicker();
-        }, Math.max(0, nextDeadline - Date.now()));
+        sharedTimerDeadlineTimeoutRef.current = browserWindow.setTimeout(
+          () => {
+            sharedTimerDeadlineTimeoutRef.current = null;
+            tick();
+            ensureSharedTimerTicker();
+          },
+          Math.max(0, nextDeadline - Date.now()),
+        );
       }
     },
     [isPageVisible, scheduleTimeout, updateScopedMap],

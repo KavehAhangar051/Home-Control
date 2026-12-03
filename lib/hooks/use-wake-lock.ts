@@ -76,9 +76,8 @@ export function useScreenWakeLockObserver(): void {
             { once: true },
           );
         })
-        .catch((error: unknown) => {
-          const reason = error instanceof Error ? error : new Error(String(error));
-          debugLog.warn("WakeLock", "Could not acquire screen wake lock.", reason);
+        .catch(() => {
+          debugLog.warn("WakeLock", "Could not acquire screen wake lock.");
         })
         .finally(() => {
           acquirePromise = null;
