@@ -180,7 +180,7 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
           <button
             type="button"
             onClick={handleAddHeader}
-            className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg-solid px-2.5 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3/60 hover:text-accent3"
+            className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg-solid px-2.5 text-xs font-semibold text-text-primary transition-colors hover:border-accent3/60 hover:text-accent3"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             افزودن سربرگ
