@@ -1,5 +1,7 @@
 # Improve Code Quality Plan
 
+> **وضعیت سند — ۳ دسامبر ۲۰۲۶:** این گزارش ثبت تاریخی برنامه و خروجی فاز تکمیل‌شده در ۱۵ نوامبر ۲۰۲۶ است. نسخه‌های فناوری، فرمان‌های npm و نتیجهٔ تست‌های ذکرشده فقط به همان snapshot مربوط‌اند و وضعیت فعلی محسوب نمی‌شوند. برای فرمان‌ها و وضعیت جاری از `AGENTS.md`، `docs/TESTING.md` و `package.json` استفاده کنید.
+
 ## Context
 - **Date started:** 2026-11-15
 - **Date completed:** 2026-11-15
@@ -40,7 +42,7 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 - [x] Every applicable phase status recorded (`done` or `skipped` with rationale).
 - [x] `docs/TESTING.md` Safety Net Map verified green via `npm run check`.
 - [x] `docs/TECH-DEBT.md` Debt Ledger items resolved and Broken-Windows Policy recorded.
-- [x] `docs/ARCHITECTURE.md` captures Layer Map, Decision Log, System Sizing, and DDIA Data Decisions.
+- [x] `ARCHITECTURE.md` captures Layer Map, Decision Log, System Sizing, and DDIA Data Decisions.
 - [x] `docs/RELIABILITY.md` records Timeouts, Circuit Breakers, Retries+Jitter, Bounded Queues, and RED Metrics.
 
 ## Next Actions

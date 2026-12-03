@@ -1,6 +1,6 @@
 # راهنمای استفاده از API و نحوه کارکرد سیستم
 
-> **وضعیت سند — ۳ دسامبر ۲۰۲۶:** این راهنما یک نمونهٔ قدیمی و غیرمرجع از API است. مسیرها، مدل Durable Objects/KV و payloadهای مثال را معتبر فرض نکنید؛ آن‌ها ممکن است با Worker فعلی و قرارداد ESP32 تفاوت داشته باشند. برای قرارداد فعلی به [ARCHITECTURE.md](../ARCHITECTURE.md)، [پروتکل پیکربندی داشبورد](dashboard-configurations-protocol.md)، [پروتکل WebSocket/ESP32](websocket-protocol-esp32.md) و سورس مخزن Cloudflare/Database مراجعه کنید.
+> **وضعیت سند — ۳ دسامبر ۲۰۲۶:** این راهنما یک نمونهٔ قدیمی و غیرمرجع از API است. مسیرها، مدل Durable Objects/KV و payloadهای مثال را معتبر فرض نکنید؛ آن‌ها ممکن است با Worker فعلی و قرارداد ESP32 تفاوت داشته باشند. مرجع جاری: [معماری داشبورد](../ARCHITECTURE.md)، [مسیر تنظیمات Worker](https://github.com/KavehAhangar051/Home-Control-DB/blob/main/src/routes/config.route.ts)، [تولیدکنندهٔ ESP_CFG_V2](https://github.com/KavehAhangar051/Home-Control-DB/blob/main/src/utils/esp-config.ts) و [مخزن Firmware](https://github.com/KavehAhangar051/Home-Control-Hardwar-Codes). پیش از هر تغییر API یا payload، سورس Worker و Firmware را بررسی کنید.
 
 
 این مستند برای راهنمایی توسعه‌دهندگان جهت اتصال سخت‌افزار (ESP32) و داشبورد به بک‌اند کلودفلر (Cloudflare Worker + Durable Objects + KV) تهیه شده است.
