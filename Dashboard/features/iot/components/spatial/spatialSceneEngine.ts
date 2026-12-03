@@ -193,8 +193,7 @@ export class SpatialSceneEngine {
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
     this.renderer.domElement.setAttribute("data-testid", "spatial-webgl-canvas");
-    this.canvasMountEl.innerHTML = "";
-    this.canvasMountEl.appendChild(this.renderer.domElement);
+    this.canvasMountEl.replaceChildren(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
     this.scene.background = this.palette.bgMain.clone();

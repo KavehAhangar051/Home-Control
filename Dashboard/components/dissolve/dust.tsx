@@ -15,7 +15,13 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { getDisplayDpr } from "@/lib/gpuDisplay";
 import type { Box, BurstHandle, DissolvePreset, Origin, PlayOptions, Point } from "./engine";
 import { MAX_GRAINS } from "./engine.constants";
-import { capture, reducedMotion } from "./kit";
+
+function isDashboardMotionReduced(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    document.documentElement.dataset.dashboardMotion === "reduced"
+  );
+}
 
 type DissolveEngine = typeof import("./engine");
 
@@ -118,16 +124,23 @@ export async function dissolveElement(
   options: DissolveOptions = {},
   onCaptured?: () => void,
 ): Promise<BurstHandle | null> {
-  if (typeof window === "undefined" || reducedMotion()) {
+  if (typeof window === "undefined" || isDashboardMotionReduced()) {
     return null;
   }
 
   try {
+    const [{ capture, reducedMotion }, { play }] = await Promise.all([
+      import("./kit"),
+      loadDissolveEngine(),
+    ]);
+
+    if (reducedMotion()) {
+      return null;
+    }
+
     const snap = await capture(node, getDisplayDpr());
 
     if (!(snap.w > 0 && snap.h > 0)) return null;
-
-    const { play } = await loadDissolveEngine();
 
     const handle = play({
       ...snap,
@@ -171,7 +184,7 @@ export function DissolveProvider({ children }: { children: ReactNode }) {
       options: DissolveOptions = {},
       onCaptured?: () => void,
     ): Promise<BurstHandle | null> => {
-      if (!useIoTStore.getState().animationsEnabled || reducedMotion()) {
+      if (!useIoTStore.getState().animationsEnabled || isDashboardMotionReduced()) {
         return null;
       }
 

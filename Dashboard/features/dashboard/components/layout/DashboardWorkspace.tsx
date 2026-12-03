@@ -6,7 +6,7 @@ import { PageTransition } from "@/components/animate-ui/primitives/effects";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import IoTWorkspace from "@/features/iot/components/IoTWorkspace";
-import { WorkspaceSkeleton } from "@/features/iot/components/workspace";
+import WorkspaceSkeleton from "@/features/iot/components/workspace/components/WorkspaceSkeleton";
 import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";
@@ -154,12 +154,12 @@ export default function DashboardWorkspace() {
     groupsOrder,
   );
 
-  // Preload the active workspace engine chunk while Cloudflare config is still in flight.
+  // Preload the active workspace engine chunk only when configured segments exist.
   React.useEffect(() => {
-    if (activeWorkspaceView !== "home") return;
+    if (activeWorkspaceView !== "home" || segmentsLength === 0) return;
 
     preloadWorkspaceEngine(workspaceDisplayMode);
-  }, [activeWorkspaceView, workspaceDisplayMode]);
+  }, [activeWorkspaceView, segmentsLength, workspaceDisplayMode]);
 
   const isTrellisMode =
     (displayedDisplayMode === "trellis" ||

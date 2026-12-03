@@ -112,7 +112,8 @@ function LightingScene({
       <StageTouchIndicator
         visible={beat === 1 || beat === 2}
         pressed={beat === 2}
-        positionClass={beat === 1 || beat === 2 ? "left-[14%] top-[22%]" : "left-[38%] top-[54%]"}
+        xPercent={beat === 1 || beat === 2 ? 14 : 38}
+        yPercent={beat === 1 || beat === 2 ? 22 : 54}
         reducedMotion={reducedMotion}
       />
 
@@ -205,23 +206,27 @@ function ModulesScene({
           </div>
         </div>
 
-        {/* Clean 1px connector with traveling signal dot (no cursor for system story) */}
+        {/* Clean 1px connector with GPU-composited traveling signal dot */}
         <div className="relative flex w-10 items-center sm:w-14" dir="ltr">
           <span className="h-px w-full bg-border-color" />
-          <span
-            className={cn(
-              "absolute top-1/2 size-2 -translate-y-1/2 rounded-full bg-accent3",
-              reducedMotion
-                ? "right-0"
-                : "transition-[left,opacity] duration-600 [transition-timing-function:cubic-bezier(0.45,0,0.1,1)]",
-              !reducedMotion &&
-                (synced
-                  ? "left-[calc(100%-8px)] opacity-100"
-                  : pulseMid
-                    ? "left-1/2 opacity-100"
-                    : "left-0 opacity-50"),
-            )}
-          />
+          <span className="pointer-events-none absolute inset-y-0 right-2 left-0">
+            <span
+              className={cn(
+                "block size-full",
+                reducedMotion
+                  ? "translate-x-full opacity-100"
+                  : "transition-[transform,opacity] duration-600 [transition-timing-function:cubic-bezier(0.45,0,0.1,1)]",
+                !reducedMotion &&
+                  (synced
+                    ? "translate-x-full opacity-100"
+                    : pulseMid
+                      ? "translate-x-1/2 opacity-100"
+                      : "translate-x-0 opacity-50"),
+              )}
+            >
+              <span className="absolute top-1/2 left-0 size-2 -translate-y-1/2 rounded-full bg-accent3" />
+            </span>
+          </span>
         </div>
 
         {/* Dashboard sync receiver */}

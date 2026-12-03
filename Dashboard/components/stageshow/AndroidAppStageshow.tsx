@@ -32,12 +32,8 @@ export default function AndroidAppStageshow() {
 
   const touchVisible = beat >= 1 && beat <= 3;
   const touchPressed = beat === 2 || beat === 3;
-  const touchPosition =
-    beat === 1 || beat === 2
-      ? "left-[24%] top-[47%]"
-      : beat === 3
-        ? "left-[72%] top-[71%]"
-        : "left-[54%] top-[56%]";
+  const touchX = beat === 1 || beat === 2 ? 24 : beat === 3 ? 72 : 54;
+  const touchY = beat === 1 || beat === 2 ? 47 : beat === 3 ? 71 : 56;
 
   return (
     <div
@@ -75,7 +71,8 @@ export default function AndroidAppStageshow() {
           <StageTouchIndicator
             visible={touchVisible}
             pressed={touchPressed}
-            positionClass={touchPosition}
+            xPercent={touchX}
+            yPercent={touchY}
             reducedMotion={reducedMotion}
           />
 

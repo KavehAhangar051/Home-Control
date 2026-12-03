@@ -238,11 +238,13 @@ A browser-delivered static app cannot keep secrets confidential. Never put priva
 
 ## 8. Styling and design-system conventions
 
-- The project uses Tailwind CSS v4 with PostCSS. Do not introduce a legacy Tailwind configuration file unless a concrete compatibility need is demonstrated.
+- The project uses Tailwind CSS v4 with PostCSS (`@import "tailwindcss" source(none)` with explicit `@source` directories for `app/`, `components/`, `features/`, and `lib/` so `agents/` and `docs/` Markdown files never bloat production CSS). Do not introduce a legacy Tailwind configuration file unless a concrete compatibility need is demonstrated.
 - Prefer existing CSS custom properties, theme tokens, and established utility patterns over hard-coded duplicate colors.
 - Keep global styles and global tokens in `app/globals.css`; component-specific styling should stay near the owning component unless it is genuinely shared.
 - Reuse existing motion and icon dependencies rather than introducing overlapping libraries.
 - Preserve the project's Persian-inspired visual identity where already implemented, but prioritize legibility, contrast, predictable controls, and consistent spacing over decorative effects.
+- Prefer modern Baseline Web Platform APIs across client code: `AbortSignal.timeout()` with `Error(..., { cause })` for timed fetches (`OtaSection`), non-mutating `Array.prototype.toSorted()` (`emoji-picker`, `lib/resilience`), `Promise.withResolvers()` for deferred handles (`components/dissolve/engine.ts`), atomic `Element.replaceChildren()` for DOM canvas mounting (`spatialSceneEngine.ts`), IME-safe `Enter` guards (`!nativeEvent.isComposing && keyCode !== 229`), `:user-invalid` deferred validation styling, and `@supports not (scrollbar-color: auto)` scoped WebKit scrollbar fallbacks.
+- Keep the initial `/` boot bundle lean: keep `experimental.inlineCss: false` in `next.config.ts` (avoiding 3x CSS duplication inside static-export RSC flight scripts), serve all Dana weights as `.woff2`, avoid barrel imports of DnD/MQTT modules on the boot path (`WorkspaceSkeleton`, `usePageVisibility`, `useSegmentUpdates`), lazy-load `dissolve/kit` and `dissolve/toast.core` on demand, and defer workspace engine preloading and idle MQTT bootstrap until configured devices, broker settings, or the Settings workspace require them.
 - Do not impose a rigid 100-line file limit. Split modules when responsibility, complexity, reuse, or testability warrants it—not just to satisfy a line count.
 
 ## 9. Static export and deployment

@@ -1193,8 +1193,7 @@ export function morph(
   b: Snapshot,
   { grain = 4, duration = 1100, reverse = false }: MorphOptions = {},
 ): MorphResult {
-  let resolveDone!: () => void;
-  const done = new Promise<void>((r) => (resolveDone = r));
+  const { promise: done, resolve: resolveDone } = Promise.withResolvers<void>();
   const aux = { a0: 0, a1: 0 };
 
   if (reducedMotion() || !(a.w > 0 && a.h > 0 && b.w > 0 && b.h > 0)) {
@@ -1895,8 +1894,7 @@ let frameId = 0;
 export function play(opts: PlayOptions): BurstHandle {
   const preset = opts.preset ?? "dust";
   const v: Variant | undefined = isVariantPreset(preset) ? VARIANTS[preset] : undefined;
-  let resolveDone!: () => void;
-  const done = new Promise<void>((r) => (resolveDone = r));
+  const { promise: done, resolve: resolveDone } = Promise.withResolvers<void>();
   const handle: BurstHandle = { done, aux: { a0: 0, a1: 0 }, set() {}, release() {}, cancel() {} };
 
   // Detached or collapsed elements measure 0 x 0: nothing to draw.

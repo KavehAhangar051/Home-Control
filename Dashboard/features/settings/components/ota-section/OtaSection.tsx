@@ -65,21 +65,19 @@ async function readCurrentBundle(
 }
 
 async function fetchLatestReleaseWithTimeout() {
-  const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+  const signal = AbortSignal.timeout(15000);
 
   try {
-    return await fetchLatestOtaRelease(controller.signal);
+    return await fetchLatestOtaRelease(signal);
   } catch (reason) {
-    if (controller.signal.aborted) {
+    if ((reason instanceof DOMException && reason.name === "TimeoutError") || signal.aborted) {
       throw new Error(
         "اتصال به GitHub پس از ۱۵ ثانیه پاسخ نداد. اینترنت یا دسترسی به GitHub را بررسی کنید.",
+        { cause: reason },
       );
     }
 
     throw reason;
-  } finally {
-    window.clearTimeout(timeoutId);
   }
 }
 
