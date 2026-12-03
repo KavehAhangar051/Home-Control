@@ -10,6 +10,12 @@ export interface RetryableLazyOptions {
   fallbackDescription?: string;
 }
 
+interface RetryableLazyState<P extends object> {
+  attempt: number;
+  isMounted: boolean;
+  LazyComponent: React.LazyExoticComponent<ComponentType<P>>;
+}
+
 /**
  * Creates a lazy component whose rejected React.lazy payload can be replaced
  * by a fresh payload when the user retries. Each instance owns its own boundary
@@ -19,37 +25,51 @@ export function createRetryableLazy<P extends object>(
   load: () => Promise<{ default: ComponentType<P> }>,
   options: RetryableLazyOptions = {},
 ): ComponentType<P> {
-  function RetryableLazyComponent(props: P) {
-    const [attempt, setAttempt] = React.useState(0);
-    const [isMounted, setIsMounted] = React.useState(!options.clientOnly);
-    const LazyComponent = React.useMemo(() => React.lazy(load), [attempt, load]);
-
-    React.useEffect(() => {
-      if (options.clientOnly) setIsMounted(true);
-    }, [options.clientOnly]);
-
-    if (!isMounted) {
-      return <>{options.loading ?? null}</>;
+  return class RetryableLazyComponent extends React.Component<P, RetryableLazyState<P>> {
+    constructor(props: P) {
+      super(props);
+      this.state = {
+        attempt: 0,
+        isMounted: !options.clientOnly,
+        LazyComponent: React.lazy(load),
+      };
     }
 
-    return (
-      <ErrorBoundary
-        key={attempt}
-        fallbackTitle={options.fallbackTitle ?? "خطا در بارگذاری این بخش"}
-        fallbackDescription={
-          options.fallbackDescription ??
-          "بارگذاری فایل این بخش ناموفق بود. اتصال را بررسی کنید و دوباره تلاش کنید."
-        }
-        onReset={() => setAttempt((current) => current + 1)}
-      >
-        <React.Suspense fallback={options.loading ?? null}>
-          <LazyComponent {...props} />
-        </React.Suspense>
-      </ErrorBoundary>
-    );
-  }
+    componentDidMount(): void {
+      if (options.clientOnly) {
+        this.setState({ isMounted: true });
+      }
+    }
 
-  RetryableLazyComponent.displayName = "RetryableLazyComponent";
+    private handleRetry = (): void => {
+      this.setState((state) => ({
+        attempt: state.attempt + 1,
+        LazyComponent: React.lazy(load),
+      }));
+    };
 
-  return RetryableLazyComponent;
+    render(): ReactNode {
+      const { attempt, isMounted, LazyComponent } = this.state;
+
+      if (!isMounted) {
+        return <>{options.loading ?? null}</>;
+      }
+
+      return (
+        <ErrorBoundary
+          key={attempt}
+          fallbackTitle={options.fallbackTitle ?? "خطا در بارگذاری این بخش"}
+          fallbackDescription={
+            options.fallbackDescription ??
+            "بارگذاری فایل این بخش ناموفق بود. اتصال را بررسی کنید و دوباره تلاش کنید."
+          }
+          onReset={this.handleRetry}
+        >
+          <React.Suspense fallback={options.loading ?? null}>
+            <LazyComponent {...this.props} />
+          </React.Suspense>
+        </ErrorBoundary>
+      );
+    }
+  };
 }
