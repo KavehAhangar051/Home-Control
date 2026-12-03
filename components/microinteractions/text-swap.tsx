@@ -1,7 +1,6 @@
 "use client";
 // Source: https://microinteractions.dev/text-swap/
 
-import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 /**
