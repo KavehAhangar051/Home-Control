@@ -350,9 +350,24 @@ async function prepareAndroidManifestPermissions() {
     "android.permission.VIBRATE",
   ];
 
-  const applicationIndex = manifest.indexOf("<application");
-  if (applicationIndex < 0) {
+  const applicationMatch = manifest.match(/<application\\b[^>]*>/s);
+  if (!applicationMatch) {
     throw new Error("Generated AndroidManifest.xml has no application element.");
+  }
+
+  if (/android:hardwareAccelerated\\s*=\\s*["']false["']/.test(manifest)) {
+    throw new Error("Android hardware acceleration is explicitly disabled; refusing a software-rendered WebView build.");
+  }
+
+  let manifestChanged = false;
+  if (!/android:hardwareAccelerated\\s*=/.test(applicationMatch[0])) {
+    const acceleratedApplicationTag = applicationMatch[0].replace(
+      />$/,
+      ' android:hardwareAccelerated="true">',
+    );
+    manifest = manifest.replace(applicationMatch[0], acceleratedApplicationTag);
+    manifestChanged = true;
+    console.info("[Android] Explicitly enabled hardware-accelerated rendering for the WebView.");
   }
 
   const additions = permissions
@@ -366,15 +381,20 @@ async function prepareAndroidManifestPermissions() {
   }
 
   if (additions.length > 0) {
+    const applicationIndex = manifest.indexOf("<application");
     manifest =
       manifest.slice(0, applicationIndex) +
       additions.join("\n") +
       "\n    " +
       manifest.slice(applicationIndex);
-    await writeFile(MANIFEST_PATH, manifest);
+    manifestChanged = true;
     console.info("[Android] Declared only the notification, microphone and vibration permissions.");
+  }
+
+  if (manifestChanged) {
+    await writeFile(MANIFEST_PATH, manifest);
   } else {
-    console.info("[Android] Required Android permissions are already declared.");
+    console.info("[Android] Hardware acceleration and required Android permissions are already configured.");
   }
 }
 
