@@ -5,14 +5,12 @@
  */
 
 import {
-  fetchConfigFromCloudflare,
   isCloudflareEnabled,
   saveConfigToCloudflare,
   updateAnalogPinOnCloudflare,
   updateBatchPinsOnCloudflare,
   updatePinOnCloudflare,
 } from "./cloudflareService";
-import type { AuxNodeConfig, EspConfig } from "./config/types";
 import { getLocalWs } from "./localWs/client";
 import {
   publishAnalogOutputCommand as mqttPublishAnalog,
@@ -20,7 +18,6 @@ import {
   publishPinCommand as mqttPublishPin,
 } from "./mqtt/pinPublishers";
 import {
-  publishAddSegmentCommand as mqttAddSegment,
   publishAddVirtualSegmentCommand as mqttAddVirtualSegment,
   publishDeleteAuxNodeCommand as mqttDeleteAuxNode,
   publishDeleteSegmentCommand as mqttDeleteSegment,
@@ -29,10 +26,8 @@ import {
   publishUpdateAnalogRangeRulesCommand as mqttUpdateAnalogRangeRules,
   publishUpsertAuxNodeCommand as mqttUpsertAuxNode,
 } from "./mqtt/segmentPublishers";
-import { publishPresence as mqttPublishPresence } from "./mqtt/systemPublishers";
 import type {
   AckResponse,
-  AddVirtualSegmentCommand,
   AnalogRangeRule,
   AnalogPinSyncOptions,
   BatchPinSyncOptions,
@@ -48,7 +43,6 @@ import {
   type AnalogInputSegmentOptions,
   normalizeAnalogInputConfig,
 } from "@/features/iot/utils/analogInput";
-import type { AnalogSegmentOptions } from "@/features/iot/utils/analogOutput";
 
 interface PartitionedBatchActions {
   mqttActions: PinAction[];
