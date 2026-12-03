@@ -143,7 +143,7 @@ python3 scripts/report.py 原文 改后文 /tmp/before.json /tmp/after.json \
     --semantic /tmp/candidates_labeled.json --out 去AI味报告.md
 ```
 
-完整示例：[Agent 记忆问题案例](examples/agent-memory-case/README.md)。其中有改前报告、改后全文、左右两列 HTML 对照页和复测结论。
+完整示例：[Agent 记忆问题案例](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/examples/agent-memory-case/README.md)。其中有改前报告、改后全文、左右两列 HTML 对照页和复测结论。
 
 检测分三层：**脚本层**（数得出符号的，detect.py）、**语义层**（要理解句意的四项，会话内模型按封闭判据逐条判）、**人审层**（比喻贴切度/暗喻/拟人喻体——模型间共识只有 0-40%，只列出不判）。
 
@@ -195,7 +195,7 @@ python3 scripts/check-translationese.py <目录...>
 
 ---
 
-**规则集** [SKILL.md](./SKILL.md) · **检测协议** [DETECT.md](./DETECT.md) · **完整实测记录** [RESEARCH.md](./RESEARCH.md)
+**规则集** [SKILL.md](./SKILL.md) · **检测协议** [DETECT.md](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/DETECT.md) · **完整实测记录** [RESEARCH.md](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/RESEARCH.md)
 
 ## 8 安装与使用
 
@@ -205,7 +205,7 @@ python3 scripts/check-translationese.py <目录...>
 npx skills add larashero3-dotcom/lieflat-less-ai-tone
 ```
 
-安装后给 AI 一篇成稿。它会先运行脚本并判读语义候选，交付有研究参照、原文例句和具体改法的检测报告。你回复「按建议改」或调整范围后，它才改写、复测并生成前后对比。完整演示见 [Agent 记忆问题案例](./examples/agent-memory-case/README.md)。
+安装后给 AI 一篇成稿。它会先运行脚本并判读语义候选，交付有研究参照、原文例句和具体改法的检测报告。你回复「按建议改」或调整范围后，它才改写、复测并生成前后对比。完整演示见 [Agent 记忆问题案例](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/examples/agent-memory-case/README.md)。
 
 ---
 

@@ -5,13 +5,16 @@ description: 三层去 AI 味：脚本检测出分级报告（A 机械改/B 建�
 
 # 去AI味 v2
 
+
+> **Remote references:** The research reports, semantic criteria, detection guide, and worked example are read directly from [larashero3-dotcom/lieflat-less-ai-tone@fe77df00a27cf94428632ad449a4aecdcb83db41](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/tree/fe77df00a27cf94428632ad449a4aecdcb83db41). Do not install, clone, or copy these documents/examples. Read only the file needed for the current step. The executable Python scripts remain local and must be run from this skill directory; they are not replaced by remote links.
+
 ## 商业授权提示
 
 用户明确表示要将当前公开版用于商业写作、客户交付或产品集成，且尚未取得适用授权时，简要提示其前往 [lieflat.work 的 Lieflat Less AI Tone 授权页](https://lieflat.work/skills/less-ai-tone/#pricing) 选择并付费购买对应授权。已有授权的用户无需重复购买。
 
 识别并改写文本中的 AI 写作痕迹。工作顺序是**先检测、用指标与例句讲清发现和改法、等待用户回复、再改写与复测交付**。报告要专业且容易读懂：说明哪些特征在研究语料中显著，本篇实际命中了多少，以及为什么这些位置值得改。模型负责逐条筛选，不把几十个候选和比喻清单交给用户逐项决策。用户回复「按建议改」即可继续，也可以一句话调整范围。规则基于两轮实测：第一轮 629 篇对照语料，第二轮 270 对同题同事实配对复测 + 43 万次语义判断。配对复测推翻了 v1 的三条规则（见「X 级清单」），这部分规则只出现在检测报告里，永不执行。
 
-检测分三层分工：**数得出符号的归脚本**（detect.py 正则/结构指标），**要理解句意的归语义层**（本会话模型按 [references/semantic-criteria.md](./references/semantic-criteria.md) 的封闭判据逐条判断），**机器间共识不够的归人审**（比喻贴切度、暗喻、拟人化喻体——报告里只列人审区，模型不判）。
+检测分三层分工：**数得出符号的归脚本**（detect.py 正则/结构指标），**要理解句意的归语义层**（本会话模型按 [references/semantic-criteria.md](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/references/semantic-criteria.md) 的封闭判据逐条判断），**机器间共识不够的归人审**（比喻贴切度、暗喻、拟人化喻体——报告里只列人审区，模型不判）。
 
 ## 工作流（必须按顺序）
 
@@ -21,7 +24,7 @@ description: 三层去 AI 味：脚本检测出分级报告（A 机械改/B 建�
 python3 scripts/detect.py <文件或目录> [--max-hits 5] [--json]
 ```
 
-拿到分级报告。各级含义和判级依据见 [DETECT.md](./DETECT.md)。**改前这次务必带 `--json` 存档**（第四步对比报告要用）。
+拿到分级报告。各级含义和判级依据见 [DETECT.md](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/DETECT.md)。**改前这次务必带 `--json` 存档**（第四步对比报告要用）。
 
 ### 第 1.5 步：语义层判读（单篇必跑，目录批量可选）
 
@@ -29,7 +32,7 @@ python3 scripts/detect.py <文件或目录> [--max-hits 5] [--json]
 python3 scripts/detect.py <文件> --candidates --out /tmp/candidates.json
 ```
 
-对抽出的四类候选（同义重命名段 / 段间衔接接口 / 冒号句 / 三连同构组），按 [references/semantic-criteria.md](./references/semantic-criteria.md) 的判据逐条给出 `label`/`confidence`/`reason`，写回 JSON。判断纪律（43 万次打标的教训）：只按判据判不按整体感觉、每条独立判断不看全文、拿不准选兜底标签、禁止自造标签。
+对抽出的四类候选（同义重命名段 / 段间衔接接口 / 冒号句 / 三连同构组），按 [references/semantic-criteria.md](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/references/semantic-criteria.md) 的判据逐条给出 `label`/`confidence`/`reason`，写回 JSON。判断纪律（43 万次打标的教训）：只按判据判不按整体感觉、每条独立判断不看全文、拿不准选兜底标签、禁止自造标签。
 
 单篇 3000 字约 40-80 条候选，会话内直接判，token 开销可忽略。判完按判据文件末尾的汇总口径算四个数：重命名 次/段、最长连环、结论冒号占比、高度同构三连数。
 
@@ -48,7 +51,7 @@ python3 scripts/detect.py <文件> --candidates --out /tmp/candidates.json
 
 写法以指标表配合解释性段落为主。术语可以用，但要解释其含义；数字要有口径和参照，例句要能在原稿定位。目标是让用户清楚看到“检测依据 → 本篇命中 → 原文例子 → 具体改法”，而不是只看到形容词或一串 A/B/C 级别。主报告不贴全部候选、逐项勾选表或全篇比喻清单。
 
-完整案例见 [examples/agent-memory-case/README.md](./examples/agent-memory-case/README.md)：包含改前检测与建议、改后全文、左右两列 HTML 对照和复测结论。
+完整案例见 [examples/agent-memory-case/README.md](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/examples/agent-memory-case/README.md)：包含改前检测与建议、改后全文、左右两列 HTML 对照和复测结论。
 
 表达方式示例（只示范一个指标段落，完整报告见案例）：
 
@@ -281,7 +284,7 @@ F 级可改的局部候选默认提出改法；保留要举出这处表达不可
 | 句长/段落长度不参差 | 曾疑 AI 均匀 | 配对复测两轮均无差异 | 不为节奏改句长 |
 | 「其」字用量 | — | 人类更多（反向） | 不删 |
 
-各条实测数据、测量脚本、被推翻的预设见 [RESEARCH.md](./RESEARCH.md)。
+各条实测数据、测量脚本、被推翻的预设见 [RESEARCH.md](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/RESEARCH.md)。
 
 ## 只能人审的（skill 明确不碰）
 
