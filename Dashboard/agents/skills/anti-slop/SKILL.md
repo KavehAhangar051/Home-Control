@@ -13,7 +13,7 @@ Anti-slop is vendored code: the target repository owns its rules, diagnostics, t
 
 Read the repository's agent instructions and `git status`. Identify its package manager, Oxlint/Vite+ configuration, and any existing anti-slop entry points, including renamed or relocated copies referenced by `jsPlugins`.
 
-- **Existing installation — update, upgrade, migrate, or reconfigure:** read [Update a vendored installation](references/update.md) and follow that procedure instead of the fresh-install steps below.
+- **Existing installation — update, upgrade, migrate, or reconfigure:** read [Update a vendored installation](https://github.com/dmmulroy/anti-slop/blob/63dbb09f73438e550a6991dc6d778f979ffbf183/skills/install-anti-slop/references/update.md) and follow that procedure instead of the fresh-install steps below.
 - **No installation — fresh install:** follow the procedure below. If the user requested an update but no installation can be found, confirm the target before installing.
 
 Complete when the operation and target path are established and pre-existing work is identified.

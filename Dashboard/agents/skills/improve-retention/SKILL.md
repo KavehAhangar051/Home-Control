@@ -9,6 +9,9 @@ metadata:
 
 # Behavior Design Framework
 
+> **Remote references:** All seven companion references are byte-for-byte identical to [wondelai/skills@436074a61568d7805e94607bdedec4a73784a6da](https://github.com/wondelai/skills/tree/436074a61568d7805e94607bdedec4a73784a6da/improve-retention). Read only the reference relevant to the current diagnosis directly from GitHub. Do not install, clone, or copy the upstream skill. The local `SKILL.md` retains Home-Control-specific constraints.
+
+
 Framework for designing products that reliably change behavior. Behavior is not about willpower or motivation — it is a design problem with a predictable equation.
 
 ## Core Principle
@@ -32,7 +35,7 @@ Framework for designing products that reliably change behavior. Behavior is not 
 
 **The Action Line:** When motivation and ability are sufficient, a prompt causes the behavior; below the line, no prompt works. High motivation compensates for low ability and vice versa. The reliable strategy is making behaviors easier (move right), not pumping up motivation (move up).
 
-See: [references/behavior-model.md](references/behavior-model.md) when you need the curve mechanics behind this model — the full Action Line math, behavior types (dot/span/path), and a step-by-step failure diagnostic for a behavior that isn't happening.
+See: [references/behavior-model.md](https://github.com/wondelai/skills/blob/436074a61568d7805e94607bdedec4a73784a6da/improve-retention/references/behavior-model.md) when you need the curve mechanics behind this model — the full Action Line math, behavior types (dot/span/path), and a step-by-step failure diagnostic for a behavior that isn't happening.
 
 ## Scoring
 
@@ -67,7 +70,7 @@ See: [references/behavior-model.md](references/behavior-model.md) when you need 
 
 **Ethical boundary:** A fear motivator (the streak pattern above) is fair only when the loss is real and user-owned (their data, their progress); never invent a loss that exists solely to drive a session.
 
-See: [references/motivation-waves.md](references/motivation-waves.md) for the three motivators, motivation waves, and designing for troughs.
+See: [references/motivation-waves.md](https://github.com/wondelai/skills/blob/436074a61568d7805e94607bdedec4a73784a6da/improve-retention/references/motivation-waves.md) for the three motivators, motivation waves, and designing for troughs.
 
 ### 2. Ability
 
@@ -97,7 +100,7 @@ See: [references/motivation-waves.md](references/motivation-waves.md) for the th
 
 **Ethical boundary:** Reduce friction only on genuinely valuable behaviors — never make it too easy to overspend, over-share, or delete important data without confirmation.
 
-See: [references/ability-chain.md](references/ability-chain.md) for the six factors in detail, friction audit templates, and simplification strategies.
+See: [references/ability-chain.md](https://github.com/wondelai/skills/blob/436074a61568d7805e94607bdedec4a73784a6da/improve-retention/references/ability-chain.md) for the six factors in detail, friction audit templates, and simplification strategies.
 
 ### 3. Prompt
 
@@ -125,7 +128,7 @@ See: [references/ability-chain.md](references/ability-chain.md) for the six fact
 
 **Ethical boundary:** Every prompt must pass the test "Would I appreciate receiving this right now?" — if it serves a product metric (DAU, re-engagement) but not the user's current goal, cut it.
 
-See: [references/prompt-design.md](references/prompt-design.md) for prompt types, timing strategies, notification design, and anchor moments.
+See: [references/prompt-design.md](https://github.com/wondelai/skills/blob/436074a61568d7805e94607bdedec4a73784a6da/improve-retention/references/prompt-design.md) for prompt types, timing strategies, notification design, and anchor moments.
 
 ## Tiny Habits Method
 
@@ -155,7 +158,7 @@ Every target behavior has a Starter Step — the tiniest meaningful version:
 
 Once wired, tiny behaviors grow naturally: open dashboard → check a few metrics → customize → automatic morning habit. Never force scaling — let motivation and momentum drive expansion. The tiny version is the foundation, not a failure.
 
-See: [references/tiny-habits.md](references/tiny-habits.md) for the full Tiny Habits recipe, celebration techniques, and scaling patterns.
+See: [references/tiny-habits.md](https://github.com/wondelai/skills/blob/436074a61568d7805e94607bdedec4a73784a6da/improve-retention/references/tiny-habits.md) for the full Tiny Habits recipe, celebration techniques, and scaling patterns.
 
 ## Behavior Design Process
 
@@ -176,7 +179,7 @@ Shrink the best-matched behavior to its Starter Step; design the prompt; add cel
 ### Step 5: Optimize
 Expand once wired. Fix bottlenecks with the Ability Chain; refine prompt timing from data.
 
-See: [references/product-applications.md](references/product-applications.md) when applying this process to a specific category — B=MAP mapped to SaaS onboarding, mobile, e-commerce, health, and education with per-category motivation timelines and bottlenecks.
+See: [references/product-applications.md](https://github.com/wondelai/skills/blob/436074a61568d7805e94607bdedec4a73784a6da/improve-retention/references/product-applications.md) when applying this process to a specific category — B=MAP mapped to SaaS onboarding, mobile, e-commerce, health, and education with per-category motivation timelines and bottlenecks.
 
 ## The Action Line
 
@@ -199,7 +202,7 @@ Map B=MAP to product metrics:
 | **Low feature adoption** | Feature below the Action Line for most users | Friction-audit it; prompt only when motivation is present |
 | **Notification fatigue** | Prompts sent below the Action Line | Cut volume; send only with motivation + ability |
 
-See: [references/case-studies.md](references/case-studies.md) for a worked diagnosis of Instagram, Duolingo, Slack, Calm, and Peloton — read it to see how M, A, and P are scored independently on a real product before diagnosing your own.
+See: [references/case-studies.md](https://github.com/wondelai/skills/blob/436074a61568d7805e94607bdedec4a73784a6da/improve-retention/references/case-studies.md) for a worked diagnosis of Instagram, Duolingo, Slack, Calm, and Peloton — read it to see how M, A, and P are scored independently on a real product before diagnosing your own.
 
 ## Common Mistakes
 
