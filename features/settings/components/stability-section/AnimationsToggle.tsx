@@ -63,7 +63,6 @@ export default function AnimationsToggle({
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 sm:px-2">
           <span className="text-xs font-medium text-text-secondary">نرخ فریم انیمیشن</span>
           <span
-            aria-label="نرخ فریم هدف: ۶۰ فریم بر ثانیه"
             className="inline-flex h-8 items-center justify-center rounded-lg border border-accent3 bg-accent3 px-3 text-xs font-mono font-medium tabular-nums text-accent3-foreground"
             dir="ltr"
           >
