@@ -1,24 +1,4 @@
-import {
-  isLocalGpioPin,
-  isValidManagedPin,
-  isVirtualPin,
-  LOCAL_GPIO_MAX,
-  LOCAL_GPIO_MIN,
-} from "./auxNodeUtils";
-
-// Keep the virtual pin range public here; auxNodeUtils intentionally keeps its bounds private.
-export const VIRTUAL_PIN_MIN = 40;
-export const VIRTUAL_PIN_MAX = 127;
-
-export {
-  isLocalGpioPin,
-  isValidManagedPin,
-  isVirtualPin,
-  LOCAL_GPIO_MAX,
-  LOCAL_GPIO_MIN,
-  VIRTUAL_PIN_MAX,
-  VIRTUAL_PIN_MIN,
-};
+import { isVirtualPin } from "./auxNodeUtils";
 
 export interface PinValidationResult {
   isValid: boolean;
