@@ -391,9 +391,8 @@ export function useWorkflowRuntime({
   }, [isPageVisible, scheduleTimeout, updateScopedMap]);
 
   React.useEffect(() => {
-    setScheduleNow(new Date());
-
     if (isPageVisible) {
+      setScheduleNow(new Date());
       ensureSharedTimerTicker();
     } else if (sharedTimerIntervalRef.current !== null) {
       globalThis.window?.clearInterval(sharedTimerIntervalRef.current);
