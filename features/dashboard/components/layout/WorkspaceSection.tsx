@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
-import { Activity, useDeferredValue } from "react";
+import { Activity, useDeferredValue, useState } from "react";
 import { AutoHeight, Blur, Effect } from "@/components/animate-ui/primitives/effects";
 // Source: https://microinteractions.dev/tab-indicator/
 import { TabIndicator } from "@/components/microinteractions";
@@ -19,6 +19,9 @@ import {
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { persistStoreConfigToCloudflare } from "@/features/iot/hooks/achaemenidState/core/buildEspConfig";
+import { publishDeleteAuxNodeCommand, publishDeleteSegmentCommand } from "@/features/iot/services/mqtt/segmentPublishers";
+import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import {
   FormPanelSkeleton,
   ListPanelSkeleton,
@@ -237,11 +240,81 @@ function ModulesWorkspace() {
   const { handleAddSegment, handleRemoveSegment, targetPlaceholderId, clearTargetPlaceholder } =
     useDashboard();
 
+  const [isResettingDevelopmentData, setIsResettingDevelopmentData] = useState(false);
   const segments = useIoTStore((state) => state.segments);
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
   const setActiveWorkspaceView = useIoTStore((state) => state.setActiveWorkspaceView);
   const activeModulesTab = useIoTStore((state) => state.activeModulesTab);
   const setActiveModulesTab = useIoTStore((state) => state.setActiveModulesTab);
+
+  const handleDevelopmentReset = async () => {
+    if (!FEATURE_FLAGS.developerReset || isResettingDevelopmentData) return;
+
+    const confirmed = window.confirm(
+      "تمام سگمنت‌ها، گروه‌ها، بردهای کمکی، شرط‌ها، اتوماسیون‌ها، دکمه‌های سفارشی و فرمان‌های صوتی حذف می‌شوند. تنظیمات حیاتی مانند Wi-Fi و MQTT حفظ خواهند شد. ادامه می‌دهید؟",
+    );
+    if (!confirmed) return;
+
+    setIsResettingDevelopmentData(true);
+    try {
+      // Persist the empty development configuration first. If the server rejects
+      // the write, keep the current dashboard and device state intact.
+      const { result } = await persistStoreConfigToCloudflare({
+        overrides: {
+          segments: [],
+          auxNodes: [],
+          automations: [],
+          macros: [],
+          voiceCommands: [],
+        },
+        successToast: "پیکربندی توسعه با موفقیت پاک‌سازی شد.",
+        errorToast: "پاک‌سازی ناموفق بود؛ اطلاعات محلی حفظ شدند.",
+      });
+
+      if (!result.success) return;
+
+      const current = useIoTStore.getState();
+      const auxNodeIds = new Set(current.auxNodes.map((node) => node.nodeId));
+
+      // Delete physical/orphaned segments individually. Auxiliary-node deletion
+      // cascades to its virtual segments and avoids duplicate wire commands.
+      for (const segment of current.segments) {
+        if (segment.type === "placeholder") continue;
+        if (segment.isVirtual && segment.nodeId !== undefined && auxNodeIds.has(segment.nodeId)) {
+          continue;
+        }
+        publishDeleteSegmentCommand(segment.id, segment.pin);
+      }
+
+      for (const node of current.auxNodes) {
+        publishDeleteAuxNodeCommand(node.nodeId, true, node.mac);
+      }
+
+      current.setSegments([]);
+      current.setAuxNodes([]);
+      current.setAutomations([]);
+      current.setMacros([]);
+      current.setVoiceCommands([]);
+      current.setGroupsOrder([]);
+      current.setSegmentOrderByGroup({});
+      current.setGroupConfigs({});
+      current.setPinsState({});
+      current.setPinsAnalogValue({});
+      current.setPinsLastNonZeroValue({});
+      current.setPinsPwmResolution({});
+      current.setAutoOffRemaining({});
+      current.setSelectedGroupFilter(null);
+      current.showToast(
+        "اطلاعات توسعه پاک شد؛ تنظیمات Wi-Fi و MQTT و ظاهر داشبورد حفظ شدند.",
+        "success",
+      );
+    } catch (error) {
+      console.error("[DeveloperReset] Failed to reset development configuration:", error);
+      useIoTStore.getState().showToast("خطا در پاک‌سازی اطلاعات توسعه.", "error");
+    } finally {
+      setIsResettingDevelopmentData(false);
+    }
+  };
 
   const targetPlaceholder = targetPlaceholderId
     ? segments.find((seg) => seg.id === targetPlaceholderId)
@@ -255,6 +328,25 @@ function ModulesWorkspace() {
         onSelect={setActiveModulesTab}
         ariaLabel="زیربخش‌های پالایه و ماژول‌ها"
       />
+
+      {FEATURE_FLAGS.developerReset && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-text-primary">ابزار توسعه</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-text-muted">
+              حذف داده‌های آزمایشی و شروع از پیکربندی خالی؛ تنظیمات اتصال و شبکه حفظ می‌شوند.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleDevelopmentReset()}
+            disabled={isResettingDevelopmentData}
+            className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/20 disabled:cursor-wait disabled:opacity-60 dark:text-amber-300"
+          >
+            {isResettingDevelopmentData ? "در حال پاک‌سازی..." : "ریست داده‌های توسعه"}
+          </button>
+        </div>
+      )}
 
       <AutoHeight deps={[Boolean(targetPlaceholder)]} className="-mx-1 px-1 py-0.5">
         {targetPlaceholder && (
