@@ -540,7 +540,7 @@ const painted = (c: string) => c !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(
  * elements). The node's own opacity is ignored, so a node kept hidden for its entrance captures
  * as it will show. Returns what play() and morph() take: { source, x, y, w, h }.
  */
-export async function capture(node: HTMLElement, dpr = getDisplayDpr()) {
+async function capture(node: HTMLElement, dpr = getDisplayDpr()) {
   const r = node.getBoundingClientRect();
   const s = r.width / (node.offsetWidth || r.width) || 1;
   const source = document.createElement("canvas");
