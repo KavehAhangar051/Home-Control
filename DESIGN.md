@@ -12,6 +12,7 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 - Keep APK installation separate from OTA web-bundle updates: OTA only downloads `home-control-ota.zip`.
 - State the temporary-signing limitation before installation: each APK uses a fresh CI signing key, so installing a newer APK requires uninstalling the previous version and may erase app-local data.
 - Keep the download hub usable without device setup and provide a direct route back to the dashboard.
+- Pair the `/download/` action column with `AndroidAppStageshow` (pinned bottom-bleed phone frame + straddling ESP32 ACK satellite) and replace empty `IconStack` placeholders in `WelcomePortal` with the 3-scene stepped `WelcomeStageshow` showcase—both built strictly on semantic dashboard tokens, Persian RTL copy, zero faux `h1–h6` headings, visibility-paused choreography, and the authoritative `animationsEnabled` motion gate.
 
 ## Navigation and header
 
