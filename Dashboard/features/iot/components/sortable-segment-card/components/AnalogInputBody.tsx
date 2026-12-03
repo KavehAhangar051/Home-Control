@@ -120,7 +120,9 @@ function AnalogInputBody({
           className={`flex items-center justify-center rounded-lg transition-colors duration-150 shrink-0 ${density.badge} ${badgeTone}`}
         >
           {showEmojiIcon ? (
-            <span className="text-sm leading-none flex items-center justify-center size-5">{segment.icon}</span>
+            <span className="text-sm leading-none flex items-center justify-center size-5">
+              {segment.icon}
+            </span>
           ) : (
             React.createElement(SegmentIcon, { className: density.icon, strokeWidth: 1.5 })
           )}
@@ -128,23 +130,54 @@ function AnalogInputBody({
 
         <div className="min-w-0 flex-1 text-right">
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <span className={`min-w-0 truncate font-sans font-medium text-text-primary leading-snug ${density.title}`}>
+            <span
+              className={`min-w-0 truncate font-sans font-medium text-text-primary leading-snug ${density.title}`}
+            >
               {segment.title}
             </span>
             {interpretation.displayMode === "gauge" ? (
               <div className="flex shrink-0 items-center gap-1.5" dir="ltr">
-                <svg viewBox="0 0 100 58" className={isUltraCompact ? "h-7 w-12" : "h-9 w-16"} role="img" aria-label={`${displayText} ${displayRange.unit}`}>
+                <svg
+                  viewBox="0 0 100 58"
+                  className={isUltraCompact ? "h-7 w-12" : "h-9 w-16"}
+                  role="img"
+                  aria-label={`${displayText} ${displayRange.unit}`}
+                >
                   <title>{`${displayText} ${displayRange.unit}`}</title>
-                  <path d="M10 50 A40 40 0 0 1 90 50" pathLength="100" fill="none" stroke="currentColor" strokeWidth="8" className="text-border-color" strokeLinecap="round" />
-                  <path d="M10 50 A40 40 0 0 1 90 50" pathLength="100" fill="none" stroke="currentColor" strokeWidth="8" strokeDasharray={`${displayPercent} 100`} className={isAlertHigh ? "text-accent3" : "text-success"} strokeLinecap="round" />
+                  <path
+                    d="M10 50 A40 40 0 0 1 90 50"
+                    pathLength="100"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="8"
+                    className="text-border-color"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M10 50 A40 40 0 0 1 90 50"
+                    pathLength="100"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="8"
+                    strokeDasharray={`${displayPercent} 100`}
+                    className={isAlertHigh ? "text-accent3" : "text-success"}
+                    strokeLinecap="round"
+                  />
                 </svg>
-                <span className={`font-mono font-bold tabular-nums ${isUltraCompact ? "text-[10px]" : "text-xs"}`}>
-                  {displayText} <span className="text-[9px] font-medium text-text-muted">{displayRange.unit}</span>
+                <span
+                  className={`font-mono font-bold tabular-nums ${isUltraCompact ? "text-[10px]" : "text-xs"}`}
+                >
+                  {displayText}{" "}
+                  <span className="text-[9px] font-medium text-text-muted">
+                    {displayRange.unit}
+                  </span>
                 </span>
               </div>
             ) : (
               <div className="flex items-baseline gap-1 shrink-0 font-mono tabular-nums" dir="ltr">
-                <span className={`font-semibold ${isUltraCompact ? "text-[11px]" : "text-sm"} ${isAlertHigh ? "text-accent3" : "text-text-primary"}`}>
+                <span
+                  className={`font-semibold ${isUltraCompact ? "text-[11px]" : "text-sm"} ${isAlertHigh ? "text-accent3" : "text-text-primary"}`}
+                >
                   {displayText}
                 </span>
                 <span className="text-[10px] font-medium text-text-muted">{displayRange.unit}</span>
@@ -158,16 +191,26 @@ function AnalogInputBody({
               <span className="truncate font-mono tabular-nums" dir="ltr">
                 ADC {rawValue}/{maxVal}
               </span>
-              <span className="font-mono tabular-nums" dir="ltr">{rawPercent}%</span>
+              <span className="font-mono tabular-nums" dir="ltr">
+                {rawPercent}%
+              </span>
               {interpretation.model !== "lm35" && (
-                <span className="text-[10px] font-medium text-accent4" dir="ltr">~{approxVoltage}V</span>
+                <span className="text-[10px] font-medium text-accent4" dir="ltr">
+                  ~{approxVoltage}V
+                </span>
               )}
               {hasThreshold && (
-                <span className={`rounded border px-1 py-0 font-mono text-[10px] font-semibold shrink-0 ${isPinOn ? "border-accent3/50 bg-accent3/15 text-accent3" : "border-border-color bg-secondary text-text-muted"}`} dir="ltr">
+                <span
+                  className={`rounded border px-1 py-0 font-mono text-[10px] font-semibold shrink-0 ${isPinOn ? "border-accent3/50 bg-accent3/15 text-accent3" : "border-border-color bg-secondary text-text-muted"}`}
+                  dir="ltr"
+                >
                   {isPinOn ? "HIGH" : "LOW"}
                 </span>
               )}
-              <span className="rounded border border-accent4/30 bg-accent4-transparent px-1 py-0 font-mono text-[10px] font-medium tabular-nums text-accent4 shrink-0" dir="ltr">
+              <span
+                className="rounded border border-accent4/30 bg-accent4-transparent px-1 py-0 font-mono text-[10px] font-medium tabular-nums text-accent4 shrink-0"
+                dir="ltr"
+              >
                 {formatSegmentPinLabel(segment, isCompact)}
               </span>
             </div>
@@ -191,13 +234,21 @@ function AnalogInputBody({
           <Tooltip>
             <TooltipTrigger
               render={
-                <div dir="ltr" aria-hidden="true" className={`relative w-full overflow-hidden rounded-md border border-border-color bg-secondary ${isUltraCompact ? "h-2.5" : "h-3"}`}>
+                <div
+                  dir="ltr"
+                  aria-hidden="true"
+                  className={`relative w-full overflow-hidden rounded-md border border-border-color bg-secondary ${isUltraCompact ? "h-2.5" : "h-3"}`}
+                >
                   <div
                     className={`h-full w-full origin-left transition-[transform,background-color] duration-200 ease-out ${isAlertHigh ? "bg-accent3" : "bg-accent3/75"}`}
                     style={{ transform: `scaleX(${displayPercent / 100})` }}
                   />
                   {hasThreshold && highPct > lowPct && (
-                    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 bg-warning/25 border-x border-warning/70" style={{ left: `${lowPct}%`, width: `${highPct - lowPct}%` }} />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 bg-warning/25 border-x border-warning/70"
+                      style={{ left: `${lowPct}%`, width: `${highPct - lowPct}%` }}
+                    />
                   )}
                 </div>
               }
@@ -209,7 +260,10 @@ function AnalogInputBody({
             </TooltipContent>
           </Tooltip>
           {!isUltraCompact && hasThreshold && (
-            <div dir="ltr" className="flex items-center justify-between text-[10px] font-mono tabular-nums text-text-muted px-0.5">
+            <div
+              dir="ltr"
+              className="flex items-center justify-between text-[10px] font-mono tabular-nums text-text-muted px-0.5"
+            >
               <span>ATL {adcLowThreshold}</span>
               <span>ATH {adcHighThreshold}</span>
             </div>
@@ -225,7 +279,10 @@ function AnalogInputBody({
                 aria-label={`خواندن آنی ${segment.title}`}
                 className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-accent3/60 hover:text-text-primary active:scale-[0.94] cursor-pointer ${isUltraCompact ? "size-6.5" : isCompact ? "size-7.5" : "size-8.5"}`}
               >
-                <RefreshCw className={`${isUltraCompact ? "size-3" : "size-3.5"} ${isRefreshing ? "animate-spin transform-gpu text-accent3" : ""}`} strokeWidth={2} />
+                <RefreshCw
+                  className={`${isUltraCompact ? "size-3" : "size-3.5"} ${isRefreshing ? "animate-spin transform-gpu text-accent3" : ""}`}
+                  strokeWidth={2}
+                />
               </button>
             }
           />
