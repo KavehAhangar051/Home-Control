@@ -224,6 +224,14 @@ jobs:
           cd android
           ./gradlew --no-daemon --stacktrace assembleRelease
 
+      - name: Verify optimized Android R8 output
+        run: |
+          set -euo pipefail
+          MAPPING_FILE="android/app/build/outputs/mapping/release/mapping.txt"
+          test -s "$MAPPING_FILE"
+          cp "$MAPPING_FILE" "Home-Control-Dashboard-mapping.txt"
+          sha256sum "$MAPPING_FILE" "Home-Control-Dashboard.apk"
+
       - name: Verify and stage Android APK
         run: |
           set -euo pipefail
@@ -256,7 +264,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Home-Control-Dashboard-APK
-          path: Home-Control-Dashboard.apk
+          path: |
+            Home-Control-Dashboard.apk
+            Home-Control-Dashboard-mapping.txt
           if-no-files-found: error
           retention-days: 90
 

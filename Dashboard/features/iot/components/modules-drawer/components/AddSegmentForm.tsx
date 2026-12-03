@@ -113,8 +113,14 @@ export default function AddSegmentForm({
     () =>
       new Set(
         segments
-          .filter((segment) => segment.type !== "placeholder" && segment.pin.trim().length > 0)
-          .map((segment) => segment.pin.trim()),
+          .filter(
+            (segment) =>
+              segment.type !== "placeholder" &&
+              !segment.isVirtual &&
+              segment.pin.trim().length > 0 &&
+              Number.isInteger(Number(segment.pin.trim())),
+          )
+          .map((segment) => String(Number(segment.pin.trim()))),
       ),
     [segments],
   );

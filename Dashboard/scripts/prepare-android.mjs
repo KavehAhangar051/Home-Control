@@ -396,6 +396,68 @@ async function prepareWebKitDependency() {
 
 
 
+
+async function configureReleaseOptimization() {
+  let gradle = await readFile(APP_GRADLE, "utf8");
+  const releaseBlock = gradle.match(/(\\bbuildTypes\\s*\\{\\s*\\brelease\\s*\\{)([\\s\\S]*?)(\\n\\s*\\}\\s*\\})/);
+
+  if (!releaseBlock) {
+    throw new Error("Generated app/build.gradle is missing the expected release build type.");
+  }
+
+  const minifySetting = releaseBlock[2].match(/^(\\s*)minifyEnabled\\s+(true|false)\\s*$/m);
+  if (!minifySetting) {
+    throw new Error("Generated Android release build has no recognizable minifyEnabled setting.");
+  }
+
+  const proguardSetting = releaseBlock[2].match(/^(\\s*)proguardFiles\\s+getDefaultProguardFile\\(['"]proguard-android(?:-optimize)?\\.txt['"]\\),\\s*['"]proguard-rules\\.pro['"]\\s*$/m);
+  if (!proguardSetting) {
+    throw new Error("Generated Android release build has an unsupported ProGuard configuration.");
+  }
+
+  let optimizedRelease = releaseBlock[2].replace(
+    minifySetting[0],
+    minifySetting[1] + "minifyEnabled true",
+  );
+  optimizedRelease = optimizedRelease.replace(
+    proguardSetting[0],
+    proguardSetting[1] + "proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
+  );
+
+  if (optimizedRelease !== releaseBlock[2]) {
+    gradle = gradle.replace(releaseBlock[0], releaseBlock[1] + optimizedRelease + releaseBlock[3]);
+    await writeFile(APP_GRADLE, gradle);
+    console.info("[Android] Enabled optimized R8 shrinking and obfuscation for Release builds.");
+  } else {
+    console.info("[Android] Optimized R8 Release configuration is already current.");
+  }
+
+  const rulesPath = path.join(ANDROID_ROOT, "app", "proguard-rules.pro");
+  const rulesMarker = "# Home Control: Capgo Updater R8 compatibility rules.";
+  const updaterRules = [
+    rulesMarker,
+    "-keepattributes *Annotation*, Signature",
+    "-keep class ee.forgr.capacitor_updater.** { *; }",
+    "-keep class com.getcapacitor.Bridge {",
+    "    com.getcapacitor.MessageHandler msgHandler;",
+    "}",
+    "-keep class com.getcapacitor.MessageHandler { *; }",
+    "-keep class com.getcapacitor.PluginCall {",
+    "    <init>(com.getcapacitor.MessageHandler, java.lang.String, java.lang.String, java.lang.String, com.getcapacitor.JSObject);",
+    "}",
+    "-keep class * implements com.getcapacitor.PluginHandle {",
+    "    public void invoke(java.lang.String, com.getcapacitor.PluginCall);",
+    "}",
+  ].join("\\n");
+
+  let rules = await readFile(rulesPath, "utf8");
+  if (!rules.includes(rulesMarker)) {
+    rules = rules.trimEnd() + "\\n\\n" + updaterRules + "\\n";
+    await writeFile(rulesPath, rules);
+    console.info("[Android] Added upstream Capgo Updater reflection rules for R8.");
+  }
+}
+
 async function configureTemporaryReleaseSigning() {
   let gradle = await readFile(APP_GRADLE, "utf8");
   const marker = "// Home Control: temporary CI release signing configuration.";
