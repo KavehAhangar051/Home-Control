@@ -136,6 +136,7 @@ export function useWorkflowRuntime({
 
   const activeTimerEntriesRef = React.useRef<Map<string, ActiveTimerEntry>>(new Map());
   const sharedTimerIntervalRef = React.useRef<number | null>(null);
+  const sharedTimerDeadlineTimeoutRef = React.useRef<number | null>(null);
   const activeTimeoutsRef = React.useRef<Set<number>>(new Set());
   const latchedTimerInputsRef = React.useRef<Set<string>>(new Set());
   const activeToggleNodesRef = React.useRef<Set<string>>(new Set());
@@ -150,6 +151,11 @@ export function useWorkflowRuntime({
     if (sharedTimerIntervalRef.current !== null) {
       globalThis.window?.clearInterval(sharedTimerIntervalRef.current);
       sharedTimerIntervalRef.current = null;
+    }
+
+    if (sharedTimerDeadlineTimeoutRef.current !== null) {
+      globalThis.window?.clearTimeout(sharedTimerDeadlineTimeoutRef.current);
+      sharedTimerDeadlineTimeoutRef.current = null;
     }
 
     activeTimerEntriesRef.current.clear();
@@ -294,111 +300,161 @@ export function useWorkflowRuntime({
     [],
   );
 
-  const ensureSharedTimerTicker = React.useCallback((reconcileImmediately = false) => {
-    if (
-      sharedTimerIntervalRef.current !== null ||
-      !isPageVisible ||
-      globalThis.window === undefined
-    ) {
-      return;
-    }
+  const ensureSharedTimerTicker = React.useCallback(
+    (reconcileImmediately = false) => {
+      const browserWindow = globalThis.window;
 
-    const tick = () => {
+      if (!browserWindow) return;
+
       const entries = activeTimerEntriesRef.current;
-      const currentWorkflowId = activeWorkflowIdRef.current;
 
       if (entries.size === 0) {
         if (sharedTimerIntervalRef.current !== null) {
-          globalThis.window.clearInterval(sharedTimerIntervalRef.current);
+          browserWindow.clearInterval(sharedTimerIntervalRef.current);
           sharedTimerIntervalRef.current = null;
+        }
+
+        if (sharedTimerDeadlineTimeoutRef.current !== null) {
+          browserWindow.clearTimeout(sharedTimerDeadlineTimeoutRef.current);
+          sharedTimerDeadlineTimeoutRef.current = null;
         }
 
         return;
       }
 
-      const countdownUpdates: Array<{ nodeId: string; remaining: number | null }> = [];
-      const outputUpdates: Array<{ nodeId: string; value: boolean }> = [];
-      const completedDelayIds: string[] = [];
+      const tick = () => {
+        const currentWorkflowId = activeWorkflowIdRef.current;
+        const countdownUpdates: Array<{ nodeId: string; remaining: number | null }> = [];
+        const outputUpdates: Array<{ nodeId: string; value: boolean }> = [];
+        const completedDelayIds: string[] = [];
 
-      for (const [nodeId, entry] of entries) {
-        if (entry.ownerWorkflowId !== currentWorkflowId) {
-          entries.delete(nodeId);
-          continue;
-        }
+        for (const [nodeId, entry] of entries) {
+          if (entry.ownerWorkflowId !== currentWorkflowId) {
+            entries.delete(nodeId);
+            continue;
+          }
 
-        const remaining = Math.max(0, Math.ceil((entry.deadlineAt - Date.now()) / 1000));
+          const remaining = Math.max(0, Math.ceil((entry.deadlineAt - Date.now()) / 1000));
 
-        if (remaining > 0) {
-          countdownUpdates.push({ nodeId, remaining });
-        } else {
-          entries.delete(nodeId);
-          countdownUpdates.push({ nodeId, remaining: null });
-          outputUpdates.push({ nodeId, value: entry.mode === "delay" });
+          if (remaining > 0) {
+            countdownUpdates.push({ nodeId, remaining });
+          } else {
+            entries.delete(nodeId);
+            countdownUpdates.push({ nodeId, remaining: null });
+            outputUpdates.push({ nodeId, value: entry.mode === "delay" });
 
-          if (entry.mode === "delay") {
-            completedDelayIds.push(nodeId);
+            if (entry.mode === "delay") {
+              completedDelayIds.push(nodeId);
+            }
           }
         }
+
+        if (entries.size === 0) {
+          if (sharedTimerIntervalRef.current !== null) {
+            browserWindow.clearInterval(sharedTimerIntervalRef.current);
+            sharedTimerIntervalRef.current = null;
+          }
+
+          if (sharedTimerDeadlineTimeoutRef.current !== null) {
+            browserWindow.clearTimeout(sharedTimerDeadlineTimeoutRef.current);
+            sharedTimerDeadlineTimeoutRef.current = null;
+          }
+        }
+
+        if (countdownUpdates.length > 0) {
+          updateScopedMap(setTimerCountdownsState, currentWorkflowId, (next) => {
+            for (let i = 0; i < countdownUpdates.length; i++) {
+              const update = countdownUpdates[i];
+
+              if (update.remaining === null) {
+                next.delete(update.nodeId);
+              } else {
+                next.set(update.nodeId, update.remaining);
+              }
+            }
+          });
+        }
+
+        if (outputUpdates.length > 0) {
+          updateScopedMap(setTimerOutputsState, currentWorkflowId, (next) => {
+            for (let i = 0; i < outputUpdates.length; i++) {
+              const update = outputUpdates[i];
+              next.set(update.nodeId, update.value);
+            }
+          });
+        }
+
+        if (completedDelayIds.length > 0) {
+          scheduleTimeout(() => {
+            if (activeWorkflowIdRef.current !== currentWorkflowId) return;
+
+            updateScopedMap(setTimerOutputsState, currentWorkflowId, (next) => {
+              for (let i = 0; i < completedDelayIds.length; i++) {
+                next.delete(completedDelayIds[i]);
+              }
+            });
+          }, DELAY_OUTPUT_PULSE_MS);
+        }
+      };
+
+      if (isPageVisible) {
+        if (sharedTimerDeadlineTimeoutRef.current !== null) {
+          browserWindow.clearTimeout(sharedTimerDeadlineTimeoutRef.current);
+          sharedTimerDeadlineTimeoutRef.current = null;
+        }
+
+        if (sharedTimerIntervalRef.current !== null) return;
+
+        if (reconcileImmediately) {
+          // Reconcile elapsed wall-clock time immediately after returning from the background.
+          tick();
+        }
+
+        if (entries.size > 0) {
+          sharedTimerIntervalRef.current = browserWindow.setInterval(tick, TIMER_TICK_INTERVAL_MS);
+        }
+
+        return;
       }
 
-      if (entries.size === 0 && sharedTimerIntervalRef.current !== null) {
-        globalThis.window.clearInterval(sharedTimerIntervalRef.current);
+      if (sharedTimerIntervalRef.current !== null) {
+        browserWindow.clearInterval(sharedTimerIntervalRef.current);
         sharedTimerIntervalRef.current = null;
       }
 
-      if (countdownUpdates.length > 0) {
-        updateScopedMap(setTimerCountdownsState, currentWorkflowId, (next) => {
-          for (let i = 0; i < countdownUpdates.length; i++) {
-            const update = countdownUpdates[i];
-
-            if (update.remaining === null) {
-              next.delete(update.nodeId);
-            } else {
-              next.set(update.nodeId, update.remaining);
-            }
-          }
-        });
+      if (sharedTimerDeadlineTimeoutRef.current !== null) {
+        browserWindow.clearTimeout(sharedTimerDeadlineTimeoutRef.current);
+        sharedTimerDeadlineTimeoutRef.current = null;
       }
 
-      if (outputUpdates.length > 0) {
-        updateScopedMap(setTimerOutputsState, currentWorkflowId, (next) => {
-          for (let i = 0; i < outputUpdates.length; i++) {
-            const update = outputUpdates[i];
-            next.set(update.nodeId, update.value);
-          }
-        });
+      let nextDeadline = Number.POSITIVE_INFINITY;
+
+      for (const entry of entries.values()) {
+        if (entry.ownerWorkflowId === activeWorkflowIdRef.current) {
+          nextDeadline = Math.min(nextDeadline, entry.deadlineAt);
+        }
       }
 
-      if (completedDelayIds.length > 0) {
-        scheduleTimeout(() => {
-          if (activeWorkflowIdRef.current !== currentWorkflowId) return;
-
-          updateScopedMap(setTimerOutputsState, currentWorkflowId, (next) => {
-            for (let i = 0; i < completedDelayIds.length; i++) {
-              next.delete(completedDelayIds[i]);
-            }
-          });
-        }, DELAY_OUTPUT_PULSE_MS);
+      if (Number.isFinite(nextDeadline)) {
+        sharedTimerDeadlineTimeoutRef.current = browserWindow.setTimeout(
+          () => {
+            sharedTimerDeadlineTimeoutRef.current = null;
+            tick();
+            ensureSharedTimerTicker();
+          },
+          Math.max(0, nextDeadline - Date.now()),
+        );
       }
-    };
-
-    if (reconcileImmediately) {
-      // Reconcile elapsed wall-clock time immediately after returning from the background.
-      tick();
-    }
-
-    if (activeTimerEntriesRef.current.size > 0) {
-      sharedTimerIntervalRef.current = globalThis.window.setInterval(tick, TIMER_TICK_INTERVAL_MS);
-    }
-  }, [isPageVisible, scheduleTimeout, updateScopedMap]);
+    },
+    [isPageVisible, scheduleTimeout, updateScopedMap],
+  );
 
   React.useEffect(() => {
     if (isPageVisible) {
       setScheduleNow(new Date());
       ensureSharedTimerTicker(true);
-    } else if (sharedTimerIntervalRef.current !== null) {
-      globalThis.window?.clearInterval(sharedTimerIntervalRef.current);
-      sharedTimerIntervalRef.current = null;
+    } else {
+      ensureSharedTimerTicker();
     }
   }, [ensureSharedTimerTicker, isPageVisible]);
 

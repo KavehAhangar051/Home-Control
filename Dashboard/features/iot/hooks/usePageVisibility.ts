@@ -44,9 +44,8 @@ export function usePageVisibility() {
 
           nativeAppListeners.push(listener);
         })
-        .catch((error: unknown) => {
-          const message = error instanceof Error ? error.message : String(error);
-          console.warn("[HomeControl:Lifecycle] Native lifecycle listener unavailable.", message);
+        .catch(() => {
+          console.warn("[HomeControl:Lifecycle] Native lifecycle listener unavailable.");
         });
     };
 
