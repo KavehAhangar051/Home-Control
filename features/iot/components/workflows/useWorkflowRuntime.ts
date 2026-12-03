@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { evaluateWorkflowGraph } from "./workflowEngine";
 import {
   buildWorkflowNodeMap,
