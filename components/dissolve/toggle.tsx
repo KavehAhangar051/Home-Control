@@ -11,11 +11,9 @@ import {
   type ToggleSize,
 } from "./toggle.core";
 
-export { TOGGLE_SIZES };
 
-export type { ToggleInstance, ToggleProps, ToggleSize };
 
-export type GrainToggleSize = ToggleSize;
+type GrainToggleSize = ToggleSize;
 
 export interface GrainToggleEffectProps
   extends Omit<
@@ -32,7 +30,7 @@ export interface GrainToggleEffectProps
  * switch geometry with grain break/arc/reassembly physics, tap, horizontal swipe,
  * keyboard support, and reduced-motion slide fallback.
  */
-export function Toggle({
+function Toggle({
   className,
   style,
   size = "md",

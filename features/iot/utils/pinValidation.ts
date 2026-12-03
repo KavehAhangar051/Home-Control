@@ -8,15 +8,6 @@ import {
   VIRTUAL_PIN_MIN,
 } from "./auxNodeUtils";
 
-export {
-  isLocalGpioPin,
-  isValidManagedPin,
-  isVirtualPin,
-  LOCAL_GPIO_MAX,
-  LOCAL_GPIO_MIN,
-  VIRTUAL_PIN_MAX,
-  VIRTUAL_PIN_MIN,
-};
 
 export interface PinValidationResult {
   isValid: boolean;
