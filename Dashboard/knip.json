@@ -29,5 +29,12 @@
     "tools/oxlint/anti-slop/index.ts": [
       "exports"
     ]
-  }
+  },
+  "rules": {
+    "cycles": "error"
+  },
+  "include": [
+    "nsExports",
+    "nsTypes"
+  ]
 }

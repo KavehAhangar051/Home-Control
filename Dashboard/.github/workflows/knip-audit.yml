@@ -29,6 +29,8 @@ jobs:
       - name: Install dependencies
         run: bun ci
       - name: Enforce full Knip audit
-        run: bunx --bun knip@6.50.0 --cache --treat-config-hints-as-errors
+        run: bunx --bun knip@6.50.0 --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors
       - name: Enforce production dependency and file audit
-        run: bunx --bun knip@6.50.0 --production --exclude exports,types --cache --treat-config-hints-as-errors
+        run: bunx --bun knip@6.50.0 --production --exclude exports,types --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors
+      - name: Enforce circular dependency audit
+        run: bunx --bun knip@6.50.0 --cycles --reporter cycles --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors
