@@ -5,7 +5,6 @@ import {
 import type {
   WorkflowDefinition,
   WorkflowEdge,
-  WorkflowGroupEvalMode,
   WorkflowNode,
   WorkflowNodeKind,
   WorkflowStudioState,
