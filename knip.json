@@ -6,7 +6,10 @@
     "features/**/*.{js,jsx,ts,tsx,css}",
     "lib/**/*.{js,jsx,ts,tsx,css}",
     "*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
+    "scripts/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
     "tools/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
+    "styles/**/*.css",
+    "public/sw.js",
     "tests/**/*.{js,jsx,ts,tsx,mjs,cjs}"
   ],
   "ignoreExportsUsedInFile": {
@@ -14,10 +17,12 @@
     "type": true
   },
   "entry": [
+    "public/sw.js",
     "tools/oxlint/anti-slop/effect/index.ts",
     "tests/**/*.test.mjs"
   ],
   "ignoreBinaries": [
     "cap"
-  ]
+  ],
+  "includeEntryExports": true
 }
