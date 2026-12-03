@@ -6,10 +6,10 @@ import type {
   CanvasViewport,
 } from "./canvasTypes";
 
-export const CANVAS_GRID_STEP = 16;
-export const CANVAS_MIN_ZOOM = 0.35;
-export const CANVAS_MAX_ZOOM = 2.0;
-export const CANVAS_STORAGE_VERSION = 1;
+const CANVAS_GRID_STEP = 16;
+const CANVAS_MIN_ZOOM = 0.35;
+const CANVAS_MAX_ZOOM = 2.0;
+const CANVAS_STORAGE_VERSION = 1;
 
 const WIRE_MIN_CONTROL_OFFSET = 56;
 const WIRE_MAX_CONTROL_OFFSET = 180;
