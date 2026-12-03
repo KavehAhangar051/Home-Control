@@ -10,12 +10,7 @@ import {
 import { notifyPinCommandAck } from "@/features/iot/services/pinAckBus";
 import { debugLog } from "@/lib/debug";
 import { computeFullJitterDelayMs } from "@/lib/resilience";
-import {
-  isJsonNumber,
-  isJsonObject,
-  isJsonString,
-  type JsonValue,
-} from "@/lib/json";
+import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@/lib/json";
 
 const LOCAL_WS_RECONNECT_BASE_MS = 1000;
 const LOCAL_WS_RECONNECT_MAX_MS = 30_000;
@@ -47,7 +42,8 @@ export function resolveLocalWebSocketCandidates(
   let rememberedHost: string | null = null;
 
   try {
-    const activeStorage = storage !== undefined ? storage : globalThis.window?.localStorage ?? null;
+    const activeStorage =
+      storage !== undefined ? storage : (globalThis.window?.localStorage ?? null);
 
     rememberedHost = activeStorage?.getItem(LOCAL_WS_HOST_STORAGE_KEY) ?? null;
   } catch (error) {
@@ -310,7 +306,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
           try {
             const activeStorage =
-              deps.storage !== undefined ? deps.storage : globalThis.window?.localStorage ?? null;
+              deps.storage !== undefined ? deps.storage : (globalThis.window?.localStorage ?? null);
 
             activeStorage?.setItem(LOCAL_WS_HOST_STORAGE_KEY, host);
           } catch (error) {
@@ -407,7 +403,11 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             }
           }
 
-          console.log("[LocalWS] Received full state sync:", data.states, Object.fromEntries(synchronizedTimers));
+          console.log(
+            "[LocalWS] Received full state sync:",
+            data.states,
+            Object.fromEntries(synchronizedTimers),
+          );
         } else if (data.type === "aux_node_ack") {
           const actionText =
             data.action === "delete"
@@ -451,11 +451,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             );
           }
 
-          if (
-            isJsonNumber(data.resolution) &&
-            data.resolution >= 8 &&
-            data.resolution <= 12
-          ) {
+          if (isJsonNumber(data.resolution) && data.resolution >= 8 && data.resolution <= 12) {
             const res = Math.round(data.resolution);
             deps.setPinsPwmResolution?.((prev) => ({ ...prev, [pinKey]: res }));
           }

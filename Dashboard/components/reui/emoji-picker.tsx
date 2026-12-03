@@ -23,13 +23,7 @@ import type {
   RefObject,
 } from "react";
 import { cn } from "@/lib/utils";
-import {
-  isJsonNumber,
-  isJsonObject,
-  isJsonString,
-  isJsonValue,
-  type JsonValue,
-} from "@/lib/json";
+import { isJsonNumber, isJsonObject, isJsonString, isJsonValue, type JsonValue } from "@/lib/json";
 
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -158,7 +152,12 @@ export type EmojiPickerRecentEntry = { id: string; count: number };
 /** GitHub and Slack (`iamcal`) codes are English only; `emojibase` and `cldr` follow the locale. */
 export type EmojiPickerShortcodePreset = "github" | "iamcal" | "emojibase" | "cldr";
 
-const SHORTCODE_PRESETS = ["github", "iamcal", "emojibase", "cldr"] as const satisfies readonly EmojiPickerShortcodePreset[];
+const SHORTCODE_PRESETS = [
+  "github",
+  "iamcal",
+  "emojibase",
+  "cldr",
+] as const satisfies readonly EmojiPickerShortcodePreset[];
 
 function isEmojiPickerShortcodePreset(value: string): value is EmojiPickerShortcodePreset {
   return SHORTCODE_PRESETS.some((preset) => preset === value);
@@ -589,7 +588,9 @@ export function useEmojiPickerData(options: UseEmojiPickerDataOptions = {}): Emo
   useEffect(() => {
     if (attempt < 0 || provided || !enabled || dataReady.has(key)) return;
     let alive = true;
-    const shortcodes = presetKey ? presetKey.split("+").filter(isEmojiPickerShortcodePreset) : false;
+    const shortcodes = presetKey
+      ? presetKey.split("+").filter(isEmojiPickerShortcodePreset)
+      : false;
     loadEmojiPickerData({ locale, url, shortcodes }).then(
       (data) => alive && setResult({ key, data }),
       (cause: unknown) => alive && setResult({ key, error: cause }),
@@ -2152,8 +2153,7 @@ export function EmojiPickerTrigger({
 const TABBABLE =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
-const isTouch = () =>
-  !!globalThis.window?.matchMedia?.("(pointer: coarse)").matches;
+const isTouch = () => !!globalThis.window?.matchMedia?.("(pointer: coarse)").matches;
 
 /* The search, except on a touch screen, where focusing it would raise the
    keyboard over the grid and push the popover off screen. */
@@ -3093,8 +3093,7 @@ export function EmojiPickerPreview({ className, ...props }: EmojiPickerPreviewPr
   const { labels, functions } = context.i18n;
 
   const firstValue = context.values[0] ?? "";
-  const fallback =
-    !context.multiple && firstValue ? context.findByValue(firstValue) : undefined;
+  const fallback = !context.multiple && firstValue ? context.findByValue(firstValue) : undefined;
 
   const emoji = context.activeEmoji ?? fallback ?? null;
 

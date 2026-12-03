@@ -437,9 +437,7 @@ export interface FitViewportCalculationOptions {
  * Computes the bounding rectangle of `rects`, scales to fit within `containerWidth x containerHeight`
  * respecting symmetric `padding` or asymmetric floating-chrome `insets`, and centers the viewport.
  */
-function isCanvasPadding(
-  value: number | Partial<CanvasViewportInsets>,
-): value is number {
+function isCanvasPadding(value: number | Partial<CanvasViewportInsets>): value is number {
   return typeof value === "number";
 }
 

@@ -69,8 +69,7 @@ function buildEffectTargets(params: {
   if (slide) {
     const direction: SlideDirection = slide === true ? "up" : (slide.direction ?? "up");
 
-    const offset =
-      slide === true ? DEFAULT_SLIDE_OFFSET : (slide.offset ?? DEFAULT_SLIDE_OFFSET);
+    const offset = slide === true ? DEFAULT_SLIDE_OFFSET : (slide.offset ?? DEFAULT_SLIDE_OFFSET);
 
     if (direction === "up" || direction === "down") {
       hidden.y = direction === "down" ? -offset : offset;
@@ -97,8 +96,7 @@ function buildEffectTargets(params: {
   }
 
   if (blur) {
-    const rawInitial =
-      blur === true ? DEFAULT_BLUR_PX : (blur.initialBlur ?? DEFAULT_BLUR_PX);
+    const rawInitial = blur === true ? DEFAULT_BLUR_PX : (blur.initialBlur ?? DEFAULT_BLUR_PX);
 
     const targetBlur = blur === true ? 0 : (blur.blur ?? 0);
     const safeInitial = Math.min(Math.max(0, rawInitial), MAX_BLUR_PX);
@@ -120,10 +118,10 @@ function buildEffectTargets(params: {
   };
 }
 
-function hasNumericTransitionDelay(
-  value: Transition,
-): value is Transition & { delay: number } {
-  return typeof value === "object" && value !== null && "delay" in value && isJsonNumber(value.delay);
+function hasNumericTransitionDelay(value: Transition): value is Transition & { delay: number } {
+  return (
+    typeof value === "object" && value !== null && "delay" in value && isJsonNumber(value.delay)
+  );
 }
 
 function buildEffectTransition(transition: Transition | undefined, delayMs: number): Transition {

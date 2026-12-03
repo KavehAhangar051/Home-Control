@@ -244,10 +244,9 @@ export const buildDeleteAuxNodeFrame = (
     throw new RangeError(`Invalid auxiliary nodeId: ${nodeId}`);
   }
 
-  const cascadeSegments =
-    isDeleteAuxNodeFrameOptions(cascadeOrOptions)
-      ? (cascadeOrOptions.cascadeSegments ?? true)
-      : cascadeOrOptions;
+  const cascadeSegments = isDeleteAuxNodeFrameOptions(cascadeOrOptions)
+    ? (cascadeOrOptions.cascadeSegments ?? true)
+    : cascadeOrOptions;
 
   const mac = isDeleteAuxNodeFrameOptions(cascadeOrOptions) ? cascadeOrOptions.mac : macArg;
 
@@ -276,10 +275,9 @@ export const publishDeleteAuxNodeCommand = (
   cascadeOrOptions: boolean | DeleteAuxNodeFrameOptions = true,
   macArg?: string,
 ): boolean => {
-  const cascadeSegments =
-    isDeleteAuxNodeFrameOptions(cascadeOrOptions)
-      ? (cascadeOrOptions.cascadeSegments ?? true)
-      : cascadeOrOptions;
+  const cascadeSegments = isDeleteAuxNodeFrameOptions(cascadeOrOptions)
+    ? (cascadeOrOptions.cascadeSegments ?? true)
+    : cascadeOrOptions;
 
   const mac = isDeleteAuxNodeFrameOptions(cascadeOrOptions) ? cascadeOrOptions.mac : macArg;
   const buf = buildDeleteAuxNodeFrame(nodeId, cascadeSegments, mac);
@@ -822,10 +820,9 @@ export const encodeUpdateAnalogRangeRulesFrame = (
 
     const hysteresis = Math.max(0, Math.min(2047, Math.round(r.hysteresis ?? 0)));
 
-    const parsedTargetPin =
-      isJsonNumber(r.targetPin)
-        ? r.targetPin
-        : Number.parseInt(String(r.targetPin).trim(), 10);
+    const parsedTargetPin = isJsonNumber(r.targetPin)
+      ? r.targetPin
+      : Number.parseInt(String(r.targetPin).trim(), 10);
 
     const targetPin = Number.isInteger(parsedTargetPin) ? parsedTargetPin : -1;
     const hasAnalogTarget = hasExplicitAnalogTargetValue(r.targetValue);

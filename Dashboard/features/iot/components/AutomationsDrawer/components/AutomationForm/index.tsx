@@ -4,6 +4,8 @@ import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
+// Source: https://microinteractions.dev/chevron-morph/
+import { CHEVRON_MORPH_HOST_CLASSES, ChevronMorphIcon } from "@/components/microinteractions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -621,9 +623,13 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                   variant="ghost"
                   type="button"
                   onClick={handlePrevious}
-                  className="min-h-11 rounded-xl border border-border-color bg-card-hover-bg px-4 text-xs font-medium text-text-secondary hover:text-text-primary"
+                  className={cn(
+                    CHEVRON_MORPH_HOST_CLASSES,
+                    "min-h-11 gap-1.5 rounded-xl border border-border-color bg-card-hover-bg px-4 text-xs font-medium text-text-secondary hover:text-text-primary",
+                  )}
                 >
-                  مرحله قبل
+                  <ChevronMorphIcon direction="previous" className="size-4" />
+                  <span>مرحله قبل</span>
                 </Button>
               )}
 
@@ -632,9 +638,13 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                   variant="ghost"
                   type="button"
                   onClick={handleNext}
-                  className="min-h-11 rounded-xl bg-accent3 px-5 text-xs font-semibold text-accent3-foreground hover:bg-accent3 hover:text-accent3-foreground hover:opacity-90"
+                  className={cn(
+                    CHEVRON_MORPH_HOST_CLASSES,
+                    "min-h-11 gap-1.5 rounded-xl bg-accent3 px-5 text-xs font-semibold text-accent3-foreground hover:bg-accent3 hover:text-accent3-foreground hover:opacity-90",
+                  )}
                 >
-                  ادامه
+                  <span>ادامه</span>
+                  <ChevronMorphIcon direction="next" className="size-4" />
                 </Button>
               ) : (
                 <Button

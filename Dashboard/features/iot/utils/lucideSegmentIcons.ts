@@ -127,11 +127,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
 
     if (color !== undefined) iconProps.color = color;
 
-    if (
-      isJsonBoolean(ariaHidden) ||
-      ariaHidden === "true" ||
-      ariaHidden === "false"
-    ) {
+    if (isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false") {
       iconProps["aria-hidden"] = ariaHidden;
     }
 

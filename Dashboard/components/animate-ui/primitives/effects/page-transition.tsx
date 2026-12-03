@@ -257,8 +257,7 @@ function PageTransition({
     }
   }, [reduceMotion]);
 
-  const supportsViewTransition =
-    typeof document !== "undefined" && hasViewTransition(document);
+  const supportsViewTransition = typeof document !== "undefined" && hasViewTransition(document);
 
   // Android Chrome uses the DOM-based WAAPI fallback; native full-screen snapshots remain disabled.
   const canUseNativeViewTransition = supportsViewTransition && !isAndroidChrome;

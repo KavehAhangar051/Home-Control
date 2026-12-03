@@ -18,8 +18,7 @@ const MOBILE_LEAD_IN_SECONDS = 0.006;
 function isMobileAudioDevice(): boolean {
   if (typeof window === "undefined") return false;
 
-  const coarsePointer =
-    window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  const coarsePointer = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
 
   return coarsePointer || window.innerWidth < 768;
 }

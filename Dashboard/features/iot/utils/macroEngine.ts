@@ -520,10 +520,7 @@ export function evaluateMacroCondition(
       const unit: MacroValueUnit = condition.unit === "raw" ? "raw" : "percent";
       const currentVal = unit === "percent" ? analogDutyToPercent(rawDuty, resolution) : rawDuty;
 
-      const primary =
-        isJsonNumber(condition.value)
-          ? condition.value
-          : 0;
+      const primary = isJsonNumber(condition.value) ? condition.value : 0;
 
       const passed = compareNumericValue(currentVal, op, primary, condition.maxValue);
 
@@ -789,17 +786,11 @@ export function normalizeMacroActionCondition(
   }
 
   if (parameter === "analog_input") {
-    const op: MacroNumericOperator =
-      isMacroNumericOperator(raw.operator)
-        ? raw.operator
-        : "gt";
+    const op: MacroNumericOperator = isMacroNumericOperator(raw.operator) ? raw.operator : "gt";
 
     const unit: MacroValueUnit = raw.unit === "raw" ? "raw" : "percent";
 
-    const val =
-      isJsonNumber(raw.value)
-        ? Math.max(0, Math.round(raw.value))
-        : 0;
+    const val = isJsonNumber(raw.value) ? Math.max(0, Math.round(raw.value)) : 0;
 
     normalized.operator = op;
     normalized.unit = unit;
@@ -809,10 +800,9 @@ export function normalizeMacroActionCondition(
     if (isRangeOperator(op)) {
       const clampedVal = normalized.value;
 
-      const maxVal =
-        isJsonNumber(raw.maxValue)
-          ? Math.max(0, Math.round(raw.maxValue))
-          : clampedVal;
+      const maxVal = isJsonNumber(raw.maxValue)
+        ? Math.max(0, Math.round(raw.maxValue))
+        : clampedVal;
 
       const clampedMax =
         unit === "percent" ? Math.min(100, maxVal) : Math.min(MAX_ANALOG_OUTPUT_VALUE, maxVal);
@@ -833,10 +823,7 @@ export function normalizeMacroActionCondition(
   if (op !== "is_on" && op !== "is_off") {
     const unit: MacroValueUnit = raw.unit === "raw" ? "raw" : "percent";
 
-    const val =
-      isJsonNumber(raw.value)
-        ? Math.max(0, Math.round(raw.value))
-        : 0;
+    const val = isJsonNumber(raw.value) ? Math.max(0, Math.round(raw.value)) : 0;
 
     normalized.unit = unit;
     normalized.value =
@@ -845,10 +832,9 @@ export function normalizeMacroActionCondition(
     if (isRangeOperator(op)) {
       const clampedVal = normalized.value;
 
-      const maxVal =
-        isJsonNumber(raw.maxValue)
-          ? Math.max(0, Math.round(raw.maxValue))
-          : clampedVal;
+      const maxVal = isJsonNumber(raw.maxValue)
+        ? Math.max(0, Math.round(raw.maxValue))
+        : clampedVal;
 
       const clampedMax =
         unit === "percent" ? Math.min(100, maxVal) : Math.min(MAX_ANALOG_OUTPUT_VALUE, maxVal);

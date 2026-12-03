@@ -24,7 +24,12 @@ const HEIGHT_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 function hasNumericTransitionDuration(
   value: Transition,
 ): value is Transition & { duration: number } {
-  return typeof value === "object" && value !== null && "duration" in value && isJsonNumber(value.duration);
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "duration" in value &&
+    isJsonNumber(value.duration)
+  );
 }
 
 function resolveDurationMs(transition?: Transition): number {

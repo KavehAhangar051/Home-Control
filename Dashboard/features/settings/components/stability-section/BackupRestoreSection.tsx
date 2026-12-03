@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { TEXT_SWAP_HOST_CLASSES, TextSwapLabel } from "@/components/microinteractions";
 import { Download, Share } from "@/components/ui/hugeicons-groups/media";
 import { CloudUpload } from "@/components/ui/hugeicons-groups/shell";
+import { cn } from "@/lib/utils";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   buildDashboardBackupBundle,
@@ -129,35 +131,60 @@ export default function BackupRestoreSection() {
         </p>
       </div>
 
+      {/* Source: https://microinteractions.dev/text-swap/ */}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <button
           type="button"
           disabled={busyAction !== null}
+          aria-label={busyAction === "export" ? "در حال ذخیره پشتیبان" : "ذخیره پشتیبان JSON"}
           onClick={handleExportBackup}
-          className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-accent3/35 bg-accent3/15 px-3 py-2 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground disabled:opacity-50"
+          className={cn(
+            TEXT_SWAP_HOST_CLASSES,
+            "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-accent3/35 bg-accent3/15 px-3 py-2 text-xs font-bold text-accent3 transition-[color,background-color,transform] hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:opacity-50",
+          )}
         >
           <Download className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>{busyAction === "export" ? "در حال ذخیره..." : "ذخیره پشتیبان"}</span>
+          {busyAction === "export" ? (
+            <span>در حال ذخیره...</span>
+          ) : (
+            <TextSwapLabel label="ذخیره پشتیبان" nextLabel="فایل JSON" />
+          )}
         </button>
 
         <button
           type="button"
           disabled={busyAction !== null}
+          aria-label={busyAction === "share" ? "در حال ارسال پشتیبان" : "اشتراک‌گذاری پشتیبان"}
           onClick={handleShareBackup}
-          className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-bg-main px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-accent3 hover:text-accent3 disabled:opacity-50"
+          className={cn(
+            TEXT_SWAP_HOST_CLASSES,
+            "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-border-color bg-bg-main px-3 py-2 text-xs font-semibold text-text-primary transition-[color,border-color,transform] hover:border-accent3 hover:text-accent3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:opacity-50",
+          )}
         >
           <Share className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>{busyAction === "share" ? "در حال ارسال..." : "اشتراک‌گذاری"}</span>
+          {busyAction === "share" ? (
+            <span>در حال ارسال...</span>
+          ) : (
+            <TextSwapLabel label="اشتراک‌گذاری" nextLabel="کپی یا ارسال" />
+          )}
         </button>
 
         <button
           type="button"
           disabled={busyAction !== null}
+          aria-label={busyAction === "import" ? "در حال بازیابی پشتیبان" : "بازیابی از فایل JSON"}
           onClick={handleImportBackup}
-          className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-bg-main px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-accent3 hover:text-accent3 disabled:opacity-50"
+          className={cn(
+            TEXT_SWAP_HOST_CLASSES,
+            "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-border-color bg-bg-main px-3 py-2 text-xs font-semibold text-text-primary transition-[color,border-color,transform] hover:border-accent3 hover:text-accent3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:opacity-50",
+          )}
         >
           <CloudUpload className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>{busyAction === "import" ? "در حال بازیابی..." : "بازیابی از فایل"}</span>
+          {busyAction === "import" ? (
+            <span>در حال بازیابی...</span>
+          ) : (
+            <TextSwapLabel label="بازیابی از فایل" nextLabel="انتخاب JSON" />
+          )}
         </button>
       </div>
     </div>

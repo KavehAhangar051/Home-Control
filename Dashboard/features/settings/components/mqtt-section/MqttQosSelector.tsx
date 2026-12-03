@@ -1,6 +1,7 @@
 "use client";
+// Source: https://microinteractions.dev/gooey-radio-group/
 
-import { Check } from "@/components/ui/hugeicons-groups/controls";
+import { GooeyRadioGroup } from "@/components/microinteractions";
 import { soundManager } from "@/lib/audio";
 
 interface MqttQosSelectorProps {
@@ -33,70 +34,42 @@ const QOS_OPTIONS: ReadonlyArray<{
 ];
 
 export function MqttQosSelector({ qos, setQos }: MqttQosSelectorProps) {
-  const handleSelect = (value: 0 | 1 | 2) => {
+  const handleSelect = (raw: string) => {
+    const value = Number(raw) as 0 | 1 | 2;
     if (qos === value) return;
     soundManager.playClick();
     setQos(value);
   };
 
+  const activeOption = QOS_OPTIONS.find((item) => item.value === qos) ?? QOS_OPTIONS[1];
+
   return (
-    <fieldset className="space-y-3 text-right">
-      <div className="flex items-center justify-between gap-2">
-        <legend className="text-sm font-bold text-text-primary">کیفیت تحویل پیام (QoS)</legend>
-        <span className="text-xs text-text-secondary">پیش‌فرض توصیه‌شده: QoS 1</span>
-      </div>
-
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        {QOS_OPTIONS.map((option) => {
-          const isSelected = qos === option.value;
-          const descriptionId = `mqtt-qos-${option.value}-description`;
-
-          return (
-            <label key={option.value} className="relative block cursor-pointer">
-              <input
-                type="radio"
-                name="mqtt-qos"
-                value={option.value}
-                checked={isSelected}
-                aria-describedby={descriptionId}
-                onChange={() => handleSelect(option.value)}
-                className="peer sr-only"
-              />
-              <span
-                className={`flex min-h-24 flex-col items-start gap-1.5 rounded-xl border p-3.5 text-start transition-[border-color,background-color] duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-accent3 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-ring-offset ${
-                  isSelected
-                    ? "border-accent3 bg-accent3/10"
-                    : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg"
-                }`}
-              >
-                <span className="flex w-full items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5">
-                    <span dir="ltr" className="font-mono text-xs font-bold text-text-primary">
-                      QoS {option.value}
-                    </span>
-                    {option.recommended && (
-                      <span className="text-[11px] font-semibold text-accent3">پیشنهادی</span>
-                    )}
-                  </span>
-                  <Check
-                    className={`size-4 shrink-0 text-accent3 transition-opacity duration-150 ${
-                      isSelected ? "opacity-100" : "opacity-0"
-                    }`}
-                    strokeWidth={2.5}
-                    aria-hidden="true"
-                  />
-                </span>
-
-                <span className="text-sm font-bold text-text-primary">{option.title}</span>
-
-                <span id={descriptionId} className="text-xs leading-5 text-text-secondary">
-                  {option.description}
-                </span>
+    <div className="space-y-2 text-right">
+      <GooeyRadioGroup
+        name="mqtt-qos"
+        legend="کیفیت تحویل پیام (QoS)"
+        headerRight={<span className="text-xs text-text-secondary">پیش‌فرض توصیه‌شده: QoS 1</span>}
+        value={String(qos)}
+        onValueChange={handleSelect}
+        options={QOS_OPTIONS.map((option) => ({
+          value: String(option.value),
+          label: (
+            <span className="inline-flex items-center gap-2">
+              <span dir="ltr" className="font-mono text-xs font-bold">
+                QoS {option.value}
               </span>
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
+              <span>{option.title}</span>
+            </span>
+          ),
+          description: option.description,
+          badge: option.recommended ? (
+            <span className="rounded-md bg-accent3/15 px-1.5 py-0.5 text-[11px] font-semibold text-accent3">
+              پیشنهادی
+            </span>
+          ) : undefined,
+        }))}
+      />
+      <p className="text-xs leading-5 text-text-secondary sm:hidden">{activeOption.description}</p>
+    </div>
   );
 }

@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { AutoHeight, Effect, Effects } from "@/components/animate-ui/primitives/effects";
+import { Effect, Effects } from "@/components/animate-ui/primitives/effects";
+// Source: https://microinteractions.dev/worm-dots/
+import { WormDots } from "@/components/microinteractions";
 import WelcomeStageshow, { type WelcomeStageScene } from "@/components/stageshow/WelcomeStageshow";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Lightbulb, Network, Workflow } from "@/components/ui/hugeicons-groups/welcome";
 
@@ -38,7 +39,6 @@ const OVERVIEW_SCENES = [
 
 export default function WelcomePortal() {
   const [activeScene, setActiveScene] = useState<WelcomeStageScene>("lighting");
-  const current = OVERVIEW_SCENES.find((item) => item.id === activeScene) ?? OVERVIEW_SCENES[0];
 
   return (
     <section
@@ -59,46 +59,34 @@ export default function WelcomePortal() {
                   نمای کلی سامانه
                 </h2>
                 <p className="text-sm leading-6 text-text-secondary">
-                  هر بخش را انتخاب کن تا شیوه کار داشبورد را در پیش‌نمایش زنده ببینی.
+                  کارت‌ها را ورق بزن یا روی نشانگرها بکش تا پیش‌نمایش هر بخش را زنده ببینی.
                 </p>
               </div>
 
               <div
                 key="welcome-grid"
-                className="grid min-w-0 grid-cols-1 items-start gap-4 @lg/card:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] sm:gap-5"
+                className="grid min-w-0 grid-cols-1 items-center gap-4 @lg/card:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] sm:gap-5"
               >
-                <div className="flex min-w-0 flex-col gap-3">
-                  <fieldset className="m-0 flex min-w-0 gap-2 overflow-x-auto border-0 p-0 pb-1 @lg/card:flex-col @lg/card:overflow-visible @lg/card:pb-0">
-                    <legend className="sr-only">بخش‌های نمای کلی</legend>
-                    {OVERVIEW_SCENES.map((item) => {
-                      const isActive = item.id === activeScene;
-
-                      return (
-                        <Button
-                          key={item.id}
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          aria-pressed={isActive}
-                          onClick={() => setActiveScene(item.id)}
-                          className="min-h-11 shrink-0 justify-start gap-2.5 px-3.5 text-sm aria-pressed:border-accent3 aria-pressed:bg-accent3/10 aria-pressed:text-text-primary @lg/card:w-full"
-                        >
-                          <item.Icon
-                            className="size-4 shrink-0"
-                            strokeWidth={2}
-                            aria-hidden="true"
-                          />
-                          {item.label}
-                        </Button>
-                      );
-                    })}
-                  </fieldset>
-
-                  <AutoHeight deps={[current.id]}>
-                    <div className="rounded-xl border border-border-color/80 bg-secondary/25 p-3.5 text-sm leading-7 text-text-secondary">
-                      <p>{current.description}</p>
-                    </div>
-                  </AutoHeight>
+                <div className="min-w-0">
+                  <WormDots
+                    aria-label="بخش‌های نمای کلی سامانه"
+                    onSlideChange={(index) => {
+                      const next = OVERVIEW_SCENES[index];
+                      if (next) setActiveScene(next.id);
+                    }}
+                    slideClassName="p-4 sm:p-5 text-right"
+                    slides={OVERVIEW_SCENES.map((item) => (
+                      <div key={item.id} dir="rtl" className="flex flex-col gap-3 text-right">
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-accent3/25 bg-accent3/10 text-accent3">
+                            <item.Icon className="size-4.5" strokeWidth={2} aria-hidden="true" />
+                          </span>
+                          <h3 className="text-sm font-bold text-text-primary">{item.label}</h3>
+                        </div>
+                        <p className="text-sm leading-7 text-text-secondary">{item.description}</p>
+                      </div>
+                    ))}
+                  />
                 </div>
 
                 <WelcomeStageshow activeScene={activeScene} />

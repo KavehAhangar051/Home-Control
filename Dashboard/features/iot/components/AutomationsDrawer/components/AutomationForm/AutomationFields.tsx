@@ -200,10 +200,9 @@ export function WeatherConditionFields({
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const hapticsEnabled = usePreferencesStore((s) => s.hapticsEnabled);
 
-  const rulerTempValue =
-    isJsonNumber(temperatureThreshold)
-      ? Math.min(WEATHER_TEMP_MAX, Math.max(WEATHER_TEMP_MIN, temperatureThreshold))
-      : WEATHER_TEMP_DEFAULT;
+  const rulerTempValue = isJsonNumber(temperatureThreshold)
+    ? Math.min(WEATHER_TEMP_MAX, Math.max(WEATHER_TEMP_MIN, temperatureThreshold))
+    : WEATHER_TEMP_DEFAULT;
 
   return (
     <>

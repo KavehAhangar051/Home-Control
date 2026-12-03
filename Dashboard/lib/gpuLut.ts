@@ -180,11 +180,7 @@ export const HUE_RGB_LUT: Float32Array = (() => {
 })();
 
 /** Fast LUT-backed HSV -> 8-bit RGB conversion avoiding per-frame modulo/branching. */
-export function lookupHsvToRgb(
-  h: number,
-  s: number,
-  v: number,
-): RgbChannels {
+export function lookupHsvToRgb(h: number, s: number, v: number): RgbChannels {
   const wrapped = ((h % 360) + 360) % 360;
   const lo = wrapped | 0;
   const hi = lo < 360 ? lo + 1 : 0;

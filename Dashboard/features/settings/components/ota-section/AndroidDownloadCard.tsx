@@ -1,5 +1,7 @@
-import Link from "next/link";
 import { Download, Smartphone } from "lucide-react";
+import Link from "next/link";
+import { TEXT_SWAP_HOST_CLASSES, TextSwapLabel } from "@/components/microinteractions";
+import { cn } from "@/lib/utils";
 
 const APK_URL =
   "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest/download/Home-Control-Dashboard.apk";
@@ -24,14 +26,19 @@ export default function AndroidDownloadCard() {
           </p>
         </div>
       </div>
+      {/* Source: https://microinteractions.dev/text-swap/ */}
       <Link
         href={APK_URL}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
+        aria-label="دانلود فایل APK آخرین نسخه از GitHub"
+        className={cn(
+          TEXT_SWAP_HOST_CLASSES,
+          "inline-flex min-h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-[opacity,transform] hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3",
+        )}
       >
-        دانلود فایل APK
-        <Download className="size-4" aria-hidden="true" />
+        <TextSwapLabel label="دانلود فایل APK" nextLabel="دریافت از GitHub" />
+        <Download className="size-4 shrink-0" aria-hidden="true" />
       </Link>
       <p className="text-[11px] leading-5 text-text-muted">
         امضای هر نسخه موقت است؛ برای نصب نسخه جدید باید نسخه قبلی را حذف و دوباره نصب کنید. ممکن است

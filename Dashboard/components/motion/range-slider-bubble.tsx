@@ -1,5 +1,6 @@
 "use client";
 // beui.dev/components/motion/range-slider
+// Edge-aware clamping adapted from https://microinteractions.dev/edge-aware-tooltip/
 
 import {
   AnimatePresence,
@@ -9,12 +10,12 @@ import {
   useTransform,
   useVelocity,
 } from "motion/react";
-import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { SPRING_GLIDE, SPRING_PANEL, SPRING_PRESS } from "@/lib/ease";
 import { type SliderOptions, useSlider } from "@/lib/hooks/use-slider";
 import { TOUCH_GESTURE_CLASS } from "@/lib/touch";
 import { cn } from "@/lib/utils";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 
 // Loose enough that the bubble keeps leaning a beat after the pointer stops.
 const SPRING_TILT = { stiffness: 260, damping: 22, mass: 0.4 } as const;
@@ -29,9 +30,9 @@ export interface BubbleSliderProps extends SliderOptions {
 }
 
 /**
- * Slider with a value bubble that pops out of the thumb on grab and reacts to
- * how fast you drag: it leans into the direction of travel and squashes along
- * the way, then settles upright when you let go — composited exclusively via GPU transforms.
+ * Slider with a value bubble that pops out of the thumb on grab, clamps inside
+ * the track edges (edge-aware tooltip) while its pointer arrow stays pinned to
+ * the thumb, and leans with drag velocity — composited via GPU transforms.
  */
 export function BubbleSlider({ format, className, ...options }: BubbleSliderProps) {
   const reduce = useDashboardReducedMotion();
@@ -43,6 +44,8 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
   });
 
   const trackWidth = useMotionValue(0);
+  const bubbleWidth = useMotionValue(0);
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
     const track = trackProps.ref.current;
@@ -67,6 +70,26 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
   // The value is already snapped to the step — rounding here would only make
   // the bubble disagree with aria-valuenow on a fractional scale.
   const readout = format ? format(current) : current;
+
+  useLayoutEffect(() => {
+    if (!dragging) return;
+    const bubble = bubbleRef.current;
+
+    if (!bubble) return;
+
+    const measureBubble = () => {
+      const width = bubble.offsetWidth;
+
+      if (width > 0 && bubbleWidth.get() !== width) bubbleWidth.set(width);
+    };
+
+    measureBubble();
+    const observer = new ResizeObserver(measureBubble);
+    observer.observe(bubble);
+
+    return () => observer.disconnect();
+  }, [dragging, readout, bubbleWidth]);
+
   const target = useMotionValue(percent);
 
   useEffect(() => {
@@ -77,6 +100,21 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
   const pos = reduce ? target : smooth;
   const fillScaleX = useTransform(pos, (v) => v / 100);
   const thumbX = useTransform([pos, trackWidth], ([v, w]: number[]) => (v / 100) * w);
+
+  // Clamp the floating bubble center strictly inside [halfBubble, trackWidth - halfBubble]
+  // while keeping the pointer arrow anchored 1:1 over the thumb.
+  const bubbleX = useTransform([thumbX, trackWidth, bubbleWidth], ([tx, tw, bw]: number[]) => {
+    if (tw <= 0 || bw <= 0) return tx;
+    if (bw >= tw) return tw / 2;
+    const half = bw / 2;
+    return Math.min(Math.max(tx, half), tw - half);
+  });
+
+  const arrowOffsetX = useTransform([thumbX, bubbleX, bubbleWidth], ([tx, bx, bw]: number[]) => {
+    if (bw <= 0) return 0;
+    const maxOffset = Math.max(0, bw / 2 - 10);
+    return Math.min(Math.max(tx - bx, -maxOffset), maxOffset);
+  });
 
   // One spring drives the whole reaction: lean is signed, squash reads its
   // magnitude. Two springs off the same velocity would just run twice.
@@ -127,15 +165,16 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
           />
         </m.div>
 
-        {/* bubble — anchored to the thumb via GPU x, leaning with drag velocity */}
+        {/* edge-aware bubble — clamped inside track width while arrow tracks thumbX 1:1 */}
         <m.div
           className="pointer-events-none absolute bottom-6 left-0 z-20"
-          style={{ x: thumbX, willChange: "transform", backfaceVisibility: "hidden" }}
+          style={{ x: bubbleX, willChange: "transform", backfaceVisibility: "hidden" }}
         >
           <div className="-translate-x-1/2">
             <AnimatePresence>
               {dragging ? (
                 <m.div
+                  ref={bubbleRef}
                   initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.4, y: 10 }}
                   animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
                   exit={
@@ -159,7 +198,10 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
                   className="relative whitespace-nowrap rounded-xl bg-accent3 px-2.5 py-1 text-sm font-medium tabular-nums text-accent3-foreground shadow-md"
                 >
                   {readout}
-                  <span className="absolute -bottom-1 left-1/2 size-2.5 -translate-x-1/2 rotate-45 rounded-[3px] bg-accent3" />
+                  <m.span
+                    style={{ x: arrowOffsetX }}
+                    className="absolute -bottom-1 left-1/2 size-2.5 -translate-x-1/2 rotate-45 rounded-[3px] bg-accent3"
+                  />
                 </m.div>
               ) : null}
             </AnimatePresence>

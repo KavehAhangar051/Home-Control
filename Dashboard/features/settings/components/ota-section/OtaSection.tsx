@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
+import { HoldConfirmButton, PluckedLink } from "@/components/microinteractions";
 import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 import { fetchLatestOtaRelease, type OtaRelease } from "./otaReleaseService";
 import AndroidDownloadCard from "./AndroidDownloadCard";
@@ -269,12 +270,6 @@ export default function OtaSection() {
   const applyUpdate = useCallback(async () => {
     if (!downloadedBundleId) return;
 
-    const confirmed = window.confirm(
-      "برای اعمال نسخه جدید، داشبورد یک‌بار راه‌اندازی مجدد می‌شود. پیش از ادامه، فرمان‌ها و عملیات جاری دستگاه‌ها را تمام کنید. ادامه می‌دهید؟",
-    );
-
-    if (!confirmed) return;
-
     try {
       const CapacitorUpdater = await getCapacitorUpdater();
       await CapacitorUpdater.set({ id: downloadedBundleId });
@@ -385,15 +380,15 @@ export default function OtaSection() {
                     {release.notes.slice(0, 1200)}
                   </p>
                 )}
-                <a
+                <PluckedLink
                   href={release.releaseUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs text-accent3 hover:underline"
+                  className="min-h-9 px-1.5 text-xs text-accent3"
                 >
-                  مشاهده جزئیات انتشار
-                  <ExternalLink className="size-3" aria-hidden="true" />
-                </a>
+                  <span>مشاهده جزئیات انتشار</span>
+                  <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+                </PluckedLink>
                 <button
                   type="button"
                   onClick={downloadUpdate}
@@ -451,14 +446,23 @@ export default function OtaSection() {
                   بسته دریافت شده اما هنوز فعال نشده است. فقط با تأیید شما نسخه جدید جایگزین می‌شود و
                   داشبورد یک‌بار بارگذاری مجدد خواهد شد.
                 </p>
-                <button
-                  type="button"
-                  onClick={applyUpdate}
-                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90"
-                >
-                  <RefreshCw className="size-4" aria-hidden="true" />
-                  اعمال و راه‌اندازی مجدد
-                </button>
+                <HoldConfirmButton
+                  label="نگه دارید برای اعمال و راه‌اندازی مجدد"
+                  holdingLabel="همچنان نگه دارید…"
+                  confirmedLabel="در حال راه‌اندازی مجدد"
+                  dialog={{
+                    label: "تأیید اعمال نسخه جدید",
+                    question:
+                      "برای اعمال نسخه جدید، داشبورد یک‌بار راه‌اندازی مجدد می‌شود. پیش از ادامه، فرمان‌ها و عملیات جاری دستگاه‌ها را تمام کنید. ادامه می‌دهید؟",
+                    cancel: "انصراف",
+                    confirm: "اعمال و راه‌اندازی مجدد",
+                  }}
+                  onConfirm={() => {
+                    void applyUpdate();
+                  }}
+                  className="w-full"
+                  buttonClassName="w-full"
+                />
               </div>
             </Effect>
           )}

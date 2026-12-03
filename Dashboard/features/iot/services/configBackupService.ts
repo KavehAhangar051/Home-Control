@@ -28,7 +28,14 @@ import {
 import { isCloudflareEnabled } from "@/features/iot/services/cloudflareService";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
-import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, type JsonValue, type JsonObject } from "@/lib/json";
+import {
+  isJsonBoolean,
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  type JsonValue,
+  type JsonObject,
+} from "@/lib/json";
 import { resolveSliderStyle, type SliderStylePreference } from "@/lib/sliderStyles";
 import { isTrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
 
@@ -58,16 +65,12 @@ function isObjectRecord(value: JsonValue): value is JsonObject {
   return isJsonObject(value);
 }
 
-function isLayoutDocument(
-  value: unknown,
-): value is JsonValue & SavedTrellisLayout["document"] {
+function isLayoutDocument(value: unknown): value is JsonValue & SavedTrellisLayout["document"] {
   if (!isJsonObject(value)) return false;
 
   return (
     value.schema === 1 &&
-    (value.version === undefined ||
-      isJsonString(value.version) ||
-      isJsonNumber(value.version)) &&
+    (value.version === undefined || isJsonString(value.version) || isJsonNumber(value.version)) &&
     (value.root === null || isJsonObject(value.root)) &&
     Array.isArray(value.floating) &&
     value.floating.every(isJsonObject) &&
@@ -102,12 +105,7 @@ const WORKFLOW_NODE_KINDS = new Set<string>([
   "timer",
 ]);
 
-const WORKFLOW_ACTION_MODES = new Set<string>([
-  "condition_only",
-  "turn_on",
-  "turn_off",
-  "toggle",
-]);
+const WORKFLOW_ACTION_MODES = new Set<string>(["condition_only", "turn_on", "turn_off", "toggle"]);
 
 const WORKFLOW_GROUP_EVAL_MODES = new Set<string>(["any_on", "all_on"]);
 const WORKFLOW_TIMER_MODES = new Set<string>(["delay", "hold"]);
@@ -131,7 +129,8 @@ function isWorkflowNode(value: unknown): value is WorkflowNode {
     (!("groupName" in value) || isJsonString(value.groupName)) &&
     (!("isCustomGroup" in value) || isJsonBoolean(value.isCustomGroup)) &&
     (!("memberSegmentIds" in value) ||
-      (Array.isArray(value.memberSegmentIds) && value.memberSegmentIds.every((item) => isJsonString(item)))) &&
+      (Array.isArray(value.memberSegmentIds) &&
+        value.memberSegmentIds.every((item) => isJsonString(item)))) &&
     (!("groupEvalMode" in value) ||
       (isJsonString(value.groupEvalMode) && WORKFLOW_GROUP_EVAL_MODES.has(value.groupEvalMode))) &&
     (!("timerSeconds" in value) || isJsonNumber(value.timerSeconds)) &&
@@ -139,7 +138,8 @@ function isWorkflowNode(value: unknown): value is WorkflowNode {
       (isJsonString(value.timerMode) && WORKFLOW_TIMER_MODES.has(value.timerMode))) &&
     (!("scheduleTime" in value) || isJsonString(value.scheduleTime)) &&
     (!("scheduleDays" in value) ||
-      (Array.isArray(value.scheduleDays) && value.scheduleDays.every((day) => isJsonNumber(day)))) &&
+      (Array.isArray(value.scheduleDays) &&
+        value.scheduleDays.every((day) => isJsonNumber(day)))) &&
     (!("inputCount" in value) || isJsonNumber(value.inputCount)) &&
     (!("parentGroupId" in value) || isJsonString(value.parentGroupId))
   );
@@ -228,14 +228,12 @@ export function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBund
       espConfig: normalizedConfig,
       preferences: isObjectRecord(raw.preferences)
         ? {
-            hapticsEnabled:
-              isJsonBoolean(raw.preferences.hapticsEnabled)
-                ? raw.preferences.hapticsEnabled
-                : undefined,
-            sliderStyle:
-              isJsonString(raw.preferences.sliderStyle)
-                ? resolveSliderStyle(raw.preferences.sliderStyle)
-                : undefined,
+            hapticsEnabled: isJsonBoolean(raw.preferences.hapticsEnabled)
+              ? raw.preferences.hapticsEnabled
+              : undefined,
+            sliderStyle: isJsonString(raw.preferences.sliderStyle)
+              ? resolveSliderStyle(raw.preferences.sliderStyle)
+              : undefined,
             savedTrellisLayouts: Array.isArray(raw.preferences.savedTrellisLayouts)
               ? raw.preferences.savedTrellisLayouts.filter(isSavedTrellisLayout)
               : undefined,

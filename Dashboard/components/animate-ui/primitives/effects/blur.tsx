@@ -40,10 +40,10 @@ const DEFAULT_BLUR_TRANSITION: Transition = {
   ease: EASE_OUT,
 };
 
-function hasNumericTransitionDelay(
-  value: Transition,
-): value is Transition & { delay: number } {
-  return typeof value === "object" && value !== null && "delay" in value && isJsonNumber(value.delay);
+function hasNumericTransitionDelay(value: Transition): value is Transition & { delay: number } {
+  return (
+    typeof value === "object" && value !== null && "delay" in value && isJsonNumber(value.delay)
+  );
 }
 
 function buildBlurTransition(transition: Transition | undefined, delayMs: number): Transition {

@@ -24,6 +24,8 @@ interface WorkflowPalettePanelProps {
   segments: Segment[];
   groupsOrder: string[];
   animationsEnabled?: boolean;
+  /** When true, renders as a docked panel inside ResizableSidebar instead of an absolute overlay drawer. */
+  embedded?: boolean;
   onAddNode: (payload: WorkflowPaletteDragPayload) => void;
 }
 
@@ -40,6 +42,7 @@ export default function WorkflowPalettePanel({
   segments,
   groupsOrder,
   animationsEnabled = true,
+  embedded = false,
   onAddNode,
 }: WorkflowPalettePanelProps) {
   const [query, setQuery] = React.useState("");
@@ -101,6 +104,138 @@ export default function WorkflowPalettePanel({
   const showGroupsSection = categoryFilter === "all" || categoryFilter === "groups";
   const showSegmentsSection = categoryFilter === "all" || categoryFilter === "segments";
 
+  const panelContent = (
+    <>
+      <div className="shrink-0 space-y-2.5 border-b border-border-color p-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="truncate text-xs font-bold text-text-primary">کتابخانه قطعات و گیت‌ها</h2>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="بستن کتابخانه گره‌ها"
+            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-secondary hover:text-text-primary active:scale-[0.97] motion-reduce:transition-none md:hidden"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-text-muted"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="جستجو در کتابخانه گره‌ها"
+            placeholder="جستجو..."
+            className="h-8 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-7 text-[11px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35"
+          />
+          {query.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="پاک کردن جستجو"
+              className="absolute top-1/2 left-1.5 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-text-muted transition-colors hover:bg-secondary hover:text-text-primary"
+            >
+              <X className="size-3" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="دسته‌بندی گره‌ها"
+          className="grid grid-cols-4 gap-1 rounded-lg bg-bg-main p-1"
+        >
+          {PALETTE_TABS.map((tab) => {
+            const active = categoryFilter === tab.id;
+
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setCategoryFilter(tab.id)}
+                className={`relative h-6 cursor-pointer truncate rounded-md px-1.5 text-[10px] font-semibold whitespace-nowrap transition-[color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none ${
+                  active ? "text-text-primary" : "text-text-muted hover:text-text-primary"
+                }`}
+              >
+                {active && (
+                  <m.span
+                    layoutId={shouldAnimateMotion ? "workflow-palette-category-pill" : undefined}
+                    transition={SPRING_LAYOUT}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-md bg-card-bg-solid shadow-xs"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div
+        data-canvas-scroll-area="true"
+        className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-3"
+      >
+        {showLogicSection && (
+          <>
+            <PaletteSymbolSection
+              title="گیت‌های منطقی"
+              entries={filteredGates}
+              monospaceTitle
+              onAddNode={onAddNode}
+            />
+            <PaletteSymbolSection
+              title="محرک‌ها و زمان‌بندی"
+              entries={filteredControls}
+              onAddNode={onAddNode}
+            />
+          </>
+        )}
+
+        {showGroupsSection && (
+          <PaletteGroupsSection
+            showCustomGroup={showCustomGroup}
+            filteredGroups={filteredGroups}
+            groupCounts={groupCounts}
+            onAddNode={onAddNode}
+          />
+        )}
+
+        {showSegmentsSection && (
+          <PaletteSegmentsSection
+            activeSegments={activeSegments}
+            query={query}
+            normalizedQuery={normalizedQuery}
+            onAddNode={onAddNode}
+          />
+        )}
+      </div>
+    </>
+  );
+
+  if (embedded) {
+    if (!isOpen) return null;
+
+    return (
+      <aside
+        dir="rtl"
+        aria-label="کتابخانه شماتیک گره‌ها"
+        onPointerDown={(e) => e.stopPropagation()}
+        onContextMenu={(e) => e.stopPropagation()}
+        className="flex size-full min-h-0 min-w-0 flex-col bg-card-bg-solid"
+      >
+        {panelContent}
+      </aside>
+    );
+  }
+
   return (
     <AnimatePresence initial={false}>
       {isOpen && (
@@ -133,121 +268,7 @@ export default function WorkflowPalettePanel({
           onContextMenu={(e) => e.stopPropagation()}
           className="absolute top-12 bottom-0 left-0 z-30 flex w-[288px] max-w-[86vw] flex-col border-r border-border-color bg-card-bg-solid shadow-xl transform-gpu will-change-transform"
         >
-          <div className="shrink-0 space-y-2.5 border-b border-border-color p-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="truncate text-xs font-bold text-text-primary">
-                کتابخانه قطعات و گیت‌ها
-              </h2>
-
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="بستن کتابخانه گره‌ها"
-                className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-secondary hover:text-text-primary active:scale-[0.97] motion-reduce:transition-none md:hidden"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-text-muted"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                aria-label="جستجو در کتابخانه گره‌ها"
-                placeholder="جستجو..."
-                className="h-8 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-7 text-[11px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35"
-              />
-              {query.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  aria-label="پاک کردن جستجو"
-                  className="absolute top-1/2 left-1.5 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-text-muted transition-colors hover:bg-secondary hover:text-text-primary"
-                >
-                  <X className="size-3" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-
-            <div
-              role="tablist"
-              aria-label="دسته‌بندی گره‌ها"
-              className="grid grid-cols-4 gap-1 rounded-lg bg-bg-main p-1"
-            >
-              {PALETTE_TABS.map((tab) => {
-                const active = categoryFilter === tab.id;
-
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setCategoryFilter(tab.id)}
-                    className={`relative h-6 cursor-pointer truncate rounded-md px-1.5 text-[10px] font-semibold whitespace-nowrap transition-[color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none ${
-                      active ? "text-text-primary" : "text-text-muted hover:text-text-primary"
-                    }`}
-                  >
-                    {active && (
-                      <m.span
-                        layoutId={
-                          shouldAnimateMotion ? "workflow-palette-category-pill" : undefined
-                        }
-                        transition={SPRING_LAYOUT}
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded-md bg-card-bg-solid shadow-xs"
-                      />
-                    )}
-                    <span className="relative z-10">{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div
-            data-canvas-scroll-area="true"
-            className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-3"
-          >
-            {showLogicSection && (
-              <>
-                <PaletteSymbolSection
-                  title="گیت‌های منطقی"
-                  entries={filteredGates}
-                  monospaceTitle
-                  onAddNode={onAddNode}
-                />
-                <PaletteSymbolSection
-                  title="محرک‌ها و زمان‌بندی"
-                  entries={filteredControls}
-                  onAddNode={onAddNode}
-                />
-              </>
-            )}
-
-            {showGroupsSection && (
-              <PaletteGroupsSection
-                showCustomGroup={showCustomGroup}
-                filteredGroups={filteredGroups}
-                groupCounts={groupCounts}
-                onAddNode={onAddNode}
-              />
-            )}
-
-            {showSegmentsSection && (
-              <PaletteSegmentsSection
-                activeSegments={activeSegments}
-                query={query}
-                normalizedQuery={normalizedQuery}
-                onAddNode={onAddNode}
-              />
-            )}
-          </div>
+          {panelContent}
         </m.aside>
       )}
     </AnimatePresence>
