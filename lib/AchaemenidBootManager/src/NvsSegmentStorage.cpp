@@ -1,4 +1,5 @@
 #include "NvsSegmentStorage.h"
+#include <PinManager.h>
 #include <Arduino.h>
 #include <cstdio>
 #include <cstring>
@@ -834,11 +835,12 @@ bool loadLegacyConfig(Preferences& prefs, ParseResult& out) {
  * Persist the complete segment registry using two banks. The active-bank
  * pointer changes only after all records and metadata in the inactive bank exist.
  */
-void NvsSegmentStorage::saveSegmentConfig(const ParseResult& parsed) {
+template <typename SegmentProvider>
+bool saveSegmentConfigSnapshot(SegmentProvider provider) {
   Preferences prefs;
   if (!prefs.begin(NVS_NAMESPACE, false)) {
     Serial.println("[SegStorage] Failed to open Segment Preferences for writing");
-    return;
+    return false;
   }
 
   const String currentBank = prefs.getString("active", "");
@@ -850,13 +852,14 @@ void NvsSegmentStorage::saveSegmentConfig(const ParseResult& parsed) {
   uint8_t blob[MAX_V7_BLOB_SIZE];
 
   for (int i = 0; i < MAX_SEGMENTS; ++i) {
-    if (!parsed.segments[i].valid) continue;
+    SegmentConfig segmentSnapshot;
+    if (!provider(i, segmentSnapshot)) continue;
     if (savedCount >= MAX_SEGMENTS) {
       writeOk = false;
       break;
     }
 
-    const SegmentConfig& segment = parsed.segments[i];
+    const SegmentConfig& segment = segmentSnapshot;
     const bool isVirtual = segment.isVirtual;
     const bool pinValid = isVirtual ? isVirtualPin(segment.pin) : isLocalGpioPin(segment.pin);
     const bool bindingValid =
@@ -985,6 +988,20 @@ void NvsSegmentStorage::saveSegmentConfig(const ParseResult& parsed) {
   } else {
     Serial.println("[SegStorage] Save failed; previous active NVS bank was preserved");
   }
+  return writeOk;
+}
+
+bool NvsSegmentStorage::saveSegmentConfig(const ParseResult& parsed) {
+  return saveSegmentConfigSnapshot([&parsed](int index, SegmentConfig& out) {
+    out = parsed.segments[index];
+    return out.valid;
+  });
+}
+
+bool NvsSegmentStorage::saveSegmentConfig(const PinManager& pinManager) {
+  return saveSegmentConfigSnapshot([&pinManager](int index, SegmentConfig& out) {
+    return pinManager.exportConfigSegmentAt(index, out);
+  });
 }
 
 /**

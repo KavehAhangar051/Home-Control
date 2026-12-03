@@ -19,66 +19,53 @@ int PinManager::getActiveCount() const {
   return _registry.getActiveCount();
 }
 
-void PinManager::exportConfig(ParseResult& out) const {
-  out.reset();
-  out.success = true;
-  out.segmentsProvided = true;
+bool PinManager::exportConfigSegmentAt(int registryIndex, SegmentConfig& segment) const {
+  segment.reset();
+  const PinEntry* entry = _registry.getEntryByIndexConst(registryIndex);
+  if (!entry || !entry->active) return false;
 
-  int target = 0;
-  for (int i = 0; i < MAX_PINS && target < MAX_SEGMENTS; ++i) {
-    const PinEntry* entry = _registry.getEntryByIndexConst(i);
-    if (!entry || !entry->active) continue;
+  strncpy(segment.id, entry->segmentId, sizeof(segment.id) - 1);
+  segment.id[sizeof(segment.id) - 1] = '\0';
+  const char* type = segmentTypeToString(entry->type);
+  strncpy(segment.type, type, sizeof(segment.type) - 1);
+  segment.type[sizeof(segment.type) - 1] = '\0';
+  segment.pin = entry->pinNumber;
+  segment.autoOffDelay = entry->autoOffDelay;
+  segment.value = false;
+  segment.analogValue = 0;
+  segment.isVirtual = entry->isVirtual;
+  segment.nodeId = entry->isVirtual ? entry->nodeId : AUX_NODE_ID_LOCAL;
+  segment.remotePin = entry->isVirtual ? entry->remotePin : REMOTE_PIN_UNSET;
 
-    SegmentConfig& segment = out.segments[target++];
-    strncpy(segment.id, entry->segmentId, sizeof(segment.id) - 1);
-    segment.id[sizeof(segment.id) - 1] = '\0';
-    const char* type = segmentTypeToString(entry->type);
-    strncpy(segment.type, type, sizeof(segment.type) - 1);
-    segment.type[sizeof(segment.type) - 1] = '\0';
-    segment.pin = entry->pinNumber;
-    segment.autoOffDelay = entry->autoOffDelay;
-    segment.value = false;
-    segment.analogValue = 0;
-    segment.isVirtual = entry->isVirtual;
-    segment.nodeId = entry->isVirtual ? entry->nodeId : AUX_NODE_ID_LOCAL;
-    segment.remotePin = entry->isVirtual ? entry->remotePin : REMOTE_PIN_UNSET;
-
-    if (entry->type == SegmentType::AnalogOutput) {
-      if (entry->isVirtual) {
-        segment.pwmResolution = entry->virt.pwmResolution;
-        segment.pwmFrequency = entry->virt.pwmFrequency;
-      } else if (entry->hasPwm) {
-        segment.pwmResolution = entry->pwm.getResolution();
-        segment.pwmFrequency = entry->pwm.getFrequency();
-      } else {
-        segment.pwmResolution = DEFAULT_PWM_RESOLUTION;
-        segment.pwmFrequency = DEFAULT_PWM_FREQUENCY;
-      }
+  if (entry->type == SegmentType::AnalogOutput) {
+    if (entry->isVirtual) {
+      segment.pwmResolution = entry->virt.pwmResolution;
+      segment.pwmFrequency = entry->virt.pwmFrequency;
+    } else if (entry->hasPwm) {
+      segment.pwmResolution = entry->pwm.getResolution();
+      segment.pwmFrequency = entry->pwm.getFrequency();
     } else {
       segment.pwmResolution = DEFAULT_PWM_RESOLUTION;
       segment.pwmFrequency = DEFAULT_PWM_FREQUENCY;
     }
+  } else {
+    segment.pwmResolution = DEFAULT_PWM_RESOLUTION;
+    segment.pwmFrequency = DEFAULT_PWM_FREQUENCY;
+  }
 
-    if (entry->type == SegmentType::AnalogInput) {
-      if (entry->isVirtual) {
-        segment.adcResolution = entry->virt.adcResolution;
-        segment.adcSampleIntervalMs = entry->virt.adcSampleIntervalMs;
-        segment.adcDeltaThreshold = entry->virt.adcDeltaThreshold;
-        segment.adcHighThreshold = entry->virt.adcHighThreshold;
-        segment.adcLowThreshold = entry->virt.adcLowThreshold;
-      } else if (entry->hasAdc) {
-        segment.adcResolution = entry->adc.getResolution();
-        segment.adcSampleIntervalMs = entry->adc.getSampleIntervalMs();
-        segment.adcDeltaThreshold = entry->adc.getDeltaThreshold();
-        segment.adcHighThreshold = entry->adc.getHighThreshold();
-        segment.adcLowThreshold = entry->adc.getLowThreshold();
-      } else {
-        segment.adcResolution = DEFAULT_ADC_RESOLUTION;
-        segment.adcSampleIntervalMs = DEFAULT_ADC_SAMPLE_INTERVAL_MS;
-        segment.adcDeltaThreshold = DEFAULT_ADC_DELTA_THRESHOLD;
-        segment.adcHighThreshold = 0;
-        segment.adcLowThreshold = 0;
-      }
+  if (entry->type == SegmentType::AnalogInput) {
+    if (entry->isVirtual) {
+      segment.adcResolution = entry->virt.adcResolution;
+      segment.adcSampleIntervalMs = entry->virt.adcSampleIntervalMs;
+      segment.adcDeltaThreshold = entry->virt.adcDeltaThreshold;
+      segment.adcHighThreshold = entry->virt.adcHighThreshold;
+      segment.adcLowThreshold = entry->virt.adcLowThreshold;
+    } else if (entry->hasAdc) {
+      segment.adcResolution = entry->adc.getResolution();
+      segment.adcSampleIntervalMs = entry->adc.getSampleIntervalMs();
+      segment.adcDeltaThreshold = entry->adc.getDeltaThreshold();
+      segment.adcHighThreshold = entry->adc.getHighThreshold();
+      segment.adcLowThreshold = entry->adc.getLowThreshold();
     } else {
       segment.adcResolution = DEFAULT_ADC_RESOLUTION;
       segment.adcSampleIntervalMs = DEFAULT_ADC_SAMPLE_INTERVAL_MS;
@@ -86,8 +73,27 @@ void PinManager::exportConfig(ParseResult& out) const {
       segment.adcHighThreshold = 0;
       segment.adcLowThreshold = 0;
     }
-    segment.rule = entry->getRuleRef();
-    segment.valid = true;
+  } else {
+    segment.adcResolution = DEFAULT_ADC_RESOLUTION;
+    segment.adcSampleIntervalMs = DEFAULT_ADC_SAMPLE_INTERVAL_MS;
+    segment.adcDeltaThreshold = DEFAULT_ADC_DELTA_THRESHOLD;
+    segment.adcHighThreshold = 0;
+    segment.adcLowThreshold = 0;
+  }
+
+  segment.rule = entry->getRuleRef();
+  segment.valid = true;
+  return true;
+}
+
+void PinManager::exportConfig(ParseResult& out) const {
+  out.reset();
+  out.success = true;
+  out.segmentsProvided = true;
+
+  int target = 0;
+  for (int i = 0; i < MAX_PINS && target < MAX_SEGMENTS; ++i) {
+    if (exportConfigSegmentAt(i, out.segments[target])) ++target;
   }
   out.count = target;
 }

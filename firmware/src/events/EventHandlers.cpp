@@ -30,13 +30,11 @@ static void persistCurrentSegmentConfig(const char* reason) {
     xSemaphoreTake(segmentStorageMutex, portMAX_DELAY);
   }
 
-  // Allocate transiently on heap to keep both .dram0.bss and MQTT callback stack lean.
-  std::unique_ptr<ParseResult> snapshot(new (std::nothrow) ParseResult());
-  if (snapshot) {
-    pinManager.exportConfig(*snapshot);
-    segmentStorage->saveSegmentConfig(*snapshot);
-  } else {
-    ERRORF("[SegStorage] Out of memory persisting segments after %s", reason);
+  // Persist one segment at a time. ParseResult embeds 48 full RuleConfig objects
+  // and can exceed the largest contiguous heap block after Wi-Fi/TLS startup.
+  // Streaming from PinManager avoids this large transient allocation entirely.
+  if (!segmentStorage->saveSegmentConfig(pinManager)) {
+    ERRORF("[SegStorage] Failed to persist segment configuration after %s; previous NVS bank remains active", reason);
   }
 
   if (segmentStorageMutex != nullptr) {

@@ -11,7 +11,8 @@ public:
   NvsSegmentStorage() = default;
   ~NvsSegmentStorage() override = default;
 
-  void saveSegmentConfig(const ParseResult& parsed) override;
+  bool saveSegmentConfig(const ParseResult& parsed) override;
+  bool saveSegmentConfig(const PinManager& pinManager) override;
   bool loadSegmentConfig(ParseResult& out) override;
 };
 
