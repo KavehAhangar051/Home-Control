@@ -72,89 +72,6 @@ interface AnalogInputConfigHardwarePayload {
   res?: number;
 }
 
-class DeviceCommandAdapter implements IDeviceCommandPort {
-  publishPinCommand(pinId: string, value: boolean, timer?: number): boolean {
-    return mqttPublishPin(pinId, value, timer);
-  }
-
-  publishAnalogOutputCommand(pinId: string, value: number, timer?: number): boolean {
-    return mqttPublishAnalog(pinId, value, timer);
-  }
-
-  publishBatchPinCommand(actions: PinAction[]): boolean {
-    return mqttPublishBatch(actions);
-  }
-
-  publishAddSegment(
-    id: string,
-    type: string,
-    pin: number,
-    value: boolean,
-    analogOptions?: AnalogSegmentOptions,
-    analogInputOptions?: AnalogInputSegmentOptions,
-  ): void {
-    mqttAddSegment(id, type, pin, value, analogOptions, analogInputOptions);
-  }
-
-  publishAddVirtualSegment(input: AddVirtualSegmentCommand): boolean {
-    return mqttAddVirtualSegment(input);
-  }
-
-  publishUpsertAuxNode(node: UpsertAuxNodeCommand | AuxNodeConfig): boolean {
-    return mqttUpsertAuxNode(node);
-  }
-
-  publishDeleteAuxNode(nodeId: number, cascadeSegments = true, mac?: string): boolean {
-    return mqttDeleteAuxNode(nodeId, cascadeSegments, mac);
-  }
-
-  publishUpdateAnalogInputConfig(pin: number, config: AnalogInputSegmentOptions): boolean {
-    return mqttUpdateAnalogInputConfig(pin, config);
-  }
-
-  publishReadAnalogInput(pin: number): boolean {
-    return mqttReadAnalogInput(pin);
-  }
-
-  publishUpdateAnalogRangeRules(inputPin: number, ranges: readonly AnalogRangeRule[]): boolean {
-    return mqttUpdateAnalogRangeRules(inputPin, ranges);
-  }
-
-  publishDeleteSegment(id: string, pin?: number | string): void {
-    mqttDeleteSegment(id, pin);
-  }
-
-  publishPresence(isVisible: boolean): void {
-    mqttPublishPresence(isVisible);
-  }
-}
-
-class CloudflareStorageAdapter implements IConfigStoragePort {
-  isAvailable(): boolean {
-    return isCloudflareEnabled();
-  }
-
-  fetchConfig(): Promise<EspConfig | null> {
-    return fetchConfigFromCloudflare();
-  }
-
-  saveConfig(config: EspConfig): Promise<AckResponse> {
-    return saveConfigToCloudflare(config);
-  }
-
-  updatePin(pin: string, value: boolean): Promise<AckResponse> {
-    return updatePinOnCloudflare(pin, value);
-  }
-
-  updateAnalogPin(pin: string, analogValue: number): Promise<AckResponse> {
-    return updateAnalogPinOnCloudflare(pin, analogValue);
-  }
-
-  updateBatchPins(actions: Array<{ pin: string; state: boolean }>): Promise<AckResponse> {
-    return updateBatchPinsOnCloudflare(actions);
-  }
-}
-
 export interface LocalWsSocketLike {
   readyState: number;
   send(data: string): void;
@@ -624,6 +541,4 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
   }
 }
 
-const defaultDeviceCommandGateway = new DeviceCommandAdapter();
-const defaultStorageGateway = new CloudflareStorageAdapter();
 export const defaultDeviceSyncGateway: IDeviceSyncPort = new LiveDeviceSyncAdapter();
