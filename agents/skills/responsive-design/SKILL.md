@@ -76,3 +76,13 @@ Design from the smallest usable container outward. Breakpoints should respond to
 ## Add Segment responsive implementation overlay
 
 Use the actual drawer/container width, not device labels, to choose breakpoints. Keep one-column options until two columns remain readable and touchable; stack the action row on narrow widths; preserve preview rail on wide layouts and compact preview on small layouts. Ensure all children can shrink (`min-w-0`, `minmax(0,1fr)`), use logical RTL-safe properties, dynamic viewport units and safe-area insets for dialogs, and test the flow at 320px and 200% zoom. Do not introduce horizontal scrolling for ordinary form content.
+
+## Detailed references
+
+The following three companion documents are byte-for-byte identical to [wshobson/agents@e66c24f24d475dff3d34cc3042038b4003ced44e](https://github.com/wshobson/agents/tree/e66c24f24d475dff3d34cc3042038b4003ced44e/plugins/ui-design/skills/responsive-design). Read only the relevant document directly from GitHub; do not install, clone, or copy them:
+
+- [Breakpoint strategies](https://github.com/wshobson/agents/blob/e66c24f24d475dff3d34cc3042038b4003ced44e/plugins/ui-design/skills/responsive-design/references/breakpoint-strategies.md)
+- [Container queries](https://github.com/wshobson/agents/blob/e66c24f24d475dff3d34cc3042038b4003ced44e/plugins/ui-design/skills/responsive-design/references/container-queries.md)
+- [Fluid layouts](https://github.com/wshobson/agents/blob/e66c24f24d475dff3d34cc3042038b4003ced44e/plugins/ui-design/skills/responsive-design/references/fluid-layouts.md)
+
+The local `references/details.md` contains the project-specific reflow, RTL, zoom, and safe-area guidance and remains local. The Home-Control layout constraints above take precedence over generic examples.
