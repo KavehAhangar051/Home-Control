@@ -23,6 +23,11 @@
 #define ASYNCTCP_H_
 
 #include "IPAddress.h"
+#if defined(__has_include)
+#if __has_include("esp_arduino_version.h")
+#include "esp_arduino_version.h"
+#endif
+#endif
 #if !defined(ESP_ARDUINO_VERSION_MAJOR) || (ESP_ARDUINO_VERSION_MAJOR < 3)
 #include "IPv6Address.h"
 #define ASYNCTCP_HAS_IPV6_ADDRESS 1
