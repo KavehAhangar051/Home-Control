@@ -124,7 +124,7 @@ function normalizeRuleActionType(raw?: number): RuleActionType {
   return 0;
 }
 
-export function normalizeAnalogRangeRule(
+function normalizeAnalogRangeRule(
   raw: RawAnalogRangeInput,
   adcResolution?: number | null,
 ): AnalogRangeRule {

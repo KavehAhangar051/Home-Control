@@ -10,7 +10,7 @@ export const CANONICAL_CONFIG_VERSION = "1.2.0";
  * Default hardware identity metadata used when deserializing partial payloads
  * or constructing an initial ESP32 configuration snapshot.
  */
-export const DEFAULT_DEVICE_INFO: Readonly<EspConfig["device"]> = {
+const DEFAULT_DEVICE_INFO: Readonly<EspConfig["device"]> = {
   name: "سامانه مرکزی IoT",
   chip: "ESP32-S3-WROOM-1",
   firmware: "v3.4.1-Smart-OS",
