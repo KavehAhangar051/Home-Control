@@ -15,8 +15,10 @@ import {
   ColorPickerTrigger,
 } from "@/components/motion/color-picker";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
+import type { ThemeVariant } from "@/components/motion/theme-toggle-config";
 import { useThemeToggle } from "@/components/motion/theme-toggle";
 import { Moon, RefreshCw, Sun } from "@/components/ui/hugeicons-groups/shell";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { triggerHaptic } from "@/lib/haptics";
@@ -45,16 +47,16 @@ export default function ColorsSection() {
   const resetColors = useIoTStore((state) => state.resetColors);
   const resetFont = useIoTStore((state) => state.resetFont);
   const resetSliderStyle = usePreferencesStore((state) => state.resetSliderStyle);
+  const themeTransitionVariant = usePreferencesStore((state) => state.themeTransitionVariant);
+  const setThemeTransitionVariant = usePreferencesStore((state) => state.setThemeTransitionVariant);
+  const resetThemeTransitionVariant = usePreferencesStore((state) => state.resetThemeTransitionVariant);
   const [openPicker, setOpenPicker] = useState<"accent3" | "accent4" | null>(null);
 
   const {
     isDark,
     mounted,
     toggle: toggleTheme,
-  } = useThemeToggle({
-    variant: "circle-blur",
-    start: "center",
-  });
+  } = useThemeToggle({ start: "center" });
 
   const handleSelectTheme = (targetDark: boolean, e: React.MouseEvent<HTMLButtonElement>) => {
     if (isDark === targetDark) return;
@@ -70,6 +72,7 @@ export default function ColorsSection() {
     resetColors();
     resetFont();
     resetSliderStyle();
+    resetThemeTransitionVariant();
   };
 
   return (
@@ -126,6 +129,38 @@ export default function ColorsSection() {
             <span>حالت شب</span>
           </button>
         </div>
+      </div>
+
+      <div className="space-y-2.5 border-b border-border-color pb-4">
+        <h4 className="text-xs font-semibold text-text-secondary">افکت تغییر تم</h4>
+        <ToggleGroup
+          type="single"
+          value={[themeTransitionVariant]}
+          onValueChange={(values) => {
+            const nextVariant = values[0] as ThemeVariant | undefined;
+            if (nextVariant) {
+              setThemeTransitionVariant(nextVariant);
+              triggerHaptic("toggleOn");
+            }
+          }}
+          spacing={2}
+          aria-label="انتخاب افکت تغییر تم"
+          className="grid w-full grid-cols-2 sm:grid-cols-4"
+          dir="rtl"
+        >
+          <ToggleGroupItem value="circle-blur" className="min-h-10 rounded-lg text-xs">
+            Circle blur
+          </ToggleGroupItem>
+          <ToggleGroupItem value="circle" className="min-h-10 rounded-lg text-xs">
+            Circle
+          </ToggleGroupItem>
+          <ToggleGroupItem value="rectangle" className="min-h-10 rounded-lg text-xs">
+            Rectangle
+          </ToggleGroupItem>
+          <ToggleGroupItem value="blinds" className="min-h-10 rounded-lg text-xs">
+            Blinds
+          </ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
       {/* ۱. سبک اسلایدرهای داشبورد */}

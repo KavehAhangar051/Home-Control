@@ -29,17 +29,6 @@
   backface-visibility: hidden;
 }
 
-/* Adaptive lite tier: keep View Transition geometry smooth without full-screen GPU filter blur */
-html[data-perf-tier="lite"][data-beui-vt="circle-blur"] {
-  --beui-vt-blur: 4px;
-}
-
-html[data-perf-tier="lite"][data-beui-vt="circle-blur"]::view-transition-new(root) {
-  animation-name: beui-circle-blur-reveal;
-  animation-duration: 520ms;
-  will-change: clip-path, filter, transform;
-}
-
 /* Accessibility and user preference: transitions are disabled only when the dashboard setting is off. */
 html[data-dashboard-motion="reduced"]::view-transition-old(*),
 html[data-dashboard-motion="reduced"]::view-transition-new(*),

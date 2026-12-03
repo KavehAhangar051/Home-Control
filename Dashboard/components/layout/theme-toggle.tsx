@@ -19,10 +19,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
  * @returns {React.JSX.Element} The rendered ThemeToggle component.
  */
 export function ThemeToggle(): React.JSX.Element {
-  const { isDark, mounted, toggle } = useThemeToggle({
-    variant: "circle-blur",
-    start: "center",
-  });
+  const { isDark, mounted, toggle } = useThemeToggle({ start: "center" });
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
