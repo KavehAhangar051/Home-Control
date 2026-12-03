@@ -26,15 +26,7 @@ import {
   VARIANT_CLASS,
 } from "./action-swap-variants";
 
-export type {
-  ActionSwapAnimation,
-  ActionSwapButtonProps,
-  ActionSwapButtonSize,
-  ActionSwapButtonVariant,
-  ActionSwapIconProps,
-  ActionSwapItem,
-  ActionSwapTextProps,
-} from "./action-swap-types";
+export type { ActionSwapIconProps } from "./action-swap-types";
 
 function isStringText(val: unknown): val is string {
   return Object.prototype.toString.call(val) === "[object String]";
@@ -169,7 +161,7 @@ function getActionSwapAccessibleLabel(
  * @param {ActionSwapButtonProps} props - Cycle button properties.
  * @returns {React.JSX.Element | null} Animated interactive button.
  */
-export function ActionSwapButton({
+function ActionSwapButton({
   items,
   value,
   defaultValue,
