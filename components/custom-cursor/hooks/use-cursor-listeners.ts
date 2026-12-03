@@ -5,6 +5,12 @@ import { getDisplayDpr, snapToDevicePixel } from "@/lib/gpuDisplay";
 import { lookupCursorLerpAlpha } from "@/lib/gpuLut";
 import { checkClickable, checkHoveringText } from "./utils/cursor-detection";
 
+function readDashboardPageVisibility(): boolean {
+  const dashboardState = document.documentElement.dataset.pageHidden;
+
+  return dashboardState === undefined ? !document.hidden : dashboardState !== "true";
+}
+
 export interface CursorElementsRef {
   cursorRef: RefObject<HTMLDivElement | null>;
   innerRef: RefObject<HTMLDivElement | null>;
@@ -28,11 +34,7 @@ export function useHardwareCursorListeners({
     if (!enabled) return;
 
     let isVisible = false;
-    let pageIsVisible = (() => {
-      const dashboardState = document.documentElement.dataset.pageHidden;
-
-      return dashboardState === undefined ? !document.hidden : dashboardState !== "true";
-    })();
+    let pageIsVisible = readDashboardPageVisibility();
     let isMouseDown = false;
     let isClickable = false;
     let isHoveringText = false;
@@ -343,8 +345,7 @@ export function useHardwareCursorListeners({
     };
 
     const onVisibilityChange = () => {
-      const dashboardState = document.documentElement.dataset.pageHidden;
-      syncPageVisibility(dashboardState === undefined ? !document.hidden : dashboardState !== "true");
+      syncPageVisibility(readDashboardPageVisibility());
     };
 
     const onDashboardPageVisibilityChange = (event: Event) => {
@@ -372,7 +373,10 @@ export function useHardwareCursorListeners({
       window.removeEventListener("blur", onWindowBlur);
       setHardwareCursorHidden(false);
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      document.removeEventListener("dashboard:pagevisibilitychange", onDashboardPageVisibilityChange);
+      document.removeEventListener(
+        "dashboard:pagevisibilitychange",
+        onDashboardPageVisibilityChange,
+      );
       window.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("pointerleave", onPointerLeave);
       document.removeEventListener("pointerenter", onPointerEnter);
