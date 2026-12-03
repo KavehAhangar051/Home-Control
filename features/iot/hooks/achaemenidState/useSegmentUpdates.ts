@@ -13,6 +13,10 @@ import {
   isReadOnlyInputSegment,
   isValidAdc1Pin,
   normalizeAnalogInputConfig,
+  clampAdcResolution,
+  getDefaultAnalogInputInterpretation,
+  normalizeAnalogInputInterpretation,
+  rescaleAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
 import { isValidManagedPin, isVirtualSegment } from "@/features/iot/utils/auxNodeUtils";
 import { validateAnalogRangeRuleList, validateRuleActionList } from "./core/segmentOperations";
@@ -133,6 +137,8 @@ export function useSegmentUpdates() {
         return false;
       }
 
+      const previousResolution = clampAdcResolution(targetSegment.adcResolution);
+      const nextSource = config.source ?? targetSegment.analogInputSource ?? "sensor";
       const normalized = normalizeAnalogInputConfig({
         adcResolution: config.adcResolution ?? targetSegment.adcResolution,
         adcSampleIntervalMs: config.adcSampleIntervalMs ?? targetSegment.adcSampleIntervalMs,
@@ -140,6 +146,13 @@ export function useSegmentUpdates() {
         adcHighThreshold: config.adcHighThreshold ?? targetSegment.adcHighThreshold,
         adcLowThreshold: config.adcLowThreshold ?? targetSegment.adcLowThreshold,
       });
+      const currentInterpretation = targetSegment.analogInterpretation ?? getDefaultAnalogInputInterpretation(previousResolution);
+      const rescaledInterpretation = rescaleAnalogInputInterpretation(
+        currentInterpretation, nextSource, previousResolution, normalized.adcResolution,
+      );
+      const nextInterpretation = normalizeAnalogInputInterpretation(
+        config.interpretation ?? rescaledInterpretation, nextSource, normalized.adcResolution,
+      );
 
       setSegments((prev) =>
         prev.map((s) =>
@@ -151,8 +164,8 @@ export function useSegmentUpdates() {
                 adcDeltaThreshold: normalized.adcDeltaThreshold,
                 adcHighThreshold: normalized.adcHighThreshold,
                 adcLowThreshold: normalized.adcLowThreshold,
-                analogInputSource:
-                  config.source ?? targetSegment.analogInputSource ?? "sensor",
+                analogInputSource: nextSource,
+                analogInterpretation: nextInterpretation,
               }
             : s,
         ),
@@ -164,17 +177,27 @@ export function useSegmentUpdates() {
           : { ...prev, [targetSegment.pin]: normalized.adcResolution },
       );
 
-      const delivered = defaultDeviceSyncGateway.updateAnalogInputConfig(targetSegment.pin, {
-        ...normalized,
-        adcResolution: config.adcResolution !== undefined ? normalized.adcResolution : undefined,
-      });
-
-      if (delivered) {
-        store.showToast("تنظیمات سنسور آنالوگ روی دستگاه اعمال شد.", "success");
-      } else {
-        store.showToast("تنظیمات در داشبورد ذخیره شد اما ارتباط با دستگاه برقرار نیست.", "error");
-      }
-
+      const previousAdcConfig = normalizeAnalogInputConfig(targetSegment);
+      const hasAdcChanges =
+        normalized.adcResolution !== previousAdcConfig.adcResolution ||
+        normalized.adcSampleIntervalMs !== previousAdcConfig.adcSampleIntervalMs ||
+        normalized.adcDeltaThreshold !== previousAdcConfig.adcDeltaThreshold ||
+        normalized.adcHighThreshold !== previousAdcConfig.adcHighThreshold ||
+        normalized.adcLowThreshold !== previousAdcConfig.adcLowThreshold;
+      const delivered = hasAdcChanges
+        ? defaultDeviceSyncGateway.updateAnalogInputConfig(targetSegment.pin, {
+            ...normalized,
+            adcResolution: config.adcResolution !== undefined ? normalized.adcResolution : undefined,
+          })
+        : true;
+      store.showToast(
+        delivered
+          ? hasAdcChanges
+            ? "تنظیمات ADC و تفسیر مقدار ذخیره شدند."
+            : "تنظیمات تفسیر مقدار در داشبورد ذخیره شدند."
+          : "تنظیمات در داشبورد ذخیره شد اما ارتباط با دستگاه برقرار نیست.",
+        delivered ? "success" : "error",
+      );
       return delivered;
     },
     [setSegments],

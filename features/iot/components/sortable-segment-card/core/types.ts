@@ -1,4 +1,5 @@
 import type { SegmentRule } from "@/features/iot/hooks/store/types";
+import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
 
 export interface SegmentData {
   id: string;
@@ -16,6 +17,7 @@ export interface SegmentData {
   pwmFrequency?: number;
   adcResolution?: number;
   analogInputSource?: "sensor" | "resistor";
+  analogInterpretation?: AnalogInputInterpretationConfig;
   adcSampleIntervalMs?: number;
   adcDeltaThreshold?: number;
   adcHighThreshold?: number;

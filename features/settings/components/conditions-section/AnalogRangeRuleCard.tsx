@@ -17,8 +17,6 @@ import type {
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
 import {
-  adcValueToPercent,
-  getMaxAnalogHysteresis,
   RULE_ANALOG_VALUE_UNSET,
 } from "@/features/iot/utils/analogInput";
 import {
@@ -41,9 +39,10 @@ interface AnalogRangeRuleCardProps {
   rule: AnalogRangeRule;
   index: number;
   inputPin: string;
-  adcResolution: number;
   maxAdcValue: number;
   liveValue: number;
+  valueUnit?: string;
+  valuePrecision?: number;
   outputSegments: Segment[];
   onUpdate: (updates: Partial<AnalogRangeRule>) => void;
   onRemove: () => void;
@@ -53,9 +52,10 @@ export function AnalogRangeRuleCard({
   rule,
   index,
   inputPin,
-  adcResolution,
   maxAdcValue,
   liveValue,
+  valueUnit = "ADC",
+  valuePrecision = 0,
   outputSegments,
   onUpdate,
   onRemove,
@@ -74,14 +74,14 @@ export function AnalogRangeRuleCard({
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
 
   const isEnabled = rule.enabled !== false;
-  const maxHysteresis = getMaxAnalogHysteresis(adcResolution);
+  const maxHysteresis = valuePrecision > 0 ? maxAdcValue / 2 : Math.floor(maxAdcValue / 2);
   const lowBound = Math.min(rule.minValue, rule.maxValue);
   const highBound = Math.max(rule.minValue, rule.maxValue);
   const isInvertedBounds = rule.minValue > rule.maxValue;
   const isCurrentlyActive = isEnabled && liveValue >= lowBound && liveValue <= highBound;
 
-  const minPercent = adcValueToPercent(rule.minValue, adcResolution);
-  const maxPercent = adcValueToPercent(rule.maxValue, adcResolution);
+  const minPercent = Math.round((rule.minValue / maxAdcValue) * 100);
+  const maxPercent = Math.round((rule.maxValue / maxAdcValue) * 100);
   const leftTrackPct = Math.min(100, Math.max(0, (lowBound / maxAdcValue) * 100));
 
   const widthTrackPct = Math.max(
@@ -233,7 +233,7 @@ export function AnalogRangeRuleCard({
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-1">
               <Label htmlFor={minId} className="font-semibold">
-                حداقل
+                حداقل ({valueUnit})
               </Label>
               <span dir="ltr" className="font-mono text-[11px] text-text-muted tabular-nums">
                 {minPercent}%
@@ -246,9 +246,10 @@ export function AnalogRangeRuleCard({
               dir="ltr"
               min={0}
               max={maxAdcValue}
+              step={valuePrecision > 0 ? 0.1 : 1}
               value={rule.minValue}
               onChange={(e) => {
-                const parsed = Number.parseInt(e.target.value, 10);
+                const parsed = valuePrecision > 0 ? Number.parseFloat(e.target.value) : Number.parseInt(e.target.value, 10);
 
                 const next = Number.isFinite(parsed)
                   ? Math.min(maxAdcValue, Math.max(0, parsed))
@@ -263,7 +264,7 @@ export function AnalogRangeRuleCard({
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-1">
               <Label htmlFor={maxId} className="font-semibold">
-                حداکثر
+                حداکثر ({valueUnit})
               </Label>
               <span dir="ltr" className="font-mono text-[11px] text-text-muted tabular-nums">
                 {maxPercent}%
@@ -276,9 +277,10 @@ export function AnalogRangeRuleCard({
               dir="ltr"
               min={0}
               max={maxAdcValue}
+              step={valuePrecision > 0 ? 0.1 : 1}
               value={rule.maxValue}
               onChange={(e) => {
-                const parsed = Number.parseInt(e.target.value, 10);
+                const parsed = valuePrecision > 0 ? Number.parseFloat(e.target.value) : Number.parseInt(e.target.value, 10);
 
                 const next = Number.isFinite(parsed)
                   ? Math.min(maxAdcValue, Math.max(0, parsed))
@@ -293,7 +295,7 @@ export function AnalogRangeRuleCard({
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-1">
               <Label htmlFor={hystId} className="font-semibold">
-                مقدار هیسترزیس
+                مقدار هیسترزیس ({valueUnit})
               </Label>
               <span dir="ltr" className="font-mono text-[10px] text-text-muted tabular-nums">
                 0..{maxHysteresis}
@@ -306,9 +308,10 @@ export function AnalogRangeRuleCard({
               dir="ltr"
               min={0}
               max={maxHysteresis}
+              step={valuePrecision > 0 ? 0.1 : 1}
               value={rule.hysteresis}
               onChange={(e) => {
-                const parsed = Number.parseInt(e.target.value, 10);
+                const parsed = valuePrecision > 0 ? Number.parseFloat(e.target.value) : Number.parseInt(e.target.value, 10);
 
                 const next = Number.isFinite(parsed)
                   ? Math.min(maxHysteresis, Math.max(0, parsed))

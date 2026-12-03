@@ -19,6 +19,7 @@ import {
   MAX_RULE_ACTIONS_PER_SIDE,
   MAX_RULE_CONDITIONS_PER_ACTION,
   normalizeAnalogInputConfig,
+  normalizeAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
 import {
   ANALOG_OUTPUT_TYPE,
@@ -393,6 +394,12 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
     normalized.adcDeltaThreshold = adcConfig.adcDeltaThreshold;
     normalized.adcHighThreshold = adcConfig.adcHighThreshold;
     normalized.adcLowThreshold = adcConfig.adcLowThreshold;
+    normalized.analogInputSource = segment.analogInputSource === "resistor" ? "resistor" : "sensor";
+    normalized.analogInterpretation = normalizeAnalogInputInterpretation(
+      segment.analogInterpretation,
+      normalized.analogInputSource,
+      adcConfig.adcResolution,
+    );
 
     if (segment.analogValue !== undefined) {
       normalized.analogValue = clampAdcValue(segment.analogValue, adcConfig.adcResolution);

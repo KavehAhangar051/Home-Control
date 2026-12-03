@@ -10,6 +10,7 @@ import {
 } from "@/features/iot/services/config/types";
 import {
   type AnalogInputSegmentOptions,
+  analogInputDisplayToRawValue,
   clampAdcResolution,
   isAnalogInputType,
   normalizeAnalogInputConfig,
@@ -478,7 +479,7 @@ interface EncodedRuleConditionList {
 function encodeConditionListForWire(
   conditions?: readonly RuleGuardCondition[],
   logic?: ConditionLogic,
-  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution">[],
+  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution" | "analogInputSource" | "analogInterpretation">[],
 ): EncodedRuleConditionList {
   const enabled = (conditions ?? [])
     .filter((c) => c.enabled !== false && String(c.sourcePin ?? "").trim().length > 0)
@@ -520,11 +521,13 @@ function encodeConditionListForWire(
       : rawValInput;
 
     const resolveVal = (v: number): number => {
+      if (c.parameter === "analog_input" && c.unit === "interpreted" && matchedSeg?.analogInterpretation?.model === "lm35") {
+        return analogInputDisplayToRawValue(v, matchedSeg.analogInterpretation, matchedSeg.adcResolution);
+      }
       if (c.unit !== "raw") {
         if (c.parameter === "analog_input") {
           return percentToAdcValue(v, clampAdcResolution(matchedSeg?.adcResolution));
         }
-
         return percentToAnalogDuty(v, clampPwmResolution(matchedSeg?.pwmResolution));
       }
 
@@ -674,7 +677,7 @@ const buildUpdateRuleConditionalFrame = (
   inputPin: number,
   highActions: RuleActionFrameInput[] = [],
   lowActions: RuleActionFrameInput[] = [],
-  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution">[],
+  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution" | "analogInputSource" | "analogInterpretation">[],
 ): Uint8Array => {
   if (!isValidManagedPin(inputPin)) {
     throw new RangeError(`Invalid input pin (expected 0..127): ${inputPin}`);
@@ -746,7 +749,7 @@ export const publishUpdateRuleCommand = (
   inputPin: number,
   highActions: RuleActionFrameInput[] = [],
   lowActions: RuleActionFrameInput[] = [],
-  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution">[],
+  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution" | "analogInputSource" | "analogInterpretation">[],
 ): boolean => {
   const usesConditional =
     highActions.length > 4 ||
@@ -855,7 +858,7 @@ export const buildUpdateAnalogRangeRulesFrame = encodeUpdateAnalogRangeRulesFram
 const encodeUpdateAnalogRangeRulesConditionalFrame = (
   inputPin: number,
   ranges: readonly AnalogRangeRule[] = [],
-  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution">[],
+  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution" | "analogInputSource" | "analogInterpretation">[],
 ): Uint8Array => {
   if (!isValidManagedPin(inputPin)) {
     throw new RangeError(`Invalid input pin (expected 0..127): ${inputPin}`);
@@ -941,7 +944,7 @@ const encodeUpdateAnalogRangeRulesConditionalFrame = (
 export const publishUpdateAnalogRangeRulesCommand = (
   inputPin: number,
   ranges: readonly AnalogRangeRule[] = [],
-  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution">[],
+  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution" | "analogInputSource" | "analogInterpretation">[],
 ): boolean => {
   const usesConditional = ranges.some(
     (r) => r.enabled !== false && hasEnabledGuardConditions(r.conditions),
