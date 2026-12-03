@@ -10,23 +10,13 @@ import "./globals.css"; // Global styles
 const dana = localFont({
   src: [
     {
-      path: "../public/Fonts/DanaFaNum-Regular.woff2",
-      weight: "100 400",
-      style: "normal",
-    },
-    {
       path: "../public/Fonts/Dana-Medium.woff2",
-      weight: "500",
-      style: "normal",
-    },
-    {
-      path: "../public/Fonts/DanaFaNum-Bold.woff2",
-      weight: "600 700",
+      weight: "400 600",
       style: "normal",
     },
     {
       path: "../public/Fonts/Dana-ExtraBold.woff2",
-      weight: "800 900",
+      weight: "700 900",
       style: "normal",
     },
   ],
