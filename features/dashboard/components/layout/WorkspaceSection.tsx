@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
-import { Activity, useDeferredValue, useState } from "react";
+import { Activity, useDeferredValue, useState, type ComponentProps } from "react";
 import { AutoHeight, Blur, Effect } from "@/components/animate-ui/primitives/effects";
 // Source: https://microinteractions.dev/tab-indicator/
 import { TabIndicator } from "@/components/microinteractions";
@@ -36,7 +36,11 @@ const AutomationList = createRetryableLazy(() => import("@/features/iot/componen
   loading: <ListPanelSkeleton />,
 });
 
-const AutomationProvider = createRetryableLazy(() =>
+type AutomationProviderProps = ComponentProps<
+  typeof import("@/features/iot/components/AutomationsDrawer/context/AutomationContext").AutomationProvider
+>;
+
+const AutomationProvider = createRetryableLazy<AutomationProviderProps>(() =>
   import("@/features/iot/components/AutomationsDrawer/context/AutomationContext").then((mod) => ({
     default: mod.AutomationProvider,
   })),
@@ -79,7 +83,11 @@ const MqttSection = createRetryableLazy(() => import("@/features/settings/compon
   loading: <FormPanelSkeleton />,
 });
 
-const InlineStabilitySection = createRetryableLazy(
+type InlineStabilitySectionProps = ComponentProps<
+  typeof import("@/features/settings/components/StabilitySection").InlineStabilitySection
+>;
+
+const InlineStabilitySection = createRetryableLazy<InlineStabilitySectionProps>(
   () =>
     import("@/features/settings/components/StabilitySection").then((mod) => ({
       default: mod.InlineStabilitySection,
