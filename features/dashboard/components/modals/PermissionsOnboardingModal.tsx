@@ -72,7 +72,7 @@ const PERMISSION_ITEMS: readonly PermissionDescriptor[] = [
   {
     id: "notifications",
     title: "اعلان‌های پس‌زمینه",
-    description: "نمایش تغییر وضعیت اتصال ESP32 هنگام بسته بودن تب",
+    description: "نمایش اعلان رویدادهایی که هنگام اجرای برنامه در پس‌زمینه دریافت می‌شوند",
     Icon: Bell,
   },
   {
@@ -88,7 +88,7 @@ function formatStatusLabel(status?: PermissionStateStatus, detail?: string) {
     case "granted":
       return { text: detail ?? "فعال و تاییدشده", toneClass: "text-success" };
     case "denied":
-      return { text: "مسدود در تنظیمات مرورگر", toneClass: "text-destructive" };
+      return { text: "مسدود در تنظیمات دستگاه یا مرورگر", toneClass: "text-destructive" };
     case "unsupported":
       return { text: "پشتیبانی نمی‌شود", toneClass: "text-text-muted" };
     default:
@@ -271,7 +271,7 @@ export default function PermissionsOnboardingModal() {
                         <span>دسترسی‌های داشبورد</span>
                       </CardTitle>
                       <p className="text-xs leading-6 text-text-secondary">
-                        مجوزهای دلخواه را انتخاب کنید؛ تصمیم شما در مرورگر ذخیره می‌شود.
+                        مجوزهای موردنیاز را انتخاب کنید؛ وضعیت سیستم و انتخاب‌های داشبورد جداگانه نگهداری می‌شوند.
                       </p>
                     </div>
 
@@ -411,7 +411,7 @@ export default function PermissionsOnboardingModal() {
                             <Info aria-hidden="true" className="size-4" />
                             <AlertTitle>برخی دسترسی‌ها در مرورگر مسدود شده‌اند</AlertTitle>
                             <AlertDescription>
-                              از تنظیمات کنار نوار آدرس مرورگر مجوزهای مسدودشده را آزاد کنید یا
+                              از تنظیمات دستگاه یا مرورگر مجوزهای مسدودشده را آزاد کنید یا
                               مستقیم وارد داشبورد شوید.
                             </AlertDescription>
                           </Alert>

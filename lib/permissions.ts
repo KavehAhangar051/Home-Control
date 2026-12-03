@@ -1,6 +1,12 @@
 "use client";
 
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import {
+  checkAndroidPermission,
+  isAndroidNativeRuntime,
+  requestAndroidPermission,
+  showAndroidNotification,
+} from "@/lib/capacitor/android-permissions";
 import { audioContextManager } from "@/lib/audio/context";
 import { debugLog } from "@/lib/debug";
 import { isHapticsSupported, triggerHaptic } from "@/lib/haptics";
@@ -244,6 +250,18 @@ async function probeStoragePermission(): Promise<DashboardPermissionSnapshot> {
 }
 
 async function probeMicrophonePermission(): Promise<DashboardPermissionSnapshot> {
+  if (isAndroidNativeRuntime()) {
+    const nativeStatus = await checkAndroidPermission("microphone");
+
+    if (nativeStatus !== "unsupported") {
+      return {
+        id: "microphone",
+        status: nativeStatus,
+        detail: nativeStatus === "granted" ? "مجوز میکروفون اندروید فعال است" : undefined,
+      };
+    }
+  }
+
   if (typeof navigator === "undefined") {
     return { id: "microphone", status: "unsupported" };
   }
@@ -303,7 +321,19 @@ function probeAudioPermission(): DashboardPermissionSnapshot {
   return { id: "audio", status: "prompt" };
 }
 
-function probeNotificationsPermission(): DashboardPermissionSnapshot {
+async function probeNotificationsPermission(): Promise<DashboardPermissionSnapshot> {
+  if (isAndroidNativeRuntime()) {
+    const nativeStatus = await checkAndroidPermission("notifications");
+
+    if (nativeStatus !== "unsupported") {
+      return {
+        id: "notifications",
+        status: nativeStatus,
+        detail: nativeStatus === "granted" ? "اعلان‌های اندروید فعال هستند" : undefined,
+      };
+    }
+  }
+
   if (typeof window === "undefined" || !("Notification" in window)) {
     return { id: "notifications", status: "unsupported" };
   }
@@ -337,16 +367,17 @@ function probeWakeLockPermission(): DashboardPermissionSnapshot {
 export async function probeAllDashboardPermissions(): Promise<
   Record<DashboardPermissionId, DashboardPermissionSnapshot>
 > {
-  const [storage, microphone] = await Promise.all([
+  const [storage, microphone, notifications] = await Promise.all([
     probeStoragePermission(),
     probeMicrophonePermission(),
+    probeNotificationsPermission(),
   ]);
 
   return {
     storage,
     microphone,
     audio: probeAudioPermission(),
-    notifications: probeNotificationsPermission(),
+    notifications,
     wakeLock: probeWakeLockPermission(),
   };
 }
@@ -366,6 +397,12 @@ async function requestStoragePersistence(): Promise<boolean> {
 }
 
 async function requestMicrophoneAccess(): Promise<PermissionStateStatus> {
+  if (isAndroidNativeRuntime()) {
+    const nativeStatus = await requestAndroidPermission("microphone");
+
+    if (nativeStatus !== "granted") return nativeStatus;
+  }
+
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
     return "unsupported";
   }
@@ -395,6 +432,10 @@ async function requestMicrophoneAccess(): Promise<PermissionStateStatus> {
 }
 
 async function requestNotificationAccess(): Promise<PermissionStateStatus> {
+  if (isAndroidNativeRuntime()) {
+    return requestAndroidPermission("notifications");
+  }
+
   if (typeof window === "undefined" || !("Notification" in window)) {
     return "unsupported";
   }
@@ -431,21 +472,32 @@ export async function requestSelectedDashboardPermissions(
 
   const storagePromise = requestStoragePersistence();
 
-  const micPromise =
-    mode === "all" && selection.microphone ? requestMicrophoneAccess() : Promise.resolve(null);
+  const requestPlatformPermissions = async () => {
+    let micResult: PermissionStateStatus | null = null;
+    let notificationResult: PermissionStateStatus | null = null;
 
-  const notificationPromise =
-    mode === "all" && selection.notifications ? requestNotificationAccess() : Promise.resolve(null);
+    if (mode === "all" && selection.microphone) {
+      micResult = await requestMicrophoneAccess();
+    }
+
+    if (mode === "all" && selection.notifications) {
+      notificationResult = await requestNotificationAccess();
+    }
+
+    return { micResult, notificationResult };
+  };
 
   if (mode === "all") {
     usePreferencesStore.getState().setWakeLockEnabled(Boolean(selection.wakeLock));
   }
 
-  const [storagePersisted, micResult, notificationResult] = await Promise.all([
+  // Android presents native permission sheets sequentially; avoid overlapping
+  // microphone and notification requests from the same Activity.
+  const [storagePersisted, permissionResults] = await Promise.all([
     storagePromise,
-    micPromise,
-    notificationPromise,
+    requestPlatformPermissions(),
   ]);
+  const { micResult, notificationResult } = permissionResults;
 
   const initialStatuses = await probeAllDashboardPermissions();
 
@@ -458,9 +510,11 @@ export async function requestSelectedDashboardPermissions(
     mode,
     permissions: {
       storage: true,
-      microphone: effectiveMicStatus === "granted",
+      microphone:
+        mode === "all" && Boolean(selection.microphone) && effectiveMicStatus === "granted",
       audio: Boolean(selection.audio),
-      notifications: effectiveNotifStatus === "granted",
+      notifications:
+        mode === "all" && Boolean(selection.notifications) && effectiveNotifStatus === "granted",
       wakeLock: mode === "all" && Boolean(selection.wakeLock) && isWakeLockSupported(),
     },
   };
@@ -517,11 +571,19 @@ export function notifyWhenBackgrounded(title: string, body: string): void {
 
   if (document.visibilityState !== "hidden") return;
 
-  if (!("Notification" in window) || Notification.permission !== "granted") return;
-
   const consent = readDashboardConsent();
 
   if (consent && !consent.permissions.notifications) return;
+
+  if (isAndroidNativeRuntime()) {
+    void showAndroidNotification(title, body).catch((error) => {
+      debugLog.warn("Permissions", "Native Android notification could not be shown.", error);
+    });
+
+    return;
+  }
+
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
 
   try {
     new Notification(title, {

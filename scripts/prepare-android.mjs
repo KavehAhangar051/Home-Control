@@ -5,6 +5,8 @@ const ANDROID_ROOT = path.resolve("android");
 const APP_GRADLE = path.join(ANDROID_ROOT, "app", "build.gradle");
 const ACTIVITY_MARKER = "HomeControlWebViewStartup";
 const WEBKIT_DEPENDENCY = "androidx.webkit:webkit:1.16.0";
+const MANIFEST_PATH = path.join(ANDROID_ROOT, "app", "src", "main", "AndroidManifest.xml");
+const NATIVE_PLUGIN_CLASS = "AndroidRuntimePermissionsPlugin";
 
 async function findMainActivities(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -34,23 +36,27 @@ async function prepareMainActivity() {
 
   const activityPath = activities[0];
   let source = await readFile(activityPath, "utf8");
+  const packageMatch = source.match(/^package\s+([\w.]+);/m);
 
-  if (source.includes(ACTIVITY_MARKER)) {
-    console.info("[Android] Asynchronous WebView startup is already configured.");
-    return;
+  if (!packageMatch) {
+    throw new Error("Generated MainActivity is missing its Java package declaration.");
   }
 
-  if (!/public\s+class\s+MainActivity\s+extends\s+BridgeActivity\b/.test(source)) {
-    throw new Error("Generated MainActivity does not match the expected Capacitor Java template.");
-  }
+  const packageName = packageMatch[1];
+  await prepareNativePermissionsPlugin(path.dirname(activityPath), packageName);
 
-  if (/\bonCreate\s*\(/.test(source)) {
-    throw new Error(
-      "MainActivity already overrides onCreate; refusing to overwrite custom native lifecycle code.",
-    );
-  }
+  if (!source.includes(ACTIVITY_MARKER)) {
+    if (!/public\s+class\s+MainActivity\s+extends\s+BridgeActivity\b/.test(source)) {
+      throw new Error("Generated MainActivity does not match the expected Capacitor Java template.");
+    }
 
-  const imports = [
+    if (/\bonCreate\s*\(/.test(source)) {
+      throw new Error(
+        "MainActivity already overrides onCreate; refusing to overwrite custom native lifecycle code.",
+      );
+    }
+
+    const imports = [
     "import android.content.Context;",
     "import android.os.Bundle;",
     "import android.util.Log;",
@@ -121,9 +127,252 @@ async function prepareMainActivity() {
     "    }",
   ].join("\n");
 
-  source = source.slice(0, classClose) + nativeStartup + "\n}\n";
+    source = source.slice(0, classClose) + nativeStartup + "\n}\n";
+    console.info("[Android] Added asynchronous AndroidX WebView startup to MainActivity.");
+  }
+
+  const onCreateSignature = "protected void onCreate(Bundle savedInstanceState) {";
+  if (!source.includes("registerPlugin(" + NATIVE_PLUGIN_CLASS + ".class)")) {
+    const onCreateIndex = source.indexOf(onCreateSignature);
+
+    if (onCreateIndex < 0) {
+      throw new Error("MainActivity is missing the expected onCreate method.");
+    }
+
+    const bodyStart = source.indexOf("\n", onCreateIndex) + 1;
+    source =
+      source.slice(0, bodyStart) +
+      "        registerPlugin(" + NATIVE_PLUGIN_CLASS + ".class);\n" +
+      source.slice(bodyStart);
+  }
+
   await writeFile(activityPath, source);
-  console.info("[Android] Added asynchronous AndroidX WebView startup to MainActivity.");
+  console.info("[Android] Native runtime permissions plugin is registered in MainActivity.");
+}
+
+async function prepareNativePermissionsPlugin(sourceDirectory, packageName) {
+  const pluginPath = path.join(sourceDirectory, NATIVE_PLUGIN_CLASS + ".java");
+  const pluginSource = `package ${packageName};
+
+import android.Manifest;
+import android.content.Context;
+import android.content.Intent;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.os.Build;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+import java.util.Locale;
+
+@CapacitorPlugin(
+    name = "AndroidRuntimePermissions",
+    permissions = {
+        @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }),
+        @Permission(alias = "microphone", strings = { Manifest.permission.RECORD_AUDIO })
+    }
+)
+public class AndroidRuntimePermissionsPlugin extends Plugin {
+    private static final String NOTIFICATION_CHANNEL_ID = "home-control-events";
+
+    @PluginMethod
+    public void checkPermissions(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("notifications", notificationStatus());
+        result.put("microphone", permissionStatus("microphone"));
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void requestPermission(PluginCall call) {
+        String alias = call.getString("alias");
+
+        if (!"notifications".equals(alias) && !"microphone".equals(alias)) {
+            call.reject("Unsupported Android permission alias.");
+            return;
+        }
+
+        if ("notifications".equals(alias) && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            resolvePermission(call, alias);
+            return;
+        }
+
+        if (getPermissionState(alias) == PermissionState.GRANTED) {
+            resolvePermission(call, alias);
+            return;
+        }
+
+        requestPermissionForAlias(alias, call, "permissionRequestCallback");
+    }
+
+    @PermissionCallback
+    private void permissionRequestCallback(PluginCall call) {
+        String alias = call.getString("alias");
+
+        if (alias == null) {
+            call.reject("Missing Android permission alias.");
+            return;
+        }
+
+        resolvePermission(call, alias);
+    }
+
+    private String permissionStatus(String alias) {
+        return getPermissionState(alias).toString().toLowerCase(Locale.ROOT);
+    }
+
+    private String notificationStatus() {
+        NotificationManager manager =
+            (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+
+        if (manager == null || !manager.areNotificationsEnabled()) {
+            return "denied";
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = manager.getNotificationChannel(NOTIFICATION_CHANNEL_ID);
+            if (channel != null && channel.getImportance() == NotificationManager.IMPORTANCE_NONE) {
+                return "denied";
+            }
+        }
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return "granted";
+        }
+
+        return permissionStatus("notifications");
+    }
+
+    private void resolvePermission(PluginCall call, String alias) {
+        JSObject result = new JSObject();
+        result.put("status", "notifications".equals(alias) ? notificationStatus() : permissionStatus(alias));
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void showNotification(PluginCall call) {
+        if (!"granted".equals(notificationStatus())) {
+            call.reject("Android notification permission has not been granted.");
+            return;
+        }
+
+        String title = call.getString("title");
+        String body = call.getString("body");
+
+        if (title == null || title.trim().isEmpty() || body == null || body.trim().isEmpty()) {
+            call.reject("Notification title and body are required.");
+            return;
+        }
+
+        Context context = getContext();
+        NotificationManager manager =
+            (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+
+        if (manager == null) {
+            call.reject("Android notification service is unavailable.");
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                NOTIFICATION_CHANNEL_ID,
+                "اعلان‌های خانه هوشمند",
+                NotificationManager.IMPORTANCE_DEFAULT
+            );
+            channel.setDescription("اعلان‌های وضعیت و رویدادهای داشبورد");
+            manager.createNotificationChannel(channel);
+        }
+
+        int notificationId = (int) (System.currentTimeMillis() & 0x7fffffff);
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? new Notification.Builder(context, NOTIFICATION_CHANNEL_ID)
+            : new Notification.Builder(context);
+
+        builder
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_STATUS)
+            .setPriority(Notification.PRIORITY_DEFAULT);
+
+        Intent launchIntent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        if (launchIntent != null) {
+            PendingIntent pendingIntent = PendingIntent.getActivity(
+                context,
+                notificationId,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            builder.setContentIntent(pendingIntent);
+        }
+
+        manager.notify(notificationId, builder.build());
+        call.resolve();
+    }
+}
+`;
+
+  let existing = null;
+  try {
+    existing = await readFile(pluginPath, "utf8");
+  } catch {
+    // The generated Android platform does not contain this project-owned plugin yet.
+  }
+
+  if (existing !== pluginSource) {
+    await writeFile(pluginPath, pluginSource);
+    console.info("[Android] Generated native notification and runtime permission bridge.");
+  } else {
+    console.info("[Android] Native runtime permissions plugin is already current.");
+  }
+}
+
+async function prepareAndroidManifestPermissions() {
+  let manifest = await readFile(MANIFEST_PATH, "utf8");
+  const permissions = [
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECORD_AUDIO",
+    "android.permission.VIBRATE",
+  ];
+
+  const applicationIndex = manifest.indexOf("<application");
+  if (applicationIndex < 0) {
+    throw new Error("Generated AndroidManifest.xml has no application element.");
+  }
+
+  const additions = permissions
+    .filter((permission) => !manifest.includes(`android:name="${permission}"`))
+    .map((permission) => `    <uses-permission android:name="${permission}" />`);
+
+  if (!manifest.includes('android:name="android.hardware.microphone"')) {
+    additions.push(
+      '    <uses-feature android:name="android.hardware.microphone" android:required="false" />',
+    );
+  }
+
+  if (additions.length > 0) {
+    manifest =
+      manifest.slice(0, applicationIndex) +
+      additions.join("\n") +
+      "\n    " +
+      manifest.slice(applicationIndex);
+    await writeFile(MANIFEST_PATH, manifest);
+    console.info("[Android] Declared only the notification, microphone and vibration permissions.");
+  } else {
+    console.info("[Android] Required Android permissions are already declared.");
+  }
 }
 
 async function prepareWebKitDependency() {
@@ -185,6 +434,7 @@ async function configureTemporaryReleaseSigning() {
 
 async function main() {
   await prepareMainActivity();
+  await prepareAndroidManifestPermissions();
   await prepareWebKitDependency();
   await configureTemporaryReleaseSigning();
   console.info("[Android] Native Capacitor optimizations are ready.");
