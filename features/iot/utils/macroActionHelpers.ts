@@ -40,7 +40,7 @@ function isMacroHttpMethod(value: string): value is MacroHttpMethod {
 }
 
 /** Returns true only when `raw` parses as an `http:` or `https:` URL with a non-empty host. */
-export function isValidHttpUrl(raw?: string | null): boolean {
+function isValidHttpUrl(raw?: string | null): boolean {
   if (!raw) return false;
   const trimmed = raw.trim();
 
@@ -118,7 +118,7 @@ export function normalizeMacroHttpRequest(
  * Percentage deltas step cleanly in whole percent space before converting back to duty
  * so e.g. 50% (128/255) + 10% yields 60% = 153 rather than drifting by rounding.
  */
-export function resolveMacroAnalogStepTarget(
+function resolveMacroAnalogStepTarget(
   currentDuty: number,
   stepDelta: number,
   stepUnit: MacroAnalogStepUnit | undefined,

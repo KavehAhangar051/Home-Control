@@ -63,7 +63,7 @@ function hasOpenFilePicker(
   return "showOpenFilePicker" in win && typeof win.showOpenFilePicker === "function";
 }
 
-export function isFileSystemAccessSupported(): boolean {
+function isFileSystemAccessSupported(): boolean {
   if (globalThis.window === undefined) return false;
 
   const win = globalThis.window;
@@ -71,7 +71,7 @@ export function isFileSystemAccessSupported(): boolean {
   return hasSaveFilePicker(win) && hasOpenFilePicker(win);
 }
 
-export function isWebShareSupported(): boolean {
+function isWebShareSupported(): boolean {
   if (globalThis.navigator === undefined) return false;
 
   return Boolean(globalThis.navigator.share);
