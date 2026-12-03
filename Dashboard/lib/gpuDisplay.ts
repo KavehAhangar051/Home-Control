@@ -1,9 +1,6 @@
 /**
  * @file lib/gpuDisplay.ts
- * @description Native display resolution, devicePixelRatio (DPR), refresh-rate cadence probe,
- * and WebGL2 VRAM 3D LUT capability helpers. Runs a short one-shot rAF probe on mount/resize
- * (zero idle polling) so compositor transforms align 1:1 with physical display pixels at
- * 60Hz, 90Hz, 120Hz, 144Hz, 165Hz, 240Hz, or 360Hz.
+ * @description Tracks devicePixelRatio changes and aligns CSS coordinates to physical pixels.
  */
 
 export type GpuRenderBackend = "webgl2" | "webgl" | "compositor";
@@ -35,9 +32,6 @@ export function notifyDisplayDprChange(): number {
   return nextDpr;
 }
 
-let cachedBackendCapability: GpuVramCapability | null = null;
-
-/** Snaps a raw measured Hz frequency to the closest standard display refresh rate. */
 /** Reads and caches the active display `devicePixelRatio` safely in SSR or browser contexts. */
 export function getDisplayDpr(): number {
   if (typeof window === "undefined") return 1;
@@ -58,6 +52,3 @@ export function snapToDevicePixel(value: number, dpr = cachedDpr): number {
   return Math.round(value * safeDpr) / safeDpr;
 }
 
-/** Detects display color gamut (`rec2020`, `p3`, `srgb`) via standard CSS Media Queries Level 4. */
-/** Detects HDR display capability (`high` vs `standard`) via CSS Media Queries Level 5. */
-/** Reads the current native logical + physical display resolution snapshot. */

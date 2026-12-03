@@ -4,7 +4,7 @@
  * touches the DOM at import, so it is safe during server rendering.
  */
 
-import { getDisplayDpr, subscribeDisplayDpr } from "@/lib/gpuDisplay";
+import { subscribeDisplayDpr } from "@/lib/gpuDisplay";
 import { createBezierLut } from "@/lib/gpuLut";
 
 /* ---------- environment ---------- */

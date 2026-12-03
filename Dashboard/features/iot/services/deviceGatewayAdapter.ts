@@ -17,8 +17,6 @@ import {
   publishPinCommand as mqttPublishPin,
 } from "./mqtt/pinPublishers";
 import {
-  publishDeleteAuxNodeCommand as mqttDeleteAuxNode,
-  publishDeleteSegmentCommand as mqttDeleteSegment,
   publishReadAnalogInputCommand as mqttReadAnalogInput,
   publishUpdateAnalogInputConfigCommand as mqttUpdateAnalogInputConfig,
   publishUpdateAnalogRangeRulesCommand as mqttUpdateAnalogRangeRules,
@@ -28,7 +26,6 @@ import type {
   AckResponse,
   AnalogPinSyncOptions,
   BatchPinSyncOptions,
-  IDeviceCommandPort,
   IDeviceSyncPort,
   PinAction,
   SinglePinSyncOptions,
