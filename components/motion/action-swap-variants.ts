@@ -9,8 +9,6 @@ import { EASE_IN, EASE_OUT, EXIT_DURATION, getExitDuration, SPRING_SWAP } from "
 /** Animations with a single-element variant set (cascade animates per letter). */
 export type CoreAnimation = "blur" | "roll";
 
-const BLUR_ENTER_TRANSITION = { duration: 0.2, ease: EASE_OUT } as const;
-const BLUR_EXIT_TRANSITION = { duration: getExitDuration(0.2), ease: EASE_IN } as const;
 const ICON_BLUR_TRANSITION = { type: "spring", duration: 0.3, bounce: 0 } as const;
 const ICON_BLUR_EXIT_TRANSITION = { duration: EXIT_DURATION.quick, ease: EASE_IN } as const;
 const ROLL_TRANSITION = SPRING_SWAP;
