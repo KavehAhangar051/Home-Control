@@ -356,7 +356,6 @@ export default function AddSegmentHardwareStep({
           setAdcDeltaThreshold={setAdcDeltaThreshold}
           analogInputSource={analogInputSource}
           setAnalogInputSource={setAnalogInputSource}
-          validationMessage={errorField === "adc-threshold" ? errorText : undefined}
           animationsEnabled={animationsEnabled}
         />
       )}
