@@ -225,4 +225,4 @@ function Blurs({ children, delay = 0, holdDelay = 0, ...props }: BlurListProps) 
   );
 }
 
-export { Blur, Blurs };
+export { Blur };

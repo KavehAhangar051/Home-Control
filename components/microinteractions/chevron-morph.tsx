@@ -60,7 +60,7 @@ export type ChevronMorphButtonProps = Omit<React.ComponentProps<"button">, "ref"
  * Standalone circular chevron-to-arrow morph button implementing https://microinteractions.dev/chevron-morph/
  * (190ms ease-out-expo, RTL-mirrored automatically via rtl:-scale-x-100).
  */
-export function ChevronMorphButton({
+function ChevronMorphButton({
   direction,
   className,
   "aria-label": ariaLabel = direction === "previous" ? "مورد قبلی" : "مورد بعدی",
