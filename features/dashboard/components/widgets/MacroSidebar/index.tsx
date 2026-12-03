@@ -23,9 +23,7 @@ import { cn } from "@/lib/utils";
 import { isMultiCharTextIcon, MacroGlyph } from "./macro-utils";
 import { filterVisibleMacros } from "./macro-visibility";
 
-export { filterVisibleMacros } from "./macro-visibility";
-
-export { isMultiCharTextIcon, MacroGlyph } from "./macro-utils";
+export { MacroGlyph } from "./macro-utils";
 
 interface MacroSidebarProps {
   compact?: boolean;

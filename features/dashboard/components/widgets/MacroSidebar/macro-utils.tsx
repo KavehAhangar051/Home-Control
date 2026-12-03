@@ -5,8 +5,6 @@ import { Zap } from "@/components/ui/hugeicons-groups/shell";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { cn } from "@/lib/utils";
 
-export { filterVisibleMacros } from "./macro-visibility";
-
 export function isMultiCharTextIcon(icon?: string): boolean {
   if (!icon || hasIcon(icon)) return false;
 

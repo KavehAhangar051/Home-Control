@@ -72,7 +72,7 @@ interface AnalogInputConfigHardwarePayload {
   res?: number;
 }
 
-export class DeviceCommandAdapter implements IDeviceCommandPort {
+class DeviceCommandAdapter implements IDeviceCommandPort {
   publishPinCommand(pinId: string, value: boolean, timer?: number): boolean {
     return mqttPublishPin(pinId, value, timer);
   }
