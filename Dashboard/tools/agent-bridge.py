@@ -21,9 +21,12 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 STATE_ROOT = ROOT_DIR / ".agent-state"
 RTK_CACHE_BIN = STATE_ROOT / "rtk" / "bin" / "rtk"
 
+FA_CACHE_BIN = STATE_ROOT / "fast-anything" / "bin" / "fast-anything"
+
 EXECUTABLE_TOOLS = (
     ROOT_DIR / "tools" / "r",
     ROOT_DIR / "tools" / "rtk.sh",
+    ROOT_DIR / "tools" / "fast-anything.sh",
     ROOT_DIR / "tools" / "agent-bridge.py",
 )
 
@@ -34,6 +37,8 @@ NON_RTK_SCRIPTS = frozenset(
         "rtk:setup",
         "r",
         "tools:check",
+        "fast-anything",
+        "fast-anything:doctor",
     }
 )
 
@@ -108,6 +113,10 @@ def ensure_ready() -> None:
     )
     if not rtk_ok:
         subprocess.run(["bash", str(ROOT_DIR / "tools" / "rtk.sh"), "ensure"], check=True)
+
+    fa_script = ROOT_DIR / "tools" / "fast-anything.sh"
+    if FA_CACHE_BIN.is_file() and fa_script.is_file() and not Path("/usr/local/bin/fast-anything").is_file():
+        subprocess.run(["bash", str(fa_script), "ensure"], check=False)
 
 
 def _rtk_bin() -> str:
@@ -231,9 +240,17 @@ def check_tools() -> int:
     first_line = (proc.stdout or proc.stderr or "").strip().splitlines()[:1]
     detail = first_line[0] if first_line else ""
     print(f"[rtk] {status}" + (f" — {detail}" if detail else ""))
+
+    fa_bin = str(FA_CACHE_BIN) if FA_CACHE_BIN.is_file() else "fast-anything"
+    fa_proc = subprocess.run([fa_bin, "--version"], env=env, cwd=str(ROOT_DIR), capture_output=True, text=True)
+    fa_status = "ok" if fa_proc.returncode == 0 else f"fail({fa_proc.returncode})"
+    fa_lines = [line.strip() for line in (fa_proc.stdout or "").splitlines() if line.strip()]
+    fa_detail = fa_lines[-1] if fa_lines else ""
+    print(f"[fast-anything] {fa_status}" + (f" — {fa_detail}" if fa_detail else ""))
+
     perms_ok = all(p.is_file() and os.access(p, os.X_OK) for p in EXECUTABLE_TOOLS)
     print(f"[tools:+x] {'ok' if perms_ok else 'fail'}")
-    return 1 if (proc.returncode != 0 or not perms_ok) else 0
+    return 1 if (proc.returncode != 0 or fa_proc.returncode != 0 or not perms_ok) else 0
 
 
 def main() -> int:
