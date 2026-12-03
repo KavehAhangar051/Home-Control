@@ -188,7 +188,7 @@ export default function ColorsSection() {
             <ToggleGroupItem
               key={option.value}
               value={option.value}
-              aria-label={`${option.title}؛ ${option.description}`}
+              aria-label={`${option.title}؛ ${option.description}${option.isDefault ? "؛ پیش‌فرض" : ""}`}
               className="group relative flex min-h-[76px] w-full items-center gap-3 rounded-xl border border-border-color bg-card-bg-solid p-3 text-right text-xs transition-[border-color,background-color] duration-150 aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:min-h-[148px] sm:flex-col sm:justify-center sm:gap-2 sm:text-center"
             >
               <ThemeTransitionPreview variant={option.value} />
@@ -202,9 +202,7 @@ export default function ColorsSection() {
                     </span>
                   )}
                 </span>
-                <span className="text-[11px] leading-5 text-text-muted">
-                  {option.description}
-                </span>
+                <span className="text-[11px] leading-5 text-text-muted">{option.description}</span>
               </span>
 
               <span
