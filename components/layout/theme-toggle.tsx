@@ -6,7 +6,6 @@
  */
 
 import type React from "react";
-import { useRef } from "react";
 import { ActionSwapIcon } from "@/components/motion/action-swap";
 import { useThemeToggle } from "@/components/motion/theme-toggle";
 import { Moon, Sun } from "@/components/ui/hugeicons-groups/shell";
@@ -21,16 +20,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 export function ThemeToggle(): React.JSX.Element {
   const { isDark, mounted, toggle } = useThemeToggle();
 
-  const buttonRef = useRef<HTMLButtonElement | null>(null);
-
-  const handleToggle = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = Math.round(((rect.left + rect.width / 2) / window.innerWidth) * 100);
-    const y = Math.round(((rect.top + rect.height / 2) / window.innerHeight) * 100);
-
-    toggle(`${x}% ${y}%`);
-  };
-
   const titleText = isDark ? "تغییر به حالت روز (روشن)" : "تغییر به حالت شب (تاریک)";
 
   return (
@@ -39,10 +28,9 @@ export function ThemeToggle(): React.JSX.Element {
         <TooltipTrigger
           render={
             <Toggle
-              ref={buttonRef}
               id="header-theme-toggle"
               pressed={isDark}
-              onClick={handleToggle}
+              onClick={toggle}
               aria-label={titleText}
               className="group relative inline-flex size-9 min-w-9 shrink-0 cursor-pointer select-none touch-manipulation items-center justify-center gap-0 rounded-lg border border-border-color bg-card-bg-solid p-0 text-text-secondary transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-card-hover-bg hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.97]"
             >

@@ -1,6 +1,5 @@
 "use client";
 
-import type React from "react";
 import { useState } from "react";
 import {
   ColorPicker,
@@ -56,14 +55,11 @@ export default function ColorsSection() {
 
   const { isDark, mounted, toggle: toggleTheme } = useThemeToggle();
 
-  const handleSelectTheme = (targetDark: boolean, e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleSelectTheme = (targetDark: boolean) => {
     if (isDark === targetDark) return;
 
     triggerHaptic("toggleOn");
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = Math.round(((rect.left + rect.width / 2) / window.innerWidth) * 100);
-    const y = Math.round(((rect.top + rect.height / 2) / window.innerHeight) * 100);
-    toggleTheme(`${x}% ${y}%`);
+    toggleTheme();
   };
 
   const handleResetAppearance = () => {
@@ -94,7 +90,7 @@ export default function ColorsSection() {
           <button
             type="button"
             aria-pressed={mounted ? !isDark : false}
-            onClick={(event) => handleSelectTheme(false, event)}
+            onClick={() => handleSelectTheme(false)}
             className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
               mounted && !isDark
                 ? "border-accent3 bg-card-hover-bg text-text-primary"
@@ -112,7 +108,7 @@ export default function ColorsSection() {
           <button
             type="button"
             aria-pressed={mounted ? isDark : true}
-            onClick={(event) => handleSelectTheme(true, event)}
+            onClick={() => handleSelectTheme(true)}
             className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
               !mounted || isDark
                 ? "border-accent3 bg-card-hover-bg text-text-primary"
