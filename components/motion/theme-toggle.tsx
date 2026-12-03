@@ -3,7 +3,7 @@
 /**
  * @file components/motion/theme-toggle.tsx
  * @description Theme toggle component repainting the page through the View Transition API.
- * Supports rectangle, circle, circle-blur, and blinds animation variants.
+ * Supports rectangle, circle, and circle-blur animation variants.
  */
 
 import { type ComponentPropsWithoutRef, useEffect, useSyncExternalStore } from "react";
@@ -127,8 +127,6 @@ export function useThemeToggle({
     if (activeVariant === "rectangle") {
       root.style.setProperty("--beui-vt-from", RECT_FROM[start]);
       root.dataset.beuiVt = "rect";
-    } else if (activeVariant === "blinds") {
-      root.dataset.beuiVt = "blinds";
     } else {
       const origin = CIRCLE_ORIGIN[start];
       root.style.setProperty("--beui-vt-origin", origin);
