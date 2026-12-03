@@ -6,7 +6,7 @@ interface UseSegmentDensityProps {
   isMobilePortrait: boolean;
 }
 
-export function computeSegmentDensity({
+function computeSegmentDensity({
   groupMaxCols,
   groupItemsCount,
   index,

@@ -5,7 +5,7 @@ export interface TouchPoint {
   y: number;
 }
 
-export function resolveSwipeGroupFilter(params: {
+function resolveSwipeGroupFilter(params: {
   touchStart: TouchPoint | null;
   touchEnd: TouchPoint | null;
   selectedGroupFilter: string | null;
