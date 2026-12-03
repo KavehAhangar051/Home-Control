@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 
 const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
@@ -13,6 +13,15 @@ function requireExactVersion(name, version) {
   return Number(version.split(".", 1)[0]);
 }
 
+function runBun(args) {
+  const result = spawnSync("bun", args, { stdio: "inherit" });
+
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error("bun " + args.join(" ") + " failed with exit code " + result.status + ".");
+  }
+}
+
 const capacitorMajor = requireExactVersion("@capacitor/core", capacitorVersion);
 const updaterMajor = requireExactVersion("@capgo/capacitor-updater", updaterVersion);
 
@@ -24,11 +33,23 @@ if (capacitorMajor !== updaterMajor) {
 }
 
 console.info("[Android] Installing Capacitor CLI and Android platform " + capacitorVersion + ".");
-const result = spawnSync(
-  "bun",
-  ["install", "@capacitor/cli@" + capacitorVersion, "@capacitor/android@" + capacitorVersion, "--no-save"],
-  { stdio: "inherit" },
-);
+runBun([
+  "install",
+  "@capacitor/cli@" + capacitorVersion,
+  "@capacitor/android@" + capacitorVersion,
+  "--no-save",
+]);
 
-if (result.error) throw result.error;
-if (result.status !== 0) process.exitCode = result.status ?? 1;
+const androidDirectory = new URL("../android/", import.meta.url);
+let androidPlatformExists = false;
+
+try {
+  androidPlatformExists = (await stat(androidDirectory)).isDirectory();
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
+
+if (!androidPlatformExists) {
+  console.info("[Android] Adding the generated Capacitor Android platform.");
+  runBun(["x", "cap", "add", "android"]);
+}

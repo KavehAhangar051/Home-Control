@@ -24,7 +24,7 @@
     "tools:check": "python3 ./tools/agent-bridge.py check",
     "fast-anything": "bash ./tools/fast-anything.sh",
     "fast-anything:doctor": "bash ./tools/fast-anything.sh doctor",
-    "android:prepare": "node scripts/install-capacitor-platform.mjs && (test -d android || cap add android) && node scripts/prepare-android.mjs",
+    "android:prepare": "node scripts/install-capacitor-platform.mjs && node scripts/prepare-android.mjs",
     "android:sync": "cap sync android",
     "android:debug-apk": "CAPACITOR_BUILD=true bun run build && bun run android:sync && cd android && ./gradlew assembleDebug",
     "test:anti-slop": "node tools/oxlint/anti-slop/tests/run.ts"
