@@ -231,7 +231,7 @@ export type EmojiPickerI18nOverrides = {
   functions?: Partial<EmojiPickerFunctions>;
 };
 
-const DEFAULT_EMOJI_PICKER_I18N: EmojiPickerI18nConfig = {
+export const DEFAULT_EMOJI_PICKER_I18N: EmojiPickerI18nConfig = {
   labels: {
     trigger: "Add emoji",
     panel: "Emoji picker",
@@ -269,7 +269,7 @@ const DEFAULT_EMOJI_PICKER_I18N: EmojiPickerI18nConfig = {
 };
 
 /** Merges per section, so an override can carry one key without restating the rest. */
-function mergeEmojiPickerI18n(overrides?: EmojiPickerI18nOverrides): EmojiPickerI18nConfig {
+export function mergeEmojiPickerI18n(overrides?: EmojiPickerI18nOverrides): EmojiPickerI18nConfig {
   if (!overrides?.labels && !overrides?.functions) {
     return DEFAULT_EMOJI_PICKER_I18N;
   }
@@ -288,9 +288,9 @@ function mergeEmojiPickerI18n(overrides?: EmojiPickerI18nOverrides): EmojiPicker
 /* -------------------------------------------------------------------------- */
 
 /** The pinned emojibase-data release fetched by default. An exact version caches for good. */
-const EMOJI_PICKER_DATA_URL = "https://cdn.jsdelivr.net/npm/emojibase-data@17.0.0";
+export const EMOJI_PICKER_DATA_URL = "https://cdn.jsdelivr.net/npm/emojibase-data@17.0.0";
 
-const EMOJI_PICKER_CATEGORIES: EmojiPickerCategory[] = [
+export const EMOJI_PICKER_CATEGORIES: EmojiPickerCategory[] = [
   "smileys",
   "people",
   "nature",
@@ -379,7 +379,7 @@ const asStrings = (value: JsonValue | undefined): string[] =>
  * Turns emojibase's `data.json`, `messages.json` and shortcode files into
  * picker data. Entries it cannot read are dropped rather than trusted.
  */
-function normalizeEmojibaseData(
+export function normalizeEmojibaseData(
   raw: JsonValue,
   options: {
     locale?: string;
@@ -531,7 +531,7 @@ async function fetchEmojiPickerData(options: EmojiPickerDataOptions): Promise<Em
  * set; every picker on the page shares the request. A failed load is
  * forgotten, so the next call retries.
  */
-function loadEmojiPickerData(
+export function loadEmojiPickerData(
   options: EmojiPickerDataOptions = {},
 ): Promise<EmojiPickerData> {
   const key = dataKey(options);
@@ -570,7 +570,7 @@ export type EmojiPickerDataState = {
 };
 
 /** Loads emoji data for a custom surface: a shortcode autocomplete, a reaction bar. */
-function useEmojiPickerData(options: UseEmojiPickerDataOptions = {}): EmojiPickerDataState {
+export function useEmojiPickerData(options: UseEmojiPickerDataOptions = {}): EmojiPickerDataState {
   const { data: provided, enabled = true, locale = "en", url } = options;
   /* A string, so an inline array does not refetch every render. */
   const presetKey = presetsOf(options.shortcodes).join("+");
@@ -805,7 +805,7 @@ function scoreTerm(index: SearchIndex, term: string) {
  * a shortcode; colons around a shortcode are ignored, so `:thumbsup:` works.
  * Ties keep the input order.
  */
-function searchEmojis(
+export function searchEmojis(
   emojis: EmojiPickerEmoji[],
   query: string,
   options: { limit?: number } = {},
@@ -841,7 +841,7 @@ function searchEmojis(
 }
 
 /** The value a pick stores: the toned native emoji, or `:shortcode:` for a custom one. */
-function getEmojiValue(emoji: EmojiPickerEmoji, skinTone: EmojiPickerSkinTone = 0): string {
+export function getEmojiValue(emoji: EmojiPickerEmoji, skinTone: EmojiPickerSkinTone = 0): string {
   if (emoji.src) return `:${emoji.shortcodes[0] ?? emoji.id}:`;
 
   return (skinTone > 0 && emoji.skins?.[skinTone - 1]) || emoji.emoji;
@@ -853,7 +853,7 @@ function getEmojiValue(emoji: EmojiPickerEmoji, skinTone: EmojiPickerSkinTone = 
 const bare = (text: string) => text.replace(/\uFE0F/g, "");
 
 /** Whether a stored value is this emoji: any tone, with or without VS16. */
-function isEmojiValue(emoji: EmojiPickerEmoji, value: string) {
+export function isEmojiValue(emoji: EmojiPickerEmoji, value: string) {
   const target = bare(value);
 
   return (
@@ -862,6 +862,48 @@ function isEmojiValue(emoji: EmojiPickerEmoji, value: string) {
 }
 
 /** Finds the emoji a value came from, any tone, or a custom emoji's `:shortcode:`. */
+export function findEmoji(
+  emojis: EmojiPickerEmoji[],
+  value: string | null | undefined,
+): EmojiPickerEmoji | undefined {
+  if (!value) return undefined;
+
+  return emojis.find((emoji) => isEmojiValue(emoji, value));
+}
+
+/* -------------------------------------------------------------------------- */
+/*                                   Storage                                  */
+/* -------------------------------------------------------------------------- */
+
+const storageListeners = new Map<string, Set<() => void>>();
+
+/* Writes storage refused (private mode, quota, a blocked origin), kept for
+   this page so the picker still remembers within the visit. */
+const storageMemory = new Map<string, string>();
+
+function readStored(key: string): string | null {
+  if (storageMemory.has(key)) return storageMemory.get(key) ?? null;
+
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+    storageMemory.delete(key);
+  } catch {
+    storageMemory.set(key, value);
+  }
+
+  for (const listener of storageListeners.get(key) ?? []) {
+    listener();
+  }
+}
+
 function subscribeStored(key: string, listener: () => void) {
   let listeners = storageListeners.get(key);
 
@@ -1165,6 +1207,31 @@ function useEmojiPickerContext(part: string) {
 
   return context;
 }
+
+export type EmojiPickerApi = {
+  data: EmojiPickerData | null;
+  status: EmojiPickerDataStatus;
+  retry: () => void;
+  /** The emoji the grid can show: custom ones, then the data after version, flag and `filter` checks. */
+  emojis: EmojiPickerEmoji[];
+  query: string;
+  setQuery: (query: string) => void;
+  skinTone: EmojiPickerSkinTone;
+  setSkinTone: (tone: EmojiPickerSkinTone) => void;
+  /** The highlighted emoji: hovered, or reached with the arrow keys. */
+  activeEmoji: EmojiPickerEmoji | null;
+  /** Single mode: the value, or `null`. Multiple mode: the first value. */
+  value: string | null;
+  values: string[];
+  /** The recent section's emoji, in display order. */
+  recent: EmojiPickerEmoji[];
+  /** Same as clicking the emoji's cell. */
+  select: (emoji: EmojiPickerEmoji) => void;
+  /** Empties the value. */
+  clear: () => void;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+};
 
 /* -------------------------------------------------------------------------- */
 /*                                    Root                                    */
@@ -1914,6 +1981,70 @@ function categoryLabel(
 }
 
 /** The picker's state and actions, inside an `EmojiPicker`. */
+export function useEmojiPicker(): EmojiPickerApi {
+  const context = useEmojiPickerContext("useEmojiPicker");
+
+  return {
+    data: context.data,
+    status: context.status,
+    retry: context.retry,
+    emojis: context.emojis,
+    query: context.query,
+    setQuery: context.setQuery,
+    skinTone: context.skinTone,
+    setSkinTone: context.setSkinTone,
+    activeEmoji: context.activeEmoji,
+    value: context.values[0] ?? null,
+    values: context.values,
+    recent: context.tabs.find((section) => section.id === "recent")?.emojis ?? [],
+    select: (emoji) => context.pick(emoji),
+    clear: context.clear,
+    open: context.open,
+    setOpen: context.setOpen,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/*                                    Glyph                                   */
+/* -------------------------------------------------------------------------- */
+
+/* The emoji font stack, swappable through `--emoji-picker-font` for a
+   self-hosted color font. */
+const EMOJI_FONT_CLASS =
+  "font-[family-name:var(--emoji-picker-font,Apple_Color_Emoji,Twemoji_Mozilla,Segoe_UI_Emoji,Segoe_UI_Symbol,Noto_Color_Emoji,sans-serif)] leading-none";
+
+function EmojiGlyph({
+  emoji,
+  value,
+  className,
+}: {
+  emoji: EmojiPickerEmoji | undefined | null;
+  value: string;
+  className?: string;
+}) {
+  const context = useContext(EmojiPickerContext);
+
+  if (emoji && context?.renderEmoji) return <>{context.renderEmoji(emoji, value)}</>;
+
+  if (emoji?.src) {
+    return (
+      // biome-ignore lint/performance/noImgElement: custom emoji src supports arbitrary external and data URLs in static export
+      <img
+        src={emoji.src}
+        alt=""
+        width={64}
+        height={64}
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        className={cn("size-[1em] object-contain", className)}
+      />
+    );
+  }
+
+  return <span className={cn(EMOJI_FONT_CLASS, className)}>{value}</span>;
+}
+
 export type EmojiPickerValueProps = Omit<ComponentProps<"span">, "children"> & {
   /** Defaults to the picker's value. */
   value?: string | null;
@@ -1921,7 +2052,7 @@ export type EmojiPickerValueProps = Omit<ComponentProps<"span">, "children"> & {
 };
 
 /** An emoji value drawn like the grid draws it, custom images included. For triggers and readouts. */
-function EmojiPickerValue({
+export function EmojiPickerValue({
   value: valueProp,
   placeholder,
   className,
@@ -1952,7 +2083,7 @@ export type EmojiPickerTriggerProps = ComponentProps<typeof Button>;
  * A shadcn Button that opens the picker: the value, or a smiley. Hovering or
  * focusing it starts the data fetch, so the grid is ready on open.
  */
-function EmojiPickerTrigger({
+export function EmojiPickerTrigger({
   className,
   variant = "outline",
   size = "icon",
@@ -2037,7 +2168,7 @@ export type EmojiPickerContentProps = ComponentProps<typeof PopoverContent> & {
  * The popover. It wraps its children in an `EmojiPickerPanel`, so it takes the
  * same parts; with none it renders the default layout. Tab cycles inside it.
  */
-function EmojiPickerContent({
+export function EmojiPickerContent({
   className,
   align = "start",
   returnFocus,
@@ -2188,7 +2319,7 @@ export function EmojiPickerPanel({ className, style, children, ...props }: Emoji
 export type EmojiPickerHeaderProps = ComponentProps<"div">;
 
 /** The row above the grid, for the search and anything beside it. */
-function EmojiPickerHeader({ className, ...props }: EmojiPickerHeaderProps) {
+export function EmojiPickerHeader({ className, ...props }: EmojiPickerHeaderProps) {
   return (
     <div
       data-slot="emoji-picker-header"
@@ -2215,7 +2346,7 @@ export type EmojiPickerSearchProps = Omit<
  * arrow keys move through the grid (a combobox over the listbox); Enter picks
  * the highlighted emoji.
  */
-function EmojiPickerSearch({
+export function EmojiPickerSearch({
   className,
   placeholder,
   onChange,
@@ -2424,7 +2555,7 @@ export type EmojiPickerCategoriesProps = ComponentProps<"div">;
  * follow its scroll. Arrow keys move between them; Enter or Space jumps. A
  * jump during a search clears it.
  */
-function EmojiPickerCategories({ className, ...props }: EmojiPickerCategoriesProps) {
+export function EmojiPickerCategories({ className, ...props }: EmojiPickerCategoriesProps) {
   const context = useEmojiPickerContext("EmojiPickerCategories");
   const searching = !!context.query.trim();
   const placeholder = context.status !== "ready";
@@ -2524,7 +2655,7 @@ export type EmojiPickerListProps = ComponentProps<"div">;
  * pickers or a 20,000 custom emoji library stays cheap. Section headers stick
  * while their rows scroll. Holds the loading, error and empty states.
  */
-function EmojiPickerList({
+export function EmojiPickerList({
   className,
   onKeyDown,
   onFocus,
@@ -2935,7 +3066,7 @@ function EmojiPickerList({
 export type EmojiPickerFooterProps = ComponentProps<"div">;
 
 /** The row under the grid: the preview and the skin tone by default. */
-function EmojiPickerFooter({ className, ...props }: EmojiPickerFooterProps) {
+export function EmojiPickerFooter({ className, ...props }: EmojiPickerFooterProps) {
   return (
     <div
       data-slot="emoji-picker-footer"
@@ -2955,7 +3086,7 @@ export type EmojiPickerPreviewProps = ComponentProps<"div">;
  * while nothing is highlighted. Visual only: the grid already announces it.
  * It fills the space it is given, usually an `EmojiPickerFooter`.
  */
-function EmojiPickerPreview({ className, ...props }: EmojiPickerPreviewProps) {
+export function EmojiPickerPreview({ className, ...props }: EmojiPickerPreviewProps) {
   const context = useEmojiPickerContext("EmojiPickerPreview");
   const { labels, functions } = context.i18n;
 

@@ -4,7 +4,7 @@
  * touches the DOM at import, so it is safe during server rendering.
  */
 
-import { subscribeDisplayDpr } from "@/lib/gpuDisplay";
+import { getDisplayDpr, subscribeDisplayDpr } from "@/lib/gpuDisplay";
 import { createBezierLut } from "@/lib/gpuLut";
 
 /* ---------- environment ---------- */
@@ -229,12 +229,12 @@ export function bezier(x1: number, y1: number, x2: number, y2: number): Ease {
 export const CALM = bezier(0.32, 0.72, 0, 1);
 
 /** SplitButton SOFT. */
-
+export const SPLIT = bezier(0.45, 0, 0.2, 1);
 
 /** Reanimated withTiming default. */
-
-
-
+export const QUAD: Ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+export const IN_OUT_CUBIC: Ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+export const OUT_CUBIC: Ease = (t) => 1 - (1 - t) ** 3;
 
 /* ---------- numbers and colors ---------- */
 
@@ -248,8 +248,19 @@ export const hash = (i: number, k: number) => {
 };
 
 /** '#RRGGBB' to [r, g, b], 0..255. */
-/** Blend of two '#RRGGBB' colors, as an rgb() string. */
+export const hex = (c: string): [number, number, number] => [
+  parseInt(c.slice(1, 3), 16),
+  parseInt(c.slice(3, 5), 16),
+  parseInt(c.slice(5, 7), 16),
+];
 
+/** Blend of two '#RRGGBB' colors, as an rgb() string. */
+export const mix = (a: string, b: string, t: number) => {
+  const A = hex(a),
+    B = hex(b);
+
+  return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",")})`;
+};
 
 /* ---------- lifetime ---------- */
 
@@ -421,7 +432,25 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
+/**
+ * A type="button" with no look of its own, set inline: page resets and Tailwind preflight beat any
+ * :where() rule on form controls, so the component's stylesheet styles what is inside it.
+ */
+export function plainButton(cls = "", html = "") {
+  const b = el("button", cls, html);
+  b.type = "button";
+  Object.assign(b.style, {
+    background: "none",
+    border: "0",
+    padding: "0",
+    margin: "0",
+    color: "inherit",
+    font: "inherit",
+    cursor: "pointer",
+  });
 
+  return b;
+}
 
 export const rectOf = (node: Element) => {
   const r = node.getBoundingClientRect();
@@ -430,11 +459,11 @@ export const rectOf = (node: Element) => {
 };
 
 /** rectOf with the canvas itself as the source: what play() takes for a canvas already on screen. */
-
+export const boxOf = (node: HTMLCanvasElement) => ({ source: node, ...rectOf(node) });
 export const frame = () => new Promise<number>(requestAnimationFrame);
 
 /** Tracks whether node is on screen. on: the current state; shown() resolves once it is. */
-function onScreen(sc: Scope, node: Element, onChange?: (on: boolean) => void) {
+export function onScreen(sc: Scope, node: Element, onChange?: (on: boolean) => void) {
   let waiting: (() => void)[] = [];
 
   const st = {
@@ -461,7 +490,42 @@ function onScreen(sc: Scope, node: Element, onChange?: (on: boolean) => void) {
   return st;
 }
 
+/**
+ * Calls fn once the node's width has settled at least `min` px away from the width it had at the
+ * last call (or at the start). A hidden node (width 0) is ignored. Stops with the scope or the
+ * returned function.
+ */
+export function onWidth(
+  sc: Scope | null,
+  node: Element,
+  fn: () => void,
+  { min = 40, delay = 250 } = {},
+) {
+  let w = node.clientWidth,
+    t: ReturnType<typeof setTimeout> | undefined;
 
+  const ro = new ResizeObserver(() => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const now = node.clientWidth;
+
+      if (!now || Math.abs(now - w) < min) return;
+      w = now;
+      fn();
+    }, delay);
+  });
+
+  ro.observe(node);
+
+  const off = () => {
+    ro.disconnect();
+    clearTimeout(t);
+  };
+
+  sc?.onDispose(off);
+
+  return off;
+}
 
 /** rAF loop that sleeps while the node is off screen or while active() is false. kick() wakes it. */
 export function loop(sc: Scope, node: Element, fn: (now: number) => void, active = () => true) {
@@ -487,6 +551,62 @@ export function loop(sc: Scope, node: Element, fn: (now: number) => void, active
   return { kick };
 }
 
+/**
+ * Touch on a `touch-action: pan-y` surface: a vertical swipe scrolls the page unless
+ * want(dx, dy) claims it on its first move. A claimed touch keeps the page still to its end.
+ * Returns () => whether the touch in progress is claimed. Aborting signal removes the listeners.
+ */
+function isTouchEvent(event: Event): event is TouchEvent {
+  return event instanceof TouchEvent;
+}
+
+export function claimTouch(
+  node: Element,
+  want: (dx: number, dy: number) => boolean,
+  signal?: AbortSignal,
+) {
+  let t: { x: number; y: number; on: boolean | null } | null = null;
+  node.addEventListener(
+    "touchstart",
+    (e) => {
+      if (!isTouchEvent(e)) return;
+
+      const { touches } = e;
+      t = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY, on: null } : null;
+    },
+    { passive: true, signal },
+  );
+  node.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!t) return;
+
+      if (t.on === null) {
+        if (!isTouchEvent(e)) return;
+
+        const p = e.touches[0],
+          dx = p.clientX - t.x,
+          dy = p.clientY - t.y;
+
+        if (Math.abs(dx) + Math.abs(dy) < 2) return;
+        t.on = Math.abs(dy) >= Math.abs(dx) && !!want(dx, dy);
+      }
+
+      if (t.on && e.cancelable) e.preventDefault();
+    },
+    { passive: false, signal },
+  );
+
+  const off = () => {
+    t = null;
+  };
+
+  node.addEventListener("touchend", off, { signal });
+  node.addEventListener("touchcancel", off, { signal });
+
+  return () => !!t?.on;
+}
+
 /* ---------- canvas ---------- */
 
 export function rr(
@@ -502,12 +622,45 @@ export function rr(
 }
 
 /** Words of text broken into lines no wider than maxW, in the context's current font. */
+export function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
+  const words = text.split(" "),
+    lines: string[] = [];
 
+  let cur = "";
+
+  for (const w of words) {
+    const t = cur ? `${cur} ${w}` : w;
+
+    if (ctx.measureText(t).width > maxW && cur) {
+      lines.push(cur);
+      cur = w;
+    } else cur = t;
+  }
+
+  if (cur) lines.push(cur);
+
+  return lines;
+}
 
 /** str, cut with an ellipsis to fit maxW in the context's current font. */
+export function fit(ctx: CanvasRenderingContext2D, str: string, maxW: number) {
+  if (ctx.measureText(str).width <= maxW) return str;
+  let out = str;
 
+  while (out.length > 1 && ctx.measureText(`${out}…`).width > maxW) out = out.slice(0, -1);
+
+  return `${out.trimEnd()}…`;
+}
 
 /* ---------- DOM capture ---------- */
+
+const radiusOf = (v: string, w: number, h: number, s: number) => {
+  const n = parseFloat(v) || 0;
+
+  return Math.min(v.endsWith("%") ? (n / 100) * Math.min(w, h) : n * s, w / 2, h / 2);
+};
+
+const painted = (c: string) => c !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(c);
 
 /**
  * A canvas replica of node as it looks now, at its on screen size, for the grain engine:
@@ -515,4 +668,139 @@ export function rr(
  * elements). The node's own opacity is ignored, so a node kept hidden for its entrance captures
  * as it will show. Returns what play() and morph() take: { source, x, y, w, h }.
  */
-async 
+export async function capture(node: HTMLElement, dpr = getDisplayDpr()) {
+  const r = node.getBoundingClientRect();
+  const s = r.width / (node.offsetWidth || r.width) || 1;
+  const source = document.createElement("canvas");
+  source.width = Math.ceil(r.width * dpr);
+  source.height = Math.ceil(r.height * dpr);
+  const ctx = source.getContext("2d")!;
+  ctx.scale(dpr, dpr);
+
+  // Inline SVG only draws through an image, which loads async: load them all first, draw in order.
+  const svgs = new Map<Element, HTMLImageElement>();
+  await Promise.all(
+    [...node.querySelectorAll("svg")].map((svg) => {
+      const b = svg.getBoundingClientRect();
+
+      if (!b.width || !b.height) return null;
+      const copy = svg.cloneNode(true);
+
+      if (!(copy instanceof SVGElement)) return null;
+      copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      copy.setAttribute("width", String(b.width));
+      copy.setAttribute("height", String(b.height));
+      copy.style.color = getComputedStyle(svg).color;
+      const img = new Image();
+      img.src =
+        "data:image/svg+xml;charset=utf-8," +
+        encodeURIComponent(new XMLSerializer().serializeToString(copy));
+      svgs.set(svg, img);
+
+      return img.decode().catch(() => svgs.delete(svg));
+    }),
+  );
+
+  const text = (t: Text, cs: CSSStyleDeclaration) => {
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${parseFloat(cs.fontSize) * s}px ${cs.fontFamily}`;
+    ctx.fillStyle = cs.color;
+    ctx.letterSpacing =
+      cs.letterSpacing === "normal" ? "0px" : `${parseFloat(cs.letterSpacing) * s}px`;
+    ctx.direction = cs.direction === "rtl" ? "rtl" : "ltr";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    const range = document.createRange();
+
+    for (const m of t.data.matchAll(/\S+/g)) {
+      range.setStart(t, m.index);
+      range.setEnd(t, m.index + m[0].length);
+      const b = range.getClientRects()[0];
+
+      if (!b) continue;
+      const ascent = ctx.measureText(m[0]).fontBoundingBoxAscent;
+      ctx.fillText(m[0], b.left - r.left, b.top - r.top + (ascent ?? b.height * 0.78));
+    }
+  };
+
+  const walk = (e: Element, alpha: number) => {
+    const cs = getComputedStyle(e);
+
+    if (cs.display === "none" || cs.visibility === "hidden") return;
+    const a = e === node ? alpha : alpha * parseFloat(cs.opacity);
+
+    if (a <= 0.003) return;
+    const b = e.getBoundingClientRect();
+
+    const x = b.left - r.left,
+      y = b.top - r.top,
+      w = b.width,
+      h = b.height;
+
+    const rad = radiusOf(cs.borderTopLeftRadius, w, h, s);
+    ctx.globalAlpha = a;
+
+    if (painted(cs.backgroundColor)) {
+      rr(ctx, x, y, w, h, rad);
+      ctx.fillStyle = cs.backgroundColor;
+      ctx.fill();
+    }
+
+    const bw = parseFloat(cs.borderTopWidth) * s;
+
+    if (bw > 0 && cs.borderTopStyle !== "none" && painted(cs.borderTopColor)) {
+      rr(ctx, x + bw / 2, y + bw / 2, w - bw, h - bw, Math.max(0, rad - bw / 2));
+      ctx.strokeStyle = cs.borderTopColor;
+      ctx.lineWidth = bw;
+      ctx.stroke();
+    }
+
+    const img =
+      svgs.get(e) ??
+      (e instanceof HTMLImageElement && e.complete && e.naturalWidth
+        ? e
+        : e instanceof HTMLCanvasElement
+          ? e
+          : null);
+
+    if (img) {
+      ctx.save();
+      rr(ctx, x, y, w, h, rad);
+      ctx.clip();
+
+      const iw = img instanceof HTMLImageElement ? img.naturalWidth : img.width,
+        ih = img instanceof HTMLImageElement ? img.naturalHeight : img.height;
+
+      const fitMode = img === e && e instanceof HTMLImageElement ? cs.objectFit : "fill";
+
+      if ((fitMode === "cover" || fitMode === "contain") && iw && ih) {
+        const k = (fitMode === "cover" ? Math.max : Math.min)(w / iw, h / ih);
+        ctx.drawImage(img, x + (w - iw * k) / 2, y + (h - ih * k) / 2, iw * k, ih * k);
+      } else ctx.drawImage(img, x, y, w, h);
+      ctx.restore();
+
+      return;
+    }
+
+    const clip = cs.overflowX !== "visible" || cs.overflowY !== "visible";
+
+    if (clip) {
+      ctx.save();
+      rr(ctx, x, y, w, h, rad);
+      ctx.clip();
+    }
+
+    for (const child of e.childNodes) {
+      if (child instanceof Element) walk(child, a);
+      else if (child instanceof Text) {
+        ctx.globalAlpha = a;
+        text(child, cs);
+      }
+    }
+
+    if (clip) ctx.restore();
+  };
+
+  walk(node, 1);
+
+  return { source, x: r.left, y: r.top, w: r.width, h: r.height };
+}

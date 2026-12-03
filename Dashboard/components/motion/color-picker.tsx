@@ -10,6 +10,7 @@ import {
   type MotionValue,
   m,
   type Transition,
+  useAnimate,
   useSpring,
   useTransform,
   useVelocity,
@@ -113,6 +114,23 @@ function formatHex({ r, g, b, a }: Rgba): string {
   return `#${byteToHex(r)}${byteToHex(g)}${byteToHex(b)}${a < 1 ? byteToHex(a * 255) : ""}`;
 }
 
+function hsvToHsl({ h, s, v }: Hsva) {
+  const sv = s / 100;
+  const vv = v / 100;
+  const l = vv * (1 - sv / 2);
+  const sl = l === 0 || l === 1 ? 0 : (vv - l) / Math.min(l, 1 - l);
+
+  return { h, s: sl * 100, l: l * 100 };
+}
+
+function hslToHsv(h: number, s: number, l: number, previous: Hsva, a: number): Hsva {
+  const sl = s / 100;
+  const ll = l / 100;
+  const v = ll + sl * Math.min(ll, 1 - ll);
+
+  return { h, s: v ? 2 * (1 - ll / v) * 100 : previous.s, v: v * 100, a };
+}
+
 const BLACK: Rgba = { r: 0, g: 0, b: 0, a: 1 };
 
 // ---------------------------------------------------------------------------
@@ -167,6 +185,26 @@ function usePickerContext(component: string) {
 }
 
 /** Current color and a setter, for custom parts inside a ColorPicker. */
+export function useColorPicker() {
+  const { hex, rgba, hsva, alpha, disabled, update, commit } = usePickerContext("useColorPicker");
+
+  return {
+    hex,
+    rgba,
+    hsva,
+    alpha,
+    disabled,
+    /** Accepts any hex form. Invalid input is ignored. */
+    setColor: (value: string) => {
+      const parsed = parseHex(value);
+
+      if (!parsed) return;
+      update(rgbaToHsva(parsed, hsva));
+      commit();
+    },
+  };
+}
+
 export interface ColorPickerProps
   extends Omit<ComponentPropsWithRef<"fieldset">, "onChange" | "defaultValue"> {
   /** Controlled hex color (#rgb, #rrggbb or #rrggbbaa). */
@@ -849,6 +887,48 @@ export function ColorPickerAlpha({ label, ...props }: ColorPickerAlphaProps) {
 // Swatch
 // ---------------------------------------------------------------------------
 
+export type ColorPickerSwatchProps = Omit<ComponentPropsWithRef<"span">, "children">;
+
+/** The current color over a transparency checkerboard. Decorative. */
+export function ColorPickerSwatch({ className, style, ...props }: ColorPickerSwatchProps) {
+  const { hex } = usePickerContext("ColorPickerSwatch");
+
+  return (
+    <span
+      {...props}
+      aria-hidden="true"
+      className={cn("relative block size-9 shrink-0 overflow-hidden rounded-lg", className)}
+      style={{ ...style, background: CHECKERBOARD }}
+    >
+      <span
+        className="absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.1)] transition-colors duration-150"
+        style={{ backgroundColor: hex }}
+      />
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Text fields
+// ---------------------------------------------------------------------------
+
+const FIELD_CLASS =
+  "h-9 w-full min-w-0 rounded-lg border border-border bg-background text-sm text-foreground tabular-nums outline-none transition-colors focus-visible:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed";
+
+/** A horizontal shake for rejected input; dropped under reduced motion. */
+function useRejectShake() {
+  const [scope, animate] = useAnimate<HTMLDivElement>();
+  const reduce = useDashboardReducedMotion();
+
+  return {
+    scope,
+    shake: () => {
+      if (reduce || !scope.current) return;
+      animate(scope.current, { x: [0, -5, 5, -3, 3, 0] }, { duration: 0.3 });
+    },
+  };
+}
+
 export interface ColorPickerHexInputProps
   extends Omit<ComponentPropsWithRef<"input">, "value" | "defaultValue" | "type"> {}
 
@@ -929,7 +1009,157 @@ export function ColorPickerHexInput({
   );
 }
 
+type ChannelSpec = {
+  key: string;
+  short: string;
+  name: string;
+  max: number;
+  value: number;
+  set: (n: number) => Hsva;
+};
+
+function ChannelField({ spec }: { spec: ChannelSpec }) {
+  const { update, commit, disabled } = usePickerContext("ColorPickerChannels");
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = Math.round(spec.value);
+
+  return (
+    <label className="flex min-w-0 flex-1 flex-col items-center gap-1">
+      <input
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        disabled={disabled}
+        aria-label={spec.name}
+        value={draft ?? String(shown)}
+        onChange={(event) => {
+          const next = event.target.value.replace(/[^\d]/g, "").slice(0, 3);
+          setDraft(next);
+
+          if (next !== "") update(spec.set(clamp(Number(next), 0, spec.max)));
+        }}
+        onBlur={() => {
+          if (draft !== null) commit();
+          setDraft(null);
+        }}
+        onKeyDown={(event) => {
+          const delta = event.key === "ArrowUp" ? 1 : event.key === "ArrowDown" ? -1 : 0;
+
+          if (delta) {
+            event.preventDefault();
+            setDraft(null);
+            update(spec.set(clamp(shown + delta * (event.shiftKey ? 10 : 1), 0, spec.max)));
+            commit();
+          } else if (
+            event.key === "Enter" &&
+            !event.nativeEvent.isComposing &&
+            event.keyCode !== 229
+          ) {
+            setDraft(null);
+            commit();
+          }
+        }}
+        className={cn(FIELD_CLASS, "px-1 text-center")}
+      />
+      <span aria-hidden="true" className="text-[11px] font-medium text-muted-foreground">
+        {spec.short}
+      </span>
+    </label>
+  );
+}
+
+export interface ColorPickerChannelsProps extends Omit<ComponentPropsWithRef<"div">, "children"> {
+  /** Which channels to edit. Default "rgb". */
+  format?: "rgb" | "hsl";
+}
+
 /** Numeric RGB or HSL fields, plus an opacity field when alpha is enabled. Arrow keys nudge. */
+export function ColorPickerChannels({
+  format = "rgb",
+  className,
+  ...props
+}: ColorPickerChannelsProps) {
+  const { t, hsva, rgba, alpha } = usePickerContext("ColorPickerChannels");
+  const fromRgb = (patch: Partial<Rgba>) => rgbaToHsva({ ...rgba, ...patch }, hsva);
+  let specs: ChannelSpec[];
+
+  if (format === "hsl") {
+    const hsl = hsvToHsl(hsva);
+    specs = [
+      {
+        key: "h",
+        short: "H",
+        name: t("hue"),
+        max: 360,
+        value: hsl.h,
+        set: (n) => hslToHsv(n, hsl.s, hsl.l, hsva, hsva.a),
+      },
+      {
+        key: "s",
+        short: "S",
+        name: t("saturation"),
+        max: 100,
+        value: hsl.s,
+        set: (n) => hslToHsv(hsl.h, n, hsl.l, hsva, hsva.a),
+      },
+      {
+        key: "l",
+        short: "L",
+        name: t("lightness"),
+        max: 100,
+        value: hsl.l,
+        set: (n) => hslToHsv(hsl.h, hsl.s, n, hsva, hsva.a),
+      },
+    ];
+  } else {
+    specs = [
+      {
+        key: "r",
+        short: "R",
+        name: t("red"),
+        max: 255,
+        value: rgba.r,
+        set: (n) => fromRgb({ r: n }),
+      },
+      {
+        key: "g",
+        short: "G",
+        name: t("green"),
+        max: 255,
+        value: rgba.g,
+        set: (n) => fromRgb({ g: n }),
+      },
+      {
+        key: "b",
+        short: "B",
+        name: t("blue"),
+        max: 255,
+        value: rgba.b,
+        set: (n) => fromRgb({ b: n }),
+      },
+    ];
+  }
+
+  if (alpha) {
+    specs.push({
+      key: "a",
+      short: "A",
+      name: t("opacityPercent"),
+      max: 100,
+      value: hsva.a * 100,
+      set: (n) => ({ ...hsva, a: n / 100 }),
+    });
+  }
+
+  return (
+    <div {...props} className={cn("flex min-w-0 flex-1 gap-1.5", className)}>
+      {specs.map((spec) => (
+        <ChannelField key={`${format}-${spec.key}`} spec={spec} />
+      ))}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Eye dropper
 // ---------------------------------------------------------------------------
