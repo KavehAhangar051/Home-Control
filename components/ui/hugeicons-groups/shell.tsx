@@ -45,7 +45,7 @@ export const PanelLeftClose = /*#__PURE__*/ createHugeIcon(PanelLeftCloseIcon, "
 export const ChevronLeft = /*#__PURE__*/ createHugeIcon(ArrowLeft01, "ChevronLeft");
 export const ChevronRight = /*#__PURE__*/ createHugeIcon(ArrowRight01, "ChevronRight");
 export const ChevronDown = /*#__PURE__*/ createHugeIcon(ArrowDown01, "ChevronDown");
-export const ChevronUp = /*#__PURE__*/ createHugeIcon(ArrowUp01, "ChevronUp");
+const ChevronUp = /*#__PURE__*/ createHugeIcon(ArrowUp01, "ChevronUp");
 export const ArrowUp = /*#__PURE__*/ createHugeIcon(ArrowUp01, "ArrowUp");
 
 export const Plus = /*#__PURE__*/ createHugeIcon(Add01, "Plus");

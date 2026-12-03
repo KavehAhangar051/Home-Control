@@ -248,7 +248,7 @@ export function getStaticThemeRules(isDark: boolean): string {
   `;
 }
 
-export function getThemeStyles(params: ThemeStylesParams): string {
+function getThemeStyles(params: ThemeStylesParams): string {
   const vars = computeThemeCssVariables(params);
 
   const declarations = Object.entries(vars)
