@@ -16,8 +16,6 @@ export const DEFAULT_PWM_FREQUENCY = 5000;
 
 export const MAX_ANALOG_OUTPUT_VALUE = 4095;
 
-const PWM_WARNING_PINS: ReadonlySet<number> = new Set([0, 1, 3]);
-
 export const RECOMMENDED_PWM_PINS: readonly number[] = [
   2, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,
 ];
