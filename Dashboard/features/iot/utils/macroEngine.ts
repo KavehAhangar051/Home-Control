@@ -73,9 +73,6 @@ export interface MacroBlockedAction {
 
 export {
   DEFAULT_MACRO_HTTP_TIMEOUT_MS,
-  isValidHttpUrl,
-  normalizeMacroHttpRequest,
-  resolveMacroAnalogStepTarget,
   VALID_MACRO_HTTP_METHODS,
 } from "@/features/iot/utils/macroActionHelpers";
 
@@ -245,7 +242,7 @@ export function isDigitalMacroOutput(segment?: MacroSegmentSnapshot | null): boo
 }
 
 /** Parses strict `"HH:MM"` into minutes since midnight (`0..1439`), or `null` if invalid. */
-export function parseClockTimeMinutes(raw?: string | null): number | null {
+function parseClockTimeMinutes(raw?: string | null): number | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   const colonIdx = trimmed.indexOf(":");
@@ -539,7 +536,7 @@ export function evaluateMacroCondition(
  * splitting passing actions into digital batch (`0x08`) and explicit analog PWM (`0x0A`)
  * commands while collecting user-defined failure messages for blocked actions.
  */
-export function evaluateMacroConditionList(
+function evaluateMacroConditionList(
   conditions: readonly MacroActionCondition[],
   logic: ConditionLogic | undefined,
   context: MacroEvaluationContext,
@@ -747,7 +744,7 @@ export function evaluateMacroExecution(
 /**
  * Normalizes a persisted `MacroActionCondition` from Cloudflare or user drafts.
  */
-export function normalizeMacroActionCondition(
+function normalizeMacroActionCondition(
   raw?: Partial<MacroActionCondition> | null,
 ): MacroActionCondition | undefined {
   if (!raw) return undefined;

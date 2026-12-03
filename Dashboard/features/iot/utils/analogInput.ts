@@ -9,7 +9,7 @@ export const ANALOG_INPUT_TYPE = "analog_input" as const;
 /** Hardware-enforced ADC1 GPIO pins (ADC2 pins conflict with WiFi and are rejected by firmware). */
 export const ADC1_ALLOWED_PINS: readonly number[] = [32, 33, 34, 35, 36, 39];
 
-export const ADC1_ALLOWED_PIN_SET: ReadonlySet<number> = new Set(ADC1_ALLOWED_PINS);
+const ADC1_ALLOWED_PIN_SET: ReadonlySet<number> = new Set(ADC1_ALLOWED_PINS);
 
 /** Input-only ADC1 pins without internal pull-up/down resistors (ideal for analog sensors). */
 export const ADC_INPUT_ONLY_PINS: ReadonlySet<number> = new Set([34, 35, 36, 39]);
@@ -28,18 +28,18 @@ export const DEFAULT_ADC_DELTA_THRESHOLD = 40;
 export const DEFAULT_ADC_HIGH_THRESHOLD = 0;
 export const DEFAULT_ADC_LOW_THRESHOLD = 0;
 
-export const ADC_REFERENCE_VOLTAGE = 3.3;
+const ADC_REFERENCE_VOLTAGE = 3.3;
 
 export const RULE_TRIGGER_DOUBLE_CLICK = -1 as const;
 export const RULE_ANALOG_VALUE_UNSET = -1 as const;
-export const DEFAULT_DOUBLE_CLICK_WINDOW_MS = 400;
+const DEFAULT_DOUBLE_CLICK_WINDOW_MS = 400;
 export const MAX_ANALOG_RANGE_RULES = 6;
 export const MAX_RULE_ACTIONS_PER_SIDE = 6;
 export const MAX_RULE_CONDITIONS_PER_ACTION = 4;
-export const ANALOG_RANGE_TRIGGER_ENTER = 0 as const;
-export const ANALOG_RANGE_TRIGGER_EXIT = 1 as const;
-export const DEFAULT_ANALOG_HYSTERESIS_12BIT = 30;
-export const DEFAULT_ANALOG_HYSTERESIS_8BIT = 5;
+const ANALOG_RANGE_TRIGGER_ENTER = 0 as const;
+const ANALOG_RANGE_TRIGGER_EXIT = 1 as const;
+const DEFAULT_ANALOG_HYSTERESIS_12BIT = 30;
+const DEFAULT_ANALOG_HYSTERESIS_8BIT = 5;
 export const DIGITAL_HOLD_TIME_VALUES = [0, -1, 3, 5, 10] as const;
 
 export interface AnalogInputSegmentOptions {

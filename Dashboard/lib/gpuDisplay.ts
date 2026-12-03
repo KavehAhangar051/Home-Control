@@ -63,7 +63,7 @@ export interface GpuVramCapability {
 let cachedBackendCapability: GpuVramCapability | null = null;
 
 /** Snaps a raw measured Hz frequency to the closest standard display refresh rate. */
-export function snapRefreshRateHz(rawHz: number): number {
+function snapRefreshRateHz(rawHz: number): number {
   if (!Number.isFinite(rawHz) || rawHz <= 0) return 60;
 
   let closest: number = STANDARD_REFRESH_RATES[0];
@@ -106,7 +106,7 @@ export function snapToDevicePixel(value: number, dpr = cachedDpr): number {
  * Probes WebGL2 / WebGL VRAM texture limits once and immediately releases the probe context
  * so the dashboard never wastes persistent WebGL context slots.
  */
-export function probeGpuVramCapability(): GpuVramCapability {
+function probeGpuVramCapability(): GpuVramCapability {
   if (cachedBackendCapability) return cachedBackendCapability;
 
   if (typeof document === "undefined") {
@@ -162,7 +162,7 @@ export function probeGpuVramCapability(): GpuVramCapability {
  * Uploads an RGBA8 3D color LUT texture directly into GPU VRAM (`TEXTURE_3D`) with
  * hardware trilinear filtering (`LINEAR`) for WebGL2 GPU-accelerated color grading surfaces.
  */
-export function upload3dColorLutTexture(
+function upload3dColorLutTexture(
   gl: WebGL2RenderingContext,
   size: number,
   rgbaData: Uint8Array,
@@ -195,7 +195,7 @@ export function upload3dColorLutTexture(
 }
 
 /** Detects display color gamut (`rec2020`, `p3`, `srgb`) via standard CSS Media Queries Level 4. */
-export function detectDisplayColorGamut(): DisplayColorGamut {
+function detectDisplayColorGamut(): DisplayColorGamut {
   if (typeof window === "undefined" || !window.matchMedia) {
     return "srgb";
   }
@@ -208,7 +208,7 @@ export function detectDisplayColorGamut(): DisplayColorGamut {
 }
 
 /** Detects HDR display capability (`high` vs `standard`) via CSS Media Queries Level 5. */
-export function detectDisplayDynamicRange(): DisplayDynamicRange {
+function detectDisplayDynamicRange(): DisplayDynamicRange {
   if (typeof window === "undefined" || !window.matchMedia) {
     return "standard";
   }
@@ -217,7 +217,7 @@ export function detectDisplayDynamicRange(): DisplayDynamicRange {
 }
 
 /** Reads the current native logical + physical display resolution snapshot. */
-export function readDisplayProfile(refreshRateHz = 60): GpuDisplayProfile {
+function readDisplayProfile(refreshRateHz = 60): GpuDisplayProfile {
   const capability = probeGpuVramCapability();
   const hasWebGpu = typeof navigator !== "undefined" && "gpu" in navigator;
 
@@ -264,7 +264,7 @@ export function readDisplayProfile(refreshRateHz = 60): GpuDisplayProfile {
  * Runs a bounded one-shot `requestAnimationFrame` probe (~14 frames) to measure the display's
  * native refresh rate, then terminates immediately (0 idle CPU). Returns a cancellation handle.
  */
-export function probeNativeRefreshRate(
+function probeNativeRefreshRate(
   onResolved: (hz: number) => void,
   sampleFrames = 14,
 ): () => void {

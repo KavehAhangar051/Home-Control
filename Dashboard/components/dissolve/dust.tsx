@@ -39,7 +39,7 @@ function loadDissolveEngine(): Promise<DissolveEngine> {
 }
 
 /** Cancels active bursts without loading the graphics engine when it was never used. */
-export function cancelAll(): void {
+function cancelAll(): void {
   if (enginePromise) {
     void enginePromise.then((engine) => engine.cancelAll()).catch(() => {});
   }
@@ -52,9 +52,8 @@ function disposeEngine(): void {
   }
 }
 
-export { MAX_GRAINS };
 
-export type { Box, BurstHandle, DissolvePreset, Origin, PlayOptions, Point };
+export type { Box, BurstHandle, DissolvePreset, Origin, Point };
 
 export interface DissolveOptions {
   /** Grain effect preset. Defaults to `"dust"` (drifts away on the wind, left edge first). */
@@ -110,7 +109,7 @@ const DEFAULT_CONTEXT: DissolveContextValue = {
 
 const DissolveContext = createContext<DissolveContextValue>(DEFAULT_CONTEXT);
 
-export function useDissolveContext(): DissolveContextValue {
+function useDissolveContext(): DissolveContextValue {
   return useContext(DissolveContext);
 }
 
@@ -119,7 +118,7 @@ export function useDissolveContext(): DissolveContextValue {
  * (`dust` by default: `grain: 3`, `duration: 1500`, capped at 6000 grains per burst).
  * Resolves immediately when reduced motion is requested or the element has zero size.
  */
-export async function dissolveElement(
+async function dissolveElement(
   node: HTMLElement,
   options: DissolveOptions = {},
   onCaptured?: () => void,

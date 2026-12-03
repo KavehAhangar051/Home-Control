@@ -41,7 +41,7 @@ function clearTimerOverrides(pins: string[]): void {
   if (changed) store.setAutoOffRemaining(next);
 }
 
-export function rollbackSinglePinState(
+function rollbackSinglePinState(
   prev: PinsStateMap,
   pin: string,
   attemptedState: boolean,
@@ -64,7 +64,7 @@ export function rollbackSinglePinState(
   return { ...prev, [pin]: prevState };
 }
 
-export function rollbackBatchPinState(
+function rollbackBatchPinState(
   prev: PinsStateMap,
   previousSnapshots: ReadonlyMap<string, boolean | undefined>,
   attemptedUpdates: Readonly<Record<string, boolean>>,
@@ -219,7 +219,7 @@ export interface SetPinAnalogOptions {
  * Updates an `analog_output` PWM pin optimistically (updating `pinsAnalogValue`,
  * `pinsLastNonZeroValue` when > 0, and `pinsState`) and dispatches Opcode `0x0A` / Local WS.
  */
-export async function executeAnalogPinUpdate(
+async function executeAnalogPinUpdate(
   pin: string,
   value: number,
   options: SetPinAnalogOptions | undefined,
@@ -442,7 +442,7 @@ export interface MacroExecutionOutcome {
  * dispatches only the passing digital (`0x08`) and analog PWM (`0x0A`) commands to ESP32,
  * and displays user-defined failure messages for any blocked action.
  */
-export async function executeMacroActions(
+async function executeMacroActions(
   macro: Macro,
   setPinsState: SetPinsStateFn,
   showToast: ShowToastFn,

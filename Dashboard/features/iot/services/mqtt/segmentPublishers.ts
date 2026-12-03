@@ -58,11 +58,6 @@ import {
   RULE_TARGET_VALUE_BOOLEAN,
 } from "./protocol";
 
-export type {
-  AddVirtualSegmentCommand as AddVirtualSegmentFrameInput,
-  AnalogRangeRule as AnalogRangeRuleFrameInput,
-  UpsertAuxNodeCommand as UpsertAuxNodeFrameInput,
-} from "../ports";
 
 const textEncoder = new TextEncoder();
 
@@ -675,7 +670,7 @@ function hasEnabledGuardConditions(conditions?: readonly RuleGuardCondition[]): 
  * Builds Opcode `0x12` (`UPDATE_RULE_CONDITIONAL`) binary frame supporting up to
  * 6 actions per side, explicit PWM targetValue, and 0..4 guard conditions per action.
  */
-export const buildUpdateRuleConditionalFrame = (
+const buildUpdateRuleConditionalFrame = (
   inputPin: number,
   highActions: RuleActionFrameInput[] = [],
   lowActions: RuleActionFrameInput[] = [],
@@ -857,7 +852,7 @@ export const buildUpdateAnalogRangeRulesFrame = encodeUpdateAnalogRangeRulesFram
  * Encodes Opcode `0x13` (`UPDATE_ANALOG_RANGE_RULES_CONDITIONAL`) Little-Endian binary frame:
  * Header: `[0x13][inputPin:u8][rangeCount:u8]` + variable-length 12B record + `condCount * 6B`.
  */
-export const encodeUpdateAnalogRangeRulesConditionalFrame = (
+const encodeUpdateAnalogRangeRulesConditionalFrame = (
   inputPin: number,
   ranges: readonly AnalogRangeRule[] = [],
   segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution">[],
