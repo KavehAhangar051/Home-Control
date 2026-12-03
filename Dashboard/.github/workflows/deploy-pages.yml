@@ -3,6 +3,13 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      enable_developer_reset:
+        description: "Enable the destructive development reset control for this deployment"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -50,9 +57,9 @@ jobs:
         run: bun run build
         env:
           GITHUB_PAGES: "true"
-          # Configure this Actions repository variable to "true" only for development/testing deployments.
-          # An unset variable keeps the destructive reset control disabled.
-          NEXT_PUBLIC_ENABLE_DEV_RESET: ${{ vars.NEXT_PUBLIC_ENABLE_DEV_RESET || 'false' }}
+          # Only a manual deployment with the explicit checkbox enables the destructive reset.
+          # Ordinary pushes and industrial builds keep this disabled.
+          NEXT_PUBLIC_ENABLE_DEV_RESET: ${{ inputs.enable_developer_reset && 'true' || 'false' }}
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5.0.0
         with:
