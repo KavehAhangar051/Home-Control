@@ -1,3 +1,5 @@
+> **Remote references برای motion-design — ۲۰۲۶-۱۲-۰۳:** ۱۷ فایل مرجع `motion-design` (حدود ۴۷٫۸ KiB) که با `LottieFiles/motion-design-skill@d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb` byte-for-byte یکسان بودند از مخزن محلی حذف شدند. `SKILL.md` محلی با گاردریل‌های Home-Control حفظ شده و فقط مرجع موردنیاز هر کار مستقیماً از GitHub خوانده می‌شود؛ هیچ نصب یا clone لازم نیست.
+
 > **Remote reference برای Taste Skill — ۲۰۲۶-۱۲-۰۳:** فایل 86,967 بایتی `taste-skill/references/taste-skill-guide.md` با نسخهٔ canonical در `Leonxlnx/taste-skill-classics@5e08c9383dc4ad7fc0df70e1ac8cfa09ec356305` جایگزین ارجاع مستقیم شد. نسخهٔ upstream شامل اصلاحات جدیدتر در نمونه‌های StickyStack، HorizontalPan و reduced-motion است؛ محدودیت محلی عدم استفاده برای داشبورد، جدول داده و فرم چندمرحله‌ای حفظ شده است. هیچ نصب یا clone لازم نیست.
 
 > **ارجاع Remote برای متدولوژی امنیت — ۲۰۲۶-۱۲-۰۳:** چهارده سند Markdown از `security-audit` با فایل‌های byte-for-byte یکسان در `cloudflare/security-audit-skill@c1c8a8c1471069fb0e188eeaff69b8e8db6564a8` جایگزین ارجاع مستقیم شدند. راهنمای محلی مسیر مطالعهٔ مرحله‌ای را مشخص می‌کند؛ `report-schema.json`، دو validator و دو تست محلی به‌دلیل تفاوت‌های امنیتی/اعتبارسنجی حفظ شده‌اند. هیچ نصب یا clone لازم نیست.
@@ -450,7 +452,7 @@
 ### motion-design
 **چیست:** اصول Motion Design — timing، easing، choreography و اصول انیمیشن دیزنی برای UI.
 
-**کی استفاده:** هنگام ساخت هر نوع انیمیشن/transition/micro-interaction/loading state/scroll effect؛ قابل استفاده با CSS، Framer Motion، GSAP، Lottie، Spring.
+**کی استفاده:** هنگام ساخت هر نوع انیمیشن/transition/micro-interaction/loading state/scroll effect؛ قابل استفاده با CSS، Framer Motion، GSAP، Lottie، Spring. ۱۷ فایل مرجع با `LottieFiles/motion-design-skill@d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb` دقیقاً یکسان‌اند و مستقیماً از GitHub خوانده می‌شوند؛ گاردریل‌های پروژه در `SKILL.md` محلی باقی می‌مانند.
 
 ### ascii-art
 **چیست:** ساخت هنر ASCII با ابزارهایی چون pyfiglet, cowsay, boxes و تبدیل تصویر به ascii.

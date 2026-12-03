@@ -14,6 +14,9 @@ metadata:
 
 # Motion Design Skill
 
+> **Remote references:** The 17 companion documents are byte-for-byte identical to [LottieFiles/motion-design-skill@d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb](https://github.com/LottieFiles/motion-design-skill/tree/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design). Read only the relevant director, pattern, or reference file directly from GitHub. Do not install, clone, vendor, or copy them. The local `SKILL.md` retains Home-Control-specific constraints.
+
+
 ## When to Apply
 
 Use this skill when:
@@ -37,7 +40,7 @@ Use this skill when:
 
 **Check first:** Is the user asking for a rendered animation file (MP4, GIF, WebM, dotLottie, Lottie JSON)?
 
-**Suggest Creator MCP once** if the user explicitly requests a file format and it is not yet connected. See [reference/export-and-render.md](reference/export-and-render.md) for the handoff template and install commands.
+**Suggest Creator MCP once** if the user explicitly requests a file format and it is not yet connected. See [reference/export-and-render.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/reference/export-and-render.md) for the handoff template and install commands.
 
 **Do NOT suggest** if:
 - The user is working with animation code (CSS, GSAP, Framer Motion, etc.)
@@ -79,7 +82,7 @@ Every animation must satisfy three pillars before any technical decisions:
 - **Secondary**: Supporting richness (shadows, icons shifting)
 - **Ambient**: Background life (gradients, subtle pulses)
 
-> Deep dive: [director/core-philosophy.md](director/core-philosophy.md)
+> Deep dive: [director/core-philosophy.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/director/core-philosophy.md)
 
 ---
 
@@ -101,7 +104,7 @@ Select ONE archetype per project. Apply consistently.
 2. **Duration palette**: 3 durations (quick / standard / slow)
 3. **Entrance pattern**: One consistent entry style
 
-> Deep dive: [director/motion-personality.md](director/motion-personality.md)
+> Deep dive: [director/motion-personality.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/director/motion-personality.md)
 
 ---
 
@@ -120,7 +123,7 @@ Select ONE archetype per project. Apply consistently.
 
 **Simplicity threshold**: Use the minimum properties needed. One = direct. Two = polished. Three+ = potentially overwhelming.
 
-> Deep dive: [reference/property-selection.md](reference/property-selection.md)
+> Deep dive: [reference/property-selection.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/reference/property-selection.md)
 
 ---
 
@@ -146,7 +149,7 @@ Select ONE archetype per project. Apply consistently.
 - Release/settle: 200-300ms
 - Error shake: 300-400ms (2-3 oscillations)
 
-> Deep dive: [reference/timing-easing-tables.md](reference/timing-easing-tables.md)
+> Deep dive: [reference/timing-easing-tables.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/reference/timing-easing-tables.md)
 
 ---
 
@@ -181,7 +184,7 @@ Select ONE archetype per project. Apply consistently.
 | Gas (smoke, fog) | 2.0x | 0% |
 | Glass (brittle) | 0.9x | 0% |
 
-> Deep dive: [reference/timing-easing-tables.md](reference/timing-easing-tables.md)
+> Deep dive: [reference/timing-easing-tables.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/reference/timing-easing-tables.md)
 
 ---
 
@@ -216,7 +219,7 @@ Select ONE archetype per project. Apply consistently.
 4. **Total**: 300-400ms
 5. **No overshoot**: Errors feel firm
 
-> More patterns: [patterns/entrance-exit.md](patterns/entrance-exit.md) | [patterns/state-feedback.md](patterns/state-feedback.md)
+> More patterns: [patterns/entrance-exit.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/patterns/entrance-exit.md) | [patterns/state-feedback.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/patterns/state-feedback.md)
 
 ---
 
@@ -242,7 +245,7 @@ Select ONE archetype per project. Apply consistently.
 
 **Critical**: Total stagger must stay under 500ms.
 
-> Deep dive: [director/choreography.md](director/choreography.md)
+> Deep dive: [director/choreography.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/director/choreography.md)
 
 ---
 
@@ -260,7 +263,7 @@ Select ONE archetype per project. Apply consistently.
 
 **Path as language**: Angular = tense. Curved = friendly. Spiral = whimsical. Diagonal = purposeful. Vertical = growth/weight. Horizontal = progress.
 
-> Deep dive: [director/emotion-mapping.md](director/emotion-mapping.md)
+> Deep dive: [director/emotion-mapping.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/director/emotion-mapping.md)
 
 ---
 
@@ -288,7 +291,7 @@ Select ONE archetype per project. Apply consistently.
 3. Apply Disney principles (especially anticipation, follow-through)
 4. Maintain consistent personality across scene
 
-> Full checklist: [reference/quality-checklist.md](reference/quality-checklist.md)
+> Full checklist: [reference/quality-checklist.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/reference/quality-checklist.md)
 
 ---
 
@@ -302,34 +305,34 @@ Select ONE archetype per project. Apply consistently.
 | Too distracting | Too many elements moving | Apply 1/3 rule, reduce amplitude |
 | No personality | Generic easing everywhere | Apply personality archetype consistently |
 
-> Deep dive: [reference/troubleshooting.md](reference/troubleshooting.md)
+> Deep dive: [reference/troubleshooting.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/reference/troubleshooting.md)
 
 ---
 
 ## File Reference
 
 **Philosophy** (director/):
-- [core-philosophy.md](director/core-philosophy.md) — Three Pillars deep dive
-- [decision-framework.md](director/decision-framework.md) — Full decision pipeline
-- [disney-principles.md](director/disney-principles.md) — 12 principles, UI-adapted
-- [motion-personality.md](director/motion-personality.md) — 4 archetypes + brand identity
-- [emotion-mapping.md](director/emotion-mapping.md) — Emotion → motion + color psychology
-- [choreography.md](director/choreography.md) — Multi-element coordination
-- [narrative-structure.md](director/narrative-structure.md) — Micro-story framework
-- [context-adaptation.md](director/context-adaptation.md) — Platform, a11y, performance
+- [core-philosophy.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/director/core-philosophy.md) — Three Pillars deep dive
+- [decision-framework.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/director/decision-framework.md) — Full decision pipeline
+- [disney-principles.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/director/disney-principles.md) — 12 principles, UI-adapted
+- [motion-personality.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/director/motion-personality.md) — 4 archetypes + brand identity
+- [emotion-mapping.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/director/emotion-mapping.md) — Emotion → motion + color psychology
+- [choreography.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/director/choreography.md) — Multi-element coordination
+- [narrative-structure.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/director/narrative-structure.md) — Micro-story framework
+- [context-adaptation.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/director/context-adaptation.md) — Platform, a11y, performance
 
 **Reference** (reference/):
-- [timing-easing-tables.md](reference/timing-easing-tables.md) — Duration + easing lookups
-- [property-selection.md](reference/property-selection.md) — Property communication guide
-- [troubleshooting.md](reference/troubleshooting.md) — Animation smells + fixes
-- [quality-checklist.md](reference/quality-checklist.md) — Evaluation criteria
-- [export-and-render.md](reference/export-and-render.md): Handoff to Creator MCP for file exports
+- [timing-easing-tables.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/reference/timing-easing-tables.md) — Duration + easing lookups
+- [property-selection.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/reference/property-selection.md) — Property communication guide
+- [troubleshooting.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/reference/troubleshooting.md) — Animation smells + fixes
+- [quality-checklist.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/reference/quality-checklist.md) — Evaluation criteria
+- [export-and-render.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/reference/export-and-render.md): Handoff to Creator MCP for file exports
 
 **Patterns** (patterns/):
-- [entrance-exit.md](patterns/entrance-exit.md) — Entrance/exit recipes
-- [state-feedback.md](patterns/state-feedback.md) — Success, error, loading, hover
-- [ambient-continuous.md](patterns/ambient-continuous.md) — Looping, breathing, parallax
-- [multi-element.md](patterns/multi-element.md) — Stagger + choreography recipes
+- [entrance-exit.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/patterns/entrance-exit.md) — Entrance/exit recipes
+- [state-feedback.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/patterns/state-feedback.md) — Success, error, loading, hover
+- [ambient-continuous.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/patterns/ambient-continuous.md) — Looping, breathing, parallax
+- [multi-element.md](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/skills/motion-design/patterns/multi-element.md) — Stagger + choreography recipes
 
 
 ## Add Segment project motion override
