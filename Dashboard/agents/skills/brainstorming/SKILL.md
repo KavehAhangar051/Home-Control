@@ -5,6 +5,16 @@ description: "You MUST use this before any creative work - creating features, bu
 
 # Brainstorming
 
+## Optional companion references
+
+Read these companion documents directly from [obra/superpowers@22f0b463e7a5e579904dd6211a520321035526f7](https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/brainstorming) only when the matching workflow is needed. They are byte-for-byte identical to the upstream files; do not install, clone, or copy them:
+
+- [`visual-companion.md`](https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/brainstorming/visual-companion.md) — visual brainstorming, mockups, and diagrams; use only when seeing the options materially helps.
+- [`builder-check-prompt.md`](https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/brainstorming/builder-check-prompt.md) — independent review of a completed design document before planning.
+
+The local server, helper scripts, frame template, and stop/start scripts remain local because they are executable assets; some are customized for this repository.
+
+
 You are very good at building. You build what you believe your human
 partner wants, and that belief is usually thinner than it feels. This
 skill is for finding out what they actually want, and why, before
