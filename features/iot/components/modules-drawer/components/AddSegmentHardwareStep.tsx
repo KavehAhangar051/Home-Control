@@ -257,7 +257,7 @@ export default function AddSegmentHardwareStep({
                     <div className="space-y-2">
                       <Label
                         htmlFor="pwm-resolution-select"
-                        className="block text-sm font-bold text-text-primary"
+                        className="block text-sm font-semibold text-text-primary"
                       >
                         دقت PWM (بیت)
                       </Label>
@@ -293,7 +293,7 @@ export default function AddSegmentHardwareStep({
                     <div className="space-y-2">
                       <Label
                         htmlFor="pwm-frequency-input"
-                        className="block text-sm font-bold text-text-primary"
+                        className="block text-sm font-semibold text-text-primary"
                       >
                         فرکانس PWM (Hz)
                       </Label>
