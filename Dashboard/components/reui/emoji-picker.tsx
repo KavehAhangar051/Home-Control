@@ -231,7 +231,7 @@ export type EmojiPickerI18nOverrides = {
   functions?: Partial<EmojiPickerFunctions>;
 };
 
-export const DEFAULT_EMOJI_PICKER_I18N: EmojiPickerI18nConfig = {
+const DEFAULT_EMOJI_PICKER_I18N: EmojiPickerI18nConfig = {
   labels: {
     trigger: "Add emoji",
     panel: "Emoji picker",
@@ -269,7 +269,7 @@ export const DEFAULT_EMOJI_PICKER_I18N: EmojiPickerI18nConfig = {
 };
 
 /** Merges per section, so an override can carry one key without restating the rest. */
-export function mergeEmojiPickerI18n(overrides?: EmojiPickerI18nOverrides): EmojiPickerI18nConfig {
+function mergeEmojiPickerI18n(overrides?: EmojiPickerI18nOverrides): EmojiPickerI18nConfig {
   if (!overrides?.labels && !overrides?.functions) {
     return DEFAULT_EMOJI_PICKER_I18N;
   }
@@ -288,9 +288,9 @@ export function mergeEmojiPickerI18n(overrides?: EmojiPickerI18nOverrides): Emoj
 /* -------------------------------------------------------------------------- */
 
 /** The pinned emojibase-data release fetched by default. An exact version caches for good. */
-export const EMOJI_PICKER_DATA_URL = "https://cdn.jsdelivr.net/npm/emojibase-data@17.0.0";
+const EMOJI_PICKER_DATA_URL = "https://cdn.jsdelivr.net/npm/emojibase-data@17.0.0";
 
-export const EMOJI_PICKER_CATEGORIES: EmojiPickerCategory[] = [
+const EMOJI_PICKER_CATEGORIES: EmojiPickerCategory[] = [
   "smileys",
   "people",
   "nature",
@@ -379,7 +379,7 @@ const asStrings = (value: JsonValue | undefined): string[] =>
  * Turns emojibase's `data.json`, `messages.json` and shortcode files into
  * picker data. Entries it cannot read are dropped rather than trusted.
  */
-export function normalizeEmojibaseData(
+function normalizeEmojibaseData(
   raw: JsonValue,
   options: {
     locale?: string;
@@ -531,7 +531,7 @@ async function fetchEmojiPickerData(options: EmojiPickerDataOptions): Promise<Em
  * set; every picker on the page shares the request. A failed load is
  * forgotten, so the next call retries.
  */
-export function loadEmojiPickerData(
+function loadEmojiPickerData(
   options: EmojiPickerDataOptions = {},
 ): Promise<EmojiPickerData> {
   const key = dataKey(options);
@@ -570,7 +570,7 @@ export type EmojiPickerDataState = {
 };
 
 /** Loads emoji data for a custom surface: a shortcode autocomplete, a reaction bar. */
-export function useEmojiPickerData(options: UseEmojiPickerDataOptions = {}): EmojiPickerDataState {
+function useEmojiPickerData(options: UseEmojiPickerDataOptions = {}): EmojiPickerDataState {
   const { data: provided, enabled = true, locale = "en", url } = options;
   /* A string, so an inline array does not refetch every render. */
   const presetKey = presetsOf(options.shortcodes).join("+");
@@ -805,7 +805,7 @@ function scoreTerm(index: SearchIndex, term: string) {
  * a shortcode; colons around a shortcode are ignored, so `:thumbsup:` works.
  * Ties keep the input order.
  */
-export function searchEmojis(
+function searchEmojis(
   emojis: EmojiPickerEmoji[],
   query: string,
   options: { limit?: number } = {},
@@ -841,7 +841,7 @@ export function searchEmojis(
 }
 
 /** The value a pick stores: the toned native emoji, or `:shortcode:` for a custom one. */
-export function getEmojiValue(emoji: EmojiPickerEmoji, skinTone: EmojiPickerSkinTone = 0): string {
+function getEmojiValue(emoji: EmojiPickerEmoji, skinTone: EmojiPickerSkinTone = 0): string {
   if (emoji.src) return `:${emoji.shortcodes[0] ?? emoji.id}:`;
 
   return (skinTone > 0 && emoji.skins?.[skinTone - 1]) || emoji.emoji;
@@ -853,7 +853,7 @@ export function getEmojiValue(emoji: EmojiPickerEmoji, skinTone: EmojiPickerSkin
 const bare = (text: string) => text.replace(/\uFE0F/g, "");
 
 /** Whether a stored value is this emoji: any tone, with or without VS16. */
-export function isEmojiValue(emoji: EmojiPickerEmoji, value: string) {
+function isEmojiValue(emoji: EmojiPickerEmoji, value: string) {
   const target = bare(value);
 
   return (
@@ -862,7 +862,7 @@ export function isEmojiValue(emoji: EmojiPickerEmoji, value: string) {
 }
 
 /** Finds the emoji a value came from, any tone, or a custom emoji's `:shortcode:`. */
-export function findEmoji(
+function findEmoji(
   emojis: EmojiPickerEmoji[],
   value: string | null | undefined,
 ): EmojiPickerEmoji | undefined {
@@ -1981,7 +1981,7 @@ function categoryLabel(
 }
 
 /** The picker's state and actions, inside an `EmojiPicker`. */
-export function useEmojiPicker(): EmojiPickerApi {
+function useEmojiPicker(): EmojiPickerApi {
   const context = useEmojiPickerContext("useEmojiPicker");
 
   return {
@@ -2052,7 +2052,7 @@ export type EmojiPickerValueProps = Omit<ComponentProps<"span">, "children"> & {
 };
 
 /** An emoji value drawn like the grid draws it, custom images included. For triggers and readouts. */
-export function EmojiPickerValue({
+function EmojiPickerValue({
   value: valueProp,
   placeholder,
   className,
@@ -2083,7 +2083,7 @@ export type EmojiPickerTriggerProps = ComponentProps<typeof Button>;
  * A shadcn Button that opens the picker: the value, or a smiley. Hovering or
  * focusing it starts the data fetch, so the grid is ready on open.
  */
-export function EmojiPickerTrigger({
+function EmojiPickerTrigger({
   className,
   variant = "outline",
   size = "icon",
@@ -2168,7 +2168,7 @@ export type EmojiPickerContentProps = ComponentProps<typeof PopoverContent> & {
  * The popover. It wraps its children in an `EmojiPickerPanel`, so it takes the
  * same parts; with none it renders the default layout. Tab cycles inside it.
  */
-export function EmojiPickerContent({
+function EmojiPickerContent({
   className,
   align = "start",
   returnFocus,
@@ -2319,7 +2319,7 @@ export function EmojiPickerPanel({ className, style, children, ...props }: Emoji
 export type EmojiPickerHeaderProps = ComponentProps<"div">;
 
 /** The row above the grid, for the search and anything beside it. */
-export function EmojiPickerHeader({ className, ...props }: EmojiPickerHeaderProps) {
+function EmojiPickerHeader({ className, ...props }: EmojiPickerHeaderProps) {
   return (
     <div
       data-slot="emoji-picker-header"
@@ -2346,7 +2346,7 @@ export type EmojiPickerSearchProps = Omit<
  * arrow keys move through the grid (a combobox over the listbox); Enter picks
  * the highlighted emoji.
  */
-export function EmojiPickerSearch({
+function EmojiPickerSearch({
   className,
   placeholder,
   onChange,
@@ -2555,7 +2555,7 @@ export type EmojiPickerCategoriesProps = ComponentProps<"div">;
  * follow its scroll. Arrow keys move between them; Enter or Space jumps. A
  * jump during a search clears it.
  */
-export function EmojiPickerCategories({ className, ...props }: EmojiPickerCategoriesProps) {
+function EmojiPickerCategories({ className, ...props }: EmojiPickerCategoriesProps) {
   const context = useEmojiPickerContext("EmojiPickerCategories");
   const searching = !!context.query.trim();
   const placeholder = context.status !== "ready";
@@ -2655,7 +2655,7 @@ export type EmojiPickerListProps = ComponentProps<"div">;
  * pickers or a 20,000 custom emoji library stays cheap. Section headers stick
  * while their rows scroll. Holds the loading, error and empty states.
  */
-export function EmojiPickerList({
+function EmojiPickerList({
   className,
   onKeyDown,
   onFocus,
@@ -3066,7 +3066,7 @@ export function EmojiPickerList({
 export type EmojiPickerFooterProps = ComponentProps<"div">;
 
 /** The row under the grid: the preview and the skin tone by default. */
-export function EmojiPickerFooter({ className, ...props }: EmojiPickerFooterProps) {
+function EmojiPickerFooter({ className, ...props }: EmojiPickerFooterProps) {
   return (
     <div
       data-slot="emoji-picker-footer"
@@ -3086,7 +3086,7 @@ export type EmojiPickerPreviewProps = ComponentProps<"div">;
  * while nothing is highlighted. Visual only: the grid already announces it.
  * It fills the space it is given, usually an `EmojiPickerFooter`.
  */
-export function EmojiPickerPreview({ className, ...props }: EmojiPickerPreviewProps) {
+function EmojiPickerPreview({ className, ...props }: EmojiPickerPreviewProps) {
   const context = useEmojiPickerContext("EmojiPickerPreview");
   const { labels, functions } = context.i18n;
 
