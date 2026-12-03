@@ -64,6 +64,20 @@ export default function PermissionsStatusCard() {
 
   useEffect(() => {
     void refresh();
+
+    const handleResume = () => {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    };
+
+    window.addEventListener("focus", handleResume);
+    document.addEventListener("visibilitychange", handleResume);
+
+    return () => {
+      window.removeEventListener("focus", handleResume);
+      document.removeEventListener("visibilitychange", handleResume);
+    };
   }, [refresh]);
 
   const handleOpenWizard = () => {
