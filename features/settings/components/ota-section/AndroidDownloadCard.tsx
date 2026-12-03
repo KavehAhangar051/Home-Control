@@ -40,7 +40,7 @@ export default function AndroidDownloadCard() {
         <TextSwapLabel label="دانلود فایل APK" nextLabel="دریافت از GitHub" />
         <Download className="size-4 shrink-0" aria-hidden="true" />
       </Link>
-      <p className="text-[11px] leading-5 text-text-muted">
+      <p className="text-xs leading-5 text-text-muted">
         امضای هر نسخه موقت است؛ برای نصب نسخه جدید باید نسخه قبلی را حذف و دوباره نصب کنید. ممکن است
         داده‌های محلی برنامه پاک شوند.
       </p>

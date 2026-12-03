@@ -19,7 +19,6 @@ export const createAestheticSlice: StateCreator<IoTStoreState, [], [], Aesthetic
   darkBlackness: DEFAULT_DARK_BLACKNESS,
   lightWhiteness: DEFAULT_LIGHT_WHITENESS,
   animationsEnabled: true,
-  animationsFps: 60,
   headerTitle: "سامانه کنترل هوشمند IoT",
   selectedFont: DEFAULT_DASHBOARD_FONT,
   isSidebarCollapsed: false,
@@ -38,7 +37,6 @@ export const createAestheticSlice: StateCreator<IoTStoreState, [], [], Aesthetic
       lightWhiteness: DEFAULT_LIGHT_WHITENESS,
     }),
   setAnimationsEnabled: (e) => set({ animationsEnabled: e }),
-  setAnimationsFps: (f) => set({ animationsFps: f }),
   setHeaderTitle: (t) => set({ headerTitle: t }),
   setSelectedFont: (font) => {
     const resolved = resolveDashboardFontId(font);

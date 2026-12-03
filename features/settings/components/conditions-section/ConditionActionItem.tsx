@@ -119,7 +119,7 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
               dir="ltr"
             />
             {matchedSegment && (
-              <p className="mt-1 text-[11px] text-text-muted truncate">
+              <p className="mt-1 text-xs text-text-muted truncate">
                 متصل به: <span className="text-text-secondary">{matchedSegment.title}</span>
                 {isAnalogOutputSegment(matchedSegment) && (
                   <span className="ms-1 text-accent3 font-medium">(PWM {resolution}-bit)</span>
@@ -163,7 +163,7 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
                   type="button"
                   aria-pressed={!isExactPwmMode}
                   onClick={() => onUpdate({ targetValue: -1 })}
-                  className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer ${
+                  className={`rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer ${
                     !isExactPwmMode
                       ? "bg-accent3 text-accent3-foreground font-semibold"
                       : "text-text-secondary hover:text-text-primary"
@@ -181,7 +181,7 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
                       actionOn: (isExactPwmMode ? exactDuty : fallbackDuty) > 0,
                     });
                   }}
-                  className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer ${
+                  className={`rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer ${
                     isExactPwmMode
                       ? "bg-accent3 text-accent3-foreground font-semibold"
                       : "text-text-secondary hover:text-text-primary"
@@ -194,7 +194,7 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
 
             {isExactPwmMode && (
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-xs">
                   <span className="text-text-muted">شدت هدف ({resolution} بیت)</span>
                   <span className="font-mono font-semibold tabular-nums text-accent3" dir="ltr">
                     {exactPercent}% ({exactDuty}/{maxDuty})
@@ -237,7 +237,7 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
                         onClick={() =>
                           onUpdate({ targetValue: presetDuty, actionOn: presetDuty > 0 })
                         }
-                        className={`rounded-md border px-2 py-0.5 font-mono text-[10px] tabular-nums transition-colors cursor-pointer ${
+                        className={`rounded-md border px-2 py-0.5 font-mono text-xs tabular-nums transition-colors cursor-pointer ${
                           isSelected
                             ? "border-accent3 bg-accent3 text-accent3-foreground font-semibold"
                             : "border-border-color bg-card-bg-solid text-text-muted hover:text-text-primary"

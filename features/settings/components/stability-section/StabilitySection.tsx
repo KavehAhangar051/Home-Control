@@ -18,12 +18,10 @@ import WakeLockToggle from "./WakeLockToggle";
 function StabilitySectionContent({
   animationsEnabled,
   setAnimationsEnabled,
-  animationsFps,
-  setAnimationsFps,
   isDark = true,
 }: Pick<
   StabilitySectionProps,
-  "animationsEnabled" | "setAnimationsEnabled" | "animationsFps" | "setAnimationsFps" | "isDark"
+  "animationsEnabled" | "setAnimationsEnabled" | "isDark"
 >) {
   const lowDataMode = useIoTStore((s) => s.lowDataMode);
   const setLowDataMode = useIoTStore((s) => s.setLowDataMode);
@@ -33,9 +31,6 @@ function StabilitySectionContent({
       <AnimationsToggle
         animationsEnabled={animationsEnabled}
         setAnimationsEnabled={setAnimationsEnabled}
-        animationsFps={animationsFps}
-        setAnimationsFps={setAnimationsFps}
-        isDark={isDark}
       />
       <LowDataToggle
         lowDataMode={lowDataMode}
@@ -56,7 +51,7 @@ function StabilitySectionContent({
 export function InlineStabilitySection(
   props: Pick<
     StabilitySectionProps,
-    "animationsEnabled" | "setAnimationsEnabled" | "animationsFps" | "setAnimationsFps" | "isDark"
+    "animationsEnabled" | "setAnimationsEnabled" | "isDark"
   >,
 ) {
   return (
@@ -69,8 +64,6 @@ export function InlineStabilitySection(
 export default function StabilitySection({
   animationsEnabled,
   setAnimationsEnabled,
-  animationsFps,
-  setAnimationsFps,
   expandedSection,
   toggleSection,
   hideHeader = false,
@@ -81,8 +74,6 @@ export default function StabilitySection({
       <InlineStabilitySection
         animationsEnabled={animationsEnabled}
         setAnimationsEnabled={setAnimationsEnabled}
-        animationsFps={animationsFps}
-        setAnimationsFps={setAnimationsFps}
         isDark={isDark}
       />
     );
@@ -128,8 +119,6 @@ export default function StabilitySection({
               <StabilitySectionContent
                 animationsEnabled={animationsEnabled}
                 setAnimationsEnabled={setAnimationsEnabled}
-                animationsFps={animationsFps}
-                setAnimationsFps={setAnimationsFps}
                 isDark={isDark}
               />
             </div>

@@ -106,7 +106,7 @@ export function MacroAnalogActionFields({
           role="tab"
           aria-selected={mode === "set"}
           onClick={() => handleModeChange("set")}
-          className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+          className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
             mode === "set"
               ? "bg-accent3 text-accent3-foreground"
               : "text-text-secondary hover:text-text-primary"
@@ -119,7 +119,7 @@ export function MacroAnalogActionFields({
           role="tab"
           aria-selected={mode === "step"}
           onClick={() => handleModeChange("step")}
-          className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+          className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
             mode === "step"
               ? "bg-accent3 text-accent3-foreground"
               : "text-text-secondary hover:text-text-primary"
@@ -132,7 +132,7 @@ export function MacroAnalogActionFields({
           role="tab"
           aria-selected={mode === "power"}
           onClick={() => handleModeChange("power")}
-          className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+          className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
             mode === "power"
               ? "bg-accent3 text-accent3-foreground"
               : "text-text-secondary hover:text-text-primary"
@@ -144,7 +144,7 @@ export function MacroAnalogActionFields({
 
       {mode === "set" && (
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-text-secondary">شدت هدف ({pwmResolution} بیت)</span>
             <span dir="ltr" className="font-mono font-semibold tabular-nums text-accent3">
               {currentPercent}% ({currentDuty}/{maxDuty})
@@ -194,7 +194,7 @@ export function MacroAnalogActionFields({
                         actionOn: presetDuty > 0,
                       })
                     }
-                    className={`min-h-8 cursor-pointer rounded-md border px-2 font-mono text-[11px] tabular-nums transition-colors ${
+                    className={`min-h-8 cursor-pointer rounded-md border px-2 font-mono text-xs tabular-nums transition-colors ${
                       selected
                         ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
                         : "border-border-color bg-card-bg-solid text-text-muted hover:text-text-primary"
@@ -206,7 +206,7 @@ export function MacroAnalogActionFields({
               })}
             </div>
             <div className="flex items-center gap-1.5">
-              <Label htmlFor={rawInputId} className="text-[11px] text-text-muted">
+              <Label htmlFor={rawInputId} className="text-xs text-text-muted">
                 خام:
               </Label>
               <Input
@@ -240,7 +240,7 @@ export function MacroAnalogActionFields({
               type="button"
               aria-pressed={stepUnit === "percent"}
               onClick={() => onChange({ analogMode: "step", stepUnit: "percent" })}
-              className={`min-h-8 cursor-pointer rounded-lg px-2 text-[11px] font-semibold transition-colors ${
+              className={`min-h-8 cursor-pointer rounded-lg px-2 text-xs font-semibold transition-colors ${
                 stepUnit === "percent"
                   ? "bg-accent3 text-accent3-foreground"
                   : "text-text-secondary hover:text-text-primary"
@@ -252,7 +252,7 @@ export function MacroAnalogActionFields({
               type="button"
               aria-pressed={stepUnit === "raw"}
               onClick={() => onChange({ analogMode: "step", stepUnit: "raw" })}
-              className={`min-h-8 cursor-pointer rounded-lg px-2 text-[11px] font-semibold transition-colors ${
+              className={`min-h-8 cursor-pointer rounded-lg px-2 text-xs font-semibold transition-colors ${
                 stepUnit === "raw"
                   ? "bg-accent3 text-accent3-foreground"
                   : "text-text-secondary hover:text-text-primary"
@@ -267,7 +267,7 @@ export function MacroAnalogActionFields({
               <Label htmlFor={stepInputId} className="font-semibold text-text-secondary">
                 مقدار گام تغییر ({stepUnit === "percent" ? "درصد" : "مقدار خام"})
               </Label>
-              <span dir="ltr" className="font-mono text-[11px] text-text-muted tabular-nums">
+              <span dir="ltr" className="font-mono text-xs text-text-muted tabular-nums">
                 -{maxStepBound} .. +{maxStepBound}
               </span>
             </div>
@@ -313,7 +313,7 @@ export function MacroAnalogActionFields({
                       stepDelta: targetDelta,
                     })
                   }
-                  className={`min-h-8 cursor-pointer rounded-md border px-2 font-mono text-[11px] tabular-nums transition-colors ${
+                  className={`min-h-8 cursor-pointer rounded-md border px-2 font-mono text-xs tabular-nums transition-colors ${
                     isSelected
                       ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
                       : "border-border-color bg-card-bg-solid text-text-muted hover:text-text-primary"
@@ -342,7 +342,7 @@ export function MacroAnalogActionFields({
                   targetValue: undefined,
                 })
               }
-              className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+              className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
                 !action.powerToggle && action.actionOn
                   ? "bg-accent3 text-accent3-foreground"
                   : "text-text-secondary hover:text-text-primary"
@@ -361,7 +361,7 @@ export function MacroAnalogActionFields({
                   targetValue: undefined,
                 })
               }
-              className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+              className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
                 !action.powerToggle && !action.actionOn
                   ? "bg-destructive text-destructive-foreground"
                   : "text-text-secondary hover:text-text-primary"
@@ -380,7 +380,7 @@ export function MacroAnalogActionFields({
                   targetValue: undefined,
                 })
               }
-              className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+              className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
                 action.powerToggle
                   ? "bg-accent3 text-accent3-foreground"
                   : "text-text-secondary hover:text-text-primary"
@@ -389,7 +389,7 @@ export function MacroAnalogActionFields({
               معکوس (Toggle)
             </button>
           </div>
-          <p className="text-[11px] leading-5 text-text-muted">
+          <p className="text-xs leading-5 text-text-muted">
             شدت PWM ذخیره‌شده حفظ می‌شود و تنها وضعیت روشن یا خاموش خروجی ارسال می‌گردد.
           </p>
         </div>

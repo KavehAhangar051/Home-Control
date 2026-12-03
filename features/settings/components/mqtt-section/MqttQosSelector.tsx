@@ -75,7 +75,7 @@ export function MqttQosSelector({ qos, setQos }: MqttQosSelectorProps) {
                       QoS {option.value}
                     </span>
                     {option.recommended && (
-                      <span className="text-[11px] font-semibold text-accent3">پیشنهادی</span>
+                      <span className="text-xs font-semibold text-accent3">پیشنهادی</span>
                     )}
                   </span>
                   <Check

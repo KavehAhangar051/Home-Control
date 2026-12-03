@@ -2,23 +2,17 @@
 
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { Toggle } from "@/components/ui/toggle";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { soundManager } from "@/lib/audio";
 import { triggerHaptic } from "@/lib/haptics";
 
 interface AnimationsToggleProps {
   animationsEnabled: boolean;
   setAnimationsEnabled: (val: boolean) => void;
-  animationsFps?: number;
-  setAnimationsFps?: (val: number) => void;
-  isDark?: boolean;
 }
 
 export default function AnimationsToggle({
   animationsEnabled,
   setAnimationsEnabled,
-  animationsFps = 60,
-  setAnimationsFps,
 }: AnimationsToggleProps) {
   const handleToggle = () => {
     const nextVal = !animationsEnabled;
@@ -50,7 +44,7 @@ export default function AnimationsToggle({
           >
             انیمیشن‌های رابط کاربری
           </span>
-          <span className="block font-sans text-xs leading-relaxed text-text-secondary">
+          <span className="block font-sans text-[11px] leading-relaxed text-text-muted sm:text-xs sm:text-text-secondary">
             {animationsEnabled
               ? "فعال · جابه‌جایی نرم کارت‌ها و کنترل‌ها"
               : "غیرفعال · کاهش بار پردازشی دستگاه"}
@@ -65,32 +59,16 @@ export default function AnimationsToggle({
           className="shrink-0"
         />
       </Toggle>
-      {animationsEnabled && setAnimationsFps && (
+      {animationsEnabled && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 sm:px-2">
           <span className="text-xs font-medium text-text-secondary">نرخ فریم انیمیشن</span>
-          <ToggleGroup
-            variant="outline"
-            size="sm"
-            spacing={2}
-            value={[String(animationsFps)]}
-            onValueChange={(vals) => {
-              if (vals.length > 0) {
-                setAnimationsFps(Number(vals[0]));
-                soundManager.playClick();
-              }
-            }}
+          <span
+            aria-label="نرخ فریم هدف: ۶۰ فریم بر ثانیه"
+            className="inline-flex h-8 items-center justify-center rounded-lg border border-accent3 bg-accent3 px-3 text-xs font-mono font-medium tabular-nums text-accent3-foreground"
             dir="ltr"
           >
-            {[30, 60].map((fps) => (
-              <ToggleGroupItem
-                key={fps}
-                value={String(fps)}
-                className="rounded-lg px-3 text-xs font-mono font-medium tabular-nums aria-pressed:border-accent3 aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground"
-              >
-                {fps} FPS
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+            60 FPS
+          </span>
         </div>
       )}
     </div>

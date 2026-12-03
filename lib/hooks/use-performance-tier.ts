@@ -2,8 +2,8 @@
 
 /**
  * @file lib/hooks/use-performance-tier.ts
- * @description Connects hardware baseline hints, Zustand `animationsFps`, page visibility,
- * and live `requestAnimationFrame` cadence into `html[data-perf-tier="full" | "lite"]`
+ * @description Maps the explicit dashboard animation preference to
+ * `html[data-perf-tier="full" | "lite"]`
  * and an SSR-safe `useSyncExternalStore` subscription for rich-but-adaptive UI rendering.
  */
 
@@ -44,7 +44,7 @@ const getServerSnapshot = (): PerformanceTier => "full";
 
 /**
  * Subscribes to the active performance tier (`"full" | "lite"`).
- * Only re-renders consumers when the user changes animation/FPS settings.
+ * Only re-renders consumers when the user changes the animation setting.
  */
 function usePerformanceTier(): PerformanceTier {
   return useSyncExternalStore(subscribePerformanceTier, getSnapshot, getServerSnapshot);
@@ -58,27 +58,16 @@ export function useIsLitePerformanceTier(): boolean {
 }
 
 /**
- * Synchronizes explicit user animation settings (`animationsEnabled`, `animationsFps`)
- * to `html[data-perf-tier]` with zero continuous background `requestAnimationFrame` polling.
+ * Synchronizes the explicit animation preference to `html[data-perf-tier]`.
  */
-export function usePerformanceTierObserver(params: {
-  animationsEnabled: boolean;
-  animationsFps: number;
-  isPageVisible: boolean;
-}): void {
-  const { animationsEnabled, animationsFps } = params;
+export function usePerformanceTierObserver(params: { animationsEnabled: boolean }): void {
+  const { animationsEnabled } = params;
 
   useEffect(() => {
     if (typeof document !== "undefined") {
-      document.documentElement.dataset.animationsFps = String(animationsFps);
       document.documentElement.dataset.animationsEnabled = animationsEnabled ? "true" : "false";
     }
 
-    setSharedPerformanceTier(
-      resolveEffectivePerformanceTier({
-        animationsEnabled,
-        animationsFps,
-      }),
-    );
-  }, [animationsEnabled, animationsFps]);
+    setSharedPerformanceTier(resolveEffectivePerformanceTier({ animationsEnabled }));
+  }, [animationsEnabled]);
 }

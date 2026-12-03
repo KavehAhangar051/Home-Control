@@ -42,7 +42,7 @@ export function ConditionSegment({
         {isAnalogInput && (
           <span
             dir="ltr"
-            className="rounded-md border border-border-color bg-secondary px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-text-secondary"
+            className="rounded-md border border-border-color bg-secondary px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-text-secondary"
           >
             ADC {resolution}-bit · 0..{maxAdcValue}
           </span>

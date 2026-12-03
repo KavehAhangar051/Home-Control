@@ -95,10 +95,10 @@ export function MqttFormFields({
                   <span className="flex w-full items-center justify-between gap-2 text-xs font-bold text-text-primary">
                     <span>{preset.label}</span>
                     {isActive && (
-                      <span className="text-[11px] font-semibold text-accent3">انتخاب‌شده</span>
+                      <span className="text-xs font-semibold text-accent3">انتخاب‌شده</span>
                     )}
                   </span>
-                  <span className="text-[11px] leading-4 text-text-secondary">
+                  <span className="text-xs leading-4 text-text-secondary">
                     {preset.summary}
                   </span>
                 </button>
