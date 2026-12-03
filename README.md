@@ -33,7 +33,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the current source layout, module res
 ## Local development
 
 ```bash
-git clone https://github.com/KamyarAhangar8778/Home-Control-Dashboard.git
+git clone https://github.com/KavehAhangar051/Home-Control-Dashboard.git
 cd Home-Control-Dashboard
 bun install --frozen-lockfile
 bun run dev
@@ -41,11 +41,7 @@ bun run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-If a feature requires environment values, copy the example file and fill in only the values you need:
-
-```bash
-cp .env.example .env.local
-```
+The core dashboard does not require a local `.env.local` file. Configure the Cloudflare Worker URL in Settings; it is stored in browser `localStorage`. Build and deployment flags are supplied by the corresponding scripts and GitHub Actions workflows.
 
 Do not commit `.env.local`, real credentials, private broker details, or API keys. Values embedded in a static client-side application are visible to users; do not put secrets in client-side configuration.
 
