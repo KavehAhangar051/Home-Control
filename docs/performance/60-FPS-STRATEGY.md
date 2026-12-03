@@ -133,3 +133,8 @@ The dashboard uses a GPU-first strategy for visual work, not a claim that every 
 - Remove resize and visualViewport listeners, unsubscribe DPR observers, remove SVG filter DOM, zero backing stores, and detach both overlay canvases.
 - Delete WebGL VAO, buffers and program while the context is valid; explicitly lose the context only when the stage lifetime has ended.
 - Reset the stage singleton after teardown so a later mount can recreate it. Preserve the existing Canvas2D fallback and full-fidelity grain rendering during normal operation.
+
+
+## Capacitor native visibility bridge
+
+`usePageVisibility` publishes `dashboard:pagevisibilitychange` for Android Activity pause/resume because a native lifecycle transition may not immediately update `document.hidden`. WAAPI wire particles subscribe to this event and pause/resume their existing timeline; the custom cursor cancels its native-refresh-rate animation frame loop on pause. Browser `visibilitychange` remains supported as the web fallback. This preserves foreground animation choreography and prevents background rendering work.

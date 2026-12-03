@@ -5,7 +5,7 @@
  * @description Off-main-thread GPU-composited signal particle that glides along any cubic Bezier
  * wire using LUT-sampled equal-arc-length `translate3d` + `opacity` Web Animations API keyframes.
  * Runs at the display's full native refresh rate (60/120/144/240Hz) in VRAM with zero SVG SMIL
- * paint invalidations and a single shared `visibilitychange` controller.
+ * paint invalidations and one shared browser/native page-visibility controller.
  */
 
 import React, { useEffect, useRef } from "react";
@@ -27,8 +27,16 @@ const keyframeCache = new Map<string, Keyframe[]>();
 const activeAnimations = new Set<Animation>();
 let visibilityListenerAttached = false;
 
-function handleSharedVisibilityChange(): void {
-  const hidden = document.hidden;
+function isPageHidden(): boolean {
+  const dashboardState = document.documentElement.dataset.pageHidden;
+
+  return dashboardState === undefined ? document.hidden : dashboardState === "true";
+}
+
+function handleSharedVisibilityChange(event?: Event): void {
+  const isDashboardVisibilityEvent =
+    event?.type === "dashboard:pagevisibilitychange" && event instanceof CustomEvent;
+  const hidden = isDashboardVisibilityEvent ? event.detail === false : isPageHidden();
 
   for (const animation of activeAnimations) {
     try {
@@ -49,9 +57,10 @@ function registerAnimation(animation: Animation): () => void {
   if (!visibilityListenerAttached && typeof document !== "undefined") {
     visibilityListenerAttached = true;
     document.addEventListener("visibilitychange", handleSharedVisibilityChange);
+    document.addEventListener("dashboard:pagevisibilitychange", handleSharedVisibilityChange);
   }
 
-  if (typeof document !== "undefined" && document.hidden) {
+  if (typeof document !== "undefined" && isPageHidden()) {
     try {
       animation.pause();
     } catch {
@@ -69,6 +78,7 @@ function registerAnimation(animation: Animation): () => void {
     ) {
       visibilityListenerAttached = false;
       document.removeEventListener("visibilitychange", handleSharedVisibilityChange);
+      document.removeEventListener("dashboard:pagevisibilitychange", handleSharedVisibilityChange);
     }
   };
 }
