@@ -594,9 +594,9 @@ export default function AuxNodeModal() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-border-color bg-secondary/45 px-3 py-2.5 text-[11px] text-text-secondary">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-color bg-secondary/45 px-3 py-2.5 text-xs text-text-secondary">
                   <span>GPIOهای پیشنهادی {chipMeta.shortLabel}</span>
-                  <span className="font-mono text-[10px] text-text-muted" dir="ltr">
+                  <span className="font-mono text-xs tabular-nums text-text-secondary" dir="ltr">
                     {chipMeta.suggestedPins.slice(0, 8).join(", ")}
                     {chipMeta.suggestedPins.length > 8 ? "…" : ""}
                   </span>

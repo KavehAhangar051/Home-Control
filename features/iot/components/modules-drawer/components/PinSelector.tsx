@@ -260,7 +260,7 @@ export default function PinSelector({
                 GPIO {inspectedPin}
               </span>
               <span
-                className={`rounded-md px-2 py-1 text-[11px] font-semibold ${occupiedSegments.has(String(inspectedPin)) ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}
+                className={`rounded-md px-2 py-1 text-xs font-semibold ${occupiedSegments.has(String(inspectedPin)) ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}
               >
                 {occupiedSegments.has(String(inspectedPin)) ? "اشغال‌شده" : "آزاد"}
               </span>
