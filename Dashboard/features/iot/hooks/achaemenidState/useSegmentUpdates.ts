@@ -151,6 +151,8 @@ export function useSegmentUpdates() {
                 adcDeltaThreshold: normalized.adcDeltaThreshold,
                 adcHighThreshold: normalized.adcHighThreshold,
                 adcLowThreshold: normalized.adcLowThreshold,
+                analogInputSource:
+                  config.source ?? targetSegment.analogInputSource ?? "sensor",
               }
             : s,
         ),
