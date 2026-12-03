@@ -27,34 +27,6 @@ type DockContextValue = {
 
 const DockContext = createContext<DockContextValue | null>(null);
 
-export interface DockProps {
-  children: ReactNode;
-  className?: string;
-  /** Size of each item in px. */
-  size?: number;
-}
-
-/**
- * Floating bottom toolbar container that shares a uniform item size and gliding active indicator.
- */
-function Dock({ children, size = 44, className }: DockProps) {
-  const pillLayoutId = useId();
-  const ctx = useMemo<DockContextValue>(() => ({ size, pillLayoutId }), [size, pillLayoutId]);
-
-  return (
-    <DockContext.Provider value={ctx}>
-      <div
-        className={cn(
-          "inline-flex h-auto items-center gap-1.5 rounded-[26px] border border-border-color bg-card-bg-solid/90 px-2 py-1.5 shadow-2xl backdrop-blur-xl",
-          className,
-        )}
-      >
-        {children}
-      </div>
-    </DockContext.Provider>
-  );
-}
-
 export interface DockItemProps {
   children: ReactNode;
   className?: string;

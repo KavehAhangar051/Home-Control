@@ -862,48 +862,6 @@ function isEmojiValue(emoji: EmojiPickerEmoji, value: string) {
 }
 
 /** Finds the emoji a value came from, any tone, or a custom emoji's `:shortcode:`. */
-function findEmoji(
-  emojis: EmojiPickerEmoji[],
-  value: string | null | undefined,
-): EmojiPickerEmoji | undefined {
-  if (!value) return undefined;
-
-  return emojis.find((emoji) => isEmojiValue(emoji, value));
-}
-
-/* -------------------------------------------------------------------------- */
-/*                                   Storage                                  */
-/* -------------------------------------------------------------------------- */
-
-const storageListeners = new Map<string, Set<() => void>>();
-
-/* Writes storage refused (private mode, quota, a blocked origin), kept for
-   this page so the picker still remembers within the visit. */
-const storageMemory = new Map<string, string>();
-
-function readStored(key: string): string | null {
-  if (storageMemory.has(key)) return storageMemory.get(key) ?? null;
-
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeStored(key: string, value: string) {
-  try {
-    window.localStorage.setItem(key, value);
-    storageMemory.delete(key);
-  } catch {
-    storageMemory.set(key, value);
-  }
-
-  for (const listener of storageListeners.get(key) ?? []) {
-    listener();
-  }
-}
-
 function subscribeStored(key: string, listener: () => void) {
   let listeners = storageListeners.get(key);
 
@@ -1981,70 +1939,6 @@ function categoryLabel(
 }
 
 /** The picker's state and actions, inside an `EmojiPicker`. */
-function useEmojiPicker(): EmojiPickerApi {
-  const context = useEmojiPickerContext("useEmojiPicker");
-
-  return {
-    data: context.data,
-    status: context.status,
-    retry: context.retry,
-    emojis: context.emojis,
-    query: context.query,
-    setQuery: context.setQuery,
-    skinTone: context.skinTone,
-    setSkinTone: context.setSkinTone,
-    activeEmoji: context.activeEmoji,
-    value: context.values[0] ?? null,
-    values: context.values,
-    recent: context.tabs.find((section) => section.id === "recent")?.emojis ?? [],
-    select: (emoji) => context.pick(emoji),
-    clear: context.clear,
-    open: context.open,
-    setOpen: context.setOpen,
-  };
-}
-
-/* -------------------------------------------------------------------------- */
-/*                                    Glyph                                   */
-/* -------------------------------------------------------------------------- */
-
-/* The emoji font stack, swappable through `--emoji-picker-font` for a
-   self-hosted color font. */
-const EMOJI_FONT_CLASS =
-  "font-[family-name:var(--emoji-picker-font,Apple_Color_Emoji,Twemoji_Mozilla,Segoe_UI_Emoji,Segoe_UI_Symbol,Noto_Color_Emoji,sans-serif)] leading-none";
-
-function EmojiGlyph({
-  emoji,
-  value,
-  className,
-}: {
-  emoji: EmojiPickerEmoji | undefined | null;
-  value: string;
-  className?: string;
-}) {
-  const context = useContext(EmojiPickerContext);
-
-  if (emoji && context?.renderEmoji) return <>{context.renderEmoji(emoji, value)}</>;
-
-  if (emoji?.src) {
-    return (
-      // biome-ignore lint/performance/noImgElement: custom emoji src supports arbitrary external and data URLs in static export
-      <img
-        src={emoji.src}
-        alt=""
-        width={64}
-        height={64}
-        loading="lazy"
-        decoding="async"
-        draggable={false}
-        className={cn("size-[1em] object-contain", className)}
-      />
-    );
-  }
-
-  return <span className={cn(EMOJI_FONT_CLASS, className)}>{value}</span>;
-}
-
 export type EmojiPickerValueProps = Omit<ComponentProps<"span">, "children"> & {
   /** Defaults to the picker's value. */
   value?: string | null;
