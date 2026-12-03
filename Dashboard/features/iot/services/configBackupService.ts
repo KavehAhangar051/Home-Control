@@ -6,7 +6,6 @@ import type {
   WorkflowDefinition,
   WorkflowEdge,
   WorkflowNode,
-  WorkflowNodeKind,
   WorkflowStudioState,
   WorkflowTimerMode,
 } from "@/features/iot/components/workflows/workflowTypes";
