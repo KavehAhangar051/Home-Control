@@ -54,7 +54,7 @@ export default function ColorsSection() {
   );
   const [openPicker, setOpenPicker] = useState<"accent3" | "accent4" | null>(null);
 
-  const { isDark, mounted, toggle: toggleTheme } = useThemeToggle({ start: "center" });
+  const { isDark, mounted, toggle: toggleTheme } = useThemeToggle();
 
   const handleSelectTheme = (targetDark: boolean, e: React.MouseEvent<HTMLButtonElement>) => {
     if (isDark === targetDark) return;
