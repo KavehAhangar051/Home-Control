@@ -7,7 +7,7 @@ import { isHapticsSupported, triggerHaptic } from "@/lib/haptics";
 import { isWakeLockSupported } from "@/lib/hooks/use-wake-lock";
 import { isJsonObject } from "@/lib/json";
 
-export const DASHBOARD_CONSENT_COOKIE = "hc_permissions_consent_v1";
+const DASHBOARD_CONSENT_COOKIE = "hc_permissions_consent_v1";
 const CONSENT_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 export type DashboardPermissionId =
@@ -161,7 +161,7 @@ function getCookieStore(): CookieStoreLike | undefined {
  * Persists the user's permission setup choices in a 1-year browser Cookie (`SameSite=Lax`)
  * and mirrors the record to `localStorage` so Web, PWA, and Capacitor Android builds all stay synced.
  */
-export function writeDashboardConsent(record: DashboardConsentRecord): void {
+function writeDashboardConsent(record: DashboardConsentRecord): void {
   if (typeof window === "undefined") return;
 
   const serialized = JSON.stringify(record);
