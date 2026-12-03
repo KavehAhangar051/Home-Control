@@ -207,4 +207,5 @@ export function useAchaemenidDnd({
   };
 }
 
+/** @alias */
 export const useDashboardDnd = useAchaemenidDnd;

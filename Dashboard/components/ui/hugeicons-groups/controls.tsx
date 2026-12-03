@@ -27,6 +27,7 @@ export const Square = /*#__PURE__*/ createHugeIcon(SquareX, "Square");
 export const Save = /*#__PURE__*/ createHugeIcon(SaveIcon, "Save");
 export const Waves = /*#__PURE__*/ createHugeIcon(WavesIcon, "Waves");
 export const Wifi = /*#__PURE__*/ createHugeIcon(Wifi01, "Wifi");
+/** @alias */
 export const Wifi01Icon = Wifi;
 export const Server = /*#__PURE__*/ createHugeIcon(ComputerTerminal01, "Server");
 export const CloudLightning = /*#__PURE__*/ createHugeIcon(CloudLightningIcon, "CloudLightning");

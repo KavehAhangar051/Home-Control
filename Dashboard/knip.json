@@ -6,19 +6,17 @@
     "features/**/*.{js,jsx,ts,tsx,css}",
     "lib/**/*.{js,jsx,ts,tsx,css}",
     "*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
-    "tools/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"
+    "tools/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
+    "tests/**/*.{js,jsx,ts,tsx,mjs,cjs}"
   ],
   "ignoreExportsUsedInFile": {
     "interface": true,
     "type": true
   },
-  "ignoreIssues": {
-    "features/iot/services/localWs/client.ts": [
-      "exports"
-    ]
-  },
   "entry": [
-    "tools/oxlint/anti-slop/effect/index.ts"
+    "tools/oxlint/anti-slop/effect/index.ts",
+    "tests/**/*.test.mjs",
+    "tests/ts-loader.mjs"
   ],
   "ignoreBinaries": [
     "cap"

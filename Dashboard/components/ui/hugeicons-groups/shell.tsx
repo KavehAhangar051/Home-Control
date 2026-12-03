@@ -67,9 +67,15 @@ export const Bell = /*#__PURE__*/ createHugeIcon(Notification01, "Bell");
 export const Lock = /*#__PURE__*/ createHugeIcon(LockKeyhole, "Lock");
 export const Zap = /*#__PURE__*/ createHugeIcon(Flash, "Zap");
 
+/** @alias */
 export const House01Icon = House;
+/** @alias */
 export const Clock01Icon = Clock;
+/** @alias */
 export const Settings01Icon = Settings;
+/** @alias */
 export const Mic01Icon = Mic;
+/** @alias */
 export const Add01Icon = Plus;
+/** @alias */
 export const Cancel01Icon = X;

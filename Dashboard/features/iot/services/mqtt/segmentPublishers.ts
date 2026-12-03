@@ -850,6 +850,7 @@ export const encodeUpdateAnalogRangeRulesFrame = (
   return buf;
 };
 
+/** @alias */
 export const buildUpdateAnalogRangeRulesFrame = encodeUpdateAnalogRangeRulesFrame;
 
 /**
