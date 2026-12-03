@@ -57,19 +57,38 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   const liveValue = clampAdcValue(liveAnalogValue ?? segment.analogValue ?? 0, resolution);
   const livePercent = adcValueToPercent(liveValue, resolution);
   const liveVoltage = adcValueToVoltage(liveValue, resolution);
-  const interpretation = normalizeAnalogInputInterpretation(segment.analogInterpretation, segment.analogInputSource ?? "sensor", resolution);
+  const interpretation = normalizeAnalogInputInterpretation(
+    segment.analogInterpretation,
+    segment.analogInputSource ?? "sensor",
+    resolution,
+  );
   const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
   const toDisplay = (raw: number) => analogInputRawToDisplayValue(raw, interpretation, resolution);
-  const toRaw = (display: number) => analogInputDisplayToRawValue(display, interpretation, resolution);
-  const calibrationOrigin = interpretation.model === "lm35" ? interpretation.lm35Calibration.rawAt0C : 0;
+  const toRaw = (display: number) =>
+    analogInputDisplayToRawValue(display, interpretation, resolution);
+  const calibrationOrigin =
+    interpretation.model === "lm35" ? interpretation.lm35Calibration.rawAt0C : 0;
   const maxRawHysteresis = getMaxAnalogHysteresis(resolution);
-  const maxHysteresisDisplay = Math.max(0, toDisplay(Math.min(maxAdcValue, calibrationOrigin + maxRawHysteresis)) - toDisplay(calibrationOrigin));
+  const maxHysteresisDisplay = Math.max(
+    0,
+    toDisplay(Math.min(maxAdcValue, calibrationOrigin + maxRawHysteresis)) -
+      toDisplay(calibrationOrigin),
+  );
   const displayLiveValue = toDisplay(liveValue);
-  const displayPercent = Math.min(100, Math.max(0, ((displayLiveValue - displayRange.min) / (displayRange.max - displayRange.min)) * 100));
+  const displayPercent = Math.min(
+    100,
+    Math.max(
+      0,
+      ((displayLiveValue - displayRange.min) / (displayRange.max - displayRange.min)) * 100,
+    ),
+  );
   const displayRanges = ranges.map((range) => {
     const displayMin = toDisplay(range.minValue);
     const displayMax = toDisplay(range.maxValue);
-    const displayHysteresis = Math.max(0, toDisplay(Math.min(maxAdcValue, range.minValue + range.hysteresis)) - displayMin);
+    const displayHysteresis = Math.max(
+      0,
+      toDisplay(Math.min(maxAdcValue, range.minValue + range.hysteresis)) - displayMin,
+    );
     return { ...range, minValue: displayMin, maxValue: displayMax, hysteresis: displayHysteresis };
   });
 
@@ -105,17 +124,22 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
       : RULE_ANALOG_VALUE_UNSET;
 
     // Suggest an unused upper portion if earlier ranges already exist
-    const lastMax = displayRanges.length > 0
-      ? Math.max(...displayRanges.map((range) => Math.max(range.minValue, range.maxValue)))
-      : 0;
-    const suggestedMin = lastMax > 0 && lastMax < displayRange.max * 0.9
-      ? lastMax + displayRange.max * 0.1
-      : displayRange.min;
-    const suggestedMax = suggestedMin > displayRange.min
-      ? displayRange.max
-      : Math.round(displayRange.max * 0.5);
+    const lastMax =
+      displayRanges.length > 0
+        ? Math.max(...displayRanges.map((range) => Math.max(range.minValue, range.maxValue)))
+        : 0;
+    const suggestedMin =
+      lastMax > 0 && lastMax < displayRange.max * 0.9
+        ? lastMax + displayRange.max * 0.1
+        : displayRange.min;
+    const suggestedMax =
+      suggestedMin > displayRange.min ? displayRange.max : Math.round(displayRange.max * 0.5);
     const rawSuggestedHysteresis = getSuggestedAnalogHysteresis(resolution);
-    const displayHysteresis = Math.max(0, toDisplay(Math.min(maxAdcValue, calibrationOrigin + rawSuggestedHysteresis)) - toDisplay(calibrationOrigin));
+    const displayHysteresis = Math.max(
+      0,
+      toDisplay(Math.min(maxAdcValue, calibrationOrigin + rawSuggestedHysteresis)) -
+        toDisplay(calibrationOrigin),
+    );
     const rawMin = toRaw(suggestedMin);
     const rawMax = toRaw(suggestedMax);
 
@@ -146,7 +170,13 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
       const rawMin = toRaw(merged.minValue);
       const rawMax = toRaw(merged.maxValue);
       const rawHysteresis = Math.max(0, toRaw(merged.minValue + merged.hysteresis) - rawMin);
-      return { ...range, ...updates, minValue: rawMin, maxValue: rawMax, hysteresis: rawHysteresis };
+      return {
+        ...range,
+        ...updates,
+        minValue: rawMin,
+        maxValue: rawMax,
+        hysteresis: rawHysteresis,
+      };
     });
     onUpdate(next);
   };
@@ -167,8 +197,13 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
               dir="ltr"
               className="rounded-md border border-border-color bg-card-bg-solid px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-accent3"
             >
-              {displayRange.precision > 0 ? displayLiveValue.toFixed(displayRange.precision) : Math.round(displayLiveValue)} {displayRange.unit}
-            <span className="text-[10px] text-text-muted">· ADC {liveValue}/{maxAdcValue} ({livePercent}%)</span>
+              {displayRange.precision > 0
+                ? displayLiveValue.toFixed(displayRange.precision)
+                : Math.round(displayLiveValue)}{" "}
+              {displayRange.unit}
+              <span className="text-[10px] text-text-muted">
+                · ADC {liveValue}/{maxAdcValue} ({livePercent}%)
+              </span>
             </span>
             <span dir="ltr" className="font-mono text-[11px] text-text-muted tabular-nums">
               ~{liveVoltage}V
@@ -207,7 +242,10 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
             const lo = Math.min(r.minValue, r.maxValue);
             const hi = Math.max(r.minValue, r.maxValue);
             const isActive = displayLiveValue >= lo && displayLiveValue <= hi;
-            const leftPct = Math.min(100, Math.max(0, ((lo - displayRange.min) / (displayRange.max - displayRange.min)) * 100));
+            const leftPct = Math.min(
+              100,
+              Math.max(0, ((lo - displayRange.min) / (displayRange.max - displayRange.min)) * 100),
+            );
 
             const widthPct = Math.max(
               1.5,
