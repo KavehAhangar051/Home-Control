@@ -15,8 +15,7 @@
   },
   "entry": [
     "tools/oxlint/anti-slop/effect/index.ts",
-    "tests/**/*.test.mjs",
-    "tests/ts-loader.mjs"
+    "tests/**/*.test.mjs"
   ],
   "ignoreBinaries": [
     "cap"
