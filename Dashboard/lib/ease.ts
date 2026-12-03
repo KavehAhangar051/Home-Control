@@ -60,7 +60,7 @@ export const EASE_IN = [0.7, 0, 0.84, 0] as const; // Accelerating exit curve
 export const EASE_IN_OUT = [0.65, 0, 0.35, 1] as const; // On-screen transitions
 export const EASE_AMBIENT = [0.37, 0, 0.63, 1] as const; // Continuous ambient loops
 export const EASE_DRAWER = [0.32, 0.72, 0, 1] as const; // Bottom drawer/panel reveal
- // MD3 Emphasized entrance
+// MD3 Emphasized entrance
 export const EASE_OUT_BACK = [0.34, 1.3, 0.64, 1] as const; // Controlled 5-10% overshoot
 
 /** CSS string representations for inline styles and transitions */
@@ -171,4 +171,3 @@ export const TRANSITION_BACKDROP_EXIT = {
   duration: 0.14,
   ease: EASE_IN,
 } as const;
-
