@@ -86,4 +86,8 @@ Each rule file contains:
 
 ## Full Compiled Document
 
-For the complete guide with all rules expanded: `AGENTS.md`
+The full compiled guide is maintained upstream and is byte-for-byte identical to the former local copy. Read it directly from the pinned source when needed; do not install or clone the skill:
+
+- [Canonical AGENTS.md](https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/composition-patterns/AGENTS.md)
+
+The local `AGENTS.md` is only a lightweight pointer. Keep the individual `rules/*.md` files local for targeted reading.
