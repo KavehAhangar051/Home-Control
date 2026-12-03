@@ -472,17 +472,28 @@ export async function requestSelectedDashboardPermissions(
 
   const storagePromise = requestStoragePersistence();
 
+  const requestMicrophone = () =>
+    mode === "all" && selection.microphone
+      ? requestMicrophoneAccess()
+      : Promise.resolve(null);
+
+  const requestNotifications = () =>
+    mode === "all" && selection.notifications
+      ? requestNotificationAccess()
+      : Promise.resolve(null);
+
   const requestPlatformPermissions = async () => {
-    let micResult: PermissionStateStatus | null = null;
-    let notificationResult: PermissionStateStatus | null = null;
+    if (isAndroidNativeRuntime()) {
+      const micResult = await requestMicrophone();
+      const notificationResult = await requestNotifications();
 
-    if (mode === "all" && selection.microphone) {
-      micResult = await requestMicrophoneAccess();
+      return { micResult, notificationResult };
     }
 
-    if (mode === "all" && selection.notifications) {
-      notificationResult = await requestNotificationAccess();
-    }
+    const [micResult, notificationResult] = await Promise.all([
+      requestMicrophone(),
+      requestNotifications(),
+    ]);
 
     return { micResult, notificationResult };
   };
