@@ -16,6 +16,7 @@ import {
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import type { ThemeVariant } from "@/components/motion/theme-toggle-config";
 import { useThemeToggle } from "@/components/motion/theme-toggle";
+import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { Moon, RefreshCw, Sun } from "@/components/ui/hugeicons-groups/shell";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -33,6 +34,46 @@ const QUICK_SWATCHES = [
   "#EC4899",
   "#F97316",
 ];
+
+const THEME_TRANSITION_OPTIONS: {
+  value: ThemeVariant;
+  title: string;
+  description: string;
+  isDefault?: boolean;
+}[] = [
+  {
+    value: "circle-blur",
+    title: "دایره بلور",
+    description: "گسترش دایره‌ای با لبه‌ی نرم و محو",
+    isDefault: true,
+  },
+  {
+    value: "circle",
+    title: "دایره",
+    description: "گسترش دایره‌ای با لبه‌ی واضح",
+  },
+  {
+    value: "rectangle",
+    title: "مستطیل",
+    description: "روشن‌شدن صفحه به‌شکل مستطیل از پایین",
+  },
+];
+
+function ThemeTransitionPreview({ variant }: { variant: ThemeVariant }) {
+  const revealClassName =
+    variant === "rectangle"
+      ? "absolute inset-x-0 bottom-0 h-1/2 bg-[#fafafa]"
+      : `absolute bottom-[-2rem] left-1/2 size-16 -translate-x-1/2 rounded-full bg-[#fafafa] ${variant === "circle-blur" ? "blur-[3px]" : ""}`;
+
+  return (
+    <span
+      className="relative isolate flex size-14 shrink-0 items-end justify-center overflow-hidden rounded-lg border border-border-color bg-[#141415]"
+      aria-hidden="true"
+    >
+      <span className={revealClassName} />
+    </span>
+  );
+}
 
 export default function ColorsSection() {
   const accent3 = useIoTStore((state) => state.accent3);
@@ -125,7 +166,7 @@ export default function ColorsSection() {
         </div>
       </div>
 
-      <div className="space-y-2.5 border-b border-border-color pb-4">
+      <div className="space-y-3 border-b border-border-color pb-4">
         <h4 className="text-xs font-semibold text-text-secondary">افکت تغییر تم</h4>
         <ToggleGroup
           variant="outline"
@@ -140,27 +181,40 @@ export default function ColorsSection() {
           }}
           spacing={2}
           aria-label="انتخاب افکت تغییر تم"
-          className="grid w-full grid-cols-2 sm:grid-cols-4"
+          className="grid w-full grid-cols-1 sm:grid-cols-3"
           dir="rtl"
         >
-          <ToggleGroupItem
-            value="circle-blur"
-            className="min-h-11 rounded-lg text-xs aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary"
-          >
-            دایره بلور
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="circle"
-            className="min-h-11 rounded-lg text-xs aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary"
-          >
-            دایره
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="rectangle"
-            className="min-h-11 rounded-lg text-xs aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary"
-          >
-            مستطیل
-          </ToggleGroupItem>
+          {THEME_TRANSITION_OPTIONS.map((option) => (
+            <ToggleGroupItem
+              key={option.value}
+              value={option.value}
+              aria-label={`${option.title}؛ ${option.description}`}
+              className="group relative flex min-h-[76px] w-full items-center gap-3 rounded-xl border border-border-color bg-card-bg-solid p-3 text-right text-xs transition-[border-color,background-color] duration-150 aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:min-h-[148px] sm:flex-col sm:justify-center sm:gap-2 sm:text-center"
+            >
+              <ThemeTransitionPreview variant={option.value} />
+
+              <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none sm:items-center">
+                <span className="flex flex-wrap items-center gap-1.5 sm:justify-center">
+                  <span className="font-semibold text-text-primary">{option.title}</span>
+                  {option.isDefault && (
+                    <span className="rounded-md bg-accent3-transparent px-1.5 py-0.5 text-[10px] font-medium text-accent3">
+                      پیش‌فرض
+                    </span>
+                  )}
+                </span>
+                <span className="text-[11px] leading-5 text-text-muted">
+                  {option.description}
+                </span>
+              </span>
+
+              <span
+                className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border-color text-transparent transition-colors duration-150 group-aria-pressed:border-accent3 group-aria-pressed:bg-accent3 group-aria-pressed:text-accent3-foreground sm:absolute sm:start-2 sm:top-2"
+                aria-hidden="true"
+              >
+                <Check className="size-3.5" />
+              </span>
+            </ToggleGroupItem>
+          ))}
         </ToggleGroup>
       </div>
 
