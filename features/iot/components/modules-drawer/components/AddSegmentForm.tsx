@@ -100,11 +100,8 @@ export default function AddSegmentForm({
     setAdcSampleIntervalMs,
     adcDeltaThreshold,
     setAdcDeltaThreshold,
-    adcHighThreshold,
-    setAdcHighThreshold,
-    adcLowThreshold,
-    setAdcLowThreshold,
-    applyAdcPreset,
+    analogInputSource,
+    setAnalogInputSource,
     groupsOrder,
     handleSubmit,
   } = useAddSegmentForm(segments, onAddSegment, onClose, targetPlaceholder);
@@ -160,9 +157,7 @@ export default function AddSegmentForm({
         ? "esp32-hardware-pin"
         : errorField === "remote-pin"
           ? "virtual-remote-pin-input"
-          : errorField === "adc-threshold"
-            ? "adc-low-threshold-input"
-            : null;
+          : null;
 
     if (fieldId) document.getElementById(fieldId)?.focus();
   }, [errorField, errorText, step]);
@@ -275,11 +270,8 @@ export default function AddSegmentForm({
                           setAdcSampleIntervalMs={setAdcSampleIntervalMs}
                           adcDeltaThreshold={adcDeltaThreshold}
                           setAdcDeltaThreshold={setAdcDeltaThreshold}
-                          adcHighThreshold={adcHighThreshold}
-                          setAdcHighThreshold={setAdcHighThreshold}
-                          adcLowThreshold={adcLowThreshold}
-                          setAdcLowThreshold={setAdcLowThreshold}
-                          applyAdcPreset={applyAdcPreset}
+                          analogInputSource={analogInputSource}
+                          setAnalogInputSource={setAnalogInputSource}
                           errorText={errorText}
                           errorField={errorField}
                           animationsEnabled={animationsEnabled}

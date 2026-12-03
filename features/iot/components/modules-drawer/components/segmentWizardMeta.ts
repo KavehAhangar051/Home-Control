@@ -23,8 +23,8 @@ export const SEGMENT_TYPE_OPTIONS: readonly SegmentTypeOption[] = [
   },
   {
     value: "analog_output",
-    label: "خروجی PWM",
-    summary: "نور، فن یا دور موتور",
+    label: "خروجی آنالوگ",
+    summary: "کنترل شدت نور، سرعت فن و دور موتور با PWM",
     icon: Sliders,
     titleSuggestions: ["نور مخفی", "فن تهویه", "آباژور", "دور موتور"],
   },

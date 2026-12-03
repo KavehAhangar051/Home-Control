@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
-import { type AnalogInputPreset, isAnalogInputType } from "@/features/iot/utils/analogInput";
+import { isAnalogInputType } from "@/features/iot/utils/analogInput";
 import {
   getAnalogMaxDuty,
   isAnalogOutputType,
@@ -55,13 +55,10 @@ interface AddSegmentHardwareStepProps {
   setAdcSampleIntervalMs: (val: number) => void;
   adcDeltaThreshold: number;
   setAdcDeltaThreshold: (val: number) => void;
-  adcHighThreshold: number;
-  setAdcHighThreshold: (val: number) => void;
-  adcLowThreshold: number;
-  setAdcLowThreshold: (val: number) => void;
-  applyAdcPreset: (preset: AnalogInputPreset) => void;
+  analogInputSource: "sensor" | "resistor";
+  setAnalogInputSource: (val: "sensor" | "resistor") => void;
   errorText?: string;
-  errorField?: "form" | "local-pin" | "remote-pin" | "adc-threshold";
+  errorField?: "form" | "local-pin" | "remote-pin";
   animationsEnabled: boolean;
 }
 
@@ -97,11 +94,8 @@ export default function AddSegmentHardwareStep({
   setAdcSampleIntervalMs,
   adcDeltaThreshold,
   setAdcDeltaThreshold,
-  adcHighThreshold,
-  setAdcHighThreshold,
-  adcLowThreshold,
-  setAdcLowThreshold,
-  applyAdcPreset,
+  analogInputSource,
+  setAnalogInputSource,
   errorText,
   errorField,
   animationsEnabled,
@@ -360,11 +354,8 @@ export default function AddSegmentHardwareStep({
           setAdcSampleIntervalMs={setAdcSampleIntervalMs}
           adcDeltaThreshold={adcDeltaThreshold}
           setAdcDeltaThreshold={setAdcDeltaThreshold}
-          adcHighThreshold={adcHighThreshold}
-          setAdcHighThreshold={setAdcHighThreshold}
-          adcLowThreshold={adcLowThreshold}
-          setAdcLowThreshold={setAdcLowThreshold}
-          onApplyPreset={applyAdcPreset}
+          analogInputSource={analogInputSource}
+          setAnalogInputSource={setAnalogInputSource}
           validationMessage={errorField === "adc-threshold" ? errorText : undefined}
           animationsEnabled={animationsEnabled}
         />

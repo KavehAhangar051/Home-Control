@@ -2,13 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import type { VirtualSegmentAddOptions } from "@/features/iot/hooks/achaemenidState/useSegmentManagement";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
-  type AnalogInputPreset,
   type AnalogInputSegmentOptions,
   clampAdcDeltaThreshold,
   clampAdcResolution,
   DEFAULT_ADC_DELTA_THRESHOLD,
-  DEFAULT_ADC_HIGH_THRESHOLD,
-  DEFAULT_ADC_LOW_THRESHOLD,
   DEFAULT_ADC_RESOLUTION,
   DEFAULT_ADC_SAMPLE_INTERVAL_MS,
   getAdcMaxValue,
@@ -37,7 +34,7 @@ export type SegmentSourceMode = "local" | "virtual";
 
 export type AddSegmentWizardStep = 0 | 1 | 2;
 
-type AddSegmentErrorField = "form" | "local-pin" | "remote-pin" | "adc-threshold";
+type AddSegmentErrorField = "form" | "local-pin" | "remote-pin";
 
 export type OnAddSegmentFn = (
   type: string,
@@ -118,24 +115,7 @@ export function useAddSegmentForm(
   );
 
   const [adcDeltaThreshold, setAdcDeltaThreshold] = useState<number>(DEFAULT_ADC_DELTA_THRESHOLD);
-  const [adcHighThreshold, setAdcHighThresholdState] = useState<number>(DEFAULT_ADC_HIGH_THRESHOLD);
-  const [adcLowThreshold, setAdcLowThresholdState] = useState<number>(DEFAULT_ADC_LOW_THRESHOLD);
-
-  const setAdcHighThreshold = useCallback(
-    (next: number | ((prev: number) => number)) => {
-      setAdcHighThresholdState(next);
-      clearFieldValidationError("adc-threshold");
-    },
-    [clearFieldValidationError],
-  );
-
-  const setAdcLowThreshold = useCallback(
-    (next: number | ((prev: number) => number)) => {
-      setAdcLowThresholdState(next);
-      clearFieldValidationError("adc-threshold");
-    },
-    [clearFieldValidationError],
-  );
+  const [analogInputSource, setAnalogInputSource] = useState<"sensor" | "resistor">("sensor");
 
   const setSourceMode = (next: SegmentSourceMode) => {
     setSourceModeState(next);
@@ -206,17 +186,7 @@ export function useAddSegmentForm(
     const nextMax = getAdcMaxValue(clampedRes);
     setAdcResolution(clampedRes);
     setAdcDeltaThreshold((prev) => clampAdcDeltaThreshold(prev, clampedRes));
-    setAdcHighThreshold((prev) => Math.min(nextMax, prev));
-    setAdcLowThreshold((prev) => Math.min(nextMax, prev));
-  };
 
-  const applyAdcPreset = (preset: AnalogInputPreset) => {
-    setAdcResolution(preset.config.adcResolution);
-    setAdcSampleIntervalMs(preset.config.adcSampleIntervalMs);
-    setAdcDeltaThreshold(preset.config.adcDeltaThreshold);
-    setAdcHighThreshold(preset.config.adcHighThreshold);
-    setAdcLowThreshold(preset.config.adcLowThreshold);
-    clearValidationError();
   };
 
   /**
@@ -237,15 +207,6 @@ export function useAddSegmentForm(
     }
 
     const isAnalogInput = isAnalogInputType(selectedType);
-
-    if (isAnalogInput && adcHighThreshold > 0 && adcLowThreshold > adcHighThreshold) {
-      setValidationError(
-        "آستانه پایین (ATL) نمی‌تواند از آستانه بالا (ATH) بزرگ‌تر باشد.",
-        "adc-threshold",
-      );
-
-      return false;
-    }
 
     if (sourceMode === "virtual") {
       if (!selectedAuxNode) {
@@ -419,11 +380,10 @@ export function useAddSegmentForm(
 
     const analogInputConfig: AnalogInputSegmentOptions | undefined = isAnalogInput
       ? normalizeAnalogInputConfig({
+          source: analogInputSource,
           adcResolution,
           adcSampleIntervalMs,
           adcDeltaThreshold,
-          adcHighThreshold,
-          adcLowThreshold,
         })
       : undefined;
 
@@ -495,8 +455,7 @@ export function useAddSegmentForm(
     setAdcResolution(DEFAULT_ADC_RESOLUTION);
     setAdcSampleIntervalMs(DEFAULT_ADC_SAMPLE_INTERVAL_MS);
     setAdcDeltaThreshold(DEFAULT_ADC_DELTA_THRESHOLD);
-    setAdcHighThreshold(DEFAULT_ADC_HIGH_THRESHOLD);
-    setAdcLowThreshold(DEFAULT_ADC_LOW_THRESHOLD);
+    setAnalogInputSource("sensor");
     clearValidationError();
     setStep(0);
     setMaxUnlockedStep(0);
@@ -545,11 +504,8 @@ export function useAddSegmentForm(
     setAdcSampleIntervalMs,
     adcDeltaThreshold,
     setAdcDeltaThreshold,
-    adcHighThreshold,
-    setAdcHighThreshold,
-    adcLowThreshold,
-    setAdcLowThreshold,
-    applyAdcPreset,
+    analogInputSource,
+    setAnalogInputSource,
     groupsOrder,
     handleSubmit,
   };

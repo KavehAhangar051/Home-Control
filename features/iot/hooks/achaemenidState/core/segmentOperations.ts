@@ -282,6 +282,7 @@ export function planAddSegment(params: {
   }
 
   if (isAnalogInput && adcConfig) {
+    newSegment.analogInputSource = input.analogInputConfig?.source ?? "sensor";
     newSegment.adcResolution = adcConfig.adcResolution;
     newSegment.adcSampleIntervalMs = adcConfig.adcSampleIntervalMs;
     newSegment.adcDeltaThreshold = adcConfig.adcDeltaThreshold;
