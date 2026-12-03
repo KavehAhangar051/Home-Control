@@ -86,4 +86,4 @@ function Add01(props: Add01Props) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export { Add01, Add01 as Add01Icon, type Add01Props, type Add01Props as Add01IconProps };
+export { Add01, type Add01Props };

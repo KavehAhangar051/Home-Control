@@ -129,7 +129,7 @@ class DeviceCommandAdapter implements IDeviceCommandPort {
   }
 }
 
-export class CloudflareStorageAdapter implements IConfigStoragePort {
+class CloudflareStorageAdapter implements IConfigStoragePort {
   isAvailable(): boolean {
     return isCloudflareEnabled();
   }
@@ -624,6 +624,6 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
   }
 }
 
-export const defaultDeviceCommandGateway = new DeviceCommandAdapter();
-export const defaultStorageGateway = new CloudflareStorageAdapter();
+const defaultDeviceCommandGateway = new DeviceCommandAdapter();
+const defaultStorageGateway = new CloudflareStorageAdapter();
 export const defaultDeviceSyncGateway: IDeviceSyncPort = new LiveDeviceSyncAdapter();

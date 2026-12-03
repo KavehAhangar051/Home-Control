@@ -30,9 +30,9 @@ import type {
   ToastTone,
 } from "./toast.core";
 
-export type { ToastAction, ToastOptions, ToastPosition, ToastTone };
+export type { ToastOptions };
 
-export type ToastInput = ToastOptions;
+type ToastInput = ToastOptions;
 
 export type ToastProviderProps = CoreProps & {
   children?: ReactNode;
