@@ -159,7 +159,7 @@ lib/
   perfObserver.ts        Headless runtime PerformanceObserver (LoAF/INP/LCP/CLS on `window.__dashboardPerf`, auto-attached in dev/`?diagnostics=1` or lazily on `getReport()`)
   hooks/use-gpu-display.ts Root DPR observer (mounted in `DashboardContainer`) syncing `--display-dpr` and `data-display-dpr` via `matchMedia` without booting a WebGL2 probe or rAF loop
   hooks/use-pwa.ts       Service Worker registration, `beforeinstallprompt` install hook, and online status
-  hooks/use-wake-lock.ts Screen Wake Lock API observer with visibility re-acquisition
+  hooks/use-wake-lock.ts Screen Wake Lock API observer with visibility re-acquisition and a shared in-flight request guard for overlapping Android resume events
   hooks/use-cross-tab-sync.ts BroadcastChannel + storage cross-tab state sync & hydration-safe mode restore
   presets.ts             Shared presets/configuration values
 public/                  Static assets (`Fonts/`, `icons/` PWA PNG icons, `sw.js` static Service Worker)
