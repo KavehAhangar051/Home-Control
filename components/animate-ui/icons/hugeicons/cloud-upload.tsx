@@ -93,7 +93,5 @@ function CloudUpload(props: CloudUploadProps) {
 
 export {
   CloudUpload,
-  CloudUpload as CloudUploadIcon,
   type CloudUploadProps,
-  type CloudUploadProps as CloudUploadIconProps,
 };

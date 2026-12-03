@@ -71,7 +71,5 @@ function Download01(props: Download01Props) {
 
 export {
   Download01,
-  Download01 as Download01Icon,
   type Download01Props,
-  type Download01Props as Download01IconProps,
 };

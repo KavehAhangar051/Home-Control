@@ -110,7 +110,5 @@ function CircuitBoard(props: CircuitBoardProps) {
 
 export {
   CircuitBoard,
-  CircuitBoard as CircuitBoardIcon,
   type CircuitBoardProps,
-  type CircuitBoardProps as CircuitBoardIconProps,
 };

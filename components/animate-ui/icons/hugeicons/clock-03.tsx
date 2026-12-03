@@ -89,7 +89,5 @@ function Clock03(props: Clock03Props) {
 
 export {
   Clock03,
-  Clock03 as Clock03Icon,
   type Clock03Props,
-  type Clock03Props as Clock03IconProps,
 };
