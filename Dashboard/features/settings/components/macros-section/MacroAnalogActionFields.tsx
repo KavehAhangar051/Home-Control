@@ -1,5 +1,6 @@
+"use client";
+
 import { isJsonNumber } from "@/lib/json";
-("use client");
 
 import { useId } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
