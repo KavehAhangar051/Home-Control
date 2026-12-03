@@ -501,6 +501,7 @@ async function main() {
   await prepareMainActivity();
   await prepareAndroidManifestPermissions();
   await prepareWebKitDependency();
+  await configureReleaseOptimization();
   await configureTemporaryReleaseSigning();
   console.info("[Android] Native Capacitor optimizations are ready.");
 }
