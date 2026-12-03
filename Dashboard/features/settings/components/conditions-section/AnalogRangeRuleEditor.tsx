@@ -190,8 +190,8 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
             );
           })}
           <div
-            className="relative z-10 h-full w-full origin-left bg-accent3/80 transition-transform duration-200 ease-out will-change-transform [backface-visibility:hidden]"
-            style={{ transform: `scaleX(${livePercent / 100}) translateZ(0)` }}
+            className="relative z-10 h-full w-full origin-left bg-accent3/80 transition-transform duration-200 ease-out"
+            style={{ transform: `scaleX(${livePercent / 100})` }}
           />
         </div>
       </div>

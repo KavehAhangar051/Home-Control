@@ -204,7 +204,9 @@ export function InlineSlider({
     [handleX],
   );
 
-  const fillRight = useTransform([handleX, trackWidthMv], ([x, width]: number[]) => {
+  const fillRight = useTransform(() => {
+    const x = handleX.get();
+    const width = trackWidthMv.get();
     const localEndX = Math.max(HANDLE_START, width - HANDLE_END_INSET);
 
     return x >= localEndX ? width - 2 : x + 8;
@@ -212,14 +214,13 @@ export function InlineSlider({
 
   // Slide a fixed-size fill inside the inset clipping window. The labels and
   // dots stay above it, and only transforms animate.
-  const fillX = useTransform([fillRight, trackWidthMv], ([right, width]: number[]) => {
-    return right - width + 2;
-  });
+  const fillX = useTransform(() => fillRight.get() - trackWidthMv.get() + 2);
 
   // Part progressively over six pixels at each text edge instead of
   // toggling the stem on/off in a single pointer frame. The thumb uses the
   // same two-dot treatment across both the label and numeric readout.
-  const split = useTransform(handleX, (x) => {
+  const split = useTransform(() => {
+    const x = handleX.get();
     const overlap = (start: number, end: number) =>
       Math.max(0, Math.min(1, (x + 4 - start) / 6, (end - x) / 6));
 
@@ -229,9 +230,9 @@ export function InlineSlider({
     );
   });
 
-  const stemOpacity = useTransform(split, (amount) => 1 - amount);
-  const capTop = useTransform(split, (amount) => -amount);
-  const capBottom = useTransform(split, (amount) => amount);
+  const stemOpacity = useTransform(split, [0, 1], [1, 0]);
+  const capTop = useTransform(split, [0, 1], [0, -1]);
+  const capBottom = useTransform(split, [0, 1], [0, 1]);
 
   const ticks = useMemo(() => {
     if (!showTicks) return [];
@@ -388,7 +389,11 @@ export function InlineSlider({
       >
         <m.div
           className="absolute inset-0 rounded-lg bg-accent3-medium"
-          style={{ x: fillX, willChange: "transform", backfaceVisibility: "hidden" }}
+          style={{
+            x: fillX,
+            willChange: dragging ? "transform" : undefined,
+            backfaceVisibility: "hidden",
+          }}
         />
       </div>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 text-text-primary">
@@ -418,7 +423,12 @@ export function InlineSlider({
         animate={reduce ? undefined : { scaleX: dragging ? 1.12 : 1, scaleY: dragging ? 1.35 : 1 }}
         transition={SPRING_BOUNCY}
         className="pointer-events-none absolute left-0 top-1/2 h-6 w-1 text-accent3"
-        style={{ x: handleX, y: "-50%", willChange: "transform", backfaceVisibility: "hidden" }}
+        style={{
+          x: handleX,
+          y: "-50%",
+          willChange: dragging ? "transform" : undefined,
+          backfaceVisibility: "hidden",
+        }}
       >
         <m.span
           className="absolute top-0 size-1 rounded-full bg-current"

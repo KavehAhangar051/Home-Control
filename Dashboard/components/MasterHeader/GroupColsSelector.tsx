@@ -2,6 +2,8 @@
 
 import { Columns2, Columns3, Rows2 } from "lucide-react";
 import { m } from "motion/react";
+import { useId } from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { SPRING_SWAP } from "@/lib/ease";
@@ -40,7 +42,8 @@ export default function GroupColsSelector() {
   const setGroupsCols = useIoTStore((s) => s.setGroupsCols);
   const selectedGroupFilter = useIoTStore((s) => s.selectedGroupFilter);
   const setSelectedGroupFilter = useIoTStore((s) => s.setSelectedGroupFilter);
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const reduceMotion = useDashboardReducedMotion();
+  const pillLayoutId = useId();
 
   const handleSelectCols = (cols: 1 | 2 | 3) => {
     setGroupsCols(cols);
@@ -77,8 +80,8 @@ export default function GroupColsSelector() {
                 >
                   {isActive && (
                     <m.span
-                      layoutId="workspace-group-cols-pill"
-                      transition={animationsEnabled ? SPRING_SWAP : { duration: 0 }}
+                      layoutId={reduceMotion ? undefined : pillLayoutId}
+                      transition={reduceMotion ? { duration: 0 } : SPRING_SWAP}
                       className="absolute inset-0 rounded-lg bg-accent3 shadow-2xs"
                     />
                   )}

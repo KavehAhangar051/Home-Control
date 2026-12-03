@@ -1,9 +1,10 @@
 "use client";
 
-import { AnimatePresence, useReducedMotion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Card } from "@/components/ui/card";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -51,8 +52,8 @@ export default function AddSegmentForm({
   targetPlaceholder,
 }: AddSegmentFormProps) {
   const openAuxNodeModal = useIoTStore((state) => state.openAuxNodeModal);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const dashboardReduced = useDashboardReducedMotion();
+  const reduceMotion = !animationsEnabled || dashboardReduced;
   const isSmUp = useMediaQuery("(min-width: 640px)");
   const [stepDirection, setStepDirection] = useState<1 | -1>(1);
   const [showPwmAdvanced, setShowPwmAdvanced] = useState(false);

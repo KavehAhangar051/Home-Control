@@ -1,18 +1,27 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronDown, Play, Settings2, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import type { Macro } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { isMultiCharTextIcon, MacroGlyph } from "./macro-utils";
-import { filterVisibleMacros } from "./macro-visibility";
-import { DURATION, EASE_IN, EASE_OUT, EXIT_DURATION } from "@/lib/ease";
+import {
+  DURATION,
+  EASE_IN,
+  EASE_OUT,
+  EASE_OUT_BACK,
+  EXIT_DURATION,
+  getStaggerDelay,
+  TRANSITION_ENTER_QUICK,
+} from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
+import { isMultiCharTextIcon, MacroGlyph } from "./macro-utils";
+import { filterVisibleMacros } from "./macro-visibility";
 
 export { filterVisibleMacros } from "./macro-visibility";
 
@@ -35,9 +44,7 @@ export default function MacroSidebar({
   className = "",
 }: MacroSidebarProps) {
   const { handleExecuteMacro } = useDashboardActions();
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
   const macros = useIoTStore((s) => s.macros);
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
@@ -176,7 +183,19 @@ export default function MacroSidebar({
                 )}
               >
                 {isRunning ? (
-                  <Check aria-hidden="true" strokeWidth={2.4} className="size-3.5" />
+                  <m.span
+                    key="single-macro-check"
+                    initial={reduceMotion ? false : { opacity: 0, scale: 0.72 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { duration: DURATION.quick, ease: EASE_OUT_BACK }
+                    }
+                    className="inline-flex items-center justify-center"
+                  >
+                    <Check aria-hidden="true" strokeWidth={2.4} className="size-3.5" />
+                  </m.span>
                 ) : (
                   <MacroGlyph icon={singleMacro.icon} className="size-3.5" />
                 )}
@@ -225,7 +244,19 @@ export default function MacroSidebar({
                 )}
               >
                 {hasRecentExecution ? (
-                  <Check aria-hidden="true" strokeWidth={2.4} className="size-3.5" />
+                  <m.span
+                    key="multi-macro-check"
+                    initial={reduceMotion ? false : { opacity: 0, scale: 0.72 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { duration: DURATION.quick, ease: EASE_OUT_BACK }
+                    }
+                    className="inline-flex items-center justify-center"
+                  >
+                    <Check aria-hidden="true" strokeWidth={2.4} className="size-3.5" />
+                  </m.span>
                 ) : (
                   <Zap aria-hidden="true" strokeWidth={1.9} className="size-3.5" />
                 )}
@@ -293,14 +324,24 @@ export default function MacroSidebar({
             </div>
 
             <div className="custom-scrollbar mt-1 flex max-h-72 flex-col gap-0.5 overflow-y-auto pe-0.5">
-              {visibleMacros.map((macro) => {
+              {visibleMacros.map((macro, index) => {
                 const isRecent = recentMacroId === macro.id;
 
                 return (
-                  <button
+                  <m.button
                     key={macro.id}
                     type="button"
                     role="menuitem"
+                    initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : {
+                            ...TRANSITION_ENTER_QUICK,
+                            delay: 0.03 + getStaggerDelay(index, 0.02, 0.16),
+                          }
+                    }
                     onClick={() => executeMacro(macro)}
                     className={cn(
                       "group/macro flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2 py-2 text-right transition-colors duration-150 focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.99]",
@@ -346,7 +387,7 @@ export default function MacroSidebar({
                         <Play strokeWidth={2} className="size-3" />
                       )}
                     </span>
-                  </button>
+                  </m.button>
                 );
               })}
             </div>

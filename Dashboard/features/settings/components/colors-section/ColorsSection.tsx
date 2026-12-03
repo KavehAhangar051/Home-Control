@@ -20,7 +20,6 @@ import { Moon, RefreshCw, Sun } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { triggerHaptic } from "@/lib/haptics";
-import FontSection from "./FontSection";
 import SliderStyleSection from "./SliderStyleSection";
 
 const QUICK_SWATCHES = [
@@ -129,12 +128,7 @@ export default function ColorsSection() {
         </div>
       </div>
 
-      {/* ۱. فونت داشبورد */}
-      <div className="pb-4 border-b border-border-color">
-        <FontSection />
-      </div>
-
-      {/* ۲. سبک اسلایدرهای داشبورد */}
+      {/* ۱. سبک اسلایدرهای داشبورد */}
       <div className="pb-4 border-b border-border-color">
         <SliderStyleSection />
       </div>

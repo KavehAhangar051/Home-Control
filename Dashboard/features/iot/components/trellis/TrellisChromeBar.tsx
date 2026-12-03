@@ -14,12 +14,12 @@ import {
   Trash2,
   ZoomOut,
 } from "lucide-react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type React from "react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import type { SavedTrellisLayout } from "@/features/iot/hooks/usePreferencesStore";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { usePortalTarget } from "@/lib/hooks/use-portal-target";
@@ -55,9 +55,7 @@ export default function TrellisChromeBar({
   const ws = useWorkspace();
   const framed = useWorkspaceSelector((s) => s.framed);
   const hiddenPanels = useWorkspaceSelector((s) => s.hidden);
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
   const [showHiddenMenu, setShowHiddenMenu] = useState(false);
   const [showLayoutsMenu, setShowLayoutsMenu] = useState(false);
   const [layoutName, setLayoutName] = useState("");

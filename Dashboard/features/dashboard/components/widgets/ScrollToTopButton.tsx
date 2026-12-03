@@ -1,7 +1,8 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useState } from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { ArrowUp } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -9,9 +10,7 @@ import { DURATION, EASE_IN, EASE_OUT, EXIT_DURATION, SPRING_PRESS } from "@/lib/
 
 export default function ScrollToTopButton() {
   const [isVisible, setIsVisible] = useState(false);
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
   const activeGroupId = useIoTStore((s) => s.activeGroupId);
   const activeSegmentId = useIoTStore((s) => s.activeSegmentId);
   const isDragging = !!activeGroupId || !!activeSegmentId;
@@ -62,7 +61,7 @@ export default function ScrollToTopButton() {
   return (
     <AnimatePresence>
       {isVisible && !isDragging && (
-        <Tooltip>
+        <Tooltip key="scroll-to-top-tooltip">
           <TooltipTrigger
             render={
               <m.button

@@ -1,5 +1,6 @@
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
 import type { RefCallback } from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { GripVertical, Plus } from "@/components/ui/hugeicons-groups/shell";
@@ -31,8 +32,8 @@ export default function PlaceholderCard({
   isUltraCompact,
   animationsEnabled = true,
 }: PlaceholderCardProps) {
-  const prefersReduced = useReducedMotion();
-  const shouldAnimate = animationsEnabled && !prefersReduced;
+  const dashboardReduced = useDashboardReducedMotion();
+  const shouldAnimate = animationsEnabled && !dashboardReduced;
 
   return (
     <m.div

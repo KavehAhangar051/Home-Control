@@ -2,7 +2,7 @@
 
 import * as LucideIcons from "lucide-react";
 import { Smile, X } from "lucide-react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import React, {
   type CSSProperties,
   Suspense,
@@ -14,10 +14,10 @@ import React, {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import {
@@ -131,9 +131,8 @@ export function DashboardIconPicker({
   inputId,
   className,
 }: DashboardIconPickerProps) {
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
+  const animationsEnabled = !reduceMotion;
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const generatedId = useId();
   const titleId = `dashboard-icon-title-${generatedId}`;
@@ -375,7 +374,6 @@ export function DashboardIconPicker({
                   aria-modal="true"
                   aria-labelledby={titleId}
                   tabIndex={-1}
-                  style={reduceMotion ? undefined : { willChange: "transform, opacity" }}
                   onClick={(event) => event.stopPropagation()}
                   className="flex max-h-[min(86dvh,720px)] w-full flex-col overflow-hidden overscroll-contain rounded-t-3xl border border-b-0 border-border-color bg-card-bg-solid pb-[env(safe-area-inset-bottom)] text-right shadow-2xl md:max-h-[min(82dvh,680px)] md:max-w-lg md:rounded-2xl md:border-b md:pb-0"
                 >

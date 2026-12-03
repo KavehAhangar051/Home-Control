@@ -1,8 +1,10 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
+import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,12 +16,16 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { soundManager } from "@/lib/audio";
 import {
+  EASE_IN_OUT,
   EASE_OUT,
+  ERROR_SHAKE_KEYFRAMES,
   getStaggerDelay,
   TRANSITION_BACKDROP_ENTER,
   TRANSITION_BACKDROP_EXIT,
   TRANSITION_ENTER_MODAL,
+  TRANSITION_ENTER_QUICK,
   TRANSITION_EXIT_MODAL,
+  TRANSITION_EXIT_QUICK,
 } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import {
@@ -91,10 +97,8 @@ function formatStatusLabel(status?: PermissionStateStatus, detail?: string) {
 }
 
 export default function PermissionsOnboardingModal() {
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const showToast = useIoTStore((s) => s.showToast);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
 
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -247,7 +251,6 @@ export default function PermissionsOnboardingModal() {
                 : { opacity: 0, y: 8, scale: 0.97, transition: TRANSITION_EXIT_MODAL }
             }
             transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_MODAL}
-            style={{ willChange: "transform, opacity" }}
             onClick={(event) => event.stopPropagation()}
             className="w-full max-w-xl"
           >
@@ -377,18 +380,45 @@ export default function PermissionsOnboardingModal() {
                     })}
                   </div>
 
-                  {hasReviewedOnce && blockedIds.length > 0 && (
-                    <div className="border-t border-border-color px-4 py-3 sm:px-6">
-                      <Alert variant="warning" dir="rtl">
-                        <Info aria-hidden="true" className="size-4" />
-                        <AlertTitle>برخی دسترسی‌ها در مرورگر مسدود شده‌اند</AlertTitle>
-                        <AlertDescription>
-                          از تنظیمات کنار نوار آدرس مرورگر مجوزهای مسدودشده را آزاد کنید یا مستقیم
-                          وارد داشبورد شوید.
-                        </AlertDescription>
-                      </Alert>
-                    </div>
-                  )}
+                  <AutoHeight deps={[hasReviewedOnce, blockedIds.length]}>
+                    <AnimatePresence mode="wait">
+                      {hasReviewedOnce && blockedIds.length > 0 && (
+                        <m.div
+                          key={`blocked-permissions-${blockedIds.join(",")}`}
+                          initial={reduceMotion ? false : { opacity: 0, y: -4 }}
+                          animate={
+                            reduceMotion
+                              ? { opacity: 1, y: 0 }
+                              : {
+                                  opacity: 1,
+                                  y: 0,
+                                  x: [...ERROR_SHAKE_KEYFRAMES],
+                                  transition: {
+                                    opacity: TRANSITION_ENTER_QUICK,
+                                    y: TRANSITION_ENTER_QUICK,
+                                    x: { duration: 0.34, ease: EASE_IN_OUT },
+                                  },
+                                }
+                          }
+                          exit={
+                            reduceMotion
+                              ? { opacity: 0, transition: { duration: 0 } }
+                              : { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
+                          }
+                          className="border-t border-border-color px-4 py-3 sm:px-6"
+                        >
+                          <Alert variant="warning" dir="rtl">
+                            <Info aria-hidden="true" className="size-4" />
+                            <AlertTitle>برخی دسترسی‌ها در مرورگر مسدود شده‌اند</AlertTitle>
+                            <AlertDescription>
+                              از تنظیمات کنار نوار آدرس مرورگر مجوزهای مسدودشده را آزاد کنید یا
+                              مستقیم وارد داشبورد شوید.
+                            </AlertDescription>
+                          </Alert>
+                        </m.div>
+                      )}
+                    </AnimatePresence>
+                  </AutoHeight>
                 </CardContent>
 
                 <CardFooter className="sticky bottom-0 z-10 flex shrink-0 flex-col-reverse gap-2.5 border-t border-border-color bg-card-bg-solid px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">

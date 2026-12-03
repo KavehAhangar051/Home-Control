@@ -1,13 +1,13 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import React from "react";
 import { Effect } from "@/components/animate-ui/primitives/effects";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Sliders } from "@/components/ui/hugeicons-groups/shell";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import {
   clampAdcResolution,
@@ -59,20 +59,35 @@ function getSegmentSpecLabel(seg: Segment): string {
 }
 
 function SegmentListItem({
+  ref: forwardedRef,
   seg,
   index,
   reduceMotion,
   onRemoveSegment,
 }: {
+  ref?: React.Ref<HTMLDivElement>;
   seg: Segment;
   index: number;
   reduceMotion: boolean;
   onRemoveSegment: (id: string) => void;
 }) {
-  const { ref, dissolving, dissolve } = useDissolve<HTMLDivElement>();
+  const { ref: dissolveRef, dissolving, dissolve } = useDissolve<HTMLDivElement>();
   const pinLabel = seg.type === "placeholder" ? "جایگاه" : formatSegmentPinLabel(seg);
   const groupLabel = resolveSegmentGroup(seg.group);
   const specLabel = getSegmentSpecLabel(seg);
+
+  const setItemRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      dissolveRef.current = node;
+
+      if (typeof forwardedRef === "function") {
+        forwardedRef(node);
+      } else if (forwardedRef) {
+        forwardedRef.current = node;
+      }
+    },
+    [dissolveRef, forwardedRef],
+  );
 
   const handleConfirmDelete = async () => {
     await dissolve(DEFAULT_DUST_OPTIONS);
@@ -81,7 +96,7 @@ function SegmentListItem({
 
   return (
     <MotionCard
-      ref={ref}
+      ref={setItemRef}
       style={{ opacity: dissolving ? 0 : 1, pointerEvents: dissolving ? "none" : undefined }}
       initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
       animate={{ opacity: dissolving ? 0 : 1, y: 0, scale: 1 }}
@@ -145,9 +160,7 @@ function SegmentListItem({
 }
 
 export default function SegmentList({ segments, onRemoveSegment }: SegmentListProps) {
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
 
   return (
     <div className="@container/seglist space-y-3">
@@ -163,7 +176,7 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
         </span>
       </div>
 
-      <AnimatePresence initial={false} mode="popLayout">
+      <AnimatePresence initial={false} mode="wait">
         {segments.length === 0 ? (
           <Effect
             key="empty-segments"
@@ -179,17 +192,25 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
             </p>
           </Effect>
         ) : (
-          <div className="custom-scrollbar grid max-h-[420px] grid-cols-1 gap-2.5 overflow-y-auto pe-1 @xl/seglist:grid-cols-2">
-            {segments.map((seg, index) => (
-              <SegmentListItem
-                key={seg.id}
-                seg={seg}
-                index={index}
-                reduceMotion={reduceMotion}
-                onRemoveSegment={onRemoveSegment}
-              />
-            ))}
-          </div>
+          <m.div
+            key="segments-grid"
+            initial={false}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: reduceMotion ? 0 : 0.14 } }}
+            className="custom-scrollbar relative grid max-h-[420px] grid-cols-1 gap-2.5 overflow-y-auto pe-1 @xl/seglist:grid-cols-2"
+          >
+            <AnimatePresence initial={false} mode="popLayout">
+              {segments.map((seg, index) => (
+                <SegmentListItem
+                  key={seg.id}
+                  seg={seg}
+                  index={index}
+                  reduceMotion={reduceMotion}
+                  onRemoveSegment={onRemoveSegment}
+                />
+              ))}
+            </AnimatePresence>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

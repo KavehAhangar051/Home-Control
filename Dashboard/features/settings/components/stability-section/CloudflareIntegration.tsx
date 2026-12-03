@@ -1,9 +1,9 @@
 "use client";
 
 import { type FormEvent, useState, useSyncExternalStore } from "react";
-import { useReducedMotion } from "motion/react";
 import { useToast } from "@/components/dissolve/toast";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { CloudLightning, Server } from "@/components/ui/hugeicons-groups/controls";
 import { Globe } from "@/components/ui/hugeicons-groups/media";
 import { Input } from "@/components/ui/input";
@@ -46,11 +46,10 @@ export default function CloudflareIntegration({
   );
 
   const [cfUrl, setCfUrl] = useState(() => activeWorkerUrl);
-  const prefersReducedMotion = useReducedMotion();
+  const reduceMotion = useDashboardReducedMotion();
   const toast = useToast();
   const manualSaveMode = useIoTStore((s) => s.manualSaveMode);
   const setManualSaveMode = useIoTStore((s) => s.setManualSaveMode);
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const [isRefreshingConfig, setIsRefreshingConfig] = useState(false);
   const [isSavingUrl, setIsSavingUrl] = useState(false);
 
@@ -211,7 +210,7 @@ export default function CloudflareIntegration({
               size="sm"
               onColor="var(--accent3)"
               offColor="var(--border-color)"
-              reducedMotion={!animationsEnabled || Boolean(prefersReducedMotion)}
+              reducedMotion={reduceMotion}
             />
           </span>
           <span className="flex flex-col flex-1 min-w-0 text-right">

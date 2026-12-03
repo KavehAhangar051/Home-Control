@@ -350,7 +350,7 @@ function useGlide(target: number) {
     else spring.set(target);
   }, [reduce, spring, target]);
 
-  return { spring, offset: useTransform(spring, (n) => `${n}%`) };
+  return { spring, offset: useTransform(spring, [0, 100], ["0%", "100%"]) };
 }
 
 function useDrag(onPoint: (x: number, y: number) => void, onEnd: () => void, disabled: boolean) {
@@ -571,7 +571,12 @@ function Thumb({
   return (
     <m.div
       className="pointer-events-none absolute inset-0"
-      style={{ x, y, willChange: "transform", backfaceVisibility: "hidden" }}
+      style={{
+        x,
+        y,
+        willChange: dragging ? "transform" : undefined,
+        backfaceVisibility: "hidden",
+      }}
     >
       <div
         {...props}
@@ -593,6 +598,7 @@ function Thumb({
         <AnimatePresence>
           {lifted && (
             <m.span
+              key="color-picker-loupe"
               aria-hidden="true"
               className="pointer-events-none absolute bottom-[calc(100%+12px)] left-1/2 z-10 -ml-5 block size-10"
               style={{
@@ -1268,7 +1274,7 @@ export function ColorPickerPreset({
   onClick,
   ...props
 }: ColorPickerPresetProps) {
-  const { hsva, hex, update, commit, disabled } = usePickerContext("ColorPickerPreset");
+  const { id, hsva, hex, update, commit, disabled } = usePickerContext("ColorPickerPreset");
   const reduce = useDashboardReducedMotion();
   const parsed = parseHex(value);
   const normalized = parsed ? formatHex(parsed) : value;
@@ -1306,7 +1312,7 @@ export function ColorPickerPreset({
       {selected && (
         <m.span
           aria-hidden="true"
-          layoutId={reduce ? undefined : "color-picker-preset"}
+          layoutId={reduce ? undefined : `${id}-preset`}
           initial={false}
           transition={PRESET_HOP}
           className="pointer-events-none absolute -inset-[3px] rounded-full border-2 border-foreground/70"
@@ -1360,7 +1366,7 @@ function TriggerLabel({ hex }: { hex: string }) {
           {alpha && (
             <m.span
               key="alpha"
-              className="text-muted-foreground will-change-transform"
+              className="text-muted-foreground"
               initial={{ opacity: 0, x: reduce ? 0 : -4 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{

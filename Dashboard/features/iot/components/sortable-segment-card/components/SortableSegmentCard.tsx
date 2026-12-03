@@ -25,8 +25,6 @@ function getSegmentCardStyle(
     opacity: dissolving ? 0 : isDragging ? 0.35 : 1,
     pointerEvents: dissolving ? "none" : undefined,
     scale: isDragging ? 0.96 : 1,
-    transform: "translate3d(0, 0, 0)",
-    backfaceVisibility: "hidden",
     willChange: isDragging ? "transform, opacity" : undefined,
     "--segment-span": segmentSpan,
   };

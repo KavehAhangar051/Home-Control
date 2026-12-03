@@ -1,11 +1,12 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 // Source: https://microinteractions.dev/chevron-morph/
 import { CHEVRON_MORPH_HOST_CLASSES, ChevronMorphIcon } from "@/components/microinteractions";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -98,9 +99,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
   const titleId = useId();
   const weatherCondId = useId();
   const segments = useIoTStore((s) => s.segments);
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const prefersReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || Boolean(prefersReduced);
+  const reduceMotion = useDashboardReducedMotion();
   const isSmUp = useMediaQuery("(min-width: 640px)");
   const context = useOptionalAutomationContext();
   const resolvedHook = propFormHook ?? context?.formHook;

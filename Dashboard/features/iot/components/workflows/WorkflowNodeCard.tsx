@@ -1,8 +1,9 @@
 "use client";
 
 import { Play } from "lucide-react";
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
 import React from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import NodePerimeterSpark from "@/features/iot/components/canvas/NodePerimeterSpark";
 import { resolveCanvasNodeMotionState } from "@/features/iot/components/canvas/nodeMotion";
 import type { Segment } from "@/features/iot/hooks/store/types";
@@ -342,8 +343,8 @@ export default React.memo(function WorkflowNodeCard({
   onTriggerManualPulse,
 }: WorkflowNodeCardProps) {
   const [isDragOverGroup, setIsDragOverGroup] = React.useState(false);
-  const prefersReducedMotion = useReducedMotion();
-  const shouldAnimateMotion = animationsEnabled && !prefersReducedMotion;
+  const dashboardReduced = useDashboardReducedMotion();
+  const shouldAnimateMotion = animationsEnabled && !dashboardReduced;
   const { hasInputPort, isLogicGate, minInputCount, inputCount } = resolveNodeMeta(node);
 
   const {

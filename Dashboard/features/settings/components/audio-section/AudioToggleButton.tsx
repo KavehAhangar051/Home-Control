@@ -1,10 +1,9 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Activity, VolumeX } from "@/components/ui/hugeicons-groups/media";
 import { Toggle } from "@/components/ui/toggle";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { triggerHaptic } from "@/lib/haptics";
 
 interface Props {
@@ -14,8 +13,7 @@ interface Props {
 }
 
 export function AudioToggleButton({ isMusicOn, isLoading, onToggle }: Props) {
-  const prefersReducedMotion = useReducedMotion();
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const reduceMotion = useDashboardReducedMotion();
 
   const handleToggle = () => {
     if (isLoading) return;
@@ -42,7 +40,7 @@ export function AudioToggleButton({ isMusicOn, isLoading, onToggle }: Props) {
           size="sm"
           onColor="var(--accent3)"
           offColor="var(--card-hover-bg)"
-          reducedMotion={!animationsEnabled || Boolean(prefersReducedMotion)}
+          reducedMotion={reduceMotion}
           className="shrink-0"
         />
 
@@ -67,7 +65,10 @@ export function AudioToggleButton({ isMusicOn, isLoading, onToggle }: Props) {
           }`}
         >
           {isMusicOn ? (
-            <Activity className="size-5 motion-safe:animate-pulse" aria-hidden="true" />
+            <Activity
+              className={`size-5 ${reduceMotion ? "" : "animate-pulse"}`}
+              aria-hidden="true"
+            />
           ) : (
             <VolumeX className="size-5" aria-hidden="true" />
           )}

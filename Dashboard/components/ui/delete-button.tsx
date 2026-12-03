@@ -2,8 +2,9 @@
 // ui.devigner.cc/components/delete-button
 
 import { Loader2 } from "lucide-react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import * as React from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { SPRING_LAYOUT, SPRING_PRESS, SPRING_SWAP, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
@@ -129,7 +130,7 @@ interface DrawnPathProps {
 }
 
 function DrawnPath({ show, d, reverse = false }: DrawnPathProps) {
-  const reduced = Boolean(useReducedMotion());
+  const reduced = useDashboardReducedMotion();
 
   const drawing = {
     duration: DRAW,
@@ -148,7 +149,7 @@ function DrawnPath({ show, d, reverse = false }: DrawnPathProps) {
       }}
       transition={
         reduced
-          ? { duration: 0.15 }
+          ? { duration: 0 }
           : {
               pathLength: drawing,
               pathOffset: drawing,
@@ -329,7 +330,7 @@ function ActionButton({
   children,
   ...rest
 }: ActionButtonProps) {
-  const reduced = Boolean(useReducedMotion());
+  const reduced = useDashboardReducedMotion();
   const scale = reduced ? 1 : 0.9;
   const buttonRef = React.useRef<HTMLButtonElement>(null);
 
@@ -344,11 +345,19 @@ function ActionButton({
       ref={buttonRef}
       type="button"
       aria-label={label}
-      initial={{ opacity: 0, scale }}
-      animate={{ opacity: 1, scale: 1, transition: { ...SPRING_SWAP, delay } }}
-      exit={{ opacity: 0, scale, transition: TRANSITION_EXIT_QUICK }}
-      whileTap={{ scale: 0.97, transition: SPRING_PRESS }}
-      transition={SPRING_SWAP}
+      initial={reduced ? false : { opacity: 0, scale }}
+      animate={{
+        opacity: 1,
+        scale: 1,
+        transition: reduced ? { duration: 0 } : { ...SPRING_SWAP, delay },
+      }}
+      exit={
+        reduced
+          ? { opacity: 0, transition: { duration: 0 } }
+          : { opacity: 0, scale, transition: TRANSITION_EXIT_QUICK }
+      }
+      whileTap={reduced ? undefined : { scale: 0.97, transition: SPRING_PRESS }}
+      transition={reduced ? { duration: 0 } : SPRING_SWAP}
       className={cn(
         "inline-grid shrink-0 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-sm ring-1 ring-border/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         className,
@@ -487,7 +496,7 @@ export function DeleteButton({
   const outerRadius = cornerRadius ?? metrics.radius;
   const innerRadius = Math.max(0, outerRadius - metrics.inset);
   const onLeft = left && !right;
-  const reduced = Boolean(useReducedMotion());
+  const reduced = useDashboardReducedMotion();
   const tile = React.useRef<HTMLButtonElement>(null);
   const pillId = React.useId();
 
@@ -595,14 +604,14 @@ export function DeleteButton({
             key="actions"
             id={pillId}
             layout={!reduced}
-            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+            initial={reduced ? false : { opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={
               reduced
-                ? { opacity: 0, transition: { duration: 0.08 } }
+                ? { opacity: 0, transition: { duration: 0 } }
                 : { opacity: 0, scale: 0.94, transition: TRANSITION_EXIT_QUICK }
             }
-            transition={reduced ? { duration: 0.08 } : SPRING_SWAP}
+            transition={reduced ? { duration: 0 } : SPRING_SWAP}
             style={{ borderRadius: innerRadius }}
             className={cn(
               "relative flex items-center bg-secondary",

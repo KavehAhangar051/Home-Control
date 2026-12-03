@@ -53,16 +53,17 @@ export function RangeSlider({ showTicks = true, className, ...options }: RangeSl
   const smooth = useSpring(target, SPRING_GLIDE);
   const pos = reduce ? target : smooth;
 
-  const thumbX = useTransform([pos, trackWidth], ([p, w]: number[]) => {
-    return 5 + (Math.max(0, w - 14) * p) / 100;
-  });
+  const thumbX = useTransform(() => 5 + (Math.max(0, trackWidth.get() - 14) * pos.get()) / 100);
 
   // Match InlineSlider: the 4px handle starts 8px inside the track, and
   // the rounded fill extends 8px past its left edge. Translate a full-size
   // fill inside the 2px inset clip so its corner never stretches.
-  const fillX = useTransform([pos, trackWidth], ([p, w]: number[]) =>
-    p >= 100 ? 0 : ((p - 100) / 100) * Math.max(0, w - 4) + 14 - 0.16 * p,
-  );
+  const fillX = useTransform(() => {
+    const p = pos.get();
+    const w = trackWidth.get();
+
+    return p >= 100 ? 0 : ((p - 100) / 100) * Math.max(0, w - 4) + 14 - 0.16 * p;
+  });
 
   // Floor rather than round, so a range the step does not divide (0 to 10 by 4)
   // stops its dots at the last whole step instead of drawing one past max.
@@ -95,7 +96,11 @@ export function RangeSlider({ showTicks = true, className, ...options }: RangeSl
       >
         <m.div
           className="absolute inset-0 rounded-lg bg-accent3-medium"
-          style={{ x: fillX, willChange: "transform", backfaceVisibility: "hidden" }}
+          style={{
+            x: fillX,
+            willChange: dragging ? "transform" : undefined,
+            backfaceVisibility: "hidden",
+          }}
         />
       </div>
       {/* Tick centres follow the same inset path as the handle centre. */}
@@ -118,7 +123,12 @@ export function RangeSlider({ showTicks = true, className, ...options }: RangeSl
         animate={reduce ? undefined : { scaleX: dragging ? 1.12 : 1, scaleY: dragging ? 1.35 : 1 }}
         transition={SPRING_BOUNCY}
         className="absolute left-0 top-1/2 h-6 w-1 rounded-full bg-accent3 outline-none ring-inset ring-accent3/30 focus-visible:ring-4"
-        style={{ x: thumbX, y: "-50%", willChange: "transform", backfaceVisibility: "hidden" }}
+        style={{
+          x: thumbX,
+          y: "-50%",
+          willChange: dragging ? "transform" : undefined,
+          backfaceVisibility: "hidden",
+        }}
       />
     </div>
   );
