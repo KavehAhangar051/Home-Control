@@ -57,11 +57,11 @@
 - Biome formatting (`indentWidth: 2`, `lineWidth: 100`, organized imports), strict TypeScript, Dependency Inversion via `ports.ts` & `storeBridge.ts`, single canonical config defaults in `features/iot/services/config/defaults.ts`, and verification via Bun (`bun run lint`, `bun run typecheck`); existing tests and build are reported separately and are not mandatory build gates.
 
 
-## Current modernization follow-ups (November 2026)
+## Current modernization follow-ups — 3 December 2026
 
 | Item | Location | Type | Risk | Effort | Priority | Status |
 |---|---|---|---|---|---|---|
-| Two deterministic MQTT binary-frame expectations fail after the TypeScript 7 test-loader compatibility fix | `features/iot/services/mqtt/messageParser.ts`, existing MQTT tests | Protocol regression / test mismatch | High | M | P0 | Open; owner-led device/protocol verification; no new tests being authored |
+| Ten existing domain/protocol regression assertions remain out of sync with current config, MQTT, discovery, store-hydration and SWR behavior | `tests/domain-contracts.test.mjs`, `tests/legacy-seams.test.mjs`, `tests/safety-net.test.mjs`, `tests/swr-sync.test.mjs` | Regression baseline / contract drift | High | M | P0 | 3 Dec 2026 CI: 106 tests, 96 pass and 10 fail. The failing expectations are catalogued in `docs/TESTING.md`; preserve current firmware/Worker behavior and reconcile each assertion with owner-led contract review rather than weakening implementation to force green tests. |
 | Three unused runtime dependencies and an unreferenced QueryProvider | `package.json`, `components/QueryProvider.tsx` | Dependency / dead code | Low | S | P2 | Resolved and merged in PR #12; Bun lockfile regenerated |
 | Knip reports unused exports and exported types | Application modules | Dead-code candidates / possible public API | Medium | M | P2 | 3 Dec 2026 CI after test-entry coverage and three cleanup batches: zero unused files and dependencies; 217 unused exports and 89 exported types remain. No configuration hints or duplicate-export findings. Remove only confirmed internal dead code; preserve public-looking feature, protocol and compatibility contracts. |
 | Knip previously omitted the vendored Oxlint plugin source from its project graph | `knip.json`, `tools/oxlint/anti-slop/` | Audit configuration gap | Low | XS | P2 | Resolved in `chore/align-tooling-audit-config`: both plugin entry points and the tools source tree are now included; PR audit will confirm the refreshed report |
