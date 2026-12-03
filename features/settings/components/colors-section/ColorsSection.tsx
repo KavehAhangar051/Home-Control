@@ -49,7 +49,9 @@ export default function ColorsSection() {
   const resetSliderStyle = usePreferencesStore((state) => state.resetSliderStyle);
   const themeTransitionVariant = usePreferencesStore((state) => state.themeTransitionVariant);
   const setThemeTransitionVariant = usePreferencesStore((state) => state.setThemeTransitionVariant);
-  const resetThemeTransitionVariant = usePreferencesStore((state) => state.resetThemeTransitionVariant);
+  const resetThemeTransitionVariant = usePreferencesStore(
+    (state) => state.resetThemeTransitionVariant,
+  );
   const [openPicker, setOpenPicker] = useState<"accent3" | "accent4" | null>(null);
 
   const {
@@ -134,7 +136,6 @@ export default function ColorsSection() {
       <div className="space-y-2.5 border-b border-border-color pb-4">
         <h4 className="text-xs font-semibold text-text-secondary">افکت تغییر تم</h4>
         <ToggleGroup
-          type="single"
           value={[themeTransitionVariant]}
           onValueChange={(values) => {
             const nextVariant = values[0] as ThemeVariant | undefined;
