@@ -294,7 +294,7 @@ export function useWorkflowRuntime({
     [],
   );
 
-  const ensureSharedTimerTicker = React.useCallback(() => {
+  const ensureSharedTimerTicker = React.useCallback((reconcileImmediately = false) => {
     if (
       sharedTimerIntervalRef.current !== null ||
       !isPageVisible ||
@@ -382,8 +382,10 @@ export function useWorkflowRuntime({
       }
     };
 
-    // Reconcile elapsed wall-clock time immediately after returning from the background.
-    tick();
+    if (reconcileImmediately) {
+      // Reconcile elapsed wall-clock time immediately after returning from the background.
+      tick();
+    }
 
     if (activeTimerEntriesRef.current.size > 0) {
       sharedTimerIntervalRef.current = globalThis.window.setInterval(tick, TIMER_TICK_INTERVAL_MS);
@@ -393,7 +395,7 @@ export function useWorkflowRuntime({
   React.useEffect(() => {
     if (isPageVisible) {
       setScheduleNow(new Date());
-      ensureSharedTimerTicker();
+      ensureSharedTimerTicker(true);
     } else if (sharedTimerIntervalRef.current !== null) {
       globalThis.window?.clearInterval(sharedTimerIntervalRef.current);
       sharedTimerIntervalRef.current = null;

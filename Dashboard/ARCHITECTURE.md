@@ -979,3 +979,10 @@ The existing Node suite is executed as a non-blocking diagnostic because several
 - Analog-input setup keeps ADC resolution, sampling interval and minimum-change reporting settings. The three preset profiles and per-segment high/low threshold inputs were removed from creation; range-based conditions remain the responsibility of the Conditions workspace.
 - The legacy ADC metadata fields remain in the device protocol for backward compatibility. Newly created segments leave ATH/ATL at their normalized zero defaults, so the device-side ADC sampling contract is unchanged.
 - The four segment type labels use Digital Input, Digital Output, Analog Input and Analog Output terminology; PWM remains the implementation used by analog output, not its user-facing type name.
+
+
+## Native page visibility for compositor-driven animation loops (3 December 2026)
+
+- `usePageVisibility` is the shared lifecycle authority for browser visibility and Capacitor Android `pause`/`resume`; it publishes `dashboard:pagevisibilitychange` with a boolean visibility detail and mirrors the state to `html[data-page-hidden]`.
+- WAAPI wire particles (`CompositedBezierParticle`) and the fine-pointer custom cursor subscribe to both browser `visibilitychange` and the shared dashboard event. Android's native Activity lifecycle can pause the WebView without immediately changing `document.hidden`.
+- Backgrounding pauses particle timelines and cancels cursor rAF work; resuming continues the existing particle timeline and allows the cursor to restart on the next pointer interaction. This changes no animation choreography, timing, dashboard preference, UI, or device communication behavior.

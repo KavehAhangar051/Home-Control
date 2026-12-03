@@ -28,6 +28,11 @@ export function useHardwareCursorListeners({
     if (!enabled) return;
 
     let isVisible = false;
+    let pageIsVisible = (() => {
+      const dashboardState = document.documentElement.dataset.pageHidden;
+
+      return dashboardState === undefined ? !document.hidden : dashboardState !== "true";
+    })();
     let isMouseDown = false;
     let isClickable = false;
     let isHoveringText = false;
@@ -180,7 +185,7 @@ export function useHardwareCursorListeners({
     };
 
     const startLoop = () => {
-      if (document.hidden || isLoopRunning) return;
+      if (!pageIsVisible || isLoopRunning) return;
 
       isLoopRunning = true;
       lastFrameTs = 0;
@@ -326,23 +331,32 @@ export function useHardwareCursorListeners({
 
     const onWindowBlur = () => hideCustomCursor();
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
+    const syncPageVisibility = (isPageVisible: boolean) => {
+      pageIsVisible = isPageVisible;
+
+      if (!pageIsVisible) {
         hideCustomCursor();
-
-        if (rafId !== null) cancelAnimationFrame(rafId);
-        rafId = null;
-        isLoopRunning = false;
-
         return;
       }
 
       if (isVisible) startLoop();
     };
 
+    const onVisibilityChange = () => {
+      const dashboardState = document.documentElement.dataset.pageHidden;
+      syncPageVisibility(dashboardState === undefined ? !document.hidden : dashboardState !== "true");
+    };
+
+    const onDashboardPageVisibilityChange = (event: Event) => {
+      if (event instanceof CustomEvent) {
+        syncPageVisibility(event.detail === true);
+      }
+    };
+
     window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("blur", onWindowBlur);
     document.addEventListener("visibilitychange", onVisibilityChange);
+    document.addEventListener("dashboard:pagevisibilitychange", onDashboardPageVisibilityChange);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("pointerleave", onPointerLeave, { passive: true });
     document.addEventListener("pointerenter", onPointerEnter, { passive: true });
@@ -358,6 +372,7 @@ export function useHardwareCursorListeners({
       window.removeEventListener("blur", onWindowBlur);
       setHardwareCursorHidden(false);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      document.removeEventListener("dashboard:pagevisibilitychange", onDashboardPageVisibilityChange);
       window.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("pointerleave", onPointerLeave);
       document.removeEventListener("pointerenter", onPointerEnter);
