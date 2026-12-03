@@ -144,7 +144,9 @@ bool saveNetworkConfig(const ConfigLoadedEvent& config) {
 
 void loadNetworkConfig(String ssid[5], String pass[5], int& count, MqttConfig& mqttConfig) {
   mqttConfig.reset();
-  bool started = prefs.begin("AchaemenidNet", true); // true = read-only
+  // Open writable: stale broker settings must be migrated instead of silently
+  // overriding the current firmware defaults forever.
+  bool started = prefs.begin("AchaemenidNet", false);
   if (!started) {
     WARNING("[NetworkStorage] Preferences empty or failed to open");
     count = 0;
@@ -170,10 +172,32 @@ void loadNetworkConfig(String ssid[5], String pass[5], int& count, MqttConfig& m
   if (mqValid) {
     String host = prefs.getString("mqHost", "");
     String topic = prefs.getString("mqTopic", "");
-    String user = prefs.getString("mqUser", "");
-    String mqPass = prefs.getString("mqPass", "");
+    // Avoid noisy NOT_FOUND errors on devices upgraded from firmware versions
+    // that did not persist MQTT credentials.
+    String user = prefs.isKey("mqUser") ? prefs.getString("mqUser", "") : "";
+    String mqPass = prefs.isKey("mqPass") ? prefs.getString("mqPass", "") : "";
     int port = uniuno::net_config::sanitizeMqttPort(prefs.getInt("mqPort", uniuno::net_config::kDefaultMqttPort));
     int qos = uniuno::net_config::sanitizeMqttQos(prefs.getInt("mqQos", uniuno::net_config::kDefaultMqttQos));
+
+    // One-time migration: the previous public EMQX endpoint was persisted in NVS.
+    // NVS currently wins over ProjectConfig.h, so changing compile-time defaults
+    // alone can never move an already-provisioned device to mqtty.
+    // Invalidate only the known legacy EMQX configuration and let main.cpp apply
+    // the current broker defaults. Preserve Wi-Fi and all device configuration.
+    if (host == "broker.emqx.io" || port == 1883) {
+      WARNINGF("[NetworkStorage] Migrating legacy MQTT endpoint '%s:%d' to firmware defaults.",
+               host.c_str(), port);
+      prefs.remove("mqValid");
+      prefs.remove("mqHost");
+      prefs.remove("mqPort");
+      prefs.remove("mqUser");
+      prefs.remove("mqPass");
+      prefs.remove("mqTopic");
+      prefs.remove("mqQos");
+      prefs.end();
+      mqttConfig.reset();
+      return;
+    }
 
     char normalizedTopic[64] = {0};
     if (uniuno::net_config::isValidMqttHost(host.c_str()) &&
