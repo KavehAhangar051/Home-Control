@@ -1,9 +1,9 @@
 import type { WifiNetwork } from "@/features/iot/hooks/store/types";
 
 export const MAX_WIFI_NETWORKS = 5;
-export const MAX_SSID_BYTES = 32;
-export const MIN_PASSWORD_BYTES = 8;
-export const MAX_PASSWORD_BYTES = 63;
+const MAX_SSID_BYTES = 32;
+const MIN_PASSWORD_BYTES = 8;
+const MAX_PASSWORD_BYTES = 63;
 
 export interface WifiCredentialErrors {
   ssid?: string;
