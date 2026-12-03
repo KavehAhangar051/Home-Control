@@ -35,3 +35,7 @@ if framework_dir:
 
 if framework_paths:
     env.Append(CPPPATH=framework_paths)
+
+alg_compat = os.path.join(project_dir, "Hardware", "include", "AlgorithmCompat.h")
+if os.path.isfile(alg_compat):
+    env.AppendUnique(CXXFLAGS=["-include", alg_compat])

@@ -3,7 +3,7 @@
 #include <Future.h>
 #include <WiFiAdapter.h>
 #include <create_timeout_future.h>
-#include <logging.h>
+#include <Utilities/logging.h>
 #include <Optimization/CompilerTraits.h>
 
 #define ERROR_INVALID_ACCESS_POINT "could not add access point"

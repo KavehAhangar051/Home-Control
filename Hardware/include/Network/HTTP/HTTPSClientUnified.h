@@ -13,7 +13,7 @@
 #endif
 
 #include <WiFiConnector.h>
-#include <logging.h>
+#include <Utilities/logging.h>
 #include <Optimization/AtomicSharedPtr.h>
 #include <Arduino.h>
 #include <Optimization/SmallVector.h>
