@@ -3,7 +3,7 @@ import type { MqttConfig } from "@/features/iot/hooks/store/types";
 import { getIoTStoreSnapshot } from "../storeBridge";
 import { debugLog } from "@/lib/debug";
 
-export let client: MqttClient | null = null;
+let client: MqttClient | null = null;
 
 export type StateChangeCallback = (pinId: string, state: boolean) => void;
 
