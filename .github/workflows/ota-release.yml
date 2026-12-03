@@ -233,7 +233,7 @@ jobs:
           APK_SOURCE="android/app/build/outputs/apk/release/app-release.apk"
           APK_OUTPUT="Home-Control-Dashboard.apk"
           test -s "$APK_SOURCE"
-          BUILD_TOOLS_VERSION="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\\n' | sort -V | tail -n 1)"
+          BUILD_TOOLS_VERSION="$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
           APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
           ZIPALIGN="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/zipalign"
           cp "$APK_SOURCE" "$APK_OUTPUT"
