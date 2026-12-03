@@ -132,8 +132,9 @@ function AnalogInputBody({
               {segment.title}
             </span>
             {interpretation.displayMode === "gauge" ? (
-              <div className="flex shrink-0 items-center gap-1.5" dir="ltr" aria-label={`${displayText} ${displayRange.unit}`}>
-                <svg viewBox="0 0 100 58" className={isUltraCompact ? "h-7 w-12" : "h-9 w-16"} role="img">
+              <div className="flex shrink-0 items-center gap-1.5" dir="ltr">
+                <svg viewBox="0 0 100 58" className={isUltraCompact ? "h-7 w-12" : "h-9 w-16"} role="img" aria-label={`${displayText} ${displayRange.unit}`}>
+                  <title>{`${displayText} ${displayRange.unit}`}</title>
                   <path d="M10 50 A40 40 0 0 1 90 50" pathLength="100" fill="none" stroke="currentColor" strokeWidth="8" className="text-border-color" strokeLinecap="round" />
                   <path d="M10 50 A40 40 0 0 1 90 50" pathLength="100" fill="none" stroke="currentColor" strokeWidth="8" strokeDasharray={`${displayPercent} 100`} className={isAlertHigh ? "text-accent3" : "text-success"} strokeLinecap="round" />
                 </svg>
