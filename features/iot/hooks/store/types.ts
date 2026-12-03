@@ -1,5 +1,4 @@
 import type {
-  AuxChipType,
   AuxNodeConfig,
   ConditionLogic,
   EspConfig,
@@ -45,7 +44,6 @@ export type {
  * - `0`: Single Click / Immediate
  * - `3 | 5 | 10`: Hold duration in seconds
  */
-type DigitalHoldTime = -1 | 0 | 3 | 5 | 10;
 
 /** Action execution behavior (`0 = immediate`, `1 = after delay`, `2 = for duration`). */
 export type RuleActionType = 0 | 1 | 2;

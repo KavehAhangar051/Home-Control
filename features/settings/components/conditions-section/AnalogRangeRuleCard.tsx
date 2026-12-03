@@ -11,7 +11,6 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type {
   AnalogRangeRule,
-  AnalogRangeTriggerMode,
   RuleActionType,
   Segment,
 } from "@/features/iot/hooks/store/types";

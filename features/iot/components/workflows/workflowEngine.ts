@@ -9,7 +9,6 @@ import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers"
 import {
   canConnectWorkflowPorts,
   createWorkflowConnectionValidator,
-  type EvaluateWorkflowOptions,
   evaluateWorkflowGraph,
   isTriggerWorkflowNodeKind,
 } from "./workflowGraphEvaluator";
@@ -17,7 +16,6 @@ import {
   DEFAULT_WORKFLOW_VIEWPORT,
   normalizeWorkflowNodeLabel,
   readStoredWorkflowState,
-  WORKFLOWS_STORAGE_KEY,
   writeStoredWorkflowState,
 } from "./workflowStorage";
 import type {
