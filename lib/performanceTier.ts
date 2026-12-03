@@ -7,13 +7,6 @@
 
 export type PerformanceTier = "full" | "lite";
 
-const DEFAULT_SLOW_FRAME_MS = 28;
-const DEFAULT_OUTLIER_PAUSE_MS = 250;
-const DEFAULT_WINDOW_SIZE = 16;
-const DEFAULT_DOWNGRADE_SLOW_COUNT = 6;
-const DEFAULT_RECOVERY_STREAK = 90;
-const DEFAULT_RECOVERY_FRAME_MS = 20;
-
 /**
  * Resolves the active document performance tier strictly from explicit user settings
  * (`animationsEnabled` and `animationsFps`). Visual fidelity and animations stay at `"full"`

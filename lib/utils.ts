@@ -310,22 +310,4 @@ export const disabled = "disabled:pointer-events-none disabled:opacity-50";
  * Computes a CSS `clamp()` fluid value that scales linearly between `minSize` (rem)
  * at `minWidth` (px) and `maxSize` (rem) at `maxWidth` (px).
  */
-function fluidValue(
-  minSize: number,
-  maxSize: number,
-  minWidth = 320,
-  maxWidth = 1280,
-): string {
-  if (maxWidth <= minWidth || minSize === maxSize) {
-    return `${minSize}rem`;
-  }
-
-  const minWidthRem = minWidth / 16;
-  const maxWidthRem = maxWidth / 16;
-  const slope = (maxSize - minSize) / (maxWidthRem - minWidthRem);
-  const yAxisIntersection = -minWidthRem * slope + minSize;
-
-  return `clamp(${minSize}rem, ${Number(yAxisIntersection.toFixed(4))}rem + ${Number((slope * 100).toFixed(4))}vw, ${maxSize}rem)`;
-}
-
 /** Standardized fluid typography scale generated via `fluidValue`. */
