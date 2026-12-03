@@ -27,21 +27,6 @@ export type { RectStart, ThemeVariant };
 
 const emptySubscribe = () => () => {};
 
-export interface ThemeToggleProps
-  extends Omit<
-    ComponentPropsWithoutRef<typeof Toggle>,
-    "children" | "onClick" | "onToggle" | "pressed" | "variant"
-  > {
-  /** Animation variant for the reveal. Default: "rectangle". */
-  variant?: ThemeVariant;
-  /** Origin direction for the reveal. Default: "bottom-up". */
-  start?: RectStart;
-  /** Custom CSS classes for the toggle icon. */
-  iconClassName?: string;
-  /** Optional click callback after toggle execution. */
-  onToggle?: (newTheme: "light" | "dark") => void;
-}
-
 /**
  * Custom hook to toggle theme using the View Transition API with configurable variants.
  *
@@ -174,52 +159,3 @@ export function useThemeToggle({
   return { isDark, mounted, toggle };
 }
 
-/**
- * ThemeToggle button component rendering an interactive icon with View Transition reveals.
- */
-function ThemeToggle({
-  variant = "rectangle",
-  start = "bottom-up",
-  className,
-  iconClassName,
-  onToggle,
-  ...rest
-}: ThemeToggleProps) {
-  const { isDark, mounted, toggle } = useThemeToggle({ variant, start });
-
-  const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    let origin: string | undefined;
-
-    if (variant === "circle" || variant === "circle-blur") {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const x = Math.round(((rect.left + rect.width / 2) / window.innerWidth) * 100);
-      const y = Math.round(((rect.top + rect.height / 2) / window.innerHeight) * 100);
-      origin = `${x}% ${y}%`;
-    }
-
-    toggle(origin);
-    onToggle?.(isDark ? "light" : "dark");
-  };
-
-  return (
-    <Toggle
-      pressed={isDark}
-      aria-label={mounted && isDark ? "Switch to light mode" : "Switch to dark mode"}
-      onClick={handleClick}
-      className={cn("flex items-center justify-center cursor-pointer select-none", className)}
-      {...rest}
-    >
-      {mounted ? (
-        <ActionSwapIcon
-          value={isDark ? "dark" : "light"}
-          animation="blur"
-          className={iconClassName}
-        >
-          {isDark ? <Sun className={iconClassName} /> : <Moon className={iconClassName} />}
-        </ActionSwapIcon>
-      ) : (
-        <span className={iconClassName} aria-hidden="true" />
-      )}
-    </Toggle>
-  );
-}
