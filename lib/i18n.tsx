@@ -1,5 +1,6 @@
 "use client";
 
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useRef } from "react";
 
 /**
  * A component's messages. Plain strings with `{name}` placeholders, so a
@@ -65,6 +66,32 @@ function formatNumber(value: number, locale?: string) {
   }
 
   return formatter.format(value);
+}
+
+export interface LocaleProviderProps {
+  /** BCP 47 tag, e.g. `de`, `pt-BR`. Drives `Intl` number formatting. */
+  locale: string;
+  /**
+   * Component namespace → translated strings. Missing keys fall back to English.
+   * Pass a stable object (a module constant, imported JSON or a memoized value):
+   * a new object each render gives every translated component a new `t`.
+   */
+  messages?: LocaleMessages;
+  children: ReactNode;
+}
+
+export function LocaleProvider({ locale, messages = NO_MESSAGES, children }: LocaleProviderProps) {
+  const value = useMemo(() => ({ locale, messages }), [locale, messages]);
+
+  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
+}
+
+export interface LocaleState {
+  locale?: string;
+}
+
+export function useLocale(): LocaleState {
+  return { locale: useContext(LocaleContext).locale };
 }
 
 /**
