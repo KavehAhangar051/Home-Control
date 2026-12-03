@@ -90,7 +90,7 @@ This document is the primary technical guide for contributors and coding agents 
 
 - The root `DissolveProvider` owns the lifetime of the shared rendering stage. In addition to full cleanup on unmount, the engine keeps its 2D `overlay` (`0×0`), `goo`, and `flap` backing stores shrunk when idle, allocates them strictly on demand for 2D/fallback bursts, caps full-viewport stage backing stores at `Math.min(2, getDisplayDpr())`, uses `powerPreference: "default"`, zeros per-burst `tinted` canvases immediately on burst completion/cancel, and automatically disposes the entire idle WebGL2/Canvas2D stage after 4.5s of inactivity (or immediately when the tab becomes hidden).
 - `WebGLDissolveStage.dispose()` deletes its VAO, static quad buffer, instance buffer and linked program when the context is valid, then explicitly loses the no-longer-needed context. Context-loss fallback behavior remains unchanged: Canvas2D continues rendering the burst without trying to reuse invalid GPU handles.
-- The engine remains reusable after idle disposal or provider remount: disposal resets the shared stage reference, and the next burst creates a fresh stage transparently. No device, Worker, MQTT, persistence or animation-preference contract changes.
+- The engine remains reusable after idle disposal or provider remount: disposal resets the shared stage reference, and the next burst creates a fresh stage transparently. The WebGL2 grain upload submits only the active `Float32Array` range through the native `bufferSubData` offset/length overload, avoiding a temporary `subarray()` view allocation on every rendered frame without changing instance data or draw count. No device, Worker, MQTT, persistence or animation-preference contract changes.
 
 ## 1. Project purpose
 
