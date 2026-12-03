@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,6 +28,43 @@ const SEGMENT_TYPE_LABELS: Record<string, string> = {
 const RECOMMENDED_DIGITAL_INPUT_PINS = [
   34, 35, 36, 39, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,
 ] as const;
+interface PinHardwareMetadata {
+  role: string;
+  note?: string;
+}
+
+const PIN_HARDWARE_METADATA: Readonly<Record<number, PinHardwareMetadata>> = {
+  0: { role: "ADC2_CH1 · پایه راه‌اندازی (Strapping)", note: "سطح این پایه هنگام روشن‌شدن برد خوانده می‌شود و اتصال نامناسب می‌تواند بوت را مختل کند." },
+  1: { role: "UART0 TX · ارسال سریال", note: "به‌صورت پیش‌فرض برای ارسال گزارش و ارتباط سریال استفاده می‌شود." },
+  2: { role: "ADC2_CH2 · RTC_GPIO12 · پایه راه‌اندازی", note: "هنگام بوت نقش Strapping دارد؛ همچنین ADC2 هنگام فعال بودن Wi-Fi برای ورودی آنالوگ قابل استفاده نیست." },
+  3: { role: "UART0 RX · دریافت سریال", note: "به‌صورت پیش‌فرض برای دریافت داده و ارتباط سریال استفاده می‌شود." },
+  4: { role: "ADC2_CH0 · RTC_GPIO10", note: "ADC2 هنگام فعال بودن Wi-Fi برای ورودی آنالوگ قابل استفاده نیست." },
+  5: { role: "پایه راه‌اندازی (Strapping)", note: "بار الکتریکی متصل به این پایه می‌تواند روی وضعیت راه‌اندازی برد اثر بگذارد." },
+  12: { role: "ADC2_CH5 · JTAG · پایه راه‌اندازی", note: "برای تنظیمات بوت و دیباگ JTAG کاربرد دارد؛ پیش از اتصال سخت‌افزار جانبی بررسی شود." },
+  13: { role: "ADC2_CH4 · JTAG", note: "یکی از پایه‌های رابط دیباگ JTAG است." },
+  14: { role: "ADC2_CH6 · JTAG", note: "یکی از پایه‌های رابط دیباگ JTAG است." },
+  15: { role: "ADC2_CH3 · JTAG · پایه راه‌اندازی", note: "هم‌زمان نقش Strapping و JTAG دارد؛ اتصال جانبی ممکن است روی بوت یا دیباگ اثر بگذارد." },
+  16: { role: "GPIO عمومی · وابسته به ماژول", note: "در بعضی ماژول‌های ESP32 برای PSRAM استفاده می‌شود؛ سازگاری را با مدل دقیق ماژول بررسی کنید." },
+  17: { role: "GPIO عمومی · وابسته به ماژول", note: "در بعضی ماژول‌های ESP32 برای PSRAM استفاده می‌شود؛ سازگاری را با مدل دقیق ماژول بررسی کنید." },
+  18: { role: "GPIO عمومی · قابل استفاده برای ورودی/خروجی دیجیتال" },
+  19: { role: "GPIO عمومی · قابل استفاده برای ورودی/خروجی دیجیتال" },
+  21: { role: "GPIO عمومی · قابل استفاده برای ورودی/خروجی دیجیتال" },
+  22: { role: "GPIO عمومی · قابل استفاده برای ورودی/خروجی دیجیتال" },
+  23: { role: "GPIO عمومی · قابل استفاده برای ورودی/خروجی دیجیتال" },
+  25: { role: "ADC2_CH8 · RTC_GPIO6", note: "ADC2 هنگام فعال بودن Wi-Fi برای ورودی آنالوگ قابل استفاده نیست." },
+  26: { role: "ADC2_CH9 · RTC_GPIO7", note: "ADC2 هنگام فعال بودن Wi-Fi برای ورودی آنالوگ قابل استفاده نیست." },
+  27: { role: "ADC2_CH7 · RTC_GPIO17", note: "ADC2 هنگام فعال بودن Wi-Fi برای ورودی آنالوگ قابل استفاده نیست." },
+  32: { role: "ADC1_CH4 · RTC_GPIO9" },
+  33: { role: "ADC1_CH5 · RTC_GPIO8" },
+  34: { role: "ADC1_CH6 · فقط ورودی (Input-only)", note: "خروجی دیجیتال/PWM ندارد و Pull-up/Pull-down داخلی نیز پشتیبانی نمی‌شود." },
+  35: { role: "ADC1_CH7 · فقط ورودی (Input-only)", note: "خروجی دیجیتال/PWM ندارد و Pull-up/Pull-down داخلی نیز پشتیبانی نمی‌شود." },
+  36: { role: "ADC1_CH0 · فقط ورودی (Input-only)", note: "خروجی دیجیتال/PWM ندارد و Pull-up/Pull-down داخلی نیز پشتیبانی نمی‌شود." },
+  39: { role: "ADC1_CH3 · فقط ورودی (Input-only)", note: "خروجی دیجیتال/PWM ندارد و Pull-up/Pull-down داخلی نیز پشتیبانی نمی‌شود." },
+};
+
+function getPinHardwareMetadata(pin: number): PinHardwareMetadata {
+  return PIN_HARDWARE_METADATA[pin] ?? { role: "GPIO عمومی" };
+}
 
 interface PinSelectorProps {
   customPin: string;
@@ -45,6 +83,7 @@ export default function PinSelector({
   validationMessage,
   animationsEnabled = true,
 }: PinSelectorProps) {
+  const [inspectedPin, setInspectedPin] = useState<number | null>(null);
   const trimmedPin = customPin.trim();
   const validation = trimmedPin ? validateEsp32Pin(trimmedPin, selectedType) : null;
   const isAnalogOutput = isAnalogOutputType(selectedType);
@@ -189,8 +228,19 @@ export default function PinSelector({
                   .filter(Boolean)
                   .join(" · ")
               : "";
+            const hardwareMetadata = getPinHardwareMetadata(pinNum);
+            const pinInfoLabel = [
+              `GPIO ${pinStr}`,
+              hardwareMetadata.role,
+              usedSegment
+                ? `اشغال توسط ${usedSegment.title || "قطعه بدون نام"}، ${SEGMENT_TYPE_LABELS[usedSegment.type] || "قطعه ثبت‌شده"}`
+                : "در حال حاضر آزاد",
+              hardwareMetadata.note,
+            ]
+              .filter(Boolean)
+              .join(" · ");
             const tooltipText = isUsed
-              ? `GPIO ${pinStr} اشغال است${usedDetails ? ` — ${usedDetails}` : ""}`
+              ? `GPIO ${pinStr} اشغال است — ${usedDetails}`
               : isInputOnly
                 ? `GPIO ${pinStr} (فقط ورودی — ایده‌آل برای سنسور)`
                 : `انتخاب GPIO ${pinStr}`;
@@ -201,8 +251,12 @@ export default function PinSelector({
                 type="button"
                 aria-disabled={isUsed || undefined}
                 aria-pressed={isSelected}
-                aria-label={tooltipText}
+                aria-label={pinInfoLabel}
+                aria-describedby={inspectedPin === pinNum ? "esp32-pin-inspection" : undefined}
+                onPointerEnter={() => setInspectedPin(pinNum)}
+                onFocus={() => setInspectedPin(pinNum)}
                 onClick={() => {
+                  setInspectedPin(pinNum);
                   if (!isUsed) setCustomPin(pinStr);
                 }}
                 className={`min-h-11 min-w-11 rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
@@ -225,6 +279,41 @@ export default function PinSelector({
             );
           })}
         </div>
+        {inspectedPin !== null && (
+          <div
+            id="esp32-pin-inspection"
+            className="space-y-2 rounded-xl border border-border-color bg-card-bg-solid px-3.5 py-3 text-start"
+            dir="rtl"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-sm font-bold tabular-nums text-text-primary" dir="ltr">
+                GPIO {inspectedPin}
+              </span>
+              <span className={`rounded-md px-2 py-1 text-[11px] font-semibold ${occupiedSegments.has(String(inspectedPin)) ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}>
+                {occupiedSegments.has(String(inspectedPin)) ? "اشغال‌شده" : "آزاد"}
+              </span>
+            </div>
+            {(() => {
+              const segment = occupiedSegments.get(String(inspectedPin));
+              return segment ? (
+                <div className="grid gap-1 text-xs leading-5 text-text-secondary">
+                  <p><span className="font-semibold text-text-primary">قطعه:</span> {segment.title || "بدون نام"}</p>
+                  <p><span className="font-semibold text-text-primary">نوع:</span> {SEGMENT_TYPE_LABELS[segment.type] || "قطعه ثبت‌شده"}</p>
+                  {segment.group && <p><span className="font-semibold text-text-primary">گروه:</span> {segment.group}</p>}
+                  <p><span className="font-semibold text-text-primary">شناسه:</span> <bdi dir="ltr" className="font-mono">{segment.id}</bdi></p>
+                </div>
+              ) : (
+                <p className="text-xs leading-5 text-text-secondary">این پایه در حال حاضر به قطعه دیگری اختصاص داده نشده است.</p>
+              );
+            })()}
+            <div className="border-t border-border-color/70 pt-2 text-xs leading-5 text-text-secondary">
+              <p className="font-semibold text-text-primary">{getPinHardwareMetadata(inspectedPin).role}</p>
+              {getPinHardwareMetadata(inspectedPin).note && (
+                <p className="mt-1">{getPinHardwareMetadata(inspectedPin).note}</p>
+              )}
+            </div>
+          </div>
+        )}
         {occupiedSegments.size > 0 && (
           <p className="text-xs leading-5 text-text-secondary">
             پایه‌های خط‌خورده قبلاً به قطعه دیگری اختصاص داده شده‌اند و قابل انتخاب نیستند.

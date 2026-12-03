@@ -10,6 +10,9 @@ import { publishPresence } from "@/features/iot/services/mqtt/systemPublishers";
 const syncDocumentPageHidden = (isVisible: boolean) => {
   if (typeof document !== "undefined") {
     document.documentElement.dataset.pageHidden = isVisible ? "false" : "true";
+    document.dispatchEvent(
+      new CustomEvent<boolean>("dashboard:pagevisibilitychange", { detail: isVisible }),
+    );
   }
 };
 

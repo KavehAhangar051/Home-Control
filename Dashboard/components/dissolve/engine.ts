@@ -235,6 +235,10 @@ let stage: Stage | null = null;
 let idleDisposeTimer: ReturnType<typeof setTimeout> | null = null;
 let hiddenAt: number | null = null;
 
+function isPageHidden(): boolean {
+  return document.hidden || document.documentElement.dataset.pageHidden === "true";
+}
+
 function cancelIdleStageDispose() {
   if (idleDisposeTimer !== null) {
     clearTimeout(idleDisposeTimer);
@@ -349,8 +353,13 @@ function ensureStage(): Stage {
     gl?.resize();
   };
 
-  const handleVisibilityChange = () => {
-    if (document.hidden) {
+  const handleVisibilityChange = (event?: Event) => {
+    const isHidden =
+      event?.type === "dashboard:pagevisibilitychange"
+        ? (event as CustomEvent<boolean>).detail === false
+        : document.hidden;
+
+    if (isHidden) {
       if (hiddenAt !== null) return;
 
       if (bursts.size === 0) {
@@ -397,6 +406,7 @@ function ensureStage(): Stage {
   addEventListener("resize", resize, { passive: true });
   window.visualViewport?.addEventListener("resize", resize);
   document.addEventListener("visibilitychange", handleVisibilityChange);
+  document.addEventListener("dashboard:pagevisibilitychange", handleVisibilityChange);
   const unsubscribeDpr = subscribeDisplayDpr(resize);
 
   // Goo recipe: grains drawn offscreen, composited through blur + an alpha threshold
@@ -429,6 +439,7 @@ function ensureStage(): Stage {
       removeEventListener("resize", resize);
       window.visualViewport?.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      document.removeEventListener("dashboard:pagevisibilitychange", handleVisibilityChange);
       unsubscribeDpr();
       svg.remove();
       shrink2dLayers();
@@ -437,7 +448,7 @@ function ensureStage(): Stage {
     },
   };
 
-  if (document.hidden) {
+  if (isPageHidden()) {
     hiddenAt = performance.now();
     overlay.style.visibility = "hidden";
     if (gl) gl.canvas.style.visibility = "hidden";
@@ -2095,7 +2106,7 @@ function launch(b: Burst, handle: BurstHandle) {
 
   bursts.add(b);
 
-  if (!running && !document.hidden) {
+  if (!running && !isPageHidden()) {
     running = true;
     frameId = requestAnimationFrame(frame);
   }
@@ -2407,7 +2418,7 @@ function frame(now: number) {
 
   ctx.globalAlpha = 1;
 
-  if (bursts.size && !document.hidden) frameId = requestAnimationFrame(frame);
+  if (bursts.size && !isPageHidden()) frameId = requestAnimationFrame(frame);
   else if (bursts.size === 0) {
     st.shrink2dLayers();
     gl?.clear();
