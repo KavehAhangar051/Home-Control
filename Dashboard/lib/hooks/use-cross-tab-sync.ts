@@ -28,7 +28,6 @@ interface SyncedUiPayload {
   lightWhiteness: number;
   selectedFont: DashboardFontId;
   animationsEnabled: boolean;
-  animationsFps: number;
   lowDataMode: boolean;
   workspaceDisplayMode: WorkspaceDisplayMode;
 }
@@ -50,7 +49,6 @@ function selectSyncedUiPayload(): SyncedUiPayload {
     lightWhiteness: s.lightWhiteness,
     selectedFont: s.selectedFont,
     animationsEnabled: s.animationsEnabled,
-    animationsFps: s.animationsFps,
     lowDataMode: s.lowDataMode,
     workspaceDisplayMode: s.workspaceDisplayMode,
   };
@@ -65,7 +63,6 @@ function payloadsEqual(a: SyncedUiPayload, b: SyncedUiPayload): boolean {
     a.lightWhiteness === b.lightWhiteness &&
     a.selectedFont === b.selectedFont &&
     a.animationsEnabled === b.animationsEnabled &&
-    a.animationsFps === b.animationsFps &&
     a.lowDataMode === b.lowDataMode &&
     a.workspaceDisplayMode === b.workspaceDisplayMode
   );
@@ -124,7 +121,6 @@ export function useCrossTabSync(): void {
               lightWhiteness: incoming.lightWhiteness,
               selectedFont: resolvedFont,
               animationsEnabled: incoming.animationsEnabled,
-              animationsFps: incoming.animationsFps,
               lowDataMode: incoming.lowDataMode,
               workspaceDisplayMode: incoming.workspaceDisplayMode,
             });

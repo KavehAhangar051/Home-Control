@@ -186,9 +186,6 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
           animationsEnabled: isJsonBoolean(config.preferences?.animations_enabled)
             ? config.preferences.animations_enabled
             : savedPreferences.animationsEnabled,
-          animationsFps: isJsonNumber(config.preferences?.animations_fps)
-            ? config.preferences.animations_fps
-            : savedPreferences.animationsFps,
           headerTitle: config.preferences?.header_title || savedPreferences.headerTitle,
           manualSaveMode: isJsonBoolean(config.preferences?.manual_save_mode)
             ? config.preferences.manual_save_mode
