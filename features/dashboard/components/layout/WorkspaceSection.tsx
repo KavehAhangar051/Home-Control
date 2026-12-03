@@ -1,7 +1,7 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import dynamic from "next/dynamic";
+import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { Activity, useDeferredValue, useState } from "react";
 import { AutoHeight, Blur, Effect } from "@/components/animate-ui/primitives/effects";
 // Source: https://microinteractions.dev/tab-indicator/
@@ -28,91 +28,77 @@ import {
   WorkflowStudioSkeleton,
 } from "./WorkspaceSectionSkeletons";
 
-const AutomationForm = dynamic(
-  () => import("@/features/iot/components/AutomationsDrawer/components/AutomationForm"),
-  { ssr: false, loading: () => <FormPanelSkeleton /> },
-);
-
-const AutomationList = dynamic(
-  () => import("@/features/iot/components/AutomationsDrawer/components/AutomationList"),
-  { ssr: false, loading: () => <ListPanelSkeleton /> },
-);
-
-const AutomationProvider = dynamic(
-  () =>
-    import("@/features/iot/components/AutomationsDrawer/context/AutomationContext").then(
-      (mod) => mod.AutomationProvider,
-    ),
-  { ssr: false },
-);
-
-const WorkflowStudio = dynamic(() => import("@/features/iot/components/workflows/WorkflowStudio"), {
-  ssr: false,
-  loading: () => <WorkflowStudioSkeleton />,
+const AutomationForm = createRetryableLazy(() => import("@/features/iot/components/AutomationsDrawer/components/AutomationForm"), {
+  loading: <FormPanelSkeleton />,
 });
 
-const AddSegmentForm = dynamic(
-  () => import("@/features/iot/components/modules-drawer/components/AddSegmentForm"),
-  { ssr: false, loading: () => <FormPanelSkeleton /> },
-);
-
-const SegmentList = dynamic(
-  () => import("@/features/iot/components/modules-drawer/components/SegmentList"),
-  { ssr: false, loading: () => <ListPanelSkeleton /> },
-);
-
-const AudioSection = dynamic(
-  () => import("@/features/settings/components/audio-section/AudioSection"),
-  { ssr: false, loading: () => <FormPanelSkeleton /> },
-);
-
-const ColorsSection = dynamic(
-  () => import("@/features/settings/components/colors-section/ColorsSection"),
-  { ssr: false, loading: () => <FormPanelSkeleton /> },
-);
-
-const ConditionsSection = dynamic(
-  () => import("@/features/settings/components/conditions-section/ConditionsSection"),
-  { ssr: false, loading: () => <FormPanelSkeleton /> },
-);
-
-const LayoutSection = dynamic(
-  () => import("@/features/settings/components/layout-section/LayoutSection"),
-  { ssr: false, loading: () => <FormPanelSkeleton /> },
-);
-
-const MacrosSection = dynamic(
-  () => import("@/features/settings/components/macros-section/MacrosSection"),
-  { ssr: false, loading: () => <FormPanelSkeleton /> },
-);
-
-const MqttSection = dynamic(
-  () => import("@/features/settings/components/mqtt-section/MqttSection"),
-  { ssr: false, loading: () => <FormPanelSkeleton /> },
-);
-
-const InlineStabilitySection = dynamic(
-  () =>
-    import("@/features/settings/components/StabilitySection").then(
-      (mod) => mod.InlineStabilitySection,
-    ),
-  { ssr: false, loading: () => <FormPanelSkeleton /> },
-);
-
-const VoiceCommandsSection = dynamic(
-  () => import("@/features/settings/components/voice-commands-section/VoiceCommandsSection"),
-  { ssr: false, loading: () => <FormPanelSkeleton /> },
-);
-
-const WifiSection = dynamic(
-  () => import("@/features/settings/components/wifi-section/WifiSection"),
-  { ssr: false, loading: () => <FormPanelSkeleton /> },
-);
-
-const OtaSection = dynamic(() => import("@/features/settings/components/ota-section/OtaSection"), {
-  ssr: false,
-  loading: () => <FormPanelSkeleton />,
+const AutomationList = createRetryableLazy(() => import("@/features/iot/components/AutomationsDrawer/components/AutomationList"), {
+  loading: <ListPanelSkeleton />,
 });
+
+const AutomationProvider = createRetryableLazy(() =>
+  import("@/features/iot/components/AutomationsDrawer/context/AutomationContext").then((mod) => ({
+    default: mod.AutomationProvider,
+  })),
+);
+
+const WorkflowStudio = createRetryableLazy(
+  () => import("@/features/iot/components/workflows/WorkflowStudio"),
+  { loading: <WorkflowStudioSkeleton /> },
+);
+
+const AddSegmentForm = createRetryableLazy(() => import("@/features/iot/components/modules-drawer/components/AddSegmentForm"), {
+  loading: <FormPanelSkeleton />,
+});
+
+const SegmentList = createRetryableLazy(() => import("@/features/iot/components/modules-drawer/components/SegmentList"), {
+  loading: <ListPanelSkeleton />,
+});
+
+const AudioSection = createRetryableLazy(() => import("@/features/settings/components/audio-section/AudioSection"), {
+  loading: <FormPanelSkeleton />,
+});
+
+const ColorsSection = createRetryableLazy(() => import("@/features/settings/components/colors-section/ColorsSection"), {
+  loading: <FormPanelSkeleton />,
+});
+
+const ConditionsSection = createRetryableLazy(() => import("@/features/settings/components/conditions-section/ConditionsSection"), {
+  loading: <FormPanelSkeleton />,
+});
+
+const LayoutSection = createRetryableLazy(() => import("@/features/settings/components/layout-section/LayoutSection"), {
+  loading: <FormPanelSkeleton />,
+});
+
+const MacrosSection = createRetryableLazy(() => import("@/features/settings/components/macros-section/MacrosSection"), {
+  loading: <FormPanelSkeleton />,
+});
+
+const MqttSection = createRetryableLazy(() => import("@/features/settings/components/mqtt-section/MqttSection"), {
+  loading: <FormPanelSkeleton />,
+});
+
+const InlineStabilitySection = createRetryableLazy(
+  () =>
+    import("@/features/settings/components/StabilitySection").then((mod) => ({
+      default: mod.InlineStabilitySection,
+    })),
+  { loading: <FormPanelSkeleton /> },
+);
+
+const VoiceCommandsSection = createRetryableLazy(() => import("@/features/settings/components/voice-commands-section/VoiceCommandsSection"), {
+  loading: <FormPanelSkeleton />,
+});
+
+const WifiSection = createRetryableLazy(() => import("@/features/settings/components/wifi-section/WifiSection"), {
+  loading: <FormPanelSkeleton />,
+});
+
+const OtaSection = createRetryableLazy(
+  () => import("@/features/settings/components/ota-section/OtaSection"),
+  { loading: <FormPanelSkeleton /> },
+);
 
 type WorkspaceSectionView = "modules" | "automations" | "settings";
 

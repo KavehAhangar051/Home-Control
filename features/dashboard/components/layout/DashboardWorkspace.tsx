@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import React, { useDeferredValue } from "react";
 import { PageTransition } from "@/components/animate-ui/primitives/effects";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
+import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import IoTWorkspace from "@/features/iot/components/IoTWorkspace";
 import WorkspaceSkeleton from "@/features/iot/components/workspace/components/WorkspaceSkeleton";
@@ -18,9 +19,12 @@ const WelcomePortal = dynamic(() => import("@/features/iot/components/welcome-po
   ssr: false,
 });
 
-const WorkspaceSection = dynamic(() => import("./WorkspaceSection"), {
-  ssr: false,
-  loading: () => <WorkspaceSectionSkeleton />,
+const WorkspaceSection = createRetryableLazy(() => import("./WorkspaceSection"), {
+  clientOnly: true,
+  loading: <WorkspaceSectionSkeleton />,
+  fallbackTitle: "خطا در بارگذاری این بخش",
+  fallbackDescription:
+    "دریافت فایل این بخش ناموفق بود. پس از برطرف شدن مشکل شبکه، می‌توانید بدون بارگذاری مجدد داشبورد تلاش کنید.",
 });
 
 function preloadWorkspaceEngine(mode: WorkspaceDisplayMode) {
@@ -182,9 +186,7 @@ export default function DashboardWorkspace() {
       className={isFullHeightWorkspace ? "flex min-h-0 h-full w-full flex-1 flex-col" : "w-full"}
     >
       {activeWorkspaceView !== "home" ? (
-        <ErrorBoundary fallbackTitle="خطا در بارگذاری این بخش" resetKeys={[activeWorkspaceView]}>
-          <WorkspaceSection view={activeWorkspaceView} />
-        </ErrorBoundary>
+        <WorkspaceSection key={activeWorkspaceView} view={activeWorkspaceView} />
       ) : (
         <div
           className={`w-full flex flex-col items-center mx-auto ${isTrellisMode ? "flex-1 min-h-0 h-full" : ""}`}
