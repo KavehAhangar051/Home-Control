@@ -4,7 +4,8 @@ import { Add01 } from "@/components/animate-ui/icons/hugeicons/add-01";
 import { ArrowDown01 } from "@/components/animate-ui/icons/hugeicons/arrow-down-01";
 import { ArrowLeft01 } from "@/components/animate-ui/icons/hugeicons/arrow-left-01";
 import { ArrowRight01 } from "@/components/animate-ui/icons/hugeicons/arrow-right-01";
-import { ArrowUp as ArrowUpIcon } from "lucide-react";
+import type { IconProps } from "@animate-ui/react/icons";
+import type { ComponentType } from "react";
 import { Cancel01 } from "@/components/animate-ui/icons/hugeicons/cancel-01";
 import { CheckmarkCircle02 } from "@/components/animate-ui/icons/hugeicons/checkmark-circle-02";
 import { CircleX } from "@/components/animate-ui/icons/hugeicons/circle-x";
@@ -31,6 +32,10 @@ import { SlidersHorizontal } from "@/components/animate-ui/icons/hugeicons/slide
 import { Sun03 } from "@/components/animate-ui/icons/hugeicons/sun-03";
 import { WifiOff01 } from "@/components/animate-ui/icons/hugeicons/wifi-off-01";
 import { createHugeIcon } from "../hugeicon-factory";
+
+const ArrowUpIcon: ComponentType<IconProps<never>> = (props) => (
+  <ArrowDown01 {...props} className={`${props.className ?? ""} rotate-180`} />
+);
 
 export const House = /*#__PURE__*/ createHugeIcon(Home03, "House");
 export const HousePlug = /*#__PURE__*/ createHugeIcon(PlugZap, "HousePlug");
