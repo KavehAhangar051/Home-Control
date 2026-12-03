@@ -214,7 +214,7 @@ Owns settings UI and configuration controls. The current repository groups these
 
 ## 6. Device communication and security boundaries
 
-The frontend can communicate with ESP32 devices and brokers using browser-accessible transports. The repository also documents protocol details in `docs/`, including `docs/websocket-protocol-esp32.md`, `docs/websocket-protocol-keys-events.md`, and `docs/dashboard-configurations-protocol.md`.
+The frontend communicates with ESP32 devices and brokers through the transports and adapters implemented under `features/iot/services/`. The older documents `docs/websocket-protocol-esp32.md`, `docs/websocket-protocol-keys-events.md`, and `docs/dashboard-configurations-protocol.md` are historical design notes, not current protocol specifications. For current contracts, inspect the dashboard source together with the [Firmware repository](https://github.com/KavehAhangar051/Home-Control-Hardwar-Codes) and [Cloudflare Worker repository](https://github.com/KavehAhangar051/Home-Control-DB); verify both sides before changing any payload, topic, persistence, or hardware behavior.
 
 Before changing message names, payload formats, pin identifiers, configuration keys, or connection fallback behavior:
 
