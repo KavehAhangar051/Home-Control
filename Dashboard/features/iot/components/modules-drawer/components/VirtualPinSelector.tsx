@@ -104,7 +104,7 @@ export default function VirtualPinSelector({
     <div className="space-y-6">
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="virtual-aux-node-select" className="text-sm font-bold text-text-primary">
+          <Label htmlFor="virtual-aux-node-select" className="text-sm font-semibold text-text-primary">
             انتخاب برد کمکی (ESP)
           </Label>
           <button
@@ -175,7 +175,7 @@ export default function VirtualPinSelector({
 
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="virtual-remote-pin-input" className="text-sm font-bold text-text-primary">
+          <Label htmlFor="virtual-remote-pin-input" className="text-sm font-semibold text-text-primary">
             شماره پایه روی برد کمکی (GPIO)
           </Label>
           <span className="font-mono text-xs tabular-nums text-text-secondary" dir="ltr">
@@ -210,10 +210,10 @@ export default function VirtualPinSelector({
 
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-text-secondary sm:text-[13px]">
+            <span className="text-xs font-medium text-text-secondary sm:text-[13px]">
               پایه‌های پیشنهادی {chipMeta.shortLabel}
             </span>
-            <span className="text-[11px] tabular-nums text-text-muted sm:text-xs">
+            <span className="text-xs tabular-nums text-text-secondary">
               {availableSuggestedPins} پایه آزاد
             </span>
           </div>

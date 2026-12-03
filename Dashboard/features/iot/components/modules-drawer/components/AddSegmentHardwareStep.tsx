@@ -107,9 +107,9 @@ export default function AddSegmentHardwareStep({
   const initialDuty = percentToAnalogDuty(initialPercent, pwmResolution);
 
   return (
-    <div className="space-y-6 sm:space-y-7 @container">
+    <div className="space-y-5 sm:space-y-6 @container">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-bold leading-snug text-text-primary sm:text-lg">
+        <h2 className="text-base font-semibold leading-snug text-text-primary sm:text-lg">
           اتصال و تنظیمات سخت‌افزاری
         </h2>
         <span className="text-xs text-text-secondary">
@@ -149,10 +149,10 @@ export default function AddSegmentHardwareStep({
       )}
 
       {isAnalogOutput && (
-        <div className="space-y-6">
-          <div className="space-y-3">
+        <div className="space-y-4">
+          <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-bold text-text-primary">مقدار اولیه خروجی</span>
+              <span className="text-sm font-semibold text-text-primary">مقدار اولیه خروجی</span>
               <span
                 className="font-mono text-sm font-semibold tabular-nums text-text-primary"
                 dir="ltr"

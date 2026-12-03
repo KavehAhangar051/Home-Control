@@ -109,12 +109,12 @@ export default function PinSelector({
     inspectedPin === null ? undefined : getEsp32PinMetadata(inspectedPin);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <Label
             htmlFor="esp32-hardware-pin"
-            className="text-start text-sm font-bold text-text-primary"
+            className="text-start text-sm font-semibold text-text-primary"
           >
             شماره پایه سخت‌افزاری (GPIO)
           </Label>
@@ -171,10 +171,10 @@ export default function PinSelector({
 
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-text-secondary sm:text-[13px]">
+          <span className="text-xs font-medium text-text-secondary sm:text-[13px]">
             {suggestionTitle}
           </span>
-          <span className="text-[11px] tabular-nums text-text-muted sm:text-xs">
+          <span className="text-xs tabular-nums text-text-secondary">
             {availableSuggestedPins} پایه آزاد از {suggestedPins.length}
           </span>
         </div>

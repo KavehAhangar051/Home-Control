@@ -32,7 +32,7 @@ export default function ButtonModeSelector({
 }: ButtonModeSelectorProps) {
   return (
     <fieldset className="space-y-3 @container">
-      <legend className="text-sm font-bold text-text-primary">رفتار کلید کنترل</legend>
+      <legend className="text-sm font-semibold text-text-primary">رفتار کلید کنترل</legend>
       <div className="grid grid-cols-1 gap-3 @min-[420px]:grid-cols-2">
         {BUTTON_MODES.map((option) => {
           const isSelected = buttonMode === option.value;
@@ -75,7 +75,7 @@ export default function ButtonModeSelector({
 
               <span className="min-w-0 flex-1 space-y-1">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-bold leading-5 text-text-primary sm:text-[15px]">
+                  <span className="truncate text-sm font-semibold leading-5 text-text-primary sm:text-[15px]">
                     {option.title}
                   </span>
                   <span
@@ -95,7 +95,7 @@ export default function ButtonModeSelector({
                 <span id={hintId} className="block text-xs leading-5 text-text-secondary">
                   {option.description}
                 </span>
-                <span className="block text-[11px] text-text-muted">{option.examples}</span>
+                <span className="block text-xs text-text-secondary">{option.examples}</span>
               </span>
             </label>
           );

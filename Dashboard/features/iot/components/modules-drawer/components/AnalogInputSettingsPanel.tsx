@@ -34,9 +34,9 @@ export default function AnalogInputSettingsPanel({
   const maxValue = getAdcMaxValue(adcResolution);
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor="analog-input-source" className="text-sm font-bold text-text-primary">
+        <Label htmlFor="analog-input-source" className="text-sm font-semibold text-text-primary">
           چه چیزی به این ورودی متصل می‌کنید؟
         </Label>
         <Select
@@ -56,7 +56,7 @@ export default function AnalogInputSettingsPanel({
 
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-bold text-text-primary">تنظیمات ADC</span>
+          <span className="text-sm font-semibold text-text-primary">تنظیمات ADC</span>
           <span className="font-mono text-xs tabular-nums text-text-secondary" dir="ltr">
             {adcResolution}-bit · 0..{maxValue}
           </span>

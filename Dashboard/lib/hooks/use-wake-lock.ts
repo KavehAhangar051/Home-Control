@@ -28,6 +28,7 @@ export function useScreenWakeLockObserver(): void {
     }
 
     let disposed = false;
+    let dashboardPageHidden = document.documentElement.dataset.pageHidden === "true";
     let sentinel: WakeLockSentinel | null = null;
     let acquirePromise: Promise<void> | null = null;
 
@@ -45,6 +46,7 @@ export function useScreenWakeLockObserver(): void {
     const acquireWakeLock = () => {
       if (
         disposed ||
+        dashboardPageHidden ||
         document.visibilityState !== "visible" ||
         (sentinel && !sentinel.released) ||
         acquirePromise
@@ -57,7 +59,7 @@ export function useScreenWakeLockObserver(): void {
       acquirePromise = navigator.wakeLock
         .request("screen")
         .then((nextSentinel) => {
-          if (disposed) {
+          if (disposed || dashboardPageHidden || document.visibilityState !== "visible") {
             nextSentinel.release().catch(() => {});
 
             return;
@@ -84,19 +86,34 @@ export function useScreenWakeLockObserver(): void {
     };
 
     const handleReacquire = () => {
-      if (document.visibilityState === "visible") {
+      if (!dashboardPageHidden && document.visibilityState === "visible") {
         void acquireWakeLock();
+      }
+    };
+
+    const handleDashboardVisibilityChange = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+
+      dashboardPageHidden = event.detail === false;
+
+      if (dashboardPageHidden) {
+        // Native Activity.onPause can precede React's effect cleanup; release immediately.
+        releaseSentinel();
+      } else {
+        handleReacquire();
       }
     };
 
     void acquireWakeLock();
     document.addEventListener("visibilitychange", handleReacquire);
+    document.addEventListener("dashboard:pagevisibilitychange", handleDashboardVisibilityChange);
     window.addEventListener("pageshow", handleReacquire);
     window.addEventListener("focus", handleReacquire);
 
     return () => {
       disposed = true;
       document.removeEventListener("visibilitychange", handleReacquire);
+      document.removeEventListener("dashboard:pagevisibilitychange", handleDashboardVisibilityChange);
       window.removeEventListener("pageshow", handleReacquire);
       window.removeEventListener("focus", handleReacquire);
       releaseSentinel();
