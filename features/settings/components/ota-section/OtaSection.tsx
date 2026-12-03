@@ -302,13 +302,13 @@ export default function OtaSection() {
 
       <div className="grid gap-2 rounded-2xl border border-border-color bg-bg-main p-3 sm:grid-cols-2">
         <div className="space-y-1">
-          <span className="text-[11px] text-text-muted">نسخه فعال داشبورد</span>
+          <span className="text-xs text-text-secondary">نسخه فعال داشبورد</span>
           <p className="break-all text-sm font-semibold text-text-primary" dir="ltr">
             {activeVersion}
           </p>
         </div>
         <div className="space-y-1">
-          <span className="text-[11px] text-text-muted">نسخه Native نصب‌شده</span>
+          <span className="text-xs text-text-secondary">نسخه Native نصب‌شده</span>
           <p className="break-all text-sm font-semibold text-text-primary" dir="ltr">
             {nativeVersion}
           </p>
@@ -364,12 +364,12 @@ export default function OtaSection() {
               <div className="space-y-3 rounded-2xl border border-accent3/40 bg-accent3/5 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0 space-y-1">
-                    <span className="text-[11px] text-text-muted">نسخه جدید در دسترس است</span>
+                    <span className="text-xs text-text-secondary">نسخه جدید در دسترس است</span>
                     <p className="break-all text-sm font-bold text-text-primary" dir="ltr">
                       {release.version}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-lg bg-accent3/10 px-2.5 py-1 text-[11px] font-semibold text-accent3">
+                  <span className="shrink-0 rounded-lg bg-accent3/10 px-2.5 py-1 text-xs font-semibold text-accent3">
                     {formatBytes(release.size)}
                   </span>
                 </div>
@@ -497,7 +497,7 @@ export default function OtaSection() {
           : "بررسی نسخه جدید"}
       </button>
 
-      <p className="text-[11px] leading-6 text-text-muted">
+      <p className="text-xs leading-6 text-text-secondary">
         فقط فایل‌های HTML، CSS و JavaScript به‌روزرسانی می‌شوند. تغییرات Native، مجوزها و پلاگین‌ها به
         نسخه APK جدید نیاز دارند. صحت فایل پیش از نصب با SHA-256 بررسی می‌شود و در صورت اجرا نشدن
         Bundle، سازوکار بازگشت خودکار فعال است.

@@ -50,7 +50,7 @@ export default function AnimationsToggle({
           >
             انیمیشن‌های رابط کاربری
           </span>
-          <span className="block font-sans text-[11px] leading-relaxed text-text-muted sm:text-xs sm:text-text-secondary">
+          <span className="block font-sans text-xs leading-relaxed text-text-secondary">
             {animationsEnabled
               ? "فعال · جابه‌جایی نرم کارت‌ها و کنترل‌ها"
               : "غیرفعال · کاهش بار پردازشی دستگاه"}

@@ -204,13 +204,13 @@ export function WifiNetworksSection() {
         </Button>
 
         {isMaxReached && (
-          <p className="text-[11px] text-amber-700 dark:text-amber-300">
+          <p className="text-xs text-amber-700 dark:text-amber-300">
             حداکثر ظرفیت فهرست ({MAX_WIFI_NETWORKS} شبکه) تکمیل شده است.
           </p>
         )}
 
         {wifiNetworks.length === 1 && (
-          <div className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-[11px] leading-5 text-amber-800 dark:text-amber-200">
+          <div className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs leading-5 text-amber-800 dark:text-amber-200">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>
               با حذف تنها شبکهٔ باقی‌مانده، ESP32 پس از راه‌اندازی مجدد به حالت اکسس‌پوینت (AP)

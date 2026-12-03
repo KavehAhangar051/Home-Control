@@ -332,7 +332,7 @@ export default function MacrosSection() {
                   <h4 className="truncate text-sm font-semibold text-text-primary">
                     {macro.title}
                   </h4>
-                  <p className="text-[11px] text-text-muted">
+                  <p className="text-xs text-text-secondary">
                     {macro.actions.length} عملیات
                     {analogCount > 0 ? ` • ${analogCount} آنالوگ` : ""}
                     {httpCount > 0 ? ` • ${httpCount} HTTP` : ""}

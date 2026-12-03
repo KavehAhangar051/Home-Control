@@ -197,12 +197,12 @@ export default function ColorsSection() {
                 <span className="flex flex-wrap items-center gap-1.5 sm:justify-center">
                   <span className="font-semibold text-text-primary">{option.title}</span>
                   {option.isDefault && (
-                    <span className="rounded-md bg-accent3-transparent px-1.5 py-0.5 text-[10px] font-medium text-accent3">
+                    <span className="rounded-md bg-accent3-transparent px-1.5 py-0.5 text-xs font-medium text-accent3">
                       پیش‌فرض
                     </span>
                   )}
                 </span>
-                <span className="text-[11px] leading-5 text-text-muted">{option.description}</span>
+                <span className="text-xs leading-5 text-text-secondary">{option.description}</span>
               </span>
 
               <span
@@ -233,7 +233,7 @@ export default function ColorsSection() {
         >
           <div>
             <span className="text-xs font-medium text-text-primary">رنگ جانبی اول</span>
-            <p className="text-[11px] text-text-muted mt-0.5">المان‌ها، کادرهای فعال و نشانگرها</p>
+            <p className="text-xs text-text-secondary mt-0.5">المان‌ها، کادرهای فعال و نشانگرها</p>
           </div>
 
           <div className="relative shrink-0">
@@ -272,7 +272,7 @@ export default function ColorsSection() {
         >
           <div>
             <span className="text-xs font-medium text-text-primary">رنگ جانبی دوم</span>
-            <p className="text-[11px] text-text-muted mt-0.5">اکشن‌های مکمل و هایلایت‌ها</p>
+            <p className="text-xs text-text-secondary mt-0.5">اکشن‌های مکمل و هایلایت‌ها</p>
           </div>
 
           <div className="relative shrink-0">
@@ -312,7 +312,7 @@ export default function ColorsSection() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid">
           <div>
             <span className="text-xs font-medium text-text-primary">سیاهی حالت شب</span>
-            <p className="text-[11px] text-text-muted mt-0.5">از OLED مشکی تا خاکستری ذغالی</p>
+            <p className="text-xs text-text-secondary mt-0.5">از OLED مشکی تا خاکستری ذغالی</p>
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-64">
@@ -341,7 +341,7 @@ export default function ColorsSection() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid">
           <div>
             <span className="text-xs font-medium text-text-primary">سفیدی حالت روز</span>
-            <p className="text-[11px] text-text-muted mt-0.5">از سفید خالص تا خاکستری روشن</p>
+            <p className="text-xs text-text-secondary mt-0.5">از سفید خالص تا خاکستری روشن</p>
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-64">

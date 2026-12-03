@@ -45,6 +45,7 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
   - Selectable card titles: `14px–15px` semibold (`text-sm sm:text-[15px] font-semibold text-text-primary`) with readable `text-xs sm:text-[13px] text-text-secondary` summaries (avoiding faint `text-[11px] text-text-muted` on primary options).
   - Form inputs & selects: `h-11 text-base sm:text-sm` (`16px` mobile floor preventing iOS auto-zoom, `14px` desktop) with tabular monospace figures (`font-mono tabular-nums`) for GPIO pins, frequencies, timers, and counters.
   - Group distinct form sections with deliberate whitespace (typically `16px–24px` between groups and `8px–12px` within a field group) rather than stacking horizontal rules; avoid oversized gaps that push controls below the fold on mobile, and align `DashboardIconPicker` labels and triggers cleanly in RTL. Keep Persian labels concise, direct, free of raw Markdown punctuation or translationese shells, and consistent on «قطعه» (rather than mixing «سگمنت» and «ماژول») across user-facing controls and hints.
+- Settings helper copy, warnings, version metadata, macro summaries, and animation descriptions use a `12px` minimum on mobile (`text-xs`); reserve smaller sizes for nonessential decorative marks only. Use `text-text-secondary` for readable supporting copy rather than low-contrast muted text.
 
 ## Layout and responsive behavior
 
