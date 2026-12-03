@@ -509,14 +509,6 @@ export function rr(
 
 /* ---------- DOM capture ---------- */
 
-const radiusOf = (v: string, w: number, h: number, s: number) => {
-  const n = parseFloat(v) || 0;
-
-  return Math.min(v.endsWith("%") ? (n / 100) * Math.min(w, h) : n * s, w / 2, h / 2);
-};
-
-const painted = (c: string) => c !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(c);
-
 /**
  * A canvas replica of node as it looks now, at its on screen size, for the grain engine:
  * backgrounds, borders, text, images, canvases and inline SVG (no shadows, gradients or pseudo

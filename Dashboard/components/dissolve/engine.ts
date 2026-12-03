@@ -18,7 +18,6 @@ import { type BurstGpuTextures, INSTANCE_FLOATS, WebGLDissolveStage } from "./we
 import { MAX_GRAINS } from "./engine.constants";
 
 
-const DPR = getDisplayDpr();
 const getStageDpr = () => Math.min(2, getDisplayDpr());
 const STAGE_IDLE_DISPOSE_MS = 4500;
 const DEFAULT_END = 1.2;
@@ -1149,38 +1148,6 @@ const melt: GrainVariant = {
     o.s = Math.min(3.2, stretch) * (t < 0.72 ? 1 : 1 - ss((t - 0.72) / 0.28));
   },
 };
-
-/* ---------- morph (src/dissolve/variants/morph.tsx) ---------- */
-
-const MORPH_END = 1.1,
-  MORPH_LIFE = 0.6,
-  MS = 10;
-
-function cellLuminance(src: HTMLCanvasElement, cols: number, rows: number) {
-  const c = document.createElement("canvas");
-  c.width = cols;
-  c.height = rows;
-  const x = canvas2d(c, { willReadFrequently: true });
-  x.drawImage(src, 0, 0, cols, rows);
-  const px = x.getImageData(0, 0, cols, rows).data;
-  const out = new Float32Array(cols * rows);
-
-  for (let i = 0; i < cols * rows; i++) {
-    const j = i * 4;
-    out[i] = ((0.2126 * px[j] + 0.7152 * px[j + 1] + 0.0722 * px[j + 2]) / 255) * (px[j + 3] / 255);
-  }
-
-  return out;
-}
-
-const sortedCells = (lum: Float32Array) => Array.from(lum.keys()).sort((a, b) => lum[a] - lum[b]);
-
-export type MorphOptions = { grain?: number; duration?: number; reverse?: boolean };
-
-export interface MorphResult {
-  done: Promise<void>;
-  aux: Aux;
-}
 
 /* ---------- shatter (src/dissolve/variants/shatter.tsx) ---------- */
 
