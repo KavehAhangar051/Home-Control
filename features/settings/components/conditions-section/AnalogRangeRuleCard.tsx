@@ -9,16 +9,10 @@ import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import type {
-  AnalogRangeRule,
-  RuleActionType,
-  Segment,
-} from "@/features/iot/hooks/store/types";
+import type { AnalogRangeRule, RuleActionType, Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
-import {
-  RULE_ANALOG_VALUE_UNSET,
-} from "@/features/iot/utils/analogInput";
+import { RULE_ANALOG_VALUE_UNSET } from "@/features/iot/utils/analogInput";
 import {
   analogDutyToPercent,
   clampAnalogValue,
@@ -76,7 +70,8 @@ export function AnalogRangeRuleCard({
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
 
   const isEnabled = rule.enabled !== false;
-  const maxHysteresis = maxHysteresisOverride ?? (valuePrecision > 0 ? maxAdcValue / 2 : Math.floor(maxAdcValue / 2));
+  const maxHysteresis =
+    maxHysteresisOverride ?? (valuePrecision > 0 ? maxAdcValue / 2 : Math.floor(maxAdcValue / 2));
   const lowBound = Math.min(rule.minValue, rule.maxValue);
   const highBound = Math.max(rule.minValue, rule.maxValue);
   const isInvertedBounds = rule.minValue > rule.maxValue;
@@ -251,7 +246,10 @@ export function AnalogRangeRuleCard({
               step={valuePrecision > 0 ? 0.1 : 1}
               value={rule.minValue}
               onChange={(e) => {
-                const parsed = valuePrecision > 0 ? Number.parseFloat(e.target.value) : Number.parseInt(e.target.value, 10);
+                const parsed =
+                  valuePrecision > 0
+                    ? Number.parseFloat(e.target.value)
+                    : Number.parseInt(e.target.value, 10);
 
                 const next = Number.isFinite(parsed)
                   ? Math.min(maxAdcValue, Math.max(0, parsed))
@@ -282,7 +280,10 @@ export function AnalogRangeRuleCard({
               step={valuePrecision > 0 ? 0.1 : 1}
               value={rule.maxValue}
               onChange={(e) => {
-                const parsed = valuePrecision > 0 ? Number.parseFloat(e.target.value) : Number.parseInt(e.target.value, 10);
+                const parsed =
+                  valuePrecision > 0
+                    ? Number.parseFloat(e.target.value)
+                    : Number.parseInt(e.target.value, 10);
 
                 const next = Number.isFinite(parsed)
                   ? Math.min(maxAdcValue, Math.max(0, parsed))
@@ -313,7 +314,10 @@ export function AnalogRangeRuleCard({
               step={valuePrecision > 0 ? 0.1 : 1}
               value={rule.hysteresis}
               onChange={(e) => {
-                const parsed = valuePrecision > 0 ? Number.parseFloat(e.target.value) : Number.parseInt(e.target.value, 10);
+                const parsed =
+                  valuePrecision > 0
+                    ? Number.parseFloat(e.target.value)
+                    : Number.parseInt(e.target.value, 10);
 
                 const next = Number.isFinite(parsed)
                   ? Math.min(maxHysteresis, Math.max(0, parsed))
