@@ -15,21 +15,6 @@ import type {
 import { TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
 import { VoiceCommandEditor } from "./VoiceCommandEditor";
 
-interface Props {
-  cmd: VoiceCommand;
-  isEditing: boolean;
-  onEditStart: () => void;
-  onDelete: () => void;
-  newCommandPhrase: string;
-  setNewCommandPhrase: (val: string) => void;
-  tempActions: AutomationAction[];
-  setTempActions: (val: AutomationAction[]) => void;
-  onSave: () => void;
-  onCancel: () => void;
-  segments: Segment[];
-  macros: Macro[];
-}
-
 function VoiceCommandCardFrame({
   children,
   frameRef,
