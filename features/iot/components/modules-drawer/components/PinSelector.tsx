@@ -277,7 +277,8 @@ export default function PinSelector({
                 </p>
                 {inspectedSegment.group && (
                   <p>
-                    <span className="font-semibold text-text-primary">گروه:</span> {inspectedSegment.group}
+                    <span className="font-semibold text-text-primary">گروه:</span>{" "}
+                    {inspectedSegment.group}
                   </p>
                 )}
                 <p>
@@ -293,9 +294,7 @@ export default function PinSelector({
               </p>
             )}
             <div className="border-t border-border-color/70 pt-2 text-xs leading-5 text-text-secondary">
-              <p className="font-semibold text-text-primary">
-                {inspectedHardwareMetadata?.role}
-              </p>
+              <p className="font-semibold text-text-primary">{inspectedHardwareMetadata?.role}</p>
               {inspectedHardwareMetadata?.note && (
                 <p className="mt-1">{inspectedHardwareMetadata.note}</p>
               )}
