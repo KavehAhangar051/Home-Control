@@ -90,7 +90,9 @@ export default function PinSelector({
         ? RECOMMENDED_DIGITAL_INPUT_PINS
         : RECOMMENDED_DIGITAL_OUTPUT_PINS;
 
-  const availableSuggestedPins = suggestedPins.filter((pin) => !occupiedSegments.has(String(pin))).length;
+  const availableSuggestedPins = suggestedPins.filter(
+    (pin) => !occupiedSegments.has(String(pin)),
+  ).length;
 
   const suggestionTitle = isAnalogInput
     ? "پایه‌های مجاز ADC1 (بدون تداخل با WiFi)"
@@ -151,7 +153,11 @@ export default function PinSelector({
             role="status"
             className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-xs leading-6 text-text-primary sm:text-[13px]"
           >
-            <Info className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={1.75} aria-hidden="true" />
+            <Info
+              className="mt-0.5 size-4 shrink-0 text-warning"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>{validation.message}</span>
           </p>
         )}
@@ -193,10 +199,12 @@ export default function PinSelector({
               <button
                 key={pinNum}
                 type="button"
-                disabled={isUsed}
+                aria-disabled={isUsed || undefined}
                 aria-pressed={isSelected}
                 aria-label={tooltipText}
-                onClick={() => setCustomPin(pinStr)}
+                onClick={() => {
+                  if (!isUsed) setCustomPin(pinStr);
+                }}
                 className={`min-h-11 min-w-11 rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                   isUsed
                     ? "cursor-not-allowed border-border-color/60 bg-bg-main text-text-muted/45 line-through"
@@ -209,25 +217,15 @@ export default function PinSelector({
               </button>
             );
 
-            const trigger = isUsed ? (
-              <span
-                tabIndex={0}
-                aria-label={tooltipText}
-                className="inline-flex rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-              >
-                {pinButton}
-              </span>
-            ) : pinButton;
-
             return (
               <Tooltip key={pinNum}>
-                <TooltipTrigger render={trigger} />
+                <TooltipTrigger render={pinButton} />
                 <TooltipContent>{tooltipText}</TooltipContent>
               </Tooltip>
             );
           })}
         </div>
-        {usedPins && usedPins.size > 0 && (
+        {occupiedSegments.size > 0 && (
           <p className="text-xs leading-5 text-text-secondary">
             پایه‌های خط‌خورده قبلاً به قطعه دیگری اختصاص داده شده‌اند و قابل انتخاب نیستند.
           </p>
