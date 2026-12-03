@@ -115,6 +115,8 @@ lib/
   presets.ts             Shared presets/configuration values
 public/                  Static assets (`Fonts/`, `icons/` PWA PNG icons, `sw.js` static Service Worker)
 docs/                    Protocol, configuration, dimensional drawings (`docs/dimensional-drawings/`), and reference docs
+tools/                   Persistent CLI bridges (`r`, `agent-bridge.py`, `rtk.sh`, `fast-anything.sh`, and vendored `oxlint/` rules)
+agents/skills/           Installed agent skills & `SKILLS-GUIDE.md` (including `fast-anything` CLI profiling skill and `stageshow` product-UI illustration skill with `AGENTS.md` guardrails)
 .github/workflows/       GitHub Actions automation
 .env.example             Environment-variable template; contains placeholders only
 next.config.ts           Next.js export and deployment configuration

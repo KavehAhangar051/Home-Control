@@ -1,3 +1,7 @@
+> **نصب مهارت‌ها و ابزارهای جدید — ۲۰۲۶-۱۲-۰۲:** دو مجموعه بالادستی به مخزن اضافه و با قواعد پروژه (`AGENTS.md`، `ARCHITECTURE.md`، `DESIGN.md`) هم‌تراز شدند:
+> - `fast-anything` (`EL4CTEO/fast-anything@c0b520ef58103b157b4e2b0e933baf596750b981`، نسخه `1.5.0`): مهارت (`agents/skills/fast-anything/SKILL.md` + `references/{fast-command,languages}.md`) به‌همراه رپر ماندگار CLI (`tools/fast-anything.sh`، باینری در `.agent-state/fast-anything/bin/fast-anything` و اسکریپت‌های `bun run fast-anything` / `bun run fast-anything:doctor`). کاربردی برای پروفایلینگ اسکریپت‌های Node/Bun/Python و رتبه‌بندی متدهای Android ART؛ برای کد کلاینت static export همچنان از `optimize-javascript` و `performance-optimization` استفاده می‌شود و کامپایل پورت‌های Rust نیازمند نصب `cargo`/`rustup` است.
+> - `stageshow` (`benjitaylor/skills@299140fafd08df55a9c234e610c3f64af3f45531`، نسخه `1.1.1`): مهارت کامل (`agents/skills/stageshow/` شامل `SKILL.md`، ۱۵ مرجع، `kit/`، `examples/`، `teaching/` و `scripts/class-clash.mjs`) برای طراحی ماکاپ‌های محصول، کارت‌های معرفی، بنتو و دموهای تعاملی با مکان‌نما. با override صریح پروژه: استفاده از `playwright-core` و اسکریپت‌های فیلم‌برداری مرورگری ممنوع است و پیاده‌سازی در کد محصول باید با Tailwind v4، RTL فارسی، `animationsEnabled` و کامپوننت‌های رسمی داشبورد منطبق باشد.
+>
 > **ممیزی ساختار و سازگاری Skillها — ۲۰۲۶-۱۲-۰۲ (ادامه):** هر ۱۲۱ فایل `SKILL.md` در Git tree بررسی شد: تطابق `name` با پوشه، وجود Frontmatter، طول توضیحات، تعداد خطوط و ارجاع‌های نسبی. ۱۷ مهارت حجیم به فایل‌های مرجع بارگذاری‌شونده در صورت نیاز منتقل شدند تا فایل اصلی کوتاه و قابل‌کشف بماند: `backend-patterns`، `brandkit`، `claude-design`، `design-mobile-apps`، `humanizer`، `imagegen-frontend-mobile`، `refactor`، `subagent-driven-development`، `taste-skill` و هشت مهارت تخصصی Three.js. ارجاع‌های شکسته در مهارت‌های طراحی/معماری/بازسازی، از جمله الگوهای Enterprise Architecture، اصلاح شدند و نمونه‌های عمومی ناسازگار با معماری واقعی داشبورد با overrideهای صریح محدود شدند.
 >
 > **هم‌ترازی با قوانین محصول:** مهارت‌های `improve-app`، `improve-code-quality`، `improve-retention` و `improve-website` به نسخه‌های محلی 2.0.3، 1.0.3، 1.4.1 و 1.0.3 ارتقا یافتند. مسیرهای ناموجود به مهارت‌های نصب‌شده نگاشت شدند؛ سیاست `main`-only، Static Export، ممنوعیت Playwright و محدودیت افزودن تست‌ها صریح شدند. مهارت‌های Sleek، بازنویسی متن، برندینگ، جست‌وجوی Skill و Backend نیز مرزهای امنیتی و محصولی مشخص‌تری گرفتند. `docs/RELIABILITY.md` مسیر معتبر artifact پایداری است؛ `EXPERIMENTS.md` وجود ندارد.
@@ -45,9 +49,9 @@
 | الف) پاک‌سازی و ساده‌سازی کد | deslop، anti-slop، simplify، refactor، refactoring-guru، refactoring، knip، configure-knip، optimize-javascript، ponytail (و زیرمجموعه‌هایش) |
 | ب) بازبینی و کیفیت کد | code-review، code-review-and-quality، requesting-code-review، receiving-code-review، verify-loop، verification-before-completion، dogfood، review-prose، humanizer، lieflat-less-ai-tone |
 | ج) معماری و طراحی نرم‌افزار (بر پایه کتاب) | a-philosophy-of-software-design، clean-architecture، clean-code، code-complete، designing-data-intensive-applications، domain-driven-design، domain-driven-design-distilled، implementing-domain-driven-design، patterns-of-enterprise-application-architecture، the-pragmatic-programmer، release-it، working-effectively-with-legacy-code |
-| د) کارایی (کد) | improve، improve-codebase-architecture، improve-code-quality، executing-plans، subagent-driven-development، codebase-design، rtk |
+| د) کارایی (کد) | improve، improve-codebase-architecture، improve-code-quality، executing-plans، subagent-driven-development، codebase-design، rtk، fast-anything |
 | ه) React / Next.js | react-doctor، react-best-practices، react-view-transitions، composition-patterns |
-| و) طراحی UI و فرانت‌اند | impeccable، frontend-design، frontend-ui-engineering، web-artifacts-builder، web-design-guidelines، web-performance-auditor، rams، interface-review، better-* ، popular-web-designs، variant، break، explain-interface، blueprint-animation، dimensional-drawing، dimensional-drawing-motion، scroll-craft |
+| و) طراحی UI و فرانت‌اند | impeccable، frontend-design، frontend-ui-engineering، web-artifacts-builder، web-design-guidelines، web-performance-auditor، rams، interface-review، better-* ، popular-web-designs، variant، break، explain-interface، blueprint-animation، dimensional-drawing، dimensional-drawing-motion، stageshow، scroll-craft |
 | ز) استتیک و کیفیت بصری | soft-skill (high-end visual)، taste-skill، taste-skill-v1، stitch-skill، minimalist-skill، brutalist-skill، redesign-skill، output-skill، gpt-tasteskill |
 | ح) تولید تصویر و اثر | imagegen-frontend-mobile، imagegen-frontend-web، image-to-code-skill، brandkit، claude-design، design-mobile-apps |
 | ط) مهارت‌های توسعه‌ی workflow | brainstorming، writing-plans، writing-skills، break، variant، using-superpowers، dispatching-parallel-agents، finishing-a-development-branch، using-git-worktrees |
@@ -275,6 +279,11 @@
 
 **کی استفاده:** در تمام دستورات ترمینال (`run_command`) برای کاهش مصرف توکن و حذف نویز خروجی‌های شل.
 
+### fast-anything
+**چیست:** ابزار CLI و مهارت بهینه‌سازی (`EL4CTEO/fast-anything` نسخه `1.5.0`، نصب‌شده با رپر ماندگار `tools/fast-anything.sh` و `bun run fast-anything`) برای پروفایلینگ مسیرهای داغ (Node/Bun/Python و ۱۲ زبان دیگر به‌همراه رتبه‌بندی متدهای Android ART با `scan --android`)، پورت کردن صرفاً ۵٪ توابع خالص و کند به Rust و اثبات برابری خروجی روی فراخوانی‌های واقعی ضبط‌شده.
+
+**کی استفاده:** هنگام پروفایل کردن اسکریپت‌های ابزارسازی/بیلد (`scripts/*.mjs`، `tools/*.py`)، بررسی گلوگاه‌های CPU یا پروفایلینگ متدهای اندروید. برای کد کلاینت مرورگر در این داشبورد (Static Export) از `optimize-javascript` و `performance-optimization` استفاده شود.
+
 ### improve-app / improve-business / improve-retention / improve-website
 این چهار، «سفرهای هدایت‌شده» هستند که هر کدام یک وضعیت محصول/کسب‌وکار را مرحله‌به‌مرحله (با سؤال از کاربر در هر نقطه تصمیم و ثبت نتیجه در docs/) بهبود می‌دهند:
 
@@ -408,6 +417,11 @@
 **چیست:** تبدیل نقشه ابعادی ساخته‌شده با `dimensional-drawing` به فیلم موشن حدوداً ۱۰ ثانیه‌ای به سبک اپل (رسم تدریجی خطوط، عقب‌رفتن دوربین، نمای منفجرشده لایه‌ها و ظاهر شدن کامل شیت) با تابع خالص زمانی `render(t)`.
 
 **کی استفاده:** بعد از `dimensional-drawing` یا هنگام درخواست انیمیت کردن spec sheet و نقشه آناتومی.
+
+### stageshow
+**چیست:** سیستم کامل ساخت ماکاپ‌های محصول واقعی‌نما (`benjitaylor/skills` نسخه `1.1.1`) برای تصاویر ثابت، کارت‌های معرفی قابلیت، بنتوگریدها و دموهای تعاملی با مکان‌نما؛ شامل ۱۵ مرجع تخصصی ترکیب‌بندی/کراپ/موشن، کیت React+CSS، مثال‌های طلایی و زوج‌های آموزشی خوب/بد (در این پروژه بدون اجرای اسکریپت‌های مبتنی بر Playwright و با انطباق کامل با Tailwind v4 و RTL فارسی).
+
+**کی استفاده:** هنگام ساخت پیش‌نمایش محصول، دموهای تعاملی onboarding یا صفحه دانلود، کارت‌های نمایش ویژگی و الهام‌گیری از کادربندی و کرئوگرافی رابط کاربری (بدون جایگزینی کنترل‌های واقعی ESP32).
 
 ### scroll-craft
 **چیست:** لندینگ‌پیج‌هایِ scroll-driven و درجه‌یک برای برندهای خدماتی/محصول/غذا — قهرمان‌های dimensional با هواپیماهای مستقل، motion محدود و کامپوزیشن موبایل جداگانه. خروجی: HTML سمنتیک و verify بصری.
@@ -769,6 +783,7 @@
 |--------------------------|-------------|
 | کد AI-nما نوشته شده و کامنت‌ها/دفاعی‌های اضافی دارد | deslop |
 | جاوااسکریپت کند است | optimize-javascript، performance-optimization، web-performance-auditor |
+| پروفایلینگ اسکریپت‌های Node/Bun/Python، رتبه‌بندی Android ART یا پورت توابع داغ به Rust | fast-anything |
 | فایل/وابستگی/export بی‌استفاده | knip (و configure-knip برای تنظیمات) |
 | کد بیش از حد پیچیده/over-engineered است | ponytail (یا ponytail-review / ponytail-audit) |
 | ساختار کد بد است بدون تغییر رفتار | refactor، refactoring-guru، refactoring |
@@ -789,6 +804,7 @@
 | ساخت سیستم رنگ | better-colors، impeccable |
 | بهبود copy و حذف لحن AI از متن | better-writing، review-prose، humanizer، lieflat-less-ai-tone، copywriting |
 | نقشه ابعادی / Spec Sheet / آناتومی کامپوننت و انیمیشن آن | dimensional-drawing، dimensional-drawing-motion |
+| ماکاپ محصول، دمو با مکان‌نما، کارت ویژگی یا بنتوی نمایشی | stageshow |
 | طراحی لندینگ با تبدیل بالا | landing-page-design، gpt-tasteskill، scroll-craft، popular-web-designs |
 | انتخاب بین چند ظاهر | variant |
 | تست استرس یک کامپوننت | break |
