@@ -5,13 +5,6 @@
 
 import type { ReactNode } from "react";
 
-  label: ReactNode;
-  icon?: ReactNode;
-  ariaLabel?: string;
-};
-
-
-
 export type ActionSwapAnimation = "blur" | "roll" | "cascade";
 
 export interface ActionSwapIconProps {
