@@ -80,7 +80,5 @@ function PanelRightClose(props: PanelRightCloseProps) {
 
 export {
   PanelRightClose,
-  PanelRightClose as PanelRightCloseIcon,
   type PanelRightCloseProps,
-  type PanelRightCloseProps as PanelRightCloseIconProps,
 };
