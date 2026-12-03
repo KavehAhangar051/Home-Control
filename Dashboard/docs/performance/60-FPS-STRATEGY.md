@@ -138,3 +138,8 @@ The dashboard uses a GPU-first strategy for visual work, not a claim that every 
 ## Capacitor native visibility bridge
 
 `usePageVisibility` publishes `dashboard:pagevisibilitychange` for Android Activity pause/resume because a native lifecycle transition may not immediately update `document.hidden`. WAAPI wire particles subscribe to this event and pause/resume their existing timeline; the custom cursor cancels its native-refresh-rate animation frame loop on pause. Browser `visibilitychange` remains supported as the web fallback. This preserves foreground animation choreography and prevents background rendering work.
+
+
+## Idle compositor-hint release
+
+The header marquee releases its explicit `will-change: transform` hint while hovered (its animation is paused), when the dashboard motion preference is disabled, and when the page is hidden. This avoids retaining an idle compositor layer without changing the animation's timing or appearance while it is running.

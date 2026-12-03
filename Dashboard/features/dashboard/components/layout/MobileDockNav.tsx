@@ -269,7 +269,7 @@ export default function MobileDockNav() {
         content: (
           <div className="flex w-[min(19rem,calc(100vw-3rem))] flex-col gap-3 p-1" dir="rtl">
             <div className="space-y-1.5">
-              <span className="block px-1 text-[11px] font-medium text-text-muted">
+              <span className="block px-1 text-xs font-medium text-text-secondary">
                 فرم نمایش داشبورد
               </span>
               <div className="grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
@@ -300,7 +300,7 @@ export default function MobileDockNav() {
 
             {groupsOrder.length > 0 && (
               <div className="space-y-1.5 border-t border-border-color/70 pt-2.5">
-                <span className="block px-1 text-[11px] font-medium text-text-muted">
+                <span className="block px-1 text-xs font-medium text-text-secondary">
                   فیلتر گروه
                 </span>
                 <div className="flex max-h-[min(32dvh,14rem)] flex-wrap gap-1.5 overflow-y-auto overscroll-y-contain">
