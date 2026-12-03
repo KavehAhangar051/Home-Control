@@ -5,7 +5,10 @@ description: Anti-slop frontend skill for landing pages, portfolios, and redesig
 
 # Taste Skill
 
-Apply anti-slop visual direction to landing pages, portfolios, and redesigns. Read [references/taste-skill-guide.md](references/taste-skill-guide.md) when this skill is appropriate; it contains the detailed design dials, system selection, layout rules, and pre-flight checks.
+> **Remote source:** The full guide is maintained in [Leonxlnx/taste-skill-classics@5e08c9383dc4ad7fc0df70e1ac8cfa09ec356305](https://github.com/Leonxlnx/taste-skill-classics/tree/5e08c9383dc4ad7fc0df70e1ac8cfa09ec356305/skills/taste-skill-v2-experimental). Read it directly from GitHub; do not install or copy it into this repository.
+
+
+Apply anti-slop visual direction to landing pages, portfolios, and redesigns. Read the complete [canonical Taste Skill v2 guide](https://github.com/Leonxlnx/taste-skill-classics/blob/5e08c9383dc4ad7fc0df70e1ac8cfa09ec356305/skills/taste-skill-v2-experimental/SKILL.md) directly from GitHub before using this skill. It contains the current design dials, system selection, layout rules, examples, and pre-flight checks. Do not install, clone, vendor, or copy it.
 
 ## Home-Control Dashboard scope boundary
 
