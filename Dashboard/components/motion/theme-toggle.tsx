@@ -6,14 +6,9 @@
  * Supports rectangle, circle, circle-blur, and blinds animation variants.
  */
 
-import { type ComponentPropsWithoutRef, useEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { ActionSwapIcon } from "@/components/motion/action-swap";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { Moon, Sun } from "@/components/ui/hugeicons-groups/shell";
-import { Toggle } from "@/components/ui/toggle";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { cn } from "@/lib/utils";
 import {
   CIRCLE_ORIGIN,
   RECT_FROM,

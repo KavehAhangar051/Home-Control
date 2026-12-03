@@ -14,7 +14,6 @@ import {
   type PointerEvent,
   type ReactNode,
   useContext,
-  useId,
   useMemo,
 } from "react";
 import { SPRING_LAYOUT } from "@/lib/ease";

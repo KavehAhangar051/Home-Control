@@ -10,7 +10,6 @@ import {
   type MotionValue,
   m,
   type Transition,
-  useAnimate,
   useSpring,
   useTransform,
   useVelocity,
@@ -112,23 +111,6 @@ function parseHex(input: string): Rgba | null {
 /** Lowercase #rrggbb, or #rrggbbaa when the color is translucent. */
 function formatHex({ r, g, b, a }: Rgba): string {
   return `#${byteToHex(r)}${byteToHex(g)}${byteToHex(b)}${a < 1 ? byteToHex(a * 255) : ""}`;
-}
-
-function hsvToHsl({ h, s, v }: Hsva) {
-  const sv = s / 100;
-  const vv = v / 100;
-  const l = vv * (1 - sv / 2);
-  const sl = l === 0 || l === 1 ? 0 : (vv - l) / Math.min(l, 1 - l);
-
-  return { h, s: sl * 100, l: l * 100 };
-}
-
-function hslToHsv(h: number, s: number, l: number, previous: Hsva, a: number): Hsva {
-  const sl = s / 100;
-  const ll = l / 100;
-  const v = ll + sl * Math.min(ll, 1 - ll);
-
-  return { h, s: v ? 2 * (1 - ll / v) * 100 : previous.s, v: v * 100, a };
 }
 
 const BLACK: Rgba = { r: 0, g: 0, b: 0, a: 1 };
@@ -944,65 +926,6 @@ export function ColorPickerHexInput({
         className={cn(FIELD_CLASS, "pr-3 pl-6 font-mono uppercase")}
       />
     </div>
-  );
-}
-
-type ChannelSpec = {
-  key: string;
-  short: string;
-  name: string;
-  max: number;
-  value: number;
-  set: (n: number) => Hsva;
-};
-
-function ChannelField({ spec }: { spec: ChannelSpec }) {
-  const { update, commit, disabled } = usePickerContext("ColorPickerChannels");
-  const [draft, setDraft] = useState<string | null>(null);
-  const shown = Math.round(spec.value);
-
-  return (
-    <label className="flex min-w-0 flex-1 flex-col items-center gap-1">
-      <input
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        disabled={disabled}
-        aria-label={spec.name}
-        value={draft ?? String(shown)}
-        onChange={(event) => {
-          const next = event.target.value.replace(/[^\d]/g, "").slice(0, 3);
-          setDraft(next);
-
-          if (next !== "") update(spec.set(clamp(Number(next), 0, spec.max)));
-        }}
-        onBlur={() => {
-          if (draft !== null) commit();
-          setDraft(null);
-        }}
-        onKeyDown={(event) => {
-          const delta = event.key === "ArrowUp" ? 1 : event.key === "ArrowDown" ? -1 : 0;
-
-          if (delta) {
-            event.preventDefault();
-            setDraft(null);
-            update(spec.set(clamp(shown + delta * (event.shiftKey ? 10 : 1), 0, spec.max)));
-            commit();
-          } else if (
-            event.key === "Enter" &&
-            !event.nativeEvent.isComposing &&
-            event.keyCode !== 229
-          ) {
-            setDraft(null);
-            commit();
-          }
-        }}
-        className={cn(FIELD_CLASS, "px-1 text-center")}
-      />
-      <span aria-hidden="true" className="text-[11px] font-medium text-muted-foreground">
-        {spec.short}
-      </span>
-    </label>
   );
 }
 
