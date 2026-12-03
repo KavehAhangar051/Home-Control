@@ -92,12 +92,12 @@ export function StageDimmerBar({
       >
         <div
           className={cn(
-            "h-full rounded-full bg-accent3",
+            "h-full w-full origin-left rounded-full bg-accent3",
             reducedMotion
               ? ""
-              : "transition-[width] duration-700 [transition-timing-function:cubic-bezier(0.45,0,0.1,1)]",
+              : "transition-transform duration-700 [transition-timing-function:cubic-bezier(0.45,0,0.1,1)]",
           )}
-          style={{ width: `${clamped}%` }}
+          style={{ transform: `scaleX(${(clamped / 100).toFixed(4)})` }}
         />
       </div>
     </div>
@@ -152,37 +152,43 @@ export function StageRollLabel({
   );
 }
 
-/** Frosted touch pointer for phone/touch stages (never a desktop arrow on a phone). */
+/** Frosted touch pointer for phone/touch stages (compositor-only transform + opacity). */
 export function StageTouchIndicator({
   visible,
   pressed,
-  positionClass,
+  xPercent,
+  yPercent,
   reducedMotion = false,
 }: {
   visible: boolean;
   pressed: boolean;
-  positionClass: string;
+  xPercent: number;
+  yPercent: number;
   reducedMotion?: boolean;
 }) {
   if (reducedMotion) return null;
 
   return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "pointer-events-none absolute z-20 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/55 bg-white/25 shadow-sm backdrop-blur-[2px] dark:border-white/35 dark:bg-white/15",
-        "transition-[top,left,opacity,transform] duration-600 [transition-timing-function:cubic-bezier(0.45,0,0.1,1)]",
-        positionClass,
-        visible ? "opacity-100" : "opacity-0",
-        pressed ? "scale-85 border-accent3/80 bg-accent3/25" : "scale-100",
-      )}
-    >
+    <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-20">
       <span
-        className={cn(
-          "size-2 rounded-full transition-colors duration-200",
-          pressed ? "bg-accent3" : "bg-white/85",
-        )}
-      />
+        className="block size-full transition-transform duration-600 [transition-timing-function:cubic-bezier(0.45,0,0.1,1)]"
+        style={{ transform: `translate3d(${xPercent}%, ${yPercent}%, 0)` }}
+      >
+        <span
+          className={cn(
+            "absolute top-0 left-0 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/55 bg-white/25 shadow-sm backdrop-blur-[2px] transition-[opacity,transform,visibility] duration-200 dark:border-white/35 dark:bg-white/15",
+            visible ? "visible opacity-100" : "invisible opacity-0",
+            pressed ? "scale-85 border-accent3/80 bg-accent3/25" : "scale-100",
+          )}
+        >
+          <span
+            className={cn(
+              "size-2 rounded-full transition-colors duration-200",
+              pressed ? "bg-accent3" : "bg-white/85",
+            )}
+          />
+        </span>
+      </span>
     </span>
   );
 }

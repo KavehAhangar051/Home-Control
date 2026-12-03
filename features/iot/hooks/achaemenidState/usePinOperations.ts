@@ -527,6 +527,9 @@ export async function executeMacroActions(
 export function usePinOperations() {
   const setPinsState = useIoTStore((state) => state.setPinsState);
   const showToast = useIoTStore((state) => state.showToast);
+  const hasSegments = useIoTStore((state) => state.segments.length > 0);
+  const hasConfiguredBroker = useIoTStore((state) => Boolean(state.mqttConfig?.broker_ws_url));
+  const isSettingsView = useIoTStore((state) => state.activeWorkspaceView === "settings");
   // Keep in-flight tracking off React state so rapid relay clicks and PWM slider drags
   // never recreate DashboardContext and re-render the entire workspace tree twice per command.
   const inFlightCountRef = useRef(0);
@@ -540,6 +543,26 @@ export function usePinOperations() {
   }, []);
 
   useEffect(() => {
+    const unsubscribe = onMqttStateChange((pin, state) => {
+      setPinsState((prev) => (prev[pin] === state ? prev : { ...prev, [pin]: state }));
+    });
+
+    return unsubscribe;
+  }, [setPinsState]);
+
+  useEffect(() => {
+    let hasStoredBroker = false;
+
+    try {
+      hasStoredBroker = Boolean(window.localStorage.getItem("mqtt_broker_url"));
+    } catch {
+      hasStoredBroker = false;
+    }
+
+    if (!hasSegments && !hasConfiguredBroker && !hasStoredBroker && !isSettingsView) {
+      return;
+    }
+
     let cancelled = false;
     let idleId: number | null = null;
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -563,10 +586,6 @@ export function usePinOperations() {
       }
     }, 1500);
 
-    const unsubscribe = onMqttStateChange((pin, state) => {
-      setPinsState((prev) => (prev[pin] === state ? prev : { ...prev, [pin]: state }));
-    });
-
     return () => {
       cancelled = true;
 
@@ -577,10 +596,8 @@ export function usePinOperations() {
       if (timeoutId !== null) {
         globalThis.clearTimeout(timeoutId);
       }
-
-      unsubscribe();
     };
-  }, [setPinsState]);
+  }, [hasSegments, hasConfiguredBroker, isSettingsView]);
 
   const updatePinOnServer = useCallback(
     async (pin: string, pinState: boolean, preventMqtt: boolean = false, timer?: number) => {

@@ -10,7 +10,7 @@ import "./globals.css"; // Global styles
 const dana = localFont({
   src: [
     {
-      path: "../public/Fonts/DanaFaNum-Regular.woff",
+      path: "../public/Fonts/DanaFaNum-Regular.woff2",
       weight: "100 400",
       style: "normal",
     },
@@ -20,7 +20,7 @@ const dana = localFont({
       style: "normal",
     },
     {
-      path: "../public/Fonts/DanaFaNum-Bold.woff",
+      path: "../public/Fonts/DanaFaNum-Bold.woff2",
       weight: "600 700",
       style: "normal",
     },
@@ -101,8 +101,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fa" dir="rtl" suppressHydrationWarning className={`${FONT_VARIABLES} dark`}>
       <head>
         <RuntimeDiagnosticsBootstrap />
-        <link rel="preconnect" href="https://broker.emqx.io" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://broker.emqx.io" />
       </head>
       <body
         suppressHydrationWarning

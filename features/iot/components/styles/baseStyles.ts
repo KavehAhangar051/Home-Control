@@ -15,9 +15,9 @@ export function getBaseStyles(_isDark: boolean): string {
     select, input, textarea {
       transition: border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    select:focus-visible:not([aria-invalid="true"]),
-    input:focus-visible:not([aria-invalid="true"]),
-    textarea:focus-visible:not([aria-invalid="true"]) {
+    select:focus-visible:not([aria-invalid="true"]):not(:user-invalid),
+    input:focus-visible:not([aria-invalid="true"]):not(:user-invalid),
+    textarea:focus-visible:not([aria-invalid="true"]):not(:user-invalid) {
       border-color: var(--accent3);
       outline: 2px solid color-mix(in oklab, var(--accent3) 30%, transparent);
       outline-offset: 0px;
@@ -34,26 +34,31 @@ export function getBaseStyles(_isDark: boolean): string {
       font-size: 13px;
     }
 
-    /* Standard & WebKit scrollbar styling synced to theme tokens */
+    /* Standard scrollbar styling synced to theme tokens, with scoped WebKit fallback */
     * {
       scrollbar-width: thin;
       scrollbar-color: var(--accent3-medium) transparent;
     }
-    ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
-    }
-    ::-webkit-scrollbar-track {
-      background: var(--bg-main);
-    }
-    ::-webkit-scrollbar-thumb {
-      background: var(--accent3-medium);
-      border-radius: 4px;
-      border: 2px solid var(--bg-main);
-    }
-    @media (hover: hover) and (pointer: fine) {
-      ::-webkit-scrollbar-thumb:hover {
-        background: var(--accent3);
+    @supports not (scrollbar-color: auto) {
+      * {
+        scrollbar-width: auto;
+      }
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: var(--bg-main);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--accent3-medium);
+        border-radius: 4px;
+        border: 2px solid var(--bg-main);
+      }
+      @media (hover: hover) and (pointer: fine) {
+        ::-webkit-scrollbar-thumb:hover {
+          background: var(--accent3);
+        }
       }
     }
   `;

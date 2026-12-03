@@ -53,7 +53,8 @@ export default function buildNextConfig(phase: string): NextConfig {
     },
     experimental: {
       useTypeScriptCli: true,
-      inlineCss: !isDevServer,
+      // Keep external cacheable CSS; inlineCss duplicates the full stylesheet into static-export RSC flight scripts.
+      inlineCss: false,
       cssChunking: "graph",
       scrollRestoration: true,
       optimizeServerReact: true,

@@ -257,7 +257,7 @@ function getOrCreateBucket(name: IntegrationName): InternalMetricBucket {
 function computeP95(samples: number[]): number {
   if (samples.length === 0) return 0;
 
-  const sorted = [...samples].sort((a, b) => a - b);
+  const sorted = samples.toSorted((a, b) => a - b);
   const index = Math.min(sorted.length - 1, Math.floor(0.95 * (sorted.length - 1)));
 
   return sorted[index];

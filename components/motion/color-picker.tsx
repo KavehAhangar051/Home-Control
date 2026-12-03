@@ -994,7 +994,9 @@ export function ColorPickerHexInput({
         onKeyDown={(event) => {
           onKeyDown?.(event);
 
-          if (event.key === "Enter") settle();
+          if (event.key === "Enter" && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+            settle();
+          }
 
           if (event.key === "Escape" && draft !== null) {
             event.preventDefault();
@@ -1048,7 +1050,11 @@ function ChannelField({ spec }: { spec: ChannelSpec }) {
             setDraft(null);
             update(spec.set(clamp(shown + delta * (event.shiftKey ? 10 : 1), 0, spec.max)));
             commit();
-          } else if (event.key === "Enter") {
+          } else if (
+            event.key === "Enter" &&
+            !event.nativeEvent.isComposing &&
+            event.keyCode !== 229
+          ) {
             setDraft(null);
             commit();
           }

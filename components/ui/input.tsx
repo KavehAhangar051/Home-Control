@@ -35,6 +35,8 @@ export function Input({
         className={cn(
           "flex h-10 w-full rounded-xl border border-border-color bg-bg-main px-3 py-2 text-sm text-text-primary transition-[border-color,background-color] duration-150 placeholder:text-text-muted hover:border-accent3-medium/80 focus-visible:outline-none focus-visible:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/25",
           type === "number" && "tabular-nums",
+          type !== "range" &&
+            "user-invalid:border-destructive user-invalid:focus-visible:border-destructive user-invalid:focus-visible:ring-destructive/25",
           disabled,
           error &&
             "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/25",

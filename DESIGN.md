@@ -133,7 +133,7 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 
 ## Compositor layer discipline
 
-- Do not keep `will-change` on frequently mounted ActionSwap labels/icons, Dock indicators, or ExpandableTabs shells/panels at rest. Let Motion/browser animation machinery promote the elements when an actual transform/opacity transition runs; never hint `width` or `height` as compositor properties. Retain a persistent hint only when a reproducible first-frame stutter has been measured on the target surface.
+- Do not keep `will-change` or idle `translate3d(0,0,0)` promotion on frequently mounted ActionSwap labels/icons, Dock indicators, ExpandableTabs shells/panels, or idle `WaveSlider` equalizer bars at rest (`WaveSlider` scopes `will-change-transform` strictly to active drag). Let Motion/browser animation machinery promote elements only during active transform/opacity transitions; never animate layout-thrashing `width`, `top`, or `left` in Stageshow demos (`StageDimmerBar` uses `scaleX`, `StageTouchIndicator` and `ModulesScene` signal dot use `translate3d`/`translate-x` with visibility gating). Retain a persistent hint only when a reproducible first-frame stutter has been measured on an active panning viewport.
 
 
 ## Page-transition interruption
@@ -147,3 +147,11 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
   - **Destructive / update confirmation (`HoldConfirmButton`):** Replaces native `window.confirm` in `OtaSection` and `PwaUpdateManager` with a 1,200ms press-and-hold bar (with keyboard/screen-reader confirmation fallback and `[data-hold-progress]` exempted from zero-duration reduced-motion collapse).
   - **Action & navigation feedback (`TextSwapLabel`, `ChevronMorphIcon`, `PluckedLink`, `TabIndicator`, `WormDots`):** Hover/focus label swaps on `AndroidDownloadCard` and `BackupRestoreSection`; 190ms chevron-to-arrow morph on `AddSegmentFormActions`, `AutomationForm`, and `/download`; width-tuned plucked underline on release and `/download` links; 250ms zero-layout-shift `TabIndicator` on mobile subsection bars in `WorkspaceSection`; scrubbable `WormDots` driving `WelcomeStageshow` in `WelcomePortal`.
   - **Values, disclosure & resize (`FaqPanel`, `ResizableSidebar`, `Select`, `BubbleSlider`):** Single-panel sliding `FaqPanel` on `/download`; pointer-tracking `ResizableSidebar` on desktop `WorkflowStudio` palette; 70ms opacity-only / instant-close pointer-aware `Select`; and edge-clamped `BubbleSlider` value pills with 1:1 thumb-pinned arrows.
+
+
+## Modern web platform baseline
+
+- **Scrollbars (`baseStyles.ts`, `app/globals.css`):** Standard `scrollbar-width: thin` and `scrollbar-color` remain primary, while legacy `::-webkit-scrollbar*` rules are isolated inside `@supports not (scrollbar-color: auto)` (with `scrollbar-width: auto` reset) so modern engines never experience conflicting scrollbar styling.
+- **Deferred form validation & text inputs (`Input`, `Textarea`, `baseStyles.ts`):** Native HTML constraint invalid styling uses `:user-invalid` (excluding `type="range"`) so errors appear only after user interaction; `Textarea` restricts manual resizing to vertical (`resize-y`) alongside `field-sizing-content`; `:focus-visible` accent overrides exclude `:user-invalid`.
+- **IME-safe keyboard commit:** Custom `Enter` commit handlers on text inputs (`ColorPicker`, `DashboardIconPicker`, `WorkflowHeaderBar`, `TimeInput`) guard with `!event.nativeEvent.isComposing && event.keyCode !== 229` so IME composition confirmation never triggers premature submission.
+

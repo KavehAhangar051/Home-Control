@@ -86,7 +86,10 @@ export default function WorkflowHeaderBar({
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") commitRename();
+                if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                  e.preventDefault();
+                  commitRename();
+                }
 
                 if (e.key === "Escape") {
                   setDraftName(activeWorkflow.name);

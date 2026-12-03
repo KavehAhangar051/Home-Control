@@ -2,12 +2,21 @@
 
 import { useEffect } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { notifyMqttResume, publishPresence } from "@/features/iot/services/mqttService";
+import { getMqttClient } from "@/features/iot/services/mqtt/client";
+import { publishPresence } from "@/features/iot/services/mqtt/systemPublishers";
 
 const syncDocumentPageHidden = (isVisible: boolean) => {
   if (typeof document !== "undefined") {
     document.documentElement.dataset.pageHidden = isVisible ? "false" : "true";
   }
+};
+
+const resumeActiveMqtt = () => {
+  if (!getMqttClient()) return;
+
+  void import("@/features/iot/services/mqtt/init").then(({ notifyMqttResume }) => {
+    notifyMqttResume();
+  });
 };
 
 export function usePageVisibility() {
@@ -19,7 +28,7 @@ export function usePageVisibility() {
     const applyVisibility = (isVisible: boolean, shouldResume = false) => {
       if (lastVisibility === isVisible) {
         if (isVisible && shouldResume) {
-          notifyMqttResume();
+          resumeActiveMqtt();
         }
 
         return;
@@ -30,8 +39,8 @@ export function usePageVisibility() {
       setIsPageVisible(isVisible);
 
       if (isVisible) {
-        notifyMqttResume();
-      } else {
+        resumeActiveMqtt();
+      } else if (getMqttClient()?.connected) {
         publishPresence(false);
       }
     };
@@ -42,7 +51,7 @@ export function usePageVisibility() {
 
     const handleOnline = () => {
       if (!document.hidden) {
-        notifyMqttResume();
+        resumeActiveMqtt();
       }
     };
 

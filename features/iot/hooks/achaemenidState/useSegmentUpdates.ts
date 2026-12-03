@@ -6,7 +6,7 @@ import { defaultDeviceSyncGateway } from "@/features/iot/services/deviceGatewayA
 import {
   publishUpdateAnalogRangeRulesCommand,
   publishUpdateRuleCommand,
-} from "@/features/iot/services/mqttService";
+} from "@/features/iot/services/mqtt/segmentPublishers";
 import {
   type AnalogInputSegmentOptions,
   isAnalogInputSegment,

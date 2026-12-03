@@ -1524,9 +1524,7 @@ export function EmojiPicker(props: EmojiPickerProps) {
 
   const recent = useMemo(() => {
     const ordered =
-      recentMode === "frequent"
-        ? [...shownEntries].sort((a, b) => b.count - a.count)
-        : shownEntries;
+      recentMode === "frequent" ? shownEntries.toSorted((a, b) => b.count - a.count) : shownEntries;
 
     return ordered.flatMap((entry) => byId.get(entry.id) ?? []).slice(0, shownRecent);
   }, [shownEntries, recentMode, byId, shownRecent]);
