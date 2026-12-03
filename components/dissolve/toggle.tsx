@@ -6,14 +6,10 @@ import { useDissolveCore } from "./react";
 import {
   createToggle,
   TOGGLE_SIZES,
-  type ToggleInstance,
   type ToggleProps,
-  type ToggleSize,
 } from "./toggle.core";
 
 
-
-type GrainToggleSize = ToggleSize;
 
 export interface GrainToggleEffectProps
   extends Omit<
@@ -23,30 +19,6 @@ export interface GrainToggleEffectProps
   value: boolean;
   className?: string;
   style?: CSSProperties;
-}
-
-/**
- * Standalone interactive Dissolve Toggle preserving the dashboard's rounded-square
- * switch geometry with grain break/arc/reassembly physics, tap, horizontal swipe,
- * keyboard support, and reduced-motion slide fallback.
- */
-function Toggle({
-  className,
-  style,
-  size = "md",
-  ...props
-}: ToggleProps & { className?: string; style?: CSSProperties }) {
-  const preset = TOGGLE_SIZES[size] ?? TOGGLE_SIZES.md;
-  const { host } = useDissolveCore(createToggle, { ...props, size, interactive: true });
-
-  return (
-    <button
-      type="button"
-      ref={host}
-      className={className}
-      style={{ width: preset.width, height: preset.height, ...style }}
-    />
-  );
 }
 
 /**

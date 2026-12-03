@@ -22,17 +22,12 @@ import {
   useRef,
 } from "react";
 import type {
-  ToastAction,
   ToastInstance,
   ToastOptions,
-  ToastPosition,
   ToastProps as CoreProps,
-  ToastTone,
 } from "./toast.core";
 
 export type { ToastOptions };
-
-type ToastInput = ToastOptions;
 
 export type ToastProviderProps = CoreProps & {
   children?: ReactNode;
