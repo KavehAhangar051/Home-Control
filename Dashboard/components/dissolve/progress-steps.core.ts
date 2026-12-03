@@ -41,7 +41,7 @@ import {
   vibrate,
 } from "./kit";
 
-export function isNumericStepCount(value: string[] | number | undefined): value is number {
+function isNumericStepCount(value: string[] | number | undefined): value is number {
   return typeof value === "number";
 }
 

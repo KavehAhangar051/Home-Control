@@ -177,7 +177,7 @@ export function useThemeToggle({
 /**
  * ThemeToggle button component rendering an interactive icon with View Transition reveals.
  */
-export function ThemeToggle({
+function ThemeToggle({
   variant = "rectangle",
   start = "bottom-up",
   className,

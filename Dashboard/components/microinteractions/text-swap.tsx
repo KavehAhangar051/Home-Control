@@ -49,7 +49,7 @@ export type TextSwapButtonProps = Omit<React.ComponentProps<"button">, "ref" | "
  * Width-locked text swap button implementing https://microinteractions.dev/text-swap/
  * (220ms ease-out-quint in, 160ms out, 5px blur handoff, zero layout jump).
  */
-export function TextSwapButton({
+function TextSwapButton({
   label,
   nextLabel,
   leadingIcon,

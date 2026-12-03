@@ -310,7 +310,7 @@ export const disabled = "disabled:pointer-events-none disabled:opacity-50";
  * Computes a CSS `clamp()` fluid value that scales linearly between `minSize` (rem)
  * at `minWidth` (px) and `maxSize` (rem) at `maxWidth` (px).
  */
-export function fluidValue(
+function fluidValue(
   minSize: number,
   maxSize: number,
   minWidth = 320,
@@ -329,7 +329,7 @@ export function fluidValue(
 }
 
 /** Standardized fluid typography scale generated via `fluidValue`. */
-export const fluidTypeScale = {
+const fluidTypeScale = {
   xs: fluidValue(0.75, 0.8125),
   sm: fluidValue(0.8125, 0.9375),
   base: fluidValue(0.9375, 1.0625),
