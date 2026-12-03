@@ -93,7 +93,7 @@ html[data-beui-vt="blinds"]::view-transition-new(root) {
 @keyframes beui-circle-blur-reveal {
   from {
     clip-path: circle(0% at var(--beui-vt-origin, 50% 100%));
-    filter: blur(8px);
+    filter: blur(var(--beui-vt-blur, 8px));
   }
   to {
     clip-path: circle(150% at var(--beui-vt-origin, 50% 100%));

@@ -27,6 +27,38 @@ export type { RectStart, ThemeVariant };
 
 const emptySubscribe = () => () => {};
 
+/**
+ * Android Chrome avoids document-wide View Transition snapshots because of the
+ * affected WebView compositor path. A lightweight DOM overlay keeps theme changes
+ * animated without capturing or cloning the dashboard surface.
+ */
+function runAndroidThemeReveal(origin: string, oldThemeColor: string, blur: boolean): void {
+  const overlay = document.createElement("div");
+  overlay.setAttribute("aria-hidden", "true");
+  Object.assign(overlay.style, {
+    position: "fixed",
+    inset: "0",
+    zIndex: "2147482998",
+    pointerEvents: "none",
+    backgroundColor: oldThemeColor,
+    clipPath: `circle(150% at ${origin})`,
+    contain: "strict",
+    willChange: "clip-path, filter",
+  });
+  document.body.appendChild(overlay);
+
+  const blurRadius = blur ? (document.documentElement.dataset.perfTier === "lite" ? 4 : 8) : 0;
+  const animation = overlay.animate(
+    [
+      { clipPath: `circle(150% at ${origin})`, filter: "blur(0px)" },
+      { clipPath: `circle(0% at ${origin})`, filter: `blur(${blurRadius}px)` },
+    ],
+    { duration: 700, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" },
+  );
+  animation.onfinish = () => overlay.remove();
+  animation.oncancel = () => overlay.remove();
+}
+
 export interface ThemeToggleProps
   extends Omit<
     ComponentPropsWithoutRef<typeof Toggle>,
@@ -121,7 +153,7 @@ export function useThemeToggle({
   const toggle = (originOverride?: string) => {
     const next = isDark ? "light" : "dark";
 
-    // Android Chrome uses the direct theme update to avoid full-viewport native snapshots.
+    // Android Chrome avoids document-wide snapshots but keeps a snapshot-free circular reveal.
     if (
       isAndroidChrome ||
       reduce ||
@@ -130,8 +162,18 @@ export function useThemeToggle({
     ) {
       if (typeof document !== "undefined") {
         const root = document.documentElement;
+        const shouldAnimateAndroidCircle =
+          isAndroidChrome && !reduce && (variant === "circle" || variant === "circle-blur");
+        const oldThemeColor = getComputedStyle(root).backgroundColor;
+        const revealOrigin = originOverride || CIRCLE_ORIGIN[start];
+
         root.classList.add("theme-switching");
         applyThemeSynchronously(next);
+
+        if (shouldAnimateAndroidCircle) {
+          runAndroidThemeReveal(revealOrigin, oldThemeColor, variant === "circle-blur");
+        }
+
         requestAnimationFrame(() => {
           requestAnimationFrame(() => root.classList.remove("theme-switching"));
         });
