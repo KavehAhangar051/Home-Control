@@ -101,7 +101,5 @@ function Delete02(props: Delete02Props) {
 
 export {
   Delete02,
-  Delete02 as Delete02Icon,
   type Delete02Props,
-  type Delete02Props as Delete02IconProps,
 };

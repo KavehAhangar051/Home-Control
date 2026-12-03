@@ -64,7 +64,5 @@ function CheckmarkCircle02(props: CheckmarkCircle02Props) {
 
 export {
   CheckmarkCircle02,
-  CheckmarkCircle02 as CheckmarkCircle02Icon,
   type CheckmarkCircle02Props,
-  type CheckmarkCircle02Props as CheckmarkCircle02IconProps,
 };

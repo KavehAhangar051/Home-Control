@@ -73,7 +73,5 @@ function CloudLightning(props: CloudLightningProps) {
 
 export {
   CloudLightning,
-  CloudLightning as CloudLightningIcon,
   type CloudLightningProps,
-  type CloudLightningProps as CloudLightningIconProps,
 };

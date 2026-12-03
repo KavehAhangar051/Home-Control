@@ -61,7 +61,5 @@ function ArrowUp01(props: ArrowUp01Props) {
 
 export {
   ArrowUp01,
-  ArrowUp01 as ArrowUp01Icon,
   type ArrowUp01Props,
-  type ArrowUp01Props as ArrowUp01IconProps,
 };

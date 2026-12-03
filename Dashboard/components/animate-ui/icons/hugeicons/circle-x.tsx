@@ -87,7 +87,5 @@ function CircleX(props: CircleXProps) {
 
 export {
   CircleX,
-  CircleX as CircleXIcon,
   type CircleXProps,
-  type CircleXProps as CircleXIconProps,
 };
