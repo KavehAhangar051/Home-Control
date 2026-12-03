@@ -1,15 +1,14 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "project": [
-    "app/**/*.{js,jsx,ts,tsx,css}",
-    "components/**/*.{js,jsx,ts,tsx,css}",
-    "features/**/*.{js,jsx,ts,tsx,css}",
-    "lib/**/*.{js,jsx,ts,tsx,css}",
+    "app/**/*.{js,jsx,ts,tsx,css}!",
+    "components/**/*.{js,jsx,ts,tsx,css}!",
+    "features/**/*.{js,jsx,ts,tsx,css}!",
+    "lib/**/*.{js,jsx,ts,tsx,css}!",
     "*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
     "scripts/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
     "tools/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
-    "styles/**/*.css",
-    "public/sw.js",
+    "styles/**/*.css!",
     "tests/**/*.{js,jsx,ts,tsx,mjs,cjs}"
   ],
   "ignoreExportsUsedInFile": {
@@ -17,7 +16,7 @@
     "type": true
   },
   "entry": [
-    "public/sw.js",
+    "public/sw.js!",
     "tools/oxlint/anti-slop/effect/index.ts",
     "tests/**/*.test.mjs"
   ],
