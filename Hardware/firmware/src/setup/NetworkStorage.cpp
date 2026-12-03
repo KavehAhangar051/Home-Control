@@ -186,8 +186,8 @@ void loadNetworkConfig(String ssid[5], String pass[5], int& count, MqttConfig& m
     // the current broker defaults. Preserve Wi-Fi and all device configuration.
     if (host == "broker.emqx.io" || port == 1883) {
       WARNINGF("[NetworkStorage] Migrating legacy MQTT endpoint '%s:%d' to firmware "
-               "defaults.", host.c_str(), port);
-      prefs.remove("mqValid");
+               "defaults.",
+               host.c_str(), port);
       prefs.remove("mqHost");
       prefs.remove("mqPort");
       prefs.remove("mqUser");
