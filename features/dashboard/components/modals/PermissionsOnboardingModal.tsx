@@ -271,7 +271,8 @@ export default function PermissionsOnboardingModal() {
                         <span>دسترسی‌های داشبورد</span>
                       </CardTitle>
                       <p className="text-xs leading-6 text-text-secondary">
-                        مجوزهای موردنیاز را انتخاب کنید؛ وضعیت سیستم و انتخاب‌های داشبورد جداگانه نگهداری می‌شوند.
+                        مجوزهای موردنیاز را انتخاب کنید؛ وضعیت سیستم و انتخاب‌های داشبورد جداگانه
+                        نگهداری می‌شوند.
                       </p>
                     </div>
 
