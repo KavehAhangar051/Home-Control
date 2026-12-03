@@ -248,12 +248,6 @@ export const hash = (i: number, k: number) => {
 };
 
 /** '#RRGGBB' to [r, g, b], 0..255. */
-const hex = (c: string): [number, number, number] => [
-  parseInt(c.slice(1, 3), 16),
-  parseInt(c.slice(3, 5), 16),
-  parseInt(c.slice(5, 7), 16),
-];
-
 /** Blend of two '#RRGGBB' colors, as an rgb() string. */
 
 
@@ -493,17 +487,6 @@ export function loop(sc: Scope, node: Element, fn: (now: number) => void, active
   return { kick };
 }
 
-/**
- * Touch on a `touch-action: pan-y` surface: a vertical swipe scrolls the page unless
- * want(dx, dy) claims it on its first move. A claimed touch keeps the page still to its end.
- * Returns () => whether the touch in progress is claimed. Aborting signal removes the listeners.
- */
-function isTouchEvent(event: Event): event is TouchEvent {
-  return event instanceof TouchEvent;
-}
-
-
-
 /* ---------- canvas ---------- */
 
 export function rr(
@@ -540,139 +523,4 @@ const painted = (c: string) => c !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(
  * elements). The node's own opacity is ignored, so a node kept hidden for its entrance captures
  * as it will show. Returns what play() and morph() take: { source, x, y, w, h }.
  */
-async function capture(node: HTMLElement, dpr = getDisplayDpr()) {
-  const r = node.getBoundingClientRect();
-  const s = r.width / (node.offsetWidth || r.width) || 1;
-  const source = document.createElement("canvas");
-  source.width = Math.ceil(r.width * dpr);
-  source.height = Math.ceil(r.height * dpr);
-  const ctx = source.getContext("2d")!;
-  ctx.scale(dpr, dpr);
-
-  // Inline SVG only draws through an image, which loads async: load them all first, draw in order.
-  const svgs = new Map<Element, HTMLImageElement>();
-  await Promise.all(
-    [...node.querySelectorAll("svg")].map((svg) => {
-      const b = svg.getBoundingClientRect();
-
-      if (!b.width || !b.height) return null;
-      const copy = svg.cloneNode(true);
-
-      if (!(copy instanceof SVGElement)) return null;
-      copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-      copy.setAttribute("width", String(b.width));
-      copy.setAttribute("height", String(b.height));
-      copy.style.color = getComputedStyle(svg).color;
-      const img = new Image();
-      img.src =
-        "data:image/svg+xml;charset=utf-8," +
-        encodeURIComponent(new XMLSerializer().serializeToString(copy));
-      svgs.set(svg, img);
-
-      return img.decode().catch(() => svgs.delete(svg));
-    }),
-  );
-
-  const text = (t: Text, cs: CSSStyleDeclaration) => {
-    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${parseFloat(cs.fontSize) * s}px ${cs.fontFamily}`;
-    ctx.fillStyle = cs.color;
-    ctx.letterSpacing =
-      cs.letterSpacing === "normal" ? "0px" : `${parseFloat(cs.letterSpacing) * s}px`;
-    ctx.direction = cs.direction === "rtl" ? "rtl" : "ltr";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
-    const range = document.createRange();
-
-    for (const m of t.data.matchAll(/\S+/g)) {
-      range.setStart(t, m.index);
-      range.setEnd(t, m.index + m[0].length);
-      const b = range.getClientRects()[0];
-
-      if (!b) continue;
-      const ascent = ctx.measureText(m[0]).fontBoundingBoxAscent;
-      ctx.fillText(m[0], b.left - r.left, b.top - r.top + (ascent ?? b.height * 0.78));
-    }
-  };
-
-  const walk = (e: Element, alpha: number) => {
-    const cs = getComputedStyle(e);
-
-    if (cs.display === "none" || cs.visibility === "hidden") return;
-    const a = e === node ? alpha : alpha * parseFloat(cs.opacity);
-
-    if (a <= 0.003) return;
-    const b = e.getBoundingClientRect();
-
-    const x = b.left - r.left,
-      y = b.top - r.top,
-      w = b.width,
-      h = b.height;
-
-    const rad = radiusOf(cs.borderTopLeftRadius, w, h, s);
-    ctx.globalAlpha = a;
-
-    if (painted(cs.backgroundColor)) {
-      rr(ctx, x, y, w, h, rad);
-      ctx.fillStyle = cs.backgroundColor;
-      ctx.fill();
-    }
-
-    const bw = parseFloat(cs.borderTopWidth) * s;
-
-    if (bw > 0 && cs.borderTopStyle !== "none" && painted(cs.borderTopColor)) {
-      rr(ctx, x + bw / 2, y + bw / 2, w - bw, h - bw, Math.max(0, rad - bw / 2));
-      ctx.strokeStyle = cs.borderTopColor;
-      ctx.lineWidth = bw;
-      ctx.stroke();
-    }
-
-    const img =
-      svgs.get(e) ??
-      (e instanceof HTMLImageElement && e.complete && e.naturalWidth
-        ? e
-        : e instanceof HTMLCanvasElement
-          ? e
-          : null);
-
-    if (img) {
-      ctx.save();
-      rr(ctx, x, y, w, h, rad);
-      ctx.clip();
-
-      const iw = img instanceof HTMLImageElement ? img.naturalWidth : img.width,
-        ih = img instanceof HTMLImageElement ? img.naturalHeight : img.height;
-
-      const fitMode = img === e && e instanceof HTMLImageElement ? cs.objectFit : "fill";
-
-      if ((fitMode === "cover" || fitMode === "contain") && iw && ih) {
-        const k = (fitMode === "cover" ? Math.max : Math.min)(w / iw, h / ih);
-        ctx.drawImage(img, x + (w - iw * k) / 2, y + (h - ih * k) / 2, iw * k, ih * k);
-      } else ctx.drawImage(img, x, y, w, h);
-      ctx.restore();
-
-      return;
-    }
-
-    const clip = cs.overflowX !== "visible" || cs.overflowY !== "visible";
-
-    if (clip) {
-      ctx.save();
-      rr(ctx, x, y, w, h, rad);
-      ctx.clip();
-    }
-
-    for (const child of e.childNodes) {
-      if (child instanceof Element) walk(child, a);
-      else if (child instanceof Text) {
-        ctx.globalAlpha = a;
-        text(child, cs);
-      }
-    }
-
-    if (clip) ctx.restore();
-  };
-
-  walk(node, 1);
-
-  return { source, x: r.left, y: r.top, w: r.width, h: r.height };
-}
+async 
