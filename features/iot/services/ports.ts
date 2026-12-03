@@ -62,7 +62,7 @@ export interface AckResponse {
 /**
  * Output Port: Device hardware command messaging
  */
-export interface IDeviceCommandPort {
+interface IDeviceCommandPort {
   publishPinCommand(pinId: string, value: boolean, timer?: number): boolean;
   publishAnalogOutputCommand(pinId: string, value: number, timer?: number): boolean;
   publishBatchPinCommand(actions: PinAction[]): boolean;
@@ -87,7 +87,7 @@ export interface IDeviceCommandPort {
 /**
  * Output Port: Remote configuration persistence gateway
  */
-export interface IConfigStoragePort {
+interface IConfigStoragePort {
   isAvailable(): boolean;
   fetchConfig(): Promise<EspConfig | null>;
   saveConfig(config: EspConfig): Promise<AckResponse>;

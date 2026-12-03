@@ -128,7 +128,7 @@ export const SPRING_GLIDE = {
  * Computes an exit duration scaled to DURATION.exitRatio (70% of entrance duration).
  * Enforces the motion-design rule that exits must be faster than entrances.
  */
-export function getExitDuration(enterDurationSeconds: number): number {
+function getExitDuration(enterDurationSeconds: number): number {
   return Number((enterDurationSeconds * DURATION.exitRatio).toFixed(3));
 }
 

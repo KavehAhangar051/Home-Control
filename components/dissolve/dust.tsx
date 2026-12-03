@@ -37,9 +37,6 @@ function loadDissolveEngine(): Promise<DissolveEngine> {
   return enginePromise;
 }
 
-/** Cancels active bursts without loading the graphics engine when it was never used. */
-}
-
 /** Releases the shared rendering stage when its root provider leaves the application tree. */
 function disposeEngine(): void {
   if (enginePromise) {

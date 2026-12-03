@@ -67,7 +67,10 @@ function TabsTrigger({
   );
 }
 
-: Omit<TabsPrimitive.Panel.Props, "className"> & { className?: string }) {
+function TabsContent({
+  className,
+  ...props
+}: Omit<TabsPrimitive.Panel.Props, "className"> & { className?: string }) {
   return (
     <TabsPrimitive.Panel
       data-slot="tabs-content"
