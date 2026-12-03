@@ -3,7 +3,6 @@ import {
   isTriggerWorkflowNodeKind,
 } from "@/features/iot/components/workflows/workflowEngine";
 import type { WorkflowEdge, WorkflowNode } from "@/features/iot/components/workflows/workflowTypes";
-import { lookupCursorLerpAlpha } from "@/lib/gpuLut";
 
 /**
  * Pure state returned when a dragged wire enters the magnetic capture radius
@@ -158,121 +157,6 @@ export function areSheetAnimationsAllowed(): boolean {
   if (typeof document === "undefined") return false;
 
   return document.documentElement.dataset.dashboardMotion !== "reduced";
-}
-
-const cachedMotionNodesByContainer = new WeakMap<HTMLElement, HTMLElement[]>();
-
-const panMotionStateByContainer = new WeakMap<
-  HTMLElement,
-  { tilt: number; shiftX: number; shiftY: number; lastTs: number }
->();
-
-function getContainerMotionNodes(container: HTMLElement): HTMLElement[] {
-  let cached = cachedMotionNodesByContainer.get(container);
-
-  if (!cached || cached.length === 0 || !cached[0]?.isConnected) {
-    cached = Array.from(
-      container.querySelectorAll<HTMLElement>('[data-canvas-node-motion="true"]'),
-    );
-    cachedMotionNodesByContainer.set(container, cached);
-  }
-
-  return cached;
-}
-
-/**
- * Refreshes the cached list of card motion elements inside `container` at the start of a pan gesture.
- */
-export function primeSheetPanMotionNodes(container: HTMLElement | null): void {
-  if (!container) return;
-  cachedMotionNodesByContainer.set(
-    container,
-    Array.from(container.querySelectorAll<HTMLElement>('[data-canvas-node-motion="true"]')),
-  );
-}
-
-/**
- * Imperatively updates non-inherited 3D `rotate` and `translate` compositor properties directly
- * on the cached card motion elements inside `container` with frame-rate-independent LUT smoothing.
- * Avoids mutating inherited CSS custom properties on the root container (which would force
- * Recalculate Style across 1,000+ inner DOM nodes every frame) and avoids CSS transition thrashing.
- */
-export function setSheetPanMotionCssVars(
-  container: HTMLElement | null,
-  frameDeltaX: number,
-  frameDeltaY: number,
-): void {
-  if (!container) return;
-
-  if (!areSheetAnimationsAllowed()) {
-    clearSheetPanMotionCssVars(container);
-
-    return;
-  }
-
-  const targetTilt = computeDragTiltDeg(frameDeltaX * 0.65, 1.5);
-  const targetShiftX = Math.max(-4.5, Math.min(4.5, frameDeltaX * 0.14));
-  const targetShiftY = Math.max(-4.5, Math.min(4.5, frameDeltaY * 0.14));
-
-  const now = typeof performance !== "undefined" ? performance.now() : 0;
-  let motionState = panMotionStateByContainer.get(container);
-
-  if (!motionState) {
-    motionState = { tilt: 0, shiftX: 0, shiftY: 0, lastTs: now };
-    panMotionStateByContainer.set(container, motionState);
-  }
-
-  const dt = motionState.lastTs > 0 ? Math.min(64, Math.max(1, now - motionState.lastTs)) : 16.6667;
-  motionState.lastTs = now;
-  const alpha = Math.min(1, lookupCursorLerpAlpha(dt) * 1.45);
-  const invAlpha = 1 - alpha;
-
-  const nextTilt = Math.round((motionState.tilt * invAlpha + targetTilt * alpha) * 100) / 100;
-  const nextShiftX = Math.round((motionState.shiftX * invAlpha + targetShiftX * alpha) * 10) / 10;
-  const nextShiftY = Math.round((motionState.shiftY * invAlpha + targetShiftY * alpha) * 10) / 10;
-
-  if (
-    Math.abs(nextTilt - motionState.tilt) < 0.03 &&
-    Math.abs(nextShiftX - motionState.shiftX) < 0.08 &&
-    Math.abs(nextShiftY - motionState.shiftY) < 0.08
-  ) {
-    return;
-  }
-
-  motionState.tilt = nextTilt;
-  motionState.shiftX = nextShiftX;
-  motionState.shiftY = nextShiftY;
-
-  const rotateValue = `0 0 1 ${nextTilt}deg`;
-  const translateValue = `${nextShiftX}px ${nextShiftY}px 0px`;
-  const nodes = getContainerMotionNodes(container);
-
-  for (let i = 0; i < nodes.length; i++) {
-    const el = nodes[i];
-
-    if (el.style.rotate !== rotateValue) {
-      el.style.rotate = rotateValue;
-    }
-
-    if (el.style.translate !== translateValue) {
-      el.style.translate = translateValue;
-    }
-  }
-}
-
-export function clearSheetPanMotionCssVars(container: HTMLElement | null): void {
-  if (!container) return;
-  panMotionStateByContainer.delete(container);
-  const nodes = getContainerMotionNodes(container);
-  cachedMotionNodesByContainer.delete(container);
-
-  for (let i = 0; i < nodes.length; i++) {
-    const el = nodes[i];
-
-    if (el.style.rotate) el.style.removeProperty("rotate");
-
-    if (el.style.translate) el.style.removeProperty("translate");
-  }
 }
 
 /**

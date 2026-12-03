@@ -24,10 +24,10 @@ export const SPATIAL_SCHEMA_VERSION = 2;
 export const SPATIAL_PX_PER_UNIT = 100;
 
 /** Snap increment on the horizontal floor plane in world units. */
-export const SPATIAL_GRID_SNAP = 0.25;
+const SPATIAL_GRID_SNAP = 0.25;
 
 /** Snap increment for 3D vertical height/elevation resizing in world units. */
-export const SPATIAL_HEIGHT_SNAP = 0.05;
+const SPATIAL_HEIGHT_SNAP = 0.05;
 
 /** Rounded corner radius in world units (0.14 = 14 CSS px matching card rounded-[14px]). */
 export const SPATIAL_CORNER_RADIUS = 0.14;
@@ -36,19 +36,19 @@ export const SPATIAL_CORNER_RADIUS = 0.14;
 export const SPATIAL_FOOT_HEIGHT = 0.024;
 
 /** Default 3D vertical elevations (thickness rising off the floor) in world units. */
-export const SPATIAL_SEGMENT_DEPTH = 0.28;
-export const SPATIAL_GROUP_DEPTH = 0.34;
+const SPATIAL_SEGMENT_DEPTH = 0.28;
+const SPATIAL_GROUP_DEPTH = 0.34;
 
 export const SPATIAL_DEFAULT_FOV = 40;
 export const SPATIAL_MIN_CAMERA_DISTANCE = 2.4;
 export const SPATIAL_MAX_CAMERA_DISTANCE = 48;
 
 /** Oblique elevated tabletop perspective angles (radians). */
-export const SPATIAL_OBLIQUE_ELEVATION_RAD = 0.86; // ~49 deg architectural tabletop angle
-export const SPATIAL_OBLIQUE_AZIMUTH_RAD = 0.24; // ~14 deg perspective turn
-export const SPATIAL_TOP_ELEVATION_RAD = 1.42; // ~81 deg crisp bird's-eye plan view
+const SPATIAL_OBLIQUE_ELEVATION_RAD = 0.86; // ~49 deg architectural tabletop angle
+const SPATIAL_OBLIQUE_AZIMUTH_RAD = 0.24; // ~14 deg perspective turn
+const SPATIAL_TOP_ELEVATION_RAD = 1.42; // ~81 deg crisp bird's-eye plan view
 
-export const SPATIAL_BOUNDS = {
+const SPATIAL_BOUNDS = {
   segment: {
     minWidth: 1.76,
     maxWidth: 5.2,
@@ -116,7 +116,7 @@ export function threeToDomainCoords(v: ThreeCoordinates): SpatialVec3 {
   };
 }
 
-export function roundSpatial(value: number): number {
+function roundSpatial(value: number): number {
   if (!Number.isFinite(value)) return 0;
 
   return Math.round(value * 1000) / 1000;
@@ -130,7 +130,7 @@ export function snapSpatialCoordinate(value: number, snapEnabled: boolean): numb
   return Math.round(value / SPATIAL_GRID_SNAP) * SPATIAL_GRID_SNAP;
 }
 
-export function snapSpatialElevation(value: number, snapEnabled: boolean): number {
+function snapSpatialElevation(value: number, snapEnabled: boolean): number {
   if (!Number.isFinite(value)) return SPATIAL_SEGMENT_DEPTH;
 
   if (!snapEnabled) return Math.round(value * 100) / 100;
@@ -424,7 +424,7 @@ export interface SpatialBoundingBox {
   radius: number;
 }
 
-export function computeSpatialBounds(
+function computeSpatialBounds(
   nodes: Record<string, SpatialNodeTransform>,
   visibleIds: readonly string[],
 ): SpatialBoundingBox {
@@ -553,7 +553,7 @@ export function isValidSpatialCameraState(input: unknown): input is SpatialCamer
 }
 
 /** Tactile clearance gap between beveled rounded chassis footprints on the horizontal floor. */
-export const SPATIAL_COLLISION_GAP = 0.09;
+const SPATIAL_COLLISION_GAP = 0.09;
 
 export interface ResolveSpatialCollisionsOptions {
   nodes: Record<string, SpatialNodeTransform>;
