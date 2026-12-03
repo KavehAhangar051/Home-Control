@@ -29,6 +29,7 @@ export function useScreenWakeLockObserver(): void {
 
     let disposed = false;
     let sentinel: WakeLockSentinel | null = null;
+    let acquirePromise: Promise<void> | null = null;
 
     const releaseSentinel = () => {
       const current = sentinel;
@@ -41,33 +42,44 @@ export function useScreenWakeLockObserver(): void {
       }
     };
 
-    const acquireWakeLock = async () => {
-      if (disposed || document.visibilityState !== "visible") return;
-
-      if (sentinel && !sentinel.released) return;
-
-      try {
-        const nextSentinel = await navigator.wakeLock.request("screen");
-
-        if (disposed) {
-          nextSentinel.release().catch(() => {});
-
-          return;
-        }
-
-        sentinel = nextSentinel;
-        nextSentinel.addEventListener(
-          "release",
-          () => {
-            if (sentinel === nextSentinel) {
-              sentinel = null;
-            }
-          },
-          { once: true },
-        );
-      } catch (error) {
-        debugLog.warn("WakeLock", "Could not acquire screen wake lock.", error);
+    const acquireWakeLock = () => {
+      if (
+        disposed ||
+        document.visibilityState !== "visible" ||
+        (sentinel && !sentinel.released) ||
+        acquirePromise
+      ) {
+        return;
       }
+
+      // Visibility, pageshow and focus can fire together on Android resume.
+      // Share one pending request so lifecycle bursts never create duplicate acquisitions.
+      acquirePromise = navigator.wakeLock
+        .request("screen")
+        .then((nextSentinel) => {
+          if (disposed) {
+            nextSentinel.release().catch(() => {});
+
+            return;
+          }
+
+          sentinel = nextSentinel;
+          nextSentinel.addEventListener(
+            "release",
+            () => {
+              if (sentinel === nextSentinel) {
+                sentinel = null;
+              }
+            },
+            { once: true },
+          );
+        })
+        .catch((error: unknown) => {
+          debugLog.warn("WakeLock", "Could not acquire screen wake lock.", error);
+        })
+        .finally(() => {
+          acquirePromise = null;
+        });
     };
 
     const handleReacquire = () => {
