@@ -286,4 +286,4 @@ jobs:
         run: |
           set -euo pipefail
           test -s release-assets/Home-Control-Dashboard.apk
-          gh release upload "$RELEASE_TAG" release-assets/Home-Control-Dashboard.apk --clobber
+          gh release upload "$RELEASE_TAG" release-assets/Home-Control-Dashboard.apk --clobber --repo "$GITHUB_REPOSITORY"
