@@ -6,7 +6,7 @@ const capacitorVersion = packageJson.dependencies?.["@capacitor/core"];
 const updaterVersion = packageJson.dependencies?.["@capgo/capacitor-updater"];
 
 function requireExactVersion(name, version) {
-  if (typeof version !== "string" || !/^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
+  if (typeof version !== "string" || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
     throw new Error(name + " must use an exact version in package.json.");
   }
 
