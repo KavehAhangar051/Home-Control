@@ -109,7 +109,6 @@ export default function AddSegmentForm({
     handleSubmit,
   } = useAddSegmentForm(segments, onAddSegment, onClose, targetPlaceholder);
 
-
   const handleNext = useCallback(() => {
     setStepDirection(1);
     goToNextStep();
