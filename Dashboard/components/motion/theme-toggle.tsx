@@ -181,7 +181,11 @@ export function useThemeToggle({
           isAndroidChrome && !reduce && (variant === "circle" || variant === "circle-blur");
         const bodyBackground = getComputedStyle(document.body).backgroundColor;
         const oldThemeColor =
-          bodyBackground === "rgba(0, 0, 0, 0)" ? (storeIsDark ? "#141415" : "#fafafa") : bodyBackground;
+          bodyBackground === "rgba(0, 0, 0, 0)"
+            ? storeIsDark
+              ? "#141415"
+              : "#fafafa"
+            : bodyBackground;
         const revealOrigin = originOverride || CIRCLE_ORIGIN[start];
 
         root.classList.add("theme-switching");
