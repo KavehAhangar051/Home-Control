@@ -20,7 +20,7 @@ Three methods handled different kinds of evidence:
 | Model semantic assessment | Whether a candidate passage meets a narrowly defined semantic criterion | About 500,000 judgments during the study (431,000 in round two plus about 110,000 in a supplementary round), using Jev |
 | Human review | Metaphor aptness and errors in machine judgments | Sentence-level annotation and sample checks |
 
-The 500,000 judgments describe the **research**, not the number of model calls required to check one new draft. In ordinary use, the skill's scripts extract candidates and the current conversation model assesses them against the closed criteria in [references/semantic-criteria.md](./references/semantic-criteria.md).
+The 500,000 judgments describe the **research**, not the number of model calls required to check one new draft. In ordinary use, the skill's scripts extract candidates and the current conversation model assesses them against the closed criteria in [references/semantic-criteria.md](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/references/semantic-criteria.md).
 
 ## What changed after the matched-pair test
 
@@ -30,7 +30,7 @@ Model-specific habits also matter. The em-dash result points in opposite directi
 
 Some measured signals are useful for diagnosis without licensing mechanical edits. Short, regular sections and uniform sentence rhythms can be reported, but the skill does not manufacture irregularity to hit a target value. Whether a metaphor works in context requires human review; the skill leaves metaphors alone by default.
 
-The full Chinese analysis, including measure definitions, results, counterexamples, and limits, is in [README.md](./README.md) and [RESEARCH.md](./RESEARCH.md). [RESEARCH.en.md](./RESEARCH.en.md) provides an English summary of the second round and preserves the first-round record, clearly marked as historical.
+The full Chinese analysis, including measure definitions, results, counterexamples, and limits, is in [README.md](./README.md) and [RESEARCH.md](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/RESEARCH.md). [RESEARCH.en.md](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/RESEARCH.en.md) provides an English summary of the second round and preserves the first-round record, clearly marked as historical.
 
 ## How the skill works
 
@@ -39,7 +39,7 @@ The full Chinese analysis, including measure definitions, results, counterexampl
 3. **Wait for a reply.** The user can accept the overall proposal with a short response or adjust its scope. The article is not rewritten before that reply.
 4. **Rewrite and recheck.** Make the smallest accepted changes, preserve facts and qualifications, run detection again, and provide a before-and-after report. The default report is Markdown; an HTML side-by-side view is available when requested.
 
-The [Agent memory article example](./examples/agent-memory-case/README.md) includes the initial report, revised article, side-by-side HTML comparison, and recheck conclusion. Operational rules and boundaries are in [SKILL.md](./SKILL.md); detection grades are explained in [DETECT.md](./DETECT.md).
+The [Agent memory article example](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/examples/agent-memory-case/README.md) includes the initial report, revised article, side-by-side HTML comparison, and recheck conclusion. Operational rules and boundaries are in [SKILL.md](./SKILL.md); detection grades are explained in [DETECT.md](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/DETECT.md).
 
 ## Install and try it
 
@@ -53,6 +53,6 @@ Then give the assistant a finished Chinese article. It will report its findings 
 
 The corpus is not redistributed because of copyright and privacy constraints. The scripts, definitions, and decision criteria are provided so the method can be rerun on a corpus you are allowed to use. The reported figures are observations from these samples, not a universal authorship detector.
 
-**Files** [SKILL.md](./SKILL.md) · [DETECT.md](./DETECT.md) · [RESEARCH.md](./RESEARCH.md) · [scripts/](./scripts/) · [中文 README](./README.md)
+**Files** [SKILL.md](./SKILL.md) · [DETECT.md](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/DETECT.md) · [RESEARCH.md](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/RESEARCH.md) · [scripts/](./scripts/) · [中文 README](./README.md)
 
 **License** [CC BY-NC 4.0](./LICENSE). For commercial use, [choose and purchase a license on lieflat.work](https://lieflat.work/skills/less-ai-tone/#pricing).
