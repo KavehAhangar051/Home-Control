@@ -233,6 +233,7 @@ type Stage = {
 
 let stage: Stage | null = null;
 let idleDisposeTimer: ReturnType<typeof setTimeout> | null = null;
+let hiddenAt: number | null = null;
 
 function cancelIdleStageDispose() {
   if (idleDisposeTimer !== null) {
@@ -349,8 +350,45 @@ function ensureStage(): Stage {
   };
 
   const handleVisibilityChange = () => {
-    if (document.hidden && bursts.size === 0) {
-      disposeEngine();
+    if (document.hidden) {
+      if (bursts.size === 0) {
+        disposeEngine();
+        return;
+      }
+
+      // Freeze active choreography while backgrounded instead of letting a throttled
+      // animation loop wake the WebView. The timeline is shifted on resume, so no frames
+      // or visual steps are skipped when the user returns.
+      hiddenAt = performance.now();
+      if (frameId) {
+        cancelAnimationFrame(frameId);
+        frameId = 0;
+      }
+      running = false;
+      overlay.style.visibility = "hidden";
+      if (gl) gl.canvas.style.visibility = "hidden";
+      stage?.shrink2dLayers();
+      gl?.clear();
+      return;
+    }
+
+    if (hiddenAt === null) return;
+
+    const pausedDuration = performance.now() - hiddenAt;
+    hiddenAt = null;
+
+    for (const burst of bursts) {
+      if (burst.start !== null) {
+        burst.start += pausedDuration;
+      }
+    }
+
+    overlay.style.visibility = "visible";
+    if (gl) gl.canvas.style.visibility = "visible";
+
+    if (bursts.size > 0 && !running) {
+      running = true;
+      frameId = requestAnimationFrame(frame);
     }
   };
 
@@ -2049,7 +2087,7 @@ function launch(b: Burst, handle: BurstHandle) {
 
   bursts.add(b);
 
-  if (!running) {
+  if (!running && !document.hidden) {
     running = true;
     frameId = requestAnimationFrame(frame);
   }
@@ -2360,8 +2398,8 @@ function frame(now: number) {
 
   ctx.globalAlpha = 1;
 
-  if (bursts.size) frameId = requestAnimationFrame(frame);
-  else {
+  if (bursts.size && !document.hidden) frameId = requestAnimationFrame(frame);
+  else if (bursts.size === 0) {
     st.shrink2dLayers();
     gl?.clear();
     running = false;
