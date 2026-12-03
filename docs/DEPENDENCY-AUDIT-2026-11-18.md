@@ -1,5 +1,7 @@
 # Direct Dependency Audit — 18 November 2026
 
+> **Historical snapshot:** This audit records registry and release information checked on 18 November 2026 only. Its version table and “current/latest” labels are not a live dependency report. Before changing dependencies, inspect the current `package.json` and `bun.lock`, then verify compatibility and upstream release notes.
+
 ## Result
 
 The committed `bun.lock` was compared with the latest stable releases available on 18 November 2026. **No direct dependency upgrade is currently required.** Every reviewed runtime and development dependency resolves to its current stable release, or to the current stable major/minor line where the upstream project documents releases at that level.

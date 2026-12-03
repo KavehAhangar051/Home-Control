@@ -1,6 +1,6 @@
 # سند توافق‌نامه ساختار فایل‌های تنظیمات JSON (IoT Dashboard Schema Specs)
 
-> **وضعیت سند — ۳ دسامبر ۲۰۲۶:** این متن تاریخی و غیرمرجع است و نباید برای پیاده‌سازی، تغییر schema یا ساخت درخواست‌های Cloudflare/ESP32 استفاده شود. بخش‌هایی از مدل ذخیره‌سازی و نمونه payloadها با معماری فعلی هم‌خوانی ندارند. مرجع معتبر را از [ARCHITECTURE.md](../ARCHITECTURE.md)، [پروتکل پیکربندی داشبورد](dashboard-configurations-protocol.md)، [پروتکل WebSocket/ESP32](websocket-protocol-esp32.md) و سورس فعلی Worker و Firmware استخراج کنید. پیش از هر تغییر، قرارداد هر دو مخزن را تطبیق دهید.
+> **وضعیت سند — ۳ دسامبر ۲۰۲۶:** این متن تاریخی و غیرمرجع است و نباید برای پیاده‌سازی، تغییر schema یا ساخت درخواست‌های Cloudflare/ESP32 استفاده شود. بخش‌هایی از مدل ذخیره‌سازی و نمونه payloadها با معماری فعلی هم‌خوانی ندارند. مرجع معتبر: [معماری داشبورد](../ARCHITECTURE.md)، [Cloudflare Worker: config route](https://github.com/KavehAhangar051/Home-Control-DB/blob/main/src/routes/config.route.ts)، [تولیدکنندهٔ ESP_CFG_V2](https://github.com/KavehAhangar051/Home-Control-DB/blob/main/src/utils/esp-config.ts) و [مخزن Firmware](https://github.com/KavehAhangar051/Home-Control-Hardwar-Codes). پیش از هر تغییر، قرارداد هر دو مخزن را با سورس داشبورد تطبیق دهید.
 
 
 این مستند توافق بین لایه فرانت‌اند داشبورد، سرور بک‌اند (Cloudflare Work + Durable Objects + KV) و سخت‌افزار میکروکنترلر (ESP32) به منظور تعریف یکپارچه و بهینه ساختار داده‌های پیکربندی با فرمت JSON را مشخص می‌کند.
