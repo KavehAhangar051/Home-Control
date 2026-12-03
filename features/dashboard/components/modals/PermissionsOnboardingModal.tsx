@@ -118,13 +118,9 @@ export default function PermissionsOnboardingModal() {
 
     setSelection({
       storage: true,
-      microphone: saved
-        ? saved.permissions.microphone || probed.microphone.status !== "denied"
-        : true,
+      microphone: saved ? saved.permissions.microphone : probed.microphone.status !== "denied",
       audio: saved ? saved.permissions.audio : true,
-      notifications: saved
-        ? saved.permissions.notifications || probed.notifications.status !== "denied"
-        : true,
+      notifications: saved ? saved.permissions.notifications : probed.notifications.status !== "denied",
       wakeLock: probed.wakeLock.status === "granted" || Boolean(saved?.permissions.wakeLock),
     });
   }, []);
@@ -412,8 +408,8 @@ export default function PermissionsOnboardingModal() {
                             <Info aria-hidden="true" className="size-4" />
                             <AlertTitle>برخی دسترسی‌ها در مرورگر مسدود شده‌اند</AlertTitle>
                             <AlertDescription>
-                              از تنظیمات دستگاه یا مرورگر مجوزهای مسدودشده را آزاد کنید یا
-                              مستقیم وارد داشبورد شوید.
+                              از تنظیمات دستگاه یا مرورگر مجوزهای مسدودشده را آزاد کنید یا مستقیم
+                              وارد داشبورد شوید.
                             </AlertDescription>
                           </Alert>
                         </m.div>
