@@ -321,8 +321,6 @@ export interface AestheticSlice {
   resetColors: () => void;
   animationsEnabled: boolean;
   setAnimationsEnabled: (e: boolean) => void;
-  animationsFps: number;
-  setAnimationsFps: (f: number) => void;
   headerTitle: string;
   setHeaderTitle: (t: string) => void;
   selectedFont: DashboardFontId;

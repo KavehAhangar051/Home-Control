@@ -478,8 +478,6 @@ function WorkflowsCanvasSection() {
 function ActiveSettingsPanel({ activeTab }: { activeTab: string }) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
   const setAnimationsEnabled = useIoTStore((state) => state.setAnimationsEnabled);
-  const animationsFps = useIoTStore((state) => state.animationsFps);
-  const setAnimationsFps = useIoTStore((state) => state.setAnimationsFps);
   const headerTitle = useIoTStore((state) => state.headerTitle);
   const setHeaderTitle = useIoTStore((state) => state.setHeaderTitle);
   const isDark = useIoTStore((state) => state.isDark);
@@ -504,8 +502,6 @@ function ActiveSettingsPanel({ activeTab }: { activeTab: string }) {
         <InlineStabilitySection
           animationsEnabled={animationsEnabled}
           setAnimationsEnabled={setAnimationsEnabled}
-          animationsFps={animationsFps}
-          setAnimationsFps={setAnimationsFps}
           isDark={isDark}
         />
       );

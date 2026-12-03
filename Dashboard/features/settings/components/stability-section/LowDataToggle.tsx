@@ -53,7 +53,7 @@ export default function LowDataToggle({
             />
             حالت کم‌مصرف اینترنت
           </span>
-          <span className="block font-sans text-[11px] leading-relaxed text-text-muted sm:text-xs sm:text-text-secondary">
+          <span className="block font-sans text-xs leading-relaxed text-text-muted sm:text-xs sm:text-text-secondary">
             {lowDataMode
               ? "روشن · همگام‌سازی فقط با درخواست دستی"
               : "خاموش · همگام‌سازی خودکار پس‌زمینه با کلودفلر"}

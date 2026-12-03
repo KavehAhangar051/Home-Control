@@ -4,7 +4,7 @@
 
 The dashboard's motion-quality target is **stable 60 FPS on 60 Hz displays**, including during normal device-state updates and common interactions. On displays with higher refresh rates, animations should follow the browser/display cadence rather than being artificially capped at 60 FPS.
 
-A universal 60 FPS guarantee on every device is not technically possible: CPU/GPU capability, memory pressure, browser scheduling, thermal throttling, power-saving modes, display refresh rate, and background-tab throttling are outside the application's control. The engineering goal is therefore to eliminate avoidable main-thread, React, Zustand, and CSSOM work so even constrained devices sustain 60 FPS with **zero visual degradation**—keeping all animations and transitions active unless the user explicitly disables or lowers them in Dashboard Settings (پایداری).
+A universal 60 FPS guarantee on every device is not technically possible: CPU/GPU capability, memory pressure, browser scheduling, thermal throttling, power-saving modes, display refresh rate, and background-tab throttling are outside the application's control. The engineering goal is therefore to eliminate avoidable main-thread, React, Zustand, and CSSOM work so even constrained devices sustain 60 FPS with **zero visual degradation**—keeping all animations and transitions active unless the user explicitly disables them in Dashboard Settings (پایداری). The 60 FPS value is the baseline target, not an application-imposed cap; higher-refresh displays continue at their native cadence.
 
 ## Frame budgets
 
@@ -35,7 +35,7 @@ Average FPS alone is insufficient. Review dropped/partially presented frames, fr
 ## Existing motion & rendering inventory
 
 - `components/MotionProvider.tsx`: async `LazyMotion` with `domMax`; all 134 Motion calls already use `m.*` rather than monolithic `motion.*`. Retain `domMax` because layout and drag features are active.
-- `lib/performanceTier.ts` & `lib/hooks/use-performance-tier.ts`: zero-idle-CPU tier controller mapping explicit user Settings (`animationsEnabled === false` or `animationsFps <= 30`) directly to `html[data-perf-tier="full" | "lite"]` with no continuous background rAF polling and no automatic visual downgrade on weak hardware.
+- `lib/performanceTier.ts` & `lib/hooks/use-performance-tier.ts`: zero-idle-CPU tier controller mapping only the explicit animation toggle to `html[data-perf-tier="full" | "lite"]`; the `lite` tier is active only when the user disables animations. No FPS preference or 30 FPS mode remains, and weak hardware never triggers an automatic visual downgrade.
 - `features/iot/components/DashboardStyles.tsx` & `styles/themeStyles.ts`: static CSS rules stay memoized on `(isDark, animationsEnabled)` while dynamic theme/accent custom properties diff and apply directly via `document.documentElement.style.setProperty(...)` (`requestAnimationFrame`-coalesced on slider drags), eliminating full `<style>` tag re-parsing at 60 FPS.
 - `features/iot/services/mqtt/init.ts`, `createSegmentsSlice.ts`, `useAutoOffTimer.ts`, `usePinOperations.ts` & `DashboardContext.tsx`: MQTT `pin_update` digital/PWM/timer telemetry coalesces into a single `requestAnimationFrame` `useIoTStore.setState` commit; `useAutoOffTimer` uses a single-pin selector (`state.autoOffRemaining[pin]`); slice setters short-circuit on reference equality; `usePinOperations` avoids global `useState` churn on clicks/PWM ticks; and `DashboardActionsContext` isolates stable callbacks from readiness state updates.
 - `lib/asyncScheduler.ts`, `useCloudflarePush.ts`, `buildEspConfig.ts`, `useCloudflareInit.ts`, `canvasStorage.ts`, `workflowStorage.ts` & `useTrellisWorkspaceController.ts`: `JSON.stringify` config diffing and browser `localStorage` persistence are coalesced and deferred into `requestIdleCallback` slices (with automatic `pagehide` / `visibilitychange` flush guarantees), keeping 60 Hz slider, drag, and edit frames free of synchronous serialization stalls.
@@ -72,13 +72,13 @@ Use equivalent Chromium desktop (`1440x900`) and mobile (`390x844`, 4x/6x CPU th
 - Grid, Trellis, Canvas, and Workflow workspace switching (`AnimateView` / View Transitions).
 - Canvas & Workflow node drag, resize, wheel zoom, pinch zoom, and wire connections.
 - Rapid device-state changes while wires, perimeter sparks, and UI transitions run.
-- Settings Stability (`animationsEnabled` + `30 FPS` / `60 FPS`), ThemeToggle View Transition, and `content-visibility: auto` scrolling.
+- Settings Stability (animation enable/disable and fixed 60 FPS target indicator), ThemeToggle View Transition, and `content-visibility: auto` scrolling.
 
 ## Acceptance criteria
 
 - On a 60 Hz target device, common interaction scenarios sustain smooth ~60 FPS with minimal dropped-frame bursts, and high-frequency gestures trigger zero per-frame `localStorage` writes or forced full-DOM reflows.
 - On higher-refresh displays (`90/120/144 Hz`), the dashboard imposes no artificial 60 FPS cap.
-- Performance tiering never silently disables animations, transitions, or visual fidelity on low-end devices; `"lite"` mode activates strictly when the user disables animations or selects `30 FPS` in Settings (`animationsEnabled` / `animationsFps`), while honoring the explicit dashboard animation setting and FPS choice.
+- Performance tiering never silently disables animations, transitions, or visual fidelity on low-end devices; `"lite"` mode activates strictly when the user disables animations (`animationsEnabled === false`). When enabled, animations use the browser/display native cadence, with 60 FPS as the baseline target and no artificial cap on higher-refresh displays.
 
 
 
@@ -123,7 +123,7 @@ The dashboard uses a GPU-first strategy for visual work, not a claim that every 
 
 - **Turbopack pre-optimization baseline:** 7,411 graph records, 58 homepage `/` client JS outputs (**2,880,282 B raw / 1,164,449 B compressed**).
 - **Turbopack post-optimization snapshot:** 7,415 graph records, 58 homepage `/` client JS outputs (**2,890,766 B raw (+10,484 B) / 1,168,296 B compressed (+3,847 B)** — zero extra client chunks added).
-- **Live browser verification (headless Chromium 1440x900 & 390x844):** Verified `perfTier="full"` steady ~60 Hz (`16.6–16.8 ms`) rAF cadence, `30 FPS` / `60 FPS` switching in Settings → پایداری toggling `data-perf-tier` between `"lite"` and `"full"`, zero synchronous `localStorage` spam during Canvas & Workflow Studio wheel zoom bursts, imperative `--drag-tilt` rotation without parent re-renders during node drag, zero horizontal overflow on `390x844` mobile, and clean `bun run build` static export.
+- **Historical live browser verification (headless Chromium 1440x900 & 390x844, before removing the 30 FPS option):** Verified `perfTier="full"` steady ~60 Hz (`16.6–16.8 ms`) rAF cadence, the former FPS selector toggling `data-perf-tier` between `"lite"` and `"full"`, zero synchronous `localStorage` spam during Canvas & Workflow Studio wheel zoom bursts, imperative `--drag-tilt` rotation without parent re-renders during node drag, zero horizontal overflow on `390x844` mobile, and clean `bun run build` static export. The FPS selector and its `lite`-tier entry path have since been removed; the `lite` tier now follows only the animation enable/disable setting.
 
 
 ## Resource lifecycle — Dissolve stage teardown

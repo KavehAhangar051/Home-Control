@@ -36,7 +36,6 @@ export interface PreferencesStoreState {
   darkBlackness: number;
   lightWhiteness: number;
   animationsEnabled: boolean;
-  animationsFps: number;
   themeTransitionVariant: ThemeVariant;
   setThemeTransitionVariant: (variant: ThemeVariant) => void;
   resetThemeTransitionVariant: () => void;
@@ -94,7 +93,6 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           darkBlackness: 70,
           lightWhiteness: 70,
           animationsEnabled: true,
-          animationsFps: 60,
           themeTransitionVariant: DEFAULT_THEME_VARIANT,
           setThemeTransitionVariant: (themeTransitionVariant) => set({ themeTransitionVariant }),
           resetThemeTransitionVariant: () => set({ themeTransitionVariant: DEFAULT_THEME_VARIANT }),
@@ -146,18 +144,21 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 2,
+          version: 3,
           migrate: (persistedState) => {
             const persisted = persistedState as Partial<PreferencesStoreState> & {
+              animationsFps?: unknown;
               themeTransitionVariant?: string;
             };
+            const { animationsFps: _legacyAnimationsFps, ...preferences } = persisted;
+            void _legacyAnimationsFps;
             const themeTransitionVariant = THEME_VARIANTS.includes(
               persisted.themeTransitionVariant as ThemeVariant,
             )
               ? (persisted.themeTransitionVariant as ThemeVariant)
               : DEFAULT_THEME_VARIANT;
 
-            return { ...persisted, themeTransitionVariant } as PreferencesStoreState;
+            return { ...preferences, themeTransitionVariant } as PreferencesStoreState;
           },
           storage: createJSONStorage(() =>
             typeof window !== "undefined" ? window.localStorage : noopStorage,
@@ -173,7 +174,6 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             darkBlackness: state.darkBlackness,
             lightWhiteness: state.lightWhiteness,
             animationsEnabled: state.animationsEnabled,
-            animationsFps: state.animationsFps,
             themeTransitionVariant: state.themeTransitionVariant,
             headerTitle: state.headerTitle,
             selectedFont: state.selectedFont,

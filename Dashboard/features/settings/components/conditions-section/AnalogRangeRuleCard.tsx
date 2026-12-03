@@ -155,12 +155,12 @@ export function AnalogRangeRuleCard({
             بازه {index + 1}
           </span>
           {isCurrentlyActive ? (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-success/40 bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-success/40 bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-success animate-pulse" />
               فعال در مقدار فعلی
             </span>
           ) : (
-            <span className="inline-flex items-center rounded-md border border-border-color bg-bg-primary px-2 py-0.5 text-[11px] text-text-muted">
+            <span className="inline-flex items-center rounded-md border border-border-color bg-bg-primary px-2 py-0.5 text-xs text-text-muted">
               {rule.triggerMode === 0 ? "هنگام ورود به بازه" : "هنگام خروج از بازه"}
             </span>
           )}
@@ -177,7 +177,7 @@ export function AnalogRangeRuleCard({
               onUpdate({ enabled: nextEnabled });
               triggerHaptic(nextEnabled ? "toggleOn" : "toggleOff");
             }}
-            className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
               isEnabled
                 ? "border-accent3/50 bg-accent3/15 text-accent3"
                 : "border-border-color bg-bg-primary text-text-muted"
@@ -232,7 +232,7 @@ export function AnalogRangeRuleCard({
               <Label htmlFor={minId} className="font-semibold">
                 حداقل ({valueUnit})
               </Label>
-              <span dir="ltr" className="font-mono text-[11px] text-text-muted tabular-nums">
+              <span dir="ltr" className="font-mono text-xs text-text-muted tabular-nums">
                 {minPercent}%
               </span>
             </div>
@@ -266,7 +266,7 @@ export function AnalogRangeRuleCard({
               <Label htmlFor={maxId} className="font-semibold">
                 حداکثر ({valueUnit})
               </Label>
-              <span dir="ltr" className="font-mono text-[11px] text-text-muted tabular-nums">
+              <span dir="ltr" className="font-mono text-xs text-text-muted tabular-nums">
                 {maxPercent}%
               </span>
             </div>
@@ -300,7 +300,7 @@ export function AnalogRangeRuleCard({
               <Label htmlFor={hystId} className="font-semibold">
                 مقدار هیسترزیس ({valueUnit})
               </Label>
-              <span dir="ltr" className="font-mono text-[10px] text-text-muted tabular-nums">
+              <span dir="ltr" className="font-mono text-xs text-text-muted tabular-nums">
                 0..{maxHysteresis}
               </span>
             </div>
@@ -330,7 +330,7 @@ export function AnalogRangeRuleCard({
           </div>
         </div>
 
-        <p className="text-[11px] text-text-muted leading-relaxed">
+        <p className="text-xs text-text-muted leading-relaxed">
           فاصله محافظ اطراف مرز بازه برای جلوگیری از تغییر وضعیت‌های پیاپی هنگام نوسان مقدار سنسور.
           {isInvertedBounds && (
             <span className="ms-2 text-destructive font-semibold">
@@ -351,7 +351,7 @@ export function AnalogRangeRuleCard({
                 type="button"
                 aria-pressed={rule.triggerMode === 0}
                 onClick={() => onUpdate({ triggerMode: 0 })}
-                className={`rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`rounded-lg px-2 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                   rule.triggerMode === 0
                     ? "bg-accent3 text-accent3-foreground"
                     : "text-text-secondary hover:text-text-primary"
@@ -363,7 +363,7 @@ export function AnalogRangeRuleCard({
                 type="button"
                 aria-pressed={rule.triggerMode === 1}
                 onClick={() => onUpdate({ triggerMode: 1 })}
-                className={`rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`rounded-lg px-2 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                   rule.triggerMode === 1
                     ? "bg-accent3 text-accent3-foreground"
                     : "text-text-secondary hover:text-text-primary"
@@ -403,7 +403,7 @@ export function AnalogRangeRuleCard({
               ))}
             </Select>
             {normalizedTargetPin === inputPin.trim() && (
-              <p className="mt-1 text-[11px] text-destructive">
+              <p className="mt-1 text-xs text-destructive">
                 خروجی هدف نمی‌تواند همان پایه ورودی باشد.
               </p>
             )}
@@ -413,7 +413,7 @@ export function AnalogRangeRuleCard({
         {/* Target State or Analog PWM Duty */}
         {isAnalogTarget ? (
           <div className="space-y-2.5 rounded-xl border border-border-color bg-bg-primary/60 p-3">
-            <div className="flex items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-text-secondary">
                 مقدار PWM هدف ({targetPwmResolution} بیت)
               </span>
@@ -459,7 +459,7 @@ export function AnalogRangeRuleCard({
                       onClick={() =>
                         onUpdate({ targetValue: presetDuty, actionState: presetDuty > 0 })
                       }
-                      className={`rounded-md border px-2 py-0.5 font-mono text-[10px] tabular-nums transition-colors cursor-pointer ${
+                      className={`rounded-md border px-2 py-0.5 font-mono text-xs tabular-nums transition-colors cursor-pointer ${
                         isSelected
                           ? "border-accent3 bg-accent3 text-accent3-foreground font-semibold"
                           : "border-border-color bg-card-bg-solid text-text-muted hover:text-text-primary"

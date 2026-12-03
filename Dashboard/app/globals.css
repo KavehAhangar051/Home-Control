@@ -815,9 +815,9 @@ html.theme-switching *::after {
   transition: none !important;
 }
 
-/* Step down stacked GPU backdrop-blur fills in adaptive lite tier while preserving crisp surfaces */
+/* Step down stacked GPU backdrop-blur fills only when the user disables animations */
 html[data-perf-tier="lite"] [class*="backdrop-blur"] {
-  /* biome-ignore lint/complexity/noImportantStyles: Reduces GPU fillrate overhead on low-powered devices or 30 FPS mode */
+  /* biome-ignore lint/complexity/noImportantStyles: Reduces GPU fillrate overhead when dashboard animations are disabled */
   backdrop-filter: none !important;
   /* biome-ignore lint/complexity/noImportantStyles: WebKit vendor fallback for backdrop-blur removal in lite tier */
   -webkit-backdrop-filter: none !important;
