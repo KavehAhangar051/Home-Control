@@ -620,7 +620,7 @@ export const reconnectMqtt = () => {
   void initMqtt();
 };
 
-export const MIN_RESUME_SYNC_INTERVAL_MS = 3000;
+const MIN_RESUME_SYNC_INTERVAL_MS = 3000;
 
 export type MqttResumeOutcome = "noop" | "throttled" | "synced" | "reconnected";
 
