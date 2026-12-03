@@ -15,6 +15,7 @@ export interface SegmentData {
   pwmResolution?: number;
   pwmFrequency?: number;
   adcResolution?: number;
+  analogInputSource?: "sensor" | "resistor";
   adcSampleIntervalMs?: number;
   adcDeltaThreshold?: number;
   adcHighThreshold?: number;
