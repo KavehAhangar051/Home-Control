@@ -136,6 +136,7 @@ export default function AddSegmentHardwareStep({
           selectedType={selectedType}
           segments={segments}
           validationMessage={errorField === "local-pin" ? errorText : undefined}
+          animationsEnabled={animationsEnabled}
         />
       )}
 
@@ -355,7 +356,6 @@ export default function AddSegmentHardwareStep({
           setAdcDeltaThreshold={setAdcDeltaThreshold}
           analogInputSource={analogInputSource}
           setAnalogInputSource={setAnalogInputSource}
-          animationsEnabled={animationsEnabled}
         />
       )}
     </div>
