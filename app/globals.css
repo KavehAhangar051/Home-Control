@@ -763,6 +763,11 @@ html[data-page-hidden="true"] .will-change-transform {
 
 .header-title-marquee:hover .header-title-marquee-track {
   animation-play-state: paused;
+  will-change: auto;
+}
+
+html[data-dashboard-motion="reduced"] .header-title-marquee-track {
+  will-change: auto;
 }
 
 html[data-dashboard-motion="reduced"],

@@ -986,3 +986,9 @@ The existing Node suite is executed as a non-blocking diagnostic because several
 - `usePageVisibility` is the shared lifecycle authority for browser visibility and Capacitor Android `pause`/`resume`; it publishes `dashboard:pagevisibilitychange` with a boolean visibility detail and mirrors the state to `html[data-page-hidden]`.
 - WAAPI wire particles (`CompositedBezierParticle`) and the fine-pointer custom cursor subscribe to both browser `visibilitychange` and the shared dashboard event. Android's native Activity lifecycle can pause the WebView without immediately changing `document.hidden`.
 - Backgrounding pauses particle timelines and cancels cursor rAF work; resuming continues the existing particle timeline and allows the cursor to restart on the next pointer interaction. This changes no animation choreography, timing, dashboard preference, UI, or device communication behavior.
+
+
+## Idle compositor-hint release (3 December 2026)
+
+- The header marquee's `will-change: transform` hint is released when the marquee is hovered and paused, when `data-dashboard-motion="reduced"` disables motion, and when the page is hidden. The running animation keeps its existing transform, duration, and infinite loop.
+- Do not apply blanket `translateZ(0)` or `will-change` promotion to static UI. Keep hints scoped to active motion and let the browser manage ordinary transform/opacity animation layers.
