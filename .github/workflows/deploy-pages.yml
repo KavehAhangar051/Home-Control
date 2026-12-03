@@ -57,9 +57,9 @@ jobs:
         run: bun run build
         env:
           GITHUB_PAGES: "true"
-          # Only a manual deployment with the explicit checkbox enables the destructive reset.
-          # Ordinary pushes and industrial builds keep this disabled.
-          NEXT_PUBLIC_ENABLE_DEV_RESET: ${{ inputs.enable_developer_reset && 'true' || 'false' }}
+          # Enable only for a manual opt-in or the single explicitly marked activation commit.
+          # All ordinary pushes and industrial builds keep the destructive reset disabled.
+          NEXT_PUBLIC_ENABLE_DEV_RESET: ${{ (github.event_name == 'workflow_dispatch' && inputs.enable_developer_reset || github.event_name == 'push' && contains(github.event.head_commit.message, '[enable-dev-reset]')) && 'true' || 'false' }}
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5.0.0
         with:
