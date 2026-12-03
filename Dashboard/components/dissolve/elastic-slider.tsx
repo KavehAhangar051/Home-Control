@@ -16,7 +16,6 @@ import {
   createElasticSlider,
   ELASTIC_SLIDER_SIZES,
   type ElasticSliderProps as CoreProps,
-  type ElasticSliderSize,
 } from "./elastic-slider.core";
 import { useDissolveCore } from "./react";
 

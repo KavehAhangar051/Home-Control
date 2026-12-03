@@ -15,7 +15,6 @@ import { useDissolveCore } from "./react";
 import {
   createRulerPicker,
   type RulerPickerProps as CoreProps,
-  type RulerPickerInstance,
 } from "./ruler-picker.core";
 
 

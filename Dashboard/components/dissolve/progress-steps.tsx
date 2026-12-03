@@ -15,7 +15,6 @@ import type { CSSProperties } from "react";
 import {
   createProgressSteps,
   type ProgressStepsProps as CoreProps,
-  type ProgressStepsSize,
 } from "./progress-steps.core";
 import { useDissolveCore } from "./react";
 
