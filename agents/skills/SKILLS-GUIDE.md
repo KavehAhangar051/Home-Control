@@ -1,3 +1,5 @@
+> **Remote reference برای Impeccable document — ۲۰۲۶-۱۲-۰۳:** `agents/skills/impeccable/reference/document.md` با فایل upstream در `pbakaus/impeccable@59ec9c5255ba563e1dc477745deb216b7524fb97` byte-for-byte یکسان بود؛ ۲۸٫۴ KiB محلی به ارجاع مستقیم تبدیل شد. سایر referenceها و اسکریپت‌های اجرایی به‌دلیل تفاوت نسخه/تطبیق محلی حفظ شدند.
+
 > **Remote reference برای Composition Patterns — ۲۰۲۶-۱۲-۰۳:** فایل تجمیعی `composition-patterns/AGENTS.md` با نسخهٔ upstream در `vercel-labs/agent-skills@5a37a6329fbad3666c3207392a6a7c0110e92efb` byte-for-byte یکسان بود؛ محتوای ۲۲٫۶ KiB محلی به ارجاع مستقیم تبدیل شد. `SKILL.md`، metadata و هفت Rule کوچک محلی حفظ شدند تا مسیر استفاده و خواندن هدفمند تغییر نکند. نصب یا clone لازم نیست.
 
 > **پاک‌سازی اسناد و رفع وضعیت‌های منسوخ — ۲۰۲۶-۱۲-۰۳:** فایل بی‌ارتباط `docs/Information-required.md` که حاوی URLها و اطلاعات یک پروژهٔ دیگر بود حذف شد. `.tmp-spec.md` به `docs/AUXILIARY-ESP-AND-VIRTUAL-SEGMENTS-PLAN.md` منتقل و به‌عنوان طرح تأییدنشده علامت‌گذاری شد؛ سند پیاده‌سازی Spatial و دفترچه Native نیز با وضعیت جاری هم‌راستا شدند. اسناد پروتکل، تاریخچهٔ ممیزی و برنامه‌های آینده صرفاً به‌دلیل حجم یا قدیمی‌بودن تاریخ حذف نشدند.
