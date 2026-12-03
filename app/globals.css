@@ -755,6 +755,12 @@ html[data-page-hidden="true"] .animate-spin {
   animation-play-state: paused !important;
 }
 
+/* Drop explicit compositor promotion hints while hidden; the browser may reclaim idle GPU layers. */
+html[data-page-hidden="true"] .header-title-marquee-track,
+html[data-page-hidden="true"] .will-change-transform {
+  will-change: auto;
+}
+
 .header-title-marquee:hover .header-title-marquee-track {
   animation-play-state: paused;
 }
