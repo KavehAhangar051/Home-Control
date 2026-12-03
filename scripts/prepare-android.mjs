@@ -350,17 +350,17 @@ async function prepareAndroidManifestPermissions() {
     "android.permission.VIBRATE",
   ];
 
-  const applicationMatch = manifest.match(/<application\\b[^>]*>/s);
+  const applicationMatch = manifest.match(/<application\b[^>]*>/s);
   if (!applicationMatch) {
     throw new Error("Generated AndroidManifest.xml has no application element.");
   }
 
-  if (/android:hardwareAccelerated\\s*=\\s*["']false["']/.test(manifest)) {
+  if (/android:hardwareAccelerated\s*=\s*["']false["']/.test(manifest)) {
     throw new Error("Android hardware acceleration is explicitly disabled; refusing a software-rendered WebView build.");
   }
 
   let manifestChanged = false;
-  if (!/android:hardwareAccelerated\\s*=/.test(applicationMatch[0])) {
+  if (!/android:hardwareAccelerated\s*=/.test(applicationMatch[0])) {
     const acceleratedApplicationTag = applicationMatch[0].replace(
       />$/,
       ' android:hardwareAccelerated="true">',
