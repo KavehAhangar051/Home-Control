@@ -643,6 +643,8 @@ export function createMqttResumeController(
   const now = deps.now ?? (() => Date.now());
   const minSyncIntervalMs = deps.minSyncIntervalMs ?? MIN_RESUME_SYNC_INTERVAL_MS;
   let lastSyncAt = Number.NEGATIVE_INFINITY;
+  let lastReconnectAt = Number.NEGATIVE_INFINITY;
+  let lastReconnectClient: MqttResumeClientLike | null = null;
 
   return () => {
     const activeClient = deps.getClient();
@@ -652,6 +654,20 @@ export function createMqttResumeController(
     }
 
     if (!activeClient.connected) {
+      const currentNow = now();
+
+      // Native and browser lifecycle events can report the same resume together.
+      // Avoid restarting the same disconnected client repeatedly during that burst.
+      if (
+        activeClient === lastReconnectClient &&
+        currentNow - lastReconnectAt < minSyncIntervalMs
+      ) {
+        return "throttled";
+      }
+
+      lastReconnectClient = activeClient;
+      lastReconnectAt = currentNow;
+
       if (activeClient.reconnect instanceof Function) {
         activeClient.reconnect();
       } else {
@@ -661,6 +677,7 @@ export function createMqttResumeController(
       return "reconnected";
     }
 
+    lastReconnectClient = null;
     const currentNow = now();
 
     if (currentNow - lastSyncAt < minSyncIntervalMs) {
