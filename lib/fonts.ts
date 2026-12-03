@@ -10,7 +10,7 @@ export type DashboardFontId =
 
 export const DEFAULT_DASHBOARD_FONT: DashboardFontId = "dana";
 
-export const DASHBOARD_FONT_STORAGE_KEY = "dashboard_font_family";
+const DASHBOARD_FONT_STORAGE_KEY = "dashboard_font_family";
 
 export interface DashboardFontOption {
   id: DashboardFontId;
@@ -24,7 +24,7 @@ export interface DashboardFontOption {
   isDefault?: boolean;
 }
 
-export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
+const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
   {
     id: "dana",
     name: "دانا",
@@ -123,7 +123,7 @@ function ensureGoogleFontsPreconnect(): void {
  * Loads an optional secondary webfont stylesheet strictly on demand so default Dana sessions
  * never parse or retain hundreds of unused `@font-face` declarations in memory.
  */
-export function ensureDashboardFontLoaded(id?: string | null): void {
+function ensureDashboardFontLoaded(id?: string | null): void {
   if (typeof document === "undefined") return;
 
   const option = getDashboardFontOption(id);
@@ -158,7 +158,7 @@ export function resolveDashboardFontId(value?: string | null): DashboardFontId {
 /**
  * Returns the full metadata definition for a dashboard font identifier.
  */
-export function getDashboardFontOption(id?: string | null): DashboardFontOption {
+function getDashboardFontOption(id?: string | null): DashboardFontOption {
   const resolvedId = resolveDashboardFontId(id);
 
   return DASHBOARD_FONTS.find((font) => font.id === resolvedId) ?? DASHBOARD_FONTS[0];
