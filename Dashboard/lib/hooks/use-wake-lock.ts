@@ -113,7 +113,10 @@ export function useScreenWakeLockObserver(): void {
     return () => {
       disposed = true;
       document.removeEventListener("visibilitychange", handleReacquire);
-      document.removeEventListener("dashboard:pagevisibilitychange", handleDashboardVisibilityChange);
+      document.removeEventListener(
+        "dashboard:pagevisibilitychange",
+        handleDashboardVisibilityChange,
+      );
       window.removeEventListener("pageshow", handleReacquire);
       window.removeEventListener("focus", handleReacquire);
       releaseSentinel();
