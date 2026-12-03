@@ -29,3 +29,8 @@ The resulting GitHub Pages build will show the reset control above the content i
 - The reset operation preserves connection-critical settings such as MQTT and Wi-Fi. It removes development configuration including segments, auxiliary nodes, groups/order, rules, automations, custom buttons/macros, and voice commands.
 
 The checkbox is intentionally opt-in per manual GitHub Pages deployment. Treat this control as a destructive development utility, not as an end-user feature.
+
+
+## One-time activation by the maintainer
+
+The deployment workflow also recognizes the exact marker `[enable-dev-reset]` in a push commit message. This is reserved for a deliberate development deployment. The maintainer can create one documented activation commit with this marker; the resulting static build includes the reset control. The next ordinary push builds with the control disabled again. Do not use the marker for industrial releases.
