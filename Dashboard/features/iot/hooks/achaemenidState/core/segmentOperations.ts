@@ -249,9 +249,9 @@ export function planAddSegment(params: {
     title:
       input.title ||
       (isAnalogOutput
-        ? `خروجی آنالوگ PWM (${displayPinForTitle})`
+        ? `خروجی آنالوگ (${displayPinForTitle})`
         : isAnalogInput
-          ? `ورودی آنالوگ ADC (${displayPinForTitle})`
+          ? `ورودی آنالوگ (${displayPinForTitle})`
           : input.type === "input"
             ? `ورودی دیجیتال (${displayPinForTitle})`
             : `کنترل پایه دیجیتال (${displayPinForTitle})`),

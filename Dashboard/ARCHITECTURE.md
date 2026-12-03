@@ -967,3 +967,11 @@ The existing Node suite is executed as a non-blocking diagnostic because several
 - The frequently mounted ActionSwap, Dock and ExpandableTabs primitives do not pin compositor layers with persistent `will-change` hints. Motion/WAAPI may promote the specific animated element when an actual transition starts; the expandable shell no longer hints `width`/`height`, which cannot be accelerated by compositor promotion.
 - `PageTransition` cancels queued compositor entrances, active WAAPI animations, and native View Transition snapshots as soon as the persisted dashboard animation preference is disabled mid-flight. Re-enabling motion does not replay the canceled route transition.
 - On Android Chrome, full-screen route/workspace View Transition snapshots and the full-viewport WebGL dissolve canvas remain disabled; the beUI theme transition is the sole native snapshot exception. The Dissolve engine instead uses its existing Canvas2D particle renderer, preserving the same grain animation choreography without creating a WebGL compositor layer. Toast grain effects and local Canvas2D controls remain enabled.
+
+
+## Analog input segment setup (3 December 2026)
+
+- The analog-input creation wizard asks whether the connected component is an analog sensor or a plain resistor. This `analogInputSource` value is dashboard metadata and is persisted with the segment; it is not added to the ESP32 MQTT binary frame.
+- Analog-input setup keeps ADC resolution, sampling interval and minimum-change reporting settings. The three preset profiles and per-segment high/low threshold inputs were removed from creation; range-based conditions remain the responsibility of the Conditions workspace.
+- The legacy ADC metadata fields remain in the device protocol for backward compatibility. Newly created segments leave ATH/ATL at their normalized zero defaults, so the device-side ADC sampling contract is unchanged.
+- The four segment type labels use Digital Input, Digital Output, Analog Input and Analog Output terminology; PWM remains the implementation used by analog output, not its user-facing type name.
