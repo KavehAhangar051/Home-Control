@@ -3,7 +3,6 @@ import {
   writeStoredWorkflowState,
 } from "@/features/iot/components/workflows/workflowStorage";
 import type {
-  WorkflowActionMode,
   WorkflowDefinition,
   WorkflowEdge,
   WorkflowGroupEvalMode,

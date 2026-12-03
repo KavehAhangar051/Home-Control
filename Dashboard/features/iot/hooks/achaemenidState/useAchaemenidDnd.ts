@@ -3,9 +3,7 @@
 import type { DragEndEvent, DragStartEvent } from "@dnd-kit/react";
 import { isSortable } from "@dnd-kit/react/sortable";
 import { useCallback } from "react";
-import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 
 function moveItem<T>(items: T[], fromIndex: number, toIndex: number): T[] {
   if (
