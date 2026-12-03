@@ -1,3 +1,25 @@
+# Architecture and Engineering Guide
+
+This document is the primary technical guide for contributors and coding agents working on **Home-Control-Dashboard**. It describes the repository as it currently exists; when implementation and documentation disagree, inspect the source and update this guide rather than assuming an undocumented feature exists.
+
+## فهرست راهنما
+
+- [انتشار Android و OTA](#android-and-ota-releases-2-december-2026)
+- [تشخیص خطا در Chrome موبایل](#mobile-chrome-runtime-diagnostics-2-december-2026)
+- [راه‌اندازی و هزینه‌های WebView بومی](#android-native-webview-startup-2-december-2026)
+- [سیاست سازگاری Android Chrome و موشن](#android-chrome-black-screen-mitigation-2-december-2026)
+- [چرخه عمر منابع Dissolve](#dissolve-graphics-resource-lifecycle-2-december-2026)
+- [هدف، پشته فناوری و نقشه مخزن](#1-project-purpose)
+- [مرزبندی قابلیت‌ها و ارتباط دستگاه](#5-feature-boundaries)
+- [جریان داده، وضعیت و قراردادهای ارتباطی](#6-device-communication-and-security-boundaries)
+- [سبک‌دهی، خروجی ایستا و محیط توسعه](#8-styling-and-design-system-conventions)
+- [فرایند تغییر امن و تصمیم‌های مهندسی](#12-safe-change-procedure-for-coding-agents-ai-first-engineering)
+- [تاریخچه بهبودها و تغییرات اخیر](#13-current-engineering-decisions-and-lessons-november-2026)
+
+> این سند راهنمای فنی اصلی است. برای جزئیات تاریخی هر قابلیت، از عنوان همان بخش استفاده کنید؛ وضعیت اجرایی را همیشه با سورس فعلی تطبیق دهید.
+
+---
+
 ## Android and OTA releases (2 December 2026)
 
 - Every successful main release builds and publishes the static Capacitor-compatible dashboard bundle as `home-control-ota.zip`. The release workflow also builds a signed, non-debuggable Android APK with a temporary CI signing key and attaches it to the same GitHub Release.
@@ -6,9 +28,6 @@
 - Native code, permissions and Capacitor plugin changes require a separately distributed native APK; OTA remains web assets only. No OTA/backend/device protocol contract is changed.
 - **Android download:** the static-export route `app/download/page.tsx` (`/Home-Control-Dashboard/download/` on GitHub Pages) and `AndroidDownloadCard` link to the latest `Home-Control-Dashboard.apk` GitHub Release asset. The APK is built as a non-debuggable Release variant and signed with a fresh CI-only key per run; no signing secrets are required. Because the key is not persisted, installing an updated APK requires uninstalling the previous version, which may erase app-local data. A 90-day Actions artifact is retained as a fallback if Release asset publishing is blocked.
 
-# Architecture and Engineering Guide
-
-This document is the primary technical guide for contributors and coding agents working on **Home-Control-Dashboard**. It describes the repository as it currently exists; when implementation and documentation disagree, inspect the source and update this guide rather than assuming an undocumented feature exists.
 
 ## Mobile Chrome Runtime Diagnostics (2 December 2026)
 
@@ -881,20 +900,11 @@ The existing Node suite is executed as a non-blocking diagnostic because several
 
 ## Mobile PWA updates
 
-The browser-installed mobile experience uses the existing Next.js static export and web app manifest; Capacitor remains available for the separate native Android build. The mobile Service Worker is registered only for mobile user agents and uses versioned Cache Storage namespaces. A newly installed worker remains in the browser's `waiting` state until the user explicitly chooses **Apply update** in Settings. The waiting worker receives `SKIP_WAITING`, activates, claims the client, and the page reloads on `controllerchange`.
-
-The Service Worker precaches the application shell and uses network-first navigation with cached-page/shell fallback. Same-origin static assets and fonts use cache-first delivery. API paths, worker endpoints, MQTT/WebSocket traffic, and cross-origin requests bypass Cache Storage. Previous versioned and legacy PWA caches are removed only after the replacement worker activates.
-
-The Settings OTA section selects the update mechanism by runtime: Capacitor native builds retain the Capgo updater flow; mobile browser/PWA builds use the Service Worker waiting-worker flow; desktop browsers do not register this mobile Service Worker. The PWA update flow downloads the new worker and its shell before activation, but activation remains user-confirmed. This browser-managed update mechanism is separate from native APK/plugin updates.
-
-## Mobile PWA updates
-
-The browser-installed mobile experience uses the existing Next.js static export and web app manifest; Capacitor remains available for the separate native Android build. The mobile Service Worker is registered only for mobile user agents and uses versioned Cache Storage namespaces. A newly installed worker remains in the browser's `waiting` state until the user explicitly chooses **Apply update** in Settings. The waiting worker receives `SKIP_WAITING`, activates, claims the client, and the page reloads on `controllerchange`.
-
-The Service Worker stages the application shell and its referenced Next.js scripts/styles before activation. Navigation uses network-first delivery with cached-page/shell fallback. Same-origin static assets and fonts use cache-first delivery. API paths, worker endpoints, MQTT/WebSocket traffic, and cross-origin requests bypass Cache Storage. Previous versioned and legacy PWA caches are removed only after the replacement worker activates.
-
-The Settings OTA section selects the update mechanism by runtime: Capacitor native builds retain the Capgo updater flow; mobile browser/PWA builds use the Service Worker waiting-worker flow; desktop browsers do not register this mobile Service Worker. PWA update discovery/download occurs in the background, but activation remains user-confirmed. This browser-managed update mechanism is separate from native APK/plugin updates.
-
+- The browser-installed mobile experience uses the existing Next.js static export and web app manifest. The Service Worker is registered only for mobile browsers; Capacitor native builds use the separate Capgo updater flow, and desktop browsers do not register this mobile worker.
+- During installation, the worker downloads the application shell, stages same-origin Next.js static scripts/styles and local fonts referenced by that shell, and opportunistically caches manifest icons. A required shell/chunk/style download failure aborts installation, leaving the currently active worker and cache in place.
+- The new worker remains in the browser's `waiting` state until the user explicitly chooses **Apply update** in Settings. The page sends `SKIP_WAITING`, the worker activates and claims clients, and the page reloads on `controllerchange`.
+- Navigation uses network-first delivery with cached-page/shell fallback. Same-origin static assets and fonts use cache-first delivery with bounded caches. API paths, Worker endpoints, MQTT/WebSocket traffic, and cross-origin requests bypass Cache Storage. Previous versioned and legacy dashboard caches are removed only after the replacement worker activates.
+- This browser-managed update mechanism changes web assets only; it is separate from native APK/plugin updates and does not alter ESP32, MQTT, Worker, or database contracts.
 
 ## 51. Add Segment Wizard Composition and Demand-Loaded Icon Picker (2 December 2026)
 
