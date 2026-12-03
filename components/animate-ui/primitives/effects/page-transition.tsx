@@ -470,29 +470,4 @@ export interface PageTransitionSharedProps extends React.ComponentPropsWithoutRe
   name: string;
 }
 
-/**
- * Marks a persistent UI element to morph continuously across `PageTransition` swaps
- * via the browser's shared-element View Transition layer.
- */
-function PageTransitionShared({
-  name,
-  style,
-  className,
-  children,
-  ...props
-}: PageTransitionSharedProps) {
-  const reduceMotion = useDashboardReducedMotion();
-
-  return (
-    <div
-      data-slot="page-transition-shared"
-      style={reduceMotion ? style : { ...style, viewTransitionName: name }}
-      className={cn(className)}
-      {...props}
-    >
-      {children}
-    </div>
-  );
-}
-
 export { PageTransition };

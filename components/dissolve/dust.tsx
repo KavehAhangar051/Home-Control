@@ -13,8 +13,7 @@ import {
 } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { getDisplayDpr } from "@/lib/gpuDisplay";
-import type { Box, BurstHandle, DissolvePreset, Origin, PlayOptions, Point } from "./engine";
-import { MAX_GRAINS } from "./engine.constants";
+import type { Box, BurstHandle, DissolvePreset, Origin, Point } from "./engine";
 
 function isDashboardMotionReduced(): boolean {
   return (
@@ -39,10 +38,6 @@ function loadDissolveEngine(): Promise<DissolveEngine> {
 }
 
 /** Cancels active bursts without loading the graphics engine when it was never used. */
-function cancelAll(): void {
-  if (enginePromise) {
-    void enginePromise.then((engine) => engine.cancelAll()).catch(() => {});
-  }
 }
 
 /** Releases the shared rendering stage when its root provider leaves the application tree. */

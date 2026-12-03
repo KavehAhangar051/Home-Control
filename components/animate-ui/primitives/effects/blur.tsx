@@ -199,30 +199,4 @@ function Blur({
   );
 }
 
-/**
- * Staggered `Blurs` list container with crisp sibling rhythm.
- */
-function Blurs({ children, delay = 0, holdDelay = 0, ...props }: BlurListProps) {
-  const items = React.Children.toArray(children);
-
-  const cappedHold =
-    items.length > 1 && holdDelay > 0
-      ? Math.min(holdDelay, Math.floor(MAX_STAGGER_BUDGET_MS / (items.length - 1)))
-      : holdDelay;
-
-  return (
-    <>
-      {items.map((child, index) => (
-        <Blur
-          key={React.isValidElement(child) && child.key != null ? child.key : index}
-          delay={delay + index * cappedHold}
-          {...props}
-        >
-          {child}
-        </Blur>
-      ))}
-    </>
-  );
-}
-
 export { Blur };
