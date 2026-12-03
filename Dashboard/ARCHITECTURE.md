@@ -89,6 +89,7 @@ components/
   ui/                    Shared Base UI / shadcn `base-nova` primitives (`button`, `card`, `checkbox`, `dropdown-menu`, `empty`, `input`, `input-group`, `popover`, `select`, `skeleton`, `tabs`, `textarea`, `time-input`, `toggle-group`, `tooltip`, etc.)
   animate-ui/            Animate UI primitives (`icons/hugeicons/*` and `primitives/effects/{blur,effect,auto-height,page-transition,index}.tsx` with GPU layer hints, View Transitions isolation & reduced-motion/animationsEnabled gating)
   dissolve/              Official Dissolve UI web cores + React wrappers (`engine.ts`, `webgl-stage.ts`, `dust.tsx`, `toggle.core.ts`, `toggle.tsx`, `elastic-slider.core.ts`, `elastic-slider.tsx`, `ruler-picker.core.ts`, `number-ticker.core.ts`, `ruler-picker.tsx`, `progress-steps.core.ts`, `progress-steps.tsx`, `toast.core.ts`, `toast.tsx`, `global-toast-provider.tsx`, `theme.css`) plus shared helpers (`kit.ts`, `react.ts`)
+  stageshow/             RTL-adapted Stageshow product-demo primitives (`useStageLoop.ts`, `StagePrimitives.tsx`, `AndroidAppStageshow.tsx` on `/download`, `WelcomeStageshow.tsx` inside `WelcomePortal`, paused off-screen/hidden and gated on `animationsEnabled`)
   AudioInitializer.tsx   Audio initialization integration
 features/
   dashboard/
