@@ -43,6 +43,7 @@ interface AnalogRangeRuleCardProps {
   liveValue: number;
   valueUnit?: string;
   valuePrecision?: number;
+  maxHysteresis?: number;
   outputSegments: Segment[];
   onUpdate: (updates: Partial<AnalogRangeRule>) => void;
   onRemove: () => void;
@@ -56,6 +57,7 @@ export function AnalogRangeRuleCard({
   liveValue,
   valueUnit = "ADC",
   valuePrecision = 0,
+  maxHysteresis: maxHysteresisOverride,
   outputSegments,
   onUpdate,
   onRemove,
@@ -74,7 +76,7 @@ export function AnalogRangeRuleCard({
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
 
   const isEnabled = rule.enabled !== false;
-  const maxHysteresis = valuePrecision > 0 ? maxAdcValue / 2 : Math.floor(maxAdcValue / 2);
+  const maxHysteresis = maxHysteresisOverride ?? (valuePrecision > 0 ? maxAdcValue / 2 : Math.floor(maxAdcValue / 2));
   const lowBound = Math.min(rule.minValue, rule.maxValue);
   const highBound = Math.max(rule.minValue, rule.maxValue);
   const isInvertedBounds = rule.minValue > rule.maxValue;
