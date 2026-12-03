@@ -19,7 +19,6 @@ import {
 } from "./progress-steps.core";
 import { useDissolveCore } from "./react";
 
-export type { ProgressStepsSize };
 
 export type ProgressStepsProps = Omit<CoreProps, "steps" | "current"> & {
   /** The steps: their labels, or how many there are (no labels then). Two or more. */

@@ -18,7 +18,6 @@ import {
   type RulerPickerInstance,
 } from "./ruler-picker.core";
 
-export type { RulerPickerInstance };
 
 export type RulerPickerProps = CoreProps & {
   /** Root classes (margins, width...). */

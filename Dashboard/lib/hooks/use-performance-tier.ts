@@ -46,7 +46,7 @@ const getServerSnapshot = (): PerformanceTier => "full";
  * Subscribes to the active performance tier (`"full" | "lite"`).
  * Only re-renders consumers when the user changes animation/FPS settings.
  */
-export function usePerformanceTier(): PerformanceTier {
+function usePerformanceTier(): PerformanceTier {
   return useSyncExternalStore(subscribePerformanceTier, getSnapshot, getServerSnapshot);
 }
 

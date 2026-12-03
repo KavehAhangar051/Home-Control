@@ -9,7 +9,8 @@
     "scripts/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
     "tools/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
     "styles/**/*.css!",
-    "tests/**/*.{js,jsx,ts,tsx,mjs,cjs}"
+    "tests/**/*.{js,jsx,ts,tsx,mjs,cjs}",
+    "!tools/oxlint/anti-slop/vendor/**/*"
   ],
   "ignoreExportsUsedInFile": {
     "interface": true,
@@ -23,5 +24,10 @@
   "ignoreBinaries": [
     "cap"
   ],
-  "includeEntryExports": true
+  "includeEntryExports": true,
+  "ignoreIssues": {
+    "tools/oxlint/anti-slop/index.ts": [
+      "exports"
+    ]
+  }
 }

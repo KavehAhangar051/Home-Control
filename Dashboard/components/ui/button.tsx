@@ -1,7 +1,7 @@
 import type * as React from "react";
 import { type ButtonSize, type ButtonVariant, buttonVariants } from "./button-variants";
 
-export type { ButtonSize, ButtonVariant, ButtonVariantsOptions } from "./button-variants";
+export type { ButtonSize, ButtonVariant } from "./button-variants";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
