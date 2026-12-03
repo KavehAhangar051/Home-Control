@@ -213,7 +213,7 @@ export function buildDashboardBackupBundle(): DashboardBackupBundle {
  * Accepts either a full `DashboardBackupBundle` (`home-control-backup-v1`)
  * or a standalone `EspConfig` / `CloudflareSerializedConfig` file.
  */
-export function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
+function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
   if (!isObjectRecord(raw)) {
     throw new Error("ساختار فایل JSON معتبر نیست.");
   }

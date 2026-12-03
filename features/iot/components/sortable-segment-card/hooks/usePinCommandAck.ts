@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { subscribePinCommandAck } from "@/features/iot/services/pinAckBus";
 
-export const ACK_INDICATOR_DURATION_MS = 700;
+const ACK_INDICATOR_DURATION_MS = 700;
 
 /**
  * Listens for hardware `command_ack` pulses for a single GPIO pin and returns

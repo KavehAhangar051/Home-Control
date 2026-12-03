@@ -16,7 +16,7 @@ const LOCAL_WS_RECONNECT_BASE_MS = 1000;
 const LOCAL_WS_RECONNECT_MAX_MS = 30_000;
 const LOCAL_WS_HANDSHAKE_TIMEOUT_MS = 5_000;
 const LOCAL_WS_DISCOVERY_RETRY_MS = 400;
-export const LOCAL_WS_HOST_STORAGE_KEY = "home-control:local-ws-host";
+const LOCAL_WS_HOST_STORAGE_KEY = "home-control:local-ws-host";
 
 // Probe the deterministic SoftAP address before mDNS: Android may not resolve .local
 // consistently on a Wi-Fi network that intentionally has no internet access.
