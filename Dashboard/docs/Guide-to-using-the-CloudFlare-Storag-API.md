@@ -1,5 +1,8 @@
 # راهنمای استفاده از API و نحوه کارکرد سیستم
 
+> **وضعیت سند — ۳ دسامبر ۲۰۲۶:** این راهنما یک نمونهٔ قدیمی و غیرمرجع از API است. مسیرها، مدل Durable Objects/KV و payloadهای مثال را معتبر فرض نکنید؛ آن‌ها ممکن است با Worker فعلی و قرارداد ESP32 تفاوت داشته باشند. برای قرارداد فعلی به [ARCHITECTURE.md](../ARCHITECTURE.md)، [پروتکل پیکربندی داشبورد](dashboard-configurations-protocol.md)، [پروتکل WebSocket/ESP32](websocket-protocol-esp32.md) و سورس مخزن Cloudflare/Database مراجعه کنید.
+
+
 این مستند برای راهنمایی توسعه‌دهندگان جهت اتصال سخت‌افزار (ESP32) و داشبورد به بک‌اند کلودفلر (Cloudflare Worker + Durable Objects + KV) تهیه شده است.
 
 ---
