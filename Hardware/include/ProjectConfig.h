@@ -105,11 +105,11 @@
 // ProjectConfig.local.h (or via private build flags) after including this file.
 // Rotate any credential that has appeared in source control or chat history.
 #ifndef ACHAEMENID_FALLBACK_MQTT_USER
-#define ACHAEMENID_FALLBACK_MQTT_USER ""
+#define ACHAEMENID_FALLBACK_MQTT_USER "Kamyar"
 #endif
 
 #ifndef ACHAEMENID_FALLBACK_MQTT_PASS
-#define ACHAEMENID_FALLBACK_MQTT_PASS ""
+#define ACHAEMENID_FALLBACK_MQTT_PASS "Kamyar@8778@KKS"
 #endif
 
 /// Captive Portal and mDNS defaults
