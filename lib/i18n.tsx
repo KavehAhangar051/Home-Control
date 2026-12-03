@@ -80,18 +80,8 @@ export interface LocaleProviderProps {
   children: ReactNode;
 }
 
-function LocaleProvider({ locale, messages = NO_MESSAGES, children }: LocaleProviderProps) {
-  const value = useMemo(() => ({ locale, messages }), [locale, messages]);
-
-  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
-}
-
 export interface LocaleState {
   locale?: string;
-}
-
-function useLocale(): LocaleState {
-  return { locale: useContext(LocaleContext).locale };
 }
 
 /**
