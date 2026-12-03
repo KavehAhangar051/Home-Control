@@ -22,9 +22,9 @@
   animation: none;
 }
 
-/* Promote full-viewport View Transition snapshots onto dedicated VRAM textures */
-::view-transition-old(root),
-::view-transition-new(root) {
+/* Promote route/workspace snapshots only; keep the beUI theme reveal's original CSS untouched. */
+html:not([data-beui-vt])::view-transition-old(root),
+html:not([data-beui-vt])::view-transition-new(root) {
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
 }
