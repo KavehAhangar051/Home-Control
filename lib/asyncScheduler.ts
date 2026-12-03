@@ -120,7 +120,7 @@ function writeStorageKeyNow(
  * Immediately flushes all queued idle localStorage writes (invoked automatically on
  * `pagehide`, Page Lifecycle `freeze`, and `visibilitychange` hidden transitions).
  */
-export function flushIdleStorageWrites(): void {
+function flushIdleStorageWrites(): void {
   if (pendingStorageWrites.size === 0) return;
 
   const entries = Array.from(pendingStorageWrites.entries());
