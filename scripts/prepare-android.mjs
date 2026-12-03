@@ -399,18 +399,18 @@ async function prepareWebKitDependency() {
 
 async function configureReleaseOptimization() {
   let gradle = await readFile(APP_GRADLE, "utf8");
-  const releaseBlock = gradle.match(/(\\bbuildTypes\\s*\\{\\s*\\brelease\\s*\\{)([\\s\\S]*?)(\\n\\s*\\}\\s*\\})/);
+  const releaseBlock = gradle.match(/(\bbuildTypes\s*\{\s*\brelease\s*\{)([\s\S]*?)(\n\s*\}\s*\})/);
 
   if (!releaseBlock) {
     throw new Error("Generated app/build.gradle is missing the expected release build type.");
   }
 
-  const minifySetting = releaseBlock[2].match(/^(\\s*)minifyEnabled\\s+(true|false)\\s*$/m);
+  const minifySetting = releaseBlock[2].match(/^(\s*)minifyEnabled\s+(true|false)\s*$/m);
   if (!minifySetting) {
     throw new Error("Generated Android release build has no recognizable minifyEnabled setting.");
   }
 
-  const proguardSetting = releaseBlock[2].match(/^(\\s*)proguardFiles\\s+getDefaultProguardFile\\(['"]proguard-android(?:-optimize)?\\.txt['"]\\),\\s*['"]proguard-rules\\.pro['"]\\s*$/m);
+  const proguardSetting = releaseBlock[2].match(/^(\s*)proguardFiles\s+getDefaultProguardFile\(['"]proguard-android(?:-optimize)?\.txt['"]\),\s*['"]proguard-rules\.pro['"]\s*$/m);
   if (!proguardSetting) {
     throw new Error("Generated Android release build has an unsupported ProGuard configuration.");
   }
@@ -448,11 +448,11 @@ async function configureReleaseOptimization() {
     "-keep class * implements com.getcapacitor.PluginHandle {",
     "    public void invoke(java.lang.String, com.getcapacitor.PluginCall);",
     "}",
-  ].join("\\n");
+  ].join("\n");
 
   let rules = await readFile(rulesPath, "utf8");
   if (!rules.includes(rulesMarker)) {
-    rules = rules.trimEnd() + "\\n\\n" + updaterRules + "\\n";
+    rules = rules.trimEnd() + "\n\n" + updaterRules + "\n";
     await writeFile(rulesPath, rules);
     console.info("[Android] Added upstream Capgo Updater reflection rules for R8.");
   }
