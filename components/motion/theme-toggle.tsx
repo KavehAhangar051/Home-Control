@@ -155,7 +155,7 @@ export function useThemeToggle({
     });
   };
 
-  return { isDark, mounted, toggle, variant: activeVariant };
+  return { isDark, mounted, toggle };
 }
 
 /**
@@ -169,7 +169,7 @@ function ThemeToggle({
   onToggle,
   ...rest
 }: ThemeToggleProps) {
-  const { isDark, mounted, toggle, variant: activeVariant } = useThemeToggle({ variant, start });
+  const { isDark, mounted, toggle } = useThemeToggle({ variant, start });
 
   const handleClick = () => {
     toggle();
