@@ -13,7 +13,8 @@ import {
 } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { getDisplayDpr } from "@/lib/gpuDisplay";
-import type { Box, BurstHandle, DissolvePreset, Origin, Point } from "./engine";
+import type { Box, BurstHandle, DissolvePreset, Origin, PlayOptions, Point } from "./engine";
+import { MAX_GRAINS } from "./engine.constants";
 
 function isDashboardMotionReduced(): boolean {
   return (
@@ -37,6 +38,13 @@ function loadDissolveEngine(): Promise<DissolveEngine> {
   return enginePromise;
 }
 
+/** Cancels active bursts without loading the graphics engine when it was never used. */
+export function cancelAll(): void {
+  if (enginePromise) {
+    void enginePromise.then((engine) => engine.cancelAll()).catch(() => {});
+  }
+}
+
 /** Releases the shared rendering stage when its root provider leaves the application tree. */
 function disposeEngine(): void {
   if (enginePromise) {
@@ -44,8 +52,9 @@ function disposeEngine(): void {
   }
 }
 
+export { MAX_GRAINS };
 
-export type { Box, BurstHandle, DissolvePreset, Origin, Point };
+export type { Box, BurstHandle, DissolvePreset, Origin, PlayOptions, Point };
 
 export interface DissolveOptions {
   /** Grain effect preset. Defaults to `"dust"` (drifts away on the wind, left edge first). */
@@ -101,7 +110,7 @@ const DEFAULT_CONTEXT: DissolveContextValue = {
 
 const DissolveContext = createContext<DissolveContextValue>(DEFAULT_CONTEXT);
 
-function useDissolveContext(): DissolveContextValue {
+export function useDissolveContext(): DissolveContextValue {
   return useContext(DissolveContext);
 }
 
@@ -110,7 +119,7 @@ function useDissolveContext(): DissolveContextValue {
  * (`dust` by default: `grain: 3`, `duration: 1500`, capped at 6000 grains per burst).
  * Resolves immediately when reduced motion is requested or the element has zero size.
  */
-async function dissolveElement(
+export async function dissolveElement(
   node: HTMLElement,
   options: DissolveOptions = {},
   onCaptured?: () => void,
