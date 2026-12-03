@@ -158,34 +158,3 @@ export function VoiceCommandEditCard({
   );
 }
 
-function VoiceCommandCard({
-  cmd,
-  isEditing,
-  onEditStart,
-  onDelete,
-  newCommandPhrase,
-  setNewCommandPhrase,
-  tempActions,
-  setTempActions,
-  onSave,
-  onCancel,
-  segments,
-  macros,
-}: Props) {
-  if (isEditing) {
-    return (
-      <VoiceCommandEditCard
-        newCommandPhrase={newCommandPhrase}
-        setNewCommandPhrase={setNewCommandPhrase}
-        tempActions={tempActions}
-        setTempActions={setTempActions}
-        onSave={onSave}
-        onCancel={onCancel}
-        segments={segments}
-        macros={macros}
-      />
-    );
-  }
-
-  return <VoiceCommandViewCard cmd={cmd} onEditStart={onEditStart} onDelete={onDelete} />;
-}

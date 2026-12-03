@@ -57,7 +57,6 @@ export const BATCH_ACTION_SIZE = 6;
 export const RULE_ACTION_SIZE = 11;
 export const RULE_ANALOG_ACTION_SIZE = 13;
 export const RULE_TARGET_VALUE_BOOLEAN = -1;
-const RULE_TRIGGER_DOUBLE_CLICK = -1;
 export const MAX_RULE_ACTIONS_PER_SIDE = 6;
 export const MAX_RULE_CONDITIONS_PER_ACTION = 4;
 export const RULE_CONDITION_SIZE = 6;
