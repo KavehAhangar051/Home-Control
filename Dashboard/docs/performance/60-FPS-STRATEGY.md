@@ -50,6 +50,8 @@ Average FPS alone is insufficient. Review dropped/partially presented frames, fr
 
 ## Mobile lifecycle and diagnostics guardrails
 
+- On Capacitor Android, use the App plugin `pause` event as the early `Activity.onPause` signal and `resume` to restore visibility; retain `appStateChange` as a coarse lifecycle fallback and browser `visibilitychange` for web. Coalesce duplicate signals through the shared page-visibility state so CSS keyframes, Dissolve rendering, Wake Lock, and MQTT presence do not each invent their own lifecycle.
+
 - The Dissolve WebGL stage must not reuse GPU handles after `webglcontextrestored`: restoration invalidates prior programs, shaders, VAOs, buffers and textures. Until a complete resource-rebuild path exists, hide the lost WebGL canvas and use the existing Canvas2D renderer for the remainder of the stage lifetime; keep grain visuals and animation timing intact.
 
 - Imperative Canvas camera motion (fit-view, smooth zoom, inertia and drag tilt) must share `data-dashboard-motion` as its single preference gate. Never add a second OS `prefers-reduced-motion` check; when the dashboard setting is enabled, preserve the full interaction motion even if the OS preference requests reduced motion.

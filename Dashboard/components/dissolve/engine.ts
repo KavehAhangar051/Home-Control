@@ -354,10 +354,9 @@ function ensureStage(): Stage {
   };
 
   const handleVisibilityChange = (event?: Event) => {
-    const isHidden =
-      event?.type === "dashboard:pagevisibilitychange"
-        ? (event as CustomEvent<boolean>).detail === false
-        : document.hidden;
+    const isDashboardVisibilityEvent =
+      event?.type === "dashboard:pagevisibilitychange" && event instanceof CustomEvent;
+    const isHidden = isDashboardVisibilityEvent ? event.detail === false : document.hidden;
 
     if (isHidden) {
       if (hiddenAt !== null) return;

@@ -58,52 +58,6 @@ export interface NormalizedAnalogInputConfig {
   adcLowThreshold: number;
 }
 
-export interface AnalogInputPreset {
-  id: "potentiometer" | "ldr" | "soil_ntc";
-  label: string;
-  description: string;
-  config: NormalizedAnalogInputConfig;
-}
-
-export const ANALOG_INPUT_PRESETS: readonly AnalogInputPreset[] = [
-  {
-    id: "potentiometer",
-    label: "پتانسیومتر / دیمر دستی",
-    description: "پاسخ سریع بدون آستانه",
-    config: {
-      adcResolution: 12,
-      adcSampleIntervalMs: 150,
-      adcDeltaThreshold: 20,
-      adcHighThreshold: 0,
-      adcLowThreshold: 0,
-    },
-  },
-  {
-    id: "ldr",
-    label: "سنسور نور (LDR)",
-    description: "روشنایی خودکار با هیسترزیس",
-    config: {
-      adcResolution: 12,
-      adcSampleIntervalMs: 1000,
-      adcDeltaThreshold: 60,
-      adcHighThreshold: 2800,
-      adcLowThreshold: 2200,
-    },
-  },
-  {
-    id: "soil_ntc",
-    label: "رطوبت خاک / دما (NTC)",
-    description: "نمونه‌برداری آرام با هیسترزیس",
-    config: {
-      adcResolution: 12,
-      adcSampleIntervalMs: 2000,
-      adcDeltaThreshold: 50,
-      adcHighThreshold: 2500,
-      adcLowThreshold: 2000,
-    },
-  },
-] as const;
-
 /** Returns true when a segment type string represents an ESP32 ADC1 analog input. */
 export function isAnalogInputType(type?: string | null): boolean {
   return type === ANALOG_INPUT_TYPE;
