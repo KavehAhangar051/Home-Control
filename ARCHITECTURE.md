@@ -23,7 +23,7 @@ This document is the primary technical guide for contributors and coding agents 
 ## Current module inventory (3 December 2026)
 
 - Global notifications are owned by `components/dissolve/global-toast-provider.tsx`, mounted from `app/layout.tsx`. The old `ToastNotification.tsx` was a no-op compatibility component and is not part of the active notification path.
-- The pre-cleanup Knip graph identified 19 unreferenced files. After checking their roles and current imports, the unused legacy loader chain, ruler slider, icon barrels/unused icons, ReUI IconStack/Scrollspy, obsolete mobile voice button, no-op toast wrapper, unused workflow schematic helpers, old MQTT wizard steps, and dashboard barrel were removed.
+- The pre-cleanup Knip graph identified 19 unreferenced files. The unused ruler slider, icon barrels/unused icons, ReUI IconStack/Scrollspy, obsolete mobile voice button, no-op toast wrapper, unused workflow schematic helpers, old MQTT wizard steps, and dashboard barrel were removed. The Motion loader chain was restored after CI exposed its runtime dependency from `InitialAppLoader`; it must remain available.
 - The post-cleanup Knip report (3 December 2026) no longer lists unused files or unused dependencies, but still reports 267 unused exports and 10 duplicate export aliases. These are a separate review backlog: preserve domain/protocol contracts and compatibility aliases until every consumer and public boundary is verified.
 - Knip CI intentionally uses `--no-exit-code` as a diagnostic report. A successful workflow means analysis completed; it does not mean the repository has zero unused exports or files. Review the report categories before removing public-looking exports or domain code.
 
