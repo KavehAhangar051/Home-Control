@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
+import { App } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { getMqttClient } from "@/features/iot/services/mqtt/client";
 import { publishPresence } from "@/features/iot/services/mqtt/systemPublishers";
@@ -24,6 +26,8 @@ export function usePageVisibility() {
 
   useEffect(() => {
     let lastVisibility: boolean | null = null;
+    let isDisposed = false;
+    let nativeAppListener: { remove: () => Promise<void> } | null = null;
 
     const applyVisibility = (isVisible: boolean, shouldResume = false) => {
       if (lastVisibility === isVisible) {
@@ -73,6 +77,23 @@ export function usePageVisibility() {
       }
     };
 
+    if (Capacitor.isNativePlatform()) {
+      void App.addListener("appStateChange", ({ isActive }) => {
+        applyVisibility(isActive);
+      })
+        .then((listener) => {
+          if (isDisposed) {
+            void listener.remove();
+            return;
+          }
+
+          nativeAppListener = listener;
+        })
+        .catch((error: unknown) => {
+          console.warn("[HomeControl:Lifecycle] Native app-state listener unavailable.", error);
+        });
+    }
+
     const initialVisible = !document.hidden;
     lastVisibility = initialVisible;
     syncDocumentPageHidden(initialVisible);
@@ -86,6 +107,8 @@ export function usePageVisibility() {
     window.addEventListener("pagehide", handlePageHide, { passive: true });
 
     return () => {
+      isDisposed = true;
+      if (nativeAppListener) void nativeAppListener.remove();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       document.removeEventListener("freeze", handleFreeze);
       document.removeEventListener("resume", handleResume);
