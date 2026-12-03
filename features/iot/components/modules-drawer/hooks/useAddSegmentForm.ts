@@ -323,8 +323,20 @@ export function useAddSegmentForm(
       showToast(validation.message, "success");
     }
 
-    if (segments.some((s) => s.type !== "placeholder" && s.pin === finalPin)) {
-      setValidationError(`قطعه دیگری برای پایه GPIO ${finalPin} قبلاً ثبت شده است.`, "local-pin");
+    const normalizedLocalPin = Number(finalPin);
+    const occupiedLocalSegment = segments.find(
+      (segment) =>
+        segment.type !== "placeholder" &&
+        !segment.isVirtual &&
+        segment.pin.trim() !== "" &&
+        Number(segment.pin.trim()) === normalizedLocalPin,
+    );
+
+    if (occupiedLocalSegment) {
+      setValidationError(
+        `پایه GPIO ${normalizedLocalPin} قبلاً به «${occupiedLocalSegment.title || "قطعه دیگری"}» اختصاص یافته است.`,
+        "local-pin",
+      );
 
       return false;
     }

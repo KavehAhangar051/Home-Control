@@ -10,10 +10,19 @@ import {
 import { isAnalogOutputType, RECOMMENDED_PWM_PINS } from "@/features/iot/utils/analogOutput";
 import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
 import { toAsciiDigits } from "@/lib/persianText";
+import type { Segment } from "../core/types";
 
 const RECOMMENDED_DIGITAL_OUTPUT_PINS = [
   4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,
 ] as const;
+
+const SEGMENT_TYPE_LABELS: Record<string, string> = {
+  gpio_toggle: "خروجی دیجیتال",
+  analog_output: "خروجی PWM",
+  pwm_output: "خروجی PWM",
+  input: "ورودی دیجیتال",
+  analog_input: "ورودی آنالوگ",
+};
 
 const RECOMMENDED_DIGITAL_INPUT_PINS = [
   34, 35, 36, 39, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,
@@ -24,6 +33,7 @@ interface PinSelectorProps {
   setCustomPin: (val: string) => void;
   selectedType?: string;
   usedPins?: ReadonlySet<string>;
+  segments: Segment[];
   validationMessage?: string;
   animationsEnabled?: boolean;
 }
@@ -33,6 +43,7 @@ export default function PinSelector({
   setCustomPin,
   selectedType = "gpio_toggle",
   usedPins,
+  segments,
   validationMessage,
   animationsEnabled = true,
 }: PinSelectorProps) {
@@ -41,9 +52,26 @@ export default function PinSelector({
   const isAnalogOutput = isAnalogOutputType(selectedType);
   const isAnalogInput = isAnalogInputType(selectedType);
   const isDigitalInput = selectedType === "input";
+  const normalizedPin = trimmedPin ? String(Number(trimmedPin)) : "";
+  const occupiedSegment = normalizedPin
+    ? segments.find(
+        (segment) =>
+          segment.type !== "placeholder" &&
+          !segment.isVirtual &&
+          segment.pin.trim() !== "" &&
+          String(Number(segment.pin.trim())) === normalizedPin,
+      )
+    : undefined;
+  const isUsedPin = Boolean(occupiedSegment || (normalizedPin && usedPins?.has(normalizedPin)));
   const isInvalid = Boolean(validation && !validation.isValid);
   const hasWarning = Boolean(validation?.isValid && validation.isWarning);
-  const fieldError = validationMessage || (isInvalid ? validation?.message : undefined);
+  const occupiedMessage = occupiedSegment
+    ? `پایه GPIO ${normalizedPin} قبلاً به «${occupiedSegment.title || "قطعه دیگری"}» اختصاص یافته است.`
+    : isUsedPin
+      ? `پایه GPIO ${normalizedPin} قبلاً استفاده شده است.`
+      : undefined;
+  const fieldError =
+    validationMessage || occupiedMessage || (isInvalid ? validation?.message : undefined);
 
   const pinDescribedBy = [
     fieldError ? "esp32-hardware-pin-error" : null,
@@ -119,9 +147,9 @@ export default function PinSelector({
           <p
             id="esp32-hardware-pin-warning"
             role="status"
-            className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-xs leading-6 text-warning-foreground sm:text-[13px]"
+            className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-xs leading-6 text-text-primary sm:text-[13px]"
           >
-            <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <Info className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={1.75} aria-hidden="true" />
             <span>{validation.message}</span>
           </p>
         )}
@@ -140,11 +168,27 @@ export default function PinSelector({
           {suggestedPins.map((pinNum) => {
             const pinStr = String(pinNum);
             const isSelected = trimmedPin === pinStr;
-            const isUsed = usedPins?.has(pinStr) ?? false;
+            const usedSegment = segments.find(
+              (segment) =>
+                segment.type !== "placeholder" &&
+                !segment.isVirtual &&
+                segment.pin.trim() !== "" &&
+                String(Number(segment.pin.trim())) === pinStr,
+            );
+            const isUsed = Boolean(usedSegment || usedPins?.has(pinStr));
             const isInputOnly = ADC_INPUT_ONLY_PINS.has(pinNum);
 
+            const usedDetails = usedSegment
+              ? [
+                  usedSegment.title || "قطعه بدون نام",
+                  SEGMENT_TYPE_LABELS[usedSegment.type] || "قطعه ثبت‌شده",
+                  usedSegment.group ? `گروه ${usedSegment.group}` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : "";
             const tooltipText = isUsed
-              ? `GPIO ${pinStr} در حال استفاده است`
+              ? `GPIO ${pinStr} اشغال است${usedDetails ? ` — ${usedDetails}` : ""}`
               : isInputOnly
                 ? `GPIO ${pinStr} (فقط ورودی — ایده‌آل برای سنسور)`
                 : `انتخاب GPIO ${pinStr}`;
@@ -169,13 +213,19 @@ export default function PinSelector({
               </button>
             );
 
-            return isUsed ? (
-              <span key={pinNum} className="inline-flex">
+            const trigger = isUsed ? (
+              <span
+                tabIndex={0}
+                aria-label={tooltipText}
+                className="inline-flex rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              >
                 {pinButton}
               </span>
-            ) : (
+            ) : pinButton;
+
+            return (
               <Tooltip key={pinNum}>
-                <TooltipTrigger render={pinButton} />
+                <TooltipTrigger render={trigger} />
                 <TooltipContent>{tooltipText}</TooltipContent>
               </Tooltip>
             );

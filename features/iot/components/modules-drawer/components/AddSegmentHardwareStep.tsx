@@ -143,6 +143,7 @@ export default function AddSegmentHardwareStep({
           setCustomPin={setTargetPin}
           selectedType={selectedType}
           usedPins={usedPins}
+          segments={segments}
           validationMessage={errorField === "local-pin" ? errorText : undefined}
           animationsEnabled={animationsEnabled}
         />
