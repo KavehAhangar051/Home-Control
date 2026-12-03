@@ -16,49 +16,35 @@ export type RectStart =
   | "bottom-up";
 
 export const VT_STYLE_ID = "beui-theme-toggle-vt";
+export const DEFAULT_THEME_VARIANT: ThemeVariant = "circle-blur";
+
+const CIRCLE_EASE_CSS = "cubic-bezier(0.4, 0, 0.2, 1)";
 
 export const VT_CSS = `
 html[data-beui-vt="rect"]::view-transition-old(root) {
   animation: none;
   mix-blend-mode: normal;
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
 }
 html[data-beui-vt="rect"]::view-transition-new(root) {
   mix-blend-mode: normal;
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  will-change: clip-path, transform;
   animation: beui-rect-reveal 400ms ease-out;
 }
-
 html[data-beui-vt="circle"]::view-transition-old(root),
 html[data-beui-vt="circle-blur"]::view-transition-old(root) {
   animation: none;
   mix-blend-mode: normal;
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
 }
 html[data-beui-vt="circle"]::view-transition-new(root) {
   mix-blend-mode: normal;
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  will-change: clip-path, transform;
-  animation: beui-circle-reveal 700ms cubic-bezier(0.4, 0, 0.2, 1);
+  animation: beui-circle-reveal 700ms ${CIRCLE_EASE_CSS};
 }
 html[data-beui-vt="circle-blur"]::view-transition-new(root) {
   mix-blend-mode: normal;
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  will-change: clip-path, filter, transform;
-  animation: beui-circle-blur-reveal 700ms cubic-bezier(0.4, 0, 0.2, 1);
+  animation: beui-circle-blur-reveal 700ms ${CIRCLE_EASE_CSS};
 }
-
 html[data-beui-vt="blinds"]::view-transition-old(root) {
   animation: none;
   mix-blend-mode: normal;
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
 }
 @property --beui-vt-slat {
   syntax: "<length>";
@@ -67,9 +53,6 @@ html[data-beui-vt="blinds"]::view-transition-old(root) {
 }
 html[data-beui-vt="blinds"]::view-transition-new(root) {
   mix-blend-mode: normal;
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  will-change: mask-image, transform;
   mask-image: linear-gradient(
     90deg,
     #000 0 var(--beui-vt-slat),
@@ -79,28 +62,18 @@ html[data-beui-vt="blinds"]::view-transition-new(root) {
   mask-repeat: repeat;
   animation: beui-blinds-reveal 700ms ${EASE_OUT_CSS};
 }
-
 @keyframes beui-rect-reveal {
   from { clip-path: var(--beui-vt-from, inset(100% 0 0 0)); }
   to   { clip-path: inset(0 0 0 0); }
 }
-
 @keyframes beui-circle-reveal {
   from { clip-path: circle(0% at var(--beui-vt-origin, 50% 100%)); }
   to   { clip-path: circle(150% at var(--beui-vt-origin, 50% 100%)); }
 }
-
 @keyframes beui-circle-blur-reveal {
-  from {
-    clip-path: circle(0% at var(--beui-vt-origin, 50% 100%));
-    filter: blur(var(--beui-vt-blur, 8px));
-  }
-  to {
-    clip-path: circle(150% at var(--beui-vt-origin, 50% 100%));
-    filter: blur(0px);
-  }
+  from { clip-path: circle(0% at var(--beui-vt-origin, 50% 100%)); filter: blur(8px); }
+  to   { clip-path: circle(150% at var(--beui-vt-origin, 50% 100%)); filter: blur(0px); }
 }
-
 @keyframes beui-blinds-reveal {
   from { --beui-vt-slat: -20px; }
   to   { --beui-vt-slat: 72px; }

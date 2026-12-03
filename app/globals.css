@@ -953,10 +953,11 @@ html[data-perf-tier="lite"] [class*="backdrop-blur"] {
     visibility: hidden !important;
   }
 
-  html[data-mobile-safe-mode="true"]::view-transition,
-  html[data-mobile-safe-mode="true"]::view-transition-group(*),
-  html[data-mobile-safe-mode="true"]::view-transition-old(*),
-  html[data-mobile-safe-mode="true"]::view-transition-new(*) {
+  /* Keep page/workspace snapshots disabled, but allow the explicitly scoped beUI theme reveal. */
+  html[data-mobile-safe-mode="true"]:not([data-beui-vt])::view-transition,
+  html[data-mobile-safe-mode="true"]:not([data-beui-vt])::view-transition-group(*),
+  html[data-mobile-safe-mode="true"]:not([data-beui-vt])::view-transition-old(*),
+  html[data-mobile-safe-mode="true"]:not([data-beui-vt])::view-transition-new(*) {
     animation: none !important;
   }
 }

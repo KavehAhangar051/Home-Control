@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { createJSONStorage, devtools, persist, subscribeWithSelector } from "zustand/middleware";
 import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
 import { DEFAULT_DASHBOARD_FONT, type DashboardFontId } from "@/lib/fonts";
+import { DEFAULT_THEME_VARIANT, type ThemeVariant } from "@/components/motion/theme-toggle-config";
 import {
   DEFAULT_SLIDER_STYLE,
   resolveSliderStyle,
@@ -32,6 +33,9 @@ export interface PreferencesStoreState {
   lightWhiteness: number;
   animationsEnabled: boolean;
   animationsFps: number;
+  themeTransitionVariant: ThemeVariant;
+  setThemeTransitionVariant: (variant: ThemeVariant) => void;
+  resetThemeTransitionVariant: () => void;
   headerTitle: string;
   selectedFont: DashboardFontId;
   isSidebarCollapsed: boolean;
@@ -87,6 +91,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           lightWhiteness: 70,
           animationsEnabled: true,
           animationsFps: 60,
+          themeTransitionVariant: DEFAULT_THEME_VARIANT,
+          setThemeTransitionVariant: (themeTransitionVariant) => set({ themeTransitionVariant }),
+          resetThemeTransitionVariant: () => set({ themeTransitionVariant: DEFAULT_THEME_VARIANT }),
           headerTitle: "سامانه کنترل هوشمند IoT",
           selectedFont: DEFAULT_DASHBOARD_FONT,
           isSidebarCollapsed: false,
@@ -151,6 +158,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             lightWhiteness: state.lightWhiteness,
             animationsEnabled: state.animationsEnabled,
             animationsFps: state.animationsFps,
+            themeTransitionVariant: state.themeTransitionVariant,
             headerTitle: state.headerTitle,
             selectedFont: state.selectedFont,
             isSidebarCollapsed: state.isSidebarCollapsed,

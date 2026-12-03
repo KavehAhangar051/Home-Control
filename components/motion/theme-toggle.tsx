@@ -13,6 +13,7 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { Moon, Sun } from "@/components/ui/hugeicons-groups/shell";
 import { Toggle } from "@/components/ui/toggle";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { cn } from "@/lib/utils";
 import {
   CIRCLE_ORIGIN,
@@ -27,59 +28,12 @@ export type { RectStart, ThemeVariant };
 
 const emptySubscribe = () => () => {};
 
-/**
- * Android Chrome avoids document-wide View Transition snapshots because of the
- * affected WebView compositor path. A lightweight DOM overlay keeps theme changes
- * animated without capturing or cloning the dashboard surface.
- */
-let activeAndroidThemeReveal: { element: HTMLDivElement; animation: Animation } | null = null;
-
-function runAndroidThemeReveal(origin: string, oldThemeColor: string, blur: boolean): void {
-  activeAndroidThemeReveal?.animation.cancel();
-  activeAndroidThemeReveal?.element.remove();
-
-  const overlay = document.createElement("div");
-  overlay.setAttribute("aria-hidden", "true");
-  Object.assign(overlay.style, {
-    position: "fixed",
-    inset: "0",
-    zIndex: "2147483647",
-    pointerEvents: "none",
-    backgroundColor: oldThemeColor,
-    clipPath: `circle(0% at ${origin})`,
-    contain: "strict",
-    willChange: "clip-path, filter, opacity",
-  });
-  document.body.appendChild(overlay);
-
-  const blurRadius = blur ? (document.documentElement.dataset.perfTier === "lite" ? 4 : 8) : 0;
-  const animation = overlay.animate(
-    [
-      {
-        clipPath: `circle(0% at ${origin})`,
-        filter: `blur(${blurRadius}px)`,
-        opacity: blur ? 0.2 : 0.14,
-      },
-      { clipPath: `circle(150% at ${origin})`, filter: "blur(0px)", opacity: 0 },
-    ],
-    { duration: 700, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" },
-  );
-  activeAndroidThemeReveal = { element: overlay, animation };
-
-  const cleanup = () => {
-    overlay.remove();
-    if (activeAndroidThemeReveal?.element === overlay) activeAndroidThemeReveal = null;
-  };
-  animation.onfinish = cleanup;
-  animation.oncancel = cleanup;
-}
-
 export interface ThemeToggleProps
   extends Omit<
     ComponentPropsWithoutRef<typeof Toggle>,
     "children" | "onClick" | "onToggle" | "pressed" | "variant"
   > {
-  /** Animation variant for the reveal. Default: "rectangle". */
+  /** Animation variant. Defaults to the saved appearance preference (Circle blur). */
   variant?: ThemeVariant;
   /** Origin direction for the reveal. Default: "bottom-up". */
   start?: RectStart;
@@ -96,22 +50,17 @@ export interface ThemeToggleProps
  * @returns {object} Controller object containing theme state and toggle function.
  */
 export function useThemeToggle({
-  variant = "rectangle",
+  variant,
   start = "bottom-up",
 }: {
   variant?: ThemeVariant;
   start?: RectStart;
 } = {}) {
+  const preferredVariant = usePreferencesStore((state) => state.themeTransitionVariant);
+  const activeVariant = variant ?? preferredVariant;
   const storeIsDark = useIoTStore((s) => s.isDark);
   const setIsDark = useIoTStore((s) => s.setIsDark);
   const reduce = useDashboardReducedMotion();
-  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
-
-  const isAndroidChrome =
-    /Android/i.test(userAgent) &&
-    /Chrome\/[\d.]+/i.test(userAgent) &&
-    !/(EdgA|OPR|SamsungBrowser|MiuiBrowser)/i.test(userAgent);
-
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -168,54 +117,26 @@ export function useThemeToggle({
   const toggle = (originOverride?: string) => {
     const next = isDark ? "light" : "dark";
 
-    // Android Chrome avoids document-wide snapshots but keeps a snapshot-free circular reveal.
     if (
-      isAndroidChrome ||
       reduce ||
       typeof document === "undefined" ||
       !("startViewTransition" in document)
     ) {
-      if (typeof document !== "undefined") {
-        const root = document.documentElement;
-        const shouldAnimateAndroidCircle =
-          isAndroidChrome && !reduce && (variant === "circle" || variant === "circle-blur");
-        const bodyBackground = getComputedStyle(document.body).backgroundColor;
-        const oldThemeColor =
-          bodyBackground === "rgba(0, 0, 0, 0)"
-            ? storeIsDark
-              ? "#141415"
-              : "#fafafa"
-            : bodyBackground;
-        const revealOrigin = originOverride || CIRCLE_ORIGIN[start];
-
-        root.classList.add("theme-switching");
-        applyThemeSynchronously(next);
-
-        if (shouldAnimateAndroidCircle) {
-          runAndroidThemeReveal(revealOrigin, oldThemeColor, variant === "circle-blur");
-        }
-
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => root.classList.remove("theme-switching"));
-        });
-      } else {
-        setIsDark(next === "dark");
-      }
-
+      setIsDark(next === "dark");
       return;
     }
 
     const root = document.documentElement;
 
-    if (variant === "rectangle") {
+    if (activeVariant === "rectangle") {
       root.style.setProperty("--beui-vt-from", RECT_FROM[start]);
       root.dataset.beuiVt = "rect";
-    } else if (variant === "blinds") {
+    } else if (activeVariant === "blinds") {
       root.dataset.beuiVt = "blinds";
     } else {
       const origin = originOverride || CIRCLE_ORIGIN[start];
       root.style.setProperty("--beui-vt-origin", origin);
-      root.dataset.beuiVt = variant;
+      root.dataset.beuiVt = activeVariant;
     }
 
     // SAFETY: startViewTransition existence was verified above in this method
@@ -234,26 +155,26 @@ export function useThemeToggle({
     });
   };
 
-  return { isDark, mounted, toggle };
+  return { isDark, mounted, toggle, variant: activeVariant };
 }
 
 /**
  * ThemeToggle button component rendering an interactive icon with View Transition reveals.
  */
 function ThemeToggle({
-  variant = "rectangle",
+  variant,
   start = "bottom-up",
   className,
   iconClassName,
   onToggle,
   ...rest
 }: ThemeToggleProps) {
-  const { isDark, mounted, toggle } = useThemeToggle({ variant, start });
+  const { isDark, mounted, toggle, variant: activeVariant } = useThemeToggle({ variant, start });
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     let origin: string | undefined;
 
-    if (variant === "circle" || variant === "circle-blur") {
+    if (activeVariant === "circle" || activeVariant === "circle-blur") {
       const rect = e.currentTarget.getBoundingClientRect();
       const x = Math.round(((rect.left + rect.width / 2) / window.innerWidth) * 100);
       const y = Math.round(((rect.top + rect.height / 2) / window.innerHeight) * 100);
