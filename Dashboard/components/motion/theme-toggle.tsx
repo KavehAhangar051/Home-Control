@@ -114,7 +114,7 @@ export function useThemeToggle({
     });
   };
 
-  const toggle = (originOverride?: string) => {
+  const toggle = () => {
     const next = isDark ? "light" : "dark";
 
     if (
@@ -134,7 +134,7 @@ export function useThemeToggle({
     } else if (activeVariant === "blinds") {
       root.dataset.beuiVt = "blinds";
     } else {
-      const origin = originOverride || CIRCLE_ORIGIN[start];
+      const origin = CIRCLE_ORIGIN[start];
       root.style.setProperty("--beui-vt-origin", origin);
       root.dataset.beuiVt = activeVariant;
     }
@@ -155,7 +155,7 @@ export function useThemeToggle({
     });
   };
 
-  return { isDark, mounted, toggle, variant: activeVariant };
+  return { isDark, mounted, toggle };
 }
 
 /**
@@ -169,19 +169,10 @@ function ThemeToggle({
   onToggle,
   ...rest
 }: ThemeToggleProps) {
-  const { isDark, mounted, toggle, variant: activeVariant } = useThemeToggle({ variant, start });
+  const { isDark, mounted, toggle } = useThemeToggle({ variant, start });
 
-  const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    let origin: string | undefined;
-
-    if (activeVariant === "circle" || activeVariant === "circle-blur") {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const x = Math.round(((rect.left + rect.width / 2) / window.innerWidth) * 100);
-      const y = Math.round(((rect.top + rect.height / 2) / window.innerHeight) * 100);
-      origin = `${x}% ${y}%`;
-    }
-
-    toggle(origin);
+  const handleClick = () => {
+    toggle();
     onToggle?.(isDark ? "light" : "dark");
   };
 

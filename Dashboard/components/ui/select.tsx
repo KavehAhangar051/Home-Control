@@ -244,6 +244,11 @@ export function Select({
       const nextExternal = fromInternalValue(nextInternal);
 
       const syntheticTarget = document.createElement("select");
+      const selectedOption = optionMap.get(toInternalValue(nextExternal));
+      const eventOption = document.createElement("option");
+      eventOption.value = nextExternal;
+      eventOption.textContent = selectedOption?.textLabel ?? nextExternal;
+      syntheticTarget.add(eventOption);
       syntheticTarget.value = nextExternal;
       syntheticTarget.name = name ?? "";
       syntheticTarget.id = selectId;
@@ -276,7 +281,7 @@ export function Select({
 
       onChange(syntheticEvent);
     },
-    [name, onChange, selectId],
+    [name, onChange, optionMap, selectId],
   );
 
   const selectedOption = controlledValue !== undefined ? optionMap.get(controlledValue) : undefined;
