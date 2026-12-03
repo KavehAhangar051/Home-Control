@@ -25,8 +25,8 @@ export default function MobileDockMacrosPanel({
   return (
     <div className="flex w-[min(19rem,calc(100vw-3rem))] flex-col gap-1.5 p-0.5" dir="rtl">
       <div className="flex items-center justify-between border-b border-border-color/70 px-2 pb-1.5">
-        <span className="text-[11px] font-medium text-text-muted">دکمه‌های سفارشی</span>
-        <span className="font-mono text-[10px] tabular-nums text-text-muted">
+        <span className="text-xs font-medium text-text-secondary">دکمه‌های سفارشی</span>
+        <span className="font-mono text-xs tabular-nums text-text-secondary">
           {macros.length} مورد
         </span>
       </div>
@@ -64,7 +64,7 @@ export default function MobileDockMacrosPanel({
                   <span className="block truncate text-xs font-semibold text-text-primary">
                     {macro.title}
                   </span>
-                  <span className="block text-[11px] tabular-nums text-text-muted">
+                  <span className="block text-xs tabular-nums text-text-secondary">
                     {macro.actions.length} فرمان هم‌زمان
                   </span>
                 </span>
@@ -93,7 +93,7 @@ export default function MobileDockMacrosPanel({
         <button
           type="button"
           onClick={onManageMacros}
-          className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
           <Settings2 aria-hidden="true" className="size-3.5 shrink-0" />
           <span>مدیریت دکمه‌های سفارشی</span>
