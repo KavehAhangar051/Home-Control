@@ -4,7 +4,7 @@
  */
 
 import type { Variants } from "motion/react";
-import { EASE_IN, EASE_OUT, EXIT_DURATION, getExitDuration, SPRING_SWAP } from "@/lib/ease";
+import { EASE_IN, EXIT_DURATION, SPRING_SWAP } from "@/lib/ease";
 
 /** Animations with a single-element variant set (cascade animates per letter). */
 export type CoreAnimation = "blur" | "roll";
