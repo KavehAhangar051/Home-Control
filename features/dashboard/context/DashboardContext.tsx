@@ -1,7 +1,6 @@
 "use client";
 
-import { createContext, type ReactNode, use, useMemo } from "react";
-import { useDashboardState } from "@/features/iot/hooks/useDashboardState";
+import { createContext, use } from "react";
 
 export type DashboardState = ReturnType<typeof useDashboardState>;
 
@@ -52,17 +51,12 @@ const DashboardContext = createContext<DashboardContextValue | null>(null);
 const DashboardActionsContext = createContext<DashboardActions | null>(null);
 const DashboardStatusContext = createContext<DashboardStatus | null>(null);
 
-interface DashboardProviderProps {
-  children: ReactNode;
-  value?: DashboardState;
-}
-
 /**
  * Provides dashboard IoT state and actions to workspace and widget components.
  * Action handlers are exposed on a separate `DashboardActionsContext` so action-only
  * subtrees stay isolated from transient sync/readiness state updates.
  */
-export function DashboardProvider({ children, value }: DashboardProviderProps) {
+: DashboardProviderProps) {
   const internalState = useDashboardState();
   const resolved = value ?? internalState;
 
