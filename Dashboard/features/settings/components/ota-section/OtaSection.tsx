@@ -55,7 +55,7 @@ function withTimeout<T>(operation: Promise<T>, timeoutMs: number, message: strin
 }
 
 async function readCurrentBundle(
-  CapacitorUpdater: Awaited<ReturnType<typeof getCapacitorUpdater>>,
+  CapacitorUpdater: ReturnType<typeof getCapacitorUpdater>,
 ) {
   return withTimeout(
     CapacitorUpdater.current(),
@@ -106,50 +106,52 @@ export default function OtaSection() {
 
     let isMounted = true;
 
-    void withTimeout(
-      getCapacitorUpdater(),
-      6000,
-      "بارگذاری رابط پلاگین CapacitorUpdater بیش از ۶ ثانیه طول کشید.",
-    )
-      .then(async (CapacitorUpdater) => {
-        const [builtinResult, currentResult] = await Promise.allSettled([
-          withTimeout(
-            CapacitorUpdater.getBuiltinVersion(),
-            6000,
-            "پلاگین به درخواست getBuiltinVersion پاسخ نداد.",
-          ),
-          readCurrentBundle(CapacitorUpdater),
-        ]);
+    let CapacitorUpdater: ReturnType<typeof getCapacitorUpdater>;
 
-        if (!isMounted) return;
+    try {
+      // Never await or Promise-wrap the plugin proxy itself. Only its methods
+      // return Promises; the proxy must stay outside Promise resolution.
+      CapacitorUpdater = getCapacitorUpdater();
+    } catch (cause) {
+      setActiveVersion("نامشخص");
+      setNativeVersion("نامشخص");
+      setVersionWarning(getErrorMessage(cause));
+      return () => {
+        isMounted = false;
+      };
+    }
 
-        const builtin = builtinResult.status === "fulfilled" ? builtinResult.value.version : null;
-        const current = currentResult.status === "fulfilled" ? currentResult.value : null;
+    void Promise.allSettled([
+      withTimeout(
+        CapacitorUpdater.getBuiltinVersion(),
+        6000,
+        "پلاگین به درخواست getBuiltinVersion پاسخ نداد.",
+      ),
+      readCurrentBundle(CapacitorUpdater),
+    ]).then(([builtinResult, currentResult]) => {
+      if (!isMounted) return;
 
-        setActiveVersion(current?.bundle?.version || current?.bundle?.id || builtin || "نامشخص");
-        setNativeVersion(current?.native || builtin || "نامشخص");
+      const builtin = builtinResult.status === "fulfilled" ? builtinResult.value.version : null;
+      const current = currentResult.status === "fulfilled" ? currentResult.value : null;
 
-        const versionErrors = [
-          ...(builtinResult.status === "rejected"
-            ? [`getBuiltinVersion: ${getErrorMessage(builtinResult.reason)}`]
-            : []),
-          ...(currentResult.status === "rejected"
-            ? [`current: ${getErrorMessage(currentResult.reason)}`]
-            : []),
-        ];
+      setActiveVersion(current?.bundle?.version || current?.bundle?.id || builtin || "نامشخص");
+      setNativeVersion(current?.native || builtin || "نامشخص");
 
-        if (versionErrors.length > 0) {
-          setVersionWarning(
-            `دریافت اطلاعات نسخه با مشکل مواجه شد؛ بررسی OTA همچنان قابل اجراست. ${versionErrors.join(" | ")}`,
-          );
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!isMounted) return;
-        setActiveVersion("نامشخص");
-        setNativeVersion("نامشخص");
-        setVersionWarning(getErrorMessage(cause));
-      });
+      const versionErrors = [
+        ...(builtinResult.status === "rejected"
+          ? [`getBuiltinVersion: ${getErrorMessage(builtinResult.reason)}`]
+          : []),
+        ...(currentResult.status === "rejected"
+          ? [`current: ${getErrorMessage(currentResult.reason)}`]
+          : []),
+      ];
+
+      if (versionErrors.length > 0) {
+        setVersionWarning(
+          `دریافت اطلاعات نسخه با مشکل مواجه شد؛ بررسی OTA همچنان قابل اجراست. ${versionErrors.join(" | ")}`,
+        );
+      }
+    });
 
     return () => {
       isMounted = false;
@@ -165,20 +167,15 @@ export default function OtaSection() {
     setProgress(0);
 
     try {
-      const [latest, CapacitorUpdater] = await Promise.all([
-        fetchLatestReleaseWithTimeout(),
-        withTimeout(
-          getCapacitorUpdater(),
-          6000,
-          "بارگذاری پلاگین CapacitorUpdater بیش از ۶ ثانیه طول کشید.",
-        ),
-      ]);
+      const latest = await fetchLatestReleaseWithTimeout();
 
       if (!latest) {
         setStatus("up-to-date");
-
         return;
       }
+
+      // This is a synchronous Proxy accessor, not an asynchronous plugin load.
+      const CapacitorUpdater = getCapacitorUpdater();
 
       // Version inspection is useful for presentation and deduplication, but
       // it must not block OTA discovery when the native plugin cannot report it.
@@ -239,7 +236,7 @@ export default function OtaSection() {
     let progressListener: { remove: () => Promise<void> } | null = null;
 
     try {
-      const CapacitorUpdater = await getCapacitorUpdater();
+      const CapacitorUpdater = getCapacitorUpdater();
       progressListener = await CapacitorUpdater.addListener("download", (event) => {
         setProgress(Math.max(0, Math.min(100, Math.round(event.percent))));
       });
@@ -269,7 +266,7 @@ export default function OtaSection() {
     if (!downloadedBundleId) return;
 
     try {
-      const CapacitorUpdater = await getCapacitorUpdater();
+      const CapacitorUpdater = getCapacitorUpdater();
       await CapacitorUpdater.set({ id: downloadedBundleId });
     } catch (reason) {
       setError(getErrorMessage(reason));

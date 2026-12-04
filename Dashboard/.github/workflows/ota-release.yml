@@ -53,7 +53,7 @@ jobs:
         run: bun run lint && bun run typecheck
 
       - name: Run OTA release metadata tests
-        run: node --import ./tests/ts-loader.mjs --test tests/ota-release-service.test.mjs
+        run: node --import ./tests/ts-loader.mjs --test tests/ota-release-service.test.mjs tests/capacitor-updater-bridge.test.mjs
 
       - name: Run existing regression suite (non-blocking)
         continue-on-error: true
