@@ -573,6 +573,7 @@ function SettingsWorkspace() {
   const setActiveTab = useIoTStore((state) => state.setActiveSettingsTab);
   const activeTab = resolveSettingsTabId(rawActiveTab);
   const deferredActiveTab = useDeferredValue(activeTab);
+
   const { visitedTabs: visitedSettingsTabs, markVisited: markSettingsTabVisited } =
     useVisitedTabs<SettingsTabId>(deferredActiveTab);
 
@@ -599,6 +600,7 @@ function SettingsWorkspace() {
         >
           <CardContent className="min-w-0 p-3.5 sm:p-5 @md/settings-card:p-6">
             <AutoHeight deps={[deferredActiveTab]} className="-mx-1 px-1 py-0.5">
+              {/* Hidden Activity pre-renders children; gate first mount to defer unvisited panel chunks. */}
               {SETTINGS_TABS.map((tab) => {
                 const isActive = deferredActiveTab === tab.id;
                 const shouldRenderPanel = isActive || visitedSettingsTabs.has(tab.id);
@@ -610,7 +612,7 @@ function SettingsWorkspace() {
                         fade
                         blur={{ initialBlur: 5, blur: 0 }}
                         slide={{ direction: "up", offset: 12 }}
-                        transition={{ duration: 0.28, ease: [0.22, 1, 0, 1] }}
+                        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                       >
                         <ActiveSettingsPanel activeTab={tab.id} />
                       </Effect>
