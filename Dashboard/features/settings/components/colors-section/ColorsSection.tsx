@@ -121,7 +121,6 @@ export default function ColorsSection() {
         </button>
       </div>
 
-
       <div className="space-y-3 border-b border-border-color pb-4">
         <h4 className="text-xs font-semibold text-text-secondary">افکت تغییر تم</h4>
         <ToggleGroup
