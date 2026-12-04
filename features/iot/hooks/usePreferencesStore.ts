@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { createJSONStorage, devtools, persist, subscribeWithSelector } from "zustand/middleware";
 import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
 import type { WorkspaceDisplayMode } from "./store/types";
+import { readSavedDisplayMode } from "./store/slices/createUiSlice";
 import { DEFAULT_DASHBOARD_FONT, type DashboardFontId } from "@/lib/fonts";
 import {
   DEFAULT_THEME_VARIANT,
@@ -92,7 +93,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           segmentOrderByGroup: {},
           groupConfigs: {},
           groupsCols: 1,
-          workspaceDisplayMode: "grid",
+          workspaceDisplayMode: readSavedDisplayMode(),
           isDark: true,
           accent3: "#E5E7EB",
           accent4: "#3B82F6",
@@ -153,7 +154,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 3,
+          version: 4,
           migrate: (persistedState) => {
             const persisted = persistedState as Partial<PreferencesStoreState> & {
               animationsFps?: unknown;
@@ -166,8 +167,19 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             )
               ? (persisted.themeTransitionVariant as ThemeVariant)
               : DEFAULT_THEME_VARIANT;
+            const workspaceDisplayMode =
+              persisted.workspaceDisplayMode === "grid" ||
+              persisted.workspaceDisplayMode === "trellis" ||
+              persisted.workspaceDisplayMode === "canvas" ||
+              persisted.workspaceDisplayMode === "spatial"
+                ? persisted.workspaceDisplayMode
+                : readSavedDisplayMode();
 
-            return { ...preferences, themeTransitionVariant } as PreferencesStoreState;
+            return {
+              ...preferences,
+              themeTransitionVariant,
+              workspaceDisplayMode,
+            } as PreferencesStoreState;
           },
           storage: createJSONStorage(() =>
             typeof window !== "undefined" ? window.localStorage : noopStorage,
