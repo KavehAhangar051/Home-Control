@@ -36,7 +36,7 @@ jobs:
       BUNDLE_SNAPSHOT: ${{ inputs.snapshot || (contains(github.event.head_commit.message || '', '[bundle-after]') && 'after') || 'before' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@v7
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2

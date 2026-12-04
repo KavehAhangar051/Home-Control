@@ -10,12 +10,12 @@
 
 import { ArrowUpDown, GripHorizontal, Pencil } from "lucide-react";
 import React, { useCallback, useEffect, useRef } from "react";
-import { useShallow } from "zustand/react/shallow";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import CanvasGroupBody from "@/features/iot/components/canvas/CanvasGroupBody";
+import { createCanvasGroupNodeSelector } from "@/features/iot/components/canvas/canvasStoreSelectors";
 import type { CanvasGroupHandlers } from "@/features/iot/components/canvas/canvasTypes";
 import CardBody from "@/features/iot/components/sortable-segment-card/components/CardBody";
 import SegmentActions from "@/features/iot/components/sortable-segment-card/components/SegmentActions";
@@ -27,12 +27,7 @@ import useSegmentButtonProps from "@/features/iot/components/sortable-segment-ca
 import type { TrellisSegmentHandlers } from "@/features/iot/components/trellis/TrellisSegmentTile";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
-import {
-  AUX_CHIP_META,
-  findAuxNodeByGroup,
-  getAuxNodeActiveSegmentCount,
-} from "@/features/iot/utils/auxNodeUtils";
+import { AUX_CHIP_META } from "@/features/iot/utils/auxNodeUtils";
 import { getSegmentIcon, hasIcon, ICON_MAP } from "@/features/iot/utils/icons";
 import { SPATIAL_PX_PER_UNIT } from "./spatialGeometry";
 import type { SpatialNodeTransform, SpatialResizeDirection } from "./spatialTypes";
@@ -521,38 +516,13 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
   onUpdateSegmentAutoOff,
   onSetupPlaceholder,
 }: SpatialGroupHtmlCardProps) {
+  const selectGroupNodeState = React.useMemo(
+    () => createCanvasGroupNodeSelector(groupName, groupSegments),
+    [groupName, groupSegments],
+  );
+
   const { groupIcon, auxNode, auxUsedCount, openAuxNodeModal, activeCount, controllableCount } =
-    useIoTStore(
-      useShallow(
-        React.useCallback(
-          (state) => {
-            const foundAux = findAuxNodeByGroup(state.auxNodes, groupName);
-            let active = 0;
-            let controllable = 0;
-
-            for (const seg of groupSegments) {
-              if (seg.type !== "placeholder" && seg.pin) {
-                if (!isReadOnlyInputSegment(seg)) controllable += 1;
-
-                if (state.pinsState[seg.pin]) active += 1;
-              }
-            }
-
-            return {
-              groupIcon: state.groupConfigs[groupName]?.icon,
-              auxNode: foundAux,
-              auxUsedCount: foundAux
-                ? getAuxNodeActiveSegmentCount(state.segments, foundAux.nodeId)
-                : 0,
-              openAuxNodeModal: state.openAuxNodeModal,
-              activeCount: active,
-              controllableCount: controllable,
-            };
-          },
-          [groupName, groupSegments],
-        ),
-      ),
-    );
+    useIoTStore(selectGroupNodeState);
 
   const lastGroupPulseRef = useRef(0);
 

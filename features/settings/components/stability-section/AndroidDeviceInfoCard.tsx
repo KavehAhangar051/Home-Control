@@ -66,6 +66,15 @@ export default function AndroidDeviceInfoCard() {
               },
             ]
           : []),
+        ...(device.processAbi
+          ? [
+              {
+                label: "ABI اجرای برنامه",
+                value: device.processAbi,
+                Icon: Cpu,
+              },
+            ]
+          : []),
         ...(device.webViewVersion || device.webViewPackageName
           ? [
               {

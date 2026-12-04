@@ -1,6 +1,6 @@
 {
   "name": "home-control-dashboard",
-  "version": "1.1.5",
+  "version": "1.1.9",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack -p 3000 -H 0.0.0.0",
@@ -35,8 +35,8 @@
   "dependencies": {
     "@animate-ui/react": "^2.4.3",
     "@base-ui/react": "^1.4.1",
-    "@capacitor/app": "8.1.2",
-    "@capacitor/core": "8.6.3",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.0.0",
     "@capgo/capacitor-updater": "8.54.2",
     "@danfessler/trellis": "^0.3.0",
     "@danfessler/trellis-react": "^0.3.0",
@@ -45,7 +45,7 @@
     "@types/three": "^0.187.0",
     "lucide-react": "^1.83.0",
     "motion": "^14.0.0",
-    "mqtt": "^5.15.1",
+    "mqtt": "^5.17.0",
     "next": "^16.4.6",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
@@ -54,13 +54,13 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
-    "@oxlint/plugins": "1.95.0",
+    "@oxlint/plugins": "1.96.0",
     "@tailwindcss/postcss": "^4.1.11",
     "@types/node": "^26.6.11",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "^1.0.0",
-    "oxlint": "1.95.0",
+    "oxlint": "1.96.0",
     "tailwindcss": "4.3.5",
     "@typescript/typescript6": "6.0.2",
     "typescript": "^7.0.2"
