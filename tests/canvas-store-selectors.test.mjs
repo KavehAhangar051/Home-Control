@@ -43,7 +43,7 @@ describe("Canvas store selectors", () => {
   });
 
   it("skips all derived group work for unrelated store updates", () => {
-    const openAuxNodeModal = () => {};
+    const openAuxNodeModal = () => undefined;
     const groupSegments = [
       { id: "relay-18", type: "relay", pin: "18", title: "Light", group: "living" },
       { id: "input-34", type: "input", pin: "34", title: "Sensor", group: "living" },
@@ -79,7 +79,7 @@ describe("Canvas store selectors", () => {
   });
 
   it("updates only the derived values affected by immutable store slices", () => {
-    const openAuxNodeModal = () => {};
+    const openAuxNodeModal = () => undefined;
     const groupSegments = [
       { id: "relay-18", type: "relay", pin: "18", title: "Light", group: "living" },
       { id: "input-34", type: "input", pin: "34", title: "Sensor", group: "living" },
@@ -110,7 +110,7 @@ describe("Canvas store selectors", () => {
   });
 
   it("recalculates auxiliary capacity only when node or segment metadata changes", () => {
-    const openAuxNodeModal = () => {};
+    const openAuxNodeModal = () => undefined;
     const groupSegments = [
       { id: "relay-18", type: "relay", pin: "18", title: "Light", group: "living" },
     ];
