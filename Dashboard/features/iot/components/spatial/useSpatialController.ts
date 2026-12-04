@@ -388,7 +388,15 @@ export function useSpatialController({
       setSelectedNodeId(nodeId);
       setDraggingNodeId(nodeId);
 
-      let latestTransform: SpatialNodeTransform = { ...startNode, order: nextOrder, z: 0 };
+      let latestTransform: SpatialNodeTransform = {
+        x: startNode.x,
+        y: startNode.y,
+        z: 0,
+        width: startNode.width,
+        height: startNode.height,
+        depth: startNode.depth,
+        order: nextOrder,
+      };
 
       let liveNodesMap = Object.assign({}, startSnapshot, {
         [nodeId]: latestTransform,
@@ -427,12 +435,9 @@ export function useSpatialController({
           const stepX = step === stepCount ? targetX : prevX + totalDx * t;
           const stepY = step === stepCount ? targetY : prevY + totalDy * t;
 
-          latestTransform = {
-            ...latestTransform,
-            x: stepX,
-            y: stepY,
-            z: 0,
-          };
+          latestTransform.x = stepX;
+          latestTransform.y = stepY;
+          latestTransform.z = 0;
 
           liveNodesMap[nodeId] = latestTransform;
 
@@ -568,7 +573,15 @@ export function useSpatialController({
       setDraggingNodeId(nodeId);
       setResizingNodeId(nodeId);
 
-      let latestTransform: SpatialNodeTransform = { ...startNode, order: nextOrder, z: 0 };
+      let latestTransform: SpatialNodeTransform = {
+        x: startNode.x,
+        y: startNode.y,
+        z: 0,
+        width: startNode.width,
+        height: startNode.height,
+        depth: startNode.depth,
+        order: nextOrder,
+      };
 
       let liveNodesMap = Object.assign({}, startSnapshot, {
         [nodeId]: latestTransform,
