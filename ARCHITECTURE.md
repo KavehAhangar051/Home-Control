@@ -1031,3 +1031,11 @@ The dashboard owns sensor interpretation metadata for `analog_input` segments. T
 - Settings panels mount on first selection rather than all mounting in the background. Each visited panel stays inside a React 19.2 `Activity` boundary so partially edited settings forms retain their local state when users switch categories.
 - Hidden settings panels have their Effects cleaned up by React Activity; do not place hardware command lifecycles or long-lived external subscriptions in a hidden panel without a correct cleanup path. The global MQTT/device runtime remains owned by its existing service/bootstrap layer.
 - Heavy Canvas, Spatial and Trellis workspaces remain separate lazy workspaces; this optimization is limited to lightweight settings panels and the existing Modules/Automations forms and lists.
+
+## Capacitor System Bars and Android safe areas (4 December 2026)
+
+- Capacitor 8 bundles the `SystemBars` API in `@capacitor/core`; do not add a separate StatusBar dependency for modern edge-to-edge behavior.
+- The native app explicitly configures `SystemBars.insetsHandling: "css"` and `initialViewportFitValueHint: "cover"`. This preserves Capacitor's compatibility handling for older Android WebViews while retaining the existing `viewport-fit: cover` metadata.
+- System bar visibility remains enabled and icon styling follows the device/content appearance (`DEFAULT`). The dashboard does not force immersive mode or alter the ESP32/MQTT lifecycle.
+- Keep `css` rather than switching to `native` until the app has been audited for any dependency on Capacitor's injected `--safe-area-inset-*` variables and tested on WebView versions below and above Chromium 140. Avoid adding global safe-area padding without confirming the native WebView's inset behavior, as that can double-apply offsets.
+- Validate Android 9/API 28, Android 10/API 29, and Android 15+/API 35+ with gesture and three-button navigation. Confirm top/bottom content, keyboard resizing, display cutouts, and both dashboard themes before changing inset strategy.
