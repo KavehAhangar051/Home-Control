@@ -8,8 +8,13 @@ import { cn } from "@/lib/utils";
 import IconPicker from "./IconPicker";
 
 interface FormDetailsInputProps {
+  selectedType: string;
   customTitle: string;
   setCustomTitle: (val: string) => void;
+  activeStateLabel: string;
+  setActiveStateLabel: (val: string) => void;
+  inactiveStateLabel: string;
+  setInactiveStateLabel: (val: string) => void;
   groupName: string;
   setGroupName: (val: string) => void;
   segmentIcon: string;
@@ -22,7 +27,12 @@ interface FormDetailsInputProps {
 }
 
 export default function FormDetailsInput({
+  selectedType,
   customTitle,
+  activeStateLabel,
+  setActiveStateLabel,
+  inactiveStateLabel,
+  setInactiveStateLabel,
   setCustomTitle,
   groupName,
   setGroupName,
@@ -116,6 +126,47 @@ export default function FormDetailsInput({
 
         <IconPicker label="آیکون قطعه" selectedIcon={segmentIcon} onSelectIcon={setSegmentIcon} />
       </div>
+
+      {(selectedType === "gpio_toggle" || selectedType === "input") && (
+        <fieldset className="space-y-3 rounded-xl border border-border-color bg-bg-main/60 p-3.5">
+          <legend className="px-1 text-sm font-semibold text-text-primary">متن وضعیت‌ها</legend>
+          <div className="grid grid-cols-1 gap-3 @min-[560px]:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor={`${baseId}-active-label`} className="text-xs font-medium text-text-secondary">
+                {selectedType === "input" ? "وقتی ورودی فعال است" : "وقتی خروجی فعال است"}
+              </Label>
+              <Input
+                id={`${baseId}-active-label`}
+                name="segment-active-label"
+                value={activeStateLabel}
+                onChange={(event) => setActiveStateLabel(event.target.value)}
+                maxLength={24}
+                placeholder={selectedType === "input" ? "فعال (مثلاً حضور)" : "روشن (مثلاً باز)"}
+                autoComplete="off"
+                className="h-10 text-start font-sans text-sm"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${baseId}-inactive-label`} className="text-xs font-medium text-text-secondary">
+                {selectedType === "input" ? "وقتی ورودی غیرفعال است" : "وقتی خروجی غیرفعال است"}
+              </Label>
+              <Input
+                id={`${baseId}-inactive-label`}
+                name="segment-inactive-label"
+                value={inactiveStateLabel}
+                onChange={(event) => setInactiveStateLabel(event.target.value)}
+                maxLength={24}
+                placeholder={selectedType === "input" ? "غیرفعال (مثلاً بدون حضور)" : "خاموش (مثلاً بسته)"}
+                autoComplete="off"
+                className="h-10 text-start font-sans text-sm"
+              />
+            </div>
+          </div>
+          <p className="text-xs leading-5 text-text-secondary">
+            این نوشته‌ها به‌جای متن پیش‌فرض وضعیت روی کارت قطعه نمایش داده می‌شوند.
+          </p>
+        </fieldset>
+      )}
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

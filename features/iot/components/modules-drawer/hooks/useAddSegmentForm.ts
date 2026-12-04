@@ -32,6 +32,7 @@ import {
 } from "@/features/iot/utils/auxNodeUtils";
 import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
 import type { Segment } from "../core/types";
+import type { SegmentStateLabels } from "@/features/iot/hooks/store/types";
 
 export type SegmentSourceMode = "local" | "virtual";
 
@@ -51,6 +52,7 @@ export type OnAddSegmentFn = (
   analogConfig?: AnalogSegmentOptions,
   analogInputConfig?: AnalogInputSegmentOptions,
   virtualOptions?: VirtualSegmentAddOptions,
+  stateLabels?: SegmentStateLabels,
 ) => void;
 
 export function useAddSegmentForm(
@@ -78,6 +80,8 @@ export function useAddSegmentForm(
   const [selectedType, setSelectedTypeState] = useState("gpio_toggle");
   const [targetPin, setTargetPinState] = useState("");
   const [customTitle, setCustomTitle] = useState("");
+  const [activeStateLabel, setActiveStateLabel] = useState("");
+  const [inactiveStateLabel, setInactiveStateLabel] = useState("");
 
   const [groupName, setGroupName] = useState(
     () => targetPlaceholder?.group || (groupsOrder.length > 0 ? groupsOrder[0] : "Test"),
@@ -150,6 +154,8 @@ export function useAddSegmentForm(
 
   const setSelectedType = (next: string) => {
     setSelectedTypeState(next);
+    setActiveStateLabel("");
+    setInactiveStateLabel("");
     clearValidationError();
   };
 
@@ -411,6 +417,15 @@ export function useAddSegmentForm(
         }
       : undefined;
 
+    const stateLabels: SegmentStateLabels | undefined =
+      (selectedType === "gpio_toggle" || selectedType === "input") &&
+      (activeStateLabel.trim() || inactiveStateLabel.trim())
+        ? {
+            active: activeStateLabel.trim() || undefined,
+            inactive: inactiveStateLabel.trim() || undefined,
+          }
+        : undefined;
+
     if (sourceMode === "virtual" && selectedAuxNode) {
       const parsedRemote = Number(remotePin.trim());
 
@@ -439,6 +454,7 @@ export function useAddSegmentForm(
           nodeId: selectedAuxNode.nodeId,
           remotePin: parsedRemote,
         },
+        stateLabels,
       );
     } else {
       const finalPin = targetPin.trim();
@@ -463,10 +479,14 @@ export function useAddSegmentForm(
         groupIcon || undefined,
         analogConfig,
         analogInputConfig,
+        undefined,
+        stateLabels,
       );
     }
 
     setCustomTitle("");
+    setActiveStateLabel("");
+    setInactiveStateLabel("");
     setGroupName(groupsOrder.length > 0 ? groupsOrder[0] : "Test");
     setTargetPinState("");
     setRemotePinState("");
@@ -507,6 +527,10 @@ export function useAddSegmentForm(
     setTargetPin,
     customTitle,
     setCustomTitle,
+    activeStateLabel,
+    setActiveStateLabel,
+    inactiveStateLabel,
+    setInactiveStateLabel,
     groupName,
     setGroupName,
     segmentIcon,

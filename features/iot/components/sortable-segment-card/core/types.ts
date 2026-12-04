@@ -1,4 +1,4 @@
-import type { SegmentRule } from "@/features/iot/hooks/store/types";
+import type { SegmentRule, SegmentStateLabels } from "@/features/iot/hooks/store/types";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
 
 export interface SegmentData {
@@ -8,6 +8,7 @@ export interface SegmentData {
   title: string;
   group?: string;
   icon?: string;
+  stateLabels?: SegmentStateLabels;
   state?: boolean;
   mode?: "switch" | "push";
   auto_off?: number;

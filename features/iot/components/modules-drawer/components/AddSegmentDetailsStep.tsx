@@ -7,6 +7,10 @@ interface AddSegmentDetailsStepProps {
   selectedType: string;
   customTitle: string;
   setCustomTitle: (val: string) => void;
+  activeStateLabel: string;
+  setActiveStateLabel: (val: string) => void;
+  inactiveStateLabel: string;
+  setInactiveStateLabel: (val: string) => void;
   groupName: string;
   setGroupName: (val: string) => void;
   segmentIcon: string;
@@ -25,6 +29,10 @@ export default function AddSegmentDetailsStep({
   selectedType,
   customTitle,
   setCustomTitle,
+  activeStateLabel,
+  setActiveStateLabel,
+  inactiveStateLabel,
+  setInactiveStateLabel,
   groupName,
   setGroupName,
   segmentIcon,
@@ -43,8 +51,13 @@ export default function AddSegmentDetailsStep({
       </h2>
 
       <FormDetailsInput
+        selectedType={selectedType}
         customTitle={customTitle}
         setCustomTitle={setCustomTitle}
+        activeStateLabel={activeStateLabel}
+        setActiveStateLabel={setActiveStateLabel}
+        inactiveStateLabel={inactiveStateLabel}
+        setInactiveStateLabel={setInactiveStateLabel}
         groupName={groupName}
         setGroupName={setGroupName}
         segmentIcon={segmentIcon}

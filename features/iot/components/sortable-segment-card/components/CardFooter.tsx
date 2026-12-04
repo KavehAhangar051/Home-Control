@@ -17,6 +17,7 @@ interface CardFooterProps {
 }
 
 function getStatusText(
+  segment: SegmentData,
   isPinOn: boolean,
   mode: "switch" | "push",
   countdown?: number | null,
@@ -29,7 +30,9 @@ function getStatusText(
     return isPinOn ? "در حال فرمان..." : "شستی لحظه‌ای";
   }
 
-  return isPinOn ? "روشن" : "خاموش";
+  return isPinOn
+    ? segment.stateLabels?.active?.trim() || "روشن"
+    : segment.stateLabels?.inactive?.trim() || "خاموش";
 }
 
 function getStatusDotClass(
@@ -101,7 +104,7 @@ function CardFooter({
 }: CardFooterProps) {
   const autoOffValue = segment.auto_off || 0;
   const isSmallTrack = isCompact || isUltraCompact;
-  const statusText = getStatusText(isPinOn, mode, countdown);
+  const statusText = getStatusText(segment, isPinOn, mode, countdown);
   const dotClass = getStatusDotClass(isPinOn, mode, isPending, isAckFlashing);
 
   const showAutoOffBadge =

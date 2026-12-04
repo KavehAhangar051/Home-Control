@@ -46,6 +46,9 @@ function InputSegmentBody({
   const SegmentIcon = getSegmentIcon(segment.icon);
   const density = getSegmentTileDensity(isUltraCompact, isCompact, hasExternalHeader);
   const isSmallTrack = isCompact || isUltraCompact;
+  const inputStatusText = isPinOn
+    ? segment.stateLabels?.active?.trim() || "فعال"
+    : segment.stateLabels?.inactive?.trim() || "غیرفعال";
 
   const surfaceTone = isPinOn
     ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
@@ -109,7 +112,7 @@ function InputSegmentBody({
               isUltraCompact ? "text-[11px]" : "text-xs"
             } ${isPinOn ? "text-text-primary" : "text-text-muted"}`}
           >
-            {isPinOn ? "فعال (۱)" : "غیرفعال (۰)"}
+            {inputStatusText} ({isPinOn ? "۱" : "۰"})
           </span>
           {!isUltraCompact && (
             <span

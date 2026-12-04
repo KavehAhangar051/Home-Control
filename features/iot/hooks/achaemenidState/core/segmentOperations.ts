@@ -4,6 +4,7 @@ import type {
   GroupsSlice,
   RuleGuardCondition,
   Segment,
+  SegmentStateLabels,
 } from "@/features/iot/hooks/store/types";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import {
@@ -54,6 +55,7 @@ export interface AddSegmentInput {
   groupIcon?: string;
   analogConfig?: AnalogSegmentOptions;
   analogInputConfig?: AnalogInputSegmentOptions;
+  stateLabels?: SegmentStateLabels;
   isVirtual?: boolean;
   nodeId?: number;
   remotePin?: number;
@@ -261,6 +263,16 @@ export function planAddSegment(params: {
     auto_off: isAnalogInput ? 0 : input.auto_off || 0,
     icon: input.icon,
   };
+
+  const activeLabel = input.stateLabels?.active?.trim().slice(0, 24);
+  const inactiveLabel = input.stateLabels?.inactive?.trim().slice(0, 24);
+
+  if (activeLabel || inactiveLabel) {
+    newSegment.stateLabels = {
+      active: activeLabel || undefined,
+      inactive: inactiveLabel || undefined,
+    };
+  }
 
   if (isVirtual && resolvedNodeId !== undefined) {
     newSegment.isVirtual = true;
