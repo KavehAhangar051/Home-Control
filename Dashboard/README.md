@@ -93,13 +93,17 @@ If GitHub Release publishing is blocked by repository Actions permissions, the v
 
 The Capacitor Android platform remains available locally with `bun run android:prepare`; `bun run android:debug-apk` is for development. OTA updates only web assets; native code, permissions, Capacitor plugins, and Android configuration still require a new APK.
 
+## Versioning
+
+See [VERSIONING.md](VERSIONING.md) for the release policy. `version.json` is the canonical source for the independent dashboard and native SemVer versions plus Android's monotonically increasing `versionCode`. Run `bun run version:check` before publishing. Dashboard OTA releases use immutable `dashboard-vX.Y.Z` tags; native-only APK releases use `native-vX.Y.Z` tags.
+
 ## Android OTA bundle updates
 
 The Android app supports manual web-asset updates through the open-source `@capgo/capacitor-updater` plugin and public GitHub Releases. No Capgo account, API key, or separate update server is required.
 
-- `.github/workflows/ota-release.yml` builds the static `out/` bundle after pushes to `main` and publishes `home-control-ota.zip` in a stable release tagged `ota-<run-number>-<attempt>`.
+- `.github/workflows/ota-release.yml` builds and publishes on `dashboard-vX.Y.Z` or `native-vX.Y.Z` tags (or when an existing matching tag is selected in a manual workflow dispatch).
 - The Settings workspace includes **به‌روزرسانی اپلیکیشن**. On Android, the user can check for a release, download it, and explicitly restart the dashboard to apply it.
-- The client reads the public GitHub Releases API, selects the newest `ota-*` release, and requires the release asset's GitHub-provided SHA-256 digest before downloading.
+- The client reads the public GitHub Releases API, selects the highest stable `dashboard-vX.Y.Z` SemVer release, and requires the release asset's GitHub-provided SHA-256 digest before downloading.
 - The updater runs in manual mode (`autoUpdate: false`). The app calls `notifyAppReady()` at native startup; the plugin can roll back a bundle that fails its startup-readiness check.
 - Only HTML, CSS, JavaScript, and static web assets are included. Native code, permissions, Capacitor plugins, and Android configuration still require a new APK.
 - OTA is intentionally user-triggered. Downloading only stores the bundle locally; it is not queued or activated. The explicit apply action calls the plugin's immediate `set()` method after confirmation. Users should finish active device-control operations before applying it.

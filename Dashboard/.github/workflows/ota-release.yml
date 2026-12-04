@@ -2,13 +2,15 @@ name: Publish OTA Bundle
 
 on:
   push:
-    branches:
-      - main
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - "agents/**"
+    tags:
+      - "dashboard-v*"
+      - "native-v*"
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing dashboard-vX.Y.Z or native-vX.Y.Z tag to publish"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -33,8 +35,10 @@ jobs:
     outputs:
       release-tag: ${{ steps.release.outputs.tag }}
     steps:
-      - name: Checkout repository
+      - name: Checkout tagged release
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -45,6 +49,11 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+
+      - name: Validate release version and tag
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+        run: node scripts/validate-version.mjs "$RELEASE_TAG"
 
       - name: Install dashboard dependencies
         run: bun ci
@@ -95,18 +104,19 @@ jobs:
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
             --source-ref "refs/heads/main"
 
-      - name: Publish OTA GitHub Release
+      - name: Publish GitHub versioned Release
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}
-          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
           GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          TAG="ota-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          TITLE="Home Control Dashboard ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-          NOTES="$(printf 'Automated Home Control Dashboard OTA release.\n\n- Source commit: `%s`\n- Workflow run: %s (attempt %s)\n- `Home-Control-Dashboard.apk`: universal Android installer.\n- `Home-Control-Dashboard-arm64-v8a.apk`, `Home-Control-Dashboard-armeabi-v7a.apk`, `Home-Control-Dashboard-x86_64.apk`: CPU-specific installers.\n- `Home-Control-Dashboard.aab`: Android App Bundle for Play Console; not a sideloadable APK.\n- `SHA256SUMS`: SHA-256 checksums for Android packages.\n- CI uses the persistent repository keystore when configured; otherwise a temporary key is used and reinstall is required when replacing a differently signed APK.\n\n### OTA download\n- `home-control-ota.zip`: Capacitor OTA web assets only. Native code, permissions and plugin changes require an APK.' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT")"
+          TAG="$RELEASE_TAG"
+          DASHBOARD_VERSION="$(node -p "require('./version.json').dashboard")"
+          NATIVE_VERSION="$(node -p "require('./version.json').native")"
+          TITLE="Home Control Release $TAG"
+          NOTES="$(printf 'Home Control versioned release.\n\n- Dashboard SemVer: `%s`\n- Native SemVer: `%s`\n- Source commit: `%s`\n- `home-control-ota.zip`: Capacitor web assets only.\n- Native code, permissions and plugin changes require an APK.' "$DASHBOARD_VERSION" "$NATIVE_VERSION" "$GITHUB_SHA")"
           gh release create "$TAG" home-control-ota.zip --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -145,10 +155,10 @@ jobs:
       attestations: write
       artifact-metadata: write
     steps:
-      - name: Checkout exact release commit
+      - name: Checkout tagged release
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -222,36 +232,8 @@ jobs:
             echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Stamp unique Android version
-        env:
-          ANDROID_BUILD_NUMBER: ${{ github.run_number }}
-          ANDROID_BUILD_ATTEMPT: ${{ github.run_attempt }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import re
-          from pathlib import Path
-          gradle_file = Path("android/app/build.gradle")
-          source = gradle_file.read_text()
-          build_number = int(os.environ["ANDROID_BUILD_NUMBER"])
-          attempt = int(os.environ["ANDROID_BUILD_ATTEMPT"])
-          version_code = build_number * 100 + attempt
-          version_name = f"1.0.{build_number}.{attempt}"
-          source, code_count = re.subn(
-              r"(?m)^(\s*versionCode\s+)\d+\s*$",
-              lambda match: f"{match.group(1)}{version_code}",
-              source, count=1,
-          )
-          source, name_count = re.subn(
-              r"""(?m)^(\s*versionName\s+)(?:"[^"]*"|'[^']*')\s*$""",
-              lambda match: f'{match.group(1)}"{version_name}"',
-              source, count=1,
-          )
-          if code_count != 1 or name_count != 1:
-              raise SystemExit("Could not stamp Android versionCode/versionName.")
-          gradle_file.write_text(source)
-          print(f"Android APK version: {version_name} (versionCode {version_code})")
-          PY
+      - name: Stamp SemVer Android version
+        run: node scripts/stamp-android-version.mjs
 
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew

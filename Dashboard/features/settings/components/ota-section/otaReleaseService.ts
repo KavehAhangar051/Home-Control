@@ -1,4 +1,5 @@
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
+import { compareSemVer, parseSemVer } from "@/lib/versioning/semver";
 
 const RELEASES_API =
   "https://api.github.com/repos/KavehAhangar051/Home-Control-Dashboard/releases?per_page=100";
@@ -97,12 +98,17 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
   const releases = payload
     .filter(isGitHubRelease)
     .filter(
-      (release) => release.tag_name.startsWith("ota-") && !release.draft && !release.prerelease,
+      (release) =>
+        release.tag_name.startsWith("dashboard-v") &&
+        parseSemVer(release.tag_name.slice("dashboard-v".length)) !== null &&
+        !release.draft &&
+        !release.prerelease,
     )
-    .sort(
-      (left, right) =>
-        Date.parse(right.published_at ?? right.created_at) -
-        Date.parse(left.published_at ?? left.created_at),
+    .sort((left, right) =>
+      compareSemVer(
+        right.tag_name.slice("dashboard-v".length),
+        left.tag_name.slice("dashboard-v".length),
+      ) ?? 0,
     );
 
   const release = releases[0];
@@ -136,7 +142,7 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
   }
 
   return {
-    version: release.tag_name,
+    version: release.tag_name.slice("dashboard-v".length),
     title: release.name || release.tag_name,
     notes: release.body ?? "",
     releaseUrl: release.html_url,

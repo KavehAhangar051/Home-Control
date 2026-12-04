@@ -16,6 +16,7 @@ import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdate
 import { fetchLatestOtaRelease, type OtaRelease } from "./otaReleaseService";
 import AndroidDownloadCard from "./AndroidDownloadCard";
 import PwaUpdateManager from "./PwaUpdateManager";
+import { compareSemVer } from "@/lib/versioning/semver";
 
 type OtaStatus =
   | "idle"
@@ -190,9 +191,12 @@ export default function OtaSection() {
         setActiveVersion(currentVersion);
         setNativeVersion(currentResult.native || "نامشخص");
 
-        if (currentResult.bundle?.version === latest.version) {
-          setStatus("up-to-date");
+        const versionOrder = currentResult.bundle?.version
+          ? compareSemVer(currentResult.bundle.version, latest.version)
+          : null;
 
+        if (versionOrder !== null && versionOrder >= 0) {
+          setStatus("up-to-date");
           return;
         }
       }

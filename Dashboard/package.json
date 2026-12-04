@@ -1,6 +1,6 @@
 {
   "name": "home-control-dashboard",
-  "version": "0.1.0",
+  "version": "1.0.714",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack -p 3000 -H 0.0.0.0",
@@ -13,7 +13,7 @@
     "format": "biome format --write app components features lib",
     "typecheck": "tsc --noEmit",
     "test": "node --import ./tests/ts-loader.mjs --test tests/*.test.mjs",
-    "check": "bun run lint && bun run typecheck && bun run test",
+    "check": "bun run version:check && bun run lint && bun run typecheck && bun run test",
     "clean": "node -e \"['.next', 'out', 'tsconfig.tsbuildinfo'].forEach(p => require('fs').rmSync(p, { recursive: true, force: true }))\"",
     "lint:ox": "oxlint app components features lib",
     "analyze:export": "next analyze export",
@@ -27,7 +27,9 @@
     "android:prepare": "node scripts/install-capacitor-platform.mjs && node scripts/prepare-android.mjs",
     "android:sync": "cap sync android",
     "android:debug-apk": "CAPACITOR_BUILD=true bun run build && bun run android:sync && cd android && ./gradlew assembleDebug",
-    "test:anti-slop": "node tools/oxlint/anti-slop/tests/run.ts"
+    "test:anti-slop": "node tools/oxlint/anti-slop/tests/run.ts",
+    "version:check": "node scripts/validate-version.mjs",
+    "android:version": "node scripts/stamp-android-version.mjs"
   },
   "dependencies": {
     "@animate-ui/react": "^2.4.3",
