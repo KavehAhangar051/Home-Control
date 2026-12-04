@@ -363,6 +363,7 @@ export async function fetchLatestOtaManifest(
   if (!release.manifestBase64 || !release.manifestSha256) return null;
 
   let raw: string;
+
   try {
     const binary = atob(release.manifestBase64);
     const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
@@ -386,6 +387,7 @@ export async function fetchLatestOtaManifest(
   }
 
   let payload: unknown;
+
   try {
     payload = JSON.parse(raw);
   } catch {
