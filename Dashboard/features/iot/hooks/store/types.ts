@@ -74,6 +74,11 @@ export interface AnalogRangeRule {
   conditionLogic?: ConditionLogic;
 }
 
+export interface SegmentStateLabels {
+  active?: string;
+  inactive?: string;
+}
+
 export interface SegmentRule {
   active?: boolean;
   highActions?: RuleAction[];
@@ -88,6 +93,7 @@ export interface Segment {
   title: string;
   group: string;
   icon?: string;
+  stateLabels?: SegmentStateLabels;
   state?: boolean;
   mode?: "switch" | "push";
   auto_off?: number;

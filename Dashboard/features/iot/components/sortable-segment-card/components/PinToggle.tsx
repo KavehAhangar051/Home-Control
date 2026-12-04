@@ -25,12 +25,15 @@ interface PinToggleProps {
   countdown?: number | null;
 }
 
-function getPinToggleAriaLabel(title: string, isPinOn: boolean, mode: "switch" | "push"): string {
+function getPinToggleAriaLabel(segment: SegmentData, isPinOn: boolean, mode: "switch" | "push"): string {
+  const activeLabel = segment.stateLabels?.active?.trim() || "روشن";
+  const inactiveLabel = segment.stateLabels?.inactive?.trim() || "خاموش";
+
   if (mode === "push") {
-    return `${title} - ${isPinOn ? "شستی فعال" : "فشار لحظه‌ای شستی"}`;
+    return `${segment.title} - ${isPinOn ? "شستی فعال" : "فشار لحظه‌ای شستی"}`;
   }
 
-  return `${title} - ${isPinOn ? "خاموش کردن" : "روشن کردن"}`;
+  return `${segment.title} - وضعیت ${isPinOn ? activeLabel : inactiveLabel} - تغییر به ${isPinOn ? inactiveLabel : activeLabel}`;
 }
 
 /**
@@ -53,7 +56,7 @@ function PinToggle({
 }: PinToggleProps) {
   const SegmentIcon = getSegmentIcon(segment.icon);
   const density = getSegmentTileDensity(isUltraCompact, isCompact, hasExternalHeader);
-  const ariaLabel = getPinToggleAriaLabel(segment.title, isPinOn, mode);
+  const ariaLabel = getPinToggleAriaLabel(segment, isPinOn, mode);
 
   const handleToggleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     buttonProps.onClick?.(event);

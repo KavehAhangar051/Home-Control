@@ -78,6 +78,10 @@ export default function AddSegmentForm({
     setTargetPin,
     customTitle,
     setCustomTitle,
+    activeStateLabel,
+    setActiveStateLabel,
+    inactiveStateLabel,
+    setInactiveStateLabel,
     groupName,
     setGroupName,
     segmentIcon,
@@ -295,6 +299,10 @@ export default function AddSegmentForm({
                           selectedType={selectedType}
                           customTitle={customTitle}
                           setCustomTitle={setCustomTitle}
+                          activeStateLabel={activeStateLabel}
+                          setActiveStateLabel={setActiveStateLabel}
+                          inactiveStateLabel={inactiveStateLabel}
+                          setInactiveStateLabel={setInactiveStateLabel}
                           groupName={groupName}
                           setGroupName={setGroupName}
                           segmentIcon={segmentIcon}

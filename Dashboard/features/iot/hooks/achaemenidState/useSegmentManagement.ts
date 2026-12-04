@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import type { Segment } from "@/features/iot/hooks/store/types";
+import type { Segment, SegmentStateLabels } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import {
@@ -83,6 +83,7 @@ export function useSegmentManagement({
       analogConfig?: AnalogSegmentOptions,
       analogInputConfig?: AnalogInputSegmentOptions,
       virtualOptions?: VirtualSegmentAddOptions,
+      stateLabels?: SegmentStateLabels,
     ) => {
       const storeBefore = useIoTStore.getState();
 
@@ -98,6 +99,7 @@ export function useSegmentManagement({
           groupIcon,
           analogConfig,
           analogInputConfig,
+          stateLabels,
           isVirtual: virtualOptions?.isVirtual,
           nodeId: virtualOptions?.nodeId,
           remotePin: virtualOptions?.remotePin,

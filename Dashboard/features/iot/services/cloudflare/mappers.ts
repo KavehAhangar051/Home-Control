@@ -361,6 +361,18 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
     group: resolveSegmentGroup(segment.group),
   };
 
+  const activeLabel = segment.stateLabels?.active?.trim().slice(0, 24);
+  const inactiveLabel = segment.stateLabels?.inactive?.trim().slice(0, 24);
+
+  if (activeLabel || inactiveLabel) {
+    normalized.stateLabels = {
+      active: activeLabel || undefined,
+      inactive: inactiveLabel || undefined,
+    };
+  } else {
+    delete normalized.stateLabels;
+  }
+
   if (isAnalogOutputType(segment.type)) {
     const pwmResolution = clampPwmResolution(segment.pwmResolution);
     const pwmFrequency = clampPwmFrequency(segment.pwmFrequency);
