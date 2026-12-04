@@ -47,6 +47,12 @@ export function ResizableSidebar({
     void import("./resize-handle-element");
   }, []);
 
+  // SAFETY: The custom properties are consumed by the resizable-sidebar CSS and both values are pixel lengths.
+  const sidebarStyle = {
+    "--rsb-width": `${defaultWidth}px`,
+    "--rsb-main-min": `${mainMinWidth}px`,
+  } as React.CSSProperties;
+
   return (
     <resizable-sidebar
       dir={dir}
@@ -55,15 +61,7 @@ export function ResizableSidebar({
         !sidebarOpen && "!grid-cols-[0px_minmax(0,1fr)] [&>[data-handle]]:hidden",
         className,
       )}
-      style={
-        {
-          "--rsb-width": `${defaultWidth}px`,
-          "--rsb-main-min": `${mainMinWidth}px`,
-        } satisfies React.CSSProperties & {
-          "--rsb-width": string;
-          "--rsb-main-min": string;
-        }
-      }
+      style={sidebarStyle}
     >
       <div className={cn("min-w-0 overflow-hidden", sidebarClassName)} data-side>
         {sidebar}
