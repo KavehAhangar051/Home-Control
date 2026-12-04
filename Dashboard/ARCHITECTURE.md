@@ -1023,3 +1023,10 @@ The dashboard owns sensor interpretation metadata for `analog_input` segments. T
 - React `Activity` keeps a previously visited tab's component state while it is hidden, but it still renders its children. Wrapping every lazy tab in `Activity` alone therefore does not defer the first dynamic import.
 - The Modules and Automations workspaces now mount each tab's lazy component only when that tab is first selected. Once visited, the component remains under `Activity` so in-progress Add Segment and Automation form state is preserved when switching tabs.
 - The initial active tab is mounted immediately, and tab changes made through the shared store are also recognized. This only changes when UI modules are loaded; device state, persistence, MQTT commands, and backend contracts remain unchanged.
+
+
+## Lazy settings panels and Activity boundaries (4 December 2026)
+
+- Settings panels mount on first selection rather than all mounting in the background. Each visited panel stays inside a React 19.2 `Activity` boundary so partially edited settings forms retain their local state when users switch categories.
+- Hidden settings panels have their Effects cleaned up by React Activity; do not place hardware command lifecycles or long-lived external subscriptions in a hidden panel without a correct cleanup path. The global MQTT/device runtime remains owned by its existing service/bootstrap layer.
+- Heavy Canvas, Spatial and Trellis workspaces remain separate lazy workspaces; this optimization is limited to lightweight settings panels and the existing Modules/Automations forms and lists.
