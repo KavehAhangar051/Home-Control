@@ -382,19 +382,15 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
         const int rangeId = kvp.getInt("rid", -1);
         char edgeBuf[12] = {0};
         char targetBuf[16] = {0};
-        if (rangeId >= 0 && rangeId < rule.analogRangeCount &&
-            kvp.getValue("edge", edgeBuf, sizeof(edgeBuf)) &&
+        if (rangeId >= 0 && rangeId < rule.analogRangeCount && kvp.getValue("edge", edgeBuf, sizeof(edgeBuf)) &&
             kvp.getValue("tgt", targetBuf, sizeof(targetBuf))) {
           const bool isEnter = strcmp(edgeBuf, "enter") == 0;
           const bool isExit = strcmp(edgeBuf, "exit") == 0;
           const int targetPin = parsePinNumber(targetBuf);
           AnalogRangeRule& range = rule.analogRanges[rangeId];
-          uint8_t& actionCount =
-              isExit ? range.exitActionCount : range.enterActionCount;
-          AnalogRangeAction* actions =
-              isExit ? range.onExitActions : range.onEnterActions;
-          if ((isEnter || isExit) && isValidManagedPin(targetPin) &&
-              actionCount < MAX_RULE_ACTIONS_PER_SIDE) {
+          uint8_t& actionCount = isExit ? range.exitActionCount : range.enterActionCount;
+          AnalogRangeAction* actions = isExit ? range.onExitActions : range.onEnterActions;
+          if ((isEnter || isExit) && isValidManagedPin(targetPin) && actionCount < MAX_RULE_ACTIONS_PER_SIDE) {
             const int rawAval = kvp.getInt("aval", RULE_ANALOG_VALUE_UNSET);
             const bool hasAnalogValue = rawAval >= 0 && rawAval <= MAX_ANALOG_OUTPUT_VALUE;
             int rawAtp = kvp.getInt("atp", 0);
@@ -405,10 +401,8 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
             AnalogRangeAction& action = actions[actionCount++];
             action.reset();
             action.targetPin = static_cast<int8_t>(targetPin);
-            action.targetValue =
-                hasAnalogValue ? static_cast<int16_t>(rawAval) : RULE_ANALOG_VALUE_UNSET;
-            action.actionState =
-                hasAnalogValue ? rawAval > 0 : kvp.getInt("ast", 1) > 0;
+            action.targetValue = hasAnalogValue ? static_cast<int16_t>(rawAval) : RULE_ANALOG_VALUE_UNSET;
+            action.actionState = hasAnalogValue ? rawAval > 0 : kvp.getInt("ast", 1) > 0;
             action.actionType = static_cast<RuleActionType>(rawAtp);
             action.delay = static_cast<uint8_t>(rawDelay);
           }
@@ -435,12 +429,10 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
               rawMax = tmp;
             }
             int rawHyst = kvp.getInt("hyst", 0);
-            rawHyst = rawHyst < 0 ? 0
-                                     : (rawHyst > (maxScale >> 1) ? (maxScale >> 1) : rawHyst);
+            rawHyst = rawHyst < 0 ? 0 : (rawHyst > (maxScale >> 1) ? (maxScale >> 1) : rawHyst);
             char triggerBuf[12] = {0};
-            const bool isExit =
-                kvp.getValue("trg", triggerBuf, sizeof(triggerBuf)) &&
-                (strcmp(triggerBuf, "exit") == 0 || atoi(triggerBuf) == 1);
+            const bool isExit = kvp.getValue("trg", triggerBuf, sizeof(triggerBuf)) &&
+                                (strcmp(triggerBuf, "exit") == 0 || atoi(triggerBuf) == 1);
             const int rawAval = kvp.getInt("aval", RULE_ANALOG_VALUE_UNSET);
             const bool hasAnalogValue = rawAval >= 0 && rawAval <= MAX_ANALOG_OUTPUT_VALUE;
             int rawAtp = kvp.getInt("atp", 0);
@@ -454,13 +446,10 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
             range.maxValue = static_cast<uint16_t>(rawMax);
             range.hysteresis = static_cast<uint16_t>(rawHyst);
             range.enabled = true;
-            AnalogRangeAction& action =
-                isExit ? range.onExitActions[0] : range.onEnterActions[0];
+            AnalogRangeAction& action = isExit ? range.onExitActions[0] : range.onEnterActions[0];
             action.targetPin = static_cast<int8_t>(targetPin);
-            action.targetValue =
-                hasAnalogValue ? static_cast<int16_t>(rawAval) : RULE_ANALOG_VALUE_UNSET;
-            action.actionState =
-                hasAnalogValue ? rawAval > 0 : (kvp.getInt("ast", 1) > 0);
+            action.targetValue = hasAnalogValue ? static_cast<int16_t>(rawAval) : RULE_ANALOG_VALUE_UNSET;
+            action.actionState = hasAnalogValue ? rawAval > 0 : (kvp.getInt("ast", 1) > 0);
             action.actionType = static_cast<RuleActionType>(rawAtp);
             action.delay = static_cast<uint8_t>(rawDelay);
             if (isExit) {
@@ -761,8 +750,7 @@ bool parseBinaryRuleUpdate(const uint8_t* payload, size_t len, int& outInputPin,
   return true;
 }
 
-bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outInputPin,
-                                  RuleConfig& outRule) {
+bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outInputPin, RuleConfig& outRule) {
   outRule.reset();
   if (payload == nullptr || len < 3) {
     return false;
@@ -808,8 +796,8 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
       range.maxValue = maxVal;
       range.hysteresis = hysteresis;
       range.enabled = (rangeFlags & 0x01U) != 0U;
-      if (!readConditions(payload, len, offset, conditionMeta, range.conditions,
-                           range.conditionCount, range.conditionLogic)) {
+      if (!readConditions(payload, len, offset, conditionMeta, range.conditions, range.conditionCount,
+                          range.conditionLogic)) {
         return false;
       }
 
@@ -823,10 +811,9 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
         const int16_t targetValue = readInt16LE(payload, offset + 3);
         offset += 5;
         const uint8_t actionType = static_cast<uint8_t>((actionFlags >> 1) & 0x03U);
-        if (!isValidManagedPin(targetPin) || (actionFlags & 0xF8U) != 0U ||
-            actionType > ACTION_FOR_DURATION || delay > 60 ||
-            (targetValue != RULE_ANALOG_VALUE_UNSET &&
-             (targetValue < 0 || targetValue > MAX_ANALOG_OUTPUT_VALUE))) {
+        if (!isValidManagedPin(targetPin) || (actionFlags & 0xF8U) != 0U || actionType > ACTION_FOR_DURATION ||
+            delay > 60 ||
+            (targetValue != RULE_ANALOG_VALUE_UNSET && (targetValue < 0 || targetValue > MAX_ANALOG_OUTPUT_VALUE))) {
           return false;
         }
         action.reset();
@@ -834,10 +821,7 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
         action.actionType = static_cast<RuleActionType>(actionType);
         action.delay = delay;
         action.targetValue = targetValue;
-        action.actionState =
-            targetValue != RULE_ANALOG_VALUE_UNSET
-                ? targetValue > 0
-                : (actionFlags & 0x01U) != 0U;
+        action.actionState = targetValue != RULE_ANALOG_VALUE_UNSET ? targetValue > 0 : (actionFlags & 0x01U) != 0U;
         return true;
       };
 
@@ -891,8 +875,7 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
     if (minVal > MAX_ANALOG_INPUT_VALUE || maxVal > MAX_ANALOG_INPUT_VALUE ||
         hysteresis > (MAX_ANALOG_INPUT_VALUE / 2U) || !isValidManagedPin(targetPin) ||
         actionType > ACTION_FOR_DURATION || delay > 60 ||
-        (targetValue != RULE_ANALOG_VALUE_UNSET &&
-         (targetValue < 0 || targetValue > MAX_ANALOG_OUTPUT_VALUE))) {
+        (targetValue != RULE_ANALOG_VALUE_UNSET && (targetValue < 0 || targetValue > MAX_ANALOG_OUTPUT_VALUE))) {
       return false;
     }
     if (minVal > maxVal) {
@@ -913,8 +896,7 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
       action.delay = delay;
       action.targetValue = targetValue;
       action.actionType = static_cast<RuleActionType>(actionType);
-      action.actionState =
-          targetValue != RULE_ANALOG_VALUE_UNSET ? targetValue > 0 : actionState;
+      action.actionState = targetValue != RULE_ANALOG_VALUE_UNSET ? targetValue > 0 : actionState;
       range.exitActionCount = 1;
     } else {
       AnalogRangeAction& action = range.onEnterActions[0];
@@ -922,13 +904,11 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
       action.delay = delay;
       action.targetValue = targetValue;
       action.actionType = static_cast<RuleActionType>(actionType);
-      action.actionState =
-          targetValue != RULE_ANALOG_VALUE_UNSET ? targetValue > 0 : actionState;
+      action.actionState = targetValue != RULE_ANALOG_VALUE_UNSET ? targetValue > 0 : actionState;
       range.enterActionCount = 1;
     }
-    if (withConditions &&
-        !readConditions(payload, len, offset, conditionMeta, range.conditions,
-                        range.conditionCount, range.conditionLogic)) {
+    if (withConditions && !readConditions(payload, len, offset, conditionMeta, range.conditions, range.conditionCount,
+                                          range.conditionLogic)) {
       return false;
     }
   }
