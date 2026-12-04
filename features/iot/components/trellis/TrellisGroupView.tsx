@@ -53,10 +53,7 @@ export default function TrellisGroupView({
 
   const groupIcon = useIoTStore((s) => s.groupConfigs[groupName]?.icon);
 
-  const auxNodeSelector = React.useMemo(
-    () => createTrellisAuxNodeSelector(groupName),
-    [groupName],
-  );
+  const auxNodeSelector = React.useMemo(() => createTrellisAuxNodeSelector(groupName), [groupName]);
 
   const auxNode = useIoTStore(auxNodeSelector);
 
