@@ -5,14 +5,18 @@ const MIN_WIDTH = 120;
 const MAX_WIDTH = 320;
 const STEP = 12;
 const LARGE_STEP = 48;
+
 // A press becomes a drag only past this much horizontal travel, so a wobbly tap or a click stays a click.
 // Fingers wobble more than a mouse.
 const TOUCH_SLOP = 10;
 const MOUSE_SLOP = 2;
+
 // On touch the press look waits this long, unless the drag starts sooner, so a scroll that starts on the divider doesn't flash it.
 const TOUCH_PRESS_DELAY = 100;
+
 // Snaps run on the drawer curve below; the grip's own transitions use --rsb-ease in the CSS.
 const SNAP = 240;
+
 // The grip never touches the divider's ends.
 const GRIP_INSET = 8;
 
@@ -25,13 +29,17 @@ const pixel = (value: number) => Math.round(value * devicePixelRatio) / devicePi
 function drawer(x: number) {
   const curve = (t: number, a: number, b: number) =>
     3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+
   let low = 0;
   let high = 1;
+
   for (let i = 0; i < 24; i++) {
     const mid = (low + high) / 2;
+
     if (curve(mid, 0.32, 0) < x) low = mid;
     else high = mid;
   }
+
   return curve((low + high) / 2, 0.72, 1);
 }
 
@@ -69,6 +77,7 @@ class ResizableSidebar extends HTMLElement {
     // 1 when the sidebar sits on the left, -1 in right-to-left, where dragging left widens it.
     const flow = () => (getComputedStyle(this).direction === "rtl" ? -1 : 1);
     const reduceMotionMedia = matchMedia("(prefers-reduced-motion: reduce)");
+
     const reduceMotion = {
       get matches() {
         return (
@@ -108,23 +117,28 @@ class ResizableSidebar extends HTMLElement {
 
     const limits = () => {
       const max = clamp(Math.floor(available) - mainMin, 0, MAX_WIDTH);
+
       return { min: Math.min(MIN_WIDTH, max), max };
     };
 
     const render = () => {
       frame = 0;
       let offset = 0;
+
       if (snap) {
         const progress = (performance.now() - snap.start) / SNAP;
+
         if (progress >= 1) snap = null;
         else offset = snap.offset * (1 - drawer(progress));
       }
+
       shown = Math.max(0, width + offset + give);
       // One property places both the column and the handle.
       this.style.setProperty("--rsb-width", `${shown}px`);
       // The handle stops at the left edge, so the line can no longer follow a narrower sidebar and hides.
       // The collapse hides it in its last frames, not when it starts.
       this.toggleAttribute("data-collapsed", shown < edge);
+
       if (snap) frame = requestAnimationFrame(render);
     };
 
@@ -132,6 +146,7 @@ class ResizableSidebar extends HTMLElement {
     const updateCursor = () => {
       const cursor = collapsed ? "e-resize" : width >= limits().max ? "w-resize" : "col-resize";
       handle.style.cursor = cursor;
+
       if (drag) page.style.cursor = cursor;
     };
 
@@ -167,18 +182,22 @@ class ResizableSidebar extends HTMLElement {
     // still answers before the collapse. The max end keeps a hard stop: there is no next state to warn of.
     const resize = (proposed: number) => {
       const { min, max } = limits();
+
       if (proposed < min / 2) {
         // The collapse starts from the edge on screen, give included.
         give = 0;
         setCollapsed(true, true);
+
         return;
       }
+
       // clientX can be fractional; a whole-pixel width keeps the 1px line sharp.
       const next = clamp(Math.round(proposed), min, max);
       const previous = give;
       // iOS rubber band, with the minimum as the dimension: about 10px at 100, 26px at 61.
       give =
         proposed < min ? -Math.round((1 - 1 / (((min - proposed) * 0.55) / min + 1)) * min) : 0;
+
       if (collapsed) {
         collapsed = false;
         setWidth(next, true);
@@ -201,6 +220,7 @@ class ResizableSidebar extends HTMLElement {
     // The grip appears where the pointer meets the divider and follows it along the edge.
     const placeGrip = (y: number) => grip.style.setProperty("--rsb-grip-y", `${pixel(y)}px`);
     const center = () => placeGrip((handle.clientHeight - grip.offsetHeight) / 2);
+
     const follow = (event: PointerEvent) => {
       // Touch has no hover, so its grip stays visible at the middle.
       if (event.pointerType === "touch") return;
@@ -221,14 +241,17 @@ class ResizableSidebar extends HTMLElement {
       const { id, before, point, timer } = drag;
       drag = null;
       clearTimeout(timer);
+
       // Escape ends the drag while the button is still down.
       if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
       page.style.removeProperty("cursor");
       page.style.removeProperty("user-select");
       page.style.removeProperty("-webkit-user-select");
+
       // A drag commits its width only when it ends, so a collapse keeps the width from before the drag
       // and a cancelled drag leaves the chosen width as it was.
       if (keep && !collapsed) preferred = width;
+
       if (keep) settle();
       else {
         // Back to the chosen width, fitted to the container as it is now; it may have changed mid-drag.
@@ -236,12 +259,16 @@ class ResizableSidebar extends HTMLElement {
         give = 0;
         setWidth(collapsed ? 0 : clamp(preferred, limits().min, limits().max), true);
       }
+
       const { x, y, type } = event
         ? { x: event.clientX, y: event.clientY, type: event.pointerType }
         : point;
+
       const box = handle.getBoundingClientRect();
+
       const over =
         type !== "touch" && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+
       handle.dataset.state = over ? "hover" : "idle";
     };
 
@@ -253,6 +280,7 @@ class ResizableSidebar extends HTMLElement {
       !last ||
       last.x !== event.clientX ||
       last.y !== event.clientY;
+
     const remember = (event: PointerEvent) => (last = { x: event.clientX, y: event.clientY });
     document.addEventListener("pointermove", remember, { signal, passive: true });
     document.addEventListener("pointerdown", remember, { signal, passive: true });
@@ -272,12 +300,14 @@ class ResizableSidebar extends HTMLElement {
         if (drag || !event.isPrimary || event.button !== 0 || event.ctrlKey) return;
         event.preventDefault();
         handle.setPointerCapture(event.pointerId);
+
         // Grabbing the divider mid-snap takes it over where it is on screen, so it stays under the pointer.
         // A collapse keeps running, and so does a snap below the minimum, which the width can't follow.
         if (snap && !collapsed && shown >= limits().min) {
           snap = null;
           setWidth(clamp(Math.round(shown), limits().min, limits().max));
         }
+
         const touch = event.pointerType === "touch";
         drag = {
           id: event.pointerId,
@@ -289,6 +319,7 @@ class ResizableSidebar extends HTMLElement {
           point: { x: event.clientX, y: event.clientY, type: event.pointerType },
         };
         follow(event);
+
         if (!touch) press();
         page.style.userSelect = "none";
         page.style.setProperty("-webkit-user-select", "none");
@@ -303,18 +334,24 @@ class ResizableSidebar extends HTMLElement {
         if (drag?.id === event.pointerId) {
           follow(event);
           drag.point = { x: event.clientX, y: event.clientY, type: event.pointerType };
+
           if (!drag.moved) {
             const slop = event.pointerType === "touch" ? TOUCH_SLOP : MOUSE_SLOP;
+
             if (Math.abs(event.clientX - drag.x) < slop) return;
             // Measure from here, so the divider starts from rest instead of jumping to catch up.
             drag.moved = true;
             drag.x = event.clientX;
             press();
           }
+
           resize(drag.width + (event.clientX - drag.x) * flow());
+
           return;
         }
+
         if (drag || event.pointerType !== "mouse") return;
+
         if (handle.dataset.state === "idle" && !moved(event)) return;
         follow(event);
         handle.dataset.state = "hover";
@@ -356,9 +393,11 @@ class ResizableSidebar extends HTMLElement {
         if (event.altKey || event.metaKey || event.ctrlKey) return;
         const { min, max } = limits();
         const step = event.shiftKey ? LARGE_STEP : STEP;
+
         // The arrow that points away from the sidebar widens it: Right here, Left in right-to-left.
         const [narrow, widen] =
           flow() > 0 ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+
         if (event.key === narrow) {
           if (!collapsed) choose(Math.max(min, width - step));
         } else if (event.key === widen) choose(collapsed ? min : Math.min(max, width + step));
@@ -399,12 +438,15 @@ class ResizableSidebar extends HTMLElement {
       const { min, max } = limits();
       handle.setAttribute("aria-valuemax", String(max));
       setWidth(collapsed ? 0 : clamp(drag ? width : preferred, min, max));
+
       if (handle.dataset.state === "idle") center();
     };
+
     const observer = new ResizeObserver(([entry]) => {
       available = entry.contentRect.width;
       fit();
     });
+
     observer.observe(this);
     fit();
 

@@ -230,6 +230,7 @@ export default function MobileDockNav() {
   const handleTabClick = useCallback(
     (id: string) => {
       triggerHaptic("tap");
+
       if (!isMobileDockTabId(id)) return;
 
       const clicked = id;

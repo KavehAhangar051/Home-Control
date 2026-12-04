@@ -242,12 +242,15 @@ export function ActionConditionsEditor({
               selectedSegment?.analogInputSource ?? "sensor",
               selectedSegment?.adcResolution,
             );
+
             const canUseInterpretedUnit =
               cond.parameter === "analog_input" && selectedInterpretation.model === "lm35";
+
             const interpretedRange = getAnalogInputDisplayRange(
               selectedInterpretation,
               selectedSegment?.adcResolution,
             );
+
             const numericMax =
               cond.unit === "raw"
                 ? rawMaxLimit
@@ -506,14 +509,17 @@ export function ActionConditionsEditor({
                                   const nextOperator = MACRO_ANALOG_OUTPUT_OPERATOR_LABELS.find(
                                     (operator) => operator.value === selectedOperator,
                                   )?.value;
+
                                   if (!nextOperator) return;
                                   handleUpdateCondition(idx, { ...cond, operator: nextOperator });
+
                                   return;
                                 }
 
                                 const nextOperator = MACRO_NUMERIC_OPERATOR_LABELS.find(
                                   (operator) => operator.value === selectedOperator,
                                 )?.value;
+
                                 if (!nextOperator) return;
                                 handleUpdateCondition(idx, { ...cond, operator: nextOperator });
                               }}
@@ -546,24 +552,28 @@ export function ActionConditionsEditor({
                                 }
                                 onChange={(e) => {
                                   const nextUnit = e.target.value;
+
                                   if (
                                     nextUnit !== "raw" &&
                                     nextUnit !== "interpreted" &&
                                     nextUnit !== "percent"
                                   )
                                     return;
+
                                   const unitMax =
                                     nextUnit === "raw"
                                       ? rawMaxLimit
                                       : nextUnit === "interpreted"
                                         ? interpretedRange.max
                                         : 100;
+
                                   const nextCondition: MacroActionCondition = {
                                     ...cond,
                                     unit: nextUnit,
                                     value:
                                       nextUnit === "interpreted" ? 25 : Math.round(unitMax * 0.5),
                                   };
+
                                   if (isRangeOperator(cond.operator))
                                     nextCondition.maxValue = Math.round(unitMax * 0.8);
                                   handleUpdateCondition(idx, nextCondition);
@@ -603,6 +613,7 @@ export function ActionConditionsEditor({
                                     cond.unit === "interpreted"
                                       ? Number.parseFloat(e.target.value)
                                       : Number.parseInt(e.target.value, 10);
+
                                   handleUpdateCondition(idx, {
                                     ...cond,
                                     value: Number.isFinite(parsed)
@@ -635,6 +646,7 @@ export function ActionConditionsEditor({
                                       cond.unit === "interpreted"
                                         ? Number.parseFloat(e.target.value)
                                         : Number.parseInt(e.target.value, 10);
+
                                     handleUpdateCondition(idx, {
                                       ...cond,
                                       maxValue: Number.isFinite(parsed)

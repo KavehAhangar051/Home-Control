@@ -34,26 +34,31 @@ export function FaqPanel({ items, defaultValue, onValueChange, className }: FaqP
   const root = React.useRef<HTMLElement>(null);
   const change = React.useRef(onValueChange);
   change.current = onValueChange;
+
   const initial = React.useRef(
     defaultValue === undefined ? (items[0]?.value ?? null) : defaultValue,
   ).current;
+
   const opened = React.useRef<string | null | undefined>(undefined);
   const key = JSON.stringify(items.map((item) => item.value));
 
   const open = React.useMemo(() => {
     const values: string[] = JSON.parse(key);
+
     if (
       opened.current !== undefined &&
       (opened.current === null || values.includes(opened.current))
     ) {
       return opened.current;
     }
+
     return initial !== null && values.includes(initial) ? initial : null;
   }, [key, initial]);
 
   React.useEffect(() => {
     void import("./faq-panel-element");
     const element = root.current;
+
     if (!element) return;
     const values: string[] = JSON.parse(key);
 
@@ -61,16 +66,20 @@ export function FaqPanel({ items, defaultValue, onValueChange, className }: FaqP
       const index = [...element.querySelectorAll("[data-trigger]")].findIndex(
         (trigger) => trigger.getAttribute("aria-expanded") === "true",
       );
+
       const nextVal = values[index] ?? null;
+
       if (nextVal === opened.current) return;
       const changed = opened.current !== undefined;
       opened.current = nextVal;
+
       if (changed) change.current?.(nextVal);
     };
 
     report();
     element.addEventListener("click", report);
     element.addEventListener("beforematch", report);
+
     return () => {
       element.removeEventListener("click", report);
       element.removeEventListener("beforematch", report);

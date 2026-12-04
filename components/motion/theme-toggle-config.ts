@@ -4,6 +4,7 @@
  */
 
 export const THEME_VARIANTS = ["circle-blur", "circle", "rectangle"] as const;
+
 export type ThemeVariant = (typeof THEME_VARIANTS)[number];
 
 export type RectStart =

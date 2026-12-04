@@ -39,6 +39,7 @@ function isRefreshConfigEvent(event: Event): event is RefreshConfigEvent {
   const detail: unknown = event.detail;
 
   if (detail === null || detail === undefined) return true;
+
   if (typeof detail !== "object") return false;
 
   if ("clearCacheBeforeFetch" in detail && typeof detail.clearCacheBeforeFetch !== "boolean") {

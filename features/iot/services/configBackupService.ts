@@ -154,9 +154,11 @@ interface BackupConnectionConfig {
 
 function parseBackupConnection(raw: JsonObject): BackupConnectionConfig {
   const candidate = raw.cloudflareWorkerUrl;
+
   if (!isJsonString(candidate)) return {};
 
   const normalized = normalizeCloudflareWorkerUrl(candidate);
+
   if (candidate.trim() && !normalized) {
     throw new Error("آدرس دیتابیس موجود در فایل پشتیبان معتبر نیست.");
   }
@@ -170,6 +172,7 @@ function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
   if (Array.isArray(raw.groupsOrder)) {
     result.groupsOrder = raw.groupsOrder.filter(isJsonString);
   }
+
   if (isJsonObject(raw.segmentOrderByGroup)) {
     result.segmentOrderByGroup = Object.fromEntries(
       Object.entries(raw.segmentOrderByGroup).map(([key, value]) => [
@@ -178,6 +181,7 @@ function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
       ]),
     );
   }
+
   if (isJsonObject(raw.groupConfigs)) {
     result.groupConfigs = Object.fromEntries(
       Object.entries(raw.groupConfigs).flatMap(([key, value]) => {
@@ -206,16 +210,19 @@ function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
     "hapticsEnabled",
     "wakeLockEnabled",
   ] as const;
+
   for (const key of booleanKeys) {
     if (isJsonBoolean(raw[key])) Object.assign(result, { [key]: raw[key] });
   }
 
   const numberKeys = ["groupsCols", "darkBlackness", "lightWhiteness"] as const;
+
   for (const key of numberKeys) {
     if (isJsonNumber(raw[key])) Object.assign(result, { [key]: raw[key] });
   }
 
   const stringKeys = ["accent3", "accent4", "headerTitle", "selectedFont"] as const;
+
   for (const key of stringKeys) {
     if (isJsonString(raw[key])) Object.assign(result, { [key]: raw[key] });
   }
@@ -232,12 +239,15 @@ function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
   const themeTransitionVariant = THEME_VARIANTS.find(
     (variant) => variant === raw.themeTransitionVariant,
   );
+
   if (themeTransitionVariant) {
     result.themeTransitionVariant = themeTransitionVariant;
   }
+
   if (isJsonString(raw.sliderStyle)) {
     result.sliderStyle = resolveSliderStyle(raw.sliderStyle);
   }
+
   if (Array.isArray(raw.savedTrellisLayouts)) {
     result.savedTrellisLayouts = raw.savedTrellisLayouts.filter(isSavedTrellisLayout).slice(0, 12);
   }
@@ -262,23 +272,36 @@ function applyBackupPreferencesToLiveStore(preferences: Partial<BackupPreference
     | "isSidebarCollapsed"
     | "manualSaveMode"
   >;
+
   const patch: Partial<LivePreferenceKeys> = {};
 
   if (preferences.groupsOrder !== undefined) patch.groupsOrder = preferences.groupsOrder;
+
   if (preferences.segmentOrderByGroup !== undefined)
     patch.segmentOrderByGroup = preferences.segmentOrderByGroup;
+
   if (preferences.groupConfigs !== undefined) patch.groupConfigs = preferences.groupConfigs;
+
   if (preferences.groupsCols !== undefined) patch.groupsCols = preferences.groupsCols;
+
   if (preferences.isDark !== undefined) patch.isDark = preferences.isDark;
+
   if (preferences.accent3 !== undefined) patch.accent3 = preferences.accent3;
+
   if (preferences.accent4 !== undefined) patch.accent4 = preferences.accent4;
+
   if (preferences.darkBlackness !== undefined) patch.darkBlackness = preferences.darkBlackness;
+
   if (preferences.lightWhiteness !== undefined) patch.lightWhiteness = preferences.lightWhiteness;
+
   if (preferences.animationsEnabled !== undefined)
     patch.animationsEnabled = preferences.animationsEnabled;
+
   if (preferences.headerTitle !== undefined) patch.headerTitle = preferences.headerTitle;
+
   if (preferences.isSidebarCollapsed !== undefined)
     patch.isSidebarCollapsed = preferences.isSidebarCollapsed;
+
   if (preferences.manualSaveMode !== undefined) patch.manualSaveMode = preferences.manualSaveMode;
 
   useIoTStore.setState(patch);
@@ -286,6 +309,7 @@ function applyBackupPreferencesToLiveStore(preferences: Partial<BackupPreference
   if (preferences.selectedFont !== undefined) {
     useIoTStore.getState().setSelectedFont(preferences.selectedFont);
   }
+
   if (preferences.workspaceDisplayMode !== undefined) {
     useIoTStore.getState().setWorkspaceDisplayMode(preferences.workspaceDisplayMode);
   }
@@ -318,16 +342,21 @@ function readTrellisWorkspaceBackup(): DashboardBackupBundle["trellisWorkspace"]
   try {
     const savedPreset = window.localStorage.getItem(getTrellisPresetStorageKey());
     const activePreset = isTrellisLayoutPreset(savedPreset) ? savedPreset : "groups";
+
     for (const preset of presets) {
       const serialized = window.localStorage.getItem(getTrellisStorageKey(preset));
+
       if (!serialized) continue;
+
       try {
         const parsed: unknown = JSON.parse(serialized);
+
         if (isLayoutDocument(parsed)) documents[preset] = sanitizeTrellisDocument(parsed);
       } catch {
         // Ignore malformed old snapshots; Trellis will use its default document.
       }
     }
+
     return { activePreset, documents };
   } catch {
     return undefined;
@@ -337,19 +366,24 @@ function readTrellisWorkspaceBackup(): DashboardBackupBundle["trellisWorkspace"]
 function parseBackupTrellisWorkspace(raw: JsonObject): DashboardBackupBundle["trellisWorkspace"] {
   if (!isJsonString(raw.activePreset) || !isTrellisLayoutPreset(raw.activePreset)) return undefined;
   const documents: Partial<Record<TrellisLayoutPreset, SavedTrellisLayout["document"]>> = {};
+
   if (isJsonObject(raw.documents)) {
     const presets: TrellisLayoutPreset[] = ["groups", "segments", "wall-panel"];
+
     for (const preset of presets) {
       const candidate = raw.documents[preset];
+
       if (candidate !== undefined && isLayoutDocument(candidate)) {
         documents[preset] = sanitizeTrellisDocument(candidate);
       }
     }
   }
+
   return { activePreset: raw.activePreset, documents };
 }
 
 type CanvasBackupSubMode = "groups" | "segments";
+
 const CANVAS_BACKUP_SUBMODES: CanvasBackupSubMode[] = ["groups", "segments"];
 const SPATIAL_BACKUP_SUBMODES: SpatialSubMode[] = ["groups", "segments"];
 
@@ -357,12 +391,16 @@ function readCanvasWorkspaceBackup(): DashboardBackupBundle["canvasWorkspace"] {
   if (typeof window === "undefined") return undefined;
   const nodes: Partial<Record<CanvasBackupSubMode, Record<string, CanvasNodeRect>>> = {};
   const viewports: Partial<Record<CanvasBackupSubMode, CanvasViewport>> = {};
+
   for (const subMode of CANVAS_BACKUP_SUBMODES) {
     const savedNodes = readStoredCanvasNodes(subMode);
     const savedViewport = readStoredCanvasViewport(subMode);
+
     if (savedNodes) nodes[subMode] = savedNodes;
+
     if (savedViewport) viewports[subMode] = savedViewport;
   }
+
   return { settings: readStoredCanvasSettings("home"), nodes, viewports };
 }
 
@@ -371,9 +409,11 @@ function parseCanvasNodeMap(
 ): Record<string, CanvasNodeRect> | undefined {
   if (!isJsonObject(value)) return undefined;
   const result: Record<string, CanvasNodeRect> = {};
+
   for (const [id, candidate] of Object.entries(value)) {
     if ((!id.startsWith("group:") && !id.startsWith("segment:")) || !isJsonObject(candidate))
       continue;
+
     if (
       isJsonNumber(candidate.x) &&
       isJsonNumber(candidate.y) &&
@@ -392,6 +432,7 @@ function parseCanvasNodeMap(
       };
     }
   }
+
   return result;
 }
 
@@ -404,31 +445,40 @@ function parseCanvasViewport(value: JsonValue | undefined): CanvasViewport | und
   ) {
     return undefined;
   }
+
   return { x: value.x, y: value.y, zoom: clampCanvasZoom(value.zoom) };
 }
 
 function parseBackupCanvasWorkspace(raw: JsonObject): DashboardBackupBundle["canvasWorkspace"] {
   if (!isJsonObject(raw.settings)) return undefined;
   const source = raw.settings;
+
   if (source.subMode !== "groups" && source.subMode !== "segments") return undefined;
+
   const settings: StoredCanvasSettings = {
     subMode: source.subMode,
     snapToGrid: isJsonBoolean(source.snapToGrid) ? source.snapToGrid : true,
     isLocked: isJsonBoolean(source.isLocked) ? source.isLocked : false,
     cascadeGroupDrag: isJsonBoolean(source.cascadeGroupDrag) ? source.cascadeGroupDrag : true,
   };
+
   const nodes: Partial<Record<CanvasBackupSubMode, Record<string, CanvasNodeRect>>> = {};
   const viewports: Partial<Record<CanvasBackupSubMode, CanvasViewport>> = {};
+
   for (const subMode of CANVAS_BACKUP_SUBMODES) {
     if (isJsonObject(raw.nodes)) {
       const parsedNodes = parseCanvasNodeMap(raw.nodes[subMode]);
+
       if (parsedNodes) nodes[subMode] = parsedNodes;
     }
+
     if (isJsonObject(raw.viewports)) {
       const parsedViewport = parseCanvasViewport(raw.viewports[subMode]);
+
       if (parsedViewport) viewports[subMode] = parsedViewport;
     }
   }
+
   return { settings, nodes, viewports };
 }
 
@@ -436,12 +486,16 @@ function readSpatialWorkspaceBackup(): DashboardBackupBundle["spatialWorkspace"]
   if (typeof window === "undefined") return undefined;
   const layouts: Partial<Record<SpatialSubMode, Record<string, SpatialNodeTransform>>> = {};
   const cameras: Partial<Record<SpatialSubMode, SpatialCameraState>> = {};
+
   for (const subMode of SPATIAL_BACKUP_SUBMODES) {
     const layout = readStoredSpatialLayout(subMode);
     const camera = readStoredSpatialCamera(subMode);
+
     if (layout) layouts[subMode] = layout;
+
     if (camera) cameras[subMode] = camera;
   }
+
   return { settings: readStoredSpatialSettings(), layouts, cameras };
 }
 
@@ -450,10 +504,12 @@ function parseSpatialNodeMap(
 ): Record<string, SpatialNodeTransform> | undefined {
   if (!isJsonObject(value)) return undefined;
   const result: Record<string, SpatialNodeTransform> = {};
+
   for (const [id, candidate] of Object.entries(value)) {
     if ((!id.startsWith("group:") && !id.startsWith("segment:")) || !isJsonObject(candidate))
       continue;
     const isGroup = id.startsWith("group:");
+
     const fallback: SpatialNodeTransform = {
       x: 0,
       y: 0,
@@ -463,6 +519,7 @@ function parseSpatialNodeMap(
       depth: isGroup ? 0.34 : 0.28,
       order: Object.keys(result).length + 1,
     };
+
     result[id] = normalizeSpatialTransform(
       candidate,
       isGroup ? "group" : "segment",
@@ -470,11 +527,13 @@ function parseSpatialNodeMap(
       false,
     );
   }
+
   return result;
 }
 
 function parseSpatialCamera(value: JsonValue | undefined): SpatialCameraState | undefined {
   if (!isJsonObject(value) || !isValidSpatialCameraState(value)) return undefined;
+
   return {
     position: { ...value.position },
     target: { ...value.target },
@@ -486,6 +545,7 @@ function parseSpatialCamera(value: JsonValue | undefined): SpatialCameraState | 
 function parseBackupSpatialWorkspace(raw: JsonObject): DashboardBackupBundle["spatialWorkspace"] {
   if (!isJsonObject(raw.settings)) return undefined;
   const source = raw.settings;
+
   const settings: SpatialSettings = {
     schemaVersion: SPATIAL_SCHEMA_VERSION,
     subMode: source.subMode === "groups" ? "groups" : "segments",
@@ -493,18 +553,24 @@ function parseBackupSpatialWorkspace(raw: JsonObject): DashboardBackupBundle["sp
     isLocked: isJsonBoolean(source.isLocked) ? source.isLocked : false,
     navMode: source.navMode === "pan" ? "pan" : "orbit",
   };
+
   const layouts: Partial<Record<SpatialSubMode, Record<string, SpatialNodeTransform>>> = {};
   const cameras: Partial<Record<SpatialSubMode, SpatialCameraState>> = {};
+
   for (const subMode of SPATIAL_BACKUP_SUBMODES) {
     if (isJsonObject(raw.layouts)) {
       const parsedLayout = parseSpatialNodeMap(raw.layouts[subMode]);
+
       if (parsedLayout) layouts[subMode] = parsedLayout;
     }
+
     if (isJsonObject(raw.cameras)) {
       const parsedCamera = parseSpatialCamera(raw.cameras[subMode]);
+
       if (parsedCamera) cameras[subMode] = parsedCamera;
     }
   }
+
   return { settings, layouts, cameras };
 }
 
@@ -512,16 +578,20 @@ function restoreCanvasWorkspace(
   workspace: NonNullable<DashboardBackupBundle["canvasWorkspace"]>,
 ): void {
   if (typeof window === "undefined") return;
+
   for (const subMode of CANVAS_BACKUP_SUBMODES) clearStoredCanvasMode(subMode);
   writeStoredCanvasSettings("home", workspace.settings);
   window.localStorage.setItem(
     getCanvasSettingsStorageKey("home"),
     JSON.stringify(workspace.settings),
   );
+
   for (const subMode of CANVAS_BACKUP_SUBMODES) {
     const nodes = workspace.nodes[subMode];
     const viewport = workspace.viewports[subMode];
+
     if (nodes) window.localStorage.setItem(getCanvasStorageKey(subMode), JSON.stringify(nodes));
+
     if (viewport)
       window.localStorage.setItem(getCanvasViewportStorageKey(subMode), JSON.stringify(viewport));
   }
@@ -531,12 +601,15 @@ function restoreSpatialWorkspace(
   workspace: NonNullable<DashboardBackupBundle["spatialWorkspace"]>,
 ): void {
   if (typeof window === "undefined") return;
+
   for (const subMode of SPATIAL_BACKUP_SUBMODES) clearStoredSpatialMode(subMode);
   writeStoredSpatialSettings(workspace.settings);
   window.localStorage.setItem(getSpatialSettingsStorageKey(), JSON.stringify(workspace.settings));
+
   for (const subMode of SPATIAL_BACKUP_SUBMODES) {
     const layout = workspace.layouts[subMode];
     const camera = workspace.cameras[subMode];
+
     if (layout) {
       window.localStorage.setItem(
         getSpatialLayoutStorageKey(subMode),
@@ -546,6 +619,7 @@ function restoreSpatialWorkspace(
         }),
       );
     }
+
     if (camera) {
       window.localStorage.setItem(
         getSpatialCameraStorageKey(subMode),
@@ -804,10 +878,13 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
 
   if (bundle.trellisWorkspace && typeof window !== "undefined") {
     const presets: TrellisLayoutPreset[] = ["groups", "segments", "wall-panel"];
+
     try {
       for (const preset of presets) window.localStorage.removeItem(getTrellisStorageKey(preset));
+
       for (const preset of presets) {
         const document = bundle.trellisWorkspace.documents[preset];
+
         if (document) {
           window.localStorage.setItem(
             getTrellisStorageKey(preset),
@@ -815,6 +892,7 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
           );
         }
       }
+
       window.localStorage.setItem(
         getTrellisPresetStorageKey(),
         bundle.trellisWorkspace.activePreset,
@@ -825,6 +903,7 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
   }
 
   if (bundle.canvasWorkspace) restoreCanvasWorkspace(bundle.canvasWorkspace);
+
   if (bundle.spatialWorkspace) restoreSpatialWorkspace(bundle.spatialWorkspace);
 
   if (bundle.trellisWorkspace || bundle.canvasWorkspace || bundle.spatialWorkspace) {

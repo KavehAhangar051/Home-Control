@@ -5,6 +5,7 @@ const FADE = 32;
 function isNumericAnimationStartTime(value: Animation["startTime"]): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
+
 let listId = 0;
 
 class TabIndicator extends HTMLElement {
@@ -36,6 +37,7 @@ class TabIndicator extends HTMLElement {
     }
 
     const reduceMotionMedia = matchMedia("(prefers-reduced-motion: reduce)");
+
     const reduceMotion = {
       get matches() {
         return (
@@ -44,6 +46,7 @@ class TabIndicator extends HTMLElement {
         );
       },
     };
+
     let selected = Math.max(
       0,
       tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true"),
@@ -64,6 +67,7 @@ class TabIndicator extends HTMLElement {
       const listBox = list.getBoundingClientRect();
       const scale = listBox.width / list.offsetWidth || 1;
       const box = tab.getBoundingClientRect();
+
       return { x: (box.left - listBox.left) / scale + list.scrollLeft, width: box.width / scale };
     };
 
@@ -71,8 +75,10 @@ class TabIndicator extends HTMLElement {
     // A transition retargets from wherever the line is when another tab is chosen mid-move.
     const place = (instant: boolean) => {
       const { x, width } = measure(tabs[selected]);
+
       if (instant) line.style.transition = "none";
       line.style.transform = `translateX(${x}px) scaleX(${width})`;
+
       if (instant) {
         void line.offsetWidth;
         line.style.transition = "";
@@ -90,6 +96,7 @@ class TabIndicator extends HTMLElement {
     };
 
     let frame = 0;
+
     const stopScroll = () => {
       cancelAnimationFrame(frame);
       frame = 0;
@@ -106,29 +113,38 @@ class TabIndicator extends HTMLElement {
       const wanted = Math.min(Math.max(from, x + width + FADE - list.clientWidth), x - FADE);
       // Clamped, so the scroll doesn't stop at the end of the list while the line is still moving.
       const to = Math.min(Math.max(wanted, 0), list.scrollWidth - list.clientWidth);
+
       if (Math.abs(to - from) < 1) return;
       // The tabs are about to slide under a cursor that may not move; hover waits for it to (see pointermove).
       this.toggleAttribute("data-scrolling", true);
+
       const duration = animate
         ? parseFloat(getComputedStyle(line).transitionDuration) * 1000 || 0
         : 0;
+
       if (!duration) {
         list.scrollLeft = to;
+
         return;
       }
+
       // Timed from the moment the line's transition starts, which can be a frame after the click: a scroll a frame
       // ahead would carry the line backwards on screen before it sets off. Both clocks count in frame time.
       let start: number | undefined;
+
       const step = (now: number) => {
         if (start === undefined) {
           const transition = line.getAnimations()[0];
+
           if (!transition) start = now;
           else if (isNumericAnimationStartTime(transition.startTime)) start = transition.startTime;
         }
+
         const t = start === undefined ? 0 : Math.min(Math.max((now - start) / duration, 0), 1);
         list.scrollLeft = from + (to - from) * (1 - (1 - t) ** 5);
         frame = t < 1 ? requestAnimationFrame(step) : 0;
       };
+
       frame = requestAnimationFrame(step);
     };
 
@@ -150,14 +166,17 @@ class TabIndicator extends HTMLElement {
     // it. Hover comes back with the first move of the mouse itself. Some engines report no movementX for
     // synthesized moves, so a changed position counts as well.
     let last: { x: number; y: number } | undefined;
+
     const remember = (event: PointerEvent) => {
       const moved =
         event.movementX !== 0 ||
         event.movementY !== 0 ||
         (last !== undefined && (last.x !== event.clientX || last.y !== event.clientY));
+
       if (moved) this.removeAttribute("data-scrolling");
       last = { x: event.clientX, y: event.clientY };
     };
+
     list.addEventListener("pointermove", remember, { passive: true, signal });
     list.addEventListener("pointerdown", remember, { passive: true, signal });
 
@@ -166,12 +185,16 @@ class TabIndicator extends HTMLElement {
     });
     this.#select = (index) => {
       if (!tabs[index]) return;
+
       const focused =
         document.activeElement instanceof HTMLButtonElement &&
         tabs.includes(document.activeElement);
+
       select(index, false);
+
       if (focused) tabs[index].focus({ preventScroll: true });
     };
+
     signal.addEventListener("abort", () => (this.#select = undefined));
 
     // Arrow keys move focus and selection together. Keyboard changes are not animated.
@@ -180,15 +203,18 @@ class TabIndicator extends HTMLElement {
       (event) => {
         if (!(event.target instanceof HTMLButtonElement)) return;
         const current = tabs.indexOf(event.target);
+
         if (current < 0) return;
         const isRtl = getComputedStyle(list).direction === "rtl";
         let next: number | undefined;
+
         if (event.key === "ArrowRight")
           next = isRtl ? (current - 1 + tabs.length) % tabs.length : (current + 1) % tabs.length;
         else if (event.key === "ArrowLeft")
           next = isRtl ? (current + 1) % tabs.length : (current - 1 + tabs.length) % tabs.length;
         else if (event.key === "Home") next = 0;
         else if (event.key === "End") next = tabs.length - 1;
+
         if (next === undefined) return;
         event.preventDefault();
         // reveal() does the scrolling, clear of the edge fade.
@@ -201,6 +227,7 @@ class TabIndicator extends HTMLElement {
     // When the tabs overflow, fade the edge that has more of them.
     const edges = () => {
       const isRtl = getComputedStyle(list).direction === "rtl";
+
       if (isRtl) {
         this.toggleAttribute("data-more-end", list.scrollLeft < -1);
         this.toggleAttribute(
@@ -215,6 +242,7 @@ class TabIndicator extends HTMLElement {
         );
       }
     };
+
     list.addEventListener("scroll", edges, { passive: true, signal });
 
     // Font loading and container changes move the tabs; the line follows without animating,
@@ -223,6 +251,7 @@ class TabIndicator extends HTMLElement {
       place(!line.getAnimations().length);
       edges();
     });
+
     observer.observe(list);
     tabs.forEach((tab) => {
       observer.observe(tab);

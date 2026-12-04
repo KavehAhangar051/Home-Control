@@ -119,6 +119,7 @@ export function useAddSegmentForm(
 
   const [adcDeltaThreshold, setAdcDeltaThreshold] = useState<number>(DEFAULT_ADC_DELTA_THRESHOLD);
   const [analogInputSource, setAnalogInputSourceState] = useState<"sensor" | "resistor">("sensor");
+
   const [analogInputInterpretation, setAnalogInputInterpretation] =
     useState<AnalogInputInterpretationConfig>(() =>
       getDefaultAnalogInputInterpretation(DEFAULT_ADC_RESOLUTION),
@@ -126,6 +127,7 @@ export function useAddSegmentForm(
 
   const setAnalogInputSource = (nextSource: "sensor" | "resistor") => {
     setAnalogInputSourceState(nextSource);
+
     if (nextSource === "resistor") {
       setAnalogInputInterpretation((current) => ({ ...current, model: "raw" }));
     }
@@ -298,6 +300,7 @@ export function useAddSegmentForm(
     }
 
     const normalizedLocalPin = Number(finalPin);
+
     const occupiedLocalSegment = segments.find(
       (segment) =>
         segment.type !== "placeholder" &&

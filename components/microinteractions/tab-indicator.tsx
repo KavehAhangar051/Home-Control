@@ -67,15 +67,18 @@ export function TabIndicator({
 
   const selected = React.useMemo(() => {
     const values: string[] = JSON.parse(key);
+
     if (selection.current !== undefined && values.includes(selection.current)) {
       return selection.current;
     }
+
     return initial !== undefined && values.includes(initial) ? initial : values[0];
   }, [key, initial]);
 
   React.useEffect(() => {
     void import("./tab-indicator-element");
     const element = root.current;
+
     if (!element) return;
     const values: string[] = JSON.parse(key);
 
@@ -83,11 +86,15 @@ export function TabIndicator({
       const index = [...element.querySelectorAll("[data-tab]")].findIndex(
         (tab) => tab.getAttribute("aria-selected") === "true",
       );
+
       const nextValue = values[index];
+
       if (nextValue === undefined || nextValue === selection.current) return;
       const changed = selection.current !== undefined;
       selection.current = nextValue;
+
       if (!changed) return;
+
       if (controlled.current) rerender();
       change.current?.(nextValue);
     };
@@ -95,6 +102,7 @@ export function TabIndicator({
     report();
     element.addEventListener("click", report);
     element.addEventListener("keydown", report);
+
     return () => {
       element.removeEventListener("click", report);
       element.removeEventListener("keydown", report);
@@ -106,9 +114,11 @@ export function TabIndicator({
 
   useIsomorphicLayoutEffect(() => {
     controlled.current = value !== undefined;
+
     if (value === undefined || shown === undefined) return;
     selection.current = shown;
     const element = root.current;
+
     if (element && customElements.get("tab-indicator")) {
       element.selectedIndex = values.indexOf(shown);
     }

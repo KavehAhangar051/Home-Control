@@ -200,6 +200,7 @@ function getToggleGrainPreset(sizeKey: ToggleSize): ToggleGrainPreset {
     grainArc,
     grainJitter,
   };
+
   TOGGLE_GRAIN_PRESET_CACHE.set(sizeKey, preset);
 
   return preset;

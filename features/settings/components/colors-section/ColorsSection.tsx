@@ -89,9 +89,11 @@ export default function ColorsSection() {
   const resetSliderStyle = usePreferencesStore((state) => state.resetSliderStyle);
   const themeTransitionVariant = usePreferencesStore((state) => state.themeTransitionVariant);
   const setThemeTransitionVariant = usePreferencesStore((state) => state.setThemeTransitionVariant);
+
   const resetThemeTransitionVariant = usePreferencesStore(
     (state) => state.resetThemeTransitionVariant,
   );
+
   const [openPicker, setOpenPicker] = useState<"accent3" | "accent4" | null>(null);
 
   const { isDark, mounted, toggle: toggleTheme } = useThemeToggle();
@@ -174,6 +176,7 @@ export default function ColorsSection() {
           value={[themeTransitionVariant]}
           onValueChange={(values) => {
             const nextVariant = THEME_VARIANTS.find((variant) => variant === values[0]);
+
             if (nextVariant) {
               setThemeTransitionVariant(nextVariant);
               triggerHaptic("toggleOn");

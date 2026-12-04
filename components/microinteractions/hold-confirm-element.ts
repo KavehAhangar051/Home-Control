@@ -62,9 +62,11 @@ class HoldToConfirm extends HTMLElement {
     const disarm = () => {
       delete button.dataset.pressed;
       clearTimeout(holdTimer);
+
       if (button.dataset.state !== "holding") return;
 
       button.dataset.state = "idle";
+
       if (performance.now() - holdStart > 300) status.textContent = "Cancelled";
     };
 
@@ -80,6 +82,7 @@ class HoldToConfirm extends HTMLElement {
       const rect = button.getBoundingClientRect();
       const x = event.width / 2;
       const y = event.height / 2;
+
       return (
         event.clientX + x >= rect.left &&
         event.clientX - x <= rect.right &&
@@ -116,6 +119,7 @@ class HoldToConfirm extends HTMLElement {
         event.preventDefault();
         button.dataset.pointerFocus = "";
         button.focus({ preventScroll: true });
+
         if (activeInput !== null || button.dataset.state === "confirmed") return;
 
         spent = false;
@@ -129,10 +133,7 @@ class HoldToConfirm extends HTMLElement {
         document.addEventListener(
           "scroll",
           (scroll) => {
-            if (
-              scroll.target instanceof Node &&
-              scroll.target.contains(button)
-            ) {
+            if (scroll.target instanceof Node && scroll.target.contains(button)) {
               cancelHold();
             }
           },
@@ -149,6 +150,7 @@ class HoldToConfirm extends HTMLElement {
         if (activeInput !== event.pointerId) return;
         const armed = "pressed" in button.dataset;
         const over = isOver(event);
+
         if (armed && !over) disarm();
         else if (!armed && over && !spent && button.dataset.state === "idle") {
           button.dataset.pressed = "";
@@ -194,16 +196,21 @@ class HoldToConfirm extends HTMLElement {
       "keydown",
       (event) => {
         delete button.dataset.pointerFocus;
+
         if (event.key === "Escape" && button.dataset.state === "holding") {
           event.preventDefault();
           event.stopPropagation();
           cancelHold();
+
           return;
         }
+
         if (event.key !== " " && event.key !== "Enter") return;
+
         if (event.metaKey || event.ctrlKey || event.altKey || button.matches(":disabled")) return;
 
         event.preventDefault();
+
         if (event.repeat || activeInput !== null || button.dataset.state === "confirmed") return;
         startHold(event.key, "keyboard");
       },
@@ -215,6 +222,7 @@ class HoldToConfirm extends HTMLElement {
       (event) => {
         // Space clicks on keyup, even after Escape has cancelled its hold.
         if (event.key === " ") event.preventDefault();
+
         if (activeInput === event.key) cancelHold();
       },
       { signal },
@@ -246,6 +254,7 @@ class HoldToConfirm extends HTMLElement {
           event.target instanceof Element
             ? event.target.closest<HTMLButtonElement>("button[value]")
             : null;
+
         if (choice) dialog.close(choice.value);
       },
       { signal },
@@ -255,10 +264,13 @@ class HoldToConfirm extends HTMLElement {
       "close",
       () => {
         unlockScroll();
+
         if (dialog.returnValue !== "confirm") {
           status.textContent = "Cancelled";
+
           return;
         }
+
         button.dataset.input = "virtual";
         confirmHold();
       },

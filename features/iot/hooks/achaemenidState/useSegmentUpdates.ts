@@ -139,6 +139,7 @@ export function useSegmentUpdates() {
 
       const previousResolution = clampAdcResolution(targetSegment.adcResolution);
       const nextSource = config.source ?? targetSegment.analogInputSource ?? "sensor";
+
       const normalized = normalizeAnalogInputConfig({
         adcResolution: config.adcResolution ?? targetSegment.adcResolution,
         adcSampleIntervalMs: config.adcSampleIntervalMs ?? targetSegment.adcSampleIntervalMs,
@@ -146,12 +147,22 @@ export function useSegmentUpdates() {
         adcHighThreshold: config.adcHighThreshold ?? targetSegment.adcHighThreshold,
         adcLowThreshold: config.adcLowThreshold ?? targetSegment.adcLowThreshold,
       });
-      const currentInterpretation = targetSegment.analogInterpretation ?? getDefaultAnalogInputInterpretation(previousResolution);
+
+      const currentInterpretation =
+        targetSegment.analogInterpretation ??
+        getDefaultAnalogInputInterpretation(previousResolution);
+
       const rescaledInterpretation = rescaleAnalogInputInterpretation(
-        currentInterpretation, nextSource, previousResolution, normalized.adcResolution,
+        currentInterpretation,
+        nextSource,
+        previousResolution,
+        normalized.adcResolution,
       );
+
       const nextInterpretation = normalizeAnalogInputInterpretation(
-        config.interpretation ?? rescaledInterpretation, nextSource, normalized.adcResolution,
+        config.interpretation ?? rescaledInterpretation,
+        nextSource,
+        normalized.adcResolution,
       );
 
       setSegments((prev) =>
@@ -178,18 +189,22 @@ export function useSegmentUpdates() {
       );
 
       const previousAdcConfig = normalizeAnalogInputConfig(targetSegment);
+
       const hasAdcChanges =
         normalized.adcResolution !== previousAdcConfig.adcResolution ||
         normalized.adcSampleIntervalMs !== previousAdcConfig.adcSampleIntervalMs ||
         normalized.adcDeltaThreshold !== previousAdcConfig.adcDeltaThreshold ||
         normalized.adcHighThreshold !== previousAdcConfig.adcHighThreshold ||
         normalized.adcLowThreshold !== previousAdcConfig.adcLowThreshold;
+
       const delivered = hasAdcChanges
         ? defaultDeviceSyncGateway.updateAnalogInputConfig(targetSegment.pin, {
             ...normalized,
-            adcResolution: config.adcResolution !== undefined ? normalized.adcResolution : undefined,
+            adcResolution:
+              config.adcResolution !== undefined ? normalized.adcResolution : undefined,
           })
         : true;
+
       store.showToast(
         delivered
           ? hasAdcChanges
@@ -198,6 +213,7 @@ export function useSegmentUpdates() {
           : "تنظیمات در داشبورد ذخیره شد اما ارتباط با دستگاه برقرار نیست.",
         delivered ? "success" : "error",
       );
+
       return delivered;
     },
     [setSegments],

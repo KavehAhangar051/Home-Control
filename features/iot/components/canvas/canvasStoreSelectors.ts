@@ -7,6 +7,7 @@ import {
 import type { CanvasWireConnection } from "./canvasTypes";
 
 type CanvasWireSelectorState = Pick<IoTStoreState, "pinsState">;
+
 type CanvasGroupSelectorState = Pick<
   IoTStoreState,
   "auxNodes" | "groupConfigs" | "segments" | "pinsState" | "openAuxNodeModal"
@@ -54,6 +55,7 @@ function countGroupSegments(
   for (const segment of groupSegments) {
     if (segment.type !== "placeholder" && segment.pin) {
       if (!isReadOnlyInputSegment(segment)) controllableCount += 1;
+
       if (pinsState[segment.pin]) activeCount += 1;
     }
   }

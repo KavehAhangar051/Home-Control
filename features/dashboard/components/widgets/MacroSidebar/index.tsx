@@ -91,6 +91,7 @@ export default function MacroSidebar({
       if (items.length === 0) return;
 
       const activeElement = document.activeElement;
+
       const currentIndex =
         activeElement instanceof HTMLButtonElement ? items.indexOf(activeElement) : -1;
 

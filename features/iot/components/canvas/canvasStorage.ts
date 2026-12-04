@@ -39,6 +39,7 @@ export function readStoredCanvasSettings(
 ): StoredCanvasSettings {
   const defaultSubMode: CanvasSubMode = scope === "workflows" ? "graph" : "groups";
   const cached = storage === undefined ? memorySettingsCache.get(scope) : undefined;
+
   if (cached) return { ...cached };
   const resolvedStorage = resolveCanvasStorage(storage);
 

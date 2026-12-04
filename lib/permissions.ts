@@ -504,6 +504,7 @@ export async function requestSelectedDashboardPermissions(
     storagePromise,
     requestPlatformPermissions(),
   ]);
+
   const { micResult, notificationResult } = permissionResults;
 
   const initialStatuses = await probeAllDashboardPermissions();

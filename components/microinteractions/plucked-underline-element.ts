@@ -3,6 +3,7 @@
 const MS_PER_PX = 13;
 const MIN_MS = 400;
 const MAX_MS = 1200;
+
 // iOS follows every tap with emulated mouse events, pointerenter included, so mouse input this soon after a
 // touch is ignored. Shared by every underline: the emulated events can land on any of them.
 const TOUCH_GRACE_MS = 50;
@@ -31,6 +32,7 @@ class PluckedUnderline extends HTMLElement {
       const ms = Math.min(Math.max(width * MS_PER_PX, MIN_MS), MAX_MS);
       link.style.setProperty("--pluck-duration", `${Math.round(ms)}ms`);
     });
+
     resize.observe(link);
 
     // Bend the string toward the pluck point, then release it from rest.
@@ -76,12 +78,14 @@ class PluckedUnderline extends HTMLElement {
     }
 
     const touchedRecently = () => performance.now() - touchedAt < TOUCH_GRACE_MS;
+
     const moved = (event: PointerEvent) =>
       event.movementX !== 0 ||
       event.movementY !== 0 ||
       !last ||
       last.x !== event.clientX ||
       last.y !== event.clientY;
+
     const remember = (event: PointerEvent) => (last = { x: event.clientX, y: event.clientY });
     document.addEventListener("pointermove", remember, { signal, passive: true });
     document.addEventListener("pointerdown", remember, { signal, passive: true });
@@ -159,6 +163,7 @@ class PluckedUnderline extends HTMLElement {
       () => {
         const fromKeyboard = keyboardFocus;
         keyboardFocus = false;
+
         if (!fromKeyboard || link.hasAttribute("data-plucked")) return;
         string.style.transition = path.style.transition = "none";
         // Focus may have cut a ring short, which leaves data-ringing behind; settle() clears it while nothing moves.
