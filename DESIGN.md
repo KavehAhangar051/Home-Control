@@ -167,3 +167,8 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 - The empty state describes the actual list state; it must not claim the add form is above the list. Search normalization accepts Persian and Arabic numerals as well as Arabic/Persian letter variants.
 - Use responsive container queries, 44px controls, semantic list/listitem roles, visible focus, and no per-keystroke entrance animation. Delete confirmation and Dissolve feedback remain unchanged.
 - These are presentation and navigation affordances only. Segment IDs, hardware validation, GPIO allocation, MQTT commands, persistence and Cloudflare synchronization remain on their existing paths.
+
+## Free Canvas compact view
+
+- The Free Canvas toolbar provides a persisted `نمای فشرده` toggle for both group and segment layouts. In group layout, group identity remains visible while each segment tile reduces to its primary control; in segment layout, the group/header description is removed and drag/settings affordances remain available on selection/hover.
+- Compact segment controls show only the segment name and the functional control/value: digital outputs remain real toggles, analog outputs use the existing PWM slider with zero as OFF, and input segments show their live state/value. Keep hardware identifiers, pin metadata, timer descriptions and secondary status copy out of the compact surface; do not alter command handlers or device state semantics.

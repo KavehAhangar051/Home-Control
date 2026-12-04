@@ -34,6 +34,7 @@ interface AnalogOutputBodyProps {
   countdown?: number | null;
   onTogglePower: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onPowerPointerDown?: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  compactDisplay?: boolean;
 }
 
 /**
@@ -52,6 +53,7 @@ function AnalogOutputBody({
   countdown,
   onTogglePower,
   onPowerPointerDown,
+  compactDisplay = false,
 }: AnalogOutputBodyProps) {
   const dashboard = useOptionalDashboard();
   const handleSetPinAnalogValue = dashboard?.handleSetPinAnalogValue;
@@ -171,6 +173,37 @@ function AnalogOutputBody({
 
   const showAutoOffBadge =
     !isUltraCompact && autoOffValue > 0 && (countdown === null || countdown === undefined);
+
+  if (compactDisplay) {
+    return (
+      <div className="flex size-full items-center px-3 pb-2 pt-5" data-canvas-slider="true">
+        <DashboardSlider
+          defaultVariant="fluid"
+          size="compact"
+          min={0}
+          max={maxDuty}
+          step={1}
+          value={displayDuty}
+          onValueChange={dispatchThrottledDuty}
+          onValueCommit={commitFinalDuty}
+          label={segment.title}
+          format={(val) => `${analogDutyToPercent(val, resolution)}%`}
+          unit="%"
+          rulerScale={{
+            min: 0,
+            max: 100,
+            step: 1,
+            majorEvery: 10,
+            unit: "%",
+            toDisplay: (raw) => analogDutyToPercent(raw, resolution),
+            fromDisplay: (pct) => percentToAnalogDuty(pct, resolution),
+          }}
+          aria-label={`تنظیم شدت ${segment.title}`}
+          formatValueText={(val) => `${analogDutyToPercent(val, resolution)} درصد`}
+        />
+      </div>
+    );
+  }
 
   return (
     <div

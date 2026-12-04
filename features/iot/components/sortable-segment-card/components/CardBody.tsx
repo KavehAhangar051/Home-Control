@@ -28,6 +28,7 @@ interface CardBodyProps {
   buttonProps: PinToggleButtonProps;
   animationsEnabled?: boolean;
   countdown?: number | null;
+  compactDisplay?: boolean;
 }
 
 function InputSegmentBody({
@@ -36,12 +37,14 @@ function InputSegmentBody({
   isCompact = false,
   isUltraCompact = false,
   hasExternalHeader = false,
+  compactDisplay = false,
 }: {
   segment: SegmentData;
   isPinOn: boolean;
   isCompact?: boolean;
   isUltraCompact?: boolean;
   hasExternalHeader?: boolean;
+  compactDisplay?: boolean;
 }) {
   const SegmentIcon = getSegmentIcon(segment.icon);
   const density = getSegmentTileDensity(isUltraCompact, isCompact, hasExternalHeader);
@@ -68,6 +71,21 @@ function InputSegmentBody({
   const showEmojiIcon = Boolean(segment.icon) && !hasIcon(segment.icon);
   const radiusClass = hasExternalHeader ? "rounded-none rounded-b-[15px]" : "rounded-xl";
   const topRowInsetClass = hasExternalHeader ? "" : "pe-14";
+
+  if (compactDisplay) {
+    return (
+      <div
+        role="status"
+        aria-label={`${segment.title}: ${inputStatusText}`}
+        className={`flex size-full items-center justify-center gap-2 rounded-xl px-3 py-5 text-center text-text-primary ${surfaceTone}`}
+      >
+        <span className="min-w-0 truncate text-sm font-semibold">{segment.title}</span>
+        <span className="shrink-0 rounded-md border border-border-color/70 bg-secondary/70 px-2 py-1 text-xs font-medium">
+          {inputStatusText}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -147,6 +165,7 @@ function CardBody({
   buttonProps,
   animationsEnabled = true,
   countdown,
+  compactDisplay = false,
 }: CardBodyProps) {
   const handleAnalogPowerToggle = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (buttonProps.onClick) {
@@ -163,6 +182,7 @@ function CardBody({
           isCompact={isCompact}
           isUltraCompact={isUltraCompact}
           hasExternalHeader={hasExternalHeader}
+          compactDisplay={compactDisplay}
         />
       ) : isAnalogInputSegment(segment) ? (
         <AnalogInputBody
@@ -171,6 +191,7 @@ function CardBody({
           isCompact={isCompact}
           isUltraCompact={isUltraCompact}
           hasExternalHeader={hasExternalHeader}
+          compactDisplay={compactDisplay}
         />
       ) : isAnalogOutputSegment(segment) ? (
         <AnalogOutputBody
@@ -184,6 +205,7 @@ function CardBody({
           countdown={countdown}
           onTogglePower={handleAnalogPowerToggle}
           onPowerPointerDown={buttonProps.onPointerDown}
+          compactDisplay={compactDisplay}
         />
       ) : (
         <PinToggle
@@ -198,9 +220,9 @@ function CardBody({
           isUltraCompact={isUltraCompact}
           hasExternalHeader={hasExternalHeader}
           countdown={countdown}
+          compactDisplay={compactDisplay}
         />
       )}
-    </div>
   );
 }
 

@@ -15,6 +15,7 @@ export interface StoredCanvasSettings {
   snapToGrid: boolean;
   isLocked: boolean;
   cascadeGroupDrag: boolean;
+  compactView: boolean;
 }
 
 export type CanvasStorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -49,6 +50,7 @@ export function readStoredCanvasSettings(
       snapToGrid: true,
       isLocked: false,
       cascadeGroupDrag: true,
+      compactView: false,
     };
   }
 
@@ -71,6 +73,7 @@ export function readStoredCanvasSettings(
         snapToGrid: parsed.snapToGrid ?? true,
         isLocked: parsed.isLocked ?? false,
         cascadeGroupDrag: parsed.cascadeGroupDrag ?? true,
+        compactView: parsed.compactView === true,
       };
     }
   } catch {
@@ -82,6 +85,7 @@ export function readStoredCanvasSettings(
     snapToGrid: true,
     isLocked: false,
     cascadeGroupDrag: true,
+    compactView: false,
   };
 }
 

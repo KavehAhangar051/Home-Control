@@ -152,6 +152,7 @@ export default function CanvasWorkspace({
                   groupSegments={segmentsByGroup.get(groupName) ?? EMPTY_GROUP_SEGMENTS}
                   rect={rect}
                   subMode={settings.subMode}
+                  compactView={settings.compactView}
                   isSelected={selectedNodeId === nodeId}
                   isDragging={draggingNodeId === nodeId}
                   isLocked={settings.isLocked}
@@ -193,6 +194,7 @@ export default function CanvasWorkspace({
                   }
                   isLocked={settings.isLocked}
                   showPort={settings.subMode === "graph"}
+                  compactView={settings.compactView}
                   animationsEnabled={animationsEnabled}
                   onSelect={bringNodeToFront}
                   onStartDrag={startNodeDrag}
@@ -216,7 +218,9 @@ export default function CanvasWorkspace({
         zoom={viewport.zoom}
         snapToGrid={settings.snapToGrid}
         isLocked={settings.isLocked}
+        compactView={settings.compactView}
         onChangeSubMode={handleChangeSubMode}
+        onToggleCompactView={() => updateSettings({ compactView: !settings.compactView })}
         onZoomIn={handleZoomIn}
         onZoomOut={handleZoomOut}
         onFitView={handleFitView}

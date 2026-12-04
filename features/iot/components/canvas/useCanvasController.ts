@@ -222,7 +222,8 @@ export function useCanvasController({
         prev.subMode === next.subMode &&
         prev.snapToGrid === next.snapToGrid &&
         prev.isLocked === next.isLocked &&
-        prev.cascadeGroupDrag === next.cascadeGroupDrag
+        prev.cascadeGroupDrag === next.cascadeGroupDrag &&
+        prev.compactView === next.compactView
       ) {
         return;
       }

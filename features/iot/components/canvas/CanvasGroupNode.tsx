@@ -29,6 +29,7 @@ interface CanvasGroupNodeProps extends CanvasGroupHandlers {
   groupSegments: Segment[];
   rect: CanvasNodeRect;
   subMode: CanvasSubMode;
+  compactView: boolean;
   isSelected: boolean;
   isDragging?: boolean;
   dragTiltDeg?: number;
@@ -250,6 +251,7 @@ export default React.memo(function CanvasGroupNode({
   groupSegments,
   rect,
   subMode,
+  compactView,
   isSelected,
   isDragging = false,
   dragTiltDeg = 0,
@@ -336,6 +338,7 @@ export default React.memo(function CanvasGroupNode({
           groupName={groupName}
           groupSegments={groupSegments}
           subMode={subMode}
+          compactView={compactView}
           activeCount={activeCount}
           controllableCount={controllableCount}
           isCompactContainer={rect.width < 320}

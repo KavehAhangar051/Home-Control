@@ -11,6 +11,7 @@ interface CanvasGroupBodyProps extends Omit<CanvasGroupHandlers, "onDeleteGroup"
   groupName: string;
   groupSegments: Segment[];
   subMode: CanvasSubMode;
+  compactView: boolean;
   activeCount: number;
   controllableCount: number;
   isCompactContainer: boolean;
@@ -25,6 +26,7 @@ export default function CanvasGroupBody({
   groupName,
   groupSegments,
   subMode,
+  compactView,
   activeCount,
   controllableCount,
   isCompactContainer,
@@ -105,14 +107,17 @@ export default function CanvasGroupBody({
         <div
           className="grid min-h-full auto-rows-fr gap-3"
           style={{
-            gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+            gridTemplateColumns: compactView
+              ? "repeat(auto-fit, minmax(140px, 1fr))"
+              : "repeat(auto-fit, minmax(160px, 1fr))",
           }}
         >
           {groupSegments.map((seg) => (
             <TrellisSegmentTile
               key={seg.id}
               segment={seg}
-              compact={isCompactContainer}
+              compact={isCompactContainer || compactView}
+              compactDisplay={compactView}
               animationsEnabled={animationsEnabled}
               onRemoveSegment={onRemoveSegment}
               onTogglePin={onTogglePin}

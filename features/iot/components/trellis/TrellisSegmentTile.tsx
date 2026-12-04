@@ -28,6 +28,7 @@ export interface TrellisSegmentHandlers {
 interface TrellisSegmentTileProps extends TrellisSegmentHandlers {
   segment: Segment;
   compact: boolean;
+  compactDisplay?: boolean;
   animationsEnabled: boolean;
   onPopOutSegment?: (segment: Segment) => void;
 }
@@ -38,6 +39,7 @@ const CARD_SPACING_STYLE: React.CSSProperties = { "--card-spacing": "0px" } as R
 export default React.memo(function TrellisSegmentTile({
   segment,
   compact,
+  compactDisplay = false,
   animationsEnabled,
   onRemoveSegment,
   onTogglePin,
@@ -197,6 +199,7 @@ export default React.memo(function TrellisSegmentTile({
           buttonProps={buttonProps}
           animationsEnabled={animationsEnabled}
           countdown={countdown}
+          compactDisplay={compactDisplay}
         />
       </Card>
     </div>

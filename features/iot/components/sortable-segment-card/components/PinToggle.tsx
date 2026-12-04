@@ -23,6 +23,7 @@ interface PinToggleProps {
   hasExternalHeader?: boolean;
   mode?: "switch" | "push";
   countdown?: number | null;
+  compactDisplay?: boolean;
 }
 
 function getPinToggleAriaLabel(segment: SegmentData, isPinOn: boolean, mode: "switch" | "push"): string {
@@ -53,6 +54,7 @@ function PinToggle({
   hasExternalHeader = false,
   mode = "switch",
   countdown,
+  compactDisplay = false,
 }: PinToggleProps) {
   const SegmentIcon = getSegmentIcon(segment.icon);
   const density = getSegmentTileDensity(isUltraCompact, isCompact, hasExternalHeader);
@@ -74,6 +76,21 @@ function PinToggle({
   const showEmojiIcon = Boolean(segment.icon) && !hasIcon(segment.icon);
   const radiusClass = hasExternalHeader ? "rounded-none rounded-b-[15px]" : "rounded-xl";
   const topRowInsetClass = hasExternalHeader ? "" : "pe-14";
+
+  if (compactDisplay) {
+    return (
+      <Toggle
+        pressed={isPinOn}
+        {...buttonProps}
+        onClick={handleToggleClick}
+        aria-label={ariaLabel}
+        aria-busy={isPending || undefined}
+        className={`switch-toggle flex size-full items-center justify-center rounded-xl px-3 py-5 text-center font-sans text-sm font-semibold text-text-primary transition-colors duration-150 cursor-pointer select-none ${surfaceTone}`}
+      >
+        <span className="min-w-0 truncate">{segment.title}</span>
+      </Toggle>
+    );
+  }
 
   return (
     <Toggle
