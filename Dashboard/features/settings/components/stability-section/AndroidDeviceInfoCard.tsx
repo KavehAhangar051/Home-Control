@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { Cpu, MemoryStick, RefreshCw, Smartphone } from "lucide-react";
 import { getAndroidDeviceInfo, type AndroidDeviceInfo } from "@/lib/capacitor/android-device-info";
 
@@ -22,9 +23,13 @@ export default function AndroidDeviceInfoCard() {
     setIsLoading(false);
   }, []);
 
+  const isAndroidNative = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    if (isAndroidNative) void refresh();
+  }, [isAndroidNative, refresh]);
+
+  if (!isAndroidNative) return null;
 
   if (!device && !isLoading) return null;
 
@@ -47,7 +52,7 @@ export default function AndroidDeviceInfoCard() {
         },
         {
           label: "حافظه RAM",
-          value: `${formatMemory(device.availableMemoryBytes)} آزاد از ${formatMemory(device.totalMemoryBytes)}`,
+          value: `${formatMemory(device.availableMemoryBytes)} در دسترس از ${formatMemory(device.totalMemoryBytes)}`,
           Icon: MemoryStick,
         },
       ]
@@ -65,7 +70,7 @@ export default function AndroidDeviceInfoCard() {
             aria-label="به‌روزرسانی مشخصات دستگاه"
             className="inline-flex size-9 items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:text-text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
           >
-            <RefreshCw aria-hidden="true" className={`size-3.5 ${isLoading ? "animate-spin" : ""}`} />
+            <RefreshCw aria-hidden="true" className="size-3.5" />
           </button>
         </div>
         {isLoading ? (
