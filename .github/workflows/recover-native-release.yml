@@ -32,7 +32,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Detect verified Native artifact without a Release
+      - name: Detect verified Native artifact and existing draft
         id: detect
         env:
           GH_TOKEN: ${{ github.token }}
@@ -46,15 +46,20 @@ jobs:
             exit 0
           fi
 
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Native release $RELEASE_TAG already exists; nothing to recover."
-            echo "should-publish=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          RELEASE_JSON="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$RELEASE_TAG\")" | head -n 1)"
+          if [[ -n "$RELEASE_JSON" ]]; then
+            DRAFT="$(jq -r '.draft' <<< "$RELEASE_JSON")"
+            if [[ "$DRAFT" != "true" ]]; then
+              echo "Native release $RELEASE_TAG is already published."
+              echo "should-publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Found existing draft for $RELEASE_TAG; it will be verified and completed."
           fi
 
           SOURCE_SHA="$(git rev-parse "$RELEASE_TAG^{commit}")"
           RUN_ID=""
-          RUN_IDS="$(gh run list --workflow .github/workflows/ota-release.yml --branch "$RELEASE_TAG" --status completed --limit 20 --json databaseId --jq '.[].databaseId')"
+          RUN_IDS="$(gh run list --workflow .github/workflows/ota-release.yml --branch "$RELEASE_TAG" --status completed --limit 30 --json databaseId,conclusion --jq '.[] | select(.conclusion == "success") | .databaseId')"
           while IFS= read -r CANDIDATE_RUN_ID; do
             [[ -n "$CANDIDATE_RUN_ID" ]] || continue
             ARTIFACT_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "Home-Control-Dashboard-APK" and .expired == false) | .id' | head -n 1)"
@@ -65,7 +70,7 @@ jobs:
           done <<< "$RUN_IDS"
 
           if [[ -z "$RUN_ID" ]]; then
-            echo "No completed Native build run has an unexpired Android artifact for $RELEASE_TAG."
+            echo "No successful Native build run has an unexpired Android artifact for $RELEASE_TAG."
             echo "should-publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -117,7 +122,7 @@ jobs:
           test -s Home-Control-Dashboard.aab
           test -s Home-Control-Dashboard.apk
 
-      - name: Create and publish the Native Release
+      - name: Reuse or create draft, verify assets, and publish
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.detect.outputs.release-tag }}
@@ -129,25 +134,38 @@ jobs:
           TITLE="Home Control Native ${VERSION}"
           NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- APK: sideloadable Android installer.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$SOURCE_SHA")"
 
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Release $RELEASE_TAG already exists; recovery will not replace an existing release."
-            exit 1
+          find_release_id() {
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .id" | head -n 1
+          }
+
+          RELEASE_ID="$(find_release_id)"
+          if [[ -z "$RELEASE_ID" ]]; then
+            gh release create "$RELEASE_TAG" \
+              --title "$TITLE" \
+              --notes "$NOTES" \
+              --target "$SOURCE_SHA" \
+              --verify-tag \
+              --draft \
+              --repo "$GITHUB_REPOSITORY"
+            RELEASE_ID="$(find_release_id)"
+          fi
+          test -n "$RELEASE_ID"
+
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release-before.json
+          if [[ "$(jq -r '.draft' release-before.json)" != "true" ]]; then
+            echo "Native release $RELEASE_TAG is already published; leaving it immutable."
+            exit 0
           fi
 
-          gh release create "$RELEASE_TAG" \
-            release-assets/Home-Control-Dashboard.apk \
-            release-assets/Home-Control-Dashboard.aab \
-            release-assets/SHA256SUMS \
-            --title "$TITLE" \
-            --notes "$NOTES" \
-            --target "$SOURCE_SHA" \
-            --verify-tag \
-            --draft \
-            --repo "$GITHUB_REPOSITORY"
+          EXISTING_ASSETS="$(jq -r '.assets[].name' release-before.json)"
+          for PACKAGE in Home-Control-Dashboard.apk Home-Control-Dashboard.aab SHA256SUMS; do
+            if ! grep -Fxq "$PACKAGE" <<< "$EXISTING_ASSETS"; then
+              gh release upload "$RELEASE_TAG" "release-assets/$PACKAGE" --repo "$GITHUB_REPOSITORY"
+            fi
+          done
 
-          RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq .id)"
           gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
-
           python3 - <<'PY'
           import json
           import re
