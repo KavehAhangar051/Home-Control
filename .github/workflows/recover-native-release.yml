@@ -144,7 +144,6 @@ jobs:
             gh release create "$RELEASE_TAG" \
               --title "$TITLE" \
               --notes "$NOTES" \
-              --target "$SOURCE_SHA" \
               --verify-tag \
               --draft \
               --repo "$GITHUB_REPOSITORY"

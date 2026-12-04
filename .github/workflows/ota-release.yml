@@ -131,7 +131,7 @@ jobs:
           if [[ "$VERSION" == *-* ]]; then RELEASE_ARGS+=(--prerelease); fi
 
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            if ! gh release create "$TAG" --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA" "${RELEASE_ARGS[@]}" --repo "$GITHUB_REPOSITORY"; then
+            if ! gh release create "$TAG" --title "$TITLE" --notes "$NOTES" --verify-tag "${RELEASE_ARGS[@]}" --repo "$GITHUB_REPOSITORY"; then
               echo "Release creation did not complete; checking whether a concurrent publisher created it."
               gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
             fi
@@ -417,7 +417,7 @@ jobs:
           if [[ "$VERSION" == *-* ]]; then RELEASE_ARGS+=(--prerelease); fi
 
           if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            if ! gh release create "$RELEASE_TAG" --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA" "${RELEASE_ARGS[@]}" --repo "$GITHUB_REPOSITORY"; then
+            if ! gh release create "$RELEASE_TAG" --title "$TITLE" --notes "$NOTES" --verify-tag "${RELEASE_ARGS[@]}" --repo "$GITHUB_REPOSITORY"; then
               echo "Release creation did not complete; checking whether another publisher created it."
               gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
             fi
