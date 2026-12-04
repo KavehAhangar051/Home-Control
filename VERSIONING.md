@@ -48,6 +48,10 @@ Commit types guide the release decision; they do not silently modify versions.
 
 ## Recent dashboard release notes
 
+### Dashboard 1.6.3
+
+- Keeps registered-segment rows geometrically stable when delete confirmation opens on mobile. Presentation-only; segment records, GPIO validation, MQTT commands, persistence, Cloudflare synchronization and Native behavior are unchanged.
+
 ### Dashboard 1.6.1
 
 - Reuses the spatial renderer's raycast target and intersection buffers instead of allocating them on each hover probe.
