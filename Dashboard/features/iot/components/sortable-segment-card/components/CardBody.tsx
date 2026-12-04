@@ -46,6 +46,7 @@ function InputSegmentBody({
   const SegmentIcon = getSegmentIcon(segment.icon);
   const density = getSegmentTileDensity(isUltraCompact, isCompact, hasExternalHeader);
   const isSmallTrack = isCompact || isUltraCompact;
+
   const inputStatusText = isPinOn
     ? segment.stateLabels?.active?.trim() || "فعال"
     : segment.stateLabels?.inactive?.trim() || "غیرفعال";
