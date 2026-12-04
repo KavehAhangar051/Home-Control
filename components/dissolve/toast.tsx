@@ -84,9 +84,9 @@ export function ToastProvider({ children, className, style, ...props }: ToastPro
   useEffect(() => {
     const next: Partial<CoreProps> = { ...props };
 
-    for (const key of Object.keys(lastPropsRef.current) as Array<keyof CoreProps>) {
+    for (const key of Object.keys(lastPropsRef.current)) {
       if (!(key in next)) {
-        next[key] = undefined;
+        Object.assign(next, { [key]: undefined });
       }
     }
 
