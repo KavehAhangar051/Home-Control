@@ -14,6 +14,10 @@
 - **Command:** `bun run test` (`node --import ./tests/ts-loader.mjs --test tests/*.test.mjs`).
 - **Verification reporting:** Report `bun run lint`, `bun run typecheck`, `bun run test`, browser verification, and `bun run build` separately. Tests remain a diagnostic/regression suite rather than a mandatory production-build gate.
 
+## MQTT state queue invariants
+
+The bounded MQTT state queue coalesces updates per pin. A newer digital OFF update must discard any older queued analog value for that pin, while a later analog update in the same frame supersedes the clear. Preserve this ordering when changing queue merge behavior; no new test suite is added by routine maintenance.
+
 ## Architecture seam coverage
 
 `ports.ts` owns application-level device command contracts; MQTT frame encoders consume those types without making the port depend on MQTT implementation types. Existing MQTT frame and adapter-routing suites remain the regression surface for this type-only dependency-direction refactor. MQTT settings storage remains optional and must retain the documented defaults when browser storage is unavailable or throws.

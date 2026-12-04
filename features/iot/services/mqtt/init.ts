@@ -266,6 +266,10 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
         existing.clearAnalogOnOff = false;
       } else if (telemetry?.clearAnalogOnOff !== undefined) {
         existing.clearAnalogOnOff = telemetry.clearAnalogOnOff;
+
+        if (telemetry.clearAnalogOnOff) {
+          delete existing.analogValue;
+        }
       }
 
       if (telemetry?.resolution !== undefined) {
