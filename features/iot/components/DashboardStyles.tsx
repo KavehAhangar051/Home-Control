@@ -88,6 +88,17 @@ function DashboardStyles({
   }, [selectedFont]);
 
   useEffect(() => {
+    if (typeof CSS === "undefined" || !("registerProperty" in CSS)) return;
+
+    const root = document.documentElement;
+    root.dataset.accent4CycleSupported = "true";
+
+    return () => {
+      delete root.dataset.accent4CycleSupported;
+    };
+  }, []);
+
+  useEffect(() => {
     const mql = window.matchMedia("(prefers-color-scheme: dark)");
     const handleChange = () => suppressTransitionsTemporarily();
     mql.addEventListener("change", handleChange);
