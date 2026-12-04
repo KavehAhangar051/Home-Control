@@ -325,11 +325,10 @@ function collectActiveEdgeIds(
  * Recreate this evaluator only when workflow topology or segment metadata changes.
  */
 export function createWorkflowGraphEvaluator(
-  workflow: WorkflowDefinition,
+  nodes: WorkflowNode[],
+  edges: WorkflowEdge[],
   segments: Segment[],
 ): (input: WorkflowGraphEvaluationInput) => WorkflowEvaluationSummary {
-  const nodes = workflow.nodes;
-  const edges = workflow.edges;
   const nodeMap = buildNodeLookupMap(nodes);
   const segmentMap = buildSegmentLookupMap(segments);
   const incomingEdgesByNode = buildIncomingEdgesMap(edges);
@@ -340,76 +339,81 @@ export function createWorkflowGraphEvaluator(
     timerOutputs,
     nowDate = new Date(),
   }: WorkflowGraphEvaluationInput): WorkflowEvaluationSummary => {
-  const nodeOutputs = new Map<string, boolean>();
-  const visiting = new Set<string>();
-  const triggeredTimerIds: string[] = [];
-  const pendingActionMap = new Map<string, WorkflowActionDispatch>();
+    const nodeOutputs = new Map<string, boolean>();
+    const visiting = new Set<string>();
+    const triggeredTimerIds: string[] = [];
+    const pendingActionMap = new Map<string, WorkflowActionDispatch>();
 
-  const evalNode = (nodeId: string): boolean => {
-    const cached = nodeOutputs.get(nodeId);
+    const evalNode = (nodeId: string): boolean => {
+      const cached = nodeOutputs.get(nodeId);
 
-    if (cached !== undefined) return cached;
+      if (cached !== undefined) return cached;
 
-    if (visiting.has(nodeId)) return false;
+      if (visiting.has(nodeId)) return false;
 
-    const node = nodeMap.get(nodeId);
+      const node = nodeMap.get(nodeId);
 
-    if (!node) return false;
+      if (!node) return false;
 
-    visiting.add(nodeId);
-    const signals = evaluateIncomingSignals(incomingEdgesByNode.get(nodeId), evalNode);
-    let output = false;
+      visiting.add(nodeId);
+      const signals = evaluateIncomingSignals(incomingEdgesByNode.get(nodeId), evalNode);
+      let output = false;
 
-    switch (node.kind) {
-      case "trigger_manual":
-        output = Boolean(manualPulseNodeIds?.has(node.id));
-        break;
-      case "trigger_schedule":
-        output =
-          Boolean(manualPulseNodeIds?.has(node.id)) || isScheduleTriggerActive(node, nowDate);
-        break;
-      case "logic_and":
-        output = signals.allIncomingTrue;
-        break;
-      case "logic_or":
-        output = signals.anyIncomingTrue;
-        break;
-      case "logic_not":
-        output = signals.hasIncoming ? !signals.firstIncoming : false;
-        break;
-      case "timer":
-        if (signals.anyIncomingTrue) {
-          triggeredTimerIds.push(node.id);
-        }
+      switch (node.kind) {
+        case "trigger_manual":
+          output = Boolean(manualPulseNodeIds?.has(node.id));
+          break;
+        case "trigger_schedule":
+          output =
+            Boolean(manualPulseNodeIds?.has(node.id)) || isScheduleTriggerActive(node, nowDate);
+          break;
+        case "logic_and":
+          output = signals.allIncomingTrue;
+          break;
+        case "logic_or":
+          output = signals.anyIncomingTrue;
+          break;
+        case "logic_not":
+          output = signals.hasIncoming ? !signals.firstIncoming : false;
+          break;
+        case "timer":
+          if (signals.anyIncomingTrue) {
+            triggeredTimerIds.push(node.id);
+          }
 
-        output = Boolean(timerOutputs?.get(node.id));
-        break;
-      case "segment":
-        output = evaluateSegmentNode(node, signals, segmentMap, pinsState, pendingActionMap);
-        break;
-      case "group":
-        output = evaluateGroupNode(node, signals, segmentMap, pinsState, pendingActionMap);
-        break;
+          output = Boolean(timerOutputs?.get(node.id));
+          break;
+        case "segment":
+          output = evaluateSegmentNode(node, signals, segmentMap, pinsState, pendingActionMap);
+          break;
+        case "group":
+          output = evaluateGroupNode(node, signals, segmentMap, pinsState, pendingActionMap);
+          break;
+      }
+
+      visiting.delete(nodeId);
+      nodeOutputs.set(nodeId, output);
+
+      return output;
+    };
+
+    for (let i = 0; i < nodes.length; i++) {
+      evalNode(nodes[i].id);
     }
 
-    visiting.delete(nodeId);
-    nodeOutputs.set(nodeId, output);
-
-    return output;
+    return {
+      nodeOutputs,
+      activeEdgeIds: collectActiveEdgeIds(edges, nodeOutputs),
+      pendingActions: Array.from(pendingActionMap.values()),
+      triggeredTimerIds,
+    };
   };
-
-  for (let i = 0; i < nodes.length; i++) {
-    evalNode(nodes[i].id);
-  }
-
-  return {
-    nodeOutputs,
-    activeEdgeIds: collectActiveEdgeIds(edges, nodeOutputs),
-    pendingActions: Array.from(pendingActionMap.values()),
-    triggeredTimerIds,
-  };  };
 }
 
 export function evaluateWorkflowGraph(options: EvaluateWorkflowOptions): WorkflowEvaluationSummary {
-  return createWorkflowGraphEvaluator(options.workflow, options.segments)(options);
+  return createWorkflowGraphEvaluator(
+    options.workflow.nodes,
+    options.workflow.edges,
+    options.segments,
+  )(options);
 }
