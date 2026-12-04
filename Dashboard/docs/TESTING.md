@@ -116,7 +116,7 @@ The mobile Service Worker now reuses the browser HTTP cache for content-hashed N
 
 ## Analog input range action batches
 
-- Run `bun run test:domain` (the `tests/mqtt-rule-frame.test.mjs` suite) to verify V3 frame encoding, action counts, digital/PWM values and independent enter/exit lists.
+- Run `bun run test` (the `tests/mqtt-rule-frame.test.mjs` suite) to verify V3 frame encoding, action counts, digital/PWM values and independent enter/exit lists.
 - In the UI, create one range with at least two entry actions and two exit actions. Mix a digital output with a PWM output, reorder and remove actions, save, reload, and confirm the lists and PWM values persist.
 - Verify each edge independently: entering the range runs only entry actions; leaving it runs only exit actions. Repeat with immediate, delayed and duration actions.
 - Confirm legacy ranges with `triggerMode` and single-action fields still load and normalize without losing their original edge or target.
