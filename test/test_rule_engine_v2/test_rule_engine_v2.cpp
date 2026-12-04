@@ -79,6 +79,14 @@ void pushRangeEntry(std::vector<uint8_t>& buf, uint16_t minVal, uint16_t maxVal,
   buf.push_back(0); // reserved
 }
 
+void pushAnalogRangeV3Action(std::vector<uint8_t>& buf, int8_t targetPin, bool actionState,
+                             uint8_t actionType, uint8_t delaySec, int16_t targetValue) {
+  buf.push_back(static_cast<uint8_t>(targetPin));
+  buf.push_back(static_cast<uint8_t>((actionState ? 0x01U : 0x00U) | ((actionType & 0x03U) << 1)));
+  buf.push_back(delaySec);
+  pushI16LE(buf, targetValue);
+}
+
 // ============================================================================
 // 1. Branchless asm_range_eval Boundaries, Hysteresis & Underflow/Overflow
 // ============================================================================
@@ -528,9 +536,9 @@ void test_digital_double_click_coexists_with_hold_time_and_zero_latency_single()
 }
 
 // ============================================================================
-// 8. NVS v5 Round-Trip (Multi-Range + Double-Click) & v4 -> v5 Migration
+// 8. NVS v8 Round-Trip (Multi-Action Ranges + Double-Click) & Legacy Migration
 // ============================================================================
-void test_nvs_v5_roundtrip_and_v4_migration() {
+void test_nvs_v8_roundtrip_and_v4_migration() {
   Preferences::resetAll();
   PinManager pm;
 
@@ -551,22 +559,33 @@ void test_nvs_v5_roundtrip_and_v4_migration() {
   adcRule.analogRanges[0].minValue = 100;
   adcRule.analogRanges[0].maxValue = 900;
   adcRule.analogRanges[0].hysteresis = 25;
-  adcRule.analogRanges[0].targetPin = 18;
-  adcRule.analogRanges[0].targetValue = 80;
-  adcRule.analogRanges[0].actionState = true;
-  adcRule.analogRanges[0].triggerMode = RANGE_ON_ENTER;
   adcRule.analogRanges[0].enabled = true;
+  adcRule.analogRanges[0].enterActionCount = 2;
+  adcRule.analogRanges[0].onEnterActions[0].targetPin = 18;
+  adcRule.analogRanges[0].onEnterActions[0].targetValue = 80;
+  adcRule.analogRanges[0].onEnterActions[0].actionState = true;
+  adcRule.analogRanges[0].onEnterActions[1].targetPin = 2;
+  adcRule.analogRanges[0].onEnterActions[1].targetValue = RULE_ANALOG_VALUE_UNSET;
+  adcRule.analogRanges[0].onEnterActions[1].actionState = true;
+  adcRule.analogRanges[0].exitActionCount = 1;
+  adcRule.analogRanges[0].onExitActions[0].targetPin = 18;
+  adcRule.analogRanges[0].onExitActions[0].targetValue = 0;
+  adcRule.analogRanges[0].onExitActions[0].actionState = false;
 
   adcRule.analogRanges[1].minValue = 2500;
   adcRule.analogRanges[1].maxValue = 4095;
   adcRule.analogRanges[1].hysteresis = 40;
-  adcRule.analogRanges[1].targetPin = 2;
-  adcRule.analogRanges[1].targetValue = RULE_ANALOG_VALUE_UNSET;
-  adcRule.analogRanges[1].actionState = true;
-  adcRule.analogRanges[1].actionType = ACTION_AFTER_DELAY;
-  adcRule.analogRanges[1].delay = 5;
-  adcRule.analogRanges[1].triggerMode = RANGE_ON_EXIT;
   adcRule.analogRanges[1].enabled = true;
+  adcRule.analogRanges[1].enterActionCount = 1;
+  adcRule.analogRanges[1].onEnterActions[0].targetPin = 2;
+  adcRule.analogRanges[1].onEnterActions[0].targetValue = RULE_ANALOG_VALUE_UNSET;
+  adcRule.analogRanges[1].onEnterActions[0].actionState = true;
+  adcRule.analogRanges[1].onEnterActions[0].actionType = ACTION_AFTER_DELAY;
+  adcRule.analogRanges[1].onEnterActions[0].delay = 5;
+  adcRule.analogRanges[1].exitActionCount = 1;
+  adcRule.analogRanges[1].onExitActions[0].targetPin = 18;
+  adcRule.analogRanges[1].onExitActions[0].targetValue = 0;
+  adcRule.analogRanges[1].onExitActions[0].actionState = false;
 
   TEST_ASSERT_TRUE(pm.addSegment("relay_1", SegmentType::Output, 2));
   TEST_ASSERT_TRUE(pm.addSegment("pwm_1", SegmentType::AnalogOutput, 18, 0, RuleConfig(), 8, 5000));
@@ -594,10 +613,14 @@ void test_nvs_v5_roundtrip_and_v4_migration() {
   TEST_ASSERT_EQUAL_UINT16(100, loaded.segments[3].rule.analogRanges[0].minValue);
   TEST_ASSERT_EQUAL_UINT16(900, loaded.segments[3].rule.analogRanges[0].maxValue);
   TEST_ASSERT_EQUAL_UINT16(25, loaded.segments[3].rule.analogRanges[0].hysteresis);
-  TEST_ASSERT_EQUAL_INT16(80, loaded.segments[3].rule.analogRanges[0].targetValue);
-  TEST_ASSERT_EQUAL_UINT8(RANGE_ON_EXIT, loaded.segments[3].rule.analogRanges[1].triggerMode);
-  TEST_ASSERT_EQUAL_UINT8(ACTION_AFTER_DELAY, loaded.segments[3].rule.analogRanges[1].actionType);
-  TEST_ASSERT_EQUAL_UINT8(5, loaded.segments[3].rule.analogRanges[1].delay);
+  TEST_ASSERT_EQUAL_UINT8(2, loaded.segments[3].rule.analogRanges[0].enterActionCount);
+  TEST_ASSERT_EQUAL_INT16(80, loaded.segments[3].rule.analogRanges[0].onEnterActions[0].targetValue);
+  TEST_ASSERT_EQUAL_INT8(2, loaded.segments[3].rule.analogRanges[0].onEnterActions[1].targetPin);
+  TEST_ASSERT_EQUAL_UINT8(1, loaded.segments[3].rule.analogRanges[0].exitActionCount);
+  TEST_ASSERT_EQUAL_INT16(0, loaded.segments[3].rule.analogRanges[0].onExitActions[0].targetValue);
+  TEST_ASSERT_EQUAL_UINT8(ACTION_AFTER_DELAY, loaded.segments[3].rule.analogRanges[1].onEnterActions[0].actionType);
+  TEST_ASSERT_EQUAL_UINT8(5, loaded.segments[3].rule.analogRanges[1].onEnterActions[0].delay);
+  TEST_ASSERT_EQUAL_UINT8(1, loaded.segments[3].rule.analogRanges[1].exitActionCount);
 
   // Seamless backward-compatibility test: load a legacy NVS v4 record
   Preferences::resetAll();
@@ -686,7 +709,7 @@ void test_mqtt_and_ws_binary_0x0E_and_double_click() {
   TEST_ASSERT_EQUAL_INT(RULE_TRIGGER_DOUBLE_CLICK, bus.ruleUpdates[0].rule.highActions[0].requiredHoldTime);
   TEST_ASSERT_EQUAL_INT16(175, bus.ruleUpdates[0].rule.highActions[0].targetValue);
 
-  // 2. MQTT 0x0E: UPDATE_ANALOG_RANGE_RULES with 2 ranges
+  // 2. MQTT 0x0E: legacy UPDATE_ANALOG_RANGE_RULES with 2 ranges
   std::vector<uint8_t> rangeFrame;
   rangeFrame.push_back(0x0E);
   rangeFrame.push_back(34); // analog_input GPIO34
@@ -701,23 +724,54 @@ void test_mqtt_and_ws_binary_0x0E_and_double_click() {
   TEST_ASSERT_EQUAL_UINT8(2, parsedRangeRule.analogRangeCount);
   TEST_ASSERT_EQUAL_UINT16(0, parsedRangeRule.analogRanges[0].minValue);
   TEST_ASSERT_EQUAL_UINT16(1200, parsedRangeRule.analogRanges[0].maxValue);
-  TEST_ASSERT_EQUAL_INT16(70, parsedRangeRule.analogRanges[0].targetValue);
-  TEST_ASSERT_EQUAL_UINT8(RANGE_ON_EXIT, parsedRangeRule.analogRanges[1].triggerMode);
-  TEST_ASSERT_EQUAL_UINT8(ACTION_FOR_DURATION, parsedRangeRule.analogRanges[1].actionType);
-  TEST_ASSERT_EQUAL_UINT8(4, parsedRangeRule.analogRanges[1].delay);
+  TEST_ASSERT_EQUAL_INT16(70, parsedRangeRule.analogRanges[0].onEnterActions[0].targetValue);
+  TEST_ASSERT_EQUAL_UINT8(1, parsedRangeRule.analogRanges[1].exitActionCount);
+  TEST_ASSERT_EQUAL_UINT8(ACTION_FOR_DURATION, parsedRangeRule.analogRanges[1].onExitActions[0].actionType);
+  TEST_ASSERT_EQUAL_UINT8(4, parsedRangeRule.analogRanges[1].onExitActions[0].delay);
 
-  // Truncated 0x0E MUST be rejected
+  // Truncated 0x0E MUST be rejected.
   mqttDisp.handlePayload(rangeFrame.data(), rangeFrame.size() - 1, &bus);
   TEST_ASSERT_EQUAL_UINT32(2, bus.ruleUpdates.size());
 
-  // 3. WebSocket Client Parser 0x0E binary frame
+  // 3. MQTT 0x14: one range with two entry actions and one independent exit action.
+  std::vector<uint8_t> v3Frame{0x14, 34, 1};
+  pushU16LE(v3Frame, 100);
+  pushU16LE(v3Frame, 900);
+  pushU16LE(v3Frame, 20);
+  v3Frame.push_back(0x01); // enabled
+  v3Frame.push_back(2);    // entry actions
+  v3Frame.push_back(1);    // exit actions
+  v3Frame.push_back(0);    // no guard conditions
+  pushAnalogRangeV3Action(v3Frame, 18, true, ACTION_IMMEDIATE, 0, 128);
+  pushAnalogRangeV3Action(v3Frame, 2, true, ACTION_AFTER_DELAY, 3, RULE_ANALOG_VALUE_UNSET);
+  pushAnalogRangeV3Action(v3Frame, 18, false, ACTION_IMMEDIATE, 0, 0);
+
+  mqttDisp.handlePayload(v3Frame.data(), v3Frame.size(), &bus);
+  TEST_ASSERT_EQUAL_UINT32(3, bus.ruleUpdates.size());
+  const RuleConfig& v3Rule = bus.ruleUpdates[2].rule;
+  TEST_ASSERT_EQUAL_UINT8(2, v3Rule.analogRanges[0].enterActionCount);
+  TEST_ASSERT_EQUAL_UINT8(1, v3Rule.analogRanges[0].exitActionCount);
+  TEST_ASSERT_EQUAL_INT16(128, v3Rule.analogRanges[0].onEnterActions[0].targetValue);
+  TEST_ASSERT_EQUAL_UINT8(ACTION_AFTER_DELAY, v3Rule.analogRanges[0].onEnterActions[1].actionType);
+  TEST_ASSERT_EQUAL_UINT8(3, v3Rule.analogRanges[0].onEnterActions[1].delay);
+  TEST_ASSERT_EQUAL_INT16(0, v3Rule.analogRanges[0].onExitActions[0].targetValue);
+
+  // Truncated 0x14 MUST be rejected.
+  mqttDisp.handlePayload(v3Frame.data(), v3Frame.size() - 1, &bus);
+  TEST_ASSERT_EQUAL_UINT32(3, bus.ruleUpdates.size());
+
+  // 4. WebSocket Client Parser accepts both legacy and V3 frames.
   uniuno::WsClientParser wsParser(&bus);
   std::string wsBin(reinterpret_cast<const char*>(rangeFrame.data()), rangeFrame.size());
   websockets::WebsocketsMessage wsMsg(wsBin, true);
   wsParser.parseMessage(wsMsg);
-  TEST_ASSERT_EQUAL_UINT32(3, bus.ruleUpdates.size());
-  TEST_ASSERT_EQUAL_INT(34, bus.ruleUpdates[2].pin);
-  TEST_ASSERT_EQUAL_UINT8(2, bus.ruleUpdates[2].rule.analogRangeCount);
+  TEST_ASSERT_EQUAL_UINT32(4, bus.ruleUpdates.size());
+  TEST_ASSERT_EQUAL_INT(34, bus.ruleUpdates[3].pin);
+  std::string wsV3(reinterpret_cast<const char*>(v3Frame.data()), v3Frame.size());
+  websockets::WebsocketsMessage wsV3Msg(wsV3, true);
+  wsParser.parseMessage(wsV3Msg);
+  TEST_ASSERT_EQUAL_UINT32(5, bus.ruleUpdates.size());
+  TEST_ASSERT_EQUAL_UINT8(2, bus.ruleUpdates[4].rule.analogRanges[0].enterActionCount);
 }
 
 } // namespace
@@ -740,7 +794,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_digital_double_click_standalone_and_timeout);
   RUN_TEST(test_digital_double_click_coexists_with_single_click);
   RUN_TEST(test_digital_double_click_coexists_with_hold_time_and_zero_latency_single);
-  RUN_TEST(test_nvs_v5_roundtrip_and_v4_migration);
+  RUN_TEST(test_nvs_v8_roundtrip_and_v4_migration);
   RUN_TEST(test_mqtt_and_ws_binary_0x0E_and_double_click);
   return UNITY_END();
 }
