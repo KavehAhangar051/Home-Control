@@ -33,13 +33,9 @@ function findBlock(source, headerPattern, description) {
     const character = source[index];
 
     if (quote) {
-      if (escaped) {
-        escaped = false;
-      } else if (character === "\\") {
-        escaped = true;
-      } else if (character === quote) {
-        quote = null;
-      }
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === quote) quote = null;
       continue;
     }
 
@@ -59,23 +55,40 @@ function findBlock(source, headerPattern, description) {
   throw new Error("The Android " + description + " block is not closed.");
 }
 
-let source = await readFile(gradlePath, "utf8");
-const signingBlock = [
-  "    signingConfigs {",
+const releaseSigningBlock = [
   "        release {",
   '            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))',
   '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
   '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
   '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
   "        }",
-  "    }",
 ].join("\n");
 
-const existingSigning = findBlock(source, /\bsigningConfigs\s*\{/, "signingConfigs");
-source =
-  source.slice(0, existingSigning.start) +
-  signingBlock +
-  source.slice(existingSigning.end);
+let source = await readFile(gradlePath, "utf8");
+let signingConfigs = findBlock(source, /\bsigningConfigs\s*\{/, "signingConfigs");
+const signingBody = source.slice(signingConfigs.open + 1, signingConfigs.end - 1);
+const releaseSigningMatch = /\brelease\s*\{/.exec(signingBody);
+
+if (releaseSigningMatch) {
+  const releaseStart = signingConfigs.open + 1 + releaseSigningMatch.index;
+  const existingReleaseSigning = findBlock(
+    source.slice(releaseStart),
+    /\brelease\s*\{/,
+    "release signing",
+  );
+  const absoluteStart = releaseStart + existingReleaseSigning.start;
+  const absoluteEnd = releaseStart + existingReleaseSigning.end;
+  source =
+    source.slice(0, absoluteStart) +
+    releaseSigningBlock +
+    source.slice(absoluteEnd);
+} else {
+  signingConfigs = findBlock(source, /\bsigningConfigs\s*\{/, "signingConfigs");
+  source =
+    source.slice(0, signingConfigs.end - 1) +
+    "\n" + releaseSigningBlock + "\n    " +
+    source.slice(signingConfigs.end - 1);
+}
 
 const buildTypes = findBlock(source, /\bbuildTypes\s*\{/, "buildTypes");
 const buildTypesBody = source.slice(buildTypes.open + 1, buildTypes.end - 1);
@@ -85,13 +98,13 @@ if (!releaseMatch) {
 }
 
 const releaseHeaderStart = buildTypes.open + 1 + releaseMatch.index;
-const releaseBlock = findBlock(
+const releaseBuildType = findBlock(
   source.slice(releaseHeaderStart),
   /\brelease\s*\{/,
   "release build type",
 );
-const releaseOpen = releaseHeaderStart + releaseBlock.open;
-const releaseEnd = releaseHeaderStart + releaseBlock.end;
+const releaseOpen = releaseHeaderStart + releaseBuildType.open;
+const releaseEnd = releaseHeaderStart + releaseBuildType.end;
 
 let releaseBody = source.slice(releaseOpen + 1, releaseEnd - 1);
 releaseBody = releaseBody.replace(/^\s*signingConfig\s+[^\r\n]+\r?\n/gm, "");
@@ -102,34 +115,31 @@ source =
   releaseBody +
   source.slice(releaseEnd - 1);
 
-if (
-  !source.includes('storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))') ||
-  !source.includes('storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")') ||
-  !source.includes('keyAlias System.getenv("ANDROID_KEY_ALIAS")') ||
-  !source.includes('keyPassword System.getenv("ANDROID_KEY_PASSWORD")')
-) {
+const requiredEntries = [
+  'storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))',
+  'storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+  'keyAlias System.getenv("ANDROID_KEY_ALIAS")',
+  'keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+];
+if (!requiredEntries.every((entry) => source.includes(entry))) {
   throw new Error("Persistent Android signing environment configuration is incomplete.");
 }
 
 const verifiedBuildTypes = findBlock(source, /\bbuildTypes\s*\{/, "buildTypes");
-const verifiedBuildTypesBody = source.slice(verifiedBuildTypes.open + 1, verifiedBuildTypes.end - 1);
-const verifiedReleaseMatch = /\brelease\s*\{/.exec(verifiedBuildTypesBody);
+const verifiedBody = source.slice(verifiedBuildTypes.open + 1, verifiedBuildTypes.end - 1);
+const verifiedReleaseMatch = /\brelease\s*\{/.exec(verifiedBody);
 if (!verifiedReleaseMatch) {
   throw new Error("Could not find the Android release build type after configuration.");
 }
-const verifiedReleaseStart = verifiedBuildTypes.open + 1 + verifiedReleaseMatch.index;
-const verifiedRelease = findBlock(
-  source.slice(verifiedReleaseStart),
-  /\brelease\s*\{/,
-  "release build type",
-);
+const verifiedStart = verifiedBuildTypes.open + 1 + verifiedReleaseMatch.index;
+const verifiedRelease = findBlock(source.slice(verifiedStart), /\brelease\s*\{/, "release build type");
 const verifiedReleaseBody = source.slice(
-  verifiedReleaseStart + verifiedRelease.open + 1,
-  verifiedReleaseStart + verifiedRelease.end - 1,
+  verifiedStart + verifiedRelease.open + 1,
+  verifiedStart + verifiedRelease.end - 1,
 );
 if (!/^\s*signingConfig signingConfigs\.release\s*$/m.test(verifiedReleaseBody)) {
   throw new Error("The Android release build type is not connected to the persistent signing config.");
 }
 
 await writeFile(gradlePath, source);
-console.info("[Android] Persistent release signing configuration applied idempotently without embedding credentials.");
+console.info("[Android] Persistent release signing configuration applied idempotently while preserving other signing variants.");
