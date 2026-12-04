@@ -1063,3 +1063,5 @@ The generated AndroidRuntimePermissions bridge reports the process bitness and a
 ## Android installer guidance
 
 The mobile-web Android download card points to the universal APK and explicitly states the Android 7/API 24 minimum. Android 9/API 28 and Android 10/API 29 use the same package; do not advertise per-version APK downloads unless the release pipeline actually produces distinct compatible artifacts.
+
+The APK download link exposes its Android API compatibility note through aria-describedby so assistive technology announces the minimum OS requirement with the download action.
