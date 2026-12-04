@@ -156,17 +156,16 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           name: PREFERENCES_STORAGE_KEY,
           version: 4,
           migrate: (persistedState) => {
+            // SAFETY: Zustand loads this versioned snapshot from the app-owned preferences key written by this store.
             const persisted = persistedState as Partial<PreferencesStoreState> & {
               animationsFps?: unknown;
               themeTransitionVariant?: string;
             };
             const { animationsFps: _legacyAnimationsFps, ...preferences } = persisted;
             void _legacyAnimationsFps;
-            const themeTransitionVariant = THEME_VARIANTS.includes(
-              persisted.themeTransitionVariant as ThemeVariant,
-            )
-              ? (persisted.themeTransitionVariant as ThemeVariant)
-              : DEFAULT_THEME_VARIANT;
+            const themeTransitionVariant =
+              THEME_VARIANTS.find((variant) => variant === persisted.themeTransitionVariant) ??
+              DEFAULT_THEME_VARIANT;
             const workspaceDisplayMode =
               persisted.workspaceDisplayMode === "grid" ||
               persisted.workspaceDisplayMode === "trellis" ||
@@ -175,6 +174,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 ? persisted.workspaceDisplayMode
                 : readSavedDisplayMode();
 
+            // SAFETY: Zustand's persist merge overlays this migrated snapshot on the live defaults, preserving fields absent in older versions.
             return {
               ...preferences,
               themeTransitionVariant,

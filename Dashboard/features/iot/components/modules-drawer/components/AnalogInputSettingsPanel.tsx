@@ -49,7 +49,8 @@ export default function AnalogInputSettingsPanel({
           name="analog-input-source"
           value={analogInputSource}
           onChange={(event) => {
-            const nextSource = event.target.value as "sensor" | "resistor";
+            const nextSource = event.target.value;
+            if (nextSource !== "sensor" && nextSource !== "resistor") return;
             setAnalogInputSource(nextSource);
             if (nextSource === "resistor") {
               setInterpretation({ ...interpretation, model: "raw" });
