@@ -39,3 +39,8 @@ android/local.properties
 android/**/build/
 android/captures/
 android/.idea/
+
+# Android release signing material (never commit private keys)
+*.jks
+*.keystore
+android-signing/

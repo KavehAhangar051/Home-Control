@@ -15,6 +15,12 @@ for (const name of requiredEnvironment) {
 }
 
 let source = await readFile(gradlePath, "utf8");
+const signingEntries = [
+  '            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))',
+  '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+  '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
+  '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+];
 
 if (!source.includes("signingConfigs {")) {
   const buildTypesIndex = source.indexOf("    buildTypes {");
@@ -25,22 +31,21 @@ if (!source.includes("signingConfigs {")) {
   const signingBlock = [
     "    signingConfigs {",
     "        release {",
-    '            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))',
-    '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
-    '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
-    '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+    ...signingEntries,
     "        }",
     "    }",
     "",
   ].join("\n");
   source = source.slice(0, buildTypesIndex) + signingBlock + source.slice(buildTypesIndex);
+} else if (!signingEntries.every((entry) => source.includes(entry))) {
+  throw new Error("An existing Android signingConfigs block does not match the required environment-backed release configuration.");
 }
 
 if (!source.includes("signingConfig signingConfigs.release")) {
   const buildTypesIndex = source.indexOf("    buildTypes {");
   const releaseMatch = /\brelease\s*\{/.exec(source.slice(buildTypesIndex));
   if (!releaseMatch) {
-    throw new Error("Could not find the release build type.");
+    throw new Error("Could not find the Android release build type.");
   }
 
   const releaseOpen = buildTypesIndex + releaseMatch.index + releaseMatch[0].length;
@@ -50,5 +55,14 @@ if (!source.includes("signingConfig signingConfigs.release")) {
     source.slice(releaseOpen);
 }
 
+const releaseTypeIndex = source.indexOf("    buildTypes {");
+const releaseType = source.slice(releaseTypeIndex);
+if (!releaseType.includes("signingConfig signingConfigs.release")) {
+  throw new Error("The Android release build type is not connected to the persistent signing config.");
+}
+if (source.includes("storePassword \"") || source.includes("keyPassword \"")) {
+  throw new Error("Plaintext signing passwords are forbidden in Gradle configuration.");
+}
+
 await writeFile(gradlePath, source);
-console.info("[Android] Release signing configuration applied.");
+console.info("[Android] Persistent release signing configuration applied without embedding credentials.");
