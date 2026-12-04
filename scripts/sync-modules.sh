@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-: "\${CHILD_REPOS_TOKEN:?CHILD_REPOS_TOKEN must grant Contents read/write access to all child repositories}"
-: "\${GITHUB_REPOSITORY:=KavehAhangar051/Home-Control}"
+: "${CHILD_REPOS_TOKEN:?CHILD_REPOS_TOKEN must grant Contents read/write access to all child repositories}"
+: "${GITHUB_REPOSITORY:=KavehAhangar051/Home-Control}"
 
 CHILD_AUTH_HEADER="$(printf 'x-access-token:%s' "$CHILD_REPOS_TOKEN" | base64 -w 0)"
 
@@ -15,7 +15,7 @@ push_parent_main() {
     git fetch origin main
 
     if ! git merge-base --is-ancestor origin/main HEAD; then
-      echo "[sync] Parent main advanced; merging origin/main (attempt \${attempt})."
+      echo "[sync] Parent main advanced; merging origin/main (attempt ${attempt})."
       if ! git merge --no-edit origin/main; then
         echo "::error::Parent main has conflicting changes. No branch was force-updated."
         git merge --abort || true
@@ -37,58 +37,58 @@ push_parent_main() {
 sync_module() {
   local prefix="$1"
   local repository="$2"
-  local child_url="https://github.com/\${repository}.git"
+  local child_url="https://github.com/${repository}.git"
   local attempt child_sha latest_child_sha split_sha conflict_paths
 
-  echo "::group::Synchronize \${prefix} <-> \${repository}"
+  echo "::group::Synchronize ${prefix} <-> ${repository}"
 
   for attempt in 1 2 3 4; do
-    git -c "http.extraheader=AUTHORIZATION: basic \${CHILD_AUTH_HEADER}" \
+    git -c "http.extraheader=AUTHORIZATION: basic ${CHILD_AUTH_HEADER}" \
       fetch "$child_url" main
     child_sha="$(git rev-parse FETCH_HEAD)"
 
     if ! git merge-base --is-ancestor "$child_sha" HEAD; then
-      echo "[sync] Merging child commit \${child_sha} into \${prefix}/."
+      echo "[sync] Merging child commit ${child_sha} into ${prefix}/."
       if ! git subtree merge --prefix="$prefix" "$child_sha" \
-        -m "chore(sync): reconcile \${prefix} from \${repository}"; then
+        -m "chore(sync): reconcile ${prefix} from ${repository}"; then
         conflict_paths="$(git diff --name-only --diff-filter=U || true)"
         if [[ -n "$conflict_paths" ]]; then
-          echo "::error::Conflicts detected in \${prefix}; no side was selected automatically."
+          echo "::error::Conflicts detected in ${prefix}; no side was selected automatically."
           printf '%s\n' "$conflict_paths"
         else
-          echo "::error::Subtree merge failed for \${prefix}; inspect the preceding Git output."
+          echo "::error::Subtree merge failed for ${prefix}; inspect the preceding Git output."
         fi
         git merge --abort >/dev/null 2>&1 || true
         return 1
       fi
     else
-      echo "[sync] Child commit \${child_sha} is already represented in parent history."
+      echo "[sync] Child commit ${child_sha} is already represented in parent history."
     fi
 
     push_parent_main
 
     split_sha="$(git subtree split --prefix="$prefix")"
-    if git -c "http.extraheader=AUTHORIZATION: basic \${CHILD_AUTH_HEADER}" \
-      push "$child_url" "\${split_sha}:refs/heads/main"; then
-      echo "[sync] \${prefix} is synchronized at \${split_sha}."
+    if git -c "http.extraheader=AUTHORIZATION: basic ${CHILD_AUTH_HEADER}" \
+      push "$child_url" "${split_sha}:refs/heads/main"; then
+      echo "[sync] ${prefix} is synchronized at ${split_sha}."
       echo "::endgroup::"
       return 0
     fi
 
     # Retry only if the child branch actually advanced after our fetch.
-    git -c "http.extraheader=AUTHORIZATION: basic \${CHILD_AUTH_HEADER}" \
+    git -c "http.extraheader=AUTHORIZATION: basic ${CHILD_AUTH_HEADER}" \
       fetch "$child_url" main
     latest_child_sha="$(git rev-parse FETCH_HEAD)"
 
     if [[ "$latest_child_sha" == "$child_sha" ]]; then
-      echo "::error::Push to \${repository}/main failed although the child branch did not advance."
+      echo "::error::Push to ${repository}/main failed although the child branch did not advance."
       return 1
     fi
 
-    echo "[sync] Child main advanced concurrently; retrying with \${latest_child_sha} (attempt \${attempt}/4)."
+    echo "[sync] Child main advanced concurrently; retrying with ${latest_child_sha} (attempt ${attempt}/4)."
   done
 
-  echo "::error::Could not synchronize \${prefix} after four concurrent-update attempts."
+  echo "::error::Could not synchronize ${prefix} after four concurrent-update attempts."
   return 1
 }
 

@@ -35,6 +35,6 @@ jobs:
 
       - name: Synchronize parent folders and child repositories
         env:
-          CHILD_REPOS_TOKEN: \${{ secrets.CHILD_REPOS_TOKEN }}
-          GITHUB_REPOSITORY: \${{ github.repository }}
+          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: bash scripts/sync-modules.sh
