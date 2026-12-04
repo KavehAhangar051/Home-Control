@@ -195,7 +195,10 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         result.put("androidVersion", Build.VERSION.RELEASE);
         result.put("manufacturer", Build.MANUFACTURER);
         result.put("model", Build.MODEL);
-        result.put("is64BitRuntime", android.os.Process.is64Bit());
+        boolean is64BitRuntime = android.os.Process.is64Bit();
+        result.put("is64BitRuntime", is64BitRuntime);
+        String[] processAbis = is64BitRuntime ? Build.SUPPORTED_64_BIT_ABIS : Build.SUPPORTED_32_BIT_ABIS;
+        result.put("processAbi", processAbis.length > 0 ? processAbis[0] : "");
 
         PackageInfo webViewPackage = WebViewCompat.getCurrentWebViewPackage(getContext());
         result.put("webViewPackageName", webViewPackage != null ? webViewPackage.packageName : "");
