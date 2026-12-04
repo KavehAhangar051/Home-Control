@@ -299,3 +299,10 @@ The recent modernization work has established the following baseline:
 - Spatial's group-to-segments map is now built once per canonical segment-array reference in its controller. Group discovery and filter selection read the same map, and the CSS3D workspace consumes it directly instead of scanning the visible segments again to rebuild it.
 - Trellis floating segment views now use the shared WeakMap-backed segment ID index. Each mounted view performs an indexed lookup rather than a linear `find()` across all segments on every Store notification.
 - These are source-level reductions in repeated scans; no FPS, INP, or device-performance gain is asserted without profiling. No device, MQTT, persistence, or backend contract changed.
+
+
+### Execution log — 4 December 2026 (Canvas drag-path derivation)
+
+- Canvas now derives a group-to-segments index once per immutable segment-array reference. The controller's selected-group filtering and the workspace's group cards share the same group buckets.
+- Canvas wire geometry is now fetched from the existing endpoint-reference cache during the connection render pass. The redundant geometry Map allocation and second connection traversal were removed.
+- This is a deterministic reduction in duplicated source-level work on the drag render path, not a measured FPS/INP claim. Browser profiling remains unmeasured. Drag/resize, ordering, persistence, MQTT and ESP32 behavior are unchanged.

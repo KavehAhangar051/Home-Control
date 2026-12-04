@@ -1079,3 +1079,10 @@ The APK download link exposes its Android API compatibility note through aria-de
 - Spatial now builds one group-to-segments index per immutable `segments` reference inside `useSpatialController`. The same index supplies discovered group names, the selected group's visible segment list, and the CSS3D group cards; the Workspace no longer performs a second full pass to rebuild the same grouping map.
 - Trellis floating segment views now use the shared WeakMap-backed `createSegmentByIdSelector` instead of running `segments.find()` independently in every mounted view after each Zustand update. Lookups reuse the cached ID index until the canonical segment-array reference changes.
 - Both changes affect presentation-side data selection only. Segment ordering, layout persistence, store actions, MQTT/device commands, ESP32 behavior, and backend contracts are unchanged. No frame-rate or INP improvement is claimed without a browser trace.
+
+
+## Canvas drag-path derivation reuse (4 December 2026)
+
+- The Canvas controller now builds one group-to-segments index from the canonical segment-array reference. Group-filtered segment selection and group-card contents consume the same index instead of independently filtering and regrouping the visible list.
+- Canvas wire rendering now resolves cached Bezier geometry in its existing connection pass. It no longer creates a second per-render geometry Map and traverses every connection a second time during node movement.
+- These changes reduce duplicated presentation-side iteration and transient Map allocation on the Canvas update path. They preserve segment order, node layout, drag/resize behavior, wire activity, animation behavior, persistence and all device/backend contracts. No FPS or INP improvement is claimed without a browser trace.
