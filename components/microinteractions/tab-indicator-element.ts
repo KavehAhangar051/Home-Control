@@ -2,6 +2,9 @@
 // Width of the edge fade; a tab scrolled into view clears it.
 const FADE = 32;
 
+function isNumericAnimationStartTime(value: Animation["startTime"]): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
 let listId = 0;
 
 class TabIndicator extends HTMLElement {
@@ -120,7 +123,7 @@ class TabIndicator extends HTMLElement {
         if (start === undefined) {
           const transition = line.getAnimations()[0];
           if (!transition) start = now;
-          else if (typeof transition.startTime === "number") start = transition.startTime;
+          else if (isNumericAnimationStartTime(transition.startTime)) start = transition.startTime;
         }
         const t = start === undefined ? 0 : Math.min(Math.max((now - start) / duration, 0), 1);
         list.scrollLeft = from + (to - from) * (1 - (1 - t) ** 5);
@@ -163,7 +166,8 @@ class TabIndicator extends HTMLElement {
     });
     this.#select = (index) => {
       if (!tabs[index]) return;
-      const focused = tabs.includes(document.activeElement as HTMLButtonElement);
+      const focused =
+        document.activeElement instanceof HTMLButtonElement && tabs.includes(document.activeElement);
       select(index, false);
       if (focused) tabs[index].focus({ preventScroll: true });
     };
@@ -173,7 +177,8 @@ class TabIndicator extends HTMLElement {
     list.addEventListener(
       "keydown",
       (event) => {
-        const current = tabs.indexOf(event.target as HTMLButtonElement);
+        if (!(event.target instanceof HTMLButtonElement)) return;
+        const current = tabs.indexOf(event.target);
         if (current < 0) return;
         const isRtl = getComputedStyle(list).direction === "rtl";
         let next: number | undefined;

@@ -183,7 +183,7 @@ function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
       Object.entries(raw.groupConfigs).flatMap(([key, value]) => {
         if (!isJsonObject(value) || !isJsonNumber(value.maxCols)) return [];
 
-        const groupConfig: { maxCols: number; icon?: string } = {
+        const groupConfig: BackupPreferences["groupConfigs"][string] = {
           maxCols: value.maxCols,
         };
 

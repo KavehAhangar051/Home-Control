@@ -1,6 +1,6 @@
 "use client";
 
-import { Shapes as IconModeGlyph, Smile, X } from "lucide-react";
+import { LayoutGrid as IconModeGlyph, Smile, X } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import React, {
   type CSSProperties,
