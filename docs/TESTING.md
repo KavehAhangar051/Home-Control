@@ -111,3 +111,5 @@ Never claim the entire `bun run test` suite is green while these diagnostic fail
 ## Native updater bundle deferral (5 December 2026)
 
 `CapacitorUpdaterBootstrap` keeps the updater package behind the native-platform check. Validate this change through the existing `bun run lint`, `bun run typecheck`, regression suite, static build, and Bundle Analysis workflow. Browser Lighthouse and physical Capacitor startup/OTA readiness timing must be measured separately; no runtime score or native readiness improvement is inferred from source inspection alone. No hardware/protocol tests or UI-detail tests were added.
+
+The mobile Service Worker now reuses the browser HTTP cache for content-hashed Next.js chunks during install; mutable public fonts and shell metadata retain forced revalidation. Verify first-install network requests, worker activation/update, offline shell fallback and OTA/browser cache separation in a real mobile browser. No hardware, MQTT, Worker or UI-detail tests were added.
