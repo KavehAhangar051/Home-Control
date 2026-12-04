@@ -26,6 +26,8 @@ When the browser MQTT client closes, goes offline, or starts reconnecting, cache
 
 The bounded MQTT state queue coalesces updates per pin. A newer digital OFF update must discard any older queued analog value for that pin, while a later analog update in the same frame supersedes the clear. Preserve this ordering when changing queue merge behavior; no new test suite is added by routine maintenance.
 
+When an MQTT `state_sync` arrives, apply its full snapshot before flushing already-received, frame-queued `pin_update` telemetry. This preserves the stream order for updates delivered while the snapshot response was in flight; do not flush the queue before writing the snapshot.
+
 ## Architecture seam coverage
 
 `ports.ts` owns application-level device command contracts; MQTT frame encoders consume those types without making the port depend on MQTT implementation types. Existing MQTT frame and adapter-routing suites remain the regression surface for this type-only dependency-direction refactor. MQTT settings storage remains optional and must retain the documented defaults when browser storage is unavailable or throws.

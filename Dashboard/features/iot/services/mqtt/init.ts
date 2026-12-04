@@ -466,7 +466,6 @@ export function createMqttMessageHandler(
       } else if (parsedState.kind === "state_sync") {
         const snapshot = deps.getSnapshot();
         logMqttDebug(`[MQTT] Received full state sync from ESP32:`, parsedState.states);
-        deps.flushStateUpdates?.();
         snapshot.setPinsState(parsedState.states);
         snapshot.setAutoOffRemaining(parsedState.timers);
 
@@ -515,6 +514,9 @@ export function createMqttMessageHandler(
             }
           }
         }
+
+        // Commit telemetry received while this snapshot was in flight after the snapshot itself.
+        deps.flushStateUpdates?.();
       } else if (parsedState.kind === "ping") {
         schedule(() => {
           if (!deps.isCurrentGeneration()) return;
