@@ -252,9 +252,6 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
     [groupFilter, normalizedQuery, segments, typeFilter],
   );
 
-  const hasActiveFilters =
-    searchQuery.trim().length > 0 || typeFilter !== "all" || groupFilter !== "";
-
   const clearFilters = () => {
     setSearchQuery("");
     setTypeFilter("all");
@@ -262,13 +259,13 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
   };
 
   return (
-    <div className="@container/seglist space-y-4">
+    <section aria-labelledby="segment-list-heading" className="@container/seglist space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color/80 pb-2.5">
         <div className="flex items-center gap-2">
           <span className="flex size-6 shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-accent3">
             <Sliders strokeWidth={1.7} className="size-3.5" aria-hidden="true" />
           </span>
-          <span className="text-xs font-semibold text-text-primary">قطعات ثبت‌شده</span>
+          <h2 id="segment-list-heading" className="text-xs font-semibold text-text-primary">قطعات ثبت‌شده</h2>
         </div>
         <span
           role="status"
@@ -409,6 +406,6 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
           </m.div>
         )}
       </AnimatePresence>
-    </div>
+    </section>
   );
 }
