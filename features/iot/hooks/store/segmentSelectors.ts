@@ -1,6 +1,7 @@
 import type { IoTStoreState, Segment } from "@/features/iot/hooks/store/types";
 
 type SegmentState = Pick<IoTStoreState, "segments">;
+
 type GroupState = Pick<IoTStoreState, "segments" | "segmentOrderByGroup">;
 
 interface SegmentIndex {
@@ -16,6 +17,7 @@ const segmentIndexes = new WeakMap<Segment[], SegmentIndex>();
 
 function getSegmentIndex(segments: Segment[]): SegmentIndex {
   const cached = segmentIndexes.get(segments);
+
   if (cached) return cached;
 
   const index: SegmentIndex = {
@@ -42,6 +44,7 @@ function getSegmentIndex(segments: Segment[]): SegmentIndex {
   }
 
   segmentIndexes.set(segments, index);
+
   return index;
 }
 
@@ -60,6 +63,7 @@ export function createSegmentsByGroupSelector(groupName: string) {
     if (state.segments === previousSegments) return previousGroup;
     previousSegments = state.segments;
     previousGroup = getSegmentIndex(state.segments).byGroup.get(groupName) ?? EMPTY_SEGMENTS;
+
     return previousGroup;
   };
 }
@@ -75,6 +79,7 @@ export function createGroupSegmentIdsSelector(groupName: string) {
 
   return (state: GroupState): string[] => {
     const savedOrder = state.segmentOrderByGroup[groupName] ?? EMPTY_ORDER;
+
     if (state.segments === previousSegments && savedOrder === previousSavedOrder) {
       return previousIds;
     }
@@ -85,6 +90,7 @@ export function createGroupSegmentIdsSelector(groupName: string) {
 
     if (savedOrder.length === 0 || groupIds.length === 0) {
       previousIds = groupIds;
+
       return previousIds;
     }
 
@@ -100,6 +106,7 @@ export function createGroupSegmentIdsSelector(groupName: string) {
     }
 
     previousIds = ordered;
+
     return previousIds;
   };
 }
