@@ -369,10 +369,12 @@ export async function fetchLatestOtaManifest(
     throw new Error("رمزگذاری فهرست فایل‌های افزایشی معتبر نیست.");
   }
 
+  // SAFETY: compressedBytes is a fresh Uint8Array from atob; slicing its exact view creates an owned ArrayBuffer.
   const compressedBuffer = compressedBytes.buffer.slice(
     compressedBytes.byteOffset,
     compressedBytes.byteOffset + compressedBytes.byteLength,
   ) as ArrayBuffer;
+
   const digest = await crypto.subtle.digest("SHA-256", compressedBuffer);
 
   const actualHash = Array.from(new Uint8Array(digest), (byte) =>
@@ -390,6 +392,7 @@ export async function fetchLatestOtaManifest(
   const decompressed = new Blob([compressedBuffer])
     .stream()
     .pipeThrough(new DecompressionStream("gzip"));
+
   const raw = await new Response(decompressed).text();
 
   if (raw.length > 1_000_000) {
