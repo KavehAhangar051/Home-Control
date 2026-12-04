@@ -49,6 +49,13 @@ These thoughts mean STOP—you're rationalizing:
 | "This feels productive" | Undisciplined action wastes time. Skills prevent this. |
 | "I know what that means" | Knowing the concept ≠ using the skill. Invoke it. |
 
+## Home-Control Dashboard platform override
+
+- `AGENTS.md` و دستور مستقیم کاربر بر این Skill مقدم‌اند؛ از آن برای کشف مهارت مرتبط استفاده کن، نه برای تحمیل همه مهارت‌ها به هر کار.
+- ابتدا قواعد پروژه و سپس فقط Skillهای مرتبط را بخوان؛ از اعلام تشریفاتی «Using ...» و ساخت todo برای هر checklist خودداری کن مگر واقعاً به کار کمک کند.
+- هرگز ابزار، subagent یا قابلیت پلتفرمی را فرض نکن. اگر در runtime موجود نیست، از آن ادعای استفاده نکن و مسیر مستقیم/ترتیبی را انتخاب کن.
+- در این مخزن فقط روی `main` کار کن؛ branch، worktree، PR، merge و force-push ممنوع‌اند.
+
 ## Platform Adaptation
 
 If your harness appears here, read its reference file for special instructions:
