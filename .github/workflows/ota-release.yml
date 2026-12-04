@@ -113,7 +113,7 @@ jobs:
           gh attestation verify home-control-ota.zip \
             --repo "$GITHUB_REPOSITORY" \
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
-            --source-ref "refs/heads/main"
+            --source-ref "$GITHUB_REF"
 
       - name: Create immutable draft Dashboard release
         id: release
@@ -328,7 +328,7 @@ jobs:
             gh attestation verify "$PACKAGE" \
               --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
-              --source-ref "refs/heads/main"
+              --source-ref "$GITHUB_REF"
           done
 
       - name: Upload APK as a fallback workflow artifact
