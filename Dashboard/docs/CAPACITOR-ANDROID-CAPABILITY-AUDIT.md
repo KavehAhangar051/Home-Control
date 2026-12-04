@@ -1,0 +1,108 @@
+# Capacitor and Android capability audit
+
+**Audit date:** 4 December 2026  
+**Repository:** Home-Control-Dashboard, branch main  
+**Runtime baseline:** Capacitor Core 8.6.3, Capacitor App 8.1.2, Capgo Updater 8.54.2  
+**Scope:** Android packaging, native bridge, device adaptation and Capacitor APIs. This is a source/configuration audit, not a physical-device benchmark.
+
+## Executive decision
+
+Keep one universal APK for direct downloads and one Android App Bundle (AAB) for store distribution. Do not create separate Android 9, Android 10, ARM64, ARMv7 and x86_64 products unless a measured packaging or compatibility requirement justifies them.
+
+The application currently supports Android API 24+ (Android 7+). Android 9 (API 28) and Android 10 (API 29) are compatibility test targets, not separate product lines. The release workflow builds assembleRelease and bundleRelease, then publishes Home-Control-Dashboard.apk and Home-Control-Dashboard.aab; it does not define API-level flavors or explicit ABI-specific APK outputs.
+
+An AAB is the preferred store artifact: Google Play generates device-targeted APKs from it. The universal APK remains the simplest sideload artifact. Separate ABI APKs should be considered only if native-library inspection and measured download-size comparisons show a material benefit.
+
+## Current implementation inventory
+
+| Capability | Current implementation | Assessment |
+|---|---|---|
+| App lifecycle | @capacitor/app in usePageVisibility; listens to pause, resume and appStateChange | Implemented |
+| System bars / edge-to-edge | Capacitor Core SystemBars config; CSS inset handling and viewport-fit=cover | Implemented |
+| OTA updates | @capgo/capacitor-updater; notifyAppReady(), rollback settings and bootstrap | Implemented |
+| Device diagnostics | Custom AndroidRuntimePermissions.getDeviceInfo() Java bridge | Implemented; richer than the standard Device API for this app |
+| CPU / ABI | Build.SUPPORTED_ABIS and Process.is64Bit() | Implemented |
+| RAM pressure | ActivityManager.MemoryInfo, isLowRamDevice() | Implemented and displayed |
+| Android / WebView identity | Android API/release and WebViewCompat.getCurrentWebViewPackage() | Implemented |
+| Runtime permissions | Custom plugin for notifications and microphone | Implemented |
+| Immediate local notification | Custom showNotification() native method | Implemented; not a scheduler or remote push service |
+| Haptics | Web Vibration API in lib/haptics.ts | Implemented without the Capacitor Haptics plugin |
+| Page/network resume | Browser online event plus throttled MQTT resume controller | Implemented; no Capacitor Network plugin |
+| Native file/share workflows | No dedicated Capacitor Filesystem, File Transfer or Share integration identified | Not currently required by the shipped flow |
+| Battery telemetry | Not returned by the custom device bridge | Optional future diagnostic |
+
+### Native plugin boundary
+
+The custom AndroidRuntimePermissions plugin already returns Android release/API, manufacturer/model, supported ABIs, process bitness, WebView provider/version and memory pressure. Installing @capacitor/device just to repeat model, OS, manufacturer and WebView fields would duplicate the current native bridge. The standard Device plugin becomes useful if the product explicitly needs battery telemetry, language information or its other APIs.
+
+SystemBars is bundled with @capacitor/core; it is not a missing standalone dependency. The includePlugins allowlist currently contains the App and Capgo Updater plugins, while SystemBars is provided by Core.
+
+## APIs not currently integrated: adoption decisions
+
+| API / capability | Current gap | Decision |
+|---|---|---|
+| Capacitor Network | Native connection-type/change events are not consumed | Candidate, not an automatic install. The existing browser online event and MQTT reconnect/resync path already cover recovery. A native connectivity event may be added as an extra resume signal only after device testing; it must not be treated as proof that the internet or MQTT broker is reachable. |
+| Capacitor Device | No standard Device plugin | Do not duplicate existing diagnostics. Consider only battery/language metadata with a clear UI use case. Never collect a persistent device identifier for this dashboard without a specific privacy-reviewed requirement. |
+| Local Notifications | No scheduling API | Consider if users need scheduled reminders or locally scheduled automation alerts. Current native notification support is immediate only. |
+| Push Notifications | No FCM/APNs integration or server event-delivery contract | Requires a separate end-to-end design: provider setup, token lifecycle, permission UX, server-side event routing and delivery/security rules. Do not add a client plugin alone and claim remote notifications work. |
+| Capacitor Haptics | Existing Vibration API | Optional. Adopt only if testing shows device-specific vibration behavior or API coverage gaps; preserve the current user haptics preference. |
+| Keyboard | No dedicated Capacitor Keyboard plugin | Add only to solve a reproduced Android IME/resize/focus issue. Existing web viewport behavior remains the baseline. |
+| Preferences | No Capacitor Preferences plugin | Keep the current Zustand/localStorage persistence. Do not migrate stored state without a compatibility and migration plan. |
+| Filesystem / File Transfer / Share | No dedicated native file workflow | Useful for a future export/import/backup flow, not a general performance improvement. Add together with a defined file format and recovery behavior. |
+| Screen Orientation / Privacy Screen / Browser / App Launcher | No current product requirement identified | Defer; these APIs do not improve the core ESP32 control path by themselves. |
+
+## Android distribution matrix
+
+| Distribution | Artifact | Device selection |
+|---|---|---|
+| Direct GitHub download | Universal APK | User downloads one file; Android loads the compatible native libraries for the device |
+| Google Play / compatible store | AAB | Store generates optimized device-specific APKs, including ABI configuration splits where applicable |
+| Alternative store without AAB support | Universal APK initially | Consider ABI-specific APKs only after verifying native shared libraries, package-size savings, signing and monotonically increasing version codes |
+
+### OS compatibility policy
+
+- Minimum supported Android API remains 24 (Android 7+), matching Capacitor 8.
+- Android 9 (API 28) and Android 10 (API 29) must be included in the manual compatibility matrix because WebView provider behavior differs across these releases.
+- Do not create an APK for every Android release. Keep one minSdk unless a concrete native dependency forces a higher floor.
+- Test minimum API 24, Android 9/API 28, Android 10/API 29 and a current Android release. Record each device's WebView provider/version; Android version alone is not a sufficient WebView identity.
+
+### CPU compatibility policy
+
+- Keep the universal APK as the default sideload artifact.
+- Keep AAB as the store artifact; let the store perform device targeting.
+- Do not publish separately named APKs that contain identical payloads.
+- Before adding ABI splits, inspect packaged native libraries and compare APK sizes. If splits are justified, publish a clear ABI label and a monotonic versionCode strategy; retain the same permanent signing certificate for every artifact.
+- Build.SUPPORTED_ABIS describes device-supported ABIs; Process.is64Bit() describes the running app process. Do not confuse either value with a guarantee that a separate APK is required.
+
+## Hardware profiles and rendering policy
+
+The app already reports logical CPU cores, total/available RAM, low-RAM status and its selected visual tier. The visual tier is deliberately governed by the user's animation preference. Weak hardware must not silently disable animations, change frame-rate targets or override the user's explicit choice.
+
+Use hardware information for diagnostics and recommendations first. Any future automatic adaptation must be opt-in or narrowly scoped to a measured nonessential workload, preserve essential device-state feedback, and be validated with the existing Android Perfetto / WebView profiling procedure. The target remains native display cadence with a 60 FPS baseline; do not add a 30 FPS mode.
+
+## Upgrade policy
+
+Stay on the current Capacitor 8 line for this implementation. Capacitor 9 is available, but the current Capgo Updater 9 line is still marked prerelease in its package compatibility information, while the project's stable updater dependency is 8.54.2. A migration must wait for a maintained, stable matching updater release and then validate OTA download, apply, notifyAppReady(), rollback, signing, edge-to-edge insets and the full Android API matrix.
+
+Do not change the minimum Android API as a side effect of a Capacitor major upgrade. Capacitor 9's documented API 26 minimum would drop Android 7 / 7.1 support and requires an explicit product decision.
+
+## Implementation sequence
+
+1. Preserve the current universal APK + AAB pipeline and document the Android API/ABI support matrix.
+2. Keep the custom hardware bridge as the single source for extended diagnostics; avoid duplicate Device plugin data.
+3. Evaluate Network only as an additional native resume signal, without changing MQTT transport, presence frames, state synchronization or broker truth.
+4. Add scheduled local notifications or remote push only after the corresponding product and backend contracts are defined.
+5. Consider native file/share APIs when a user-facing backup/export flow is designed.
+6. Revisit Capacitor 9 only after stable Capgo compatibility and Android 7 support impact are resolved.
+
+## References
+
+- [Capacitor 8 Android support](https://capacitorjs.com/docs/v8/android) — API 24+ and WebView requirements.
+- [Capacitor 8 official APIs](https://capacitorjs.com/docs/v8/apis) — maintained plugin catalog.
+- [Capacitor SystemBars](https://capacitorjs.com/docs/v8/apis/system-bars) — SystemBars is bundled with Core.
+- [Capacitor App](https://capacitorjs.com/docs/v8/apis/app) — native lifecycle events.
+- [Capacitor Network](https://capacitorjs.com/docs/v8/apis/network) — native connectivity status/events.
+- [Capacitor Device](https://capacitorjs.com/docs/v8/apis/device) — device and battery metadata.
+- [Android App Bundle](https://developer.android.com/guide/app-bundle) — store-generated device-targeted APKs.
+- [Android APK ABI splits](https://developer.android.com/build/configure-apk-splits) — manual ABI split trade-offs.
+- [Capgo Updater compatibility](https://www.npmjs.com/package/@capgo/capacitor-updater) — matching plugin/Capacitor major versions.
