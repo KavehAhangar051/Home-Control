@@ -5,6 +5,8 @@ import { Capacitor } from "@capacitor/core";
 import { CapacitorUpdater } from "@capgo/capacitor-updater";
 
 const CLEANUP_MARKER = "capacitor-sw-cleanup";
+const UPDATER_READY_TIMEOUT_MS = 15_000;
+
 const CACHE_PREFIXES = [
   "home-control-pwa-",
   "home-control-shell-",
@@ -15,9 +17,20 @@ const CACHE_PREFIXES = [
 async function removeLegacyPwaRuntime(): Promise<boolean> {
   if (!("serviceWorker" in navigator)) return false;
 
-  const wasControlled = Boolean(navigator.serviceWorker.controller);
+  const expectedScope = new URL("/", window.location.origin).href;
+  const expectedWorkerUrl = new URL("sw.js", expectedScope).href;
   const registrations = await navigator.serviceWorker.getRegistrations();
-  await Promise.all(registrations.map((registration) => registration.unregister()));
+  const dashboardRegistrations = registrations.filter(
+    (registration) =>
+      registration.scope === expectedScope &&
+      [registration.active, registration.waiting, registration.installing].some(
+        (worker) => worker?.scriptURL === expectedWorkerUrl,
+      ),
+  );
+  const wasControlled =
+    navigator.serviceWorker.controller?.scriptURL === expectedWorkerUrl;
+
+  await Promise.all(dashboardRegistrations.map((registration) => registration.unregister()));
 
   if ("caches" in window) {
     const names = await caches.keys();
@@ -65,8 +78,8 @@ export default function CapacitorUpdaterBootstrap() {
 
     const timeout = new Promise<never>((_, reject) => {
       timeoutId = window.setTimeout(
-        () => reject(new Error("notifyAppReady did not respond within 8 seconds.")),
-        8000,
+        () => reject(new Error("notifyAppReady did not respond within 15 seconds.")),
+        UPDATER_READY_TIMEOUT_MS,
       );
     });
 
