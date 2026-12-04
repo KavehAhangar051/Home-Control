@@ -1,7 +1,15 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import GroupFilterSelector from "@/components/MasterHeader/GroupFilterSelector";
-import { Settings2 } from "lucide-react";
+import { BellDot, Settings2 } from "lucide-react";
+import versionMetadata from "@/version.json";
+import { fetchLatestOtaRelease } from "@/features/settings/components/ota-section/otaReleaseService";
+import {
+  getCapacitorUpdater,
+  isCapacitorNativeRuntime,
+} from "@/features/settings/components/ota-section/capacitorUpdaterBridge";
+import { compareSemVer } from "@/lib/versioning/semver";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import {
   Breadcrumb,
@@ -25,6 +33,55 @@ import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 export default function DashboardBreadcrumb() {
   const activeView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
+  const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
+  const [availableUpdate, setAvailableUpdate] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const checkOnce = async () => {
+      const latest = await fetchLatestOtaRelease(AbortSignal.timeout(15000));
+      if (!latest) return;
+
+      let installedVersion = versionMetadata.dashboard;
+
+      if (isCapacitorNativeRuntime()) {
+        try {
+          const updater = getCapacitorUpdater();
+          const current = await Promise.race([
+            updater.current(),
+            new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 6000)),
+          ]);
+          const activeBundleVersion = current?.bundle?.version;
+
+          if (activeBundleVersion && activeBundleVersion !== "builtin") {
+            installedVersion = activeBundleVersion;
+          } else {
+            const builtin = await Promise.race([
+              updater.getBuiltinVersion(),
+              new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 6000)),
+            ]);
+            installedVersion = builtin?.version || installedVersion;
+          }
+        } catch {
+          // Fall back to the dashboard version embedded in this build.
+        }
+      }
+
+      const comparison = compareSemVer(latest.version, installedVersion);
+      if (mounted && comparison !== null && comparison > 0) {
+        setAvailableUpdate(latest.version);
+      }
+    };
+
+    void checkOnce().catch(() => {
+      // Update discovery is non-blocking; the Updates tab remains available manually.
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
   const activeModulesTab = useIoTStore((s) => s.activeModulesTab);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
   const rawSettingsTab = useIoTStore((s) => s.activeSettingsTab);
@@ -105,6 +162,22 @@ export default function DashboardBreadcrumb() {
           )}
         </BreadcrumbList>
       </Breadcrumb>
+
+      {availableUpdate && (
+        <button
+          type="button"
+          onClick={() => {
+            setActiveSettingsTab("updates");
+            setActiveWorkspaceView("settings");
+          }}
+          aria-label={`نسخه جدید داشبورد ${availableUpdate} در دسترس است؛ مشاهده به‌روزرسانی‌ها`}
+          className="relative z-10 inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-accent3/40 bg-accent3/10 px-2.5 py-2 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:gap-2 sm:px-3"
+        >
+          <BellDot className="size-4 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline">نسخه جدید</span>
+          <span dir="ltr" className="tabular-nums">{availableUpdate}</span>
+        </button>
+      )}
 
       {activeView === "home" && (
         <>

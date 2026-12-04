@@ -9,6 +9,8 @@ export interface AndroidDeviceInfo {
   androidVersion: string;
   manufacturer: string;
   model: string;
+  packageName?: string;
+  installerPackageName?: string;
   is64BitRuntime?: boolean;
   processAbi?: string;
   webViewPackageName?: string;
@@ -25,6 +27,7 @@ interface AndroidRuntimePermissionsPlugin {
   checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
   showNotification(options: { title: string; body: string }): Promise<void>;
+  openExternalUrl(options: { url: string }): Promise<void>;
 }
 
 export const AndroidRuntimePermissions = registerPlugin<AndroidRuntimePermissionsPlugin>(
