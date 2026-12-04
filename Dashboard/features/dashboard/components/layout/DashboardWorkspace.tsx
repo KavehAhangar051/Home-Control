@@ -29,13 +29,13 @@ const WorkspaceSection = createRetryableLazy(() => import("./WorkspaceSection"),
 
 function preloadWorkspaceEngine(mode: WorkspaceDisplayMode) {
   if (mode === "trellis") {
-    void import("@/features/iot/components/trellis/TrellisWorkspace");
+    void import("@/features/iot/components/trellis/TrellisWorkspace").catch(() => undefined);
   } else if (mode === "canvas") {
-    void import("@/features/iot/components/canvas/CanvasWorkspace");
+    void import("@/features/iot/components/canvas/CanvasWorkspace").catch(() => undefined);
   } else if (mode === "spatial") {
-    void import("@/features/iot/components/spatial/SpatialWorkspace");
+    void import("@/features/iot/components/spatial/SpatialWorkspace").catch(() => undefined);
   } else {
-    void import("@/features/iot/components/workspace/components/DndGridWorkspace");
+    void import("@/features/iot/components/workspace/components/DndGridWorkspace").catch(() => undefined);
   }
 }
 
