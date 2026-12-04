@@ -93,3 +93,8 @@ You: [Fix progress indicators]
 - Request clarification
 
 See template at: [code-reviewer.md](code-reviewer.md)
+
+
+## Home-Control Dashboard execution override
+
+Dispatch an independent reviewer only when the runtime actually provides a subagent tool. Otherwise, perform the review directly in the current session using the Standards and Spec axes, and state that no independent reviewer was available. This repository requires direct work on `main`; do not create a branch, worktree, PR or merge. Do not claim an external review occurred when it did not.

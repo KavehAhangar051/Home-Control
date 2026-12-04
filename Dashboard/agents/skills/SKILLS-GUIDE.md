@@ -95,7 +95,7 @@
 
 10. `performance-optimization` و `web-performance-auditor` — اندازه‌گیری/ممیزی بارگذاری، تعامل، رندر و bundle؛ بدون ادعای عدد اندازه‌گیری‌نشده.
 11. `react-best-practices` و `react-doctor` — معماری React، رندر، state/effect، split/lazy loading و صحت.
-12. `optimize-javascript` و `application-performance-frontend-developer` — تحلیل hot pathها و هزینه allocation/DOM؛ فقط با شواهد.
+12. `optimize-javascript` و `performance-optimization` — تحلیل hot pathها و هزینه allocation/DOM؛ فقط با شواهد و بدون ادعای بهبود اندازه‌گیری‌نشده.
 13. `deslop` و `simplify` و `ponytail-review` — پاک‌سازی diff و حذف پیچیدگی بدون تغییر رفتار.
 14. `code-review-and-quality` — بازبینی نهایی correctness، maintainability، accessibility، performance و security.
 15. گیت‌های تأیید `AGENTS.md` و فرمان‌های `docs/TESTING.md` — اجرای lint، format و typecheck و بررسی نتیجه واقعی CI؛ برای این مرحله Skill محلی جداگانه‌ای وجود ندارد.

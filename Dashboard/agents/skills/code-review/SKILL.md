@@ -90,3 +90,8 @@ Reporting them separately stops one axis from masking the other.
 ## Home-Control Dashboard Add Segment review overlay
 
 Use the current `main` baseline immediately before the Add Segment UI batch as the fixed point. Review Standards and Spec separately against `AGENTS.md`, `ARCHITECTURE.md`, and `DESIGN.md`; if sub-agent execution is unavailable, perform both axes explicitly without claiming parallel agents. Check that the diff changes only Add Segment and its directly consumed picker/skill documentation. Treat the unchanged `useAddSegmentForm` domain contract as a hard boundary: GPIO/pin rules, board capacity, ADC normalization, segment payload, store actions, MQTT, persistence and device routing must remain unchanged. Report evidence-backed findings only.
+
+
+## Home-Control Dashboard execution override
+
+The two review axes may run in parallel only when the runtime actually provides independent subagents. If it does not, perform Standards and Spec reviews sequentially in the current session and state that no subagents were available; never imply parallel delegation occurred. Follow the repository root `AGENTS.md`: work only on `main`, do not create branches, worktrees, PRs or merges, and do not use Playwright. Treat project-specific architecture and hardware/protocol invariants as hard constraints.
