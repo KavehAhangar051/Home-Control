@@ -89,7 +89,8 @@ HOT_PATH void WsClientParser::parseMessage(const websockets::WebsocketsMessage& 
       }
     }
     // Multi-range analog rules update (0x0E / 0x13 conditional) — pooled zero-heap event reuse
-    else if (len >= 3 && (static_cast<uint8_t>(data[0]) == 0x0E || static_cast<uint8_t>(data[0]) == 0x13)) {
+    else if (len >= 3 && (static_cast<uint8_t>(data[0]) == 0x0E || static_cast<uint8_t>(data[0]) == 0x13 ||
+                          static_cast<uint8_t>(data[0]) == 0x14)) {
       auto event = uniuno::ruleEventPool().acquireOrHeap();
       if (event && rule_codec::parseBinaryAnalogRangeUpdate(reinterpret_cast<const uint8_t*>(data), len, event->pin,
                                                             event->rule)) {

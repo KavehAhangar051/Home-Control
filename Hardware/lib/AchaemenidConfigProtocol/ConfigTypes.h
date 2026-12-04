@@ -237,55 +237,64 @@ struct RuleAction {
   RuleAction() { reset(); }
 };
 
+struct AnalogRangeAction {
+  int16_t targetValue; // -1 = boolean actionState mode, 0..4095 = explicit PWM duty
+  int8_t targetPin;
+  uint8_t delay;
+  RuleActionType actionType;
+  bool actionState : 1;
+
+  void reset() {
+    targetValue = RULE_ANALOG_VALUE_UNSET;
+    targetPin = -1;
+    delay = 0;
+    actionType = ACTION_IMMEDIATE;
+    actionState = false;
+  }
+
+  RuleAction toRuleAction() const {
+    RuleAction action;
+    action.requiredHoldTime = 0;
+    action.targetPin = targetPin;
+    action.delay = delay;
+    action.targetValue = targetValue;
+    action.actionType = actionType;
+    action.actionState = actionState;
+    return action;
+  }
+
+  AnalogRangeAction() { reset(); }
+};
+
 struct AnalogRangeRule {
-  uint16_t minValue;                  // Inclusive lower bound (0..maxScale)
-  uint16_t maxValue;                  // Inclusive upper bound (minValue..maxScale)
-  uint16_t hysteresis;                // Exit margin to prevent boundary chatter (0..maxScale/2)
-  int16_t targetValue;                // -1 = boolean actionState mode, 0..4095 = explicit PWM duty
-  int8_t targetPin;                   // Target output pin (0..39 local or 40..127 virtual), -1 = unset
-  uint8_t delay;                      // Seconds for AFTER_DELAY / FOR_DURATION (0..60)
-  RuleActionType actionType;          // IMMEDIATE, AFTER_DELAY, FOR_DURATION
-  AnalogRangeTriggerMode triggerMode; // RANGE_ON_ENTER (0) or RANGE_ON_EXIT (1)
+  uint16_t minValue;
+  uint16_t maxValue;
+  uint16_t hysteresis;
+  uint8_t enterActionCount;
+  uint8_t exitActionCount;
   uint8_t conditionCount;
   uint8_t conditionLogic;
-  bool actionState : 1; // Digital target state when targetValue == -1
-  bool enabled : 1;     // True when this range slot is active
+  bool enabled : 1;
   RuleCondition conditions[MAX_RULE_CONDITIONS_PER_ACTION];
+  AnalogRangeAction onEnterActions[MAX_RULE_ACTIONS_PER_SIDE];
+  AnalogRangeAction onExitActions[MAX_RULE_ACTIONS_PER_SIDE];
 
   void reset() {
     minValue = 0;
     maxValue = 0;
     hysteresis = 0;
-    targetValue = RULE_ANALOG_VALUE_UNSET;
-    targetPin = -1;
-    delay = 0;
-    actionType = ACTION_IMMEDIATE;
-    triggerMode = RANGE_ON_ENTER;
+    enterActionCount = 0;
+    exitActionCount = 0;
     conditionCount = 0;
     conditionLogic = COND_LOGIC_AND;
-    actionState = false;
     enabled = false;
     for (uint8_t i = 0; i < MAX_RULE_CONDITIONS_PER_ACTION; ++i) {
       conditions[i].reset();
     }
-  }
-
-  RuleAction toRuleAction() const {
-    RuleAction act;
-    act.requiredHoldTime = 0;
-    act.targetPin = targetPin;
-    act.delay = delay;
-    act.targetValue = targetValue;
-    act.actionType = actionType;
-    act.actionState = actionState;
-    act.conditionCount = conditionCount;
-    act.conditionLogic = conditionLogic;
-    const uint8_t cnt =
-        conditionCount <= MAX_RULE_CONDITIONS_PER_ACTION ? conditionCount : MAX_RULE_CONDITIONS_PER_ACTION;
-    for (uint8_t i = 0; i < cnt; ++i) {
-      act.conditions[i] = conditions[i];
+    for (uint8_t i = 0; i < MAX_RULE_ACTIONS_PER_SIDE; ++i) {
+      onEnterActions[i].reset();
+      onExitActions[i].reset();
     }
-    return act;
   }
 
   AnalogRangeRule() { reset(); }
