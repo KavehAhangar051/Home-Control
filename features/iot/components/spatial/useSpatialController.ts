@@ -686,10 +686,9 @@ export function useSpatialController({
         };
 
         const resolved = resolveSpatialFloorCollisions({
-          nodes: {
-            ...liveNodesMap,
+          nodes: Object.assign({}, liveNodesMap, {
             [nodeId]: latestTransform,
-          },
+          }),
           visibleIds: visibleNodeIdsRef.current,
           anchorNodeId: nodeId,
           moveDirX,
