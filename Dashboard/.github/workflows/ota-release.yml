@@ -379,7 +379,7 @@ jobs:
           set -euo pipefail
           VERSION="${RELEASE_TAG#native-v}"
           TITLE="Home Control Native ${VERSION}"
-          NOTES="$(printf 'Home Control Native release.\\n\\n- SemVer version: %s\\n- Source commit: %s\\n- Android versionCode: defined in version.json.\\n- APK: sideloadable Android installer.\\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$GITHUB_SHA")"
+          NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- APK: sideloadable Android installer.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$GITHUB_SHA")"
           RELEASE_ARGS=(--draft)
           if [[ "$VERSION" == *-* ]]; then RELEASE_ARGS+=(--prerelease); fi
 
@@ -417,7 +417,6 @@ jobs:
             fi
           done
 
-      - name: Verify published Native asset digests
       - name: Verify published Native asset digests
         env:
           GH_TOKEN: ${{ github.token }}
@@ -463,5 +462,3 @@ jobs:
           else
             echo "Native release $RELEASE_TAG was already published and remains immutable."
           fi
-null
-          echo "Native release $RELEASE_TAG is now published."
