@@ -147,20 +147,20 @@ void test_acp_parses_multi_range_rr_and_double_click() {
   TEST_ASSERT_EQUAL_UINT16(0, adc.rule.analogRanges[0].minValue);
   TEST_ASSERT_EQUAL_UINT16(1000, adc.rule.analogRanges[0].maxValue);
   TEST_ASSERT_EQUAL_UINT16(40, adc.rule.analogRanges[0].hysteresis);
-  TEST_ASSERT_EQUAL_INT8(18, adc.rule.analogRanges[0].targetPin);
-  TEST_ASSERT_EQUAL_INT16(64, adc.rule.analogRanges[0].targetValue);
-  TEST_ASSERT_EQUAL_UINT8(RANGE_ON_ENTER, adc.rule.analogRanges[0].triggerMode);
+  TEST_ASSERT_EQUAL_UINT8(1, adc.rule.analogRanges[0].enterActionCount);
+  TEST_ASSERT_EQUAL_INT8(18, adc.rule.analogRanges[0].onEnterActions[0].targetPin);
+  TEST_ASSERT_EQUAL_INT16(64, adc.rule.analogRanges[0].onEnterActions[0].targetValue);
 
   TEST_ASSERT_EQUAL_UINT16(1500, adc.rule.analogRanges[1].minValue);
   TEST_ASSERT_EQUAL_UINT16(2500, adc.rule.analogRanges[1].maxValue);
-  TEST_ASSERT_EQUAL_INT16(160, adc.rule.analogRanges[1].targetValue);
+  TEST_ASSERT_EQUAL_INT16(160, adc.rule.analogRanges[1].onEnterActions[0].targetValue);
 
   // Swapped min=3500 max=2800 MUST auto-normalize to [2800..3500]
   TEST_ASSERT_EQUAL_UINT16(2800, adc.rule.analogRanges[2].minValue);
   TEST_ASSERT_EQUAL_UINT16(3500, adc.rule.analogRanges[2].maxValue);
-  TEST_ASSERT_EQUAL_UINT8(RANGE_ON_EXIT, adc.rule.analogRanges[2].triggerMode);
-  TEST_ASSERT_EQUAL_UINT8(ACTION_AFTER_DELAY, adc.rule.analogRanges[2].actionType);
-  TEST_ASSERT_EQUAL_UINT8(2, adc.rule.analogRanges[2].delay);
+  TEST_ASSERT_EQUAL_UINT8(1, adc.rule.analogRanges[2].exitActionCount);
+  TEST_ASSERT_EQUAL_UINT8(ACTION_AFTER_DELAY, adc.rule.analogRanges[2].onExitActions[0].actionType);
+  TEST_ASSERT_EQUAL_UINT8(2, adc.rule.analogRanges[2].onExitActions[0].delay);
 }
 
 // ============================================================================
@@ -177,6 +177,7 @@ void test_analog_multi_range_independent_zones_and_hysteresis() {
 
   TEST_ASSERT_TRUE(pm.addSegment("fan_pwm", SegmentType::AnalogOutput, 18, 0, RuleConfig(), 8, 5000));
   TEST_ASSERT_TRUE(pm.addSegment("alarm_relay", SegmentType::Output, 2));
+  TEST_ASSERT_TRUE(pm.addSegment("range_indicator", SegmentType::Output, 4));
 
   RuleConfig rangeRule;
   rangeRule.active = true;
@@ -186,31 +187,38 @@ void test_analog_multi_range_independent_zones_and_hysteresis() {
   rangeRule.analogRanges[0].minValue = 0;
   rangeRule.analogRanges[0].maxValue = 1000;
   rangeRule.analogRanges[0].hysteresis = 50;
-  rangeRule.analogRanges[0].targetPin = 18;
-  rangeRule.analogRanges[0].targetValue = 60;
-  rangeRule.analogRanges[0].actionState = true;
-  rangeRule.analogRanges[0].triggerMode = RANGE_ON_ENTER;
   rangeRule.analogRanges[0].enabled = true;
+  rangeRule.analogRanges[0].enterActionCount = 2;
+  rangeRule.analogRanges[0].onEnterActions[0].targetPin = 18;
+  rangeRule.analogRanges[0].onEnterActions[0].targetValue = 60;
+  rangeRule.analogRanges[0].onEnterActions[0].actionState = true;
+  rangeRule.analogRanges[0].onEnterActions[1].targetPin = 4;
+  rangeRule.analogRanges[0].onEnterActions[1].targetValue = RULE_ANALOG_VALUE_UNSET;
+  rangeRule.analogRanges[0].onEnterActions[1].actionState = true;
+  rangeRule.analogRanges[0].exitActionCount = 1;
+  rangeRule.analogRanges[0].onExitActions[0].targetPin = 4;
+  rangeRule.analogRanges[0].onExitActions[0].targetValue = RULE_ANALOG_VALUE_UNSET;
+  rangeRule.analogRanges[0].onExitActions[0].actionState = false;
 
   // Range 1: [1500..2500] hyst=50 -> PWM 150
   rangeRule.analogRanges[1].minValue = 1500;
   rangeRule.analogRanges[1].maxValue = 2500;
   rangeRule.analogRanges[1].hysteresis = 50;
-  rangeRule.analogRanges[1].targetPin = 18;
-  rangeRule.analogRanges[1].targetValue = 150;
-  rangeRule.analogRanges[1].actionState = true;
-  rangeRule.analogRanges[1].triggerMode = RANGE_ON_ENTER;
   rangeRule.analogRanges[1].enabled = true;
+  rangeRule.analogRanges[1].enterActionCount = 1;
+  rangeRule.analogRanges[1].onEnterActions[0].targetPin = 18;
+  rangeRule.analogRanges[1].onEnterActions[0].targetValue = 150;
+  rangeRule.analogRanges[1].onEnterActions[0].actionState = true;
 
   // Range 2: [3000..4095] hyst=60 -> digital alarm ON
   rangeRule.analogRanges[2].minValue = 3000;
   rangeRule.analogRanges[2].maxValue = 4095;
   rangeRule.analogRanges[2].hysteresis = 60;
-  rangeRule.analogRanges[2].targetPin = 2;
-  rangeRule.analogRanges[2].targetValue = RULE_ANALOG_VALUE_UNSET;
-  rangeRule.analogRanges[2].actionState = true;
-  rangeRule.analogRanges[2].triggerMode = RANGE_ON_ENTER;
   rangeRule.analogRanges[2].enabled = true;
+  rangeRule.analogRanges[2].enterActionCount = 1;
+  rangeRule.analogRanges[2].onEnterActions[0].targetPin = 2;
+  rangeRule.analogRanges[2].onEnterActions[0].targetValue = RULE_ANALOG_VALUE_UNSET;
+  rangeRule.analogRanges[2].onEnterActions[0].actionState = true;
 
   // Large deltaThreshold (500) proves range crossing fires EVEN when delta isn't met!
   TEST_ASSERT_TRUE(pm.addSegment("sensor_temp", SegmentType::AnalogInput, 34, 0, rangeRule, DEFAULT_PWM_RESOLUTION,
@@ -242,9 +250,11 @@ void test_analog_multi_range_independent_zones_and_hysteresis() {
   TEST_ASSERT_EQUAL_UINT8(0x01, pm.getAnalogRangeMaskByPin(34));
   TEST_ASSERT_EQUAL_INT16(0, pm.getPinAnalogValue(18));
 
-  // Move to 1060 -> exits Range 0 cleanly (mask becomes 0)
+  // Move to 1060 -> exits Range 0 and runs its independent exit action.
+  pm.setPinState(4, true);
   sampleAdc(34, 1060);
   TEST_ASSERT_EQUAL_UINT8(0x00, pm.getAnalogRangeMaskByPin(34));
+  TEST_ASSERT_FALSE(pm.getPinState(4));
 
   // Move to 1500 -> enters Range 1 -> sets PWM to 150
   sampleAdc(34, 1500);
@@ -264,6 +274,7 @@ void test_analog_multi_range_independent_zones_and_hysteresis() {
   sampleAdc(34, 800);
   TEST_ASSERT_EQUAL_UINT8(0x01, pm.getAnalogRangeMaskByPin(34));
   TEST_ASSERT_EQUAL_INT16(60, pm.getPinAnalogValue(18));
+  TEST_ASSERT_TRUE(pm.getPinState(4));
 }
 
 // ============================================================================
@@ -279,6 +290,7 @@ void test_analog_range_overlapping_and_on_exit_trigger() {
 
   TEST_ASSERT_TRUE(pm.addSegment("led_a", SegmentType::Output, 2));
   TEST_ASSERT_TRUE(pm.addSegment("led_b", SegmentType::Output, 4));
+  TEST_ASSERT_TRUE(pm.addSegment("fan_pwm", SegmentType::AnalogOutput, 18, 0, RuleConfig(), 8, 5000));
 
   RuleConfig rule;
   rule.active = true;
@@ -288,23 +300,30 @@ void test_analog_range_overlapping_and_on_exit_trigger() {
   rule.analogRanges[0].minValue = 1000;
   rule.analogRanges[0].maxValue = 3000;
   rule.analogRanges[0].hysteresis = 20;
-  rule.analogRanges[0].targetPin = 2;
-  rule.analogRanges[0].actionState = true;
-  rule.analogRanges[0].actionType = ACTION_FOR_DURATION;
-  rule.analogRanges[0].delay = 2;
-  rule.analogRanges[0].triggerMode = RANGE_ON_ENTER;
   rule.analogRanges[0].enabled = true;
+  rule.analogRanges[0].enterActionCount = 2;
+  rule.analogRanges[0].onEnterActions[0].targetPin = 2;
+  rule.analogRanges[0].onEnterActions[0].actionState = true;
+  rule.analogRanges[0].onEnterActions[0].targetValue = RULE_ANALOG_VALUE_UNSET;
+  rule.analogRanges[0].onEnterActions[0].actionType = ACTION_FOR_DURATION;
+  rule.analogRanges[0].onEnterActions[0].delay = 2;
+  rule.analogRanges[0].onEnterActions[1].targetPin = 18;
+  rule.analogRanges[0].onEnterActions[1].actionState = true;
+  rule.analogRanges[0].onEnterActions[1].targetValue = 180;
+  rule.analogRanges[0].onEnterActions[1].actionType = ACTION_FOR_DURATION;
+  rule.analogRanges[0].onEnterActions[1].delay = 2;
 
   // Range 1: [2000..4000] ON_EXIT -> led_b ON immediately
   rule.analogRanges[1].minValue = 2000;
   rule.analogRanges[1].maxValue = 4000;
   rule.analogRanges[1].hysteresis = 20;
-  rule.analogRanges[1].targetPin = 4;
-  rule.analogRanges[1].actionState = true;
-  rule.analogRanges[1].actionType = ACTION_IMMEDIATE;
-  rule.analogRanges[1].delay = 0;
-  rule.analogRanges[1].triggerMode = RANGE_ON_EXIT;
   rule.analogRanges[1].enabled = true;
+  rule.analogRanges[1].exitActionCount = 1;
+  rule.analogRanges[1].onExitActions[0].targetPin = 4;
+  rule.analogRanges[1].onExitActions[0].actionState = true;
+  rule.analogRanges[1].onExitActions[0].targetValue = RULE_ANALOG_VALUE_UNSET;
+  rule.analogRanges[1].onExitActions[0].actionType = ACTION_IMMEDIATE;
+  rule.analogRanges[1].onExitActions[0].delay = 0;
 
   TEST_ASSERT_TRUE(pm.addSegment("ldr_2", SegmentType::AnalogInput, 35, 0, rule, DEFAULT_PWM_RESOLUTION,
                                  DEFAULT_PWM_FREQUENCY, 12, 100, 10, 0, 0));
@@ -323,16 +342,18 @@ void test_analog_range_overlapping_and_on_exit_trigger() {
     }
   };
 
-  // Jump to 2500 -> enters BOTH Range 0 and Range 1; only Range 0 (ON_ENTER) fires led_a ON
+  // Jump to 2500 -> enters BOTH ranges; Range 0 runs its ordered digital and PWM actions.
   sampleAdc(35, 2500, 6);
   TEST_ASSERT_EQUAL_UINT8(0x03, pm.getAnalogRangeMaskByPin(35));
   TEST_ASSERT_TRUE(pm.getPinState(2));
+  TEST_ASSERT_EQUAL_INT16(180, pm.getPinAnalogValue(18));
   TEST_ASSERT_FALSE(pm.getPinState(4));
 
-  // Wait 2000ms -> ACTION_FOR_DURATION reverts led_a to OFF
+  // Wait 2000ms -> both duration actions revert to OFF.
   mockHw().fakeMillis += 2000;
   timer.tick();
   TEST_ASSERT_FALSE(pm.getPinState(2));
+  TEST_ASSERT_EQUAL_INT16(0, pm.getPinAnalogValue(18));
 
   // Drop to 1500 -> exits Range 1 (still in Range 0) -> Range 1 ON_EXIT fires led_b ON!
   sampleAdc(35, 1500, 10);
