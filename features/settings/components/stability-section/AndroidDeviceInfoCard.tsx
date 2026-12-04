@@ -91,9 +91,9 @@ export default function AndroidDeviceInfoCard() {
                 </div>
               ))}
             </div>
-            {device.lowMemory || device.lowRamDevice ? (
+            {device?.lowMemory || device?.lowRamDevice ? (
               <p className="text-xs leading-5 text-warning">
-                {device.lowMemory
+                {device?.lowMemory
                   ? "اندروید در حال حاضر وضعیت کمبود حافظه را گزارش می‌کند."
                   : "این دستگاه در گروه دستگاه‌های کم‌حافظه اندروید قرار دارد."}
               </p>
