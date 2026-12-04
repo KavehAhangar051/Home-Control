@@ -26,6 +26,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
@@ -42,6 +44,8 @@ jobs:
         run: bun ci
       - name: Verify canonical version metadata
         run: bun run version:check
+      - name: Prevent published-version regression
+        run: node --import ./tests/ts-loader.mjs scripts/validate-release-history.mjs --current
       - name: Restore Next.js build cache
         uses: actions/cache@v6.1.0
         with:
