@@ -390,10 +390,9 @@ export function useSpatialController({
 
       let latestTransform: SpatialNodeTransform = { ...startNode, order: nextOrder, z: 0 };
 
-      let liveNodesMap = {
-        ...startSnapshot,
+      let liveNodesMap = Object.assign({}, startSnapshot, {
         [nodeId]: latestTransform,
-      };
+      });
 
       const touchedIds = new Set<string>([nodeId]);
       let pendingClientX = event.clientX;
@@ -571,10 +570,9 @@ export function useSpatialController({
 
       let latestTransform: SpatialNodeTransform = { ...startNode, order: nextOrder, z: 0 };
 
-      let liveNodesMap = {
-        ...startSnapshot,
+      let liveNodesMap = Object.assign({}, startSnapshot, {
         [nodeId]: latestTransform,
-      };
+      });
 
       let pendingClientX = event.clientX;
       let pendingClientY = event.clientY;
