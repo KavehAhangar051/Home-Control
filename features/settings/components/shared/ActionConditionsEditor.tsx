@@ -500,16 +500,22 @@ export function ActionConditionsEditor({
                                 (cond.parameter === "analog_output" ? "is_on" : "gt")
                               }
                               onChange={(e) => {
-                                // SAFETY: the current Select options come from the matching numeric/output operator label set.
-                                const nextOp = e.target.value as MacroAnalogOutputOperator;
-                                handleUpdateCondition(idx, {
-                                  ...cond,
-                                  operator:
-                                    cond.parameter === "analog_input"
-                                      ? // SAFETY: analog-input mode renders only MacroNumericOperator options.
-                                        (nextOp as MacroNumericOperator)
-                                      : nextOp,
-                                });
+                                const selectedOperator = e.target.value;
+
+                                if (cond.parameter === "analog_output") {
+                                  const nextOperator = MACRO_ANALOG_OUTPUT_OPERATOR_LABELS.find(
+                                    (operator) => operator.value === selectedOperator,
+                                  )?.value;
+                                  if (!nextOperator) return;
+                                  handleUpdateCondition(idx, { ...cond, operator: nextOperator });
+                                  return;
+                                }
+
+                                const nextOperator = MACRO_NUMERIC_OPERATOR_LABELS.find(
+                                  (operator) => operator.value === selectedOperator,
+                                )?.value;
+                                if (!nextOperator) return;
+                                handleUpdateCondition(idx, { ...cond, operator: nextOperator });
                               }}
                               className="bg-bg-primary text-xs"
                             >
@@ -533,7 +539,8 @@ export function ActionConditionsEditor({
                                 id={unitId}
                                 value={cond.unit === "raw" ? "raw" : cond.unit === "interpreted" && canUseInterpretedUnit ? "interpreted" : "percent"}
                                 onChange={(e) => {
-                                  const nextUnit = e.target.value as MacroValueUnit;
+                                  const nextUnit = e.target.value;
+                                  if (nextUnit !== "raw" && nextUnit !== "interpreted" && nextUnit !== "percent") return;
                                   const unitMax = nextUnit === "raw" ? rawMaxLimit : nextUnit === "interpreted" ? interpretedRange.max : 100;
                                   const nextCondition: MacroActionCondition = {
                                     ...cond,

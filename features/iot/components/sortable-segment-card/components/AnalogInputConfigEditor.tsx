@@ -179,7 +179,11 @@ export default function AnalogInputConfigEditor({
         <select
           id={`analog-source-${segment.id}`}
           value={source}
-          onChange={(event) => handleSourceChange(event.target.value as "sensor" | "resistor")}
+          onChange={(event) => {
+            const nextSource = event.target.value;
+            if (nextSource !== "sensor" && nextSource !== "resistor") return;
+            handleSourceChange(nextSource);
+          }}
           className="h-8 w-full rounded-lg border border-border-color bg-secondary px-2 text-xs text-text-primary outline-none focus:border-accent3"
         >
           <option value="sensor">سنسور آنالوگ</option>
