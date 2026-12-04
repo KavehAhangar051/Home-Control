@@ -74,11 +74,11 @@ OTA and Android artifacts are created as draft releases and become public only a
 
 ## GitHub repository protection
 
-Configure GitHub Rulesets in both repositories:
+Configure GitHub Rulesets as follows:
 
-1. Protect main from force pushes and deletion. Keep direct pushes available if the project workflow requires direct commits to main.
-2. Create a tag ruleset targeting dashboard-v* and native-v*.
-3. Restrict tag updates and deletion; allow creation only to the maintainer/release automation.
+1. In both repositories, protect main from force pushes and deletion. Keep direct pushes available because this project works directly on main.
+2. In Home-Control-Dashboard, create tag rulesets targeting dashboard-v* and native-v*.
+3. Restrict updates and deletion of those tags; allow creation only to the maintainer/release automation.
 4. Keep release tags permanent. A new release always gets a new SemVer tag.
 
 GitHub Rulesets are repository settings, not source files. They must be enabled in Settings, Rules, Rulesets by an account with repository administration access.

@@ -34,6 +34,16 @@ if (mode === "--current") {
       throw new Error("Current " + track + " version cannot be lower than legacy baseline " + baselineVersion + ".");
     }
 
+    if (track === "native") {
+      const baselineCode = metadata.legacyBaseline.androidVersionCode;
+      if (baselineOrder === 0 && metadata.androidVersionCode !== baselineCode) {
+        throw new Error("Native version is still at the legacy baseline; Android versionCode must remain " + baselineCode + ".");
+      }
+      if (baselineOrder > 0 && metadata.androidVersionCode <= baselineCode) {
+        throw new Error("A Native version above the legacy baseline must use an Android versionCode greater than " + baselineCode + ".");
+      }
+    }
+
     const [latest] = listTrackTags(track);
     if (!latest) continue;
 
