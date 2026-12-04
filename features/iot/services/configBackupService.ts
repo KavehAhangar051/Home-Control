@@ -38,7 +38,7 @@ import {
   type JsonValue,
   type JsonObject,
 } from "@/lib/json";
-import { resolveSliderStyle, type SliderStylePreference } from "@/lib/sliderStyles";
+import { resolveSliderStyle } from "@/lib/sliderStyles";
 import { isTrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
 
 export const DASHBOARD_BACKUP_SCHEMA = "home-control-backup-v2";
@@ -84,6 +84,18 @@ export interface RestoreDashboardResult {
   automationsCount: number;
   workflowsCount: number;
   layoutsCount: number;
+}
+
+function parseBackupConnection(raw: JsonObject): { cloudflareWorkerUrl?: string } {
+  const candidate = raw.cloudflareWorkerUrl;
+  if (!isJsonString(candidate)) return {};
+
+  const normalized = normalizeCloudflareWorkerUrl(candidate);
+  if (candidate.trim() && !normalized) {
+    throw new Error("آدرس دیتابیس موجود در فایل پشتیبان معتبر نیست.");
+  }
+
+  return { cloudflareWorkerUrl: normalized };
 }
 
 function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
@@ -338,11 +350,7 @@ function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
         ? parseBackupPreferences(raw.preferences)
         : undefined,
       connection: isObjectRecord(raw.connection)
-        ? {
-            cloudflareWorkerUrl: isJsonString(raw.connection.cloudflareWorkerUrl)
-              ? normalizeCloudflareWorkerUrl(raw.connection.cloudflareWorkerUrl)
-              : undefined,
-          }
+        ? parseBackupConnection(raw.connection)
         : undefined,
       workflows:
         raw.workflows !== undefined && isWorkflowStudioState(raw.workflows)
