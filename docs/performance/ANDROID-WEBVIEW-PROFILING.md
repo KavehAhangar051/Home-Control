@@ -48,3 +48,13 @@ Use [Perfetto WebView tracing](https://developer.android.com/develop/ui/views/la
 - Do not switch Android's existing Canvas2D Dissolve path to WebGL without testing affected physical GPUs.
 - Keep all foreground animation frames, quality and user preferences unchanged.
 - Record before/after results from the same device and workload; revert source-level optimizations that do not show a repeatable gain.
+
+## Cold-start and frame-jank traces
+
+For a repeatable startup capture, force-stop the application before recording, start the trace first, then launch the dashboard and interact until the Home workspace is responsive. Use the same package ID and scenario for each run.
+
+For detailed WebView tracing, follow the official [Android WebView Perfetto guide](https://developer.android.com/develop/ui/views/layout/webapps/trace-webview). Enable Android `am`, `aidl`, `ss`, `view`, `webview`, and `wm` categories together with Chromium `android_webview.timeline`, `android_webview`, `blink`, `v8`, `startup`, `navigation`, `interactions`, `loading`, and `net`. Android 9 can be profiled with Android Studio CPU/System Trace; Android 10+ system traces use Perfetto format.
+
+A 60 Hz display allows 16.67 ms per frame, 90 Hz allows 11.11 ms, and 120 Hz allows 8.33 ms. Inspect missed/partially presented frames, CPU scheduling, WebView renderer activity and long main-thread tasks rather than relying on average FPS alone. Keep host and renderer memory separate: modern WebView renders content in a separate process, with possible single-process fallback on low-RAM devices.
+
+The dashboard hardware diagnostics expose logical CPU-core count and the effective user-selected visual tier. This is not an automatic hardware downgrade: the persisted animation preference remains authoritative.

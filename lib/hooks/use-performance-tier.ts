@@ -7,7 +7,7 @@
  * and an SSR-safe `useSyncExternalStore` subscription for rich-but-adaptive UI rendering.
  */
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import { type PerformanceTier, resolveEffectivePerformanceTier } from "@/lib/performanceTier";
 
 let currentTier: PerformanceTier = "full";
@@ -58,12 +58,12 @@ export function useIsLitePerformanceTier(): boolean {
 }
 
 /**
- * Synchronizes the explicit animation preference to `html[data-perf-tier]`.
+ * Synchronizes the explicit animation preference to `html[data-perf-tier]` before paint.
  */
 export function usePerformanceTierObserver(params: { animationsEnabled: boolean }): void {
   const { animationsEnabled } = params;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (typeof document !== "undefined") {
       document.documentElement.dataset.animationsEnabled = animationsEnabled ? "true" : "false";
     }

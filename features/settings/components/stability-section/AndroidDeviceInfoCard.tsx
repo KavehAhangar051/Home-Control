@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
-import { Cpu, MemoryStick, RefreshCw, Smartphone } from "lucide-react";
+import { Cpu, Gauge, MemoryStick, RefreshCw, Smartphone } from "lucide-react";
 import { getAndroidDeviceInfo, type AndroidDeviceInfo } from "@/lib/capacitor/android-device-info";
+import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 
 function formatMemory(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "نامشخص";
@@ -18,6 +19,7 @@ function formatMemory(bytes: number): string {
 export default function AndroidDeviceInfoCard() {
   const [device, setDevice] = useState<AndroidDeviceInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const isLitePerformanceTier = useIsLitePerformanceTier();
 
   const refresh = useCallback(async () => {
     setIsLoading(true);
@@ -35,6 +37,8 @@ export default function AndroidDeviceInfoCard() {
   if (!isAndroidNative) return null;
 
   if (!device && !isLoading) return null;
+
+  const logicalCpuCores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency : 0;
 
   const rows = device
     ? [
@@ -54,9 +58,22 @@ export default function AndroidDeviceInfoCard() {
           Icon: Cpu,
         },
         {
+          label: "هسته‌های منطقی پردازنده",
+          value:
+            logicalCpuCores > 0
+              ? `${new Intl.NumberFormat("fa-IR").format(logicalCpuCores)} هسته`
+              : "نامشخص",
+          Icon: Cpu,
+        },
+        {
           label: "حافظه RAM",
           value: `${formatMemory(device.availableMemoryBytes)} در دسترس از ${formatMemory(device.totalMemoryBytes)}`,
           Icon: MemoryStick,
+        },
+        {
+          label: "حالت جلوه‌های بصری",
+          value: isLitePerformanceTier ? "کم‌مصرف" : "کامل",
+          Icon: Gauge,
         },
       ]
     : [];
