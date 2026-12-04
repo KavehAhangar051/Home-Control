@@ -19,6 +19,11 @@ import type { SegmentData } from "../core/types";
 
 const ANALOG_SLIDER_THROTTLE_MS = 100;
 
+type AnalogOutputIconProgressStyle = React.CSSProperties & {
+  "--analog-output-progress": string;
+};
+
+
 interface AnalogOutputBodyProps {
   segment: SegmentData;
   isPinOn: boolean;
@@ -145,7 +150,7 @@ function AnalogOutputBody({
     ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
     : "bg-transparent text-text-primary";
 
-  const iconProgressStyle: React.CSSProperties = {
+  const iconProgressStyle: AnalogOutputIconProgressStyle = {
     "--analog-output-progress": `${percent}%`,
     backgroundColor:
       "color-mix(in oklab, var(--accent3) var(--analog-output-progress), transparent)",
@@ -153,7 +158,7 @@ function AnalogOutputBody({
       "color-mix(in oklab, var(--border-color) calc(100% - var(--analog-output-progress)), var(--accent3) var(--analog-output-progress))",
     color:
       "color-mix(in oklab, var(--text-primary) calc(100% - var(--analog-output-progress)), var(--accent3-foreground) var(--analog-output-progress))",
-  } as React.CSSProperties;
+  };
 
   const statusDotClass = isAckFlashing
     ? "bg-success ring-4 ring-success/35 scale-125"
