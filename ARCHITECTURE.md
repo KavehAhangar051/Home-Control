@@ -1140,3 +1140,11 @@ The APK download link exposes its Android API compatibility note through aria-de
 - Group layout keeps its group container/header and applies compact rendering to each `TrellisSegmentTile`. Segment layout removes the explanatory group header text and keeps drag/settings affordances in a small selected/hover toolbar.
 - `CardBody` forwards a presentation-only flag to the digital output, digital input, analog input and analog output bodies. Digital outputs keep the existing Toggle and its haptics/optimistic command path. Analog outputs use the existing throttled/committed PWM slider as the sole control, with zero duty as the OFF endpoint. Input bodies display only their name and current state/value.
 - The preference is UI-only. No segment schema, persistence contract, MQTT topic/payload, store action, GPIO mapping, PWM resolution or ESP32 firmware behavior changes.
+
+
+## Spatial WebGL interaction hot-path optimization (4 December 2026)
+
+- The spatial renderer keeps a reusable raycast target list and intersection buffer. The list is rebuilt only when visible node meshes are added or removed; pointer hover probes no longer allocate a fresh target array and hit array on every probe. Raycast targets remain the same body, bezel and foot meshes, so hit testing and selection semantics are unchanged.
+- CSS3D overlay synchronization reads each front-face anchor's existing `matrixWorld` after the WebGL renderer has updated the scene graph for the frame. It no longer recursively recalculates the anchor's parent transforms once per HTML card. This preserves the same projection matrices and visibility tests while removing redundant matrix work from camera-motion frames.
+- Both changes are internal rendering optimizations. No node geometry, camera behavior, pointer threshold, selection behavior, persistence, MQTT command, ESP32 protocol or device state transition changes.
+- Source-level optimization only: no physical-device before/after Perfetto trace was available during this change. Validate with the documented Android WebView profiling procedure before claiming a quantified FPS or battery improvement.
