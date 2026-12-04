@@ -107,8 +107,18 @@ const releaseOpen = releaseHeaderStart + releaseBuildType.open;
 const releaseEnd = releaseHeaderStart + releaseBuildType.end;
 
 let releaseBody = source.slice(releaseOpen + 1, releaseEnd - 1);
-releaseBody = releaseBody.replace(/^\s*signingConfig\s+[^\r\n]+\r?\n/gm, "");
-releaseBody = "\n            signingConfig signingConfigs.release" + releaseBody;
+const releaseLines = releaseBody
+  .split(/\r?\n/)
+  .filter((line) => !/^\s*signingConfig\s+/.test(line));
+while (releaseLines.length > 0 && !releaseLines[0].trim()) releaseLines.shift();
+while (releaseLines.length > 0 && !releaseLines.at(-1).trim()) releaseLines.pop();
+const preservedReleaseSettings = releaseLines.join("\n").trim();
+releaseBody =
+  "\n            signingConfig signingConfigs.release" +
+  (preservedReleaseSettings
+    ? "\n            " + preservedReleaseSettings.replace(/\n/g, "\n            ")
+    : "") +
+  "\n        ";
 
 source =
   source.slice(0, releaseOpen + 1) +
