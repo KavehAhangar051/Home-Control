@@ -48,6 +48,7 @@ export default function TrellisGroupView({
     () => createSegmentsByGroupSelector(groupName),
     [groupName],
   );
+
   const groupSegments = useIoTStore(groupSegmentsSelector);
 
   const groupIcon = useIoTStore((s) => s.groupConfigs[groupName]?.icon);
@@ -56,12 +57,14 @@ export default function TrellisGroupView({
     () => createTrellisAuxNodeSelector(groupName),
     [groupName],
   );
+
   const auxNode = useIoTStore(auxNodeSelector);
 
   const auxUsedCountSelector = React.useMemo(
     () => createTrellisAuxUsedCountSelector(auxNode?.nodeId),
     [auxNode?.nodeId],
   );
+
   const auxUsedCount = useIoTStore(auxUsedCountSelector);
 
   const openAuxNodeModal = useIoTStore((s) => s.openAuxNodeModal);
@@ -70,6 +73,7 @@ export default function TrellisGroupView({
     () => createTrellisActiveCountSelector(groupSegments),
     [groupSegments],
   );
+
   const activeCount = useIoTStore(activeCountSelector);
 
   useViewTitle(groupName);
