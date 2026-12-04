@@ -473,11 +473,7 @@ export default function AnalogInputConfigEditor({
 
       <button
         type="button"
-        disabled={
-          resolution < MIN_ADC_RESOLUTION ||
-          resolution > MAX_ADC_RESOLUTION ||
-          (source === "sensor" && interpretation.model === "lm35" && !isCalibrationValid)
-        }
+        disabled={resolution < MIN_ADC_RESOLUTION || resolution > MAX_ADC_RESOLUTION}
         onClick={handleSave}
         className="h-8 w-full rounded-xl bg-accent3 px-3 text-xs font-semibold text-accent3-foreground transition-opacity hover:opacity-90 disabled:opacity-40 cursor-pointer"
       >
