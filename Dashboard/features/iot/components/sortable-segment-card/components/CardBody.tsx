@@ -223,6 +223,7 @@ function CardBody({
           compactDisplay={compactDisplay}
         />
       )}
+    </div>
   );
 }
 
