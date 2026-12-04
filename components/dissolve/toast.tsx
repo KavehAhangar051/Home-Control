@@ -270,7 +270,7 @@ export function ToastProvider({
     const duration = options.duration ?? (tone === "error" || options.action ? 0 : 5000);
     if (duration > 0) startTimer(id, duration);
     return id;
-  }, [clearTimer, max, startTimer]);
+  }, [max, startTimer]);
 
   const clear = useCallback(() => {
     for (const id of timersRef.current.keys()) clearTimer(id);
@@ -284,7 +284,7 @@ export function ToastProvider({
     clear,
   }), [clear, hide, show]);
 
-  const handleEscape = (event: KeyboardEvent<HTMLDivElement>) => {
+  const handleEscape = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape" || toasts.length === 0) return;
     event.preventDefault();
     hide(toasts[toasts.length - 1].id);
@@ -305,11 +305,10 @@ export function ToastProvider({
       <style>{TOAST_STYLES}</style>
       <div className="hc-toast-sr" role="status" aria-live="polite" aria-atomic="true">{announcements.polite}</div>
       <div className="hc-toast-sr" role="alert" aria-live="assertive" aria-atomic="true">{announcements.assertive}</div>
-      <div
+      <section
         className={`hc-toast-stack ${className ?? ""}`}
         data-reduced-motion={reducedMotion ? "true" : undefined}
         style={stackStyle}
-        role="region"
         aria-label="اعلان‌ها"
         onKeyDown={handleEscape}
       >
@@ -317,7 +316,7 @@ export function ToastProvider({
           const presentation = TONE_PRESENTATION[toast.tone];
           const Icon = presentation.Icon;
           const pause = () => pauseTimer(toast.id);
-          const resume = (event: FocusEvent<HTMLDivElement> | MouseEvent<HTMLDivElement>) => {
+          const resume = (event: FocusEvent<HTMLElement> | MouseEvent<HTMLElement>) => {
             if (event.currentTarget.contains(document.activeElement)) return;
             if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
             resumeTimer(toast.id);
@@ -364,7 +363,7 @@ export function ToastProvider({
             </article>
           );
         })}
-      </div>
+      </section>
     </ToastContext.Provider>
   );
 }
