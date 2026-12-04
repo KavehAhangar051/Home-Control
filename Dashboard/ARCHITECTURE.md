@@ -1152,3 +1152,10 @@ The APK download link exposes its Android API compatibility note through aria-de
 - Source-level optimization only: no physical-device before/after Perfetto trace was available during this change. Validate with the documented Android WebView profiling procedure before claiming a quantified FPS or battery improvement.
 
 - Node synchronization now skips transform and material updates for unchanged node references. Selection, dragging, hover and pin-activity feedback update only the affected node meshes; a full visual refresh remains reserved for theme changes. Pixel-ratio updates are also skipped when the effective DPR has not changed, avoiding redundant drawing-buffer resizes during unrelated runtime-preference updates.
+
+## Analog input range action batches
+
+- Each analog input range has independent `onEnterActions` and `onExitActions` arrays. A transition can run up to six ordered actions on either edge; it is no longer limited to one trigger mode or one target.
+- Each action can target a digital output or an analog/PWM output. PWM actions carry an explicit duty value in the target pin's configured resolution; digital actions use the boolean state.
+- Legacy single-action range records are normalized into the matching edge list when loaded. The dashboard sends the V3 `0x14` binary frame, while the firmware continues accepting legacy `0x0E`/`0x13` frames.
+- The backend and ESP32 retain the existing action execution semantics for immediate, delayed and duration actions. The new arrays only define ordered actions per transition.
