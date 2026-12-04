@@ -14,6 +14,7 @@ import {
 } from "@/features/iot/hooks/achaemenidState/core/buildEspConfig";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
+  type PreferencesStoreState,
   type SavedTrellisLayout,
   usePreferencesStore,
 } from "@/features/iot/hooks/usePreferencesStore";
@@ -21,7 +22,12 @@ import {
   type CloudflareRawPayload,
   deserializeFromCloudflare,
 } from "@/features/iot/services/cloudflare/mappers";
-import { isCloudflareEnabled } from "@/features/iot/services/cloudflareService";
+import {
+  getCloudflareWorkerUrl,
+  isCloudflareEnabled,
+  normalizeCloudflareWorkerUrl,
+  setCloudflareWorkerUrl,
+} from "@/features/iot/services/cloudflareService";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import {
@@ -35,18 +41,41 @@ import {
 import { resolveSliderStyle, type SliderStylePreference } from "@/lib/sliderStyles";
 import { isTrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
 
-export const DASHBOARD_BACKUP_SCHEMA = "home-control-backup-v1";
+export const DASHBOARD_BACKUP_SCHEMA = "home-control-backup-v2";
+const LEGACY_DASHBOARD_BACKUP_SCHEMA = "home-control-backup-v1";
 export const WORKFLOWS_UPDATED_EVENT = "iot-workflows-updated";
 
+type BackupPreferences = Pick<
+  PreferencesStoreState,
+  | "groupsOrder"
+  | "segmentOrderByGroup"
+  | "groupConfigs"
+  | "groupsCols"
+  | "isDark"
+  | "accent3"
+  | "accent4"
+  | "darkBlackness"
+  | "lightWhiteness"
+  | "animationsEnabled"
+  | "showSegmentSettingsMenus"
+  | "themeTransitionVariant"
+  | "headerTitle"
+  | "selectedFont"
+  | "isSidebarCollapsed"
+  | "manualSaveMode"
+  | "hasMigratedLegacyDashboardSettings"
+  | "hapticsEnabled"
+  | "wakeLockEnabled"
+  | "sliderStyle"
+  | "savedTrellisLayouts"
+>;
+
 export interface DashboardBackupBundle {
-  schema: typeof DASHBOARD_BACKUP_SCHEMA;
+  schema: typeof DASHBOARD_BACKUP_SCHEMA | typeof LEGACY_DASHBOARD_BACKUP_SCHEMA;
   exportedAt: string;
   espConfig: EspConfig;
-  preferences?: {
-    hapticsEnabled?: boolean;
-    sliderStyle?: SliderStylePreference;
-    savedTrellisLayouts?: SavedTrellisLayout[];
-  };
+  preferences?: Partial<BackupPreferences>;
+  connection?: { cloudflareWorkerUrl?: string };
   workflows?: WorkflowStudioState;
 }
 
@@ -55,6 +84,67 @@ export interface RestoreDashboardResult {
   automationsCount: number;
   workflowsCount: number;
   layoutsCount: number;
+}
+
+function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
+  const result: Partial<BackupPreferences> = {};
+
+  if (Array.isArray(raw.groupsOrder)) {
+    result.groupsOrder = raw.groupsOrder.filter(isJsonString);
+  }
+  if (isJsonObject(raw.segmentOrderByGroup)) {
+    result.segmentOrderByGroup = Object.fromEntries(
+      Object.entries(raw.segmentOrderByGroup).map(([key, value]) => [
+        key,
+        Array.isArray(value) ? value.filter(isJsonString) : [],
+      ]),
+    );
+  }
+  if (isJsonObject(raw.groupConfigs)) {
+    result.groupConfigs = Object.fromEntries(
+      Object.entries(raw.groupConfigs).flatMap(([key, value]) =>
+        isJsonObject(value) && isJsonNumber(value.maxCols)
+          ? [[key, { maxCols: value.maxCols, ...(isJsonString(value.icon) ? { icon: value.icon } : {}) }]]
+          : [],
+      ),
+    );
+  }
+
+  const booleanKeys = [
+    "isDark",
+    "animationsEnabled",
+    "showSegmentSettingsMenus",
+    "isSidebarCollapsed",
+    "manualSaveMode",
+    "hasMigratedLegacyDashboardSettings",
+    "hapticsEnabled",
+    "wakeLockEnabled",
+  ] as const;
+  for (const key of booleanKeys) {
+    if (isJsonBoolean(raw[key])) Object.assign(result, { [key]: raw[key] });
+  }
+
+  const numberKeys = ["groupsCols", "darkBlackness", "lightWhiteness"] as const;
+  for (const key of numberKeys) {
+    if (isJsonNumber(raw[key])) Object.assign(result, { [key]: raw[key] });
+  }
+
+  const stringKeys = ["accent3", "accent4", "headerTitle", "selectedFont"] as const;
+  for (const key of stringKeys) {
+    if (isJsonString(raw[key])) Object.assign(result, { [key]: raw[key] });
+  }
+
+  if (isJsonString(raw.themeTransitionVariant)) {
+    result.themeTransitionVariant = raw.themeTransitionVariant as BackupPreferences["themeTransitionVariant"];
+  }
+  if (isJsonString(raw.sliderStyle)) {
+    result.sliderStyle = resolveSliderStyle(raw.sliderStyle);
+  }
+  if (Array.isArray(raw.savedTrellisLayouts)) {
+    result.savedTrellisLayouts = raw.savedTrellisLayouts.filter(isSavedTrellisLayout).slice(0, 12);
+  }
+
+  return result;
 }
 
 function isObjectRecord(value: JsonValue): value is JsonObject {
@@ -196,10 +286,29 @@ export function buildDashboardBackupBundle(): DashboardBackupBundle {
     exportedAt: new Date().toISOString(),
     espConfig: buildEspConfig(iotState),
     preferences: {
+      groupsOrder: prefsState.groupsOrder,
+      segmentOrderByGroup: prefsState.segmentOrderByGroup,
+      groupConfigs: prefsState.groupConfigs,
+      groupsCols: prefsState.groupsCols,
+      isDark: prefsState.isDark,
+      accent3: prefsState.accent3,
+      accent4: prefsState.accent4,
+      darkBlackness: prefsState.darkBlackness,
+      lightWhiteness: prefsState.lightWhiteness,
+      animationsEnabled: prefsState.animationsEnabled,
+      showSegmentSettingsMenus: prefsState.showSegmentSettingsMenus,
+      themeTransitionVariant: prefsState.themeTransitionVariant,
+      headerTitle: prefsState.headerTitle,
+      selectedFont: prefsState.selectedFont,
+      isSidebarCollapsed: prefsState.isSidebarCollapsed,
+      manualSaveMode: prefsState.manualSaveMode,
+      hasMigratedLegacyDashboardSettings: prefsState.hasMigratedLegacyDashboardSettings,
       hapticsEnabled: prefsState.hapticsEnabled,
+      wakeLockEnabled: prefsState.wakeLockEnabled,
       sliderStyle: prefsState.sliderStyle,
       savedTrellisLayouts: prefsState.savedTrellisLayouts,
     },
+    connection: { cloudflareWorkerUrl: getCloudflareWorkerUrl() },
     workflows: workflowsState,
   };
 }
@@ -214,7 +323,10 @@ function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
     throw new Error("ساختار فایل JSON معتبر نیست.");
   }
 
-  if (raw.schema === DASHBOARD_BACKUP_SCHEMA && isObjectRecord(raw.espConfig)) {
+  if (
+    (raw.schema === DASHBOARD_BACKUP_SCHEMA || raw.schema === LEGACY_DASHBOARD_BACKUP_SCHEMA) &&
+    isObjectRecord(raw.espConfig)
+  ) {
     // SAFETY: isObjectRecord above confirms a recursively JSON-safe object; the Cloudflare mapper normalizes its domain fields.
     const normalizedConfig = deserializeFromCloudflare(raw.espConfig as CloudflareRawPayload);
 
@@ -223,15 +335,12 @@ function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
       exportedAt: isJsonString(raw.exportedAt) ? raw.exportedAt : new Date().toISOString(),
       espConfig: normalizedConfig,
       preferences: isObjectRecord(raw.preferences)
+        ? parseBackupPreferences(raw.preferences)
+        : undefined,
+      connection: isObjectRecord(raw.connection)
         ? {
-            hapticsEnabled: isJsonBoolean(raw.preferences.hapticsEnabled)
-              ? raw.preferences.hapticsEnabled
-              : undefined,
-            sliderStyle: isJsonString(raw.preferences.sliderStyle)
-              ? resolveSliderStyle(raw.preferences.sliderStyle)
-              : undefined,
-            savedTrellisLayouts: Array.isArray(raw.preferences.savedTrellisLayouts)
-              ? raw.preferences.savedTrellisLayouts.filter(isSavedTrellisLayout)
+            cloudflareWorkerUrl: isJsonString(raw.connection.cloudflareWorkerUrl)
+              ? normalizeCloudflareWorkerUrl(raw.connection.cloudflareWorkerUrl)
               : undefined,
           }
         : undefined,
@@ -267,6 +376,10 @@ function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
 export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDashboardResult> {
   const bundle = parseDashboardBackupPayload(raw);
 
+  if (bundle.connection?.cloudflareWorkerUrl !== undefined) {
+    setCloudflareWorkerUrl(bundle.connection.cloudflareWorkerUrl);
+  }
+
   useIoTStore.getState().applyEspConfig(bundle.espConfig);
 
   if (FEATURE_FLAGS.configLocalCache && globalThis.window !== undefined) {
@@ -280,22 +393,8 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
   let layoutsCount = usePreferencesStore.getState().savedTrellisLayouts.length;
 
   if (bundle.preferences) {
-    const prefs = usePreferencesStore.getState();
-
-    if (bundle.preferences.hapticsEnabled !== undefined) {
-      prefs.setHapticsEnabled(bundle.preferences.hapticsEnabled);
-    }
-
-    if (bundle.preferences.sliderStyle !== undefined) {
-      prefs.setSliderStyle(bundle.preferences.sliderStyle);
-    }
-
-    if (Array.isArray(bundle.preferences.savedTrellisLayouts)) {
-      const validLayouts = bundle.preferences.savedTrellisLayouts;
-
-      usePreferencesStore.setState({ savedTrellisLayouts: validLayouts.slice(0, 12) });
-      layoutsCount = validLayouts.length;
-    }
+    usePreferencesStore.setState(bundle.preferences);
+    layoutsCount = bundle.preferences.savedTrellisLayouts?.length ?? layoutsCount;
   }
 
   let workflowsCount = readStoredWorkflowState().workflows.length;
