@@ -113,3 +113,11 @@ Never claim the entire `bun run test` suite is green while these diagnostic fail
 `CapacitorUpdaterBootstrap` keeps the updater package behind the native-platform check. Validate this change through the existing `bun run lint`, `bun run typecheck`, regression suite, static build, and Bundle Analysis workflow. Browser Lighthouse and physical Capacitor startup/OTA readiness timing must be measured separately; no runtime score or native readiness improvement is inferred from source inspection alone. No hardware/protocol tests or UI-detail tests were added.
 
 The mobile Service Worker now reuses the browser HTTP cache for content-hashed Next.js chunks during install; mutable public fonts and shell metadata retain forced revalidation. Verify first-install network requests, worker activation/update, offline shell fallback and OTA/browser cache separation in a real mobile browser. No hardware, MQTT, Worker or UI-detail tests were added.
+
+## Analog input range action batches
+
+- Run `bun run test:domain` (the `tests/mqtt-rule-frame.test.mjs` suite) to verify V3 frame encoding, action counts, digital/PWM values and independent enter/exit lists.
+- In the UI, create one range with at least two entry actions and two exit actions. Mix a digital output with a PWM output, reorder and remove actions, save, reload, and confirm the lists and PWM values persist.
+- Verify each edge independently: entering the range runs only entry actions; leaving it runs only exit actions. Repeat with immediate, delayed and duration actions.
+- Confirm legacy ranges with `triggerMode` and single-action fields still load and normalize without losing their original edge or target.
+- Firmware verification must include MQTT and WebSocket V3 parsing, NVS v8 round-trip, legacy NVS migration, and both ESP32 build environments.
