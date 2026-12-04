@@ -331,10 +331,10 @@ jobs:
 
           for APK in Home-Control-Dashboard*.apk; do
             SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
-            printf '%s\\n' "$SIGNATURE_REPORT"
-            APK_CERT_SHA256="$(printf '%s\\n' "$SIGNATURE_REPORT" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { print toupper($2); exit }')"
-            if [[ "$APK_CERT_SHA256" != "$ANDROID_SIGNING_CERT_SHA256" ]]; then
-              echo "::error::APK signing certificate does not match the pinned Home Control release certificate."
+            printf '%s\n' "$SIGNATURE_REPORT"
+            APK_CERT_SHA256="$(printf '%s\n' "$SIGNATURE_REPORT" | awk '/certificate SHA-256 digest:/ { sub(/^.*certificate SHA-256 digest:[[:space:]]*/, ""); gsub(":", ""); print toupper($0); exit }')"
+            if [[ -z "$APK_CERT_SHA256" || "$APK_CERT_SHA256" != "$ANDROID_SIGNING_CERT_SHA256" ]]; then
+              echo "::error::Could not extract the APK signer certificate SHA-256 or it does not match the pinned Home Control release certificate."
               exit 1
             fi
             "$ZIPALIGN" -c -v 4 "$APK"

@@ -78,3 +78,9 @@ Never claim the entire `bun run test` suite is green while these diagnostic fail
 
 - Cascade child collection now reads the same group index used by Canvas group cards and selected-group filtering; the drag delta, snapping, ordering and persistence paths are unchanged.
 - Existing lint, format, typecheck, regression, static build and OTA release gates remain the verification path. No UI tests or temporary tests were added; hands-on graph dragging and device verification remain owner-led.
+
+
+## Native release signing verification (4 December 2026)
+
+- The Android release workflow verifies the persistent JKS fingerprint before building, then independently extracts and compares the APK signer SHA-256 and AAB signing-certificate SHA-256 against the pinned fingerprint. APK parsing accepts both the legacy `Signer #1 certificate SHA-256 digest:` and Build Tools' `V2 Signer: certificate SHA-256 digest:` output forms.
+- A successful Gradle build is not a successful release: APK/AAB signature, ZIP alignment, R8 mapping, provenance attestations and published asset digests must all pass before publication.
