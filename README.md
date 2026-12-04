@@ -21,7 +21,7 @@ Device availability depends on the ESP32 firmware, network connectivity, broker/
 - Zustand 5 (`features/iot/hooks/useIoTStore.ts`) for client and hardware state
 - MQTT.js (async WebSocket transport) and native WebSocket client
 - Motion 14 (`LazyMotion` + async `domMax` + `AnimateView`), `@dnd-kit/react` / `@dnd-kit/dom`, Base UI, `@danfessler/trellis-react`, and `three` (WebGL 3D Spatial workspace)
-- Biome (lint/format), Oxlint diagnostic audit, and `node:test` deterministic suite
+- Biome (lint/format), Oxlint + Anti-Slop blocking lint gate, and `node:test` deterministic suite
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the current source layout, module responsibilities, communication constraints, and contributor guidance. See [DESIGN.md](DESIGN.md) for verified UI conventions, [docs/dimensional-drawings/index.html](docs/dimensional-drawings/index.html) for source-derived monochrome UI dimensional drawings (`UI-SEG-001`, `UI-DOCK-001`, `UI-GRP-001`), and [docs/TECHNOLOGY-ROADMAP.md](docs/TECHNOLOGY-ROADMAP.md) / [docs/performance/60-FPS-STRATEGY.md](docs/performance/60-FPS-STRATEGY.md) for the active optimization direction.
 
@@ -55,7 +55,7 @@ Do not commit `.env.local`, real credentials, private broker details, or API key
 | `bun run analyze` | Capture a Turbopack bundle analysis snapshot under `.next/diagnostics/analyze` |
 | `bun run analyze:export` | Export the saved Turbopack bundle analyzer graph as JSON Lines |
 | `bun run lint` | Run Biome lint checks across `app`, `components`, `features`, and `lib` |
-| `bun run lint:ox` | Run Oxlint + Anti-Slop diagnostic checks |
+| `bun run lint:ox` | Run the blocking Oxlint + Anti-Slop lint gate (`--deny-warnings`) |
 | `bun run typecheck` | Run TypeScript compiler checks (`tsc --noEmit`) |
 | `bun run test` | Run core domain, MQTT/ESP32 protocol, and sync tests (`tests/*.test.mjs`; excludes UI/throwaway tests) |
 | `bun run check` | Run lint, typecheck, and core domain tests together |
@@ -97,14 +97,14 @@ The Capacitor Android platform remains available locally with `bun run android:p
 
 The Android app supports manual web-asset updates through the open-source `@capgo/capacitor-updater` plugin and public GitHub Releases. No Capgo account, API key, or separate update server is required.
 
-- `.github/workflows/ota-release.yml` builds the static `out/` bundle after pushes to `main` and publishes `home-control-ota.zip` in a stable release tagged `ota-<run-number>-<attempt>`.
+- `.github/workflows/ota-release.yml` runs only for immutable `dashboard-vX.Y.Z` and `native-vX.Y.Z` tags. A Dashboard tag builds and publishes `home-control-ota.zip`; a Native tag builds and publishes the Android APK/AAB.
 - The Settings workspace includes **به‌روزرسانی اپلیکیشن**. On Android, the user can check for a release, download it, and explicitly restart the dashboard to apply it.
-- The client reads the public GitHub Releases API, selects the newest `ota-*` release, and requires the release asset's GitHub-provided SHA-256 digest before downloading.
+- The client reads the public GitHub Releases API and selects the highest stable SemVer `dashboard-vX.Y.Z` release (not merely the newest timestamp). It requires the release asset's GitHub-provided SHA-256 digest before downloading.
 - The updater runs in manual mode (`autoUpdate: false`). The app calls `notifyAppReady()` at native startup; the plugin can roll back a bundle that fails its startup-readiness check.
 - Only HTML, CSS, JavaScript, and static web assets are included. Native code, permissions, Capacitor plugins, and Android configuration still require a new APK.
 - OTA is intentionally user-triggered. Downloading only stores the bundle locally; it is not queued or activated. The explicit apply action calls the plugin's immediate `set()` method after confirmation. Users should finish active device-control operations before applying it.
 
-The OTA workflow ignores documentation-only pushes to avoid rebuilding and publishing unchanged web bundles. It installs the updater package with `--no-save` for static compilation, preserving the committed Bun lockfile. The GitHub Releases API is public and subject to GitHub's unauthenticated API rate limit.
+The parent `Home-Control` synchronization workflow creates release tags only after successful bidirectional synchronization and canonical SemVer validation. Ordinary pushes to `main`, including documentation-only commits, do not publish OTA or Android artifacts. Dashboard and Native releases use independent immutable version tags; the GitHub Releases API is public and subject to its unauthenticated rate limit.
 
 ## GitHub security and artifact integrity
 
