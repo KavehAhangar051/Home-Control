@@ -90,3 +90,8 @@ GitHub Rulesets are repository settings, not source files. They must be enabled 
 - Full local checks: bun run check
 
 The parent Home-Control repository and this child repository are synchronized bidirectionally using Git subtree history. Dashboard code changes may be committed to main in either repository; the synchronization workflow reconciles both histories and stops on conflicts. Do not independently edit both copies of the same file. Create dashboard-v* and native-v* release tags in this child repository because the release workflows run here.
+
+
+## Release readiness across the parent and child repositories
+
+When a release-ready change is committed under `Home-Control/Dashboard`, wait for the parent synchronization workflow to finish successfully and confirm that `Home-Control-Dashboard/main` contains the synchronized commit before creating a release tag. Create `dashboard-vX.Y.Z` or `native-vX.Y.Z` only in `Home-Control-Dashboard`, where the release workflows run. Do not tag a pending or failed synchronization.
