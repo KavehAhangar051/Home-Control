@@ -19,6 +19,7 @@ export interface StoredCanvasSettings {
 
 export type CanvasStorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
+const memorySettingsCache = new Map<CanvasWorkspaceScope, StoredCanvasSettings>();
 const memoryNodesCache = new Map<CanvasSubMode, Record<string, CanvasNodeRect>>();
 const memoryViewportCache = new Map<CanvasSubMode, CanvasViewport>();
 
@@ -37,6 +38,8 @@ export function readStoredCanvasSettings(
   storage?: CanvasStorageLike | null,
 ): StoredCanvasSettings {
   const defaultSubMode: CanvasSubMode = scope === "workflows" ? "graph" : "groups";
+  const cached = storage === undefined ? memorySettingsCache.get(scope) : undefined;
+  if (cached) return { ...cached };
   const resolvedStorage = resolveCanvasStorage(storage);
 
   if (!resolvedStorage) {
@@ -89,6 +92,7 @@ export function writeStoredCanvasSettings(
   const key = getCanvasSettingsStorageKey(scope);
 
   if (storage === undefined) {
+    memorySettingsCache.set(scope, { ...settings });
     scheduleIdleStorageWrite(key, () => JSON.stringify(settings));
 
     return;
