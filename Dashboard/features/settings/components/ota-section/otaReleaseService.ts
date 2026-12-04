@@ -252,7 +252,6 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
   };
 }
 
-
 /**
  * Returns the newest stable Native release only when its universal APK asset,
  * GitHub download URL and SHA-256 metadata are all present and valid.
@@ -352,7 +351,6 @@ export async function fetchLatestNativeRelease(
   };
 }
 
-
 /**
  * Fetch and validate the per-file OTA manifest. GitHub's release-asset SHA-256
  * authenticates the manifest; Capacitor Updater verifies each final file hash.
@@ -363,6 +361,7 @@ export async function fetchLatestOtaManifest(
   if (!release.manifestBase64 || !release.manifestSha256) return null;
 
   let raw: string;
+
   try {
     const binary = atob(release.manifestBase64);
     const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
@@ -386,6 +385,7 @@ export async function fetchLatestOtaManifest(
   }
 
   let payload: unknown;
+
   try {
     payload = JSON.parse(raw);
   } catch {
@@ -403,8 +403,7 @@ export async function fetchLatestOtaManifest(
     throw new Error("نسخه یا ساختار فهرست فایل‌های افزایشی با انتشار مطابقت ندارد.");
   }
 
-  const expectedPrefix =
-    `/KavehAhangar051/Home-Control-Dashboard/releases/download/dashboard-v${release.version}/`;
+  const expectedPrefix = `/KavehAhangar051/Home-Control-Dashboard/releases/download/dashboard-v${release.version}/`;
 
   const seenTargets = new Set<string>();
   const files: OtaDeltaFile[] = [];
