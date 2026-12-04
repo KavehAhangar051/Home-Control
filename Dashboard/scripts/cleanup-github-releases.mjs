@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 const API = "https://api.github.com";
 const REPOSITORY = process.env.GITHUB_REPOSITORY || "KavehAhangar051/Home-Control-Dashboard";
 const TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
@@ -99,7 +100,178 @@ async function runPool(items, concurrency, task) {
   await Promise.all(workers);
 }
 
+async function ensureLegacyOtaCompatibilityRelease() {
+  // One-time bridge for installed 1.0.792 clients whose updater only queries ota-* tags.
+  const sourceTag = "dashboard-v1.0.793";
+  const compatibilityTag = "ota-793-1";
+  const releases = await listReleases();
+  const sourceRelease = releases.find(
+    (release) =>
+      release.tag_name === sourceTag &&
+      release.draft === false &&
+      release.prerelease === false,
+  );
+
+  if (!sourceRelease) {
+    console.info("[release-retention] SemVer source release is not available; compatibility bridge skipped.");
+    return;
+  }
+
+  const sourceAsset = sourceRelease.assets.find(
+    (asset) => asset.name === "home-control-ota.zip",
+  );
+  const sourceDigest = sourceAsset?.digest;
+
+  if (
+    !sourceAsset ||
+    typeof sourceAsset.browser_download_url !== "string" ||
+    typeof sourceDigest !== "string" ||
+    !/^sha256:[a-f0-9]{64}$/i.test(sourceDigest) ||
+    !Number.isSafeInteger(sourceAsset.size) ||
+    sourceAsset.size <= 0
+  ) {
+    throw new Error("The SemVer OTA source release is missing a valid ZIP asset or SHA-256 digest.");
+  }
+
+  const existingRelease = releases.find(
+    (release) => release.tag_name === compatibilityTag,
+  );
+  let compatibilityRelease = existingRelease;
+
+  if (!compatibilityRelease) {
+    const sourceRefResponse = await request(
+      "/repos/" + REPOSITORY + "/git/ref/tags/" + encodeURIComponent(sourceTag),
+      { method: "GET" },
+    );
+    if (!sourceRefResponse.ok) {
+      throw new Error("Could not resolve the immutable SemVer source tag for the legacy OTA bridge.");
+    }
+
+    const sourceRef = await sourceRefResponse.json();
+    let target = sourceRef.object;
+
+    while (target?.type === "tag") {
+      const annotatedTagResponse = await request(
+        "/repos/" + REPOSITORY + "/git/tags/" + target.sha,
+        { method: "GET" },
+      );
+      if (!annotatedTagResponse.ok) {
+        throw new Error("Could not resolve the annotated SemVer source tag.");
+      }
+      target = (await annotatedTagResponse.json()).object;
+    }
+
+    if (target?.type !== "commit" || typeof target.sha !== "string") {
+      throw new Error("The SemVer source tag does not resolve to a commit.");
+    }
+
+    const existingTagResponse = await request(
+      "/repos/" + REPOSITORY + "/git/ref/tags/" + encodeURIComponent(compatibilityTag),
+      { method: "GET" },
+    );
+
+    if (existingTagResponse.status === 404) {
+      await request("/repos/" + REPOSITORY + "/git/refs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ref: "refs/tags/" + compatibilityTag,
+          sha: target.sha,
+        }),
+      });
+    } else if (!existingTagResponse.ok) {
+      throw new Error("Could not inspect the existing legacy OTA compatibility tag.");
+    }
+
+    const createResponse = await request("/repos/" + REPOSITORY + "/releases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tag_name: compatibilityTag,
+        name: "Home Control Dashboard 1.0.793 (legacy OTA compatibility)",
+        body: [
+          "One-time compatibility alias for already-installed Dashboard 1.0.792 clients.",
+          "This release contains the exact same home-control-ota.zip bytes and SHA-256 digest as dashboard-v1.0.793.",
+          "It is not a separate product release. New clients use SemVer dashboard-v* releases.",
+        ].join("\n\n"),
+        draft: false,
+        prerelease: false,
+        make_latest: "false",
+      }),
+    });
+    compatibilityRelease = await createResponse.json();
+  }
+
+  if (compatibilityRelease.draft || compatibilityRelease.prerelease) {
+    throw new Error("The legacy OTA compatibility release exists but is not publicly available.");
+  }
+
+  const existingAsset = (compatibilityRelease.assets || []).find(
+    (asset) => asset.name === "home-control-ota.zip",
+  );
+
+  if (existingAsset) {
+    if (existingAsset.digest !== sourceDigest || existingAsset.size !== sourceAsset.size) {
+      throw new Error("The existing legacy OTA compatibility asset differs from the immutable SemVer source.");
+    }
+    console.info("[release-retention] Verified existing legacy OTA compatibility release:", compatibilityTag);
+    return;
+  }
+
+  const downloadResponse = await fetch(sourceAsset.browser_download_url, {
+    redirect: "follow",
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!downloadResponse.ok) {
+    throw new Error("Could not download the verified SemVer OTA asset for the compatibility bridge.");
+  }
+
+  const bytes = new Uint8Array(await downloadResponse.arrayBuffer());
+  const downloadedDigest = "sha256:" + createHash("sha256").update(bytes).digest("hex");
+
+  if (bytes.byteLength !== sourceAsset.size || downloadedDigest !== sourceDigest) {
+    throw new Error("The downloaded OTA ZIP does not match the source release size and SHA-256 digest.");
+  }
+
+  const uploadUrl = compatibilityRelease.upload_url?.replace(/\{\?name,label\}$/, "");
+  if (!uploadUrl) {
+    throw new Error("GitHub did not return an upload URL for the legacy OTA compatibility release.");
+  }
+
+  const uploadResponse = await fetch(
+    uploadUrl + "?name=" + encodeURIComponent("home-control-ota.zip"),
+    {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/zip" },
+      body: bytes,
+      signal: AbortSignal.timeout(120_000),
+    },
+  );
+
+  if (!uploadResponse.ok) {
+    throw new Error(
+      "Uploading the legacy OTA compatibility asset failed: HTTP " +
+        uploadResponse.status +
+        " " +
+        (await uploadResponse.text()),
+    );
+  }
+
+  const uploadedAsset = await uploadResponse.json();
+  if (uploadedAsset.digest !== sourceDigest || uploadedAsset.size !== sourceAsset.size) {
+    throw new Error("GitHub's uploaded compatibility asset does not match the verified SemVer source.");
+  }
+
+  console.info(
+    "[release-retention] Published legacy OTA compatibility alias:",
+    compatibilityTag,
+    "with source digest",
+    sourceDigest,
+  );
+}
+
 async function main() {
+  await ensureLegacyOtaCompatibilityRelease();
   const [releases, automatedTags] = await Promise.all([listReleases(), listAutomatedTags()]);
   const ota = releases
     .filter((release) =>
