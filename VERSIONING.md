@@ -66,6 +66,8 @@ Only this tag builds and publishes home-control-ota.zip. A normal push to main d
 
 Only this tag builds the APK and AAB. Android versionName and versionCode are stamped from canonical metadata. CI run numbers never determine product versions.
 
+If Android compilation, signing, APK/AAB verification, or provenance succeeds but the final GitHub Release publication step fails, use the `Recover unpublished Native release` workflow. It reuses the verified artifact from the original successful tag run, validates its checksums and attestations, and publishes against the existing immutable tag without rebuilding or changing product versions.
+
 If both tracks change in one commit, update both tracks and create both matching tags on that same commit.
 
 ## Release safety gates
