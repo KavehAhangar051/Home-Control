@@ -110,7 +110,11 @@ export default function AnalogInputConfigEditor({
       ...calibration,
       points: [
         ...calibration.points,
-        { temperatureC, rawAdc: Math.min(maxValue, Math.max(0, Math.round(liveRawValue))) },
+        {
+          id: crypto.randomUUID(),
+          temperatureC,
+          rawAdc: Math.min(maxValue, Math.max(0, Math.round(liveRawValue))),
+        },
       ],
     });
     setReferenceTemperature("");
@@ -277,7 +281,7 @@ export default function AnalogInputConfigEditor({
             ) : (
               <div className="max-h-36 space-y-1 overflow-y-auto p-1.5">
                 {calibration.points.map((point, index) => (
-                  <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+                  <div key={point.id} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
                     <input
                       aria-label={`دمای مرجع نقطه ${index + 1}`}
                       type="number"
