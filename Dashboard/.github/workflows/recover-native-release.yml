@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 concurrency:
@@ -141,6 +141,7 @@ jobs:
             --title "$TITLE" \
             --notes "$NOTES" \
             --target "$SOURCE_SHA" \
+            --verify-tag \
             --draft \
             --repo "$GITHUB_REPOSITORY"
 
