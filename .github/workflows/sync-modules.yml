@@ -1,204 +1,40 @@
-name: Sync Home-Control modules
+name: Bidirectional module synchronization
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
-      - ".github/workflows/sync-modules.yml"
+      - "Dashboard/**"
       - "Hardware/**"
       - "Database/**"
-      - "Dashboard/**"
+      - ".github/workflows/sync-modules.yml"
+      - "scripts/sync-modules.sh"
   workflow_dispatch:
 
 permissions:
   contents: write
 
+# Never cancel an active synchronization. Keep every pending request in order.
 concurrency:
-  group: home-control-module-sync
-  cancel-in-progress: true
+  group: home-control-bidirectional-sync
+  cancel-in-progress: false
+  queue: max
 
 jobs:
-  sync:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'push' || github.event.head_commit.committer.email != '41898282+github-actions[bot]@users.noreply.github.com')
+  synchronize:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
-      - name: Check out full repository history
+      - name: Check out the latest main history
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
+          persist-credentials: true
 
-      - name: Start from the latest parent main
-        shell: bash
-        run: |
-          set -euo pipefail
-          git fetch origin main
-          git checkout -B main origin/main
-
-      - name: Reconcile child histories into their parent folders
+      - name: Synchronize parent folders and child repositories
         env:
-          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if [[ -z "${CHILD_REPOS_TOKEN:-}" ]]; then
-            echo "::error::Create CHILD_REPOS_TOKEN with Contents: Read and write access to Home-Control-Hardwar-Codes, Home-Control-DB, and Home-Control-Dashboard."
-            exit 1
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          parent_auth_header="$(git config --local --get http.https://github.com/.extraheader || true)"
-          git config --local --unset-all http.https://github.com/.extraheader || true
-          child_auth_header="$(printf '%s:%s' "$GITHUB_ACTOR" "$CHILD_REPOS_TOKEN" | base64 -w 0)"
-
-          reconcile_subtree() {
-            local prefix="$1"
-            local repository="$2"
-            local child_url="https://github.com/${repository}.git"
-            local merge_output
-            local merge_status
-            local child_commit
-
-            echo "Reconciling ${repository} into ${prefix}/"
-
-            if ! git cat-file -e "HEAD:${prefix}" 2>/dev/null; then
-              echo "Importing ${repository} as a subtree."
-              git -c "http.extraheader=AUTHORIZATION: basic ${child_auth_header}" \
-                subtree add --prefix="$prefix" "$child_url" main \
-                -m "chore: import ${prefix} from ${repository}"
-              return
-            fi
-
-            # Fetch the child ref explicitly, then merge the fetched commit.
-            git -c "http.extraheader=AUTHORIZATION: basic ${child_auth_header}" fetch "$child_url" main
-            child_commit="$(git rev-parse FETCH_HEAD)"
-
-            if merge_output="$(git subtree merge --prefix="$prefix" \
-              -m "chore: reconcile ${prefix} with ${repository}" \
-              "$child_commit" 2>&1)"; then
-              printf '%s\\n' "$merge_output"
-              return
-            else
-              merge_status=$?
-              printf '%s\\n' "$merge_output"
-            fi
-
-            if [[ "$merge_output" == *"fatal: refusing to merge unrelated histories"* ]]; then
-              echo "Reconnecting unrelated histories for ${prefix}; child repository is authoritative."
-              git merge --abort >/dev/null 2>&1 || true
-              git reset --hard HEAD
-              git rm -r --force -- "$prefix"
-              git commit -m "chore: remove ${prefix} before subtree history recovery"
-              git -c "http.extraheader=AUTHORIZATION: basic ${child_auth_header}" \
-                subtree add --prefix="$prefix" "$child_url" main \
-                -m "chore: reconnect ${prefix} history from ${repository}"
-              return
-            fi
-
-            if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
-              echo "Merge conflict in ${prefix}; resolving only conflicting paths in favor of child."
-              while IFS= read -r -d '' conflicted_path; do
-                if git checkout --theirs -- "$conflicted_path" 2>/dev/null; then
-                  git add -- "$conflicted_path"
-                else
-                  git rm -f -- "$conflicted_path"
-                fi
-              done < <(git diff --name-only --diff-filter=U -z)
-
-              if [[ -n "$(git diff --name-only --diff-filter=U)" ]]; then
-                echo "::error::Could not resolve every conflict in ${prefix}."
-                git merge --abort || true
-                return 1
-              fi
-
-              git commit -m "chore: resolve ${prefix} conflicts in favor of child"
-              return
-            fi
-
-            echo "::error::Subtree merge failed for ${prefix}; refusing to overwrite files automatically."
-            return "$merge_status"
-          }
-
-          reconcile_subtree "Hardware" "KavehAhangar051/Home-Control-Hardwar-Codes"
-          reconcile_subtree "Database" "KavehAhangar051/Home-Control-DB"
-
-          sync_dashboard_mirror() {
-            local repository="KavehAhangar051/Home-Control-Dashboard"
-            local child_url="https://github.com/${repository}.git"
-            local child_commit
-
-            echo "Mirroring ${repository} into Dashboard/"
-
-            git -c "http.extraheader=AUTHORIZATION: basic ${child_auth_header}" fetch "$child_url" main
-            child_commit="$(git rev-parse FETCH_HEAD)"
-
-            # Dashboard is a one-way snapshot mirror; the child repository owns its history.
-            git rm -r --force --ignore-unmatch -- Dashboard
-            git clean -fd -- Dashboard
-            git read-tree --prefix=Dashboard/ -u "$child_commit"
-            git add -A -- Dashboard
-
-            if ! git diff --cached --quiet -- Dashboard; then
-              git commit -m "chore(sync): mirror Dashboard from Home-Control-Dashboard" \
-                -m "Source commit: ${child_commit}"
-            else
-              echo "Dashboard mirror is already current at ${child_commit}."
-            fi
-          }
-
-                    sync_dashboard_mirror
-
-          if [[ -n "$parent_auth_header" ]]; then
-            git config --local http.https://github.com/.extraheader "$parent_auth_header"
-          fi
-
-          # Retry if a normal parent commit lands while this sync is running.
-          # Merge the newest parent main so unrelated concurrent changes are preserved.
-          for attempt in 1 2 3; do
-            git fetch origin main
-            if git merge-base --is-ancestor origin/main HEAD; then
-              if git push origin HEAD:main; then
-                exit 0
-              fi
-            else
-              if git merge --no-edit origin/main; then
-                if git push origin HEAD:main; then
-                  exit 0
-                fi
-              else
-                echo "::error::Could not merge the latest parent main; refusing to overwrite concurrent changes."
-                exit 1
-              fi
-            fi
-            echo "Parent main changed during push (attempt ${attempt}); retrying."
-          done
-          echo "::error::Could not push after three attempts."
-          exit 1
-
-      - name: Push Hardware subtree to its repository
-        env:
-          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config --local --unset-all http.https://github.com/.extraheader || true
-          auth_header="$(printf '%s:%s' "$GITHUB_ACTOR" "$CHILD_REPOS_TOKEN" | base64 -w 0)"
-          git subtree split --prefix=Hardware -b sync-hardware
-          git -c "http.extraheader=AUTHORIZATION: basic ${auth_header}" push \
-            "https://github.com/KavehAhangar051/Home-Control-Hardwar-Codes.git" sync-hardware:main
-
-      - name: Push Database subtree to its repository
-        env:
-          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config --local --unset-all http.https://github.com/.extraheader || true
-          auth_header="$(printf '%s:%s' "$GITHUB_ACTOR" "$CHILD_REPOS_TOKEN" | base64 -w 0)"
-          git subtree split --prefix=Database -b sync-database
-          git -c "http.extraheader=AUTHORIZATION: basic ${auth_header}" push \
-            "https://github.com/KavehAhangar051/Home-Control-DB.git" sync-database:main
+          CHILD_REPOS_TOKEN: \${{ secrets.CHILD_REPOS_TOKEN }}
+          GITHUB_REPOSITORY: \${{ github.repository }}
+        run: bash scripts/sync-modules.sh
