@@ -153,17 +153,15 @@ export function normalizeAnalogInputInterpretation(
     : [];
   const candidate = raw?.lm35Calibration?.applied;
   const applied =
-    typeof candidate?.slope === "number" &&
-    Number.isFinite(candidate.slope) &&
+    candidate !== null &&
+    candidate !== undefined &&
+    isJsonNumber(candidate.slope) &&
     candidate.slope > 0 &&
-    typeof candidate.offset === "number" &&
-    Number.isFinite(candidate.offset) &&
-    typeof candidate.rmse === "number" &&
-    Number.isFinite(candidate.rmse) &&
+    isJsonNumber(candidate.offset) &&
+    isJsonNumber(candidate.rmse) &&
     candidate.rmse >= 0 &&
-    typeof candidate.rSquared === "number" &&
-    Number.isFinite(candidate.rSquared) &&
-    typeof candidate.pointCount === "number" &&
+    isJsonNumber(candidate.rSquared) &&
+    isJsonNumber(candidate.pointCount) &&
     Number.isInteger(candidate.pointCount) &&
     candidate.pointCount >= 2
       ? {
