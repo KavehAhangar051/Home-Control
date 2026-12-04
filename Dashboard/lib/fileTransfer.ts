@@ -228,7 +228,7 @@ export async function shareJsonPayload(options: {
         type: "application/json",
       });
 
-      if (globalThis.navigator.canShare && globalThis.navigator.canShare({ files: [file] })) {
+      if (globalThis.navigator.canShare?.({ files: [file] })) {
         await globalThis.navigator.share({
           title: options.title,
           text: options.text,

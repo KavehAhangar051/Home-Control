@@ -12,10 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type {
   ConditionLogic,
   MacroActionCondition,
-  MacroAnalogOutputOperator,
   MacroConditionParameter,
-  MacroNumericOperator,
-  MacroValueUnit,
   RuleGuardCondition,
   Segment,
   SegmentConditionParameter,
