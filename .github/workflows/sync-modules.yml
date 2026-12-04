@@ -10,6 +10,7 @@ on:
       - ".github/workflows/sync-modules.yml"
       - "scripts/sync-modules.sh"
       - "scripts/create-module-release-tags.mjs"
+      - "scripts/publish-legacy-ota-bridge.mjs"
       - "Dashboard/version.json"
       - "Dashboard/package.json"
       - "Dashboard/VERSIONING.md"
@@ -70,3 +71,7 @@ jobs:
           CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
           EXPECTED_CHILD_SHA: ${{ steps.release-plan.outputs.child_sha }}
         run: bun scripts/create-module-release-tags.mjs --create
+      - name: Publish one-time legacy OTA compatibility bridge
+        env:
+          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
+        run: node scripts/publish-legacy-ota-bridge.mjs
