@@ -491,6 +491,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
   const handlePageVisibilityChange = (event: Event) => {
     if (!(event instanceof CustomEvent)) return;
+
     if (event.detail !== true && event.detail !== false) return;
 
     const isVisible = event.detail;
