@@ -88,7 +88,7 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
     observer.observe(bubble);
 
     return () => observer.disconnect();
-  }, [dragging, readout, bubbleWidth]);
+  }, [dragging, bubbleWidth]);
 
   const target = useMotionValue(percent);
 

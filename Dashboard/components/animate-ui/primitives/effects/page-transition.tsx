@@ -429,6 +429,7 @@ function PageTransition({
     mode,
     name,
     pageOrder,
+    canUseNativeViewTransition,
     reduceMotion,
     resolvedKey,
   ]);
