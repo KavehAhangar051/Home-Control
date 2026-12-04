@@ -58,20 +58,31 @@ export interface RuleAction {
   conditionLogic?: ConditionLogic;
 }
 
+export interface AnalogRangeAction {
+  targetPin: string;
+  actionState?: boolean;
+  targetValue?: number | null;
+  actionType?: RuleActionType;
+  delay?: number;
+}
+
+/** One ADC range with independent ordered actions for both transition edges. */
 export interface AnalogRangeRule {
   minValue: number;
   maxValue: number;
   hysteresis: number;
-  triggerMode: AnalogRangeTriggerMode;
-  targetPin: string;
-  actionState: boolean;
-  /** Explicit PWM duty (`0..4095`) for `analog_output` targets; `-1` or null for digital `output`. */
-  targetValue?: number | null;
-  actionType: RuleActionType;
-  delay: number;
+  onEnterActions?: AnalogRangeAction[];
+  onExitActions?: AnalogRangeAction[];
   enabled?: boolean;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
+  /** Legacy single-action fields; normalized to onEnterActions/onExitActions on edit. */
+  triggerMode?: AnalogRangeTriggerMode;
+  targetPin?: string;
+  actionState?: boolean;
+  targetValue?: number | null;
+  actionType?: RuleActionType;
+  delay?: number;
 }
 
 export interface SegmentStateLabels {

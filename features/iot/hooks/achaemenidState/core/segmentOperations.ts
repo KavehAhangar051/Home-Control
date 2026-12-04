@@ -43,6 +43,8 @@ import {
 } from "@/features/iot/utils/auxNodeUtils";
 import { validateConditionEntry } from "@/features/iot/utils/conditionValidation";
 import { validateEsp32Pin, validateManagedPin } from "@/features/iot/utils/pinValidation";
+import { getAnalogRangeActions } from "@/features/iot/utils/analogRangeActions";
+export { normalizeAnalogRangeRuleActions } from "@/features/iot/utils/analogRangeActions";
 
 export interface AddSegmentInput {
   type: string;
@@ -472,10 +474,7 @@ export function validateRuleActionList(
   return null;
 }
 
-/**
- * Validates V2 multi-range rules (`analogRanges`) for an `analog_input` segment
- * against ADC resolution limits, hysteresis upper bound, target output type, and timing bounds.
- */
+/** Validate each ordered action batch for both edges of every ADC range. */
 export function validateAnalogRangeRuleList(
   ranges: readonly AnalogRangeRule[] | undefined,
   inputPin: string,
@@ -483,112 +482,112 @@ export function validateAnalogRangeRuleList(
   segments?: readonly Segment[],
 ): string | null {
   if (!ranges || ranges.length === 0) return null;
-
   if (ranges.length > MAX_ANALOG_RANGE_RULES) {
     return `حداکثر ${MAX_ANALOG_RANGE_RULES} بازه شرط برای هر ورودی آنالوگ مجاز است.`;
   }
-
   const maxAdcValue = getAdcMaxValue(adcResolution);
   const maxHysteresis = getMaxAnalogHysteresis(adcResolution);
   const normalizedInputPin = inputPin.trim();
 
   for (let i = 0; i < ranges.length; i++) {
-    const r = ranges[i];
+    const range = ranges[i];
     const indexLabel = i + 1;
-
     if (
-      !Number.isInteger(r.minValue) ||
-      !Number.isInteger(r.maxValue) ||
-      r.minValue < 0 ||
-      r.maxValue > maxAdcValue ||
-      r.minValue > r.maxValue
+      !Number.isInteger(range.minValue) ||
+      !Number.isInteger(range.maxValue) ||
+      range.minValue < 0 ||
+      range.maxValue > maxAdcValue ||
+      range.minValue > range.maxValue
     ) {
       return `بازه ${indexLabel}: حداقل و حداکثر باید بین ۰ تا ${maxAdcValue} باشد و حداقل از حداکثر بیشتر نباشد.`;
     }
-
-    if (!Number.isInteger(r.hysteresis) || r.hysteresis < 0 || r.hysteresis > maxHysteresis) {
+    if (
+      !Number.isInteger(range.hysteresis) ||
+      range.hysteresis < 0 ||
+      range.hysteresis > maxHysteresis
+    ) {
       return `بازه ${indexLabel}: مقدار هیسترزیس باید بین ۰ تا ${maxHysteresis} باشد.`;
     }
 
-    if (r.triggerMode !== 0 && r.triggerMode !== 1) {
-      return `بازه ${indexLabel}: زمان اجرا (ورود یا خروج از بازه) معتبر نیست.`;
-    }
+    for (const [edge, label] of [["enter", "ورود"], ["exit", "خروج"]] as const) {
+      const actions = getAnalogRangeActions(range, edge);
+      if (actions.length > MAX_RULE_ACTIONS_PER_SIDE) {
+        return `بازه ${indexLabel}، هنگام ${label}: حداکثر ${MAX_RULE_ACTIONS_PER_SIDE} عملیات مجاز است.`;
+      }
+      for (let actionIndex = 0; actionIndex < actions.length; actionIndex++) {
+        const action = actions[actionIndex];
+        const actionLabel = `بازه ${indexLabel}، عملیات ${actionIndex + 1} هنگام ${label}`;
+        const targetPin = String(action.targetPin ?? "").trim();
+        if (!targetPin) return `${actionLabel}: باید یک خروجی هدف انتخاب شود.`;
+        if (targetPin === normalizedInputPin) {
+          return `${actionLabel}: خروجی هدف نمی‌تواند همان پایه ورودی (GPIO ${normalizedInputPin}) باشد.`;
+        }
+        const matchedSeg = segments?.find(
+          (segment) => segment.type !== "placeholder" && segment.pin.trim() === targetPin,
+        );
+        if (isReadOnlyInputSegment(matchedSeg)) {
+          return `${actionLabel}: پایه GPIO ${targetPin} ورودی است و نمی‌تواند خروجی هدف باشد.`;
+        }
+        if (segments && !matchedSeg) {
+          return `${actionLabel}: خروجی هدف با GPIO ${targetPin} در لیست قطعات پیدا نشد.`;
+        }
+        const isAnalogTarget = isAnalogOutputType(matchedSeg?.type);
+        const pinValidation = validateManagedPin(targetPin, isAnalogTarget ? "analog_output" : "output");
+        if (!pinValidation.isValid) return `${actionLabel}: ${pinValidation.message}`;
 
-    const targetPin = String(r.targetPin ?? "").trim();
-
-    if (!targetPin) {
-      return `بازه ${indexLabel}: باید یک خروجی هدف انتخاب شود.`;
-    }
-
-    if (targetPin === normalizedInputPin) {
-      return `بازه ${indexLabel}: خروجی هدف نمی‌تواند همان پایه ورودی (GPIO ${normalizedInputPin}) باشد.`;
-    }
-
-    const matchedSeg = segments?.find(
-      (s) => s.type !== "placeholder" && s.pin.trim() === targetPin,
-    );
-
-    if (isReadOnlyInputSegment(matchedSeg)) {
-      return `بازه ${indexLabel}: پایه GPIO ${targetPin} ورودی است و نمی‌تواند خروجی هدف باشد.`;
-    }
-
-    if (segments && !matchedSeg) {
-      return `بازه ${indexLabel}: خروجی هدف با GPIO ${targetPin} در لیست قطعات پیدا نشد.`;
-    }
-
-    const pinValidation = validateManagedPin(
-      targetPin,
-      isAnalogOutputType(matchedSeg?.type) ? "analog_output" : "output",
-    );
-
-    if (!pinValidation.isValid) {
-      return `بازه ${indexLabel}: ${pinValidation.message}`;
-    }
-
-    if (r.actionType !== 0 && r.actionType !== 1 && r.actionType !== 2) {
-      return `بازه ${indexLabel}: نوع عملیات معتبر نیست.`;
-    }
-
-    if (
-      !Number.isInteger(r.delay) ||
-      r.delay < 0 ||
-      r.delay > 60 ||
-      (r.actionType > 0 && r.delay < 1)
-    ) {
-      return r.actionType > 0
-        ? `بازه ${indexLabel}: زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد.`
-        : `بازه ${indexLabel}: تأخیر باید بین ۰ تا ۶۰ ثانیه باشد.`;
-    }
-
-    if (hasExplicitAnalogTargetValue(r.targetValue)) {
-      const targetMax = matchedSeg?.pwmResolution
-        ? getAnalogMaxDuty(matchedSeg.pwmResolution)
-        : MAX_ANALOG_OUTPUT_VALUE;
-
-      if (!Number.isInteger(r.targetValue) || r.targetValue < 0 || r.targetValue > targetMax) {
-        return `بازه ${indexLabel}: مقدار دقیق PWM باید بین ۰ تا ${targetMax} باشد.`;
+        const hasPwmValue = hasExplicitAnalogTargetValue(action.targetValue);
+        if (isAnalogTarget && !hasPwmValue) {
+          return `${actionLabel}: برای خروجی آنالوگ باید مقدار PWM مشخص شود.`;
+        }
+        if (!isAnalogTarget && hasPwmValue) {
+          return `${actionLabel}: مقدار PWM فقط برای خروجی آنالوگ مجاز است.`;
+        }
+        const actionType = action.actionType ?? 0;
+        const delay = action.delay ?? 0;
+        if (actionType !== 0 && actionType !== 1 && actionType !== 2) {
+          return `${actionLabel}: نوع عملیات معتبر نیست.`;
+        }
+        if (
+          !Number.isInteger(delay) ||
+          delay < 0 ||
+          delay > 60 ||
+          (actionType > 0 && delay < 1)
+        ) {
+          return actionType > 0
+            ? `${actionLabel}: زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد.`
+            : `${actionLabel}: تأخیر باید بین ۰ تا ۶۰ ثانیه باشد.`;
+        }
+        if (hasPwmValue) {
+          const targetMax = matchedSeg?.pwmResolution
+            ? getAnalogMaxDuty(matchedSeg.pwmResolution)
+            : MAX_ANALOG_OUTPUT_VALUE;
+          if (
+            !Number.isInteger(action.targetValue) ||
+            action.targetValue! < 0 ||
+            action.targetValue! > targetMax
+          ) {
+            return `${actionLabel}: مقدار دقیق PWM باید بین ۰ تا ${targetMax} باشد.`;
+          }
+        }
       }
     }
 
-    if (Array.isArray(r.conditions) && r.conditions.length > 0) {
-      if (r.conditions.length > MAX_RULE_CONDITIONS_PER_ACTION) {
+    if (Array.isArray(range.conditions) && range.conditions.length > 0) {
+      if (range.conditions.length > MAX_RULE_CONDITIONS_PER_ACTION) {
         return `بازه ${indexLabel}: حداکثر ${MAX_RULE_CONDITIONS_PER_ACTION} شرط برای هر بازه مجاز است.`;
       }
-
       if (segments) {
-        for (let c = 0; c < r.conditions.length; c++) {
+        for (let conditionIndex = 0; conditionIndex < range.conditions.length; conditionIndex++) {
           const condErr = validateConditionEntry(
-            r.conditions[c],
-            `بازه ${indexLabel} (شرط ${c + 1})`,
+            range.conditions[conditionIndex],
+            `بازه ${indexLabel} (شرط ${conditionIndex + 1})`,
             segments,
             normalizedInputPin,
           );
-
           if (condErr) return condErr;
         }
       }
     }
   }
-
   return null;
 }
