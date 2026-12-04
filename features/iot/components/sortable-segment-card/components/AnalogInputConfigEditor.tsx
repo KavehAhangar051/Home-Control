@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useOptionalDashboard } from "@/features/dashboard/context/DashboardContext";
 import {
   clampAdcDeltaThreshold,
@@ -29,6 +30,7 @@ export default function AnalogInputConfigEditor({
   onApplied,
 }: AnalogInputConfigEditorProps) {
   const dashboard = useOptionalDashboard();
+  const liveRawValue = useIoTStore((state) => state.pinsAnalogValue[segment.pin]);
   const initial = normalizeAnalogInputConfig({
     adcResolution: segment.adcResolution,
     adcSampleIntervalMs: segment.adcSampleIntervalMs,
@@ -53,6 +55,43 @@ export default function AnalogInputConfigEditor({
 
   const maxValue = getAdcMaxValue(resolution);
 
+  const persistConfig = (
+    nextSource: "sensor" | "resistor",
+    nextInterpretation: typeof interpretation,
+  ) => {
+    if (!dashboard?.handleUpdateAnalogInputConfig) return false;
+
+    const normalized = normalizeAnalogInputConfig({
+      adcResolution: resolution,
+      adcSampleIntervalMs: clampAdcSampleInterval(sampleIntervalMs),
+      adcDeltaThreshold: clampAdcDeltaThreshold(deltaThreshold, resolution),
+      adcHighThreshold: segment.adcHighThreshold,
+      adcLowThreshold: segment.adcLowThreshold,
+    });
+    const normalizedInterpretation = normalizeAnalogInputInterpretation(
+      nextInterpretation,
+      nextSource,
+      resolution,
+    );
+
+    return dashboard.handleUpdateAnalogInputConfig(segment.id, {
+      source: nextSource,
+      interpretation: normalizedInterpretation,
+      ...normalized,
+    });
+  };
+
+  const calibration = interpretation.lm35Calibration;
+  const calibrationSpan = calibration.rawAt100C - calibration.rawAt0C;
+  const isCalibrationValid =
+    Number.isInteger(calibration.rawAt0C) &&
+    Number.isInteger(calibration.rawAt100C) &&
+    calibration.rawAt0C >= 0 &&
+    calibration.rawAt0C <= maxValue &&
+    calibration.rawAt100C >= 0 &&
+    calibration.rawAt100C <= maxValue &&
+    calibrationSpan > 0;
+
   const handleResolutionChange = (value: number) => {
     const nextResolution = clampAdcResolution(value);
     setInterpretation((current) =>
@@ -63,33 +102,18 @@ export default function AnalogInputConfigEditor({
   };
 
   const handleSourceChange = (nextSource: "sensor" | "resistor") => {
+    const nextInterpretation =
+      nextSource === "resistor" ? { ...interpretation, model: "raw" as const } : interpretation;
+
     setSource(nextSource);
-    if (nextSource === "resistor") {
-      setInterpretation((current) => ({ ...current, model: "raw" }));
-    }
+    setInterpretation(nextInterpretation);
+    persistConfig(nextSource, nextInterpretation);
   };
 
   const handleSave = () => {
-    if (!dashboard?.handleUpdateAnalogInputConfig) return;
+    if (source === "sensor" && interpretation.model === "lm35" && !isCalibrationValid) return;
 
-    const normalized = normalizeAnalogInputConfig({
-      adcResolution: resolution,
-      adcSampleIntervalMs: clampAdcSampleInterval(sampleIntervalMs),
-      adcDeltaThreshold: clampAdcDeltaThreshold(deltaThreshold, resolution),
-      adcHighThreshold: segment.adcHighThreshold,
-      adcLowThreshold: segment.adcLowThreshold,
-    });
-    const normalizedInterpretation = normalizeAnalogInputInterpretation(
-      interpretation,
-      source,
-      resolution,
-    );
-
-    dashboard.handleUpdateAnalogInputConfig(segment.id, {
-      source,
-      interpretation: normalizedInterpretation,
-      ...normalized,
-    });
+    persistConfig(source, interpretation);
     onApplied?.();
   };
 
@@ -118,12 +142,14 @@ export default function AnalogInputConfigEditor({
           <select
             id={`analog-model-${segment.id}`}
             value={interpretation.model}
-            onChange={(event) =>
-              setInterpretation((current) => ({
-                ...current,
-                model: event.target.value === "lm35" ? "lm35" : "raw",
-              }))
-            }
+            onChange={(event) => {
+              const nextInterpretation = {
+                ...interpretation,
+                model: event.target.value === "lm35" ? "lm35" as const : "raw" as const,
+              };
+              setInterpretation(nextInterpretation);
+              persistConfig(source, nextInterpretation);
+            }}
             className="h-8 w-full rounded-lg border border-border-color bg-secondary px-2 text-xs text-text-primary outline-none focus:border-accent3"
           >
             <option value="raw">سنسور عمومی (مقدار خام ADC)</option>
@@ -138,7 +164,11 @@ export default function AnalogInputConfigEditor({
           <button
             type="button"
             aria-pressed={interpretation.displayMode === "text"}
-            onClick={() => setInterpretation((current) => ({ ...current, displayMode: "text" }))}
+            onClick={() => {
+              const nextInterpretation = { ...interpretation, displayMode: "text" as const };
+              setInterpretation(nextInterpretation);
+              persistConfig(source, nextInterpretation);
+            }}
             className={`h-7 rounded-md text-[11px] font-semibold transition-colors ${interpretation.displayMode === "text" ? "bg-accent3 text-accent3-foreground" : "text-text-secondary"}`}
           >
             متنی
@@ -146,7 +176,11 @@ export default function AnalogInputConfigEditor({
           <button
             type="button"
             aria-pressed={interpretation.displayMode === "gauge"}
-            onClick={() => setInterpretation((current) => ({ ...current, displayMode: "gauge" }))}
+            onClick={() => {
+              const nextInterpretation = { ...interpretation, displayMode: "gauge" as const };
+              setInterpretation(nextInterpretation);
+              persistConfig(source, nextInterpretation);
+            }}
             className={`h-7 rounded-md text-[11px] font-semibold transition-colors ${interpretation.displayMode === "gauge" ? "bg-accent3 text-accent3-foreground" : "text-text-secondary"}`}
           >
             Gauge
@@ -159,7 +193,25 @@ export default function AnalogInputConfigEditor({
           <div className="text-[11px] font-semibold text-text-primary">کالیبراسیون LM35</div>
           <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-1">
-              <span className="text-[10px] text-text-muted">مقدار ADC در ۰°C</span>
+              <span className="flex items-center justify-between gap-1 text-[10px] text-text-muted">
+                <span>مقدار ADC در ۰°C</span>
+                <button
+                  type="button"
+                  disabled={liveRawValue === undefined}
+                  onClick={() =>
+                    setInterpretation((current) => ({
+                      ...current,
+                      lm35Calibration: {
+                        ...current.lm35Calibration,
+                        rawAt0C: Math.min(maxValue, Math.max(0, Math.round(liveRawValue ?? 0))),
+                      },
+                    }))
+                  }
+                  className="font-semibold text-accent3 disabled:opacity-40"
+                >
+                  ثبت مقدار فعلی
+                </button>
+              </span>
               <input
                 type="number"
                 dir="ltr"
@@ -180,7 +232,25 @@ export default function AnalogInputConfigEditor({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[10px] text-text-muted">مقدار ADC در ۱۰۰°C</span>
+              <span className="flex items-center justify-between gap-1 text-[10px] text-text-muted">
+                <span>مقدار ADC در ۱۰۰°C</span>
+                <button
+                  type="button"
+                  disabled={liveRawValue === undefined}
+                  onClick={() =>
+                    setInterpretation((current) => ({
+                      ...current,
+                      lm35Calibration: {
+                        ...current.lm35Calibration,
+                        rawAt100C: Math.min(maxValue, Math.max(0, Math.round(liveRawValue ?? 0))),
+                      },
+                    }))
+                  }
+                  className="font-semibold text-accent3 disabled:opacity-40"
+                >
+                  ثبت مقدار فعلی
+                </button>
+              </span>
               <input
                 type="number"
                 dir="ltr"
@@ -202,8 +272,19 @@ export default function AnalogInputConfigEditor({
             </label>
           </div>
           <p className="text-[10px] leading-4 text-text-muted">
-            مقدارهای اولیه تخمینی هستند. برای دقت بهتر، مقدار خام را در دو دمای مرجع معلوم ثبت کنید. این تنظیم فقط در داشبورد استفاده می‌شود.
+            کالیبراسیون دو نقطه‌ایِ کل مسیر اندازه‌گیری: سنسور را در دمای مرجع ۰°C قرار دهید، پس از پایدار شدن مقدار، «ثبت مقدار فعلی» را بزنید؛ همین کار را در دمای مرجع ۱۰۰°C تکرار کنید. داشبورد خطای سنسور، ADC و برد را در یک تبدیل خطی جبران می‌کند.
           </p>
+          <p className="text-[10px] leading-4 text-text-muted">
+            مقدارهای اولیه تخمینی‌اند و برای دقت واقعی باید با اندازه‌گیری روی همین برد جایگزین شوند.
+          </p>
+          <p className="text-[10px] font-mono tabular-nums text-text-primary" dir="ltr">
+            {calibrationSpan > 0 ? `${(calibrationSpan / 100).toFixed(2)} ADC / °C` : "بازه کالیبراسیون نامعتبر"}
+          </p>
+          {!isCalibrationValid && (
+            <p role="alert" className="text-[10px] leading-4 text-warning">
+              مقدار ADC در ۱۰۰°C باید از مقدار ADC در ۰°C بیشتر باشد و هر دو در محدوده رزولوشن فعلی قرار بگیرند.
+            </p>
+          )}
           <p className="text-[10px] leading-4 text-warning">
             در اتصال تک‌منبع، بازه قابل نمایش ۰ تا ۱۵۰ درجه است؛ اندازه‌گیری دمای منفی به مدار تغذیه مناسب نیاز دارد.
           </p>
@@ -266,7 +347,11 @@ export default function AnalogInputConfigEditor({
 
       <button
         type="button"
-        disabled={resolution < MIN_ADC_RESOLUTION || resolution > MAX_ADC_RESOLUTION}
+        disabled={
+          resolution < MIN_ADC_RESOLUTION ||
+          resolution > MAX_ADC_RESOLUTION ||
+          (source === "sensor" && interpretation.model === "lm35" && !isCalibrationValid)
+        }
         onClick={handleSave}
         className="h-8 w-full rounded-xl bg-accent3 px-3 text-xs font-semibold text-accent3-foreground transition-opacity hover:opacity-90 disabled:opacity-40 cursor-pointer"
       >
