@@ -103,12 +103,13 @@ export default React.memo(function CanvasChromeBar({
             </fieldset>
           )}
 
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  aria-pressed={compactView}
+          {workspaceScope === "home" && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-pressed={compactView}
                   aria-label="نمای فشرده"
                   onClick={onToggleCompactView}
                   className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-colors md:rounded-lg ${compactView ? "bg-accent3-transparent text-accent3" : "text-text-secondary hover:bg-secondary hover:text-text-primary"}`}
@@ -117,9 +118,10 @@ export default React.memo(function CanvasChromeBar({
                   <span>فشرده</span>
                 </button>
               }
-            />
-            <TooltipContent>نمایش کنترل‌های قطعات بدون توضیحات اضافی</TooltipContent>
-          </Tooltip>
+              />
+              <TooltipContent>نمایش کنترل‌های قطعات بدون توضیحات اضافی</TooltipContent>
+            </Tooltip>
+          )}
 
           {/* Desktop & Tablet Footer Zoom +/-/% + Fit */}
           <div
