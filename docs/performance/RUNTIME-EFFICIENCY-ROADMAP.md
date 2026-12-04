@@ -167,3 +167,8 @@ The root provider now tears down the shared stage on unmount instead of only can
 ## Implemented follow-up — reuse compiled workflow evaluation indexes
 
 The live Workflow runtime now compiles node, segment, and incoming-edge lookup Maps when the workflow node/edge arrays or segment metadata change. Subsequent pin-state, manual-pulse, timer-output, and schedule-tick evaluations reuse those indexes instead of rebuilding them for every evaluation. Per-evaluation output Maps/Sets and traversal state remain isolated, so cycle protection, evaluation order, timer triggers, pending pin actions, and MQTT dispatch behavior are unchanged. This is a source-level reduction in repeated graph setup; verify CPU time with the same dense-workflow and live-pin update trace before claiming a measured speedup.
+
+
+## Implemented follow-up — identity-aware Canvas store selectors
+
+Canvas wire activity now reuses its derived boolean array while the immutable `pinsState` reference is unchanged. Canvas group selectors independently cache group icon, auxiliary-node lookup/capacity, and pin counters against the store slices they actually consume. Theme, navigation, toast, and other unrelated store updates therefore skip repeated wire-array mapping, auxiliary-node searches, and group pin scans. Pin state, group configuration, segment metadata, and auxiliary-node changes still refresh the corresponding values. This is a source-level reduction in selector work; validate selector execution counts and dense-canvas frame time on a device before claiming a measured runtime gain.
