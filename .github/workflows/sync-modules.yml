@@ -125,8 +125,32 @@ jobs:
 
           reconcile_subtree "Hardware" "KavehAhangar051/Home-Control-Hardwar-Codes"
           reconcile_subtree "Database" "KavehAhangar051/Home-Control-DB"
-          # Dashboard is child-authoritative; synchronize it one-way into the parent mirror.
-          reconcile_subtree "Dashboard" "KavehAhangar051/Home-Control-Dashboard"
+
+          sync_dashboard_mirror() {
+            local repository="KavehAhangar051/Home-Control-Dashboard"
+            local child_url="https://github.com/${repository}.git"
+            local child_commit
+
+            echo "Mirroring ${repository} into Dashboard/"
+
+            git -c "http.extraheader=AUTHORIZATION: basic ${child_auth_header}" fetch "$child_url" main
+            child_commit="$(git rev-parse FETCH_HEAD)"
+
+            # Dashboard is a one-way snapshot mirror; the child repository owns its history.
+            git rm -r --force --ignore-unmatch -- Dashboard
+            git clean -fd -- Dashboard
+            git read-tree --prefix=Dashboard/ -u "$child_commit"
+            git add -A -- Dashboard
+
+            if ! git diff --cached --quiet -- Dashboard; then
+              git commit -m "chore(sync): mirror Dashboard from Home-Control-Dashboard" \
+                -m "Source commit: ${child_commit}"
+            else
+              echo "Dashboard mirror is already current at ${child_commit}."
+            fi
+          }
+
+                    sync_dashboard_mirror
 
           if [[ -n "$parent_auth_header" ]]; then
             git config --local http.https://github.com/.extraheader "$parent_auth_header"
