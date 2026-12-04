@@ -7,8 +7,8 @@
       "dependencies": {
         "@animate-ui/react": "^2.4.3",
         "@base-ui/react": "^1.4.1",
-        "@capacitor/app": "9.0.2",
-        "@capacitor/core": "9.0.0",
+        "@capacitor/app": "8.1.2",
+        "@capacitor/core": "8.6.3",
         "@capgo/capacitor-updater": "8.54.2",
         "@danfessler/trellis": "^0.3.0",
         "@danfessler/trellis-react": "^0.3.0",
@@ -78,9 +78,9 @@
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.9", "", { "os": "win32", "cpu": "x64" }, "sha512-mwarNc4GEg5JknsRaJDyJDFr4kICD7snsGM8yYFOoIHimSU1ekWNbcZ44QDa6/30fUZC9077wbBpXE8fp03aug=="],
 
-    "@capacitor/app": ["@capacitor/app@9.0.2", "", { "peerDependencies": { "@capacitor/core": ">=9.0.0" } }, "sha512-uTlqFQC+bEBcTyH04CuxlObCEpM4vckKTsydJmt7jZViKv/+j1unhqIRI85EPB7DBnEDq+mfJBKksvdEEfJMqA=="],
+    "@capacitor/app": ["@capacitor/app@8.1.2", "", { "peerDependencies": { "@capacitor/core": ">=8.0.0" } }, "sha512-uKBlsrXH0IdvUn69e/KKYbZ32A06pcrUdG8LWuZ/6y33YMXZXLEEdNSwl+jKS/SrsTWqnePs8EqSWaiQM3mUGA=="],
 
-    "@capacitor/core": ["@capacitor/core@9.0.0", "", { "dependencies": { "tslib": "^2.1.0" } }, "sha512-LbXWyB/KpqpKUxabIkhEK7KRjkNXaX8IBwm5zQyCpDbL2FAS6XNGmfyoSl+X6Mg4+z5XUYJXWYO3GAVx5QZRMQ=="],
+    "@capacitor/core": ["@capacitor/core@8.6.3", "", { "dependencies": { "tslib": "^2.1.0" } }, "sha512-WJ/DM2OTriEED5sI4jUyJU0NL3QJ/YenS2+SepW/nghMA5ixFJhm8NqGWdqDYYg+eRtJkjD8PcXtIxy4zTP0PA=="],
 
     "@capgo/capacitor-updater": ["@capgo/capacitor-updater@8.54.2", "", { "peerDependencies": { "@capacitor/core": "^8.0.0" } }, "sha512-Tuy9xeaJeudIzz3Dp/oenvhjtC2C3+E2OcZy+zW7w5/0RieTedyI7QRX/hxI3uXsb/94G5HT4ueN3pIb9pbtRA=="],
 
