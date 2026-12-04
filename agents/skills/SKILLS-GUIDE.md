@@ -16,20 +16,18 @@
 
 ## ⚡ جدول تصمیم‌گیری سریع
 
-اگر مطمئن نیستید کدام Skill مناسب است، سناریو را در جدول پیدا کنید؛ سپس به دستهٔ بالا و `SKILL.md` محلی آن مراجعه کنید.
-
-اگر مطمئن نیستید کدام Skill را استفاده کنید، این جدول را ببین (عاملی که برنامه را می‌خواند). هر ردیف = سناریو → skill:
+اگر مطمئن نیستید کدام Skill مناسب است، سناریو را در جدول پیدا کنید؛ سپس به دستهٔ بالا و `SKILL.md` محلی آن مراجعه کنید. هر ردیف = سناریو → مهارت:
 
 | اگر می‌خواهید / می‌بینید | Skill مناسب |
 |--------------------------|-------------|
-| کد AI-nما نوشته شده و کامنت‌ها/دفاعی‌های اضافی دارد | deslop |
+| کد تولیدشده با هوش مصنوعی کامنت‌ها یا بررسی‌های دفاعی اضافی دارد | deslop |
 | جاوااسکریپت کند است | optimize-javascript، performance-optimization، web-performance-auditor |
 | پروفایلینگ اسکریپت‌های Node/Bun/Python، رتبه‌بندی Android ART یا پورت توابع داغ به Rust | fast-anything |
 | فایل/وابستگی/export بی‌استفاده | knip (و configure-knip برای تنظیمات) |
-| کد بیش از حد پیچیده/over-engineered است | ponytail (یا ponytail-review / ponytail-audit) |
+| کد بیش از حد پیچیده/over-engineered است | ponytail-review / ponytail-audit |
 | ساختار کد بد است بدون تغییر رفتار | refactor، refactoring-guru، refactoring |
 | قبل از merge بازبینی می‌خواهید | code-review، code-review-and-quality |
-| می‌خواهید کد را تمیز/شکننده نشود | simplify، verify-loop، verification-before-completion |
+| می‌خواهید کد را تمیز/شکننده نشود | simplify، deslop، ponytail-review |
 | كد legacy بدون تست دارید | working-effectively-with-legacy-code |
 | معماری بزرگ یا لایه‌ها | clean-architecture، clean-code، a-philosophy-of-software-design، the-pragmatic-programmer |
 | سیستم دادهمحور / توزیع | designing-data-intensive-applications |
@@ -101,7 +99,7 @@
 12. `optimize-javascript` و `application-performance-frontend-developer` — تحلیل hot pathها و هزینه allocation/DOM؛ فقط با شواهد.
 13. `deslop` و `simplify` و `ponytail-review` — پاک‌سازی diff و حذف پیچیدگی بدون تغییر رفتار.
 14. `code-review-and-quality` — بازبینی نهایی correctness، maintainability، accessibility، performance و security.
-15. `verification-before-completion` / گیت‌های CI موجود — lint، format، typecheck و بررسی نتیجه واقعی CI.
+15. گیت‌های تأیید `AGENTS.md` و فرمان‌های `docs/TESTING.md` — اجرای lint، format و typecheck و بررسی نتیجه واقعی CI؛ برای این مرحله Skill محلی جداگانه‌ای وجود ندارد.
 
 **گیت‌های ثابت:** هیچ تغییری در منطق سخت‌افزار، ظرفیت، GPIO/ADC validation، payload، persistence یا store action مجاز نیست؛ `datalist` بومی ممنوع و quick-name chips لازم است؛ انتخاب‌های چندگزینه‌ای باید fieldset/radio واقعی باشند؛ modal باید portal + focus containment + inert background + scroll lock تا پایان خروج + focus restoration داشته باشد؛ picker باید lazy-load شود؛ همه کنترل‌های مهم 44px و فرم در 320px/RTL/200% zoom قابل استفاده باشد؛ `animationsEnabled` و `prefers-reduced-motion` هر دو رعایت شوند. از Playwright و تست‌های صرفاً بصری استفاده نشود.
 
