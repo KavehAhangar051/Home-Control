@@ -23,7 +23,6 @@ type AnalogOutputIconProgressStyle = React.CSSProperties & {
   "--analog-output-progress": string;
 };
 
-
 interface AnalogOutputBodyProps {
   segment: SegmentData;
   isPinOn: boolean;
