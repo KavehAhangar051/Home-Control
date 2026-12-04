@@ -258,11 +258,13 @@ export default function OtaSection() {
               15000,
               "محاسبه فایل‌های موردنیاز برای به‌روزرسانی افزایشی بیش از حد طول کشید.",
             );
+
             const missingNames = new Set(
               missing.missing
                 .map((entry) => entry.file_name)
                 .filter((name): name is string => typeof name === "string"),
             );
+
             const deltaDownloadSize = manifest.files.reduce(
               (total, file) =>
                 missingNames.has(file.file_name) ? total + file.download_size : total,
@@ -352,6 +354,7 @@ export default function OtaSection() {
         );
       } catch (cause) {
         const timedOut = cause instanceof Error && cause.message.includes("بیش از ۵ دقیقه");
+
         if (!release.manifest || timedOut) throw cause;
 
         console.warn(

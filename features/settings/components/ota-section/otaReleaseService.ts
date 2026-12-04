@@ -234,6 +234,7 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
     /<!-- HOME_CONTROL_OTA_DELTA_V1\s+sha256=([a-f0-9]{64})\s+base64=([A-Za-z0-9+/=]+)\s+-->/.exec(
       release.body ?? "",
     );
+
   const manifestBase64 = manifestMatch?.[2] ?? null;
   const manifestSha256 = manifestMatch?.[1]?.toLowerCase() ?? null;
 
@@ -375,6 +376,7 @@ export async function fetchLatestOtaManifest(
   }
 
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+
   const actualHash = Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
@@ -403,6 +405,7 @@ export async function fetchLatestOtaManifest(
 
   const expectedPrefix =
     `/KavehAhangar051/Home-Control-Dashboard/releases/download/dashboard-v${release.version}/`;
+
   const seenTargets = new Set<string>();
   const files: OtaDeltaFile[] = [];
   let hasIndex = false;
@@ -440,6 +443,7 @@ export async function fetchLatestOtaManifest(
     if (seenTargets.has(targetName)) {
       throw new Error("فهرست فایل‌های افزایشی دارای مسیر تکراری است.");
     }
+
     seenTargets.add(targetName);
 
     const url = new URL(entry.download_url);
