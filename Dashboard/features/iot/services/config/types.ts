@@ -209,6 +209,11 @@ export interface EspConfig {
     title: string;
     group: string;
     icon?: string;
+    /** Dashboard-only labels for the boolean active/inactive states; never encoded in ESP32 MQTT frames. */
+    stateLabels?: {
+      active?: string;
+      inactive?: string;
+    };
     state?: boolean;
     mode?: "switch" | "push";
     auto_off?: number;
