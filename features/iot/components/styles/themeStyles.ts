@@ -137,10 +137,12 @@ export function computeThemeCssVariables({
   );
 
   const resolvedAccent4Foreground = getContrastingForeground(opaqueAccent4, "#ffffff");
+
   const resolvedAccent4SecondaryForeground = getContrastingForeground(
     opaqueAccent4Secondary,
     "#ffffff",
   );
+
   const mutedTextColor = isDark ? "#96969d" : "#636369";
 
   return {
