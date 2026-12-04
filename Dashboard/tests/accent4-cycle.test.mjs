@@ -11,10 +11,10 @@ describe("optional fourth accent color cycle", () => {
     });
 
     assert.doesNotMatch(css, /@property --accent4/);
-    assert.doesNotMatch(css, /animation: accent4-color-cycle 12s/);
+    assert.doesNotMatch(css, /animation: accent4-color-cycle 30s/);
   });
 
-  it("enables smooth color interpolation only when UI animations are allowed", () => {
+  it("animates one typed color token and derives alpha variants without extra animations", () => {
     const css = getUtilityStyles({
       isDark: true,
       animationsEnabled: true,
@@ -22,8 +22,13 @@ describe("optional fourth accent color cycle", () => {
     });
 
     assert.match(css, /@property --accent4/);
+    assert.doesNotMatch(css, /@property --accent4-(?:foreground|transparent|medium|heavy)/);
+    assert.match(css, /color-mix\(in srgb, var\(--accent4\) 8\.6%, transparent\)/);
     assert.match(css, /prefers-reduced-motion: no-preference/);
-    assert.match(css, /animation: accent4-color-cycle 12s ease-in-out infinite/);
+    assert.match(css, /animation: accent4-color-cycle 30s linear infinite/);
+    assert.match(css, /49\.1667%/);
+    assert.match(css, /99\.1667%/);
+    assert.match(css, /animation-play-state: paused !important/);
   });
 
   it("keeps the color cycle stopped when global UI animations are disabled", () => {
@@ -34,7 +39,7 @@ describe("optional fourth accent color cycle", () => {
     });
 
     assert.match(css, /@property --accent4/);
-    assert.doesNotMatch(css, /animation: accent4-color-cycle 12s ease-in-out infinite/);
+    assert.doesNotMatch(css, /animation: accent4-color-cycle/);
     assert.match(css, /animation: none !important/);
   });
 });

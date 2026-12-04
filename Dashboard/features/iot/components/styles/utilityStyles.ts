@@ -11,59 +11,39 @@ const ACCENT4_CYCLE_STYLES = `
     initial-value: #3b82f6;
   }
 
-  @property --accent4-foreground {
-    syntax: "<color>";
-    inherits: true;
-    initial-value: #ffffff;
-  }
-
-  @property --accent4-transparent {
-    syntax: "<color>";
-    inherits: true;
-    initial-value: #3b82f61a;
-  }
-
-  @property --accent4-medium {
-    syntax: "<color>";
-    inherits: true;
-    initial-value: #3b82f633;
-  }
-
-  @property --accent4-heavy {
-    syntax: "<color>";
-    inherits: true;
-    initial-value: #3b82f688;
+  /*
+   * Keep alpha variants derived from the single animated color. This avoids
+   * running five inherited registered-property animations on the document root.
+   * The inline theme values remain the fallback for browsers without color-mix().
+   */
+  @supports (color: color-mix(in srgb, red 10%, transparent)) {
+    :root {
+      --accent4-transparent: color-mix(in srgb, var(--accent4) 8.6%, transparent) !important;
+      --accent4-medium: color-mix(in srgb, var(--accent4) 20%, transparent) !important;
+      --accent4-heavy: color-mix(in srgb, var(--accent4) 53%, transparent) !important;
+    }
   }
 
   /*
-   * Keep the inherited theme tokens stable for 95% of each cycle.
-   * Only interpolate colors during two short 500ms windows, rather than
-   * repainting accent consumers continuously throughout the animation.
+   * Interpolate only the solid accent token. Two 250ms fades in a 30s cycle
+   * limit color-driven style/paint work to about 1.67% of the cycle.
    */
   @keyframes accent4-color-cycle {
-    0%, 47.5% {
+    0%, 49.1667% {
       --accent4: var(--accent4-cycle-primary);
-      --accent4-foreground: var(--accent4-foreground-primary);
-      --accent4-transparent: var(--accent4-transparent-primary);
-      --accent4-medium: var(--accent4-medium-primary);
-      --accent4-heavy: var(--accent4-heavy-primary);
     }
 
-    50%, 97.5% {
+    50%, 99.1667% {
       --accent4: var(--accent4-cycle-secondary);
-      --accent4-foreground: var(--accent4-foreground-secondary);
-      --accent4-transparent: var(--accent4-transparent-secondary);
-      --accent4-medium: var(--accent4-medium-secondary);
-      --accent4-heavy: var(--accent4-heavy-secondary);
     }
 
     100% {
       --accent4: var(--accent4-cycle-primary);
-      --accent4-foreground: var(--accent4-foreground-primary);
-      --accent4-transparent: var(--accent4-transparent-primary);
-      --accent4-medium: var(--accent4-medium-primary);
-      --accent4-heavy: var(--accent4-heavy-primary);
     }
+  }
+
+  :root[data-page-hidden="true"] {
+    animation-play-state: paused !important;
   }
 `;
 
@@ -78,7 +58,7 @@ export function getUtilityStyles({
         ? `
       @media (prefers-reduced-motion: no-preference) {
         :root[data-accent4-cycle-supported="true"] {
-          animation: accent4-color-cycle 20s linear infinite;
+          animation: accent4-color-cycle 30s linear infinite;
         }
       }
     `
