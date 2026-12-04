@@ -168,21 +168,6 @@ export default React.memo(function CanvasWiresLayer({
 
   const showParticles = animationsEnabled && !isLiteTier;
 
-  const wireGeometryById = React.useMemo(() => {
-    const geometryById = new Map<string, BezierWireGeometry>();
-
-    for (const connection of connections) {
-      const sourceRect = nodes[connection.sourceId];
-      const targetRect = nodes[connection.targetId];
-
-      if (sourceRect && targetRect) {
-        geometryById.set(connection.id, getCachedWireGeometry(sourceRect, targetRect));
-      }
-    }
-
-    return geometryById;
-  }, [connections, nodes]);
-
   const { wireItems, particleItems } = React.useMemo(() => {
     const wireItems: React.ReactNode[] = [];
     const particleItems: React.ReactNode[] = [];
@@ -194,7 +179,8 @@ export default React.memo(function CanvasWiresLayer({
 
       const sourceRect = nodes[connection.sourceId];
       const targetRect = nodes[connection.targetId];
-      const geometry = wireGeometryById.get(connection.id);
+      const geometry =
+        sourceRect && targetRect ? getCachedWireGeometry(sourceRect, targetRect) : undefined;
 
       wireItems.push(
         <CanvasWireItem
@@ -229,7 +215,7 @@ export default React.memo(function CanvasWiresLayer({
     }
 
     return { wireItems, particleItems };
-  }, [connections, nodes, wireGeometryById, activeStates, selectedNodeId, showParticles]);
+  }, [connections, nodes, activeStates, selectedNodeId, showParticles]);
 
   if (connections.length === 0) return null;
 

@@ -65,3 +65,10 @@ Never claim the entire `bun run test` suite is green while these diagnostic fail
 - Spatial grouping and selected-group filtering now share one derived group index per immutable `segments` reference; the workspace consumes that index directly.
 - Trellis segment detail views now use the shared cached ID selector. No tests were added because this is presentation-only selection logic and the repository policy reserves new tests for critical domain/protocol behavior.
 - Validate with the existing lint, Oxlint, typecheck, Knip, production build, and OTA workflow gates. Browser interaction profiling remains unmeasured until a DevTools trace is captured on representative hardware.
+
+
+### Canvas rendering verification (4 December 2026)
+
+- Group-filtered Canvas segments and group-card contents now share the controller's group index. The index is rebuilt only when the canonical segment array reference changes.
+- Wire geometry continues to use the endpoint-reference WeakMap cache; lookup now occurs in the existing connection pass without a second per-render Map.
+- Validate with existing lint, format, typecheck, Knip, static build and OTA release gates. Manual drag, resize, wire-activity and mobile-device checks remain owner-led; no browser trace or frame-rate measurement was available for this change.

@@ -4,7 +4,6 @@ import React from "react";
 import type { IoTWorkspaceProps } from "@/features/iot/components/workspace/core/types";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import CanvasChromeBar from "./CanvasChromeBar";
 import CanvasGroupNode from "./CanvasGroupNode";
 import CanvasSegmentNode from "./CanvasSegmentNode";
@@ -56,6 +55,7 @@ export default function CanvasWorkspace({
     draggingNodeId,
     visibleGroups,
     visibleSegments,
+    segmentsByGroup,
     wireConnections,
     bringNodeToFront,
     startNodeDrag,
@@ -85,27 +85,6 @@ export default function CanvasWorkspace({
     () => updateSettings({ isLocked: !settings.isLocked }),
     [settings.isLocked, updateSettings],
   );
-
-  const segmentsByGroup = React.useMemo(() => {
-    const map = new Map<string, Segment[]>();
-
-    for (const g of visibleGroups) {
-      map.set(g, []);
-    }
-
-    for (const seg of visibleSegments) {
-      const key = resolveSegmentGroup(seg.group);
-      const bucket = map.get(key);
-
-      if (bucket) {
-        bucket.push(seg);
-      } else {
-        map.set(key, [seg]);
-      }
-    }
-
-    return map;
-  }, [visibleGroups, visibleSegments]);
 
   return (
     <section
