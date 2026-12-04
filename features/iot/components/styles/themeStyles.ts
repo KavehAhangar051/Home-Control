@@ -99,6 +99,44 @@ function computeAccentHoverHex(
   return `#${byteToHex(r * 0.84)}${byteToHex(g * 0.84)}${byteToHex(b * 0.84)}`;
 }
 
+function getSharedContrastingForeground(
+  primaryHex: string,
+  secondaryHex: string,
+  fallback: string,
+): string {
+  const primaryForeground = getContrastingForeground(primaryHex, fallback);
+  const secondaryForeground = getContrastingForeground(secondaryHex, fallback);
+
+  if (primaryForeground === secondaryForeground) return primaryForeground;
+
+  const primaryMatch = HEX_6_OR_8_REGEX.exec(primaryHex.trim());
+  const secondaryMatch = HEX_6_OR_8_REGEX.exec(secondaryHex.trim());
+
+  if (!primaryMatch || !secondaryMatch) return fallback;
+
+  const primaryLuminance = lookupRelativeLuminance(
+    parseTwoHexDigits(primaryMatch[1], 0),
+    parseTwoHexDigits(primaryMatch[1], 2),
+    parseTwoHexDigits(primaryMatch[1], 4),
+  );
+  const secondaryLuminance = lookupRelativeLuminance(
+    parseTwoHexDigits(secondaryMatch[1], 0),
+    parseTwoHexDigits(secondaryMatch[1], 2),
+    parseTwoHexDigits(secondaryMatch[1], 4),
+  );
+
+  const whiteContrast = Math.min(
+    1.05 / (primaryLuminance + 0.05),
+    1.05 / (secondaryLuminance + 0.05),
+  );
+  const darkContrast = Math.min(
+    (primaryLuminance + 0.05) / 0.05,
+    (secondaryLuminance + 0.05) / 0.05,
+  );
+
+  return darkContrast >= whiteContrast ? "#0f0f10" : "#ffffff";
+}
+
 /**
  * Computes all `:root` CSS custom properties for the active theme palette, accents, and font.
  * Returned as a flat key/value map so `DashboardStyles` can diff and apply only changed
@@ -136,7 +174,11 @@ export function computeThemeCssVariables({
     resolvedAccent3Foreground,
   );
 
-  const resolvedAccent4Foreground = getContrastingForeground(opaqueAccent4, "#ffffff");
+  const resolvedAccent4Foreground = getSharedContrastingForeground(
+    opaqueAccent4,
+    opaqueAccent4Secondary,
+    "#ffffff",
+  );
 
   const resolvedAccent4SecondaryForeground = getContrastingForeground(
     opaqueAccent4Secondary,

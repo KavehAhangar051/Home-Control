@@ -143,3 +143,8 @@ The dashboard uses a GPU-first strategy for visual work, not a claim that every 
 ## Idle compositor-hint release
 
 The header marquee releases its explicit `will-change: transform` hint while hovered (its animation is paused), when the dashboard motion preference is disabled, and when the page is hidden. This avoids retaining an idle compositor layer without changing the animation's timing or appearance while it is running.
+
+
+## Optional fourth accent rendering cost
+
+The global fourth-accent cycle animates one registered CSS color token only. Its alpha variants derive from that token through `color-mix()` on supporting browsers; older browsers retain the precomputed primary-color fallback. The cycle runs for 30 seconds with two 250ms interpolation windows and pauses when the document is backgrounded by the shared page-visibility lifecycle. This reduces the number of inherited animated custom properties and the fraction of time spent interpolating, but color changes still require style/paint work for elements consuming the token. Do not describe this path as GPU-composited. A true compositor-only cross-fade is appropriate only for isolated decorative elements that can be represented as two pre-painted layers with opacity; it is not a drop-in replacement for text, borders, icons and arbitrary backgrounds throughout the dashboard. Validate with matched Chrome Performance traces and Paint Flashing on the same device.
