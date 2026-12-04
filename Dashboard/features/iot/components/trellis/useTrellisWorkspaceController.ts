@@ -3,7 +3,6 @@ import React from "react";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
-import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
 import { triggerHaptic } from "@/lib/haptics";
 import {
   buildGroupDockDocument,
@@ -42,6 +41,14 @@ export const TRELLIS_TOKENS = {
 
 const subscribePreset = () => () => {};
 const getServerPreset = (): TrellisLayoutPreset => "groups";
+
+function persistTrellisPreset(preset: TrellisLayoutPreset): void {
+  try {
+    window.localStorage.setItem(getTrellisPresetStorageKey(), preset);
+  } catch {
+    // Ignore storage failures in restricted contexts.
+  }
+}
 
 function getStoredPreset(): TrellisLayoutPreset {
   try {
@@ -255,7 +262,7 @@ export function useTrellisWorkspaceController({
     setWorkspaceMounted(false);
     setPresetOverride(nextPreset);
 
-    scheduleIdleStorageWrite(getTrellisPresetStorageKey(), () => nextPreset);
+    persistTrellisPreset(nextPreset);
   }, []);
 
   const defaultLayout = React.useMemo(
@@ -290,7 +297,10 @@ export function useTrellisWorkspaceController({
     if (!ws || !workspaceMounted) return;
     const persistDocument = (document: LayoutDocument) => {
       try {
-        window.localStorage.setItem(getTrellisStorageKey(preset), JSON.stringify(sanitizeTrellisDocument(document)));
+        window.localStorage.setItem(
+          getTrellisStorageKey(preset),
+          JSON.stringify(sanitizeTrellisDocument(document)),
+        );
       } catch {
         // Keep Trellis' own persistence as a fallback.
       }
@@ -361,7 +371,7 @@ export function useTrellisWorkspaceController({
         setWorkspaceMounted(false);
         setPresetOverride(found.preset);
 
-        scheduleIdleStorageWrite(getTrellisPresetStorageKey(), () => found.preset);
+        persistTrellisPreset(found.preset);
       } else if (wsRef.current) {
         wsRef.current.setDocument(sanitized, { animate: true });
       }

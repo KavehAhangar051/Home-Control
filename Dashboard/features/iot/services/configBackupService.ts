@@ -177,7 +177,15 @@ function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
     result.groupConfigs = Object.fromEntries(
       Object.entries(raw.groupConfigs).flatMap(([key, value]) =>
         isJsonObject(value) && isJsonNumber(value.maxCols)
-          ? [[key, { maxCols: value.maxCols, ...(isJsonString(value.icon) ? { icon: value.icon } : {}) }]]
+          ? [
+              [
+                key,
+                {
+                  maxCols: value.maxCols,
+                  ...(isJsonString(value.icon) ? { icon: value.icon } : {}),
+                },
+              ],
+            ]
           : [],
       ),
     );
@@ -209,14 +217,17 @@ function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
 
   if (
     isJsonString(raw.workspaceDisplayMode) &&
-    (raw.workspaceDisplayMode === "grid" || raw.workspaceDisplayMode === "trellis" ||
-      raw.workspaceDisplayMode === "canvas" || raw.workspaceDisplayMode === "spatial")
+    (raw.workspaceDisplayMode === "grid" ||
+      raw.workspaceDisplayMode === "trellis" ||
+      raw.workspaceDisplayMode === "canvas" ||
+      raw.workspaceDisplayMode === "spatial")
   ) {
     result.workspaceDisplayMode = raw.workspaceDisplayMode as WorkspaceDisplayMode;
   }
 
   if (isJsonString(raw.themeTransitionVariant)) {
-    result.themeTransitionVariant = raw.themeTransitionVariant as BackupPreferences["themeTransitionVariant"];
+    result.themeTransitionVariant =
+      raw.themeTransitionVariant as BackupPreferences["themeTransitionVariant"];
   }
   if (isJsonString(raw.sliderStyle)) {
     result.sliderStyle = resolveSliderStyle(raw.sliderStyle);
@@ -303,20 +314,29 @@ function readCanvasWorkspaceBackup(): DashboardBackupBundle["canvasWorkspace"] {
   return { settings: readStoredCanvasSettings("home"), nodes, viewports };
 }
 
-function parseCanvasNodeMap(value: JsonValue | undefined): Record<string, CanvasNodeRect> | undefined {
+function parseCanvasNodeMap(
+  value: JsonValue | undefined,
+): Record<string, CanvasNodeRect> | undefined {
   if (!isJsonObject(value)) return undefined;
   const result: Record<string, CanvasNodeRect> = {};
   for (const [id, candidate] of Object.entries(value)) {
-    if ((!id.startsWith("group:") && !id.startsWith("segment:")) || !isJsonObject(candidate)) continue;
+    if ((!id.startsWith("group:") && !id.startsWith("segment:")) || !isJsonObject(candidate))
+      continue;
     if (
-      isJsonNumber(candidate.x) && isJsonNumber(candidate.y) &&
-      isJsonNumber(candidate.width) && candidate.width > 0 &&
-      isJsonNumber(candidate.height) && candidate.height > 0 &&
+      isJsonNumber(candidate.x) &&
+      isJsonNumber(candidate.y) &&
+      isJsonNumber(candidate.width) &&
+      candidate.width > 0 &&
+      isJsonNumber(candidate.height) &&
+      candidate.height > 0 &&
       isJsonNumber(candidate.zIndex)
     ) {
       result[id] = {
-        x: candidate.x, y: candidate.y, width: candidate.width,
-        height: candidate.height, zIndex: candidate.zIndex,
+        x: candidate.x,
+        y: candidate.y,
+        width: candidate.width,
+        height: candidate.height,
+        zIndex: candidate.zIndex,
       };
     }
   }
@@ -324,7 +344,12 @@ function parseCanvasNodeMap(value: JsonValue | undefined): Record<string, Canvas
 }
 
 function parseCanvasViewport(value: JsonValue | undefined): CanvasViewport | undefined {
-  if (!isJsonObject(value) || !isJsonNumber(value.x) || !isJsonNumber(value.y) || !isJsonNumber(value.zoom)) {
+  if (
+    !isJsonObject(value) ||
+    !isJsonNumber(value.x) ||
+    !isJsonNumber(value.y) ||
+    !isJsonNumber(value.zoom)
+  ) {
     return undefined;
   }
   return { x: value.x, y: value.y, zoom: clampCanvasZoom(value.zoom) };
@@ -368,20 +393,30 @@ function readSpatialWorkspaceBackup(): DashboardBackupBundle["spatialWorkspace"]
   return { settings: readStoredSpatialSettings(), layouts, cameras };
 }
 
-function parseSpatialNodeMap(value: JsonValue | undefined): Record<string, SpatialNodeTransform> | undefined {
+function parseSpatialNodeMap(
+  value: JsonValue | undefined,
+): Record<string, SpatialNodeTransform> | undefined {
   if (!isJsonObject(value)) return undefined;
   const result: Record<string, SpatialNodeTransform> = {};
   for (const [id, candidate] of Object.entries(value)) {
-    if ((!id.startsWith("group:") && !id.startsWith("segment:")) || !isJsonObject(candidate)) continue;
+    if ((!id.startsWith("group:") && !id.startsWith("segment:")) || !isJsonObject(candidate))
+      continue;
     const isGroup = id.startsWith("group:");
     const fallback: SpatialNodeTransform = {
-      x: 0, y: 0, z: 0,
+      x: 0,
+      y: 0,
+      z: 0,
       width: isGroup ? 4.32 : 2.36,
       height: isGroup ? 3.16 : 1.48,
       depth: isGroup ? 0.34 : 0.28,
       order: Object.keys(result).length + 1,
     };
-    result[id] = normalizeSpatialTransform(candidate, isGroup ? "group" : "segment", fallback, false);
+    result[id] = normalizeSpatialTransform(
+      candidate,
+      isGroup ? "group" : "segment",
+      fallback,
+      false,
+    );
   }
   return result;
 }
@@ -421,20 +456,28 @@ function parseBackupSpatialWorkspace(raw: JsonObject): DashboardBackupBundle["sp
   return { settings, layouts, cameras };
 }
 
-function restoreCanvasWorkspace(workspace: NonNullable<DashboardBackupBundle["canvasWorkspace"]>): void {
+function restoreCanvasWorkspace(
+  workspace: NonNullable<DashboardBackupBundle["canvasWorkspace"]>,
+): void {
   if (typeof window === "undefined") return;
   for (const subMode of CANVAS_BACKUP_SUBMODES) clearStoredCanvasMode(subMode);
   writeStoredCanvasSettings("home", workspace.settings);
-  window.localStorage.setItem(getCanvasSettingsStorageKey("home"), JSON.stringify(workspace.settings));
+  window.localStorage.setItem(
+    getCanvasSettingsStorageKey("home"),
+    JSON.stringify(workspace.settings),
+  );
   for (const subMode of CANVAS_BACKUP_SUBMODES) {
     const nodes = workspace.nodes[subMode];
     const viewport = workspace.viewports[subMode];
     if (nodes) window.localStorage.setItem(getCanvasStorageKey(subMode), JSON.stringify(nodes));
-    if (viewport) window.localStorage.setItem(getCanvasViewportStorageKey(subMode), JSON.stringify(viewport));
+    if (viewport)
+      window.localStorage.setItem(getCanvasViewportStorageKey(subMode), JSON.stringify(viewport));
   }
 }
 
-function restoreSpatialWorkspace(workspace: NonNullable<DashboardBackupBundle["spatialWorkspace"]>): void {
+function restoreSpatialWorkspace(
+  workspace: NonNullable<DashboardBackupBundle["spatialWorkspace"]>,
+): void {
   if (typeof window === "undefined") return;
   for (const subMode of SPATIAL_BACKUP_SUBMODES) clearStoredSpatialMode(subMode);
   writeStoredSpatialSettings(workspace.settings);
@@ -443,14 +486,22 @@ function restoreSpatialWorkspace(workspace: NonNullable<DashboardBackupBundle["s
     const layout = workspace.layouts[subMode];
     const camera = workspace.cameras[subMode];
     if (layout) {
-      window.localStorage.setItem(getSpatialLayoutStorageKey(subMode), JSON.stringify({
-        schemaVersion: SPATIAL_SCHEMA_VERSION, nodes: layout,
-      }));
+      window.localStorage.setItem(
+        getSpatialLayoutStorageKey(subMode),
+        JSON.stringify({
+          schemaVersion: SPATIAL_SCHEMA_VERSION,
+          nodes: layout,
+        }),
+      );
     }
     if (camera) {
-      window.localStorage.setItem(getSpatialCameraStorageKey(subMode), JSON.stringify({
-        schemaVersion: SPATIAL_SCHEMA_VERSION, camera,
-      }));
+      window.localStorage.setItem(
+        getSpatialCameraStorageKey(subMode),
+        JSON.stringify({
+          schemaVersion: SPATIAL_SCHEMA_VERSION,
+          camera,
+        }),
+      );
     }
   }
 }
@@ -617,8 +668,10 @@ function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
   }
 
   if (
-    (raw.schema === DASHBOARD_BACKUP_SCHEMA || raw.schema === PREVIOUS_DASHBOARD_BACKUP_SCHEMA ||
-      raw.schema === LEGACY_V2_DASHBOARD_BACKUP_SCHEMA || raw.schema === LEGACY_DASHBOARD_BACKUP_SCHEMA) &&
+    (raw.schema === DASHBOARD_BACKUP_SCHEMA ||
+      raw.schema === PREVIOUS_DASHBOARD_BACKUP_SCHEMA ||
+      raw.schema === LEGACY_V2_DASHBOARD_BACKUP_SCHEMA ||
+      raw.schema === LEGACY_DASHBOARD_BACKUP_SCHEMA) &&
     isObjectRecord(raw.espConfig)
   ) {
     // SAFETY: isObjectRecord above confirms a recursively JSON-safe object; the Cloudflare mapper normalizes its domain fields.
@@ -706,10 +759,16 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
       for (const preset of presets) {
         const document = bundle.trellisWorkspace.documents[preset];
         if (document) {
-          window.localStorage.setItem(getTrellisStorageKey(preset), JSON.stringify(sanitizeTrellisDocument(document)));
+          window.localStorage.setItem(
+            getTrellisStorageKey(preset),
+            JSON.stringify(sanitizeTrellisDocument(document)),
+          );
         }
       }
-      window.localStorage.setItem(getTrellisPresetStorageKey(), bundle.trellisWorkspace.activePreset);
+      window.localStorage.setItem(
+        getTrellisPresetStorageKey(),
+        bundle.trellisWorkspace.activePreset,
+      );
     } catch {
       throw new Error("بازیابی چیدمان فضای آزاد در حافظه محلی مرورگر انجام نشد.");
     }
