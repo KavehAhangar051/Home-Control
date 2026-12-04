@@ -11,6 +11,7 @@ import {
   buildUpdateRuleAnalogFrame,
   buildUpdateRuleFrame,
   encodeUpdateAnalogRangeRulesFrame,
+  encodeUpdateAnalogRangeRulesV3Frame,
 } from "../features/iot/services/mqtt/segmentPublishers.ts";
 
 describe("MQTT input rule frame", () => {
@@ -302,6 +303,27 @@ describe("Rule Engine V2 binary frame (0x0E) and validators", () => {
     const capped = encodeUpdateAnalogRangeRulesFrame(34, sevenRanges);
     assert.equal(capped[2], 6);
     assert.equal(capped.length, 3 + 6 * 12);
+
+    const multiActionFrame = encodeUpdateAnalogRangeRulesV3Frame(34, [
+      {
+        minValue: 100,
+        maxValue: 900,
+        hysteresis: 20,
+        onEnterActions: [
+          { targetPin: "2", actionState: true, actionType: 0, delay: 0 },
+          { targetPin: "18", actionState: true, targetValue: 128, actionType: 1, delay: 3 },
+        ],
+        onExitActions: [{ targetPin: "2", actionState: false, actionType: 0, delay: 0 }],
+      },
+    ]);
+    assert.equal(multiActionFrame[0], 0x14);
+    assert.equal(multiActionFrame[2], 1);
+    assert.equal(multiActionFrame[7], 2);
+    assert.equal(multiActionFrame[8], 1);
+    assert.equal(multiActionFrame.length, 3 + 10 + 3 * 5);
+    assert.deepEqual(Array.from(multiActionFrame.slice(13, 18)), [2, 1, 0, 0xff, 0xff]);
+    assert.deepEqual(Array.from(multiActionFrame.slice(18, 23)), [18, 3, 3, 128, 0]);
+    assert.deepEqual(Array.from(multiActionFrame.slice(23, 28)), [2, 0, 0, 0xff, 0xff]);
   });
 
   it("validates digital double-click (-1) and rejects invalid holds or input targets", () => {
