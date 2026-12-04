@@ -104,3 +104,5 @@ Never claim the entire `bun run test` suite is green while these diagnostic fail
 
 - The Android release workflow verifies the persistent JKS fingerprint before building, then independently extracts and compares the APK signer SHA-256 and AAB signing-certificate SHA-256 against the pinned fingerprint. APK parsing accepts both the legacy `Signer #1 certificate SHA-256 digest:` and Build Tools' `V2 Signer: certificate SHA-256 digest:` output forms.
 - A successful Gradle build is not a successful release: APK/AAB signature, ZIP alignment, R8 mapping, provenance attestations and published asset digests must all pass before publication.
+
+- **Free Canvas compact view:** this is presentation-only. The preference is stored in the existing Canvas settings object and old settings default to the expanded view. Compact digital outputs reuse the existing Toggle command path; compact PWM outputs reuse the existing throttled slider dispatch and commit path. Compact input views only change rendering. Do not add UI-detail tests; report browser interaction verification separately.

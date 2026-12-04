@@ -27,6 +27,7 @@ interface AnalogInputBodyProps {
   isCompact?: boolean;
   isUltraCompact?: boolean;
   hasExternalHeader?: boolean;
+  compactDisplay?: boolean;
 }
 
 function AnalogInputBody({
@@ -35,6 +36,7 @@ function AnalogInputBody({
   isCompact = false,
   isUltraCompact = false,
   hasExternalHeader = false,
+  compactDisplay = false,
 }: AnalogInputBodyProps) {
   const dashboard = useOptionalDashboard();
   const handleReadAnalogInput = dashboard?.handleReadAnalogInput;
@@ -118,6 +120,22 @@ function AnalogInputBody({
       ? "bg-success"
       : "bg-text-muted opacity-50"
     : "bg-accent3/80";
+
+  if (compactDisplay) {
+    return (
+      <div
+        role="status"
+        aria-label={`${segment.title}: ${displayText} ${displayRange.unit}`}
+        className="flex size-full items-center justify-center gap-2 rounded-xl px-3 pb-2 pt-5 text-text-primary"
+      >
+        <span className="min-w-0 truncate text-sm font-semibold">{segment.title}</span>
+        <span className="shrink-0 font-mono text-base font-bold tabular-nums" dir="ltr">
+          {displayText}
+          <span className="ms-1 text-xs font-medium text-text-secondary">{displayRange.unit}</span>
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div

@@ -34,6 +34,7 @@ interface CanvasSegmentNodeProps extends TrellisSegmentHandlers {
   dragTiltDeg?: number;
   isLocked: boolean;
   showPort: boolean;
+  compactView: boolean;
   animationsEnabled: boolean;
   onSelect: (nodeId: string) => void;
   onStartDrag: (nodeId: string, e: React.PointerEvent<HTMLElement>) => void;
@@ -141,6 +142,8 @@ interface CanvasSegmentHeaderProps {
   segment: Segment;
   isLocked: boolean;
   isPlaceholder: boolean;
+  isSelected: boolean;
+  compactView: boolean;
   isPinOn: boolean;
   isUltraCompact: boolean;
   isCompact: boolean;
@@ -169,6 +172,8 @@ function CanvasSegmentHeader({
   segment,
   isLocked,
   isPlaceholder,
+  isSelected,
+  compactView,
   isPinOn,
   isUltraCompact,
   isCompact,
@@ -191,9 +196,13 @@ function CanvasSegmentHeader({
       onPointerDown={(e) => {
         if (e.button === 0 && e.pointerType !== "touch") onStartDrag(nodeId, e);
       }}
-      className={`flex h-8 shrink-0 items-center justify-between gap-2 rounded-t-2xl border-b border-border-color/60 bg-secondary/65 px-2.5 text-[11px] ${
-        isLocked ? "cursor-default" : "md:cursor-grab md:active:cursor-grabbing"
-      }`}
+      className={compactView
+        ? `absolute inset-x-1 top-1 z-30 flex h-7 items-center justify-between gap-2 rounded-lg border border-border-color/70 bg-card-bg-solid/90 px-1 text-[11px] backdrop-blur-sm transition-opacity ${
+            isSelected ? "opacity-100" : "pointer-events-none opacity-0 group-hover/canvas-segment-node:pointer-events-auto group-hover/canvas-segment-node:opacity-100 group-focus-within/canvas-segment-node:pointer-events-auto group-focus-within/canvas-segment-node:opacity-100"
+          }`
+        : `flex h-8 shrink-0 items-center justify-between gap-2 rounded-t-2xl border-b border-border-color/60 bg-secondary/65 px-2.5 text-[11px] ${
+            isLocked ? "cursor-default" : "md:cursor-grab md:active:cursor-grabbing"
+          }`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-1">
         <span
@@ -212,14 +221,16 @@ function CanvasSegmentHeader({
         >
           <GripHorizontal className="size-3.5" aria-hidden="true" />
         </span>
-        <button
-          type="button"
-          onClick={() => onSelect(nodeId)}
-          aria-label={`انتخاب ${segment.title}`}
-          className="flex min-w-0 flex-1 cursor-pointer items-center border-0 bg-transparent p-0 text-right"
-        >
-          <span className="truncate font-semibold text-text-muted">{segment.group || "Test"}</span>
-        </button>
+        {!compactView && (
+          <button
+            type="button"
+            onClick={() => onSelect(nodeId)}
+            aria-label={`انتخاب ${segment.title}`}
+            className="flex min-w-0 flex-1 cursor-pointer items-center border-0 bg-transparent p-0 text-right"
+          >
+            <span className="truncate font-semibold text-text-muted">{segment.group || "Test"}</span>
+          </button>
+        )}
       </div>
 
       <div
@@ -269,6 +280,7 @@ export default React.memo(function CanvasSegmentNode({
   dragTiltDeg = 0,
   isLocked,
   showPort,
+  compactView,
   animationsEnabled,
   onSelect,
   onStartDrag,
@@ -358,7 +370,7 @@ export default React.memo(function CanvasSegmentNode({
         initial={animationsEnabled ? { opacity: 0, scale: 0.94, y: 8 } : false}
         animate={animateState}
         transition={isDragging ? SPRING_MOUSE : SPRING_PANEL}
-        className="relative size-full [backface-visibility:hidden]"
+        className="group/canvas-segment-node relative size-full [backface-visibility:hidden]"
       >
         {showPort && (
           <CanvasSegmentGraphOverlay
@@ -376,6 +388,8 @@ export default React.memo(function CanvasSegmentNode({
             segment={segment}
             isLocked={isLocked}
             isPlaceholder={isPlaceholder}
+            isSelected={isSelected}
+            compactView={compactView}
             isPinOn={effectivePinOn}
             isUltraCompact={isUltraCompact}
             isCompact={isCompact}
@@ -424,6 +438,7 @@ export default React.memo(function CanvasSegmentNode({
                 buttonProps={buttonProps}
                 animationsEnabled={animationsEnabled}
                 countdown={countdown}
+                compactDisplay={compactView}
               />
             )}
           </div>
