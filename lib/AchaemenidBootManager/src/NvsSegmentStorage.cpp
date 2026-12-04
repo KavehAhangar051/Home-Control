@@ -233,30 +233,40 @@ bool copyRangeFromStorage(const StoredAnalogRangeRule& source, uint16_t maxAdcVa
   const uint8_t triggerMode = static_cast<uint8_t>((source.flags >> 3) & 0x01U);
   if (!isValidManagedPin(source.targetPin) || actionType > ACTION_FOR_DURATION || source.delay > 60 ||
       source.minValue > maxAdcVal || source.maxValue > maxAdcVal || source.minValue > source.maxValue ||
-      source.hysteresis > static_cast<uint16_t>(maxAdcVal / 2U)) return false;
+      source.hysteresis > static_cast<uint16_t>(maxAdcVal / 2U)) {
+    return false;
+  }
   if (source.targetValue != RULE_ANALOG_VALUE_UNSET &&
-      (source.targetValue < 0 || source.targetValue > MAX_ANALOG_OUTPUT_VALUE)) return false;
+      (source.targetValue < 0 || source.targetValue > MAX_ANALOG_OUTPUT_VALUE)) {
+    return false;
+  }
 
   target.reset();
   target.minValue = source.minValue;
   target.maxValue = source.maxValue;
   target.hysteresis = source.hysteresis;
   target.enabled = (source.flags & 0x10U) != 0U;
-  AnalogRangeAction& action = triggerMode == RANGE_ON_EXIT ? target.onExitActions[0] : target.onEnterActions[0];
+  AnalogRangeAction& action =
+      triggerMode == RANGE_ON_EXIT ? target.onExitActions[0] : target.onEnterActions[0];
   action.targetPin = source.targetPin;
   action.targetValue = source.targetValue;
   action.delay = source.delay;
   action.actionType = static_cast<RuleActionType>(actionType);
   action.actionState = (source.flags & 0x01U) != 0U;
-  if (triggerMode == RANGE_ON_EXIT) target.exitActionCount = 1;
-  else target.enterActionCount = 1;
+  if (triggerMode == RANGE_ON_EXIT) {
+    target.exitActionCount = 1;
+  } else {
+    target.enterActionCount = 1;
+  }
   return true;
 }
 
 bool copyRangeActionToStorage(const AnalogRangeAction& source, StoredAnalogRangeActionV8& target) {
   if (!isValidManagedPin(source.targetPin) || source.actionType > ACTION_FOR_DURATION || source.delay > 60 ||
       (source.targetValue != RULE_ANALOG_VALUE_UNSET &&
-       (source.targetValue < 0 || source.targetValue > MAX_ANALOG_OUTPUT_VALUE))) return false;
+       (source.targetValue < 0 || source.targetValue > MAX_ANALOG_OUTPUT_VALUE))) {
+    return false;
+  }
   target.targetPin = source.targetPin;
   target.flags = static_cast<uint8_t>((source.actionState ? 0x01U : 0x00U) |
                                       ((static_cast<uint8_t>(source.actionType) & 0x03U) << 1));
@@ -270,15 +280,16 @@ bool copyRangeActionFromStorage(const StoredAnalogRangeActionV8& source, AnalogR
   if (!isValidManagedPin(source.targetPin) || (source.flags & 0xF8U) != 0U ||
       actionType > ACTION_FOR_DURATION || source.delay > 60 ||
       (source.targetValue != RULE_ANALOG_VALUE_UNSET &&
-       (source.targetValue < 0 || source.targetValue > MAX_ANALOG_OUTPUT_VALUE))) return false;
+       (source.targetValue < 0 || source.targetValue > MAX_ANALOG_OUTPUT_VALUE))) {
+    return false;
+  }
   target.reset();
   target.targetPin = source.targetPin;
   target.actionType = static_cast<RuleActionType>(actionType);
   target.delay = source.delay;
   target.targetValue = source.targetValue;
-  target.actionState = source.targetValue != RULE_ANALOG_VALUE_UNSET
-                           ? source.targetValue > 0
-                           : (source.flags & 0x01U) != 0U;
+  target.actionState =
+      source.targetValue != RULE_ANALOG_VALUE_UNSET ? source.targetValue > 0 : (source.flags & 0x01U) != 0U;
   return true;
 }
 
@@ -340,8 +351,9 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
 
   const int count = prefs.getInt(countKey, -1);
   const uint8_t version = prefs.getUChar(versionKey, 0);
-  if ((version != STORAGE_VERSION && version != STORAGE_VERSION_V7 && version != STORAGE_VERSION_V6 && version != STORAGE_VERSION_V5 &&
-       version != STORAGE_VERSION_V4 && version != STORAGE_VERSION_V3 && version != STORAGE_VERSION_V2) ||
+  if ((version != STORAGE_VERSION && version != STORAGE_VERSION_V7 && version != STORAGE_VERSION_V6 &&
+       version != STORAGE_VERSION_V5 && version != STORAGE_VERSION_V4 && version != STORAGE_VERSION_V3 &&
+       version != STORAGE_VERSION_V2) ||
       count < 0 || count > MAX_SEGMENTS) {
     return false;
   }
@@ -788,7 +800,9 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
     for (uint8_t r = 0; r < hdr.analogRangeCount; ++r) {
       AnalogRangeRule range;
       if (isV8) {
-        if (offset + sizeof(StoredAnalogRangeHeaderV8) > blobLen) return false;
+        if (offset + sizeof(StoredAnalogRangeHeaderV8) > blobLen) {
+          return false;
+        }
         StoredAnalogRangeHeaderV8 rawHeader{};
         memcpy(&rawHeader, recordBuf.v8Buf + offset, sizeof(rawHeader));
         offset += sizeof(rawHeader);
@@ -799,7 +813,7 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
             rawHeader.minValue > rawHeader.maxValue ||
             rawHeader.hysteresis > static_cast<uint16_t>(maxAdcVal / 2U) ||
             (rawHeader.conditionMeta & 0xE0U) != 0U) {
-          Serial.printf("[SegStorage] Bank %c (v8) rejected: invalid range header in %s\\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v8) rejected: invalid range header in %s\n", bank, key);
           return false;
         }
         range.reset();
@@ -809,44 +823,50 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
         range.enabled = (rawHeader.flags & 0x01U) != 0U;
         if (!readConditionsFromBlob(recordBuf.v8Buf, blobLen, offset, rawHeader.conditionMeta,
                                     range.conditions, range.conditionCount, range.conditionLogic)) {
-          Serial.printf("[SegStorage] Bank %c (v8) rejected: invalid range conditions in %s\\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v8) rejected: invalid range conditions in %s\n", bank, key);
           return false;
         }
         for (uint8_t a = 0; a < rawHeader.enterActionCount; ++a) {
-          if (offset + sizeof(StoredAnalogRangeActionV8) > blobLen) return false;
+          if (offset + sizeof(StoredAnalogRangeActionV8) > blobLen) {
+            return false;
+          }
           StoredAnalogRangeActionV8 rawAction{};
           memcpy(&rawAction, recordBuf.v8Buf + offset, sizeof(rawAction));
           offset += sizeof(rawAction);
           if (!copyRangeActionFromStorage(rawAction, range.onEnterActions[range.enterActionCount])) {
-            Serial.printf("[SegStorage] Bank %c (v8) rejected: invalid range entry action in %s\\n", bank, key);
+            Serial.printf("[SegStorage] Bank %c (v8) rejected: invalid range entry action in %s\n", bank, key);
             return false;
           }
           ++range.enterActionCount;
         }
         for (uint8_t a = 0; a < rawHeader.exitActionCount; ++a) {
-          if (offset + sizeof(StoredAnalogRangeActionV8) > blobLen) return false;
+          if (offset + sizeof(StoredAnalogRangeActionV8) > blobLen) {
+            return false;
+          }
           StoredAnalogRangeActionV8 rawAction{};
           memcpy(&rawAction, recordBuf.v8Buf + offset, sizeof(rawAction));
           offset += sizeof(rawAction);
           if (!copyRangeActionFromStorage(rawAction, range.onExitActions[range.exitActionCount])) {
-            Serial.printf("[SegStorage] Bank %c (v8) rejected: invalid range exit action in %s\\n", bank, key);
+            Serial.printf("[SegStorage] Bank %c (v8) rejected: invalid range exit action in %s\n", bank, key);
             return false;
           }
           ++range.exitActionCount;
         }
       } else {
-        if (offset + sizeof(StoredAnalogRangeRule) > blobLen) return false;
+        if (offset + sizeof(StoredAnalogRangeRule) > blobLen) {
+          return false;
+        }
         StoredAnalogRangeRule rawRange{};
         memcpy(&rawRange, recordBuf.v8Buf + offset, sizeof(rawRange));
         offset += sizeof(rawRange);
         if (!copyRangeFromStorage(rawRange, maxAdcVal, range)) {
-          Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid analog range rule in %s\\n", bank,
+          Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid analog range rule in %s\n", bank,
                         static_cast<unsigned int>(version), key);
           return false;
         }
         if (!isV6 && !readConditionsFromBlob(recordBuf.v8Buf, blobLen, offset, rawRange.reserved,
                                              range.conditions, range.conditionCount, range.conditionLogic)) {
-          Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid range conditions in %s\\n", bank,
+          Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid range conditions in %s\n", bank,
                         static_cast<unsigned int>(version), key);
           return false;
         }
@@ -1039,12 +1059,17 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
       }
       uint16_t minValue = sourceRange.minValue > maxAdcVal ? maxAdcVal : sourceRange.minValue;
       uint16_t maxValue = sourceRange.maxValue > maxAdcVal ? maxAdcVal : sourceRange.maxValue;
-      if (minValue > maxValue) { const uint16_t tmp = minValue; minValue = maxValue; maxValue = tmp; }
+      if (minValue > maxValue) {
+        const uint16_t tmp = minValue;
+        minValue = maxValue;
+        maxValue = tmp;
+      }
       const uint16_t maxHysteresis = static_cast<uint16_t>(maxAdcVal / 2U);
       StoredAnalogRangeHeaderV8 rangeHeader{};
       rangeHeader.minValue = minValue;
       rangeHeader.maxValue = maxValue;
-      rangeHeader.hysteresis = sourceRange.hysteresis > maxHysteresis ? maxHysteresis : sourceRange.hysteresis;
+      rangeHeader.hysteresis =
+          sourceRange.hysteresis > maxHysteresis ? maxHysteresis : sourceRange.hysteresis;
       rangeHeader.flags = sourceRange.enabled ? 0x01U : 0x00U;
       rangeHeader.enterActionCount = sourceRange.enterActionCount;
       rangeHeader.exitActionCount = sourceRange.exitActionCount;
