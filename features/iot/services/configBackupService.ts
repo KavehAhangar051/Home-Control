@@ -29,6 +29,7 @@ import {
   setCloudflareWorkerUrl,
 } from "@/features/iot/services/cloudflareService";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
+import { THEME_VARIANTS } from "@/components/motion/theme-toggle-config";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import {
   isJsonBoolean,
@@ -46,7 +47,7 @@ import {
   sanitizeTrellisDocument,
   type TrellisLayoutPreset,
 } from "@/features/iot/components/trellis/trellisLayout";
-import type { IoTStoreState, WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
+import type { IoTStoreState } from "@/features/iot/hooks/store/types";
 import {
   clampCanvasZoom,
   getCanvasSettingsStorageKey,
@@ -215,19 +216,20 @@ function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
     if (isJsonString(raw[key])) Object.assign(result, { [key]: raw[key] });
   }
 
-  if (
-    isJsonString(raw.workspaceDisplayMode) &&
-    (raw.workspaceDisplayMode === "grid" ||
-      raw.workspaceDisplayMode === "trellis" ||
-      raw.workspaceDisplayMode === "canvas" ||
-      raw.workspaceDisplayMode === "spatial")
-  ) {
-    result.workspaceDisplayMode = raw.workspaceDisplayMode as WorkspaceDisplayMode;
+  switch (raw.workspaceDisplayMode) {
+    case "grid":
+    case "trellis":
+    case "canvas":
+    case "spatial":
+      result.workspaceDisplayMode = raw.workspaceDisplayMode;
+      break;
   }
 
-  if (isJsonString(raw.themeTransitionVariant)) {
-    result.themeTransitionVariant =
-      raw.themeTransitionVariant as BackupPreferences["themeTransitionVariant"];
+  const themeTransitionVariant = THEME_VARIANTS.find(
+    (variant) => variant === raw.themeTransitionVariant,
+  );
+  if (themeTransitionVariant) {
+    result.themeTransitionVariant = themeTransitionVariant;
   }
   if (isJsonString(raw.sliderStyle)) {
     result.sliderStyle = resolveSliderStyle(raw.sliderStyle);
