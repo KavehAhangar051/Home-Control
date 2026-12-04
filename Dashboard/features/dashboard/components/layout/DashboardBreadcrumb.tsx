@@ -124,7 +124,11 @@ export default function DashboardBreadcrumb() {
               type="button"
               aria-label={showSegmentSettingsMenus ? "مخفی‌کردن منوهای سگمنت" : "نمایش منوهای سگمنت"}
               aria-pressed={showSegmentSettingsMenus}
-              title={showSegmentSettingsMenus ? "منوهای تنظیمات سگمنت فعال هستند" : "منوهای تنظیمات سگمنت غیرفعال هستند"}
+              title={
+                showSegmentSettingsMenus
+                  ? "منوهای تنظیمات سگمنت فعال هستند"
+                  : "منوهای تنظیمات سگمنت غیرفعال هستند"
+              }
               onClick={() => {
                 const nextEnabled = !showSegmentSettingsMenus;
                 setShowSegmentSettingsMenus(nextEnabled);
