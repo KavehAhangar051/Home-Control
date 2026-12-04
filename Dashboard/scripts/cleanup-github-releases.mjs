@@ -165,29 +165,12 @@ async function ensureLegacyOtaCompatibilityRelease() {
       throw new Error("The SemVer source tag does not resolve to a commit.");
     }
 
-    const existingTagResponse = await request(
-      "/repos/" + REPOSITORY + "/git/ref/tags/" + encodeURIComponent(compatibilityTag),
-      { method: "GET" },
-    );
-
-    if (existingTagResponse.status === 404) {
-      await request("/repos/" + REPOSITORY + "/git/refs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ref: "refs/tags/" + compatibilityTag,
-          sha: target.sha,
-        }),
-      });
-    } else if (!existingTagResponse.ok) {
-      throw new Error("Could not inspect the existing legacy OTA compatibility tag.");
-    }
-
     const createResponse = await request("/repos/" + REPOSITORY + "/releases", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         tag_name: compatibilityTag,
+        target_commitish: target.sha,
         name: "Home Control Dashboard 1.0.793 (legacy OTA compatibility)",
         body: [
           "One-time compatibility alias for already-installed Dashboard 1.0.792 clients.",
