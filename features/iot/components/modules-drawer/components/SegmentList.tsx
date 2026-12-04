@@ -75,16 +75,16 @@ function getSegmentSpecLabel(seg: Segment): string {
   if (isAnalogInputSegment(seg)) {
     const res = clampAdcResolution(seg.adcResolution);
     const interval = clampAdcSampleInterval(seg.adcSampleIntervalMs);
-    const threshold = (seg.adcHighThreshold ?? 0) > 0 ? " · ATH " + seg.adcHighThreshold : "";
+    const threshold = (seg.adcHighThreshold ?? 0) > 0 ? ` · ATH ${seg.adcHighThreshold}` : "";
 
-    return "ورودی ADC · " + res + " بیت · " + interval + "ms" + threshold;
+    return `ورودی ADC · ${res} بیت · ${interval}ms${threshold}`;
   }
 
   if (isAnalogOutputSegment(seg)) {
     const res = clampPwmResolution(seg.pwmResolution);
     const freq = clampPwmFrequency(seg.pwmFrequency);
 
-    return "خروجی PWM · " + res + " بیت · " + freq + "Hz";
+    return `خروجی PWM · ${res} بیت · ${freq}Hz`;
   }
 
   return seg.mode === "push" ? "شستی لحظه‌ای" : "کلید دوحالته";
@@ -100,9 +100,9 @@ export default function SegmentList({
   const [typeFilter, setTypeFilter] = useState<SegmentFilter>("all");
   const [groupFilter, setGroupFilter] = useState("");
 
-  const searchId = id + "-search";
-  const typeFilterId = id + "-type-filter";
-  const groupFilterId = id + "-group-filter";
+  const searchId = `${id}-search`;
+  const typeFilterId = `${id}-type-filter`;
+  const groupFilterId = `${id}-group-filter`;
 
   const groupOptions = useMemo(
     () =>
@@ -167,18 +167,18 @@ export default function SegmentList({
 
   const resultLabel =
     filteredSegments.length === segments.length
-      ? segments.length + " قطعه"
-      : filteredSegments.length + " از " + segments.length + " قطعه";
+      ? `${segments.length} قطعه`
+      : `${filteredSegments.length} از ${segments.length} قطعه`;
 
   return (
-    <section aria-labelledby={id + "-heading"} className="@container/seglist space-y-4">
+    <section aria-labelledby={`${id}-heading`} className="@container/seglist space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-color/80 pb-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-accent3">
             <Sliders strokeWidth={1.7} className="size-4" aria-hidden="true" />
           </span>
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 id={id + "-heading"} className="text-sm font-semibold text-text-primary">
+            <h2 id={`${id}-heading`} className="text-sm font-semibold text-text-primary">
               قطعات ثبت‌شده
             </h2>
             <span
@@ -229,14 +229,14 @@ export default function SegmentList({
 
           <div className="min-w-0 space-y-1.5">
             <span
-              id={typeFilterId + "-label"}
+              id={`${typeFilterId}-label`}
               className="block text-xs font-medium text-text-secondary"
             >
               نوع قطعه
             </span>
             <Select
               id={typeFilterId}
-              aria-labelledby={typeFilterId + "-label"}
+              aria-labelledby={`${typeFilterId}-label`}
               dir="rtl"
               value={typeFilter}
               onChange={(event) => {
@@ -259,14 +259,14 @@ export default function SegmentList({
           {groupOptions.length > 1 && (
             <div className="min-w-0 space-y-1.5">
               <span
-                id={groupFilterId + "-label"}
+                id={`${groupFilterId}-label`}
                 className="block text-xs font-medium text-text-secondary"
               >
                 گروه
               </span>
               <Select
                 id={groupFilterId}
-                aria-labelledby={groupFilterId + "-label"}
+                aria-labelledby={`${groupFilterId}-label`}
                 dir="rtl"
                 value={groupFilter}
                 onChange={(event) => setGroupFilter(event.target.value)}
@@ -332,10 +332,9 @@ export default function SegmentList({
           </Button>
         </div>
       ) : (
-        <div
-          role="list"
+        <ul
           aria-label="فهرست قطعات ثبت‌شده"
-          className="relative grid grid-cols-1 gap-2.5 @xl/seglist:grid-cols-2"
+          className="relative m-0 grid list-none grid-cols-1 gap-2.5 p-0 @xl/seglist:grid-cols-2"
         >
           {filteredSegments.map((seg) => (
             <SegmentListItem
@@ -348,7 +347,7 @@ export default function SegmentList({
               onRemoveSegment={onRemoveSegment}
             />
           ))}
-        </div>
+        </ul>
       )}
     </section>
   );
