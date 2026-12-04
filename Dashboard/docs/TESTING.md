@@ -106,3 +106,10 @@ Never claim the entire `bun run test` suite is green while these diagnostic fail
 - A successful Gradle build is not a successful release: APK/AAB signature, ZIP alignment, R8 mapping, provenance attestations and published asset digests must all pass before publication.
 
 - **Free Canvas compact view:** this is presentation-only. The preference is stored in the existing Canvas settings object and old settings default to the expanded view. Compact digital outputs reuse the existing Toggle command path; compact PWM outputs reuse the existing throttled slider dispatch and commit path. Compact input views only change rendering. Do not add UI-detail tests; report browser interaction verification separately.
+
+
+## Native updater bundle deferral (5 December 2026)
+
+`CapacitorUpdaterBootstrap` keeps the updater package behind the native-platform check. Validate this change through the existing `bun run lint`, `bun run typecheck`, regression suite, static build, and Bundle Analysis workflow. Browser Lighthouse and physical Capacitor startup/OTA readiness timing must be measured separately; no runtime score or native readiness improvement is inferred from source inspection alone. No hardware/protocol tests or UI-detail tests were added.
+
+The mobile Service Worker now reuses the browser HTTP cache for content-hashed Next.js chunks during install; mutable public fonts and shell metadata retain forced revalidation. Verify first-install network requests, worker activation/update, offline shell fallback and OTA/browser cache separation in a real mobile browser. No hardware, MQTT, Worker or UI-detail tests were added.

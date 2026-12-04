@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
-import { CapacitorUpdater } from "@capgo/capacitor-updater";
 
 const CLEANUP_MARKER = "capacitor-sw-cleanup";
 const UPDATER_READY_TIMEOUT_MS = 15_000;
@@ -71,13 +70,12 @@ export default function CapacitorUpdaterBootstrap() {
 
     // Acknowledge the loaded bundle immediately on every native launch.
     // Do not wait for network requests, Service Worker cleanup, or app data.
-    let readiness: Promise<unknown>;
-
-    try {
-      readiness = CapacitorUpdater.notifyAppReady();
-    } catch (reason) {
-      readiness = Promise.reject(reason);
-    }
+    // The updater is a native-only dependency. Keep it out of the browser's
+    // initial JavaScript graph and load it only after the platform guard.
+    const updaterModule = import("@capgo/capacitor-updater");
+    const readiness = updaterModule.then(({ CapacitorUpdater }) =>
+      CapacitorUpdater.notifyAppReady(),
+    );
 
     const timeout = new Promise<never>((_, reject) => {
       timeoutId = window.setTimeout(
@@ -89,6 +87,7 @@ export default function CapacitorUpdaterBootstrap() {
     void Promise.race([readiness, timeout])
       .then(async () => {
         if (!mounted) return;
+        const { CapacitorUpdater } = await updaterModule;
         const pluginVersion = await CapacitorUpdater.getPluginVersion().catch(() => "unavailable");
         console.info("[HomeControl:OTA] Native updater acknowledged the active bundle.", {
           platform: Capacitor.getPlatform(),
