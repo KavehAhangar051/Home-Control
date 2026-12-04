@@ -45,7 +45,6 @@ export default function ButtonModeSelector({
               className={cn(
                 "flex min-h-20 cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 sm:p-4",
                 animationsEnabled ? "transition-colors" : "transition-none",
-                "motion-reduce:transition-none",
                 isSelected
                   ? "border-accent3 bg-accent3/10 ring-1 ring-accent3/25"
                   : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg",
@@ -64,7 +63,6 @@ export default function ButtonModeSelector({
                 className={cn(
                   "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border",
                   animationsEnabled ? "transition-colors" : "transition-none",
-                  "motion-reduce:transition-none",
                   isSelected
                     ? "border-accent3/30 bg-accent3 text-accent3-foreground"
                     : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -83,7 +81,6 @@ export default function ButtonModeSelector({
                     className={cn(
                       "flex size-5 shrink-0 items-center justify-center rounded-full border",
                       animationsEnabled ? "transition-colors" : "transition-none",
-                      "motion-reduce:transition-none",
                       isSelected
                         ? "border-accent3 bg-accent3 text-accent3-foreground"
                         : "border-border-color bg-transparent text-transparent",

@@ -99,6 +99,7 @@ export async function executeCloudflareInitSync(
     deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
   let hasAppliedCache = false;
+  let appliedCacheSignature: string | null = null;
 
   if (!deps.configLocalCacheEnabled) {
     deps.clearLocalCache();
@@ -106,6 +107,7 @@ export async function executeCloudflareInitSync(
     const cachedConfig = deps.readLocalCache();
 
     if (isValidCachedConfig(cachedConfig)) {
+      appliedCacheSignature = JSON.stringify(cachedConfig);
       deps.applyConfig(cachedConfig);
       deps.onBumpRemoteEpoch();
       deps.onReady();
@@ -180,9 +182,16 @@ export async function executeCloudflareInitSync(
           ? deps.writeLocalCache(cfConfig)
           : false;
 
-        // A successful Worker response is authoritative, even if its signature matches the cache.
-        deps.applyConfig(cfConfig);
-        deps.onBumpRemoteEpoch();
+        const remoteMatchesAppliedCache =
+          hasAppliedCache && appliedCacheSignature === JSON.stringify(cfConfig);
+
+        // The Worker response is authoritative; when it is identical to the already-hydrated
+        // cache, the remote confirmation needs no second Store application or epoch bump.
+        if (!remoteMatchesAppliedCache) {
+          deps.applyConfig(cfConfig);
+          deps.onBumpRemoteEpoch();
+        }
+
         deps.onSyncStatus(
           false,
           100,
@@ -199,7 +208,7 @@ export async function executeCloudflareInitSync(
         deps.info?.("ConfigSync", "Authoritative Cloud configuration applied.", {
           segments: cfConfig.segments.length,
           groups: cfConfig.layout?.groups_order?.length ?? 0,
-          replacedFallback: hasAppliedCache,
+          replacedFallback: hasAppliedCache && !remoteMatchesAppliedCache,
         });
 
         return { kind: "remote_applied", attempts: attemptCount };

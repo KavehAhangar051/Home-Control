@@ -33,9 +33,9 @@ export default function SegmentListItem({
   };
 
   return (
-    <Card
-      ref={ref}
-      role="listitem"
+    <li className="min-w-0">
+      <Card
+        ref={ref}
       style={{ opacity: dissolving ? 0 : 1, pointerEvents: dissolving ? "none" : undefined }}
       className="group flex min-w-0 flex-row items-start justify-between gap-3 !rounded-xl !border-border-color !bg-bg-main/70 !p-3.5 text-right shadow-none transition-[border-color,background-color] duration-150 focus-within:!border-accent3/45 md:hover:!border-accent3/45 md:hover:!bg-card-hover-bg/70"
     >
@@ -81,9 +81,10 @@ export default function SegmentListItem({
           size="default"
           resetAfter={0}
           onConfirm={handleConfirmDelete}
-          label={"حذف " + seg.title}
+          label={`حذف ${seg.title}`}
         />
       </div>
-    </Card>
+      </Card>
+    </li>
   );
 }

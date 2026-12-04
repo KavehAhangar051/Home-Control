@@ -6,24 +6,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { cn } from "@/lib/utils";
+import {
+  PAGE_TRANSITION_EFFECTS,
+  buildPageTransitionEntranceKeyframes,
+  getPageTransitionEntranceEasing,
+  mapViewportOriginToContainer,
+  type PageTransitionEffectPreset,
+} from "./page-transition-keyframes";
+
 
 /**
  * Full set of Animate UI `PageTransition` effects supported over the native View Transitions API.
  */
-export const PAGE_TRANSITION_EFFECTS = [
-  "fade",
-  "slide",
-  "push",
-  "zoom",
-  "iris",
-  "wipe",
-  "bands",
-  "stack",
-  "flow",
-  "chop",
-] as const;
-
-export type ConcretePageTransitionEffect = (typeof PAGE_TRANSITION_EFFECTS)[number];
+export type ConcretePageTransitionEffect = PageTransitionEffectPreset;
 
 export type PageTransitionEffect = ConcretePageTransitionEffect | "random";
 
@@ -59,11 +54,10 @@ const EFFECT_DEFAULT_DURATION_MS: Record<ConcretePageTransitionEffect, number> =
   chop: 380,
 };
 
-const COMPOSITOR_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-const COMPOSITOR_DEFAULT_DURATION_MS = 280;
 
 // Track pointer click origin lazily (only attached when `iris` or `random` effect is used).
 let pointerTrackerAttached = false;
+let hasPointerOrigin = false;
 let lastPointerOrigin = { x: 50, y: 50 };
 
 function ensurePointerTracker() {
@@ -79,6 +73,7 @@ function ensurePointerTracker() {
         x: Math.max(0, Math.min(100, Math.round((event.clientX / vw) * 100))),
         y: Math.max(0, Math.min(100, Math.round((event.clientY / vh) * 100))),
       };
+      hasPointerOrigin = true;
     },
     { passive: true, capture: true },
   );
@@ -125,7 +120,7 @@ function resolveDirection(
 function runCompositorEntrance(
   container: HTMLElement,
   dir: "forward" | "back",
-  effect: PageTransitionEffect,
+  effect: ConcretePageTransitionEffect,
   durationMs: number,
   activeWaapiRef: React.MutableRefObject<Animation | null>,
 ) {
@@ -136,24 +131,30 @@ function runCompositorEntrance(
 
   if (!container.animate) return;
 
-  const rtlSign = isRtlDocument() ? -1 : 1;
-  const dirSign = dir === "back" ? -1 : 1;
-  const slideX = effect === "fade" ? 0 : 24 * rtlSign * dirSign;
+  const origin =
+    hasPointerOrigin && typeof window !== "undefined"
+      ? mapViewportOriginToContainer(
+          lastPointerOrigin,
+          { width: window.innerWidth, height: window.innerHeight },
+          container.getBoundingClientRect(),
+        )
+      : { x: 50, y: 50 };
 
-  container.style.willChange = slideX !== 0 ? "transform, opacity" : "opacity";
+  const keyframes = buildPageTransitionEntranceKeyframes(effect, dir, isRtlDocument(), origin);
+
+  const usesClipPath =
+    effect === "iris" || effect === "wipe" || effect === "bands" || effect === "chop";
+
+  container.style.willChange = usesClipPath
+    ? "clip-path, opacity"
+    : effect === "fade"
+      ? "opacity"
+      : "transform, opacity";
   container.style.backfaceVisibility = "hidden";
-
-  const keyframes: Keyframe[] =
-    slideX !== 0
-      ? [
-          { opacity: 0, transform: `translate3d(${slideX}px, 0, 0) scale3d(0.985, 0.985, 1)` },
-          { opacity: 1, transform: "translate3d(0, 0, 0) scale3d(1, 1, 1)" },
-        ]
-      : [{ opacity: 0 }, { opacity: 1 }];
 
   const anim = container.animate(keyframes, {
     duration: durationMs,
-    easing: COMPOSITOR_EASE,
+    easing: getPageTransitionEntranceEasing(effect),
     fill: "none",
   });
 
@@ -237,7 +238,14 @@ function PageTransition({
   const lastCommittedNodeRef = useRef<React.ReactNode>(children);
   const activeTransitionRef = useRef<ViewTransitionHandle | null>(null);
   const activeWaapiRef = useRef<Animation | null>(null);
-  const pendingWaapiRef = useRef<{ key: React.Key; dir: "forward" | "back" } | null>(null);
+
+  const pendingWaapiRef = useRef<{
+    key: React.Key;
+    dir: "forward" | "back";
+    effect: ConcretePageTransitionEffect;
+    durationMs: number;
+  } | null>(null);
+
   const lastRandomEffectRef = useRef<ConcretePageTransitionEffect | null>(null);
 
   // Stop custom WAAPI and native View Transition motion immediately when the dashboard preference turns off.
@@ -292,8 +300,8 @@ function PageTransition({
         runCompositorEntrance(
           container,
           pending.dir,
-          effect,
-          duration ?? COMPOSITOR_DEFAULT_DURATION_MS,
+          pending.effect,
+          pending.durationMs,
           activeWaapiRef,
         );
       }
@@ -327,6 +335,14 @@ function PageTransition({
       return;
     }
 
+    const concreteEffect: ConcretePageTransitionEffect =
+      effect === "random" ? pickRandomEffect(lastRandomEffectRef.current) : effect;
+
+    if (effect === "random") {
+      lastRandomEffectRef.current = concreteEffect;
+    }
+
+    const durationMs = duration ?? EFFECT_DEFAULT_DURATION_MS[concreteEffect];
     const themeTransitionInFlight = Boolean(root.dataset.beuiVt);
 
     const preferNative =
@@ -337,15 +353,20 @@ function PageTransition({
 
     if (!preferNative || !doc.startViewTransition) {
       if (holdOutgoingForSnapshot) {
-        pendingWaapiRef.current = { key: resolvedKey, dir: resolvedDir };
+        pendingWaapiRef.current = {
+          key: resolvedKey,
+          dir: resolvedDir,
+          effect: concreteEffect,
+          durationMs,
+        };
         setCommittedKey(resolvedKey);
       } else {
         pendingWaapiRef.current = null;
         runCompositorEntrance(
           container,
           resolvedDir,
-          effect,
-          duration ?? COMPOSITOR_DEFAULT_DURATION_MS,
+          concreteEffect,
+          durationMs,
           activeWaapiRef,
         );
         setCommittedKey(resolvedKey);
@@ -353,15 +374,6 @@ function PageTransition({
 
       return;
     }
-
-    const concreteEffect: ConcretePageTransitionEffect =
-      effect === "random" ? pickRandomEffect(lastRandomEffectRef.current) : effect;
-
-    if (effect === "random") {
-      lastRandomEffectRef.current = concreteEffect;
-    }
-
-    const durationMs = duration ?? EFFECT_DEFAULT_DURATION_MS[concreteEffect];
 
     const cleanup = () => {
       if (containerRef.current) {
@@ -403,7 +415,12 @@ function PageTransition({
       });
     } catch {
       cleanup();
-      pendingWaapiRef.current = { key: resolvedKey, dir: resolvedDir };
+      pendingWaapiRef.current = {
+        key: resolvedKey,
+        dir: resolvedDir,
+        effect: concreteEffect,
+        durationMs,
+      };
       setCommittedKey(resolvedKey);
 
       return;

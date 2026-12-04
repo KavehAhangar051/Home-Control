@@ -17,6 +17,7 @@ import {
 } from "@/features/iot/utils/analogOutput";
 import type { ConfigSlice, IoTStoreState } from "../types";
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
+import { resolveDashboardFontId } from "@/lib/fonts";
 
 export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice> = (set, get) => ({
   auxNodes: [],
@@ -186,6 +187,9 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
           animationsEnabled: isJsonBoolean(config.preferences?.animations_enabled)
             ? config.preferences.animations_enabled
             : savedPreferences.animationsEnabled,
+          selectedFont: config.preferences?.font_family
+            ? resolveDashboardFontId(config.preferences.font_family)
+            : savedPreferences.selectedFont,
           headerTitle: config.preferences?.header_title || savedPreferences.headerTitle,
           manualSaveMode: isJsonBoolean(config.preferences?.manual_save_mode)
             ? config.preferences.manual_save_mode

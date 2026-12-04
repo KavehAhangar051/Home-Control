@@ -57,6 +57,9 @@ jobs:
       - name: Verify quality gates (lint and typecheck)
         run: bun run lint && bun run typecheck
 
+      - name: Run domain and protocol regression tests
+        run: bun run test
+
       - name: Build static site
         run: bun run build
         env:

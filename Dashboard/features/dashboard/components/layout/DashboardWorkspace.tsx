@@ -5,7 +5,10 @@ import React, { useDeferredValue } from "react";
 import { PageTransition } from "@/components/animate-ui/primitives/effects";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
-import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
+import {
+  useDashboardActions,
+  useDashboardStatus,
+} from "@/features/dashboard/context/DashboardContext";
 import IoTWorkspace from "@/features/iot/components/IoTWorkspace";
 import WorkspaceSkeleton from "@/features/iot/components/workspace/components/WorkspaceSkeleton";
 import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
@@ -138,7 +141,7 @@ const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
 });
 
 export default function DashboardWorkspace() {
-  const { isFullyReady } = useDashboard();
+  const { isFullyReady } = useDashboardStatus();
 
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);

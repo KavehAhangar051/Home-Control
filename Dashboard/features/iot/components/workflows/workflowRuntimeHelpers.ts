@@ -1,5 +1,45 @@
 import type { WorkflowActionDispatch, WorkflowNode } from "./workflowTypes";
 
+export interface WorkflowPinsStateSnapshot {
+  pinsState: Readonly<Record<string, boolean>>;
+}
+
+/**
+ * Creates a Zustand selector for the active workflow's referenced pins.
+ * The selected object is referentially stable when only unrelated pins change.
+ */
+export function createWorkflowPinsStateSelector(referencedPins: readonly string[]) {
+  let previous: Record<string, boolean> | null = null;
+
+  return (state: WorkflowPinsStateSnapshot) => {
+    if (previous) {
+      let unchanged = true;
+
+      for (let i = 0; i < referencedPins.length; i++) {
+        const pin = referencedPins[i];
+
+        if (previous[pin] !== Boolean(state.pinsState[pin])) {
+          unchanged = false;
+          break;
+        }
+      }
+
+      if (unchanged) return previous;
+    }
+
+    const next: Record<string, boolean> = {};
+
+    for (let i = 0; i < referencedPins.length; i++) {
+      const pin = referencedPins[i];
+      next[pin] = Boolean(state.pinsState[pin]);
+    }
+
+    previous = next;
+
+    return next;
+  };
+}
+
 export function pruneStaleTimerLatches(latchedIds: Set<string>, triggeredTimerIds: string[]): void {
   if (latchedIds.size === 0) return;
 
