@@ -55,39 +55,34 @@ function findBlock(source, headerPattern, description) {
   throw new Error("The Android " + description + " block is not closed.");
 }
 
-const releaseSigningBlock = [
-  "release {",
-  '            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))',
-  '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
-  '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
-  '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
-  "        }",
+const androidBlock = findBlock(source, /\bandroid\s*\{/, "android");
+const signingStartMarker = "    // HOME_CONTROL_PERSISTENT_SIGNING_BEGIN";
+const signingEndMarker = "    // HOME_CONTROL_PERSISTENT_SIGNING_END";
+const signingBlock = [
+  signingStartMarker,
+  '    def homeControlReleaseSigning = signingConfigs.maybeCreate("homeControlRelease")',
+  '    homeControlReleaseSigning.storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH"))',
+  '    homeControlReleaseSigning.storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+  '    homeControlReleaseSigning.keyAlias = System.getenv("ANDROID_KEY_ALIAS")',
+  '    homeControlReleaseSigning.keyPassword = System.getenv("ANDROID_KEY_PASSWORD")',
+  signingEndMarker,
 ].join("\n");
 
-let source = await readFile(gradlePath, "utf8");
-let signingConfigs = findBlock(source, /\bsigningConfigs\s*\{/, "signingConfigs");
-const signingBody = source.slice(signingConfigs.open + 1, signingConfigs.end - 1);
-const releaseSigningMatch = /\brelease\s*\{/.exec(signingBody);
-
-if (releaseSigningMatch) {
-  const releaseStart = signingConfigs.open + 1 + releaseSigningMatch.index;
-  const existingReleaseSigning = findBlock(
-    source.slice(releaseStart),
-    /\brelease\s*\{/,
-    "release signing",
-  );
-  const absoluteStart = releaseStart + existingReleaseSigning.start;
-  const absoluteEnd = releaseStart + existingReleaseSigning.end;
+const existingSigningStart = source.indexOf(signingStartMarker);
+const existingSigningEnd = source.indexOf(signingEndMarker);
+if (existingSigningStart >= 0 && existingSigningEnd >= existingSigningStart) {
   source =
-    source.slice(0, absoluteStart) +
-    releaseSigningBlock +
-    source.slice(absoluteEnd);
+    source.slice(0, existingSigningStart) +
+    signingBlock +
+    source.slice(existingSigningEnd + signingEndMarker.length);
 } else {
-  signingConfigs = findBlock(source, /\bsigningConfigs\s*\{/, "signingConfigs");
+  if (existingSigningStart >= 0 || existingSigningEnd >= 0) {
+    throw new Error("Persistent Android signing markers are incomplete; refusing to modify Gradle.");
+  }
   source =
-    source.slice(0, signingConfigs.end - 1) +
-    "\n        " + releaseSigningBlock + "\n    " +
-    source.slice(signingConfigs.end - 1);
+    source.slice(0, androidBlock.open + 1) +
+    "\n" + signingBlock + "\n" +
+    source.slice(androidBlock.open + 1);
 }
 
 const buildTypes = findBlock(source, /\bbuildTypes\s*\{/, "buildTypes");
@@ -114,7 +109,7 @@ while (releaseLines.length > 0 && !releaseLines[0].trim()) releaseLines.shift();
 while (releaseLines.length > 0 && !releaseLines.at(-1).trim()) releaseLines.pop();
 const preservedReleaseSettings = releaseLines.join("\n").trim();
 releaseBody =
-  "\n            signingConfig signingConfigs.release" +
+  "\n            signingConfig signingConfigs.getByName("homeControlRelease")" +
   (preservedReleaseSettings
     ? "\n            " + preservedReleaseSettings
     : "") +
@@ -126,10 +121,10 @@ source =
   source.slice(releaseEnd - 1);
 
 const requiredEntries = [
-  'storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))',
-  'storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
-  'keyAlias System.getenv("ANDROID_KEY_ALIAS")',
-  'keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+  'homeControlReleaseSigning.storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH"))',
+  'homeControlReleaseSigning.storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+  'homeControlReleaseSigning.keyAlias = System.getenv("ANDROID_KEY_ALIAS")',
+  'homeControlReleaseSigning.keyPassword = System.getenv("ANDROID_KEY_PASSWORD")',
 ];
 if (!requiredEntries.every((entry) => source.includes(entry))) {
   throw new Error("Persistent Android signing environment configuration is incomplete.");
