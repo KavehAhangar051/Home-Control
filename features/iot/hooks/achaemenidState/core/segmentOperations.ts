@@ -17,6 +17,7 @@ import {
   MAX_RULE_ACTIONS_PER_SIDE,
   MAX_RULE_CONDITIONS_PER_ACTION,
   normalizeAnalogInputConfig,
+  normalizeAnalogInputInterpretation,
   RULE_TRIGGER_DOUBLE_CLICK,
 } from "@/features/iot/utils/analogInput";
 import {
@@ -288,6 +289,11 @@ export function planAddSegment(params: {
     newSegment.adcDeltaThreshold = adcConfig.adcDeltaThreshold;
     newSegment.adcHighThreshold = adcConfig.adcHighThreshold;
     newSegment.adcLowThreshold = adcConfig.adcLowThreshold;
+    newSegment.analogInterpretation = normalizeAnalogInputInterpretation(
+      input.analogInputConfig?.interpretation,
+      input.analogInputConfig?.source ?? "sensor",
+      adcConfig.adcResolution,
+    );
     newSegment.analogValue = 0;
     newSegment.state = false;
   }

@@ -7,6 +7,7 @@ import {
   normalizeAnalogInputInterpretation,
   rescaleAnalogInputInterpretation,
 } from "../features/iot/utils/analogInput.ts";
+import { planAddSegment } from "../features/iot/hooks/achaemenidState/core/segmentOperations.ts";
 import { evaluateMacroCondition } from "../features/iot/utils/macroEngine.ts";
 
 const lm35 = {
@@ -16,6 +17,49 @@ const lm35 = {
 };
 
 describe("Analog interpretation engine", () => {
+  it("persists sensor model and display mode when an analog input segment is created", () => {
+    const created = planAddSegment({
+      input: {
+        type: "analog_input",
+        pin: "32",
+        analogInputConfig: {
+          source: "sensor",
+          adcResolution: 12,
+          interpretation: {
+            ...lm35,
+            displayMode: "gauge",
+          },
+        },
+      },
+      segments: [],
+      targetPlaceholderId: null,
+    });
+    assert.equal(created.ok, true);
+    if (!created.ok) return;
+    assert.deepEqual(created.newSegment.analogInterpretation, {
+      ...lm35,
+      displayMode: "gauge",
+    });
+
+    const resistor = planAddSegment({
+      input: {
+        type: "analog_input",
+        pin: "33",
+        analogInputConfig: {
+          source: "resistor",
+          adcResolution: 12,
+          interpretation: { ...lm35, displayMode: "gauge" },
+        },
+      },
+      segments: [],
+      targetPlaceholderId: null,
+    });
+    assert.equal(resistor.ok, true);
+    if (!resistor.ok) return;
+    assert.equal(resistor.newSegment.analogInterpretation?.model, "raw");
+    assert.equal(resistor.newSegment.analogInterpretation?.displayMode, "gauge");
+  });
+
   it("converts LM35 raw ADC readings to Celsius and back with the same calibration", () => {
     assert.equal(analogInputRawToDisplayValue(600, lm35, 12), 50);
     assert.equal(analogInputDisplayToRawValue(50, lm35, 12), 600);
