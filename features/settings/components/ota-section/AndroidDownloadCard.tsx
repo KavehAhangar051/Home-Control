@@ -3,8 +3,16 @@ import Link from "next/link";
 import { TEXT_SWAP_HOST_CLASSES, TextSwapLabel } from "@/components/microinteractions";
 import { cn } from "@/lib/utils";
 
-const APK_URL =
-  "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest/download/Home-Control-Dashboard.apk";
+const RELEASE_DOWNLOAD_BASE =
+  "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest/download/";
+
+const ABI_DOWNLOADS = [
+  { file: "Home-Control-Dashboard-arm64-v8a.apk", label: "ARM64", detail: "گوشی‌های جدید (پیشنهادی)" },
+  { file: "Home-Control-Dashboard-armeabi-v7a.apk", label: "ARMv7", detail: "گوشی‌های قدیمی ۳۲ بیتی" },
+  { file: "Home-Control-Dashboard-x86_64.apk", label: "x86_64", detail: "شبیه‌سازها و دستگاه‌های Intel/AMD" },
+] as const;
+
+const UNIVERSAL_APK_URL = RELEASE_DOWNLOAD_BASE + "Home-Control-Dashboard.apk";
 
 export default function AndroidDownloadCard() {
   return (
@@ -28,18 +36,38 @@ export default function AndroidDownloadCard() {
       </div>
       {/* Source: https://microinteractions.dev/text-swap/ */}
       <Link
-        href={APK_URL}
+        href={UNIVERSAL_APK_URL}
         target="_blank"
         rel="noreferrer"
-        aria-label="دانلود فایل APK آخرین نسخه از GitHub"
+        aria-label="دانلود نسخه عمومی APK آخرین نسخه از GitHub"
         className={cn(
           TEXT_SWAP_HOST_CLASSES,
           "inline-flex min-h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-[opacity,transform] hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3",
         )}
       >
-        <TextSwapLabel label="دانلود فایل APK" nextLabel="دریافت از GitHub" />
+        <TextSwapLabel label="دانلود نسخه عمومی" nextLabel="دریافت از GitHub" />
         <Download className="size-4 shrink-0" aria-hidden="true" />
       </Link>
+      <div className="space-y-2">
+        <p className="text-xs font-semibold text-text-secondary">نسخه‌های مخصوص معماری پردازنده</p>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {ABI_DOWNLOADS.map((variant) => (
+            <Link
+              key={variant.file}
+              href={RELEASE_DOWNLOAD_BASE + variant.file}
+              target="_blank"
+              rel="noreferrer"
+              className="flex min-h-11 flex-col justify-center rounded-xl border border-border-color px-3 py-2 transition-colors hover:border-accent3/50 hover:bg-accent3/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
+            >
+              <span className="text-xs font-semibold text-text-primary">{variant.label}</span>
+              <span className="text-[11px] leading-5 text-text-muted">{variant.detail}</span>
+            </Link>
+          ))}
+        </div>
+        <p className="text-[11px] leading-5 text-text-muted">
+          برای بیشتر گوشی‌های اندرویدی ARM64 را انتخاب کنید. اگر معماری دستگاه را نمی‌دانید، نسخه عمومی بالا مناسب‌تر است.
+        </p>
+      </div>
       <p className="text-xs leading-5 text-text-muted">
         امضای هر نسخه موقت است؛ برای نصب نسخه جدید باید نسخه قبلی را حذف و دوباره نصب کنید. ممکن است
         داده‌های محلی برنامه پاک شوند.
