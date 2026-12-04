@@ -10,7 +10,7 @@
 - **برای استتیک، تصویر، برند و طراحی موبایل:** [فهرست مهارت‌های بصری و تصویر](catalog/visual-and-image.md)
 - **برای امنیت، پلتفرم، رشد، Three.js و ویدیو:** [فهرست مهارت‌های پلتفرم و رسانه](catalog/platform-growth-and-media.md)
 
-قواعد ثابت مخزن در `AGENTS.md` مقدم‌اند. برای هر کار فقط مهارت‌های واقعاً مرتبط را انتخاب کن، مرجع‌های معرفی‌شده را در صورت نیاز بخوان و از نصب/clone مهارت یا اجرای ابزارهای ناسازگار با پروژه خودداری کن.
+قواعد ثابت مخزن در `AGENTS.md` مقدم‌اند. برای هر کار فقط مهارت‌های واقعاً مرتبط و موجود را انتخاب کن؛ وجود نام در جدول به‌تنهایی به معنی نصب بودن Skill نیست. پیش از اجرا، وجود مسیر `agents/skills/<skill>/SKILL.md` و ابزارهای لازم را بررسی کن. Skillهای عمومی فقط با override صریح این پروژه قابل اجرا هستند: فقط `main`، بدون branch/worktree/PR/merge، بدون Playwright و بدون تست جدید مگر با درخواست صریح برای منطق حیاتی دامنه/پروتکل. از نصب/clone مهارت یا اجرای ابزار ناسازگار خودداری کن.
 
 ---
 
@@ -54,11 +54,11 @@
 | طراحی/بازطراحی premium | impeccable، soft-skill، taste-skill، redesign-skill، brutalist-skill، minimalist-skill، stitch-skill |
 | مشکل قراردادن در خروجی کامل | output-skill |
 | قبل از کار خلاقانه | brainstorming |
-| قبل از کدنویسی چندمرحله‌ای | writing-plans |
-| اجرای plan | executing-plans، subagent-driven-development |
-| کار موازی مستقل | dispatching-parallel-agents |
-| ایزوله‌سازی feature | using-git-worktrees |
-| بعد از اتمام کار | finishing-a-development-branch |
+| برنامه‌ریزی کار چندمرحله‌ای | طرح کوتاه در گفتگو؛ `writing-plans` در این مخزن نصب نیست |
+| اجرای plan | اجرای مستقیم مرحله‌ای؛ `subagent-driven-development` فقط در صورت دسترسی واقعی به subagent |
+| کارهای مستقل موازی | `dispatching-parallel-agents` فقط در محیط دارای subagent؛ در غیر این صورت صرفاً خواندن/تحقیق مستقل را موازی کن |
+| ایزوله‌سازی feature | `using-git-worktrees` در این مخزن نصب نیست؛ فقط `main` مجاز است |
+| تکمیل کار | `finishing-a-development-branch` با override محلی `main`-only |
 | نگهداشت/رشد محصول | improve-app، improve-retention، improve-business، improve-website، improve-code-quality |
 | ممیزی سلامت پروژه | improve، project-audit، improve-codebase-architecture |
 | پرس‌و‌جو درباره ساختار کدبیس | codebase-design |
