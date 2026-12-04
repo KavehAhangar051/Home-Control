@@ -10,9 +10,24 @@ const RELEASE_DOWNLOAD_BASE =
   "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest/download/";
 
 const ABI_DOWNLOADS = [
-  { abi: "arm64-v8a", file: "Home-Control-Dashboard-arm64-v8a.apk", label: "ARM64", detail: "گوشی‌های جدید (پیشنهادی)" },
-  { abi: "armeabi-v7a", file: "Home-Control-Dashboard-armeabi-v7a.apk", label: "ARMv7", detail: "گوشی‌های قدیمی ۳۲ بیتی" },
-  { abi: "x86_64", file: "Home-Control-Dashboard-x86_64.apk", label: "x86_64", detail: "شبیه‌سازها و دستگاه‌های Intel/AMD" },
+  {
+    abi: "arm64-v8a",
+    file: "Home-Control-Dashboard-arm64-v8a.apk",
+    label: "ARM64",
+    detail: "گوشی‌های جدید (پیشنهادی)",
+  },
+  {
+    abi: "armeabi-v7a",
+    file: "Home-Control-Dashboard-armeabi-v7a.apk",
+    label: "ARMv7",
+    detail: "گوشی‌های قدیمی ۳۲ بیتی",
+  },
+  {
+    abi: "x86_64",
+    file: "Home-Control-Dashboard-x86_64.apk",
+    label: "x86_64",
+    detail: "شبیه‌سازها و دستگاه‌های Intel/AMD",
+  },
 ] as const;
 
 const UNIVERSAL_APK_URL = RELEASE_DOWNLOAD_BASE + "Home-Control-Dashboard.apk";
@@ -26,7 +41,7 @@ type AndroidUserAgentData = {
 };
 
 function detectAndroidAbi(): Promise<string | null> {
-  const userAgentData = (navigator as Navigator & { userAgentData?: AndroidUserAgentData }).userAgentData;
+  const userAgentData = (navigator as Navigator & {\n    userAgentData?: AndroidUserAgentData;\n  }).userAgentData;
   if (!userAgentData || userAgentData.platform !== "Android") return Promise.resolve(null);
 
   return userAgentData
@@ -58,7 +73,7 @@ export default function AndroidDownloadCard() {
     };
   }, []);
 
-  const recommendedVariant = ABI_DOWNLOADS.find((variant) => variant.abi === recommendedAbi);
+  const recommendedVariant = ABI_DOWNLOADS.find(\n    (variant) => variant.abi === recommendedAbi,\n  );
 
   return (
     <section
@@ -100,8 +115,8 @@ export default function AndroidDownloadCard() {
           rel="noreferrer"
           className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-accent3/30 bg-accent3/5 px-3 py-2 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
         >
-          <span className="font-semibold text-text-primary">نسخه پیشنهادی دستگاه: {recommendedVariant.label}</span>
-          <span className="font-semibold text-accent3">دانلود <Download className="inline size-3.5" aria-hidden="true" /></span>
+          <span className="font-semibold text-text-primary">\n            نسخه پیشنهادی دستگاه: {recommendedVariant.label}\n          </span>
+          <span className="font-semibold text-accent3">\n            دانلود <Download className="inline size-3.5" aria-hidden="true" />\n          </span>
         </Link>
       ) : null}
       <div className="space-y-2">
@@ -121,11 +136,11 @@ export default function AndroidDownloadCard() {
           ))}
         </div>
         <p className="text-[11px] leading-5 text-text-muted">
-          برای بیشتر گوشی‌های اندرویدی ARM64 را انتخاب کنید. اگر معماری دستگاه را نمی‌دانید، نسخه عمومی بالا مناسب‌تر است.
+          برای بیشتر گوشی‌های اندرویدی ARM64 را انتخاب کنید. اگر معماری دستگاه را نمی‌دانید،\n          نسخه عمومی بالا مناسب‌تر است.
         </p>
       </div>
       <p className="text-xs leading-5 text-text-muted">
-        اگر کلید امضای پایدار تنظیم نشده باشد، نسخه جدید امضای متفاوتی دارد و باید نسخه قبلی را حذف کنید؛ این کار ممکن است داده‌های محلی برنامه را پاک کند.
+        اگر کلید امضای پایدار تنظیم نشده باشد، نسخه جدید امضای متفاوتی دارد و باید نسخه قبلی را\n        حذف کنید؛ این کار ممکن است داده‌های محلی برنامه را پاک کند.
       </p>
     </section>
   );
