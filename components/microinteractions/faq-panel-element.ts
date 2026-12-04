@@ -36,7 +36,12 @@ class FaqPanel extends HTMLElement {
     );
     const regions = answers.filter((answer): answer is HTMLElement => answer !== null);
 
-    if (!panel || !items.length || buttons.length !== items.length || regions.length !== items.length) {
+    if (
+      !panel ||
+      !items.length ||
+      buttons.length !== items.length ||
+      regions.length !== items.length
+    ) {
       throw new Error("FaqPanel: needs a panel, and a trigger and an answer in every item.");
     }
 
@@ -309,7 +314,8 @@ class FaqPanel extends HTMLElement {
     this.addEventListener(
       "keydown",
       (event) => {
-        const current = event.target instanceof HTMLButtonElement ? buttons.indexOf(event.target) : -1;
+        const current =
+          event.target instanceof HTMLButtonElement ? buttons.indexOf(event.target) : -1;
         if (current < 0) return;
         // Holding Enter repeats the keydown, and each repeat would click again. One press is one change.
         if (event.key === "Enter" && event.repeat) {
