@@ -109,7 +109,7 @@ while (releaseLines.length > 0 && !releaseLines[0].trim()) releaseLines.shift();
 while (releaseLines.length > 0 && !releaseLines.at(-1).trim()) releaseLines.pop();
 const preservedReleaseSettings = releaseLines.join("\n").trim();
 releaseBody =
-  "\n            signingConfig signingConfigs.getByName("homeControlRelease")" +
+  '\n            signingConfig signingConfigs.getByName("homeControlRelease")' +
   (preservedReleaseSettings
     ? "\n            " + preservedReleaseSettings
     : "") +
