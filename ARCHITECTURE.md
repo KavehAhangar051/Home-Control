@@ -1098,3 +1098,11 @@ The APK download link exposes its Android API compatibility note through aria-de
 
 - Graph-mode cascade dragging now obtains a group's child segments from the controller's existing `segmentsByGroup` index rather than scanning every segment and resolving each segment's group on pointer-down.
 - Child-node order, node existence checks, drag deltas, snapping, persistence and drag lifecycle are unchanged. The lookup is limited to the selected group's segments; no hardware, MQTT, Worker, database or firmware contract changes.
+
+
+## Optional animated fourth dashboard color (4 December 2026)
+
+- The fourth accent supports a second browser-local color through the persisted accent4Secondary preference. The independent accent4CycleEnabled switch is exposed in Stability and defaults to off, preserving the existing single-color appearance.
+- When enabled, DashboardStyles supplies both endpoints and the CSS utility layer animates the registered accent color tokens (solid, foreground, transparent, medium and heavy) in a 12-second round trip. No JavaScript timer or animation loop is introduced; ESP32 payloads, MQTT messages, Cloudflare configuration and backend contracts remain unchanged.
+- The cycle runs only while the global UI-animation preference is enabled and the operating system does not request reduced motion. Turning the feature off removes the animation rule and restores the primary accent. The secondary color remains browser-local and is shown in Personalization only while the feature is enabled.
+- Color interpolation necessarily repaints affected pixels; this opt-in effect avoids layout-affecting properties and per-frame JavaScript work. Do not describe color animation as compositor-only or GPU-only.

@@ -174,7 +174,11 @@ function DashboardStyles({
   // dragging darkness/whiteness/accent sliders never triggers <style> re-parsing.
   const staticCss = useMemo(
     () =>
-      `${getBaseStyles(isDark)}${getStaticThemeRules(isDark)}${getUtilityStyles({ isDark, animationsEnabled, accent4CycleEnabled: accent4CycleEnabled && accent4 !== accent4Secondary })}`,
+      `${getBaseStyles(isDark)}${getStaticThemeRules(isDark)}${getUtilityStyles({
+        isDark,
+        animationsEnabled,
+        accent4CycleEnabled: accent4CycleEnabled && accent4 !== accent4Secondary,
+      })}`,
     [isDark, animationsEnabled, accent4CycleEnabled, accent4, accent4Secondary],
   );
 

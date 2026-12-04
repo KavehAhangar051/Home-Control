@@ -6,11 +6,7 @@ import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { soundManager } from "@/lib/audio";
 import { triggerHaptic } from "@/lib/haptics";
 
-export default function Accent4CycleToggle({
-  animationsEnabled,
-}: {
-  animationsEnabled: boolean;
-}) {
+export default function Accent4CycleToggle({ animationsEnabled }: { animationsEnabled: boolean }) {
   const enabled = usePreferencesStore((state) => state.accent4CycleEnabled);
   const setEnabled = usePreferencesStore((state) => state.setAccent4CycleEnabled);
 

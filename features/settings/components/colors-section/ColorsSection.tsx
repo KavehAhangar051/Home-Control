@@ -97,7 +97,9 @@ export default function ColorsSection() {
     (state) => state.resetThemeTransitionVariant,
   );
 
-  const [openPicker, setOpenPicker] = useState<"accent3" | "accent4" | "accent4Secondary" | null>(null);
+  const [openPicker, setOpenPicker] = useState<
+    "accent3" | "accent4" | "accent4Secondary" | null
+  >(null);
 
   const { isDark, mounted, toggle: toggleTheme } = useThemeToggle();
 

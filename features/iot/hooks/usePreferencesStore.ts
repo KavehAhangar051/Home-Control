@@ -106,7 +106,11 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           accent4CycleEnabled: false,
           setAccent4Secondary: (accent4Secondary) => set({ accent4Secondary }),
           setAccent4CycleEnabled: (accent4CycleEnabled) => set({ accent4CycleEnabled }),
-          resetAccent4Cycle: () => set({ accent4Secondary: "#F59E0B", accent4CycleEnabled: false }),
+          resetAccent4Cycle: () =>
+            set({
+              accent4Secondary: "#F59E0B",
+              accent4CycleEnabled: false,
+            }),
           darkBlackness: 70,
           lightWhiteness: 70,
           animationsEnabled: true,
