@@ -290,9 +290,9 @@ jobs:
           cp "$APK_DIR/app-universal-release.apk" "Home-Control-Dashboard.apk"
 
           for ABI in arm64-v8a armeabi-v7a x86_64; do
-            SOURCE="$APK_DIR/app-$ABI-release.apk"
+            SOURCE="$(find "$APK_DIR" -maxdepth 1 -type f -iname "app-$ABI-release.apk" -print -quit)"
             OUTPUT="Home-Control-Dashboard-$ABI.apk"
-            test -s "$SOURCE"
+            test -n "$SOURCE" && test -s "$SOURCE"
             cp "$SOURCE" "$OUTPUT"
           done
 
