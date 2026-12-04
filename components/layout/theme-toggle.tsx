@@ -17,11 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
  *
  * @returns {React.JSX.Element} The rendered ThemeToggle component.
  */
-export function ThemeToggle({
-  touchTarget = false,
-}: {
-  touchTarget?: boolean;
-}): React.JSX.Element {
+export function ThemeToggle({ touchTarget = false }: { touchTarget?: boolean }): React.JSX.Element {
   const { isDark, mounted, toggle } = useThemeToggle();
 
   const titleText = isDark ? "تغییر به حالت روز (روشن)" : "تغییر به حالت شب (تاریک)";
