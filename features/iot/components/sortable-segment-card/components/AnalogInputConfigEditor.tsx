@@ -9,6 +9,7 @@ import {
   clampAdcSampleInterval,
   getAdcMaxValue,
   getDefaultAnalogInputInterpretation,
+  analogInputRawToDisplayValue,
   fitLm35Calibration,
   getLm35CalibrationResiduals,
   normalizeAnalogInputConfig,
@@ -89,6 +90,17 @@ export default function AnalogInputConfigEditor({
   const calibrationResiduals = calibrationPreview
     ? getLm35CalibrationResiduals(calibration.points, calibrationPreview)
     : [];
+  const liveTemperatureBefore =
+    liveRawValue === undefined
+      ? null
+      : analogInputRawToDisplayValue(liveRawValue, interpretation, resolution);
+  const liveTemperatureAfter =
+    liveRawValue === undefined || !calibrationPreview
+      ? null
+      : Math.min(
+          150,
+          Math.max(0, calibrationPreview.slope * liveRawValue + calibrationPreview.offset),
+        );
 
   const updateCalibration = (nextCalibration: typeof calibration) => {
     const nextInterpretation = { ...interpretation, lm35Calibration: nextCalibration };
@@ -377,6 +389,18 @@ export default function AnalogInputConfigEditor({
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <div className="text-[9px] text-text-muted">دمای فعلی با مدل فعال</div>
+                  <div className="font-mono text-xs font-semibold text-text-primary" dir="ltr">
+                    {liveTemperatureBefore === null ? "—" : `${liveTemperatureBefore.toFixed(1)} °C`}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] text-text-muted">دمای فعلی با مدل پیشنهادی</div>
+                  <div className="font-mono text-xs font-semibold text-text-primary" dir="ltr">
+                    {liveTemperatureAfter === null ? "—" : `${liveTemperatureAfter.toFixed(1)} °C`}
+                  </div>
+                </div>
                 <div>
                   <div className="text-[9px] text-text-muted">میانگین خطا (RMSE)</div>
                   <div className="font-mono text-xs font-semibold text-text-primary" dir="ltr">
