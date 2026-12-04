@@ -54,6 +54,10 @@ export default function AndroidDownloadCard() {
         <Download className="size-4 shrink-0" aria-hidden="true" />
       </Link>
       <p className="text-[11px] leading-5 text-text-muted">
+        حداقل سیستم‌عامل موردنیاز Android 7 (API 24) است؛ برای Android 9 و 10 نیز همین فایل نصب
+        مناسب است و نیازی به نسخه جداگانه ندارند.
+      </p>
+      <p className="text-[11px] leading-5 text-text-muted">
         نیازی به انتخاب ARM64، ARMv7 یا x86_64 نیست. اندروید نسخه سازگار را اجرا می‌کند و
         تنظیمات بومی برنامه بر اساس قابلیت‌های سیستم‌عامل فعال می‌شوند.
       </p>

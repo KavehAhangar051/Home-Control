@@ -1058,3 +1058,8 @@ The detailed current API inventory, adoption decisions, Android API/ABI distribu
 ## Android process ABI diagnostics
 
 The generated AndroidRuntimePermissions bridge reports the process bitness and an optional processAbi value selected from the matching Build.SUPPORTED_64_BIT_ABIS or Build.SUPPORTED_32_BIT_ABIS list. The field is optional so web/older native runtimes remain compatible. This is diagnostic metadata only; it does not select a different APK or change runtime rendering policy.
+
+
+## Android installer guidance
+
+The mobile-web Android download card points to the universal APK and explicitly states the Android 7/API 24 minimum. Android 9/API 28 and Android 10/API 29 use the same package; do not advertise per-version APK downloads unless the release pipeline actually produces distinct compatible artifacts.
