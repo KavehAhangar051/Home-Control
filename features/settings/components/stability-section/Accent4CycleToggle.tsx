@@ -16,6 +16,7 @@ export default function Accent4CycleToggle({
 
   const handleToggle = (nextValue: boolean) => {
     setEnabled(nextValue);
+
     if (nextValue) soundManager.playToggleOn();
     else soundManager.playToggleOff();
     triggerHaptic(nextValue ? "toggleOn" : "toggleOff");
