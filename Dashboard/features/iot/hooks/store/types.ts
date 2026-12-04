@@ -1,0 +1,343 @@
+import type {
+  AuxNodeConfig,
+  ConditionLogic,
+  EspConfig,
+  Macro,
+  MacroAction,
+  MacroActionCondition,
+  MacroConditionParameter,
+  RuleGuardCondition,
+  SegmentConditionParameter,
+} from "@/features/iot/services/config/types";
+
+export type {
+  MacroActionKind,
+  MacroAnalogMode,
+  MacroAnalogStepUnit,
+  MacroHttpHeader,
+  MacroHttpMethod,
+  MacroHttpRequestConfig,
+} from "@/features/iot/services/config/types";
+
+import type { DashboardFontId } from "@/lib/fonts";
+import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
+
+export type {
+  AuxNodeConfig,
+  ConditionLogic,
+  Macro,
+  MacroAction,
+  MacroActionCondition,
+  MacroConditionParameter,
+  RuleGuardCondition,
+  SegmentConditionParameter,
+};
+
+/**
+ * Allowed digital input trigger modes:
+ * - `-1`: Double Click (400ms window)
+ * - `0`: Single Click / Immediate
+ * - `3 | 5 | 10`: Hold duration in seconds
+ */
+
+/** Action execution behavior (`0 = immediate`, `1 = after delay`, `2 = for duration`). */
+export type RuleActionType = 0 | 1 | 2;
+
+/** Analog range trigger edge (`0 = enter range`, `1 = exit range`). */
+export type AnalogRangeTriggerMode = 0 | 1;
+
+export interface RuleAction {
+  reqHold: number;
+  targetPin: string;
+  actionOn: boolean;
+  actionType?: number;
+  delay?: number;
+  /** Explicit PWM duty (`0..4095`) for `analog_output` targets; `-1` or null preserves boolean ON/OFF semantics. */
+  targetValue?: number | null;
+  conditions?: RuleGuardCondition[];
+  conditionLogic?: ConditionLogic;
+}
+
+export interface AnalogRangeRule {
+  minValue: number;
+  maxValue: number;
+  hysteresis: number;
+  triggerMode: AnalogRangeTriggerMode;
+  targetPin: string;
+  actionState: boolean;
+  /** Explicit PWM duty (`0..4095`) for `analog_output` targets; `-1` or null for digital `output`. */
+  targetValue?: number | null;
+  actionType: RuleActionType;
+  delay: number;
+  enabled?: boolean;
+  conditions?: RuleGuardCondition[];
+  conditionLogic?: ConditionLogic;
+}
+
+export interface SegmentRule {
+  active?: boolean;
+  highActions?: RuleAction[];
+  lowActions?: RuleAction[];
+  analogRanges?: AnalogRangeRule[];
+}
+
+export interface Segment {
+  id: string;
+  type: string;
+  pin: string;
+  title: string;
+  group: string;
+  icon?: string;
+  state?: boolean;
+  mode?: "switch" | "push";
+  auto_off?: number;
+  analogValue?: number;
+  lastNonZeroValue?: number;
+  pwmResolution?: number;
+  pwmFrequency?: number;
+  adcResolution?: number;
+  analogInputSource?: "sensor" | "resistor";
+  analogInterpretation?: AnalogInputInterpretationConfig;
+  adcSampleIntervalMs?: number;
+  adcDeltaThreshold?: number;
+  adcHighThreshold?: number;
+  adcLowThreshold?: number;
+  isVirtual?: boolean;
+  nodeId?: number;
+  remotePin?: number;
+  rule?: SegmentRule;
+}
+
+export interface AutomationAction {
+  targetPin?: string;
+  targetMacro?: string;
+  actionOn?: boolean;
+}
+
+export interface Automation {
+  id: string;
+  title: string;
+  time: string;
+  days: number[];
+  enabled: boolean;
+  repeatCount?: number;
+  targetTimestamp?: number;
+  intervalMinutes?: number;
+  conditionType?: "time" | "weather";
+  city?: string;
+  temperatureThreshold?: number;
+  temperatureCondition?: "greater" | "less";
+  segmentConditions?: RuleGuardCondition[];
+  segmentConditionLogic?: ConditionLogic;
+  actions: AutomationAction[];
+}
+
+export interface VoiceCommand {
+  id: string;
+  phrase: string;
+  actions: AutomationAction[];
+}
+
+export interface WifiNetwork {
+  id: string;
+  ssid: string;
+  password?: string;
+}
+
+export interface WifiAccessPointConfig {
+  ssid: string;
+  password: string;
+}
+
+export interface MqttConfig {
+  broker_ws_url: string;
+  broker_host: string;
+  broker_port: number;
+  base_topic: string;
+  qos: 0 | 1 | 2;
+  username?: string;
+  password?: string;
+}
+
+export interface SegmentsSlice {
+  segments: Segment[];
+  pinsState: Record<string, boolean>;
+  pinsAnalogValue: Record<string, number>;
+  pinsLastNonZeroValue: Record<string, number>;
+  pinsPwmResolution: Record<string, number>;
+  autoOffRemaining: Record<string, number>;
+  setAutoOffRemaining: (timers: Record<string, number>) => void;
+  setSegments: (segments: Segment[] | ((prev: Segment[]) => Segment[])) => void;
+  setPinsState: (
+    pins: Record<string, boolean> | ((prev: Record<string, boolean>) => Record<string, boolean>),
+  ) => void;
+  setPinsAnalogValue: (
+    values: Record<string, number> | ((prev: Record<string, number>) => Record<string, number>),
+  ) => void;
+  setPinsLastNonZeroValue: (
+    values: Record<string, number> | ((prev: Record<string, number>) => Record<string, number>),
+  ) => void;
+  setPinsPwmResolution: (
+    resolutions:
+      | Record<string, number>
+      | ((prev: Record<string, number>) => Record<string, number>),
+  ) => void;
+  updateSegmentMode: (id: string, mode: "switch" | "push") => void;
+  updateSegmentRule: (id: string, rule: SegmentRule) => void;
+}
+
+export interface GroupsSlice {
+  groupsOrder: string[];
+  segmentOrderByGroup: Record<string, string[]>;
+  groupConfigs: Record<string, { maxCols: number; icon?: string }>;
+  groupsCols: number;
+  setGroupsOrder: (order: string[] | ((prev: string[]) => string[])) => void;
+  setSegmentOrderByGroup: (
+    order:
+      | Record<string, string[]>
+      | ((prev: Record<string, string[]>) => Record<string, string[]>),
+  ) => void;
+  setGroupConfigs: (
+    configs:
+      | Record<string, { maxCols: number; icon?: string }>
+      | ((
+          prev: Record<string, { maxCols: number; icon?: string }>,
+        ) => Record<string, { maxCols: number; icon?: string }>),
+  ) => void;
+  setGroupsCols: (cols: number) => void;
+}
+
+export interface SyncSlice {
+  isInitialSyncLoading: boolean;
+  syncProgress: number;
+  syncMessage: string;
+  manualSaveMode: boolean;
+  unsavedChangesCount: number;
+  setSyncStatus: (loading: boolean, progress: number, message: string) => void;
+  setManualSaveMode: (enabled: boolean) => void;
+  incrementUnsavedChanges: () => void;
+  resetUnsavedChanges: () => void;
+}
+
+export interface SystemSlice {
+  automations: Automation[];
+  macros: Macro[];
+  voiceCommands: VoiceCommand[];
+  wifiNetworks: WifiNetwork[];
+  wifiNetworksConfigured: boolean;
+  wifiApConfig: WifiAccessPointConfig | null;
+  mqttConfig: MqttConfig | null;
+  setAutomations: (automations: Automation[] | ((prev: Automation[]) => Automation[])) => void;
+  setMacros: (macros: Macro[] | ((prev: Macro[]) => Macro[])) => void;
+  setVoiceCommands: (
+    voiceCommands: VoiceCommand[] | ((prev: VoiceCommand[]) => VoiceCommand[]),
+  ) => void;
+  setWifiNetworks: (networks: WifiNetwork[] | ((prev: WifiNetwork[]) => WifiNetwork[])) => void;
+  setWifiApConfig: (config: WifiAccessPointConfig | null) => void;
+  setMqttConfig: (config: MqttConfig | null) => void;
+}
+
+export type WorkspaceDisplayMode = "grid" | "trellis" | "canvas" | "spatial";
+
+export interface UiSlice {
+  workspaceDisplayMode: WorkspaceDisplayMode;
+  lowDataMode: boolean;
+  toast: { message: string; type: "success" | "error" } | null;
+  selectedGroupFilter: string | null;
+  isPageVisible: boolean;
+  isListening: boolean;
+  voiceTranscript: string;
+  activeSegmentId: string | null;
+  activeGroupId: string | null;
+  isLocal: boolean;
+  isLocalWebSocketConnected: boolean;
+  isMqttDeviceOnline: boolean;
+  localIp: string | null;
+  hasReceivedMqttStatus: boolean;
+  setWorkspaceDisplayMode: (mode: WorkspaceDisplayMode) => void;
+  setLowDataMode: (enabled: boolean) => void;
+  showToast: (message: string, type: "success" | "error") => void;
+  clearToast: () => void;
+  setSelectedGroupFilter: (group: string | null) => void;
+  setIsPageVisible: (visible: boolean) => void;
+  setIsListening: (b: boolean) => void;
+  setVoiceTranscript: (t: string) => void;
+  setActiveSegmentId: (id: string | null) => void;
+  setActiveGroupId: (id: string | null) => void;
+  setIsLocal: (local: boolean) => void;
+  setIsLocalWebSocketConnected: (connected: boolean) => void;
+  setIsMqttDeviceOnline: (online: boolean) => void;
+  setLocalIp: (ip: string | null) => void;
+  setHasReceivedMqttStatus: (received: boolean) => void;
+}
+
+export type WorkspaceView = "home" | "modules" | "automations" | "settings";
+
+export type ModulesSubTab = "add" | "list";
+
+export type AutomationsSubTab = "create" | "manage" | "workflows";
+
+export interface MenuSlice {
+  activeWorkspaceView: WorkspaceView;
+  setActiveWorkspaceView: (view: WorkspaceView) => void;
+  isMenuOpen: boolean;
+  isEspDrawerOpen: boolean;
+  isAutomationsMenuOpen: boolean;
+  isAuxNodeModalOpen: boolean;
+  editingAuxNodeId: number | null;
+  activeSettingsTab: string;
+  activeModulesTab: ModulesSubTab;
+  activeAutomationsTab: AutomationsSubTab;
+  openSegmentMenuId: string | null;
+  setIsMenuOpen: (o: boolean) => void;
+  setIsEspDrawerOpen: (o: boolean) => void;
+  setIsAutomationsMenuOpen: (o: boolean) => void;
+  openAuxNodeModal: (editingNodeId?: number | null) => void;
+  closeAuxNodeModal: () => void;
+  setActiveSettingsTab: (t: string) => void;
+  setActiveModulesTab: (tab: ModulesSubTab) => void;
+  setActiveAutomationsTab: (tab: AutomationsSubTab) => void;
+  setOpenSegmentMenuId: (id: string | null) => void;
+}
+
+export interface AestheticSlice {
+  isDark: boolean;
+  setIsDark: (isDark: boolean) => void;
+  toggleTheme: () => void;
+  accent3: string;
+  setAccent3: (color: string) => void;
+  accent4: string;
+  setAccent4: (color: string) => void;
+  darkBlackness: number;
+  setDarkBlackness: (val: number) => void;
+  lightWhiteness: number;
+  setLightWhiteness: (val: number) => void;
+  resetColors: () => void;
+  animationsEnabled: boolean;
+  setAnimationsEnabled: (e: boolean) => void;
+  headerTitle: string;
+  setHeaderTitle: (t: string) => void;
+  selectedFont: DashboardFontId;
+  setSelectedFont: (font: DashboardFontId) => void;
+  resetFont: () => void;
+  isSidebarCollapsed: boolean;
+  setIsSidebarCollapsed: (c: boolean) => void;
+}
+
+export interface ConfigSlice {
+  auxNodes: AuxNodeConfig[];
+  setAuxNodes: (nodes: AuxNodeConfig[] | ((prev: AuxNodeConfig[]) => AuxNodeConfig[])) => void;
+  upsertAuxNode: (node: AuxNodeConfig) => void;
+  removeAuxNode: (nodeId: number) => void;
+  updateAuxNodesOnlineStatus: (nodes: ReadonlyArray<{ id: number; online?: boolean }>) => void;
+  applyEspConfig: (config: EspConfig) => void;
+}
+
+export type IoTStoreState = SegmentsSlice &
+  GroupsSlice &
+  SyncSlice &
+  SystemSlice &
+  UiSlice &
+  MenuSlice &
+  AestheticSlice &
+  ConfigSlice;

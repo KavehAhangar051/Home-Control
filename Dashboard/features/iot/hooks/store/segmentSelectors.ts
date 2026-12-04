@@ -27,7 +27,6 @@ function getSegmentIndex(segments: Segment[]): SegmentIndex {
   for (const segment of segments) {
     const groupName = segment.group || "Test";
     index.byId.set(segment.id, segment);
-
     let groupSegments = index.byGroup.get(groupName);
     let groupIds = index.idsByGroup.get(groupName);
 
@@ -59,7 +58,6 @@ export function createSegmentsByGroupSelector(groupName: string) {
 
   return (state: SegmentState): Segment[] => {
     if (state.segments === previousSegments) return previousGroup;
-
     previousSegments = state.segments;
     previousGroup = getSegmentIndex(state.segments).byGroup.get(groupName) ?? EMPTY_SEGMENTS;
     return previousGroup;
@@ -83,8 +81,8 @@ export function createGroupSegmentIdsSelector(groupName: string) {
 
     previousSegments = state.segments;
     previousSavedOrder = savedOrder;
-
     const groupIds = getSegmentIndex(state.segments).idsByGroup.get(groupName) ?? EMPTY_IDS;
+
     if (savedOrder.length === 0 || groupIds.length === 0) {
       previousIds = groupIds;
       return previousIds;

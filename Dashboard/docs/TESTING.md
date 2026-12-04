@@ -1,0 +1,56 @@
+# Testing
+
+## Policy: High-Signal Domain/Protocol Tests Only (No UI or Throwaway Tests)
+
+- **What belongs in `tests/`:** Only deterministic, high-signal tests covering hardware/wire protocols (ESP32 GPIO validation, MQTT binary/JSON frames, Local WS controller), Cloudflare sync & mappers, Zustand state/rollback invariants, workflow graph evaluation, automation scheduling/validation, and voice command matching.
+- **What is strictly prohibited:** Do **not** write or keep temporary, throwaway, or UI-detail unit tests (such as Tailwind/CSS class merging, pixel-grid geometry, animation easing/FPS tiers, icon chunk loaders, DnD layout indices, or component visual layout assertions).
+- **When to author new tests:** Do not add new tests as routine work unless the project owner explicitly requests them for critical domain or protocol logic.
+- **Mandatory doc sync:** Whenever code or tests change, update `docs/TESTING.md` (along with `ARCHITECTURE.md` / `DESIGN.md`) immediately so documentation stays accurate and trustworthy.
+- **Temp cleanup:** Delete temporary verification outputs (such as temporary screenshots and logs) before completing a task.
+
+## Tooling & Verification Policy
+
+- **Runner:** Node built-in `node:test` + `node:assert/strict` with custom TypeScript path-alias loader (`tests/ts-loader.mjs`, using `@typescript/typescript6` for legacy `transpileModule` compatibility while the app compiles with TypeScript 7).
+- **Command:** `bun run test` (`node --import ./tests/ts-loader.mjs --test tests/*.test.mjs`).
+- **Verification reporting:** Report `bun run lint`, `bun run typecheck`, `bun run test`, browser verification, and `bun run build` separately. Tests remain a diagnostic/regression suite rather than a mandatory production-build gate.
+
+## Architecture seam coverage
+
+`ports.ts` owns application-level device command contracts; MQTT frame encoders consume those types without making the port depend on MQTT implementation types. Existing MQTT frame and adapter-routing suites remain the regression surface for this type-only dependency-direction refactor. MQTT settings storage remains optional and must retain the documented defaults when browser storage is unavailable or throws.
+
+## Current Test Inventory (`tests/*.test.mjs`)
+
+| Test file | Covered core logic |
+|---|---|
+| `tests/domain-contracts.test.mjs` | ESP32 GPIO pin validation (`pinValidation.ts`), Persian voice command matching & macro unfolding (`VoiceCommandButton/utils.ts`), Cloudflare/ESP32 config serialization (`buildEspConfig.ts`, `mappers.ts`), `InMemoryDeviceSyncAdapter`, workflow graph & schedule evaluation (`workflowEngine.ts`), automation draft validation (`useAutomationForm.ts`). |
+| `tests/safety-net.test.mjs` | MQTT binary encoders & incoming state/status parsers (`pinPublishers.ts`, `segmentPublishers.ts`, `messageParser.ts`), Cloudflare Worker URL/API client (`config.ts`, `api.ts`), `LiveDeviceSyncAdapter` routing, `useIoTStore` + `applyEspConfig` SSOT hydration, optimistic pin rollback (`usePinOperations.ts`), `CircuitBreaker` / `retryWithBackoff` / timeout signals (`lib/resilience.ts`), local WS client, Archive playlist resolver. |
+| `tests/legacy-seams.test.mjs` | MQTT client settings/publish/connect/state queue, including rAF cancellation on manual flush and clear (`mqtt/client.ts`, `mqtt/init.ts`), Local WS reconnect controller (`useConnectionStrategy.ts`), segment/group operations & Cloudflare init/push coordinator (`segmentOperations.ts`, `cloudflareSyncCoordinator.ts`), automation form/actions, workflow runtime timer latch & action dedup (`workflowRuntimeHelpers.ts`), `SpeechRecognition` session lifecycle (`voiceRecognitionHelpers.ts`). |
+| `tests/mqtt-resilience.test.mjs` | Tab-wake & network-online MQTT resume/reconnect controller with cooldown (`createMqttResumeController`). |
+| `tests/mqtt-rule-frame.test.mjs` | Input GPIO binary rule frame encoding & range validation (`buildUpdateRuleFrame`). |
+| `tests/mqtt-state-sync.test.mjs` | `state_sync` snapshot and output remaining-timer normalization (`parseMqttStateMessage`). |
+| `tests/swr-sync.test.mjs` | Cloudflare Stale-While-Revalidate (SWR) local cache boot, signature dedup, and offline cache recovery (`executeCloudflareInitSync`). |
+
+## Removed UI / Temporary Tests (19 November 2026)
+
+The following UI-focused and temporary tests were removed to keep the suite lean and meaningful:
+
+- Deleted files: `tests/mobile-dock.test.mjs`, `tests/lazy-icons.test.mjs`, `tests/performance-tier.test.mjs`, `tests/dynamic-retry.test.mjs`, and temporary capture artifacts.
+- Removed UI-only test blocks from `tests/domain-contracts.test.mjs` and `tests/legacy-seams.test.mjs` (Motion easing, Canvas 16px pixel geometry/storage, drag-tilt/magnetic snapping, ANSI icon mapping, Tailwind `cn()`, CSS `clamp()` typography, tile density, DnD drag-over indices, Trellis layout/menus, Persian date/font strings, and Audio UI mocks).
+
+## Current Diagnostic Status (4 December 2026)
+
+- GitHub Actions verification on `f606002`: Biome lint, Anti-Slop RuleTester, Oxlint (0 warnings / 0 errors), TypeScript typecheck, changed-source Biome format verification, and all three Knip audits (full, production, circular dependencies) pass. Oxlint now uses `--deny-warnings` as a blocking CI gate. Biome reports 17 non-blocking warnings and 13 informational notes; see `docs/TECH-DEBT.md` for the remaining rule families.
+- `bun run test` reports **139 tests across 34 suites: 129 passing, 10 diagnostic failures**. The failing assertions are:
+  1. `tests/domain-contracts.test.mjs`: config round-trip expects animation value `chase`, while the current mapper returns `fade`.
+  2. `tests/legacy-seams.test.mjs`: MQTT settings assertion omits the current `username` and `password` fields.
+  3. `tests/legacy-seams.test.mjs`: MQTT lifecycle mock omits `setHasReceivedMqttStatus` from its store snapshot.
+  4. `tests/legacy-seams.test.mjs`: discovery assertion expects mDNS before the SoftAP IP; current candidate ordering puts the SoftAP IP first.
+  5. `tests/legacy-seams.test.mjs`: handshake assertion expects mDNS to win, while the current controller connects to the SoftAP IP first.
+  6. `tests/safety-net.test.mjs`: binary rule-frame test passes legacy input GPIO `in_1`, while the current encoder validates a numeric GPIO.
+  7. `tests/safety-net.test.mjs`: legacy binary `0x06` parser assertion expects a state update; the current parser intentionally ignores that delayed-ack format.
+  8. `tests/safety-net.test.mjs`: store hydration assertion expects a previous value to be cleared, while the current hydration path preserves it.
+  9. `tests/safety-net.test.mjs`: overlapping Cloudflare persistence assertion expects a second title to be written; the observed result retains the default title.
+  10. `tests/swr-sync.test.mjs`: SWR assertion expects one apply/epoch bump; the current coordinator performs two.
+- These failures are in untouched config, store, MQTT protocol, discovery and SWR expectations; they were not changed to force green tests. Reconcile them against current firmware/Worker contracts in a separate domain-reviewed task.
+
+Never claim the entire `bun run test` suite is green while these diagnostic failures remain unresolved.

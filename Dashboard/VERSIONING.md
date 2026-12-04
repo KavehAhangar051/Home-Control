@@ -1,0 +1,139 @@
+# Home Control versioning and release policy
+
+Home Control uses independent Semantic Versioning 2.0.0 tracks for the Dashboard/OTA bundle and the Android Native application.
+
+## Canonical metadata
+
+The only version source of truth is version.json:
+
+- dashboard: version of the web dashboard and OTA bundle.
+- native: version of Android-native code, Capacitor plugins, permissions, and native configuration.
+- androidVersionCode: Android's monotonically increasing integer. It is not a user-facing version.
+- schemaVersion: version of this metadata file's schema.
+
+package.json.version MUST exactly equal version.json.dashboard. CI checks this on every relevant push and before every release. Android's generated Gradle file is stamped from version.json; workflow run numbers never determine product versions.
+
+## Migration baseline
+
+The previous pipeline used run-number identifiers rather than product versions. The highest published OTA identifier is ota-792-1; its Android package uses the legacy label 1.0.792.1 and versionCode 79201.
+
+The one-time SemVer migration baseline is stored permanently in version.json under legacyBaseline. Do not lower or remove these floors:
+
+| Track | Current baseline | Meaning |
+|---|---:|---|
+| Dashboard | 1.0.792 | Maps legacy ota-792-1 to 1.0.792 |
+| Native | 1.0.792 | Maps legacy 1.0.792.1 to 1.0.792 |
+| Android versionCode | 79201 | Last known published APK code; the first new Native release must use a greater code |
+
+The OTA checker understands these legacy labels during migration. New releases MUST use SemVer tags; legacy ota-* tags are ignored.
+
+**One-time client migration bridge:** Dashboard 1.0.792 clients only discover legacy `ota-*` releases. The dedicated parent workflow `Publish legacy OTA compatibility bridge` publishes `ota-793-1` as a compatibility alias containing byte-identical `home-control-ota.zip` from `dashboard-v1.0.793`, with the same verified SHA-256 digest. This alias is not a separate product release or build. The updated checker normalizes `ota-793-1` to `1.0.793`; all subsequent product releases remain SemVer-only. The workflow uses `CHILD_REPOS_TOKEN`; that token must include the classic `workflow` scope or fine-grained `Workflows: Read and write` permission because the source commit includes workflow-file changes.
+
+## SemVer increment rules
+
+Use the same rules independently for Dashboard and Native:
+
+- PATCH: backward-compatible fixes, e.g. 1.4.2 to 1.4.3.
+- MINOR: backward-compatible functionality, e.g. 1.4.2 to 1.5.0.
+- MAJOR: breaking changes, e.g. 1.4.2 to 2.0.0.
+- Prereleases: 1.5.0-alpha.1, 1.5.0-beta.1, 1.5.0-rc.1. They sort below the corresponding stable release.
+
+Conventional Commits are required for readable history and release decisions:
+
+- fix: normally indicates a PATCH.
+- feat: normally indicates a MINOR.
+- type(scope)!: or a BREAKING CHANGE footer indicates a MAJOR.
+
+Commit types guide the release decision; they do not silently modify versions.
+
+## Release tracks
+
+### Dashboard-only release
+
+1. Update version.json.dashboard and package.json.version to the same higher SemVer.
+2. Run bun run version:check, lint, typecheck, and tests.
+3. Commit the metadata and code to main.
+4. After successful bidirectional synchronization, the parent Home-Control workflow validates the Dashboard and automatically creates the matching tag dashboard-vX.Y.Z on the synchronized child main commit. Verify the tag and OTA workflow; do not create the tag manually.
+
+Only this tag builds and publishes home-control-ota.zip. A normal push to main deploys the website but MUST NOT create an OTA release.
+
+### Native release
+
+1. Update version.json.native to a higher SemVer.
+2. Increase androidVersionCode above every previously published Native release code. Never reuse a code.
+3. Commit the metadata and native code to main.
+4. After successful bidirectional synchronization, the parent Home-Control workflow validates the Dashboard and automatically creates the matching tag native-vX.Y.Z on the synchronized child main commit. Verify the tag and Android build workflow; do not create the tag manually.
+
+Only this tag builds the APK and AAB. Android versionName and versionCode are stamped from canonical metadata. CI run numbers never determine product versions.
+
+If Android compilation, signing, APK/AAB verification, or provenance succeeds but the final GitHub Release publication step fails, use the `Recover unpublished Native release` workflow. It reuses the verified artifact from the original successful tag run, validates its checksums and attestations, and publishes against the existing immutable tag without rebuilding or changing product versions.
+
+If both tracks change in one commit, update both tracks and create both matching tags on that same commit.
+
+## Release safety gates
+
+On every relevant push, CI also verifies that current metadata is not lower than any published SemVer tag. Before publishing, CI verifies strict SemVer syntax and prerelease ordering, package/dashboard equality, tag-to-metadata equality, tag ancestry from main, strictly increasing versions per track beyond the immutable legacyBaseline floors, and strictly increasing Android versionCode for Native releases beyond the legacy code floor.
+
+OTA and Android artifacts are created as draft releases and become public only after asset verification. Published versions are immutable. If a release has a defect, publish a higher PATCH version; do not replace or reuse its version/tag.
+
+### GitHub Release API and workflow permission constraint
+
+- The immutable SemVer tag is created first by the parent synchronization workflow. A release workflow must create the Release against that existing tag using `gh release create <tag> --verify-tag`.
+- Do not pass `--target <tag-commit-sha>` when creating a Release with the built-in `GITHUB_TOKEN`. If that commit adds or modifies files under `.github/workflows/` relative to the default branch, GitHub requires the token's Workflows: write permission; that permission cannot be granted to `GITHUB_TOKEN`, and the API returns `403 Resource not accessible by integration`.
+- Omitting `--target` avoids that permission boundary. The existing immutable tag remains the release identity; `target_commitish` is not proof of the tag's commit. Validate the Release `tag_name`, resolve the tag independently, and verify the attached asset digest and provenance.
+- Apply this rule to Dashboard, Native, and recovery/finalization workflows. Do not work around it by replacing tags or weakening tag protection.
+
+## GitHub repository protection
+
+Configure GitHub Rulesets as follows:
+
+1. In both repositories, protect main from force pushes and deletion. Keep direct pushes available because this project works directly on main.
+2. In Home-Control-Dashboard, create tag rulesets targeting dashboard-v* and native-v*.
+3. Restrict updates and deletion of those tags; allow creation only to the maintainer/release automation.
+4. Keep release tags permanent. A new release always gets a new SemVer tag.
+
+GitHub Rulesets are repository settings, not source files. They must be enabled in Settings, Rules, Rulesets by an account with repository administration access.
+
+## Routine commands
+
+- Validate metadata: bun run version:check
+- Validate release history before a tag build: bun run version:history -- dashboard-vX.Y.Z or native-vX.Y.Z
+- Full local checks: bun run check
+
+The parent Home-Control repository and this child repository are synchronized bidirectionally using Git subtree history. Dashboard code changes may be committed to main in either repository; the synchronization workflow reconciles both histories and stops on conflicts. Do not independently edit both copies of the same file. Create dashboard-v* and native-v* release tags in this child repository because the release workflows run here.
+
+
+## AI agent release execution policy
+
+Every coding agent must read the repository-root AGENTS.md before inspecting or changing code and must read this document before any version or release decision. When working from the parent repository, it must also read the parent root AGENTS.md and the relevant module instructions.
+
+### When implementation requests authorize publication
+
+A user request to implement/fix a change and complete the work under this project's normal commit/push workflow authorizes the agent to perform the required version bump and publish the matching release tag(s) for affected shipped artifact(s). The agent must not ask for a second confirmation solely to perform these routine release steps.
+
+This authorization does not apply to analysis, explanation, review, or planning-only requests; requests explicitly limited to code changes without publication; or requests that explicitly say not to release. If the affected release track or publication impact is materially ambiguous, the agent must stop before publishing and ask one focused question.
+
+### Release decision matrix
+
+| Change scope | Version track | Release tag | Expected artifact |
+|---|---|---|---|
+| Dashboard UI, frontend logic, web assets, OTA runtime behavior | Dashboard | dashboard-vX.Y.Z | OTA ZIP |
+| Android source, Capacitor/native plugins, permissions, Gradle/native build config, native-only dependencies | Native | native-vX.Y.Z | APK and AAB |
+| Changes affecting both shipped tracks | Both | Both matching tags on the same verified commit | OTA ZIP, APK, AAB |
+| Documentation, tests, CI, or internal tooling only, without shipped runtime changes | None | No product tag | No product release |
+
+A Dashboard-only release must not increment the Native version or Android versionCode. A Native-only release must not increment the Dashboard version. For a combined release, update both independent tracks. Never invent a Hardware or Database release tag; those repositories currently have no independent product release track defined here.
+
+### Mandatory release sequence
+
+1. Classify actual code impact before editing and inspect current version.json, package.json, published tags, and release history.
+2. Choose PATCH/MINOR/MAJOR based on compatibility and behavior impact. Never lower, reuse, or overwrite a version.
+3. Update only affected version fields. For Dashboard, keep package.json.version equal to version.json.dashboard. For Native, increase androidVersionCode above every previously published value.
+4. Run documented checks, including bun run version:check, bun run check where available, and bun run version:history -- <tag> for the intended tag. Resolve failures before release.
+5. Commit the complete change and version metadata to main with a meaningful Conventional Commit.
+6. Wait for the parent Home-Control synchronization workflow to complete successfully. Verify the parent subtree and this child repository contain the intended final content and commit before tagging.
+7. After successful synchronization and release validation, the parent Home-Control workflow automatically creates matching tag(s) in Home-Control-Dashboard. Do not create duplicate tags manually. ota-release.yml is tag-triggered; a normal push to main without a product version increase does not build OTA/APK artifacts.
+8. Verify the tag-triggered workflow completed successfully, the GitHub Release is published, and expected assets exist. Do not report an artifact as built or published until confirmed.
+9. If synchronization, ruleset permissions, validation, workflow execution, or artifact upload fails, stop and report the precise failure. Never bypass protection, force-push, delete/reuse a tag, or claim success without evidence.
+
+All Git changes remain on main. Never run git pull, force-push, or rewrite history.
