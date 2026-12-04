@@ -50,7 +50,8 @@
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "three": "^0.187.0",
-    "zustand": "^5.0.13"
+    "zustand": "^5.0.13",
+    "postcss": "^8.5.34"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
