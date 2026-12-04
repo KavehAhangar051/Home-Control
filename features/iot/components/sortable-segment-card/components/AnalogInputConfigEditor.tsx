@@ -104,7 +104,8 @@ export default function AnalogInputConfigEditor({
       temperatureC < 0 ||
       temperatureC > 150 ||
       calibration.points.length >= 32
-    ) return;
+    )
+      return;
 
     updateCalibration({
       ...calibration,
@@ -157,7 +158,10 @@ export default function AnalogInputConfigEditor({
   return (
     <div className="flex flex-col gap-3 text-right" dir="rtl">
       <div className="space-y-1.5">
-        <label htmlFor={`analog-source-${segment.id}`} className="text-[11px] font-semibold text-text-secondary">
+        <label
+          htmlFor={`analog-source-${segment.id}`}
+          className="text-[11px] font-semibold text-text-secondary"
+        >
           چه چیزی به این ورودی متصل است؟
         </label>
         <select
@@ -173,7 +177,10 @@ export default function AnalogInputConfigEditor({
 
       {source === "sensor" && (
         <div className="space-y-1.5">
-          <label htmlFor={`analog-model-${segment.id}`} className="text-[11px] font-semibold text-text-secondary">
+          <label
+            htmlFor={`analog-model-${segment.id}`}
+            className="text-[11px] font-semibold text-text-secondary"
+          >
             مدل سنسور
           </label>
           <select
@@ -182,7 +189,7 @@ export default function AnalogInputConfigEditor({
             onChange={(event) => {
               const nextInterpretation = {
                 ...interpretation,
-                model: event.target.value === "lm35" ? "lm35" as const : "raw" as const,
+                model: event.target.value === "lm35" ? ("lm35" as const) : ("raw" as const),
               };
               setInterpretation(nextInterpretation);
               persistConfig(source, nextInterpretation);
@@ -228,12 +235,16 @@ export default function AnalogInputConfigEditor({
       {source === "sensor" && interpretation.model === "lm35" && (
         <div className="space-y-2.5 rounded-xl border border-border-color bg-bg-primary p-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-[11px] font-semibold text-text-primary">کالیبراسیون چندنقطه‌ای LM35</div>
+            <div className="text-[11px] font-semibold text-text-primary">
+              کالیبراسیون چندنقطه‌ای LM35
+            </div>
             <span className="text-[10px] text-text-muted">{calibration.points.length}/32 نقطه</span>
           </div>
 
           <p className="text-[10px] leading-5 text-text-muted">
-            دمای واقعی را با دماسنج مرجع اندازه بگیرید. پس از پایدار شدن دما، مقدار ADC فعلی را همراه دمای مرجع ثبت کنید. برای نتیجه بهتر، نقاط را در دماهای متفاوت و در محدوده کاری موردنیاز ثبت کنید.
+            دمای واقعی را با دماسنج مرجع اندازه بگیرید. پس از پایدار شدن دما، مقدار ADC فعلی را
+            همراه دمای مرجع ثبت کنید. برای نتیجه بهتر، نقاط را در دماهای متفاوت و در محدوده کاری
+            موردنیاز ثبت کنید.
           </p>
 
           <div className="grid grid-cols-[1fr_auto] items-end gap-2">
@@ -330,7 +341,9 @@ export default function AnalogInputConfigEditor({
                       onClick={() =>
                         updateCalibration({
                           ...calibration,
-                          points: calibration.points.filter((_, pointIndex) => pointIndex !== index),
+                          points: calibration.points.filter(
+                            (_, pointIndex) => pointIndex !== index,
+                          ),
                         })
                       }
                       className="flex size-7 items-center justify-center rounded-md text-danger hover:bg-danger/10"
@@ -356,8 +369,12 @@ export default function AnalogInputConfigEditor({
           {calibrationPreview ? (
             <div className="space-y-1.5 rounded-lg bg-secondary p-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-semibold text-text-primary">پیش‌نمایش مدل رگرسیون خطی</span>
-                <span className="text-[10px] text-text-muted">{calibrationPreview.pointCount} نقطه</span>
+                <span className="text-[10px] font-semibold text-text-primary">
+                  پیش‌نمایش مدل رگرسیون خطی
+                </span>
+                <span className="text-[10px] text-text-muted">
+                  {calibrationPreview.pointCount} نقطه
+                </span>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -374,14 +391,19 @@ export default function AnalogInputConfigEditor({
                 </div>
               </div>
               <div className="font-mono text-[9px] text-text-muted" dir="ltr">
-                T = {calibrationPreview.slope.toFixed(5)} × ADC {calibrationPreview.offset < 0 ? "−" : "+"} {Math.abs(calibrationPreview.offset).toFixed(3)}
+                T = {calibrationPreview.slope.toFixed(5)} × ADC{" "}
+                {calibrationPreview.offset < 0 ? "−" : "+"}{" "}
+                {Math.abs(calibrationPreview.offset).toFixed(3)}
               </div>
               <div className="text-[9px] text-text-muted">
-                {calibration.applied ? "مدل فعال فعلی حفظ شده است؛ پیش‌نمایش هنوز اعمال نشده." : "مدل کارخانه‌ای/پیش‌فرض همچنان فعال است."}
+                {calibration.applied
+                  ? "مدل فعال فعلی حفظ شده است؛ پیش‌نمایش هنوز اعمال نشده."
+                  : "مدل کارخانه‌ای/پیش‌فرض همچنان فعال است."}
               </div>
               {calibrationResiduals.some((item) => item.isOutlier) && (
                 <p className="text-[9px] leading-4 text-warning">
-                  چند نقطه با مدل اختلاف زیادی دارند؛ دمای مرجع و پایداری اندازه‌گیری آن‌ها را بررسی کنید.
+                  چند نقطه با مدل اختلاف زیادی دارند؛ دمای مرجع و پایداری اندازه‌گیری آن‌ها را بررسی
+                  کنید.
                 </p>
               )}
               <button
@@ -413,7 +435,8 @@ export default function AnalogInputConfigEditor({
             </button>
           </div>
           <p className="text-[9px] leading-4 text-text-muted">
-            دمای مرجع باید با دماسنج معتبر و در کنار سنسور اندازه‌گیری شود. ثبت چند دما در یک بازه محدود، دقت مدل را فقط در همان محدوده بهبود می‌دهد.
+            دمای مرجع باید با دماسنج معتبر و در کنار سنسور اندازه‌گیری شود. ثبت چند دما در یک بازه
+            محدود، دقت مدل را فقط در همان محدوده بهبود می‌دهد.
           </p>
         </div>
       )}
@@ -468,7 +491,8 @@ export default function AnalogInputConfigEditor({
       </div>
 
       <p className="text-[10px] leading-4 text-text-muted">
-        نوع سنسور، کالیبراسیون و نحوه نمایش فقط در داشبورد ذخیره می‌شوند؛ تنظیمات ADC روی ESP32 اعمال می‌شوند.
+        نوع سنسور، کالیبراسیون و نحوه نمایش فقط در داشبورد ذخیره می‌شوند؛ تنظیمات ADC روی ESP32 اعمال
+        می‌شوند.
       </p>
 
       <button

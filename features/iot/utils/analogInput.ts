@@ -205,8 +205,7 @@ export function fitLm35Calibration(
   if (valid.length < 2) return null;
 
   const meanRaw = valid.reduce((sum, point) => sum + point.rawAdc, 0) / valid.length;
-  const meanTemperature =
-    valid.reduce((sum, point) => sum + point.temperatureC, 0) / valid.length;
+  const meanTemperature = valid.reduce((sum, point) => sum + point.temperatureC, 0) / valid.length;
   const variance = valid.reduce((sum, point) => sum + (point.rawAdc - meanRaw) ** 2, 0);
   if (variance <= 0) return null;
 
@@ -221,7 +220,10 @@ export function fitLm35Calibration(
     (sum, point) => sum + (point.temperatureC - (slope * point.rawAdc + offset)) ** 2,
     0,
   );
-  const totalSum = valid.reduce((sum, point) => sum + (point.temperatureC - meanTemperature) ** 2, 0);
+  const totalSum = valid.reduce(
+    (sum, point) => sum + (point.temperatureC - meanTemperature) ** 2,
+    0,
+  );
   const rmse = Math.sqrt(residualSum / valid.length);
   const rSquared =
     totalSum <= 0 ? (residualSum <= 1e-9 ? 1 : 0) : Math.max(0, 1 - residualSum / totalSum);
