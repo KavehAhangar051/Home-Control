@@ -1,0 +1,172 @@
+name: Recover unpublished Native release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: recover-native-release
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Find the latest unpublished Native artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      should-publish: ${{ steps.detect.outputs.should-publish }}
+      release-tag: ${{ steps.detect.outputs.release-tag }}
+      source-sha: ${{ steps.detect.outputs.source-sha }}
+      run-id: ${{ steps.detect.outputs.run-id }}
+    steps:
+      - name: Checkout release history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect verified Native artifact without a Release
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          RELEASE_TAG="$(git tag --list 'native-v*' --sort=-version:refname | head -n 1)"
+          if [[ -z "$RELEASE_TAG" ]]; then
+            echo "should-publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Native release $RELEASE_TAG already exists; nothing to recover."
+            echo "should-publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          SOURCE_SHA="$(git rev-parse "$RELEASE_TAG^{commit}")"
+          RUN_ID=""
+          RUN_IDS="$(gh run list --workflow .github/workflows/ota-release.yml --branch "$RELEASE_TAG" --status completed --limit 20 --json databaseId --jq '.[].databaseId')"
+          while IFS= read -r CANDIDATE_RUN_ID; do
+            [[ -n "$CANDIDATE_RUN_ID" ]] || continue
+            ARTIFACT_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "Home-Control-Dashboard-APK" and .expired == false) | .id' | head -n 1)"
+            if [[ -n "$ARTIFACT_ID" ]]; then
+              RUN_ID="$CANDIDATE_RUN_ID"
+              break
+            fi
+          done <<< "$RUN_IDS"
+
+          if [[ -z "$RUN_ID" ]]; then
+            echo "No completed Native build run has an unexpired Android artifact for $RELEASE_TAG."
+            echo "should-publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "should-publish=true" >> "$GITHUB_OUTPUT"
+          echo "release-tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "source-sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "run-id=$RUN_ID" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Verify and publish the existing Native artifact
+    needs: detect
+    if: needs.detect.outputs.should-publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+      attestations: read
+    steps:
+      - name: Checkout exact Native release commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.detect.outputs.source-sha }}
+
+      - name: Download the original verified Android artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Home-Control-Dashboard-APK
+          path: release-assets
+          run-id: ${{ needs.detect.outputs.run-id }}
+          github-token: ${{ github.token }}
+
+      - name: Verify artifact checksums and provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.detect.outputs.release-tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum --check SHA256SUMS
+          for PACKAGE in Home-Control-Dashboard*.apk Home-Control-Dashboard.aab; do
+            gh attestation verify "$PACKAGE" \
+              --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
+              --source-ref "refs/tags/$RELEASE_TAG"
+          done
+          test -s Home-Control-Dashboard.aab
+          test -s Home-Control-Dashboard.apk
+
+      - name: Create and publish the Native Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.detect.outputs.release-tag }}
+          SOURCE_SHA: ${{ needs.detect.outputs.source-sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${RELEASE_TAG#native-v}"
+          TITLE="Home Control Native ${VERSION}"
+          NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- APK: sideloadable Android installer.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$SOURCE_SHA")"
+
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $RELEASE_TAG already exists; recovery will not replace an existing release."
+            exit 1
+          fi
+
+          gh release create "$RELEASE_TAG" \
+            release-assets/Home-Control-Dashboard.apk \
+            release-assets/Home-Control-Dashboard.aab \
+            release-assets/SHA256SUMS \
+            --title "$TITLE" \
+            --notes "$NOTES" \
+            --target "$SOURCE_SHA" \
+            --draft \
+            --repo "$GITHUB_REPOSITORY"
+
+          RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq .id)"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
+
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          release = json.loads(Path("release.json").read_text())
+          assets = {item.get("name"): item for item in release.get("assets", [])}
+          required = ["Home-Control-Dashboard.apk", "Home-Control-Dashboard.aab", "SHA256SUMS"]
+
+          for name in required:
+              asset = assets.get(name)
+              if asset is None:
+                  raise SystemExit(f"Native release is missing {name}.")
+              if not re.fullmatch(r"sha256:[a-f0-9]{64}", asset.get("digest") or "", re.I):
+                  raise SystemExit(f"GitHub did not publish a valid SHA-256 digest for {name}.")
+              if asset.get("size", 0) <= 0 or not asset.get("browser_download_url", "").startswith("https://github.com/"):
+                  raise SystemExit(f"Native release asset metadata is invalid for {name}.")
+
+          print("Native APK, AAB, and checksum asset metadata verified.")
+          PY
+
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
+          echo "Native release $RELEASE_TAG is now published."
