@@ -4,7 +4,7 @@ This document is the primary technical guide for contributors and coding agents 
 
 ## فهرست راهنما
 
-- [انتشار Android و OTA](#android-and-ota-releases-2-december-2026)
+- [ممیزی قابلیت‌های Capacitor و Android](docs/CAPACITOR-ANDROID-CAPABILITY-AUDIT.md)\n- [انتشار Android و OTA](#android-and-ota-releases-2-december-2026)
 - [تشخیص خطا در Chrome موبایل](#mobile-chrome-runtime-diagnostics-2-december-2026)
 - [راه‌اندازی و هزینه‌های WebView بومی](#android-native-webview-startup-2-december-2026)
 - [سیاست سازگاری Android Chrome و موشن](#android-chrome-black-screen-mitigation-2-december-2026)
@@ -1047,3 +1047,8 @@ The dashboard owns sensor interpretation metadata for `analog_input` segments. T
 - Grid display ordering is derived only when the canonical segment list or that group's saved order changes. It does not reorder or mutate the persisted segment array.
 - Trellis group membership, auxiliary-node lookup, auxiliary usage counts, and active-pin counts each cache against their actual dependencies (`segments`, `auxNodes`, or `pinsState`). MQTT telemetry and unrelated UI/store updates therefore avoid repeating these scans.
 - These selectors change presentation read costs only. Store actions, MQTT topics/payloads, ESP32 behavior, Cloudflare persistence, and segment schemas remain unchanged. Source-level complexity is improved; no device frame-time or React render reduction is claimed without profiling.
+
+
+## Capacitor and Android capability audit (4 December 2026)
+
+The detailed current API inventory, adoption decisions, Android API/ABI distribution matrix and staged implementation policy are maintained in [docs/CAPACITOR-ANDROID-CAPABILITY-AUDIT.md](docs/CAPACITOR-ANDROID-CAPABILITY-AUDIT.md). Keep that audit synchronized with package.json, capacitor.config.json, lib/capacitor/, features/iot/hooks/usePageVisibility.ts, scripts/prepare-android.mjs and .github/workflows/ota-release.yml. Do not introduce a plugin merely because Capacitor offers it; preserve the existing MQTT, native-permission and OTA contracts, and profile before adopting performance changes.
