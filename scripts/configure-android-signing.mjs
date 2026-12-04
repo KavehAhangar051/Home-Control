@@ -35,7 +35,7 @@ function findBlock(source, headerPattern, description) {
     if (quote) {
       if (escaped) {
         escaped = false;
-      } else if (character === "\\\\") {
+      } else if (character === "\\") {
         escaped = true;
       } else if (character === quote) {
         quote = null;
@@ -69,17 +69,17 @@ const signingBlock = [
   '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
   "        }",
   "    }",
-].join("\\n");
+].join("\n");
 
-const existingSigning = findBlock(source, /\\bsigningConfigs\\s*\\{/, "signingConfigs");
+const existingSigning = findBlock(source, /\bsigningConfigs\s*\{/, "signingConfigs");
 source =
   source.slice(0, existingSigning.start) +
   signingBlock +
   source.slice(existingSigning.end);
 
-const buildTypes = findBlock(source, /\\bbuildTypes\\s*\\{/, "buildTypes");
+const buildTypes = findBlock(source, /\bbuildTypes\s*\{/, "buildTypes");
 const buildTypesBody = source.slice(buildTypes.open + 1, buildTypes.end - 1);
-const releaseMatch = /\\brelease\\s*\\{/.exec(buildTypesBody);
+const releaseMatch = /\brelease\s*\{/.exec(buildTypesBody);
 if (!releaseMatch) {
   throw new Error("Could not find the Android release build type.");
 }
@@ -87,40 +87,47 @@ if (!releaseMatch) {
 const releaseHeaderStart = buildTypes.open + 1 + releaseMatch.index;
 const releaseBlock = findBlock(
   source.slice(releaseHeaderStart),
-  /\\brelease\\s*\\{/,
+  /\brelease\s*\{/,
   "release build type",
 );
-const releaseStart = releaseHeaderStart + releaseBlock.start;
 const releaseOpen = releaseHeaderStart + releaseBlock.open;
 const releaseEnd = releaseHeaderStart + releaseBlock.end;
 
 let releaseBody = source.slice(releaseOpen + 1, releaseEnd - 1);
-releaseBody = releaseBody.replace(/^\\s*signingConfig\\s+[^\\r\\n]+\\r?\\n/gm, "");
-releaseBody = "\\n            signingConfig signingConfigs.release" + releaseBody;
+releaseBody = releaseBody.replace(/^\s*signingConfig\s+[^\r\n]+\r?\n/gm, "");
+releaseBody = "\n            signingConfig signingConfigs.release" + releaseBody;
 
 source =
   source.slice(0, releaseOpen + 1) +
   releaseBody +
   source.slice(releaseEnd - 1);
 
-if (!source.includes('storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))') ||
-    !source.includes('storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")') ||
-    !source.includes('keyAlias System.getenv("ANDROID_KEY_ALIAS")') ||
-    !source.includes('keyPassword System.getenv("ANDROID_KEY_PASSWORD")')) {
+if (
+  !source.includes('storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))') ||
+  !source.includes('storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")') ||
+  !source.includes('keyAlias System.getenv("ANDROID_KEY_ALIAS")') ||
+  !source.includes('keyPassword System.getenv("ANDROID_KEY_PASSWORD")')
+) {
   throw new Error("Persistent Android signing environment configuration is incomplete.");
 }
 
-const verifiedBuildTypes = findBlock(source, /\\bbuildTypes\\s*\\{/, "buildTypes");
+const verifiedBuildTypes = findBlock(source, /\bbuildTypes\s*\{/, "buildTypes");
+const verifiedBuildTypesBody = source.slice(verifiedBuildTypes.open + 1, verifiedBuildTypes.end - 1);
+const verifiedReleaseMatch = /\brelease\s*\{/.exec(verifiedBuildTypesBody);
+if (!verifiedReleaseMatch) {
+  throw new Error("Could not find the Android release build type after configuration.");
+}
+const verifiedReleaseStart = verifiedBuildTypes.open + 1 + verifiedReleaseMatch.index;
 const verifiedRelease = findBlock(
-  source.slice(verifiedBuildTypes.open + 1, verifiedBuildTypes.end - 1),
-  /\\brelease\\s*\\{/,
+  source.slice(verifiedReleaseStart),
+  /\brelease\s*\{/,
   "release build type",
 );
 const verifiedReleaseBody = source.slice(
-  verifiedBuildTypes.open + 1 + verifiedRelease.open + 1,
-  verifiedBuildTypes.open + 1 + verifiedRelease.end - 1,
+  verifiedReleaseStart + verifiedRelease.open + 1,
+  verifiedReleaseStart + verifiedRelease.end - 1,
 );
-if (!/^\\s*signingConfig signingConfigs\\.release\\s*$/m.test(verifiedReleaseBody)) {
+if (!/^\s*signingConfig signingConfigs\.release\s*$/m.test(verifiedReleaseBody)) {
   throw new Error("The Android release build type is not connected to the persistent signing config.");
 }
 
