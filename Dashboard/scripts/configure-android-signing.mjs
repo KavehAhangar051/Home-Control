@@ -56,7 +56,7 @@ function findBlock(source, headerPattern, description) {
 }
 
 const releaseSigningBlock = [
-  "        release {",
+  "release {",
   '            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))',
   '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
   '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
@@ -86,7 +86,7 @@ if (releaseSigningMatch) {
   signingConfigs = findBlock(source, /\bsigningConfigs\s*\{/, "signingConfigs");
   source =
     source.slice(0, signingConfigs.end - 1) +
-    "\n" + releaseSigningBlock + "\n    " +
+    "\n        " + releaseSigningBlock + "\n    " +
     source.slice(signingConfigs.end - 1);
 }
 
@@ -107,8 +107,18 @@ const releaseOpen = releaseHeaderStart + releaseBuildType.open;
 const releaseEnd = releaseHeaderStart + releaseBuildType.end;
 
 let releaseBody = source.slice(releaseOpen + 1, releaseEnd - 1);
-releaseBody = releaseBody.replace(/^\s*signingConfig\s+[^\r\n]+\r?\n/gm, "");
-releaseBody = "\n            signingConfig signingConfigs.release" + releaseBody;
+const releaseLines = releaseBody
+  .split(/\r?\n/)
+  .filter((line) => !/^\s*signingConfig\s+/.test(line));
+while (releaseLines.length > 0 && !releaseLines[0].trim()) releaseLines.shift();
+while (releaseLines.length > 0 && !releaseLines.at(-1).trim()) releaseLines.pop();
+const preservedReleaseSettings = releaseLines.join("\n").trim();
+releaseBody =
+  "\n            signingConfig signingConfigs.release" +
+  (preservedReleaseSettings
+    ? "\n            " + preservedReleaseSettings
+    : "") +
+  "\n        ";
 
 source =
   source.slice(0, releaseOpen + 1) +
