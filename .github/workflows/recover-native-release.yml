@@ -53,16 +53,19 @@ jobs:
           fi
 
           SOURCE_SHA="$(git rev-parse "$RELEASE_TAG^{commit}")"
-          RUN_ID="$(gh run list --workflow .github/workflows/ota-release.yml --branch "$RELEASE_TAG" --limit 20 --json databaseId,status,conclusion --jq 'map(select(.status == "completed" and .conclusion == "success")) | first | .databaseId // empty')"
-          if [[ -z "$RUN_ID" ]]; then
-            echo "No successful Native artifact build exists for $RELEASE_TAG."
-            echo "should-publish=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
+          RUN_ID=""
+          RUN_IDS="$(gh run list --workflow .github/workflows/ota-release.yml --branch "$RELEASE_TAG" --status completed --limit 20 --json databaseId --jq '.[].databaseId')"
+          while IFS= read -r CANDIDATE_RUN_ID; do
+            [[ -n "$CANDIDATE_RUN_ID" ]] || continue
+            ARTIFACT_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "Home-Control-Dashboard-APK" and .expired == false) | .id' | head -n 1)"
+            if [[ -n "$ARTIFACT_ID" ]]; then
+              RUN_ID="$CANDIDATE_RUN_ID"
+              break
+            fi
+          done <<< "$RUN_IDS"
 
-          ARTIFACT_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "Home-Control-Dashboard-APK" and .expired == false) | .id' | head -n 1)"
-          if [[ -z "$ARTIFACT_ID" ]]; then
-            echo "Successful run $RUN_ID has no unexpired Android artifact."
+          if [[ -z "$RUN_ID" ]]; then
+            echo "No completed Native build run has an unexpired Android artifact for $RELEASE_TAG."
             echo "should-publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
