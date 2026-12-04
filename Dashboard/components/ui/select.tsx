@@ -112,6 +112,7 @@ function parseSelectChildren(children: React.ReactNode): ParsedSelectChildren {
         const fragment = React.isValidElement<{ children?: React.ReactNode }>(child)
           ? child.props.children
           : undefined;
+
         walk(fragment);
 
         return;
@@ -220,6 +221,7 @@ export function Select({
     const sync = () => setIsFinePointer(mq.matches);
     sync();
     mq.addEventListener("change", sync);
+
     return () => mq.removeEventListener("change", sync);
   }, []);
 

@@ -29,6 +29,7 @@ const SEGMENT_TYPE_LABELS = new Map<string, string>([
 const RECOMMENDED_DIGITAL_INPUT_PINS = [
   34, 35, 36, 39, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,
 ] as const;
+
 interface PinSelectorProps {
   customPin: string;
   setCustomPin: (val: string) => void;
@@ -69,11 +70,13 @@ export default function PinSelector({
   const isUsedPin = Boolean(occupiedSegment);
   const isInvalid = Boolean(validation && !validation.isValid);
   const hasWarning = Boolean(validation?.isValid && validation.isWarning);
+
   const occupiedMessage = occupiedSegment
     ? `پایه GPIO ${normalizedPin} قبلاً به «${occupiedSegment.title || "قطعه دیگری"}» اختصاص یافته است.`
     : isUsedPin
       ? `پایه GPIO ${normalizedPin} قبلاً استفاده شده است.`
       : undefined;
+
   const fieldError =
     validationMessage || occupiedMessage || (isInvalid ? validation?.message : undefined);
 
@@ -103,8 +106,10 @@ export default function PinSelector({
       : isDigitalInput
         ? "پایه‌های پیشنهادی ورودی دیجیتال"
         : "پایه‌های ایمن و پیشنهادی ESP32";
+
   const inspectedSegment =
     inspectedPin === null ? undefined : occupiedSegments.get(String(inspectedPin));
+
   const inspectedHardwareMetadata =
     inspectedPin === null ? undefined : getEsp32PinMetadata(inspectedPin);
 
@@ -195,7 +200,9 @@ export default function PinSelector({
                   .filter(Boolean)
                   .join(" · ")
               : "";
+
             const hardwareMetadata = getEsp32PinMetadata(pinNum);
+
             const pinInfoLabel = [
               `GPIO ${pinStr}`,
               hardwareMetadata.role,
@@ -206,6 +213,7 @@ export default function PinSelector({
             ]
               .filter(Boolean)
               .join(" · ");
+
             const tooltipText = isUsed
               ? `GPIO ${pinStr} اشغال است — ${usedDetails}`
               : isInputOnly
@@ -224,6 +232,7 @@ export default function PinSelector({
                 onFocus={() => setInspectedPin(pinNum)}
                 onClick={() => {
                   setInspectedPin(pinNum);
+
                   if (!isUsed) setCustomPin(pinStr);
                 }}
                 className={`min-h-11 min-w-11 rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${

@@ -294,7 +294,9 @@ export function useTrellisWorkspaceController({
 
   React.useEffect(() => {
     const ws = wsRef.current;
+
     if (!ws || !workspaceMounted) return;
+
     const persistDocument = (document: LayoutDocument) => {
       try {
         window.localStorage.setItem(
@@ -305,7 +307,9 @@ export function useTrellisWorkspaceController({
         // Keep Trellis' own persistence as a fallback.
       }
     };
+
     persistDocument(ws.getDocument());
+
     return ws.on("change", persistDocument);
   }, [preset, workspaceMounted]);
 

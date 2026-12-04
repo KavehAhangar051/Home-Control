@@ -531,9 +531,7 @@ async function fetchEmojiPickerData(options: EmojiPickerDataOptions): Promise<Em
  * set; every picker on the page shares the request. A failed load is
  * forgotten, so the next call retries.
  */
-function loadEmojiPickerData(
-  options: EmojiPickerDataOptions = {},
-): Promise<EmojiPickerData> {
+function loadEmojiPickerData(options: EmojiPickerDataOptions = {}): Promise<EmojiPickerData> {
   const key = dataKey(options);
   let pending = dataCache.get(key);
 
@@ -588,9 +586,11 @@ function useEmojiPickerData(options: UseEmojiPickerDataOptions = {}): EmojiPicke
   useEffect(() => {
     if (attempt < 0 || provided || !enabled || dataReady.has(key)) return;
     let alive = true;
+
     const shortcodes = presetKey
       ? presetKey.split("+").filter(isEmojiPickerShortcodePreset)
       : false;
+
     loadEmojiPickerData({ locale, url, shortcodes }).then(
       (data) => alive && setResult({ key, data }),
       (cause: unknown) => alive && setResult({ key, error: cause }),
@@ -686,6 +686,7 @@ function detectSupport(emojis: EmojiPickerEmoji[]): EmojiSupport {
     }
 
     const versions = [...samples.keys()].sort((a, b) => b - a);
+
     const found = versions.find((version) => {
       const sample = samples.get(version);
 

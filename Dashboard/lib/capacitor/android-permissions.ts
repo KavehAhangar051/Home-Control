@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
 export type AndroidPermissionAlias = "notifications" | "microphone";
+
 export type AndroidPermissionStatus = "granted" | "prompt" | "denied" | "unsupported";
 
 export interface AndroidDeviceInfo {
@@ -34,7 +35,9 @@ function normalizePermissionStatus(status?: string): AndroidPermissionStatus {
   const normalized = status?.toLowerCase();
 
   if (normalized === "granted") return "granted";
+
   if (normalized === "denied") return "denied";
+
   if (normalized === "prompt" || normalized === "prompt_with_rationale") return "prompt";
 
   return "unsupported";

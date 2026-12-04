@@ -20,6 +20,7 @@ async function removeLegacyPwaRuntime(): Promise<boolean> {
   const expectedScope = new URL("/", window.location.origin).href;
   const expectedWorkerUrl = new URL("sw.js", expectedScope).href;
   const registrations = await navigator.serviceWorker.getRegistrations();
+
   const dashboardRegistrations = registrations.filter(
     (registration) =>
       registration.scope === expectedScope &&
@@ -27,8 +28,8 @@ async function removeLegacyPwaRuntime(): Promise<boolean> {
         (worker) => worker?.scriptURL === expectedWorkerUrl,
       ),
   );
-  const wasControlled =
-    navigator.serviceWorker.controller?.scriptURL === expectedWorkerUrl;
+
+  const wasControlled = navigator.serviceWorker.controller?.scriptURL === expectedWorkerUrl;
 
   await Promise.all(dashboardRegistrations.map((registration) => registration.unregister()));
 
@@ -51,6 +52,7 @@ function reloadOnceAfterWorkerRemoval(wasControlled: boolean): void {
   if (wasControlled && !alreadyReloaded) {
     url.searchParams.set(CLEANUP_MARKER, "1");
     window.location.replace(url.href);
+
     return;
   }
 
@@ -70,6 +72,7 @@ export default function CapacitorUpdaterBootstrap() {
     // Acknowledge the loaded bundle immediately on every native launch.
     // Do not wait for network requests, Service Worker cleanup, or app data.
     let readiness: Promise<unknown>;
+
     try {
       readiness = CapacitorUpdater.notifyAppReady();
     } catch (reason) {
@@ -111,6 +114,7 @@ export default function CapacitorUpdaterBootstrap() {
 
     return () => {
       mounted = false;
+
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     };
   }, []);

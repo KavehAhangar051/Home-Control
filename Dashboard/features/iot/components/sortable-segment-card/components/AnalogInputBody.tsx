@@ -46,17 +46,21 @@ function AnalogInputBody({
   const rawValue = clampAdcValue(liveAnalogValue ?? segment.analogValue ?? 0, resolution);
   const rawPercent = adcValueToPercent(rawValue, resolution);
   const approxVoltage = adcValueToVoltage(rawValue, resolution);
+
   const interpretation = normalizeAnalogInputInterpretation(
     segment.analogInterpretation,
     segment.analogInputSource ?? "sensor",
     resolution,
   );
+
   const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
   const displayValue = analogInputRawToDisplayValue(rawValue, interpretation, resolution);
+
   const displayPercent = Math.min(
     100,
     Math.max(0, ((displayValue - displayRange.min) / (displayRange.max - displayRange.min)) * 100),
   );
+
   const displayText =
     interpretation.model === "lm35" ? displayValue.toFixed(1) : String(Math.round(displayValue));
 
@@ -65,8 +69,10 @@ function AnalogInputBody({
     segment.adcLowThreshold,
     resolution,
   );
+
   const hasThreshold = adcHighThreshold > 0;
   const highPct = hasThreshold ? Math.min(100, Math.max(0, (adcHighThreshold / maxVal) * 100)) : 0;
+
   const lowPct = hasThreshold
     ? Math.min(highPct, Math.max(0, (adcLowThreshold / maxVal) * 100))
     : 0;
@@ -84,6 +90,7 @@ function AnalogInputBody({
     if (!segment.pin || !handleReadAnalogInput) return;
     handleReadAnalogInput(segment.pin);
     setIsRefreshing(true);
+
     if (refreshTimerRef.current !== null) clearTimeout(refreshTimerRef.current);
     refreshTimerRef.current = setTimeout(() => {
       refreshTimerRef.current = null;
@@ -97,12 +104,15 @@ function AnalogInputBody({
   const radiusClass = hasExternalHeader ? "rounded-none rounded-b-[15px]" : "rounded-xl";
   const topRowInsetClass = hasExternalHeader ? "" : "pe-14";
   const isAlertHigh = hasThreshold && isPinOn;
+
   const surfaceTone = isAlertHigh
     ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
     : "bg-transparent text-text-primary";
+
   const badgeTone = isAlertHigh
     ? "bg-accent3 text-accent3-foreground dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]"
     : "bg-secondary text-text-secondary border border-border-color";
+
   const statusDotClass = hasThreshold
     ? isPinOn
       ? "bg-success"

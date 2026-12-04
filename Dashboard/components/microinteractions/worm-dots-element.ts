@@ -2,21 +2,27 @@
 // Where the trailing edge starts moving, as a fraction of a swipe. The leading edge reaches the next dot by then,
 // and each edge's move lasts the rest: halfway through, the worm spans both dots.
 const TRAIL_START = 0.5;
+
 // A press that moves less than this is a tap. Fingers wobble more than a mouse, so touch gets more room.
 const MOUSE_SLOP = 4;
 const TOUCH_SLOP = 10;
+
 // Release snap, and a tap's travel plus a little per extra dot crossed. Across these six dots at 60Hz, the worm
 // then moves less than one dot per frame; in a flat 280ms a long jump skipped some.
 const SNAP = 180;
 const TRAVEL = 280;
 const PER_DOT = 20;
+
 // A scrub closes in on the pointer with this time constant, so a press far from the worm glides there.
 // Once it has caught up, it follows the pointer exactly.
 const CATCH_UP = 60;
+
 // On touch, a dot waits this long before showing pressed, so a thumb scrolling the page past it doesn't light it up.
 const PRESS_DELAY = 100;
+
 // iOS follows a tap with a pointerenter of type mouse. The ring ignores mouse events this long after a touch.
 const TOUCH_GHOST = 50;
+
 // The slide is announced once the scroll has been still this long, never mid-swipe.
 const ANNOUNCE_AFTER = 250;
 
@@ -24,16 +30,21 @@ const ANNOUNCE_AFTER = 250;
 const easeOut = (t: number) => {
   const at = (a: number, b: number, s: number) =>
     3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+
   let lo = 0;
   let hi = 1;
   let s = t;
+
   for (let i = 0; i < 20; i++) {
     const x = at(0.23, 0.32, s);
+
     if (Math.abs(x - t) < 1e-5) break;
+
     if (x < t) lo = s;
     else hi = s;
     s = (lo + hi) / 2;
   }
+
   return at(1, 1, s);
 };
 
@@ -64,6 +75,7 @@ class WormDots extends HTMLElement {
     const count = slides.length;
     const last = count - 1;
     const reduceMotionMedia = matchMedia("(prefers-reduced-motion: reduce)");
+
     const reduceMotion = {
       get matches() {
         return (
@@ -72,12 +84,14 @@ class WormDots extends HTMLElement {
         );
       },
     };
+
     const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
 
     // Sizes come from the CSS. The custom properties are registered as <length>, so they compute to px
     // whatever unit they're written in. The distance between slides is cached here and refreshed on resize,
     // so no frame reads layout between its scrollLeft writes.
     let size = { dot: 0, pill: 0, gap: 0, ring: 0, step: 0 };
+
     const measure = () => {
       const style = getComputedStyle(this);
       const read = (name: string) => parseFloat(style.getPropertyValue(name)) || 0;
@@ -108,9 +122,11 @@ class WormDots extends HTMLElement {
       hovered = index;
       const pad = size.ring - size.dot;
       const width = index === current ? Math.max(size.ring, size.pill + pad) : size.ring;
+
       if (instant) halo.style.transition = "none";
       halo.style.transform = `translateX(${index * size.gap + size.gap / 2 - width / 2}px)`;
       halo.style.width = `${width}px`;
+
       if (instant) {
         void halo.offsetWidth;
         halo.style.transition = "";
@@ -127,11 +143,13 @@ class WormDots extends HTMLElement {
     // themselves and mark the slide as spoken before they move.
     let spoken = 0;
     let quiet = 0;
+
     const announceLater = () => {
       clearTimeout(quiet);
       quiet = window.setTimeout(() => {
         if (pointer !== undefined || current === spoken) return;
         spoken = current;
+
         if (strip.contains(document.activeElement)) dots[current].focus({ preventScroll: true });
         else if (status) status.textContent = `Slide ${current + 1} of ${count}`;
       }, ANNOUNCE_AFTER);
@@ -154,14 +172,18 @@ class WormDots extends HTMLElement {
       worm.style.width = `${right - left}px`;
 
       const nearest = Math.round(p);
+
       if (nearest === current) return;
       current = nearest;
       dots.forEach((dot, index) => {
         dot.tabIndex = index === nearest ? 0 : -1;
+
         if (index === nearest) dot.setAttribute("aria-current", "true");
         else dot.removeAttribute("aria-current");
       });
+
       if (counter) counter.textContent = `${nearest + 1} / ${count}`;
+
       if (hovered >= 0) placeRing(hovered, false);
       this.dispatchEvent(
         new CustomEvent("slidechange", { detail: { index: nearest }, bubbles: true }),
@@ -200,16 +222,20 @@ class WormDots extends HTMLElement {
 
     const travel = (index: number, duration: number) => {
       const from = position();
+
       if (reduceMotion.matches || Math.abs(index - from) < 0.001) return jump(index);
       takeOver();
       const start = performance.now();
+
       const tick = (now: number) => {
         const t = clamp((now - start) / duration);
         track.scrollLeft = (from + (index - from) * easeOut(t)) * size.step;
         render();
+
         if (t < 1) frame = requestAnimationFrame(tick);
         else release();
       };
+
       frame = requestAnimationFrame(tick);
     };
 
@@ -219,6 +245,7 @@ class WormDots extends HTMLElement {
         spoken = index;
         dots[index].focus({ preventScroll: true });
       }
+
       travel(index, duration);
     };
 
@@ -266,11 +293,13 @@ class WormDots extends HTMLElement {
     const follow = () => {
       caught = false;
       let then = performance.now();
+
       const tick = (now: number) => {
         // Input is aligned to frames, so the frame's timestamp can precede the press that started the scrub.
         const elapsed = Math.max(now - then, 0);
         then = now;
         const p = position();
+
         // A twentieth of a slide is close enough to count as caught; from then on the slides are the pointer.
         if (!caught && Math.abs(goal - p) < 0.05) caught = true;
         const blend = reduceMotion.matches || caught ? 1 : 1 - Math.exp(-elapsed / CATCH_UP);
@@ -278,6 +307,7 @@ class WormDots extends HTMLElement {
         render();
         frame = requestAnimationFrame(tick);
       };
+
       frame = requestAnimationFrame(tick);
     };
 
@@ -293,6 +323,7 @@ class WormDots extends HTMLElement {
         // The dot a tap here travels to, so a press in the strip's padding past either end shows too.
         const target = dots[Math.round(toPosition(downX))];
         pressed = target;
+
         if (fine) target.setAttribute("data-pressed", "");
         else
           pressTimer = window.setTimeout(
@@ -308,6 +339,7 @@ class WormDots extends HTMLElement {
       "pointermove",
       (event) => {
         if (event.pointerId !== pointer) return;
+
         if (!scrubbing) {
           if (Math.abs(event.clientX - downX) < slop) return;
           scrubbing = true;
@@ -317,6 +349,7 @@ class WormDots extends HTMLElement {
           this.toggleAttribute("data-scrubbing", true);
           follow();
         }
+
         goal = toPosition(event.clientX);
       },
       { signal },
@@ -330,21 +363,28 @@ class WormDots extends HTMLElement {
       pointer = undefined;
       unpress();
       this.removeAttribute("data-scrubbing");
+
       if (hovered >= 0 && !strip.matches(":hover")) hideRing();
       const wasScrubbing = scrubbing;
       scrubbing = false;
+
       // Only the scrub's own loop: a tap still travelling from an earlier press keeps going.
       if (wasScrubbing) cancelAnimationFrame(frame);
+
       if (!committed) {
         if (wasScrubbing) travel(Math.round(position()), SNAP);
+
         return;
       }
+
       // From where the press went down, not where it lifted: a finger rolls a few pixels as it leaves the glass.
       if (!wasScrubbing) {
         const index = Math.round(toPosition(downX));
         settle(index, TRAVEL + PER_DOT * Math.max(Math.abs(index - position()) - 1, 0));
+
         return;
       }
+
       // From where the pointer let go, not where the catch-up has reached: a quick scrub can end before it arrives.
       settle(Math.round(goal), SNAP);
     };
@@ -365,7 +405,9 @@ class WormDots extends HTMLElement {
         pointer = undefined;
         unpress();
         this.removeAttribute("data-scrubbing");
+
         if (strip.hasPointerCapture(id)) strip.releasePointerCapture(id);
+
         if (scrubbing) travel(from, SNAP);
         scrubbing = false;
       },
@@ -387,8 +429,10 @@ class WormDots extends HTMLElement {
       "click",
       (event) => {
         const target = event.target;
+
         if (!(target instanceof Element)) return;
         const dot = target.closest<HTMLButtonElement>("[data-dot]");
+
         if (!dot || event.detail !== 0) return;
         spoken = dots.indexOf(dot);
         jump(spoken);
@@ -400,10 +444,12 @@ class WormDots extends HTMLElement {
       "keydown",
       (event) => {
         let next: number | undefined;
+
         if (event.key === "ArrowRight") next = Math.min(current + 1, last);
         else if (event.key === "ArrowLeft") next = Math.max(current - 1, 0);
         else if (event.key === "Home") next = 0;
         else if (event.key === "End") next = last;
+
         if (next === undefined) return;
         event.preventDefault();
         spoken = next;
@@ -429,6 +475,7 @@ class WormDots extends HTMLElement {
       (event) => {
         if (hovered < 0 || event.pointerType !== "mouse" || afterTouch()) return;
         const index = Math.round(toPosition(event.clientX));
+
         if (index !== hovered) placeRing(index, false);
       },
       { signal },
@@ -439,9 +486,11 @@ class WormDots extends HTMLElement {
     // Container changes resize the slides: keep the same position, fraction included, and redraw.
     const observer = new ResizeObserver(() => {
       measure();
+
       if (!driving) track.scrollLeft = drawn * size.step;
       render();
     });
+
     observer.observe(track);
 
     // Removed mid-interaction, nothing should be left half done for the next connection.

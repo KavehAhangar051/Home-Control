@@ -109,6 +109,7 @@ class AudioContextManager {
    */
   public suspend(): void {
     const ctx = this.audioCtx;
+
     if (ctx?.state !== "running") return;
     this.primed = false;
     void ctx.suspend().catch(() => {

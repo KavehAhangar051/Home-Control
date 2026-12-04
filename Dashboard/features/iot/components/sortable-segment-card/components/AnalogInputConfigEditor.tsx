@@ -34,6 +34,7 @@ export default function AnalogInputConfigEditor({
 }: AnalogInputConfigEditorProps) {
   const dashboard = useOptionalDashboard();
   const liveRawValue = useIoTStore((state) => state.pinsAnalogValue[segment.pin]);
+
   const initial = normalizeAnalogInputConfig({
     adcResolution: segment.adcResolution,
     adcSampleIntervalMs: segment.adcSampleIntervalMs,
@@ -45,10 +46,12 @@ export default function AnalogInputConfigEditor({
   const [source, setSource] = useState<"sensor" | "resistor">(
     segment.analogInputSource === "resistor" ? "resistor" : "sensor",
   );
+
   const [resolution, setResolution] = useState(initial.adcResolution);
   const [sampleIntervalMs, setSampleIntervalMs] = useState(initial.adcSampleIntervalMs);
   const [deltaThreshold, setDeltaThreshold] = useState(initial.adcDeltaThreshold);
   const [referenceTemperature, setReferenceTemperature] = useState("");
+
   const [interpretation, setInterpretation] = useState(() =>
     normalizeAnalogInputInterpretation(
       segment.analogInterpretation ?? getDefaultAnalogInputInterpretation(initial.adcResolution),
@@ -72,6 +75,7 @@ export default function AnalogInputConfigEditor({
       adcHighThreshold: segment.adcHighThreshold,
       adcLowThreshold: segment.adcLowThreshold,
     });
+
     const normalizedInterpretation = normalizeAnalogInputInterpretation(
       nextInterpretation,
       nextSource,
@@ -87,13 +91,16 @@ export default function AnalogInputConfigEditor({
 
   const calibration = interpretation.lm35Calibration;
   const calibrationPreview = fitLm35Calibration(calibration.points, resolution);
+
   const calibrationResiduals = calibrationPreview
     ? getLm35CalibrationResiduals(calibration.points, calibrationPreview)
     : [];
+
   const liveTemperatureBefore =
     liveRawValue === undefined
       ? null
       : analogInputRawToDisplayValue(liveRawValue, interpretation, resolution);
+
   const liveTemperatureAfter =
     liveRawValue === undefined || !calibrationPreview
       ? null
@@ -110,6 +117,7 @@ export default function AnalogInputConfigEditor({
 
   const handleAddCalibrationPoint = () => {
     const temperatureC = Number(referenceTemperature);
+
     if (
       liveRawValue === undefined ||
       !Number.isFinite(temperatureC) ||
@@ -181,6 +189,7 @@ export default function AnalogInputConfigEditor({
           value={source}
           onChange={(event) => {
             const nextSource = event.target.value;
+
             if (nextSource !== "sensor" && nextSource !== "resistor") return;
             handleSourceChange(nextSource);
           }}
@@ -207,6 +216,7 @@ export default function AnalogInputConfigEditor({
                 ...interpretation,
                 model: event.target.value === "lm35" ? ("lm35" as const) : ("raw" as const),
               };
+
               setInterpretation(nextInterpretation);
               persistConfig(source, nextInterpretation);
             }}
@@ -318,10 +328,13 @@ export default function AnalogInputConfigEditor({
                       value={point.temperatureC}
                       onChange={(event) => {
                         const value = Number(event.target.value);
+
                         if (!Number.isFinite(value) || value < 0 || value > 150) return;
+
                         const points = calibration.points.map((item, pointIndex) =>
                           pointIndex === index ? { ...item, temperatureC: value } : item,
                         );
+
                         setInterpretation({
                           ...interpretation,
                           lm35Calibration: { ...calibration, points },
@@ -339,10 +352,13 @@ export default function AnalogInputConfigEditor({
                       value={point.rawAdc}
                       onChange={(event) => {
                         const value = Number(event.target.value);
+
                         if (!Number.isInteger(value) || value < 0 || value > maxValue) return;
+
                         const points = calibration.points.map((item, pointIndex) =>
                           pointIndex === index ? { ...item, rawAdc: value } : item,
                         );
+
                         setInterpretation({
                           ...interpretation,
                           lm35Calibration: { ...calibration, points },

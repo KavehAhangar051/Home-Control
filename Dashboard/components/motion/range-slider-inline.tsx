@@ -221,6 +221,7 @@ export function InlineSlider({
   // same two-dot treatment across both the label and numeric readout.
   const split = useTransform(() => {
     const x = handleX.get();
+
     const overlap = (start: number, end: number) =>
       Math.max(0, Math.min(1, (x + 4 - start) / 6, (end - x) / 6));
 

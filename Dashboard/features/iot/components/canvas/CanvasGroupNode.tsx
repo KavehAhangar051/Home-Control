@@ -271,6 +271,7 @@ export default React.memo(function CanvasGroupNode({
     () => createCanvasGroupNodeSelector(groupName, groupSegments),
     [groupName, groupSegments],
   );
+
   const { groupIcon, auxNode, auxUsedCount, openAuxNodeModal, activeCount, controllableCount } =
     useIoTStore(useShallow(selectGroupNodeState));
 

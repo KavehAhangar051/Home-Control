@@ -53,6 +53,7 @@ export default function SegmentActions({
   autoOffMenuProps,
 }: SegmentActionsProps) {
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
+
   const buttonSizeClass =
     inHeaderBar || isUltraCompact ? "size-6 min-w-6 p-0 px-0" : "size-7 min-w-7 p-0 px-0";
 

@@ -453,6 +453,7 @@ export function evaluateMacroCondition(
         : (segment?.analogValue ?? 0);
 
       const unit: MacroValueUnit = condition.unit ?? "percent";
+
       const currentVal =
         unit === "raw"
           ? rawValue
@@ -795,6 +796,7 @@ function normalizeMacroActionCondition(
 
     const unit: MacroValueUnit =
       raw.unit === "raw" || raw.unit === "interpreted" ? raw.unit : "percent";
+
     const val = isJsonNumber(raw.value) ? Math.max(0, raw.value) : 0;
     const unitMax = unit === "raw" ? MAX_ANALOG_OUTPUT_VALUE : unit === "interpreted" ? 150 : 100;
 

@@ -161,11 +161,14 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               animationsFps?: unknown;
               themeTransitionVariant?: string;
             };
+
             const { animationsFps: _legacyAnimationsFps, ...preferences } = persisted;
             void _legacyAnimationsFps;
+
             const themeTransitionVariant =
               THEME_VARIANTS.find((variant) => variant === persisted.themeTransitionVariant) ??
               DEFAULT_THEME_VARIANT;
+
             const workspaceDisplayMode =
               persisted.workspaceDisplayMode === "grid" ||
               persisted.workspaceDisplayMode === "trellis" ||

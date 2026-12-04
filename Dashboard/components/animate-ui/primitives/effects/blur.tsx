@@ -27,6 +27,7 @@ export interface BlurProps extends HTMLMotionProps<"div"> {
 
 const DEFAULT_INITIAL_BLUR_PX = 8;
 const MAX_BLUR_PX = 16;
+
 const DEFAULT_BLUR_TRANSITION: Transition = {
   duration: 0.34,
   ease: EASE_OUT,

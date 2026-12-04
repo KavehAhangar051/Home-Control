@@ -42,6 +42,7 @@ export function useThemeToggle({
   const storeIsDark = useIoTStore((s) => s.isDark);
   const setIsDark = useIoTStore((s) => s.setIsDark);
   const reduce = useDashboardReducedMotion();
+
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -100,6 +101,7 @@ export function useThemeToggle({
 
     if (reduce || typeof document === "undefined" || !("startViewTransition" in document)) {
       setIsDark(next === "dark");
+
       return;
     }
 

@@ -13,6 +13,7 @@ const ICON_BLUR_TRANSITION = { type: "spring", duration: 0.3, bounce: 0 } as con
 const ICON_BLUR_EXIT_TRANSITION = { duration: EXIT_DURATION.quick, ease: EASE_IN } as const;
 const ROLL_TRANSITION = SPRING_SWAP;
 const ROLL_EXIT_TRANSITION = { duration: EXIT_DURATION.quick, ease: EASE_IN } as const;
+
 export const ICON_VARIANTS: Record<CoreAnimation, Variants> = {
   blur: {
     initial: { opacity: 0, scale: 0.25 },
@@ -25,4 +26,3 @@ export const ICON_VARIANTS: Record<CoreAnimation, Variants> = {
     exit: { opacity: 0, y: -12, transition: ROLL_EXIT_TRANSITION },
   },
 };
-

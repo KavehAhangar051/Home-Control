@@ -84,6 +84,7 @@ const ESP32_PIN_METADATA = {
 } satisfies Readonly<Record<number, Esp32PinMetadata>>;
 
 const ESP32_PIN_METADATA_BY_PIN = new Map<number, Esp32PinMetadata>();
+
 for (const [pin, metadata] of Object.entries(ESP32_PIN_METADATA)) {
   ESP32_PIN_METADATA_BY_PIN.set(Number(pin), metadata);
 }
