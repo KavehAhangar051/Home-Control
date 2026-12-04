@@ -1,0 +1,28 @@
+name: Export clang-format patch
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/clang-format-export.yml
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang-format
+        run: python -m pip install clang-format==23.1.5
+      - name: Format changed C++ files and print patch
+        run: |
+          set -e
+          files=(
+            lib/AchaemenidBootManager/src/NvsSegmentStorage.cpp
+            lib/AchaemenidConfigProtocol/AchaemenidConfigProtocol.cpp
+            lib/AchaemenidRuleEngine/src/evaluators/AnalogRangeEvaluator.cpp
+            test/test_rule_engine_v2/test_rule_engine_v2.cpp
+          )
+          clang-format -i "${files[@]}"
+          echo FORMAT_PATCH_START
+          git diff --unified=3 -- "${files[@]}"
+          echo FORMAT_PATCH_END
