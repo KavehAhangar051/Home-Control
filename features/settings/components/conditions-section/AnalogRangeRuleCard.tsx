@@ -66,7 +66,7 @@ export function AnalogRangeRuleCard({
     Math.min(100 - leftTrackPct, ((highBound - lowBound) / maxAdcValue) * 100),
   );
 
-  return (  return (
+  return (
     <div
       className={`rounded-xl border p-4 transition-colors ${
         isCurrentlyActive
