@@ -165,3 +165,8 @@ After agents return:
 2. **Check for conflicts** - Did agents edit same code?
 3. **Run full suite** - Verify all fixes work together
 4. **Spot check** - Agents can make systematic errors
+
+
+## Home-Control Dashboard execution override
+
+Use this workflow only if the runtime exposes a real subagent-dispatch capability. If it does not, investigate independent read-only tasks directly (they may use parallel tool reads) and perform edits sequentially; do not claim agents were dispatched. Never create branches or worktrees: this repository permits changes only on `main`. Do not parallelize writes to a shared working tree.
