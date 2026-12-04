@@ -1,5 +1,3 @@
-# Dashboard repository instructions
+# GitHub Copilot repository instructions
 
-Follow `AGENTS.md`, `ARCHITECTURE.md`, and `VERSIONING.md` before making relevant changes. This repository is synchronized bidirectionally with `Home-Control/Dashboard`; do not manually mirror changes.
-
-Only work on `main`. Never use `git pull`, force-push, or rewrite history. Use grouped Conventional Commits. Dashboard and Native versions are independent SemVer tracks. Do not increment versions on every push. Recommend the appropriate bump at task completion, but only edit release metadata or create/push release tags when explicitly authorized. Keep `package.json.version` equal to `version.json.dashboard`.
+Before inspecting, editing, testing, committing, or publishing anything, read the repository-root `AGENTS.md` in full and follow it as the canonical project policy. For versioning or publication, also read `VERSIONING.md`. If this repository is opened inside the parent `Home-Control` workspace, read the parent root `AGENTS.md` and the relevant module instructions. Do not treat this file as a replacement for `AGENTS.md`.
