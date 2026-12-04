@@ -226,13 +226,16 @@ export function usePerfObserver(): void {
 
 
           const previousInteractionDuration = interactionDurations.get(entry.interactionId);
+
           if (previousInteractionDuration === undefined || duration > previousInteractionDuration) {
             interactionDurations.set(entry.interactionId, duration);
 
             const processingStart = entry.processingStart ?? entry.startTime;
             const processingEnd = entry.processingEnd ?? processingStart;
+
             const inputDelayMs =
               Math.round(Math.max(0, processingStart - entry.startTime) * 10) / 10;
+
             const processingDurationMs =
               Math.round(Math.max(0, processingEnd - processingStart) * 10) / 10;
 
