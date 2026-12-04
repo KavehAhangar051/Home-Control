@@ -31,15 +31,18 @@ class FaqPanel extends HTMLElement {
     const triggers = items.map((item) => item.querySelector<HTMLButtonElement>("[data-trigger]"));
     const answers = items.map((item) => item.querySelector<HTMLElement>("[data-answer]"));
 
-    if (!panel || !items.length || triggers.includes(null) || answers.includes(null)) {
+    const buttons = triggers.filter(
+      (trigger): trigger is HTMLButtonElement => trigger !== null,
+    );
+    const regions = answers.filter((answer): answer is HTMLElement => answer !== null);
+
+    if (!panel || !items.length || buttons.length !== items.length || regions.length !== items.length) {
       throw new Error("FaqPanel: needs a panel, and a trigger and an answer in every item.");
     }
-    // Narrowed once the check above has run.
-    const buttons = triggers as HTMLButtonElement[];
-    const regions = answers as HTMLElement[];
+
     // The answer's first child carries the text that fades; the answer itself only clips and resizes.
-    const texts = regions.map(
-      (answer) => (answer.firstElementChild as HTMLElement | null) ?? answer,
+    const texts = regions.map((answer) =>
+      answer.firstElementChild instanceof HTMLElement ? answer.firstElementChild : answer,
     );
 
     const reduceMotionMedia = matchMedia("(prefers-reduced-motion: reduce)");
@@ -306,7 +309,7 @@ class FaqPanel extends HTMLElement {
     this.addEventListener(
       "keydown",
       (event) => {
-        const current = buttons.indexOf(event.target as HTMLButtonElement);
+        const current = event.target instanceof HTMLButtonElement ? buttons.indexOf(event.target) : -1;
         if (current < 0) return;
         // Holding Enter repeats the keydown, and each repeat would click again. One press is one change.
         if (event.key === "Enter" && event.repeat) {
