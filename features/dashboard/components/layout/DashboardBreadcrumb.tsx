@@ -41,6 +41,7 @@ export default function DashboardBreadcrumb() {
 
     const checkOnce = async () => {
       const latest = await fetchLatestOtaRelease(AbortSignal.timeout(15000));
+
       if (!latest) return;
 
       let installedVersion = versionMetadata.dashboard;
@@ -52,6 +53,7 @@ export default function DashboardBreadcrumb() {
             updater.current(),
             new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 6000)),
           ]);
+
           const activeBundleVersion = current?.bundle?.version;
 
           if (activeBundleVersion && activeBundleVersion !== "builtin") {
@@ -61,6 +63,7 @@ export default function DashboardBreadcrumb() {
               updater.getBuiltinVersion(),
               new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 6000)),
             ]);
+
             installedVersion = builtin?.version || installedVersion;
           }
         } catch {
@@ -69,6 +72,7 @@ export default function DashboardBreadcrumb() {
       }
 
       const comparison = compareSemVer(latest.version, installedVersion);
+
       if (mounted && comparison !== null && comparison > 0) {
         setAvailableUpdate(latest.version);
       }

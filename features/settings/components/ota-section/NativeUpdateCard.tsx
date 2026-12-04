@@ -23,7 +23,9 @@ function formatBytes(bytes: number): string {
   if (bytes >= 1024 * 1024) {
     return `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`;
   }
+
   if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} کیلوبایت`;
+
   return `${bytes} بایت`;
 }
 
@@ -32,21 +34,35 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
   const [release, setRelease] = useState<NativeRelease | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPlayStoreInstall, setIsPlayStoreInstall] = useState(false);
+  const [canDownloadDirectly, setCanDownloadDirectly] = useState(false);
   const [isOpening, setIsOpening] = useState(false);
   const [opened, setOpened] = useState(false);
 
   useEffect(() => {
     let mounted = true;
+
     const check = async () => {
       const [releaseResult, deviceResult] = await Promise.allSettled([
         fetchLatestNativeRelease(AbortSignal.timeout(15000)),
         AndroidRuntimePermissions.getDeviceInfo(),
       ]);
+
       if (!mounted) return;
 
       if (deviceResult.status === "fulfilled") {
-        setIsPlayStoreInstall(deviceResult.value.installerPackageName === "com.android.vending");
+        const installer = deviceResult.value.installerPackageName;
+        const bridgeVersion = compareSemVer(currentVersion, "1.1.8");
+
+        setIsPlayStoreInstall(installer === "com.android.vending");
+        setCanDownloadDirectly(
+          bridgeVersion !== null &&
+            bridgeVersion >= 0 &&
+            typeof installer === "string" &&
+            installer.length > 0 &&
+            installer !== "com.android.vending",
+        );
       }
+
       if (releaseResult.status === "rejected") {
         setError(
           releaseResult.reason instanceof Error
@@ -58,11 +74,13 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
       }
 
       const latest = releaseResult.value;
+
       if (!latest) {
         setStatus("up-to-date");
         return;
       }
       const order = compareSemVer(currentVersion, latest.version);
+
       if (order === null) {
         setError("نسخه Native نصب‌شده قابل تشخیص نیست؛ امکان مقایسه امن نسخه‌ها وجود ندارد.");
         setStatus("error");
@@ -72,15 +90,18 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
         setStatus("up-to-date");
         return;
       }
+
       setRelease(latest);
       setStatus("available");
     };
 
     void check().catch((cause: unknown) => {
       if (!mounted) return;
+
       setError(cause instanceof Error ? cause.message : "بررسی نسخه Native ناموفق بود.");
       setStatus("error");
     });
+
     return () => {
       mounted = false;
     };
@@ -88,8 +109,10 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
 
   const openDownload = async () => {
     if (!release || isOpening) return;
+
     setIsOpening(true);
     setError(null);
+
     try {
       await AndroidRuntimePermissions.openExternalUrl({ url: release.downloadUrl });
       setOpened(true);
@@ -154,7 +177,7 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
               این اپلیکیشن از Google Play نصب شده است. برای حفظ امضای فروشگاه و سازگاری با سیاست‌های
               آن، نسخه Native را باید از همان فروشگاه به‌روزرسانی کنید.
             </p>
-          ) : (
+          ) : canDownloadDirectly ? (
             <>
               <button
                 type="button"
@@ -180,6 +203,22 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
                 </p>
               )}
             </>
+          ) : (
+            <div className="space-y-2">
+              <a
+                href={release.releaseUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-card-hover-bg"
+              >
+                مشاهده انتشار و دریافت اولیه APK
+                <ExternalLink className="size-3.5 opacity-70" aria-hidden="true" />
+              </a>
+              <p className="text-[11px] leading-5 text-text-muted">
+                برای نسخه‌های Native قدیمی‌تر از ۱.۱.۸، دریافت اولیه از صفحه انتشار انجام می‌شود.
+                پس از نصب نسخه ۱.۱.۸، دریافت نسخه‌های بعدی مستقیماً از این بخش انجام خواهد شد.
+              </p>
+            </div>
           )}
         </div>
       )}
