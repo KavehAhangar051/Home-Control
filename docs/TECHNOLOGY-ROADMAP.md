@@ -285,3 +285,24 @@ The recent modernization work has established the following baseline:
 - Grid group ordering is recalculated only when its segment-array reference or saved group-order reference changes. Trellis now caches group membership, auxiliary-node resolution, auxiliary usage counts, and active pin counts against the specific store slices they consume.
 - This removes repeated O(cards × segments) card lookup work from unrelated store updates and avoids repeated group/auxiliary scans during MQTT pin-state churn. The index is weakly keyed, so replaced segment arrays can be garbage-collected.
 - This is a source-level algorithmic improvement, not a measured FPS/INP claim. Browser profiling and owner-led Grid/Trellis interaction checks remain required. Device protocol, store actions, persistence and ESP32 behavior are unchanged.
+
+
+### 4 December 2026 — Spatial group selector reuse
+
+- Reused Canvas's dependency-aware `createCanvasGroupNodeSelector` in `SpatialGroupHtmlCard`. Store updates unrelated to group membership, pin state, auxiliary nodes, group metadata, or modal action no longer repeat the card's group scan and auxiliary-node search.
+- The shared selector remains presentation-only. No device protocol, persistence schema, layout behavior, or hardware command path changed.
+- Validation target: run repository lint/format/typecheck and production build; verify live Spatial group interactions on representative mobile hardware. No measured frame-rate improvement is asserted in the absence of a before/after trace.
+
+
+### Execution log — 4 December 2026 (Spatial and Trellis indexed lookup)
+
+- Spatial's group-to-segments map is now built once per canonical segment-array reference in its controller. Group discovery and filter selection read the same map, and the CSS3D workspace consumes it directly instead of scanning the visible segments again to rebuild it.
+- Trellis floating segment views now use the shared WeakMap-backed segment ID index. Each mounted view performs an indexed lookup rather than a linear `find()` across all segments on every Store notification.
+- These are source-level reductions in repeated scans; no FPS, INP, or device-performance gain is asserted without profiling. No device, MQTT, persistence, or backend contract changed.
+
+
+### Execution log — 4 December 2026 (Canvas drag-path derivation)
+
+- Canvas now derives a group-to-segments index once per immutable segment-array reference. The controller's selected-group filtering and the workspace's group cards share the same group buckets.
+- Canvas wire geometry is now fetched from the existing endpoint-reference cache during the connection render pass. The redundant geometry Map allocation and second connection traversal were removed.
+- This is a deterministic reduction in duplicated source-level work on the drag render path, not a measured FPS/INP claim. Browser profiling remains unmeasured. Drag/resize, ordering, persistence, MQTT and ESP32 behavior are unchanged.

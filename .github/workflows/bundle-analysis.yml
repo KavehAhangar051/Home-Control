@@ -36,7 +36,7 @@ jobs:
       BUNDLE_SNAPSHOT: ${{ inputs.snapshot || (contains(github.event.head_commit.message || '', '[bundle-after]') && 'after') || 'before' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@v7
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -61,7 +61,7 @@ jobs:
         run: bun run analyze:export --snapshot "$BUNDLE_SNAPSHOT" > "bundle-$BUNDLE_SNAPSHOT.jsonl"
 
       - name: Upload bundle analysis
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@v7
         with:
           name: bundle-analysis-${{ env.BUNDLE_SNAPSHOT }}-${{ github.sha }}
           path: |

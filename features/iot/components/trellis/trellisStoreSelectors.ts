@@ -5,7 +5,9 @@ import {
 } from "@/features/iot/utils/auxNodeUtils";
 
 type AuxNodeState = Pick<IoTStoreState, "auxNodes">;
+
 type SegmentState = Pick<IoTStoreState, "segments">;
+
 type PinState = Pick<IoTStoreState, "pinsState">;
 
 export function createTrellisAuxNodeSelector(groupName: string) {
@@ -16,6 +18,7 @@ export function createTrellisAuxNodeSelector(groupName: string) {
     if (state.auxNodes === previousAuxNodes) return previousAuxNode;
     previousAuxNodes = state.auxNodes;
     previousAuxNode = findAuxNodeByGroup(state.auxNodes, groupName);
+
     return previousAuxNode;
   };
 }
@@ -26,9 +29,11 @@ export function createTrellisAuxUsedCountSelector(nodeId: number | undefined) {
 
   return (state: SegmentState): number => {
     if (nodeId === undefined) return 0;
+
     if (state.segments === previousSegments) return previousCount;
     previousSegments = state.segments;
     previousCount = getAuxNodeActiveSegmentCount(state.segments, nodeId);
+
     return previousCount;
   };
 }
@@ -49,6 +54,7 @@ export function createTrellisActiveCountSelector(groupSegments: readonly Segment
     }
 
     previousCount = count;
+
     return count;
   };
 }

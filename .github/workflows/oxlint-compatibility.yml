@@ -17,7 +17,7 @@ jobs:
       FORMAT_BASE_SHA: ${{ contains(github.event.head_commit.message || '', '[format-baseline]') && '26d291fccf845965664318efae7f00afb26c0e0d' || github.event.before || github.event.pull_request.base.sha }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@v7
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
       - name: Setup Node.js for Oxlint RuleTester

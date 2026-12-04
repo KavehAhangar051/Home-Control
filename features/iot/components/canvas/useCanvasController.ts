@@ -43,6 +43,7 @@ const FIT_TABLET_PADDING = 36;
 const FIT_DESKTOP_PADDING = 52;
 const INITIAL_TOP_Z_INDEX = 30;
 const MOBILE_FIT_INSETS: CanvasViewportInsets = { top: 60, right: 16, bottom: 96, left: 16 };
+const EMPTY_GROUP_SEGMENTS: Segment[] = [];
 
 function resolveActiveSubMode(
   workspaceScope: CanvasWorkspaceScope,
@@ -278,19 +279,30 @@ export function useCanvasController({
     return filtered;
   }, [groupsOrder, selectedGroupFilter]);
 
-  const visibleSegments = React.useMemo(() => {
-    if (!selectedGroupFilter) return segments;
+  const segmentsByGroup = React.useMemo(() => {
+    const grouped = new Map<string, Segment[]>();
 
-    const filtered: Segment[] = [];
+    for (const segment of segments) {
+      const groupName = resolveSegmentGroup(segment.group);
+      const groupSegments = grouped.get(groupName);
 
-    for (const s of segments) {
-      if (resolveSegmentGroup(s.group) === selectedGroupFilter) {
-        filtered.push(s);
+      if (groupSegments) {
+        groupSegments.push(segment);
+      } else {
+        grouped.set(groupName, [segment]);
       }
     }
 
-    return filtered;
-  }, [segments, selectedGroupFilter]);
+    return grouped;
+  }, [segments]);
+
+  const visibleSegments = React.useMemo(
+    () =>
+      selectedGroupFilter
+        ? (segmentsByGroup.get(selectedGroupFilter) ?? EMPTY_GROUP_SEGMENTS)
+        : segments,
+    [segments, segmentsByGroup, selectedGroupFilter],
+  );
 
   const visibleNodeIds = React.useMemo(() => {
     const ids: string[] = [];
@@ -458,6 +470,7 @@ export function useCanvasController({
     draggingNodeId,
     visibleGroups,
     visibleSegments,
+    segmentsByGroup,
     visibleNodeIds,
     wireConnections,
     bringNodeToFront,
