@@ -45,8 +45,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout
+      - name: Checkout complete version history
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -57,6 +59,8 @@ jobs:
         run: bun run version:check
       - name: Check release validator syntax
         run: node --check scripts/validate-version.mjs && node --check scripts/validate-release-history.mjs
+      - name: Prevent version regression against release history
+        run: node --import ./tests/ts-loader.mjs scripts/validate-release-history.mjs --current
       - name: Test SemVer and legacy OTA migration
         run: node --import ./tests/ts-loader.mjs --test tests/semver.test.mjs tests/versioning.test.mjs tests/ota-release-service.test.mjs
       - name: Enforce Oxlint on release code
