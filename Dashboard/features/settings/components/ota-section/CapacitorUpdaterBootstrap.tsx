@@ -2,98 +2,103 @@
 
 import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
-import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
+import { CapacitorUpdater } from "@capgo/capacitor-updater";
+
+const CLEANUP_MARKER = "capacitor-sw-cleanup";
+const CACHE_PREFIXES = [
+  "home-control-pwa-",
+  "home-control-shell-",
+  "home-control-pages-",
+  "home-control-fonts-",
+];
+
+async function removeLegacyPwaRuntime(): Promise<boolean> {
+  if (!("serviceWorker" in navigator)) return false;
+
+  const wasControlled = Boolean(navigator.serviceWorker.controller);
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  await Promise.all(registrations.map((registration) => registration.unregister()));
+
+  if ("caches" in window) {
+    const names = await caches.keys();
+    await Promise.all(
+      names
+        .filter((name) => CACHE_PREFIXES.some((prefix) => name.startsWith(prefix)))
+        .map((name) => caches.delete(name)),
+    );
+  }
+
+  return wasControlled;
+}
+
+function reloadOnceAfterWorkerRemoval(wasControlled: boolean): void {
+  const url = new URL(window.location.href);
+  const alreadyReloaded = url.searchParams.get(CLEANUP_MARKER) === "1";
+
+  if (wasControlled && !alreadyReloaded) {
+    url.searchParams.set(CLEANUP_MARKER, "1");
+    window.location.replace(url.href);
+    return;
+  }
+
+  if (alreadyReloaded) {
+    url.searchParams.delete(CLEANUP_MARKER);
+    window.history.replaceState(window.history.state, "", url.href);
+  }
+}
 
 export default function CapacitorUpdaterBootstrap() {
   useEffect(() => {
-    if (!isCapacitorNativeRuntime()) return;
+    if (!Capacitor.isNativePlatform()) return;
 
-    let isMounted = true;
+    let mounted = true;
+    let timeoutId: number | undefined;
 
-    void (async () => {
-      try {
-        // Remove a Service Worker installed by an older mobile-PWA build before
-        // notifying Capgo that the native bundle is healthy. A controlling
-        // worker can prevent Capacitor's native plugin bridge from initializing.
-        if (Capacitor.isNativePlatform() && "serviceWorker" in navigator) {
-          const expectedScope = new URL("./", window.location.href).href;
-          const registrations = await navigator.serviceWorker.getRegistrations();
+    // Acknowledge the loaded bundle immediately on every native launch.
+    // Do not wait for network requests, Service Worker cleanup, or app data.
+    let readiness: Promise<unknown>;
+    try {
+      readiness = CapacitorUpdater.notifyAppReady();
+    } catch (reason) {
+      readiness = Promise.reject(reason);
+    }
 
-          const ownedRegistrations = registrations.filter(
-            (registration) => registration.scope === expectedScope,
-          );
+    const timeout = new Promise<never>((_, reject) => {
+      timeoutId = window.setTimeout(
+        () => reject(new Error("notifyAppReady did not respond within 8 seconds.")),
+        8000,
+      );
+    });
 
-          const wasControlled = Boolean(navigator.serviceWorker.controller);
+    void Promise.race([readiness, timeout])
+      .then(async () => {
+        if (!mounted) return;
+        const pluginVersion = await CapacitorUpdater.getPluginVersion().catch(() => "unavailable");
+        console.info("[HomeControl:OTA] Native updater acknowledged the active bundle.", {
+          platform: Capacitor.getPlatform(),
+          pluginVersion,
+        });
+      })
+      .catch((reason: unknown) => {
+        if (mounted) console.error("[HomeControl:OTA] notifyAppReady failed.", reason);
+      })
+      .finally(() => {
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      });
 
-          await Promise.all(ownedRegistrations.map((registration) => registration.unregister()));
-
-          if ("caches" in window) {
-            const cacheNames = await caches.keys();
-
-            const dashboardPrefixes = [
-              "home-control-pwa-",
-              "home-control-shell-",
-              "home-control-pages-",
-              "home-control-fonts-",
-            ];
-
-            await Promise.all(
-              cacheNames
-                .filter((name) => dashboardPrefixes.some((prefix) => name.startsWith(prefix)))
-                .map((name) => caches.delete(name)),
-            );
-          }
-
-          const reloadUrl = new URL(window.location.href);
-          const cleanupMarker = "capacitor-sw-cleanup";
-          const alreadyReloaded = reloadUrl.searchParams.get(cleanupMarker) === "1";
-
-          if (wasControlled && !alreadyReloaded) {
-            reloadUrl.searchParams.set(cleanupMarker, "1");
-            window.location.replace(reloadUrl.href);
-
-            return;
-          }
-
-          if (alreadyReloaded) {
-            reloadUrl.searchParams.delete(cleanupMarker);
-            window.history.replaceState(window.history.state, "", reloadUrl.href);
-          }
-        }
-
-        const CapacitorUpdater = await getCapacitorUpdater();
-        let readinessTimeout: number | undefined;
-
-        try {
-          await Promise.race([
-            CapacitorUpdater.notifyAppReady(),
-            new Promise<never>((_, reject) => {
-              readinessTimeout = window.setTimeout(
-                () => reject(new Error("notifyAppReady did not respond within 10 seconds.")),
-                10000,
-              );
-            }),
-          ]);
-        } finally {
-          if (readinessTimeout !== undefined) window.clearTimeout(readinessTimeout);
-        }
-
-        if (isMounted) {
-          console.info("[HomeControl:OTA] Native updater is ready.", {
-            platform: Capacitor.getPlatform(),
-            native: Capacitor.isNativePlatform(),
-            pluginVersion: await CapacitorUpdater.getPluginVersion().catch(() => "unavailable"),
-          });
-        }
-      } catch (reason) {
-        if (isMounted) {
-          console.error("[HomeControl:OTA] Native updater readiness handshake failed.", reason);
-        }
-      }
-    })();
+    // Legacy PWA cleanup runs in parallel and cannot delay the readiness
+    // handshake. A controlled page reloads once after unregistering its worker.
+    void removeLegacyPwaRuntime()
+      .then((wasControlled) => {
+        if (mounted) reloadOnceAfterWorkerRemoval(wasControlled);
+      })
+      .catch((reason: unknown) => {
+        console.warn("[HomeControl:OTA] Legacy PWA cleanup failed.", reason);
+      });
 
     return () => {
-      isMounted = false;
+      mounted = false;
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     };
   }, []);
 
