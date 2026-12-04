@@ -6,6 +6,7 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { CompositedBezierParticle } from "@/components/motion/composited-bezier-particle";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 import { buildBezierWireGeometry, type BezierWireGeometry } from "./canvasGeometry";
+import { createCanvasWireActivitySelector } from "./canvasStoreSelectors";
 import type { CanvasNodeRect, CanvasWireConnection } from "./canvasTypes";
 
 interface CanvasWiresLayerProps {
@@ -156,17 +157,11 @@ export default React.memo(function CanvasWiresLayer({
   selectedNodeId,
   animationsEnabled,
 }: CanvasWiresLayerProps) {
-  const activeStates = useIoTStore(
-    useShallow(
-      React.useCallback(
-        (state) =>
-          connections.map((connection) =>
-            connection.pin ? Boolean(state.pinsState[connection.pin]) : false,
-          ),
-        [connections],
-      ),
-    ),
+  const selectActiveStates = React.useMemo(
+    () => createCanvasWireActivitySelector(connections),
+    [connections],
   );
+  const activeStates = useIoTStore(useShallow(selectActiveStates));
 
   const isLiteTier = useIsLitePerformanceTier();
 
