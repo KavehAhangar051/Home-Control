@@ -54,10 +54,7 @@ export default function AndroidDownloadCard() {
         <TextSwapLabel label="دانلود نسخه عمومی" nextLabel="دریافت از GitHub" />
         <Download className="size-4 shrink-0" aria-hidden="true" />
       </Link>
-      <p
-        id="android-download-compatibility"
-        className="text-[11px] leading-5 text-text-muted"
-      >
+      <p id="android-download-compatibility" className="text-[11px] leading-5 text-text-muted">
         حداقل سیستم‌عامل موردنیاز Android 7 (API 24) است؛ برای Android 9 و 10 نیز همین فایل نصب مناسب
         است و نیازی به نسخه جداگانه ندارند.
       </p>
@@ -66,8 +63,8 @@ export default function AndroidDownloadCard() {
         بومی برنامه بر اساس قابلیت‌های سیستم‌عامل فعال می‌شوند.
       </p>
       <p className="text-xs leading-5 text-text-muted">
-        اگر کلید امضای پایدار تنظیم نشده باشد، نسخه جدید امضای متفاوتی دارد و باید نسخه قبلی را
-        حذف کنید؛ این کار ممکن است داده‌های محلی برنامه را پاک کند.
+        اگر کلید امضای پایدار تنظیم نشده باشد، نسخه جدید امضای متفاوتی دارد و باید نسخه قبلی را حذف
+        کنید؛ این کار ممکن است داده‌های محلی برنامه را پاک کند.
       </p>
     </section>
   );
