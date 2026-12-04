@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Plus, RefreshCw } from "@/components/ui/hugeicons-groups/shell";
-import type { AnalogRangeRule, Segment } from "@/features/iot/hooks/store/types";
+import type { AnalogRangeAction, AnalogRangeRule, Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { defaultDeviceSyncGateway } from "@/features/iot/services/deviceGatewayAdapter";
 import {
@@ -19,8 +19,8 @@ import {
   normalizeAnalogInputInterpretation,
   isReadOnlyInputSegment,
   MAX_ANALOG_RANGE_RULES,
-  RULE_ANALOG_VALUE_UNSET,
 } from "@/features/iot/utils/analogInput";
+import { normalizeAnalogRangeRuleActions } from "@/features/iot/utils/analogRangeActions";
 import {
   clampPwmResolution,
   isAnalogOutputSegment,
@@ -46,10 +46,11 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
     ranges.map((_, pos) => `range-${pos}-${Math.random().toString(36).slice(2, 8)}`),
   );
 
-  const keyedRanges = ranges.map((range, pos) => ({
+  const normalizedRanges = ranges.map(normalizeAnalogRangeRuleActions);
+  const keyedRanges = normalizedRanges.map((range, pos) => ({
     range,
     pos,
-    rowKey: rowKeys[pos] ?? `range-${range.triggerMode}-${range.targetPin}-${pos}`,
+    rowKey: rowKeys[pos] ?? `range-${range.minValue}-${range.maxValue}-${pos}`,
   }));
 
   const resolution = clampAdcResolution(liveResolution ?? segment.adcResolution);
@@ -91,7 +92,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
     ),
   );
 
-  const displayRanges = ranges.map((range) => {
+  const displayRanges = normalizedRanges.map((range) => {
     const displayMin = toDisplay(range.minValue);
     const displayMax = toDisplay(range.maxValue);
 
@@ -129,10 +130,12 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
     const defaultTarget = outputSegments[0];
     const defaultPin = defaultTarget?.pin.trim() ?? "";
     const isAnalogTarget = isAnalogOutputSegment(defaultTarget);
-
     const defaultPwmDuty = isAnalogTarget
       ? percentToAnalogDuty(50, clampPwmResolution(defaultTarget?.pwmResolution))
-      : RULE_ANALOG_VALUE_UNSET;
+      : null;
+    const defaultAction: AnalogRangeAction | null = defaultTarget
+      ? { targetPin: defaultPin, actionState: true, targetValue: defaultPwmDuty, actionType: 0, delay: 0 }
+      : null;
 
     // Suggest an unused upper portion if earlier ranges already exist
     const lastMax =
@@ -163,12 +166,8 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
       minValue: rawMin,
       maxValue: rawMax,
       hysteresis: Math.max(0, toRaw(suggestedMin + displayHysteresis) - rawMin),
-      triggerMode: 0,
-      targetPin: defaultPin,
-      actionState: true,
-      targetValue: defaultPwmDuty,
-      actionType: 0,
-      delay: 0,
+      onEnterActions: defaultAction ? [defaultAction] : [],
+      onExitActions: [],
       enabled: true,
     };
 
@@ -176,11 +175,11 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
       ...prev.slice(0, ranges.length),
       `range-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     ]);
-    onUpdate([...ranges, newRange]);
+    onUpdate([...normalizedRanges, newRange]);
   };
 
   const handleUpdateRange = (index: number, updates: Partial<AnalogRangeRule>) => {
-    const next = ranges.map((range, i) => {
+    const next = normalizedRanges.map((range, i) => {
       if (i !== index) return range;
       const merged = { ...displayRanges[i], ...updates };
       const rawMin = toRaw(merged.minValue);
@@ -201,7 +200,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
 
   const handleRemoveRange = (index: number) => {
     setRowKeys((prev) => prev.filter((_, i) => i !== index));
-    onUpdate(ranges.filter((_, i) => i !== index));
+    onUpdate(normalizedRanges.filter((_, i) => i !== index));
   };
 
   return (
