@@ -163,3 +163,7 @@ Wheel zoom reads a fresh container client rect before calculating its focal poin
 ## Implemented follow-up — deterministic Dissolve stage teardown
 
 The root provider now tears down the shared stage on unmount instead of only cancelling bursts. The engine tracks and cancels its pending RAF, releases active burst textures, removes viewport resize listeners and the display-DPR subscription, removes the SVG filter and both overlay canvases, and zeros Canvas2D backing stores. WebGL teardown deletes the VAO, both buffers and program when the context is valid, then calls `WEBGL_lose_context` because this stage is no longer needed. The stage reference is reset so a later provider mount can initialize a fresh renderer. This closes concrete resource-retention paths; actual heap/VRAM savings still require device profiling.
+
+## Implemented follow-up — reuse compiled workflow evaluation indexes
+
+The live Workflow runtime now compiles node, segment, and incoming-edge lookup Maps when the workflow node/edge arrays or segment metadata change. Subsequent pin-state, manual-pulse, timer-output, and schedule-tick evaluations reuse those indexes instead of rebuilding them for every evaluation. Per-evaluation output Maps/Sets and traversal state remain isolated, so cycle protection, evaluation order, timer triggers, pending pin actions, and MQTT dispatch behavior are unchanged. This is a source-level reduction in repeated graph setup; verify CPU time with the same dense-workflow and live-pin update trace before claiming a measured speedup.

@@ -3,7 +3,7 @@
 import React from "react";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { evaluateWorkflowGraph } from "./workflowEngine";
+import { createWorkflowGraphEvaluator } from "./workflowEngine";
 import {
   buildWorkflowNodeMap,
   collectTriggerNodeIds,
@@ -231,8 +231,16 @@ export function useWorkflowRuntime({
     return next;
   }, [relevantPinsSignature]);
 
+  const evaluateActiveWorkflow = React.useMemo(
+    () =>
+      activeWorkflow
+        ? createWorkflowGraphEvaluator(activeWorkflow, segments)
+        : null,
+    [activeWorkflow?.nodes, activeWorkflow?.edges, segments],
+  );
+
   const evaluation = React.useMemo(() => {
-    if (!activeWorkflow) {
+    if (!evaluateActiveWorkflow) {
       return {
         nodeOutputs: new Map<string, boolean>(),
         activeEdgeIds: new Set<string>(),
@@ -241,15 +249,13 @@ export function useWorkflowRuntime({
       };
     }
 
-    return evaluateWorkflowGraph({
-      workflow: activeWorkflow,
-      segments,
+    return evaluateActiveWorkflow({
       pinsState: scopedPinsState,
       manualPulseNodeIds: manualPulseIds,
       timerOutputs,
       nowDate: scheduleNow,
     });
-  }, [activeWorkflow, segments, scopedPinsState, manualPulseIds, timerOutputs, scheduleNow]);
+  }, [evaluateActiveWorkflow, scopedPinsState, manualPulseIds, timerOutputs, scheduleNow]);
 
   const scheduleTimeout = React.useCallback((fn: () => void, delayMs: number) => {
     if (globalThis.window === undefined) return;

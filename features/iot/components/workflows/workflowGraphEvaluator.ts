@@ -94,13 +94,16 @@ export function canConnectWorkflowPorts(
   return createWorkflowConnectionValidator(edges, nodes, sourceId)(targetId);
 }
 
-export interface EvaluateWorkflowOptions {
-  workflow: WorkflowDefinition;
-  segments: Segment[];
+export interface WorkflowGraphEvaluationInput {
   pinsState: Record<string, boolean>;
   manualPulseNodeIds?: Set<string>;
   timerOutputs?: Map<string, boolean>;
   nowDate?: Date;
+}
+
+export interface EvaluateWorkflowOptions extends WorkflowGraphEvaluationInput {
+  workflow: WorkflowDefinition;
+  segments: Segment[];
 }
 
 function isScheduleTriggerActive(node: WorkflowNode, nowDate: Date): boolean {
@@ -317,20 +320,26 @@ function collectActiveEdgeIds(
  * Deterministically evaluates the directed workflow graph with cycle protection,
  * computing live output signals for every node, active wires, timers to trigger, and pin actions.
  */
-export function evaluateWorkflowGraph({
-  workflow,
-  segments,
-  pinsState,
-  manualPulseNodeIds,
-  timerOutputs,
-  nowDate = new Date(),
-}: EvaluateWorkflowOptions): WorkflowEvaluationSummary {
+/**
+ * Compiles the immutable graph and segment indexes once for repeated live evaluations.
+ * Recreate this evaluator only when workflow topology or segment metadata changes.
+ */
+export function createWorkflowGraphEvaluator(
+  workflow: WorkflowDefinition,
+  segments: Segment[],
+): (input: WorkflowGraphEvaluationInput) => WorkflowEvaluationSummary {
   const nodes = workflow.nodes;
   const edges = workflow.edges;
   const nodeMap = buildNodeLookupMap(nodes);
   const segmentMap = buildSegmentLookupMap(segments);
   const incomingEdgesByNode = buildIncomingEdgesMap(edges);
 
+  return ({
+    pinsState,
+    manualPulseNodeIds,
+    timerOutputs,
+    nowDate = new Date(),
+  }: WorkflowGraphEvaluationInput): WorkflowEvaluationSummary => {
   const nodeOutputs = new Map<string, boolean>();
   const visiting = new Set<string>();
   const triggeredTimerIds: string[] = [];
@@ -398,5 +407,9 @@ export function evaluateWorkflowGraph({
     activeEdgeIds: collectActiveEdgeIds(edges, nodeOutputs),
     pendingActions: Array.from(pendingActionMap.values()),
     triggeredTimerIds,
-  };
+  };  };
+}
+
+export function evaluateWorkflowGraph(options: EvaluateWorkflowOptions): WorkflowEvaluationSummary {
+  return createWorkflowGraphEvaluator(options.workflow, options.segments)(options);
 }
