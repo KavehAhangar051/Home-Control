@@ -29,3 +29,14 @@
 - **Verification:** پیش از تحویل، `lint` (`biome`)، `format` و `typecheck` را اجرا کن و خروجی واقعی را بررسی کن (فقط به exit code بسنده نکن؛ هر بخش غیرقابل تست را صریحاً اعلام کن).
 - **مستندسازی:** پس از تغییرات معنادار در کد، ساختار یا رفتار، مستندات مرتبط (`ARCHITECTURE.md`، `README.md`، `DESIGN.md`، `docs/*`) را همان‌جا بروزرسانی کن.
 - **ممنوعیت‌ها:** هیچ تست موقت، تزئینی یا تست UI (کلاس Tailwind، پیکسل، انیمیشن، چیدمان) ننویس؛ تست جدید فقط با درخواست صریح کاربر برای منطق حیاتی دامنه/پروتکل. استفاده از `playwright` / `playwright-cli` مطلقاً ممنوع است. فایل‌ها و اسکرین‌شات‌های موقت بررسی را پاک کن.
+
+
+## Cross-repository development and version policy
+
+- `Dashboard/` in the parent `Home-Control` repository and this repository are synchronized bidirectionally through Git subtree history. Changes committed to `main` in either repository are propagated by GitHub Actions; do not maintain a second manual copy.
+- Read the parent repository's `SYNC_ARCHITECTURE.md` before changing synchronization behavior. Do not resolve conflicts by overwriting one repository with the other.
+- Use Conventional Commits. At task completion, classify the impact as Dashboard, Native, or both and recommend PATCH/MINOR/MAJOR with a reason.
+- Never increment `version.json` or `package.json.version` on every ordinary push. Only update release metadata when the user explicitly requests release preparation or version changes.
+- Keep `package.json.version` equal to `version.json.dashboard`; keep `version.json.native` independent and increase `androidVersionCode` monotonically for Native releases.
+- Never create/push `dashboard-v*` or `native-v*` tags, publish a release, or change Android `versionCode` without explicit user authorization. Follow `VERSIONING.md` for release preparation.
+- Do not use `git pull`, force-push, rewrite history, or work outside `main`.
