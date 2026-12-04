@@ -200,6 +200,8 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
   const synchronizedTimers = new Map<string, number>();
   let isConnected = false;
   let isMounted = true;
+  let isPageVisible =
+    typeof document === "undefined" || document.documentElement.dataset.pageHidden !== "true";
   const WS_CONNECTING = 0;
   const WS_OPEN = 1;
 
@@ -211,7 +213,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
   };
 
   const scheduleReconnect = () => {
-    if (!isMounted) return;
+    if (!isMounted || !isPageVisible) return;
 
     if (reconnectTimer !== null) clearTimeoutFn(reconnectTimer);
     candidateFailures += 1;
@@ -231,7 +233,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
   };
 
   const connect = () => {
-    if (!isMounted) return;
+    if (!isMounted || !isPageVisible) return;
 
     if (!isNativeRuntime()) {
       console.log("[LocalWS] Skipped: not running inside a native Capacitor app.");
@@ -268,7 +270,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     }, deps.handshakeTimeoutMs ?? LOCAL_WS_HANDSHAKE_TIMEOUT_MS);
 
     socket.onopen = () => {
-      if (!isMounted || ws !== socket) return;
+      if (!isMounted || ws !== socket || !isPageVisible) return;
 
       try {
         socket.send(JSON.stringify({ command: "client_hello", client: "capacitor-dashboard" }));
@@ -485,9 +487,57 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     };
   };
 
+  const handlePageVisibilityChange = (event: Event) => {
+    const isVisible = (event as CustomEvent<boolean>).detail;
+
+    if (typeof isVisible !== "boolean") return;
+
+    isPageVisible = isVisible;
+
+    if (!isVisible) {
+      if (reconnectTimer !== null) {
+        clearTimeoutFn(reconnectTimer);
+        reconnectTimer = null;
+      }
+
+      return;
+    }
+
+    if (ws?.readyState === WS_OPEN) {
+      try {
+        if (!isConnected) {
+          ws.send(JSON.stringify({ command: "client_hello", client: "capacitor-dashboard" }));
+        }
+
+        // Repair any state updates missed while Android paused the WebView.
+        ws.send(JSON.stringify({ command: "get_state" }));
+      } catch (error) {
+        console.warn("[LocalWS] Failed to resynchronize after foreground resume:", error);
+        ws.close();
+      }
+
+      return;
+    }
+
+    if (ws?.readyState === WS_CONNECTING) {
+      // A connection attempt started before backgrounding may no longer be viable.
+      ws.close();
+      return;
+    }
+
+    connect();
+  };
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("dashboard:pagevisibilitychange", handlePageVisibilityChange);
+  }
+
   connect();
 
   return () => {
+    if (typeof document !== "undefined") {
+      document.removeEventListener("dashboard:pagevisibilitychange", handlePageVisibilityChange);
+    }
     isMounted = false;
 
     if (reconnectTimer !== null) {
