@@ -40,3 +40,19 @@
 - Read the parent repository's `SYNC_ARCHITECTURE.md` before modifying synchronization. Never resolve conflicts by blindly selecting the parent or child version.
 - Use Conventional Commits and group related changes into meaningful commits. Run the PlatformIO, C/C++ format, lint, typecheck, and build checks relevant to the changed code.
 - Do not use `git pull`, force-push, rewrite history, or work outside `main`.
+
+## Mandatory AI workflow: read, classify, implement, verify, synchronize
+Before any task, read this file first. If working in the parent repository, also read its root AGENTS.md and SYNC_ARCHITECTURE.md. Inspect only files relevant to the task.
+### Change and release classification
+- Identify whether the change affects firmware/hardware behavior, Dashboard runtime behavior, Android Native code, Database/Cloudflare runtime behavior, or multiple modules.
+- This repository currently has no independent SemVer release track or tag-triggered firmware release contract documented here. Do not invent Hardware version fields or tags.
+- A Hardware-only change must be committed to main, validated with relevant PlatformIO and C/C++ checks, and synchronized to Home-Control/Hardware. Report exact firmware build environments and results.
+- If a Hardware change also requires a Dashboard protocol/UI change or Native change, classify and release those affected product tracks according to the Dashboard repository's VERSIONING.md. Read that file before cross-track release decisions.
+- Documentation-only, test-only, CI-only, or tooling-only changes that do not alter a shipped runtime artifact do not require a product release.
+### Authorization and completion
+- A user request to implement/fix and complete the work authorizes the required commit, synchronization, and any explicitly defined downstream product release, unless the user asks for analysis/planning only, code-only/no-publish, or explicitly says not to publish.
+- Do not ask for a second confirmation for routine steps already authorized. Do not create a Hardware tag or claim a firmware release pipeline exists when none is defined.
+- Inspect current branch/commit and relevant synchronization workflow. Work only on main; never use git pull, force-push, rewrite history, or delete tags.
+- Do not edit both parent and child copies independently. Commit one authoritative change, wait for subtree synchronization, and verify the same content exists in both repositories.
+- Run relevant PlatformIO tests/builds, format, lint, and typecheck. If a check cannot run, state that explicitly.
+- Group related work into meaningful Conventional Commits. Report changed modules, synchronization result, validation results, and any required Dashboard/Native release action.
