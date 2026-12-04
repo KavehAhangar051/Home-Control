@@ -18,13 +18,13 @@ const RECOMMENDED_DIGITAL_OUTPUT_PINS = [
   4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,
 ] as const;
 
-const SEGMENT_TYPE_LABELS: Record<string, string> = {
-  gpio_toggle: "خروجی دیجیتال",
-  analog_output: "خروجی PWM",
-  pwm_output: "خروجی PWM",
-  input: "ورودی دیجیتال",
-  analog_input: "ورودی آنالوگ",
-};
+const SEGMENT_TYPE_LABELS = new Map<string, string>([
+  ["gpio_toggle", "خروجی دیجیتال"],
+  ["analog_output", "خروجی PWM"],
+  ["pwm_output", "خروجی PWM"],
+  ["input", "ورودی دیجیتال"],
+  ["analog_input", "ورودی آنالوگ"],
+]);
 
 const RECOMMENDED_DIGITAL_INPUT_PINS = [
   34, 35, 36, 39, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,
@@ -189,7 +189,7 @@ export default function PinSelector({
             const usedDetails = usedSegment
               ? [
                   usedSegment.title || "قطعه بدون نام",
-                  SEGMENT_TYPE_LABELS[usedSegment.type] || "قطعه ثبت‌شده",
+                  SEGMENT_TYPE_LABELS.get(usedSegment.type) || "قطعه ثبت‌شده",
                   usedSegment.group ? `گروه ${usedSegment.group}` : "",
                 ]
                   .filter(Boolean)
@@ -200,7 +200,7 @@ export default function PinSelector({
               `GPIO ${pinStr}`,
               hardwareMetadata.role,
               usedSegment
-                ? `اشغال توسط ${usedSegment.title || "قطعه بدون نام"}، ${SEGMENT_TYPE_LABELS[usedSegment.type] || "قطعه ثبت‌شده"}`
+                ? `اشغال توسط ${usedSegment.title || "قطعه بدون نام"}، ${SEGMENT_TYPE_LABELS.get(usedSegment.type) || "قطعه ثبت‌شده"}`
                 : "در حال حاضر آزاد",
               hardwareMetadata.note,
             ]

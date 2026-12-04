@@ -43,7 +43,11 @@ const DEFAULT_SPATIAL_SETTINGS: SpatialSettings = {
   navMode: "orbit",
 };
 
-const memorySettingsCache: { current: SpatialSettings | null } = { current: null };
+interface MemorySettingsCache {
+  current: SpatialSettings | null;
+}
+
+const memorySettingsCache: MemorySettingsCache = { current: null };
 const memoryLayoutCache = new Map<SpatialSubMode, Record<string, SpatialNodeTransform>>();
 const memoryCameraCache = new Map<SpatialSubMode, SpatialCameraState>();
 

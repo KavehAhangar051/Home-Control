@@ -3,9 +3,7 @@ export interface Esp32PinMetadata {
   note?: string;
 }
 
-type Esp32PinMetadataTable = Readonly<Record<number, Esp32PinMetadata>>;
-
-const ESP32_PIN_METADATA: Esp32PinMetadataTable = {
+const ESP32_PIN_METADATA = {
   0: {
     role: "ADC2_CH1 · پایه راه‌اندازی (Strapping)",
     note: "سطح این پایه هنگام روشن‌شدن برد خوانده می‌شود و اتصال نامناسب می‌تواند بوت را مختل کند.",
@@ -83,9 +81,14 @@ const ESP32_PIN_METADATA: Esp32PinMetadataTable = {
     role: "ADC1_CH3 · فقط ورودی (Input-only)",
     note: "خروجی دیجیتال/PWM ندارد و Pull-up/Pull-down داخلی نیز پشتیبانی نمی‌شود.",
   },
-};
+} satisfies Readonly<Record<number, Esp32PinMetadata>>;
+
+const ESP32_PIN_METADATA_BY_PIN = new Map<number, Esp32PinMetadata>();
+for (const [pin, metadata] of Object.entries(ESP32_PIN_METADATA)) {
+  ESP32_PIN_METADATA_BY_PIN.set(Number(pin), metadata);
+}
 
 /** Returns classic ESP32 pin functions and hardware cautions for the GPIO inspector. */
 export function getEsp32PinMetadata(pin: number): Esp32PinMetadata {
-  return ESP32_PIN_METADATA[pin] ?? { role: "GPIO عمومی" };
+  return ESP32_PIN_METADATA_BY_PIN.get(pin) ?? { role: "GPIO عمومی" };
 }
