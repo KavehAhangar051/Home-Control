@@ -649,7 +649,7 @@ export interface MqttResumeControllerDeps {
  */
 export function createMqttResumeController(
   deps: MqttResumeControllerDeps,
-): () => MqttResumeOutcome {
+): (forceSync?: boolean) => MqttResumeOutcome {
   const now = deps.now ?? (() => Date.now());
   const minSyncIntervalMs = deps.minSyncIntervalMs ?? MIN_RESUME_SYNC_INTERVAL_MS;
   let lastSyncAt = Number.NEGATIVE_INFINITY;
