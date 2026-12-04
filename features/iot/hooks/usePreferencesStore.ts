@@ -4,6 +4,7 @@ import type { LayoutDocument } from "@danfessler/trellis-react";
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist, subscribeWithSelector } from "zustand/middleware";
 import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
+import type { WorkspaceDisplayMode } from "./store/types";
 import { DEFAULT_DASHBOARD_FONT, type DashboardFontId } from "@/lib/fonts";
 import {
   DEFAULT_THEME_VARIANT,
@@ -30,6 +31,7 @@ export interface PreferencesStoreState {
   segmentOrderByGroup: Record<string, string[]>;
   groupConfigs: Record<string, { maxCols: number; icon?: string }>;
   groupsCols: number;
+  workspaceDisplayMode: WorkspaceDisplayMode;
   isDark: boolean;
   accent3: string;
   accent4: string;
@@ -90,6 +92,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           segmentOrderByGroup: {},
           groupConfigs: {},
           groupsCols: 1,
+          workspaceDisplayMode: "grid",
           isDark: true,
           accent3: "#E5E7EB",
           accent4: "#3B82F6",
@@ -174,6 +177,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             segmentOrderByGroup: state.segmentOrderByGroup,
             groupConfigs: state.groupConfigs,
             groupsCols: state.groupsCols,
+            workspaceDisplayMode: state.workspaceDisplayMode,
             isDark: state.isDark,
             accent3: state.accent3,
             accent4: state.accent4,

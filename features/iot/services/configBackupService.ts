@@ -39,9 +39,18 @@ import {
   type JsonObject,
 } from "@/lib/json";
 import { resolveSliderStyle } from "@/lib/sliderStyles";
-import { isTrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
+import {
+  getTrellisPresetStorageKey,
+  getTrellisStorageKey,
+  isTrellisLayoutPreset,
+  sanitizeTrellisDocument,
+  TRELLIS_WORKSPACE_RESTORED_EVENT,
+  type TrellisLayoutPreset,
+} from "@/features/iot/components/trellis/trellisLayout";
+import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
 
-export const DASHBOARD_BACKUP_SCHEMA = "home-control-backup-v2";
+export const DASHBOARD_BACKUP_SCHEMA = "home-control-backup-v3";
+const PREVIOUS_DASHBOARD_BACKUP_SCHEMA = "home-control-backup-v2";
 const LEGACY_DASHBOARD_BACKUP_SCHEMA = "home-control-backup-v1";
 export const WORKFLOWS_UPDATED_EVENT = "iot-workflows-updated";
 
@@ -51,6 +60,7 @@ type BackupPreferences = Pick<
   | "segmentOrderByGroup"
   | "groupConfigs"
   | "groupsCols"
+  | "workspaceDisplayMode"
   | "isDark"
   | "accent3"
   | "accent4"
@@ -76,6 +86,10 @@ export interface DashboardBackupBundle {
   espConfig: EspConfig;
   preferences?: Partial<BackupPreferences>;
   connection?: { cloudflareWorkerUrl?: string };
+  trellisWorkspace?: {
+    activePreset: TrellisLayoutPreset;
+    documents: Partial<Record<TrellisLayoutPreset, SavedTrellisLayout["document"]>>;
+  };
   workflows?: WorkflowStudioState;
 }
 
@@ -146,6 +160,14 @@ function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
     if (isJsonString(raw[key])) Object.assign(result, { [key]: raw[key] });
   }
 
+  if (
+    isJsonString(raw.workspaceDisplayMode) &&
+    (raw.workspaceDisplayMode === "grid" || raw.workspaceDisplayMode === "trellis" ||
+      raw.workspaceDisplayMode === "canvas" || raw.workspaceDisplayMode === "spatial")
+  ) {
+    result.workspaceDisplayMode = raw.workspaceDisplayMode as WorkspaceDisplayMode;
+  }
+
   if (isJsonString(raw.themeTransitionVariant)) {
     result.themeTransitionVariant = raw.themeTransitionVariant as BackupPreferences["themeTransitionVariant"];
   }
@@ -176,6 +198,45 @@ function isLayoutDocument(value: unknown): value is JsonValue & SavedTrellisLayo
     value.hidden.every(isJsonObject) &&
     isJsonObject(value.views)
   );
+}
+
+function readTrellisWorkspaceBackup(): DashboardBackupBundle["trellisWorkspace"] {
+  if (typeof window === "undefined") return undefined;
+  const documents: Partial<Record<TrellisLayoutPreset, SavedTrellisLayout["document"]>> = {};
+  const presets: TrellisLayoutPreset[] = ["groups", "segments", "wall-panel"];
+
+  try {
+    const savedPreset = window.localStorage.getItem(getTrellisPresetStorageKey());
+    const activePreset = isTrellisLayoutPreset(savedPreset) ? savedPreset : "groups";
+    for (const preset of presets) {
+      const serialized = window.localStorage.getItem(getTrellisStorageKey(preset));
+      if (!serialized) continue;
+      try {
+        const parsed: unknown = JSON.parse(serialized);
+        if (isLayoutDocument(parsed)) documents[preset] = sanitizeTrellisDocument(parsed);
+      } catch {
+        // Ignore malformed old snapshots; Trellis will use its default document.
+      }
+    }
+    return { activePreset, documents };
+  } catch {
+    return undefined;
+  }
+}
+
+function parseBackupTrellisWorkspace(raw: JsonObject): DashboardBackupBundle["trellisWorkspace"] {
+  if (!isJsonString(raw.activePreset) || !isTrellisLayoutPreset(raw.activePreset)) return undefined;
+  const documents: Partial<Record<TrellisLayoutPreset, SavedTrellisLayout["document"]>> = {};
+  if (isJsonObject(raw.documents)) {
+    const presets: TrellisLayoutPreset[] = ["groups", "segments", "wall-panel"];
+    for (const preset of presets) {
+      const candidate = raw.documents[preset];
+      if (candidate !== undefined && isLayoutDocument(candidate)) {
+        documents[preset] = sanitizeTrellisDocument(candidate);
+      }
+    }
+  }
+  return { activePreset: raw.activePreset, documents };
 }
 
 function isSavedTrellisLayout(value: unknown): value is JsonValue & SavedTrellisLayout {
@@ -302,6 +363,7 @@ export function buildDashboardBackupBundle(): DashboardBackupBundle {
       segmentOrderByGroup: prefsState.segmentOrderByGroup,
       groupConfigs: prefsState.groupConfigs,
       groupsCols: prefsState.groupsCols,
+      workspaceDisplayMode: prefsState.workspaceDisplayMode,
       isDark: prefsState.isDark,
       accent3: prefsState.accent3,
       accent4: prefsState.accent4,
@@ -321,6 +383,7 @@ export function buildDashboardBackupBundle(): DashboardBackupBundle {
       savedTrellisLayouts: prefsState.savedTrellisLayouts,
     },
     connection: { cloudflareWorkerUrl: getCloudflareWorkerUrl() },
+    trellisWorkspace: readTrellisWorkspaceBackup(),
     workflows: workflowsState,
   };
 }
@@ -336,7 +399,8 @@ function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
   }
 
   if (
-    (raw.schema === DASHBOARD_BACKUP_SCHEMA || raw.schema === LEGACY_DASHBOARD_BACKUP_SCHEMA) &&
+    (raw.schema === DASHBOARD_BACKUP_SCHEMA || raw.schema === PREVIOUS_DASHBOARD_BACKUP_SCHEMA ||
+      raw.schema === LEGACY_DASHBOARD_BACKUP_SCHEMA) &&
     isObjectRecord(raw.espConfig)
   ) {
     // SAFETY: isObjectRecord above confirms a recursively JSON-safe object; the Cloudflare mapper normalizes its domain fields.
@@ -351,6 +415,9 @@ function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
         : undefined,
       connection: isObjectRecord(raw.connection)
         ? parseBackupConnection(raw.connection)
+        : undefined,
+      trellisWorkspace: isObjectRecord(raw.trellisWorkspace)
+        ? parseBackupTrellisWorkspace(raw.trellisWorkspace)
         : undefined,
       workflows:
         raw.workflows !== undefined && isWorkflowStudioState(raw.workflows)
@@ -403,6 +470,26 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
   if (bundle.preferences) {
     usePreferencesStore.setState(bundle.preferences);
     layoutsCount = bundle.preferences.savedTrellisLayouts?.length ?? layoutsCount;
+    if (bundle.preferences.workspaceDisplayMode) {
+      useIoTStore.getState().setWorkspaceDisplayMode(bundle.preferences.workspaceDisplayMode);
+    }
+  }
+
+  if (bundle.trellisWorkspace && typeof window !== "undefined") {
+    const presets: TrellisLayoutPreset[] = ["groups", "segments", "wall-panel"];
+    try {
+      for (const preset of presets) window.localStorage.removeItem(getTrellisStorageKey(preset));
+      for (const preset of presets) {
+        const document = bundle.trellisWorkspace.documents[preset];
+        if (document) {
+          window.localStorage.setItem(getTrellisStorageKey(preset), JSON.stringify(sanitizeTrellisDocument(document)));
+        }
+      }
+      window.localStorage.setItem(getTrellisPresetStorageKey(), bundle.trellisWorkspace.activePreset);
+      window.dispatchEvent(new CustomEvent(TRELLIS_WORKSPACE_RESTORED_EVENT));
+    } catch {
+      throw new Error("بازیابی چیدمان فضای آزاد در حافظه محلی مرورگر انجام نشد.");
+    }
   }
 
   let workflowsCount = readStoredWorkflowState().workflows.length;
