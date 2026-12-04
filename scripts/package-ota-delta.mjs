@@ -3,7 +3,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { brotliCompress, constants } from "node:zlib";
+import { brotliCompress, constants, gzipSync } from "node:zlib";
 
 const brotliAsync = promisify(brotliCompress);
 const TEXT_EXTENSIONS = new Set([
@@ -79,6 +79,7 @@ export async function createOtaDeltaPackage({
   await rm(assetsDir, { recursive: true, force: true });
   await mkdir(assetsDir, { recursive: true });
   await rm(manifestPath, { force: true });
+  await rm(manifestPath + ".gz", { force: true });
 
   if (files.length > MAX_DELTA_ASSETS) {
     console.warn(
@@ -140,15 +141,22 @@ export async function createOtaDeltaPackage({
     version: releaseVersion,
     files: manifestFiles,
   };
-  const manifestText = JSON.stringify(manifest, null, 2);
+  const manifestText = JSON.stringify(manifest);
   const manifestBytes = Buffer.from(manifestText + "\n", "utf8");
-  const manifestBase64 = manifestBytes.toString("base64");
+  const compressedManifest = gzipSync(manifestBytes, { level: 9, mtime: 0 });
+  const manifestBase64 = compressedManifest.toString("base64");
+  console.log(
+    "[ota-delta] Manifest gzip payload: " +
+    (compressedManifest.byteLength / 1024).toFixed(1) + " KB (" +
+    manifestBase64.length + " Base64 characters).",
+  );
   if (manifestBase64.length > 80_000) {
     await rm(assetsDir, { recursive: true, force: true });
-    console.warn("[ota-delta] Manifest exceeds the safe GitHub Release body size; full ZIP fallback will be used.");
+    console.warn("[ota-delta] Compressed manifest exceeds the safe GitHub Release body size; full ZIP fallback will be used.");
     return { enabled: false, fileCount: files.length, assetCount: 0, originalBytes, downloadBytes: 0 };
   }
   await writeFile(manifestPath, manifestBytes);
+  await writeFile(manifestPath + ".gz", compressedManifest);
 
   const reduction = originalBytes > 0
     ? (((originalBytes - downloadBytes) / originalBytes) * 100).toFixed(1)

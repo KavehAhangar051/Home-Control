@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { brotliDecompressSync } from "node:zlib";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { test } from "node:test";
 import { createOtaDeltaPackage } from "../scripts/package-ota-delta.mjs";
 
@@ -27,7 +27,11 @@ test("creates a Brotli manifest with raw-file SHA-256 hashes and official releas
       tag: "dashboard-v1.4.0",
       repository: "KavehAhangar051/Home-Control-Dashboard",
     });
-    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    const manifestBytes = await readFile(manifestPath);
+    const compressedManifest = await readFile(manifestPath + ".gz");
+    assert.deepEqual(gunzipSync(compressedManifest), manifestBytes);
+    assert.ok(compressedManifest.byteLength < manifestBytes.byteLength);
+    const manifest = JSON.parse(manifestBytes.toString("utf8"));
     const scriptEntry = manifest.files.find((entry) => entry.file_name.endsWith("app.js.br"));
     const assetName = new URL(scriptEntry.download_url).pathname.split("/").pop();
     const compressed = await readFile(path.join(assetsDir, assetName));

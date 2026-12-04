@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { afterEach, test } from "node:test";
 import {
   fetchLatestNativeRelease,
@@ -169,8 +170,9 @@ test("reports Native GitHub API rate limiting clearly", async () => {
 
 test("exposes a digest-pinned delta manifest from the GitHub release API body", async () => {
   const manifestText = JSON.stringify({ schemaVersion: 1, version: "1.0.30", files: [] });
-  const manifestBase64 = Buffer.from(manifestText, "utf8").toString("base64");
-  const manifestSha256 = createHash("sha256").update(manifestText).digest("hex");
+  const compressedManifest = gzipSync(Buffer.from(manifestText, "utf8"), { level: 9, mtime: 0 });
+  const manifestBase64 = compressedManifest.toString("base64");
+  const manifestSha256 = createHash("sha256").update(compressedManifest).digest("hex");
   mockReleases([
     makeRelease("dashboard-v1.0.30", "2026-12-04T10:00:00Z", {
       body: [
@@ -211,8 +213,9 @@ test("verifies the manifest digest and accepts only official per-file release as
       },
     ],
   });
-  const manifestSha256 = createHash("sha256").update(manifestText).digest("hex");
-  const manifestBase64 = Buffer.from(manifestText, "utf8").toString("base64");
+  const compressedManifest = gzipSync(Buffer.from(manifestText, "utf8"), { level: 9, mtime: 0 });
+  const manifestSha256 = createHash("sha256").update(compressedManifest).digest("hex");
+  const manifestBase64 = compressedManifest.toString("base64");
 
   const manifest = await fetchLatestOtaManifest({
     version: "1.0.31",
@@ -227,10 +230,11 @@ test("verifies the manifest digest and accepts only official per-file release as
 
 test("rejects a delta manifest with a mismatched digest", async () => {
   const manifestText = JSON.stringify({ schemaVersion: 1, version: "1.0.32", files: [] });
+  const compressedManifest = gzipSync(Buffer.from(manifestText, "utf8"), { level: 9, mtime: 0 });
   await assert.rejects(
     fetchLatestOtaManifest({
       version: "1.0.32",
-      manifestBase64: Buffer.from(manifestText, "utf8").toString("base64"),
+      manifestBase64: compressedManifest.toString("base64"),
       manifestSha256: "f".repeat(64),
     }),
     /هش SHA-256/,
@@ -265,12 +269,13 @@ test("rejects unsafe paths and untrusted delta asset URLs", async () => {
       },
     ],
   });
-  const manifestSha256 = createHash("sha256").update(manifestText).digest("hex");
+  const compressedManifest = gzipSync(Buffer.from(manifestText, "utf8"), { level: 9, mtime: 0 });
+  const manifestSha256 = createHash("sha256").update(compressedManifest).digest("hex");
 
   await assert.rejects(
     fetchLatestOtaManifest({
       version: "1.0.33",
-      manifestBase64: Buffer.from(manifestText, "utf8").toString("base64"),
+      manifestBase64: compressedManifest.toString("base64"),
       manifestSha256,
     }),
     /مسیر.*ناامن/,
