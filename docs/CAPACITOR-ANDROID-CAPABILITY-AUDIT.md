@@ -25,7 +25,7 @@ An AAB is the preferred store artifact: Google Play generates device-targeted AP
 | RAM pressure | ActivityManager.MemoryInfo, isLowRamDevice() | Implemented and displayed |
 | Android / WebView identity | Android API/release and WebViewCompat.getCurrentWebViewPackage() | Implemented |
 | Runtime permissions | Custom plugin for notifications and microphone | Implemented |
-| Immediate local notification | Custom showNotification() native method | Implemented; not a scheduler or remote push service |
+| Immediate local notification | Custom Android showNotification() bridge and JS wrapper exist; the exported notifyWhenBackgrounded() helper has no call sites on current main | Bridge code exists, but no integrated app notification flow is currently wired; not a scheduler or remote push service |
 | Haptics | Web Vibration API in lib/haptics.ts | Implemented without the Capacitor Haptics plugin |
 | Page/network resume | Browser online event plus throttled MQTT resume controller; local WebSocket pauses discovery retries while hidden and requests a fresh ESP32 state snapshot on foreground resume | Implemented; no Capacitor Network plugin |
 | Native file/share workflows | No dedicated Capacitor Filesystem, File Transfer or Share integration identified | Not currently required by the shipped flow |
@@ -43,13 +43,20 @@ SystemBars is bundled with @capacitor/core; it is not a missing standalone depen
 |---|---|---|
 | Capacitor Network | Native connection-type/change events are not consumed | Candidate, not an automatic install. The existing browser online event and MQTT reconnect/resync path already cover recovery. A native connectivity event may be added as an extra resume signal only after device testing; it must not be treated as proof that the internet or MQTT broker is reachable. |
 | Capacitor Device | No standard Device plugin | Do not duplicate existing diagnostics. Consider only battery/language metadata with a clear UI use case. Never collect a persistent device identifier for this dashboard without a specific privacy-reviewed requirement. |
-| Local Notifications | No scheduling API | Consider if users need scheduled reminders or locally scheduled automation alerts. Current native notification support is immediate only. |
+| Local Notifications | No @capacitor/local-notifications scheduling integration. The custom immediate-notification helper is currently unreferenced by application call sites. | Do not count background notifications as a shipped capability yet. Add scheduling only after defining reminder/automation event semantics, cancellation/update behavior, permission UX and exact-vs-inexact alarm policy. Android 12+ exact alarms can require the Alarms & reminders special access; default exact scheduling may prompt or fall back depending on plugin options. |
 | Push Notifications | No FCM/APNs integration or server event-delivery contract | Requires a separate end-to-end design: provider setup, token lifecycle, permission UX, server-side event routing and delivery/security rules. Do not add a client plugin alone and claim remote notifications work. |
 | Capacitor Haptics | Existing Vibration API | Optional. Adopt only if testing shows device-specific vibration behavior or API coverage gaps; preserve the current user haptics preference. |
 | Keyboard | No dedicated Capacitor Keyboard plugin | Add only to solve a reproduced Android IME/resize/focus issue. Existing web viewport behavior remains the baseline. |
 | Preferences | No Capacitor Preferences plugin | Keep the current Zustand/localStorage persistence. Do not migrate stored state without a compatibility and migration plan. |
 | Filesystem / File Transfer / Share | No dedicated native file workflow | Useful for a future export/import/backup flow, not a general performance improvement. Add together with a defined file format and recovery behavior. |
 | Screen Orientation / Privacy Screen / Browser / App Launcher | No current product requirement identified | Defer; these APIs do not improve the core ESP32 control path by themselves. |
+
+
+### Notification integration verification (4 December 2026)
+
+- The current source exports `notifyWhenBackgrounded()`, but repository-wide code search found no application call sites. `showAndroidNotification()` is called only from that helper. The custom bridge and wrapper therefore do not establish an active end-to-end notification feature.
+- The existing consent guard inside the orphaned helper allows execution when no dashboard consent record exists. This is not an observed runtime path while the helper remains unreferenced; do not treat changing that guard alone as a functional fix. If the helper is wired into a real event flow later, require an explicit persisted `permissions.notifications === true` before dispatch and retain the OS permission check.
+- Capacitor Local Notifications provides scheduled local notifications, but scheduling requires a defined product event contract and Android alarm-permission behavior. See [Capacitor Local Notifications v8](https://capacitorjs.com/docs/v8/apis/local-notifications).
 
 ## Android distribution matrix
 
