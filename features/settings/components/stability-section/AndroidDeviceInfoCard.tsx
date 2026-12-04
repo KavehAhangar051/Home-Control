@@ -52,7 +52,7 @@ export default function AndroidDeviceInfoCard() {
         },
         {
           label: "حافظه RAM",
-          value: `${formatMemory(device.availableMemoryBytes)} آزاد از ${formatMemory(device.totalMemoryBytes)}`,
+          value: `${formatMemory(device.availableMemoryBytes)} در دسترس از ${formatMemory(device.totalMemoryBytes)}`,
           Icon: MemoryStick,
         },
       ]
