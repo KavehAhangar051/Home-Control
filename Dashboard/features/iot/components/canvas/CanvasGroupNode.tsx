@@ -8,12 +8,8 @@ import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import type { AuxNodeConfig, Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
-import {
-  AUX_CHIP_META,
-  findAuxNodeByGroup,
-  getAuxNodeActiveSegmentCount,
-} from "@/features/iot/utils/auxNodeUtils";
+import { AUX_CHIP_META } from "@/features/iot/utils/auxNodeUtils";
+import { createCanvasGroupNodeSelector } from "./canvasStoreSelectors";
 import { getSegmentIcon, hasIcon, ICON_MAP } from "@/features/iot/utils/icons";
 import { SPRING_MOUSE, SPRING_PANEL } from "@/lib/ease";
 import CanvasGroupBody from "./CanvasGroupBody";
@@ -72,21 +68,6 @@ function renderGroupHeaderIcon(groupIcon?: string) {
   }
 
   return <span className="text-sm leading-none">{groupIcon}</span>;
-}
-
-function countGroupSegments(groupSegments: Segment[], pinsState: Record<string, boolean>) {
-  let activeCount = 0;
-  let controllableCount = 0;
-
-  for (const seg of groupSegments) {
-    if (seg.type !== "placeholder" && seg.pin) {
-      if (!isReadOnlyInputSegment(seg)) controllableCount += 1;
-
-      if (pinsState[seg.pin]) activeCount += 1;
-    }
-  }
-
-  return { activeCount, controllableCount };
 }
 
 function CanvasGroupGraphPort({
@@ -286,27 +267,12 @@ export default React.memo(function CanvasGroupNode({
   onUpdateSegmentAutoOff,
   onSetupPlaceholder,
 }: CanvasGroupNodeProps) {
+  const selectGroupNodeState = React.useMemo(
+    () => createCanvasGroupNodeSelector(groupName, groupSegments),
+    [groupName, groupSegments],
+  );
   const { groupIcon, auxNode, auxUsedCount, openAuxNodeModal, activeCount, controllableCount } =
-    useIoTStore(
-      useShallow(
-        React.useCallback(
-          (state) => {
-            const auxNode = findAuxNodeByGroup(state.auxNodes, groupName);
-
-            return {
-              groupIcon: state.groupConfigs[groupName]?.icon,
-              auxNode,
-              auxUsedCount: auxNode
-                ? getAuxNodeActiveSegmentCount(state.segments, auxNode.nodeId)
-                : 0,
-              openAuxNodeModal: state.openAuxNodeModal,
-              ...countGroupSegments(groupSegments, state.pinsState),
-            };
-          },
-          [groupName, groupSegments],
-        ),
-      ),
-    );
+    useIoTStore(useShallow(selectGroupNodeState));
 
   const borderClass = resolveGroupBorderClass(isDragging, isSelected, activeCount);
   const zIndex = isDragging ? 950 : isSelected ? 890 : rect.zIndex;

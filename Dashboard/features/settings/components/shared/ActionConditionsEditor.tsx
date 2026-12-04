@@ -576,10 +576,13 @@ export function ActionConditionsEditor({
                                 dir="ltr"
                                 min={0}
                                 max={numericMax}
-                                 step={cond.unit === "interpreted" ? 0.1 : 1}
+                                  step={cond.unit === "interpreted" ? 0.1 : 1}
                                 value={cond.value ?? 0}
                                 onChange={(e) => {
-                                  const parsed = cond.unit === "interpreted" ? Number.parseFloat(e.target.value) : Number.parseInt(e.target.value, 10);
+                                  const parsed =
+                                    cond.unit === "interpreted"
+                                      ? Number.parseFloat(e.target.value)
+                                      : Number.parseInt(e.target.value, 10);
                                   handleUpdateCondition(idx, {
                                     ...cond,
                                     value: Number.isFinite(parsed)
@@ -605,10 +608,13 @@ export function ActionConditionsEditor({
                                   dir="ltr"
                                   min={0}
                                   max={numericMax}
-                                 step={cond.unit === "interpreted" ? 0.1 : 1}
+                                  step={cond.unit === "interpreted" ? 0.1 : 1}
                                   value={cond.maxValue ?? numericMax}
                                   onChange={(e) => {
-                                    const parsed = cond.unit === "interpreted" ? Number.parseFloat(e.target.value) : Number.parseInt(e.target.value, 10);
+                                    const parsed =
+                                      cond.unit === "interpreted"
+                                        ? Number.parseFloat(e.target.value)
+                                        : Number.parseInt(e.target.value, 10);
                                     handleUpdateCondition(idx, {
                                       ...cond,
                                       maxValue: Number.isFinite(parsed)
