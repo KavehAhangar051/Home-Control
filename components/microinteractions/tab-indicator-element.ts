@@ -167,7 +167,8 @@ class TabIndicator extends HTMLElement {
     this.#select = (index) => {
       if (!tabs[index]) return;
       const focused =
-        document.activeElement instanceof HTMLButtonElement && tabs.includes(document.activeElement);
+        document.activeElement instanceof HTMLButtonElement &&
+        tabs.includes(document.activeElement);
       select(index, false);
       if (focused) tabs[index].focus({ preventScroll: true });
     };
