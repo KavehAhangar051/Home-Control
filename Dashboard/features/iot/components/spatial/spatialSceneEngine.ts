@@ -129,6 +129,8 @@ export class SpatialSceneEngine {
   private readonly callbacks: SpatialSceneEngineCallbacks;
 
   private readonly nodeMeshes = new Map<string, SpatialNodeMeshEntry>();
+  private readonly raycastTargets: THREE.Object3D[] = [];
+  private readonly raycastHits: THREE.Intersection[] = [];
   private readonly nodeElements = new Map<string, HTMLDivElement>();
   private readonly nodeOrders = new Map<string, number>();
   private readonly activeFlags = new Map<string, boolean>();
@@ -636,6 +638,7 @@ export class SpatialSceneEngine {
     visibleIds: readonly string[],
   ): void {
     const visibleSet = new Set(visibleIds);
+    let raycastTargetsChanged = false;
 
     // Remove stale meshes not in current visible list
     for (const [id, entry] of this.nodeMeshes.entries()) {
@@ -644,6 +647,7 @@ export class SpatialSceneEngine {
         entry.dispose();
         this.nodeMeshes.delete(id);
         this.nodeOrders.delete(id);
+        raycastTargetsChanged = true;
       }
     }
 
@@ -663,6 +667,7 @@ export class SpatialSceneEngine {
         entry = createSpatialNodeMesh(id, transform, this.pool, this.palette, enableShadows);
         this.nodeMeshes.set(id, entry);
         this.scene.add(entry.group);
+        raycastTargetsChanged = true;
       } else {
         syncSpatialNodeMeshTransform(entry, transform);
       }
@@ -677,6 +682,14 @@ export class SpatialSceneEngine {
         },
         this.palette,
       );
+    }
+
+    if (raycastTargetsChanged) {
+      this.raycastTargets.length = 0;
+
+      for (const entry of this.nodeMeshes.values()) {
+        this.raycastTargets.push(entry.body, entry.topBezel, entry.rubberFoot);
+      }
     }
 
     this.requestRender();
@@ -833,19 +846,14 @@ export class SpatialSceneEngine {
   private raycastNodeBody(clientX: number, clientY: number): string | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
 
-    if (rect.width <= 0 || rect.height <= 0 || this.nodeMeshes.size === 0) return null;
+    if (rect.width <= 0 || rect.height <= 0 || this.raycastTargets.length === 0) return null;
 
     _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     _raycaster.setFromCamera(_ndc, this.camera);
 
-    const targets: THREE.Object3D[] = [];
-
-    for (const entry of this.nodeMeshes.values()) {
-      targets.push(entry.body, entry.topBezel, entry.rubberFoot);
-    }
-
-    const hits = _raycaster.intersectObjects(targets, false);
+    this.raycastHits.length = 0;
+    const hits = _raycaster.intersectObjects(this.raycastTargets, false, this.raycastHits);
 
     if (hits.length === 0) return null;
 
@@ -1158,6 +1166,8 @@ export class SpatialSceneEngine {
     }
 
     this.nodeMeshes.clear();
+    this.raycastTargets.length = 0;
+    this.raycastHits.length = 0;
     this.nodeElements.clear();
     this.nodeOrders.clear();
     this.pressAnimations.clear();

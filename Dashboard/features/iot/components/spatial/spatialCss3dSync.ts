@@ -90,7 +90,8 @@ export function syncSpatialCss3dLayer({
       return;
     }
 
-    meshEntry.frontFaceAnchor.updateWorldMatrix(true, false);
+    // WebGLRenderer.render() has already updated the scene graph for this frame.
+    // Reuse the world matrix instead of recalculating the full ancestor chain per card.
     const mw = meshEntry.frontFaceAnchor.matrixWorld;
 
     // Extract face world position and front normal (+Z in local anchor space)
