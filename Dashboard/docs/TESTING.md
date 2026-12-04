@@ -14,6 +14,10 @@
 - **Command:** `bun run test` (`node --import ./tests/ts-loader.mjs --test tests/*.test.mjs`).
 - **Verification reporting:** Report `bun run lint`, `bun run typecheck`, `bun run test`, browser verification, and `bun run build` separately. Tests remain a diagnostic/regression suite rather than a mandatory production-build gate.
 
+## Local transport fallback invariant
+
+When an established Local WebSocket closes while the page is visible, MQTT fallback must request a fresh ESP32 state snapshot even if a recent lifecycle resume already requested one. That earlier MQTT snapshot may have been intentionally ignored while Local WebSocket was authoritative; ordinary resume cooldown must not suppress the fallback repair.
+
 ## MQTT state queue invariants
 
 The bounded MQTT state queue coalesces updates per pin. A newer digital OFF update must discard any older queued analog value for that pin, while a later analog update in the same frame supersedes the clear. Preserve this ordering when changing queue merge behavior; no new test suite is added by routine maintenance.

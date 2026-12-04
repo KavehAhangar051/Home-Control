@@ -649,14 +649,14 @@ export interface MqttResumeControllerDeps {
  */
 export function createMqttResumeController(
   deps: MqttResumeControllerDeps,
-): () => MqttResumeOutcome {
+): (forceSync?: boolean) => MqttResumeOutcome {
   const now = deps.now ?? (() => Date.now());
   const minSyncIntervalMs = deps.minSyncIntervalMs ?? MIN_RESUME_SYNC_INTERVAL_MS;
   let lastSyncAt = Number.NEGATIVE_INFINITY;
   let lastReconnectAt = Number.NEGATIVE_INFINITY;
   let lastReconnectClient: MqttResumeClientLike | null = null;
 
-  return () => {
+  return (forceSync = false) => {
     const activeClient = deps.getClient();
 
     if (!activeClient) {
@@ -690,7 +690,7 @@ export function createMqttResumeController(
     lastReconnectClient = null;
     const currentNow = now();
 
-    if (currentNow - lastSyncAt < minSyncIntervalMs) {
+    if (!forceSync && currentNow - lastSyncAt < minSyncIntervalMs) {
       return "throttled";
     }
 
@@ -715,4 +715,5 @@ const defaultMqttResume = createMqttResumeController({
   onReconnect: reconnectMqtt,
 });
 
-export const notifyMqttResume = (): MqttResumeOutcome => defaultMqttResume();
+export const notifyMqttResume = (forceSync = false): MqttResumeOutcome =>
+  defaultMqttResume(forceSync);

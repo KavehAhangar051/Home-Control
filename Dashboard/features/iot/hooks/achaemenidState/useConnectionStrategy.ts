@@ -8,6 +8,7 @@ import {
   setLocalWs,
 } from "@/features/iot/services/localWs/client";
 import { notifyPinCommandAck } from "@/features/iot/services/pinAckBus";
+import { notifyMqttResume } from "@/features/iot/services/mqtt/init";
 import { debugLog } from "@/lib/debug";
 import { computeFullJitterDelayMs } from "@/lib/resilience";
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@/lib/json";
@@ -167,6 +168,7 @@ export interface LocalWebSocketControllerDeps {
   randomFn?: () => number;
   setIsLocalWebSocketConnected?: (connected: boolean) => void;
   getIsMqttDeviceOnline?: () => boolean;
+  requestMqttFallbackSync?: () => void;
   storage?: LocalWsHostStorage | null;
   handshakeTimeoutMs?: number;
   discoveryRetryMs?: number;
@@ -480,6 +482,11 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       deps.setIsLocalWebSocketConnected?.(false);
       deps.setIsLocal(deps.getIsMqttDeviceOnline?.() ?? false);
       setLocalWsFn(null);
+
+      if (wasConnected && isPageVisible) {
+        deps.requestMqttFallbackSync?.();
+      }
+
       console.warn("[LocalWS] Local connection closed; trying the next discovery target.");
       scheduleReconnect();
     };
@@ -588,6 +595,7 @@ export function useConnectionStrategy() {
       setIsLocal,
       setIsLocalWebSocketConnected,
       getIsMqttDeviceOnline: () => useIoTStore.getState().isMqttDeviceOnline,
+      requestMqttFallbackSync: () => notifyMqttResume(true),
       setPinsState,
       setAutoOffRemaining,
       setPinsAnalogValue,
