@@ -89,17 +89,29 @@ async function main() {
         throw new Error("Existing compatibility tag points to another commit; refusing to move it.");
       }
     } else {
-      await api("/git/refs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ref: "refs/tags/" + COMPATIBILITY_TAG, sha: sourceCommit }),
-      });
+      try {
+        await api("/git/refs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ref: "refs/tags/" + COMPATIBILITY_TAG, sha: sourceCommit }),
+        });
+      } catch (error) {
+        const racedTag = await api(
+          "/git/ref/tags/" + encodeURIComponent(COMPATIBILITY_TAG),
+          {},
+          true,
+        );
+        let object = racedTag?.object;
+        while (object?.type === "tag") object = (await api("/git/tags/" + object.sha)).object;
+        if (object?.type !== "commit" || object.sha !== sourceCommit) throw error;
+      }
     }
 
-    compatibilityRelease = await api("/releases", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    try {
+      compatibilityRelease = await api("/releases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
         tag_name: COMPATIBILITY_TAG,
         name: "Home Control Dashboard 1.0.793 (legacy OTA compatibility)",
         body: [
@@ -111,7 +123,15 @@ async function main() {
         prerelease: false,
         make_latest: "false",
       }),
-    });
+      });
+    } catch (error) {
+      compatibilityRelease = await api(
+        "/releases/tags/" + encodeURIComponent(COMPATIBILITY_TAG),
+        {},
+        true,
+      );
+      if (!compatibilityRelease) throw error;
+    }
   }
 
   if (compatibilityRelease.draft || compatibilityRelease.prerelease) {
@@ -156,6 +176,16 @@ async function main() {
     uploaded = uploadText;
   }
   if (!upload.ok) {
+    const racedRelease = await api(
+      "/releases/tags/" + encodeURIComponent(COMPATIBILITY_TAG),
+      {},
+      true,
+    );
+    const racedAsset = (racedRelease?.assets || []).find((asset) => asset.name === ASSET_NAME);
+    if (racedAsset?.digest === sourceDigest && racedAsset.size === sourceAsset.size) {
+      console.info("[ota-compat] Another run uploaded the verified alias asset:", COMPATIBILITY_TAG);
+      return;
+    }
     const detail = typeof uploaded === "object" && uploaded?.message ? uploaded.message : uploadText;
     throw new Error("Compatibility asset upload failed: HTTP " + upload.status + " " + detail);
   }
