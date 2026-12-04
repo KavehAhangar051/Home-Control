@@ -301,6 +301,7 @@ function ModulesWorkspace() {
   const setActiveWorkspaceView = useIoTStore((state) => state.setActiveWorkspaceView);
   const activeModulesTab = useIoTStore((state) => state.activeModulesTab);
   const setActiveModulesTab = useIoTStore((state) => state.setActiveModulesTab);
+
   const { visitedTabs: visitedModulesTabs, markVisited: markModuleTabVisited } =
     useVisitedTabs<ModulesTabId>(activeModulesTab);
 
@@ -480,6 +481,7 @@ function ModulesWorkspace() {
 function AutomationsWorkspace() {
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
   const setActiveAutomationsTab = useIoTStore((state) => state.setActiveAutomationsTab);
+
   const { visitedTabs: visitedAutomationTabs, markVisited: markAutomationTabVisited } =
     useVisitedTabs<AutomationsTabId>(activeAutomationsTab);
 
@@ -490,6 +492,7 @@ function AutomationsWorkspace() {
 
   const shouldRenderAutomationForm =
     activeAutomationsTab === "create" || visitedAutomationTabs.has("create");
+
   const shouldRenderAutomationList =
     activeAutomationsTab === "manage" || visitedAutomationTabs.has("manage");
 
