@@ -164,7 +164,6 @@ jobs:
               raise SystemExit("Published OTA asset metadata is invalid.")
           print("Published OTA asset digest and download metadata verified.")
           PY
-          RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq .id)"
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
           echo "Dashboard release $RELEASE_TAG is now published."
 
