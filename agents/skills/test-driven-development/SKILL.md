@@ -328,3 +328,15 @@ Otherwise → not TDD
 ```
 
 No exceptions without your human partner's permission.
+
+
+## Home-Control Dashboard execution override
+
+The repository root `AGENTS.md` and direct user instructions override the generic TDD iron law above:
+
+- Do not apply mandatory test-first development to every feature, bug fix, refactor, or behavior change in this repository.
+- Do not add tests by default. New tests are allowed only when the user explicitly requests coverage for critical domain/protocol logic; no temporary tests, test scripts, UI/pixel/animation/layout tests, or Playwright.
+- Never delete or discard implementation code merely because a failing test was not written first.
+- When the user explicitly requests an allowed critical-domain test, keep it focused on the requested invariant and preserve all existing hardware, GPIO, MQTT/WebSocket, persistence, and device-routing contracts.
+- Use Bun, not the generic npm commands in this document. Run repository commands through `bun run r -- <command>` (or `bash ./tools/r <command>`).
+- The project's actual verification policy is in `AGENTS.md`; do not treat this Skill's generic full-suite requirement as overriding it. Report exactly which existing checks were run and any diagnostic-only failures.

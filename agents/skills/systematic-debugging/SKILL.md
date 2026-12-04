@@ -281,3 +281,15 @@ These techniques are part of systematic debugging and available in this director
 - **`root-cause-tracing.md`** - Trace bugs backward through call stack to find original trigger
 - **`defense-in-depth.md`** - Add validation at multiple layers after finding root cause
 - **`condition-based-waiting.md`** - Replace arbitrary timeouts with condition polling
+
+
+## Home-Control Dashboard execution override
+
+The repository root `AGENTS.md` takes precedence over this generic workflow:
+
+- Investigate root cause and trace data flow before proposing or applying a fix.
+- Do not create temporary tests, scripts, UI tests, or Playwright checks. This project permits new tests only when the user explicitly requests coverage for critical domain/protocol logic.
+- The generic Phase 4 instruction to create a failing test is not mandatory here. Use existing relevant tests and the exact verification gates in `AGENTS.md`; do not claim tests were run if they were not.
+- The installed `verification-before-completion` skill does not exist in this repository. Use the verification requirements in `AGENTS.md` instead: Biome lint, format verification, typecheck, and applicable existing CI checks.
+- Run shell commands through `bun run r -- <command>` (or `bash ./tools/r <command>`) and use the repository's Bun scripts rather than generic npm examples.
+- Preserve ESP32, GPIO, MQTT/WebSocket payloads, persistence, device-routing, and other documented backend contracts. Do not bundle unrelated refactors into a root-cause fix.
