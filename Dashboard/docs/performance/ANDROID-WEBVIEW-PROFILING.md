@@ -45,7 +45,7 @@ Use [Perfetto WebView tracing](https://developer.android.com/develop/ui/views/la
 
 The Android hardware diagnostics card reports the device's supported ABIs, whether the running app process is 32-bit or 64-bit, and the selected WebView provider package/version. Record these values with every performance trace; Android API level alone does not identify the Chromium/WebView runtime.
 
-The native bridge uses `WebViewCompat.getCurrentWebViewPackage()` to read the provider package metadata without creating a WebView. A missing provider is reported as unavailable rather than treated as a startup failure. This helps distinguish Android 8/9 Chrome-provided WebView configurations from Android 10+ system WebView deployments and vendor-specific providers.
+The native bridge uses `WebViewCompat.getCurrentWebViewPackage()` to read the provider package metadata without creating a WebView. The new fields are optional in the TypeScript contract, so an OTA update remains compatible with older installed native bridges; unavailable provider metadata is hidden rather than treated as a startup failure. This helps distinguish Android 8/9 Chrome-provided WebView configurations from Android 10+ system WebView deployments and vendor-specific providers.
 
 ## Safety constraints
 
