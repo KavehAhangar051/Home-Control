@@ -21,9 +21,15 @@ const headCommit = git(["rev-parse", "HEAD"]);
 if (tagCommit !== headCommit) throw new Error("The release tag must point to the exact commit being built.");
 const mainCommit = git(["rev-parse", "origin/main"]);
 if (!isAncestor(tagCommit, mainCommit)) throw new Error("Release tags must point to a commit already reachable from main.");
+const legacyVersionFloor = metadata.legacyBaseline[track];
+const floorOrder = compareSemVer(version, legacyVersionFloor);
+if (floorOrder === null || floorOrder <= 0) {
+  throw new Error("First SemVer release must be greater than the legacy " + track + " baseline " + legacyVersionFloor + ".");
+}
+
 const prefix = track + "-v";
 const previousTags = git(["tag", "--list", prefix + "*"]).split("\n").filter(Boolean).filter((tag) => tag !== releaseTag);
-let highestAndroidVersionCode = 0;
+let highestAndroidVersionCode = metadata.legacyBaseline.androidVersionCode;
 for (const previousTag of previousTags) {
   const previousVersion = previousTag.slice(prefix.length);
   if (!parseSemVer(previousVersion)) throw new Error("Existing release tag has invalid SemVer: " + previousTag);
