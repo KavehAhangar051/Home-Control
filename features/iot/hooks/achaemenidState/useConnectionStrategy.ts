@@ -125,7 +125,7 @@ function normalizeManagedPinIdentifier(value: JsonValue | undefined): string | n
 
   if (isJsonNumber(value)) {
     pin = value;
-  } else if (isJsonString(value) && /^(0|[1-9]\\d{0,2})$/.test(value)) {
+  } else if (isJsonString(value) && /^(0|[1-9]\d{0,2})$/.test(value)) {
     pin = Number(value);
   } else {
     return null;
