@@ -49,6 +49,12 @@ jobs:
       - name: Install dashboard dependencies
         run: bun ci
 
+      - name: Run dashboard quality gates
+        run: bun run check
+
+      - name: Test OTA ZIP validator
+        run: python3 -m unittest discover -s tests -p 'test_ota_bundle.py'
+
       - name: Build Capacitor-compatible static bundle
         env:
           CAPACITOR_BUILD: "true"
@@ -65,6 +71,7 @@ jobs:
           cd ..
           test -s home-control-ota.zip
           unzip -t home-control-ota.zip
+          python3 scripts/verify-ota-bundle.py home-control-ota.zip
           sha256sum home-control-ota.zip
 
       - name: Attest OTA bundle provenance
@@ -92,9 +99,32 @@ jobs:
           set -euo pipefail
           TAG="ota-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           TITLE="Home Control Dashboard ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-          NOTES="$(printf 'Automated Home Control Dashboard OTA release.\n\n- Source commit: `%s`\n- Workflow run: %s (attempt %s)\n- Home-Control-Dashboard.apk: installable Android Release APK. It uses a temporary CI signing key; reinstall is required for each new APK version.\n\n### OTA download\n- `home-control-ota.zip`: Capacitor OTA web assets only. Native code, permissions and plugin changes require an APK.' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT")"
+          NOTES="$(printf 'Automated Home Control Dashboard OTA release.\n\n- Source commit: `%s`\n- Workflow run: %s (attempt %s)\n- Home-Control-Dashboard.apk: installable Android Release APK. CI uses the persistent repository keystore when all Android signing secrets are configured; otherwise a temporary key is used and reinstall is required when replacing a differently signed APK.\n\n### OTA download\n- `home-control-ota.zip`: Capacitor OTA web assets only. Native code, permissions and plugin changes require an APK.' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT")"
           gh release create "$TAG" home-control-ota.zip --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Verify published OTA asset digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > release.json
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          release = json.loads(Path("release.json").read_text())
+          asset = next((item for item in release.get("assets", []) if item.get("name") == "home-control-ota.zip"), None)
+          if asset is None:
+              raise SystemExit("Published OTA release is missing home-control-ota.zip.")
+          if not re.fullmatch(r"sha256:[a-f0-9]{64}", asset.get("digest") or "", re.I):
+              raise SystemExit("GitHub did not publish a valid SHA-256 asset digest.")
+          if asset.get("size", 0) <= 0 or not asset.get("browser_download_url", "").startswith("https://github.com/"):
+              raise SystemExit("Published OTA asset metadata is invalid.")
+          print("Published OTA asset digest and download metadata verified.")
+          PY
 
 
 
@@ -148,27 +178,41 @@ jobs:
       - name: Prepare Capacitor Android project
         run: bun run android:prepare
 
-      - name: Create temporary Android release signing key
+      - name: Prepare Android release signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          KEYSTORE_PATH="$RUNNER_TEMP/home-control-release-${GITHUB_RUN_ID}.jks"
-          STORE_PASSWORD="$(openssl rand -hex 32)"
-          KEY_ALIAS="home-control-release"
-          keytool -genkeypair -noprompt -v \
-            -keystore "$KEYSTORE_PATH" \
-            -storetype JKS \
-            -storepass "$STORE_PASSWORD" \
-            -keypass "$STORE_PASSWORD" \
-            -alias "$KEY_ALIAS" \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Home Control Dashboard, OU=Temporary CI Release, O=Home Control, C=US"
+          KEYSTORE_PATH="$RUNNER_TEMP/home-control-release.jks"
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" && -n "$ANDROID_KEY_ALIAS" && -n "$ANDROID_KEY_PASSWORD" ]]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+            echo "Using the repository's persistent Android release keystore."
+          else
+            STORE_PASSWORD="$(openssl rand -hex 32)"
+            ANDROID_KEY_ALIAS="home-control-release"
+            ANDROID_KEY_PASSWORD="$STORE_PASSWORD"
+            keytool -genkeypair -noprompt -v \
+              -keystore "$KEYSTORE_PATH" \
+              -storetype JKS \
+              -storepass "$STORE_PASSWORD" \
+              -keypass "$ANDROID_KEY_PASSWORD" \
+              -alias "$ANDROID_KEY_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Home Control Dashboard, OU=Temporary CI Release, O=Home Control, C=US"
+            ANDROID_KEYSTORE_PASSWORD="$STORE_PASSWORD"
+            echo "::warning::Persistent Android signing secrets are not configured. Uninstall a differently signed existing APK before installing this build."
+          fi
           {
             echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
-            echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASSWORD"
-            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
-            echo "ANDROID_KEY_PASSWORD=$STORE_PASSWORD"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
       - name: Stamp unique Android version
@@ -221,6 +265,7 @@ jobs:
         run: |
           set -euo pipefail
           bun run android:sync
+          node scripts/configure-android-signing.mjs
           cd android
           ./gradlew --no-daemon --stacktrace assembleRelease
 
