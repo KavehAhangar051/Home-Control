@@ -31,3 +31,12 @@
 - برای ویرایش‌های محدود، کل فایل را بی‌دلیل بازنویسی نکن.
 - کارهای مستقل خواندن و ویرایش را موازی انجام بده.
 - پیش از تحویل تغییرات کد، lint، typecheck و build مرتبط را اجرا و نتیجه را بررسی کن.
+
+
+## Cross-repository development
+
+- `Hardware/` in the parent `Home-Control` repository and this repository are synchronized bidirectionally through Git subtree history.
+- A change committed to `main` in either repository is propagated automatically. Do not manually copy the same change into both repositories.
+- Read the parent repository's `SYNC_ARCHITECTURE.md` before modifying synchronization. Never resolve conflicts by blindly selecting the parent or child version.
+- Use Conventional Commits and group related changes into meaningful commits. Run the PlatformIO, C/C++ format, lint, typecheck, and build checks relevant to the changed code.
+- Do not use `git pull`, force-push, rewrite history, or work outside `main`.
