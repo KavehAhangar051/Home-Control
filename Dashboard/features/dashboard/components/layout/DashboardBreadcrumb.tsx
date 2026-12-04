@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import GroupFilterSelector from "@/components/MasterHeader/GroupFilterSelector";
 import { BellDot, Settings2 } from "lucide-react";
 import versionMetadata from "@/version.json";
-import { fetchLatestOtaRelease } from "@/features/settings/components/ota-section/otaReleaseService";
+import {
+  fetchLatestOtaRelease,
+  normalizeLegacyDashboardVersion,
+} from "@/features/settings/components/ota-section/otaReleaseService";
 import {
   getCapacitorUpdater,
   isCapacitorNativeRuntime,
@@ -68,7 +71,11 @@ export default function DashboardBreadcrumb() {
         }
       }
 
-      const comparison = compareSemVer(latest.version, installedVersion);
+      const comparableInstalledVersion = normalizeLegacyDashboardVersion(installedVersion);
+
+      const comparison = comparableInstalledVersion
+        ? compareSemVer(latest.version, comparableInstalledVersion)
+        : null;
 
       if (mounted && comparison !== null && comparison > 0) {
         setAvailableUpdate(latest.version);

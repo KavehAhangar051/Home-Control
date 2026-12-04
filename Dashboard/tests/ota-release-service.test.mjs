@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { fetchLatestOtaRelease, normalizeLegacyDashboardVersion, summarizeReleaseNotes } from "../features/settings/components/ota-section/otaReleaseService.ts";
+import { fetchLatestNativeRelease, fetchLatestOtaRelease, normalizeLegacyDashboardVersion, summarizeReleaseNotes } from "../features/settings/components/ota-section/otaReleaseService.ts";
 
 const originalFetch = globalThis.fetch;
 const digest = "a".repeat(64);
@@ -17,6 +17,17 @@ function makeRelease(tag, publishedAt, overrides = {}) {
     }],
     ...overrides,
   };
+}
+function makeNativeRelease(tag, publishedAt, overrides = {}) {
+  return makeRelease(tag, publishedAt, {
+    assets: [{
+      name: "Home-Control-Dashboard.apk",
+      browser_download_url: "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/" + tag + "/Home-Control-Dashboard.apk",
+      digest: "sha256:" + digest,
+      size: 45678,
+    }],
+    ...overrides,
+  });
 }
 function mockReleases(releases, status = 200) {
   globalThis.fetch = async () => ({ ok: status >= 200 && status < 300, status, json: async () => releases });
@@ -83,4 +94,67 @@ test("summarizes technical English release notes in Persian without exposing raw
 test("uses a concise Persian fallback when release notes are empty or overly technical", () => {
   assert.equal(summarizeReleaseNotes(""), "این نسخه شامل بهبودها و اصلاحات داشبورد است.");
   assert.equal(summarizeReleaseNotes("chore: bump dependency versions"), "این نسخه شامل بهبودها و اصلاحات داشبورد است.");
+});
+
+
+test("selects the highest stable Native SemVer release and returns the universal APK", async () => {
+  mockReleases([
+    makeNativeRelease("native-v1.1.7", "2026-12-04T13:00:00Z"),
+    makeNativeRelease("native-v1.1.8", "2026-12-03T13:00:00Z"),
+    makeNativeRelease("native-v1.1.9-beta.1", "2026-12-04T14:00:00Z", { prerelease: true }),
+    makeRelease("dashboard-v1.2.0", "2026-12-04T15:00:00Z"),
+  ]);
+
+  const release = await fetchLatestNativeRelease();
+
+  assert.equal(release?.version, "1.1.8");
+  assert.equal(release?.sha256, digest);
+  assert.equal(release?.size, 45678);
+  assert.equal(release?.downloadUrl.endsWith("/native-v1.1.8/Home-Control-Dashboard.apk"), true);
+});
+
+test("rejects a Native APK release without SHA-256 metadata", async () => {
+  mockReleases([
+    makeNativeRelease("native-v1.1.8", "2026-12-04T10:00:00Z", {
+      assets: [{
+        name: "Home-Control-Dashboard.apk",
+        browser_download_url: "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/native-v1.1.8/Home-Control-Dashboard.apk",
+        digest: null,
+        size: 45678,
+      }],
+    }),
+  ]);
+
+  await assert.rejects(fetchLatestNativeRelease(), /SHA-256/);
+});
+
+test("rejects a Native APK URL outside the official release asset path", async () => {
+  mockReleases([
+    makeNativeRelease("native-v1.1.8", "2026-12-04T10:00:00Z", {
+      assets: [{
+        name: "Home-Control-Dashboard.apk",
+        browser_download_url: "https://attacker.example/Home-Control-Dashboard.apk",
+        digest: "sha256:" + digest,
+        size: 45678,
+      }],
+    }),
+  ]);
+
+  await assert.rejects(fetchLatestNativeRelease(), /آدرس فایل APK/);
+});
+
+test("returns null when no stable SemVer Native release exists", async () => {
+  mockReleases([
+    makeNativeRelease("native-v1.1.8", "2026-12-04T10:00:00Z", { draft: true }),
+    makeNativeRelease("native-v1.1.9-beta.1", "2026-12-04T11:00:00Z", { prerelease: true }),
+    makeRelease("dashboard-v1.2.0", "2026-12-04T12:00:00Z"),
+  ]);
+
+  assert.equal(await fetchLatestNativeRelease(), null);
+});
+
+test("reports Native GitHub API rate limiting clearly", async () => {
+  mockReleases([], 403);
+
+  await assert.rejects(fetchLatestNativeRelease(), /محدودیت درخواست GitHub API/);
 });
