@@ -427,12 +427,9 @@ export function useSpatialController({
           const stepX = step === stepCount ? targetX : prevX + totalDx * t;
           const stepY = step === stepCount ? targetY : prevY + totalDy * t;
 
-          latestTransform = {
-            ...latestTransform,
-            x: stepX,
-            y: stepY,
-            z: 0,
-          };
+          latestTransform.x = stepX;
+          latestTransform.y = stepY;
+          latestTransform.z = 0;
 
           liveNodesMap[nodeId] = latestTransform;
 
