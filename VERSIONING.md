@@ -17,13 +17,13 @@ package.json.version MUST exactly equal version.json.dashboard. CI checks this o
 
 The previous pipeline used run-number identifiers rather than product versions. The highest published OTA identifier is ota-792-1; its Android package uses the legacy label 1.0.792.1 and versionCode 79201.
 
-The one-time SemVer migration baseline is:
+The one-time SemVer migration baseline is stored permanently in version.json under legacyBaseline. Do not lower or remove these floors:
 
 | Track | Current baseline | Meaning |
 |---|---:|---|
 | Dashboard | 1.0.792 | Maps legacy ota-792-1 to 1.0.792 |
 | Native | 1.0.792 | Maps legacy 1.0.792.1 to 1.0.792 |
-| Android versionCode | 79201 | Last known published APK code |
+| Android versionCode | 79201 | Last known published APK code; the first new Native release must use a greater code |
 
 The OTA checker understands these legacy labels during migration. New releases MUST use SemVer tags; legacy ota-* tags are ignored.
 
@@ -68,7 +68,7 @@ If both tracks change in one commit, update both tracks and create both matching
 
 ## Release safety gates
 
-Before publishing, CI verifies strict SemVer syntax and prerelease ordering, package/dashboard equality, tag-to-metadata equality, tag ancestry from main, strictly increasing versions per track, and strictly increasing Android versionCode for Native releases.
+Before publishing, CI verifies strict SemVer syntax and prerelease ordering, package/dashboard equality, tag-to-metadata equality, tag ancestry from main, strictly increasing versions per track beyond the immutable legacyBaseline floors, and strictly increasing Android versionCode for Native releases beyond the legacy code floor.
 
 OTA and Android artifacts are created as draft releases and become public only after asset verification. Published versions are immutable. If a release has a defect, publish a higher PATCH version; do not replace or reuse its version/tag.
 

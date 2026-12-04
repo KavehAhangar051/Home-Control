@@ -78,10 +78,15 @@ function isGitHubRelease(value: unknown): value is GitHubRelease {
  */
 export function normalizeLegacyDashboardVersion(value: string): string | null {
   if (parseSemVer(value)) return value;
+
   const legacyOta = /^ota-(0|[1-9]\d*)-(0|[1-9]\d*)$/.exec(value);
+
   if (legacyOta) return `1.0.${legacyOta[1]}`;
+
   const legacyNative = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(value);
+
   if (legacyNative) return `${legacyNative[1]}.${legacyNative[2]}.${legacyNative[3]}`;
+
   return null;
 }
 

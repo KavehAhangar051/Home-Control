@@ -142,7 +142,9 @@ export default function OtaSection() {
       const activeDashboardVersion =
         bundleVersion && bundleVersion !== "builtin"
           ? bundleVersion
-          : (current?.bundle?.id === "builtin" ? builtin : current?.bundle?.id) || builtin || "نامشخص";
+          : (current?.bundle?.id === "builtin" ? builtin : current?.bundle?.id) ||
+            builtin ||
+            "نامشخص";
 
       setActiveVersion(activeDashboardVersion);
       setNativeVersion(current?.native || builtin || "نامشخص");
@@ -198,13 +200,14 @@ export default function OtaSection() {
 
       if (currentResult) {
         const bundleVersion = currentResult.bundle?.version;
-        const builtinResult = !bundleVersion || bundleVersion === "builtin"
-          ? await withTimeout(
-              CapacitorUpdater.getBuiltinVersion(),
-              6000,
-              "پلاگین به درخواست getBuiltinVersion پاسخ نداد.",
-            ).catch(() => null)
-          : null;
+        const builtinResult =
+          !bundleVersion || bundleVersion === "builtin"
+            ? await withTimeout(
+                CapacitorUpdater.getBuiltinVersion(),
+                6000,
+                "پلاگین به درخواست getBuiltinVersion پاسخ نداد.",
+              ).catch(() => null)
+            : null;
         const currentVersion =
           (currentResult.bundle?.version && currentResult.bundle.version !== "builtin"
             ? currentResult.bundle.version
@@ -222,6 +225,7 @@ export default function OtaSection() {
 
         if (versionOrder !== null && versionOrder >= 0) {
           setStatus("up-to-date");
+
           return;
         }
 
