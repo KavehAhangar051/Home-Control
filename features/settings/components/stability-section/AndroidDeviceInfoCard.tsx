@@ -9,6 +9,7 @@ function formatMemory(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "نامشخص";
 
   const gigabytes = bytes / 1024 ** 3;
+
   return new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }).format(gigabytes) + " گیگابایت";
 }
 
