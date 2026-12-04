@@ -6,15 +6,11 @@
  * Supports rectangle, circle, and circle-blur animation variants.
  */
 
-import { type ComponentPropsWithoutRef, useEffect, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { ActionSwapIcon } from "@/components/motion/action-swap";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { Moon, Sun } from "@/components/ui/hugeicons-groups/shell";
-import { Toggle } from "@/components/ui/toggle";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
-import { cn } from "@/lib/utils";
 import {
   CIRCLE_ORIGIN,
   RECT_FROM,
@@ -27,21 +23,6 @@ import {
 export type { RectStart, ThemeVariant };
 
 const emptySubscribe = () => () => {};
-
-export interface ThemeToggleProps
-  extends Omit<
-    ComponentPropsWithoutRef<typeof Toggle>,
-    "children" | "onClick" | "onToggle" | "pressed" | "variant"
-  > {
-  /** Animation variant. Defaults to the saved appearance preference (Circle blur). */
-  variant?: ThemeVariant;
-  /** Origin direction for the reveal. Default: "bottom-up". */
-  start?: RectStart;
-  /** Custom CSS classes for the toggle icon. */
-  iconClassName?: string;
-  /** Optional click callback after toggle execution. */
-  onToggle?: (newTheme: "light" | "dark") => void;
-}
 
 /**
  * Custom hook to toggle theme using the View Transition API with configurable variants.
@@ -152,45 +133,4 @@ export function useThemeToggle({
   };
 
   return { isDark, mounted, toggle };
-}
-
-/**
- * ThemeToggle button component rendering an interactive icon with View Transition reveals.
- */
-function ThemeToggle({
-  variant,
-  start = "bottom-up",
-  className,
-  iconClassName,
-  onToggle,
-  ...rest
-}: ThemeToggleProps) {
-  const { isDark, mounted, toggle } = useThemeToggle({ variant, start });
-
-  const handleClick = () => {
-    toggle();
-    onToggle?.(isDark ? "light" : "dark");
-  };
-
-  return (
-    <Toggle
-      pressed={isDark}
-      aria-label={mounted && isDark ? "Switch to light mode" : "Switch to dark mode"}
-      onClick={handleClick}
-      className={cn("flex items-center justify-center cursor-pointer select-none", className)}
-      {...rest}
-    >
-      {mounted ? (
-        <ActionSwapIcon
-          value={isDark ? "dark" : "light"}
-          animation="blur"
-          className={iconClassName}
-        >
-          {isDark ? <Sun className={iconClassName} /> : <Moon className={iconClassName} />}
-        </ActionSwapIcon>
-      ) : (
-        <span className={iconClassName} aria-hidden="true" />
-      )}
-    </Toggle>
-  );
 }

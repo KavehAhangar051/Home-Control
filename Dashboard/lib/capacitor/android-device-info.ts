@@ -1,28 +1,16 @@
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import {
+  AndroidRuntimePermissions,
+  isAndroidNativeRuntime,
+  type AndroidDeviceInfo,
+} from "@/lib/capacitor/android-permissions";
 
-export interface AndroidDeviceInfo {
-  androidApiLevel: number;
-  androidVersion: string;
-  manufacturer: string;
-  model: string;
-  supportedAbis: string[];
-  totalMemoryBytes: number;
-  availableMemoryBytes: number;
-  lowMemory: boolean;
-  lowRamDevice: boolean;
-}
-
-interface AndroidDeviceInfoPlugin {
-  getDeviceInfo(): Promise<AndroidDeviceInfo>;
-}
-
-const AndroidDeviceInfoBridge = registerPlugin<AndroidDeviceInfoPlugin>("AndroidRuntimePermissions");
+export type { AndroidDeviceInfo };
 
 export async function getAndroidDeviceInfo(): Promise<AndroidDeviceInfo | null> {
-  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") return null;
+  if (!isAndroidNativeRuntime()) return null;
 
   try {
-    return await AndroidDeviceInfoBridge.getDeviceInfo();
+    return await AndroidRuntimePermissions.getDeviceInfo();
   } catch {
     return null;
   }

@@ -1,6 +1,6 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { isJsonNumber } from "@/lib/json";
-import type { AddVirtualSegmentCommand, AnalogRangeRule, UpsertAuxNodeCommand } from "../ports";
+import type { AddVirtualSegmentCommand, AnalogRangeRule } from "../ports";
 import {
   AUX_CHIP_CODE_MAP,
   type AuxNodeConfig,
@@ -61,6 +61,11 @@ import {
 
 
 const textEncoder = new TextEncoder();
+
+type UpsertAuxNodeCommand = Pick<
+  AuxNodeConfig,
+  "nodeId" | "mac" | "pinCapacity" | "chipType" | "name"
+>;
 
 export interface RuleActionFrameInput {
   reqHold: number;
