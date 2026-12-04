@@ -191,7 +191,7 @@ export function usePerfObserver(): void {
 
           if (!entry.hadRecentInput) {
             const shiftTime = entry.startTime;
-            
+
             const startsNewSession =
               clsSessionStart === null ||
               clsLastShiftTime === null ||
@@ -223,7 +223,6 @@ export function usePerfObserver(): void {
 
           const duration = Math.round(entry.duration * 10) / 10;
           snapshot.interactionCount += 1;
-
 
           const previousInteractionDuration = interactionDurations.get(entry.interactionId);
 
