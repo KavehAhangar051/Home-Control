@@ -111,7 +111,7 @@ export function summarizeReleaseNotes(notes: string): string {
   add(/performance|optim|speed|سرعت|کارایی/.test(lower), "بهبود سرعت و عملکرد");
   add(/ui|ux|design|style|visual|ظاهر|رابط کاربری/.test(lower), "بهبود ظاهر و تجربه کاربری");
   add(/security|secure|امنیت/.test(lower), "بهبود امنیت");
-  add(/ota|updat|release|version|بروزرسانی|به‌روزرسانی/.test(lower), "بهبود فرایند به‌روزرسانی");
+  add(/ota|updat|بروزرسانی|به‌روزرسانی/.test(lower), "بهبود فرایند به‌روزرسانی");
   add(
     /mqtt|hardware|device|sensor|iot|دستگاه|سنسور/.test(lower),
     "بهبود ارتباط با دستگاه‌ها و تجهیزات",
