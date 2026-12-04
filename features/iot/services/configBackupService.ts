@@ -44,7 +44,6 @@ import {
   getTrellisStorageKey,
   isTrellisLayoutPreset,
   sanitizeTrellisDocument,
-  TRELLIS_WORKSPACE_RESTORED_EVENT,
   type TrellisLayoutPreset,
 } from "@/features/iot/components/trellis/trellisLayout";
 import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
@@ -711,7 +710,6 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
         }
       }
       window.localStorage.setItem(getTrellisPresetStorageKey(), bundle.trellisWorkspace.activePreset);
-      window.dispatchEvent(new CustomEvent(TRELLIS_WORKSPACE_RESTORED_EVENT));
     } catch {
       throw new Error("بازیابی چیدمان فضای آزاد در حافظه محلی مرورگر انجام نشد.");
     }
