@@ -38,5 +38,36 @@
 - Use Conventional Commits. At task completion, classify the impact as Dashboard, Native, or both and recommend PATCH/MINOR/MAJOR with a reason.
 - Never increment `version.json` or `package.json.version` on every ordinary push. Only update release metadata when the user explicitly requests release preparation or version changes.
 - Keep `package.json.version` equal to `version.json.dashboard`; keep `version.json.native` independent and increase `androidVersionCode` monotonically for Native releases.
-- Never create/push `dashboard-v*` or `native-v*` tags, publish a release, or change Android `versionCode` without explicit user authorization. Follow `VERSIONING.md` for release preparation.
+- Follow the mandatory AI workflow below. A request to implement and complete a change authorizes the required release for its affected shipped track unless the user asks for analysis/planning only, code-only/no-publish, or explicitly withholds release authorization.
 - Do not use `git pull`, force-push, rewrite history, or work outside `main`.
+
+## Mandatory AI workflow: read, classify, implement, verify, release
+**This section is mandatory for every coding agent and every task that can change this repository.** Read this file before inspecting or editing code. Then read VERSIONING.md before any release decision. When working from the parent repository, also read the parent root AGENTS.md and the relevant module instructions. Do not assume prior chat context replaces these files.
+### Classify the requested work before editing
+- Identify whether the change affects the Dashboard web/OTA bundle, Android Native code or packaging, or both.
+- Dashboard UI, frontend logic, web assets, and OTA runtime behavior belong to the Dashboard release track.
+- Capacitor plugins, Android source, permissions, Gradle/build configuration, native lifecycle, and native-only dependencies belong to the Native release track.
+- If one change affects both tracks, plan both version bumps and both release tags.
+- Documentation-only, tests-only, CI-only, and internal tooling changes that do not change a shipped runtime artifact do not require a product release. Still commit and push completed work as required by project workflow.
+### Version and release authorization
+- A user request to implement/fix a change and complete the work (rather than merely analyze, explain, or plan it) authorizes the required versioning and release steps for the affected shipped artifact. Do not ask for a second confirmation just to create the required release tag.
+- This standing authorization does not apply to analysis/planning only, code changes explicitly requested without publishing, explicit no-release requests, or materially ambiguous release scope. In those cases, do not publish.
+- Never invent a release track. Use only the Dashboard and Native tracks defined in VERSIONING.md.
+- Select PATCH/MINOR/MAJOR from actual compatibility and behavior impact. Inspect current metadata and published tags; never reuse or lower a version.
+- For Dashboard releases, update version.json.dashboard and package.json.version to the same higher SemVer.
+- For Native releases, update version.json.native and increment androidVersionCode above every previously published value. Never change Android versionCode for a Dashboard-only release.
+- For changes affecting both shipped tracks, update both tracks and create both tags on the same verified commit.
+### Required commit, synchronization, and tag order
+1. Complete implementation, tests, lint/typecheck, and required build checks.
+2. Update release metadata only for affected track(s), and run the version/history validation commands in VERSIONING.md.
+3. Commit all completed changes to main using a meaningful Conventional Commit. Do not tag an incomplete or failing implementation.
+4. Wait for the parent Home-Control synchronization workflow to finish successfully. Verify the corresponding parent subtree contains the same final content and child main contains the intended commit.
+5. Create and push matching tag(s) in this repository only: dashboard-vX.Y.Z builds OTA ZIP; native-vX.Y.Z builds Android APK/AAB.
+6. Verify the tag-triggered workflow, release status, and expected artifacts. A successful tag push is not proof an APK, AAB, or OTA artifact was built or published.
+7. If synchronization, validation, tag creation, workflow, or artifact verification fails, stop and report the exact failure. Never bypass rulesets, force-push, replace a published tag, or claim success without evidence.
+### Non-negotiable Git and safety rules
+- Work only on main. Never run git pull, force-push, rewrite history, or delete/reuse release tags.
+- Do not independently edit parent and child copies of the same module in one task. Use the natural repository and let subtree synchronization propagate it.
+- Keep related changes grouped into meaningful commits; do not commit or push one-line fragments separately.
+- If GitHub tag protection prevents an authorized release, report the ruleset/permission failure; do not bypass it.
+- Report exact version bump, tag, commit, workflow result, and artifact links/status. Distinguish completed, failed, and unverified steps.
