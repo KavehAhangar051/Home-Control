@@ -151,7 +151,7 @@ describe("Legacy Seams: MQTT Client Settings, Publishing, Connect & State Queue"
     assert.deepEqual(logs, ["[MQTT Binary] Toggle 2"]);
   });
 
-  it("bounds pending pin update queue to 256 FIFO entries, coalesces changes, and cancels rAF on clear", () => {
+  it("bounds and coalesces pin updates, cancelling scheduled frames on flush and clear", () => {
     let nextRafId = 10;
     let scheduledCallback = null;
     const cancelledIds = [];
@@ -181,6 +181,7 @@ describe("Legacy Seams: MQTT Client Settings, Publishing, Connect & State Queue"
     assert.ok(scheduledCallback);
 
     queue.flushStateUpdates();
+    assert.deepEqual(cancelledIds, [11]);
     assert.equal(queue.getPendingCount(), 0);
     assert.equal(applyCalls, 1);
     assert.equal("pin_0" in currentPins, false);
@@ -192,12 +193,13 @@ describe("Legacy Seams: MQTT Client Settings, Publishing, Connect & State Queue"
     const beforeRef = currentPins;
     queue.queueStateUpdate("pin_4", true);
     queue.flushStateUpdates();
+    assert.deepEqual(cancelledIds, [11, 12]);
     assert.equal(currentPins, beforeRef);
 
     // Clear cancels pending rAF and wipes buffered updates
     queue.queueStateUpdate("pin_99", false);
     queue.clear();
-    assert.equal(cancelledIds.length, 1);
+    assert.deepEqual(cancelledIds, [11, 12, 13]);
     assert.equal(queue.getPendingCount(), 0);
   });
 

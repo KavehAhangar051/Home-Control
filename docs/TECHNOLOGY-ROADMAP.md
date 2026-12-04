@@ -176,7 +176,7 @@ The recent modernization work has established the following baseline:
 ### Phase E execution log — 18 November 2026
 
 - Fixed an ordering edge case in MQTT state ingestion: incremental pin updates queued for the next animation frame are now flushed before a later full `state_sync` snapshot is applied. This prevents an older queued value from being applied after and overriding the authoritative snapshot.
-- A manual queue flush now cancels its pending animation-frame callback before applying the batch, avoiding an unnecessary later empty callback and preventing duplicate frame scheduling after a synchronous flush.
+- A manual queue flush now cancels its pending animation-frame callback before applying the batch, avoiding an unnecessary later empty callback and preventing duplicate frame scheduling after a synchronous flush. The existing MQTT queue regression case explicitly checks cancellation on both manual flushes and clear.
 - The queue remains bounded and double-buffered; per-pin updates are still coalesced and the existing callback behavior is preserved.
 - This is a correctness/consistency improvement in a real-time path, not a claim of measurable throughput improvement. Verify with lint and typecheck CI; owner performs device-level validation. No new tests were authored.
 
