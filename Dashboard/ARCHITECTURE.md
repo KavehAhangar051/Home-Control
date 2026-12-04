@@ -1039,3 +1039,11 @@ The dashboard owns sensor interpretation metadata for `analog_input` segments. T
 - System bar visibility remains enabled and icon styling follows the device/content appearance (`DEFAULT`). The dashboard does not force immersive mode or alter the ESP32/MQTT lifecycle.
 - Keep `css` rather than switching to `native` until the app has been audited for any dependency on Capacitor's injected `--safe-area-inset-*` variables and tested on WebView versions below and above Chromium 140. Avoid adding global safe-area padding without confirming the native WebView's inset behavior, as that can double-apply offsets.
 - Validate Android 9/API 28, Android 10/API 29, and Android 15+/API 35+ with gesture and three-button navigation. Confirm top/bottom content, keyboard resizing, display cutouts, and both dashboard themes before changing inset strategy.
+
+
+## Zustand selector memoization for Grid and Trellis (4 December 2026)
+
+- `features/iot/hooks/store/segmentSelectors.ts` builds one shared, immutable segment index per `segments` array reference using a `WeakMap`. Grid card lookups become O(1) after the index is built, and group segment arrays/IDs are reused until their source references change.
+- Grid display ordering is derived only when the canonical segment list or that group's saved order changes. It does not reorder or mutate the persisted segment array.
+- Trellis group membership, auxiliary-node lookup, auxiliary usage counts, and active-pin counts each cache against their actual dependencies (`segments`, `auxNodes`, or `pinsState`). MQTT telemetry and unrelated UI/store updates therefore avoid repeating these scans.
+- These selectors change presentation read costs only. Store actions, MQTT topics/payloads, ESP32 behavior, Cloudflare persistence, and segment schemas remain unchanged. Source-level complexity is improved; no device frame-time or React render reduction is claimed without profiling.

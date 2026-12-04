@@ -3,20 +3,21 @@
 import { useView, useViewBadge, useViewTitle, useWorkspace } from "@danfessler/trellis-react";
 import { Pencil } from "lucide-react";
 import React from "react";
-import { useShallow } from "zustand/react/shallow";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { createSegmentsByGroupSelector } from "@/features/iot/hooks/store/segmentSelectors";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import {
-  AUX_CHIP_META,
-  findAuxNodeByGroup,
-  getAuxNodeActiveSegmentCount,
-} from "@/features/iot/utils/auxNodeUtils";
+import { AUX_CHIP_META } from "@/features/iot/utils/auxNodeUtils";
 import { getSegmentIcon, hasIcon, ICON_MAP } from "@/features/iot/utils/icons";
 import TrellisSegmentTile, { type TrellisSegmentHandlers } from "./TrellisSegmentTile";
 import { segmentViewId } from "./trellisLayout";
+import {
+  createTrellisActiveCountSelector,
+  createTrellisAuxNodeSelector,
+  createTrellisAuxUsedCountSelector,
+} from "./trellisStoreSelectors";
 
 export interface TrellisGroupViewParams {
   groupName: string;
@@ -43,50 +44,33 @@ export default function TrellisGroupView({
   const ws = useWorkspace();
   const groupName = view.params.groupName;
 
-  const groupSegments = useIoTStore(
-    useShallow(
-      React.useCallback(
-        (state) => {
-          const items: Segment[] = [];
-
-          for (const seg of state.segments) {
-            if ((seg.group || "Test") === groupName) {
-              items.push(seg);
-            }
-          }
-
-          return items;
-        },
-        [groupName],
-      ),
-    ),
+  const groupSegmentsSelector = React.useMemo(
+    () => createSegmentsByGroupSelector(groupName),
+    [groupName],
   );
+  const groupSegments = useIoTStore(groupSegmentsSelector);
 
   const groupIcon = useIoTStore((s) => s.groupConfigs[groupName]?.icon);
-  const auxNode = useIoTStore((s) => findAuxNodeByGroup(s.auxNodes, groupName));
 
-  const auxUsedCount = useIoTStore((s) =>
-    auxNode ? getAuxNodeActiveSegmentCount(s.segments, auxNode.nodeId) : 0,
+  const auxNodeSelector = React.useMemo(
+    () => createTrellisAuxNodeSelector(groupName),
+    [groupName],
   );
+  const auxNode = useIoTStore(auxNodeSelector);
+
+  const auxUsedCountSelector = React.useMemo(
+    () => createTrellisAuxUsedCountSelector(auxNode?.nodeId),
+    [auxNode?.nodeId],
+  );
+  const auxUsedCount = useIoTStore(auxUsedCountSelector);
 
   const openAuxNodeModal = useIoTStore((s) => s.openAuxNodeModal);
 
-  const activeCount = useIoTStore(
-    React.useCallback(
-      (state) => {
-        let count = 0;
-
-        for (const seg of groupSegments) {
-          if (seg.type !== "placeholder" && seg.pin && state.pinsState[seg.pin]) {
-            count += 1;
-          }
-        }
-
-        return count;
-      },
-      [groupSegments],
-    ),
+  const activeCountSelector = React.useMemo(
+    () => createTrellisActiveCountSelector(groupSegments),
+    [groupSegments],
   );
+  const activeCount = useIoTStore(activeCountSelector);
 
   useViewTitle(groupName);
   useViewBadge(activeCount > 0 ? activeCount : null);

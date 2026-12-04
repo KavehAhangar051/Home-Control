@@ -277,3 +277,11 @@ The recent modernization work has established the following baseline:
 
 - Executed the repository's existing `bun run test` suite from CI after typecheck and format verification. Several assertions fail in untouched MQTT, discovery, binary-frame, Cloudflare cache-busting, default-font, persistence, and SWR paths because the tests' expectations differ from current runtime contracts.
 - Per the roadmap rule that existing tests are diagnostic, the suite remains visible but non-blocking in CI. No backend, ESP32 protocol, Cloudflare, or persistence logic was changed to satisfy stale assertions. Reconcile each contract with firmware/worker behavior before promoting this suite to a blocking gate.
+
+
+### Execution log — 4 December 2026 (Grid and Trellis selector indexing)
+
+- Added a shared WeakMap-backed segment index keyed by the immutable `segments` array reference. Grid cards now resolve segments through a cached ID map rather than running one full-array `.find()` per card on every store update; group membership and IDs reuse indexed arrays.
+- Grid group ordering is recalculated only when its segment-array reference or saved group-order reference changes. Trellis now caches group membership, auxiliary-node resolution, auxiliary usage counts, and active pin counts against the specific store slices they consume.
+- This removes repeated O(cards × segments) card lookup work from unrelated store updates and avoids repeated group/auxiliary scans during MQTT pin-state churn. The index is weakly keyed, so replaced segment arrays can be garbage-collected.
+- This is a source-level algorithmic improvement, not a measured FPS/INP claim. Browser profiling and owner-led Grid/Trellis interaction checks remain required. Device protocol, store actions, persistence and ESP32 behavior are unchanged.

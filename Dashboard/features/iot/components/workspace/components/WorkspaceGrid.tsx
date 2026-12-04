@@ -1,7 +1,10 @@
 import { LayoutGroup } from "motion/react";
 import React from "react";
-import { useShallow } from "zustand/react/shallow";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import {
+  createGroupSegmentIdsSelector,
+  createSegmentByIdSelector,
+} from "@/features/iot/hooks/store/segmentSelectors";
 import SortableGroup from "../../SortableGroup";
 import SortableSegmentCard from "../../SortableSegmentCard";
 import type { SortableSegmentCardProps } from "../../sortable-segment-card/core/types";
@@ -37,12 +40,11 @@ interface ConnectedSegmentCardProps extends SharedSegmentHandlers {
 }
 
 const ConnectedSegmentCard = React.memo((props: ConnectedSegmentCardProps) => {
-  const segment = useIoTStore(
-    React.useCallback(
-      (s) => s.segments.find((seg) => seg.id === props.segmentId),
-      [props.segmentId],
-    ),
+  const segmentSelector = React.useMemo(
+    () => createSegmentByIdSelector(props.segmentId),
+    [props.segmentId],
   );
+  const segment = useIoTStore(segmentSelector);
 
   if (!segment) return null;
 
@@ -78,35 +80,11 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
     segmentProps,
   } = props;
 
-  const segmentIds = useIoTStore(
-    useShallow((state) => {
-      const ids: string[] = [];
-      const len = state.segments.length;
-
-      for (let i = 0; i < len; i++) {
-        const seg = state.segments[i];
-
-        if ((seg.group || "Test") === groupName) {
-          ids.push(seg.id);
-        }
-      }
-
-      // The canonical segment list stays shared; only this browser's display
-      // order is applied when building the sortable group.
-      const savedOrder = state.segmentOrderByGroup[groupName] ?? [];
-
-      if (savedOrder.length === 0) return ids;
-
-      const remaining = new Set(ids);
-      const ordered = savedOrder.filter((id) => remaining.delete(id));
-
-      for (const id of ids) {
-        if (remaining.delete(id)) ordered.push(id);
-      }
-
-      return ordered;
-    }),
+  const segmentIdsSelector = React.useMemo(
+    () => createGroupSegmentIdsSelector(groupName),
+    [groupName],
   );
+  const segmentIds = useIoTStore(segmentIdsSelector);
 
   const effectiveGroupsCols = getEffectiveGroupsCols(
     groupIndex,
