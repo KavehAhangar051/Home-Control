@@ -6,7 +6,10 @@ let audioModulePromise: Promise<typeof import("@/lib/audio")> | null = null;
 
 function loadAudioModule(): Promise<typeof import("@/lib/audio")> {
   if (!audioModulePromise) {
-    audioModulePromise = import("@/lib/audio");
+    audioModulePromise = import("@/lib/audio").catch((error: unknown) => {
+      audioModulePromise = null;
+      throw error;
+    });
   }
 
   return audioModulePromise;
@@ -15,25 +18,33 @@ function loadAudioModule(): Promise<typeof import("@/lib/audio")> {
 export default function AudioInitializer() {
   useEffect(() => {
     const handleFirstGesture = () => {
-      void Promise.all([loadAudioModule(), import("@/lib/audio/context")]).then(
-        ([, { audioContextManager }]) => {
+      void Promise.all([loadAudioModule(), import("@/lib/audio/context")])
+        .then(([, { audioContextManager }]) => {
           audioContextManager.unlock();
-        },
-      );
+        })
+        .catch(() => {
+          audioModulePromise = null;
+          attachGestureListeners();
+        });
+
       window.removeEventListener("pointerdown", handleFirstGesture, true);
       window.removeEventListener("keydown", handleFirstGesture, true);
     };
 
-    window.addEventListener("pointerdown", handleFirstGesture, {
-      capture: true,
-      once: true,
-      passive: true,
-    });
-    window.addEventListener("keydown", handleFirstGesture, {
-      capture: true,
-      once: true,
-      passive: true,
-    });
+    const attachGestureListeners = () => {
+      window.addEventListener("pointerdown", handleFirstGesture, {
+        capture: true,
+        once: true,
+        passive: true,
+      });
+      window.addEventListener("keydown", handleFirstGesture, {
+        capture: true,
+        once: true,
+        passive: true,
+      });
+    };
+
+    attachGestureListeners();
 
     return () => {
       window.removeEventListener("pointerdown", handleFirstGesture, true);

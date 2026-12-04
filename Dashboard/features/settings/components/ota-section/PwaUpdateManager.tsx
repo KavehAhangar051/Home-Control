@@ -36,6 +36,7 @@ export default function PwaUpdateManager() {
     const handleControllerChange = () => {
       if (applyingRef.current) window.location.reload();
     };
+    const removeListeners = new Set<() => void>();
 
     navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
 
@@ -49,7 +50,8 @@ export default function PwaUpdateManager() {
         const observeInstallingWorker = (installing: ServiceWorker | null) => {
           if (!installing) return;
           setState("checking");
-          installing.addEventListener("statechange", () => {
+
+          const handleStateChange = () => {
             if (!mounted) return;
 
             if (installing.state === "installed" && current.waiting) {
@@ -59,11 +61,25 @@ export default function PwaUpdateManager() {
               setState("error");
               setError("دریافت نسخه جدید Service Worker ناموفق بود. دوباره تلاش کنید.");
             }
-          });
+
+            if (installing.state === "installed" || installing.state === "redundant") {
+              installing.removeEventListener("statechange", handleStateChange);
+              removeListeners.delete(removeStateChangeListener);
+            }
+          };
+          const removeStateChangeListener = () => {
+            installing.removeEventListener("statechange", handleStateChange);
+          };
+
+          installing.addEventListener("statechange", handleStateChange);
+          removeListeners.add(removeStateChangeListener);
         };
 
         observeInstallingWorker(current.installing);
-        current.addEventListener("updatefound", () => observeInstallingWorker(current.installing));
+
+        const handleUpdateFound = () => observeInstallingWorker(current.installing);
+        current.addEventListener("updatefound", handleUpdateFound);
+        removeListeners.add(() => current.removeEventListener("updatefound", handleUpdateFound));
       })
       .catch((cause: unknown) => {
         if (mounted) {
@@ -75,6 +91,8 @@ export default function PwaUpdateManager() {
     return () => {
       mounted = false;
       navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+      for (const removeListener of removeListeners) removeListener();
+      removeListeners.clear();
     };
   }, [syncWaitingWorker]);
 
