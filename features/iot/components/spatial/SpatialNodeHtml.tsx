@@ -744,6 +744,7 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
             groupName={groupName}
             groupSegments={groupSegments}
             subMode="groups"
+            compactView={false}
             activeCount={activeCount}
             controllableCount={controllableCount}
             isCompactContainer={isCompactContainer}
