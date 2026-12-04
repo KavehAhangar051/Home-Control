@@ -101,7 +101,7 @@ jobs:
 
       - name: Verify artifact checksums and provenance
         env:
-          GH_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN || github.token }}
+          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.detect.outputs.release-tag }}
         shell: bash
         run: |
@@ -119,7 +119,7 @@ jobs:
 
       - name: Create and publish the Native Release
         env:
-          GH_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN || github.token }}
+          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.detect.outputs.release-tag }}
           SOURCE_SHA: ${{ needs.detect.outputs.source-sha }}
         shell: bash
