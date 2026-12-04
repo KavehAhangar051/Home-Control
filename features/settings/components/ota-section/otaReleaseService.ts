@@ -104,18 +104,29 @@ export function summarizeReleaseNotes(notes: string): string {
   };
 
   add(/fix|bug|patch|حل|رفع اشکال/.test(lower), "رفع اشکال‌ها و افزایش پایداری");
-  add(/feature|add(ed)?|implement|قابلیت|امکان جدید/.test(lower), "افزودن یا تکمیل قابلیت‌های داشبورد");
+  add(
+    /feature|add(ed)?|implement|قابلیت|امکان جدید/.test(lower),
+    "افزودن یا تکمیل قابلیت‌های داشبورد",
+  );
   add(/performance|optim|speed|سرعت|کارایی/.test(lower), "بهبود سرعت و عملکرد");
   add(/ui|ux|design|style|visual|ظاهر|رابط کاربری/.test(lower), "بهبود ظاهر و تجربه کاربری");
   add(/security|secure|امنیت/.test(lower), "بهبود امنیت");
   add(/ota|updat|release|version|بروزرسانی|به‌روزرسانی/.test(lower), "بهبود فرایند به‌روزرسانی");
-  add(/mqtt|hardware|device|sensor|iot|دستگاه|سنسور/.test(lower), "بهبود ارتباط با دستگاه‌ها و تجهیزات");
+  add(
+    /mqtt|hardware|device|sensor|iot|دستگاه|سنسور/.test(lower),
+    "بهبود ارتباط با دستگاه‌ها و تجهیزات",
+  );
 
   if (highlights.length > 0) return highlights.slice(0, 4).join("، ");
 
   const persianLines = text
     .split(/\r?\n/)
-    .map((line) => line.replace(/^\s*(?:[-*+]\s+|#+\s+)/, "").replace(/\*{1,2}/g, "").trim())
+    .map((line) =>
+      line
+        .replace(/^\s*(?:[-*+]\s+|#+\s+)/, "")
+        .replace(/\*{1,2}/g, "")
+        .trim(),
+    )
     .filter((line) => /[\u0600-\u06FF]/.test(line))
     .filter((line) => !/https?:|full changelog|what's changed/i.test(line))
     .slice(0, 3);
