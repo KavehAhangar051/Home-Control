@@ -70,7 +70,9 @@ export default function AndroidDeviceInfoCard() {
           ? [
               {
                 label: "موتور WebView",
-                value: [device.webViewVersion, device.webViewPackageName].filter(Boolean).join(" · "),
+                value: [device.webViewVersion, device.webViewPackageName]
+                  .filter(Boolean)
+                  .join(" · "),
                 Icon: Smartphone,
               },
             ]
