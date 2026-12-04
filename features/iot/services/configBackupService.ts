@@ -259,7 +259,8 @@ function applyBackupPreferencesToLiveStore(preferences: Partial<BackupPreference
   const patch: Partial<LivePreferenceKeys> = {};
 
   if (preferences.groupsOrder !== undefined) patch.groupsOrder = preferences.groupsOrder;
-  if (preferences.segmentOrderByGroup !== undefined) patch.segmentOrderByGroup = preferences.segmentOrderByGroup;
+  if (preferences.segmentOrderByGroup !== undefined)
+    patch.segmentOrderByGroup = preferences.segmentOrderByGroup;
   if (preferences.groupConfigs !== undefined) patch.groupConfigs = preferences.groupConfigs;
   if (preferences.groupsCols !== undefined) patch.groupsCols = preferences.groupsCols;
   if (preferences.isDark !== undefined) patch.isDark = preferences.isDark;
@@ -267,9 +268,11 @@ function applyBackupPreferencesToLiveStore(preferences: Partial<BackupPreference
   if (preferences.accent4 !== undefined) patch.accent4 = preferences.accent4;
   if (preferences.darkBlackness !== undefined) patch.darkBlackness = preferences.darkBlackness;
   if (preferences.lightWhiteness !== undefined) patch.lightWhiteness = preferences.lightWhiteness;
-  if (preferences.animationsEnabled !== undefined) patch.animationsEnabled = preferences.animationsEnabled;
+  if (preferences.animationsEnabled !== undefined)
+    patch.animationsEnabled = preferences.animationsEnabled;
   if (preferences.headerTitle !== undefined) patch.headerTitle = preferences.headerTitle;
-  if (preferences.isSidebarCollapsed !== undefined) patch.isSidebarCollapsed = preferences.isSidebarCollapsed;
+  if (preferences.isSidebarCollapsed !== undefined)
+    patch.isSidebarCollapsed = preferences.isSidebarCollapsed;
   if (preferences.manualSaveMode !== undefined) patch.manualSaveMode = preferences.manualSaveMode;
 
   useIoTStore.setState(patch);
