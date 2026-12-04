@@ -57,7 +57,7 @@ export default function PermissionsStatusCard() {
   const [hasCookie, setHasCookie] = useState(false);
 
   const refresh = useCallback(async () => {
-    const [nextStatuses] = await Promise.all([probeAllDashboardPermissions()]);
+    const nextStatuses = await probeAllDashboardPermissions();
     setStatuses(nextStatuses);
     setHasCookie(readDashboardConsent() !== null);
   }, []);

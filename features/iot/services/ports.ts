@@ -4,23 +4,9 @@
  * external delivery, hardware protocols (MQTT / WebSocket), and cloud APIs.
  */
 
-import type {
-  AuxChipType,
-  AuxNodeConfig,
-  ConditionLogic,
-  EspConfig,
-  RuleGuardCondition,
-} from "@/features/iot/services/config/types";
+import type { ConditionLogic, RuleGuardCondition } from "@/features/iot/services/config/types";
 import type { AnalogInputSegmentOptions } from "@/features/iot/utils/analogInput";
 import type { AnalogSegmentOptions } from "@/features/iot/utils/analogOutput";
-
-export interface UpsertAuxNodeCommand {
-  nodeId: number;
-  mac: string;
-  pinCapacity: number;
-  chipType: AuxChipType;
-  name: string;
-}
 
 export interface AddVirtualSegmentCommand {
   virtualPin: number;
@@ -57,43 +43,6 @@ export interface PinAction {
 export interface AckResponse {
   success: boolean;
   message: string;
-}
-
-/**
- * Output Port: Device hardware command messaging
- */
-interface IDeviceCommandPort {
-  publishPinCommand(pinId: string, value: boolean, timer?: number): boolean;
-  publishAnalogOutputCommand(pinId: string, value: number, timer?: number): boolean;
-  publishBatchPinCommand(actions: PinAction[]): boolean;
-  publishAddSegment(
-    id: string,
-    type: string,
-    pin: number,
-    value: boolean,
-    analogOptions?: AnalogSegmentOptions,
-    analogInputOptions?: AnalogInputSegmentOptions,
-  ): void;
-  publishAddVirtualSegment(input: AddVirtualSegmentCommand): boolean;
-  publishUpsertAuxNode(node: UpsertAuxNodeCommand | AuxNodeConfig): boolean;
-  publishDeleteAuxNode(nodeId: number, cascadeSegments?: boolean, mac?: string): boolean;
-  publishUpdateAnalogInputConfig(pin: number, config: AnalogInputSegmentOptions): boolean;
-  publishReadAnalogInput(pin: number): boolean;
-  publishUpdateAnalogRangeRules(inputPin: number, ranges: readonly AnalogRangeRule[]): boolean;
-  publishDeleteSegment(id: string, pin?: number | string): void;
-  publishPresence(isVisible: boolean): void;
-}
-
-/**
- * Output Port: Remote configuration persistence gateway
- */
-interface IConfigStoragePort {
-  isAvailable(): boolean;
-  fetchConfig(): Promise<EspConfig | null>;
-  saveConfig(config: EspConfig): Promise<AckResponse>;
-  updatePin(pin: string, value: boolean): Promise<AckResponse>;
-  updateAnalogPin(pin: string, analogValue: number): Promise<AckResponse>;
-  updateBatchPins(actions: Array<{ pin: string; state: boolean }>): Promise<AckResponse>;
 }
 
 export interface SinglePinSyncOptions {

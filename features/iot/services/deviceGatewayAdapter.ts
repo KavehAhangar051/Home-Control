@@ -1,6 +1,6 @@
 /**
  * Interface Adapters Layer (Clean Architecture)
- * Concrete adapter implementing the IDeviceCommandPort and IConfigStoragePort.
+ * Concrete adapter implementing the IDeviceSyncPort.
  * Translates application requests into concrete external services (MQTT / Cloudflare).
  */
 
@@ -19,8 +19,6 @@ import {
 import {
   publishReadAnalogInputCommand as mqttReadAnalogInput,
   publishUpdateAnalogInputConfigCommand as mqttUpdateAnalogInputConfig,
-  publishUpdateAnalogRangeRulesCommand as mqttUpdateAnalogRangeRules,
-  publishUpsertAuxNodeCommand as mqttUpsertAuxNode,
 } from "./mqtt/segmentPublishers";
 import type {
   AckResponse,
@@ -29,7 +27,6 @@ import type {
   IDeviceSyncPort,
   PinAction,
   SinglePinSyncOptions,
-  UpsertAuxNodeCommand,
 } from "./ports";
 import { getIoTStoreSnapshot } from "./storeBridge";
 import {
