@@ -46,7 +46,7 @@ import {
   sanitizeTrellisDocument,
   type TrellisLayoutPreset,
 } from "@/features/iot/components/trellis/trellisLayout";
-import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
+import type { IoTStoreState, WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
 import {
   clampCanvasZoom,
   getCanvasSettingsStorageKey,
@@ -237,6 +237,49 @@ function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
   }
 
   return result;
+}
+
+function applyBackupPreferencesToLiveStore(preferences: Partial<BackupPreferences>): void {
+  type LivePreferenceKeys = Pick<
+    IoTStoreState,
+    | "groupsOrder"
+    | "segmentOrderByGroup"
+    | "groupConfigs"
+    | "groupsCols"
+    | "isDark"
+    | "accent3"
+    | "accent4"
+    | "darkBlackness"
+    | "lightWhiteness"
+    | "animationsEnabled"
+    | "headerTitle"
+    | "isSidebarCollapsed"
+    | "manualSaveMode"
+  >;
+  const patch: Partial<LivePreferenceKeys> = {};
+
+  if (preferences.groupsOrder !== undefined) patch.groupsOrder = preferences.groupsOrder;
+  if (preferences.segmentOrderByGroup !== undefined) patch.segmentOrderByGroup = preferences.segmentOrderByGroup;
+  if (preferences.groupConfigs !== undefined) patch.groupConfigs = preferences.groupConfigs;
+  if (preferences.groupsCols !== undefined) patch.groupsCols = preferences.groupsCols;
+  if (preferences.isDark !== undefined) patch.isDark = preferences.isDark;
+  if (preferences.accent3 !== undefined) patch.accent3 = preferences.accent3;
+  if (preferences.accent4 !== undefined) patch.accent4 = preferences.accent4;
+  if (preferences.darkBlackness !== undefined) patch.darkBlackness = preferences.darkBlackness;
+  if (preferences.lightWhiteness !== undefined) patch.lightWhiteness = preferences.lightWhiteness;
+  if (preferences.animationsEnabled !== undefined) patch.animationsEnabled = preferences.animationsEnabled;
+  if (preferences.headerTitle !== undefined) patch.headerTitle = preferences.headerTitle;
+  if (preferences.isSidebarCollapsed !== undefined) patch.isSidebarCollapsed = preferences.isSidebarCollapsed;
+  if (preferences.manualSaveMode !== undefined) patch.manualSaveMode = preferences.manualSaveMode;
+
+  useIoTStore.setState(patch);
+
+  if (preferences.selectedFont !== undefined) {
+    useIoTStore.getState().setSelectedFont(preferences.selectedFont);
+  }
+  if (preferences.workspaceDisplayMode !== undefined) {
+    useIoTStore.getState().setWorkspaceDisplayMode(preferences.workspaceDisplayMode);
+  }
 }
 
 function isObjectRecord(value: JsonValue): value is JsonObject {
@@ -747,9 +790,7 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
   if (bundle.preferences) {
     usePreferencesStore.setState(bundle.preferences);
     layoutsCount = bundle.preferences.savedTrellisLayouts?.length ?? layoutsCount;
-    if (bundle.preferences.workspaceDisplayMode) {
-      useIoTStore.getState().setWorkspaceDisplayMode(bundle.preferences.workspaceDisplayMode);
-    }
+    applyBackupPreferencesToLiveStore(bundle.preferences);
   }
 
   if (bundle.trellisWorkspace && typeof window !== "undefined") {
