@@ -94,9 +94,10 @@ class FaqPanel extends HTMLElement {
     let closed = 0;
     let reserve = 0;
     const measure = () => {
-      const saved = regions.map(
-        (answer) => [answer.getAttribute("hidden"), answer.style.height] as const,
-      );
+      const saved: Array<[string | null, string]> = regions.map((answer) => [
+        answer.getAttribute("hidden"),
+        answer.style.height,
+      ]);
       const minHeight = this.style.minHeight;
       // Rearranged for one synchronous read; nothing paints in between.
       this.style.minHeight = "";
