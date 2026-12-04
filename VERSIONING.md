@@ -92,6 +92,37 @@ GitHub Rulesets are repository settings, not source files. They must be enabled 
 The parent Home-Control repository and this child repository are synchronized bidirectionally using Git subtree history. Dashboard code changes may be committed to main in either repository; the synchronization workflow reconciles both histories and stops on conflicts. Do not independently edit both copies of the same file. Create dashboard-v* and native-v* release tags in this child repository because the release workflows run here.
 
 
-## Release readiness across the parent and child repositories
+## AI agent release execution policy
 
-When a release-ready change is committed under `Home-Control/Dashboard`, wait for the parent synchronization workflow to finish successfully and confirm that `Home-Control-Dashboard/main` contains the synchronized commit before creating a release tag. Create `dashboard-vX.Y.Z` or `native-vX.Y.Z` only in `Home-Control-Dashboard`, where the release workflows run. Do not tag a pending or failed synchronization.
+Every coding agent must read the repository-root AGENTS.md before inspecting or changing code and must read this document before any version or release decision. When working from the parent repository, it must also read the parent root AGENTS.md and the relevant module instructions.
+
+### When implementation requests authorize publication
+
+A user request to implement/fix a change and complete the work under this project's normal commit/push workflow authorizes the agent to perform the required version bump and publish the matching release tag(s) for affected shipped artifact(s). The agent must not ask for a second confirmation solely to perform these routine release steps.
+
+This authorization does not apply to analysis, explanation, review, or planning-only requests; requests explicitly limited to code changes without publication; or requests that explicitly say not to release. If the affected release track or publication impact is materially ambiguous, the agent must stop before publishing and ask one focused question.
+
+### Release decision matrix
+
+| Change scope | Version track | Release tag | Expected artifact |
+|---|---|---|---|
+| Dashboard UI, frontend logic, web assets, OTA runtime behavior | Dashboard | dashboard-vX.Y.Z | OTA ZIP |
+| Android source, Capacitor/native plugins, permissions, Gradle/native build config, native-only dependencies | Native | native-vX.Y.Z | APK and AAB |
+| Changes affecting both shipped tracks | Both | Both matching tags on the same verified commit | OTA ZIP, APK, AAB |
+| Documentation, tests, CI, or internal tooling only, without shipped runtime changes | None | No product tag | No product release |
+
+A Dashboard-only release must not increment the Native version or Android versionCode. A Native-only release must not increment the Dashboard version. For a combined release, update both independent tracks. Never invent a Hardware or Database release tag; those repositories currently have no independent product release track defined here.
+
+### Mandatory release sequence
+
+1. Classify actual code impact before editing and inspect current version.json, package.json, published tags, and release history.
+2. Choose PATCH/MINOR/MAJOR based on compatibility and behavior impact. Never lower, reuse, or overwrite a version.
+3. Update only affected version fields. For Dashboard, keep package.json.version equal to version.json.dashboard. For Native, increase androidVersionCode above every previously published value.
+4. Run documented checks, including bun run version:check, bun run check where available, and bun run version:history -- <tag> for the intended tag. Resolve failures before release.
+5. Commit the complete change and version metadata to main with a meaningful Conventional Commit.
+6. Wait for the parent Home-Control synchronization workflow to complete successfully. Verify the parent subtree and this child repository contain the intended final content and commit before tagging.
+7. Create and push matching tag(s) in Home-Control-Dashboard only. ota-release.yml is tag-triggered; a normal push to main does not build OTA/APK artifacts.
+8. Verify the tag-triggered workflow completed successfully, the GitHub Release is published, and expected assets exist. Do not report an artifact as built or published until confirmed.
+9. If synchronization, ruleset permissions, validation, workflow execution, or artifact upload fails, stop and report the precise failure. Never bypass protection, force-push, delete/reuse a tag, or claim success without evidence.
+
+All Git changes remain on main. Never run git pull, force-push, or rewrite history.
