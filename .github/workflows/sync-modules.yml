@@ -63,7 +63,7 @@ jobs:
           bun run lint
           bun run typecheck
           bun run lint:ox
-          node --import ./tests/ts-loader.mjs --test tests/semver.test.mjs tests/versioning.test.mjs tests/ota-release-service.test.mjs
+          node --import ./tests/ts-loader.mjs --test tests/semver.test.mjs tests/versioning.test.mjs tests/ota-release-service.test.mjs tests/ota-delta-package.test.mjs
 
       - name: Create immutable release tags after successful synchronization and validation
         if: steps.release-plan.outputs.pending == 'true'
