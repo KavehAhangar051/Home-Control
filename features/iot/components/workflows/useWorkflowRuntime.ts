@@ -231,13 +231,14 @@ export function useWorkflowRuntime({
     return next;
   }, [relevantPinsSignature]);
 
-  const evaluateActiveWorkflow = React.useMemo(
-    () =>
-      activeWorkflow
-        ? createWorkflowGraphEvaluator(activeWorkflow, segments)
-        : null,
-    [activeWorkflow?.nodes, activeWorkflow?.edges, segments],
-  );
+  const workflowNodes = activeWorkflow?.nodes;
+  const workflowEdges = activeWorkflow?.edges;
+
+  const evaluateActiveWorkflow = React.useMemo(() => {
+    if (!workflowNodes || !workflowEdges) return null;
+
+    return createWorkflowGraphEvaluator(workflowNodes, workflowEdges, segments);
+  }, [workflowNodes, workflowEdges, segments]);
 
   const evaluation = React.useMemo(() => {
     if (!evaluateActiveWorkflow) {
