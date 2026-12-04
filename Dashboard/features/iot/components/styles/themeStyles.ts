@@ -119,6 +119,7 @@ function getSharedContrastingForeground(
     parseTwoHexDigits(primaryMatch[1], 2),
     parseTwoHexDigits(primaryMatch[1], 4),
   );
+
   const secondaryLuminance = lookupRelativeLuminance(
     parseTwoHexDigits(secondaryMatch[1], 0),
     parseTwoHexDigits(secondaryMatch[1], 2),
@@ -129,6 +130,7 @@ function getSharedContrastingForeground(
     1.05 / (primaryLuminance + 0.05),
     1.05 / (secondaryLuminance + 0.05),
   );
+
   const darkContrast = Math.min(
     (primaryLuminance + 0.05) / 0.05,
     (secondaryLuminance + 0.05) / 0.05,
