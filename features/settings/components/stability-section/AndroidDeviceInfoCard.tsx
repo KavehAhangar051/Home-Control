@@ -75,7 +75,7 @@ export default function AndroidDeviceInfoCard() {
         </div>
         {isLoading ? (
           <p className="text-xs text-text-muted">در حال دریافت مشخصات دستگاه…</p>
-        ) : (
+        ) : device ? (
           <>
             <div className="divide-y divide-border-color/70 border-y border-border-color/70">
               {rows.map(({ label, value, Icon }) => (
@@ -98,7 +98,7 @@ export default function AndroidDeviceInfoCard() {
               </p>
             ) : null}
           </>
-        )}
+        ) : null}
         <p className="text-[11px] leading-5 text-text-muted">
           این اطلاعات فقط روی دستگاه خوانده می‌شود و برای تشخیص سازگاری و عیب‌یابی نمایش داده می‌شود.
         </p>
