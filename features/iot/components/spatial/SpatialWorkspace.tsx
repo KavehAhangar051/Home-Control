@@ -9,12 +9,10 @@
  */
 
 import { FilterX } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { IoTWorkspaceProps } from "@/features/iot/components/workspace/core/types";
-import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import SpatialChromeBar from "./SpatialChromeBar";
 import { SpatialGroupHtmlCard, SpatialSegmentHtmlCard } from "./SpatialNodeHtml";
 import SpatialWebGLFallback, { type SpatialWebGLFailureReason } from "./SpatialWebGLFallback";
@@ -32,8 +30,6 @@ export type SpatialWorkspaceProps = Omit<
   | "activeSegmentId"
   | "activeGroupId"
 >;
-
-const EMPTY_GROUP_SEGMENTS: Segment[] = [];
 
 export default function SpatialWorkspace({
   groupsOrder,
@@ -94,6 +90,7 @@ export default function SpatialWorkspace({
     resizingNodeId,
     visibleGroups,
     visibleSegments,
+    segmentsByGroup,
     visibleNodeIds,
     resolveInitialCamera,
     handleCameraCommit,
@@ -290,27 +287,6 @@ export default function SpatialWorkspace({
     setWebglFailure(null);
     setRetryNonce((prev) => prev + 1);
   }, []);
-
-  const segmentsByGroup = useMemo(() => {
-    const map = new Map<string, Segment[]>();
-
-    for (const g of visibleGroups) {
-      map.set(g, []);
-    }
-
-    for (const seg of visibleSegments) {
-      const key = resolveSegmentGroup(seg.group);
-      const bucket = map.get(key);
-
-      if (bucket) {
-        bucket.push(seg);
-      } else {
-        map.set(key, [seg]);
-      }
-    }
-
-    return map;
-  }, [visibleGroups, visibleSegments]);
 
   if (webglFailure) {
     return (

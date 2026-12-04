@@ -1072,3 +1072,10 @@ The APK download link exposes its Android API compatibility note through aria-de
 - CSS3D Spatial group cards now use the same dependency-aware selector factory as Canvas group cards. Auxiliary-node lookup, auxiliary usage counts, active-pin counts, and controllable counts are recalculated only when their corresponding store slices change.
 - This removes the per-store-update full group-segment scan and auxiliary-node search previously performed by every mounted Spatial group card. The selector factory is recreated only when the group identity or its immutable segment-list reference changes.
 - This is a source-level reduction in repeated work; no FPS, INP, or device-performance gain is claimed without browser profiling. Spatial rendering, node transforms, persisted layouts, store actions, MQTT/device commands, and ESP32 contracts are unchanged.
+
+
+## Spatial and Trellis indexed segment lookup (4 December 2026)
+
+- Spatial now builds one group-to-segments index per immutable `segments` reference inside `useSpatialController`. The same index supplies discovered group names, the selected group's visible segment list, and the CSS3D group cards; the Workspace no longer performs a second full pass to rebuild the same grouping map.
+- Trellis floating segment views now use the shared WeakMap-backed `createSegmentByIdSelector` instead of running `segments.find()` independently in every mounted view after each Zustand update. Lookups reuse the cached ID index until the canonical segment-array reference changes.
+- Both changes affect presentation-side data selection only. Segment ordering, layout persistence, store actions, MQTT/device commands, ESP32 behavior, and backend contracts are unchanged. No frame-rate or INP improvement is claimed without a browser trace.
