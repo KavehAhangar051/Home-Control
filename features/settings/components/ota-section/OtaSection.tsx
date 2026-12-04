@@ -54,9 +54,7 @@ function withTimeout<T>(operation: Promise<T>, timeoutMs: number, message: strin
   });
 }
 
-async function readCurrentBundle(
-  CapacitorUpdater: ReturnType<typeof getCapacitorUpdater>,
-) {
+async function readCurrentBundle(CapacitorUpdater: ReturnType<typeof getCapacitorUpdater>) {
   return withTimeout(
     CapacitorUpdater.current(),
     6000,
