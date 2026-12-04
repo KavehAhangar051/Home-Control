@@ -15,7 +15,6 @@ import {
   isTrellisLayoutPreset,
   sanitizeTrellisDocument,
   segmentViewId,
-  TRELLIS_WORKSPACE_RESTORED_EVENT,
   type TrellisLayoutPreset,
 } from "./trellisLayout";
 
@@ -41,11 +40,7 @@ export const TRELLIS_TOKENS = {
   "--trellis-gap": "8px",
 } as const;
 
-const subscribePreset = (listener: () => void) => {
-  if (typeof window === "undefined") return () => {};
-  window.addEventListener(TRELLIS_WORKSPACE_RESTORED_EVENT, listener);
-  return () => window.removeEventListener(TRELLIS_WORKSPACE_RESTORED_EVENT, listener);
-};
+const subscribePreset = () => () => {};
 const getServerPreset = (): TrellisLayoutPreset => "groups";
 
 function getStoredPreset(): TrellisLayoutPreset {
@@ -247,7 +242,6 @@ export function useTrellisWorkspaceController({
   const preset = presetOverride ?? storedPreset;
   const [workspaceMounted, setWorkspaceMounted] = React.useState(false);
   const [activeSavedLayoutId, setActiveSavedLayoutId] = React.useState<string | null>(null);
-  const [workspaceRevision, setWorkspaceRevision] = React.useState(0);
 
   const handleWorkspaceRef = React.useCallback((instance: WorkspaceHandle | null) => {
     wsRef.current = instance;
@@ -268,16 +262,6 @@ export function useTrellisWorkspaceController({
     () => buildTrellisPresetDocument(preset, groupsOrder, segments),
     [preset, groupsOrder, segments],
   );
-
-  React.useEffect(() => {
-    const handleWorkspaceRestore = () => {
-      setPresetOverride(null);
-      setActiveSavedLayoutId(null);
-      setWorkspaceRevision((revision) => revision + 1);
-    };
-    window.addEventListener(TRELLIS_WORKSPACE_RESTORED_EVENT, handleWorkspaceRestore);
-    return () => window.removeEventListener(TRELLIS_WORKSPACE_RESTORED_EVENT, handleWorkspaceRestore);
-  }, []);
 
   React.useEffect(() => {
     const ws = wsRef.current;
@@ -418,7 +402,6 @@ export function useTrellisWorkspaceController({
 
   return {
     preset,
-    workspaceRevision,
     defaultLayout,
     savedLayouts,
     activeSavedLayoutId,

@@ -46,7 +46,6 @@ export default function TrellisWorkspace({
 
   const {
     preset,
-    workspaceRevision,
     defaultLayout,
     savedLayouts,
     activeSavedLayoutId,
@@ -69,7 +68,7 @@ export default function TrellisWorkspace({
       className="trellis-rtl-host relative size-full min-h-[460px] flex-1 overflow-hidden rounded-2xl border border-border-color bg-bg-main shadow-xs"
     >
       <Workspace
-        key={`${preset}:${workspaceRevision}`}
+        key={preset}
         ref={handleWorkspaceRef}
         theme={isDark ? "dark" : "light"}
         tokens={TRELLIS_TOKENS}

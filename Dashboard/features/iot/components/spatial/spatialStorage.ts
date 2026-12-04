@@ -23,15 +23,15 @@ import type {
   StoredSpatialLayoutPayload,
 } from "./spatialTypes";
 
-function getSpatialLayoutStorageKey(subMode: SpatialSubMode): string {
+export function getSpatialLayoutStorageKey(subMode: SpatialSubMode): string {
   return `iot_spatial_layout_${subMode}_v${SPATIAL_SCHEMA_VERSION}`;
 }
 
-function getSpatialCameraStorageKey(subMode: SpatialSubMode): string {
+export function getSpatialCameraStorageKey(subMode: SpatialSubMode): string {
   return `iot_spatial_camera_${subMode}_v${SPATIAL_SCHEMA_VERSION}`;
 }
 
-function getSpatialSettingsStorageKey(): string {
+export function getSpatialSettingsStorageKey(): string {
   return `iot_spatial_settings_v${SPATIAL_SCHEMA_VERSION}`;
 }
 

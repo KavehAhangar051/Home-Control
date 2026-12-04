@@ -12,7 +12,7 @@ import type { Segment } from "@/features/iot/hooks/store/types";
 export type TrellisLayoutPreset = "groups" | "segments" | "wall-panel";
 
 export const TRELLIS_LAYOUT_VERSION = 1;
-export const TRELLIS_WORKSPACE_RESTORED_EVENT = "iot-trellis-workspace-restored";
+
 
 export function isTrellisLayoutPreset(value: string | null): value is TrellisLayoutPreset {
   return value === "groups" || value === "segments" || value === "wall-panel";
