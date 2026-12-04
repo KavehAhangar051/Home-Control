@@ -247,7 +247,10 @@ function MobileSubsectionTabs<T extends string>({
       stretch={items.length <= 3}
       aria-label={ariaLabel}
       value={activeId}
-      onValueChange={(nextId) => onSelect(nextId as T)}
+      onValueChange={(nextId) => {
+        const selectedTab = items.find((tab) => tab.id === nextId);
+        if (selectedTab) onSelect(selectedTab.id);
+      }}
       className="md:hidden shadow-xs"
       tabs={items.map((tab) => {
         const TabIcon = tab.icon;

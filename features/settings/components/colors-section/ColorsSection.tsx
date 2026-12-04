@@ -14,7 +14,7 @@ import {
   ColorPickerTrigger,
 } from "@/components/motion/color-picker";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
-import type { ThemeVariant } from "@/components/motion/theme-toggle-config";
+import { THEME_VARIANTS, type ThemeVariant } from "@/components/motion/theme-toggle-config";
 import { useThemeToggle } from "@/components/motion/theme-toggle";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { Moon, RefreshCw, Sun } from "@/components/ui/hugeicons-groups/shell";
@@ -173,7 +173,7 @@ export default function ColorsSection() {
           size="sm"
           value={[themeTransitionVariant]}
           onValueChange={(values) => {
-            const nextVariant = values[0] as ThemeVariant | undefined;
+            const nextVariant = THEME_VARIANTS.find((variant) => variant === values[0]);
             if (nextVariant) {
               setThemeTransitionVariant(nextVariant);
               triggerHaptic("toggleOn");
