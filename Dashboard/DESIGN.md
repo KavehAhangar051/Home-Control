@@ -157,3 +157,13 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 - **Deferred form validation & text inputs (`Input`, `Textarea`, `baseStyles.ts`):** Native HTML constraint invalid styling uses `:user-invalid` (excluding `type="range"`) so errors appear only after user interaction; `Textarea` restricts manual resizing to vertical (`resize-y`) alongside `field-sizing-content`; `:focus-visible` accent overrides exclude `:user-invalid`.
 - **IME-safe keyboard commit:** Custom `Enter` commit handlers on text inputs (`ColorPicker`, `DashboardIconPicker`, `WorkflowHeaderBar`, `TimeInput`) guard with `!event.nativeEvent.isComposing && event.keyCode !== 229` so IME composition confirmation never triggers premature submission.
 
+
+
+## Registered segment management list (4 December 2026)
+
+- The registered-parts list has one clear primary action, `افزودن قطعه`, which returns to the existing Add tab. Keep add/navigation ownership in `ModulesWorkspace`; `SegmentList` only receives the callback.
+- Keep search, type and group filters local to the list. Show category counts in the type picker and expose a visible clear-filters action whenever any filter is active.
+- Segment rows prioritize the user-defined title and category, then the pin and group, then only the applicable technical specification. Preserve the existing category and hardware formatting functions.
+- The empty state describes the actual list state; it must not claim the add form is above the list. Search normalization accepts Persian and Arabic numerals as well as Arabic/Persian letter variants.
+- Use responsive container queries, 44px controls, semantic list/listitem roles, visible focus, and no per-keystroke entrance animation. Delete confirmation and Dissolve feedback remain unchanged.
+- These are presentation and navigation affordances only. Segment IDs, hardware validation, GPIO allocation, MQTT commands, persistence and Cloudflare synchronization remain on their existing paths.

@@ -470,7 +470,11 @@ function ModulesWorkspace() {
         {shouldRenderSegmentList && (
           <div className="min-w-0 sm:bezel-shell">
             <div className="bezel-core min-w-0 p-3 sm:p-4 @md/workspace:p-5">
-              <SegmentList segments={segments} onRemoveSegment={handleRemoveSegment} />
+              <SegmentList
+                segments={segments}
+                onRemoveSegment={handleRemoveSegment}
+                onRequestAdd={() => setActiveModulesTab("add")}
+              />
             </div>
           </div>
         )}
