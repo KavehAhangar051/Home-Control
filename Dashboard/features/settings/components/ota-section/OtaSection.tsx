@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
-import { HoldConfirmButton } from "@/components/microinteractions";
+import { HoldConfirmButton, PluckedLink } from "@/components/microinteractions";
 import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 import { compareSemVer } from "@/lib/versioning/semver";
 import {
@@ -413,6 +413,14 @@ export default function OtaSection() {
                 <p className="text-xs leading-6 text-text-secondary">
                   {summarizeReleaseNotes(release.notes)}
                 </p>
+                <PluckedLink
+                  href={release.releaseUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="min-h-9 px-1.5 text-xs text-accent3"
+                >
+                  مشاهده توضیحات تکمیلی نسخه
+                </PluckedLink>
                 <button
                   type="button"
                   onClick={downloadUpdate}
