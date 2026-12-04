@@ -92,8 +92,8 @@ export default function CapacitorUpdaterBootstrap() {
           pluginVersion,
         });
       })
-      .catch((reason: unknown) => {
-        if (mounted) console.error("[HomeControl:OTA] notifyAppReady failed.", reason);
+      .catch((cause: unknown) => {
+        if (mounted) console.error("[HomeControl:OTA] notifyAppReady failed.", cause);
       })
       .finally(() => {
         if (timeoutId !== undefined) window.clearTimeout(timeoutId);
@@ -105,8 +105,8 @@ export default function CapacitorUpdaterBootstrap() {
       .then((wasControlled) => {
         if (mounted) reloadOnceAfterWorkerRemoval(wasControlled);
       })
-      .catch((reason: unknown) => {
-        console.warn("[HomeControl:OTA] Legacy PWA cleanup failed.", reason);
+      .catch((cause: unknown) => {
+        console.warn("[HomeControl:OTA] Legacy PWA cleanup failed.", cause);
       });
 
     return () => {
