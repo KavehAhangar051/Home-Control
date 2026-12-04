@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Info,
-  X,
-  XCircle,
-  type LucideIcon,
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, X, XCircle, type LucideIcon } from "lucide-react";
 import {
   createContext,
   type CSSProperties,
@@ -26,7 +19,12 @@ import type { DissolvePreset } from "./engine";
 
 export type ToastTone = "default" | "neutral" | "info" | "success" | "warning" | "error";
 
-export type ToastPosition = "bottom-right" | "bottom-left" | "top-right" | "top-left" | "top-center";
+export type ToastPosition =
+  | "bottom-right"
+  | "bottom-left"
+  | "top-right"
+  | "top-left"
+  | "top-center";
 
 export type ToastAction = {
   label: string;
@@ -74,7 +72,6 @@ type TimerEntry = { handle: ReturnType<typeof setTimeout>; startedAt: number; re
 
 type Announcement = { polite: string; assertive: string };
 
-
 const NOOP_CONTROLLER: ToastController = {
   show: () => 0,
   hide: () => {},
@@ -84,14 +81,15 @@ const NOOP_CONTROLLER: ToastController = {
 
 const ToastContext = createContext<ToastController>(NOOP_CONTROLLER);
 
-const TONE_PRESENTATION: Record<ToastTone, { Icon: LucideIcon; label: string; className: string }> = {
-  default: { Icon: Info, label: "اطلاع‌رسانی", className: "hc-toast--default" },
-  neutral: { Icon: Info, label: "اطلاع‌رسانی", className: "hc-toast--default" },
-  info: { Icon: Info, label: "اطلاع‌رسانی", className: "hc-toast--info" },
-  success: { Icon: CheckCircle2, label: "انجام شد", className: "hc-toast--success" },
-  warning: { Icon: AlertTriangle, label: "هشدار", className: "hc-toast--warning" },
-  error: { Icon: XCircle, label: "خطا", className: "hc-toast--error" },
-};
+const TONE_PRESENTATION: Record<ToastTone, { Icon: LucideIcon; label: string; className: string }> =
+  {
+    default: { Icon: Info, label: "اطلاع‌رسانی", className: "hc-toast--default" },
+    neutral: { Icon: Info, label: "اطلاع‌رسانی", className: "hc-toast--default" },
+    info: { Icon: Info, label: "اطلاع‌رسانی", className: "hc-toast--info" },
+    success: { Icon: CheckCircle2, label: "انجام شد", className: "hc-toast--success" },
+    warning: { Icon: AlertTriangle, label: "هشدار", className: "hc-toast--warning" },
+    error: { Icon: XCircle, label: "خطا", className: "hc-toast--error" },
+  };
 
 const TOAST_STYLES = `
 .hc-toast-stack[data-reduced-motion="true"] .hc-toast { animation: none; }
@@ -242,7 +240,6 @@ export function ToastProvider({
     const activeIds = new Set(toasts.map((toast) => toast.id));
 
     for (const id of timersRef.current.keys()) {
-
       if (!activeIds.has(id)) {
         const timer = timersRef.current.get(id);
 
@@ -253,10 +250,13 @@ export function ToastProvider({
     }
   }, [toasts]);
 
-  useEffect(() => () => {
-    for (const timer of timersRef.current.values()) clearTimeout(timer.handle);
-    timersRef.current.clear();
-  }, []);
+  useEffect(
+    () => () => {
+      for (const timer of timersRef.current.values()) clearTimeout(timer.handle);
+      timersRef.current.clear();
+    },
+    [],
+  );
 
   const clearTimer = useCallback((id: number) => {
     const entry = timersRef.current.get(id);
@@ -266,17 +266,18 @@ export function ToastProvider({
     timersRef.current.delete(id);
   }, []);
 
-  const hide = useCallback((id: number) => {
-    clearTimer(id);
-    setToasts((current) => current.filter((toast) => toast.id !== id));
-  }, [clearTimer]);
+  const hide = useCallback(
+    (id: number) => {
+      clearTimer(id);
+      setToasts((current) => current.filter((toast) => toast.id !== id));
+    },
+    [clearTimer],
+  );
 
   const startTimer = useCallback((id: number, remaining: number) => {
-
     if (remaining <= 0) return;
 
     const handle = setTimeout(() => {
-
       timersRef.current.delete(id);
       setToasts((current) => current.filter((toast) => toast.id !== id));
     }, remaining);
@@ -294,67 +295,73 @@ export function ToastProvider({
     timersRef.current.set(id, entry);
   }, []);
 
-  const resumeTimer = useCallback((id: number) => {
-    const entry = timersRef.current.get(id);
+  const resumeTimer = useCallback(
+    (id: number) => {
+      const entry = timersRef.current.get(id);
 
-    if (!entry) return;
+      if (!entry) return;
 
-    clearTimeout(entry.handle);
-    startTimer(id, entry.remaining);
-  }, [startTimer]);
+      clearTimeout(entry.handle);
+      startTimer(id, entry.remaining);
+    },
+    [startTimer],
+  );
 
-  const show = useCallback((input: ToastOptions | string) => {
-    const options = normalizeToastOptions(input);
+  const show = useCallback(
+    (input: ToastOptions | string) => {
+      const options = normalizeToastOptions(input);
 
-    const tone = options.tone ?? "default";
+      const tone = options.tone ?? "default";
+      const id = nextIdRef.current++;
 
-    const id = nextIdRef.current++;
+      if (!options.title.trim()) return id;
 
-    if (!options.title.trim()) return id;
+      const entry: ToastEntry = { ...options, id, tone };
+      const announcement = [options.title, options.message].filter(Boolean).join("، ");
 
-    const entry: ToastEntry = { ...options, id, tone };
+      setAnnouncements({
+        polite: tone === "error" ? "" : announcement,
+        assertive: tone === "error" ? announcement : "",
+      });
 
-    const announcement = [options.title, options.message].filter(Boolean).join("، ");
+      setToasts((current) => {
+        const next = [...current, entry];
 
-    setAnnouncements({
-      polite: tone === "error" ? "" : announcement,
-      assertive: tone === "error" ? announcement : "",
-    });
+        return next.slice(-Math.max(1, max));
+      });
 
-    setToasts((current) => {
+      const duration = options.duration ?? (tone === "error" || options.action ? 0 : 5000);
 
-      const next = [...current, entry];
+      if (duration > 0) startTimer(id, duration);
 
-      return next.slice(-Math.max(1, max));
-    });
-
-    const duration = options.duration ?? (tone === "error" || options.action ? 0 : 5000);
-
-    if (duration > 0) startTimer(id, duration);
-
-    return id;
-  }, [max, startTimer]);
+      return id;
+    },
+    [max, startTimer],
+  );
 
   const clear = useCallback(() => {
     for (const id of timersRef.current.keys()) clearTimer(id);
     setToasts([]);
   }, [clearTimer]);
 
-  const controller = useMemo<ToastController>(() => ({
-    show,
-    hide,
-    dismiss: hide,
-    clear,
-  }), [clear, hide, show]);
+  const controller = useMemo<ToastController>(
+    () => ({
+      show,
+      hide,
+      dismiss: hide,
+      clear,
+    }),
+    [clear, hide, show],
+  );
 
   const handleEscape = (event: KeyboardEvent<HTMLElement>) => {
-
     if (event.key !== "Escape" || toasts.length === 0) return;
     event.preventDefault();
     hide(toasts[toasts.length - 1].id);
   };
 
-  const resolvedPosition = top !== undefined && position === "bottom-right" ? "top-center" : position;
+  const resolvedPosition =
+    top !== undefined && position === "bottom-right" ? "top-center" : position;
 
   const stackStyle: CSSProperties & { "--hc-toast-inset": string; "--hc-toast-bottom": string } = {
     ...style,
@@ -382,8 +389,12 @@ export function ToastProvider({
     <ToastContext.Provider value={controller}>
       {children}
       <style>{TOAST_STYLES}</style>
-      <div className="hc-toast-sr" role="status" aria-live="polite" aria-atomic="true">{announcements.polite}</div>
-      <div className="hc-toast-sr" role="alert" aria-live="assertive" aria-atomic="true">{announcements.assertive}</div>
+      <div className="hc-toast-sr" role="status" aria-live="polite" aria-atomic="true">
+        {announcements.polite}
+      </div>
+      <div className="hc-toast-sr" role="alert" aria-live="assertive" aria-atomic="true">
+        {announcements.assertive}
+      </div>
       <section
         className={`hc-toast-stack ${className ?? ""}`}
         data-reduced-motion={reducedMotion ? "true" : undefined}
@@ -397,10 +408,13 @@ export function ToastProvider({
           const pause = () => pauseTimer(toast.id);
 
           const resume = (event: FocusEvent<HTMLElement> | MouseEvent<HTMLElement>) => {
-
             if (event.currentTarget.contains(document.activeElement)) return;
 
-            if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+            if (
+              event.relatedTarget instanceof Node &&
+              event.currentTarget.contains(event.relatedTarget)
+            )
+              return;
             resumeTimer(toast.id);
           };
 
@@ -414,7 +428,9 @@ export function ToastProvider({
               onFocusCapture={pause}
               onBlurCapture={resume}
             >
-              <span className="hc-toast__mark" aria-hidden="true"><Icon size={17} strokeWidth={2} /></span>
+              <span className="hc-toast__mark" aria-hidden="true">
+                <Icon size={17} strokeWidth={2} />
+              </span>
               <div className="hc-toast__content">
                 <span className="hc-toast__label">{presentation.label}</span>
                 <div className="hc-toast__title">{toast.title}</div>
