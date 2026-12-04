@@ -26,6 +26,12 @@ import type { Segment } from "../core/types";
 
 const MotionCard = m.create(Card);
 
+function isRefCallback(
+  ref: React.Ref<HTMLDivElement> | undefined,
+): ref is React.RefCallback<HTMLDivElement> {
+  return typeof ref === "function";
+}
+
 interface SegmentListProps {
   segments: Segment[];
   onRemoveSegment: (id: string) => void;
@@ -80,7 +86,7 @@ function SegmentListItem({
     (node: HTMLDivElement | null) => {
       dissolveRef.current = node;
 
-      if (typeof forwardedRef === "function") {
+      if (isRefCallback(forwardedRef)) {
         forwardedRef(node);
       } else if (forwardedRef) {
         forwardedRef.current = node;
