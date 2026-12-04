@@ -5,10 +5,7 @@ import type {
   Macro,
   MacroAction,
   MacroActionCondition,
-  MacroAnalogOutputOperator,
   MacroConditionParameter,
-  MacroNumericOperator,
-  MacroValueUnit,
   RuleGuardCondition,
   SegmentConditionParameter,
 } from "@/features/iot/services/config/types";
@@ -31,10 +28,7 @@ export type {
   Macro,
   MacroAction,
   MacroActionCondition,
-  MacroAnalogOutputOperator,
   MacroConditionParameter,
-  MacroNumericOperator,
-  MacroValueUnit,
   RuleGuardCondition,
   SegmentConditionParameter,
 };
