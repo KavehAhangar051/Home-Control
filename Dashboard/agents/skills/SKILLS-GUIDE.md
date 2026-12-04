@@ -62,7 +62,7 @@
 | ممیزی سلامت پروژه | improve، project-audit، improve-codebase-architecture |
 | پرس‌و‌جو درباره ساختار کدبیس | codebase-design |
 | سؤال React/NPM/عملکرد | react-best-practices، performance-optimization |
-| تغییر Firmware/ESP32 | راهنمای `AGENTS.md` مخزن Firmware؛ در این مخزن Skill محلی embedded وجود ندارد |
+| توسعه/دیباگ Capacitor Android، چرخه عمر Native، مجوزها یا OTA | `capacitor-platform` + بخش Capacitor در `ARCHITECTURE.md` |\n| تغییر/بهینه‌سازی Next.js | مستندات نسخه نصب‌شده در `next/dist/docs/` و راهنمای تولیدشده Next.js 16.3+؛ برای bundle از `next-bundle-optimizer` فقط به‌صورت remote و بدون نصب |\n| تغییر Firmware/ESP32 | راهنمای `AGENTS.md` مخزن Firmware؛ در این مخزن Skill محلی embedded وجود ندارد |
 | امنیت/آسیب‌پذیری | security-audit |
 | سئو و رشد ارگانیک | Skill محلی در این مخزن موجود نیست؛ فقط در صورت نیاز از مستندات رسمی/منابع بیرونی استفاده کن |
 | ثبت دانسته‌ها/آموزش | learnings |
