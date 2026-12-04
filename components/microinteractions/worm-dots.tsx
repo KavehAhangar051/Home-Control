@@ -1,6 +1,9 @@
 "use client";
 // Source: https://microinteractions.dev/worm-dots/
 
+function isSlideChangeEvent(event: Event): event is CustomEvent<{ index: number }> {
+  return event instanceof CustomEvent && typeof event.detail?.index === "number";
+}
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -42,10 +45,8 @@ export function WormDots({
     if (!element) return;
 
     const handleSlideChange = (event: Event) => {
-      const detail = (event as CustomEvent<{ index?: number }>).detail;
-      if (typeof detail?.index === "number") {
-        onChangeRef.current?.(detail.index);
-      }
+      if (!isSlideChangeEvent(event)) return;
+      onChangeRef.current?.(event.detail.index);
     };
 
     element.addEventListener("slidechange", handleSlideChange);
