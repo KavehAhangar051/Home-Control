@@ -11,7 +11,6 @@ import { usePageVisibility } from "@/features/iot/hooks/usePageVisibility";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { useCrossTabSync } from "@/lib/hooks/use-cross-tab-sync";
 import { useGpuDisplayObserver } from "@/lib/hooks/use-gpu-display";
-import { usePerformanceTierObserver } from "@/lib/hooks/use-performance-tier";
 import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import DashboardDrawers from "./DashboardDrawers";
 import DashboardMain from "./DashboardMain";
@@ -92,10 +91,6 @@ export default function DashboardContainer() {
   const darkBlackness = useIoTStore((s) => s.darkBlackness);
   const lightWhiteness = useIoTStore((s) => s.lightWhiteness);
   const selectedFont = useIoTStore((s) => s.selectedFont);
-
-  usePerformanceTierObserver({
-    animationsEnabled,
-  });
 
   useEffect(() => {
     let cancelIdle: (() => void) | null = null;

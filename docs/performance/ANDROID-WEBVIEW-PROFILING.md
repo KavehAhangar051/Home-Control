@@ -68,7 +68,25 @@ The dashboard hardware diagnostics expose logical CPU-core count and the effecti
 
 ## In-browser performance diagnostics
 
-The dashboard's opt-in `window.__dashboardPerf.getReport()` snapshot is useful for local triage, but its values have explicit boundaries:
+The root `MotionProvider` mounts the headless observer once for the lifetime of the dashboard. It does not create UI or send telemetry. In development, collection starts after the provider's client effect mounts. In production, collection remains off by default and can be enabled in any of three ways:
+
+- Open the dashboard with `?diagnostics=1` in the URL.
+- Set `localStorage.setItem("dashboard_perf_diagnostics", "1")` and reload the dashboard.
+- Call `window.__dashboardPerf?.getReport()` in DevTools to start collection on demand after the dashboard has mounted.
+
+Read the current snapshot in the DevTools Console with:
+
+```js
+window.__dashboardPerf?.getReport()
+```
+
+Reset the in-memory counters without disconnecting the observers with:
+
+```js
+window.__dashboardPerf?.reset()
+```
+
+The handle is registered after client mount, so it is expected to be unavailable during SSR or before hydration. The snapshot is useful for local triage, but its values have explicit boundaries:
 
 - `cls` is the maximum observed CLS session window (1-second gap, 5-second maximum window), not a lifetime sum.
 - `inpWorstMs` is the longest observed Event Timing interaction group in the current document. It is not the official field INP percentile; use a field RUM implementation such as `web-vitals/attribution` when official INP reporting is required.
