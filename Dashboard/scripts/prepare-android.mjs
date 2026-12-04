@@ -426,7 +426,7 @@ async function configureAbiSplits() {
     return;
   }
 
-  const defaultConfig = gradle.match(/^(\\s*)defaultConfig\\s*\\{/m);
+  const defaultConfig = gradle.match(/^([ \t]*)defaultConfig[ \t]*\{/m);
   if (!defaultConfig) {
     throw new Error("Generated app/build.gradle is missing the expected defaultConfig block.");
   }
@@ -443,7 +443,7 @@ async function configureAbiSplits() {
     indentation + "    }",
     indentation + "}",
     "",
-  ].join("\\n");
+  ].join("\n");
 
   const insertionIndex = defaultConfig.index;
   gradle = gradle.slice(0, insertionIndex) + block + gradle.slice(insertionIndex);
