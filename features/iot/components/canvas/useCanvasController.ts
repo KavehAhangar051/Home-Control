@@ -383,7 +383,7 @@ export function useCanvasController({
       isLocked: settings.isLocked,
       snapToGrid: settings.snapToGrid,
       cascadeGroupDrag: settings.cascadeGroupDrag,
-      segments,
+      segmentsByGroup,
       nodesRef,
       viewportRef,
       topZIndexRef,

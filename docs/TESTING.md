@@ -72,3 +72,9 @@ Never claim the entire `bun run test` suite is green while these diagnostic fail
 - Group-filtered Canvas segments and group-card contents now share the controller's group index. The index is rebuilt only when the canonical segment array reference changes.
 - Wire geometry continues to use the endpoint-reference WeakMap cache; lookup now occurs in the existing connection pass without a second per-render Map.
 - Validate with existing lint, format, typecheck, Knip, static build and OTA release gates. Manual drag, resize, wire-activity and mobile-device checks remain owner-led; no browser trace or frame-rate measurement was available for this change.
+
+
+### Canvas cascade-drag verification (4 December 2026)
+
+- Cascade child collection now reads the same group index used by Canvas group cards and selected-group filtering; the drag delta, snapping, ordering and persistence paths are unchanged.
+- Existing lint, format, typecheck, regression, static build and OTA release gates remain the verification path. No UI tests or temporary tests were added; hands-on graph dragging and device verification remain owner-led.
