@@ -9,7 +9,6 @@ import {
   DEFAULT_ADC_DELTA_THRESHOLD,
   DEFAULT_ADC_RESOLUTION,
   DEFAULT_ADC_SAMPLE_INTERVAL_MS,
-  getAdcMaxValue,
   getDefaultAnalogInputInterpretation,
   isAnalogInputType,
   normalizeAnalogInputConfig,
@@ -198,7 +197,6 @@ export function useAddSegmentForm(
 
   const handleAdcResolutionChange = (nextRes: number) => {
     const clampedRes = clampAdcResolution(nextRes);
-    const nextMax = getAdcMaxValue(clampedRes);
     setAnalogInputInterpretation((current) =>
       rescaleAnalogInputInterpretation(current, analogInputSource, adcResolution, clampedRes),
     );
@@ -222,8 +220,6 @@ export function useAddSegmentForm(
 
       return false;
     }
-
-    const isAnalogInput = isAnalogInputType(selectedType);
 
     if (sourceMode === "virtual") {
       if (!selectedAuxNode) {

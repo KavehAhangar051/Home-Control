@@ -3,12 +3,6 @@
  * @description Tracks devicePixelRatio changes and aligns CSS coordinates to physical pixels.
  */
 
-type GpuRenderBackend = "webgl2" | "webgl" | "compositor";
-
-type DisplayColorGamut = "rec2020" | "p3" | "srgb";
-
-type DisplayDynamicRange = "high" | "standard";
-
 let cachedDpr = 1;
 const dprListeners = new Set<(dpr: number) => void>();
 

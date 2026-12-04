@@ -10,7 +10,9 @@ function formatMemory(bytes: number): string {
 
   const gigabytes = bytes / 1024 ** 3;
 
-  return new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }).format(gigabytes) + " گیگابایت";
+  const formatted = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }).format(gigabytes);
+
+  return `${formatted} گیگابایت`;
 }
 
 export default function AndroidDeviceInfoCard() {
