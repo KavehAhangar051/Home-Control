@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import GroupFilterSelector from "@/components/MasterHeader/GroupFilterSelector";
 import { BellDot } from "lucide-react";
@@ -31,8 +32,15 @@ import {
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
+
+const ThemeToggle = dynamic(
+  () => import("@/components/layout/theme-toggle").then((mod) => mod.ThemeToggle),
+  { loading: () => null },
+);
 
 export default function DashboardBreadcrumb() {
+  const isDesktopViewport = useMediaQuery("(min-width: 768px)");
   const activeView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
@@ -199,6 +207,7 @@ export default function DashboardBreadcrumb() {
             </div>
           )}
           <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {!isDesktopViewport && <ThemeToggle touchTarget />}
             <button
               type="button"
               onClick={() => openAuxNodeModal()}

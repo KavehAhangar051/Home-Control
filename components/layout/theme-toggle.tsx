@@ -17,22 +17,27 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
  *
  * @returns {React.JSX.Element} The rendered ThemeToggle component.
  */
-export function ThemeToggle(): React.JSX.Element {
+export function ThemeToggle({
+  touchTarget = false,
+}: {
+  touchTarget?: boolean;
+}): React.JSX.Element {
   const { isDark, mounted, toggle } = useThemeToggle();
 
   const titleText = isDark ? "تغییر به حالت روز (روشن)" : "تغییر به حالت شب (تاریک)";
 
   return (
-    <div id="header-theme-container" className="flex items-center">
+    <div className="flex items-center">
       <Tooltip>
         <TooltipTrigger
           render={
             <Toggle
-              id="header-theme-toggle"
               pressed={isDark}
               onClick={toggle}
               aria-label={titleText}
-              className="group relative inline-flex size-9 min-w-9 shrink-0 cursor-pointer select-none touch-manipulation items-center justify-center gap-0 rounded-lg border border-border-color bg-card-bg-solid p-0 text-text-secondary transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-card-hover-bg hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.97]"
+              className={`group relative inline-flex ${
+                touchTarget ? "size-11 min-w-11" : "size-9 min-w-9"
+              } shrink-0 cursor-pointer select-none touch-manipulation items-center justify-center gap-0 rounded-lg border border-border-color bg-card-bg-solid p-0 text-text-secondary transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-card-hover-bg hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.97]`}
             >
               <span
                 className="relative flex size-4 items-center justify-center shrink-0"
