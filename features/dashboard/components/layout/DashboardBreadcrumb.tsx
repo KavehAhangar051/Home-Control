@@ -176,7 +176,9 @@ export default function DashboardBreadcrumb() {
         >
           <BellDot className="size-4 shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline">نسخه جدید</span>
-          <span dir="ltr" className="tabular-nums">{availableUpdate}</span>
+          <span dir="ltr" className="tabular-nums">
+            {availableUpdate}
+          </span>
         </button>
       )}
 
