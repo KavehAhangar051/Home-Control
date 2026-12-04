@@ -6,6 +6,13 @@ set -Eeuo pipefail
 
 CHILD_AUTH_HEADER="$(printf 'x-access-token:%s' "$CHILD_REPOS_TOKEN" | base64 -w 0)"
 
+child_git() {
+  # actions/checkout configures GITHUB_TOKEN as an extra Authorization header.
+  # Clear that header before supplying the cross-repository token.
+  git -c http.https://github.com/.extraheader= \
+    -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${CHILD_AUTH_HEADER}" "$@"
+}
+
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -43,8 +50,7 @@ sync_module() {
   echo "::group::Synchronize ${prefix} <-> ${repository}"
 
   for attempt in 1 2 3 4; do
-    git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${CHILD_AUTH_HEADER}" \
-      fetch "$child_url" main
+    child_git fetch "$child_url" main
     child_sha="$(git rev-parse FETCH_HEAD)"
 
     if ! git merge-base --is-ancestor "$child_sha" HEAD; then
@@ -68,16 +74,14 @@ sync_module() {
     push_parent_main
 
     split_sha="$(git subtree split --prefix="$prefix")"
-    if git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${CHILD_AUTH_HEADER}" \
-      push "$child_url" "${split_sha}:refs/heads/main"; then
+    if child_git push "$child_url" "${split_sha}:refs/heads/main"; then
       echo "[sync] ${prefix} is synchronized at ${split_sha}."
       echo "::endgroup::"
       return 0
     fi
 
     # Retry only if the child branch actually advanced after our fetch.
-    git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${CHILD_AUTH_HEADER}" \
-      fetch "$child_url" main
+    child_git fetch "$child_url" main
     latest_child_sha="$(git rev-parse FETCH_HEAD)"
 
     if [[ "$latest_child_sha" == "$child_sha" ]]; then
