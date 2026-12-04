@@ -457,6 +457,7 @@ function parseBackupCanvasWorkspace(raw: JsonObject): DashboardBackupBundle["can
 
   const settings: StoredCanvasSettings = {
     subMode: source.subMode,
+    compactView: isJsonBoolean(source.compactView) ? source.compactView : false,
     snapToGrid: isJsonBoolean(source.snapToGrid) ? source.snapToGrid : true,
     isLocked: isJsonBoolean(source.isLocked) ? source.isLocked : false,
     cascadeGroupDrag: isJsonBoolean(source.cascadeGroupDrag) ? source.cascadeGroupDrag : true,
