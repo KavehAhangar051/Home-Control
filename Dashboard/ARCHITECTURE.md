@@ -60,7 +60,7 @@ This document is the primary technical guide for contributors and coding agents 
 
 - The opt-in `window.__dashboardPerf` observer keeps a maximum 1-second-gap / 5-second-duration CLS session window instead of summing every layout shift across the document.
 - Event Timing entries are grouped by `interactionId`; the diagnostic worst-interaction estimate uses the longest event in each group and exposes input-delay, processing-duration and presentation-delay subparts. This remains a local in-session approximation, not the official field INP percentile.
-- The interaction grouping cache is capped at 200 recent IDs. Metrics remain opt-in in production through `?diagnostics=1`, the local diagnostics preference, or an explicit `getReport()` request. No telemetry, device payload, MQTT contract, or backend behavior is introduced.
+- The interaction grouping cache is capped at 200 recent IDs. `MotionProvider` mounts `usePerfObserver()` exactly once at the root; development starts collection automatically, while production remains opt-in through `?diagnostics=1`, the `dashboard_perf_diagnostics=1` local preference, or an explicit `window.__dashboardPerf.getReport()` call after hydration. `DashboardContainer` does not register a second performance-tier observer; the root provider owns that synchronization. No telemetry, device payload, MQTT contract, or backend behavior is introduced.
 
 ## Mobile Chrome Runtime Diagnostics (2 December 2026)
 
