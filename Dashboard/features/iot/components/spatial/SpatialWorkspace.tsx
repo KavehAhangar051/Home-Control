@@ -12,6 +12,7 @@ import { FilterX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { IoTWorkspaceProps } from "@/features/iot/components/workspace/core/types";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import SpatialChromeBar from "./SpatialChromeBar";
 import { SpatialGroupHtmlCard, SpatialSegmentHtmlCard } from "./SpatialNodeHtml";
@@ -20,6 +21,8 @@ import { spatialGroupNodeId, spatialSegmentNodeId } from "./spatialGeometry";
 import { detectWebGLSupport, SpatialSceneEngine } from "./spatialSceneEngine";
 import type { SpatialNavMode } from "./spatialTypes";
 import { useSpatialController } from "./useSpatialController";
+
+const EMPTY_GROUP_SEGMENTS: Segment[] = [];
 
 export type SpatialWorkspaceProps = Omit<
   IoTWorkspaceProps,
