@@ -27,6 +27,7 @@ const VIRTUAL_PIN_MAX = 127;
 const MAX_AUX_NODES = 16;
 const MAX_RULE_ACTIONS_PER_SIDE = 4;
 const MAX_ANALOG_RANGE_RULES = 6;
+const MAX_ANALOG_RANGE_ACTIONS_PER_EDGE = 6;
 const MAX_RULE_CONDITIONS_PER_ACTION = 4;
 const MAX_ANALOG_VALUE = 4095;
 const VALID_HOLD_TIMES = new Set([-1, 0, 3, 5, 10]);
@@ -260,32 +261,72 @@ const buildDigitalRuleActionLine = (
 	return `${prefix} tgt=${targetPin} hld=${hld} ${statePart} atp=${atp} dly=${dly}${condSuffix}\n`;
 };
 
-const buildAnalogRangeRuleLine = (
+const getAnalogRangeActions = (
 	range: AnalogRangeRule,
+	edge: "enter" | "exit"
+): NonNullable<AnalogRangeRule["onEnterActions"]> => {
+	const hasEdgeArrays =
+		Array.isArray(range.onEnterActions) || Array.isArray(range.onExitActions);
+	if (hasEdgeArrays) {
+		return edge === "enter" ? (range.onEnterActions ?? []) : (range.onExitActions ?? []);
+	}
+
+	const legacyEdge =
+		range.triggerMode === 1 || range.triggerMode === "exit" ? "exit" : "enter";
+	if (legacyEdge !== edge || range.targetPin === undefined || range.targetPin === null) return [];
+	return [{
+		targetPin: range.targetPin,
+		actionState: range.actionState ?? range.actionOn ?? true,
+		targetValue: range.targetValue ?? range.aval,
+		actionType: range.actionType,
+		delay: range.delay,
+	}];
+};
+
+const buildAnalogRangeRuleLines = (
+	range: AnalogRangeRule,
+	rangeId: number,
 	maxAdcScale: number,
 	segmentByPin: Map<number, PinConfig>
 ): string => {
 	if (!range || range.enabled === false) return "";
-	const targetPin = parseManagedPin(range.targetPin);
-	if (targetPin === null) return "";
 
 	const rawMin = clampInt(range.minValue, 0, maxAdcScale, 0);
 	const rawMax = clampInt(range.maxValue, 0, maxAdcScale, maxAdcScale);
 	const minVal = Math.min(rawMin, rawMax);
 	const maxVal = Math.max(rawMin, rawMax);
 	const hyst = clampInt(range.hysteresis, 0, Math.floor(maxAdcScale / 2), 0);
-	const trg = range.triggerMode === 1 || range.triggerMode === "exit" ? "exit" : "enter";
-	const atp = clampInt(range.actionType, 0, 2, 0);
-	const dly = clampInt(range.delay, 0, 60, 0);
-	const targetVal = resolveAnalogTarget(range.targetValue ?? range.aval);
-
-	const targetPart =
-		targetVal !== null
-			? `aval=${targetVal}`
-			: `ast=${(range.actionState ?? range.actionOn ?? true) ? 1 : 0}`;
-
 	const condSuffix = buildConditionSuffix(range.conditions, range.conditionLogic, segmentByPin);
-	return `RR min=${minVal} max=${maxVal} hyst=${hyst} tgt=${targetPin} ${targetPart} trg=${trg} atp=${atp} dly=${dly}${condSuffix}\n`;
+	let lines = `RG rid=${rangeId} min=${minVal} max=${maxVal} hyst=${hyst}${condSuffix}\\n`;
+
+	for (const edge of ["enter", "exit"] as const) {
+		const actions = getAnalogRangeActions(range, edge).slice(0, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE);
+		for (const action of actions) {
+			const targetPin = parseManagedPin(action.targetPin);
+			if (targetPin === null) continue;
+
+			const targetSegment = segmentByPin.get(targetPin);
+			const isAnalogTarget = isAnalogOutputType(targetSegment?.type ?? "");
+			const rawTargetValue = resolveAnalogTarget(action.targetValue ?? action.aval);
+			const targetResolution = clampInt(targetSegment?.pwmResolution, 8, 12, 8);
+			const targetMaxDuty = (1 << targetResolution) - 1;
+			const actionState = action.actionState ?? action.actionOn ?? true;
+			const targetValue = isAnalogTarget
+				? clampInt(rawTargetValue ?? (actionState ? Math.round(targetMaxDuty * 0.5) : 0), 0, targetMaxDuty, 0)
+				: null;
+			const statePart = targetValue !== null
+				? `aval=${targetValue}`
+				: `ast=${actionState ? 1 : 0}`;
+			const atp = clampInt(action.actionType, 0, 2, 0);
+			const dly = atp > 0
+				? clampInt(action.delay, 1, 60, 5)
+				: clampInt(action.delay, 0, 60, 0);
+
+			lines += `RA rid=${rangeId} edge=${edge} tgt=${targetPin} ${statePart} atp=${atp} dly=${dly}\\n`;
+		}
+	}
+
+	return lines;
 };
 
 const buildRuleLines = (seg: PinConfig, segmentByPin: Map<number, PinConfig>): string => {
@@ -305,9 +346,9 @@ const buildRuleLines = (seg: PinConfig, segmentByPin: Map<number, PinConfig>): s
 		let count = 0;
 		for (const range of seg.rule.analogRanges) {
 			if (count >= MAX_ANALOG_RANGE_RULES) break;
-			const rrLine = buildAnalogRangeRuleLine(range, maxAdcScale, segmentByPin);
-			if (rrLine) {
-				lines += rrLine;
+			const rangeLines = buildAnalogRangeRuleLines(range, count, maxAdcScale, segmentByPin);
+			if (rangeLines) {
+				lines += rangeLines;
 				count++;
 			}
 		}

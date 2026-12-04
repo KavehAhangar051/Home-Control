@@ -37,12 +37,8 @@ export interface RuleAction {
 	conditionLogic?: ConditionLogic;
 }
 
-/** یک قانون بازه‌ای برای سگمنت‌های ورودی آنالوگ (analog_input) */
-export interface AnalogRangeRule {
-	minValue: number;
-	maxValue: number;
-	hysteresis?: number;
-	triggerMode: AnalogRangeTriggerMode | "enter" | "exit" | number;
+/** An ordered action executed on one edge of an analog input range. */
+export interface AnalogRangeAction {
 	targetPin: string | number;
 	actionState?: boolean;
 	actionOn?: boolean;
@@ -50,9 +46,27 @@ export interface AnalogRangeRule {
 	aval?: number;
 	actionType?: RuleActionType | number;
 	delay?: number;
+}
+
+/** One analog input range with independent enter/exit action batches. */
+export interface AnalogRangeRule {
+	minValue: number;
+	maxValue: number;
+	hysteresis?: number;
+	onEnterActions?: AnalogRangeAction[];
+	onExitActions?: AnalogRangeAction[];
 	enabled?: boolean;
 	conditions?: RuleGuardCondition[];
 	conditionLogic?: ConditionLogic;
+	/** Legacy single-action fields retained for older persisted configurations. */
+	triggerMode?: AnalogRangeTriggerMode | "enter" | "exit" | number;
+	targetPin?: string | number;
+	actionState?: boolean;
+	actionOn?: boolean;
+	targetValue?: number | null;
+	aval?: number;
+	actionType?: RuleActionType | number;
+	delay?: number;
 }
 
 /** قانون مرتبط با یک پین (اکشن‌های high/low و بازه‌های آنالوگ) */
