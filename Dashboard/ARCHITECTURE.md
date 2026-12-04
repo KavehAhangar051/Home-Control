@@ -1065,3 +1065,10 @@ The generated AndroidRuntimePermissions bridge reports the process bitness and a
 The mobile-web Android download card points to the universal APK and explicitly states the Android 7/API 24 minimum. Android 9/API 28 and Android 10/API 29 use the same package; do not advertise per-version APK downloads unless the release pipeline actually produces distinct compatible artifacts.
 
 The APK download link exposes its Android API compatibility note through aria-describedby so assistive technology announces the minimum OS requirement with the download action.
+
+
+## Spatial group selector reuse (4 December 2026)
+
+- CSS3D Spatial group cards now use the same dependency-aware selector factory as Canvas group cards. Auxiliary-node lookup, auxiliary usage counts, active-pin counts, and controllable counts are recalculated only when their corresponding store slices change.
+- This removes the per-store-update full group-segment scan and auxiliary-node search previously performed by every mounted Spatial group card. The selector factory is recreated only when the group identity or its immutable segment-list reference changes.
+- This is a source-level reduction in repeated work; no FPS, INP, or device-performance gain is claimed without browser profiling. Spatial rendering, node transforms, persisted layouts, store actions, MQTT/device commands, and ESP32 contracts are unchanged.
