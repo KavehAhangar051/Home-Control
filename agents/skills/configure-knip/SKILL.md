@@ -1,50 +1,47 @@
 ---
 name: configure-knip
-description: Set up and optimize Knip configuration to find unused files, dependencies, and exports. Use when configuring knip.json or cleaning up a JavaScript or TypeScript codebase.
+description: Set up and optimize Knip configuration to find unused files, dependencies, exports, and dependency cycles in JavaScript or TypeScript projects.
 ---
 
 # Configure Knip
 
-Set up and iteratively optimize [Knip][1] configuration to find unused files, dependencies, exports, and types.
+Configure Knip against the repository's real entry points before treating findings as dead code. Prefer precise project/entry patterns and explicit plugin settings over broad ignores.
 
-## Setup
+## Workflow
 
-Ensure the `@knip/mcp` MCP server is registered in your AI coding agent:
+1. Inspect the package manager, framework, package scripts, lockfile, and existing Knip configuration.
+2. Read the current Knip configuration documentation: https://knip.dev/overview/configuration
+3. Run Knip and review configuration hints before changing reported issues.
+4. Correct entry points, project patterns, path aliases, and framework plugin settings. Do not hide findings with broad `ignore` patterns.
+5. Run the full and production reports. Resolve actual unused files/dependencies/exports only after checking dynamic imports, generated entry points, CLI usage, and public APIs.
+6. Run the cycle report separately and investigate architectural cycles rather than suppressing them.
+7. Re-run every affected report after changes and verify the final diff.
+
+## Configuration principles
+
+- Prefer the smallest accurate `project` and `entry` patterns.
+- Knip respects `.gitignore`; avoid redundant ignores for generated/dependency directories.
+- Do not add config files as entries merely to silence reports; enable the relevant Knip plugin when appropriate.
+- Resolve aliases using the same path mapping as TypeScript.
+- Use `ignoreExportsUsedInFile` only for the specific same-file type cases it is intended to cover.
+- Use `--production` to separate shipped-code findings from test/config/tooling findings.
+- Treat dynamically imported route/feature modules and externally invoked scripts as potential entry points until their loading path is verified.
+- Never run `--fix --allow-remove-files` before manually reviewing every candidate.
+
+## Home-Control Dashboard workflow
+
+This repository already has a maintained `knip.json` and a CI audit. Do not install `@knip/mcp`, add a second Knip configuration, or add Knip as a permanent dependency just to run the audit.
+
+The authoritative CI version is pinned to Knip `6.50.0` in `.github/workflows/knip-audit.yml`. Use the repository wrapper for local shell commands, as required by `AGENTS.md`:
 
 ```sh
-npx -y @knip/mcp
+bun run r -- bunx --bun knip@6.50.0 --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors
+bun run r -- bunx --bun knip@6.50.0 --production --exclude exports,types --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors
+bun run r -- bunx --bun knip@6.50.0 --cycles --reporter cycles --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors
 ```
 
-This provides three MCP capabilities:
+The existing configuration deliberately includes application source, tests, scripts, and tools, and explicitly models the service worker and vendored Oxlint plugin entry points. Preserve these boundaries unless repository evidence proves they are wrong. The CI workflow is the final source of truth for the audit commands; inspect it before changing the version or flags.
 
-- `knip-configure` prompt — guided workflow for setup and optimization
-- `knip-run` tool — runs analysis, returns configuration hints and issues
-- `knip-docs` tool — fetches Knip documentation by topic
+For cleanup, group safe changes into a coherent batch, then rerun all three reports. Do not delete skills, scripts, tooling, or public API exports solely because application imports do not reference them.
 
-## Task Instructions
-
-1. If the MCP server is not available, register it with your agent
-2. Use the `knip-configure` MCP prompt — it contains the full workflow:
-   - Reads essential docs via `knip-docs`
-   - Runs analysis via `knip-run`
-   - Iterates on knip.json until hints are resolved and false positives minimized
-
-## Core Principles
-
-- Configure Knip properly before jumping to conclusions about false positives
-- Run Knip to get configuration hints and issues
-- Address the hints by adjusting Knip configuration (`knip.json`)
-- Repeat until hints are gone and false positives are minimized
-
-## Configuration Review Hints
-
-- Never use "ignore" patterns (hides real issues!), always prefer specific solutions; other ignore\* options are allowed
-- Remove ignore patterns that don't match any files
-- Remove redundant ignore patterns — Knip respects .gitignore (node_modules, dist, build, .git)
-- Remove entry patterns covered by config defaults and auto-detected plugins
-- Config files (e.g. vite.config.ts) showing as unused → try enable or disable the plugin explicitly ({ vite: true })
-- Unresolved imports from path aliases: add paths to Knip config (tsconfig.json semantics)
-- Dependencies matching Node.js builtins: add to ignoreDependencies (e.g. buffer, process)
-- Many unused exported types → consider ignoreExportsUsedInFile: { interface: true, type: true }
-
-[1]: https://knip.dev
+[Knip documentation](https://knip.dev/)
