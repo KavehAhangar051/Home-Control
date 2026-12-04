@@ -3,6 +3,7 @@
 import { LazyMotion, MotionConfig } from "motion/react";
 import { useLayoutEffect, type ReactNode } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { usePerformanceTierObserver } from "@/lib/hooks/use-performance-tier";
 
 interface MotionProviderProps {
   children: ReactNode;
@@ -13,6 +14,8 @@ const loadDomMax = () => import("motion/react").then((mod) => mod.domMax);
 /** Keeps CSS, Motion and imperative animation engines on the same persisted dashboard preference. */
 export function MotionProvider({ children }: MotionProviderProps) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
+
+  usePerformanceTierObserver({ animationsEnabled });
 
   useLayoutEffect(() => {
     document.documentElement.dataset.dashboardMotion = animationsEnabled ? "enabled" : "reduced";
