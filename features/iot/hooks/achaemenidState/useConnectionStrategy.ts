@@ -200,8 +200,10 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
   const synchronizedTimers = new Map<string, number>();
   let isConnected = false;
   let isMounted = true;
+
   let isPageVisible =
     typeof document === "undefined" || document.documentElement.dataset.pageHidden !== "true";
+
   const WS_CONNECTING = 0;
   const WS_OPEN = 1;
 
@@ -488,9 +490,10 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
   };
 
   const handlePageVisibilityChange = (event: Event) => {
-    const isVisible = (event as CustomEvent<boolean>).detail;
+    if (!(event instanceof CustomEvent)) return;
+    if (event.detail !== true && event.detail !== false) return;
 
-    if (typeof isVisible !== "boolean") return;
+    const isVisible = event.detail;
 
     isPageVisible = isVisible;
 
@@ -522,6 +525,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     if (ws?.readyState === WS_CONNECTING) {
       // A connection attempt started before backgrounding may no longer be viable.
       ws.close();
+
       return;
     }
 
@@ -538,6 +542,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     if (typeof document !== "undefined") {
       document.removeEventListener("dashboard:pagevisibilitychange", handlePageVisibilityChange);
     }
+
     isMounted = false;
 
     if (reconnectTimer !== null) {

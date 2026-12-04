@@ -27,7 +27,7 @@ An AAB is the preferred store artifact: Google Play generates device-targeted AP
 | Runtime permissions | Custom plugin for notifications and microphone | Implemented |
 | Immediate local notification | Custom showNotification() native method | Implemented; not a scheduler or remote push service |
 | Haptics | Web Vibration API in lib/haptics.ts | Implemented without the Capacitor Haptics plugin |
-| Page/network resume | Browser online event plus throttled MQTT resume controller; local WebSocket pauses discovery retries while hidden and requests a fresh ESP32 state snapshot on foreground resume | Implemented; no Capacitor Network plugin |
+| Page/network resume | Browser online event plus throttled MQTT resume controller | Implemented; no Capacitor Network plugin |
 | Native file/share workflows | No dedicated Capacitor Filesystem, File Transfer or Share integration identified | Not currently required by the shipped flow |
 | Battery telemetry | Not returned by the custom device bridge | Optional future diagnostic |
 
@@ -90,7 +90,7 @@ Do not change the minimum Android API as a side effect of a Capacitor major upgr
 
 1. Preserve the current universal APK + AAB pipeline and document the Android API/ABI support matrix.
 2. Keep the custom hardware bridge as the single source for extended diagnostics; avoid duplicate Device plugin data.
-3. Keep Network deferred unless physical-device evidence shows a recovery gap that browser/native lifecycle events cannot cover. Local WebSocket discovery now pauses while hidden and requests `get_state` on foreground resume; MQTT remains the fallback and retains its existing throttled reconnect/resync path.
+3. Evaluate Network only as an additional native resume signal, without changing MQTT transport, presence frames, state synchronization or broker truth.
 4. Add scheduled local notifications or remote push only after the corresponding product and backend contracts are defined.
 5. Consider native file/share APIs when a user-facing backup/export flow is designed.
 6. Revisit Capacitor 9 only after stable Capgo compatibility and Android 7 support impact are resolved.

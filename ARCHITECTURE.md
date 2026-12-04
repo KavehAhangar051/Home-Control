@@ -1007,8 +1007,7 @@ The existing Node suite is executed as a non-blocking diagnostic because several
 
 - `usePageVisibility` is the shared lifecycle authority for browser visibility and Capacitor Android `pause`/`resume`; it publishes `dashboard:pagevisibilitychange` with a boolean visibility detail and mirrors the state to `html[data-page-hidden]`.
 - WAAPI wire particles (`CompositedBezierParticle`) and the fine-pointer custom cursor subscribe to both browser `visibilitychange` and the shared dashboard event. Android's native Activity lifecycle can pause the WebView without immediately changing `document.hidden`.
-- Backgrounding pauses particle timelines and cancels cursor rAF work; resuming continues the existing particle timeline and allows the cursor to restart on the next pointer interaction.
-- The native local ESP32 WebSocket controller also consumes this shared event: it cancels pending discovery retries while hidden, does not start new probes in the background, and requests a fresh `get_state` snapshot when an already-open socket returns to the foreground. A stale in-progress connection is closed on resume so normal discovery can restart. The existing MQTT state suppression while Local WebSocket is authoritative, MQTT fallback, reconnect backoff and wire protocol remain unchanged.
+- Backgrounding pauses particle timelines and cancels cursor rAF work; resuming continues the existing particle timeline and allows the cursor to restart on the next pointer interaction. This changes no animation choreography, timing, dashboard preference, UI, or device communication behavior.
 
 
 ## Idle compositor-hint release (3 December 2026)
