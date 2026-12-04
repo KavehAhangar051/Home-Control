@@ -36,6 +36,9 @@ export interface PreferencesStoreState {
   darkBlackness: number;
   lightWhiteness: number;
   animationsEnabled: boolean;
+  /** Browser-local visibility preference for per-segment settings menus. */
+  showSegmentSettingsMenus: boolean;
+  setShowSegmentSettingsMenus: (enabled: boolean) => void;
   themeTransitionVariant: ThemeVariant;
   setThemeTransitionVariant: (variant: ThemeVariant) => void;
   resetThemeTransitionVariant: () => void;
@@ -93,6 +96,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           darkBlackness: 70,
           lightWhiteness: 70,
           animationsEnabled: true,
+          showSegmentSettingsMenus: true,
+          setShowSegmentSettingsMenus: (showSegmentSettingsMenus) => set({ showSegmentSettingsMenus }),
           themeTransitionVariant: DEFAULT_THEME_VARIANT,
           setThemeTransitionVariant: (themeTransitionVariant) => set({ themeTransitionVariant }),
           resetThemeTransitionVariant: () => set({ themeTransitionVariant: DEFAULT_THEME_VARIANT }),
@@ -174,6 +179,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             darkBlackness: state.darkBlackness,
             lightWhiteness: state.lightWhiteness,
             animationsEnabled: state.animationsEnabled,
+            showSegmentSettingsMenus: state.showSegmentSettingsMenus,
             themeTransitionVariant: state.themeTransitionVariant,
             headerTitle: state.headerTitle,
             selectedFont: state.selectedFont,

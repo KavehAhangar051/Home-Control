@@ -1,6 +1,7 @@
 "use client";
 
 import GroupFilterSelector from "@/components/MasterHeader/GroupFilterSelector";
+import { Settings2 } from "lucide-react";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import {
   Breadcrumb,
@@ -19,6 +20,7 @@ import {
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 
 export default function DashboardBreadcrumb() {
   const activeView = useIoTStore((s) => s.activeWorkspaceView);
@@ -32,6 +34,9 @@ export default function DashboardBreadcrumb() {
   const selectedGroupFilter = useIoTStore((s) => s.selectedGroupFilter);
   const setSelectedGroupFilter = useIoTStore((s) => s.setSelectedGroupFilter);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const setOpenSegmentMenuId = useIoTStore((s) => s.setOpenSegmentMenuId);
+  const showSegmentSettingsMenus = usePreferencesStore((s) => s.showSegmentSettingsMenus);
+  const setShowSegmentSettingsMenus = usePreferencesStore((s) => s.setShowSegmentSettingsMenus);
   const activeMeta = WORKSPACE_VIEW_META[activeView];
   const ActiveIcon = activeMeta.navIcon;
 
@@ -115,6 +120,25 @@ export default function DashboardBreadcrumb() {
             </div>
           )}
           <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              aria-label={showSegmentSettingsMenus ? "مخفی‌کردن منوهای سگمنت" : "نمایش منوهای سگمنت"}
+              aria-pressed={showSegmentSettingsMenus}
+              title={showSegmentSettingsMenus ? "منوهای تنظیمات سگمنت فعال هستند" : "منوهای تنظیمات سگمنت غیرفعال هستند"}
+              onClick={() => {
+                const nextEnabled = !showSegmentSettingsMenus;
+                setShowSegmentSettingsMenus(nextEnabled);
+                if (!nextEnabled) setOpenSegmentMenuId(null);
+              }}
+              className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                showSegmentSettingsMenus
+                  ? "border-accent3/40 bg-accent3-transparent text-accent3"
+                  : "border-border-color bg-card-bg text-text-muted hover:text-text-primary"
+              }`}
+            >
+              <Settings2 className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>منوها</span>
+            </button>
             <button
               type="button"
               onClick={() => openAuxNodeModal()}
