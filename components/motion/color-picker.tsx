@@ -114,23 +114,6 @@ function formatHex({ r, g, b, a }: Rgba): string {
   return `#${byteToHex(r)}${byteToHex(g)}${byteToHex(b)}${a < 1 ? byteToHex(a * 255) : ""}`;
 }
 
-function hsvToHsl({ h, s, v }: Hsva) {
-  const sv = s / 100;
-  const vv = v / 100;
-  const l = vv * (1 - sv / 2);
-  const sl = l === 0 || l === 1 ? 0 : (vv - l) / Math.min(l, 1 - l);
-
-  return { h, s: sl * 100, l: l * 100 };
-}
-
-function hslToHsv(h: number, s: number, l: number, previous: Hsva, a: number): Hsva {
-  const sl = s / 100;
-  const ll = l / 100;
-  const v = ll + sl * Math.min(ll, 1 - ll);
-
-  return { h, s: v ? 2 * (1 - ll / v) * 100 : previous.s, v: v * 100, a };
-}
-
 const BLACK: Rgba = { r: 0, g: 0, b: 0, a: 1 };
 
 // ---------------------------------------------------------------------------
