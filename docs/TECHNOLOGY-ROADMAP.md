@@ -285,3 +285,10 @@ The recent modernization work has established the following baseline:
 - Grid group ordering is recalculated only when its segment-array reference or saved group-order reference changes. Trellis now caches group membership, auxiliary-node resolution, auxiliary usage counts, and active pin counts against the specific store slices they consume.
 - This removes repeated O(cards × segments) card lookup work from unrelated store updates and avoids repeated group/auxiliary scans during MQTT pin-state churn. The index is weakly keyed, so replaced segment arrays can be garbage-collected.
 - This is a source-level algorithmic improvement, not a measured FPS/INP claim. Browser profiling and owner-led Grid/Trellis interaction checks remain required. Device protocol, store actions, persistence and ESP32 behavior are unchanged.
+
+
+### 4 December 2026 — Spatial group selector reuse
+
+- Reused Canvas's dependency-aware `createCanvasGroupNodeSelector` in `SpatialGroupHtmlCard`. Store updates unrelated to group membership, pin state, auxiliary nodes, group metadata, or modal action no longer repeat the card's group scan and auxiliary-node search.
+- The shared selector remains presentation-only. No device protocol, persistence schema, layout behavior, or hardware command path changed.
+- Validation target: run repository lint/format/typecheck and production build; verify live Spatial group interactions on representative mobile hardware. No measured frame-rate improvement is asserted in the absence of a before/after trace.
