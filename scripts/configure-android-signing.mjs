@@ -14,6 +14,8 @@ for (const name of requiredEnvironment) {
   }
 }
 
+let source = await readFile(gradlePath, "utf8");
+
 function findBlock(source, headerPattern, description) {
   const match = headerPattern.exec(source);
   if (!match) {
