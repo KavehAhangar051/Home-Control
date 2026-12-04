@@ -27,7 +27,7 @@ The one-time SemVer migration baseline is stored permanently in version.json und
 
 The OTA checker understands these legacy labels during migration. New releases MUST use SemVer tags; legacy ota-* tags are ignored.
 
-**One-time client migration bridge:** Dashboard 1.0.792 clients only discover legacy `ota-*` releases. The parent synchronization workflow therefore publishes `ota-793-1` as a compatibility alias containing byte-identical `home-control-ota.zip` from `dashboard-v1.0.793`, with the same verified SHA-256 digest. This alias is not a separate product release or build. The updated checker normalizes `ota-793-1` to `1.0.793`; all subsequent product releases remain SemVer-only.
+**One-time client migration bridge:** Dashboard 1.0.792 clients only discover legacy `ota-*` releases. The dedicated parent workflow `Publish legacy OTA compatibility bridge` publishes `ota-793-1` as a compatibility alias containing byte-identical `home-control-ota.zip` from `dashboard-v1.0.793`, with the same verified SHA-256 digest. This alias is not a separate product release or build. The updated checker normalizes `ota-793-1` to `1.0.793`; all subsequent product releases remain SemVer-only. The workflow uses `CHILD_REPOS_TOKEN`; that token must include the classic `workflow` scope or fine-grained `Workflows: Read and write` permission because the source commit includes workflow-file changes.
 
 ## SemVer increment rules
 
