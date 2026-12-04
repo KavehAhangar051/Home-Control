@@ -1,6 +1,9 @@
 import type { AuxNodeConfig, IoTStoreState, Segment } from "@/features/iot/hooks/store/types";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
-import { findAuxNodeByGroup, getAuxNodeActiveSegmentCount } from "@/features/iot/utils/auxNodeUtils";
+import {
+  findAuxNodeByGroup,
+  getAuxNodeActiveSegmentCount,
+} from "@/features/iot/utils/auxNodeUtils";
 import type { CanvasWireConnection } from "./canvasTypes";
 
 type CanvasWireSelectorState = Pick<IoTStoreState, "pinsState">;
