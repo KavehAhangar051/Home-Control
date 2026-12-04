@@ -99,6 +99,7 @@ export default function ColorsSection() {
   const [openPicker, setOpenPicker] = useState<"accent3" | "accent4" | "accent4Secondary" | null>(
     null,
   );
+
   const handleResetAppearance = () => {
     resetColors();
     usePreferencesStore.getState().resetAccent4Cycle();
