@@ -148,7 +148,11 @@ export interface RestoreDashboardResult {
   layoutsCount: number;
 }
 
-function parseBackupConnection(raw: JsonObject): { cloudflareWorkerUrl?: string } {
+interface BackupConnectionConfig {
+  cloudflareWorkerUrl?: string;
+}
+
+function parseBackupConnection(raw: JsonObject): BackupConnectionConfig {
   const candidate = raw.cloudflareWorkerUrl;
   if (!isJsonString(candidate)) return {};
 
@@ -176,19 +180,19 @@ function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
   }
   if (isJsonObject(raw.groupConfigs)) {
     result.groupConfigs = Object.fromEntries(
-      Object.entries(raw.groupConfigs).flatMap(([key, value]) =>
-        isJsonObject(value) && isJsonNumber(value.maxCols)
-          ? [
-              [
-                key,
-                {
-                  maxCols: value.maxCols,
-                  ...(isJsonString(value.icon) ? { icon: value.icon } : {}),
-                },
-              ],
-            ]
-          : [],
-      ),
+      Object.entries(raw.groupConfigs).flatMap(([key, value]) => {
+        if (!isJsonObject(value) || !isJsonNumber(value.maxCols)) return [];
+
+        const groupConfig: { maxCols: number; icon?: string } = {
+          maxCols: value.maxCols,
+        };
+
+        if (isJsonString(value.icon)) {
+          groupConfig.icon = value.icon;
+        }
+
+        return [[key, groupConfig]];
+      }),
     );
   }
 

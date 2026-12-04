@@ -29,7 +29,7 @@ const preloadWorkspaceSectionOnce = createRetryablePreloader(() =>
 );
 
 export function preloadWorkspaceSection(): void {
-  void preloadWorkspaceSectionOnce().catch((error: unknown) => {
-    console.warn("[WorkspacePreload] Could not preload workspace section:", error);
+  void preloadWorkspaceSectionOnce().catch((cause: unknown) => {
+    console.warn("[WorkspacePreload] Could not preload workspace section:", cause);
   });
 }

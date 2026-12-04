@@ -945,7 +945,7 @@ const encodeUpdateAnalogRangeRulesConditionalFrame = (
     const hysteresis = Math.max(0, Math.min(2047, Math.round(r.hysteresis ?? 0)));
 
     const parsedTargetPin =
-      typeof r.targetPin === "number"
+      isJsonNumber(r.targetPin)
         ? r.targetPin
         : Number.parseInt(String(r.targetPin).trim(), 10);
 
