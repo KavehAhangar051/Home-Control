@@ -391,6 +391,41 @@ jobs:
             release-assets/Home-Control-Dashboard.aab \
             release-assets/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY"
+
+      - name: Verify published Native asset digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > release.json
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          release = json.loads(Path("release.json").read_text())
+          assets = {item.get("name"): item for item in release.get("assets", [])}
+          required = ["Home-Control-Dashboard.apk", "Home-Control-Dashboard.aab", "SHA256SUMS"]
+
+          for name in required:
+              asset = assets.get(name)
+              if asset is None:
+                  raise SystemExit(f"Native release is missing {name}.")
+              if not re.fullmatch(r"sha256:[a-f0-9]{64}", asset.get("digest") or "", re.I):
+                  raise SystemExit(f"GitHub did not publish a valid SHA-256 digest for {name}.")
+              if asset.get("size", 0) <= 0 or not asset.get("browser_download_url", "").startswith("https://github.com/"):
+                  raise SystemExit(f"Native release asset metadata is invalid for {name}.")
+
+          print("Native APK, AAB, and checksum asset metadata verified.")
+          PY
+
+      - name: Publish verified Native release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
           RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq .id)"
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
           echo "Native release $RELEASE_TAG is now published."
