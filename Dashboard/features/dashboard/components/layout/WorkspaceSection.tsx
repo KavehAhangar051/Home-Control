@@ -275,6 +275,22 @@ function MobileSubsectionTabs<T extends string>({
   );
 }
 
+function useVisitedTabs<T extends string>(activeTab: T) {
+  const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<T>>(() => new Set([activeTab]));
+
+  useEffect(() => {
+    setVisitedTabs((visited) =>
+      visited.has(activeTab) ? visited : new Set(visited).add(activeTab),
+    );
+  }, [activeTab]);
+
+  const markVisited = (tab: T) => {
+    setVisitedTabs((visited) => (visited.has(tab) ? visited : new Set(visited).add(tab)));
+  };
+
+  return { visitedTabs, markVisited };
+}
+
 function ModulesWorkspace() {
   const { handleAddSegment, handleRemoveSegment, targetPlaceholderId, clearTargetPlaceholder } =
     useDashboard();
@@ -285,30 +301,11 @@ function ModulesWorkspace() {
   const setActiveWorkspaceView = useIoTStore((state) => state.setActiveWorkspaceView);
   const activeModulesTab = useIoTStore((state) => state.activeModulesTab);
   const setActiveModulesTab = useIoTStore((state) => state.setActiveModulesTab);
-  const [visitedModulesTabs, setVisitedModulesTabs] = useState<ReadonlySet<ModulesTabId>>(
-    () => new Set([activeModulesTab]),
-  );
-
-  useEffect(() => {
-    setVisitedModulesTabs((visited) => {
-      if (visited.has(activeModulesTab)) return visited;
-
-      const next = new Set(visited);
-      next.add(activeModulesTab);
-
-      return next;
-    });
-  }, [activeModulesTab]);
+  const { visitedTabs: visitedModulesTabs, markVisited: markModuleTabVisited } =
+    useVisitedTabs<ModulesTabId>(activeModulesTab);
 
   const handleModulesTabSelect = (tab: ModulesTabId) => {
-    setVisitedModulesTabs((visited) => {
-      if (visited.has(tab)) return visited;
-
-      const next = new Set(visited);
-      next.add(tab);
-
-      return next;
-    });
+    markModuleTabVisited(tab);
     setActiveModulesTab(tab);
   };
 
@@ -483,30 +480,11 @@ function ModulesWorkspace() {
 function AutomationsWorkspace() {
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
   const setActiveAutomationsTab = useIoTStore((state) => state.setActiveAutomationsTab);
-  const [visitedAutomationTabs, setVisitedAutomationTabs] = useState<ReadonlySet<AutomationsTabId>>(
-    () => new Set([activeAutomationsTab]),
-  );
-
-  useEffect(() => {
-    setVisitedAutomationTabs((visited) => {
-      if (visited.has(activeAutomationsTab)) return visited;
-
-      const next = new Set(visited);
-      next.add(activeAutomationsTab);
-
-      return next;
-    });
-  }, [activeAutomationsTab]);
+  const { visitedTabs: visitedAutomationTabs, markVisited: markAutomationTabVisited } =
+    useVisitedTabs<AutomationsTabId>(activeAutomationsTab);
 
   const handleAutomationTabSelect = (tab: AutomationsTabId) => {
-    setVisitedAutomationTabs((visited) => {
-      if (visited.has(tab)) return visited;
-
-      const next = new Set(visited);
-      next.add(tab);
-
-      return next;
-    });
+    markAutomationTabVisited(tab);
     setActiveAutomationsTab(tab);
   };
 
