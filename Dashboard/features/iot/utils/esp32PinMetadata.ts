@@ -3,7 +3,9 @@ export interface Esp32PinMetadata {
   note?: string;
 }
 
-const ESP32_PIN_METADATA: Readonly<Record<number, Esp32PinMetadata>> = {
+type Esp32PinMetadataTable = Readonly<Record<number, Esp32PinMetadata>>;
+
+const ESP32_PIN_METADATA: Esp32PinMetadataTable = {
   0: {
     role: "ADC2_CH1 · پایه راه‌اندازی (Strapping)",
     note: "سطح این پایه هنگام روشن‌شدن برد خوانده می‌شود و اتصال نامناسب می‌تواند بوت را مختل کند.",

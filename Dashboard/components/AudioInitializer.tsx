@@ -6,9 +6,9 @@ let audioModulePromise: Promise<typeof import("@/lib/audio")> | null = null;
 
 function loadAudioModule(): Promise<typeof import("@/lib/audio")> {
   if (!audioModulePromise) {
-    audioModulePromise = import("@/lib/audio").catch((error: unknown) => {
+    audioModulePromise = import("@/lib/audio").catch((cause: unknown) => {
       audioModulePromise = null;
-      throw error;
+      throw cause;
     });
   }
 

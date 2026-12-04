@@ -386,7 +386,9 @@ class WormDots extends HTMLElement {
     strip.addEventListener(
       "click",
       (event) => {
-        const dot = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-dot]");
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const dot = target.closest<HTMLButtonElement>("[data-dot]");
         if (!dot || event.detail !== 0) return;
         spoken = dots.indexOf(dot);
         jump(spoken);
