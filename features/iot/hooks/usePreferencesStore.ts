@@ -97,7 +97,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           lightWhiteness: 70,
           animationsEnabled: true,
           showSegmentSettingsMenus: true,
-          setShowSegmentSettingsMenus: (showSegmentSettingsMenus) => set({ showSegmentSettingsMenus }),
+          setShowSegmentSettingsMenus: (showSegmentSettingsMenus) =>
+            set({ showSegmentSettingsMenus }),
           themeTransitionVariant: DEFAULT_THEME_VARIANT,
           setThemeTransitionVariant: (themeTransitionVariant) => set({ themeTransitionVariant }),
           resetThemeTransitionVariant: () => set({ themeTransitionVariant: DEFAULT_THEME_VARIANT }),
