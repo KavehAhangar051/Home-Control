@@ -32,6 +32,7 @@ const SEGMENT_FILTERS = [
 ] as const;
 
 type SegmentFilter = (typeof SEGMENT_FILTERS)[number]["value"];
+
 type SegmentCategory = Exclude<SegmentFilter, "all">;
 
 interface SegmentListProps {
@@ -42,14 +43,19 @@ interface SegmentListProps {
 
 function getSegmentCategory(seg: Segment): SegmentCategory {
   if (seg.type === "placeholder") return "placeholder";
+
   if (isAnalogInputSegment(seg)) return "analog-input";
+
   if (isAnalogOutputSegment(seg)) return "analog-output";
+
   if (seg.type === "input") return "digital-input";
+
   return "digital-output";
 }
 
 function getSegmentCategoryLabel(seg: Segment): string {
   const category = getSegmentCategory(seg);
+
   return SEGMENT_FILTERS.find((filter) => filter.value === category)?.label ?? "قطعه";
 }
 
