@@ -52,3 +52,16 @@ Use dedicated least-privilege tokens. Never place token values in source files o
 - Do not edit both copies of a module independently in one task.
 - Run `workflow_dispatch` on the parent workflow to request a manual reconciliation.
 - If a sync run fails, inspect its log before retrying. A conflict or permission failure must be corrected, not bypassed.
+
+
+## Automatic product release tags
+
+After the bidirectional synchronization script has successfully reconciled all modules, the parent workflow checks the Dashboard child repository's canonical `version.json` and `package.json` against the parent `Dashboard/` subtree.
+
+- A release tag is created only when a Dashboard or Native SemVer is strictly higher than its immutable legacy baseline and the latest published tag for that track.
+- Ordinary code pushes that do not advance a product version do not create tags or releases.
+- The parent workflow validates the synchronized Dashboard package and checks before creating any tag. It then creates the tag in `Home-Control-Dashboard` at the exact synchronized child `main` commit.
+- Dashboard tags (`dashboard-vX.Y.Z`) start OTA packaging. Native tags (`native-vX.Y.Z`) start Android APK/AAB packaging.
+- The workflow uses the existing `CHILD_REPOS_TOKEN` secret (Contents: Read and write on the Dashboard child repository). It must be a PAT or GitHub App token capable of triggering downstream tag-push workflows; the repository's `GITHUB_TOKEN` is not suitable for this cross-repository release trigger.
+- If validation, synchronization, token permissions, or tag creation fails, the workflow fails and does not claim a release. Existing tags are immutable and never moved or replaced.
+- No additional secret is required when the existing `CHILD_REPOS_TOKEN` has the documented permissions.

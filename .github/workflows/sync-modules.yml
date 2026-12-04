@@ -9,6 +9,10 @@ on:
       - "Database/**"
       - ".github/workflows/sync-modules.yml"
       - "scripts/sync-modules.sh"
+      - "scripts/create-module-release-tags.mjs"
+      - "Dashboard/version.json"
+      - "Dashboard/package.json"
+      - "Dashboard/VERSIONING.md"
   workflow_dispatch:
 
 permissions:
@@ -38,3 +42,28 @@ jobs:
           CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: bash scripts/sync-modules.sh
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Detect synchronized product versions that need release tags
+        id: release-plan
+        env:
+          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
+        run: bun scripts/create-module-release-tags.mjs --plan
+
+      - name: Validate Dashboard before publishing product tags
+        if: steps.release-plan.outputs.pending == 'true'
+        working-directory: Dashboard
+        run: |
+          bun ci
+          bun run check
+          bun run lint:ox
+
+      - name: Create immutable release tags after successful synchronization and validation
+        if: steps.release-plan.outputs.pending == 'true'
+        env:
+          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
+          EXPECTED_CHILD_SHA: ${{ steps.release-plan.outputs.child_sha }}
+        run: bun scripts/create-module-release-tags.mjs --create

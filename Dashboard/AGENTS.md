@@ -62,7 +62,7 @@
 2. Update release metadata only for affected track(s), and run the version/history validation commands in VERSIONING.md.
 3. Commit all completed changes to main using a meaningful Conventional Commit. Do not tag an incomplete or failing implementation.
 4. Wait for the parent Home-Control synchronization workflow to finish successfully. Verify the corresponding parent subtree contains the same final content and child main contains the intended commit.
-5. Create and push matching tag(s) in this repository only: dashboard-vX.Y.Z builds OTA ZIP; native-vX.Y.Z builds Android APK/AAB.
+5. The parent synchronization workflow validates the synchronized Dashboard and automatically creates matching tag(s) in this repository when the version is newer than the latest published version and immutable baseline. Do not manually create duplicate tags. dashboard-vX.Y.Z builds OTA ZIP; native-vX.Y.Z builds Android APK/AAB.
 6. Verify the tag-triggered workflow, release status, and expected artifacts. A successful tag push is not proof an APK, AAB, or OTA artifact was built or published.
 7. If synchronization, validation, tag creation, workflow, or artifact verification fails, stop and report the exact failure. Never bypass rulesets, force-push, replace a published tag, or claim success without evidence.
 ### Non-negotiable Git and safety rules

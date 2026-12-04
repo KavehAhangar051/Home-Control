@@ -51,7 +51,7 @@ Commit types guide the release decision; they do not silently modify versions.
 1. Update version.json.dashboard and package.json.version to the same higher SemVer.
 2. Run bun run version:check, lint, typecheck, and tests.
 3. Commit the metadata and code to main.
-4. Create and push the matching tag dashboard-vX.Y.Z on that commit.
+4. After successful bidirectional synchronization, the parent Home-Control workflow validates the Dashboard and automatically creates the matching tag dashboard-vX.Y.Z on the synchronized child main commit. Verify the tag and OTA workflow; do not create the tag manually.
 
 Only this tag builds and publishes home-control-ota.zip. A normal push to main deploys the website but MUST NOT create an OTA release.
 
@@ -60,7 +60,7 @@ Only this tag builds and publishes home-control-ota.zip. A normal push to main d
 1. Update version.json.native to a higher SemVer.
 2. Increase androidVersionCode above every previously published Native release code. Never reuse a code.
 3. Commit the metadata and native code to main.
-4. Create and push the matching tag native-vX.Y.Z on that commit.
+4. After successful bidirectional synchronization, the parent Home-Control workflow validates the Dashboard and automatically creates the matching tag native-vX.Y.Z on the synchronized child main commit. Verify the tag and Android build workflow; do not create the tag manually.
 
 Only this tag builds the APK and AAB. Android versionName and versionCode are stamped from canonical metadata. CI run numbers never determine product versions.
 
@@ -121,7 +121,7 @@ A Dashboard-only release must not increment the Native version or Android versio
 4. Run documented checks, including bun run version:check, bun run check where available, and bun run version:history -- <tag> for the intended tag. Resolve failures before release.
 5. Commit the complete change and version metadata to main with a meaningful Conventional Commit.
 6. Wait for the parent Home-Control synchronization workflow to complete successfully. Verify the parent subtree and this child repository contain the intended final content and commit before tagging.
-7. Create and push matching tag(s) in Home-Control-Dashboard only. ota-release.yml is tag-triggered; a normal push to main does not build OTA/APK artifacts.
+7. After successful synchronization and release validation, the parent Home-Control workflow automatically creates matching tag(s) in Home-Control-Dashboard. Do not create duplicate tags manually. ota-release.yml is tag-triggered; a normal push to main without a product version increase does not build OTA/APK artifacts.
 8. Verify the tag-triggered workflow completed successfully, the GitHub Release is published, and expected assets exist. Do not report an artifact as built or published until confirmed.
 9. If synchronization, ruleset permissions, validation, workflow execution, or artifact upload fails, stop and report the precise failure. Never bypass protection, force-push, delete/reuse a tag, or claim success without evidence.
 
