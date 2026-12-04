@@ -39,7 +39,7 @@ These are not prioritized while the dashboard is deployed as a fully static expo
 
 ### React `Activity`
 
-Not adopted for workspace switching. Canvas and spatial workspaces own expensive rendering, animation, timers, and GPU resources. Keeping hidden trees mounted could retain subscriptions and GPU work, increasing memory pressure on Android. Consider it only for lightweight panels after memory profiling.
+Adopted selectively for lightweight Modules, Automations and Settings panels. Unvisited tabs are gated until first selection; previously visited panels remain under `Activity` to preserve in-progress form state while React cleans up their Effects when hidden. Do not extend this pattern to Canvas, Spatial or Trellis workspaces without memory/GPU profiling: those workspaces own expensive rendering, animation, timers and GPU resources.
 
 ### React `useOptimistic`
 
@@ -75,3 +75,8 @@ The 2026-12-04 bundle baseline shows a 32.2% reduction in root dashboard render-
 ## React Activity and lazy feature activation
 
 `Activity mode="hidden"` preserves a mounted subtree's state, but it is not itself a lazy-loading boundary: children still render in the hidden mode. For tab panels backed by `next/dynamic` / retryable lazy imports, gate the child until first activation, then retain it inside `Activity`. The Modules and Automations workspaces use this pattern so the initial tab is immediately available, unvisited tabs do not fetch their feature chunk, and visited forms retain their drafts. Confirm the network behavior with a browser trace; the static bundle report alone does not measure when a dynamic chunk is requested.
+
+
+## Settings panel lazy activation
+
+The Settings workspace now uses the same first-visit activation pattern as Modules and Automations. The initial active panel is mounted immediately; other settings panels are not mounted until selected. Visited panels remain under React `Activity` to preserve drafts. React's documentation confirms hidden Activity children still render at lower priority and their Effects are cleaned up, so the child gate is necessary to defer first-time module loading. Verify actual client chunk requests on Android WebView before assigning a measured performance gain.

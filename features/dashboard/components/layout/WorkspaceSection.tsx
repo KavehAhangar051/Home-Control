@@ -17,6 +17,7 @@ import {
   resolveSettingsTabId,
   type AutomationsTabId,
   type ModulesTabId,
+  type SettingsTabId,
   SETTINGS_TABS,
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
@@ -446,7 +447,7 @@ function ModulesWorkspace() {
         )}
       </AutoHeight>
 
-      {/* React 19.3 Activity preserves in-progress AddSegmentForm inputs while checking SegmentList */}
+      {/* React 19.2 Activity preserves in-progress AddSegmentForm inputs while checking SegmentList */}
       <Activity mode={activeModulesTab === "add" ? "visible" : "hidden"}>
         {shouldRenderAddForm && (
           <div className="min-w-0">
@@ -507,7 +508,7 @@ function AutomationsWorkspace() {
 
       <AutomationProvider>
         <div className="min-w-0">
-          {/* React 19.3 Activity preserves in-progress AutomationForm state when browsing existing rules */}
+          {/* React 19.2 Activity preserves in-progress AutomationForm state when browsing existing rules */}
           <Activity mode={activeAutomationsTab === "create" ? "visible" : "hidden"}>
             {shouldRenderAutomationForm && <AutomationForm />}
           </Activity>
@@ -572,15 +573,22 @@ function SettingsWorkspace() {
   const setActiveTab = useIoTStore((state) => state.setActiveSettingsTab);
   const activeTab = resolveSettingsTabId(rawActiveTab);
   const deferredActiveTab = useDeferredValue(activeTab);
+  const { visitedTabs: visitedSettingsTabs, markVisited: markSettingsTabVisited } =
+    useVisitedTabs<SettingsTabId>(deferredActiveTab);
 
   const activeSettings = SETTINGS_TABS.find((tab) => tab.id === activeTab) ?? SETTINGS_TABS[0];
+
+  const handleSettingsTabSelect = (tab: SettingsTabId) => {
+    markSettingsTabVisited(tab);
+    setActiveTab(tab);
+  };
 
   return (
     <div className="min-w-0 space-y-3 sm:space-y-4">
       <MobileSubsectionTabs
         items={SETTINGS_TABS}
         activeId={activeTab}
-        onSelect={setActiveTab}
+        onSelect={handleSettingsTabSelect}
         ariaLabel="دسته‌بندی تنظیمات"
       />
 
@@ -591,15 +599,25 @@ function SettingsWorkspace() {
         >
           <CardContent className="min-w-0 p-3.5 sm:p-5 @md/settings-card:p-6">
             <AutoHeight deps={[deferredActiveTab]} className="-mx-1 px-1 py-0.5">
-              <Effect
-                key={deferredActiveTab}
-                fade
-                blur={{ initialBlur: 5, blur: 0 }}
-                slide={{ direction: "up", offset: 12 }}
-                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <ActiveSettingsPanel activeTab={deferredActiveTab} />
-              </Effect>
+              {SETTINGS_TABS.map((tab) => {
+                const isActive = deferredActiveTab === tab.id;
+                const shouldRenderPanel = isActive || visitedSettingsTabs.has(tab.id);
+
+                return (
+                  <Activity key={tab.id} mode={isActive ? "visible" : "hidden"}>
+                    {shouldRenderPanel && (
+                      <Effect
+                        fade
+                        blur={{ initialBlur: 5, blur: 0 }}
+                        slide={{ direction: "up", offset: 12 }}
+                        transition={{ duration: 0.28, ease: [0.22, 1, 0, 1] }}
+                      >
+                        <ActiveSettingsPanel activeTab={tab.id} />
+                      </Effect>
+                    )}
+                  </Activity>
+                );
+              })}
             </AutoHeight>
           </CardContent>
         </Card>

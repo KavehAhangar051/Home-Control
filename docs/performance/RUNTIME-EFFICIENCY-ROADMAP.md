@@ -189,3 +189,8 @@ The opt-in performance observer now computes CLS as the maximum valid session wi
 ## Implemented follow-up — defer unvisited workspace tabs
 
 The Modules and Automations workspaces now gate their lazy tab children until first activation. React `Activity` still preserves state for visited tabs, so drafts survive tab switches without loading the inactive form/list chunks on the first workspace visit. This is a source-level reduction in eager tab work, not a measured bundle-size or runtime-speed claim. Validate with a browser network trace while opening each workspace and switching tabs.
+
+
+## Implemented follow-up — lazy settings panels with state retention
+
+The Settings workspace now mounts only its active settings panel initially. A panel is mounted the first time its tab is selected, then retained in a hidden React `Activity` boundary. This prevents unvisited dynamic settings chunks from being requested during the first settings visit and preserves local form drafts when switching between already visited categories. The implementation intentionally excludes the expensive Canvas/Spatial/Trellis workspaces. Validate actual chunk requests and tab-switch behavior with a browser/WebView trace; this is a source-level optimization, not a measured speedup.
