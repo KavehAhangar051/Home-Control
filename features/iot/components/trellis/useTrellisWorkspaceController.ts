@@ -297,7 +297,10 @@ export function useTrellisWorkspaceController({
     if (!ws || !workspaceMounted) return;
     const persistDocument = (document: LayoutDocument) => {
       try {
-        window.localStorage.setItem(getTrellisStorageKey(preset), JSON.stringify(sanitizeTrellisDocument(document)));
+        window.localStorage.setItem(
+          getTrellisStorageKey(preset),
+          JSON.stringify(sanitizeTrellisDocument(document)),
+        );
       } catch {
         // Keep Trellis' own persistence as a fallback.
       }
