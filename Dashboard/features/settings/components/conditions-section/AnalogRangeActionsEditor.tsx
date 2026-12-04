@@ -1,0 +1,209 @@
+"use client";
+
+import { useId } from "react";
+import { DashboardSlider } from "@/components/motion/dashboard-slider";
+import { DeleteButton } from "@/components/ui/delete-button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import type { AnalogRangeAction, RuleActionType, Segment } from "@/features/iot/hooks/store/types";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { MAX_RULE_ACTIONS_PER_SIDE } from "@/features/iot/utils/analogInput";
+import {
+  analogDutyToPercent,
+  clampAnalogValue,
+  clampPwmResolution,
+  getAnalogMaxDuty,
+  hasExplicitAnalogTargetValue,
+  isAnalogOutputSegment,
+  percentToAnalogDuty,
+} from "@/features/iot/utils/analogOutput";
+
+const PWM_PRESETS = [0, 25, 50, 75, 100] as const;
+
+interface AnalogRangeActionsEditorProps {
+  title: string;
+  edge: "enter" | "exit";
+  inputPin: string;
+  actions: AnalogRangeAction[];
+  outputSegments: Segment[];
+  onChange: (actions: AnalogRangeAction[]) => void;
+}
+
+interface AnalogRangeActionCardProps extends AnalogRangeActionsEditorProps {
+  action: AnalogRangeAction;
+  index: number;
+  onUpdate: (updates: Partial<AnalogRangeAction>) => void;
+  onRemove: () => void;
+  onMove: (direction: -1 | 1) => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+}
+
+function AnalogRangeActionCard({
+  action, index, inputPin, outputSegments, onUpdate, onRemove, onMove, canMoveUp, canMoveDown,
+}: AnalogRangeActionCardProps) {
+  const baseId = useId();
+  const targetId = `${baseId}-target`;
+  const stateId = `${baseId}-state`;
+  const typeId = `${baseId}-type`;
+  const delayId = `${baseId}-delay`;
+  const pwmResolutions = useIoTStore((state) => state.pinsPwmResolution);
+  const targetPin = String(action.targetPin ?? "").trim();
+  const matchedTarget = outputSegments.find((segment) => segment.pin.trim() === targetPin);
+  const hasOrphanTarget = Boolean(targetPin) && !matchedTarget;
+  const isAnalogTarget = isAnalogOutputSegment(matchedTarget) || hasExplicitAnalogTargetValue(action.targetValue);
+  const resolution = clampPwmResolution(pwmResolutions[targetPin] ?? matchedTarget?.pwmResolution);
+  const maxDuty = getAnalogMaxDuty(resolution);
+  const currentDuty = hasExplicitAnalogTargetValue(action.targetValue)
+    ? clampAnalogValue(action.targetValue, resolution)
+    : action.actionState ? percentToAnalogDuty(50, resolution) : 0;
+  const currentPercent = analogDutyToPercent(currentDuty, resolution);
+
+  const handleTargetChange = (nextPin: string) => {
+    const nextTarget = outputSegments.find((segment) => segment.pin.trim() === nextPin);
+    if (isAnalogOutputSegment(nextTarget)) {
+      const nextResolution = clampPwmResolution(pwmResolutions[nextPin] ?? nextTarget?.pwmResolution);
+      const nextDuty = hasExplicitAnalogTargetValue(action.targetValue)
+        ? clampAnalogValue(action.targetValue, nextResolution)
+        : action.actionState ? percentToAnalogDuty(50, nextResolution) : 0;
+      onUpdate({ targetPin: nextPin, targetValue: nextDuty, actionState: nextDuty > 0 });
+      return;
+    }
+    onUpdate({ targetPin: nextPin, targetValue: null });
+  };
+
+  return (
+    <div className="rounded-xl border border-border-color bg-bg-primary/60 p-3 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-text-primary">عملیات {index + 1}</span>
+        <div className="flex items-center gap-1">
+          <button type="button" disabled={!canMoveUp} onClick={() => onMove(-1)}
+            aria-label={`انتقال عملیات ${index + 1} به بالا`}
+            className="size-8 rounded-lg border border-border-color text-sm text-text-secondary disabled:opacity-35 disabled:cursor-not-allowed hover:text-text-primary">↑</button>
+          <button type="button" disabled={!canMoveDown} onClick={() => onMove(1)}
+            aria-label={`انتقال عملیات ${index + 1} به پایین`}
+            className="size-8 rounded-lg border border-border-color text-sm text-text-secondary disabled:opacity-35 disabled:cursor-not-allowed hover:text-text-primary">↓</button>
+          <DeleteButton size="sm" resetAfter={0} onConfirm={onRemove} label={`حذف عملیات ${index + 1}`} />
+        </div>
+      </div>
+      <div>
+        <Label htmlFor={targetId} className="block font-semibold mb-1.5">خروجی هدف</Label>
+        <Select id={targetId} value={targetPin} onChange={(event) => handleTargetChange(event.target.value)}
+          className="bg-card-bg-solid p-2.5 rounded-lg text-xs">
+          <option value="">{outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف..."}</option>
+          {hasOrphanTarget && <option value={targetPin}>GPIO {targetPin} (قطعه ثبت‌شده قبلی)</option>}
+          {outputSegments.map((segment) => (
+            <option key={segment.id} value={segment.pin.trim()}>
+              {segment.title} — GPIO {segment.pin} ({isAnalogOutputSegment(segment) ? "PWM آنالوگ" : "دیجیتال"})
+            </option>
+          ))}
+        </Select>
+        {targetPin === inputPin.trim() && <p className="mt-1 text-xs text-destructive">خروجی هدف نمی‌تواند همان پایه ورودی باشد.</p>}
+      </div>
+      {isAnalogTarget ? (
+        <div className="space-y-2.5 rounded-xl border border-border-color bg-card-bg-solid p-3">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-text-secondary">مقدار PWM هدف ({resolution} بیت)</span>
+            <span className="font-mono font-semibold tabular-nums text-accent3" dir="ltr">{currentPercent}% ({currentDuty}/{maxDuty})</span>
+          </div>
+          <DashboardSlider defaultVariant="range" min={0} max={maxDuty} step={1} value={currentDuty}
+            onValueChange={(nextDuty) => { const duty = clampAnalogValue(nextDuty, resolution); onUpdate({ targetValue: duty, actionState: duty > 0 }); }}
+            label="شدت خروجی PWM" format={(value) => `${analogDutyToPercent(value, resolution)}%`} unit="%"
+            rulerScale={{ min: 0, max: 100, step: 1, majorEvery: 10, unit: "%", toDisplay: (raw) => analogDutyToPercent(raw, resolution), fromDisplay: (percent) => percentToAnalogDuty(percent, resolution) }}
+            aria-label={`مقدار PWM عملیات ${index + 1}`} formatValueText={(value) => `${analogDutyToPercent(value, resolution)} درصد`} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
+              {PWM_PRESETS.map((percent) => {
+                const duty = percentToAnalogDuty(percent, resolution);
+                const selected = currentPercent === percent;
+                return <button key={percent} type="button" onClick={() => onUpdate({ targetValue: duty, actionState: duty > 0 })}
+                  className={`rounded-md border px-2 py-0.5 font-mono text-xs tabular-nums transition-colors ${selected ? "border-accent3 bg-accent3 text-accent3-foreground font-semibold" : "border-border-color bg-bg-primary text-text-muted hover:text-text-primary"}`}>{percent}%</button>;
+              })}
+            </div>
+            <Input type="number" dir="ltr" min={0} max={maxDuty} aria-label={`عدد PWM عملیات ${index + 1}`} value={currentDuty}
+              onChange={(event) => { const parsed = Number.parseInt(event.target.value, 10); const duty = clampAnalogValue(Number.isFinite(parsed) ? parsed : 0, resolution); onUpdate({ targetValue: duty, actionState: duty > 0 }); }}
+              className="h-8 w-24 bg-bg-primary px-2 text-xs font-mono tabular-nums" />
+          </div>
+        </div>
+      ) : (
+        <div>
+          <Label htmlFor={stateId} className="block font-semibold mb-1.5">وضعیت خروجی</Label>
+          <Select id={stateId} value={action.actionState ? "1" : "0"}
+            onChange={(event) => onUpdate({ actionState: event.target.value === "1", targetValue: null })}
+            className="bg-card-bg-solid p-2.5 rounded-lg text-xs">
+            <option value="1">روشن</option><option value="0">خاموش</option>
+          </Select>
+        </div>
+      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <Label htmlFor={typeId} className="block font-semibold mb-1.5">نوع عملیات</Label>
+          <Select id={typeId} value={String(action.actionType ?? 0)} onChange={(event) => {
+            const nextType = Number.parseInt(event.target.value, 10) as RuleActionType;
+            if (nextType !== 0 && nextType !== 1 && nextType !== 2) return;
+            onUpdate({ actionType: nextType, delay: nextType > 0 ? Math.max(1, action.delay || 5) : 0 });
+          }} className="bg-card-bg-solid p-2.5 rounded-lg text-xs">
+            <option value={0}>فوری</option><option value={1}>اجرا پس از تأخیر</option><option value={2}>اجرا برای مدت مشخص</option>
+          </Select>
+        </div>
+        {(action.actionType ?? 0) > 0 && (
+          <div>
+            <Label htmlFor={delayId} className="block font-semibold mb-1.5">
+              {(action.actionType ?? 0) === 1 ? "تأخیر (۱ تا ۶۰ ثانیه)" : "مدت زمان (۱ تا ۶۰ ثانیه)"}
+            </Label>
+            <Input id={delayId} type="number" dir="ltr" min={1} max={60} value={Math.max(1, action.delay ?? 5)}
+              onChange={(event) => { const parsed = Number.parseInt(event.target.value, 10); onUpdate({ delay: Number.isFinite(parsed) ? Math.min(60, Math.max(1, parsed)) : 1 }); }}
+              className="bg-card-bg-solid p-2.5 rounded-lg text-xs text-left font-mono tabular-nums" />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function AnalogRangeActionsEditor({ title, edge, inputPin, actions, outputSegments, onChange }: AnalogRangeActionsEditorProps) {
+  const addAction = () => {
+    if (actions.length >= MAX_RULE_ACTIONS_PER_SIDE) return;
+    const target = outputSegments[0];
+    const targetPin = target?.pin.trim() ?? "";
+    const isAnalogTarget = isAnalogOutputSegment(target);
+    const resolution = clampPwmResolution(target?.pwmResolution);
+    const duty = isAnalogTarget ? percentToAnalogDuty(50, resolution) : null;
+    onChange([...actions, { targetPin, actionState: true, targetValue: duty, actionType: 0, delay: 0 }]);
+  };
+  const updateAction = (index: number, updates: Partial<AnalogRangeAction>) =>
+    onChange(actions.map((action, position) => position === index ? { ...action, ...updates } : action));
+  const removeAction = (index: number) => onChange(actions.filter((_, position) => position !== index));
+  const moveAction = (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= actions.length) return;
+    const next = [...actions];
+    [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+    onChange(next);
+  };
+  return (
+    <section className="rounded-xl border border-border-color p-3 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h5 className="text-sm font-bold text-text-primary">{title}</h5><p className="mt-0.5 text-xs text-text-muted">عملیات به‌ترتیب فهرست اجرا می‌شوند.</p></div>
+        <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1 text-xs tabular-nums text-text-secondary">{actions.length}/{MAX_RULE_ACTIONS_PER_SIDE}</span>
+      </div>
+      {actions.length === 0 ? (
+        <p className="rounded-lg bg-bg-primary px-3 py-3 text-xs text-text-muted">برای این رویداد هنوز عملیاتی تعریف نشده است.</p>
+      ) : (
+        <div className="space-y-2">
+          {actions.map((action, index) => (
+            <AnalogRangeActionCard key={`${edge}-${index}`} title={title} edge={edge} inputPin={inputPin}
+              actions={actions} outputSegments={outputSegments} onChange={onChange} action={action} index={index}
+              onUpdate={(updates) => updateAction(index, updates)} onRemove={() => removeAction(index)}
+              onMove={(direction) => moveAction(index, direction)} canMoveUp={index > 0} canMoveDown={index < actions.length - 1} />
+          ))}
+        </div>
+      )}
+      <button type="button" onClick={addAction} disabled={actions.length >= MAX_RULE_ACTIONS_PER_SIDE}
+        className="inline-flex items-center justify-center rounded-lg border border-dashed border-accent3/50 px-3 py-2 text-xs font-semibold text-accent3 hover:bg-accent3/10 disabled:opacity-40 disabled:cursor-not-allowed">
+        افزودن عملیات
+      </button>
+    </section>
+  );
+}
