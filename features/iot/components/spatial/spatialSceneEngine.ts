@@ -129,6 +129,7 @@ export class SpatialSceneEngine {
   private readonly callbacks: SpatialSceneEngineCallbacks;
 
   private readonly nodeMeshes = new Map<string, SpatialNodeMeshEntry>();
+  private readonly nodeTransforms = new Map<string, SpatialNodeTransform>();
   private readonly raycastTargets: THREE.Object3D[] = [];
   private readonly raycastHits: THREE.Intersection[] = [];
   private readonly nodeElements = new Map<string, HTMLDivElement>();
@@ -297,7 +298,11 @@ export class SpatialSceneEngine {
 
   private applyPixelRatio(dpr: number): void {
     const cap = this.isSoftwareGl ? 1 : this.lowDataMode ? 1.5 : 2;
-    this.renderer.setPixelRatio(Math.min(Math.max(1, dpr), cap));
+    const nextPixelRatio = Math.min(Math.max(1, dpr), cap);
+
+    if (this.renderer.getPixelRatio() === nextPixelRatio) return;
+
+    this.renderer.setPixelRatio(nextPixelRatio);
   }
 
   private bindEvents(): void {
@@ -402,8 +407,10 @@ export class SpatialSceneEngine {
     const hitId = this.raycastNodeBody(event.clientX, event.clientY);
 
     if (hitId !== this.hoveredNodeId) {
+      const previousHoveredNodeId = this.hoveredNodeId;
       this.hoveredNodeId = hitId;
-      this.refreshNodeVisualStates();
+      this.syncNodeVisualState(previousHoveredNodeId);
+      this.syncNodeVisualState(hitId);
       this.requestRender();
     }
   };
@@ -611,25 +618,26 @@ export class SpatialSceneEngine {
     const entry = this.nodeMeshes.get(nodeId);
 
     if (entry) {
-      syncSpatialNodeMeshVisualState(
-        entry,
-        {
-          isActive,
-          isSelected: this.selectedNodeId === nodeId,
-          isDragging: this.draggingNodeId === nodeId,
-          isHovered: this.hoveredNodeId === nodeId,
-        },
-        this.palette,
-      );
+      this.syncNodeVisualState(nodeId);
       this.requestRender();
     }
   }
 
   public setSelectionAndDrag(selectedNodeId: string | null, draggingNodeId: string | null): void {
     if (this.selectedNodeId === selectedNodeId && this.draggingNodeId === draggingNodeId) return;
+    const affectedNodeIds = new Set([
+      this.selectedNodeId,
+      this.draggingNodeId,
+      selectedNodeId,
+      draggingNodeId,
+    ]);
     this.selectedNodeId = selectedNodeId;
     this.draggingNodeId = draggingNodeId;
-    this.refreshNodeVisualStates();
+
+    for (const nodeId of affectedNodeIds) {
+      this.syncNodeVisualState(nodeId);
+    }
+
     this.requestRender();
   }
 
@@ -646,6 +654,7 @@ export class SpatialSceneEngine {
         this.scene.remove(entry.group);
         entry.dispose();
         this.nodeMeshes.delete(id);
+        this.nodeTransforms.delete(id);
         this.nodeOrders.delete(id);
         raycastTargetsChanged = true;
       }
@@ -666,22 +675,14 @@ export class SpatialSceneEngine {
       if (!entry) {
         entry = createSpatialNodeMesh(id, transform, this.pool, this.palette, enableShadows);
         this.nodeMeshes.set(id, entry);
+        this.nodeTransforms.set(id, transform);
         this.scene.add(entry.group);
+        this.syncNodeVisualState(id);
         raycastTargetsChanged = true;
-      } else {
+      } else if (this.nodeTransforms.get(id) !== transform) {
         syncSpatialNodeMeshTransform(entry, transform);
+        this.nodeTransforms.set(id, transform);
       }
-
-      syncSpatialNodeMeshVisualState(
-        entry,
-        {
-          isActive: this.activeFlags.get(id) ?? false,
-          isSelected: this.selectedNodeId === id,
-          isDragging: this.draggingNodeId === id,
-          isHovered: this.hoveredNodeId === id,
-        },
-        this.palette,
-      );
     }
 
     if (raycastTargetsChanged) {
@@ -708,18 +709,28 @@ export class SpatialSceneEngine {
     this.requestRender();
   }
 
+  private syncNodeVisualState(nodeId: string | null): void {
+    if (!nodeId) return;
+
+    const entry = this.nodeMeshes.get(nodeId);
+
+    if (!entry) return;
+
+    syncSpatialNodeMeshVisualState(
+      entry,
+      {
+        isActive: this.activeFlags.get(nodeId) ?? false,
+        isSelected: this.selectedNodeId === nodeId,
+        isDragging: this.draggingNodeId === nodeId,
+        isHovered: this.hoveredNodeId === nodeId,
+      },
+      this.palette,
+    );
+  }
+
   private refreshNodeVisualStates(): void {
-    for (const [id, entry] of this.nodeMeshes.entries()) {
-      syncSpatialNodeMeshVisualState(
-        entry,
-        {
-          isActive: this.activeFlags.get(id) ?? false,
-          isSelected: this.selectedNodeId === id,
-          isDragging: this.draggingNodeId === id,
-          isHovered: this.hoveredNodeId === id,
-        },
-        this.palette,
-      );
+    for (const nodeId of this.nodeMeshes.keys()) {
+      this.syncNodeVisualState(nodeId);
     }
   }
 
@@ -1166,6 +1177,7 @@ export class SpatialSceneEngine {
     }
 
     this.nodeMeshes.clear();
+    this.nodeTransforms.clear();
     this.raycastTargets.length = 0;
     this.raycastHits.length = 0;
     this.nodeElements.clear();
