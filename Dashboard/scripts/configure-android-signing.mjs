@@ -142,7 +142,7 @@ const verifiedReleaseBody = source.slice(
   verifiedStart + verifiedRelease.open + 1,
   verifiedStart + verifiedRelease.end - 1,
 );
-if (!/^\s*signingConfig signingConfigs\.release\s*$/m.test(verifiedReleaseBody)) {
+if (!/^\s*signingConfig signingConfigs\.getByName\("homeControlRelease"\)\s*$/m.test(verifiedReleaseBody)) {
   throw new Error("The Android release build type is not connected to the persistent signing config.");
 }
 
