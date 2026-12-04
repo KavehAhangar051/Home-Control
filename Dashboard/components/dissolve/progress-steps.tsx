@@ -12,12 +12,8 @@
  * <ProgressSteps steps={5} current={step} size="sm" onStepPress={(i) => i < step && setStep(i)} />
  */
 import type { CSSProperties } from "react";
-import {
-  createProgressSteps,
-  type ProgressStepsProps as CoreProps,
-} from "./progress-steps.core";
+import { createProgressSteps, type ProgressStepsProps as CoreProps } from "./progress-steps.core";
 import { useDissolveCore } from "./react";
-
 
 export type ProgressStepsProps = Omit<CoreProps, "steps" | "current"> & {
   /** The steps: their labels, or how many there are (no labels then). Two or more. */

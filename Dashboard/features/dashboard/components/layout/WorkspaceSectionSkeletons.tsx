@@ -1,4 +1,8 @@
-import { getCanvasGridStyle } from "@/features/iot/components/canvas/canvasGeometry";
+const DEFAULT_CANVAS_DOT_GRID_STYLE = {
+  backgroundImage: "radial-gradient(circle, var(--border-color) 1.25px, transparent 1.25px)",
+  backgroundSize: "16px 16px",
+  backgroundPosition: "-8px -8px",
+} as const;
 
 const FORM_ROW_SLOTS = [0, 1, 2] as const;
 const LIST_ITEM_SLOTS = [0, 1, 2, 3] as const;
@@ -94,8 +98,6 @@ export function WorkspaceSectionSkeleton() {
  * Matches the n8n WorkflowStudio header toolbar, left palette rail, dot-grid plane, and sample node cards.
  */
 export function WorkflowStudioSkeleton() {
-  const gridStyle = getCanvasGridStyle(0, 0, 1);
-
   return (
     <section
       dir="rtl"
@@ -117,7 +119,7 @@ export function WorkflowStudioSkeleton() {
 
       {/* Dot-grid Studio Surface + Node Silhouettes */}
       <div
-        style={gridStyle}
+        style={DEFAULT_CANVAS_DOT_GRID_STYLE}
         className="relative flex flex-1 flex-col justify-between overflow-hidden p-6 md:p-10"
       >
         <div className="flex flex-wrap items-start gap-10">

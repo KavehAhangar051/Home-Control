@@ -1,6 +1,11 @@
 import { Card } from "@/components/ui/card";
-import { getCanvasGridStyle } from "@/features/iot/components/canvas/canvasGeometry";
 import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
+
+const DEFAULT_CANVAS_DOT_GRID_STYLE = {
+  backgroundImage: "radial-gradient(circle, var(--border-color) 1.25px, transparent 1.25px)",
+  backgroundSize: "16px 16px",
+  backgroundPosition: "-8px -8px",
+} as const;
 
 interface WorkspaceSkeletonProps {
   groupsCols?: number;
@@ -33,12 +38,10 @@ function SegmentCardSkeleton() {
 }
 
 function CanvasModeSkeleton() {
-  const gridStyle = getCanvasGridStyle(0, 0, 1);
-
   return (
     <section
       dir="rtl"
-      style={gridStyle}
+      style={DEFAULT_CANVAS_DOT_GRID_STYLE}
       aria-busy="true"
       aria-label="در حال بارگذاری بوم آزاد"
       className="relative flex size-full min-h-[480px] flex-1 flex-col justify-between overflow-hidden bg-bg-main p-6 md:p-10"

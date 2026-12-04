@@ -128,7 +128,4 @@ function WifiOff01(props: WifiOff01Props) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  WifiOff01,
-  type WifiOff01Props,
-};
+export { WifiOff01, type WifiOff01Props };

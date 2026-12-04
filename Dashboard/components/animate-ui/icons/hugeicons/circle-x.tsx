@@ -85,7 +85,4 @@ function CircleX(props: CircleXProps) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  CircleX,
-  type CircleXProps,
-};
+export { CircleX, type CircleXProps };

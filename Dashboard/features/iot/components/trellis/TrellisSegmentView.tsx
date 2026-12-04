@@ -96,10 +96,7 @@ export default function TrellisSegmentView({
   const view = useView<TrellisSegmentViewParams>();
   const segmentId = view.params.segmentId;
 
-  const segmentSelector = React.useMemo(
-    () => createSegmentByIdSelector(segmentId),
-    [segmentId],
-  );
+  const segmentSelector = React.useMemo(() => createSegmentByIdSelector(segmentId), [segmentId]);
 
   const segment = useIoTStore(segmentSelector);
 

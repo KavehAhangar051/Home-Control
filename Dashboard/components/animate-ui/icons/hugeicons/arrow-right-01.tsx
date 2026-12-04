@@ -59,7 +59,4 @@ function ArrowRight01(props: ArrowRight01Props) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  ArrowRight01,
-  type ArrowRight01Props,
-};
+export { ArrowRight01, type ArrowRight01Props };

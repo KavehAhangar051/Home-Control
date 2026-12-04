@@ -10,12 +10,9 @@ import { Cancel01 } from "@/components/animate-ui/icons/hugeicons/cancel-01";
 import { CheckmarkCircle02 } from "@/components/animate-ui/icons/hugeicons/checkmark-circle-02";
 import { CircleX } from "@/components/animate-ui/icons/hugeicons/circle-x";
 import { Clock01 } from "@/components/animate-ui/icons/hugeicons/clock-01";
-import { Clock03 } from "@/components/animate-ui/icons/hugeicons/clock-03";
 import { CloudUpload as CloudUploadIcon } from "@/components/animate-ui/icons/hugeicons/cloud-upload";
 import { Delete02 } from "@/components/animate-ui/icons/hugeicons/delete-02";
 import { Flash } from "@/components/animate-ui/icons/hugeicons/flash";
-import { Home03 } from "@/components/animate-ui/icons/hugeicons/home-03";
-import { Layers01 } from "@/components/animate-ui/icons/hugeicons/layers-01";
 import { LockKeyhole } from "@/components/animate-ui/icons/hugeicons/lock-keyhole";
 import { Mic as MicIcon } from "@/components/animate-ui/icons/hugeicons/mic";
 import { Moon02 } from "@/components/animate-ui/icons/hugeicons/moon-02";
@@ -26,24 +23,19 @@ import { PanelRightClose as PanelRightCloseIcon } from "@/components/animate-ui/
 import { Play as PlayIcon } from "@/components/animate-ui/icons/hugeicons/play";
 import { PlugZap } from "@/components/animate-ui/icons/hugeicons/plug-zap";
 import { Refresh as RefreshIcon } from "@/components/animate-ui/icons/hugeicons/refresh";
-import { Settings02 } from "@/components/animate-ui/icons/hugeicons/settings-02";
-import { Settings04 } from "@/components/animate-ui/icons/hugeicons/settings-04";
 import { SlidersHorizontal } from "@/components/animate-ui/icons/hugeicons/sliders-horizontal";
 import { Sun03 } from "@/components/animate-ui/icons/hugeicons/sun-03";
 import { WifiOff01 } from "@/components/animate-ui/icons/hugeicons/wifi-off-01";
 import { createHugeIcon } from "../hugeicon-factory";
+import { Clock3, House, Layers, Settings, Settings2 } from "./navigation";
 
 const ArrowUpIcon: ComponentType<IconProps<never>> = (props) => (
   <ArrowDown01 {...props} className={`${props.className ?? ""} rotate-180`} />
 );
 
-export const House = /*#__PURE__*/ createHugeIcon(Home03, "House");
+export { Clock3, House, Layers, Settings, Settings2 };
 export const HousePlug = /*#__PURE__*/ createHugeIcon(PlugZap, "HousePlug");
 export const Clock = /*#__PURE__*/ createHugeIcon(Clock01, "Clock");
-export const Clock3 = /*#__PURE__*/ createHugeIcon(Clock03, "Clock3");
-export const Settings = /*#__PURE__*/ createHugeIcon(Settings02, "Settings");
-export const Settings2 = /*#__PURE__*/ createHugeIcon(Settings04, "Settings2");
-export const Layers = /*#__PURE__*/ createHugeIcon(Layers01, "Layers");
 export const PanelRightClose = /*#__PURE__*/ createHugeIcon(PanelRightCloseIcon, "PanelRightClose");
 export const PanelLeftClose = /*#__PURE__*/ createHugeIcon(PanelLeftCloseIcon, "PanelLeftClose");
 

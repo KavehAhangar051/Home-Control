@@ -87,7 +87,4 @@ function Clock03(props: Clock03Props) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  Clock03,
-  type Clock03Props,
-};
+export { Clock03, type Clock03Props };

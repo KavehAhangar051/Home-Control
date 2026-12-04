@@ -44,8 +44,6 @@ function disposeEngine(): void {
   }
 }
 
-
-
 export interface DissolveOptions {
   /** Grain effect preset. Defaults to `"dust"` (drifts away on the wind, left edge first). */
   preset?: DissolvePreset;

@@ -53,7 +53,4 @@ function SkipBack(props: SkipBackProps) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  SkipBack,
-  type SkipBackProps,
-};
+export { SkipBack, type SkipBackProps };

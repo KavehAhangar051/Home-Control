@@ -62,7 +62,4 @@ function CheckmarkCircle02(props: CheckmarkCircle02Props) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  CheckmarkCircle02,
-  type CheckmarkCircle02Props,
-};
+export { CheckmarkCircle02, type CheckmarkCircle02Props };

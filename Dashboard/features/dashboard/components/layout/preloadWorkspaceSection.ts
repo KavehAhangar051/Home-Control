@@ -24,9 +24,7 @@ export function createRetryablePreloader<T>(load: () => Promise<T>): () => Promi
   };
 }
 
-const preloadWorkspaceSectionOnce = createRetryablePreloader(() =>
-  import("./WorkspaceSection"),
-);
+const preloadWorkspaceSectionOnce = createRetryablePreloader(() => import("./WorkspaceSection"));
 
 export function preloadWorkspaceSection(): void {
   void preloadWorkspaceSectionOnce().catch((cause: unknown) => {

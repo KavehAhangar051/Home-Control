@@ -108,7 +108,4 @@ function CircuitBoard(props: CircuitBoardProps) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  CircuitBoard,
-  type CircuitBoardProps,
-};
+export { CircuitBoard, type CircuitBoardProps };

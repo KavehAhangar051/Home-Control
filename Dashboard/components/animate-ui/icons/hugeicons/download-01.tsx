@@ -69,7 +69,4 @@ function Download01(props: Download01Props) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  Download01,
-  type Download01Props,
-};
+export { Download01, type Download01Props };

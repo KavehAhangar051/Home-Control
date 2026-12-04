@@ -1,7 +1,6 @@
 @import "tailwindcss" source(none);
 @import "./reui-nova.css";
 @import "../styles/view-transitions.css";
-@import "../components/dissolve/theme.css";
 
 @source "../app";
 @source "../components";

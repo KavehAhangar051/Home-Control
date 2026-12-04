@@ -91,7 +91,4 @@ function CloudUpload(props: CloudUploadProps) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  CloudUpload,
-  type CloudUploadProps,
-};
+export { CloudUpload, type CloudUploadProps };

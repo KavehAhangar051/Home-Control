@@ -12,7 +12,6 @@ import { usePageVisibility } from "@/features/iot/hooks/usePageVisibility";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { useCrossTabSync } from "@/lib/hooks/use-cross-tab-sync";
 import { useGpuDisplayObserver } from "@/lib/hooks/use-gpu-display";
-import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import DashboardDrawers from "./DashboardDrawers";
 import DashboardMain from "./DashboardMain";
 
@@ -79,7 +78,6 @@ export default function DashboardContainer() {
   useGpuDisplayObserver();
   usePageVisibility();
   useCrossTabSync();
-  useServiceWorkerRegistration();
 
   const [isPostPaintReady, setIsPostPaintReady] = useState(false);
   const [hasFinePointer, setHasFinePointer] = useState(false);

@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import { useScreenWakeLockObserver } from "@/lib/hooks/use-wake-lock";
 import { usePerfObserver } from "@/lib/perfObserver";
 import {
@@ -16,11 +17,12 @@ const PermissionsOnboardingModal = dynamic(() => import("../modals/PermissionsOn
 });
 
 /**
- * Non-critical browser-platform observers and first-run permission onboarding are loaded
- * asynchronously after First Paint so Wake Lock and PerfObserver setup never block initial
- * HTML hydration. Service Worker registration and GPU display telemetry start in DashboardContainer.
+ * Non-critical browser-platform observers, Service Worker registration, and first-run permission
+ * onboarding are loaded asynchronously after First Paint so Wake Lock, SW registration, and
+ * PerfObserver setup never block initial HTML hydration. GPU display telemetry stays in DashboardContainer.
  */
 export default function DeferredPlatformRuntime() {
+  useServiceWorkerRegistration();
   useScreenWakeLockObserver();
   usePerfObserver();
 

@@ -169,7 +169,9 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <span className="text-xs text-text-secondary">نسخه جدید Native</span>
-              <p className="text-sm font-bold text-text-primary" dir="ltr">{release.version}</p>
+              <p className="text-sm font-bold text-text-primary" dir="ltr">
+                {release.version}
+              </p>
             </div>
             <span className="shrink-0 rounded-lg bg-accent3/10 px-2.5 py-1 text-xs font-semibold text-accent3">
               {formatBytes(release.size)}
@@ -200,8 +202,8 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
                 <ExternalLink className="size-3.5 opacity-70" aria-hidden="true" />
               </button>
               <p className="text-[11px] leading-5 text-text-muted">
-                فایل در مرورگر سیستم دریافت می‌شود. پس از دانلود، فایل APK را باز کن و نصب
-                به‌روزرسانی را در Android تأیید کن؛ برنامه را حذف نکن.
+                فایل در مرورگر سیستم دریافت می‌شود. پس از دانلود، فایل APK را باز کن و نصب به‌روزرسانی
+                را در Android تأیید کن؛ برنامه را حذف نکن.
               </p>
               {opened && (
                 <p role="status" className="text-xs text-emerald-600">
@@ -221,8 +223,8 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
                 <ExternalLink className="size-3.5 opacity-70" aria-hidden="true" />
               </a>
               <p className="text-[11px] leading-5 text-text-muted">
-                برای نسخه‌های Native قدیمی‌تر از ۱.۱.۸، دریافت اولیه از صفحه انتشار انجام می‌شود.
-                پس از نصب نسخه ۱.۱.۸، دریافت نسخه‌های بعدی مستقیماً از این بخش انجام خواهد شد.
+                برای نسخه‌های Native قدیمی‌تر از ۱.۱.۸، دریافت اولیه از صفحه انتشار انجام می‌شود. پس از
+                نصب نسخه ۱.۱.۸، دریافت نسخه‌های بعدی مستقیماً از این بخش انجام خواهد شد.
               </p>
             </div>
           )}

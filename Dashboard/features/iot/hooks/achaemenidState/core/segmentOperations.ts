@@ -41,7 +41,7 @@ import {
   MAX_AUX_NODES,
   MAX_TOTAL_SEGMENTS,
 } from "@/features/iot/utils/auxNodeUtils";
-import { validateConditionEntry } from "@/features/iot/utils/macroEngine";
+import { validateConditionEntry } from "@/features/iot/utils/conditionValidation";
 import { validateEsp32Pin, validateManagedPin } from "@/features/iot/utils/pinValidation";
 
 export interface AddSegmentInput {

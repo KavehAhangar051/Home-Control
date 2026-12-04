@@ -71,7 +71,4 @@ function CloudLightning(props: CloudLightningProps) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  CloudLightning,
-  type CloudLightningProps,
-};
+export { CloudLightning, type CloudLightningProps };

@@ -45,4 +45,3 @@ export function snapToDevicePixel(value: number, dpr = cachedDpr): number {
 
   return Math.round(value * safeDpr) / safeDpr;
 }
-

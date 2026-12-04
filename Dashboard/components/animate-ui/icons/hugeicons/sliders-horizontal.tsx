@@ -244,7 +244,4 @@ function SlidersHorizontal(props: SlidersHorizontalProps) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  SlidersHorizontal,
-  type SlidersHorizontalProps,
-};
+export { SlidersHorizontal, type SlidersHorizontalProps };

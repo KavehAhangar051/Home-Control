@@ -110,14 +110,14 @@ export default React.memo(function CanvasChromeBar({
                   <button
                     type="button"
                     aria-pressed={compactView}
-                  aria-label="نمای فشرده"
-                  onClick={onToggleCompactView}
-                  className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-colors md:rounded-lg ${compactView ? "bg-accent3-transparent text-accent3" : "text-text-secondary hover:bg-secondary hover:text-text-primary"}`}
-                >
-                  <Minimize2 className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span>فشرده</span>
-                </button>
-              }
+                    aria-label="نمای فشرده"
+                    onClick={onToggleCompactView}
+                    className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-colors md:rounded-lg ${compactView ? "bg-accent3-transparent text-accent3" : "text-text-secondary hover:bg-secondary hover:text-text-primary"}`}
+                  >
+                    <Minimize2 className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>فشرده</span>
+                  </button>
+                }
               />
               <TooltipContent>نمایش کنترل‌های قطعات بدون توضیحات اضافی</TooltipContent>
             </Tooltip>

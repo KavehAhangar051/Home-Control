@@ -99,7 +99,4 @@ function Delete02(props: Delete02Props) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  Delete02,
-  type Delete02Props,
-};
+export { Delete02, type Delete02Props };

@@ -12,11 +12,7 @@
  */
 import type { CSSProperties } from "react";
 import { useDissolveCore } from "./react";
-import {
-  createRulerPicker,
-  type RulerPickerProps as CoreProps,
-} from "./ruler-picker.core";
-
+import { createRulerPicker, type RulerPickerProps as CoreProps } from "./ruler-picker.core";
 
 export type RulerPickerProps = CoreProps & {
   /** Root classes (margins, width...). */

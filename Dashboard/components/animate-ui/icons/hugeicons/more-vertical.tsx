@@ -116,7 +116,4 @@ function MoreVertical(props: MoreVerticalProps) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  MoreVertical,
-  type MoreVerticalProps,
-};
+export { MoreVertical, type MoreVerticalProps };

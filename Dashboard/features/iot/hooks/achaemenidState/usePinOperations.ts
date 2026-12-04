@@ -13,8 +13,26 @@ import {
   getAnalogMaxDuty,
   isAnalogOutputSegment,
 } from "@/features/iot/utils/analogOutput";
-import { evaluateMacroExecution, type MacroExecutionPlan } from "@/features/iot/utils/macroEngine";
-import { soundManager } from "@/lib/audio";
+import type { MacroExecutionPlan } from "@/features/iot/utils/macroEngine";
+
+type AudioModule = typeof import("@/lib/audio");
+let cachedAudioModule: AudioModule | null = null;
+
+function playPinToggleSound(isOn: boolean): void {
+  if (cachedAudioModule) {
+    if (isOn) cachedAudioModule.soundManager.playToggleOn();
+    else cachedAudioModule.soundManager.playToggleOff();
+
+    return;
+  }
+
+  void import("@/lib/audio").then((mod) => {
+    cachedAudioModule = mod;
+
+    if (isOn) mod.soundManager.playToggleOn();
+    else mod.soundManager.playToggleOff();
+  });
+}
 
 type SetPinsStateFn = (
   updater: Record<string, boolean> | ((prev: Record<string, boolean>) => Record<string, boolean>),
@@ -345,7 +363,7 @@ export async function executeBatchPinUpdate(
       }
     }
 
-    if (soundPlayed) soundManager.playToggleOn();
+    if (soundPlayed) playPinToggleSound(true);
 
     setPinsState((prev) => ({ ...prev, ...stateUpdates }));
 
@@ -451,6 +469,7 @@ async function executeMacroActions(
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
 ): Promise<MacroExecutionOutcome> {
   const store = useIoTStore.getState();
+  const { evaluateMacroExecution } = await import("@/features/iot/utils/macroEngine");
 
   const plan = evaluateMacroExecution(macro, {
     segments: store.segments,
@@ -476,7 +495,7 @@ async function executeMacroActions(
 
   if (plan.analogActions.length > 0) {
     if (plan.digitalActions.length === 0) {
-      soundManager.playToggleOn();
+      playPinToggleSound(true);
     }
 
     for (let i = 0; i < plan.analogActions.length; i++) {
@@ -498,7 +517,7 @@ async function executeMacroActions(
 
   if (plan.httpActions.length > 0) {
     if (plan.digitalActions.length === 0 && plan.analogActions.length === 0) {
-      soundManager.playToggleOn();
+      playPinToggleSound(true);
     }
 
     dispatchPromises.push(executeHttpMacroRequests(plan.httpActions, showToast));
@@ -620,8 +639,7 @@ export function usePinOperations() {
       const currentState = useIoTStore.getState().pinsState[pin];
       const nextState = !currentState;
 
-      if (nextState) soundManager.playToggleOn();
-      else soundManager.playToggleOff();
+      playPinToggleSound(nextState);
 
       return updatePinOnServer(pin, nextState, false);
     },
@@ -633,8 +651,7 @@ export function usePinOperations() {
       const currentState = useIoTStore.getState().pinsState[pin];
 
       if (state !== currentState) {
-        if (state) soundManager.playToggleOn();
-        else soundManager.playToggleOff();
+        playPinToggleSound(state);
       }
 
       return updatePinOnServer(pin, state, preventMqtt);

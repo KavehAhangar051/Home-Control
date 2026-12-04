@@ -88,7 +88,4 @@ function Layers01(props: Layers01Props) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  Layers01,
-  type Layers01Props,
-};
+export { Layers01, type Layers01Props };
