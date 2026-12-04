@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
+import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
 import { isAnalogInputType } from "@/features/iot/utils/analogInput";
 import {
   getAnalogMaxDuty,
@@ -57,6 +58,8 @@ interface AddSegmentHardwareStepProps {
   setAdcDeltaThreshold: (val: number) => void;
   analogInputSource: "sensor" | "resistor";
   setAnalogInputSource: (val: "sensor" | "resistor") => void;
+  analogInputInterpretation: AnalogInputInterpretationConfig;
+  setAnalogInputInterpretation: (val: AnalogInputInterpretationConfig) => void;
   errorText?: string;
   errorField?: "form" | "local-pin" | "remote-pin";
   animationsEnabled: boolean;
@@ -96,6 +99,8 @@ export default function AddSegmentHardwareStep({
   setAdcDeltaThreshold,
   analogInputSource,
   setAnalogInputSource,
+  analogInputInterpretation,
+  setAnalogInputInterpretation,
   errorText,
   errorField,
   animationsEnabled,
@@ -356,6 +361,8 @@ export default function AddSegmentHardwareStep({
           setAdcDeltaThreshold={setAdcDeltaThreshold}
           analogInputSource={analogInputSource}
           setAnalogInputSource={setAnalogInputSource}
+          interpretation={analogInputInterpretation}
+          setInterpretation={setAnalogInputInterpretation}
         />
       )}
     </div>
