@@ -192,6 +192,20 @@ async function main() {
   if (uploaded.digest !== sourceDigest || uploaded.size !== sourceAsset.size) {
     throw new Error("Uploaded compatibility asset digest or size differs from the SemVer source.");
   }
+
+  const publishedRelease = await api(
+    "/releases/tags/" + encodeURIComponent(COMPATIBILITY_TAG),
+  );
+  const publishedAsset = (publishedRelease.assets || []).find((asset) => asset.name === ASSET_NAME);
+  if (
+    publishedRelease.draft ||
+    publishedRelease.prerelease ||
+    publishedAsset?.digest !== sourceDigest ||
+    publishedAsset?.size !== sourceAsset.size
+  ) {
+    throw new Error("Final GitHub release verification failed for the legacy OTA compatibility alias.");
+  }
+
   console.info("[ota-compat] Published", COMPATIBILITY_TAG, "with verified digest", sourceDigest);
 }
 
