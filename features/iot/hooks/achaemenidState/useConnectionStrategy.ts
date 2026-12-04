@@ -115,19 +115,39 @@ function isCapacitorNativeRuntime(): boolean {
   return capacitor.getPlatform ? capacitor.getPlatform() !== "web" : false;
 }
 
-function isPinIdentifier(value: JsonValue | undefined): value is string | number {
-  return isJsonString(value) || isJsonNumber(value);
+/**
+ * Accept only the dashboard's unified managed-pin identifiers (GPIO 0..39,
+ * virtual pins 40..127). WebSocket payload keys are untrusted and must never
+ * become arbitrary object property names.
+ */
+function normalizeManagedPinIdentifier(value: JsonValue | undefined): string | null {
+  let pin: number;
+
+  if (isJsonNumber(value)) {
+    pin = value;
+  } else if (isJsonString(value) && /^(0|[1-9]\\d{0,2})$/.test(value)) {
+    pin = Number(value);
+  } else {
+    return null;
+  }
+
+  return Number.isInteger(pin) && pin >= 0 && pin <= 127 ? String(pin) : null;
 }
 
 function parsePinStateMap(value: JsonValue | undefined): Record<string, boolean> | null {
   if (!isJsonObject(value)) return null;
 
-  return Object.fromEntries(
-    Object.entries(value).map(([pin, state]) => [
-      pin,
-      state === true || state === 1 || state === "1" || state === "true",
-    ]),
-  );
+  const entries: Array<[string, boolean]> = [];
+
+  for (const [rawPin, state] of Object.entries(value)) {
+    const pin = normalizeManagedPinIdentifier(rawPin);
+
+    if (pin === null) continue;
+
+    entries.push([pin, state === true || state === 1 || state === "1" || state === "true"]);
+  }
+
+  return Object.fromEntries(entries);
 }
 
 export interface LocalWebSocketLike {
@@ -337,7 +357,10 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           }
 
           if (isJsonObject(data.timers)) {
-            for (const [pin, value] of Object.entries(data.timers)) {
+            for (const [rawPin, value] of Object.entries(data.timers)) {
+              const pin = normalizeManagedPinIdentifier(rawPin);
+              if (pin === null) continue;
+
               const seconds = Number(value);
               const pinState = pinStates[pin];
 
@@ -355,7 +378,10 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           if (isJsonObject(data.values)) {
             const syncedValues: Record<string, number> = {};
 
-            for (const [pin, val] of Object.entries(data.values)) {
+            for (const [rawPin, val] of Object.entries(data.values)) {
+              const pin = normalizeManagedPinIdentifier(rawPin);
+              if (pin === null) continue;
+
               const num = Number(val);
 
               if (Number.isFinite(num)) {
@@ -382,7 +408,10 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           if (isJsonObject(data.resolutions)) {
             const syncedResolutions: Record<string, number> = {};
 
-            for (const [pin, res] of Object.entries(data.resolutions)) {
+            for (const [rawPin, res] of Object.entries(data.resolutions)) {
+              const pin = normalizeManagedPinIdentifier(rawPin);
+              if (pin === null) continue;
+
               const num = Number(res);
 
               if (Number.isFinite(num) && num >= 8 && num <= 12) {
@@ -421,14 +450,13 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
               : `برد کمکی #${data.id ?? ""} در حافظه ESP32 مرکزی ذخیره شد.`;
 
           deps.showToast?.(actionText, "success");
-        } else if (data.type === "command_ack" && isPinIdentifier(data.pin)) {
+        } else if (data.type === "command_ack") {
           // Command receipt confirmations NEVER mutate pin state, analog value, or timers.
-          (deps.onCommandAck ?? notifyPinCommandAck)(data.pin.toString());
-        } else if (
-          isPinIdentifier(data.pin) &&
-          (data.state !== undefined || data.value !== undefined)
-        ) {
-          const pinKey = data.pin.toString();
+          const pinKey = normalizeManagedPinIdentifier(data.pin);
+          if (pinKey !== null) (deps.onCommandAck ?? notifyPinCommandAck)(pinKey);
+        } else if (data.state !== undefined || data.value !== undefined) {
+          const pinKey = normalizeManagedPinIdentifier(data.pin);
+          if (pinKey === null) return;
           const numericValue = isJsonNumber(data.value) ? data.value : undefined;
 
           const analogVal =
