@@ -43,7 +43,7 @@ if (!source.includes("signingConfigs {")) {
 
 if (!source.includes("signingConfig signingConfigs.release")) {
   const buildTypesIndex = source.indexOf("    buildTypes {");
-  const releaseMatch = /\\brelease\\s*\\{/.exec(source.slice(buildTypesIndex));
+  const releaseMatch = /\brelease\s*\{/.exec(source.slice(buildTypesIndex));
   if (!releaseMatch) {
     throw new Error("Could not find the Android release build type.");
   }
