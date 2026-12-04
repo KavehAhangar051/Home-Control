@@ -537,24 +537,44 @@ export function ActionConditionsEditor({
                               </Label>
                               <Select
                                 id={unitId}
-                                value={cond.unit === "raw" ? "raw" : cond.unit === "interpreted" && canUseInterpretedUnit ? "interpreted" : "percent"}
+                                value={
+                                  cond.unit === "raw"
+                                    ? "raw"
+                                    : cond.unit === "interpreted" && canUseInterpretedUnit
+                                      ? "interpreted"
+                                      : "percent"
+                                }
                                 onChange={(e) => {
                                   const nextUnit = e.target.value;
-                                  if (nextUnit !== "raw" && nextUnit !== "interpreted" && nextUnit !== "percent") return;
-                                  const unitMax = nextUnit === "raw" ? rawMaxLimit : nextUnit === "interpreted" ? interpretedRange.max : 100;
+                                  if (
+                                    nextUnit !== "raw" &&
+                                    nextUnit !== "interpreted" &&
+                                    nextUnit !== "percent"
+                                  )
+                                    return;
+                                  const unitMax =
+                                    nextUnit === "raw"
+                                      ? rawMaxLimit
+                                      : nextUnit === "interpreted"
+                                        ? interpretedRange.max
+                                        : 100;
                                   const nextCondition: MacroActionCondition = {
                                     ...cond,
                                     unit: nextUnit,
-                                    value: nextUnit === "interpreted" ? 25 : Math.round(unitMax * 0.5),
+                                    value:
+                                      nextUnit === "interpreted" ? 25 : Math.round(unitMax * 0.5),
                                   };
-                                  if (isRangeOperator(cond.operator)) nextCondition.maxValue = Math.round(unitMax * 0.8);
+                                  if (isRangeOperator(cond.operator))
+                                    nextCondition.maxValue = Math.round(unitMax * 0.8);
                                   handleUpdateCondition(idx, nextCondition);
                                 }}
                                 className="bg-bg-primary text-xs"
                               >
                                 <option value="percent">درصد (۰ تا ۱۰۰٪)</option>
                                 <option value="raw">مقدار خام (۰ تا {rawMaxLimit})</option>
-                                {canUseInterpretedUnit && <option value="interpreted">دمای تفسیرشده (۰ تا ۱۵۰°C)</option>}
+                                {canUseInterpretedUnit && (
+                                  <option value="interpreted">دمای تفسیرشده (۰ تا ۱۵۰°C)</option>
+                                )}
                               </Select>
                             </div>
                           )}
@@ -576,7 +596,7 @@ export function ActionConditionsEditor({
                                 dir="ltr"
                                 min={0}
                                 max={numericMax}
-                                  step={cond.unit === "interpreted" ? 0.1 : 1}
+                                step={cond.unit === "interpreted" ? 0.1 : 1}
                                 value={cond.value ?? 0}
                                 onChange={(e) => {
                                   const parsed =
