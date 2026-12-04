@@ -360,21 +360,20 @@ export async function fetchLatestOtaManifest(
 ): Promise<OtaDeltaManifest | null> {
   if (!release.manifestBase64 || !release.manifestSha256) return null;
 
-  let raw: string;
+  let compressedBytes: Uint8Array;
 
   try {
     const binary = atob(release.manifestBase64);
-    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-    raw = new TextDecoder().decode(bytes);
+    compressedBytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
   } catch {
     throw new Error("رمزگذاری فهرست فایل‌های افزایشی معتبر نیست.");
   }
 
-  if (raw.length > 60_000) {
-    throw new Error("حجم فهرست فایل‌های افزایشی از حد مجاز بیشتر است.");
-  }
-
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+  const compressedBuffer = compressedBytes.buffer.slice(
+    compressedBytes.byteOffset,
+    compressedBytes.byteOffset + compressedBytes.byteLength,
+  ) as ArrayBuffer;
+  const digest = await crypto.subtle.digest("SHA-256", compressedBuffer);
 
   const actualHash = Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0"),
@@ -382,6 +381,19 @@ export async function fetchLatestOtaManifest(
 
   if (actualHash !== release.manifestSha256) {
     throw new Error("هش SHA-256 فهرست فایل‌های افزایشی معتبر نیست.");
+  }
+
+  if (typeof DecompressionStream === "undefined") {
+    throw new Error("این نسخه WebView از بازکردن فهرست فشرده پشتیبانی نمی‌کند.");
+  }
+
+  const decompressed = new Blob([compressedBuffer])
+    .stream()
+    .pipeThrough(new DecompressionStream("gzip"));
+  const raw = await new Response(decompressed).text();
+
+  if (raw.length > 1_000_000) {
+    throw new Error("حجم فهرست فایل‌های افزایشی از حد مجاز بیشتر است.");
   }
 
   let payload: unknown;
