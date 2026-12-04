@@ -115,7 +115,7 @@ jobs:
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
             --source-ref "$GITHUB_REF"
 
-      - name: Create immutable draft Dashboard release
+      - name: Reuse or create immutable draft Dashboard release
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -126,19 +126,49 @@ jobs:
           TAG="$RELEASE_TAG"
           VERSION="${TAG#dashboard-v}"
           TITLE="Home Control Dashboard ${VERSION}"
-          NOTES="$(printf 'Home Control Dashboard OTA release.\n\n- SemVer version: %s\n- Source commit: %s\n- home-control-ota.zip: verified Capacitor web assets only.\n- Native code, permissions and plugin changes require a separate native-v release.' "$VERSION" "$GITHUB_SHA")"
+          NOTES="$(printf 'Home Control Dashboard OTA release.\\n\\n- SemVer version: %s\\n- Source commit: %s\\n- home-control-ota.zip: verified Capacitor web assets only.\\n- Native code, permissions and plugin changes require a separate native-v release.' "$VERSION" "$GITHUB_SHA")"
           RELEASE_ARGS=(--draft)
           if [[ "$VERSION" == *-* ]]; then RELEASE_ARGS+=(--prerelease); fi
-          EXISTING_RELEASE_ID="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1 || true)"
-          if [[ -n "$EXISTING_RELEASE_ID" ]]; then
-            echo "::error::Release $TAG already exists. Published versions are immutable; recover a verified draft or increment PATCH."
-            exit 1
+
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if ! gh release create "$TAG" --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA" "${RELEASE_ARGS[@]}" --repo "$GITHUB_REPOSITORY"; then
+              echo "Release creation did not complete; checking whether a concurrent publisher created it."
+              gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
+            fi
           fi
-          gh release create "$TAG" home-control-ota.zip --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA" "${RELEASE_ARGS[@]}"
-          RELEASE_ID="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)"
+
+          RELEASE_ID="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId')"
           test -n "$RELEASE_ID"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          release = json.loads(Path("release.json").read_text())
+          expected = os.environ["RELEASE_TAG"]
+          if release.get("tag_name") != expected:
+              raise SystemExit(f"Release tag mismatch: expected {expected}, got {release.get('tag_name')!r}")
+          print(f"Verified release record for {expected}.")
+          PY
+          IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.draft')"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "release-id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
+          echo "is-draft=$IS_DRAFT" >> "$GITHUB_OUTPUT"
+
+      - name: Attach missing verified OTA asset
+        if: steps.release.outputs.is-draft == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          EXISTING_ASSETS="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          if ! grep -Fxq "home-control-ota.zip" <<< "$EXISTING_ASSETS"; then
+            gh release upload "$RELEASE_TAG" home-control-ota.zip --repo "$GITHUB_REPOSITORY"
+          else
+            echo "Verified OTA ZIP is already attached; preserving the existing asset."
+          fi
 
       - name: Verify published OTA asset digest
         env:
@@ -164,10 +194,13 @@ jobs:
               raise SystemExit("Published OTA asset metadata is invalid.")
           print("Published OTA asset digest and download metadata verified.")
           PY
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
-          echo "Dashboard release $RELEASE_TAG is now published."
-
-
+          IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.draft')"
+          if [[ "$IS_DRAFT" == "true" ]]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
+            echo "Dashboard release $RELEASE_TAG is now published."
+          else
+            echo "Dashboard release $RELEASE_TAG was already published; its assets remain immutable."
+          fi
 
   build-android:
     name: Build and verify Android APK
