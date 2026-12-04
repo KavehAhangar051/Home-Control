@@ -1,7 +1,6 @@
 "use client";
 
-import * as LucideIcons from "lucide-react";
-import { Smile, X } from "lucide-react";
+import { Shapes, Smile, X } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import React, {
   type CSSProperties,
@@ -29,7 +28,7 @@ import {
 } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
-const IconModeGlyph = LucideIcons["Shapes"];
+const IconModeGlyph = Shapes;
 
 export interface DashboardIconPickerProps {
   label: string;
