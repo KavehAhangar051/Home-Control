@@ -102,6 +102,7 @@ export default function TrellisSegmentView({
   );
   const segment = useIoTStore(segmentSelector);
 
+
   const isPinOn = useIoTStore((s) => (segment ? Boolean(s.pinsState[segment.pin]) : false));
 
   const { effectivePinOn, isPending, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
