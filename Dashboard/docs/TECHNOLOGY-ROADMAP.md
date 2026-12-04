@@ -292,3 +292,10 @@ The recent modernization work has established the following baseline:
 - Reused Canvas's dependency-aware `createCanvasGroupNodeSelector` in `SpatialGroupHtmlCard`. Store updates unrelated to group membership, pin state, auxiliary nodes, group metadata, or modal action no longer repeat the card's group scan and auxiliary-node search.
 - The shared selector remains presentation-only. No device protocol, persistence schema, layout behavior, or hardware command path changed.
 - Validation target: run repository lint/format/typecheck and production build; verify live Spatial group interactions on representative mobile hardware. No measured frame-rate improvement is asserted in the absence of a before/after trace.
+
+
+### Execution log — 4 December 2026 (Spatial and Trellis indexed lookup)
+
+- Spatial's group-to-segments map is now built once per canonical segment-array reference in its controller. Group discovery and filter selection read the same map, and the CSS3D workspace consumes it directly instead of scanning the visible segments again to rebuild it.
+- Trellis floating segment views now use the shared WeakMap-backed segment ID index. Each mounted view performs an indexed lookup rather than a linear `find()` across all segments on every Store notification.
+- These are source-level reductions in repeated scans; no FPS, INP, or device-performance gain is asserted without profiling. No device, MQTT, persistence, or backend contract changed.

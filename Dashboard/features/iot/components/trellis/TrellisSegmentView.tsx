@@ -12,6 +12,7 @@ import { useCardHeaderLayout } from "@/features/iot/components/sortable-segment-
 import { useOptimisticPinState } from "@/features/iot/components/sortable-segment-card/hooks/useOptimisticPinState";
 import { usePinCommandAck } from "@/features/iot/components/sortable-segment-card/hooks/usePinCommandAck";
 import useSegmentButtonProps from "@/features/iot/components/sortable-segment-card/hooks/useSegmentButtonProps";
+import { createSegmentByIdSelector } from "@/features/iot/hooks/store/segmentSelectors";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import type { TrellisSegmentHandlers } from "./TrellisSegmentTile";
 
@@ -95,9 +96,11 @@ export default function TrellisSegmentView({
   const view = useView<TrellisSegmentViewParams>();
   const segmentId = view.params.segmentId;
 
-  const segment = useIoTStore(
-    React.useCallback((s) => s.segments.find((item) => item.id === segmentId), [segmentId]),
+  const segmentSelector = React.useMemo(
+    () => createSegmentByIdSelector(segmentId),
+    [segmentId],
   );
+  const segment = useIoTStore(segmentSelector);
 
   const isPinOn = useIoTStore((s) => (segment ? Boolean(s.pinsState[segment.pin]) : false));
 
