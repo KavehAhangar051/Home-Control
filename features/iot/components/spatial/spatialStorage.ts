@@ -43,6 +43,7 @@ const DEFAULT_SPATIAL_SETTINGS: SpatialSettings = {
   navMode: "orbit",
 };
 
+const memorySettingsCache: { current: SpatialSettings | null } = { current: null };
 const memoryLayoutCache = new Map<SpatialSubMode, Record<string, SpatialNodeTransform>>();
 const memoryCameraCache = new Map<SpatialSubMode, SpatialCameraState>();
 
@@ -57,6 +58,7 @@ function getBrowserStorage(): Storage | null {
 }
 
 export function readStoredSpatialSettings(): SpatialSettings {
+  if (memorySettingsCache.current) return { ...memorySettingsCache.current };
   const storage = getBrowserStorage();
 
   if (!storage) return { ...DEFAULT_SPATIAL_SETTINGS };
@@ -87,6 +89,7 @@ export function writeStoredSpatialSettings(settings: SpatialSettings): void {
     ...settings,
     schemaVersion: SPATIAL_SCHEMA_VERSION,
   };
+  memorySettingsCache.current = payload;
 
   scheduleIdleStorageWrite(getSpatialSettingsStorageKey(), () => JSON.stringify(payload));
 }

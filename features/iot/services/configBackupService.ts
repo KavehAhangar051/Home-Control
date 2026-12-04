@@ -59,6 +59,7 @@ import {
   readStoredCanvasNodes,
   readStoredCanvasSettings,
   readStoredCanvasViewport,
+  writeStoredCanvasSettings,
   type StoredCanvasSettings,
 } from "@/features/iot/components/canvas/canvasStorage";
 import type { CanvasNodeRect, CanvasViewport } from "@/features/iot/components/canvas/canvasTypes";
@@ -75,6 +76,7 @@ import {
   readStoredSpatialCamera,
   readStoredSpatialLayout,
   readStoredSpatialSettings,
+  writeStoredSpatialSettings,
 } from "@/features/iot/components/spatial/spatialStorage";
 import type {
   SpatialCameraState,
@@ -423,6 +425,7 @@ function parseBackupSpatialWorkspace(raw: JsonObject): DashboardBackupBundle["sp
 function restoreCanvasWorkspace(workspace: NonNullable<DashboardBackupBundle["canvasWorkspace"]>): void {
   if (typeof window === "undefined") return;
   for (const subMode of CANVAS_BACKUP_SUBMODES) clearStoredCanvasMode(subMode);
+  writeStoredCanvasSettings("home", workspace.settings);
   window.localStorage.setItem(getCanvasSettingsStorageKey("home"), JSON.stringify(workspace.settings));
   for (const subMode of CANVAS_BACKUP_SUBMODES) {
     const nodes = workspace.nodes[subMode];
@@ -435,6 +438,7 @@ function restoreCanvasWorkspace(workspace: NonNullable<DashboardBackupBundle["ca
 function restoreSpatialWorkspace(workspace: NonNullable<DashboardBackupBundle["spatialWorkspace"]>): void {
   if (typeof window === "undefined") return;
   for (const subMode of SPATIAL_BACKUP_SUBMODES) clearStoredSpatialMode(subMode);
+  writeStoredSpatialSettings(workspace.settings);
   window.localStorage.setItem(getSpatialSettingsStorageKey(), JSON.stringify(workspace.settings));
   for (const subMode of SPATIAL_BACKUP_SUBMODES) {
     const layout = workspace.layouts[subMode];
