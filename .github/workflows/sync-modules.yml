@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: home-control-module-sync
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   sync:
@@ -102,8 +102,7 @@ jobs:
             if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
               echo "Merge conflict in ${prefix}; resolving only conflicting paths in favor of child."
               while IFS= read -r -d '' conflicted_path; do
-                if git cat-file -e "MERGE_HEAD:${conflicted_path}" 2>/dev/null; then
-                  git checkout --theirs -- "$conflicted_path"
+                if git checkout --theirs -- "$conflicted_path" 2>/dev/null; then
                   git add -- "$conflicted_path"
                 else
                   git rm -f -- "$conflicted_path"
