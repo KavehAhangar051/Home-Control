@@ -37,10 +37,10 @@ The following UI-focused and temporary tests were removed to keep the suite lean
 - Deleted files: `tests/mobile-dock.test.mjs`, `tests/lazy-icons.test.mjs`, `tests/performance-tier.test.mjs`, `tests/dynamic-retry.test.mjs`, and temporary capture artifacts.
 - Removed UI-only test blocks from `tests/domain-contracts.test.mjs` and `tests/legacy-seams.test.mjs` (Motion easing, Canvas 16px pixel geometry/storage, drag-tilt/magnetic snapping, ANSI icon mapping, Tailwind `cn()`, CSS `clamp()` typography, tile density, DnD drag-over indices, Trellis layout/menus, Persian date/font strings, and Audio UI mocks).
 
-## Current Diagnostic Status (3 December 2026)
+## Current Diagnostic Status (4 December 2026)
 
-- GitHub Actions verification on the current ref: Biome lint and TypeScript typecheck pass; changed-source Biome format verification passes.
-- `bun run test` reports **106 tests across 31 suites: 96 passing, 10 diagnostic failures**. The failing assertions are:
+- GitHub Actions verification on `34ef780`: Biome lint, Anti-Slop RuleTester, Oxlint (0 warnings / 0 errors), TypeScript typecheck, and changed-source Biome format verification pass. Biome still reports 18 non-blocking warnings and 13 informational notes; see `docs/TECH-DEBT.md` for the remaining rule families.
+- `bun run test` reports **139 tests across 34 suites: 129 passing, 10 diagnostic failures**. The failing assertions are:
   1. `tests/domain-contracts.test.mjs`: config round-trip expects animation value `chase`, while the current mapper returns `fade`.
   2. `tests/legacy-seams.test.mjs`: MQTT settings assertion omits the current `username` and `password` fields.
   3. `tests/legacy-seams.test.mjs`: MQTT lifecycle mock omits `setHasReceivedMqttStatus` from its store snapshot.
