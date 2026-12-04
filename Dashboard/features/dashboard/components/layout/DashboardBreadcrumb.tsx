@@ -47,28 +47,24 @@ export default function DashboardBreadcrumb() {
       let installedVersion = versionMetadata.dashboard;
 
       if (isCapacitorNativeRuntime()) {
-        try {
-          const updater = getCapacitorUpdater();
+        const updater = getCapacitorUpdater();
 
-          const current = await Promise.race([
-            updater.current(),
+        const current = await Promise.race([
+          updater.current(),
+          new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 6000)),
+        ]).catch(() => null);
+
+        const activeBundleVersion = current?.bundle?.version;
+
+        if (activeBundleVersion && activeBundleVersion !== "builtin") {
+          installedVersion = activeBundleVersion;
+        } else {
+          const builtin = await Promise.race([
+            updater.getBuiltinVersion(),
             new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 6000)),
-          ]);
+          ]).catch(() => null);
 
-          const activeBundleVersion = current?.bundle?.version;
-
-          if (activeBundleVersion && activeBundleVersion !== "builtin") {
-            installedVersion = activeBundleVersion;
-          } else {
-            const builtin = await Promise.race([
-              updater.getBuiltinVersion(),
-              new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 6000)),
-            ]);
-
-            installedVersion = builtin?.version || installedVersion;
-          }
-        } catch {
-          // Fall back to the dashboard version embedded in this build.
+          installedVersion = builtin?.version || installedVersion;
         }
       }
 
@@ -180,7 +176,9 @@ export default function DashboardBreadcrumb() {
         >
           <BellDot className="size-4 shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline">نسخه جدید</span>
-          <span dir="ltr" className="tabular-nums">{availableUpdate}</span>
+          <span dir="ltr" className="tabular-nums">
+            {availableUpdate}
+          </span>
         </button>
       )}
 
