@@ -1,0 +1,103 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Cpu, MemoryStick, RefreshCw, Smartphone } from "lucide-react";
+import { getAndroidDeviceInfo, type AndroidDeviceInfo } from "@/lib/capacitor/android-device-info";
+
+function formatMemory(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "نامشخص";
+
+  const gigabytes = bytes / 1024 ** 3;
+  return new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }).format(gigabytes) + " گیگابایت";
+}
+
+export default function AndroidDeviceInfoCard() {
+  const [device, setDevice] = useState<AndroidDeviceInfo | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    setIsLoading(true);
+    const nextDevice = await getAndroidDeviceInfo();
+    setDevice(nextDevice);
+    setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  if (!device && !isLoading) return null;
+
+  const rows = device
+    ? [
+        {
+          label: "نسخه اندروید",
+          value: `${device.androidVersion} (API ${device.androidApiLevel})`,
+          Icon: Smartphone,
+        },
+        {
+          label: "سازنده و مدل",
+          value: [device.manufacturer, device.model].filter(Boolean).join(" ") || "نامشخص",
+          Icon: Smartphone,
+        },
+        {
+          label: "معماری‌های پردازنده",
+          value: device.supportedAbis.join("، ") || "نامشخص",
+          Icon: Cpu,
+        },
+        {
+          label: "حافظه RAM",
+          value: `${formatMemory(device.availableMemoryBytes)} آزاد از ${formatMemory(device.totalMemoryBytes)}`,
+          Icon: MemoryStick,
+        },
+      ]
+    : [];
+
+  return (
+    <div className="border-b border-border-color pb-3.5 sm:pb-4">
+      <div className="space-y-3 rounded-xl border border-border-color bg-card-bg p-3 text-right sm:p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-text-primary">مشخصات سخت‌افزار دستگاه</span>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            disabled={isLoading}
+            aria-label="به‌روزرسانی مشخصات دستگاه"
+            className="inline-flex size-9 items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:text-text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          >
+            <RefreshCw aria-hidden="true" className={`size-3.5 ${isLoading ? "animate-spin" : ""}`} />
+          </button>
+        </div>
+        {isLoading ? (
+          <p className="text-xs text-text-muted">در حال دریافت مشخصات دستگاه…</p>
+        ) : (
+          <>
+            <div className="divide-y divide-border-color/70 border-y border-border-color/70">
+              {rows.map(({ label, value, Icon }) => (
+                <div key={label} className="flex items-start justify-between gap-3 py-2 text-xs">
+                  <span className="flex shrink-0 items-center gap-2 text-text-secondary">
+                    <Icon aria-hidden="true" className="size-3.5" />
+                    {label}
+                  </span>
+                  <span className="min-w-0 text-left font-medium text-text-primary" dir="ltr">
+                    {value}
+                  </span>
+                </div>
+              ))}
+            </div>
+            {device.lowMemory || device.lowRamDevice ? (
+              <p className="text-xs leading-5 text-warning">
+                {device.lowMemory
+                  ? "اندروید در حال حاضر وضعیت کمبود حافظه را گزارش می‌کند."
+                  : "این دستگاه در گروه دستگاه‌های کم‌حافظه اندروید قرار دارد."}
+              </p>
+            ) : null}
+          </>
+        )}
+        <p className="text-[11px] leading-5 text-text-muted">
+          این اطلاعات فقط روی دستگاه خوانده می‌شود و برای تشخیص سازگاری و عیب‌یابی نمایش داده می‌شود.
+        </p>
+      </div>
+    </div>
+  );
+}

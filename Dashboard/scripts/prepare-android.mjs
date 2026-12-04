@@ -155,6 +155,7 @@ async function prepareNativePermissionsPlugin(sourceDirectory, packageName) {
   const pluginSource = `package ${packageName};
 
 import android.Manifest;
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
 import android.app.Notification;
@@ -163,6 +164,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.os.Build;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -183,6 +185,39 @@ import java.util.Locale;
 )
 public class AndroidRuntimePermissionsPlugin extends Plugin {
     private static final String NOTIFICATION_CHANNEL_ID = "home-control-events";
+
+    @PluginMethod
+    public void getDeviceInfo(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("androidApiLevel", Build.VERSION.SDK_INT);
+        result.put("androidVersion", Build.VERSION.RELEASE);
+        result.put("manufacturer", Build.MANUFACTURER);
+        result.put("model", Build.MODEL);
+
+        JSArray supportedAbis = new JSArray();
+        for (String abi : Build.SUPPORTED_ABIS) {
+            supportedAbis.put(abi);
+        }
+        result.put("supportedAbis", supportedAbis);
+
+        ActivityManager activityManager =
+            (ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);
+        if (activityManager != null) {
+            ActivityManager.MemoryInfo memoryInfo = new ActivityManager.MemoryInfo();
+            activityManager.getMemoryInfo(memoryInfo);
+            result.put("totalMemoryBytes", memoryInfo.totalMem);
+            result.put("availableMemoryBytes", memoryInfo.availMem);
+            result.put("lowMemory", memoryInfo.lowMemory);
+            result.put("lowRamDevice", activityManager.isLowRamDevice());
+        } else {
+            result.put("totalMemoryBytes", 0);
+            result.put("availableMemoryBytes", 0);
+            result.put("lowMemory", false);
+            result.put("lowRamDevice", false);
+        }
+
+        call.resolve(result);
+    }
 
     @PluginMethod
     public void checkPermissions(PluginCall call) {

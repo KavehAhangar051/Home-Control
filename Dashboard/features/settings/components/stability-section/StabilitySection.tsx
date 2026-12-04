@@ -11,6 +11,7 @@ import CloudflareIntegration from "./CloudflareIntegration";
 import HapticsToggle from "./HapticsToggle";
 import LowDataToggle from "./LowDataToggle";
 import PermissionsStatusCard from "./PermissionsStatusCard";
+import AndroidDeviceInfoCard from "./AndroidDeviceInfoCard";
 import PwaInstallCard from "./PwaInstallCard";
 import type { StabilitySectionProps } from "./types";
 import WakeLockToggle from "./WakeLockToggle";
@@ -41,6 +42,7 @@ function StabilitySectionContent({
       <HapticsToggle animationsEnabled={animationsEnabled} />
       <WakeLockToggle animationsEnabled={animationsEnabled} />
       <PermissionsStatusCard />
+      <AndroidDeviceInfoCard />
       <PwaInstallCard />
       <BackupRestoreSection />
       <CloudflareIntegration isDark={isDark} />
