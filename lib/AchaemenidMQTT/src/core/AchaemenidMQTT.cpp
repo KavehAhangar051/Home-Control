@@ -78,6 +78,25 @@ void AchaemenidMQTT::begin(const char* server, uint16_t port, const char* baseTo
   nextConfig.stateTopic = topicBuf;
 
   const bool configChanged = _configured && !_config.matchesConnectionParams(nextConfig);
+
+  if (configChanged) {
+    Serial.printf("[MQTT] Configuration changed (%s:%u, topic=%s, qos=%u).\n", nextConfig.server.c_str(),
+                  static_cast<unsigned int>(nextConfig.port), nextConfig.baseTopic.c_str(),
+                  static_cast<unsigned int>(nextConfig.qos));
+    _connManager.cancelReconnect();
+    _connManager.resetRetries();
+    _subscribed = false;
+
+    if (_mqttClient.connected()) {
+      _reconnectAfterDisconnect = true;
+      const bool offlinePublished = publish(_config.willTopic.c_str(), "offline", true);
+      if (!offlinePublished) {
+        Serial.println("[MQTT] Retained offline status could not be queued; forcing disconnect to trigger LWT.");
+      }
+      _mqttClient.disconnect(!offlinePublished);
+    }
+  }
+
   _config = nextConfig;
   _configured = true;
 
@@ -97,20 +116,6 @@ void AchaemenidMQTT::begin(const char* server, uint16_t port, const char* baseTo
                       sizeof("offline") - 1);
 #endif
   _mqttClient.setKeepAlive(15);
-
-  if (configChanged) {
-    Serial.printf("[MQTT] Configuration changed (%s:%u, topic=%s, qos=%u).\n", _config.server.c_str(),
-                  static_cast<unsigned int>(_config.port), _config.baseTopic.c_str(),
-                  static_cast<unsigned int>(_config.qos));
-    _connManager.cancelReconnect();
-    _connManager.resetRetries();
-    _subscribed = false;
-
-    if (_mqttClient.connected()) {
-      _reconnectAfterDisconnect = true;
-      _mqttClient.disconnect(false);
-    }
-  }
 }
 
 void AchaemenidMQTT::begin(const String& server, uint16_t port, const String& baseTopic, uint8_t qos,
@@ -146,6 +151,10 @@ void AchaemenidMQTT::disconnect(bool force) {
   _reconnectAfterDisconnect = false;
   _subscribed = false;
   if (_mqttClient.connected()) {
+    if (!force && !publish(_config.willTopic.c_str(), "offline", true)) {
+      Serial.println("[MQTT] Retained offline status could not be queued; forcing disconnect to trigger LWT.");
+      force = true;
+    }
     _mqttClient.disconnect(force);
   }
 }
