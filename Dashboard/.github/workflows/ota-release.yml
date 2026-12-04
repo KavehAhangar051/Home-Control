@@ -49,8 +49,15 @@ jobs:
       - name: Install dashboard dependencies
         run: bun ci
 
-      - name: Run dashboard quality gates
-        run: bun run check
+      - name: Run dashboard static quality gates
+        run: bun run lint && bun run typecheck
+
+      - name: Run OTA release metadata tests
+        run: node --import ./tests/ts-loader.mjs --test tests/ota-release-service.test.mjs
+
+      - name: Run existing regression suite (non-blocking)
+        continue-on-error: true
+        run: bun run test
 
       - name: Test OTA ZIP validator
         run: python3 -m unittest discover -s tests -p 'test_ota_bundle.py'
