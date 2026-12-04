@@ -22,9 +22,37 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ToastOptions, ToastProps, ToastTone } from "./toast.core";
+import type { DissolvePreset } from "./engine";
 
-export type { ToastOptions };
+export type ToastTone = "default" | "neutral" | "info" | "success" | "warning" | "error";
+export type ToastPosition = "bottom-right" | "bottom-left" | "top-right" | "top-left" | "top-center";
+
+export type ToastAction = {
+  label: string;
+  onPress?: () => void;
+  onClick?: () => void;
+};
+
+export type ToastOptions = {
+  title: string;
+  message?: string;
+  tone?: ToastTone;
+  action?: ToastAction;
+  duration?: number;
+  enter?: DissolvePreset | (string & {});
+  exit?: DissolvePreset | (string & {});
+};
+
+export type ToastProps = {
+  position?: ToastPosition;
+  bottom?: number;
+  inset?: number;
+  top?: number;
+  max?: number;
+  reducedMotion?: boolean;
+  disableGrain?: boolean;
+  cardClassName?: string;
+};
 
 export type ToastProviderProps = ToastProps & {
   children?: ReactNode;
@@ -41,7 +69,9 @@ export interface ToastController {
 
 type ToastEntry = ToastOptions & { id: number; tone: ToastTone };
 type TimerEntry = { handle: ReturnType<typeof setTimeout>; startedAt: number; remaining: number };
+
 type Announcement = { polite: string; assertive: string };
+
 
 const NOOP_CONTROLLER: ToastController = {
   show: () => 0,
@@ -184,10 +214,15 @@ const TOAST_STYLES = `
 }
 `;
 
+function normalizeToastOptions(input: ToastOptions | string): ToastOptions {
+  return Object.assign({ title: input.toString() }, Object(input));
+}
+
 export function ToastProvider({
   children,
   className,
   style,
+  cardClassName,
   position = "bottom-right",
   bottom = 20,
   inset = 20,
@@ -197,15 +232,20 @@ export function ToastProvider({
 }: ToastProviderProps) {
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement>({ polite: "", assertive: "" });
+
   const nextIdRef = useRef(1);
   const timersRef = useRef(new Map<number, TimerEntry>());
 
   useEffect(() => {
     const activeIds = new Set(toasts.map((toast) => toast.id));
+
     for (const id of timersRef.current.keys()) {
+
       if (!activeIds.has(id)) {
         const timer = timersRef.current.get(id);
+
         if (timer) clearTimeout(timer.handle);
+
         timersRef.current.delete(id);
       }
     }
@@ -218,7 +258,9 @@ export function ToastProvider({
 
   const clearTimer = useCallback((id: number) => {
     const entry = timersRef.current.get(id);
+
     if (entry) clearTimeout(entry.handle);
+
     timersRef.current.delete(id);
   }, []);
 
@@ -228,17 +270,23 @@ export function ToastProvider({
   }, [clearTimer]);
 
   const startTimer = useCallback((id: number, remaining: number) => {
+
     if (remaining <= 0) return;
+
     const handle = setTimeout(() => {
+
       timersRef.current.delete(id);
       setToasts((current) => current.filter((toast) => toast.id !== id));
     }, remaining);
+
     timersRef.current.set(id, { handle, startedAt: Date.now(), remaining });
   }, []);
 
   const pauseTimer = useCallback((id: number) => {
     const entry = timersRef.current.get(id);
+
     if (!entry) return;
+
     clearTimeout(entry.handle);
     entry.remaining = Math.max(0, entry.remaining - (Date.now() - entry.startedAt));
     timersRef.current.set(id, entry);
@@ -246,29 +294,42 @@ export function ToastProvider({
 
   const resumeTimer = useCallback((id: number) => {
     const entry = timersRef.current.get(id);
-    if (!entry || entry.handle === undefined) return;
+
+    if (!entry) return;
+
     clearTimeout(entry.handle);
     startTimer(id, entry.remaining);
   }, [startTimer]);
 
   const show = useCallback((input: ToastOptions | string) => {
-    const options: ToastOptions = typeof input === "string" ? { title: input } : input;
+    const options = normalizeToastOptions(input);
+
     const tone = options.tone ?? "default";
+
     const id = nextIdRef.current++;
+
+    if (!options.title.trim()) return id;
+
     const entry: ToastEntry = { ...options, id, tone };
+
     const announcement = [options.title, options.message].filter(Boolean).join("، ");
+
     setAnnouncements({
       polite: tone === "error" ? "" : announcement,
       assertive: tone === "error" ? announcement : "",
     });
 
     setToasts((current) => {
+
       const next = [...current, entry];
+
       return next.slice(-Math.max(1, max));
     });
 
     const duration = options.duration ?? (tone === "error" || options.action ? 0 : 5000);
+
     if (duration > 0) startTimer(id, duration);
+
     return id;
   }, [max, startTimer]);
 
@@ -285,19 +346,35 @@ export function ToastProvider({
   }), [clear, hide, show]);
 
   const handleEscape = (event: KeyboardEvent<HTMLElement>) => {
+
     if (event.key !== "Escape" || toasts.length === 0) return;
     event.preventDefault();
     hide(toasts[toasts.length - 1].id);
   };
 
-  const stackStyle = {
+  const resolvedPosition = top !== undefined && position === "bottom-right" ? "top-center" : position;
+
+  const stackStyle: CSSProperties & { "--hc-toast-inset": string; "--hc-toast-bottom": string } = {
     ...style,
     "--hc-toast-inset": `${inset}px`,
     "--hc-toast-bottom": `${bottom}px`,
-    ...(position.startsWith("top") ? { insetBlockStart: `${top ?? 20}px`, insetBlockEnd: "auto" } : {}),
-    ...(position.endsWith("left") ? { insetInlineStart: `${inset}px`, insetInlineEnd: "auto" } : {}),
-    ...(position === "top-center" ? { insetInline: "12px", width: "min(380px, calc(100vw - 24px))", marginInline: "auto" } : {}),
-  } as CSSProperties;
+  };
+
+  if (resolvedPosition.startsWith("top")) {
+    stackStyle.insetBlockStart = `${top ?? 20}px`;
+    stackStyle.insetBlockEnd = "auto";
+  }
+
+  if (resolvedPosition.endsWith("left")) {
+    stackStyle.insetInlineStart = `${inset}px`;
+    stackStyle.insetInlineEnd = "auto";
+  }
+
+  if (resolvedPosition === "top-center") {
+    stackStyle.insetInline = "12px";
+    stackStyle.width = "min(380px, calc(100vw - 24px))";
+    stackStyle.marginInline = "auto";
+  }
 
   return (
     <ToastContext.Provider value={controller}>
@@ -316,8 +393,11 @@ export function ToastProvider({
           const presentation = TONE_PRESENTATION[toast.tone];
           const Icon = presentation.Icon;
           const pause = () => pauseTimer(toast.id);
+
           const resume = (event: FocusEvent<HTMLElement> | MouseEvent<HTMLElement>) => {
+
             if (event.currentTarget.contains(document.activeElement)) return;
+
             if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
             resumeTimer(toast.id);
           };
@@ -325,7 +405,7 @@ export function ToastProvider({
           return (
             <article
               key={toast.id}
-              className={`hc-toast ${presentation.className}`}
+              className={`hc-toast ${presentation.className} ${cardClassName ?? ""}`}
               dir="rtl"
               onMouseEnter={pause}
               onMouseLeave={resume}
@@ -343,7 +423,8 @@ export function ToastProvider({
                       type="button"
                       className="hc-toast__action"
                       onClick={() => {
-                        (toast.action?.onPress ?? toast.action?.onClick)?.();
+                        toast.action?.onPress?.();
+                        toast.action?.onClick?.();
                         hide(toast.id);
                       }}
                     >
