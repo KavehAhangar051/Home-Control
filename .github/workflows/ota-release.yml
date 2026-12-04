@@ -274,21 +274,35 @@ jobs:
           bun run android:sync
           node scripts/configure-android-signing.mjs
           cd android
-          ./gradlew --no-daemon --stacktrace assembleRelease
+          ./gradlew --no-daemon --stacktrace assembleRelease bundleRelease
 
       - name: Verify and stage Android APK
         run: |
           set -euo pipefail
-          APK_SOURCE="android/app/build/outputs/apk/release/app-release.apk"
-          APK_OUTPUT="Home-Control-Dashboard.apk"
-          test -s "$APK_SOURCE"
+          APK_DIR="android/app/build/outputs/apk/release"
+          BUNDLE_SOURCE="android/app/build/outputs/bundle/release/app-release.aab"
           BUILD_TOOLS_VERSION="$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
           APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
           ZIPALIGN="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/zipalign"
-          cp "$APK_SOURCE" "$APK_OUTPUT"
-          "$APKSIGNER" verify --verbose --print-certs "$APK_OUTPUT"
-          "$ZIPALIGN" -c -v 4 "$APK_OUTPUT"
-          sha256sum "$APK_OUTPUT"
+
+          test -s "$BUNDLE_SOURCE"
+          cp "$BUNDLE_SOURCE" "Home-Control-Dashboard.aab"
+          cp "$APK_DIR/app-universal-release.apk" "Home-Control-Dashboard.apk"
+
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            SOURCE="$APK_DIR/app-$ABI-release.apk"
+            OUTPUT="Home-Control-Dashboard-$ABI.apk"
+            test -s "$SOURCE"
+            cp "$SOURCE" "$OUTPUT"
+          done
+
+          for APK in Home-Control-Dashboard*.apk; do
+            "$APKSIGNER" verify --verbose --print-certs "$APK"
+            "$ZIPALIGN" -c -v 4 "$APK"
+          done
+          jarsigner -verify "Home-Control-Dashboard.aab" >/dev/null
+          sha256sum Home-Control-Dashboard*.apk Home-Control-Dashboard.aab > SHA256SUMS
+          cat SHA256SUMS
 
       - name: Verify optimized Android R8 output
         run: |
@@ -298,27 +312,37 @@ jobs:
           cp "$MAPPING_FILE" "Home-Control-Dashboard-mapping.txt"
           sha256sum "$MAPPING_FILE" "Home-Control-Dashboard.apk"
 
-      - name: Attest Android APK provenance
+      - name: Attest Android APK variants
         uses: actions/attest@v4
         with:
-          subject-path: Home-Control-Dashboard.apk
+          subject-path: Home-Control-Dashboard*.apk
 
-      - name: Verify Android APK provenance
+      - name: Attest Android App Bundle
+        uses: actions/attest@v4
+        with:
+          subject-path: Home-Control-Dashboard.aab
+
+      - name: Verify Android package provenance
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh attestation verify Home-Control-Dashboard.apk \
-            --repo "$GITHUB_REPOSITORY" \
-            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
-            --source-ref "refs/heads/main"
+          set -euo pipefail
+          for PACKAGE in Home-Control-Dashboard*.apk Home-Control-Dashboard.aab; do
+            gh attestation verify "$PACKAGE" \
+              --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
+              --source-ref "refs/heads/main"
+          done
 
       - name: Upload APK as a fallback workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: Home-Control-Dashboard-APK
           path: |
-            Home-Control-Dashboard.apk
+            Home-Control-Dashboard*.apk
+            Home-Control-Dashboard.aab
             Home-Control-Dashboard-mapping.txt
+            SHA256SUMS
           if-no-files-found: error
           retention-days: 90
 
@@ -345,4 +369,10 @@ jobs:
         run: |
           set -euo pipefail
           test -s release-assets/Home-Control-Dashboard.apk
-          gh release upload "$RELEASE_TAG" release-assets/Home-Control-Dashboard.apk --clobber --repo "$GITHUB_REPOSITORY"
+          test -s release-assets/Home-Control-Dashboard.aab
+          test -s release-assets/SHA256SUMS
+          gh release upload "$RELEASE_TAG" \
+            release-assets/Home-Control-Dashboard*.apk \
+            release-assets/Home-Control-Dashboard.aab \
+            release-assets/SHA256SUMS \
+            --clobber --repo "$GITHUB_REPOSITORY"
