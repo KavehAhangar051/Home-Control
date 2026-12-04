@@ -273,7 +273,7 @@ export default function PinSelector({
                 </p>
                 <p>
                   <span className="font-semibold text-text-primary">نوع:</span>{" "}
-                  {SEGMENT_TYPE_LABELS[inspectedSegment.type] || "قطعه ثبت‌شده"}
+                  {SEGMENT_TYPE_LABELS.get(inspectedSegment.type) || "قطعه ثبت‌شده"}
                 </p>
                 {inspectedSegment.group && (
                   <p>
