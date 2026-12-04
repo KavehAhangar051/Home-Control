@@ -120,7 +120,7 @@ const BLACK: Rgba = { r: 0, g: 0, b: 0, a: 1 };
 // Root
 // ---------------------------------------------------------------------------
 
-/** English defaults. Override per instance with `labels`, or app-wide with `LocaleProvider`. */
+/** English defaults. Override per instance with the `labels` prop. */
 const colorPickerMessages = {
   dialog: "Color picker",
   area: "Saturation and brightness",
