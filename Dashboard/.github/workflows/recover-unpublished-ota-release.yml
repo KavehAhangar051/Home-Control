@@ -56,33 +56,50 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="$REQUESTED_TAG"
-          if [[ -z "$TAG" ]]; then
-            TAG="$(git tag --list 'dashboard-v*' --sort=-version:refname | head -n 1)"
+          if [[ -n "$REQUESTED_TAG" ]]; then
+            CANDIDATE_TAGS="$REQUESTED_TAG"
+          else
+            CANDIDATE_TAGS="$(git tag --list 'dashboard-v*' --sort=-version:refname)"
           fi
 
-          if [[ ! "$TAG" =~ ^dashboard-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "No valid Dashboard SemVer tag was selected."
+          TAG=""
+          SOURCE_SHA=""
+          while IFS= read -r CANDIDATE; do
+            [[ -n "$CANDIDATE" ]] || continue
+            if [[ ! "$CANDIDATE" =~ ^dashboard-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+              if [[ -n "$REQUESTED_TAG" ]]; then
+                echo "::error::Invalid Dashboard SemVer tag: $CANDIDATE"
+                exit 1
+              fi
+              continue
+            fi
+
+            CANDIDATE_SHA="$(git rev-parse "$CANDIDATE^{commit}")"
+            if [[ -z "$CANDIDATE_SHA" ]]; then
+              echo "::error::Dashboard tag $CANDIDATE does not resolve to a commit."
+              exit 1
+            fi
+
+            if gh release view "$CANDIDATE" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              IS_DRAFT="$(gh release view "$CANDIDATE" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')"
+              if [[ "$IS_DRAFT" != "true" ]]; then
+                echo "Dashboard release $CANDIDATE is already published; checking the next older tag."
+                continue
+              fi
+              echo "Found an existing draft for $CANDIDATE; it will be verified and completed."
+            else
+              echo "No Release exists for $CANDIDATE; rebuilding from its immutable source tag."
+            fi
+
+            TAG="$CANDIDATE"
+            SOURCE_SHA="$CANDIDATE_SHA"
+            break
+          done <<< "$CANDIDATE_TAGS"
+
+          if [[ -z "$TAG" ]]; then
+            echo "All Dashboard tags already have published Releases; nothing to recover."
             echo "should-publish=false" >> "$GITHUB_OUTPUT"
             exit 0
-          fi
-
-          SOURCE_SHA="$(git rev-parse "$TAG^{commit}")"
-          if [[ -z "$SOURCE_SHA" ]]; then
-            echo "::error::The selected Dashboard tag does not resolve to a commit."
-            exit 1
-          fi
-
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            IS_DRAFT="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')"
-            if [[ "$IS_DRAFT" != "true" ]]; then
-              echo "Dashboard release $TAG is already published; nothing to recover."
-              echo "should-publish=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "Found an existing draft for $TAG; it will be verified and completed."
-          else
-            echo "No Release exists for $TAG; rebuilding from its immutable source tag."
           fi
 
           echo "should-publish=true" >> "$GITHUB_OUTPUT"
