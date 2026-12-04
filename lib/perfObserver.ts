@@ -6,10 +6,12 @@ import { debugLog } from "@/lib/debug";
 export interface DashboardPerfSnapshot {
   /** Largest Contentful Paint (ms) if reported by the browser. */
   lcpMs: number | null;
-  /** Cumulative Layout Shift score (excluding input-driven shifts). */
+  /** Maximum CLS session-window score observed in this document. */
   cls: number;
-  /** Worst observed event interaction latency (INP approximation, ms). */
+  /** Worst observed interaction-group latency; an in-session approximation, not field INP. */
   inpWorstMs: number | null;
+  /** Event Timing breakdown for the interaction currently setting inpWorstMs. */
+  inpWorstAttribution: DashboardInteractionAttribution | null;
   /** Total count of observed interaction events with duration > 0. */
   interactionCount: number;
   /** Count of Long Animation Frames (> 50ms) reported by the browser. */
@@ -28,6 +30,13 @@ export interface DashboardPerfSnapshot {
   supportedTypes: string[];
   /** Timestamp (ms since epoch) of the most recent metric update. */
   updatedAt: number;
+}
+
+export interface DashboardInteractionAttribution {
+  durationMs: number;
+  inputDelayMs: number;
+  processingDurationMs: number;
+  presentationDelayMs: number;
 }
 
 export interface DashboardPerfHandle {
@@ -56,6 +65,8 @@ interface EventPerformanceObserverInit extends PerformanceObserverInit {
 
 interface EventTimingEntry extends PerformanceEntry {
   interactionId?: number;
+  processingStart?: number;
+  processingEnd?: number;
 }
 
 function isLayoutShiftEntry(entry: PerformanceEntry): entry is LayoutShiftEntry {
@@ -88,6 +99,7 @@ function createInitialSnapshot(supportedTypes: string[]): DashboardPerfSnapshot 
     lcpMs: null,
     cls: 0,
     inpWorstMs: null,
+    inpWorstAttribution: null,
     interactionCount: 0,
     loafCount: 0,
     longTaskCount: 0,
@@ -129,6 +141,10 @@ export function usePerfObserver(): void {
 
     const activeTypes: string[] = [];
     const observers: PerformanceObserver[] = [];
+    const interactionDurations = new Map<number, number>();
+    let clsSessionStart: number | null = null;
+    let clsLastShiftTime: number | null = null;
+    let clsSessionValue = 0;
     let snapshot = createInitialSnapshot(activeTypes);
     let started = false;
 
@@ -174,7 +190,21 @@ export function usePerfObserver(): void {
           if (!isLayoutShiftEntry(entry)) continue;
 
           if (!entry.hadRecentInput) {
-            snapshot.cls = Math.round((snapshot.cls + entry.value) * 10000) / 10000;
+            const shiftTime = entry.startTime;
+            const startsNewSession =
+              clsSessionStart === null ||
+              clsLastShiftTime === null ||
+              shiftTime - clsLastShiftTime >= 1000 ||
+              shiftTime - clsSessionStart >= 5000;
+
+            if (startsNewSession) {
+              clsSessionStart = shiftTime;
+              clsSessionValue = 0;
+            }
+
+            clsSessionValue += entry.value;
+            clsLastShiftTime = shiftTime;
+            snapshot.cls = Math.max(snapshot.cls, Math.round(clsSessionValue * 10000) / 10000);
             snapshot.updatedAt = Date.now();
           }
         }
@@ -193,8 +223,34 @@ export function usePerfObserver(): void {
           const duration = Math.round(entry.duration * 10) / 10;
           snapshot.interactionCount += 1;
 
-          if (snapshot.inpWorstMs === null || duration > snapshot.inpWorstMs) {
-            snapshot.inpWorstMs = duration;
+          const previousInteractionDuration = interactionDurations.get(entry.interactionId);
+          if (previousInteractionDuration === undefined || duration > previousInteractionDuration) {
+            interactionDurations.set(entry.interactionId, duration);
+
+            const processingStart = entry.processingStart ?? entry.startTime;
+            const processingEnd = entry.processingEnd ?? processingStart;
+            const inputDelayMs = Math.round(Math.max(0, processingStart - entry.startTime) * 10) / 10;
+            const processingDurationMs = Math.round(Math.max(0, processingEnd - processingStart) * 10) / 10;
+            const presentationDelayMs = Math.round(
+              Math.max(0, duration - inputDelayMs - processingDurationMs) * 10,
+            ) / 10;
+
+            if (snapshot.inpWorstMs === null || duration > snapshot.inpWorstMs) {
+              snapshot.inpWorstMs = duration;
+              snapshot.inpWorstAttribution = {
+                durationMs: duration,
+                inputDelayMs,
+                processingDurationMs,
+                presentationDelayMs,
+              };
+            }
+          }
+
+          // Event Timing can emit multiple entries for one interaction. Keep the
+          // short-lived grouping cache bounded on long-running dashboard sessions.
+          if (interactionDurations.size > 200) {
+            const oldestInteractionId = interactionDurations.keys().next().value;
+            if (oldestInteractionId !== undefined) interactionDurations.delete(oldestInteractionId);
           }
 
           snapshot.updatedAt = Date.now();
@@ -264,6 +320,10 @@ export function usePerfObserver(): void {
         return { ...snapshot, supportedTypes: [...snapshot.supportedTypes] };
       },
       reset: () => {
+        clsSessionStart = null;
+        clsLastShiftTime = null;
+        clsSessionValue = 0;
+        interactionDurations.clear();
         snapshot = createInitialSnapshot([...activeTypes]);
       },
     };

@@ -58,3 +58,15 @@ For detailed WebView tracing, follow the official [Android WebView Perfetto guid
 A 60 Hz display allows 16.67 ms per frame, 90 Hz allows 11.11 ms, and 120 Hz allows 8.33 ms. Inspect missed/partially presented frames, CPU scheduling, WebView renderer activity and long main-thread tasks rather than relying on average FPS alone. Keep host and renderer memory separate: modern WebView renders content in a separate process, with possible single-process fallback on low-RAM devices.
 
 The dashboard hardware diagnostics expose logical CPU-core count and the effective user-selected visual tier. This is not an automatic hardware downgrade: the persisted animation preference remains authoritative.
+
+
+## In-browser performance diagnostics
+
+The dashboard's opt-in `window.__dashboardPerf.getReport()` snapshot is useful for local triage, but its values have explicit boundaries:
+
+- `cls` is the maximum observed CLS session window (1-second gap, 5-second maximum window), not a lifetime sum.
+- `inpWorstMs` is the longest observed Event Timing interaction group in the current document. It is not the official field INP percentile; use a field RUM implementation such as `web-vitals/attribution` when official INP reporting is required.
+- `inpWorstAttribution` breaks that observed interaction into input delay, event processing and presentation delay. Long Animation Frames remain an additional script/style/layout diagnostic where supported.
+- Metrics are opt-in in production and stay local. No performance data is transmitted to a service.
+
+Use Chrome DevTools Performance traces or Android Perfetto for repeatable device-level validation. The local snapshot is a diagnostic aid, not a substitute for a controlled before/after trace or field data.
