@@ -63,8 +63,8 @@ jobs:
           release = json.loads(Path("release.json").read_text())
           if release.get("tag_name") != tag or not release.get("draft"):
               raise SystemExit("The selected release is not the expected draft.")
-          if release.get("target_commitish") != tag_sha:
-              raise SystemExit("The draft release target does not match its immutable Git tag.")
+          if not re.fullmatch(r"[0-9a-f]{40}", tag_sha):
+              raise SystemExit("The selected immutable Git tag could not be resolved to a commit.")
           asset = next((item for item in release.get("assets", []) if item.get("name") == "home-control-ota.zip"), None)
           if asset is None:
               raise SystemExit("The OTA draft is missing home-control-ota.zip.")
@@ -72,7 +72,7 @@ jobs:
               raise SystemExit("The OTA asset does not have a valid SHA-256 digest.")
           if asset.get("size", 0) <= 0 or not asset.get("browser_download_url", "").startswith("https://github.com/"):
               raise SystemExit("The OTA asset metadata is invalid.")
-          print("Verified OTA draft, immutable tag target, ZIP asset, and SHA-256 digest.")
+          print("Verified OTA draft is bound to the existing immutable tag, with ZIP asset and SHA-256 digest.")
           PY
 
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null

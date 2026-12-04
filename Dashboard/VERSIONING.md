@@ -76,6 +76,13 @@ On every relevant push, CI also verifies that current metadata is not lower than
 
 OTA and Android artifacts are created as draft releases and become public only after asset verification. Published versions are immutable. If a release has a defect, publish a higher PATCH version; do not replace or reuse its version/tag.
 
+### GitHub Release API and workflow permission constraint
+
+- The immutable SemVer tag is created first by the parent synchronization workflow. A release workflow must create the Release against that existing tag using `gh release create <tag> --verify-tag`.
+- Do not pass `--target <tag-commit-sha>` when creating a Release with the built-in `GITHUB_TOKEN`. If that commit adds or modifies files under `.github/workflows/` relative to the default branch, GitHub requires the token's Workflows: write permission; that permission cannot be granted to `GITHUB_TOKEN`, and the API returns `403 Resource not accessible by integration`.
+- Omitting `--target` avoids that permission boundary. The existing immutable tag remains the release identity; `target_commitish` is not proof of the tag's commit. Validate the Release `tag_name`, resolve the tag independently, and verify the attached asset digest and provenance.
+- Apply this rule to Dashboard, Native, and recovery/finalization workflows. Do not work around it by replacing tags or weakening tag protection.
+
 ## GitHub repository protection
 
 Configure GitHub Rulesets as follows:

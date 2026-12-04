@@ -1,0 +1,231 @@
+name: Recover unpublished OTA release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ota-release.yml"
+      - ".github/workflows/recover-unpublished-ota-release.yml"
+      - "version.json"
+      - "package.json"
+      - "scripts/validate-release-history.mjs"
+  workflow_run:
+    workflows:
+      - Publish OTA Bundle
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional existing dashboard-vX.Y.Z tag; defaults to the newest unpublished Dashboard tag"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+  artifact-metadata: write
+
+concurrency:
+  group: recover-unpublished-ota-release
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success'
+    name: Find an existing unpublished Dashboard tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should-publish: ${{ steps.detect.outputs.should-publish }}
+      release-tag: ${{ steps.detect.outputs.release-tag }}
+      source-sha: ${{ steps.detect.outputs.source-sha }}
+    steps:
+      - name: Check out release history
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Select and validate the immutable tag
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.tag || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="$REQUESTED_TAG"
+          if [[ -z "$TAG" ]]; then
+            TAG="$(git tag --list 'dashboard-v*' --sort=-version:refname | head -n 1)"
+          fi
+
+          if [[ ! "$TAG" =~ ^dashboard-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "No valid Dashboard SemVer tag was selected."
+            echo "should-publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          SOURCE_SHA="$(git rev-parse "$TAG^{commit}")"
+          if [[ -z "$SOURCE_SHA" ]]; then
+            echo "::error::The selected Dashboard tag does not resolve to a commit."
+            exit 1
+          fi
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            IS_DRAFT="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')"
+            if [[ "$IS_DRAFT" != "true" ]]; then
+              echo "Dashboard release $TAG is already published; nothing to recover."
+              echo "should-publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Found an existing draft for $TAG; it will be verified and completed."
+          else
+            echo "No Release exists for $TAG; rebuilding from its immutable source tag."
+          fi
+
+          echo "should-publish=true" >> "$GITHUB_OUTPUT"
+          echo "release-tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "source-sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Rebuild, verify, and publish OTA from the existing tag
+    needs: detect
+    if: needs.detect.outputs.should-publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - name: Check out exact Dashboard release commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.detect.outputs.source-sha }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Validate release metadata and history
+        env:
+          RELEASE_TAG: ${{ needs.detect.outputs.release-tag }}
+        run: |
+          set -euo pipefail
+          bun ci
+          bun run version:check "$RELEASE_TAG"
+          node --import ./tests/ts-loader.mjs scripts/validate-release-history.mjs "$RELEASE_TAG"
+
+      - name: Run required quality gates
+        run: |
+          set -euo pipefail
+          bun run lint
+          bun run typecheck
+          node --import ./tests/ts-loader.mjs --test tests/ota-release-service.test.mjs tests/capacitor-updater-bridge.test.mjs
+          python3 -m unittest discover -s tests -p 'test_ota_bundle.py'
+
+      - name: Build and package the OTA bundle
+        env:
+          CAPACITOR_BUILD: "true"
+          GITHUB_PAGES: "false"
+          DISABLE_HMR: "false"
+        run: |
+          set -euo pipefail
+          bun run build
+          test -s out/index.html
+          cd out
+          find . -type f ! -path '*/.*' -print | sed 's#^./##' | zip -q ../home-control-ota.zip -@
+          cd ..
+          test -s home-control-ota.zip
+          unzip -t home-control-ota.zip
+          python3 scripts/verify-ota-bundle.py home-control-ota.zip
+          sha256sum home-control-ota.zip
+
+      - name: Attest OTA bundle provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: home-control-ota.zip
+
+      - name: Verify OTA bundle provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify home-control-ota.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/recover-unpublished-ota-release.yml" \
+            --source-ref "$GITHUB_REF"
+
+      - name: Reuse or create draft for the existing tag
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.detect.outputs.release-tag }}
+          SOURCE_SHA: ${{ needs.detect.outputs.source-sha }}
+        run: |
+          set -euo pipefail
+          VERSION="${RELEASE_TAG#dashboard-v}"
+          TITLE="Home Control Dashboard ${VERSION}"
+          NOTES="$(printf 'Recovered Home Control Dashboard OTA release.\n\n- SemVer version: %s\n- Immutable source tag commit: %s\n- Bundle: rebuilt and verified from the existing tag.\n- Native code and Android packaging are released independently.' "$VERSION" "$SOURCE_SHA")"
+
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # The tag already exists. Never pass --target: GITHUB_TOKEN cannot receive Workflows: write.
+            gh release create "$RELEASE_TAG" \
+              --title "$TITLE" \
+              --notes "$NOTES" \
+              --verify-tag \
+              --draft \
+              --repo "$GITHUB_REPOSITORY"
+          fi
+
+          RELEASE_ID="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId')"
+          test -n "$RELEASE_ID"
+          IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.draft')"
+          if [[ "$IS_DRAFT" != "true" ]]; then
+            echo "Release was published concurrently; leaving its immutable assets untouched."
+            echo "is-draft=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          EXISTING_ASSET="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name == "home-control-ota.zip") | .name')"
+          if [[ -z "$EXISTING_ASSET" ]]; then
+            gh release upload "$RELEASE_TAG" home-control-ota.zip --repo "$GITHUB_REPOSITORY"
+          else
+            EXPECTED_DIGEST="sha256:$(sha256sum home-control-ota.zip | cut -d ' ' -f 1)"
+            ACTUAL_DIGEST="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.assets[] | select(.name == "home-control-ota.zip") | .digest')"
+            if [[ "$ACTUAL_DIGEST" != "$EXPECTED_DIGEST" ]]; then
+              echo "::error::Existing draft OTA asset digest differs from the verified rebuild; refusing to replace it."
+              exit 1
+            fi
+          fi
+
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          release = json.loads(Path("release.json").read_text())
+          if not release.get("draft"):
+              raise SystemExit("The OTA release is no longer a draft.")
+          asset = next((item for item in release.get("assets", []) if item.get("name") == "home-control-ota.zip"), None)
+          if asset is None:
+              raise SystemExit("The OTA release is missing home-control-ota.zip.")
+          if not re.fullmatch(r"sha256:[a-f0-9]{64}", asset.get("digest") or "", re.I):
+              raise SystemExit("GitHub did not publish a valid SHA-256 digest for the OTA asset.")
+          if asset.get("size", 0) <= 0 or not asset.get("browser_download_url", "").startswith("https://github.com/"):
+              raise SystemExit("The OTA asset metadata is invalid.")
+          print("Verified the draft OTA release asset and GitHub SHA-256 digest.")
+          PY
+
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
+          echo "Published recovered Dashboard release $RELEASE_TAG."
