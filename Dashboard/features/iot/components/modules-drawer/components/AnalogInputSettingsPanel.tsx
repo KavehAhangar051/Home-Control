@@ -72,7 +72,10 @@ export default function AnalogInputSettingsPanel({
       <div className="grid grid-cols-1 gap-4 @container @min-[480px]:grid-cols-2">
         {analogInputSource === "sensor" && (
           <div className="space-y-2">
-            <Label htmlFor="analog-sensor-model" className="text-sm font-semibold text-text-primary">
+            <Label
+              htmlFor="analog-sensor-model"
+              className="text-sm font-semibold text-text-primary"
+            >
               مدل سنسور
             </Label>
             <Select
@@ -87,8 +90,12 @@ export default function AnalogInputSettingsPanel({
               }
               className="h-11 font-sans text-base sm:text-sm"
             >
-              <option value="raw" className="bg-card-bg-solid">سنسور عمومی (مقدار خام ADC)</option>
-              <option value="lm35" className="bg-card-bg-solid">LM35 — دما</option>
+              <option value="raw" className="bg-card-bg-solid">
+                سنسور عمومی (مقدار خام ADC)
+              </option>
+              <option value="lm35" className="bg-card-bg-solid">
+                LM35 — دما
+              </option>
             </Select>
           </div>
         )}
@@ -108,8 +115,12 @@ export default function AnalogInputSettingsPanel({
             }
             className="h-11 font-sans text-base sm:text-sm"
           >
-            <option value="text" className="bg-card-bg-solid">متنی</option>
-            <option value="gauge" className="bg-card-bg-solid">Gauge</option>
+            <option value="text" className="bg-card-bg-solid">
+              متنی
+            </option>
+            <option value="gauge" className="bg-card-bg-solid">
+              Gauge
+            </option>
           </Select>
         </div>
       </div>
