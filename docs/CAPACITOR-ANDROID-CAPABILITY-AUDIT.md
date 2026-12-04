@@ -106,3 +106,26 @@ Do not change the minimum Android API as a side effect of a Capacitor major upgr
 - [Android App Bundle](https://developer.android.com/guide/app-bundle) — store-generated device-targeted APKs.
 - [Android APK ABI splits](https://developer.android.com/build/configure-apk-splits) — manual ABI split trade-offs.
 - [Capgo Updater compatibility](https://www.npmjs.com/package/@capgo/capacitor-updater) — matching plugin/Capacitor major versions.
+
+## Measured package and client-bundle evidence (4 December 2026)
+
+The previous Native workflow artifact was downloaded and inspected directly (workflow run `47282339918`, source commit `d0da389`):
+
+| Artifact | Exact size | SHA-256 |
+|---|---:|---|
+| Universal APK | 3,752,653 bytes | `a497e0283cc0ad57ffdfc5f2ce24e3bce2ada6dc261a6a745497230ff24b15e4` |
+| ARM64 APK | 3,752,653 bytes | Same |
+| ARMv7 APK | 3,752,653 bytes | Same |
+| x86_64 APK | 3,752,653 bytes | Same |
+| AAB | 4,743,655 bytes | `a1746f1ecfa72f18d8d5bedcdb920d76821a773dd82196f238443d1e87410661` |
+
+- The three ABI-labelled APKs were byte-for-byte identical to the universal APK. None of the APKs or the AAB contained a `.so` shared library.
+- The APK's compressed ZIP payload is primarily WebView assets (about 2.09 MB), `classes.dex` (about 878 KB), and Android resources (about 288 KB). There is no ABI-specific native payload to remove from an APK.
+- The AAB also contains the R8 mapping metadata under `BUNDLE-METADATA`; this is bundle metadata, not an extra installable ABI variant.
+- This evidence confirms that separate CPU APKs provide no size or runtime benefit for this build. Keep one universal APK and the AAB.
+
+The current-main Turbopack analysis artifact (commit `a0b9e14`) reports a `/` route client-graph total of 2,363,751 compressed bytes. This is a static graph aggregate, not a measured initial network transfer or runtime performance metric. The Three.js modules account for about 138 KB compressed in an asynchronous chunk group triggered by `SpatialWorkspace`; this confirms the heavy spatial workspace is already split behind a dynamic boundary. MQTT remains part of the dashboard client graph because it supports the live device-control path. Do not defer or alter MQTT startup without runtime evidence and a protocol-preserving design.
+
+### Next measurement target
+
+The ABI question is closed for the current dependency graph. Further performance work should use the existing [Android WebView profiling procedure](performance/ANDROID-WEBVIEW-PROFILING.md) on representative physical devices, then target a measured startup, interaction, memory or frame-time bottleneck. Bundle graph totals alone do not justify another code split or a change to the 60 FPS/user animation policy.
