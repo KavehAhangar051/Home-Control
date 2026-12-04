@@ -137,3 +137,12 @@ The current-main Turbopack analysis artifact (commit `a0b9e14`) reports a `/` ro
 ### Next measurement target
 
 The ABI question is closed for the current dependency graph. Further performance work should use the existing [Android WebView profiling procedure](performance/ANDROID-WEBVIEW-PROFILING.md) on representative physical devices, then target a measured startup, interaction, memory or frame-time bottleneck. Bundle graph totals alone do not justify another code split or a change to the 60 FPS/user animation policy.
+
+
+## Dashboard and Native update discovery (4 December 2026)
+
+- On each Dashboard entry, the header performs one stable-release lookup for the Dashboard OTA track. It compares the release with the active Capgo bundle on Native or the Dashboard version embedded in the web build. If a newer OTA release exists, a header notice navigates to Settings > Updates. There is no timer, polling loop, or background recheck.
+- The Updates tab separately checks the latest stable `native-vX.Y.Z` release when the user opens that section. It validates the universal APK asset name, HTTPS GitHub release URL and SHA-256 digest metadata before presenting the download action.
+- For direct/sideloaded Android installs, the custom Android bridge opens only the allow-listed official Native APK URL in the system browser. The user downloads the APK and confirms the update in Android's installer; the app does not silently install packages.
+- The bridge reports the Android installer package. When the app was installed by Google Play (`com.android.vending`), the direct GitHub APK action is withheld so the update remains on the store's signing and distribution path.
+- No `REQUEST_INSTALL_PACKAGES` permission is added. Google Play restricts this permission and disallows using it for self-updating; see [Google Play's package-install permission policy](https://support.google.com/googleplay/android-developer/answer/12085295?hl=en) and [Android PackageManager install-source API](https://developer.android.com/reference/android/content/pm/PackageManager#getInstallSourceInfo(java.lang.String)).

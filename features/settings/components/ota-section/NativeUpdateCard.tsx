@@ -1,0 +1,188 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  LoaderCircle,
+  Smartphone,
+} from "lucide-react";
+import { AndroidRuntimePermissions } from "@/lib/capacitor/android-permissions";
+import { compareSemVer } from "@/lib/versioning/semver";
+import {
+  fetchLatestNativeRelease,
+  summarizeReleaseNotes,
+  type NativeRelease,
+} from "./otaReleaseService";
+
+type NativeUpdateStatus = "checking" | "available" | "up-to-date" | "error";
+
+function formatBytes(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`;
+  }
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} کیلوبایت`;
+  return `${bytes} بایت`;
+}
+
+export default function NativeUpdateCard({ currentVersion }: { currentVersion: string }) {
+  const [status, setStatus] = useState<NativeUpdateStatus>("checking");
+  const [release, setRelease] = useState<NativeRelease | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isPlayStoreInstall, setIsPlayStoreInstall] = useState(false);
+  const [isOpening, setIsOpening] = useState(false);
+  const [opened, setOpened] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    const check = async () => {
+      const [releaseResult, deviceResult] = await Promise.allSettled([
+        fetchLatestNativeRelease(AbortSignal.timeout(15000)),
+        AndroidRuntimePermissions.getDeviceInfo(),
+      ]);
+      if (!mounted) return;
+
+      if (deviceResult.status === "fulfilled") {
+        setIsPlayStoreInstall(deviceResult.value.installerPackageName === "com.android.vending");
+      }
+      if (releaseResult.status === "rejected") {
+        setError(
+          releaseResult.reason instanceof Error
+            ? releaseResult.reason.message
+            : "بررسی نسخه Native ناموفق بود.",
+        );
+        setStatus("error");
+        return;
+      }
+
+      const latest = releaseResult.value;
+      if (!latest) {
+        setStatus("up-to-date");
+        return;
+      }
+      const order = compareSemVer(currentVersion, latest.version);
+      if (order === null) {
+        setError("نسخه Native نصب‌شده قابل تشخیص نیست؛ امکان مقایسه امن نسخه‌ها وجود ندارد.");
+        setStatus("error");
+        return;
+      }
+      if (order >= 0) {
+        setStatus("up-to-date");
+        return;
+      }
+      setRelease(latest);
+      setStatus("available");
+    };
+
+    void check().catch((cause: unknown) => {
+      if (!mounted) return;
+      setError(cause instanceof Error ? cause.message : "بررسی نسخه Native ناموفق بود.");
+      setStatus("error");
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [currentVersion]);
+
+  const openDownload = async () => {
+    if (!release || isOpening) return;
+    setIsOpening(true);
+    setError(null);
+    try {
+      await AndroidRuntimePermissions.openExternalUrl({ url: release.downloadUrl });
+      setOpened(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "باز کردن دریافت APK ناموفق بود.");
+    } finally {
+      setIsOpening(false);
+    }
+  };
+
+  return (
+    <section className="space-y-3 rounded-2xl border border-border-color bg-card-bg p-4" dir="rtl">
+      <div className="flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent3/10 text-accent3">
+          <Smartphone className="size-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 space-y-1">
+          <h2 className="text-sm font-bold text-text-primary">به‌روزرسانی نسخه Native</h2>
+          <p className="text-xs leading-6 text-text-secondary">
+            نسخه بومی اپلیکیشن مستقل از نسخه داشبورد بررسی می‌شود.
+          </p>
+        </div>
+      </div>
+
+      {status === "checking" && (
+        <div role="status" className="flex items-center gap-2 text-xs text-text-secondary">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          در حال بررسی نسخه Native...
+        </div>
+      )}
+      {status === "error" && error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs leading-6 text-red-500"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+      {status === "up-to-date" && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-text-secondary">
+          <CheckCircle2 className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
+          نسخه Native اپلیکیشن به‌روز است.
+        </div>
+      )}
+      {status === "available" && release && (
+        <div className="space-y-3 rounded-xl border border-accent3/35 bg-accent3/5 p-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <span className="text-xs text-text-secondary">نسخه جدید Native</span>
+              <p className="text-sm font-bold text-text-primary" dir="ltr">{release.version}</p>
+            </div>
+            <span className="shrink-0 rounded-lg bg-accent3/10 px-2.5 py-1 text-xs font-semibold text-accent3">
+              {formatBytes(release.size)}
+            </span>
+          </div>
+          <p className="text-xs leading-6 text-text-secondary">
+            {summarizeReleaseNotes(release.notes)}
+          </p>
+          {isPlayStoreInstall ? (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6 text-amber-700">
+              این اپلیکیشن از Google Play نصب شده است. برای حفظ امضای فروشگاه و سازگاری با سیاست‌های
+              آن، نسخه Native را باید از همان فروشگاه به‌روزرسانی کنید.
+            </p>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => void openDownload()}
+                disabled={isOpening}
+                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isOpening ? (
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Download className="size-4" aria-hidden="true" />
+                )}
+                دریافت APK نسخه {release.version}
+                <ExternalLink className="size-3.5 opacity-70" aria-hidden="true" />
+              </button>
+              <p className="text-[11px] leading-5 text-text-muted">
+                فایل در مرورگر سیستم دریافت می‌شود. پس از دانلود، فایل APK را باز کن و نصب
+                به‌روزرسانی را در Android تأیید کن؛ برنامه را حذف نکن.
+              </p>
+              {opened && (
+                <p role="status" className="text-xs text-emerald-600">
+                  مرورگر باز شد؛ پس از پایان دانلود، نصب را از اعلان دانلودها ادامه بده.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -39,6 +39,8 @@ export interface OtaRelease {
   publishedAt: string | null;
 }
 
+export type NativeRelease = OtaRelease;
+
 function isNullableJsonString(value: unknown): value is string | null {
   return value === null || isJsonString(value);
 }
@@ -214,6 +216,93 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
     title: release.name || release.tag_name,
     notes: release.body ?? "",
     releaseUrl: release.html_url,
+    downloadUrl: downloadUrl.href,
+    sha256: digestMatch[1].toLowerCase(),
+    size: asset.size,
+    publishedAt: release.published_at,
+  };
+}
+
+
+/**
+ * Returns the newest stable Native release only when its universal APK asset,
+ * GitHub download URL and SHA-256 metadata are all present and valid.
+ */
+export async function fetchLatestNativeRelease(
+  signal?: AbortSignal,
+): Promise<NativeRelease | null> {
+  const response = await fetch(RELEASES_API, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    if (response.status === 403) {
+      throw new Error("محدودیت درخواست GitHub API اعمال شده است. کمی بعد دوباره تلاش کنید.");
+    }
+    throw new Error(`دریافت انتشارهای Native از GitHub ناموفق بود (HTTP ${response.status}).`);
+  }
+
+  const payload: unknown = await response.json();
+  if (!Array.isArray(payload)) throw new Error("پاسخ GitHub برای انتشارهای Native معتبر نیست.");
+
+  const releases = payload
+    .filter(isGitHubRelease)
+    .filter(
+      (release) =>
+        release.tag_name.startsWith("native-v") &&
+        parseSemVer(release.tag_name.slice("native-v".length)) !== null &&
+        !release.draft &&
+        !release.prerelease,
+    )
+    .sort(
+      (left, right) =>
+        compareSemVer(
+          right.tag_name.slice("native-v".length),
+          left.tag_name.slice("native-v".length),
+        ) ?? 0,
+    );
+
+  const release = releases[0];
+  if (!release) return null;
+
+  const asset = release.assets.find((item) => item.name === "Home-Control-Dashboard.apk");
+  if (!asset) throw new Error("فایل APK عمومی در آخرین انتشار Native پیدا نشد.");
+
+  const digestMatch = /^sha256:([a-f0-9]{64})$/i.exec(asset.digest ?? "");
+  if (!digestMatch) {
+    throw new Error("هش SHA-256 فایل APK در اطلاعات GitHub موجود نیست؛ دریافت متوقف شد.");
+  }
+
+  const downloadUrl = new URL(asset.browser_download_url);
+  const expectedPrefix = `${RELEASE_DOWNLOAD_PREFIX}${encodeURIComponent(release.tag_name)}/`;
+  if (
+    downloadUrl.protocol !== "https:" ||
+    downloadUrl.hostname !== "github.com" ||
+    !downloadUrl.href.startsWith(expectedPrefix) ||
+    !downloadUrl.pathname.endsWith("/Home-Control-Dashboard.apk")
+  ) {
+    throw new Error("آدرس فایل APK با انتشار رسمی پروژه مطابقت ندارد.");
+  }
+
+  const releaseUrl = new URL(release.html_url);
+  if (
+    releaseUrl.protocol !== "https:" ||
+    releaseUrl.hostname !== "github.com" ||
+    !releaseUrl.pathname.endsWith(`/releases/tag/${release.tag_name}`)
+  ) {
+    throw new Error("آدرس صفحه انتشار Native معتبر نیست.");
+  }
+
+  return {
+    version: release.tag_name.slice("native-v".length),
+    title: release.name || release.tag_name,
+    notes: release.body ?? "",
+    releaseUrl: releaseUrl.href,
     downloadUrl: downloadUrl.href,
     sha256: digestMatch[1].toLowerCase(),
     size: asset.size,

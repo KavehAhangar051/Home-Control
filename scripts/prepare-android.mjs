@@ -158,6 +158,7 @@ import android.Manifest;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -195,6 +196,20 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         result.put("androidVersion", Build.VERSION.RELEASE);
         result.put("manufacturer", Build.MANUFACTURER);
         result.put("model", Build.MODEL);
+        result.put("packageName", getContext().getPackageName());
+        String installerPackageName = "";
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                installerPackageName = getContext().getPackageManager()
+                    .getInstallSourceInfo(getContext().getPackageName()).getInstallingPackageName();
+            } else {
+                installerPackageName = getContext().getPackageManager()
+                    .getInstallerPackageName(getContext().getPackageName());
+            }
+        } catch (Exception ignored) {
+            // Installer metadata is optional on devices that do not expose it.
+        }
+        result.put("installerPackageName", installerPackageName == null ? "" : installerPackageName);
         boolean is64BitRuntime = android.os.Process.is64Bit();
         result.put("is64BitRuntime", is64BitRuntime);
         String[] processAbis = is64BitRuntime ? Build.SUPPORTED_64_BIT_ABIS : Build.SUPPORTED_32_BIT_ABIS;
@@ -305,6 +320,38 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         JSObject result = new JSObject();
         result.put("status", "notifications".equals(alias) ? notificationStatus() : permissionStatus(alias));
         call.resolve(result);
+    }
+
+    @PluginMethod
+    public void openExternalUrl(PluginCall call) {
+        String rawUrl = call.getString("url");
+        if (rawUrl == null || rawUrl.trim().isEmpty()) {
+            call.reject("A download URL is required.");
+            return;
+        }
+
+        Uri uri = Uri.parse(rawUrl);
+        String path = uri.getPath();
+        boolean trustedNativeAsset =
+            "https".equalsIgnoreCase(uri.getScheme()) &&
+            "github.com".equalsIgnoreCase(uri.getHost()) &&
+            path != null &&
+            path.startsWith("/KavehAhangar051/Home-Control-Dashboard/releases/download/native-v") &&
+            path.endsWith("/Home-Control-Dashboard.apk");
+
+        if (!trustedNativeAsset) {
+            call.reject("Only the official Home Control Native APK release can be opened.");
+            return;
+        }
+
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("Could not open the Android system browser.");
+        }
     }
 
     @PluginMethod

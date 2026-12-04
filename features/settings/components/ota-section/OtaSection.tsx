@@ -13,6 +13,7 @@ import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { HoldConfirmButton, PluckedLink } from "@/components/microinteractions";
 import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 import { compareSemVer } from "@/lib/versioning/semver";
+import { isAndroidNativeRuntime } from "@/lib/capacitor/android-permissions";
 import {
   fetchLatestOtaRelease,
   normalizeLegacyDashboardVersion,
@@ -20,6 +21,7 @@ import {
   type OtaRelease,
 } from "./otaReleaseService";
 import AndroidDownloadCard from "./AndroidDownloadCard";
+import NativeUpdateCard from "./NativeUpdateCard";
 import PwaUpdateManager from "./PwaUpdateManager";
 
 type OtaStatus =
@@ -351,6 +353,10 @@ export default function OtaSection() {
           </p>
         </div>
       </div>
+
+      {isAndroidNativeRuntime() && nativeVersion !== "در حال دریافت..." && (
+        <NativeUpdateCard currentVersion={nativeVersion} />
+      )}
 
       <AutoHeight
         deps={[status, Boolean(error), Boolean(release)]}
