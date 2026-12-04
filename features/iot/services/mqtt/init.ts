@@ -326,6 +326,12 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
 
 const defaultStateQueue = createStateUpdateQueue();
 
+function markMqttStatusUnknown(snapshot: IoTStoreBridge): void {
+  snapshot.setIsMqttDeviceOnline?.(false);
+  snapshot.setIsLocal(snapshot.isLocalWebSocketConnected === true);
+  snapshot.setHasReceivedMqttStatus(false);
+}
+
 export interface MqttMessageHandlerDeps {
   commandTopic: string;
   stateTopic: string;
@@ -362,7 +368,7 @@ export function createMqttConnectHandler(deps: {
     if (!deps.isCurrentGeneration()) return;
 
     logMqttDebug(`[MQTT] Connected to ${deps.brokerUrl}!`);
-    deps.getSnapshot().setHasReceivedMqttStatus(false);
+    markMqttStatusUnknown(deps.getSnapshot());
     deps.subscribeTopic(deps.stateTopic);
     deps.subscribeTopic(deps.statusTopic);
 
@@ -597,6 +603,15 @@ export const initMqtt = (): Promise<void> => {
       client.on("connect", onConnect);
       client.on("message", onMessage);
 
+      const markConnectionStatusUnknown = () => {
+        if (!isCurrentGeneration()) return;
+        markMqttStatusUnknown(getIoTStoreSnapshot());
+      };
+
+      client.on("close", markConnectionStatusUnknown);
+      client.on("offline", markConnectionStatusUnknown);
+      client.on("reconnect", markConnectionStatusUnknown);
+
       client.on("error", (err) => {
         if (!isCurrentGeneration()) return;
 
@@ -611,6 +626,7 @@ export const initMqtt = (): Promise<void> => {
 };
 
 export const reconnectMqtt = () => {
+  markMqttStatusUnknown(getIoTStoreSnapshot());
   connectionGeneration += 1;
   initPromise = null;
   defaultStateQueue.clear();
