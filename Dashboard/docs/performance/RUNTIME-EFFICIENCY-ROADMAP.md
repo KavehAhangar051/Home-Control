@@ -179,3 +179,8 @@ Canvas wire activity now reuses its derived boolean array while the immutable `p
 - [Root dashboard bundle baseline](./BUNDLE-BASELINE-2026-12-04.md) records the December 1 to December 4 Turbopack comparison and separates bundle weight from runtime performance.
 - [Next.js / React capability audit](./NEXT-REACT-CAPABILITY-AUDIT-2026-12-04.md) records capabilities already active and server-only features intentionally deferred because the dashboard is statically exported.
 - Next runtime work remains measurement-led: validate Canvas selector changes with Android WebView traces before claiming CPU or FPS improvements.
+
+
+## Implemented follow-up — correct browser metric aggregation
+
+The opt-in performance observer now computes CLS as the maximum valid session window rather than summing layout shifts across the full document. Event Timing entries are grouped by interaction ID before selecting the worst observed interaction, and the report includes input-delay, processing-duration and presentation-delay attribution. The short-lived interaction cache is bounded to 200 IDs. This improves diagnostic correctness; it does not create official field INP data or claim a runtime speedup. Use `web-vitals/attribution` or a RUM provider for field INP and use matched DevTools/Perfetto traces for device-level comparisons.

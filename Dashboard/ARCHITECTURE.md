@@ -55,6 +55,12 @@ This document is the primary technical guide for contributors and coding agents 
 - **Release signing caveat:** the AAB is a Play upload candidate, not a directly installable APK. Production Play updates require a stable signing identity and release-key management; the existing temporary-key fallback is unsuitable for ongoing store updates. Keep the current fallback behavior explicit until persistent signing is configured.
 
 
+## Browser performance diagnostics accuracy (4 December 2026)
+
+- The opt-in `window.__dashboardPerf` observer keeps a maximum 1-second-gap / 5-second-duration CLS session window instead of summing every layout shift across the document.
+- Event Timing entries are grouped by `interactionId`; the diagnostic worst-interaction estimate uses the longest event in each group and exposes input-delay, processing-duration and presentation-delay subparts. This remains a local in-session approximation, not the official field INP percentile.
+- The interaction grouping cache is capped at 200 recent IDs. Metrics remain opt-in in production through `?diagnostics=1`, the local diagnostics preference, or an explicit `getReport()` request. No telemetry, device payload, MQTT contract, or backend behavior is introduced.
+
 ## Mobile Chrome Runtime Diagnostics (2 December 2026)
 
 - ?diagnostics=1 enables an opt-in runtime report for JavaScript errors, unhandled Promise rejections, failed script/stylesheet loads, and React ErrorBoundary catches. The report includes browser/viewport/DPR, online state, and Service Worker control status; it intentionally excludes the configured Cloudflare Worker URL and local configuration data.
