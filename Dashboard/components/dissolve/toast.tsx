@@ -25,6 +25,7 @@ import {
 import type { DissolvePreset } from "./engine";
 
 export type ToastTone = "default" | "neutral" | "info" | "success" | "warning" | "error";
+
 export type ToastPosition = "bottom-right" | "bottom-left" | "top-right" | "top-left" | "top-center";
 
 export type ToastAction = {
@@ -68,6 +69,7 @@ export interface ToastController {
 }
 
 type ToastEntry = ToastOptions & { id: number; tone: ToastTone };
+
 type TimerEntry = { handle: ReturnType<typeof setTimeout>; startedAt: number; remaining: number };
 
 type Announcement = { polite: string; assertive: string };
