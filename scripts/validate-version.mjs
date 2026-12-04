@@ -9,6 +9,16 @@ if (metadata.schemaVersion !== 1) throw new Error("version.json schemaVersion mu
 if (!metadata.legacyBaseline || typeof metadata.legacyBaseline !== "object") {
   throw new Error("version.json legacyBaseline metadata is required.");
 }
+const expectedLegacyBaseline = {
+  dashboard: "1.0.792",
+  native: "1.0.792",
+  androidVersionCode: 79201,
+};
+for (const [key, expected] of Object.entries(expectedLegacyBaseline)) {
+  if (metadata.legacyBaseline[key] !== expected) {
+    throw new Error("version.json legacyBaseline." + key + " is immutable and must remain " + expected + ".");
+  }
+}
 for (const key of ["dashboard", "native"]) {
   if (typeof metadata.legacyBaseline[key] !== "string" || !SEMVER.test(metadata.legacyBaseline[key])) {
     throw new Error("version.json legacyBaseline." + key + " must be valid SemVer.");

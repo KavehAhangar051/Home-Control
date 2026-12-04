@@ -139,6 +139,7 @@ export default function OtaSection() {
       const current = currentResult.status === "fulfilled" ? currentResult.value : null;
 
       const bundleVersion = current?.bundle?.version;
+
       const activeDashboardVersion =
         bundleVersion && bundleVersion !== "builtin"
           ? bundleVersion
@@ -200,6 +201,7 @@ export default function OtaSection() {
 
       if (currentResult) {
         const bundleVersion = currentResult.bundle?.version;
+
         const builtinResult =
           !bundleVersion || bundleVersion === "builtin"
             ? await withTimeout(
@@ -208,6 +210,7 @@ export default function OtaSection() {
                 "پلاگین به درخواست getBuiltinVersion پاسخ نداد.",
               ).catch(() => null)
             : null;
+
         const currentVersion =
           (currentResult.bundle?.version && currentResult.bundle.version !== "builtin"
             ? currentResult.bundle.version
@@ -219,6 +222,7 @@ export default function OtaSection() {
         setNativeVersion(currentResult.native || "نامشخص");
 
         const normalizedCurrentVersion = normalizeLegacyDashboardVersion(currentVersion);
+
         const versionOrder = normalizedCurrentVersion
           ? compareSemVer(normalizedCurrentVersion, latest.version)
           : null;

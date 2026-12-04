@@ -71,7 +71,6 @@ function isGitHubRelease(value: unknown): value is GitHubRelease {
   );
 }
 
-
 /**
  * Maps legacy build identifiers to the SemVer migration baseline.
  * Legacy OTA tags used the GitHub run number as the third numeric component.

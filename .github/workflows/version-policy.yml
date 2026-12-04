@@ -6,32 +6,35 @@ on:
     paths:
       - "version.json"
       - "package.json"
+      - "VERSIONING.md"
       - "lib/versioning/**"
       - "scripts/validate-version.mjs"
       - "scripts/validate-release-history.mjs"
       - "scripts/stamp-android-version.mjs"
       - "tests/**"
-      - "scripts/stamp-android-version.mjs"
-      - "tests/**"
       - "features/settings/components/ota-section/**"
       - ".github/workflows/ota-release.yml"
+      - ".github/workflows/deploy-pages.yml"
       - ".github/workflows/version-policy.yml"
   pull_request:
     branches: ["main"]
     paths:
       - "version.json"
       - "package.json"
+      - "VERSIONING.md"
       - "lib/versioning/**"
       - "scripts/validate-version.mjs"
       - "scripts/validate-release-history.mjs"
+      - "scripts/stamp-android-version.mjs"
+      - "tests/**"
       - "features/settings/components/ota-section/**"
       - ".github/workflows/ota-release.yml"
+      - ".github/workflows/deploy-pages.yml"
       - ".github/workflows/version-policy.yml"
 
 permissions:
   contents: read
 
-# Supersedes queued legacy push-triggered OTA jobs during migration.
 concurrency:
   group: product-release-${{ github.ref }}
   cancel-in-progress: true
