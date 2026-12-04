@@ -6,6 +6,7 @@ import { ChevronLeft } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { ACCORDION_CLIP } from "@/lib/presets";
 import AnimationsToggle from "./AnimationsToggle";
+import Accent4CycleToggle from "./Accent4CycleToggle";
 import BackupRestoreSection from "./BackupRestoreSection";
 import CloudflareIntegration from "./CloudflareIntegration";
 import HapticsToggle from "./HapticsToggle";
@@ -33,6 +34,7 @@ function StabilitySectionContent({
         animationsEnabled={animationsEnabled}
         setAnimationsEnabled={setAnimationsEnabled}
       />
+      <Accent4CycleToggle animationsEnabled={animationsEnabled} />
       <LowDataToggle
         lowDataMode={lowDataMode}
         setLowDataMode={setLowDataMode}

@@ -9,6 +9,7 @@ import {
 interface ThemeStylesParams {
   accent3: string;
   accent4: string;
+  accent4Secondary?: string;
   isDark: boolean;
   darkBlackness?: number;
   lightWhiteness?: number;
@@ -106,6 +107,7 @@ function computeAccentHoverHex(
 export function computeThemeCssVariables({
   accent3,
   accent4,
+  accent4Secondary = accent4,
   isDark,
   darkBlackness = 70,
   lightWhiteness = 70,
@@ -120,6 +122,7 @@ export function computeThemeCssVariables({
   const resolvedAccent3 = !isDark && isDefaultAccent3 ? "#171717" : accent3;
   const opaqueAccent3 = toSixDigitHex(resolvedAccent3, isDark ? "#ededed" : "#171717");
   const opaqueAccent4 = toSixDigitHex(accent4, "#3b82f6");
+  const opaqueAccent4Secondary = toSixDigitHex(accent4Secondary, "#f59e0b");
 
   const resolvedAccent3Foreground = getContrastingForeground(
     opaqueAccent3,
@@ -134,6 +137,7 @@ export function computeThemeCssVariables({
   );
 
   const resolvedAccent4Foreground = getContrastingForeground(opaqueAccent4, "#ffffff");
+  const resolvedAccent4SecondaryForeground = getContrastingForeground(opaqueAccent4Secondary, "#ffffff");
   const mutedTextColor = isDark ? "#96969d" : "#636369";
 
   return {
@@ -144,15 +148,25 @@ export function computeThemeCssVariables({
     "--accent3-foreground": resolvedAccent3Foreground,
     "--accent4": accent4,
     "--accent4-foreground": resolvedAccent4Foreground,
+    "--accent4-cycle-primary": accent4,
+    "--accent4-cycle-secondary": accent4Secondary,
+    "--accent4-foreground-primary": resolvedAccent4Foreground,
+    "--accent4-foreground-secondary": resolvedAccent4SecondaryForeground,
     "--accent3-transparent":
       isDark || !isDefaultAccent3 ? `${opaqueAccent3}14` : "rgba(23, 23, 23, 0.06)",
     "--accent4-transparent": `${opaqueAccent4}16`,
+    "--accent4-transparent-primary": `${opaqueAccent4}16`,
+    "--accent4-transparent-secondary": `${opaqueAccent4Secondary}16`,
     "--accent3-medium":
       isDark || !isDefaultAccent3 ? `${opaqueAccent3}2e` : "rgba(23, 23, 23, 0.16)",
     "--accent4-medium": `${opaqueAccent4}33`,
+    "--accent4-medium-primary": `${opaqueAccent4}33`,
+    "--accent4-medium-secondary": `${opaqueAccent4Secondary}33`,
     "--accent3-heavy":
       isDark || !isDefaultAccent3 ? `${opaqueAccent3}88` : "rgba(23, 23, 23, 0.55)",
     "--accent4-heavy": `${opaqueAccent4}88`,
+    "--accent4-heavy-primary": `${opaqueAccent4}88`,
+    "--accent4-heavy-secondary": `${opaqueAccent4Secondary}88`,
     "--bg-main": palette.bg,
     "--bg-primary": palette.bg,
     "--bg-gradient-from": palette.bg,

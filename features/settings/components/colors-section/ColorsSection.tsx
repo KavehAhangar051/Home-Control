@@ -80,6 +80,9 @@ export default function ColorsSection() {
   const setAccent3 = useIoTStore((state) => state.setAccent3);
   const accent4 = useIoTStore((state) => state.accent4);
   const setAccent4 = useIoTStore((state) => state.setAccent4);
+  const accent4Secondary = usePreferencesStore((state) => state.accent4Secondary);
+  const setAccent4Secondary = usePreferencesStore((state) => state.setAccent4Secondary);
+  const accent4CycleEnabled = usePreferencesStore((state) => state.accent4CycleEnabled);
   const darkBlackness = useIoTStore((state) => state.darkBlackness);
   const setDarkBlackness = useIoTStore((state) => state.setDarkBlackness);
   const lightWhiteness = useIoTStore((state) => state.lightWhiteness);
@@ -94,7 +97,7 @@ export default function ColorsSection() {
     (state) => state.resetThemeTransitionVariant,
   );
 
-  const [openPicker, setOpenPicker] = useState<"accent3" | "accent4" | null>(null);
+  const [openPicker, setOpenPicker] = useState<"accent3" | "accent4" | "accent4Secondary" | null>(null);
 
   const { isDark, mounted, toggle: toggleTheme } = useThemeToggle();
 
@@ -107,6 +110,7 @@ export default function ColorsSection() {
 
   const handleResetAppearance = () => {
     resetColors();
+    usePreferencesStore.getState().resetAccent4Cycle();
     resetFont();
     resetSliderStyle();
     resetThemeTransitionVariant();
@@ -306,6 +310,45 @@ export default function ColorsSection() {
           </div>
         </div>
       </div>
+
+      {accent4CycleEnabled && (
+        <div
+          className={`relative flex items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid ${
+            openPicker === "accent4Secondary" ? "z-30" : "z-0"
+          }`}
+        >
+          <div>
+            <span className="text-xs font-medium text-text-primary">رنگ دوم رنگ چهارم</span>
+            <p className="text-xs text-text-secondary mt-0.5">رنگ جایگزین در چرخه تغییر رنگ</p>
+          </div>
+          <div className="relative shrink-0">
+            <ColorPicker
+              value={accent4Secondary}
+              onValueChange={setAccent4Secondary}
+              open={openPicker === "accent4Secondary"}
+              onOpenChange={(isOpen) => setOpenPicker(isOpen ? "accent4Secondary" : null)}
+            >
+              <ColorPickerTrigger />
+              <ColorPickerContent align="start">
+                <ColorPickerArea />
+                <div className="flex items-center gap-2">
+                  <ColorPickerEyeDropper />
+                  <div className="flex flex-1 flex-col gap-2">
+                    <ColorPickerHue />
+                    <ColorPickerAlpha />
+                  </div>
+                </div>
+                <ColorPickerHexInput />
+                <ColorPickerPresets>
+                  {QUICK_SWATCHES.map((color) => (
+                    <ColorPickerPreset key={color} value={color} />
+                  ))}
+                </ColorPickerPresets>
+              </ColorPickerContent>
+            </ColorPicker>
+          </div>
+        </div>
+      )}
 
       {/* ۳. رنگ‌های اصلی (تنظیم مقدار سیاهی و سفیدی) */}
       <div className="space-y-1 pt-2">

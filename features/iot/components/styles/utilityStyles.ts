@@ -1,10 +1,77 @@
 interface UtilityStylesParams {
   isDark: boolean;
   animationsEnabled: boolean;
+  accent4CycleEnabled: boolean;
 }
 
-export function getUtilityStyles({ animationsEnabled }: UtilityStylesParams): string {
+const ACCENT4_CYCLE_STYLES = `
+  @property --accent4 {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #3b82f6;
+  }
+
+  @property --accent4-foreground {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #ffffff;
+  }
+
+  @property --accent4-transparent {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #3b82f61a;
+  }
+
+  @property --accent4-medium {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #3b82f633;
+  }
+
+  @property --accent4-heavy {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #3b82f688;
+  }
+
+  @keyframes accent4-color-cycle {
+    0%, 100% {
+      --accent4: var(--accent4-cycle-primary);
+      --accent4-foreground: var(--accent4-foreground-primary);
+      --accent4-transparent: var(--accent4-transparent-primary);
+      --accent4-medium: var(--accent4-medium-primary);
+      --accent4-heavy: var(--accent4-heavy-primary);
+    }
+
+    50% {
+      --accent4: var(--accent4-cycle-secondary);
+      --accent4-foreground: var(--accent4-foreground-secondary);
+      --accent4-transparent: var(--accent4-transparent-secondary);
+      --accent4-medium: var(--accent4-medium-secondary);
+      --accent4-heavy: var(--accent4-heavy-secondary);
+    }
+  }
+`;
+
+export function getUtilityStyles({
+  animationsEnabled,
+  accent4CycleEnabled,
+}: UtilityStylesParams): string {
   return `
+    ${accent4CycleEnabled ? ACCENT4_CYCLE_STYLES : ""}
+    ${
+      accent4CycleEnabled && animationsEnabled
+        ? `
+      @media (prefers-reduced-motion: no-preference) {
+        :root {
+          animation: accent4-color-cycle 12s ease-in-out infinite;
+        }
+      }
+    `
+        : ""
+    }
+
     /* Active Performance Settings - Disabling CSS animations on demand */
     ${
       !animationsEnabled
