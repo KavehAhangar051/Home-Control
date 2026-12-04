@@ -1,0 +1,81 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+export type AndroidPermissionAlias = "notifications" | "microphone";
+
+export type AndroidPermissionStatus = "granted" | "prompt" | "denied" | "unsupported";
+
+export interface AndroidDeviceInfo {
+  androidApiLevel: number;
+  androidVersion: string;
+  manufacturer: string;
+  model: string;
+  is64BitRuntime?: boolean;
+  webViewPackageName?: string;
+  webViewVersion?: string;
+  supportedAbis: string[];
+  totalMemoryBytes: number;
+  availableMemoryBytes: number;
+  lowMemory: boolean;
+  lowRamDevice: boolean;
+}
+
+interface AndroidRuntimePermissionsPlugin {
+  getDeviceInfo(): Promise<AndroidDeviceInfo>;
+  checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
+  requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
+  showNotification(options: { title: string; body: string }): Promise<void>;
+}
+
+export const AndroidRuntimePermissions = registerPlugin<AndroidRuntimePermissionsPlugin>(
+  "AndroidRuntimePermissions",
+);
+
+export function isAndroidNativeRuntime(): boolean {
+  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+}
+
+function normalizePermissionStatus(status?: string): AndroidPermissionStatus {
+  const normalized = status?.toLowerCase();
+
+  if (normalized === "granted") return "granted";
+
+  if (normalized === "denied") return "denied";
+
+  if (normalized === "prompt" || normalized === "prompt_with_rationale") return "prompt";
+
+  return "unsupported";
+}
+
+export async function checkAndroidPermission(
+  alias: AndroidPermissionAlias,
+): Promise<AndroidPermissionStatus> {
+  if (!isAndroidNativeRuntime()) return "unsupported";
+
+  try {
+    const statuses = await AndroidRuntimePermissions.checkPermissions();
+
+    return normalizePermissionStatus(statuses[alias]);
+  } catch {
+    return "unsupported";
+  }
+}
+
+export async function requestAndroidPermission(
+  alias: AndroidPermissionAlias,
+): Promise<AndroidPermissionStatus> {
+  if (!isAndroidNativeRuntime()) return "unsupported";
+
+  try {
+    const result = await AndroidRuntimePermissions.requestPermission({ alias });
+
+    return normalizePermissionStatus(result.status);
+  } catch {
+    return "unsupported";
+  }
+}
+
+export async function showAndroidNotification(title: string, body: string): Promise<void> {
+  if (!isAndroidNativeRuntime()) return;
+
+  await AndroidRuntimePermissions.showNotification({ title, body });
+}

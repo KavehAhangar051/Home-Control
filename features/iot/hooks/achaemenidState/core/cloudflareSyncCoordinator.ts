@@ -1,0 +1,275 @@
+import type { EspConfig } from "@/features/iot/services/esp32Config";
+
+export interface CloudflareInitSyncDeps {
+  maxAttempts?: number;
+  configLocalCacheEnabled: boolean;
+  isCloudflareEnabled: () => boolean;
+  isOnline: () => boolean;
+  isBypassed: () => boolean;
+  fetchConfig: (timeoutMs: number) => Promise<EspConfig | null>;
+  readLocalCache: () => EspConfig | null;
+  writeLocalCache: (config: EspConfig) => boolean;
+  clearLocalCache: () => void;
+  applyConfig: (config: EspConfig) => void;
+  onWorkerUrlChange: (url: string) => void;
+  onResetEmptyState: () => void;
+  onSyncStatus: (loading: boolean, progress: number, message: string) => void;
+  onBumpRemoteEpoch: () => void;
+  onReady: () => void;
+  onRemoteConfigApplied?: (cachePersisted: boolean) => void;
+  sleep?: (ms: number) => Promise<void>;
+  warn?: (tag: string, msg: string, cause?: unknown) => void;
+  info?: (tag: string, msg: string, cause?: unknown) => void;
+}
+
+export type CloudflareInitSyncOutcome =
+  | { kind: "remote_applied"; attempts: number }
+  | { kind: "cache_recovered" }
+  | { kind: "empty_fallback" }
+  | { kind: "refresh_failed" }
+  | { kind: "aborted_by_bypass" };
+
+export function executeBypassFallback(
+  deps: Pick<
+    CloudflareInitSyncDeps,
+    | "configLocalCacheEnabled"
+    | "readLocalCache"
+    | "applyConfig"
+    | "onResetEmptyState"
+    | "onBumpRemoteEpoch"
+    | "onSyncStatus"
+    | "onReady"
+    | "warn"
+  >,
+): "cache_recovered" | "empty_fallback" {
+  if (deps.configLocalCacheEnabled) {
+    const cachedConfig = deps.readLocalCache();
+
+    if (cachedConfig && Array.isArray(cachedConfig.segments) && cachedConfig.layout) {
+      deps.applyConfig(cachedConfig);
+      deps.onBumpRemoteEpoch();
+      deps.onSyncStatus(false, 100, "اتصال به سرور برقرار نیست؛ تنظیمات کش‌شده بارگذاری شد.");
+      deps.onReady();
+      deps.warn?.("ConfigSync", "Recovered configuration from optional local cache.");
+
+      return "cache_recovered";
+    }
+  }
+
+  deps.onResetEmptyState();
+  deps.onBumpRemoteEpoch();
+  deps.onSyncStatus(
+    false,
+    0,
+    "تنظیمات از سرور دریافت نشد؛ داشبورد با گروه‌ها و سگمنت‌های خالی آماده است.",
+  );
+  deps.onReady();
+  deps.warn?.(
+    "ConfigSync",
+    "Cloud configuration unavailable; initialized empty groups and segments.",
+  );
+
+  return "empty_fallback";
+}
+
+function isValidCachedConfig(config: EspConfig | null): config is EspConfig {
+  return Boolean(config && Array.isArray(config.segments) && config.layout);
+}
+
+export interface CloudflareInitSyncOptions {
+  hydrateCache?: boolean;
+  preserveCurrentStateOnFailure?: boolean;
+  requestTimeoutMs?: number;
+}
+
+/**
+ * Uses local configuration only as an instant/offline fallback; every successful Worker
+ * response is authoritative and replaces the cached snapshot.
+ */
+export async function executeCloudflareInitSync(
+  deps: CloudflareInitSyncDeps,
+  options?: CloudflareInitSyncOptions,
+): Promise<CloudflareInitSyncOutcome> {
+  const maxAttempts = Math.max(1, deps.maxAttempts ?? 2);
+  const hydrateCache = options?.hydrateCache ?? true;
+  const preserveCurrentStateOnFailure = options?.preserveCurrentStateOnFailure ?? false;
+  const firstAttemptTimeoutMs = options?.requestTimeoutMs ?? 3000;
+
+  const sleep =
+    deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  let hasAppliedCache = false;
+
+  if (!deps.configLocalCacheEnabled) {
+    deps.clearLocalCache();
+  } else if (hydrateCache) {
+    const cachedConfig = deps.readLocalCache();
+
+    if (isValidCachedConfig(cachedConfig)) {
+      deps.applyConfig(cachedConfig);
+      deps.onBumpRemoteEpoch();
+      deps.onReady();
+      hasAppliedCache = true;
+      deps.info?.("ConfigSync", "Hydrated instant configuration from local SWR cache.", {
+        segments: cachedConfig.segments.length,
+        groups: cachedConfig.layout?.groups_order?.length ?? 0,
+      });
+    }
+  }
+
+  if (!deps.isCloudflareEnabled()) {
+    deps.warn?.("ConfigSync", "Cloudflare is disabled; no default configuration will be applied.");
+
+    if (preserveCurrentStateOnFailure) {
+      deps.onSyncStatus(false, 0, "نشانی Cloudflare Worker تنظیم نشده است.");
+
+      return { kind: "refresh_failed" };
+    }
+
+    if (hasAppliedCache) {
+      deps.onSyncStatus(false, 100, "اتصال به سرور برقرار نیست؛ تنظیمات کش‌شده بارگذاری شد.");
+
+      return { kind: "cache_recovered" };
+    }
+
+    return { kind: executeBypassFallback(deps) };
+  }
+
+  if (!deps.isOnline()) {
+    deps.warn?.("ConfigSync", "Browser offline detected; bypassing remote configuration wait.");
+
+    if (preserveCurrentStateOnFailure) {
+      deps.onSyncStatus(false, 0, "اتصال اینترنت برقرار نیست؛ نسخه فعلی حفظ شد.");
+
+      return { kind: "refresh_failed" };
+    }
+
+    if (hasAppliedCache) {
+      deps.onSyncStatus(false, 100, "اتصال به سرور برقرار نیست؛ تنظیمات کش‌شده بارگذاری شد.");
+
+      return { kind: "cache_recovered" };
+    }
+
+    return { kind: executeBypassFallback(deps) };
+  }
+
+  let attemptCount = 0;
+
+  while (!deps.isBypassed() && attemptCount < maxAttempts) {
+    attemptCount++;
+    deps.onSyncStatus(
+      !hasAppliedCache && !preserveCurrentStateOnFailure,
+      Math.min(25 + attemptCount * 35, 95),
+      `در حال دریافت تنظیمات از سرور ابری (تلاش ${attemptCount} از ${maxAttempts})...`,
+    );
+
+    try {
+      const timeoutMs = attemptCount === 1 ? firstAttemptTimeoutMs : 1800;
+      const cfConfig = await deps.fetchConfig(timeoutMs);
+
+      if (cfConfig && Array.isArray(cfConfig.segments) && cfConfig.layout) {
+        if (deps.isBypassed()) {
+          return { kind: "aborted_by_bypass" };
+        }
+
+        if (cfConfig.worker_url) {
+          deps.onWorkerUrlChange(cfConfig.worker_url);
+        }
+
+        const cachePersisted = deps.configLocalCacheEnabled
+          ? deps.writeLocalCache(cfConfig)
+          : false;
+
+        // A successful Worker response is authoritative, even if its signature matches the cache.
+        deps.applyConfig(cfConfig);
+        deps.onBumpRemoteEpoch();
+        deps.onSyncStatus(
+          false,
+          100,
+          cachePersisted
+            ? "تنظیمات جدید از دیتابیس دریافت و حافظه محلی به‌روزرسانی شد."
+            : "تنظیمات جدید از دیتابیس دریافت شد؛ ذخیره حافظه محلی ناموفق بود.",
+        );
+        deps.onRemoteConfigApplied?.(cachePersisted);
+
+        if (!hasAppliedCache) {
+          deps.onReady();
+        }
+
+        deps.info?.("ConfigSync", "Authoritative Cloud configuration applied.", {
+          segments: cfConfig.segments.length,
+          groups: cfConfig.layout?.groups_order?.length ?? 0,
+          replacedFallback: hasAppliedCache,
+        });
+
+        return { kind: "remote_applied", attempts: attemptCount };
+      }
+
+      deps.warn?.("ConfigSync", "Cloudflare returned an invalid configuration payload.", {
+        attempt: attemptCount,
+      });
+    } catch (error) {
+      deps.warn?.("ConfigSync", "Cloud configuration request failed.", {
+        attempt: attemptCount,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+
+    if (deps.isBypassed()) {
+      return { kind: "aborted_by_bypass" };
+    }
+
+    if (attemptCount < maxAttempts) {
+      deps.onSyncStatus(
+        !hasAppliedCache,
+        Math.min(25 + attemptCount * 35, 95),
+        "دریافت تنظیمات ناموفق بود؛ تلاش مجدد...",
+      );
+      await sleep(250);
+    }
+  }
+
+  if (deps.isBypassed()) {
+    return { kind: "aborted_by_bypass" };
+  }
+
+  if (preserveCurrentStateOnFailure) {
+    deps.onSyncStatus(false, 0, "دریافت تنظیمات از سرور انجام نشد؛ نسخه فعلی حفظ شد.");
+
+    return { kind: "refresh_failed" };
+  }
+
+  if (hasAppliedCache || (hydrateCache && isValidCachedConfig(deps.readLocalCache()))) {
+    deps.onSyncStatus(false, 100, "اتصال به سرور برقرار نیست؛ آخرین تنظیمات کش‌شده حفظ شد.");
+
+    return { kind: "cache_recovered" };
+  }
+
+  return { kind: executeBypassFallback(deps) };
+}
+
+export type CloudflarePushDecision = "reset" | "baseline" | "noop" | "schedule";
+
+/**
+ * Pure transition rule deciding whether a config signature change should reset,
+ * establish a baseline (after remote hydration), no-op, or schedule a push.
+ */
+export function evaluateCloudflarePushTransition(params: {
+  isFullyReady: boolean;
+  remoteSyncEpoch: number;
+  lastRemoteEpoch: number;
+  lastSyncedSignature: string | null;
+  configSignature: string;
+}): CloudflarePushDecision {
+  if (!params.isFullyReady) return "reset";
+
+  if (params.lastSyncedSignature === null || params.lastRemoteEpoch !== params.remoteSyncEpoch) {
+    return "baseline";
+  }
+
+  if (params.lastSyncedSignature === params.configSignature) {
+    return "noop";
+  }
+
+  return "schedule";
+}

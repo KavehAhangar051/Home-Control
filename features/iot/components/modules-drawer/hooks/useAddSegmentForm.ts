@@ -1,0 +1,539 @@
+import { useCallback, useEffect, useState } from "react";
+import type { VirtualSegmentAddOptions } from "@/features/iot/hooks/achaemenidState/useSegmentManagement";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import {
+  type AnalogInputInterpretationConfig,
+  type AnalogInputSegmentOptions,
+  clampAdcDeltaThreshold,
+  clampAdcResolution,
+  DEFAULT_ADC_DELTA_THRESHOLD,
+  DEFAULT_ADC_RESOLUTION,
+  DEFAULT_ADC_SAMPLE_INTERVAL_MS,
+  getDefaultAnalogInputInterpretation,
+  isAnalogInputType,
+  normalizeAnalogInputConfig,
+  normalizeAnalogInputInterpretation,
+  rescaleAnalogInputInterpretation,
+} from "@/features/iot/utils/analogInput";
+import {
+  type AnalogSegmentOptions,
+  clampPwmFrequency,
+  clampPwmResolution,
+  DEFAULT_PWM_FREQUENCY,
+  DEFAULT_PWM_RESOLUTION,
+  isAnalogOutputType,
+  percentToAnalogDuty,
+} from "@/features/iot/utils/analogOutput";
+import {
+  getAuxNodeActiveSegmentCount,
+  getOccupiedRemotePins,
+  isValidRemotePin,
+  MAX_TOTAL_SEGMENTS,
+} from "@/features/iot/utils/auxNodeUtils";
+import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
+import type { Segment } from "../core/types";
+
+export type SegmentSourceMode = "local" | "virtual";
+
+export type AddSegmentWizardStep = 0 | 1 | 2;
+
+type AddSegmentErrorField = "form" | "local-pin" | "remote-pin";
+
+export type OnAddSegmentFn = (
+  type: string,
+  pin: string,
+  title?: string,
+  group?: string,
+  mode?: "switch" | "push",
+  auto_off?: number,
+  icon?: string,
+  groupIcon?: string,
+  analogConfig?: AnalogSegmentOptions,
+  analogInputConfig?: AnalogInputSegmentOptions,
+  virtualOptions?: VirtualSegmentAddOptions,
+) => void;
+
+export function useAddSegmentForm(
+  segments: Segment[],
+  onAddSegment: OnAddSegmentFn,
+  onClose: () => void,
+  targetPlaceholder?: Segment,
+) {
+  const showToast = useIoTStore((s) => s.showToast);
+  const groupsOrder = useIoTStore((s) => s.groupsOrder);
+  const auxNodes = useIoTStore((s) => s.auxNodes);
+
+  const [step, setStep] = useState<AddSegmentWizardStep>(0);
+  const [maxUnlockedStep, setMaxUnlockedStep] = useState<AddSegmentWizardStep>(0);
+
+  const [sourceMode, setSourceModeState] = useState<SegmentSourceMode>(() =>
+    targetPlaceholder?.isVirtual && targetPlaceholder.nodeId ? "virtual" : "local",
+  );
+
+  const [selectedNodeId, setSelectedNodeIdState] = useState<number | null>(
+    () => targetPlaceholder?.nodeId ?? auxNodes[0]?.nodeId ?? null,
+  );
+
+  const [remotePin, setRemotePinState] = useState("");
+  const [selectedType, setSelectedTypeState] = useState("gpio_toggle");
+  const [targetPin, setTargetPinState] = useState("");
+  const [customTitle, setCustomTitle] = useState("");
+
+  const [groupName, setGroupName] = useState(
+    () => targetPlaceholder?.group || (groupsOrder.length > 0 ? groupsOrder[0] : "Test"),
+  );
+
+  const [segmentIcon, setSegmentIcon] = useState("");
+  const [groupIcon, setGroupIcon] = useState("");
+  const [errorText, setErrorText] = useState("");
+  const [errorField, setErrorField] = useState<AddSegmentErrorField>("form");
+
+  const clearValidationError = useCallback(() => {
+    setErrorText("");
+    setErrorField("form");
+  }, []);
+
+  const clearFieldValidationError = useCallback(
+    (field: AddSegmentErrorField) => {
+      if (errorField !== field) return;
+      setErrorText("");
+      setErrorField("form");
+    },
+    [errorField],
+  );
+
+  const setValidationError = (message: string, field: AddSegmentErrorField = "form") => {
+    setErrorText(message);
+    setErrorField(field);
+  };
+
+  const [buttonMode, setButtonMode] = useState<"switch" | "push">("switch");
+  const [pwmResolution, setPwmResolution] = useState<number>(DEFAULT_PWM_RESOLUTION);
+  const [pwmFrequency, setPwmFrequency] = useState<number>(DEFAULT_PWM_FREQUENCY);
+  const [initialPercent, setInitialPercent] = useState<number>(0);
+  const [adcResolution, setAdcResolution] = useState<number>(DEFAULT_ADC_RESOLUTION);
+
+  const [adcSampleIntervalMs, setAdcSampleIntervalMs] = useState<number>(
+    DEFAULT_ADC_SAMPLE_INTERVAL_MS,
+  );
+
+  const [adcDeltaThreshold, setAdcDeltaThreshold] = useState<number>(DEFAULT_ADC_DELTA_THRESHOLD);
+  const [analogInputSource, setAnalogInputSourceState] = useState<"sensor" | "resistor">("sensor");
+
+  const [analogInputInterpretation, setAnalogInputInterpretation] =
+    useState<AnalogInputInterpretationConfig>(() =>
+      getDefaultAnalogInputInterpretation(DEFAULT_ADC_RESOLUTION),
+    );
+
+  const setAnalogInputSource = (nextSource: "sensor" | "resistor") => {
+    setAnalogInputSourceState(nextSource);
+
+    if (nextSource === "resistor") {
+      setAnalogInputInterpretation((current) => ({ ...current, model: "raw" }));
+    }
+  };
+
+  const setSourceMode = (next: SegmentSourceMode) => {
+    setSourceModeState(next);
+    clearValidationError();
+  };
+
+  const setSelectedNodeId = (next: number | null) => {
+    setSelectedNodeIdState(next);
+    clearValidationError();
+  };
+
+  const setRemotePin = (next: string) => {
+    setRemotePinState(next);
+    clearFieldValidationError("remote-pin");
+  };
+
+  const setSelectedType = (next: string) => {
+    setSelectedTypeState(next);
+    clearValidationError();
+  };
+
+  const setTargetPin = (next: string) => {
+    setTargetPinState(next);
+    clearFieldValidationError("local-pin");
+  };
+
+  const placeholderId = targetPlaceholder?.id ?? null;
+  const placeholderIsVirtual = Boolean(targetPlaceholder?.isVirtual);
+  const placeholderNodeId = targetPlaceholder?.nodeId ?? null;
+  const placeholderGroup = targetPlaceholder?.group ?? "";
+
+  useEffect(() => {
+    if (!placeholderId) return;
+
+    clearValidationError();
+    setStep(0);
+    setMaxUnlockedStep(0);
+
+    if (placeholderIsVirtual && placeholderNodeId !== null) {
+      setSourceModeState("virtual");
+      setSelectedNodeIdState(placeholderNodeId);
+      setRemotePinState("");
+
+      if (placeholderGroup) setGroupName(placeholderGroup);
+    } else {
+      setSourceModeState("local");
+
+      if (placeholderGroup) setGroupName(placeholderGroup);
+    }
+  }, [
+    placeholderId,
+    placeholderIsVirtual,
+    placeholderNodeId,
+    placeholderGroup,
+    clearValidationError,
+  ]);
+
+  const effectiveNodeId =
+    selectedNodeId !== null && auxNodes.some((n) => n.nodeId === selectedNodeId)
+      ? selectedNodeId
+      : (auxNodes[0]?.nodeId ?? null);
+
+  const selectedAuxNode =
+    effectiveNodeId !== null ? (auxNodes.find((n) => n.nodeId === effectiveNodeId) ?? null) : null;
+
+  const handleAdcResolutionChange = (nextRes: number) => {
+    const clampedRes = clampAdcResolution(nextRes);
+    setAnalogInputInterpretation((current) =>
+      rescaleAnalogInputInterpretation(current, analogInputSource, adcResolution, clampedRes),
+    );
+    setAdcResolution(clampedRes);
+    setAdcDeltaThreshold((prev) => clampAdcDeltaThreshold(prev, clampedRes));
+  };
+
+  /**
+   * Validates the hardware connection & type-specific configuration step (Step 1)
+   * before allowing progression to the naming/grouping step or final submission.
+   */
+  const validateHardwareStep = (notifyWarning = false): boolean => {
+    clearValidationError();
+
+    const activeTotal = segments.filter((s) => s.type !== "placeholder").length;
+
+    if (activeTotal >= MAX_TOTAL_SEGMENTS) {
+      setValidationError(
+        `حداکثر ظرفیت کل هاب مرکزی (${MAX_TOTAL_SEGMENTS} قطعه فعال) تکمیل شده است.`,
+      );
+
+      return false;
+    }
+
+    if (sourceMode === "virtual") {
+      if (!selectedAuxNode) {
+        setValidationError("ابتدا یک برد کمکی (ESP) انتخاب یا ثبت کنید.");
+
+        return false;
+      }
+
+      const usedOnNode = getAuxNodeActiveSegmentCount(segments, selectedAuxNode.nodeId);
+
+      if (usedOnNode >= selectedAuxNode.pinCapacity) {
+        setValidationError(
+          `ظرفیت برد کمکی «${selectedAuxNode.name}» (${selectedAuxNode.pinCapacity} پایه) تکمیل شده است.`,
+        );
+
+        return false;
+      }
+
+      const trimmedRemote = remotePin.trim();
+
+      if (!trimmedRemote) {
+        setValidationError(
+          "شماره پایه روی برد کمکی را وارد یا از پایه‌های پیشنهادی انتخاب کنید.",
+          "remote-pin",
+        );
+
+        return false;
+      }
+
+      const parsedRemote = Number(trimmedRemote);
+
+      if (!isValidRemotePin(parsedRemote)) {
+        setValidationError(
+          "شماره پایه روی برد کمکی باید عددی صحیح بین ۰ تا ۳۹ باشد.",
+          "remote-pin",
+        );
+
+        return false;
+      }
+
+      const occupied = getOccupiedRemotePins(segments, selectedAuxNode.nodeId);
+
+      if (occupied.has(parsedRemote)) {
+        setValidationError(
+          `پایه GPIO ${parsedRemote} روی برد «${selectedAuxNode.name}» قبلاً استفاده شده است.`,
+          "remote-pin",
+        );
+
+        return false;
+      }
+
+      return true;
+    }
+
+    const finalPin = targetPin.trim();
+
+    if (!finalPin) {
+      setValidationError(
+        "شماره پایه (GPIO) را وارد یا از پایه‌های پیشنهادی انتخاب کنید.",
+        "local-pin",
+      );
+
+      return false;
+    }
+
+    const validation = validateEsp32Pin(finalPin, selectedType);
+
+    if (!validation.isValid) {
+      setValidationError(validation.message, "local-pin");
+
+      return false;
+    }
+
+    if (notifyWarning && validation.isWarning) {
+      showToast(validation.message, "success");
+    }
+
+    const normalizedLocalPin = Number(finalPin);
+
+    const occupiedLocalSegment = segments.find(
+      (segment) =>
+        segment.type !== "placeholder" &&
+        !segment.isVirtual &&
+        segment.pin.trim() !== "" &&
+        Number(segment.pin.trim()) === normalizedLocalPin,
+    );
+
+    if (occupiedLocalSegment) {
+      setValidationError(
+        `پایه GPIO ${normalizedLocalPin} قبلاً به «${occupiedLocalSegment.title || "قطعه دیگری"}» اختصاص یافته است.`,
+        "local-pin",
+      );
+
+      return false;
+    }
+
+    return true;
+  };
+
+  const goToNextStep = () => {
+    clearValidationError();
+
+    if (step === 0) {
+      setStep(1);
+      setMaxUnlockedStep((prev) => (prev === 0 ? 1 : prev));
+
+      return;
+    }
+
+    if (step === 1) {
+      if (!validateHardwareStep(false)) return;
+      setStep(2);
+      setMaxUnlockedStep(2);
+    }
+  };
+
+  const goToPrevStep = () => {
+    clearValidationError();
+    setStep((prev) => (prev === 2 ? 1 : prev === 1 ? 0 : 0));
+  };
+
+  const goToStep = (nextIndex: number) => {
+    if (!Number.isInteger(nextIndex) || nextIndex < 0 || nextIndex > 2) return;
+    const clamped: AddSegmentWizardStep = nextIndex === 2 ? 2 : nextIndex === 1 ? 1 : 0;
+
+    if (clamped <= step) {
+      clearValidationError();
+      setStep(clamped);
+
+      return;
+    }
+
+    if (clamped === 1 && maxUnlockedStep >= 1) {
+      clearValidationError();
+      setStep(1);
+
+      return;
+    }
+
+    if (clamped === 2 && maxUnlockedStep >= 2 && validateHardwareStep(false)) {
+      setStep(2);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (step < 2) {
+      goToNextStep();
+
+      return;
+    }
+
+    if (!validateHardwareStep(true)) {
+      setStep(1);
+
+      return;
+    }
+
+    const isAnalogOutput = isAnalogOutputType(selectedType);
+    const isAnalogInput = isAnalogInputType(selectedType);
+    const resolvedResolution = clampPwmResolution(pwmResolution);
+    const resolvedFrequency = clampPwmFrequency(pwmFrequency);
+
+    const analogConfig: AnalogSegmentOptions | undefined = isAnalogOutput
+      ? {
+          pwmResolution: resolvedResolution,
+          pwmFrequency: resolvedFrequency,
+          initialValue: percentToAnalogDuty(initialPercent, resolvedResolution),
+        }
+      : undefined;
+
+    const analogInputConfig: AnalogInputSegmentOptions | undefined = isAnalogInput
+      ? {
+          source: analogInputSource,
+          ...normalizeAnalogInputConfig({
+            source: analogInputSource,
+            adcResolution,
+            adcSampleIntervalMs,
+            adcDeltaThreshold,
+          }),
+          interpretation: normalizeAnalogInputInterpretation(
+            analogInputInterpretation,
+            analogInputSource,
+            adcResolution,
+          ),
+        }
+      : undefined;
+
+    if (sourceMode === "virtual" && selectedAuxNode) {
+      const parsedRemote = Number(remotePin.trim());
+
+      const defaultTitle =
+        selectedType === "input"
+          ? `ورودی دیجیتال (GPIO ${parsedRemote})`
+          : isAnalogOutput
+            ? `خروجی آنالوگ (GPIO ${parsedRemote})`
+            : isAnalogInput
+              ? `ورودی آنالوگ (GPIO ${parsedRemote})`
+              : `کلید کنترل (GPIO ${parsedRemote})`;
+
+      onAddSegment(
+        selectedType,
+        "",
+        customTitle.trim() || defaultTitle,
+        selectedAuxNode.groupName,
+        isAnalogOutput || isAnalogInput ? undefined : buttonMode,
+        undefined,
+        segmentIcon || undefined,
+        undefined,
+        analogConfig,
+        analogInputConfig,
+        {
+          isVirtual: true,
+          nodeId: selectedAuxNode.nodeId,
+          remotePin: parsedRemote,
+        },
+      );
+    } else {
+      const finalPin = targetPin.trim();
+
+      const defaultTitle =
+        selectedType === "input"
+          ? `ورودی دیجیتال (GPIO ${finalPin})`
+          : isAnalogOutput
+            ? `خروجی آنالوگ (GPIO ${finalPin})`
+            : isAnalogInput
+              ? `ورودی آنالوگ (GPIO ${finalPin})`
+              : `کلید کنترل (GPIO ${finalPin})`;
+
+      onAddSegment(
+        selectedType,
+        finalPin,
+        customTitle.trim() || defaultTitle,
+        groupName.trim() || "Test",
+        isAnalogOutput || isAnalogInput ? undefined : buttonMode,
+        undefined,
+        segmentIcon || undefined,
+        groupIcon || undefined,
+        analogConfig,
+        analogInputConfig,
+      );
+    }
+
+    setCustomTitle("");
+    setGroupName(groupsOrder.length > 0 ? groupsOrder[0] : "Test");
+    setTargetPinState("");
+    setRemotePinState("");
+    setSegmentIcon("");
+    setGroupIcon("");
+    setButtonMode("switch");
+    setPwmResolution(DEFAULT_PWM_RESOLUTION);
+    setPwmFrequency(DEFAULT_PWM_FREQUENCY);
+    setInitialPercent(0);
+    setAdcResolution(DEFAULT_ADC_RESOLUTION);
+    setAdcSampleIntervalMs(DEFAULT_ADC_SAMPLE_INTERVAL_MS);
+    setAdcDeltaThreshold(DEFAULT_ADC_DELTA_THRESHOLD);
+    setAnalogInputSourceState("sensor");
+    setAnalogInputInterpretation(getDefaultAnalogInputInterpretation(DEFAULT_ADC_RESOLUTION));
+    clearValidationError();
+    setStep(0);
+    setMaxUnlockedStep(0);
+    onClose();
+  };
+
+  return {
+    step,
+    maxUnlockedStep,
+    goToNextStep,
+    goToPrevStep,
+    goToStep,
+    sourceMode,
+    setSourceMode,
+    auxNodes,
+    selectedNodeId: effectiveNodeId,
+    setSelectedNodeId,
+    selectedAuxNode,
+    remotePin,
+    setRemotePin,
+    selectedType,
+    setSelectedType,
+    targetPin,
+    setTargetPin,
+    customTitle,
+    setCustomTitle,
+    groupName,
+    setGroupName,
+    segmentIcon,
+    setSegmentIcon,
+    groupIcon,
+    setGroupIcon,
+    errorText,
+    errorField,
+    buttonMode,
+    setButtonMode,
+    pwmResolution,
+    setPwmResolution,
+    pwmFrequency,
+    setPwmFrequency,
+    initialPercent,
+    setInitialPercent,
+    adcResolution,
+    handleAdcResolutionChange,
+    adcSampleIntervalMs,
+    setAdcSampleIntervalMs,
+    adcDeltaThreshold,
+    setAdcDeltaThreshold,
+    analogInputSource,
+    setAnalogInputSource,
+    analogInputInterpretation,
+    setAnalogInputInterpretation,
+    groupsOrder,
+    handleSubmit,
+  };
+}

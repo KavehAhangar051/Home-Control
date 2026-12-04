@@ -1,0 +1,974 @@
+@import "tailwindcss" source(none);
+@import "./reui-nova.css";
+@import "../styles/view-transitions.css";
+@import "../components/dissolve/theme.css";
+
+@source "../app";
+@source "../components";
+@source "../features";
+@source "../lib";
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"], [data-horizontal]));
+@custom-variant data-vertical (&:where([data-orientation="vertical"], [data-vertical]));
+@custom-variant data-open (&:where([data-state="open"], [data-open]));
+@custom-variant data-closed (&:where([data-state="closed"], [data-closed]));
+
+/* CSS Houdini Properties & Values API: typed-OM caching for dynamic display tokens */
+@property --display-dpr {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --display-fps {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 60;
+}
+
+/* Source: https://microinteractions.dev/worm-dots/ */
+@property --wd-dot {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 6px;
+}
+
+@property --wd-pill {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 12px;
+}
+
+@property --wd-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 24px;
+}
+
+@property --wd-ring {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 16px;
+}
+
+:root,
+.dark {
+  color-scheme: dark;
+  interpolate-size: allow-keywords;
+  --radius: 0.5rem;
+  --background: #141415;
+  --foreground: #ededed;
+  --card: #19191b;
+  --card-foreground: #ededed;
+  --popover: #19191b;
+  --popover-foreground: #ededed;
+  --primary: #ededed;
+  --primary-foreground: #0f0f10;
+  --secondary: #232325;
+  --secondary-foreground: #ededed;
+  --muted: #232325;
+  --muted-foreground: #96969d;
+  --accent: #232325;
+  --accent-foreground: #ededed;
+  --destructive: oklch(62.8% 0.225 25.3);
+  --destructive-foreground: #ededed;
+  --border: #27272a;
+  --input: #27272a;
+  --ring: #96969d;
+  --ring-offset: #141415;
+  --success: oklch(72.3% 0.16 160);
+  --success-foreground: #0f0f10;
+  --warning: oklch(79.5% 0.184 86.05);
+  --warning-foreground: oklch(24% 0.05 86);
+  --info: oklch(68.5% 0.169 237.32);
+  --info-foreground: #0f0f10;
+  --invert: oklch(35% 0.01 264);
+  --invert-foreground: oklch(98.5% 0 0);
+  --sidebar: #0f0f10;
+  --sidebar-foreground: #ededed;
+  --sidebar-primary: #ededed;
+  --sidebar-primary-foreground: #0f0f10;
+  --sidebar-accent: #232325;
+  --sidebar-accent-foreground: #ededed;
+  --sidebar-border: #27272a;
+  --sidebar-ring: #96969d;
+
+  /* Default dashboard semantic tokens before runtime style injection (Graphite neutral ramp) */
+  --bg-main: #141415;
+  --bg-primary: #141415;
+  --card-bg: #19191b;
+  --card-bg-solid: #19191b;
+  --card-hover-bg: #232325;
+  --border-color: #27272a;
+  --text-primary: #ededed;
+  --text-secondary: #a1a1a6;
+  --text-tertiary: #a1a1a6;
+  --text-muted: #96969d;
+  --accent3: #ededed;
+  --accent3-dark: #d4d4d8;
+  --accent3-foreground: #0f0f10;
+  --accent3-transparent: rgba(237, 237, 237, 0.08);
+  --accent3-medium: rgba(237, 237, 237, 0.18);
+  --accent3-heavy: rgba(237, 237, 237, 0.53);
+  --accent4: #3b82f6;
+  --accent4-foreground: #ffffff;
+  --accent4-transparent: rgba(59, 130, 246, 0.1);
+  --accent4-medium: rgba(59, 130, 246, 0.22);
+  --accent4-heavy: rgba(59, 130, 246, 0.53);
+
+  /* Sidebar semantic surface and text tokens */
+  --sidebar-bg: #0f0f10;
+  --sidebar-text: #ededed;
+  --sidebar-muted: #96969d;
+  --sidebar-hover: #232325;
+  --sidebar-active: #232325;
+  --sidebar-control-bg: #19191b;
+
+  --shadow-border: 0 0 0 1px oklch(1 0 0 / 0.08);
+  --shadow-border-hover: 0 0 0 1px oklch(1 0 0 / 0.13);
+
+  /* Fluid Responsive Typography & Spacing Scale (clamp) */
+  --text-fluid-xs: clamp(0.75rem, 0.72rem + 0.15vw, 0.8125rem);
+  --text-fluid-sm: clamp(0.8125rem, 0.78rem + 0.2vw, 0.9375rem);
+  --text-fluid-base: clamp(0.9375rem, 0.88rem + 0.28vw, 1.0625rem);
+  --text-fluid-lg: clamp(1.0625rem, 0.98rem + 0.42vw, 1.25rem);
+  --text-fluid-xl: clamp(1.25rem, 1.1rem + 0.75vw, 1.625rem);
+  --text-fluid-2xl: clamp(1.5rem, 1.25rem + 1.25vw, 2.25rem);
+  --text-fluid-3xl: clamp(1.875rem, 1.55rem + 1.6vw, 2.75rem);
+
+  --space-fluid-xs: clamp(0.375rem, 0.3rem + 0.35vw, 0.625rem);
+  --space-fluid-sm: clamp(0.625rem, 0.5rem + 0.6vw, 1rem);
+  --space-fluid-md: clamp(1rem, 0.8rem + 1vw, 1.5rem);
+  --space-fluid-lg: clamp(1.25rem, 1rem + 1.25vw, 2rem);
+  --space-fluid-xl: clamp(1.75rem, 1.35rem + 2vw, 3rem);
+
+  /* Native display resolution & refresh-rate tokens synced by useGpuDisplayObserver */
+  --display-dpr: 1;
+  --display-fps: 60;
+  --display-pixel: calc(1px / var(--display-dpr, 1));
+}
+
+.light {
+  color-scheme: light;
+  --background: #fafafa;
+  --foreground: #171717;
+  --card: #ffffff;
+  --card-foreground: #171717;
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+  --primary: #171717;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #171717;
+  --muted: #f4f4f5;
+  --muted-foreground: #636369;
+  --accent: #f4f4f5;
+  --accent-foreground: #171717;
+  --destructive: oklch(57.7% 0.245 27.3);
+  --destructive-foreground: #ffffff;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #636369;
+  --ring-offset: #fafafa;
+  --success: oklch(62.7% 0.194 149.2);
+  --success-foreground: #ffffff;
+  --warning: oklch(79.5% 0.184 86.05);
+  --warning-foreground: oklch(24% 0.05 86);
+  --info: oklch(68.5% 0.169 237.32);
+  --info-foreground: oklch(29% 0.06 243);
+  --invert: oklch(20.5% 0.01 264);
+  --invert-foreground: oklch(98.5% 0 0);
+  --sidebar: #f3f3f5;
+  --sidebar-foreground: #171717;
+  --sidebar-primary: #171717;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f4f4f5;
+  --sidebar-accent-foreground: #171717;
+  --sidebar-border: #e4e4e7;
+  --sidebar-ring: #636369;
+
+  /* Light dashboard semantic surface, text, and accent defaults before runtime injection */
+  --bg-main: #fafafa;
+  --bg-primary: #fafafa;
+  --card-bg: #ffffff;
+  --card-bg-solid: #ffffff;
+  --card-hover-bg: #f4f4f5;
+  --border-color: #e4e4e7;
+  --text-primary: #171717;
+  --text-secondary: #525252;
+  --text-tertiary: #525252;
+  --text-muted: #636369;
+  --accent3: #171717;
+  --accent3-dark: #262626;
+  --accent3-foreground: #ffffff;
+  --accent3-transparent: rgba(23, 23, 23, 0.06);
+  --accent3-medium: rgba(23, 23, 23, 0.16);
+  --accent3-heavy: rgba(23, 23, 23, 0.55);
+  --accent4: #3b82f6;
+  --accent4-foreground: #ffffff;
+  --accent4-transparent: rgba(59, 130, 246, 0.09);
+  --accent4-medium: rgba(59, 130, 246, 0.2);
+  --accent4-heavy: rgba(59, 130, 246, 0.53);
+
+  --sidebar-bg: #f3f3f5;
+  --sidebar-text: #171717;
+  --sidebar-muted: #636369;
+  --sidebar-hover: #f4f4f5;
+  --sidebar-active: #f4f4f5;
+  --sidebar-control-bg: #ffffff;
+  --shadow-border: 0px 0px 0px 1px oklch(0 0 0 / 0.06), 0px 1px 2px -1px oklch(0 0 0 / 0.05);
+  --shadow-border-hover: 0px 0px 0px 1px oklch(0 0 0 / 0.08), 0px 1px 2px -1px oklch(0 0 0 / 0.06);
+}
+
+@theme {
+  --container-xs: 20rem;
+  --container-sm: 24rem;
+  --container-md: 28rem;
+  --container-lg: 32rem;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-ambient: cubic-bezier(0.37, 0, 0.63, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --animate-fade-in: fade-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade-out: fade-out 0.14s cubic-bezier(0.7, 0, 0.84, 0);
+  --animate-slide-in: slide-in 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-slide-out: slide-out 0.175s cubic-bezier(0.7, 0, 0.84, 0);
+  --animate-dialog-in: dialog-fade-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-dialog-out: dialog-fade-out 0.14s cubic-bezier(0.7, 0, 0.84, 0);
+  --animate-node-spark: node-perimeter-orbit 2.4s linear infinite;
+  --animate-node-spark-fast: node-perimeter-orbit 1.15s linear infinite;
+  --animate-port-wakeup: port-wakeup-ring 1.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+
+  @keyframes fade-in {
+    from {
+      transform: translate3d(0, 0, 0);
+      opacity: 0;
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes fade-out {
+    from {
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+      opacity: 0;
+    }
+  }
+
+  @keyframes slide-in {
+    from {
+      transform: translate3d(0, -0.5rem, 0);
+      opacity: 0;
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes slide-out {
+    from {
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+    }
+    to {
+      transform: translate3d(0, -0.5rem, 0);
+      opacity: 0;
+    }
+  }
+
+  @keyframes dialog-fade-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -0.5rem, 0) scale3d(0.96, 0.96, 1);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+    }
+  }
+
+  @keyframes dialog-fade-out {
+    from {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+    }
+    to {
+      opacity: 0;
+      transform: translate3d(0, -0.5rem, 0) scale3d(0.96, 0.96, 1);
+    }
+  }
+
+  @keyframes header-title-marquee {
+    0%,
+    12% {
+      transform: translate3d(0, 0, 0);
+    }
+    100% {
+      transform: translate3d(50%, 0, 0);
+    }
+  }
+
+  @keyframes node-perimeter-orbit {
+    from {
+      transform: translate3d(-50%, -50%, 0) rotate3d(0, 0, 1, 0deg);
+    }
+    to {
+      transform: translate3d(-50%, -50%, 0) rotate3d(0, 0, 1, 360deg);
+    }
+  }
+
+  @keyframes port-wakeup-ring {
+    0% {
+      transform: scale3d(0.95, 0.95, 1) translateZ(0);
+      opacity: 0.75;
+    }
+    70% {
+      transform: scale3d(1.75, 1.75, 1) translateZ(0);
+      opacity: 0;
+    }
+    100% {
+      transform: scale3d(1.75, 1.75, 1) translateZ(0);
+      opacity: 0;
+    }
+  }
+}
+
+@theme inline {
+  --font-sans: var(--selected-font, var(--font-dana)), "Dana", system-ui, -apple-system, sans-serif;
+  --font-mono:
+    ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Monaco, Consolas, "Liberation Mono",
+    monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-50: color-mix(in oklab, var(--primary) 5%, transparent);
+  --color-primary-100: color-mix(in oklab, var(--primary) 10%, transparent);
+  --color-primary-200: color-mix(in oklab, var(--primary) 20%, transparent);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: color-mix(in oklab, var(--destructive) 12%, transparent);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset: var(--ring-offset);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-soft: color-mix(in oklab, var(--success) 12%, transparent);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft: color-mix(in oklab, var(--warning) 15%, transparent);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-soft: color-mix(in oklab, var(--info) 12%, transparent);
+  --color-invert: var(--invert);
+  --color-invert-foreground: var(--invert-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-bg: var(--sidebar-bg);
+  --color-sidebar-text: var(--sidebar-text);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-control-bg: var(--sidebar-control-bg);
+
+  /* Dashboard design system semantic surface, text, and accent tokens */
+  --color-surface: var(--card-bg-solid);
+  --color-surface-elevated: var(--card-hover-bg);
+  --color-bg-main: var(--bg-main);
+  --color-bg-primary: var(--bg-primary);
+  --color-card-bg: var(--card-bg);
+  --color-card-bg-solid: var(--card-bg-solid);
+  --color-card-hover-bg: var(--card-hover-bg);
+  --color-border-color: var(--border-color);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-tertiary: var(--text-tertiary);
+  --color-text-muted: var(--text-muted);
+  --color-accent3: var(--accent3);
+  --color-accent3-dark: var(--accent3-dark);
+  --color-accent3-foreground: var(--accent3-foreground);
+  --color-accent3-transparent: var(--accent3-transparent);
+  --color-accent3-medium: var(--accent3-medium);
+  --color-accent3-heavy: var(--accent3-heavy);
+  --color-accent3-soft: color-mix(in oklab, var(--accent3) 10%, transparent);
+  --color-accent4: var(--accent4);
+  --color-accent4-foreground: var(--accent4-foreground);
+  --color-accent4-transparent: var(--accent4-transparent);
+  --color-accent4-medium: var(--accent4-medium);
+  --color-accent4-heavy: var(--accent4-heavy);
+  --color-accent4-soft: color-mix(in oklab, var(--accent4) 12%, transparent);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  :root {
+    accent-color: var(--accent3);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  html,
+  body {
+    overscroll-behavior: none;
+    font-synthesis-weight: none;
+    font-synthesis-style: none;
+    font-optical-sizing: auto;
+    font-kerning: normal;
+  }
+
+  /* Unify Persian numerals, kerning, and contextual ligatures across Dana weights */
+  html:not([data-font]),
+  html[data-font="dana"] {
+    font-feature-settings:
+      "ss02" 1,
+      "kern" 1,
+      "liga" 1,
+      "calt" 1;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-kerning: normal;
+  }
+
+  button,
+  a,
+  [role="button"],
+  select,
+  summary {
+    touch-action: manipulation;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+    text-rendering: optimizeLegibility;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  time,
+  [data-slot="badge"],
+  [data-numeric="true"] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  input,
+  textarea,
+  [contenteditable] {
+    caret-color: var(--accent4);
+  }
+
+  input[type="number"] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--text-primary);
+    box-shadow: 0 0 0 1000px var(--bg-main) inset;
+    transition: background-color 9999s ease-in-out 0s;
+  }
+
+  a {
+    text-underline-offset: 0.22em;
+    text-underline-position: from-font;
+    text-decoration-thickness: from-font;
+  }
+
+  code,
+  pre,
+  kbd,
+  samp,
+  .font-mono {
+    font-feature-settings:
+      "tnum" 1,
+      "zero" 1;
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--accent3) 26%, transparent);
+    color: var(--text-primary);
+  }
+
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent3-medium) transparent;
+  }
+}
+
+/* Reusable Tailwind v4 Design System Utilities */
+@utility focus-ring {
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset;
+}
+
+@utility disabled-state {
+  @apply disabled:pointer-events-none disabled:opacity-50;
+}
+
+@utility surface-panel {
+  @apply rounded-2xl border border-border-color bg-card-bg-solid text-text-primary;
+}
+
+@utility bezel-shell {
+  @apply rounded-[1.25rem] border border-border-color/80 bg-bg-main/85 p-1.5 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)];
+}
+
+@utility bezel-core {
+  @apply rounded-[calc(1.25rem-1px-0.375rem)] border border-border-color bg-card-bg-solid text-text-primary dark:shadow-[inset_0_1px_1px_0_oklch(1_0_0/0.08)];
+}
+
+@utility touch-target {
+  @apply min-h-11 min-w-11;
+}
+
+@utility text-fluid-xs {
+  font-size: var(--text-fluid-xs);
+}
+
+@utility text-fluid-sm {
+  font-size: var(--text-fluid-sm);
+}
+
+@utility text-fluid-base {
+  font-size: var(--text-fluid-base);
+}
+
+@utility text-fluid-lg {
+  font-size: var(--text-fluid-lg);
+}
+
+@utility text-fluid-xl {
+  font-size: var(--text-fluid-xl);
+}
+
+@utility text-fluid-2xl {
+  font-size: var(--text-fluid-2xl);
+}
+
+@utility text-fluid-3xl {
+  font-size: var(--text-fluid-3xl);
+}
+
+@utility p-fluid-sm {
+  padding: var(--space-fluid-sm);
+}
+
+@utility p-fluid-md {
+  padding: var(--space-fluid-md);
+}
+
+@utility px-fluid-sm {
+  padding-inline: var(--space-fluid-sm);
+}
+
+@utility px-fluid-md {
+  padding-inline: var(--space-fluid-md);
+}
+
+@utility py-fluid-sm {
+  padding-block: var(--space-fluid-sm);
+}
+
+@utility py-fluid-md {
+  padding-block: var(--space-fluid-md);
+}
+
+@utility gap-fluid-sm {
+  gap: var(--space-fluid-sm);
+}
+
+@utility gap-fluid-md {
+  gap: var(--space-fluid-md);
+}
+
+@utility gap-fluid-lg {
+  gap: var(--space-fluid-lg);
+}
+
+@utility grid-auto-sm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+@utility grid-auto-md {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+
+@utility text-gradient {
+  @apply text-text-primary;
+}
+
+@utility line-t {
+  @apply relative before:absolute before:top-0 before:-left-[100vw] before:h-px before:w-[200vw] before:bg-border-color/60;
+}
+
+@utility cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}
+
+@utility gpu-layer {
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+}
+
+/* Contain overscroll inside floating overlays without forcing permanent idle VRAM layers */
+[data-slot="dialog-content"],
+[data-slot="popover-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="drawer-content"],
+[data-slot="select-content"] {
+  overscroll-behavior: contain;
+}
+
+/* Native Popover API entry/exit transitions */
+[popover] {
+  transition:
+    opacity 0.14s var(--ease-in),
+    transform 0.14s var(--ease-in),
+    display 0.14s allow-discrete;
+  opacity: 0;
+  transform: scale3d(0.96, 0.96, 1);
+}
+
+[popover]:popover-open {
+  transition:
+    opacity 0.2s var(--ease-out),
+    transform 0.2s var(--ease-out),
+    display 0.2s allow-discrete;
+  opacity: 1;
+  transform: scale3d(1, 1, 1);
+}
+
+@starting-style {
+  [popover]:popover-open {
+    opacity: 0;
+    transform: scale3d(0.96, 0.96, 1);
+  }
+}
+
+.title-animated {
+  color: var(--text-primary);
+}
+
+.header-title-marquee-track {
+  display: flex;
+  width: max-content;
+}
+
+.header-title-marquee .header-title-marquee-track {
+  will-change: transform;
+  animation: header-title-marquee 10s linear infinite;
+}
+
+/* Keep continuous indicators contained and calm with Corporate/Premium sine breathing */
+.animate-pulse {
+  animation-duration: 2.4s;
+  animation-timing-function: var(--ease-ambient);
+}
+
+.animate-pulse,
+.animate-ping,
+.animate-spin {
+  contain: layout style;
+}
+
+.animate-node-spark,
+.animate-node-spark-fast {
+  contain: layout style;
+}
+
+/* Pause infinite decorative animations when the browser tab is hidden */
+html[data-page-hidden="true"] .header-title-marquee-track,
+html[data-page-hidden="true"] .animate-node-spark,
+html[data-page-hidden="true"] .animate-node-spark-fast,
+html[data-page-hidden="true"] .animate-port-wakeup,
+html[data-page-hidden="true"] .animate-pulse,
+html[data-page-hidden="true"] .animate-ping,
+html[data-page-hidden="true"] .animate-spin {
+  /* biome-ignore lint/complexity/noImportantStyles: Pauses continuous GPU timers in hidden tabs */
+  animation-play-state: paused !important;
+}
+
+/* Drop explicit compositor promotion hints while hidden; the browser may reclaim idle GPU layers. */
+html[data-page-hidden="true"] .header-title-marquee-track,
+html[data-page-hidden="true"] .will-change-transform {
+  will-change: auto;
+}
+
+.header-title-marquee:hover .header-title-marquee-track {
+  animation-play-state: paused;
+  will-change: auto;
+}
+
+html[data-dashboard-motion="reduced"] .header-title-marquee-track {
+  will-change: auto;
+}
+
+html[data-dashboard-motion="reduced"],
+html[data-dashboard-motion="reduced"] *:not([data-hold-progress]),
+html[data-dashboard-motion="reduced"] *::before,
+html[data-dashboard-motion="reduced"] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: Explicit dashboard motion-off preference must stop CSS motion globally. */
+  animation: none !important;
+  /* biome-ignore lint/complexity/noImportantStyles: Explicit dashboard motion-off preference must stop CSS transitions globally while keeping hold-confirm progress fill accurate. */
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  .dark {
+    --border-color: #3f3f46;
+  }
+
+  .light {
+    --border-color: #a1a1aa;
+  }
+}
+
+@media (forced-colors: active) {
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  [role="button"] {
+    forced-color-adjust: auto;
+  }
+
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+html.theme-switching *:not(#header-theme-toggle):not(#header-theme-toggle *),
+html.theme-switching *::before,
+html.theme-switching *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: Prevents transition lag during root theme flips without forced reflow */
+  transition: none !important;
+}
+
+/* Step down stacked GPU backdrop-blur fills only when the user disables animations */
+html[data-perf-tier="lite"] [class*="backdrop-blur"] {
+  /* biome-ignore lint/complexity/noImportantStyles: Reduces GPU fillrate overhead when dashboard animations are disabled */
+  backdrop-filter: none !important;
+  /* biome-ignore lint/complexity/noImportantStyles: WebKit vendor fallback for backdrop-blur removal in lite tier */
+  -webkit-backdrop-filter: none !important;
+}
+
+.trellis-rtl-host .trellis {
+  direction: ltr;
+}
+
+.trellis-rtl-host .trellis [data-trellis-part="tab-title"] {
+  direction: rtl;
+  text-align: right;
+}
+
+.trellis-rtl-host .trellis .trellis-menu {
+  direction: rtl;
+}
+
+.trellis-rtl-host .trellis .trellis-menu-item {
+  text-align: right;
+}
+
+/* dissolve:theme:start */
+/* dissolve theme: aligned with Home Control Dashboard dark/light and custom accent tokens. */
+:root,
+.dark,
+.light {
+  --dissolve-background: var(--card-bg-solid);
+  --dissolve-surface: var(--secondary);
+  --dissolve-surface-2: var(--card-hover-bg);
+  --dissolve-foreground: var(--text-primary);
+  --dissolve-muted: var(--text-muted);
+  --dissolve-primary: var(--accent3);
+  --dissolve-primary-foreground: var(--accent3-foreground);
+  --dissolve-success: var(--success);
+  --dissolve-danger: var(--destructive);
+  --dissolve-danger-foreground: var(--destructive-foreground);
+  --dissolve-accent: var(--accent3);
+  --dissolve-border: var(--border-color);
+  --dissolve-chart-1: var(--accent3);
+  --dissolve-chart-2: var(--text-secondary);
+  --dissolve-chart-3: var(--warning);
+}
+
+@layer theme {
+  @theme inline {
+    --color-dissolve-background: var(--dissolve-background);
+    --color-dissolve-surface: var(--dissolve-surface);
+    --color-dissolve-surface-2: var(--dissolve-surface-2);
+    --color-dissolve-foreground: var(--dissolve-foreground);
+    --color-dissolve-muted: var(--dissolve-muted);
+    --color-dissolve-primary: var(--dissolve-primary);
+    --color-dissolve-primary-foreground: var(--dissolve-primary-foreground);
+    --color-dissolve-success: var(--dissolve-success);
+    --color-dissolve-danger: var(--dissolve-danger);
+    --color-dissolve-danger-foreground: var(--dissolve-danger-foreground);
+    --color-dissolve-accent: var(--dissolve-accent);
+    --color-dissolve-border: var(--dissolve-border);
+    --color-dissolve-chart-1: var(--dissolve-chart-1);
+    --color-dissolve-chart-2: var(--dissolve-chart-2);
+    --color-dissolve-chart-3: var(--dissolve-chart-3);
+  }
+}
+/* dissolve:theme:end */
+
+/* Use native cursor affordances whenever the animated cursor is not active. */
+@media (pointer: fine) {
+  body:not(.dashboard-custom-cursor-active)
+    :is(
+      a[href],
+      button:not(:disabled):not([aria-disabled="true"]),
+      [role="button"]:not([aria-disabled="true"]),
+      [role="tab"]:not([aria-disabled="true"]),
+      [role="menuitem"]:not([aria-disabled="true"]),
+      [role="link"]:not([aria-disabled="true"]),
+      [role="switch"]:not([aria-disabled="true"]),
+      [role="checkbox"]:not([aria-disabled="true"]),
+      [role="radio"]:not([aria-disabled="true"]),
+      [role="option"]:not([aria-disabled="true"]),
+      select:not(:disabled),
+      summary,
+      label[for],
+      label:has(input:not(:disabled)),
+      input[type="button"]:not(:disabled),
+      input[type="submit"]:not(:disabled),
+      input[type="reset"]:not(:disabled),
+      input[type="checkbox"]:not(:disabled),
+      input[type="radio"]:not(:disabled),
+      input[type="range"]:not(:disabled)
+    ) {
+    cursor: pointer;
+  }
+
+  body:not(.dashboard-custom-cursor-active)
+    :is(
+      input:not([type="button"]):not([type="submit"]):not([type="reset"]):not(
+        [type="checkbox"]
+      ):not([type="radio"]):not([type="range"]):not(:disabled),
+      textarea:not(:disabled),
+      [contenteditable="true"]
+    ) {
+    cursor: text;
+  }
+
+  body:not(.dashboard-custom-cursor-active) :is([draggable="true"], [data-drag-handle]) {
+    cursor: grab;
+  }
+
+  body:not(.dashboard-custom-cursor-active) [data-dragging="true"] {
+    cursor: grabbing;
+  }
+
+  body:not(.dashboard-custom-cursor-active) [data-resize-handle="horizontal"] {
+    cursor: ew-resize;
+  }
+
+  body:not(.dashboard-custom-cursor-active) [data-resize-handle="vertical"] {
+    cursor: ns-resize;
+  }
+
+  body:not(.dashboard-custom-cursor-active) [data-zoomable="true"] {
+    cursor: zoom-in;
+  }
+
+  body:not(.dashboard-custom-cursor-active)
+    :is(
+      button:disabled,
+      input:disabled,
+      select:disabled,
+      textarea:disabled,
+      [aria-disabled="true"]
+    ) {
+    cursor: not-allowed;
+  }
+}
+
+/* Mobile recovery mode: remove expensive visual compositor effects without changing layout. */
+@media (max-width: 767px) {
+  /* Keep normal CSS motion enabled; only the known full-viewport grain layer is unsafe here. */
+
+  /* Full-viewport grain canvases can corrupt the page compositor on affected Android GPUs. */
+  html[data-mobile-safe-mode="true"] canvas.dissolve-overlay-webgl {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Keep page/workspace snapshots disabled, but allow the explicitly scoped beUI theme reveal. */
+  html[data-mobile-safe-mode="true"]:not([data-beui-vt])::view-transition,
+  html[data-mobile-safe-mode="true"]:not([data-beui-vt])::view-transition-group(*),
+  html[data-mobile-safe-mode="true"]:not([data-beui-vt])::view-transition-old(*),
+  html[data-mobile-safe-mode="true"]:not([data-beui-vt])::view-transition-new(*) {
+    animation: none !important;
+  }
+}
