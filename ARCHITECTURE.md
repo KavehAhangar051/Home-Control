@@ -144,7 +144,7 @@ components/
   dissolve/              Official Dissolve UI web cores + React wrappers (`engine.ts`, `webgl-stage.ts`, `dust.tsx`, `toggle.core.ts`, `toggle.tsx`, `elastic-slider.core.ts`, `elastic-slider.tsx`, `ruler-picker.core.ts`, `number-ticker.core.ts`, `ruler-picker.tsx`, `progress-steps.core.ts`, `progress-steps.tsx`, `toast.core.ts`, `toast.tsx`, `global-toast-provider.tsx`, `theme.css`) plus shared helpers (`kit.ts`, `react.ts`)
   microinteractions/     Zero-dependency `microinteractions.dev` custom-element & React primitives (`hold-confirm`, `text-swap`, `chevron-morph`, `plucked-underline`, `tab-indicator`, `worm-dots`, `faq-panel`, `resize-handle`), RTL-adapted and gated on `data-dashboard-motion="reduced"`
   stageshow/             RTL-adapted Stageshow product-demo primitives (`useStageLoop.ts`, `StagePrimitives.tsx`, `AndroidAppStageshow.tsx` on `/download`, `WelcomeStageshow.tsx` inside `WelcomePortal`, paused off-screen/hidden and gated on `animationsEnabled`)
-  AudioInitializer.tsx   Audio initialization integration
+  AudioInitializer.tsx   Lazy first-gesture Web Audio bootstrap with retry after transient chunk-load failures
 features/
   dashboard/
     components/          Dashboard/workspace UI (`layout/MobileDockNav.tsx`, `DashboardHeader.tsx`, `DashboardBreadcrumb.tsx`, `DashboardMain.tsx`)
