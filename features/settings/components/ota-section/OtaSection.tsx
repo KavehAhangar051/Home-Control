@@ -4,19 +4,19 @@ import {
   AlertCircle,
   CheckCircle2,
   Download,
-  ExternalLink,
   LoaderCircle,
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
-import { HoldConfirmButton, PluckedLink } from "@/components/microinteractions";
+import { HoldConfirmButton } from "@/components/microinteractions";
 import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 import { compareSemVer } from "@/lib/versioning/semver";
 import {
   fetchLatestOtaRelease,
   normalizeLegacyDashboardVersion,
+  summarizeReleaseNotes,
   type OtaRelease,
 } from "./otaReleaseService";
 import AndroidDownloadCard from "./AndroidDownloadCard";
@@ -326,14 +326,13 @@ export default function OtaSection() {
 
   return (
     <section className="space-y-4" dir="rtl">
-      <AndroidDownloadCard />
       <div className="flex items-start gap-3 rounded-2xl border border-border-color bg-card-bg p-4">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent3" aria-hidden="true" />
         <div className="min-w-0 space-y-1">
-          <h2 className="text-sm font-bold text-text-primary">به‌روزرسانی اپلیکیشن</h2>
+          <h2 className="text-sm font-bold text-text-primary">به‌روزرسانی داشبورد</h2>
           <p className="text-xs leading-6 text-text-secondary">
-            نسخه‌های جدید رابط داشبورد مستقیماً از GitHub Releases دریافت می‌شوند. نصب APK مجدد فقط
-            برای تغییرات Native لازم است.
+            نسخه جدید داشبورد را دریافت و پس از تأیید شما فعال می‌کند. برای تغییرات اساسی برنامه،
+            نصب نسخه جدید اپلیکیشن لازم است.
           </p>
         </div>
       </div>
@@ -411,20 +410,9 @@ export default function OtaSection() {
                     {formatBytes(release.size)}
                   </span>
                 </div>
-                {release.notes && (
-                  <p className="whitespace-pre-wrap break-words text-xs leading-6 text-text-secondary">
-                    {release.notes.slice(0, 1200)}
-                  </p>
-                )}
-                <PluckedLink
-                  href={release.releaseUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="min-h-9 px-1.5 text-xs text-accent3"
-                >
-                  <span>مشاهده جزئیات انتشار</span>
-                  <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
-                </PluckedLink>
+                <p className="text-xs leading-6 text-text-secondary">
+                  {summarizeReleaseNotes(release.notes)}
+                </p>
                 <button
                   type="button"
                   onClick={downloadUpdate}
@@ -536,9 +524,8 @@ export default function OtaSection() {
       </button>
 
       <p className="text-xs leading-6 text-text-secondary">
-        فقط فایل‌های HTML، CSS و JavaScript به‌روزرسانی می‌شوند. تغییرات Native، مجوزها و پلاگین‌ها به
-        نسخه APK جدید نیاز دارند. صحت فایل پیش از نصب با SHA-256 بررسی می‌شود و در صورت اجرا نشدن
-        Bundle، سازوکار بازگشت خودکار فعال است.
+        پیش از فعال‌سازی، نسخه سالم قبلی برای بازگشت نگه داشته می‌شود. اگر نسخه جدید به‌درستی اجرا
+        نشود، برنامه به نسخه سالم قبلی بازمی‌گردد.
       </p>
     </section>
   );

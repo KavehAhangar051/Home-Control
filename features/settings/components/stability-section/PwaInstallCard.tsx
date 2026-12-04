@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { Download, Share, Smartphone } from "@/components/ui/hugeicons-groups/media";
 import { CheckCircle, WifiOff } from "@/components/ui/hugeicons-groups/shell";
 import { soundManager } from "@/lib/audio";
@@ -16,6 +17,13 @@ export default function PwaInstallCard() {
   const { isStandalone, isInstallable, isIOS, install } = usePWAInstall();
   const isOnline = useOnlineStatus();
   const [isPrompting, setIsPrompting] = useState(false);
+  const [runtimeReady, setRuntimeReady] = useState(false);
+  const [isNative, setIsNative] = useState(false);
+
+  useEffect(() => {
+    setIsNative(Capacitor.isNativePlatform());
+    setRuntimeReady(true);
+  }, []);
 
   const handleInstall = async () => {
     soundManager.playClick();
@@ -28,6 +36,8 @@ export default function PwaInstallCard() {
       setIsPrompting(false);
     }
   };
+
+  if (!runtimeReady || isNative) return null;
 
   return (
     <div className="border-b border-border-color pb-3.5 sm:pb-4">

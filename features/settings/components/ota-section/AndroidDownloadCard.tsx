@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { Download, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { TEXT_SWAP_HOST_CLASSES, TextSwapLabel } from "@/components/microinteractions";
@@ -9,6 +11,15 @@ const UNIVERSAL_APK_URL =
   "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest/download/Home-Control-Dashboard.apk";
 
 export default function AndroidDownloadCard() {
+  const [isMobileWeb, setIsMobileWeb] = useState(false);
+
+  useEffect(() => {
+    const mobileBrowser = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    setIsMobileWeb(!Capacitor.isNativePlatform() && mobileBrowser);
+  }, []);
+
+  if (!isMobileWeb) return null;
+
   return (
     <section
       aria-labelledby="android-download-title"
