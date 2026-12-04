@@ -8,6 +8,17 @@ updates:
       time: "03:00"
       timezone: UTC
     open-pull-requests-limit: 5
+    # Capacitor and Capgo majors require a coordinated native/toolchain migration.
+    ignore:
+      - dependency-name: "@capacitor/app"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@capacitor/core"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@capgo/capacitor-updater"
+        update-types:
+          - version-update:semver-major
     groups:
       bun-non-major:
         patterns:
