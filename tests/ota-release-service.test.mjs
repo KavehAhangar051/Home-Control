@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { afterEach, test } from "node:test";
-import { fetchLatestNativeRelease, fetchLatestOtaRelease, normalizeLegacyDashboardVersion, summarizeReleaseNotes } from "../features/settings/components/ota-section/otaReleaseService.ts";
+import {
+  fetchLatestNativeRelease,
+  fetchLatestOtaManifest,
+  fetchLatestOtaRelease,
+  normalizeLegacyDashboardVersion,
+  summarizeReleaseNotes,
+} from "../features/settings/components/ota-section/otaReleaseService.ts";
 
 const originalFetch = globalThis.fetch;
 const digest = "a".repeat(64);
@@ -157,4 +164,115 @@ test("reports Native GitHub API rate limiting clearly", async () => {
   mockReleases([], 403);
 
   await assert.rejects(fetchLatestNativeRelease(), /محدودیت درخواست GitHub API/);
+});
+
+
+test("exposes a digest-pinned delta manifest from the GitHub release API body", async () => {
+  const manifestText = JSON.stringify({ schemaVersion: 1, version: "1.0.30", files: [] });
+  const manifestBase64 = Buffer.from(manifestText, "utf8").toString("base64");
+  const manifestSha256 = createHash("sha256").update(manifestText).digest("hex");
+  mockReleases([
+    makeRelease("dashboard-v1.0.30", "2026-12-04T10:00:00Z", {
+      body: [
+        "Release notes",
+        "",
+        "<!-- HOME_CONTROL_OTA_DELTA_V1",
+        "sha256=" + manifestSha256,
+        "base64=" + manifestBase64,
+        "-->",
+      ].join("\n"),
+    }),
+  ]);
+
+  const release = await fetchLatestOtaRelease();
+
+  assert.equal(release?.manifestBase64, manifestBase64);
+  assert.equal(release?.manifestSha256, manifestSha256);
+});
+
+test("verifies the manifest digest and accepts only official per-file release assets", async () => {
+  const manifestText = JSON.stringify({
+    schemaVersion: 1,
+    version: "1.0.31",
+    files: [
+      {
+        file_name: "index.html",
+        file_hash: digest,
+        asset_sha256: "a".repeat(64),
+        download_url: "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/dashboard-v1.0.31/home-control-delta-" + "c".repeat(64) + ".bin",
+        download_size: 120,
+      },
+      {
+        file_name: "_next/static/chunks/app.js.br",
+        file_hash: "d".repeat(64),
+        asset_sha256: "b".repeat(64),
+        download_url: "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/dashboard-v1.0.31/home-control-delta-" + "e".repeat(64) + ".br",
+        download_size: 80,
+      },
+    ],
+  });
+  const manifestSha256 = createHash("sha256").update(manifestText).digest("hex");
+  const manifestBase64 = Buffer.from(manifestText, "utf8").toString("base64");
+
+  const manifest = await fetchLatestOtaManifest({
+    version: "1.0.31",
+    manifestBase64,
+    manifestSha256,
+  });
+
+  assert.equal(manifest?.files.length, 2);
+  assert.equal(manifest?.files[1].file_name, "_next/static/chunks/app.js.br");
+  assert.equal(manifest?.files[1].download_size, 80);
+});
+
+test("rejects a delta manifest with a mismatched digest", async () => {
+  const manifestText = JSON.stringify({ schemaVersion: 1, version: "1.0.32", files: [] });
+  await assert.rejects(
+    fetchLatestOtaManifest({
+      version: "1.0.32",
+      manifestBase64: Buffer.from(manifestText, "utf8").toString("base64"),
+      manifestSha256: "f".repeat(64),
+    }),
+    /هش SHA-256/,
+  );
+});
+
+test("rejects unsafe paths and untrusted delta asset URLs", async () => {
+  const manifestText = JSON.stringify({
+    schemaVersion: 1,
+    version: "1.0.33",
+    files: [
+      {
+        file_name: "index.html",
+        file_hash: digest,
+        asset_sha256: "a".repeat(64),
+        download_url: "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/dashboard-v1.0.33/home-control-delta-" + "a".repeat(64) + ".bin",
+        download_size: 120,
+      },
+      {
+        file_name: "../payload.js",
+        file_hash: digest,
+        asset_sha256: "b".repeat(64),
+        download_url: "https://attacker.example/payload.js",
+        download_size: 100,
+      },
+      {
+        file_name: "_next/static/app.js",
+        file_hash: digest,
+        asset_sha256: "c".repeat(64),
+        download_url: "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/dashboard-v1.0.33/home-control-delta-" + "b".repeat(64) + ".bin",
+        download_size: 100,
+      },
+    ],
+  });
+  const manifestSha256 = createHash("sha256").update(manifestText).digest("hex");
+
+  await assert.rejects(
+    fetchLatestOtaManifest({
+      version: "1.0.33",
+      manifestBase64: Buffer.from(manifestText, "utf8").toString("base64"),
+      manifestSha256,
+    }),
+    /مسیر.*ناامن/,
+  );
 });

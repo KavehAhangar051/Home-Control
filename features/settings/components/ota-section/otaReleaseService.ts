@@ -28,6 +28,20 @@ interface GitHubRelease {
   assets: GitHubReleaseAsset[];
 }
 
+export interface OtaDeltaFile {
+  file_name: string;
+  file_hash: string;
+  asset_sha256: string;
+  download_url: string;
+  download_size: number;
+}
+
+export interface OtaDeltaManifest {
+  schemaVersion: 1;
+  version: string;
+  files: OtaDeltaFile[];
+}
+
 export interface OtaRelease {
   version: string;
   title: string;
@@ -37,6 +51,11 @@ export interface OtaRelease {
   sha256: string;
   size: number;
   publishedAt: string | null;
+  manifestBase64: string | null;
+  manifestSha256: string | null;
+  manifest?: OtaDeltaManifest;
+  deltaDownloadSize?: number;
+  deltaFileCount?: number;
 }
 
 export type NativeRelease = OtaRelease;
@@ -96,7 +115,7 @@ export function normalizeLegacyDashboardVersion(value: string): string | null {
  * Raw English commit titles, file paths and changelog links are never shown to end users.
  */
 export function summarizeReleaseNotes(notes: string): string {
-  const text = notes.trim();
+  const text = notes.replace(/<!-- HOME_CONTROL_OTA_DELTA_V1[\s\S]*?-->/, "").trim();
 
   if (!text) return "این نسخه شامل بهبودها و اصلاحات داشبورد است.";
 
@@ -211,6 +230,13 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
     throw new Error("آدرس فایل OTA با مخزن رسمی پروژه مطابقت ندارد.");
   }
 
+  const manifestMatch =
+    /<!-- HOME_CONTROL_OTA_DELTA_V1\s+sha256=([a-f0-9]{64})\s+base64=([A-Za-z0-9+/=]+)\s+-->/.exec(
+      release.body ?? "",
+    );
+  const manifestBase64 = manifestMatch?.[2] ?? null;
+  const manifestSha256 = manifestMatch?.[1]?.toLowerCase() ?? null;
+
   return {
     version: release.tag_name.slice("dashboard-v".length),
     title: release.name || release.tag_name,
@@ -220,6 +246,8 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
     sha256: digestMatch[1].toLowerCase(),
     size: asset.size,
     publishedAt: release.published_at,
+    manifestBase64,
+    manifestSha256,
   };
 }
 
@@ -318,5 +346,129 @@ export async function fetchLatestNativeRelease(
     sha256: digestMatch[1].toLowerCase(),
     size: asset.size,
     publishedAt: release.published_at,
+    manifestBase64: null,
+    manifestSha256: null,
   };
+}
+
+
+/**
+ * Fetch and validate the per-file OTA manifest. GitHub's release-asset SHA-256
+ * authenticates the manifest; Capacitor Updater verifies each final file hash.
+ */
+export async function fetchLatestOtaManifest(
+  release: OtaRelease,
+): Promise<OtaDeltaManifest | null> {
+  if (!release.manifestBase64 || !release.manifestSha256) return null;
+
+  let raw: string;
+  try {
+    const binary = atob(release.manifestBase64);
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    raw = new TextDecoder().decode(bytes);
+  } catch {
+    throw new Error("رمزگذاری فهرست فایل‌های افزایشی معتبر نیست.");
+  }
+
+  if (raw.length > 60_000) {
+    throw new Error("حجم فهرست فایل‌های افزایشی از حد مجاز بیشتر است.");
+  }
+
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+  const actualHash = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+
+  if (actualHash !== release.manifestSha256) {
+    throw new Error("هش SHA-256 فهرست فایل‌های افزایشی معتبر نیست.");
+  }
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    throw new Error("ساختار فهرست فایل‌های افزایشی معتبر نیست.");
+  }
+
+  if (
+    !isJsonObject(payload) ||
+    payload.schemaVersion !== 1 ||
+    payload.version !== release.version ||
+    !Array.isArray(payload.files) ||
+    payload.files.length === 0 ||
+    payload.files.length > 900
+  ) {
+    throw new Error("نسخه یا ساختار فهرست فایل‌های افزایشی با انتشار مطابقت ندارد.");
+  }
+
+  const expectedPrefix =
+    `/KavehAhangar051/Home-Control-Dashboard/releases/download/dashboard-v${release.version}/`;
+  const seenTargets = new Set<string>();
+  const files: OtaDeltaFile[] = [];
+  let hasIndex = false;
+  let hasNextStatic = false;
+
+  for (const entry of payload.files) {
+    if (
+      !isJsonObject(entry) ||
+      !isJsonString(entry.file_name) ||
+      !isJsonString(entry.file_hash) ||
+      !isJsonString(entry.asset_sha256) ||
+      !isJsonString(entry.download_url) ||
+      !isJsonNumber(entry.download_size) ||
+      !Number.isSafeInteger(entry.download_size) ||
+      entry.download_size < 0 ||
+      !/^[a-f0-9]{64}$/i.test(entry.file_hash) ||
+      !/^[a-f0-9]{64}$/i.test(entry.asset_sha256)
+    ) {
+      throw new Error("یکی از ورودی‌های فهرست فایل‌های افزایشی نامعتبر است.");
+    }
+
+    const isBrotli = entry.file_name.endsWith(".br");
+    const targetName = isBrotli ? entry.file_name.slice(0, -3) : entry.file_name;
+    const pathParts = targetName.split("/");
+
+    if (
+      !targetName ||
+      targetName.startsWith("/") ||
+      targetName.includes("\\") ||
+      pathParts.some((part) => !part || part === "." || part === ".." || part.startsWith("."))
+    ) {
+      throw new Error("مسیر یکی از فایل‌های افزایشی ناامن است.");
+    }
+
+    if (seenTargets.has(targetName)) {
+      throw new Error("فهرست فایل‌های افزایشی دارای مسیر تکراری است.");
+    }
+    seenTargets.add(targetName);
+
+    const url = new URL(entry.download_url);
+    const assetName = url.pathname.slice(expectedPrefix.length);
+
+    if (
+      url.protocol !== "https:" ||
+      url.hostname !== "github.com" ||
+      !url.pathname.startsWith(expectedPrefix) ||
+      !/^home-control-delta-[a-f0-9]{64}[.](?:br|bin)$/.test(assetName)
+    ) {
+      throw new Error("آدرس یکی از فایل‌های افزایشی به انتشار رسمی این نسخه تعلق ندارد.");
+    }
+
+    hasIndex ||= targetName === "index.html";
+    hasNextStatic ||= targetName.startsWith("_next/static/");
+
+    files.push({
+      file_name: entry.file_name,
+      file_hash: entry.file_hash.toLowerCase(),
+      asset_sha256: entry.asset_sha256.toLowerCase(),
+      download_url: url.href,
+      download_size: entry.download_size,
+    });
+  }
+
+  if (!hasIndex || !hasNextStatic) {
+    throw new Error("فهرست افزایشی فاقد فایل‌های اصلی داشبورد است.");
+  }
+
+  return { schemaVersion: 1, version: release.version, files };
 }
