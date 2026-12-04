@@ -44,14 +44,13 @@
 | بهبود متن و حذف لحن مکانیکی از مستندات/رابط | better-writing، review-prose، humanizer، lieflat-less-ai-tone |
 | نقشه ابعادی / Spec Sheet / آناتومی کامپوننت و انیمیشن آن | dimensional-drawing، dimensional-drawing-motion |
 | ماکاپ محصول، دمو با مکان‌نما، کارت ویژگی یا بنتوی نمایشی | stageshow |
-| طراحی لندینگ با تبدیل بالا | landing-page-design، gpt-tasteskill، scroll-craft، popular-web-designs |
+| طراحی لندینگ با تبدیل بالا | landing-page-design، gpt-tasteskill، popular-web-designs |
 | انتخاب بین چند ظاهر | variant |
 | تست استرس یک کامپوننت | break |
 | فهمیدن چطور چیزی ساخته شده | explain-interface |
 | ساخت اپ موبایل | design-mobile-apps، appllama-app-design-skill، appllama-usage، imagegen-frontend-mobile |
-
 | ساخت هویت برند | brandkit، claude-design |
-| طراحی/بازطراحی premium | impeccable، soft-skill، taste-skill، redesign-skill، minimalist-skill، stitch-skill |
+| طراحی/بازطراحی premium | impeccable، soft-skill، taste-skill، redesign-skill، minimalist-skill |
 | مشکل قراردادن در خروجی کامل | output-skill |
 | قبل از کار خلاقانه | brainstorming |
 | برنامه‌ریزی کار چندمرحله‌ای | طرح کوتاه در گفتگو؛ `writing-plans` در این مخزن نصب نیست |

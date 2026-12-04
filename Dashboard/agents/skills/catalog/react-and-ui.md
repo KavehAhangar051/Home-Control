@@ -49,11 +49,6 @@
 
 **کی استفاده:** هنگام ساخت یا تغییر صفحات و کامپوننت‌های کاربرمحور، اصلاح UX، responsive، دسترس‌پذیری یا کیفیت مهندسی فرانت‌اند.
 
-### web-artifacts-builder
-**چیست:** مجموعه ابزار برای ساخت artifactهای پیچیده و چندجزئی claude.ai با React، Tailwind CSS و shadcn/ui.
-
-**کی استفاده:** برای artifactهای با state management یا routing؛ نه برای single-file ساده.
-
 ### web-design-guidelines
 **چیست:** بازبینی کد UI بر اساس Web Interface Guidelines.
 
@@ -128,11 +123,6 @@
 
 **کی استفاده:** هنگام ساخت پیش‌نمایش محصول، دموهای onboarding یا صفحه دانلود و الهام‌گیری از کادربندی/موشن. ابتدا `SKILL.md` بالادستی، سپس Referenceهای مرتبط و فقط مثال طلایی انتخاب‌شده را از GitHub بخوان؛ kit و کل مثال‌ها را کپی یا نصب نکن. Playwright و اسکریپت‌های فیلم‌برداری ممنوع‌اند؛ کنترل‌های واقعی ESP32 نباید با ماکاپ جایگزین شوند.
 
-### scroll-craft
-**چیست:** لندینگ‌پیج‌هایِ scroll-driven و درجه‌یک برای برندهای خدماتی/محصول/غذا — قهرمان‌های dimensional با هواپیماهای مستقل، motion محدود و کامپوزیشن موبایل جداگانه. خروجی: HTML سمنتیک و verify بصری.
-
-**کی استفاده:** وقتی کاربر می‌گوید «scrollytelling»، «layered hero»، «premium hero»، «Apple-style landing page»، «سایتی که اسکرول ویدیو پخش کند».
-
 ### better-motion
 **چیست:** بازبینی دقیق motion موجود، شامل drag، layout animation، ورود/خروج، transition، interruption، reduced motion و هزینه رندر.
 
@@ -143,13 +133,4 @@
 
 **کی استفاده:** هنگام ساخت هر نوع انیمیشن/transition/micro-interaction/loading state/scroll effect؛ قابل استفاده با CSS، Framer Motion، GSAP، Lottie، Spring. ۱۷ فایل مرجع با `LottieFiles/motion-design-skill@d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb` دقیقاً یکسان‌اند و مستقیماً از GitHub خوانده می‌شوند؛ گاردریل‌های پروژه در `SKILL.md` محلی باقی می‌مانند.
 
-### ascii-art
-**چیست:** ساخت هنر ASCII با ابزارهایی چون pyfiglet, cowsay, boxes و تبدیل تصویر به ascii.
-
-**کی استفاده:** برای بنر، متن‌های تزئینی ترمینال یا خروجی متنی.
-
-### ascii-video
-**چیست:** تبدیل ویدیو/صدا به انیمیشن‌های ASCII رنگی MP4/GIF.
-
-**کی استفاده:** برای ساخت جلوه‌های بصری متنی و ویدیوهای سبک ترمینال.
 ---
