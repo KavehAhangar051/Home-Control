@@ -35,8 +35,13 @@ const ACCENT4_CYCLE_STYLES = `
     initial-value: #3b82f688;
   }
 
+  /*
+   * Keep the inherited theme tokens stable for 95% of each cycle.
+   * Only interpolate colors during two short 500ms windows, rather than
+   * repainting accent consumers continuously throughout the animation.
+   */
   @keyframes accent4-color-cycle {
-    0%, 100% {
+    0%, 47.5% {
       --accent4: var(--accent4-cycle-primary);
       --accent4-foreground: var(--accent4-foreground-primary);
       --accent4-transparent: var(--accent4-transparent-primary);
@@ -44,12 +49,20 @@ const ACCENT4_CYCLE_STYLES = `
       --accent4-heavy: var(--accent4-heavy-primary);
     }
 
-    50% {
+    50%, 97.5% {
       --accent4: var(--accent4-cycle-secondary);
       --accent4-foreground: var(--accent4-foreground-secondary);
       --accent4-transparent: var(--accent4-transparent-secondary);
       --accent4-medium: var(--accent4-medium-secondary);
       --accent4-heavy: var(--accent4-heavy-secondary);
+    }
+
+    100% {
+      --accent4: var(--accent4-cycle-primary);
+      --accent4-foreground: var(--accent4-foreground-primary);
+      --accent4-transparent: var(--accent4-transparent-primary);
+      --accent4-medium: var(--accent4-medium-primary);
+      --accent4-heavy: var(--accent4-heavy-primary);
     }
   }
 `;
@@ -65,7 +78,7 @@ export function getUtilityStyles({
         ? `
       @media (prefers-reduced-motion: no-preference) {
         :root[data-accent4-cycle-supported="true"] {
-          animation: accent4-color-cycle 12s ease-in-out infinite;
+          animation: accent4-color-cycle 20s linear infinite;
         }
       }
     `
