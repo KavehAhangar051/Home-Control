@@ -409,15 +409,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
-export const rectOf = (node: Element) => {
-  const r = node.getBoundingClientRect();
-
-  return { x: r.left, y: r.top, w: r.width, h: r.height };
-};
-
-/** rectOf with the canvas itself as the source: what play() takes for a canvas already on screen. */
-export const frame = () => new Promise<number>(requestAnimationFrame);
-
 /** Tracks whether node is on screen. on: the current state; shown() resolves once it is. */
 function onScreen(sc: Scope, node: Element, onChange?: (on: boolean) => void) {
   let waiting: (() => void)[] = [];
