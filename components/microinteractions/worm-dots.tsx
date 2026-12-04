@@ -4,6 +4,7 @@
 function isSlideChangeEvent(event: Event): event is CustomEvent<{ index: number }> {
   return event instanceof CustomEvent && typeof event.detail?.index === "number";
 }
+
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +43,7 @@ export function WormDots({
   React.useEffect(() => {
     void import("./worm-dots-element");
     const element = rootRef.current;
+
     if (!element) return;
 
     const handleSlideChange = (event: Event) => {
@@ -50,10 +52,12 @@ export function WormDots({
     };
 
     element.addEventListener("slidechange", handleSlideChange);
+
     return () => element.removeEventListener("slidechange", handleSlideChange);
   }, []);
 
   const total = slides.length;
+
   if (total === 0) return null;
 
   if (total === 1) {

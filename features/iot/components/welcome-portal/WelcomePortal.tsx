@@ -72,6 +72,7 @@ export default function WelcomePortal() {
                     aria-label="بخش‌های نمای کلی سامانه"
                     onSlideChange={(index) => {
                       const next = OVERVIEW_SCENES[index];
+
                       if (next) setActiveScene(next.id);
                     }}
                     slideClassName="p-4 sm:p-5 text-right"

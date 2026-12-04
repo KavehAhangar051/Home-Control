@@ -249,6 +249,7 @@ function MobileSubsectionTabs<T extends string>({
       value={activeId}
       onValueChange={(nextId) => {
         const selectedTab = items.find((tab) => tab.id === nextId);
+
         if (selectedTab) onSelect(selectedTab.id);
       }}
       className="md:hidden shadow-xs"
@@ -289,9 +290,11 @@ function ModulesWorkspace() {
     const confirmed = window.confirm(
       "تمام سگمنت‌ها، گروه‌ها، بردهای کمکی، شرط‌ها، اتوماسیون‌ها، دکمه‌های سفارشی و فرمان‌های صوتی حذف می‌شوند. تنظیمات حیاتی مانند Wi-Fi و MQTT حفظ خواهند شد. ادامه می‌دهید؟",
     );
+
     if (!confirmed) return;
 
     setIsResettingDevelopmentData(true);
+
     try {
       // Persist the empty development configuration first. If the server rejects
       // the write, keep the current dashboard and device state intact.
@@ -316,9 +319,11 @@ function ModulesWorkspace() {
       // cascades to its virtual segments and avoids duplicate wire commands.
       for (const segment of current.segments) {
         if (segment.type === "placeholder") continue;
+
         if (segment.isVirtual && segment.nodeId !== undefined && auxNodeIds.has(segment.nodeId)) {
           continue;
         }
+
         publishDeleteSegmentCommand(segment.id, segment.pin);
       }
 

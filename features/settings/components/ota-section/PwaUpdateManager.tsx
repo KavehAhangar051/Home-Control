@@ -36,6 +36,7 @@ export default function PwaUpdateManager() {
     const handleControllerChange = () => {
       if (applyingRef.current) window.location.reload();
     };
+
     const removeListeners = new Set<() => void>();
 
     navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
@@ -67,6 +68,7 @@ export default function PwaUpdateManager() {
               removeListeners.delete(removeStateChangeListener);
             }
           };
+
           const removeStateChangeListener = () => {
             installing.removeEventListener("statechange", handleStateChange);
           };
@@ -91,6 +93,7 @@ export default function PwaUpdateManager() {
     return () => {
       mounted = false;
       navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+
       for (const removeListener of removeListeners) removeListener();
       removeListeners.clear();
     };

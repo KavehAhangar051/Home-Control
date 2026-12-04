@@ -30,24 +30,30 @@ export default function DashboardDrawers() {
   React.useEffect(() => {
     if (isAutomationsMenuOpen) {
       setMountAutomations(true);
+
       return;
     }
+
     const timer = window.setTimeout(
       () => setMountAutomations(false),
       animationsEnabled ? DRAWER_UNMOUNT_DELAY_MS : 0,
     );
+
     return () => window.clearTimeout(timer);
   }, [isAutomationsMenuOpen, animationsEnabled]);
 
   React.useEffect(() => {
     if (isAuxNodeModalOpen) {
       setMountAuxModal(true);
+
       return;
     }
+
     const timer = window.setTimeout(
       () => setMountAuxModal(false),
       animationsEnabled ? MODAL_UNMOUNT_DELAY_MS : 0,
     );
+
     return () => window.clearTimeout(timer);
   }, [isAuxNodeModalOpen, animationsEnabled]);
 

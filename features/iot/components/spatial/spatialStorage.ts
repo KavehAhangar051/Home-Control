@@ -93,6 +93,7 @@ export function writeStoredSpatialSettings(settings: SpatialSettings): void {
     ...settings,
     schemaVersion: SPATIAL_SCHEMA_VERSION,
   };
+
   memorySettingsCache.current = payload;
 
   scheduleIdleStorageWrite(getSpatialSettingsStorageKey(), () => JSON.stringify(payload));

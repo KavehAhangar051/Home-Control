@@ -109,6 +109,7 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
     const bw = bubbleWidth.get();
 
     if (tw <= 0 || bw <= 0) return tx;
+
     if (bw >= tw) return tw / 2;
     const half = bw / 2;
 

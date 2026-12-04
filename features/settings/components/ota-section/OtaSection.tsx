@@ -115,6 +115,7 @@ export default function OtaSection() {
       setActiveVersion("نامشخص");
       setNativeVersion("نامشخص");
       setVersionWarning(getErrorMessage(cause));
+
       return () => {
         isMounted = false;
       };
@@ -170,6 +171,7 @@ export default function OtaSection() {
 
       if (!latest) {
         setStatus("up-to-date");
+
         return;
       }
 

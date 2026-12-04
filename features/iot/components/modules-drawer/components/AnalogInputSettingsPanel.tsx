@@ -50,8 +50,10 @@ export default function AnalogInputSettingsPanel({
           value={analogInputSource}
           onChange={(event) => {
             const nextSource = event.target.value;
+
             if (nextSource !== "sensor" && nextSource !== "resistor") return;
             setAnalogInputSource(nextSource);
+
             if (nextSource === "resistor") {
               setInterpretation({ ...interpretation, model: "raw" });
             }
@@ -169,6 +171,7 @@ export default function AnalogInputSettingsPanel({
               value={adcSampleIntervalMs}
               onChange={(event) => {
                 const value = Number.parseInt(event.target.value, 10);
+
                 if (Number.isFinite(value)) setAdcSampleIntervalMs(value);
               }}
               className="h-11 font-mono text-base tabular-nums sm:text-sm"
@@ -188,6 +191,7 @@ export default function AnalogInputSettingsPanel({
               value={adcDeltaThreshold}
               onChange={(event) => {
                 const value = Number.parseInt(event.target.value, 10);
+
                 if (Number.isFinite(value)) setAdcDeltaThreshold(value);
               }}
               className="h-11 font-mono text-base tabular-nums sm:text-sm"

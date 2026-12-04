@@ -53,9 +53,11 @@ export function HoldConfirmButton({
   React.useEffect(() => {
     void import("./hold-confirm-element");
     const element = root.current;
+
     if (!element) return;
     const handle = () => confirmRef.current?.();
     element.addEventListener("holdconfirm", handle);
+
     return () => element.removeEventListener("holdconfirm", handle);
   }, []);
 

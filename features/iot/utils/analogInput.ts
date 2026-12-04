@@ -40,7 +40,9 @@ const DEFAULT_ANALOG_HYSTERESIS_8BIT = 5;
 export const DIGITAL_HOLD_TIME_VALUES = [0, -1, 3, 5, 10] as const;
 
 export type AnalogInputSource = "sensor" | "resistor";
+
 export type AnalogInterpretationModel = "raw" | "lm35";
+
 export type AnalogDisplayMode = "text" | "gauge";
 
 export interface Lm35CalibrationPoint {
@@ -96,6 +98,7 @@ export function getDefaultAnalogInputInterpretation(
   resolution?: number | null,
 ): AnalogInputInterpretationConfig {
   const maxValue = getAdcMaxValue(resolution);
+
   return {
     model: "raw",
     displayMode: "text",
@@ -126,13 +129,17 @@ export function normalizeAnalogInputInterpretation(
   const maxValue = getAdcMaxValue(resolution);
   const rawZero = raw?.lm35Calibration?.rawAt0C;
   const rawHundred = raw?.lm35Calibration?.rawAt100C;
+
   const rawAt0C = Number.isFinite(rawZero)
     ? Math.min(maxValue, Math.max(0, Math.round(Number(rawZero))))
     : defaults.lm35Calibration.rawAt0C;
+
   const rawAt100C = Number.isFinite(rawHundred)
     ? Math.min(maxValue, Math.max(0, Math.round(Number(rawHundred))))
     : defaults.lm35Calibration.rawAt100C;
+
   const calibrationIsValid = rawAt100C > rawAt0C;
+
   const points = Array.isArray(raw?.lm35Calibration?.points)
     ? raw.lm35Calibration.points
         .filter(
@@ -151,7 +158,9 @@ export function normalizeAnalogInputInterpretation(
           rawAdc: clampAdcValue(Number(point.rawAdc), resolution),
         }))
     : [];
+
   const candidate = raw?.lm35Calibration?.applied;
+
   const applied =
     candidate !== null &&
     candidate !== undefined &&
@@ -191,6 +200,7 @@ export function fitLm35Calibration(
   resolution?: number | null,
 ): Lm35CalibrationModel | null {
   const maxValue = getAdcMaxValue(resolution);
+
   const valid = points.filter(
     (point) =>
       Number.isFinite(point.temperatureC) &&
@@ -200,29 +210,37 @@ export function fitLm35Calibration(
       point.rawAdc >= 0 &&
       point.rawAdc <= maxValue,
   );
+
   if (valid.length < 2) return null;
 
   const meanRaw = valid.reduce((sum, point) => sum + point.rawAdc, 0) / valid.length;
   const meanTemperature = valid.reduce((sum, point) => sum + point.temperatureC, 0) / valid.length;
   const variance = valid.reduce((sum, point) => sum + (point.rawAdc - meanRaw) ** 2, 0);
+
   if (variance <= 0) return null;
 
   const covariance = valid.reduce(
     (sum, point) => sum + (point.rawAdc - meanRaw) * (point.temperatureC - meanTemperature),
     0,
   );
+
   const slope = covariance / variance;
+
   if (!Number.isFinite(slope) || slope <= 0) return null;
   const offset = meanTemperature - slope * meanRaw;
+
   const residualSum = valid.reduce(
     (sum, point) => sum + (point.temperatureC - (slope * point.rawAdc + offset)) ** 2,
     0,
   );
+
   const totalSum = valid.reduce(
     (sum, point) => sum + (point.temperatureC - meanTemperature) ** 2,
     0,
   );
+
   const rmse = Math.sqrt(residualSum / valid.length);
+
   const rSquared =
     totalSum <= 0 ? (residualSum <= 1e-9 ? 1 : 0) : Math.max(0, 1 - residualSum / totalSum);
 
@@ -235,8 +253,10 @@ export function getLm35CalibrationResiduals(
   model: Lm35CalibrationModel,
 ): Array<{ index: number; errorC: number; isOutlier: boolean }> {
   const threshold = Math.max(1, model.rmse * 2);
+
   return points.map((point, index) => {
     const errorC = point.temperatureC - (model.slope * point.rawAdc + model.offset);
+
     return { index, errorC, isOutlier: Math.abs(errorC) > threshold };
   });
 }
@@ -249,6 +269,7 @@ export function rescaleAnalogInputInterpretation(
 ): AnalogInputInterpretationConfig {
   const fromMax = getAdcMaxValue(fromResolution);
   const toMax = getAdcMaxValue(toResolution);
+
   return normalizeAnalogInputInterpretation(
     {
       ...interpretation,
@@ -280,12 +301,16 @@ export function analogInputRawToDisplayValue(
 ): number {
   const config = normalizeAnalogInputInterpretation(interpretation, "sensor", resolution);
   const raw = clampAdcValue(rawValue, resolution);
+
   if (config.model !== "lm35") return raw;
   const applied = config.lm35Calibration.applied;
+
   if (applied) {
     return Math.min(150, Math.max(0, applied.slope * raw + applied.offset));
   }
+
   const { rawAt0C, rawAt100C } = config.lm35Calibration;
+
   return Math.min(150, Math.max(0, ((raw - rawAt0C) * 100) / (rawAt100C - rawAt0C)));
 }
 
@@ -295,13 +320,17 @@ export function analogInputDisplayToRawValue(
   resolution?: number | null,
 ): number {
   const config = normalizeAnalogInputInterpretation(interpretation, "sensor", resolution);
+
   if (config.model !== "lm35") return clampAdcValue(displayValue, resolution);
   const temperature = Number.isFinite(displayValue) ? Math.min(150, Math.max(0, displayValue)) : 0;
   const applied = config.lm35Calibration.applied;
+
   if (applied) {
     return clampAdcValue((temperature - applied.offset) / applied.slope, resolution);
   }
+
   const { rawAt0C, rawAt100C } = config.lm35Calibration;
+
   return clampAdcValue(rawAt0C + (temperature / 100) * (rawAt100C - rawAt0C), resolution);
 }
 
@@ -310,6 +339,7 @@ export function getAnalogInputDisplayRange(
   resolution?: number | null,
 ): { min: number; max: number; unit: string; precision: number } {
   const config = normalizeAnalogInputInterpretation(interpretation, "sensor", resolution);
+
   return config.model === "lm35"
     ? { min: 0, max: 150, unit: "°C", precision: 1 }
     : { min: 0, max: getAdcMaxValue(resolution), unit: "ADC", precision: 0 };

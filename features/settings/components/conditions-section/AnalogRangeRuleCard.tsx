@@ -70,8 +70,10 @@ export function AnalogRangeRuleCard({
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
 
   const isEnabled = rule.enabled !== false;
+
   const maxHysteresis =
     maxHysteresisOverride ?? (valuePrecision > 0 ? maxAdcValue / 2 : Math.floor(maxAdcValue / 2));
+
   const lowBound = Math.min(rule.minValue, rule.maxValue);
   const highBound = Math.max(rule.minValue, rule.maxValue);
   const isInvertedBounds = rule.minValue > rule.maxValue;

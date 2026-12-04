@@ -338,6 +338,7 @@ export function useHardwareCursorListeners({
 
       if (!pageIsVisible) {
         hideCustomCursor();
+
         return;
       }
 

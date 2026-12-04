@@ -22,6 +22,7 @@ export function useStageLoop({ durations, posterBeat, sceneKey = "default" }: Us
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
+
   const [beatState, setBeatState] = useState<{ key: string; index: number }>(() => ({
     key: sceneKey,
     index: posterBeat,
@@ -29,8 +30,10 @@ export function useStageLoop({ durations, posterBeat, sceneKey = "default" }: Us
 
   useEffect(() => {
     const node = stageRef.current;
+
     if (!node || typeof IntersectionObserver === "undefined") {
       setInView(true);
+
       return;
     }
 
@@ -43,6 +46,7 @@ export function useStageLoop({ durations, posterBeat, sceneKey = "default" }: Us
     );
 
     observer.observe(node);
+
     return () => observer.disconnect();
   }, []);
 
@@ -55,6 +59,7 @@ export function useStageLoop({ durations, posterBeat, sceneKey = "default" }: Us
 
     handleVisibility();
     document.addEventListener("visibilitychange", handleVisibility);
+
     return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, []);
 
@@ -63,6 +68,7 @@ export function useStageLoop({ durations, posterBeat, sceneKey = "default" }: Us
   useEffect(() => {
     if (reducedMotion || !inView || !pageVisible || totalBeats <= 1) {
       setBeatState({ key: sceneKey, index: posterBeat });
+
       return;
     }
 

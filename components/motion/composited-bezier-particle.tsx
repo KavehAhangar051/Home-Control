@@ -36,6 +36,7 @@ function isPageHidden(): boolean {
 function handleSharedVisibilityChange(event?: Event): void {
   const isDashboardVisibilityEvent =
     event?.type === "dashboard:pagevisibilitychange" && event instanceof CustomEvent;
+
   const hidden = isDashboardVisibilityEvent ? event.detail === false : isPageHidden();
 
   for (const animation of activeAnimations) {

@@ -356,6 +356,7 @@ function ensureStage(): Stage {
   const handleVisibilityChange = (event?: Event) => {
     const isDashboardVisibilityEvent =
       event?.type === "dashboard:pagevisibilitychange" && event instanceof CustomEvent;
+
     const isHidden = isDashboardVisibilityEvent ? event.detail === false : document.hidden;
 
     if (isHidden) {
@@ -363,6 +364,7 @@ function ensureStage(): Stage {
 
       if (bursts.size === 0) {
         disposeEngine();
+
         return;
       }
 
@@ -370,15 +372,19 @@ function ensureStage(): Stage {
       // animation loop wake the WebView. The timeline is shifted on resume, so no frames
       // or visual steps are skipped when the user returns.
       hiddenAt = performance.now();
+
       if (frameId) {
         cancelAnimationFrame(frameId);
         frameId = 0;
       }
+
       running = false;
       overlay.style.visibility = "hidden";
+
       if (gl) gl.canvas.style.visibility = "hidden";
       stage?.shrink2dLayers();
       gl?.clear();
+
       return;
     }
 
@@ -394,6 +400,7 @@ function ensureStage(): Stage {
     }
 
     overlay.style.visibility = "visible";
+
     if (gl) gl.canvas.style.visibility = "visible";
 
     if (bursts.size > 0 && !running) {
@@ -450,6 +457,7 @@ function ensureStage(): Stage {
   if (isPageHidden()) {
     hiddenAt = performance.now();
     overlay.style.visibility = "hidden";
+
     if (gl) gl.canvas.style.visibility = "hidden";
   }
 

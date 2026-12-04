@@ -55,8 +55,11 @@ export default function IoTWorkspace({
     const handlePresentationRestore = () => {
       setPresentationRevision((revision) => revision + 1);
     };
+
     window.addEventListener(DASHBOARD_PRESENTATION_RESTORED_EVENT, handlePresentationRestore);
-    return () => window.removeEventListener(DASHBOARD_PRESENTATION_RESTORED_EVENT, handlePresentationRestore);
+
+    return () =>
+      window.removeEventListener(DASHBOARD_PRESENTATION_RESTORED_EVENT, handlePresentationRestore);
   }, []);
 
   if (workspaceDisplayMode === "trellis") {

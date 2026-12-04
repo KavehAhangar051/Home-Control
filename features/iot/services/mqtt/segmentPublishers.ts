@@ -544,10 +544,12 @@ function encodeConditionListForWire(
           matchedSeg.adcResolution,
         );
       }
+
       if (c.unit !== "raw") {
         if (c.parameter === "analog_input") {
           return percentToAdcValue(v, clampAdcResolution(matchedSeg?.adcResolution));
         }
+
         return percentToAnalogDuty(v, clampPwmResolution(matchedSeg?.pwmResolution));
       }
 
@@ -944,10 +946,9 @@ const encodeUpdateAnalogRangeRulesConditionalFrame = (
 
     const hysteresis = Math.max(0, Math.min(2047, Math.round(r.hysteresis ?? 0)));
 
-    const parsedTargetPin =
-      isJsonNumber(r.targetPin)
-        ? r.targetPin
-        : Number.parseInt(String(r.targetPin).trim(), 10);
+    const parsedTargetPin = isJsonNumber(r.targetPin)
+      ? r.targetPin
+      : Number.parseInt(String(r.targetPin).trim(), 10);
 
     const targetPin = Number.isInteger(parsedTargetPin) ? parsedTargetPin : -1;
     const hasAnalogTarget = hasExplicitAnalogTargetValue(r.targetValue);
