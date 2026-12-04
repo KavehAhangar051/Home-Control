@@ -64,7 +64,7 @@ export function getUtilityStyles({
       accent4CycleEnabled && animationsEnabled
         ? `
       @media (prefers-reduced-motion: no-preference) {
-        :root {
+        :root[data-accent4-cycle-supported="true"] {
           animation: accent4-color-cycle 12s ease-in-out infinite;
         }
       }

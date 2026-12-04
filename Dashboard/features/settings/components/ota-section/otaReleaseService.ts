@@ -244,11 +244,15 @@ export async function fetchLatestNativeRelease(
     if (response.status === 403) {
       throw new Error("محدودیت درخواست GitHub API اعمال شده است. کمی بعد دوباره تلاش کنید.");
     }
+
     throw new Error(`دریافت انتشارهای Native از GitHub ناموفق بود (HTTP ${response.status}).`);
   }
 
   const payload: unknown = await response.json();
-  if (!Array.isArray(payload)) throw new Error("پاسخ GitHub برای انتشارهای Native معتبر نیست.");
+
+  if (!Array.isArray(payload)) {
+    throw new Error("پاسخ GitHub برای انتشارهای Native معتبر نیست.");
+  }
 
   const releases = payload
     .filter(isGitHubRelease)
@@ -268,18 +272,24 @@ export async function fetchLatestNativeRelease(
     );
 
   const release = releases[0];
+
   if (!release) return null;
 
   const asset = release.assets.find((item) => item.name === "Home-Control-Dashboard.apk");
-  if (!asset) throw new Error("فایل APK عمومی در آخرین انتشار Native پیدا نشد.");
+
+  if (!asset) {
+    throw new Error("فایل APK عمومی در آخرین انتشار Native پیدا نشد.");
+  }
 
   const digestMatch = /^sha256:([a-f0-9]{64})$/i.exec(asset.digest ?? "");
+
   if (!digestMatch) {
     throw new Error("هش SHA-256 فایل APK در اطلاعات GitHub موجود نیست؛ دریافت متوقف شد.");
   }
 
   const downloadUrl = new URL(asset.browser_download_url);
   const expectedPrefix = `${RELEASE_DOWNLOAD_PREFIX}${encodeURIComponent(release.tag_name)}/`;
+
   if (
     downloadUrl.protocol !== "https:" ||
     downloadUrl.hostname !== "github.com" ||
@@ -290,6 +300,7 @@ export async function fetchLatestNativeRelease(
   }
 
   const releaseUrl = new URL(release.html_url);
+
   if (
     releaseUrl.protocol !== "https:" ||
     releaseUrl.hostname !== "github.com" ||

@@ -146,3 +146,6 @@ The ABI question is closed for the current dependency graph. Further performance
 - For direct/sideloaded Android installs, the custom Android bridge opens only the allow-listed official Native APK URL in the system browser. The user downloads the APK and confirms the update in Android's installer; the app does not silently install packages.
 - The bridge reports the Android installer package. When the app was installed by Google Play (`com.android.vending`), the direct GitHub APK action is withheld so the update remains on the store's signing and distribution path.
 - No `REQUEST_INSTALL_PACKAGES` permission is added. Google Play restricts this permission and disallows using it for self-updating; see [Google Play's package-install permission policy](https://support.google.com/googleplay/android-developer/answer/12085295?hl=en) and [Android PackageManager install-source API](https://developer.android.com/reference/android/content/pm/PackageManager#getInstallSourceInfo(java.lang.String)).
+
+
+- The first Native build that includes the external-browser bridge is `1.1.8`. Older installed builds can still open the official release page for this one-time bootstrap update; direct APK handoff is enabled only after the bridge version and installer source are available.
