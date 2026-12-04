@@ -68,10 +68,10 @@ describe("Analog interpretation engine", () => {
 
   it("fits a multi-point least-squares LM35 calibration and reports quality metrics", () => {
     const points = [
-      { temperatureC: 0, rawAdc: 100 },
-      { temperatureC: 10, rawAdc: 200 },
-      { temperatureC: 20, rawAdc: 300 },
-      { temperatureC: 30, rawAdc: 400 },
+      { id: "p0", temperatureC: 0, rawAdc: 100 },
+      { id: "p10", temperatureC: 10, rawAdc: 200 },
+      { id: "p20", temperatureC: 20, rawAdc: 300 },
+      { id: "p30", temperatureC: 30, rawAdc: 400 },
     ];
     const fitted = fitLm35Calibration(points, 12);
     assert.ok(fitted);
@@ -84,7 +84,7 @@ describe("Analog interpretation engine", () => {
     assert.equal(fitLm35Calibration([{ temperatureC: 20, rawAdc: 200 }], 12), null);
     assert.equal(
       fitLm35Calibration([
-        { temperatureC: 10, rawAdc: 200 },
+        { id: "p10", temperatureC: 10, rawAdc: 200 },
         { temperatureC: 20, rawAdc: 200 },
       ], 12),
       null,
@@ -93,9 +93,9 @@ describe("Analog interpretation engine", () => {
 
   it("uses only the applied multi-point model until the user explicitly applies a new fit", () => {
     const points = [
-      { temperatureC: 0, rawAdc: 100 },
-      { temperatureC: 10, rawAdc: 200 },
-      { temperatureC: 20, rawAdc: 300 },
+      { id: "p0", temperatureC: 0, rawAdc: 100 },
+      { id: "p10", temperatureC: 10, rawAdc: 200 },
+      { id: "p20", temperatureC: 20, rawAdc: 300 },
     ];
     const fitted = fitLm35Calibration(points, 12);
     assert.ok(fitted);

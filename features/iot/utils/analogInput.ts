@@ -44,6 +44,7 @@ export type AnalogInterpretationModel = "raw" | "lm35";
 export type AnalogDisplayMode = "text" | "gauge";
 
 export interface Lm35CalibrationPoint {
+  id: string;
   temperatureC: number;
   rawAdc: number;
 }
@@ -114,7 +115,7 @@ export function normalizeAnalogInputInterpretation(
     lm35Calibration?: {
       rawAt0C?: number;
       rawAt100C?: number;
-      points?: Array<{ temperatureC?: number; rawAdc?: number }>;
+      points?: Array<{ id?: string; temperatureC?: number; rawAdc?: number }>;
       applied?: Partial<Lm35CalibrationModel> | null;
     };
   } | null,
@@ -144,7 +145,8 @@ export function normalizeAnalogInputInterpretation(
             point.temperatureC <= 150,
         )
         .slice(0, 32)
-        .map((point) => ({
+        .map((point, index) => ({
+          id: point.id?.trim() || `legacy-point-${index + 1}`,
           temperatureC: Number(point.temperatureC),
           rawAdc: clampAdcValue(Number(point.rawAdc), resolution),
         }))
