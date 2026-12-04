@@ -9,6 +9,9 @@ export interface AndroidDeviceInfo {
   androidVersion: string;
   manufacturer: string;
   model: string;
+  is64BitRuntime?: boolean;
+  webViewPackageName?: string;
+  webViewVersion?: string;
   supportedAbis: string[];
   totalMemoryBytes: number;
   availableMemoryBytes: number;
