@@ -1,4 +1,4 @@
-const SW_VERSION = "home-control-pwa-v4";
+const SW_VERSION = "home-control-pwa-v5";
 const SHELL_CACHE_NAME = `${SW_VERSION}-shell`;
 const PAGE_CACHE_NAME = `${SW_VERSION}-pages`;
 const FONT_CACHE_NAME = `${SW_VERSION}-fonts`;
@@ -86,7 +86,15 @@ self.addEventListener("install", (event) => {
 
       await Promise.all(
         [...referencedAssets].map(async (url) => {
-          const request = new Request(url, { cache: "reload" });
+          const assetUrl = new URL(url);
+          // Next.js static chunks are content-hashed and immutable. Reuse the
+          // browser HTTP cache during SW installation instead of downloading
+          // every already-loaded chunk a second time. Public fonts remain
+          // revalidated because their filenames are not content-addressed.
+          const cacheMode = assetUrl.pathname.includes("/_next/static/")
+            ? "default"
+            : "reload";
+          const request = new Request(url, { cache: cacheMode });
           const response = await fetch(request);
           if (!response.ok) throw new Error(`A required application asset failed: ${url}`);
           await cache.put(request, response);
