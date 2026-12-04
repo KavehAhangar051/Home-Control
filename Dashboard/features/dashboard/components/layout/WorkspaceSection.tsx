@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
-import { Activity, useDeferredValue, useState, type ComponentProps } from "react";
+import { Activity, useDeferredValue, useEffect, useState, type ComponentProps } from "react";
 import { AutoHeight, Blur, Effect } from "@/components/animate-ui/primitives/effects";
 // Source: https://microinteractions.dev/tab-indicator/
 import { TabIndicator } from "@/components/microinteractions";
@@ -15,6 +15,8 @@ import {
   AUTOMATIONS_TABS,
   MODULES_TABS,
   resolveSettingsTabId,
+  type AutomationsTabId,
+  type ModulesTabId,
   SETTINGS_TABS,
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
@@ -283,6 +285,35 @@ function ModulesWorkspace() {
   const setActiveWorkspaceView = useIoTStore((state) => state.setActiveWorkspaceView);
   const activeModulesTab = useIoTStore((state) => state.activeModulesTab);
   const setActiveModulesTab = useIoTStore((state) => state.setActiveModulesTab);
+  const [visitedModulesTabs, setVisitedModulesTabs] = useState<ReadonlySet<ModulesTabId>>(
+    () => new Set([activeModulesTab]),
+  );
+
+  useEffect(() => {
+    setVisitedModulesTabs((visited) => {
+      if (visited.has(activeModulesTab)) return visited;
+
+      const next = new Set(visited);
+      next.add(activeModulesTab);
+
+      return next;
+    });
+  }, [activeModulesTab]);
+
+  const handleModulesTabSelect = (tab: ModulesTabId) => {
+    setVisitedModulesTabs((visited) => {
+      if (visited.has(tab)) return visited;
+
+      const next = new Set(visited);
+      next.add(tab);
+
+      return next;
+    });
+    setActiveModulesTab(tab);
+  };
+
+  const shouldRenderAddForm = activeModulesTab === "add" || visitedModulesTabs.has("add");
+  const shouldRenderSegmentList = activeModulesTab === "list" || visitedModulesTabs.has("list");
 
   const handleDevelopmentReset = async () => {
     if (!FEATURE_FLAGS.developerReset || isResettingDevelopmentData) return;
@@ -366,7 +397,7 @@ function ModulesWorkspace() {
       <MobileSubsectionTabs
         items={MODULES_TABS}
         activeId={activeModulesTab}
-        onSelect={setActiveModulesTab}
+        onSelect={handleModulesTabSelect}
         ariaLabel="زیربخش‌های پالایه و ماژول‌ها"
       />
 
@@ -419,27 +450,31 @@ function ModulesWorkspace() {
 
       {/* React 19.3 Activity preserves in-progress AddSegmentForm inputs while checking SegmentList */}
       <Activity mode={activeModulesTab === "add" ? "visible" : "hidden"}>
-        <div className="min-w-0">
-          <AddSegmentForm
-            onAddSegment={handleAddSegment}
-            onClose={() => {
-              if (targetPlaceholderId) {
-                setActiveWorkspaceView("home");
-              }
-            }}
-            segments={segments}
-            animationsEnabled={animationsEnabled}
-            targetPlaceholder={targetPlaceholder}
-          />
-        </div>
+        {shouldRenderAddForm && (
+          <div className="min-w-0">
+            <AddSegmentForm
+              onAddSegment={handleAddSegment}
+              onClose={() => {
+                if (targetPlaceholderId) {
+                  setActiveWorkspaceView("home");
+                }
+              }}
+              segments={segments}
+              animationsEnabled={animationsEnabled}
+              targetPlaceholder={targetPlaceholder}
+            />
+          </div>
+        )}
       </Activity>
 
       <Activity mode={activeModulesTab === "list" ? "visible" : "hidden"}>
-        <div className="min-w-0 sm:bezel-shell">
-          <div className="bezel-core min-w-0 p-3 sm:p-4 @md/workspace:p-5">
-            <SegmentList segments={segments} onRemoveSegment={handleRemoveSegment} />
+        {shouldRenderSegmentList && (
+          <div className="min-w-0 sm:bezel-shell">
+            <div className="bezel-core min-w-0 p-3 sm:p-4 @md/workspace:p-5">
+              <SegmentList segments={segments} onRemoveSegment={handleRemoveSegment} />
+            </div>
           </div>
-        </div>
+        )}
       </Activity>
     </div>
   );
@@ -448,13 +483,44 @@ function ModulesWorkspace() {
 function AutomationsWorkspace() {
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
   const setActiveAutomationsTab = useIoTStore((state) => state.setActiveAutomationsTab);
+  const [visitedAutomationTabs, setVisitedAutomationTabs] = useState<ReadonlySet<AutomationsTabId>>(
+    () => new Set([activeAutomationsTab]),
+  );
+
+  useEffect(() => {
+    setVisitedAutomationTabs((visited) => {
+      if (visited.has(activeAutomationsTab)) return visited;
+
+      const next = new Set(visited);
+      next.add(activeAutomationsTab);
+
+      return next;
+    });
+  }, [activeAutomationsTab]);
+
+  const handleAutomationTabSelect = (tab: AutomationsTabId) => {
+    setVisitedAutomationTabs((visited) => {
+      if (visited.has(tab)) return visited;
+
+      const next = new Set(visited);
+      next.add(tab);
+
+      return next;
+    });
+    setActiveAutomationsTab(tab);
+  };
+
+  const shouldRenderAutomationForm =
+    activeAutomationsTab === "create" || visitedAutomationTabs.has("create");
+  const shouldRenderAutomationList =
+    activeAutomationsTab === "manage" || visitedAutomationTabs.has("manage");
 
   return (
     <div className="space-y-5">
       <MobileSubsectionTabs
         items={AUTOMATIONS_TABS}
         activeId={activeAutomationsTab}
-        onSelect={setActiveAutomationsTab}
+        onSelect={handleAutomationTabSelect}
         ariaLabel="زیربخش‌های اتوماسیون‌ها"
       />
 
@@ -462,10 +528,10 @@ function AutomationsWorkspace() {
         <div className="min-w-0">
           {/* React 19.3 Activity preserves in-progress AutomationForm state when browsing existing rules */}
           <Activity mode={activeAutomationsTab === "create" ? "visible" : "hidden"}>
-            <AutomationForm />
+            {shouldRenderAutomationForm && <AutomationForm />}
           </Activity>
           <Activity mode={activeAutomationsTab === "manage" ? "visible" : "hidden"}>
-            <AutomationList />
+            {shouldRenderAutomationList && <AutomationList />}
           </Activity>
         </div>
       </AutomationProvider>
