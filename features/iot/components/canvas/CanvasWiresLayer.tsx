@@ -179,6 +179,7 @@ export default React.memo(function CanvasWiresLayer({
 
       const sourceRect = nodes[connection.sourceId];
       const targetRect = nodes[connection.targetId];
+
       const geometry =
         sourceRect && targetRect ? getCachedWireGeometry(sourceRect, targetRect) : undefined;
 
