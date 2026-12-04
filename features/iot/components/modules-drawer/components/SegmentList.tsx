@@ -71,11 +71,7 @@ function getSegmentCategoryLabel(seg: Segment): string {
 }
 
 function normalizeSearchText(value: string): string {
-  return value
-    .normalize("NFKC")
-    .replace(/[يى]/g, "ی")
-    .replace(/ك/g, "ک")
-    .toLocaleLowerCase("fa");
+  return value.normalize("NFKC").replace(/[يى]/g, "ی").replace(/ك/g, "ک").toLocaleLowerCase("fa");
 }
 
 function getSegmentSpecLabel(seg: Segment): string {
@@ -272,7 +268,9 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
           <span className="flex size-6 shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-accent3">
             <Sliders strokeWidth={1.7} className="size-3.5" aria-hidden="true" />
           </span>
-          <h2 id="segment-list-heading" className="text-xs font-semibold text-text-primary">قطعات ثبت‌شده</h2>
+          <h2 id="segment-list-heading" className="text-xs font-semibold text-text-primary">
+            قطعات ثبت‌شده
+          </h2>
         </div>
         <span
           role="status"
@@ -294,7 +292,10 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
           }
         >
           <div className="min-w-0 space-y-1">
-            <label htmlFor="segment-list-search" className="block text-[11px] font-medium text-text-secondary">
+            <label
+              htmlFor="segment-list-search"
+              className="block text-[11px] font-medium text-text-secondary"
+            >
               جست‌وجو
             </label>
             <Input
@@ -310,7 +311,10 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
           </div>
 
           <div className="min-w-0 space-y-1">
-            <span id="segment-type-filter-label" className="block text-[11px] font-medium text-text-secondary">
+            <span
+              id="segment-type-filter-label"
+              className="block text-[11px] font-medium text-text-secondary"
+            >
               نوع قطعه
             </span>
             <Select
@@ -319,7 +323,9 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
               dir="rtl"
               value={typeFilter}
               onChange={(event) => {
-                const selected = SEGMENT_FILTERS.find((filter) => filter.value === event.target.value);
+                const selected = SEGMENT_FILTERS.find(
+                  (filter) => filter.value === event.target.value,
+                );
 
                 if (selected) setTypeFilter(selected.value);
               }}
@@ -335,7 +341,10 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
 
           {groupOptions.length > 1 && (
             <div className="min-w-0 space-y-1">
-              <span id="segment-group-filter-label" className="block text-[11px] font-medium text-text-secondary">
+              <span
+                id="segment-group-filter-label"
+                className="block text-[11px] font-medium text-text-secondary"
+              >
                 گروه
               </span>
               <Select
