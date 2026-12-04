@@ -89,4 +89,4 @@ GitHub Rulesets are repository settings, not source files. They must be enabled 
 - Validate release history before a tag build: bun run version:history -- dashboard-vX.Y.Z or native-vX.Y.Z
 - Full local checks: bun run check
 
-The parent Home-Control repository mirrors the Dashboard subtree. Make Dashboard changes in Home-Control-Dashboard and let the synchronization workflow mirror them into Home-Control/Dashboard; do not independently edit both copies.
+The parent Home-Control repository and this child repository are synchronized bidirectionally using Git subtree history. Dashboard code changes may be committed to main in either repository; the synchronization workflow reconciles both histories and stops on conflicts. Do not independently edit both copies of the same file. Create dashboard-v* and native-v* release tags in this child repository because the release workflows run here.
