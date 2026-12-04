@@ -95,10 +95,12 @@ export function normalizeLegacyDashboardVersion(value: string): string | null {
  */
 export function summarizeReleaseNotes(notes: string): string {
   const text = notes.trim();
+
   if (!text) return "این نسخه شامل بهبودها و اصلاحات داشبورد است.";
 
   const lower = text.toLowerCase();
   const highlights: string[] = [];
+
   const add = (condition: boolean, value: string) => {
     if (condition && !highlights.includes(value)) highlights.push(value);
   };
