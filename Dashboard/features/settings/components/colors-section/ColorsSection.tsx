@@ -15,9 +15,8 @@ import {
 } from "@/components/motion/color-picker";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { THEME_VARIANTS, type ThemeVariant } from "@/components/motion/theme-toggle-config";
-import { useThemeToggle } from "@/components/motion/theme-toggle";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
-import { Moon, RefreshCw, Sun } from "@/components/ui/hugeicons-groups/shell";
+import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
@@ -101,15 +100,6 @@ export default function ColorsSection() {
     "accent3" | "accent4" | "accent4Secondary" | null
   >(null);
 
-  const { isDark, mounted, toggle: toggleTheme } = useThemeToggle();
-
-  const handleSelectTheme = (targetDark: boolean) => {
-    if (isDark === targetDark) return;
-
-    triggerHaptic("toggleOn");
-    toggleTheme();
-  };
-
   const handleResetAppearance = () => {
     resetColors();
     usePreferencesStore.getState().resetAccent4Cycle();
@@ -131,48 +121,6 @@ export default function ColorsSection() {
         </button>
       </div>
 
-      {/* کنترل تم موبایل؛ نسخه دسکتاپ در تنظیمات اصلی قرار دارد. */}
-      <div className="space-y-2.5 pb-4 border-b border-border-color md:hidden">
-        <h4 className="text-xs font-semibold text-text-secondary">حالت نمایش</h4>
-
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            aria-pressed={mounted ? !isDark : false}
-            onClick={() => handleSelectTheme(false)}
-            className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
-              mounted && !isDark
-                ? "border-accent3 bg-card-hover-bg text-text-primary"
-                : "border-border-color bg-card-bg-solid text-text-secondary hover:text-text-primary"
-            }`}
-          >
-            <Sun
-              aria-hidden="true"
-              className={`size-4 shrink-0 ${mounted && !isDark ? "text-accent3" : "text-text-muted"}`}
-              strokeWidth={1.7}
-            />
-            <span>حالت روز</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={mounted ? isDark : true}
-            onClick={() => handleSelectTheme(true)}
-            className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
-              !mounted || isDark
-                ? "border-accent3 bg-card-hover-bg text-text-primary"
-                : "border-border-color bg-card-bg-solid text-text-secondary hover:text-text-primary"
-            }`}
-          >
-            <Moon
-              aria-hidden="true"
-              className={`size-4 shrink-0 ${!mounted || isDark ? "text-accent3" : "text-text-muted"}`}
-              strokeWidth={1.7}
-            />
-            <span>حالت شب</span>
-          </button>
-        </div>
-      </div>
 
       <div className="space-y-3 border-b border-border-color pb-4">
         <h4 className="text-xs font-semibold text-text-secondary">افکت تغییر تم</h4>
