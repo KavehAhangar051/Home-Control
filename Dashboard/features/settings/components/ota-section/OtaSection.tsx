@@ -12,11 +12,11 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { HoldConfirmButton, PluckedLink } from "@/components/microinteractions";
+import { compareSemVer } from "@/lib/versioning/semver";
 import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 import { fetchLatestOtaRelease, type OtaRelease } from "./otaReleaseService";
 import AndroidDownloadCard from "./AndroidDownloadCard";
 import PwaUpdateManager from "./PwaUpdateManager";
-import { compareSemVer } from "@/lib/versioning/semver";
 
 type OtaStatus =
   | "idle"
