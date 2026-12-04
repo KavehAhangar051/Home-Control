@@ -21,10 +21,7 @@ function StabilitySectionContent({
   animationsEnabled,
   setAnimationsEnabled,
   isDark = true,
-}: Pick<
-  StabilitySectionProps,
-  "animationsEnabled" | "setAnimationsEnabled" | "isDark"
->) {
+}: Pick<StabilitySectionProps, "animationsEnabled" | "setAnimationsEnabled" | "isDark">) {
   const lowDataMode = useIoTStore((s) => s.lowDataMode);
   const setLowDataMode = useIoTStore((s) => s.setLowDataMode);
 
@@ -53,10 +50,7 @@ function StabilitySectionContent({
 }
 
 export function InlineStabilitySection(
-  props: Pick<
-    StabilitySectionProps,
-    "animationsEnabled" | "setAnimationsEnabled" | "isDark"
-  >,
+  props: Pick<StabilitySectionProps, "animationsEnabled" | "setAnimationsEnabled" | "isDark">,
 ) {
   return (
     <div className="min-w-0 space-y-4 text-right">

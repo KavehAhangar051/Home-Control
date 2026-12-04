@@ -130,14 +130,12 @@ function buildLightPaletteEntry(whiteness: number): ThemeSurfacePalette {
   return { deepest, bg, card, cardSolid: card, cardHover, border };
 }
 
-const DARK_PALETTE_LUT: readonly ThemeSurfacePalette[] = Array.from(
-  { length: 101 },
-  (_, i) => buildDarkPaletteEntry(i),
+const DARK_PALETTE_LUT: readonly ThemeSurfacePalette[] = Array.from({ length: 101 }, (_, i) =>
+  buildDarkPaletteEntry(i),
 );
 
-const LIGHT_PALETTE_LUT: readonly ThemeSurfacePalette[] = Array.from(
-  { length: 101 },
-  (_, i) => buildLightPaletteEntry(i),
+const LIGHT_PALETTE_LUT: readonly ThemeSurfacePalette[] = Array.from({ length: 101 }, (_, i) =>
+  buildLightPaletteEntry(i),
 );
 
 /** O(1) dark surface palette lookup for blackness in 0..100. */

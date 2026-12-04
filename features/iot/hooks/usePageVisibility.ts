@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { getMqttClient } from "@/features/iot/services/mqtt/client";
@@ -97,23 +96,31 @@ export function usePageVisibility() {
     };
 
     if (Capacitor.isNativePlatform()) {
-      // pause fires at Activity.onPause, earlier than appStateChange's Android onStop signal.
-      // This stops decorative CSS and Canvas/WebGL work as soon as Android backgrounds the app.
-      registerNativeListener(
-        App.addListener("pause", () => {
-          applyVisibility(false);
-        }),
-      );
-      registerNativeListener(
-        App.addListener("resume", () => {
-          applyVisibility(true, true);
-        }),
-      );
-      registerNativeListener(
-        App.addListener("appStateChange", ({ isActive }) => {
-          applyVisibility(isActive);
-        }),
-      );
+      void import("@capacitor/app")
+        .then(({ App }) => {
+          if (isDisposed) return;
+
+          // pause fires at Activity.onPause, earlier than appStateChange's Android onStop signal.
+          // This stops decorative CSS and Canvas/WebGL work as soon as Android backgrounds the app.
+          registerNativeListener(
+            App.addListener("pause", () => {
+              applyVisibility(false);
+            }),
+          );
+          registerNativeListener(
+            App.addListener("resume", () => {
+              applyVisibility(true, true);
+            }),
+          );
+          registerNativeListener(
+            App.addListener("appStateChange", ({ isActive }) => {
+              applyVisibility(isActive);
+            }),
+          );
+        })
+        .catch(() => {
+          console.warn("[HomeControl:Lifecycle] Native lifecycle plugin unavailable.");
+        });
     }
 
     const initialVisible = !document.hidden;

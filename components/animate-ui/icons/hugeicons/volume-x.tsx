@@ -84,7 +84,4 @@ function VolumeX(props: VolumeXProps) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  VolumeX,
-  type VolumeXProps,
-};
+export { VolumeX, type VolumeXProps };

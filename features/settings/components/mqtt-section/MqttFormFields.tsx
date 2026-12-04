@@ -98,9 +98,7 @@ export function MqttFormFields({
                       <span className="text-xs font-semibold text-accent3">انتخاب‌شده</span>
                     )}
                   </span>
-                  <span className="text-xs leading-4 text-text-secondary">
-                    {preset.summary}
-                  </span>
+                  <span className="text-xs leading-4 text-text-secondary">{preset.summary}</span>
                 </button>
               );
             })}

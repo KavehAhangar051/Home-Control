@@ -26,7 +26,11 @@ interface PinToggleProps {
   compactDisplay?: boolean;
 }
 
-function getPinToggleAriaLabel(segment: SegmentData, isPinOn: boolean, mode: "switch" | "push"): string {
+function getPinToggleAriaLabel(
+  segment: SegmentData,
+  isPinOn: boolean,
+  mode: "switch" | "push",
+): string {
   const activeLabel = segment.stateLabels?.active?.trim() || "روشن";
   const inactiveLabel = segment.stateLabels?.inactive?.trim() || "خاموش";
 

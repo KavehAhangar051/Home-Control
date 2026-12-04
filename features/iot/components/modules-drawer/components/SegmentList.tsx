@@ -96,11 +96,7 @@ function getSegmentSpecLabel(seg: Segment): string {
   return seg.mode === "push" ? "شستی لحظه‌ای" : "کلید دوحالته";
 }
 
-export default function SegmentList({
-  segments,
-  onRemoveSegment,
-  onRequestAdd,
-}: SegmentListProps) {
+export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }: SegmentListProps) {
   const id = useId();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<SegmentFilter>("all");

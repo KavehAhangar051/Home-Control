@@ -122,7 +122,4 @@ function Settings04(props: Settings04Props) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  Settings04,
-  type Settings04Props,
-};
+export { Settings04, type Settings04Props };

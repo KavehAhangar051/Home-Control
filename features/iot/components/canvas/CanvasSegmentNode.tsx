@@ -196,13 +196,17 @@ function CanvasSegmentHeader({
       onPointerDown={(e) => {
         if (e.button === 0 && e.pointerType !== "touch") onStartDrag(nodeId, e);
       }}
-      className={compactView
-        ? `absolute inset-x-1 top-1 z-30 flex h-7 items-center justify-between gap-2 rounded-lg border border-border-color/70 bg-card-bg-solid/90 px-1 text-[11px] backdrop-blur-sm transition-opacity ${
-            isSelected ? "opacity-100" : "pointer-events-none opacity-0 group-hover/canvas-segment-node:pointer-events-auto group-hover/canvas-segment-node:opacity-100 group-focus-within/canvas-segment-node:pointer-events-auto group-focus-within/canvas-segment-node:opacity-100"
-          }`
-        : `flex h-8 shrink-0 items-center justify-between gap-2 rounded-t-2xl border-b border-border-color/60 bg-secondary/65 px-2.5 text-[11px] ${
-            isLocked ? "cursor-default" : "md:cursor-grab md:active:cursor-grabbing"
-          }`}
+      className={
+        compactView
+          ? `absolute inset-x-1 top-1 z-30 flex h-7 items-center justify-between gap-2 rounded-lg border border-border-color/70 bg-card-bg-solid/90 px-1 text-[11px] backdrop-blur-sm transition-opacity ${
+              isSelected
+                ? "opacity-100"
+                : "pointer-events-none opacity-0 group-hover/canvas-segment-node:pointer-events-auto group-hover/canvas-segment-node:opacity-100 group-focus-within/canvas-segment-node:pointer-events-auto group-focus-within/canvas-segment-node:opacity-100"
+            }`
+          : `flex h-8 shrink-0 items-center justify-between gap-2 rounded-t-2xl border-b border-border-color/60 bg-secondary/65 px-2.5 text-[11px] ${
+              isLocked ? "cursor-default" : "md:cursor-grab md:active:cursor-grabbing"
+            }`
+      }
     >
       <div className="flex min-w-0 flex-1 items-center gap-1">
         <span
@@ -228,7 +232,9 @@ function CanvasSegmentHeader({
             aria-label={`انتخاب ${segment.title}`}
             className="flex min-w-0 flex-1 cursor-pointer items-center border-0 bg-transparent p-0 text-right"
           >
-            <span className="truncate font-semibold text-text-muted">{segment.group || "Test"}</span>
+            <span className="truncate font-semibold text-text-muted">
+              {segment.group || "Test"}
+            </span>
           </button>
         )}
       </div>

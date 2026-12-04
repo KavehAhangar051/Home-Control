@@ -3,7 +3,6 @@
 import { LazyMotion, MotionConfig } from "motion/react";
 import { useLayoutEffect, type ReactNode } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { usePerfObserver } from "@/lib/perfObserver";
 import { usePerformanceTierObserver } from "@/lib/hooks/use-performance-tier";
 
 interface MotionProviderProps {
@@ -17,7 +16,6 @@ export function MotionProvider({ children }: MotionProviderProps) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
 
   usePerformanceTierObserver({ animationsEnabled });
-  usePerfObserver();
 
   useLayoutEffect(() => {
     document.documentElement.dataset.dashboardMotion = animationsEnabled ? "enabled" : "reduced";

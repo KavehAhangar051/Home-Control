@@ -6,13 +6,17 @@ import {
   useDashboardActions,
   useDashboardStatus,
 } from "@/features/dashboard/context/DashboardContext";
-import LowDataModeBanner from "@/features/iot/components/notifications/LowDataModeBanner";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { setPortalTarget } from "@/lib/hooks/use-portal-target";
 import DashboardBreadcrumb from "./DashboardBreadcrumb";
 import DashboardWorkspace from "./DashboardWorkspace";
+
+const LowDataModeBanner = dynamic(
+  () => import("@/features/iot/components/notifications/LowDataModeBanner"),
+  { loading: () => null },
+);
 
 const MOBILE_DOCK_PLACEHOLDER_ITEMS = [0, 1, 2] as const;
 

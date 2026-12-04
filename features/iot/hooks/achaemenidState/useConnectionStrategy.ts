@@ -8,7 +8,7 @@ import {
   setLocalWs,
 } from "@/features/iot/services/localWs/client";
 import { notifyPinCommandAck } from "@/features/iot/services/pinAckBus";
-import { notifyMqttResume } from "@/features/iot/services/mqtt/init";
+import { getMqttClient } from "@/features/iot/services/mqtt/client";
 import { debugLog } from "@/lib/debug";
 import { computeFullJitterDelayMs } from "@/lib/resilience";
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@/lib/json";
@@ -595,7 +595,13 @@ export function useConnectionStrategy() {
       setIsLocal,
       setIsLocalWebSocketConnected,
       getIsMqttDeviceOnline: () => useIoTStore.getState().isMqttDeviceOnline,
-      requestMqttFallbackSync: () => notifyMqttResume(true),
+      requestMqttFallbackSync: () => {
+        if (!getMqttClient()) return;
+
+        void import("@/features/iot/services/mqtt/init").then(({ notifyMqttResume }) => {
+          notifyMqttResume(true);
+        });
+      },
       setPinsState,
       setAutoOffRemaining,
       setPinsAnalogValue,

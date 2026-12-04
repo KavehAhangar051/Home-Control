@@ -119,7 +119,4 @@ function PlugZap(props: PlugZapProps) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  PlugZap,
-  type PlugZapProps,
-};
+export { PlugZap, type PlugZapProps };

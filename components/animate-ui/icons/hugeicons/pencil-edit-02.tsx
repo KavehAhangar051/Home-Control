@@ -62,7 +62,4 @@ function PencilEdit02(props: PencilEdit02Props) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  PencilEdit02,
-  type PencilEdit02Props,
-};
+export { PencilEdit02, type PencilEdit02Props };

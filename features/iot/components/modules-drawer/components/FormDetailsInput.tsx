@@ -132,7 +132,10 @@ export default function FormDetailsInput({
           <legend className="px-1 text-sm font-semibold text-text-primary">متن وضعیت‌ها</legend>
           <div className="grid grid-cols-1 gap-3 @min-[560px]:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor={`${baseId}-active-label`} className="text-xs font-medium text-text-secondary">
+              <Label
+                htmlFor={`${baseId}-active-label`}
+                className="text-xs font-medium text-text-secondary"
+              >
                 {selectedType === "input" ? "وقتی ورودی فعال است" : "وقتی خروجی فعال است"}
               </Label>
               <Input
@@ -147,7 +150,10 @@ export default function FormDetailsInput({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor={`${baseId}-inactive-label`} className="text-xs font-medium text-text-secondary">
+              <Label
+                htmlFor={`${baseId}-inactive-label`}
+                className="text-xs font-medium text-text-secondary"
+              >
                 {selectedType === "input" ? "وقتی ورودی غیرفعال است" : "وقتی خروجی غیرفعال است"}
               </Label>
               <Input
@@ -156,7 +162,9 @@ export default function FormDetailsInput({
                 value={inactiveStateLabel}
                 onChange={(event) => setInactiveStateLabel(event.target.value)}
                 maxLength={24}
-                placeholder={selectedType === "input" ? "غیرفعال (مثلاً بدون حضور)" : "خاموش (مثلاً بسته)"}
+                placeholder={
+                  selectedType === "input" ? "غیرفعال (مثلاً بدون حضور)" : "خاموش (مثلاً بسته)"
+                }
                 autoComplete="off"
                 className="h-10 text-start font-sans text-sm"
               />

@@ -3,13 +3,7 @@
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { useDissolveCore } from "./react";
-import {
-  createToggle,
-  TOGGLE_SIZES,
-  type ToggleProps,
-} from "./toggle.core";
-
-
+import { createToggle, TOGGLE_SIZES, type ToggleProps } from "./toggle.core";
 
 export interface GrainToggleEffectProps
   extends Omit<

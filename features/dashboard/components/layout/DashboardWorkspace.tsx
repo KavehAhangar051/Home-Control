@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import React, { useDeferredValue } from "react";
-import { PageTransition } from "@/components/animate-ui/primitives/effects";
+import { PageTransition } from "@/components/animate-ui/primitives/effects/page-transition";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import {

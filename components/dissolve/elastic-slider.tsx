@@ -19,7 +19,6 @@ import {
 } from "./elastic-slider.core";
 import { useDissolveCore } from "./react";
 
-
 export type ElasticSliderProps = CoreProps & {
   /**
    * Icon before the label: a node, or a render function receiving `{ color, size }`.

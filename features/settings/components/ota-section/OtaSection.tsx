@@ -282,7 +282,10 @@ export default function OtaSection() {
           setVersionWarning(
             "فهرست به‌روزرسانی افزایشی قابل استفاده نبود؛ فایل کامل و دارای کنترل SHA-256 در دسترس است.",
           );
-          console.warn("[HomeControl:OTA] Delta manifest unavailable; using verified full ZIP.", cause);
+          console.warn(
+            "[HomeControl:OTA] Delta manifest unavailable; using verified full ZIP.",
+            cause,
+          );
         }
       }
 
@@ -411,8 +414,8 @@ export default function OtaSection() {
         <div className="min-w-0 space-y-1">
           <h2 className="text-sm font-bold text-text-primary">به‌روزرسانی داشبورد</h2>
           <p className="text-xs leading-6 text-text-secondary">
-            نسخه جدید داشبورد را دریافت و پس از تأیید شما فعال می‌کند. برای تغییرات اساسی برنامه،
-            نصب نسخه جدید اپلیکیشن لازم است.
+            نسخه جدید داشبورد را دریافت و پس از تأیید شما فعال می‌کند. برای تغییرات اساسی برنامه، نصب
+            نسخه جدید اپلیکیشن لازم است.
           </p>
         </div>
       </div>

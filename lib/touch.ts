@@ -53,4 +53,3 @@ export function releasePointer(element: Element, pointerId: number) {
     // Capture was already dropped by the browser.
   }
 }
-

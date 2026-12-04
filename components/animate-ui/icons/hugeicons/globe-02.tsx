@@ -55,7 +55,4 @@ function Globe02(props: Globe02Props) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  Globe02,
-  type Globe02Props,
-};
+export { Globe02, type Globe02Props };

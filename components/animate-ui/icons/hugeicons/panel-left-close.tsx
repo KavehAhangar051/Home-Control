@@ -78,7 +78,4 @@ function PanelLeftClose(props: PanelLeftCloseProps) {
   return <IconWrapper icon={IconComponent} {...props} />;
 }
 
-export {
-  PanelLeftClose,
-  type PanelLeftCloseProps,
-};
+export { PanelLeftClose, type PanelLeftCloseProps };

@@ -14,7 +14,6 @@ import {
   type PageTransitionEffectPreset,
 } from "./page-transition-keyframes";
 
-
 /**
  * Full set of Animate UI `PageTransition` effects supported over the native View Transitions API.
  */
@@ -53,7 +52,6 @@ const EFFECT_DEFAULT_DURATION_MS: Record<ConcretePageTransitionEffect, number> =
   stack: 360,
   chop: 380,
 };
-
 
 // Track pointer click origin lazily (only attached when `iris` or `random` effect is used).
 let pointerTrackerAttached = false;
@@ -362,13 +360,7 @@ function PageTransition({
         setCommittedKey(resolvedKey);
       } else {
         pendingWaapiRef.current = null;
-        runCompositorEntrance(
-          container,
-          resolvedDir,
-          concreteEffect,
-          durationMs,
-          activeWaapiRef,
-        );
+        runCompositorEntrance(container, resolvedDir, concreteEffect, durationMs, activeWaapiRef);
         setCommittedKey(resolvedKey);
       }
 

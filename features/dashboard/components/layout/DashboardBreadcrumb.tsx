@@ -2,19 +2,13 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import GroupFilterSelector from "@/components/MasterHeader/GroupFilterSelector";
 import { BellDot } from "lucide-react";
 import versionMetadata from "@/version.json";
-import {
-  fetchLatestOtaRelease,
-  normalizeLegacyDashboardVersion,
-} from "@/features/settings/components/ota-section/otaReleaseService";
 import {
   getCapacitorUpdater,
   isCapacitorNativeRuntime,
 } from "@/features/settings/components/ota-section/capacitorUpdaterBridge";
-import { compareSemVer } from "@/lib/versioning/semver";
-import { Cpu } from "@/components/ui/hugeicons-groups/controls";
+import { Cpu, House } from "@/components/ui/hugeicons-groups/navigation";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -23,7 +17,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/reui/breadcrumb";
-import { House } from "@/components/ui/hugeicons-groups/shell";
 import {
   AUTOMATIONS_TABS,
   MODULES_TABS,
@@ -33,6 +26,11 @@ import {
 } from "@/features/dashboard/navigation";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
+import { scheduleIdleTask } from "@/lib/asyncScheduler";
+
+const GroupFilterSelector = dynamic(() => import("@/components/MasterHeader/GroupFilterSelector"), {
+  loading: () => null,
+});
 
 const ThemeToggle = dynamic(
   () => import("@/components/layout/theme-toggle").then((mod) => mod.ThemeToggle),
@@ -50,9 +48,17 @@ export default function DashboardBreadcrumb() {
     let mounted = true;
 
     const checkOnce = async () => {
+      const [{ fetchLatestOtaRelease, normalizeLegacyDashboardVersion }, { compareSemVer }] =
+        await Promise.all([
+          import("@/features/settings/components/ota-section/otaReleaseService"),
+          import("@/lib/versioning/semver"),
+        ]);
+
+      if (!mounted) return;
+
       const latest = await fetchLatestOtaRelease(AbortSignal.timeout(15000));
 
-      if (!latest) return;
+      if (!latest || !mounted) return;
 
       let installedVersion = versionMetadata.dashboard;
 
@@ -89,12 +95,15 @@ export default function DashboardBreadcrumb() {
       }
     };
 
-    void checkOnce().catch(() => {
-      // Update discovery is non-blocking; the Updates tab remains available manually.
-    });
+    const cancelIdle = scheduleIdleTask(() => {
+      void checkOnce().catch(() => {
+        // Update discovery is non-blocking; the Updates tab remains available manually.
+      });
+    }, 3500);
 
     return () => {
       mounted = false;
+      cancelIdle();
     };
   }, []);
   const activeModulesTab = useIoTStore((s) => s.activeModulesTab);
@@ -195,7 +204,7 @@ export default function DashboardBreadcrumb() {
 
       {activeView === "home" && (
         <>
-          {segmentsLength > 0 && groupsOrder.length > 0 && (
+          {isDesktopViewport && segmentsLength > 0 && groupsOrder.length > 0 && (
             <div className="pointer-events-none absolute inset-0 hidden items-center justify-center px-4 xl:flex">
               <GroupFilterSelector
                 groupsOrder={groupsOrder}

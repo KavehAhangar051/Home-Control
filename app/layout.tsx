@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { PageTransition } from "@/components/animate-ui/primitives/effects";
+import { PageTransition } from "@/components/animate-ui/primitives/effects/page-transition";
 import { MotionProvider } from "@/components/MotionProvider";
 import { DissolveProvider } from "@/components/dissolve/dust";
 import { GlobalToastProvider } from "@/components/dissolve/global-toast-provider";

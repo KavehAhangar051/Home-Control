@@ -17,7 +17,13 @@ import {
   Zap,
 } from "lucide-react";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
-import { Clock3, House, Layers, Settings, Settings2 } from "@/components/ui/hugeicons-groups/shell";
+import {
+  Clock3,
+  House,
+  Layers,
+  Settings,
+  Settings2,
+} from "@/components/ui/hugeicons-groups/navigation";
 import type { WorkspaceView } from "@/features/iot/hooks/store/types";
 
 export interface WorkspaceViewMeta {
