@@ -46,6 +46,15 @@ Conventional Commits are required for readable history and release decisions:
 
 Commit types guide the release decision; they do not silently modify versions.
 
+## Recent dashboard release notes
+
+### Dashboard 1.6.1
+
+- Reuses the spatial renderer's raycast target and intersection buffers instead of allocating them on each hover probe.
+- Reuses Three.js world matrices already prepared by the WebGL render pass for CSS3D overlay projection.
+- Skips unchanged node transforms and updates selection, drag, hover and active-state materials only for affected nodes; avoids redundant drawing-buffer resizes when effective DPR is unchanged.
+- Dashboard-only PATCH release. No Native version, Android versionCode, ESP32 behavior, MQTT protocol, persistence schema or device command semantics changed.
+
 ## Release tracks
 
 ### Dashboard-only release
