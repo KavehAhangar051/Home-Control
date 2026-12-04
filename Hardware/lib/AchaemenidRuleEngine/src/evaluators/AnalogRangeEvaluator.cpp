@@ -16,12 +16,10 @@ HOT_PATH uint8_t AnalogRangeEvaluator::evaluate(int sourcePin, uint16_t value, u
   }
 
   const uint8_t safeRes =
-      (resolution >= MIN_ADC_RESOLUTION && resolution <= MAX_ADC_RESOLUTION) ? resolution
-                                                                              : DEFAULT_ADC_RESOLUTION;
+      (resolution >= MIN_ADC_RESOLUTION && resolution <= MAX_ADC_RESOLUTION) ? resolution : DEFAULT_ADC_RESOLUTION;
   const uint16_t maxScale = static_cast<uint16_t>((1UL << safeRes) - 1UL);
-  const uint8_t count = (rule.analogRangeCount <= MAX_ANALOG_RANGE_RULES)
-                            ? rule.analogRangeCount
-                            : MAX_ANALOG_RANGE_RULES;
+  const uint8_t count =
+      (rule.analogRangeCount <= MAX_ANALOG_RANGE_RULES) ? rule.analogRangeCount : MAX_ANALOG_RANGE_RULES;
 
   const uint8_t prevMask = _ctx.pinManager->getAnalogRangeMaskByPin(sourcePin);
   uint8_t nextMask = 0;
@@ -35,8 +33,8 @@ HOT_PATH uint8_t AnalogRangeEvaluator::evaluate(int sourcePin, uint16_t value, u
     }
 
     const bool wasIn = ((prevMask >> i) & 1U) != 0U;
-    const bool nowIn = uniuno::xtensa_asm::asm_range_eval(
-        value, range.minValue, range.maxValue, range.hysteresis, maxScale, wasIn);
+    const bool nowIn =
+        uniuno::xtensa_asm::asm_range_eval(value, range.minValue, range.maxValue, range.hysteresis, maxScale, wasIn);
     if (nowIn) {
       nextMask |= static_cast<uint8_t>(1U << i);
     }
@@ -81,14 +79,12 @@ HOT_PATH uint8_t AnalogRangeEvaluator::evaluate(int sourcePin, uint16_t value, u
     const bool entered = ((nextMask >> i) & 1U) != 0U;
     const AnalogRangeAction* actions = entered ? range.onEnterActions : range.onExitActions;
     const uint8_t rawCount = entered ? range.enterActionCount : range.exitActionCount;
-    const uint8_t actionCount =
-        rawCount <= MAX_RULE_ACTIONS_PER_SIDE ? rawCount : MAX_RULE_ACTIONS_PER_SIDE;
+    const uint8_t actionCount = rawCount <= MAX_RULE_ACTIONS_PER_SIDE ? rawCount : MAX_RULE_ACTIONS_PER_SIDE;
 
-    INFOF("[AnalogRule] GPIO%d val=%u %s range[%u] [%u..%u] (hyst=%u) actions=%u",
-          sourcePin, static_cast<unsigned int>(value), entered ? "ENTERED" : "EXITED",
-          static_cast<unsigned int>(i), static_cast<unsigned int>(range.minValue),
-          static_cast<unsigned int>(range.maxValue), static_cast<unsigned int>(range.hysteresis),
-          static_cast<unsigned int>(actionCount));
+    INFOF("[AnalogRule] GPIO%d val=%u %s range[%u] [%u..%u] (hyst=%u) actions=%u", sourcePin,
+          static_cast<unsigned int>(value), entered ? "ENTERED" : "EXITED", static_cast<unsigned int>(i),
+          static_cast<unsigned int>(range.minValue), static_cast<unsigned int>(range.maxValue),
+          static_cast<unsigned int>(range.hysteresis), static_cast<unsigned int>(actionCount));
 
     for (uint8_t actionIndex = 0; actionIndex < actionCount; ++actionIndex) {
       ActionExecutor::executeUnchecked(actions[actionIndex].toRuleAction(), sourcePin, _ctx);
