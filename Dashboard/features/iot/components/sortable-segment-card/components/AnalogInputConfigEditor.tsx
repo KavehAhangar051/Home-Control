@@ -392,7 +392,9 @@ export default function AnalogInputConfigEditor({
                 <div>
                   <div className="text-[9px] text-text-muted">دمای فعلی با مدل فعال</div>
                   <div className="font-mono text-xs font-semibold text-text-primary" dir="ltr">
-                    {liveTemperatureBefore === null ? "—" : `${liveTemperatureBefore.toFixed(1)} °C`}
+                    {liveTemperatureBefore === null
+                      ? "—"
+                      : `${liveTemperatureBefore.toFixed(1)} °C`}
                   </div>
                 </div>
                 <div>
