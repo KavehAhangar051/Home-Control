@@ -44,6 +44,7 @@ const ConnectedSegmentCard = React.memo((props: ConnectedSegmentCardProps) => {
     () => createSegmentByIdSelector(props.segmentId),
     [props.segmentId],
   );
+
   const segment = useIoTStore(segmentSelector);
 
   if (!segment) return null;
@@ -84,6 +85,7 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
     () => createGroupSegmentIdsSelector(groupName),
     [groupName],
   );
+
   const segmentIds = useIoTStore(segmentIdsSelector);
 
   const effectiveGroupsCols = getEffectiveGroupsCols(

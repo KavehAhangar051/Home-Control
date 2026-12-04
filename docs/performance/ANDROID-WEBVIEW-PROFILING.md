@@ -184,6 +184,14 @@ The Android System Tracing app is available on Android 9 (API 28) and newer. It 
 - Android 9 saves Systrace-format traces.
 - Both formats can be opened in the [Perfetto trace viewer](https://ui.perfetto.dev).
 
+**Perfetto service availability on Android 9/10:** Perfetto platform services are available from Android 9, but are enabled by default only from Android 11. On non-Pixel Android 9 or 10 devices, the Perfetto documentation notes that tracing may require enabling the service before command-line Perfetto capture:
+
+```bash
+adb shell setprop persist.traced.enable 1
+```
+
+Use this only on a test device when the Perfetto service is unavailable, and follow device/vendor policy. This is not needed on Android 11+ and is not a universal setup step. If the service cannot be enabled, use the built-in System Tracing app or a compatible Systrace/Android Studio capture path.
+
 For a detailed WebView investigation, prefer the Perfetto UI category configuration above when the device/provider supports it. On Android 9, use the on-device System Tracing utility or a compatible Systrace/Android Studio system trace; do not assume every newer WebView category is exposed by every older provider. Use Android Studio CPU Profiler separately for method-level CPU traces.
 
 References: [Capture a system trace on a device](https://developer.android.com/topic/performance/tracing/on-device), [Overview of system tracing](https://developer.android.com/topic/performance/tracing/), and [App startup time (TTID/TTFD)](https://developer.android.com/topic/performance/issues/launch-time).

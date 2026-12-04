@@ -52,6 +52,7 @@ interface UseSpatialControllerParams {
 }
 
 const MAX_FLOOR_EXTENT = 58;
+const EMPTY_GROUP_SEGMENTS: Segment[] = [];
 
 export function useSpatialController({
   groupsOrder,
@@ -68,27 +69,44 @@ export function useSpatialController({
   const [resizingNodeId, setResizingNodeId] = useState<string | null>(null);
   const topOrderRef = useRef(10);
 
+  const segmentsByGroup = useMemo(() => {
+    const map = new Map<string, Segment[]>();
+
+    for (const segment of segments) {
+      const groupName = resolveSegmentGroup(segment.group);
+      const groupSegments = map.get(groupName);
+
+      if (groupSegments) {
+        groupSegments.push(segment);
+      } else {
+        map.set(groupName, [segment]);
+      }
+    }
+
+    return map;
+  }, [segments]);
+
   const visibleGroups = useMemo(() => {
     const knownGroups = new Set<string>(groupsOrder);
 
-    for (const seg of segments) {
-      knownGroups.add(resolveSegmentGroup(seg.group));
+    for (const groupName of segmentsByGroup.keys()) {
+      knownGroups.add(groupName);
     }
 
     const ordered = Array.from(knownGroups);
 
-    if (selectedGroupFilter) {
-      return ordered.filter((groupName) => groupName === selectedGroupFilter);
-    }
+    return selectedGroupFilter
+      ? ordered.filter((groupName) => groupName === selectedGroupFilter)
+      : ordered;
+  }, [groupsOrder, segmentsByGroup, selectedGroupFilter]);
 
-    return ordered;
-  }, [groupsOrder, segments, selectedGroupFilter]);
-
-  const visibleSegments = useMemo(() => {
-    if (!selectedGroupFilter) return segments;
-
-    return segments.filter((seg) => resolveSegmentGroup(seg.group) === selectedGroupFilter);
-  }, [segments, selectedGroupFilter]);
+  const visibleSegments = useMemo(
+    () =>
+      selectedGroupFilter
+        ? (segmentsByGroup.get(selectedGroupFilter) ?? EMPTY_GROUP_SEGMENTS)
+        : segments,
+    [segments, segmentsByGroup, selectedGroupFilter],
+  );
 
   const visibleNodeIds = useMemo(() => {
     if (settings.subMode === "groups") {
@@ -845,6 +863,7 @@ export function useSpatialController({
     resizingNodeId,
     visibleGroups,
     visibleSegments,
+    segmentsByGroup,
     visibleNodeIds,
     resolveInitialCamera,
     handleCameraCommit,
