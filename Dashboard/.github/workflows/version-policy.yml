@@ -1,0 +1,52 @@
+name: Version policy
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "version.json"
+      - "package.json"
+      - "lib/versioning/**"
+      - "scripts/validate-version.mjs"
+      - "scripts/validate-release-history.mjs"
+      - "features/settings/components/ota-section/**"
+      - ".github/workflows/ota-release.yml"
+      - ".github/workflows/version-policy.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "version.json"
+      - "package.json"
+      - "lib/versioning/**"
+      - "scripts/validate-version.mjs"
+      - "scripts/validate-release-history.mjs"
+      - "features/settings/components/ota-section/**"
+      - ".github/workflows/ota-release.yml"
+      - ".github/workflows/version-policy.yml"
+
+permissions:
+  contents: read
+
+# Supersedes queued legacy push-triggered OTA jobs during migration.
+concurrency:
+  group: product-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate SemVer policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bun ci
+      - name: Validate canonical metadata
+        run: bun run version:check
+      - name: Test SemVer and legacy OTA migration
+        run: node --import ./tests/ts-loader.mjs --test tests/semver.test.mjs tests/versioning.test.mjs tests/ota-release-service.test.mjs
