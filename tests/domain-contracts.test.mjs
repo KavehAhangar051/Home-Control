@@ -288,20 +288,11 @@ describe("Persian Voice Command Engine Contracts", () => {
 });
 
 describe("Cloudflare & ESP32 Config Boundary Serialization Contracts", () => {
-  it("preserves all fields across buildEspConfig -> serializeToCloudflare -> deserializeFromCloudflare", () => {
+  it("preserves shared device configuration while keeping personal appearance browser-local", () => {
     const built = buildEspConfig({
-      isDark: false,
-      accent3: "#112233",
-      accent4: "#445566",
-      selectedFont: "vazirmatn",
-      animationsEnabled: false,
-      animationsFps: 30,
-      headerTitle: "داشبورد تست",
-      manualSaveMode: true,
-      groupsOrder: ["LivingRoom"],
-      groupsCols: 2,
-      groupConfigs: { LivingRoom: { maxCols: 2, icon: "Home01Icon" } },
-      segments: [{ id: "seg-1", pin: "5", title: "نور مخفی", type: "relay", group: "LivingRoom" }],
+      segments: [
+        { id: "seg-1", pin: "5", title: "نور مخفی", type: "relay", group: "LivingRoom" },
+      ],
       automations: [],
       macros: [{ id: "m1", title: "ورود", actions: [{ targetPin: "5", actionOn: true }] }],
       voiceCommands: [
@@ -311,29 +302,31 @@ describe("Cloudflare & ESP32 Config Boundary Serialization Contracts", () => {
       wifiNetworksConfigured: true,
       wifiApConfig: null,
       mqttConfig: { broker_ws_url: "wss://broker.example/mqtt", base_topic: "home/esp32", qos: 1 },
-      headerAnimationType: "chase",
-      headerPosition: "left",
-      dashboardBgColor: "#0a0a0a",
-      darkBlackness: 15,
-      lightWhiteness: 0,
-      dashboardBgOpacity: 0.75,
     });
 
     const serialized = serializeToCloudflare(built);
     assert.equal(serialized.segments_definition.length, 1);
-    assert.equal(serialized.preferences.header_animation, "chase");
-    assert.equal(serialized.preferences.header_position, "left");
-    assert.equal(serialized.preferences.dashboard_bg_color, "#0a0a0a");
-    assert.equal(serialized.preferences.dashboard_bg_opacity, 0.75);
-    assert.equal(serialized.preferences.dark_blackness, 15);
-    assert.equal(serialized.preferences.light_whiteness, 0);
+    assert.equal(serialized.segments_definition[0].id, "seg-1");
+    assert.equal(serialized.preferences.header_animation, "fade");
+    assert.equal(serialized.preferences.header_title, "Home-Control");
+    assert.equal(serialized.preferences.header_position, "top");
+    assert.equal(serialized.preferences.dashboard_bg_color, undefined);
+    assert.equal(serialized.preferences.dashboard_bg_opacity, undefined);
+    assert.equal(serialized.preferences.dark_blackness, 70);
+    assert.equal(serialized.preferences.light_whiteness, 70);
+    assert.deepEqual(serialized.macros, built.macros);
+    assert.deepEqual(serialized.voiceCommands, built.voiceCommands);
+    assert.deepEqual(serialized.mqtt, built.mqtt);
+    assert.deepEqual(serialized.wifi, built.wifi);
 
     const deserialized = deserializeFromCloudflare(serialized);
     assert.equal(deserialized.segments.length, 1);
     assert.equal(deserialized.segments[0].id, "seg-1");
-    assert.equal(deserialized.preferences.theme_mode, "light");
-    assert.equal(deserialized.preferences.manual_save_mode, true);
+    assert.equal(deserialized.preferences.theme_mode, "dark");
+    assert.equal(deserialized.preferences.manual_save_mode, false);
     assert.deepEqual(deserialized.mqtt, built.mqtt);
+    assert.deepEqual(deserialized.macros, built.macros);
+    assert.deepEqual(deserialized.voiceCommands, built.voiceCommands);
   });
 
   it("migrates legacy single-target automation schema during Cloudflare deserialization", () => {

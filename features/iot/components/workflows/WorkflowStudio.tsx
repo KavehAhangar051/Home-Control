@@ -30,7 +30,6 @@ const EMPTY_PINS_STATE: Record<string, boolean> = {};
 export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowStudioProps) {
   const segments = useIoTStore((s) => s.segments);
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
-  const pinsState = useIoTStore((s) => s.pinsState);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const reduceMotion = useDashboardReducedMotion();
   const showToast = useIoTStore((s) => s.showToast);
@@ -42,7 +41,6 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
   const studio = useWorkflowStudio({
     containerRef,
     segments,
-    pinsState,
     onSetPinState,
     showToast,
   });
@@ -303,7 +301,7 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
                     segments={segments}
                     pinsState={
                       node.kind === "segment" || node.kind === "group"
-                        ? pinsState
+                        ? studio.pinsState
                         : EMPTY_PINS_STATE
                     }
                     outputSignal={Boolean(studio.evaluation.nodeOutputs.get(node.id))}

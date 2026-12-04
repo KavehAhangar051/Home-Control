@@ -104,7 +104,6 @@ function normalizeStoredStudioState(state: WorkflowStudioState): WorkflowStudioS
 interface UseWorkflowStudioOptions {
   containerRef: React.RefObject<HTMLDivElement | null>;
   segments: Segment[];
-  pinsState: Record<string, boolean>;
   onSetPinState: (pin: string, state: boolean, preventMqtt?: boolean) => void;
   showToast?: (msg: string, type: "success" | "error") => void;
 }
@@ -112,7 +111,6 @@ interface UseWorkflowStudioOptions {
 export function useWorkflowStudio({
   containerRef,
   segments,
-  pinsState,
   onSetPinState,
   showToast,
 }: UseWorkflowStudioOptions) {
@@ -374,14 +372,18 @@ export function useWorkflowStudio({
     },
   });
 
-  const { evaluation, timerCountdowns, handleTriggerManualPulse, handleRunTest } =
-    useWorkflowRuntime({
-      activeWorkflow,
-      segments,
-      pinsState,
-      dispatchPinState: onSetPinState,
-      showToast,
-    });
+  const {
+    evaluation,
+    timerCountdowns,
+    pinsState: workflowPinsState,
+    handleTriggerManualPulse,
+    handleRunTest,
+  } = useWorkflowRuntime({
+    activeWorkflow,
+    segments,
+    dispatchPinState: onSetPinState,
+    showToast,
+  });
 
   const handleStartDesigningFirstWorkflow = React.useCallback(() => {
     const first = createEmptyWorkflow("گردش کار ۱");
@@ -609,6 +611,7 @@ export function useWorkflowStudio({
     connectingDraft,
     evaluation,
     timerCountdowns,
+    pinsState: workflowPinsState,
     canUndo: historyAndClipboard.canUndo,
     canRedo: historyAndClipboard.canRedo,
     hasClipboard: historyAndClipboard.hasClipboard,

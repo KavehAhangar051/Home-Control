@@ -10,13 +10,13 @@ import {
   dispatchPendingWorkflowActions,
   pruneStaleTimerLatches,
   scheduleUnlatchedTimers,
+  createWorkflowPinsStateSelector,
 } from "./workflowRuntimeHelpers";
 import type { WorkflowDefinition, WorkflowNode } from "./workflowTypes";
 
 export interface UseWorkflowRuntimeOptions {
   activeWorkflow: WorkflowDefinition | null;
   segments: Segment[];
-  pinsState: Record<string, boolean>;
   dispatchPinState: (pin: string, state: boolean, preventMqtt?: boolean) => void;
   showToast?: (msg: string, type: "success" | "error") => void;
 }
@@ -93,7 +93,6 @@ function collectWorkflowReferencedPins(
 export function useWorkflowRuntime({
   activeWorkflow,
   segments,
-  pinsState,
   dispatchPinState,
   showToast,
 }: UseWorkflowRuntimeOptions) {
@@ -193,43 +192,19 @@ export function useWorkflowRuntime({
     return () => globalThis.window.clearInterval(intervalId);
   }, [hasScheduleNode, isPageVisible]);
 
-  // Scope pinsState to only pins referenced by the active workflow so unrelated MQTT pin
-  // updates never force a full DAG re-evaluation.
+  // Subscribe only to pins used by this workflow. The selector reuses its previous
+  // snapshot when unrelated pin or store values change, preventing Studio-wide rerenders.
   const referencedPins = React.useMemo(
     () => collectWorkflowReferencedPins(activeWorkflow?.nodes, segments),
     [activeWorkflow?.nodes, segments],
   );
 
-  const relevantPinsSignature = React.useMemo(() => {
-    if (referencedPins.length === 0) return "";
+  const selectScopedPinsState = React.useMemo(
+    () => createWorkflowPinsStateSelector(referencedPins),
+    [referencedPins],
+  );
 
-    let sig = "";
-
-    for (let i = 0; i < referencedPins.length; i++) {
-      const pin = referencedPins[i];
-      sig += `${pin}:${pinsState[pin] ? "1" : "0"};`;
-    }
-
-    return sig;
-  }, [referencedPins, pinsState]);
-
-  const scopedPinsState = React.useMemo<Record<string, boolean>>(() => {
-    if (!relevantPinsSignature) return {};
-
-    const next: Record<string, boolean> = {};
-    const parts = relevantPinsSignature.split(";");
-
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i];
-
-      if (!part) continue;
-
-      const sep = part.lastIndexOf(":");
-      next[part.slice(0, sep)] = part.charCodeAt(sep + 1) === 49;
-    }
-
-    return next;
-  }, [relevantPinsSignature]);
+  const scopedPinsState = useIoTStore(selectScopedPinsState);
 
   const workflowNodes = activeWorkflow?.nodes;
   const workflowEdges = activeWorkflow?.edges;
@@ -575,7 +550,7 @@ export function useWorkflowRuntime({
     const summary = evaluateWorkflowGraph({
       workflow: activeWorkflow,
       segments,
-      pinsState,
+      pinsState: scopedPinsState,
       manualPulseNodeIds: triggerIds,
       timerOutputs,
       nowDate: now,
@@ -592,7 +567,7 @@ export function useWorkflowRuntime({
     }
 
     for (const act of summary.pendingActions) {
-      if (Boolean(pinsState[act.targetPin]) !== act.actionOn) {
+      if (Boolean(scopedPinsState[act.targetPin]) !== act.actionOn) {
         dispatchPinState(act.targetPin, act.actionOn);
       }
     }
@@ -601,7 +576,7 @@ export function useWorkflowRuntime({
   }, [
     activeWorkflow,
     dispatchPinState,
-    pinsState,
+    scopedPinsState,
     schedulePulseClear,
     segments,
     showToast,
@@ -612,6 +587,7 @@ export function useWorkflowRuntime({
   return {
     evaluation,
     timerCountdowns,
+    pinsState: scopedPinsState,
     handleTriggerManualPulse,
     handleRunTest,
   };

@@ -9,6 +9,7 @@ import {
   executeSinglePinUpdate,
 } from "../features/iot/hooks/achaemenidState/usePinOperations.ts";
 import { useIoTStore } from "../features/iot/hooks/useIoTStore.ts";
+import { usePreferencesStore } from "../features/iot/hooks/usePreferencesStore.ts";
 import {
   buildCloudflareConfigUrl,
   cloudflareCircuitBreaker,
@@ -116,22 +117,25 @@ describe("Phase 1 Safety Net: MQTT Binary Wire Encoders", () => {
     assert.equal(delBuf[delBuf.length - 1], 0);
 
     const ruleBuf = buildUpdateRuleFrame(
-      "in_1",
+      5,
       [{ reqHold: 500, targetPin: "4", actionOn: true, actionType: 1, delay: 200 }],
       [{ reqHold: 0, targetPin: "5", actionOn: false }],
     );
     assert.equal(ruleBuf[0], MQTT_OPCODES.UPDATE_RULE);
-    assert.equal(textDecoder.decode(ruleBuf.slice(1, 5)), "in_1");
-    assert.equal(ruleBuf[5], 0);
-    assert.equal(ruleBuf[6], 1);
-    assert.equal(ruleBuf[7], 4);
-    const ruleView = new DataView(ruleBuf.buffer);
-    assert.equal(ruleView.getInt32(8, true), 500);
-    assert.equal(ruleBuf[12], 1);
-    assert.equal(ruleBuf[13], 1);
-    assert.equal(ruleView.getInt32(14, true), 200);
-    assert.equal(ruleBuf[18], 1);
-    assert.equal(ruleBuf[19], 5);
+    assert.equal(ruleBuf[1], 5);
+    assert.equal(ruleBuf[2], 1);
+    assert.equal(ruleBuf[14], 1);
+    assert.equal(ruleBuf[3], 4);
+    const ruleView = new DataView(ruleBuf.buffer, ruleBuf.byteOffset, ruleBuf.byteLength);
+    assert.equal(ruleView.getInt32(4, true), 500);
+    assert.equal(ruleBuf[8], 1);
+    assert.equal(ruleBuf[9], 1);
+    assert.equal(ruleView.getInt32(10, true), 200);
+    assert.equal(ruleBuf[15], 5);
+    assert.equal(ruleView.getInt32(16, true), 0);
+    assert.equal(ruleBuf[20], 0);
+    assert.equal(ruleBuf[21], 0);
+    assert.equal(ruleView.getInt32(22, true), 0);
   });
 
   it("encodes DELETE_SEGMENT (0x03) v2 with optional pin byte and ignores invalid pins cleanly", () => {
@@ -186,19 +190,18 @@ describe("Phase 1 Safety Net: MQTT Incoming Payload Parsers", () => {
     assert.equal(parseMqttStatusMessage(textEncoder.encode("{bad json")).kind, "error");
   });
 
-  it("parses binary 0x06 pin frames, full state_sync, ping, and JSON pin updates", () => {
-    assert.deepEqual(parseMqttStateMessage(new Uint8Array([0x06, 15, 0x01])), {
-      kind: "pin_update",
-      pinId: "15",
-      state: true,
-      source: "binary",
-    });
+  it("ignores legacy binary 0x06 frames and parses state_sync, ping, and JSON pin updates", () => {
+    assert.deepEqual(parseMqttStateMessage(new Uint8Array([0x06, 15, 0x01])), { kind: "ignored" });
 
     assert.deepEqual(
       parseMqttStateMessage(
         textEncoder.encode('{"type":"state_sync","states":{"2":1,"4":"true","5":0}}'),
       ),
-      { kind: "state_sync", states: { 2: true, 4: true, 5: false } },
+      {
+        kind: "state_sync",
+        states: { 2: true, 4: true, 5: false },
+        timers: { 2: 0, 4: 0, 5: 0 },
+      },
     );
 
     assert.deepEqual(parseMqttStateMessage(textEncoder.encode('{"command":"ping"}')), {
@@ -496,8 +499,9 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
 });
 
 describe("Phase 1 Safety Net: IoT Store, Local WS Client, Playlist & AP Validation", () => {
-  it("hydrates useIoTStore cleanly via applyEspConfig", () => {
+  it("hydrates IoT state and migrates legacy preferences via applyEspConfig", () => {
     useIoTStore.getState().setPinsState({});
+    usePreferencesStore.setState({ hasMigratedLegacyDashboardSettings: false });
     useIoTStore.getState().applyEspConfig({
       version: "1.2.0",
       device: { name: "ESP32", chip: "ESP32-S3", firmware: "1.0", reboot_count: 0, last_boot: "" },
@@ -526,6 +530,7 @@ describe("Phase 1 Safety Net: IoT Store, Local WS Client, Playlist & AP Validati
     assert.equal(state.manualSaveMode, true);
     assert.equal(state.unsavedChangesCount, 0);
     assert.equal(state.pinsState["2"], true);
+    assert.equal(usePreferencesStore.getState().selectedFont, "vazirmatn");
   });
 
   it("registers, dispatches, and cleanly unsubscribes Local WS state listeners", () => {
@@ -756,32 +761,37 @@ describe("Phases 2-9 Hardening: Rollback, Circuit Breaker, Retries, Consistency 
     assert.equal(useIoTStore.getState().pinsState["5"], true);
   });
 
-  it("serializes overlapping persistStoreConfigToCloudflare writes in causal order", async () => {
-    const persistedHeaders = [];
-    useIoTStore.getState().setHeaderTitle("عنوان اول");
+  it("serializes overlapping Cloudflare writes using the freshest shared device config", async () => {
+    const persistedSegmentTitles = [];
+    useIoTStore.getState().setSegments([
+      { id: "s1", type: "relay", pin: "2", title: "عنوان اول", group: "Test" },
+    ]);
     useIoTStore.getState().incrementUnsavedChanges();
 
     const p1 = persistStoreConfigToCloudflare({
       isEnabledFn: () => true,
       saveFn: async (cfg) => {
         await new Promise((r) => setTimeout(r, 25));
-        persistedHeaders.push(cfg.preferences.header_title);
+        persistedSegmentTitles.push(cfg.segments[0]?.title);
         return { success: true, message: "ok1" };
       },
     });
 
-    useIoTStore.getState().setHeaderTitle("عنوان دوم");
+    useIoTStore.getState().setSegments([
+      { id: "s1", type: "relay", pin: "2", title: "عنوان دوم", group: "Test" },
+    ]);
     const p2 = persistStoreConfigToCloudflare({
       isEnabledFn: () => true,
       saveFn: async (cfg) => {
-        persistedHeaders.push(cfg.preferences.header_title);
+        persistedSegmentTitles.push(cfg.segments[0]?.title);
         return { success: true, message: "ok2" };
       },
     });
 
     await Promise.all([p1, p2]);
-    assert.deepEqual(persistedHeaders, ["عنوان دوم", "عنوان دوم"]);
+    assert.deepEqual(persistedSegmentTitles, ["عنوان دوم", "عنوان دوم"]);
     assert.equal(useIoTStore.getState().unsavedChangesCount, 0);
+    useIoTStore.getState().setSegments([]);
   });
 
   it("caps InMemoryDeviceSyncAdapter dispatchLog to 500 entries", async () => {
