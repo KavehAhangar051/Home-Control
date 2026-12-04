@@ -19,11 +19,14 @@ HOT_PATH static void applyState(int targetPin, bool stateToApply, int16_t analog
   ctx.pinManager->setTimerIdByPin(targetPin, uniuno::TimerHandle());
 
   bool applied = false;
-  if (analogValue >= 0 && ctx.pinManager->isAnalogOutputPin(targetPin)) {
+  if (analogValue >= 0) {
+    if (!ctx.pinManager->isAnalogOutputPin(targetPin)) {
+      WARNINGF("[Rule] Rejected PWM action: GPIO %d is not an analog output segment", targetPin);
+      return;
+    }
     applied = ctx.pinManager->setPinAnalogValue(targetPin, static_cast<uint16_t>(analogValue));
   } else {
-    const bool effectiveState = (analogValue >= 0) ? (analogValue > 0) : stateToApply;
-    applied = ctx.pinManager->setPinState(targetPin, effectiveState);
+    applied = ctx.pinManager->setPinState(targetPin, stateToApply);
   }
 
   if (applied) {
@@ -155,9 +158,9 @@ HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int source
     }
     applyState(tPin, aState, aVal, ctx); // Apply immediately
     if (ctx.appTimer != nullptr && actDelay > 0 && actDelay <= 60) {
-      const bool reverseState = (aVal >= 0) ? (aVal == 0) : !aState;
-      const int16_t reverseAnalog =
-          (aVal > 0 && ctx.pinManager->isAnalogOutputPin(tPin)) ? static_cast<int16_t>(0) : RULE_ANALOG_VALUE_UNSET;
+      const bool analogTarget = ctx.pinManager->isAnalogOutputPin(tPin);
+      const bool reverseState = analogTarget ? false : !aState;
+      const int16_t reverseAnalog = analogTarget ? static_cast<int16_t>(0) : RULE_ANALOG_VALUE_UNSET;
       scheduleDeferredRuleAction(ctx, tPin, reverseState, reverseAnalog, actDelay);
     }
     break;

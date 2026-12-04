@@ -25,55 +25,59 @@ HOT_PATH uint8_t AnalogRangeEvaluator::evaluate(int sourcePin, uint16_t value, u
   uint8_t nextMask = 0;
   uint8_t triggered = 0;
 
-  // First pass: compute complete updated bitmask with branchless Xtensa ASM
+  // First pass: compute the full range mask before evaluating any actions.
   for (uint8_t i = 0; i < count; ++i) {
-    const AnalogRangeRule& rr = rule.analogRanges[i];
-    if (UNLIKELY(!rr.enabled || rr.targetPin < 0)) continue;
+    const AnalogRangeRule& range = rule.analogRanges[i];
+    if (UNLIKELY(!range.enabled)) continue;
 
     const bool wasIn = ((prevMask >> i) & 1U) != 0U;
     const bool nowIn =
-        uniuno::xtensa_asm::asm_range_eval(value, rr.minValue, rr.maxValue, rr.hysteresis, maxScale, wasIn);
-    if (nowIn) {
-      nextMask |= static_cast<uint8_t>(1U << i);
-    }
+        uniuno::xtensa_asm::asm_range_eval(value, range.minValue, range.maxValue, range.hysteresis, maxScale, wasIn);
+    if (nowIn) nextMask |= static_cast<uint8_t>(1U << i);
   }
 
-  // Persist mask BEFORE firing actions so re-entrant/cascading queries see latest state
+  // Persist the new mask before dispatching actions to preserve cascade consistency.
   _ctx.pinManager->setAnalogRangeMaskByPin(sourcePin, nextMask);
-
-  // Early exit if no range changed state (1 cycle check)
   const uint8_t diffMask = static_cast<uint8_t>(prevMask ^ nextMask);
-  if (LIKELY(diffMask == 0)) {
-    return 0;
-  }
+  if (LIKELY(diffMask == 0)) return 0;
 
-  // Second pass (evaluate guard conditions against current snapshot BEFORE executing any action)
+  // Evaluate range-level guard conditions against one pre-action snapshot.
   uint8_t fireMask = 0;
   for (uint8_t i = 0; i < count; ++i) {
     if (((diffMask >> i) & 1U) == 0U) continue;
-    const AnalogRangeRule& rr = rule.analogRanges[i];
-    if (UNLIKELY(!rr.enabled || rr.targetPin < 0)) continue;
+    const AnalogRangeRule& range = rule.analogRanges[i];
+    if (UNLIKELY(!range.enabled)) continue;
 
-    const bool nowIn = ((nextMask >> i) & 1U) != 0U;
-    const bool shouldFire = (nowIn && rr.triggerMode == RANGE_ON_ENTER) || (!nowIn && rr.triggerMode == RANGE_ON_EXIT);
+    const bool entered = ((nextMask >> i) & 1U) != 0U;
+    const uint8_t actionCount = entered ? range.enterActionCount : range.exitActionCount;
+    if (actionCount == 0) continue;
 
-    if (shouldFire &&
-        ConditionEvaluator::evaluateAll(rr.conditions, rr.conditionCount, rr.conditionLogic, _ctx.pinManager)) {
+    if (ConditionEvaluator::evaluateAll(
+            range.conditions, range.conditionCount, range.conditionLogic, _ctx.pinManager)) {
       fireMask |= static_cast<uint8_t>(1U << i);
     }
   }
 
-  // Third pass: execute all transitioned & condition-passing range actions
+  // Execute each edge's ordered action batch only after all guards have been evaluated.
   for (uint8_t i = 0; i < count; ++i) {
     if (((fireMask >> i) & 1U) == 0U) continue;
-    const AnalogRangeRule& rr = rule.analogRanges[i];
-    const bool nowIn = ((nextMask >> i) & 1U) != 0U;
-    INFOF("[AnalogRule] GPIO%d val=%u %s range[%u] [%u..%u] (hyst=%u) -> target GPIO%d", sourcePin,
-          static_cast<unsigned int>(value), nowIn ? "ENTERED" : "EXITED", static_cast<unsigned int>(i),
-          static_cast<unsigned int>(rr.minValue), static_cast<unsigned int>(rr.maxValue),
-          static_cast<unsigned int>(rr.hysteresis), static_cast<int>(rr.targetPin));
-    ActionExecutor::executeUnchecked(rr.toRuleAction(), sourcePin, _ctx);
-    triggered++;
+    const AnalogRangeRule& range = rule.analogRanges[i];
+    const bool entered = ((nextMask >> i) & 1U) != 0U;
+    const AnalogRangeAction* actions = entered ? range.onEnterActions : range.onExitActions;
+    const uint8_t rawCount = entered ? range.enterActionCount : range.exitActionCount;
+    const uint8_t actionCount =
+        rawCount <= MAX_RULE_ACTIONS_PER_SIDE ? rawCount : MAX_RULE_ACTIONS_PER_SIDE;
+
+    INFOF("[AnalogRule] GPIO%d val=%u %s range[%u] [%u..%u] (hyst=%u) actions=%u",
+          sourcePin, static_cast<unsigned int>(value), entered ? "ENTERED" : "EXITED",
+          static_cast<unsigned int>(i), static_cast<unsigned int>(range.minValue),
+          static_cast<unsigned int>(range.maxValue), static_cast<unsigned int>(range.hysteresis),
+          static_cast<unsigned int>(actionCount));
+
+    for (uint8_t actionIndex = 0; actionIndex < actionCount; ++actionIndex) {
+      ActionExecutor::executeUnchecked(actions[actionIndex].toRuleAction(), sourcePin, _ctx);
+    }
+    if (actionCount > 0) ++triggered;
   }
 
   return triggered;
