@@ -9,6 +9,7 @@ import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers"
 import {
   canConnectWorkflowPorts,
   createWorkflowConnectionValidator,
+  createWorkflowGraphEvaluator,
   evaluateWorkflowGraph,
   isTriggerWorkflowNodeKind,
 } from "./workflowGraphEvaluator";
@@ -29,6 +30,7 @@ import type {
 export {
   canConnectWorkflowPorts,
   createWorkflowConnectionValidator,
+  createWorkflowGraphEvaluator,
   DEFAULT_WORKFLOW_VIEWPORT,
   evaluateWorkflowGraph,
   isTriggerWorkflowNodeKind,
