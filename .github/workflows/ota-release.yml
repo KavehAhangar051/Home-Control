@@ -106,7 +106,7 @@ jobs:
           set -euo pipefail
           TAG="ota-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           TITLE="Home Control Dashboard ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-          NOTES="$(printf 'Automated Home Control Dashboard OTA release.\n\n- Source commit: `%s`\n- Workflow run: %s (attempt %s)\n- `Home-Control-Dashboard.apk`: universal Android installer.\n- `Home-Control-Dashboard-arm64-v8a.apk`, `Home-Control-Dashboard-armeabi-v7a.apk`, `Home-Control-Dashboard-x86_64.apk`: CPU-specific installers.\n- `Home-Control-Dashboard.aab`: Android App Bundle for Play Console; not a sideloadable APK.\n- `SHA256SUMS`: SHA-256 checksums for Android packages.\n- CI uses the persistent repository keystore when configured; otherwise a temporary key is used and reinstall is required when replacing a differently signed APK.\n\n### OTA download\n- `home-control-ota.zip`: Capacitor OTA web assets only. Native code, permissions and plugin changes require an APK.' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT")"
+          NOTES="$(printf 'Automated Home Control Dashboard OTA release.\n\n- Source commit: `%s`\n- Workflow run: %s (attempt %s)\n- `Home-Control-Dashboard.apk`: universal Android installer.\n- `Home-Control-Dashboard.aab`: Android App Bundle for Play Console; not a sideloadable APK.\n- `SHA256SUMS`: SHA-256 checksums for Android packages.\n- CI uses the persistent repository keystore when configured; otherwise a temporary key is used and reinstall is required when replacing a differently signed APK.\n\n### OTA download\n- `home-control-ota.zip`: Capacitor OTA web assets only. Native code, permissions and plugin changes require an APK.' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT")"
           gh release create "$TAG" home-control-ota.zip --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -287,14 +287,8 @@ jobs:
 
           test -s "$BUNDLE_SOURCE"
           cp "$BUNDLE_SOURCE" "Home-Control-Dashboard.aab"
-          cp "$APK_DIR/app-universal-release.apk" "Home-Control-Dashboard.apk"
-
-          for ABI in arm64-v8a armeabi-v7a x86_64; do
-            SOURCE="$(find "$APK_DIR" -maxdepth 1 -type f -iname "app-$ABI-release.apk" -print -quit)"
-            OUTPUT="Home-Control-Dashboard-$ABI.apk"
-            test -n "$SOURCE" && test -s "$SOURCE"
-            cp "$SOURCE" "$OUTPUT"
-          done
+          test -s "$APK_DIR/app-release.apk"
+          cp "$APK_DIR/app-release.apk" "Home-Control-Dashboard.apk"
 
           for APK in Home-Control-Dashboard*.apk; do
             "$APKSIGNER" verify --verbose --print-certs "$APK"
@@ -312,10 +306,10 @@ jobs:
           cp "$MAPPING_FILE" "Home-Control-Dashboard-mapping.txt"
           sha256sum "$MAPPING_FILE" "Home-Control-Dashboard.apk"
 
-      - name: Attest Android APK variants
+      - name: Attest universal Android APK
         uses: actions/attest@v4
         with:
-          subject-path: Home-Control-Dashboard*.apk
+          subject-path: Home-Control-Dashboard.apk
 
       - name: Attest Android App Bundle
         uses: actions/attest@v4
