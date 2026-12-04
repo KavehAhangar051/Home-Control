@@ -9,6 +9,8 @@ import {
   clampAdcSampleInterval,
   getAdcMaxValue,
   getDefaultAnalogInputInterpretation,
+  fitLm35Calibration,
+  getLm35CalibrationResiduals,
   normalizeAnalogInputConfig,
   normalizeAnalogInputInterpretation,
   rescaleAnalogInputInterpretation,
@@ -45,6 +47,7 @@ export default function AnalogInputConfigEditor({
   const [resolution, setResolution] = useState(initial.adcResolution);
   const [sampleIntervalMs, setSampleIntervalMs] = useState(initial.adcSampleIntervalMs);
   const [deltaThreshold, setDeltaThreshold] = useState(initial.adcDeltaThreshold);
+  const [referenceTemperature, setReferenceTemperature] = useState("");
   const [interpretation, setInterpretation] = useState(() =>
     normalizeAnalogInputInterpretation(
       segment.analogInterpretation ?? getDefaultAnalogInputInterpretation(initial.adcResolution),
@@ -82,15 +85,47 @@ export default function AnalogInputConfigEditor({
   };
 
   const calibration = interpretation.lm35Calibration;
-  const calibrationSpan = calibration.rawAt100C - calibration.rawAt0C;
-  const isCalibrationValid =
-    Number.isInteger(calibration.rawAt0C) &&
-    Number.isInteger(calibration.rawAt100C) &&
-    calibration.rawAt0C >= 0 &&
-    calibration.rawAt0C <= maxValue &&
-    calibration.rawAt100C >= 0 &&
-    calibration.rawAt100C <= maxValue &&
-    calibrationSpan > 0;
+  const calibrationPreview = fitLm35Calibration(calibration.points, resolution);
+  const calibrationResiduals = calibrationPreview
+    ? getLm35CalibrationResiduals(calibration.points, calibrationPreview)
+    : [];
+
+  const updateCalibration = (nextCalibration: typeof calibration) => {
+    const nextInterpretation = { ...interpretation, lm35Calibration: nextCalibration };
+    setInterpretation(nextInterpretation);
+    persistConfig(source, nextInterpretation);
+  };
+
+  const handleAddCalibrationPoint = () => {
+    const temperatureC = Number(referenceTemperature);
+    if (
+      liveRawValue === undefined ||
+      !Number.isFinite(temperatureC) ||
+      temperatureC < 0 ||
+      temperatureC > 150 ||
+      calibration.points.length >= 32
+    ) return;
+
+    updateCalibration({
+      ...calibration,
+      points: [
+        ...calibration.points,
+        { temperatureC, rawAdc: Math.min(maxValue, Math.max(0, Math.round(liveRawValue))) },
+      ],
+    });
+    setReferenceTemperature("");
+  };
+
+  const handleApplyCalibration = () => {
+    if (!calibrationPreview) return;
+    updateCalibration({ ...calibration, applied: calibrationPreview });
+    onApplied?.();
+  };
+
+  const handleResetCalibration = () => {
+    const defaults = getDefaultAnalogInputInterpretation(resolution);
+    updateCalibration({ ...defaults.lm35Calibration, points: [], applied: null });
+  };
 
   const handleResolutionChange = (value: number) => {
     const nextResolution = clampAdcResolution(value);
@@ -111,8 +146,6 @@ export default function AnalogInputConfigEditor({
   };
 
   const handleSave = () => {
-    if (source === "sensor" && interpretation.model === "lm35" && !isCalibrationValid) return;
-
     persistConfig(source, interpretation);
     onApplied?.();
   };
@@ -189,108 +222,197 @@ export default function AnalogInputConfigEditor({
       </div>
 
       {source === "sensor" && interpretation.model === "lm35" && (
-        <div className="space-y-2 rounded-xl border border-border-color bg-bg-primary p-2.5">
-          <div className="text-[11px] font-semibold text-text-primary">کالیبراسیون LM35</div>
-          <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-2.5 rounded-xl border border-border-color bg-bg-primary p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[11px] font-semibold text-text-primary">کالیبراسیون چندنقطه‌ای LM35</div>
+            <span className="text-[10px] text-text-muted">{calibration.points.length}/32 نقطه</span>
+          </div>
+
+          <p className="text-[10px] leading-5 text-text-muted">
+            دمای واقعی را با دماسنج مرجع اندازه بگیرید. پس از پایدار شدن دما، مقدار ADC فعلی را همراه دمای مرجع ثبت کنید. برای نتیجه بهتر، نقاط را در دماهای متفاوت و در محدوده کاری موردنیاز ثبت کنید.
+          </p>
+
+          <div className="grid grid-cols-[1fr_auto] items-end gap-2">
             <label className="flex flex-col gap-1">
-              <span className="flex items-center justify-between gap-1 text-[10px] text-text-muted">
-                <span>مقدار ADC در ۰°C</span>
-                <button
-                  type="button"
-                  disabled={liveRawValue === undefined}
-                  onClick={() =>
-                    setInterpretation((current) => ({
-                      ...current,
-                      lm35Calibration: {
-                        ...current.lm35Calibration,
-                        rawAt0C: Math.min(maxValue, Math.max(0, Math.round(liveRawValue ?? 0))),
-                      },
-                    }))
-                  }
-                  className="font-semibold text-accent3 disabled:opacity-40"
-                >
-                  ثبت مقدار فعلی
-                </button>
-              </span>
+              <span className="text-[10px] text-text-muted">دمای مرجع (°C)</span>
               <input
                 type="number"
                 dir="ltr"
                 min={0}
-                max={maxValue}
-                step={1}
-                value={interpretation.lm35Calibration.rawAt0C}
-                onChange={(event) => {
-                  const value = Number.parseInt(event.target.value, 10);
-                  if (Number.isFinite(value)) {
-                    setInterpretation((current) => ({
-                      ...current,
-                      lm35Calibration: { ...current.lm35Calibration, rawAt0C: value },
-                    }));
-                  }
-                }}
+                max={150}
+                step="0.1"
+                value={referenceTemperature}
+                onChange={(event) => setReferenceTemperature(event.target.value)}
+                placeholder="مثلاً 24.5"
                 className="h-8 w-full rounded-lg border border-border-color bg-secondary px-2 font-mono text-xs text-text-primary"
               />
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="flex items-center justify-between gap-1 text-[10px] text-text-muted">
-                <span>مقدار ADC در ۱۰۰°C</span>
-                <button
-                  type="button"
-                  disabled={liveRawValue === undefined}
-                  onClick={() =>
-                    setInterpretation((current) => ({
-                      ...current,
-                      lm35Calibration: {
-                        ...current.lm35Calibration,
-                        rawAt100C: Math.min(maxValue, Math.max(0, Math.round(liveRawValue ?? 0))),
-                      },
-                    }))
-                  }
-                  className="font-semibold text-accent3 disabled:opacity-40"
-                >
-                  ثبت مقدار فعلی
-                </button>
-              </span>
-              <input
-                type="number"
-                dir="ltr"
-                min={1}
-                max={maxValue}
-                step={1}
-                value={interpretation.lm35Calibration.rawAt100C}
-                onChange={(event) => {
-                  const value = Number.parseInt(event.target.value, 10);
-                  if (Number.isFinite(value)) {
-                    setInterpretation((current) => ({
-                      ...current,
-                      lm35Calibration: { ...current.lm35Calibration, rawAt100C: value },
-                    }));
-                  }
-                }}
-                className="h-8 w-full rounded-lg border border-border-color bg-secondary px-2 font-mono text-xs text-text-primary"
-              />
-            </label>
+            <button
+              type="button"
+              disabled={
+                liveRawValue === undefined ||
+                !referenceTemperature.trim() ||
+                !Number.isFinite(Number(referenceTemperature)) ||
+                Number(referenceTemperature) < 0 ||
+                Number(referenceTemperature) > 150 ||
+                calibration.points.length >= 32
+              }
+              onClick={handleAddCalibrationPoint}
+              className="h-8 rounded-lg bg-accent3 px-3 text-[10px] font-semibold text-accent3-foreground disabled:opacity-40"
+            >
+              ثبت ADC فعلی
+            </button>
           </div>
-          <p className="text-[10px] leading-4 text-text-muted">
-            کالیبراسیون دو نقطه‌ایِ کل مسیر اندازه‌گیری: سنسور را در دمای مرجع ۰°C قرار دهید، پس از پایدار شدن مقدار، «ثبت مقدار فعلی» را بزنید؛ همین کار را در دمای مرجع ۱۰۰°C تکرار کنید. داشبورد خطای سنسور، ADC و برد را در یک تبدیل خطی جبران می‌کند.
-          </p>
-          <p className="text-[10px] leading-4 text-text-muted">
-            مقدارهای اولیه تخمینی‌اند و برای دقت واقعی باید با اندازه‌گیری روی همین برد جایگزین شوند.
-          </p>
-          <p className="text-[10px] font-mono tabular-nums text-text-primary" dir="ltr">
-            {calibrationSpan > 0 ? `${(calibrationSpan / 100).toFixed(2)} ADC / °C` : "بازه کالیبراسیون نامعتبر"}
-          </p>
-          {!isCalibrationValid && (
-            <p role="alert" className="text-[10px] leading-4 text-warning">
-              مقدار ADC در ۱۰۰°C باید از مقدار ADC در ۰°C بیشتر باشد و هر دو در محدوده رزولوشن فعلی قرار بگیرند.
+
+          <div className="rounded-lg border border-border-color">
+            <div className="grid grid-cols-[1fr_1fr_auto] gap-2 border-b border-border-color px-2 py-1.5 text-[9px] font-semibold text-text-muted">
+              <span>دمای مرجع °C</span>
+              <span>مقدار ADC</span>
+              <span>حذف</span>
+            </div>
+            {calibration.points.length === 0 ? (
+              <p className="px-2 py-3 text-center text-[10px] text-text-muted">
+                هنوز نقطه‌ای ثبت نشده است.
+              </p>
+            ) : (
+              <div className="max-h-36 space-y-1 overflow-y-auto p-1.5">
+                {calibration.points.map((point, index) => (
+                  <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+                    <input
+                      aria-label={`دمای مرجع نقطه ${index + 1}`}
+                      type="number"
+                      min={0}
+                      max={150}
+                      step="0.1"
+                      value={point.temperatureC}
+                      onChange={(event) => {
+                        const value = Number(event.target.value);
+                        if (!Number.isFinite(value) || value < 0 || value > 150) return;
+                        const points = calibration.points.map((item, pointIndex) =>
+                          pointIndex === index ? { ...item, temperatureC: value } : item,
+                        );
+                        setInterpretation({
+                          ...interpretation,
+                          lm35Calibration: { ...calibration, points },
+                        });
+                      }}
+                      onBlur={() => persistConfig(source, interpretation)}
+                      className="h-7 min-w-0 rounded-md border border-border-color bg-secondary px-1.5 font-mono text-[10px] text-text-primary"
+                    />
+                    <input
+                      aria-label={`مقدار ADC نقطه ${index + 1}`}
+                      type="number"
+                      min={0}
+                      max={maxValue}
+                      step={1}
+                      value={point.rawAdc}
+                      onChange={(event) => {
+                        const value = Number(event.target.value);
+                        if (!Number.isInteger(value) || value < 0 || value > maxValue) return;
+                        const points = calibration.points.map((item, pointIndex) =>
+                          pointIndex === index ? { ...item, rawAdc: value } : item,
+                        );
+                        setInterpretation({
+                          ...interpretation,
+                          lm35Calibration: { ...calibration, points },
+                        });
+                      }}
+                      onBlur={() => persistConfig(source, interpretation)}
+                      className="h-7 min-w-0 rounded-md border border-border-color bg-secondary px-1.5 font-mono text-[10px] text-text-primary"
+                    />
+                    <button
+                      type="button"
+                      aria-label={`حذف نقطه ${index + 1}`}
+                      onClick={() =>
+                        updateCalibration({
+                          ...calibration,
+                          points: calibration.points.filter((_, pointIndex) => pointIndex !== index),
+                        })
+                      }
+                      className="flex size-7 items-center justify-center rounded-md text-danger hover:bg-danger/10"
+                    >
+                      ×
+                    </button>
+                    {calibrationResiduals[index] && (
+                      <span
+                        className={`col-span-2 text-[9px] ${calibrationResiduals[index].isOutlier ? "text-warning" : "text-text-muted"}`}
+                        dir="ltr"
+                      >
+                        خطا: {calibrationResiduals[index].errorC > 0 ? "+" : ""}
+                        {calibrationResiduals[index].errorC.toFixed(2)} °C
+                        {calibrationResiduals[index].isOutlier ? " · احتمال نقطه پرت" : ""}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {calibrationPreview ? (
+            <div className="space-y-1.5 rounded-lg bg-secondary p-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold text-text-primary">پیش‌نمایش مدل رگرسیون خطی</span>
+                <span className="text-[10px] text-text-muted">{calibrationPreview.pointCount} نقطه</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <div className="text-[9px] text-text-muted">میانگین خطا (RMSE)</div>
+                  <div className="font-mono text-xs font-semibold text-text-primary" dir="ltr">
+                    {calibrationPreview.rmse.toFixed(2)} °C
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] text-text-muted">ضریب تعیین (R²)</div>
+                  <div className="font-mono text-xs font-semibold text-text-primary" dir="ltr">
+                    {(calibrationPreview.rSquared * 100).toFixed(1)}%
+                  </div>
+                </div>
+              </div>
+              <div className="font-mono text-[9px] text-text-muted" dir="ltr">
+                T = {calibrationPreview.slope.toFixed(5)} × ADC {calibrationPreview.offset < 0 ? "−" : "+"} {Math.abs(calibrationPreview.offset).toFixed(3)}
+              </div>
+              <div className="text-[9px] text-text-muted">
+                {calibration.applied ? "مدل فعال فعلی حفظ شده است؛ پیش‌نمایش هنوز اعمال نشده." : "مدل کارخانه‌ای/پیش‌فرض همچنان فعال است."}
+              </div>
+              {calibrationResiduals.some((item) => item.isOutlier) && (
+                <p className="text-[9px] leading-4 text-warning">
+                  چند نقطه با مدل اختلاف زیادی دارند؛ دمای مرجع و پایداری اندازه‌گیری آن‌ها را بررسی کنید.
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={handleApplyCalibration}
+                className="h-8 w-full rounded-lg bg-accent3 px-3 text-[10px] font-semibold text-accent3-foreground"
+              >
+                اعمال مدل پیشنهادی
+              </button>
+            </div>
+          ) : (
+            <p className="rounded-lg bg-secondary p-2 text-[10px] leading-4 text-text-muted">
+              برای محاسبه مدل، حداقل دو نقطه با مقدارهای ADC متفاوت ثبت کنید.
             </p>
           )}
-          <p className="text-[10px] leading-4 text-warning">
-            در اتصال تک‌منبع، بازه قابل نمایش ۰ تا ۱۵۰ درجه است؛ اندازه‌گیری دمای منفی به مدار تغذیه مناسب نیاز دارد.
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] text-text-muted">
+              {calibration.applied
+                ? `مدل کالیبره‌شده با ${calibration.applied.pointCount} نقطه فعال است.`
+                : "مدل کالیبره‌شده‌ای اعمال نشده است."}
+            </span>
+            <button
+              type="button"
+              onClick={handleResetCalibration}
+              className="shrink-0 text-[10px] font-semibold text-warning"
+            >
+              بازنشانی استاندارد
+            </button>
+          </div>
+          <p className="text-[9px] leading-4 text-text-muted">
+            دمای مرجع باید با دماسنج معتبر و در کنار سنسور اندازه‌گیری شود. ثبت چند دما در یک بازه محدود، دقت مدل را فقط در همان محدوده بهبود می‌دهد.
           </p>
         </div>
       )}
-
       <div className="flex items-center justify-between gap-2 rounded-xl border border-border-color bg-secondary px-2.5 py-1.5">
         <span className="text-[11px] text-text-secondary">دقت ADC</span>
         <div className="flex items-center gap-1" dir="ltr">

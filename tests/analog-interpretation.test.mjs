@@ -4,6 +4,7 @@ import {
   analogInputDisplayToRawValue,
   analogInputRawToDisplayValue,
   getAnalogInputDisplayRange,
+  fitLm35Calibration,
   normalizeAnalogInputInterpretation,
   rescaleAnalogInputInterpretation,
 } from "../features/iot/utils/analogInput.ts";
@@ -13,7 +14,12 @@ import { evaluateMacroCondition } from "../features/iot/utils/macroEngine.ts";
 const lm35 = {
   model: "lm35",
   displayMode: "text",
-  lm35Calibration: { rawAt0C: 100, rawAt100C: 1100 },
+  lm35Calibration: {
+    rawAt0C: 100,
+    rawAt100C: 1100,
+    points: [],
+    applied: null,
+  },
 };
 
 describe("Analog interpretation engine", () => {
@@ -60,6 +66,50 @@ describe("Analog interpretation engine", () => {
     assert.equal(resistor.newSegment.analogInterpretation?.displayMode, "gauge");
   });
 
+  it("fits a multi-point least-squares LM35 calibration and reports quality metrics", () => {
+    const points = [
+      { temperatureC: 0, rawAdc: 100 },
+      { temperatureC: 10, rawAdc: 200 },
+      { temperatureC: 20, rawAdc: 300 },
+      { temperatureC: 30, rawAdc: 400 },
+    ];
+    const fitted = fitLm35Calibration(points, 12);
+    assert.ok(fitted);
+    if (!fitted) return;
+    assert.equal(fitted.pointCount, 4);
+    assert.ok(Math.abs(fitted.slope - 0.1) < 1e-10);
+    assert.ok(Math.abs(fitted.offset + 10) < 1e-8);
+    assert.ok(fitted.rmse < 1e-8);
+    assert.ok(Math.abs(fitted.rSquared - 1) < 1e-10);
+    assert.equal(fitLm35Calibration([{ temperatureC: 20, rawAdc: 200 }], 12), null);
+    assert.equal(
+      fitLm35Calibration([
+        { temperatureC: 10, rawAdc: 200 },
+        { temperatureC: 20, rawAdc: 200 },
+      ], 12),
+      null,
+    );
+  });
+
+  it("uses only the applied multi-point model until the user explicitly applies a new fit", () => {
+    const points = [
+      { temperatureC: 0, rawAdc: 100 },
+      { temperatureC: 10, rawAdc: 200 },
+      { temperatureC: 20, rawAdc: 300 },
+    ];
+    const fitted = fitLm35Calibration(points, 12);
+    assert.ok(fitted);
+    if (!fitted) return;
+    const interpretation = normalizeAnalogInputInterpretation({
+      ...lm35,
+      lm35Calibration: { ...lm35.lm35Calibration, points, applied: fitted },
+    }, "sensor", 12);
+    assert.equal(analogInputRawToDisplayValue(250, interpretation, 12), 15);
+    assert.equal(analogInputDisplayToRawValue(15, interpretation, 12), 250);
+    assert.equal(interpretation.lm35Calibration.points.length, 3);
+    assert.equal(interpretation.lm35Calibration.applied?.pointCount, 3);
+  });
+
   it("converts LM35 raw ADC readings to Celsius and back with the same calibration", () => {
     assert.equal(analogInputRawToDisplayValue(600, lm35, 12), 50);
     assert.equal(analogInputDisplayToRawValue(50, lm35, 12), 600);
@@ -91,6 +141,39 @@ describe("Analog interpretation engine", () => {
     assert.equal(scaled.lm35Calibration.rawAt0C, 25);
     assert.equal(scaled.lm35Calibration.rawAt100C, 275);
     assert.equal(analogInputRawToDisplayValue(150, scaled, 10), 50);
+  });
+
+  it("evaluates interpreted macro conditions using the applied multi-point model", () => {
+    const result = evaluateMacroCondition(
+      {
+        enabled: true,
+        parameter: "analog_input",
+        sourcePin: "32",
+        operator: "between",
+        unit: "interpreted",
+        value: 14,
+        maxValue: 16,
+      },
+      {
+        segments: [{
+          id: "lm35-multipoint",
+          pin: "32",
+          title: "اتاق",
+          type: "analog_input",
+          adcResolution: 12,
+          analogInterpretation: {
+            ...lm35,
+            lm35Calibration: {
+              ...lm35.lm35Calibration,
+              applied: { slope: 0.1, offset: -10, rmse: 0, rSquared: 1, pointCount: 3 },
+            },
+          },
+        }],
+        pinsState: {},
+        pinsAnalogValue: { "32": 250 },
+      },
+    );
+    assert.equal(result.passed, true);
   });
 
   it("evaluates dashboard macro conditions against interpreted temperature", () => {
