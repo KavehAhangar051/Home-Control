@@ -76,53 +76,24 @@ async function main() {
   );
 
   if (!compatibilityRelease) {
-    const existingTag = await api(
-      "/git/ref/tags/" + encodeURIComponent(COMPATIBILITY_TAG),
-      {},
-      true,
-    );
-
-    if (existingTag) {
-      let object = existingTag.object;
-      while (object?.type === "tag") object = (await api("/git/tags/" + object.sha)).object;
-      if (object?.type !== "commit" || object.sha !== sourceCommit) {
-        throw new Error("Existing compatibility tag points to another commit; refusing to move it.");
-      }
-    } else {
-      try {
-        await api("/git/refs", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ref: "refs/tags/" + COMPATIBILITY_TAG, sha: sourceCommit }),
-        });
-      } catch (error) {
-        const racedTag = await api(
-          "/git/ref/tags/" + encodeURIComponent(COMPATIBILITY_TAG),
-          {},
-          true,
-        );
-        let object = racedTag?.object;
-        while (object?.type === "tag") object = (await api("/git/tags/" + object.sha)).object;
-        if (object?.type !== "commit" || object.sha !== sourceCommit) throw error;
-      }
-    }
-
     try {
+      // GitHub's Create Release endpoint creates the tag at this exact source commit.
       compatibilityRelease = await api("/releases", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-        tag_name: COMPATIBILITY_TAG,
-        name: "Home Control Dashboard 1.0.793 (legacy OTA compatibility)",
-        body: [
-          "One-time compatibility alias for already-installed Dashboard 1.0.792 clients.",
-          "This release contains the exact same home-control-ota.zip bytes and SHA-256 digest as dashboard-v1.0.793.",
-          "It is not a separate product release. New clients use SemVer dashboard-v* releases.",
-        ].join("\n\n"),
-        draft: false,
-        prerelease: false,
-        make_latest: "false",
-      }),
+          tag_name: COMPATIBILITY_TAG,
+          target_commitish: sourceCommit,
+          name: "Home Control Dashboard 1.0.793 (legacy OTA compatibility)",
+          body: [
+            "One-time compatibility alias for already-installed Dashboard 1.0.792 clients.",
+            "This release contains the exact same home-control-ota.zip bytes and SHA-256 digest as dashboard-v1.0.793.",
+            "It is not a separate product release. New clients use SemVer dashboard-v* releases.",
+          ].join("\\n\\n"),
+          draft: false,
+          prerelease: false,
+          make_latest: "false",
+        }),
       });
     } catch (error) {
       compatibilityRelease = await api(
