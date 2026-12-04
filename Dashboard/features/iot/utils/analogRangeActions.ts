@@ -1,4 +1,5 @@
 export interface AnalogRangeActionLike {
+  id?: string;
   targetPin: string | number;
   actionState?: boolean;
   targetValue?: number | null;
@@ -48,8 +49,9 @@ export function normalizeAnalogRangeRuleActions<T extends AnalogRangeRuleLike>(
   onExitActions: Array<Omit<AnalogRangeActionLike, "targetPin"> & { targetPin: string }>;
 } {
   const normalize = (edge: AnalogRangeEdge) =>
-    getAnalogRangeActions(range, edge).map((action) => ({
+    getAnalogRangeActions(range, edge).map((action, index) => ({
       ...action,
+      id: action.id ?? `range-${range.minValue}-${range.maxValue}-${edge}-${index}`,
       targetPin: String(action.targetPin ?? "").trim(),
     }));
   return {

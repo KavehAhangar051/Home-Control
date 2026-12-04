@@ -59,6 +59,7 @@ export interface RuleAction {
 }
 
 export interface AnalogRangeAction {
+  id?: string;
   targetPin: string;
   actionState?: boolean;
   targetValue?: number | null;

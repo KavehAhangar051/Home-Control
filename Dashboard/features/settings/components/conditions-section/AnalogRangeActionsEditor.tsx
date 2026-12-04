@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
@@ -163,6 +163,9 @@ function AnalogRangeActionCard({
 }
 
 export function AnalogRangeActionsEditor({ title, edge, inputPin, actions, outputSegments, onChange }: AnalogRangeActionsEditorProps) {
+  const actionIdPrefix = useId();
+  const nextActionIdRef = useRef(0);
+
   const addAction = () => {
     if (actions.length >= MAX_RULE_ACTIONS_PER_SIDE) return;
     const target = outputSegments[0];
@@ -170,7 +173,17 @@ export function AnalogRangeActionsEditor({ title, edge, inputPin, actions, outpu
     const isAnalogTarget = isAnalogOutputSegment(target);
     const resolution = clampPwmResolution(target?.pwmResolution);
     const duty = isAnalogTarget ? percentToAnalogDuty(50, resolution) : null;
-    onChange([...actions, { targetPin, actionState: true, targetValue: duty, actionType: 0, delay: 0 }]);
+    onChange([
+      ...actions,
+      {
+        id: `${actionIdPrefix}-${nextActionIdRef.current++}`,
+        targetPin,
+        actionState: true,
+        targetValue: duty,
+        actionType: 0,
+        delay: 0,
+      },
+    ]);
   };
   const updateAction = (index: number, updates: Partial<AnalogRangeAction>) =>
     onChange(actions.map((action, position) => position === index ? { ...action, ...updates } : action));
@@ -193,7 +206,7 @@ export function AnalogRangeActionsEditor({ title, edge, inputPin, actions, outpu
       ) : (
         <div className="space-y-2">
           {actions.map((action, index) => (
-            <AnalogRangeActionCard key={`${edge}-${index}`} title={title} edge={edge} inputPin={inputPin}
+            <AnalogRangeActionCard key={action.id} title={title} edge={edge} inputPin={inputPin}
               actions={actions} outputSegments={outputSegments} onChange={onChange} action={action} index={index}
               onUpdate={(updates) => updateAction(index, updates)} onRemove={() => removeAction(index)}
               onMove={(direction) => moveAction(index, direction)} canMoveUp={index > 0} canMoveDown={index < actions.length - 1} />
