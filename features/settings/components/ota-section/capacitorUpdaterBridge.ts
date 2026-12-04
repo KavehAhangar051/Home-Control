@@ -12,8 +12,13 @@ export function isCapacitorNativeRuntime(): boolean {
 
 /**
  * Return the already-registered updater proxy only inside a native runtime.
+ *
+ * IMPORTANT: This accessor must remain synchronous. Capacitor plugin objects
+ * are Proxies whose unknown properties are interpreted as native methods.
+ * Returning one from an async function makes Promise resolution probe its
+ * synthetic "then" method, dispatching an unsupported native call and hanging.
  */
-export async function getCapacitorUpdater() {
+export function getCapacitorUpdater() {
   if (!Capacitor.isNativePlatform()) {
     throw new Error("پلاگین به‌روزرسانی فقط در نسخه Native اپلیکیشن در دسترس است.");
   }
