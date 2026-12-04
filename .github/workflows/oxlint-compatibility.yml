@@ -30,9 +30,8 @@ jobs:
         run: bun run lint
       - name: Anti-Slop RuleTester suite
         run: bun run r -- bun run test:anti-slop
-      - name: Oxlint diagnostic report
+      - name: Oxlint lint gate
         run: bun run lint:ox
-        continue-on-error: true
       - name: Typecheck
         run: bun run typecheck
       - name: Biome format verification (changed source files)
