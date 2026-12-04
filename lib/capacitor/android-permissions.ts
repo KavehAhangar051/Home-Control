@@ -3,13 +3,26 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 export type AndroidPermissionAlias = "notifications" | "microphone";
 export type AndroidPermissionStatus = "granted" | "prompt" | "denied" | "unsupported";
 
+export interface AndroidDeviceInfo {
+  androidApiLevel: number;
+  androidVersion: string;
+  manufacturer: string;
+  model: string;
+  supportedAbis: string[];
+  totalMemoryBytes: number;
+  availableMemoryBytes: number;
+  lowMemory: boolean;
+  lowRamDevice: boolean;
+}
+
 interface AndroidRuntimePermissionsPlugin {
+  getDeviceInfo(): Promise<AndroidDeviceInfo>;
   checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
   showNotification(options: { title: string; body: string }): Promise<void>;
 }
 
-const AndroidRuntimePermissions = registerPlugin<AndroidRuntimePermissionsPlugin>(
+export const AndroidRuntimePermissions = registerPlugin<AndroidRuntimePermissionsPlugin>(
   "AndroidRuntimePermissions",
 );
 
