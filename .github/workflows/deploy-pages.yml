@@ -48,6 +48,9 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-nextjs-${{ hashFiles('bun.lock') }}-
 
+      - name: Verify version metadata
+        run: bun run version:check
+
       - name: Verify quality gates (lint and typecheck)
         run: bun run lint && bun run typecheck
 

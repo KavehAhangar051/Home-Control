@@ -41,27 +41,27 @@ afterEach(() => {
 
 test("selects the newest stable OTA release and returns verified metadata", async () => {
   mockReleases([
-    makeRelease("ota-12-1", "2026-12-02T10:00:00Z"),
-    makeRelease("ota-13-1", "2026-12-03T10:00:00Z"),
-    makeRelease("ota-14-1", "2026-12-04T10:00:00Z", { prerelease: true }),
+    makeRelease("dashboard-v1.0.12", "2026-12-03T10:00:00Z"),
+    makeRelease("dashboard-v1.0.13", "2026-12-02T10:00:00Z"),
+    makeRelease("dashboard-v1.0.14-beta.1", "2026-12-04T10:00:00Z", { prerelease: true }),
   ]);
 
   const release = await fetchLatestOtaRelease();
 
-  assert.equal(release?.version, "ota-13-1");
+  assert.equal(release?.version, "1.0.13");
   assert.equal(release?.sha256, digest);
   assert.equal(release?.size, 12345);
-  assert.equal(release?.downloadUrl.endsWith("/ota-13-1/home-control-ota.zip"), true);
+  assert.equal(release?.downloadUrl.endsWith("/dashboard-v1.0.13/home-control-ota.zip"), true);
 });
 
 test("rejects a published OTA asset without a SHA-256 digest", async () => {
   mockReleases([
-    makeRelease("ota-20-1", "2026-12-04T10:00:00Z", {
+    makeRelease("dashboard-v1.0.20", "2026-12-04T10:00:00Z", {
       assets: [
         {
           name: "home-control-ota.zip",
           browser_download_url:
-            "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/ota-20-1/home-control-ota.zip",
+            "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/dashboard-v1.0.20/home-control-ota.zip",
           digest: null,
           size: 123,
         },
@@ -74,7 +74,7 @@ test("rejects a published OTA asset without a SHA-256 digest", async () => {
 
 test("rejects an OTA download URL outside the official release path", async () => {
   mockReleases([
-    makeRelease("ota-21-1", "2026-12-04T10:00:00Z", {
+    makeRelease("dashboard-v1.0.21", "2026-12-04T10:00:00Z", {
       assets: [
         {
           name: "home-control-ota.zip",
@@ -91,8 +91,8 @@ test("rejects an OTA download URL outside the official release path", async () =
 
 test("returns null when no stable OTA release exists", async () => {
   mockReleases([
-    makeRelease("ota-22-1", "2026-12-04T10:00:00Z", { draft: true }),
-    makeRelease("ota-23-1", "2026-12-04T11:00:00Z", { prerelease: true }),
+    makeRelease("dashboard-v1.0.22", "2026-12-04T10:00:00Z", { draft: true }),
+    makeRelease("dashboard-v1.0.23", "2026-12-04T11:00:00Z", { prerelease: true }),
   ]);
 
   assert.equal(await fetchLatestOtaRelease(), null);
