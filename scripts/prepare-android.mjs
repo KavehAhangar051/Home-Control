@@ -417,6 +417,40 @@ async function prepareWebKitDependency() {
 
 
 
+async function configureAbiSplits() {
+  let gradle = await readFile(APP_GRADLE, "utf8");
+  const marker = "// Home Control: device-optimized Android ABI packages.";
+
+  if (gradle.includes(marker)) {
+    console.info("[Android] Device-optimized ABI split configuration is already current.");
+    return;
+  }
+
+  const defaultConfig = gradle.match(/^(\\s*)defaultConfig\\s*\\{/m);
+  if (!defaultConfig) {
+    throw new Error("Generated app/build.gradle is missing the expected defaultConfig block.");
+  }
+
+  const indentation = defaultConfig[1];
+  const block = [
+    indentation + marker,
+    indentation + "splits {",
+    indentation + "    abi {",
+    indentation + "        enable true",
+    indentation + "        reset()",
+    indentation + '        include "arm64-v8a", "armeabi-v7a", "x86_64"',
+    indentation + "        universalApk true",
+    indentation + "    }",
+    indentation + "}",
+    "",
+  ].join("\\n");
+
+  const insertionIndex = defaultConfig.index;
+  gradle = gradle.slice(0, insertionIndex) + block + gradle.slice(insertionIndex);
+  await writeFile(APP_GRADLE, gradle);
+  console.info("[Android] Enabled arm64, armv7, x86_64 and universal APK outputs.");
+}
+
 async function configureReleaseOptimization() {
   let gradle = await readFile(APP_GRADLE, "utf8");
   const releaseBlock = gradle.match(/(\bbuildTypes\s*\{\s*\brelease\s*\{)([\s\S]*?)(\n\s*\}\s*\})/);
@@ -521,6 +555,7 @@ async function main() {
   await prepareMainActivity();
   await prepareAndroidManifestPermissions();
   await prepareWebKitDependency();
+  await configureAbiSplits();
   await configureReleaseOptimization();
   await configureTemporaryReleaseSigning();
   console.info("[Android] Native Capacitor optimizations are ready.");
