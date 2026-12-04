@@ -581,7 +581,7 @@ export function notifyWhenBackgrounded(title: string, body: string): void {
 
   const consent = readDashboardConsent();
 
-  if (consent && !consent.permissions.notifications) return;
+  if (consent?.permissions.notifications !== true) return;
 
   if (isAndroidNativeRuntime()) {
     void showAndroidNotification(title, body).catch((error) => {
