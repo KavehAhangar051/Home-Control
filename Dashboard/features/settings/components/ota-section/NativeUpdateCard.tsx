@@ -57,7 +57,7 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
         setCanDownloadDirectly(
           bridgeVersion !== null &&
             bridgeVersion >= 0 &&
-            typeof installer === "string" &&
+            installer !== undefined &&
             installer.length > 0 &&
             installer !== "com.android.vending",
         );
@@ -70,6 +70,7 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
             : "بررسی نسخه Native ناموفق بود.",
         );
         setStatus("error");
+
         return;
       }
 
@@ -77,17 +78,22 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
 
       if (!latest) {
         setStatus("up-to-date");
+
         return;
       }
+
       const order = compareSemVer(currentVersion, latest.version);
 
       if (order === null) {
         setError("نسخه Native نصب‌شده قابل تشخیص نیست؛ امکان مقایسه امن نسخه‌ها وجود ندارد.");
         setStatus("error");
+
         return;
       }
+
       if (order >= 0) {
         setStatus("up-to-date");
+
         return;
       }
 

@@ -47,6 +47,7 @@ export default function DashboardBreadcrumb() {
       let installedVersion = versionMetadata.dashboard;
 
       if (isCapacitorNativeRuntime()) {
+
         try {
           const updater = getCapacitorUpdater();
           const current = await Promise.race([
