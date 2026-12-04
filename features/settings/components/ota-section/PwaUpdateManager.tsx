@@ -91,7 +91,7 @@ export default function PwaUpdateManager() {
     return () => {
       mounted = false;
       navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
-      removeListeners.forEach((removeListener) => removeListener());
+      for (const removeListener of removeListeners) removeListener();
       removeListeners.clear();
     };
   }, [syncWaitingWorker]);
