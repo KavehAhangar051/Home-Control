@@ -39,10 +39,15 @@ jobs:
           persist-credentials: true
 
       - name: Synchronize parent folders and child repositories
+        id: sync
         env:
           CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: bash scripts/sync-modules.sh
+      - name: Publish one-time legacy OTA compatibility bridge
+        env:
+          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
+        run: node scripts/publish-legacy-ota-bridge.mjs
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -71,7 +76,3 @@ jobs:
           CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
           EXPECTED_CHILD_SHA: ${{ steps.release-plan.outputs.child_sha }}
         run: bun scripts/create-module-release-tags.mjs --create
-      - name: Publish one-time legacy OTA compatibility bridge
-        env:
-          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
-        run: node scripts/publish-legacy-ota-bridge.mjs
