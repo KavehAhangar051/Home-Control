@@ -369,7 +369,8 @@ jobs:
           name: Home-Control-Dashboard-APK
           path: release-assets
 
-      - name: Create immutable draft Native release
+      - name: Reuse or create immutable draft Native release
+        id: native-release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
@@ -378,16 +379,27 @@ jobs:
           set -euo pipefail
           VERSION="${RELEASE_TAG#native-v}"
           TITLE="Home Control Native ${VERSION}"
-          NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- APK: sideloadable Android installer.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$GITHUB_SHA")"
+          NOTES="$(printf 'Home Control Native release.\\n\\n- SemVer version: %s\\n- Source commit: %s\\n- Android versionCode: defined in version.json.\\n- APK: sideloadable Android installer.\\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$GITHUB_SHA")"
           RELEASE_ARGS=(--draft)
           if [[ "$VERSION" == *-* ]]; then RELEASE_ARGS+=(--prerelease); fi
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Release $RELEASE_TAG already exists. Published versions are immutable; increment PATCH and create a new tag."
-            exit 1
-          fi
-          gh release create "$RELEASE_TAG" --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA" "${RELEASE_ARGS[@]}"
 
-      - name: Attach verified Android packages
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if ! gh release create "$RELEASE_TAG" --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA" "${RELEASE_ARGS[@]}" --repo "$GITHUB_REPOSITORY"; then
+              echo "Release creation did not complete; checking whether another publisher created it."
+              gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
+            fi
+          fi
+
+          IS_DRAFT="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')"
+          echo "is-draft=$IS_DRAFT" >> "$GITHUB_OUTPUT"
+          if [[ "$IS_DRAFT" == "true" ]]; then
+            echo "A draft exists; missing verified assets can be attached."
+          else
+            echo "Release is already published; its immutable assets will be verified without re-upload."
+          fi
+
+      - name: Attach missing verified Android packages
+        if: steps.native-release.outputs.is-draft == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
@@ -396,12 +408,16 @@ jobs:
           test -s release-assets/Home-Control-Dashboard.apk
           test -s release-assets/Home-Control-Dashboard.aab
           test -s release-assets/SHA256SUMS
-          gh release upload "$RELEASE_TAG" \
-            release-assets/Home-Control-Dashboard*.apk \
-            release-assets/Home-Control-Dashboard.aab \
-            release-assets/SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY"
 
+          EXISTING_ASSETS="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          for PACKAGE in release-assets/Home-Control-Dashboard*.apk release-assets/Home-Control-Dashboard.aab release-assets/SHA256SUMS; do
+            ASSET_NAME="${PACKAGE##*/}"
+            if ! grep -Fxq "$ASSET_NAME" <<< "$EXISTING_ASSETS"; then
+              gh release upload "$RELEASE_TAG" "$PACKAGE" --repo "$GITHUB_REPOSITORY"
+            fi
+          done
+
+      - name: Verify published Native asset digests
       - name: Verify published Native asset digests
         env:
           GH_TOKEN: ${{ github.token }}
@@ -440,5 +456,12 @@ jobs:
           set -euo pipefail
           RELEASE_ID="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .id" | head -n 1)"
           test -n "$RELEASE_ID"
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
+          IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.draft')"
+          if [[ "$IS_DRAFT" == "true" ]]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
+            echo "Native release $RELEASE_TAG is now published."
+          else
+            echo "Native release $RELEASE_TAG was already published and remains immutable."
+          fi
+null
           echo "Native release $RELEASE_TAG is now published."
