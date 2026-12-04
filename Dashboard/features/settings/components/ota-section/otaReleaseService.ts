@@ -89,6 +89,42 @@ export function normalizeLegacyDashboardVersion(value: string): string | null {
   return null;
 }
 
+/**
+ * Converts generated technical release notes into short Persian user-facing highlights.
+ * Raw English commit titles, file paths and changelog links are never shown to end users.
+ */
+export function summarizeReleaseNotes(notes: string): string {
+  const text = notes.trim();
+  if (!text) return "این نسخه شامل بهبودها و اصلاحات داشبورد است.";
+
+  const lower = text.toLowerCase();
+  const highlights: string[] = [];
+  const add = (condition: boolean, value: string) => {
+    if (condition && !highlights.includes(value)) highlights.push(value);
+  };
+
+  add(/fix|bug|patch|حل|رفع اشکال/.test(lower), "رفع اشکال‌ها و افزایش پایداری");
+  add(/feature|add(ed)?|implement|قابلیت|امکان جدید/.test(lower), "افزودن یا تکمیل قابلیت‌های داشبورد");
+  add(/performance|optim|speed|سرعت|کارایی/.test(lower), "بهبود سرعت و عملکرد");
+  add(/ui|ux|design|style|visual|ظاهر|رابط کاربری/.test(lower), "بهبود ظاهر و تجربه کاربری");
+  add(/security|secure|امنیت/.test(lower), "بهبود امنیت");
+  add(/ota|updat|release|version|بروزرسانی|به‌روزرسانی/.test(lower), "بهبود فرایند به‌روزرسانی");
+  add(/mqtt|hardware|device|sensor|iot|دستگاه|سنسور/.test(lower), "بهبود ارتباط با دستگاه‌ها و تجهیزات");
+
+  if (highlights.length > 0) return highlights.slice(0, 4).join("، ");
+
+  const persianLines = text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*+]\s+|#+\s+)/, "").replace(/\*{1,2}/g, "").trim())
+    .filter((line) => /[\u0600-\u06FF]/.test(line))
+    .filter((line) => !/https?:|full changelog|what's changed/i.test(line))
+    .slice(0, 3);
+
+  return persianLines.length > 0
+    ? persianLines.join("، ").slice(0, 240)
+    : "این نسخه شامل بهبودها و اصلاحات داشبورد است.";
+}
+
 export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRelease | null> {
   const response = await fetch(RELEASES_API, {
     headers: {

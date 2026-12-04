@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { fetchLatestOtaRelease, normalizeLegacyDashboardVersion } from "../features/settings/components/ota-section/otaReleaseService.ts";
+import { fetchLatestOtaRelease, normalizeLegacyDashboardVersion, summarizeReleaseNotes } from "../features/settings/components/ota-section/otaReleaseService.ts";
 
 const originalFetch = globalThis.fetch;
 const digest = "a".repeat(64);
@@ -71,4 +71,16 @@ test("returns null when no stable SemVer dashboard release exists", async () => 
 test("reports GitHub API rate limiting clearly", async () => {
   mockReleases([], 403);
   await assert.rejects(fetchLatestOtaRelease(), /محدودیت درخواست GitHub API/);
+});
+
+test("summarizes technical English release notes in Persian without exposing raw changelog text", () => {
+  const summary = summarizeReleaseNotes("## What's Changed\n- Fix OTA download retry and startup bug\n- Improve dashboard UI performance\n- Full Changelog: https://github.com/example/repo/compare/a...b");
+  assert.match(summary, /رفع اشکال‌ها/);
+  assert.match(summary, /بهبود سرعت/);
+  assert.doesNotMatch(summary, /GitHub|OTA|Full Changelog|https:/i);
+});
+
+test("uses a concise Persian fallback when release notes are empty or overly technical", () => {
+  assert.equal(summarizeReleaseNotes(""), "این نسخه شامل بهبودها و اصلاحات داشبورد است.");
+  assert.equal(summarizeReleaseNotes("chore: bump dependency versions"), "این نسخه شامل بهبودها و اصلاحات داشبورد است.");
 });
