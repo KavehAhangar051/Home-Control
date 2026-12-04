@@ -15,6 +15,7 @@ import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdate
 import { compareSemVer } from "@/lib/versioning/semver";
 import { isAndroidNativeRuntime } from "@/lib/capacitor/android-permissions";
 import {
+  fetchLatestOtaManifest,
   fetchLatestOtaRelease,
   normalizeLegacyDashboardVersion,
   summarizeReleaseNotes,
@@ -242,6 +243,47 @@ export default function OtaSection() {
         }
       }
 
+      let preparedRelease = latest;
+
+      if (latest.manifestBase64 && latest.manifestSha256) {
+        try {
+          const manifest = await fetchLatestOtaManifest(latest);
+
+          if (manifest) {
+            const missing = await withTimeout(
+              CapacitorUpdater.getMissingBundleFiles({
+                version: latest.version,
+                manifest: manifest.files,
+              }),
+              15000,
+              "محاسبه فایل‌های موردنیاز برای به‌روزرسانی افزایشی بیش از حد طول کشید.",
+            );
+            const missingNames = new Set(
+              missing.missing
+                .map((entry) => entry.file_name)
+                .filter((name): name is string => typeof name === "string"),
+            );
+            const deltaDownloadSize = manifest.files.reduce(
+              (total, file) =>
+                missingNames.has(file.file_name) ? total + file.download_size : total,
+              0,
+            );
+
+            preparedRelease = {
+              ...latest,
+              manifest,
+              deltaDownloadSize,
+              deltaFileCount: missing.missingCount,
+            };
+          }
+        } catch (cause) {
+          setVersionWarning(
+            "فهرست به‌روزرسانی افزایشی قابل استفاده نبود؛ فایل کامل و دارای کنترل SHA-256 در دسترس است.",
+          );
+          console.warn("[HomeControl:OTA] Delta manifest unavailable; using verified full ZIP.", cause);
+        }
+      }
+
       const existingBundles = await withTimeout(
         CapacitorUpdater.list(),
         6000,
@@ -252,7 +294,7 @@ export default function OtaSection() {
         (bundle) => bundle.version === latest.version && bundle.status === "success",
       );
 
-      setRelease(latest);
+      setRelease(preparedRelease);
 
       if (downloadedBundle) {
         setDownloadedBundleId(downloadedBundle.id);
@@ -284,15 +326,48 @@ export default function OtaSection() {
         setProgress(Math.max(0, Math.min(100, Math.round(event.percent))));
       });
 
-      const bundle = await withTimeout(
-        CapacitorUpdater.download({
-          url: release.downloadUrl,
-          version: release.version,
-          checksum: release.sha256,
-        }),
-        5 * 60 * 1000,
-        "دریافت بسته OTA بیش از ۵ دقیقه طول کشید. اتصال شبکه را بررسی و دوباره تلاش کنید.",
-      );
+      const download = release.manifest
+        ? CapacitorUpdater.download({
+            url: release.downloadUrl,
+            version: release.version,
+            manifest: release.manifest.files.map(({ file_name, file_hash, download_url }) => ({
+              file_name,
+              file_hash,
+              download_url,
+            })),
+          })
+        : CapacitorUpdater.download({
+            url: release.downloadUrl,
+            version: release.version,
+            checksum: release.sha256,
+          });
+
+      let bundle: Awaited<ReturnType<typeof CapacitorUpdater.download>>;
+
+      try {
+        bundle = await withTimeout(
+          download,
+          5 * 60 * 1000,
+          "دریافت بسته OTA بیش از ۵ دقیقه طول کشید. اتصال شبکه را بررسی و دوباره تلاش کنید.",
+        );
+      } catch (cause) {
+        const timedOut = cause instanceof Error && cause.message.includes("بیش از ۵ دقیقه");
+        if (!release.manifest || timedOut) throw cause;
+
+        console.warn(
+          "[HomeControl:OTA] Delta transfer failed; retrying with the verified full ZIP.",
+          cause,
+        );
+        bundle = await withTimeout(
+          CapacitorUpdater.download({
+            url: release.downloadUrl,
+            version: release.version,
+            checksum: release.sha256,
+          }),
+          5 * 60 * 1000,
+          "دریافت بسته کامل OTA بیش از ۵ دقیقه طول کشید. اتصال شبکه را بررسی و دوباره تلاش کنید.",
+        );
+      }
 
       setDownloadedBundleId(bundle.id);
       setProgress(100);
@@ -413,11 +488,16 @@ export default function OtaSection() {
                     </p>
                   </div>
                   <span className="shrink-0 rounded-lg bg-accent3/10 px-2.5 py-1 text-xs font-semibold text-accent3">
-                    {formatBytes(release.size)}
+                    {formatBytes(release.deltaDownloadSize ?? release.size)}
                   </span>
                 </div>
                 <p className="text-xs leading-6 text-text-secondary">
                   {summarizeReleaseNotes(release.notes)}
+                </p>
+                <p className="text-[11px] leading-5 text-text-muted">
+                  {release.manifest
+                    ? `دانلود افزایشی؛ فقط ${release.deltaFileCount ?? 0} فایل موردنیاز دریافت می‌شود.`
+                    : `دانلود کامل بسته؛ حجم فایل ${formatBytes(release.size)} است.`}
                 </p>
                 <PluckedLink
                   href={release.releaseUrl}

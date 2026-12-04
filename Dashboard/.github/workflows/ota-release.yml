@@ -81,6 +81,8 @@ jobs:
 
       - name: Test OTA ZIP validator
         run: python3 -m unittest discover -s tests -p 'test_ota_bundle.py'
+      - name: Test OTA delta packager
+        run: node --import ./tests/ts-loader.mjs --test tests/ota-delta-package.test.mjs
 
       - name: Build Capacitor-compatible static bundle
         env:
@@ -94,11 +96,12 @@ jobs:
       - name: Package OTA bundle
         run: |
           cd out
-          find . -type f ! -path '*/.*' -print | sed 's#^./##' | zip -q ../home-control-ota.zip -@
+          find . -type f ! -path '*/.*' -print | sed 's#^./##' | zip -9 -q ../home-control-ota.zip -@
           cd ..
           test -s home-control-ota.zip
           unzip -t home-control-ota.zip
           python3 scripts/verify-ota-bundle.py home-control-ota.zip
+          GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REF_NAME="$GITHUB_REF_NAME" node scripts/package-ota-delta.mjs
           sha256sum home-control-ota.zip
 
       - name: Attest OTA bundle provenance
@@ -170,6 +173,67 @@ jobs:
             echo "Verified OTA ZIP is already attached; preserving the existing asset."
           fi
 
+      - name: Attach missing verified OTA delta assets
+        if: steps.release.outputs.is-draft == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! -s home-control-ota-manifest.json || ! -d .ota-delta-assets ]]; then
+            echo "No delta manifest was generated; verified full ZIP remains available."
+            exit 0
+          fi
+
+          EXISTING_ASSETS="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          MISSING_ASSETS=()
+          while IFS= read -r FILE; do
+            ASSET_NAME="${FILE##*/}"
+            if ! grep -Fxq "$ASSET_NAME" <<< "$EXISTING_ASSETS"; then
+              MISSING_ASSETS+=("$FILE")
+            fi
+          done < <(find .ota-delta-assets -maxdepth 1 -type f -print | sort)
+
+          if (( ${#MISSING_ASSETS[@]} > 0 )); then
+            gh release upload "$RELEASE_TAG" "${MISSING_ASSETS[@]}" --repo "$GITHUB_REPOSITORY"
+          fi
+
+      - name: Embed digest-pinned OTA manifest in release metadata
+        if: steps.release.outputs.is-draft == 'true' && hashFiles('home-control-ota-manifest.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64
+          import hashlib
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          tag = os.environ['RELEASE_TAG']
+          manifest = Path('home-control-ota-manifest.json').read_bytes()
+          encoded = base64.b64encode(manifest).decode('ascii')
+          if len(encoded) > 80000:
+              raise SystemExit('Delta manifest exceeds the safe GitHub Release body limit.')
+          digest = hashlib.sha256(manifest).hexdigest()
+          body = subprocess.check_output(
+              ['gh', 'release', 'view', tag, '--repo', os.environ['GITHUB_REPOSITORY'], '--json', 'body', '--jq', '.body'],
+              text=True,
+          )
+          marker = re.compile(r'\n?<!-- HOME_CONTROL_OTA_DELTA_V1[\s\S]*?-->\n?', re.MULTILINE)
+          body = marker.sub('', body).rstrip()
+          comment = '<!-- HOME_CONTROL_OTA_DELTA_V1\nsha256=' + digest + '\nbase64=' + encoded + '\n-->'
+          Path('release-notes.md').write_text(body + '\n\n' + comment + '\n', encoding='utf-8')
+          subprocess.run(
+              ['gh', 'release', 'edit', tag, '--repo', os.environ['GITHUB_REPOSITORY'], '--notes-file', 'release-notes.md'],
+              check=True,
+          )
+          print('Embedded digest-pinned OTA delta manifest in the GitHub Release API body.')
+          PY
+
       - name: Verify published OTA asset digest
         env:
           GH_TOKEN: ${{ github.token }}
@@ -180,19 +244,83 @@ jobs:
           test -n "$RELEASE_ID"
           gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
           python3 - <<'PY'
+          import base64
+          import hashlib
           import json
+          import os
           import re
           from pathlib import Path
+          from urllib.parse import urlsplit
 
           release = json.loads(Path("release.json").read_text())
-          asset = next((item for item in release.get("assets", []) if item.get("name") == "home-control-ota.zip"), None)
+          assets = {item.get("name"): item for item in release.get("assets", [])}
+          asset = assets.get("home-control-ota.zip")
           if asset is None:
               raise SystemExit("Published OTA release is missing home-control-ota.zip.")
           if not re.fullmatch(r"sha256:[a-f0-9]{64}", asset.get("digest") or "", re.I):
               raise SystemExit("GitHub did not publish a valid SHA-256 asset digest.")
           if asset.get("size", 0) <= 0 or not asset.get("browser_download_url", "").startswith("https://github.com/"):
               raise SystemExit("Published OTA asset metadata is invalid.")
-          print("Published OTA asset digest and download metadata verified.")
+          print("Published OTA ZIP digest and download metadata verified.")
+
+          body = release.get("body") or ""
+          manifest_match = re.search(
+              r"<!-- HOME_CONTROL_OTA_DELTA_V1\s+sha256=([a-f0-9]{64})\s+base64=([A-Za-z0-9+/=]+)\s+-->",
+              body,
+          )
+          if manifest_match:
+              manifest_bytes = base64.b64decode(manifest_match.group(2), validate=True)
+              if hashlib.sha256(manifest_bytes).hexdigest() != manifest_match.group(1):
+                  raise SystemExit("Embedded OTA delta manifest SHA-256 is invalid.")
+              if manifest_bytes != Path("home-control-ota-manifest.json").read_bytes():
+                  raise SystemExit("Embedded OTA delta manifest does not match the packaged manifest.")
+              manifest = json.loads(manifest_bytes)
+              if manifest.get("schemaVersion") != 1 or manifest.get("version") != os.environ.get("RELEASE_TAG", "").removeprefix("dashboard-v"):
+                  raise SystemExit("Delta manifest version/schema does not match the release tag.")
+              entries = manifest.get("files")
+              if not isinstance(entries, list) or not entries or len(entries) > 900:
+                  raise SystemExit("Delta manifest file count is invalid.")
+
+              expected_prefix = "/KavehAhangar051/Home-Control-Dashboard/releases/download/" + os.environ["RELEASE_TAG"] + "/"
+              targets = set()
+              has_index = False
+              has_static = False
+              for entry in entries:
+                  name = entry.get("file_name")
+                  digest = entry.get("file_hash")
+                  asset_digest = entry.get("asset_sha256")
+                  url = entry.get("download_url")
+                  size = entry.get("download_size")
+                  if not isinstance(name, str) or not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
+                      raise SystemExit("Delta manifest contains an invalid file name or SHA-256.")
+                  if not isinstance(asset_digest, str) or not re.fullmatch(r"[a-f0-9]{64}", asset_digest):
+                      raise SystemExit("Delta manifest contains an invalid compressed asset SHA-256.")
+                  if not isinstance(size, int) or size < 0:
+                      raise SystemExit("Delta manifest contains an invalid download size.")
+                  target = name[:-3] if name.endswith(".br") else name
+                  parts = target.split("/")
+                  if not target or target.startswith("/") or "\\" in target or any(not part or part in (".", "..") or part.startswith(".") for part in parts):
+                      raise SystemExit("Delta manifest contains an unsafe target path.")
+                  if target in targets:
+                      raise SystemExit("Delta manifest contains duplicate target paths.")
+                  targets.add(target)
+                  parsed = urlsplit(url if isinstance(url, str) else "")
+                  asset_name = parsed.path[len(expected_prefix):] if parsed.path.startswith(expected_prefix) else ""
+                  if parsed.scheme != "https" or parsed.netloc != "github.com" or not re.fullmatch(r"home-control-delta-[a-f0-9]{64}[.](?:br|bin)", asset_name):
+                      raise SystemExit("Delta manifest contains an untrusted asset URL.")
+                  delta_asset = assets.get(asset_name)
+                  if delta_asset is None or delta_asset.get("size") != size:
+                      raise SystemExit("Delta manifest references a missing asset or an incorrect size: " + asset_name)
+                  if (delta_asset.get("digest") or "").lower() != "sha256:" + asset_digest:
+                      raise SystemExit("Delta asset SHA-256 does not match the packaged manifest: " + asset_name)
+                  has_index = has_index or target == "index.html"
+                  has_static = has_static or target.startswith("_next/static/")
+
+              if not has_index or not has_static:
+                  raise SystemExit("Delta manifest is missing required Next.js entry files.")
+              print("Delta manifest, all per-file assets, SHA-256 digests and paths verified.")
+          else:
+              print("No delta manifest embedded; full ZIP fallback remains valid.")
           PY
           IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.draft')"
           if [[ "$IS_DRAFT" == "true" ]]; then
