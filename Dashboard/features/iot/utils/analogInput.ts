@@ -43,10 +43,30 @@ export type AnalogInputSource = "sensor" | "resistor";
 export type AnalogInterpretationModel = "raw" | "lm35";
 export type AnalogDisplayMode = "text" | "gauge";
 
+export interface Lm35CalibrationPoint {
+  temperatureC: number;
+  rawAdc: number;
+}
+
+export interface Lm35CalibrationModel {
+  /** Temperature in Celsius = slope * raw ADC + offset. */
+  slope: number;
+  offset: number;
+  rmse: number;
+  rSquared: number;
+  pointCount: number;
+}
+
 export interface AnalogInputInterpretationConfig {
   model: AnalogInterpretationModel;
   displayMode: AnalogDisplayMode;
-  lm35Calibration: { rawAt0C: number; rawAt100C: number };
+  lm35Calibration: {
+    /** Legacy two-point calibration retained for backward compatibility. */
+    rawAt0C: number;
+    rawAt100C: number;
+    points: Lm35CalibrationPoint[];
+    applied: Lm35CalibrationModel | null;
+  };
 }
 
 export interface AnalogInputSegmentOptions {
@@ -78,7 +98,12 @@ export function getDefaultAnalogInputInterpretation(
   return {
     model: "raw",
     displayMode: "text",
-    lm35Calibration: { rawAt0C: 0, rawAt100C: Math.max(1, Math.round((maxValue * 1000) / 3100)) },
+    lm35Calibration: {
+      rawAt0C: 0,
+      rawAt100C: Math.max(1, Math.round((maxValue * 1000) / 3100)),
+      points: [],
+      applied: null,
+    },
   };
 }
 
@@ -86,7 +111,12 @@ export function normalizeAnalogInputInterpretation(
   raw?: {
     model?: AnalogInterpretationModel;
     displayMode?: AnalogDisplayMode;
-    lm35Calibration?: { rawAt0C?: number; rawAt100C?: number };
+    lm35Calibration?: {
+      rawAt0C?: number;
+      rawAt100C?: number;
+      points?: Array<{ temperatureC?: number; rawAdc?: number }>;
+      applied?: Partial<Lm35CalibrationModel> | null;
+    };
   } | null,
   source: AnalogInputSource = "sensor",
   resolution?: number | null,
@@ -102,12 +132,111 @@ export function normalizeAnalogInputInterpretation(
     ? Math.min(maxValue, Math.max(0, Math.round(Number(rawHundred))))
     : defaults.lm35Calibration.rawAt100C;
   const calibrationIsValid = rawAt100C > rawAt0C;
+  const points = Array.isArray(raw?.lm35Calibration?.points)
+    ? raw.lm35Calibration.points
+        .filter(
+          (point): point is { temperatureC: number; rawAdc: number } =>
+            typeof point?.temperatureC === "number" &&
+            Number.isFinite(point.temperatureC) &&
+            typeof point?.rawAdc === "number" &&
+            Number.isFinite(point.rawAdc) &&
+            point.temperatureC >= 0 &&
+            point.temperatureC <= 150,
+        )
+        .slice(0, 32)
+        .map((point) => ({
+          temperatureC: Number(point.temperatureC),
+          rawAdc: clampAdcValue(Number(point.rawAdc), resolution),
+        }))
+    : [];
+  const candidate = raw?.lm35Calibration?.applied;
+  const applied =
+    typeof candidate?.slope === "number" &&
+    Number.isFinite(candidate.slope) &&
+    candidate.slope > 0 &&
+    typeof candidate.offset === "number" &&
+    Number.isFinite(candidate.offset) &&
+    typeof candidate.rmse === "number" &&
+    Number.isFinite(candidate.rmse) &&
+    candidate.rmse >= 0 &&
+    typeof candidate.rSquared === "number" &&
+    Number.isFinite(candidate.rSquared) &&
+    typeof candidate.pointCount === "number" &&
+    Number.isInteger(candidate.pointCount) &&
+    candidate.pointCount >= 2
+      ? {
+          slope: candidate.slope,
+          offset: candidate.offset,
+          rmse: candidate.rmse,
+          rSquared: Math.min(1, Math.max(0, candidate.rSquared)),
+          pointCount: candidate.pointCount,
+        }
+      : null;
 
   return {
     model: source === "sensor" && raw?.model === "lm35" ? "lm35" : "raw",
     displayMode: raw?.displayMode === "gauge" ? "gauge" : "text",
-    lm35Calibration: calibrationIsValid ? { rawAt0C, rawAt100C } : defaults.lm35Calibration,
+    lm35Calibration: {
+      rawAt0C: calibrationIsValid ? rawAt0C : defaults.lm35Calibration.rawAt0C,
+      rawAt100C: calibrationIsValid ? rawAt100C : defaults.lm35Calibration.rawAt100C,
+      points,
+      applied,
+    },
   };
+}
+
+/** Fits Celsius = slope * ADC + offset using ordinary least squares. */
+export function fitLm35Calibration(
+  points: readonly Lm35CalibrationPoint[],
+  resolution?: number | null,
+): Lm35CalibrationModel | null {
+  const maxValue = getAdcMaxValue(resolution);
+  const valid = points.filter(
+    (point) =>
+      Number.isFinite(point.temperatureC) &&
+      Number.isFinite(point.rawAdc) &&
+      point.temperatureC >= 0 &&
+      point.temperatureC <= 150 &&
+      point.rawAdc >= 0 &&
+      point.rawAdc <= maxValue,
+  );
+  if (valid.length < 2) return null;
+
+  const meanRaw = valid.reduce((sum, point) => sum + point.rawAdc, 0) / valid.length;
+  const meanTemperature =
+    valid.reduce((sum, point) => sum + point.temperatureC, 0) / valid.length;
+  const variance = valid.reduce((sum, point) => sum + (point.rawAdc - meanRaw) ** 2, 0);
+  if (variance <= 0) return null;
+
+  const covariance = valid.reduce(
+    (sum, point) => sum + (point.rawAdc - meanRaw) * (point.temperatureC - meanTemperature),
+    0,
+  );
+  const slope = covariance / variance;
+  if (!Number.isFinite(slope) || slope <= 0) return null;
+  const offset = meanTemperature - slope * meanRaw;
+  const residualSum = valid.reduce(
+    (sum, point) => sum + (point.temperatureC - (slope * point.rawAdc + offset)) ** 2,
+    0,
+  );
+  const totalSum = valid.reduce((sum, point) => sum + (point.temperatureC - meanTemperature) ** 2, 0);
+  const rmse = Math.sqrt(residualSum / valid.length);
+  const rSquared =
+    totalSum <= 0 ? (residualSum <= 1e-9 ? 1 : 0) : Math.max(0, 1 - residualSum / totalSum);
+
+  return { slope, offset, rmse, rSquared, pointCount: valid.length };
+}
+
+/** Calculates per-point residuals and flags measurements outside the fit's expected error band. */
+export function getLm35CalibrationResiduals(
+  points: readonly Lm35CalibrationPoint[],
+  model: Lm35CalibrationModel,
+): Array<{ index: number; errorC: number; isOutlier: boolean }> {
+  const threshold = Math.max(1, model.rmse * 2);
+  return points.map((point, index) => {
+    const errorC = point.temperatureC - (model.slope * point.rawAdc + model.offset);
+    return { index, errorC, isOutlier: Math.abs(errorC) > threshold };
+  });
 }
 
 export function rescaleAnalogInputInterpretation(
@@ -122,8 +251,19 @@ export function rescaleAnalogInputInterpretation(
     {
       ...interpretation,
       lm35Calibration: {
+        ...interpretation.lm35Calibration,
         rawAt0C: Math.round((interpretation.lm35Calibration.rawAt0C / fromMax) * toMax),
         rawAt100C: Math.round((interpretation.lm35Calibration.rawAt100C / fromMax) * toMax),
+        points: interpretation.lm35Calibration.points.map((point) => ({
+          ...point,
+          rawAdc: Math.round((point.rawAdc / fromMax) * toMax),
+        })),
+        applied: interpretation.lm35Calibration.applied
+          ? {
+              ...interpretation.lm35Calibration.applied,
+              slope: interpretation.lm35Calibration.applied.slope * (fromMax / toMax),
+            }
+          : null,
       },
     },
     source,
@@ -139,6 +279,10 @@ export function analogInputRawToDisplayValue(
   const config = normalizeAnalogInputInterpretation(interpretation, "sensor", resolution);
   const raw = clampAdcValue(rawValue, resolution);
   if (config.model !== "lm35") return raw;
+  const applied = config.lm35Calibration.applied;
+  if (applied) {
+    return Math.min(150, Math.max(0, applied.slope * raw + applied.offset));
+  }
   const { rawAt0C, rawAt100C } = config.lm35Calibration;
   return Math.min(150, Math.max(0, ((raw - rawAt0C) * 100) / (rawAt100C - rawAt0C)));
 }
@@ -151,6 +295,10 @@ export function analogInputDisplayToRawValue(
   const config = normalizeAnalogInputInterpretation(interpretation, "sensor", resolution);
   if (config.model !== "lm35") return clampAdcValue(displayValue, resolution);
   const temperature = Number.isFinite(displayValue) ? Math.min(150, Math.max(0, displayValue)) : 0;
+  const applied = config.lm35Calibration.applied;
+  if (applied) {
+    return clampAdcValue((temperature - applied.offset) / applied.slope, resolution);
+  }
   const { rawAt0C, rawAt100C } = config.lm35Calibration;
   return clampAdcValue(rawAt0C + (temperature / 100) * (rawAt100C - rawAt0C), resolution);
 }
