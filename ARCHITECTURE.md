@@ -1016,3 +1016,10 @@ The existing Node suite is executed as a non-blocking diagnostic because several
 ## Analog input interpretation engine (3 December 2026)
 
 The dashboard owns sensor interpretation metadata for `analog_input` segments. The first physical sensor model is LM35, with two-point raw ADC calibration, text/Gauge presentation, and a shared forward/inverse conversion contract. Raw ADC telemetry remains available for diagnostics and the ESP32 protocol is unchanged. Analog range rules continue to be stored and transmitted in raw counts; the conditions editor displays interpreted units and converts edited boundaries back to raw counts before validation and device publication. Macro guard conditions support interpreted LM35 thresholds and convert them at the dashboard/device boundary. See [Analog Interpretation Spec](docs/ANALOG_INTERPRETATION_SPEC.md) for the conversion, calibration, and compatibility contract.
+
+
+## Lazy activation of workspace tabs (4 December 2026)
+
+- React `Activity` keeps a previously visited tab's component state while it is hidden, but it still renders its children. Wrapping every lazy tab in `Activity` alone therefore does not defer the first dynamic import.
+- The Modules and Automations workspaces now mount each tab's lazy component only when that tab is first selected. Once visited, the component remains under `Activity` so in-progress Add Segment and Automation form state is preserved when switching tabs.
+- The initial active tab is mounted immediately, and tab changes made through the shared store are also recognized. This only changes when UI modules are loaded; device state, persistence, MQTT commands, and backend contracts remain unchanged.

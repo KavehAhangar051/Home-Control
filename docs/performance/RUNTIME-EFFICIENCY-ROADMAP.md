@@ -184,3 +184,8 @@ Canvas wire activity now reuses its derived boolean array while the immutable `p
 ## Implemented follow-up — correct browser metric aggregation
 
 The opt-in performance observer now computes CLS as the maximum valid session window rather than summing layout shifts across the full document. Event Timing entries are grouped by interaction ID before selecting the worst observed interaction, and the report includes input-delay, processing-duration and presentation-delay attribution. The short-lived interaction cache is bounded to 200 IDs. This improves diagnostic correctness; it does not create official field INP data or claim a runtime speedup. Use `web-vitals/attribution` or a RUM provider for field INP and use matched DevTools/Perfetto traces for device-level comparisons.
+
+
+## Implemented follow-up — defer unvisited workspace tabs
+
+The Modules and Automations workspaces now gate their lazy tab children until first activation. React `Activity` still preserves state for visited tabs, so drafts survive tab switches without loading the inactive form/list chunks on the first workspace visit. This is a source-level reduction in eager tab work, not a measured bundle-size or runtime-speed claim. Validate with a browser network trace while opening each workspace and switching tabs.

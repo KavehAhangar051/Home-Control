@@ -70,3 +70,8 @@ The project explicitly sets `images.unoptimized: true`, which is appropriate for
 ## Measurement boundary
 
 The 2026-12-04 bundle baseline shows a 32.2% reduction in root dashboard render-dependent compressed output versus the December 1 artifact. It does not establish a 32.2% improvement in runtime speed. See [BUNDLE-BASELINE-2026-12-04.md](./BUNDLE-BASELINE-2026-12-04.md).
+
+
+## React Activity and lazy feature activation
+
+`Activity mode="hidden"` preserves a mounted subtree's state, but it is not itself a lazy-loading boundary: children still render in the hidden mode. For tab panels backed by `next/dynamic` / retryable lazy imports, gate the child until first activation, then retain it inside `Activity`. The Modules and Automations workspaces use this pattern so the initial tab is immediately available, unvisited tabs do not fetch their feature chunk, and visited forms retain their drafts. Confirm the network behavior with a browser trace; the static bundle report alone does not measure when a dynamic chunk is requested.
