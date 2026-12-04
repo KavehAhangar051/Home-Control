@@ -371,7 +371,7 @@ jobs:
 
       - name: Create immutable draft Native release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN || github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
           GITHUB_SHA: ${{ github.sha }}
         run: |
@@ -389,7 +389,7 @@ jobs:
 
       - name: Attach verified Android packages
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN || github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
@@ -404,7 +404,7 @@ jobs:
 
       - name: Verify published Native asset digests
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN || github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
@@ -432,7 +432,7 @@ jobs:
 
       - name: Publish verified Native release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN || github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
