@@ -5,6 +5,7 @@ import React, { useMemo, useState } from "react";
 import { Effect } from "@/components/animate-ui/primitives/effects";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
@@ -392,13 +393,14 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
               قطعه‌ای با این جست‌وجو یا فیلتر پیدا نشد
             </p>
             <p className="text-xs text-text-muted">عبارت جست‌وجو یا فیلترها را تغییر دهید.</p>
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="lg"
               onClick={clearFilters}
-              className="mt-1 inline-flex min-h-11 items-center justify-center rounded-lg border border-border-color bg-card-bg px-3 text-xs font-semibold text-text-primary transition-colors hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              className="mt-1 min-h-11 text-xs font-semibold"
             >
               پاک‌کردن جست‌وجو و فیلترها
-            </button>
+            </Button>
           </div>
         ) : (
           <m.div
