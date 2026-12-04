@@ -10,7 +10,6 @@ on:
       - ".github/workflows/sync-modules.yml"
       - "scripts/sync-modules.sh"
       - "scripts/create-module-release-tags.mjs"
-      - "scripts/publish-legacy-ota-bridge.mjs"
       - "Dashboard/version.json"
       - "Dashboard/package.json"
       - "Dashboard/VERSIONING.md"
@@ -44,10 +43,6 @@ jobs:
           CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: bash scripts/sync-modules.sh
-      - name: Publish one-time legacy OTA compatibility bridge
-        env:
-          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
-        run: node scripts/publish-legacy-ota-bridge.mjs
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
