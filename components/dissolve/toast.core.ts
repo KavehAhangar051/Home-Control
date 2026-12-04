@@ -1080,7 +1080,7 @@ export function createToast(host: HTMLElement, initial: ToastProps = {}): ToastI
       void items.find((x) => x.id === id)?.leave();
     },
     clear: () => {
-      for (const x of [...items]) {
+      for (const x of items) {
         clearTimeout(x.timer);
         x.gone = true;
         x.slot.remove();

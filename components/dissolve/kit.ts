@@ -228,14 +228,6 @@ export function bezier(x1: number, y1: number, x2: number, y2: number): Ease {
 /** iOS sheet curve, the dissolve default. */
 export const CALM = bezier(0.32, 0.72, 0, 1);
 
-/** SplitButton SOFT. */
-const SPLIT = bezier(0.45, 0, 0.2, 1);
-
-/** Reanimated withTiming default. */
-const QUAD: Ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
-const IN_OUT_CUBIC: Ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-const OUT_CUBIC: Ease = (t) => 1 - (1 - t) ** 3;
-
 /* ---------- numbers and colors ---------- */
 
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -245,21 +237,6 @@ export const hash = (i: number, k: number) => {
   const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
 
   return x - Math.floor(x);
-};
-
-/** '#RRGGBB' to [r, g, b], 0..255. */
-const hex = (c: string): [number, number, number] => [
-  parseInt(c.slice(1, 3), 16),
-  parseInt(c.slice(3, 5), 16),
-  parseInt(c.slice(5, 7), 16),
-];
-
-/** Blend of two '#RRGGBB' colors, as an rgb() string. */
-const mix = (a: string, b: string, t: number) => {
-  const A = hex(a),
-    B = hex(b);
-
-  return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",")})`;
 };
 
 /* ---------- lifetime ---------- */
@@ -432,26 +409,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
-/**
- * A type="button" with no look of its own, set inline: page resets and Tailwind preflight beat any
- * :where() rule on form controls, so the component's stylesheet styles what is inside it.
- */
-function plainButton(cls = "", html = "") {
-  const b = el("button", cls, html);
-  b.type = "button";
-  Object.assign(b.style, {
-    background: "none",
-    border: "0",
-    padding: "0",
-    margin: "0",
-    color: "inherit",
-    font: "inherit",
-    cursor: "pointer",
-  });
-
-  return b;
-}
-
 export const rectOf = (node: Element) => {
   const r = node.getBoundingClientRect();
 
@@ -459,7 +416,6 @@ export const rectOf = (node: Element) => {
 };
 
 /** rectOf with the canvas itself as the source: what play() takes for a canvas already on screen. */
-const boxOf = (node: HTMLCanvasElement) => ({ source: node, ...rectOf(node) });
 export const frame = () => new Promise<number>(requestAnimationFrame);
 
 /** Tracks whether node is on screen. on: the current state; shown() resolves once it is. */
@@ -490,43 +446,6 @@ function onScreen(sc: Scope, node: Element, onChange?: (on: boolean) => void) {
   return st;
 }
 
-/**
- * Calls fn once the node's width has settled at least `min` px away from the width it had at the
- * last call (or at the start). A hidden node (width 0) is ignored. Stops with the scope or the
- * returned function.
- */
-function onWidth(
-  sc: Scope | null,
-  node: Element,
-  fn: () => void,
-  { min = 40, delay = 250 } = {},
-) {
-  let w = node.clientWidth,
-    t: ReturnType<typeof setTimeout> | undefined;
-
-  const ro = new ResizeObserver(() => {
-    clearTimeout(t);
-    t = setTimeout(() => {
-      const now = node.clientWidth;
-
-      if (!now || Math.abs(now - w) < min) return;
-      w = now;
-      fn();
-    }, delay);
-  });
-
-  ro.observe(node);
-
-  const off = () => {
-    ro.disconnect();
-    clearTimeout(t);
-  };
-
-  sc?.onDispose(off);
-
-  return off;
-}
-
 /** rAF loop that sleeps while the node is off screen or while active() is false. kick() wakes it. */
 export function loop(sc: Scope, node: Element, fn: (now: number) => void, active = () => true) {
   let raf = 0;
@@ -551,62 +470,6 @@ export function loop(sc: Scope, node: Element, fn: (now: number) => void, active
   return { kick };
 }
 
-/**
- * Touch on a `touch-action: pan-y` surface: a vertical swipe scrolls the page unless
- * want(dx, dy) claims it on its first move. A claimed touch keeps the page still to its end.
- * Returns () => whether the touch in progress is claimed. Aborting signal removes the listeners.
- */
-function isTouchEvent(event: Event): event is TouchEvent {
-  return event instanceof TouchEvent;
-}
-
-function claimTouch(
-  node: Element,
-  want: (dx: number, dy: number) => boolean,
-  signal?: AbortSignal,
-) {
-  let t: { x: number; y: number; on: boolean | null } | null = null;
-  node.addEventListener(
-    "touchstart",
-    (e) => {
-      if (!isTouchEvent(e)) return;
-
-      const { touches } = e;
-      t = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY, on: null } : null;
-    },
-    { passive: true, signal },
-  );
-  node.addEventListener(
-    "touchmove",
-    (e) => {
-      if (!t) return;
-
-      if (t.on === null) {
-        if (!isTouchEvent(e)) return;
-
-        const p = e.touches[0],
-          dx = p.clientX - t.x,
-          dy = p.clientY - t.y;
-
-        if (Math.abs(dx) + Math.abs(dy) < 2) return;
-        t.on = Math.abs(dy) >= Math.abs(dx) && !!want(dx, dy);
-      }
-
-      if (t.on && e.cancelable) e.preventDefault();
-    },
-    { passive: false, signal },
-  );
-
-  const off = () => {
-    t = null;
-  };
-
-  node.addEventListener("touchend", off, { signal });
-  node.addEventListener("touchcancel", off, { signal });
-
-  return () => !!t?.on;
-}
-
 /* ---------- canvas ---------- */
 
 export function rr(
@@ -619,37 +482,6 @@ export function rr(
 ) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
-}
-
-/** Words of text broken into lines no wider than maxW, in the context's current font. */
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
-  const words = text.split(" "),
-    lines: string[] = [];
-
-  let cur = "";
-
-  for (const w of words) {
-    const t = cur ? `${cur} ${w}` : w;
-
-    if (ctx.measureText(t).width > maxW && cur) {
-      lines.push(cur);
-      cur = w;
-    } else cur = t;
-  }
-
-  if (cur) lines.push(cur);
-
-  return lines;
-}
-
-/** str, cut with an ellipsis to fit maxW in the context's current font. */
-function fit(ctx: CanvasRenderingContext2D, str: string, maxW: number) {
-  if (ctx.measureText(str).width <= maxW) return str;
-  let out = str;
-
-  while (out.length > 1 && ctx.measureText(`${out}…`).width > maxW) out = out.slice(0, -1);
-
-  return `${out.trimEnd()}…`;
 }
 
 /* ---------- DOM capture ---------- */

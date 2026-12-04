@@ -861,16 +861,6 @@ function isEmojiValue(emoji: EmojiPickerEmoji, value: string) {
   );
 }
 
-/** Finds the emoji a value came from, any tone, or a custom emoji's `:shortcode:`. */
-function findEmoji(
-  emojis: EmojiPickerEmoji[],
-  value: string | null | undefined,
-): EmojiPickerEmoji | undefined {
-  if (!value) return undefined;
-
-  return emojis.find((emoji) => isEmojiValue(emoji, value));
-}
-
 /* -------------------------------------------------------------------------- */
 /*                                   Storage                                  */
 /* -------------------------------------------------------------------------- */
@@ -1207,31 +1197,6 @@ function useEmojiPickerContext(part: string) {
 
   return context;
 }
-
-export type EmojiPickerApi = {
-  data: EmojiPickerData | null;
-  status: EmojiPickerDataStatus;
-  retry: () => void;
-  /** The emoji the grid can show: custom ones, then the data after version, flag and `filter` checks. */
-  emojis: EmojiPickerEmoji[];
-  query: string;
-  setQuery: (query: string) => void;
-  skinTone: EmojiPickerSkinTone;
-  setSkinTone: (tone: EmojiPickerSkinTone) => void;
-  /** The highlighted emoji: hovered, or reached with the arrow keys. */
-  activeEmoji: EmojiPickerEmoji | null;
-  /** Single mode: the value, or `null`. Multiple mode: the first value. */
-  value: string | null;
-  values: string[];
-  /** The recent section's emoji, in display order. */
-  recent: EmojiPickerEmoji[];
-  /** Same as clicking the emoji's cell. */
-  select: (emoji: EmojiPickerEmoji) => void;
-  /** Empties the value. */
-  clear: () => void;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-};
 
 /* -------------------------------------------------------------------------- */
 /*                                    Root                                    */
@@ -1978,30 +1943,6 @@ function categoryLabel(
     (data && data.locale !== "en" ? data.categories[category] : undefined) ??
     labels[category]
   );
-}
-
-/** The picker's state and actions, inside an `EmojiPicker`. */
-function useEmojiPicker(): EmojiPickerApi {
-  const context = useEmojiPickerContext("useEmojiPicker");
-
-  return {
-    data: context.data,
-    status: context.status,
-    retry: context.retry,
-    emojis: context.emojis,
-    query: context.query,
-    setQuery: context.setQuery,
-    skinTone: context.skinTone,
-    setSkinTone: context.setSkinTone,
-    activeEmoji: context.activeEmoji,
-    value: context.values[0] ?? null,
-    values: context.values,
-    recent: context.tabs.find((section) => section.id === "recent")?.emojis ?? [],
-    select: (emoji) => context.pick(emoji),
-    clear: context.clear,
-    open: context.open,
-    setOpen: context.setOpen,
-  };
 }
 
 /* -------------------------------------------------------------------------- */

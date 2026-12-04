@@ -396,7 +396,8 @@ export function sampleEqualArcCubicBezier(
 
   const totalLength = arcLengths[BEZIER_FINE_SAMPLES];
   const count = Math.max(2, outputSteps);
-  const points: Point2D[] = new Array(count + 1);
+  const points: Point2D[] = [];
+  points.length = count + 1;
 
   if (totalLength <= 0.001) {
     for (let k = 0; k <= count; k++) {
