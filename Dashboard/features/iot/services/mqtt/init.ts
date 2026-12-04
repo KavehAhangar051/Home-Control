@@ -78,7 +78,10 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
   let updateRafId: number | null = null;
 
   const flushStateUpdates = () => {
-    updateRafId = null;
+    if (updateRafId !== null) {
+      cancelFrame(updateRafId);
+      updateRafId = null;
+    }
 
     if (pendingStateUpdates.size === 0) return;
 
@@ -292,7 +295,10 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
     }
 
     if (updateRafId === null && (deps.scheduleFrame || typeof window !== "undefined")) {
-      updateRafId = scheduleFrame(flushStateUpdates);
+      updateRafId = scheduleFrame(() => {
+        updateRafId = null;
+        flushStateUpdates();
+      });
     }
   };
 
