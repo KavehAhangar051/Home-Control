@@ -18,6 +18,8 @@ import {
 interface DashboardStylesProps {
   accent3: string;
   accent4: string;
+  accent4Secondary: string;
+  accent4CycleEnabled: boolean;
   isDark: boolean;
   animationsEnabled: boolean;
   darkBlackness?: number;
@@ -58,6 +60,8 @@ function applyChangedCssVars(
 function DashboardStyles({
   accent3,
   accent4,
+  accent4Secondary,
+  accent4CycleEnabled,
   isDark,
   animationsEnabled,
   darkBlackness,
@@ -96,12 +100,13 @@ function DashboardStyles({
       computeThemeCssVariables({
         accent3,
         accent4,
+        accent4Secondary,
         isDark,
         darkBlackness,
         lightWhiteness,
         selectedFont,
       }),
-    [accent3, accent4, isDark, darkBlackness, lightWhiteness, selectedFont],
+    [accent3, accent4, accent4Secondary, isDark, darkBlackness, lightWhiteness, selectedFont],
   );
 
   useLayoutEffect(() => {
@@ -169,8 +174,8 @@ function DashboardStyles({
   // dragging darkness/whiteness/accent sliders never triggers <style> re-parsing.
   const staticCss = useMemo(
     () =>
-      `${getBaseStyles(isDark)}${getStaticThemeRules(isDark)}${getUtilityStyles({ isDark, animationsEnabled })}`,
-    [isDark, animationsEnabled],
+      `${getBaseStyles(isDark)}${getStaticThemeRules(isDark)}${getUtilityStyles({ isDark, animationsEnabled, accent4CycleEnabled: accent4CycleEnabled && accent4 !== accent4Secondary })}`,
+    [isDark, animationsEnabled, accent4CycleEnabled, accent4, accent4Secondary],
   );
 
   return <style>{staticCss}</style>;

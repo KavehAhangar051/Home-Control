@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import DashboardStyles from "@/features/iot/components/DashboardStyles";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { usePageVisibility } from "@/features/iot/hooks/usePageVisibility";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
@@ -86,6 +87,8 @@ export default function DashboardContainer() {
 
   const accent3 = useIoTStore((s) => s.accent3);
   const accent4 = useIoTStore((s) => s.accent4);
+  const accent4Secondary = usePreferencesStore((s) => s.accent4Secondary);
+  const accent4CycleEnabled = usePreferencesStore((s) => s.accent4CycleEnabled);
   const isDark = useIoTStore((s) => s.isDark);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const darkBlackness = useIoTStore((s) => s.darkBlackness);
@@ -119,6 +122,8 @@ export default function DashboardContainer() {
           <DashboardStyles
             accent3={accent3}
             accent4={accent4}
+            accent4Secondary={accent4Secondary}
+            accent4CycleEnabled={accent4CycleEnabled}
             isDark={isDark}
             animationsEnabled={animationsEnabled}
             darkBlackness={darkBlackness}

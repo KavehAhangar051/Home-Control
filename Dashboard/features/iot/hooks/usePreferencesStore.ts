@@ -36,6 +36,11 @@ export interface PreferencesStoreState {
   isDark: boolean;
   accent3: string;
   accent4: string;
+  accent4Secondary: string;
+  accent4CycleEnabled: boolean;
+  setAccent4Secondary: (color: string) => void;
+  setAccent4CycleEnabled: (enabled: boolean) => void;
+  resetAccent4Cycle: () => void;
   darkBlackness: number;
   lightWhiteness: number;
   animationsEnabled: boolean;
@@ -97,6 +102,11 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           isDark: true,
           accent3: "#E5E7EB",
           accent4: "#3B82F6",
+          accent4Secondary: "#F59E0B",
+          accent4CycleEnabled: false,
+          setAccent4Secondary: (accent4Secondary) => set({ accent4Secondary }),
+          setAccent4CycleEnabled: (accent4CycleEnabled) => set({ accent4CycleEnabled }),
+          resetAccent4Cycle: () => set({ accent4Secondary: "#F59E0B", accent4CycleEnabled: false }),
           darkBlackness: 70,
           lightWhiteness: 70,
           animationsEnabled: true,
@@ -196,6 +206,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             isDark: state.isDark,
             accent3: state.accent3,
             accent4: state.accent4,
+            accent4Secondary: state.accent4Secondary,
+            accent4CycleEnabled: state.accent4CycleEnabled,
             darkBlackness: state.darkBlackness,
             lightWhiteness: state.lightWhiteness,
             animationsEnabled: state.animationsEnabled,
