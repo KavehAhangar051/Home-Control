@@ -615,9 +615,7 @@ export class SpatialSceneEngine {
   public setNodeActiveState(nodeId: string, isActive: boolean): void {
     if (this.activeFlags.get(nodeId) === isActive) return;
     this.activeFlags.set(nodeId, isActive);
-    const entry = this.nodeMeshes.get(nodeId);
-
-    if (entry) {
+    if (this.nodeMeshes.has(nodeId)) {
       this.syncNodeVisualState(nodeId);
       this.requestRender();
     }
@@ -625,6 +623,7 @@ export class SpatialSceneEngine {
 
   public setSelectionAndDrag(selectedNodeId: string | null, draggingNodeId: string | null): void {
     if (this.selectedNodeId === selectedNodeId && this.draggingNodeId === draggingNodeId) return;
+
     const affectedNodeIds = new Set([
       this.selectedNodeId,
       this.draggingNodeId,
