@@ -102,6 +102,8 @@ export default function AddSegmentForm({
     setAdcDeltaThreshold,
     analogInputSource,
     setAnalogInputSource,
+    analogInputInterpretation,
+    setAnalogInputInterpretation,
     groupsOrder,
     handleSubmit,
   } = useAddSegmentForm(segments, onAddSegment, onClose, targetPlaceholder);
@@ -272,6 +274,8 @@ export default function AddSegmentForm({
                           setAdcDeltaThreshold={setAdcDeltaThreshold}
                           analogInputSource={analogInputSource}
                           setAnalogInputSource={setAnalogInputSource}
+                          analogInputInterpretation={analogInputInterpretation}
+                          setAnalogInputInterpretation={setAnalogInputInterpretation}
                           errorText={errorText}
                           errorField={errorField}
                           animationsEnabled={animationsEnabled}

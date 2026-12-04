@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { VirtualSegmentAddOptions } from "@/features/iot/hooks/achaemenidState/useSegmentManagement";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
+  type AnalogInputInterpretationConfig,
   type AnalogInputSegmentOptions,
   clampAdcDeltaThreshold,
   clampAdcResolution,
@@ -9,8 +10,11 @@ import {
   DEFAULT_ADC_RESOLUTION,
   DEFAULT_ADC_SAMPLE_INTERVAL_MS,
   getAdcMaxValue,
+  getDefaultAnalogInputInterpretation,
   isAnalogInputType,
   normalizeAnalogInputConfig,
+  normalizeAnalogInputInterpretation,
+  rescaleAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
 import {
   type AnalogSegmentOptions,
@@ -115,7 +119,16 @@ export function useAddSegmentForm(
   );
 
   const [adcDeltaThreshold, setAdcDeltaThreshold] = useState<number>(DEFAULT_ADC_DELTA_THRESHOLD);
-  const [analogInputSource, setAnalogInputSource] = useState<"sensor" | "resistor">("sensor");
+  const [analogInputSource, setAnalogInputSourceState] = useState<"sensor" | "resistor">("sensor");
+  const [analogInputInterpretation, setAnalogInputInterpretation] =
+    useState<AnalogInputInterpretationConfig>(() => getDefaultAnalogInputInterpretation(DEFAULT_ADC_RESOLUTION));
+
+  const setAnalogInputSource = (nextSource: "sensor" | "resistor") => {
+    setAnalogInputSourceState(nextSource);
+    if (nextSource === "resistor") {
+      setAnalogInputInterpretation((current) => ({ ...current, model: "raw" }));
+    }
+  };
 
   const setSourceMode = (next: SegmentSourceMode) => {
     setSourceModeState(next);
@@ -184,6 +197,9 @@ export function useAddSegmentForm(
   const handleAdcResolutionChange = (nextRes: number) => {
     const clampedRes = clampAdcResolution(nextRes);
     const nextMax = getAdcMaxValue(clampedRes);
+    setAnalogInputInterpretation((current) =>
+      rescaleAnalogInputInterpretation(current, analogInputSource, adcResolution, clampedRes),
+    );
     setAdcResolution(clampedRes);
     setAdcDeltaThreshold((prev) => clampAdcDeltaThreshold(prev, clampedRes));
 
@@ -379,12 +395,20 @@ export function useAddSegmentForm(
       : undefined;
 
     const analogInputConfig: AnalogInputSegmentOptions | undefined = isAnalogInput
-      ? normalizeAnalogInputConfig({
+      ? {
           source: analogInputSource,
-          adcResolution,
-          adcSampleIntervalMs,
-          adcDeltaThreshold,
-        })
+          ...normalizeAnalogInputConfig({
+            source: analogInputSource,
+            adcResolution,
+            adcSampleIntervalMs,
+            adcDeltaThreshold,
+          }),
+          interpretation: normalizeAnalogInputInterpretation(
+            analogInputInterpretation,
+            analogInputSource,
+            adcResolution,
+          ),
+        }
       : undefined;
 
     if (sourceMode === "virtual" && selectedAuxNode) {
@@ -455,7 +479,8 @@ export function useAddSegmentForm(
     setAdcResolution(DEFAULT_ADC_RESOLUTION);
     setAdcSampleIntervalMs(DEFAULT_ADC_SAMPLE_INTERVAL_MS);
     setAdcDeltaThreshold(DEFAULT_ADC_DELTA_THRESHOLD);
-    setAnalogInputSource("sensor");
+    setAnalogInputSourceState("sensor");
+    setAnalogInputInterpretation(getDefaultAnalogInputInterpretation(DEFAULT_ADC_RESOLUTION));
     clearValidationError();
     setStep(0);
     setMaxUnlockedStep(0);
@@ -506,6 +531,8 @@ export function useAddSegmentForm(
     setAdcDeltaThreshold,
     analogInputSource,
     setAnalogInputSource,
+    analogInputInterpretation,
+    setAnalogInputInterpretation,
     groupsOrder,
     handleSubmit,
   };

@@ -3,6 +3,7 @@
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
 import {
   getAdcMaxValue,
   MIN_ADC_SAMPLE_INTERVAL_MS,
@@ -19,6 +20,8 @@ interface AnalogInputSettingsPanelProps {
   setAdcDeltaThreshold: (value: number) => void;
   analogInputSource: "sensor" | "resistor";
   setAnalogInputSource: (value: "sensor" | "resistor") => void;
+  interpretation: AnalogInputInterpretationConfig;
+  setInterpretation: (value: AnalogInputInterpretationConfig) => void;
 }
 
 export default function AnalogInputSettingsPanel({
@@ -30,6 +33,8 @@ export default function AnalogInputSettingsPanel({
   setAdcDeltaThreshold,
   analogInputSource,
   setAnalogInputSource,
+  interpretation,
+  setInterpretation,
 }: AnalogInputSettingsPanelProps) {
   const maxValue = getAdcMaxValue(adcResolution);
 
@@ -43,7 +48,13 @@ export default function AnalogInputSettingsPanel({
           id="analog-input-source"
           name="analog-input-source"
           value={analogInputSource}
-          onChange={(event) => setAnalogInputSource(event.target.value as "sensor" | "resistor")}
+          onChange={(event) => {
+            const nextSource = event.target.value as "sensor" | "resistor";
+            setAnalogInputSource(nextSource);
+            if (nextSource === "resistor") {
+              setInterpretation({ ...interpretation, model: "raw" });
+            }
+          }}
           className="h-11 font-sans text-base sm:text-sm"
         >
           <option value="sensor" className="bg-card-bg-solid">
@@ -56,6 +67,51 @@ export default function AnalogInputSettingsPanel({
         <p className="text-xs leading-5 text-text-secondary">
           این انتخاب فقط برای تفسیر مقدار در داشبورد است و تنظیمات یا رفتار ESP32 را تغییر نمی‌دهد.
         </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 @container @min-[480px]:grid-cols-2">
+        {analogInputSource === "sensor" && (
+          <div className="space-y-2">
+            <Label htmlFor="analog-sensor-model" className="text-sm font-semibold text-text-primary">
+              مدل سنسور
+            </Label>
+            <Select
+              id="analog-sensor-model"
+              name="analog-sensor-model"
+              value={interpretation.model}
+              onChange={(event) =>
+                setInterpretation({
+                  ...interpretation,
+                  model: event.target.value === "lm35" ? "lm35" : "raw",
+                })
+              }
+              className="h-11 font-sans text-base sm:text-sm"
+            >
+              <option value="raw" className="bg-card-bg-solid">سنسور عمومی (مقدار خام ADC)</option>
+              <option value="lm35" className="bg-card-bg-solid">LM35 — دما</option>
+            </Select>
+          </div>
+        )}
+        <div className="space-y-2">
+          <Label htmlFor="analog-display-mode" className="text-sm font-semibold text-text-primary">
+            نحوه نمایش مقدار
+          </Label>
+          <Select
+            id="analog-display-mode"
+            name="analog-display-mode"
+            value={interpretation.displayMode}
+            onChange={(event) =>
+              setInterpretation({
+                ...interpretation,
+                displayMode: event.target.value === "gauge" ? "gauge" : "text",
+              })
+            }
+            className="h-11 font-sans text-base sm:text-sm"
+          >
+            <option value="text" className="bg-card-bg-solid">متنی</option>
+            <option value="gauge" className="bg-card-bg-solid">Gauge</option>
+          </Select>
+        </div>
       </div>
 
       <div className="space-y-3">

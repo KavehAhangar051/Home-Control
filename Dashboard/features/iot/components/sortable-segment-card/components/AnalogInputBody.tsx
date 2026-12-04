@@ -231,11 +231,12 @@ function AnalogInputBody({
             aria-label={`مقدار تفسیرشده ${segment.title}`}
             aria-valuetext={`${displayText} ${displayRange.unit}; ADC ${rawValue}`}
           />
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <div
-                  dir="ltr"
+          {interpretation.displayMode === "text" && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <div
+                    dir="ltr"
                   aria-hidden="true"
                   className={`relative w-full overflow-hidden rounded-md border border-border-color bg-secondary ${isUltraCompact ? "h-2.5" : "h-3"}`}
                 >
@@ -251,15 +252,16 @@ function AnalogInputBody({
                     />
                   )}
                 </div>
-              }
-            />
-            <TooltipContent>
-              {interpretation.model === "lm35"
-                ? `دما: ${displayText}°C | مقدار خام ADC: ${rawValue}/${maxVal}`
-                : `مقدار: ${displayText} ADC | ${rawValue}/${maxVal} (~${approxVoltage}V)`}
-            </TooltipContent>
-          </Tooltip>
-          {!isUltraCompact && hasThreshold && (
+                }
+              />
+              <TooltipContent>
+                {interpretation.model === "lm35"
+                  ? `دما: ${displayText}°C | مقدار خام ADC: ${rawValue}/${maxVal}`
+                  : `مقدار: ${displayText} ADC | ${rawValue}/${maxVal} (~${approxVoltage}V)`}
+              </TooltipContent>
+            </Tooltip>
+          )}
+          {interpretation.displayMode === "text" && !isUltraCompact && hasThreshold && (
             <div
               dir="ltr"
               className="flex items-center justify-between text-[10px] font-mono tabular-nums text-text-muted px-0.5"
