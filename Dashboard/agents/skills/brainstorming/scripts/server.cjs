@@ -206,7 +206,17 @@ h1 { color: #333; } p { color: #666; } code { background: #f0f0f0; padding: 0.1e
 <code>?key=&hellip;</code> part. Copy the complete URL and open it again.</p></body></html>`;
 
 function bootstrapPage(key) {
-  const jsonKey = JSON.stringify(String(key));
+  // JSON.stringify alone is not safe inside an HTML script element: escape
+  // characters that can terminate the script or alter JavaScript parsing.
+  const jsonKey = JSON.stringify(String(key)).replace(/[<>\u2028\u2029]/g, (char) => {
+    const escapes = {
+      "<": "\\u003C",
+      ">": "\\u003E",
+      "\u2028": "\\u2028",
+      "\u2029": "\\u2029",
+    };
+    return escapes[char];
+  });
   return `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><title>Opening Brainstorm Companion</title></head>
@@ -433,7 +443,7 @@ function handleRequest(req, res) {
     timingSafeEqualStr(keyFromQuery, TOKEN)
   ) {
     res.writeHead(200, securityHeaders({ "Content-Type": "text/html; charset=utf-8" }));
-    res.end(bootstrapPage(keyFromQuery));
+    res.end(bootstrapPage(TOKEN));
   } else if (req.method === "GET" && pathname === "/") {
     const screenFile = getNewestScreen();
     let html = screenFile
