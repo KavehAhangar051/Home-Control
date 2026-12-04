@@ -50,6 +50,7 @@ export default function DashboardBreadcrumb() {
 
         try {
           const updater = getCapacitorUpdater();
+
           const current = await Promise.race([
             updater.current(),
             new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 6000)),
