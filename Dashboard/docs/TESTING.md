@@ -39,7 +39,7 @@ The following UI-focused and temporary tests were removed to keep the suite lean
 
 ## Current Diagnostic Status (4 December 2026)
 
-- GitHub Actions verification on `f1a6b98`: Biome lint, Anti-Slop RuleTester, Oxlint (0 warnings / 0 errors), TypeScript typecheck, changed-source Biome format verification, and all three Knip audits (full, production, circular dependencies) pass. Oxlint now uses `--deny-warnings` as a blocking CI gate. Biome reports 17 non-blocking warnings and 13 informational notes; see `docs/TECH-DEBT.md` for the remaining rule families.
+- GitHub Actions verification on `f606002`: Biome lint, Anti-Slop RuleTester, Oxlint (0 warnings / 0 errors), TypeScript typecheck, changed-source Biome format verification, and all three Knip audits (full, production, circular dependencies) pass. Oxlint now uses `--deny-warnings` as a blocking CI gate. Biome reports 17 non-blocking warnings and 13 informational notes; see `docs/TECH-DEBT.md` for the remaining rule families.
 - `bun run test` reports **139 tests across 34 suites: 129 passing, 10 diagnostic failures**. The failing assertions are:
   1. `tests/domain-contracts.test.mjs`: config round-trip expects animation value `chase`, while the current mapper returns `fade`.
   2. `tests/legacy-seams.test.mjs`: MQTT settings assertion omits the current `username` and `password` fields.
