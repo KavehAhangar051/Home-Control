@@ -57,6 +57,24 @@ export default function AndroidDeviceInfoCard() {
           value: device.supportedAbis.join("، ") || "نامشخص",
           Icon: Cpu,
         },
+        ...(device.is64BitRuntime !== undefined
+          ? [
+              {
+                label: "معماری اجرای برنامه",
+                value: device.is64BitRuntime ? "۶۴ بیتی" : "۳۲ بیتی",
+                Icon: Cpu,
+              },
+            ]
+          : []),
+        ...(device.webViewVersion || device.webViewPackageName
+          ? [
+              {
+                label: "موتور WebView",
+                value: [device.webViewVersion, device.webViewPackageName].filter(Boolean).join(" · "),
+                Icon: Smartphone,
+              },
+            ]
+          : []),
         {
           label: "هسته‌های منطقی پردازنده",
           value:

@@ -41,6 +41,12 @@ Compare CPU time, wake locks, frame-time distribution, host/renderer memory and 
 
 Use [Perfetto WebView tracing](https://developer.android.com/develop/ui/views/layout/webapps/trace-webview) for system-wide scheduling, WebView, rendering and power attribution. Include Android `am`, `view`, `webview`, `wm` and CPU scheduling/power probes, plus Chromium `android_webview`, `blink` and `v8` categories. Use `chrome://inspect/#devices` and Chrome DevTools Memory to inspect the renderer JavaScript heap and allocation timeline.
 
+## Device and WebView identity
+
+The Android hardware diagnostics card reports the device's supported ABIs, whether the running app process is 32-bit or 64-bit, and the selected WebView provider package/version. Record these values with every performance trace; Android API level alone does not identify the Chromium/WebView runtime.
+
+The native bridge uses `WebViewCompat.getCurrentWebViewPackage()` to read the provider package metadata without creating a WebView. A missing provider is reported as unavailable rather than treated as a startup failure. This helps distinguish Android 8/9 Chrome-provided WebView configurations from Android 10+ system WebView deployments and vendor-specific providers.
+
 ## Safety constraints
 
 - Do not force `WebView` renderer priority to waived unless renderer termination and recovery are implemented.

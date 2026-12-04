@@ -163,6 +163,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.os.Build;
+import android.content.pm.PackageInfo;
+import androidx.webkit.WebViewCompat;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -193,6 +195,12 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         result.put("androidVersion", Build.VERSION.RELEASE);
         result.put("manufacturer", Build.MANUFACTURER);
         result.put("model", Build.MODEL);
+        result.put("is64BitRuntime", android.os.Process.is64Bit());
+
+        PackageInfo webViewPackage = WebViewCompat.getCurrentWebViewPackage(getContext());
+        result.put("webViewPackageName", webViewPackage != null ? webViewPackage.packageName : "");
+        result.put("webViewVersion", webViewPackage != null && webViewPackage.versionName != null ? webViewPackage.versionName : "");
+
 
         JSArray supportedAbis = new JSArray();
         for (String abi : Build.SUPPORTED_ABIS) {
