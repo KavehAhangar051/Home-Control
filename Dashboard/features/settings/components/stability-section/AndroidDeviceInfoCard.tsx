@@ -9,6 +9,7 @@ function formatMemory(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "نامشخص";
 
   const gigabytes = bytes / 1024 ** 3;
+
   return new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }).format(gigabytes) + " گیگابایت";
 }
 
@@ -75,7 +76,7 @@ export default function AndroidDeviceInfoCard() {
         </div>
         {isLoading ? (
           <p className="text-xs text-text-muted">در حال دریافت مشخصات دستگاه…</p>
-        ) : (
+        ) : device ? (
           <>
             <div className="divide-y divide-border-color/70 border-y border-border-color/70">
               {rows.map(({ label, value, Icon }) => (
@@ -90,15 +91,15 @@ export default function AndroidDeviceInfoCard() {
                 </div>
               ))}
             </div>
-            {device.lowMemory || device.lowRamDevice ? (
+            {device?.lowMemory || device?.lowRamDevice ? (
               <p className="text-xs leading-5 text-warning">
-                {device.lowMemory
+                {device?.lowMemory
                   ? "اندروید در حال حاضر وضعیت کمبود حافظه را گزارش می‌کند."
                   : "این دستگاه در گروه دستگاه‌های کم‌حافظه اندروید قرار دارد."}
               </p>
             ) : null}
           </>
-        )}
+        ) : null}
         <p className="text-[11px] leading-5 text-text-muted">
           این اطلاعات فقط روی دستگاه خوانده می‌شود و برای تشخیص سازگاری و عیب‌یابی نمایش داده می‌شود.
         </p>
