@@ -59,7 +59,10 @@ export function ResizableSidebar({
         {
           "--rsb-width": `${defaultWidth}px`,
           "--rsb-main-min": `${mainMinWidth}px`,
-        } as React.CSSProperties
+        } satisfies React.CSSProperties & {
+          "--rsb-width": string;
+          "--rsb-main-min": string;
+        }
       }
     >
       <div className={cn("min-w-0 overflow-hidden", sidebarClassName)} data-side>

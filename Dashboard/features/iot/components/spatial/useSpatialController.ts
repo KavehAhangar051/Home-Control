@@ -603,10 +603,7 @@ export function useSpatialController({
             z: 0,
           };
 
-          liveNodesMap = {
-            ...liveNodesMap,
-            [nodeId]: latestTransform,
-          };
+          liveNodesMap[nodeId] = latestTransform;
 
           engine.updateNodeTransformLive(nodeId, latestTransform);
           nodesRef.current = liveNodesMap;
