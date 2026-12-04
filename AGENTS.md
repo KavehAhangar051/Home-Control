@@ -65,7 +65,12 @@
 5. The parent synchronization workflow validates the synchronized Dashboard and automatically creates matching tag(s) in this repository when the version is newer than the latest published version and immutable baseline. Do not manually create duplicate tags. dashboard-vX.Y.Z builds OTA ZIP; native-vX.Y.Z builds Android APK/AAB.
 6. Verify the tag-triggered workflow, release status, and expected artifacts. A successful tag push is not proof an APK, AAB, or OTA artifact was built or published.
 7. If synchronization, validation, tag creation, workflow, or artifact verification fails, stop and report the exact failure. Never bypass rulesets, force-push, replace a published tag, or claim success without evidence.
-### GitHub Release API safety
+### Android release signing safety
+- Android release builds must use the single persistent JKS key whose SHA-256 certificate fingerprint is pinned in `docs/android-release-certificate.sha256`.
+- Never generate or fall back to a temporary signing key in CI. Missing secrets, an invalid keystore, or a fingerprint mismatch must fail the Native build before packaging.
+- Never commit keystores, Base64 key material, or signing passwords. Keep the private keystore backed up securely and never rotate it after distribution.
+
+## GitHub Release API safety
 - Release tags must exist before a release is created. Use `gh release create <tag> --verify-tag` and **never pass `--target`** from GitHub Actions.
 - The Release API can return `403 Resource not accessible by integration` when `target_commitish` points at a commit that changes `.github/workflows/` relative to the default branch. The built-in `GITHUB_TOKEN` cannot receive the required Workflows: write permission. Omitting `--target` uses the default-branch target while the existing tag remains the release identity.
 - Never compare a Release's `target_commitish` field with the tag commit SHA. Validate the exact `tag_name`, resolve the immutable tag separately, and verify its assets/digests and provenance.
