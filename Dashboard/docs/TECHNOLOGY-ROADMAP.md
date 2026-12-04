@@ -306,3 +306,9 @@ The recent modernization work has established the following baseline:
 - Canvas now derives a group-to-segments index once per immutable segment-array reference. The controller's selected-group filtering and the workspace's group cards share the same group buckets.
 - Canvas wire geometry is now fetched from the existing endpoint-reference cache during the connection render pass. The redundant geometry Map allocation and second connection traversal were removed.
 - This is a deterministic reduction in duplicated source-level work on the drag render path, not a measured FPS/INP claim. Browser profiling remains unmeasured. Drag/resize, ordering, persistence, MQTT and ESP32 behavior are unchanged.
+
+
+### Execution log — 4 December 2026 (Canvas cascade-drag lookup)
+
+- Reused the existing group-to-segments index when collecting child nodes for graph-mode cascade dragging. Pointer-down work now scales with the selected group's segment count instead of the entire workspace segment count.
+- This is an algorithmic source-level reduction; no device-level frame-rate or INP improvement is claimed without a representative browser trace.

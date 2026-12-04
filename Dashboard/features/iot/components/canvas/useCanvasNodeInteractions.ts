@@ -2,7 +2,6 @@
 
 import React from "react";
 import type { Segment } from "@/features/iot/hooks/store/types";
-import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import {
   canvasSegmentNodeId,
   clampCanvasNodeSize,
@@ -35,7 +34,7 @@ function collectCascadeGroupChildren(
   nodeId: string,
   activeSubMode: CanvasSubMode,
   cascadeGroupDrag: boolean,
-  segments: Segment[],
+  segmentsByGroup: ReadonlyMap<string, readonly Segment[]>,
   nodesMap: Record<string, CanvasNodeRect>,
 ): CascadeChildRect[] {
   if (activeSubMode !== "graph" || !cascadeGroupDrag || !nodeId.startsWith(GROUP_NODE_PREFIX)) {
@@ -43,18 +42,19 @@ function collectCascadeGroupChildren(
   }
 
   const groupName = nodeId.slice(GROUP_NODE_PREFIX.length);
+  const groupSegments = segmentsByGroup.get(groupName);
+
+  if (!groupSegments) return [];
+
   const children: CascadeChildRect[] = [];
 
-  for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i];
+  for (let i = 0; i < groupSegments.length; i++) {
+    const segment = groupSegments[i];
+    const childId = canvasSegmentNodeId(segment.id);
+    const rect = nodesMap[childId];
 
-    if (resolveSegmentGroup(seg.group) === groupName) {
-      const childId = canvasSegmentNodeId(seg.id);
-      const rect = nodesMap[childId];
-
-      if (rect) {
-        children.push({ id: childId, rect });
-      }
+    if (rect) {
+      children.push({ id: childId, rect });
     }
   }
 
@@ -117,7 +117,7 @@ export interface UseCanvasNodeInteractionsOptions {
   isLocked: boolean;
   snapToGrid: boolean;
   cascadeGroupDrag: boolean;
-  segments: Segment[];
+  segmentsByGroup: ReadonlyMap<string, readonly Segment[]>;
   nodesRef: React.RefObject<Record<string, CanvasNodeRect>>;
   viewportRef: React.RefObject<CanvasViewport>;
   topZIndexRef: React.RefObject<number>;
@@ -130,7 +130,7 @@ export function useCanvasNodeInteractions({
   isLocked,
   snapToGrid,
   cascadeGroupDrag,
-  segments,
+  segmentsByGroup,
   nodesRef,
   viewportRef,
   topZIndexRef,
@@ -194,7 +194,7 @@ export function useCanvasNodeInteractions({
         nodeId,
         activeSubMode,
         cascadeGroupDrag,
-        segments,
+        segmentsByGroup,
         nodesRef.current,
       );
 
@@ -335,7 +335,7 @@ export function useCanvasNodeInteractions({
       cascadeGroupDrag,
       isLocked,
       nodesRef,
-      segments,
+      segmentsByGroup,
       setNodes,
       snapToGrid,
       viewportRef,

@@ -1086,3 +1086,9 @@ The APK download link exposes its Android API compatibility note through aria-de
 - The Canvas controller now builds one group-to-segments index from the canonical segment-array reference. Group-filtered segment selection and group-card contents consume the same index instead of independently filtering and regrouping the visible list.
 - Canvas wire rendering now resolves cached Bezier geometry in its existing connection pass. It no longer creates a second per-render geometry Map and traverses every connection a second time during node movement.
 - These changes reduce duplicated presentation-side iteration and transient Map allocation on the Canvas update path. They preserve segment order, node layout, drag/resize behavior, wire activity, animation behavior, persistence and all device/backend contracts. No FPS or INP improvement is claimed without a browser trace.
+
+
+## Canvas cascade-drag group lookup (4 December 2026)
+
+- Graph-mode cascade dragging now obtains a group's child segments from the controller's existing `segmentsByGroup` index rather than scanning every segment and resolving each segment's group on pointer-down.
+- Child-node order, node existence checks, drag deltas, snapping, persistence and drag lifecycle are unchanged. The lookup is limited to the selected group's segments; no hardware, MQTT, Worker, database or firmware contract changes.
