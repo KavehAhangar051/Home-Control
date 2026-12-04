@@ -40,10 +40,12 @@ type AndroidUserAgentData = {
   }>;
 };
 
+type NavigatorWithUserAgentData = Navigator & {
+  userAgentData?: AndroidUserAgentData;
+};
+
 function detectAndroidAbi(): Promise<string | null> {
-  const userAgentData = (navigator as Navigator & {
-    userAgentData?: AndroidUserAgentData;
-  }).userAgentData;
+  const userAgentData = (navigator as NavigatorWithUserAgentData).userAgentData;
   if (!userAgentData || userAgentData.platform !== "Android") return Promise.resolve(null);
 
   return userAgentData
