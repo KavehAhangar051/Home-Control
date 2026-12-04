@@ -18,6 +18,10 @@
 
 When an established Local WebSocket closes while the page is visible, MQTT fallback must request a fresh ESP32 state snapshot even if a recent lifecycle resume already requested one. That earlier MQTT snapshot may have been intentionally ignored while Local WebSocket was authoritative; ordinary resume cooldown must not suppress the fallback repair.
 
+## Local WebSocket generation invariant
+
+After a socket is replaced or the controller is disposed, messages from that former socket must be ignored even if its queued `message` event is delivered late. The active socket reference is the connection-generation guard; stale messages must not mutate device state or restore local-transport presence.
+
 ## MQTT presence freshness invariant
 
 When the browser MQTT client closes, goes offline, or starts reconnecting, cached MQTT device presence must become unknown until the broker delivers the retained ESP32 Status message again. Clear the cached MQTT-online flag and received-status marker without clearing an active Local WebSocket connection; the retained Status payload remains authoritative after reconnect.

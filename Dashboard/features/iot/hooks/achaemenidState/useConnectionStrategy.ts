@@ -286,7 +286,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     };
 
     socket.onmessage = (event) => {
-      if (!isMounted) return;
+      if (!isMounted || ws !== socket) return;
 
       try {
         const parsed: unknown = JSON.parse(event.data);
