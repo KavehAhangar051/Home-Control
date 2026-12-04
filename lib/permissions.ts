@@ -228,7 +228,7 @@ async function probeStoragePermission(): Promise<DashboardPermissionSnapshot> {
 
   let persisted = false;
 
-  if (navigator.storage && navigator.storage.persisted) {
+  if (navigator.storage?.persisted) {
     try {
       persisted = await navigator.storage.persisted();
     } catch {
@@ -275,7 +275,7 @@ async function probeMicrophonePermission(): Promise<DashboardPermissionSnapshot>
     return { id: "microphone", status: "unsupported" };
   }
 
-  if (navigator.permissions && navigator.permissions.query) {
+  if (navigator.permissions?.query) {
     try {
       // SAFETY: This browser-supported permission descriptor is feature-checked above; Safari/WebView may reject it.
       const status = await navigator.permissions.query({
@@ -385,7 +385,7 @@ export async function probeAllDashboardPermissions(): Promise<
 async function requestStoragePersistence(): Promise<boolean> {
   if (typeof navigator === "undefined") return false;
 
-  if (navigator.storage && navigator.storage.persist) {
+  if (navigator.storage?.persist) {
     try {
       return await navigator.storage.persist();
     } catch {

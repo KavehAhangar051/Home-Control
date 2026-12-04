@@ -69,7 +69,7 @@ function createRoundedRectPath(width: number, length: number, radius: number) {
   const hw = w / 2;
   const hl = l / 2;
 
-  const footprintPath = new THREE["Shape"]();
+  const footprintPath = new THREE.Shape();
   footprintPath.moveTo(-hw + r, -hl);
   footprintPath.lineTo(hw - r, -hl);
   footprintPath.absarc(hw - r, -hl + r, r, -Math.PI / 2, 0, false);

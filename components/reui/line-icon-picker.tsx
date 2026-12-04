@@ -28,7 +28,7 @@ import {
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { cn } from "@/lib/utils";
 
-const IconModeGlyph = LucideIcons["Shapes"];
+const IconModeGlyph = LucideIcons.Shapes;
 
 const isIconCategoryId = (value: string | undefined): value is IconCategoryId =>
   value !== undefined && ICON_CATEGORIES.some((category) => category.id === value);
