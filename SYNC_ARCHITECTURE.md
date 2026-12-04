@@ -36,9 +36,9 @@ Configure these secrets before expecting automatic cross-repository synchronizat
 `CHILD_REPOS_TOKEN` must be able to read and write module content in all three child repositories. It is used for both subtree synchronization and automated product-tag creation.
 
 - Fine-grained PAT: **Contents: Read and write** on all three child repositories. If the sync workflow must push files under `.github/workflows/`, also grant **Workflows: Read and write**.
-- Classic PAT: keep the existing repository access and include the **`workflow`** scope. GitHub rejects pushes that add or modify workflow files when this scope is absent.
-
-A recent synchronization attempt confirmed that the currently configured token can push ordinary files but lacks the workflow scope. Update the `CHILD_REPOS_TOKEN` secret once before future AI changes to GitHub Actions workflow files are committed in the parent repository.
+- Classic PAT: keep the existing repository access and include the **`workflow`** scope. Fine-grained PATs need **Workflows: Read and write** when automation must add or modify workflow files.
+- This permission is also required when creating a GitHub Release against a tag commit that changes files under `.github/workflows/`. The one-time OTA compatibility release points to such a commit, so its creation is blocked until this permission is granted.
+- The current `CHILD_REPOS_TOKEN` can synchronize ordinary files but does not currently have the required workflow permission. Update the secret before running the compatibility-release workflow or syncing workflow-file changes.
 
 - `Home-Control-Dashboard`
 - `Home-Control-Hardwar-Codes`
