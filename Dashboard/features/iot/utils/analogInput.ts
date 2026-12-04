@@ -136,7 +136,7 @@ export function normalizeAnalogInputInterpretation(
   const points = Array.isArray(raw?.lm35Calibration?.points)
     ? raw.lm35Calibration.points
         .filter(
-          (point): point is { temperatureC: number; rawAdc: number } =>
+          (point): point is { id?: string; temperatureC: number; rawAdc: number } =>
             typeof point?.temperatureC === "number" &&
             Number.isFinite(point.temperatureC) &&
             typeof point?.rawAdc === "number" &&
