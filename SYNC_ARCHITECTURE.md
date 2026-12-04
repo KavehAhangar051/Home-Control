@@ -33,7 +33,12 @@ Configure these secrets before expecting automatic cross-repository synchronizat
 
 ### In `Home-Control`
 
-`CHILD_REPOS_TOKEN` must be a fine-grained token with **Contents: Read and write** access to all three child repositories:
+`CHILD_REPOS_TOKEN` must be able to read and write module content in all three child repositories. It is used for both subtree synchronization and automated product-tag creation.
+
+- Fine-grained PAT: **Contents: Read and write** on all three child repositories. If the sync workflow must push files under `.github/workflows/`, also grant **Workflows: Read and write**.
+- Classic PAT: keep the existing repository access and include the **`workflow`** scope. GitHub rejects pushes that add or modify workflow files when this scope is absent.
+
+A recent synchronization attempt confirmed that the currently configured token can push ordinary files but lacks the workflow scope. Update the `CHILD_REPOS_TOKEN` secret once before future AI changes to GitHub Actions workflow files are committed in the parent repository.
 
 - `Home-Control-Dashboard`
 - `Home-Control-Hardwar-Codes`
