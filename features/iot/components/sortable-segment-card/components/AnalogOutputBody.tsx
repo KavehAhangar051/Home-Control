@@ -145,9 +145,15 @@ function AnalogOutputBody({
     ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
     : "bg-transparent text-text-primary";
 
-  const badgeTone = effectiveOn
-    ? "bg-accent3 text-accent3-foreground dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]"
-    : "bg-secondary text-text-secondary border border-border-color";
+  const iconProgressStyle: React.CSSProperties = {
+    "--analog-output-progress": `${percent}%`,
+    backgroundColor:
+      "color-mix(in oklab, var(--accent3) var(--analog-output-progress), transparent)",
+    borderColor:
+      "color-mix(in oklab, var(--border-color) calc(100% - var(--analog-output-progress)), var(--accent3) var(--analog-output-progress))",
+    color:
+      "color-mix(in oklab, var(--text-primary) calc(100% - var(--analog-output-progress)), var(--accent3-foreground) var(--analog-output-progress))",
+  } as React.CSSProperties;
 
   const statusDotClass = isAckFlashing
     ? "bg-success ring-4 ring-success/35 scale-125"
@@ -175,7 +181,8 @@ function AnalogOutputBody({
           onClick={onTogglePower}
           aria-pressed={effectiveOn}
           aria-label={`${segment.title} - ${effectiveOn ? "خاموش کردن" : "روشن کردن"}`}
-          className={`flex items-center justify-center rounded-lg transition-[background-color,color,transform] duration-150 pointer-fine:active:scale-[0.95] cursor-pointer shrink-0 ${density.badge} ${badgeTone}`}
+          className={`flex items-center justify-center rounded-lg border text-text-primary transition-[background-color,border-color,color,transform] duration-150 pointer-fine:active:scale-[0.95] cursor-pointer shrink-0 ${density.badge} ${effectiveOn ? "dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]" : ""}`}
+          style={iconProgressStyle}
         >
           {showEmojiIcon ? (
             <span className="text-sm leading-none flex items-center justify-center size-5">
