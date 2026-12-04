@@ -109,8 +109,9 @@
 
 - `web-design-guidelines` — reviewed its bundled guideline snapshot and applied form/focus/motion/touch/content/performance checks.
 - `unslop` — audited surfaces, type, icons, spacing, copy and motion against product identity; only evidence-backed refinements retained.
-- `frontend-mobile-development-frontend-developer` + `tailwind-design-system` — responsive behavior, Tailwind v4 container queries, semantic tokens, React Compiler and lazy boundaries.
+- `tailwind-design-system` — responsive behavior, Tailwind v4 container queries, semantic tokens and lazy boundaries. `frontend-mobile-development-frontend-developer` در این مخزن Skill محلی ندارد و در این مرحله اجرا نشده است.
 - `clean-code` + `clean-architecture` + `refactor` — corrected stale references to missing mini files; used the actual full references and enforced presentation/domain separation.
+- `application-performance-frontend-developer` در این مخزن نصب نیست؛ ارزیابی hot pathها فقط با Skillهای محلی موجود و شواهد کد انجام می‌شود.
 - `code-review` — Standards and Spec axes applied against the pre-batch `main` baseline and project docs.
 - `knip` — existing Knip CI audit used as the authoritative unused-code check; no new dependencies or dynamic-import removals.
 - `finishing-a-development-branch` — adapted to the repository's main-only commit policy; CI completion is reported truthfully.
