@@ -12,7 +12,7 @@ import { createMenuSlice } from "./store/slices/createMenuSlice";
 import { createSegmentsSlice } from "./store/slices/createSegmentsSlice";
 import { createSyncSlice } from "./store/slices/createSyncSlice";
 import { createSystemSlice } from "./store/slices/createSystemSlice";
-import { createUiSlice } from "./store/slices/createUiSlice";
+import { createUiSlice, readSavedDisplayMode } from "./store/slices/createUiSlice";
 import type { IoTStoreState } from "./store/types";
 
 const createIoTStoreState: StateCreator<IoTStoreState, [], []> = (...a) => ({
@@ -43,6 +43,7 @@ const selectPersonalDashboardPreferences = (state: IoTStoreState) => ({
   segmentOrderByGroup: state.segmentOrderByGroup,
   groupConfigs: state.groupConfigs,
   groupsCols: state.groupsCols,
+  workspaceDisplayMode: state.workspaceDisplayMode,
   isDark: state.isDark,
   accent3: state.accent3,
   accent4: state.accent4,
@@ -62,6 +63,7 @@ useIoTStore.setState({
   segmentOrderByGroup: savedPreferences.segmentOrderByGroup,
   groupConfigs: savedPreferences.groupConfigs,
   groupsCols: savedPreferences.groupsCols,
+  workspaceDisplayMode: savedPreferences.workspaceDisplayMode ?? readSavedDisplayMode(),
   isDark: savedPreferences.isDark,
   accent3: savedPreferences.accent3,
   accent4: savedPreferences.accent4,
