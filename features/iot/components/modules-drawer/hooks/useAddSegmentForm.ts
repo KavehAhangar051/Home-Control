@@ -121,7 +121,9 @@ export function useAddSegmentForm(
   const [adcDeltaThreshold, setAdcDeltaThreshold] = useState<number>(DEFAULT_ADC_DELTA_THRESHOLD);
   const [analogInputSource, setAnalogInputSourceState] = useState<"sensor" | "resistor">("sensor");
   const [analogInputInterpretation, setAnalogInputInterpretation] =
-    useState<AnalogInputInterpretationConfig>(() => getDefaultAnalogInputInterpretation(DEFAULT_ADC_RESOLUTION));
+    useState<AnalogInputInterpretationConfig>(() =>
+      getDefaultAnalogInputInterpretation(DEFAULT_ADC_RESOLUTION),
+    );
 
   const setAnalogInputSource = (nextSource: "sensor" | "resistor") => {
     setAnalogInputSourceState(nextSource);
@@ -202,7 +204,6 @@ export function useAddSegmentForm(
     );
     setAdcResolution(clampedRes);
     setAdcDeltaThreshold((prev) => clampAdcDeltaThreshold(prev, clampedRes));
-
   };
 
   /**

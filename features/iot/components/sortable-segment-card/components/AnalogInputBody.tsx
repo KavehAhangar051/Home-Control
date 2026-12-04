@@ -237,21 +237,21 @@ function AnalogInputBody({
                 render={
                   <div
                     dir="ltr"
-                  aria-hidden="true"
-                  className={`relative w-full overflow-hidden rounded-md border border-border-color bg-secondary ${isUltraCompact ? "h-2.5" : "h-3"}`}
-                >
-                  <div
-                    className={`h-full w-full origin-left transition-[transform,background-color] duration-200 ease-out ${isAlertHigh ? "bg-accent3" : "bg-accent3/75"}`}
-                    style={{ transform: `scaleX(${displayPercent / 100})` }}
-                  />
-                  {hasThreshold && highPct > lowPct && (
+                    aria-hidden="true"
+                    className={`relative w-full overflow-hidden rounded-md border border-border-color bg-secondary ${isUltraCompact ? "h-2.5" : "h-3"}`}
+                  >
                     <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-y-0 bg-warning/25 border-x border-warning/70"
-                      style={{ left: `${lowPct}%`, width: `${highPct - lowPct}%` }}
+                      className={`h-full w-full origin-left transition-[transform,background-color] duration-200 ease-out ${isAlertHigh ? "bg-accent3" : "bg-accent3/75"}`}
+                      style={{ transform: `scaleX(${displayPercent / 100})` }}
                     />
-                  )}
-                </div>
+                    {hasThreshold && highPct > lowPct && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 bg-warning/25 border-x border-warning/70"
+                        style={{ left: `${lowPct}%`, width: `${highPct - lowPct}%` }}
+                      />
+                    )}
+                  </div>
                 }
               />
               <TooltipContent>
