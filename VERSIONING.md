@@ -27,8 +27,8 @@ Use Conventional Commit messages: `fix:` for fixes, `feat:` for features, and `t
 2. Update `version.json.dashboard` and `package.json.version` together for a dashboard release.
 3. For a native release, update `version.json.native` and increase `androidVersionCode`. Never reuse an Android version code.
 4. Run `bun run version:check`, then the normal lint, typecheck, and test gates.
-5. Commit the release metadata and create the matching annotated Git tag `dashboard-vX.Y.Z` on that commit.
-6. Push the commit and tag to `main`. The OTA workflow runs only for the version tag and publishes the immutable SemVer release. Manual workflow dispatch requires the existing tag.
+5. Commit the release metadata. Create `dashboard-vX.Y.Z` for a dashboard release, or `native-vX.Y.Z` for a native-only release. If both tracks change, use the dashboard tag; that release includes the APK built from both version values.
+6. Push the commit and tag to `main`. Manual workflow dispatch requires the existing matching tag.
 
 A dashboard-only OTA release does not change the native version or Android version code. Native changes still require an APK. Reusing an already-published SemVer version is prohibited; make a new patch release instead.
 
