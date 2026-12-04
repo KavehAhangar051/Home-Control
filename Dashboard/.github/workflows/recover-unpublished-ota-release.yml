@@ -9,11 +9,6 @@ on:
       - "version.json"
       - "package.json"
       - "scripts/validate-release-history.mjs"
-  workflow_run:
-    workflows:
-      - Publish OTA Bundle
-    types:
-      - completed
   workflow_dispatch:
     inputs:
       tag:
@@ -21,11 +16,9 @@ on:
         required: false
         type: string
 
+# Keep the detection job read-only; publishing permissions are granted only to the publish job.
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
-  artifact-metadata: write
+  contents: read
 
 concurrency:
   group: recover-unpublished-ota-release
@@ -33,7 +26,6 @@ concurrency:
 
 jobs:
   detect:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success'
     name: Find an existing unpublished Dashboard tag
     runs-on: ubuntu-latest
     timeout-minutes: 5

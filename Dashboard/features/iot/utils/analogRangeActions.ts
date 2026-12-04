@@ -1,0 +1,66 @@
+export interface AnalogRangeActionLike {
+  targetPin: string | number;
+  actionState?: boolean;
+  targetValue?: number | null;
+  actionType?: number;
+  delay?: number;
+}
+export interface AnalogRangeRuleLike {
+  onEnterActions?: AnalogRangeActionLike[];
+  onExitActions?: AnalogRangeActionLike[];
+  triggerMode?: number | "enter" | "exit";
+  targetPin?: string | number;
+  actionState?: boolean;
+  targetValue?: number | null;
+  actionType?: number;
+  delay?: number;
+}
+export type AnalogRangeEdge = "enter" | "exit";
+
+/** Read new edge-specific action arrays, falling back only for legacy saved ranges. */
+export function getAnalogRangeActions(
+  range: AnalogRangeRuleLike,
+  edge: AnalogRangeEdge,
+): AnalogRangeActionLike[] {
+  const hasEdgeArrays =
+    Array.isArray(range.onEnterActions) || Array.isArray(range.onExitActions);
+  if (hasEdgeArrays) {
+    return edge === "enter" ? (range.onEnterActions ?? []) : (range.onExitActions ?? []);
+  }
+  const legacyEdge =
+    range.triggerMode === 1 || range.triggerMode === "exit" ? "exit" : "enter";
+  const targetPin = String(range.targetPin ?? "").trim();
+  if (!targetPin || legacyEdge !== edge) return [];
+  return [{
+    targetPin,
+    actionState: range.actionState ?? true,
+    targetValue: range.targetValue,
+    actionType: range.actionType ?? 0,
+    delay: range.delay ?? 0,
+  }];
+}
+
+/** Convert a persisted legacy range into the explicit edge-action model. */
+export function normalizeAnalogRangeRuleActions<T extends AnalogRangeRuleLike>(
+  range: T,
+): T & {
+  onEnterActions: Array<Omit<AnalogRangeActionLike, "targetPin"> & { targetPin: string }>;
+  onExitActions: Array<Omit<AnalogRangeActionLike, "targetPin"> & { targetPin: string }>;
+} {
+  const normalize = (edge: AnalogRangeEdge) =>
+    getAnalogRangeActions(range, edge).map((action) => ({
+      ...action,
+      targetPin: String(action.targetPin ?? "").trim(),
+    }));
+  return {
+    ...range,
+    triggerMode: undefined,
+    targetPin: undefined,
+    actionState: undefined,
+    targetValue: undefined,
+    actionType: undefined,
+    delay: undefined,
+    onEnterActions: normalize("enter"),
+    onExitActions: normalize("exit"),
+  };
+}

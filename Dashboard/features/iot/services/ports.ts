@@ -19,19 +19,30 @@ export interface AddVirtualSegmentCommand {
   analogInputOptions?: AnalogInputSegmentOptions;
 }
 
-export interface AnalogRangeRule {
-  minValue: number;
-  maxValue: number;
-  hysteresis?: number;
-  triggerMode: 0 | 1 | number;
+export interface AnalogRangeAction {
   targetPin: string | number;
   actionState?: boolean;
   targetValue?: number | null;
   actionType?: 0 | 1 | 2 | number;
   delay?: number;
+}
+
+export interface AnalogRangeRule {
+  minValue: number;
+  maxValue: number;
+  hysteresis?: number;
+  onEnterActions?: AnalogRangeAction[];
+  onExitActions?: AnalogRangeAction[];
   enabled?: boolean;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
+  /** Legacy single-action fields accepted while older saved configurations are migrated. */
+  triggerMode?: 0 | 1 | number | "enter" | "exit";
+  targetPin?: string | number;
+  actionState?: boolean;
+  targetValue?: number | null;
+  actionType?: 0 | 1 | 2 | number;
+  delay?: number;
 }
 
 export interface PinAction {

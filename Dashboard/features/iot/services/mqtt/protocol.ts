@@ -34,7 +34,9 @@ export const MQTT_OPCODES = {
   ADD_VIRTUAL_SEGMENT: 0x11,
   /** Update digital input automation rule with guard conditions (0x12) */
   UPDATE_RULE_CONDITIONAL: 0x12,
-  /** Update analog_input multi-range rules with guard conditions (0x13) */
+  /** Update analog_input ranges with independent ordered entry/exit action lists (0x14) */
+  UPDATE_ANALOG_RANGE_RULES_V3: 0x14,
+  /** Update analog_input multi-range rules with guard conditions (legacy 0x13) */
   UPDATE_ANALOG_RANGE_RULES_CONDITIONAL: 0x13,
 } as const;
 
@@ -49,6 +51,8 @@ export const ANALOG_INPUT_CONFIG_WITH_RES_SIZE = 11;
 export const READ_ANALOG_INPUT_BUFFER_SIZE = 2;
 export const ANALOG_RANGE_HEADER_SIZE = 3;
 export const ANALOG_RANGE_RECORD_SIZE = 12;
+export const ANALOG_RANGE_V3_RECORD_HEADER_SIZE = 10;
+export const ANALOG_RANGE_ACTION_SIZE = 5;
 export const MAX_ANALOG_RANGE_RULES = 6;
 export const DEFAULT_TIMER_DISABLED = -1;
 export const MAX_BATCH_ACTIONS = 255;
