@@ -38,6 +38,7 @@ const SEGMENT_FILTERS = [
 ] as const;
 
 type SegmentFilter = (typeof SEGMENT_FILTERS)[number]["value"];
+
 type SegmentCategory = Exclude<SegmentFilter, "all">;
 
 function isRefCallback(
@@ -53,8 +54,11 @@ interface SegmentListProps {
 
 function getSegmentCategory(seg: Segment): SegmentCategory {
   if (seg.type === "placeholder") return "placeholder";
+
   if (isAnalogInputSegment(seg)) return "analog-input";
+
   if (isAnalogOutputSegment(seg)) return "analog-output";
+
   if (seg.type === "input") return "digital-input";
 
   return "digital-output";
@@ -230,11 +234,13 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
   );
 
   const normalizedQuery = normalizeSearchText(searchQuery.trim());
+
   const filteredSegments = useMemo(
     () =>
       segments.filter((seg) => {
         const matchesType = typeFilter === "all" || getSegmentCategory(seg) === typeFilter;
         const matchesGroup = groupFilter === "" || resolveSegmentGroup(seg.group) === groupFilter;
+
         const searchText = normalizeSearchText(
           [
             seg.title,
@@ -245,6 +251,7 @@ export default function SegmentList({ segments, onRemoveSegment }: SegmentListPr
             seg.type,
           ].join(" "),
         );
+
         const matchesQuery = normalizedQuery === "" || searchText.includes(normalizedQuery);
 
         return matchesType && matchesGroup && matchesQuery;
