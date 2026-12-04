@@ -129,7 +129,7 @@ class HoldToConfirm extends HTMLElement {
         document.addEventListener(
           "scroll",
           (scroll) => {
-            if ((scroll.target as Node).contains(button)) cancelHold();
+            if (scroll.target instanceof Node && scroll.target.contains(button)) cancelHold();
           },
           { capture: true, signal: pointerHold.signal },
         );
@@ -237,7 +237,7 @@ class HoldToConfirm extends HTMLElement {
     dialog.addEventListener(
       "click",
       (event) => {
-        const choice = (event.target as Element).closest<HTMLButtonElement>("button[value]");
+        const choice = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[value]") : null;
         if (choice) dialog.close(choice.value);
       },
       { signal },
