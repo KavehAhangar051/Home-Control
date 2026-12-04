@@ -41,7 +41,7 @@
 | بازبینی UI/WCAG | impeccable، rams، web-design-guidelines، better-accessibility، interface-review، better-interface |
 | ممیزی motion و transition | better-motion، motion-design، better-accessibility |
 | ساخت سیستم رنگ | better-colors، impeccable |
-| بهبود copy و حذف لحن AI از متن | better-writing، review-prose، humanizer، lieflat-less-ai-tone، copywriting |
+| بهبود متن و حذف لحن مکانیکی از مستندات/رابط | better-writing، review-prose، humanizer، lieflat-less-ai-tone |
 | نقشه ابعادی / Spec Sheet / آناتومی کامپوننت و انیمیشن آن | dimensional-drawing، dimensional-drawing-motion |
 | ماکاپ محصول، دمو با مکان‌نما، کارت ویژگی یا بنتوی نمایشی | stageshow |
 | طراحی لندینگ با تبدیل بالا | landing-page-design، gpt-tasteskill، scroll-craft، popular-web-designs |
@@ -49,9 +49,9 @@
 | تست استرس یک کامپوننت | break |
 | فهمیدن چطور چیزی ساخته شده | explain-interface |
 | ساخت اپ موبایل | design-mobile-apps، appllama-app-design-skill، appllama-usage، imagegen-frontend-mobile |
-| ساخت وب‌سایت با رفرنس تصویری | image-to-code-skill، imagegen-frontend-web |
+
 | ساخت هویت برند | brandkit، claude-design |
-| طراحی/بازطراحی premium | impeccable، soft-skill، taste-skill، redesign-skill، brutalist-skill، minimalist-skill، stitch-skill |
+| طراحی/بازطراحی premium | impeccable، soft-skill، taste-skill، redesign-skill، minimalist-skill، stitch-skill |
 | مشکل قراردادن در خروجی کامل | output-skill |
 | قبل از کار خلاقانه | brainstorming |
 | برنامه‌ریزی کار چندمرحله‌ای | طرح کوتاه در گفتگو؛ `writing-plans` در این مخزن نصب نیست |
@@ -62,11 +62,11 @@
 | نگهداشت/رشد محصول | improve-app، improve-retention، improve-business، improve-website، improve-code-quality |
 | ممیزی سلامت پروژه | improve، project-audit، improve-codebase-architecture |
 | پرس‌و‌جو درباره ساختار کدبیس | codebase-design |
-| سؤال React/NPM/بک‌اند خاص | react-best-practices، sentry (برای Error)، performance-optimization |
-| کار embedded | embedded-systems |
+| سؤال React/NPM/عملکرد | react-best-practices، performance-optimization |
+| تغییر Firmware/ESP32 | راهنمای `AGENTS.md` مخزن Firmware؛ در این مخزن Skill محلی embedded وجود ندارد |
 | امنیت/آسیب‌پذیری | security-audit |
-| سئو و رشد ارگانیک | seo/* |
-| ثبت دانسته‌ها/آموزش | learnings، learn (autoharness) |
+| سئو و رشد ارگانیک | Skill محلی در این مخزن موجود نیست؛ فقط در صورت نیاز از مستندات رسمی/منابع بیرونی استفاده کن |
+| ثبت دانسته‌ها/آموزش | learnings |
 
 ### چک‌لیست نگارش فرم افزودن قطعه
 - عنوان‌ها: «خروجی دیجیتال»، «خروجی PWM»، «ورودی دیجیتال»، «ورودی آنالوگ».

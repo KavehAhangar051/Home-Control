@@ -197,11 +197,6 @@
 
 **کی استفاده:** وقتی پروتوتایپ work می‌کند ولی می‌ترسید لمس‌ش کند — «on my machine works but I am scared to touch it». نه برای کدبیس قدیمی بزرگ (remove-technical-debt).
 
-### executing-plans
-**چیست:** اجرای یک plan پیاده‌سازی در سشن فعلی به عنوان پیاده‌ساز — وقتی کاربر اجرای inline را انتخاب کرده یا ابزار subagent در دسترس نیست.
-
-**کی استفاده:** هنگام اجرای planها (بعد از writing-plans).
-
 ### subagent-driven-development
 **چیست:** اجرای plan پیاده‌سازی با taskهای مستقل در جلسه فعلی با بهره‌گیری از subagents.
 
