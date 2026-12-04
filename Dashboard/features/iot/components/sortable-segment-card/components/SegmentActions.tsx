@@ -1,6 +1,7 @@
 import type React from "react";
 import { Settings } from "@/components/ui/hugeicons-groups/shell";
 import { Toggle } from "@/components/ui/toggle";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { SegmentData } from "../core/types";
 import type { SegmentMenuPosition } from "../hooks/useCardHeaderLayout";
@@ -51,8 +52,11 @@ export default function SegmentActions({
   menuRef,
   autoOffMenuProps,
 }: SegmentActionsProps) {
+  const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
   const buttonSizeClass =
     inHeaderBar || isUltraCompact ? "size-6 min-w-6 p-0 px-0" : "size-7 min-w-7 p-0 px-0";
+
+  if (!showSegmentSettingsMenus) return null;
 
   return (
     <div className="relative flex items-center gap-1 shrink-0">
@@ -82,22 +86,24 @@ export default function SegmentActions({
         <TooltipContent>تنظیمات و مدیریت قطعه</TooltipContent>
       </Tooltip>
 
-      <SegmentSettingsMenu
-        segment={segment}
-        isSettingsOpen={isSettingsOpen}
-        onCloseMenu={() => setIsSettingsOpen(false)}
-        menuPosition={menuPosition}
-        menuRef={menuRef}
-        showIconInMenu={true}
-        isPinOn={isPinOn}
-        isUltraCompact={isUltraCompact}
-        onRemove={onRemove}
-        onUpdateSegmentMode={onUpdateSegmentMode}
-        onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
-        mode={mode}
-        countdown={countdown}
-        autoOffMenuProps={autoOffMenuProps}
-      />
+      {isSettingsOpen && (
+        <SegmentSettingsMenu
+          segment={segment}
+          isSettingsOpen={isSettingsOpen}
+          onCloseMenu={() => setIsSettingsOpen(false)}
+          menuPosition={menuPosition}
+          menuRef={menuRef}
+          showIconInMenu={true}
+          isPinOn={isPinOn}
+          isUltraCompact={isUltraCompact}
+          onRemove={onRemove}
+          onUpdateSegmentMode={onUpdateSegmentMode}
+          onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
+          mode={mode}
+          countdown={countdown}
+          autoOffMenuProps={autoOffMenuProps}
+        />
+      )}
     </div>
   );
 }
