@@ -126,7 +126,8 @@ jobs:
 
           reconcile_subtree "Hardware" "KavehAhangar051/Home-Control-Hardwar-Codes"
           reconcile_subtree "Database" "KavehAhangar051/Home-Control-DB"
-          # Dashboard is child-authoritative; synchronize it one-way into the parent mirror.\n          reconcile_subtree "Dashboard" "KavehAhangar051/Home-Control-Dashboard"
+          # Dashboard is child-authoritative; synchronize it one-way into the parent mirror.
+          reconcile_subtree "Dashboard" "KavehAhangar051/Home-Control-Dashboard"
 
           if [[ -n "$parent_auth_header" ]]; then
             git config --local http.https://github.com/.extraheader "$parent_auth_header"
