@@ -172,3 +172,10 @@ The live Workflow runtime now compiles node, segment, and incoming-edge lookup M
 ## Implemented follow-up — identity-aware Canvas store selectors
 
 Canvas wire activity now reuses its derived boolean array while the immutable `pinsState` reference is unchanged. Canvas group selectors independently cache group icon, auxiliary-node lookup/capacity, and pin counters against the store slices they actually consume. Theme, navigation, toast, and other unrelated store updates therefore skip repeated wire-array mapping, auxiliary-node searches, and group pin scans. Pin state, group configuration, segment metadata, and auxiliary-node changes still refresh the corresponding values. This is a source-level reduction in selector work; validate selector execution counts and dense-canvas frame time on a device before claiming a measured runtime gain.
+
+
+## 2026-12-04 measurement and platform audit
+
+- [Root dashboard bundle baseline](./BUNDLE-BASELINE-2026-12-04.md) records the December 1 to December 4 Turbopack comparison and separates bundle weight from runtime performance.
+- [Next.js / React capability audit](./NEXT-REACT-CAPABILITY-AUDIT-2026-12-04.md) records capabilities already active and server-only features intentionally deferred because the dashboard is statically exported.
+- Next runtime work remains measurement-led: validate Canvas selector changes with Android WebView traces before claiming CPU or FPS improvements.
