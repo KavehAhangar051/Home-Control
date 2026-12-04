@@ -13,7 +13,12 @@ import { useCallback, useEffect, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { HoldConfirmButton, PluckedLink } from "@/components/microinteractions";
 import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
-import { fetchLatestOtaRelease, type OtaRelease } from "./otaReleaseService";
+import { compareSemVer } from "@/lib/versioning/semver";
+import {
+  fetchLatestOtaRelease,
+  normalizeLegacyDashboardVersion,
+  type OtaRelease,
+} from "./otaReleaseService";
 import AndroidDownloadCard from "./AndroidDownloadCard";
 import PwaUpdateManager from "./PwaUpdateManager";
 
@@ -186,16 +191,37 @@ export default function OtaSection() {
       });
 
       if (currentResult) {
+        const builtinResult = currentResult.bundle?.version
+          ? null
+          : await withTimeout(
+              CapacitorUpdater.getBuiltinVersion(),
+              6000,
+              "پلاگین به درخواست getBuiltinVersion پاسخ نداد.",
+            ).catch(() => null);
         const currentVersion =
-          currentResult.bundle?.version || currentResult.bundle?.id || "نسخه داخلی";
+          (currentResult.bundle?.version && currentResult.bundle.version !== "builtin"
+            ? currentResult.bundle.version
+            : builtinResult?.version) ||
+          currentResult.bundle?.id ||
+          "نسخه داخلی";
 
         setActiveVersion(currentVersion);
         setNativeVersion(currentResult.native || "نامشخص");
 
-        if (currentResult.bundle?.version === latest.version) {
-          setStatus("up-to-date");
+        const normalizedCurrentVersion = normalizeLegacyDashboardVersion(currentVersion);
+        const versionOrder = normalizedCurrentVersion
+          ? compareSemVer(normalizedCurrentVersion, latest.version)
+          : null;
 
+        if (versionOrder !== null && versionOrder >= 0) {
+          setStatus("up-to-date");
           return;
+        }
+
+        if (versionOrder === null) {
+          setVersionWarning(
+            "قالب نسخه فعال قدیمی یا ناشناخته است؛ برای جلوگیری از توقف به‌روزرسانی، نسخه جدید در دسترس نمایش داده می‌شود.",
+          );
         }
       }
 

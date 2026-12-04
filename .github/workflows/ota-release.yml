@@ -2,13 +2,9 @@ name: Publish OTA Bundle
 
 on:
   push:
-    branches:
-      - main
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - "agents/**"
-  workflow_dispatch:
+    tags:
+      - "dashboard-v*"
+      - "native-v*"
 
 permissions:
   contents: read
@@ -21,8 +17,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate-release:
+    name: Validate SemVer release metadata and history
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout complete tag and release history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dashboard dependencies
+        run: bun ci
+      - name: Validate version metadata
+        run: bun run version:check "$GITHUB_REF_NAME"
+      - name: Validate monotonic release history
+        run: node --import ./tests/ts-loader.mjs scripts/validate-release-history.mjs "$GITHUB_REF_NAME"
+
   build-ota:
     name: Build and publish OTA bundle
+    if: startsWith(github.ref_name, 'dashboard-v')
+    needs: validate-release
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -95,19 +115,25 @@ jobs:
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
             --source-ref "refs/heads/main"
 
-      - name: Publish OTA GitHub Release
+      - name: Create immutable draft Dashboard release
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}
-          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
           GITHUB_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          TAG="ota-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          TITLE="Home Control Dashboard ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-          NOTES="$(printf 'Automated Home Control Dashboard OTA release.\n\n- Source commit: `%s`\n- Workflow run: %s (attempt %s)\n- `Home-Control-Dashboard.apk`: universal Android installer.\n- `Home-Control-Dashboard.aab`: Android App Bundle for Play Console; not a sideloadable APK.\n- `SHA256SUMS`: SHA-256 checksums for Android packages.\n- CI uses the persistent repository keystore when configured; otherwise a temporary key is used and reinstall is required when replacing a differently signed APK.\n\n### OTA download\n- `home-control-ota.zip`: Capacitor OTA web assets only. Native code, permissions and plugin changes require an APK.' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT")"
-          gh release create "$TAG" home-control-ota.zip --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
+          TAG="$RELEASE_TAG"
+          VERSION="${TAG#dashboard-v}"
+          TITLE="Home Control Dashboard ${VERSION}"
+          NOTES="$(printf 'Home Control Dashboard OTA release.\n\n- SemVer version: %s\n- Source commit: %s\n- home-control-ota.zip: verified Capacitor web assets only.\n- Native code, permissions and plugin changes require a separate native-v release.' "$VERSION" "$GITHUB_SHA")"
+          RELEASE_ARGS=(--draft)
+          if [[ "$VERSION" == *-* ]]; then RELEASE_ARGS+=(--prerelease); fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Published versions are immutable; increment PATCH and create a new tag."
+            exit 1
+          fi
+          gh release create "$TAG" home-control-ota.zip --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA" "${RELEASE_ARGS[@]}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Verify published OTA asset digest
@@ -132,11 +158,16 @@ jobs:
               raise SystemExit("Published OTA asset metadata is invalid.")
           print("Published OTA asset digest and download metadata verified.")
           PY
+          RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq .id)"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
+          echo "Dashboard release $RELEASE_TAG is now published."
 
 
 
   build-android:
     name: Build and verify Android APK
+    if: startsWith(github.ref_name, 'native-v')
+    needs: validate-release
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -222,36 +253,8 @@ jobs:
             echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Stamp unique Android version
-        env:
-          ANDROID_BUILD_NUMBER: ${{ github.run_number }}
-          ANDROID_BUILD_ATTEMPT: ${{ github.run_attempt }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import re
-          from pathlib import Path
-          gradle_file = Path("android/app/build.gradle")
-          source = gradle_file.read_text()
-          build_number = int(os.environ["ANDROID_BUILD_NUMBER"])
-          attempt = int(os.environ["ANDROID_BUILD_ATTEMPT"])
-          version_code = build_number * 100 + attempt
-          version_name = f"1.0.{build_number}.{attempt}"
-          source, code_count = re.subn(
-              r"(?m)^(\s*versionCode\s+)\d+\s*$",
-              lambda match: f"{match.group(1)}{version_code}",
-              source, count=1,
-          )
-          source, name_count = re.subn(
-              r"""(?m)^(\s*versionName\s+)(?:"[^"]*"|'[^']*')\s*$""",
-              lambda match: f'{match.group(1)}"{version_name}"',
-              source, count=1,
-          )
-          if code_count != 1 or name_count != 1:
-              raise SystemExit("Could not stamp Android versionCode/versionName.")
-          gradle_file.write_text(source)
-          print(f"Android APK version: {version_name} (versionCode {version_code})")
-          PY
+      - name: Stamp Android version from canonical SemVer metadata
+        run: bun run android:version
 
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
@@ -341,10 +344,10 @@ jobs:
           retention-days: 90
 
   publish-android:
-    name: Attach APK to GitHub Release
+    name: Publish verified Native release
     needs:
-      - build-ota
       - build-android
+    if: startsWith(github.ref_name, 'native-v') && needs.build-android.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -356,10 +359,28 @@ jobs:
           name: Home-Control-Dashboard-APK
           path: release-assets
 
-      - name: Attach APK to the OTA release
+      - name: Create immutable draft Native release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.build-ota.outputs.release-tag }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          VERSION="${RELEASE_TAG#native-v}"
+          TITLE="Home Control Native ${VERSION}"
+          NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- APK: sideloadable Android installer.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$GITHUB_SHA")"
+          RELEASE_ARGS=(--draft)
+          if [[ "$VERSION" == *-* ]]; then RELEASE_ARGS+=(--prerelease); fi
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $RELEASE_TAG already exists. Published versions are immutable; increment PATCH and create a new tag."
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA" "${RELEASE_ARGS[@]}"
+
+      - name: Attach verified Android packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           test -s release-assets/Home-Control-Dashboard.apk
@@ -369,4 +390,7 @@ jobs:
             release-assets/Home-Control-Dashboard*.apk \
             release-assets/Home-Control-Dashboard.aab \
             release-assets/SHA256SUMS \
-            --clobber --repo "$GITHUB_REPOSITORY"
+            --repo "$GITHUB_REPOSITORY"
+          RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq .id)"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
+          echo "Native release $RELEASE_TAG is now published."

@@ -1,4 +1,5 @@
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
+import { compareSemVer, parseSemVer } from "@/lib/versioning/semver";
 
 const RELEASES_API =
   "https://api.github.com/repos/KavehAhangar051/Home-Control-Dashboard/releases?per_page=100";
@@ -70,6 +71,20 @@ function isGitHubRelease(value: unknown): value is GitHubRelease {
   );
 }
 
+
+/**
+ * Maps legacy build identifiers to the SemVer migration baseline.
+ * Legacy OTA tags used the GitHub run number as the third numeric component.
+ */
+export function normalizeLegacyDashboardVersion(value: string): string | null {
+  if (parseSemVer(value)) return value;
+  const legacyOta = /^ota-(0|[1-9]\d*)-(0|[1-9]\d*)$/.exec(value);
+  if (legacyOta) return `1.0.${legacyOta[1]}`;
+  const legacyNative = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(value);
+  if (legacyNative) return `${legacyNative[1]}.${legacyNative[2]}.${legacyNative[3]}`;
+  return null;
+}
+
 export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRelease | null> {
   const response = await fetch(RELEASES_API, {
     headers: {
@@ -97,12 +112,18 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
   const releases = payload
     .filter(isGitHubRelease)
     .filter(
-      (release) => release.tag_name.startsWith("ota-") && !release.draft && !release.prerelease,
+      (release) =>
+        release.tag_name.startsWith("dashboard-v") &&
+        parseSemVer(release.tag_name.slice("dashboard-v".length)) !== null &&
+        !release.draft &&
+        !release.prerelease,
     )
     .sort(
       (left, right) =>
-        Date.parse(right.published_at ?? right.created_at) -
-        Date.parse(left.published_at ?? left.created_at),
+        compareSemVer(
+          right.tag_name.slice("dashboard-v".length),
+          left.tag_name.slice("dashboard-v".length),
+        ) ?? 0,
     );
 
   const release = releases[0];
@@ -136,7 +157,7 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
   }
 
   return {
-    version: release.tag_name,
+    version: release.tag_name.slice("dashboard-v".length),
     title: release.name || release.tag_name,
     notes: release.body ?? "",
     releaseUrl: release.html_url,
