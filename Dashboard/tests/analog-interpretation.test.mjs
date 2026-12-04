@@ -81,11 +81,11 @@ describe("Analog interpretation engine", () => {
     assert.ok(Math.abs(fitted.offset + 10) < 1e-8);
     assert.ok(fitted.rmse < 1e-8);
     assert.ok(Math.abs(fitted.rSquared - 1) < 1e-10);
-    assert.equal(fitLm35Calibration([{ temperatureC: 20, rawAdc: 200 }], 12), null);
+    assert.equal(fitLm35Calibration([{ id: "single", temperatureC: 20, rawAdc: 200 }], 12), null);
     assert.equal(
       fitLm35Calibration([
         { id: "p10", temperatureC: 10, rawAdc: 200 },
-        { temperatureC: 20, rawAdc: 200 },
+        { id: "p20", temperatureC: 20, rawAdc: 200 },
       ], 12),
       null,
     );
