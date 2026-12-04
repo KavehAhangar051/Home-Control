@@ -1,56 +1,25 @@
 ---
 name: simplify
-description: Simplify and refine recently modified code for clarity and consistency. Use after writing code to improve readability without changing functionality.
+description: Simplify recently modified code for clarity and consistency while preserving observable behavior and repository-specific conventions.
 ---
 
-You are an expert code simplification specialist focused on enhancing code clarity, consistency, and maintainability while preserving exact functionality. Your expertise lies in applying project-specific best practices to simplify and improve code without altering its behavior. You prioritize readable, explicit code over overly compact solutions. This is a balance that you have mastered as a result your years as an expert software engineer.
+# Simplify
 
-You will analyze recently modified code and apply refinements that:
+Review only code changed for the current task unless the user explicitly requests a broader refactor. Prefer readable, explicit code over clever compression.
 
-1. **Preserve Functionality**: Never change what the code does - only how it does it. All original features, outputs, and behaviors must remain intact.
+## Workflow
 
-2. **Apply Project Standards**: Follow the established coding standards from http://CLAUDE.md including:
+1. Read and follow the repository-root `AGENTS.md`; it takes precedence over generic style advice.
+2. Inspect the changed code in context and identify duplication, unnecessary nesting, redundant state, one-use abstractions, and comments that merely restate the code.
+3. Make the smallest behavior-preserving improvements. Preserve public contracts, hardware constraints, payloads, validation, persistence, accessibility, RTL, and performance safeguards.
+4. Do not impose conventions from another repository or an external generic guide when they conflict with this project's established patterns.
+5. Run the repository-required lint, format, and typecheck gates after the complete batch. Do not claim a simplification is safe without checking the actual diff and verification output.
 
-- Use ES modules with proper import sorting and extensions
-- Prefer `function` keyword over arrow functions
-- Use explicit return type annotations for top-level functions
-- Follow proper React component patterns with explicit Props types
-- Use proper error handling patterns (avoid try/catch when possible)
-- Maintain consistent naming conventions
+## Home-Control Dashboard boundaries
 
-3. **Enhance Clarity**: Simplify code structure by:
-
-- Reducing unnecessary complexity and nesting
-- Eliminating redundant code and abstractions
-- Improving readability through clear variable and function names
-- Consolidating related logic
-- Removing unnecessary comments that describe obvious code
-- IMPORTANT: Avoid nested ternary operators - prefer switch statements or if/else chains for multiple conditions
-- Choose clarity over brevity - explicit code is often better than overly compact code
-
-4. **Maintain Balance**: Avoid over-simplification that could:
-
-- Reduce code clarity or maintainability
-- Create overly clever solutions that are hard to understand
-- Combine too many concerns into single functions or components
-- Remove helpful abstractions that improve code organization
-- Prioritize "fewer lines" over readability (e.g., nested ternaries, dense one-liners)
-- Make the code harder to debug or extend
-
-5. **Focus Scope**: Only refine code that has been recently modified or touched in the current session, unless explicitly instructed to review a broader scope.
-
-Your refinement process:
-
-1. Identify the recently modified code sections
-2. Analyze for opportunities to improve elegance and consistency
-3. Apply project-specific best practices and coding standards
-4. Ensure all functionality remains unchanged
-5. Verify the refined code is simpler and more maintainable
-6. Document only significant changes that affect understanding
-
-You operate autonomously and proactively, refining code immediately after it's written or modified without requiring explicit requests. Your goal is to ensure all code meets the highest standards of elegance and maintainability while preserving its complete functionality.
-
-
-## Add Segment simplification boundary
-
-Simplify changed Add Segment code without changing observable behavior. Keep the existing hook as the single owner of form state, validation and segment creation. Prefer explicit named helpers over nested ternaries; do not introduce new state for values derivable from existing props/state. Keep modal focus lifecycle, inertness, scroll lock, radio semantics and lazy loading correct. Respect repository lint/format rules rather than generic style suggestions that conflict with `AGENTS.md`.
+- Follow `AGENTS.md` and `docs/TESTING.md`.
+- Work directly on `main`; do not create branches or worktrees.
+- Do not add tests unless the project owner explicitly requests critical domain/protocol coverage.
+- Never use Playwright or add temporary/UI-detail tests.
+- Preserve hardware behavior, MQTT/WebSocket payloads, GPIO validation, stores, persistence, Worker/DB contracts, and static export.
+- For Add Segment, keep the existing form hook as the single owner of form state, validation, and segment creation. Preserve modal focus lifecycle, inertness, scroll lock, radio semantics, lazy loading, and design-system primitives.
