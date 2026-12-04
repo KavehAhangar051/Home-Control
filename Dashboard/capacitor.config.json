@@ -16,6 +16,12 @@
       "autoDeletePrevious": true,
       "resetWhenUpdate": true,
       "keepUrlPathAfterReload": true
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "DEFAULT",
+      "hidden": false
     }
   },
   "includePlugins": [
