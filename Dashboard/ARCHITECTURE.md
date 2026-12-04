@@ -4,7 +4,8 @@ This document is the primary technical guide for contributors and coding agents 
 
 ## فهرست راهنما
 
-- [ممیزی قابلیت‌های Capacitor و Android](docs/CAPACITOR-ANDROID-CAPABILITY-AUDIT.md)\n- [انتشار Android و OTA](#android-and-ota-releases-2-december-2026)
+- [ممیزی قابلیت‌های Capacitor و Android](docs/CAPACITOR-ANDROID-CAPABILITY-AUDIT.md)
+- [انتشار Android و OTA](#android-and-ota-releases-2-december-2026)
 - [تشخیص خطا در Chrome موبایل](#mobile-chrome-runtime-diagnostics-2-december-2026)
 - [راه‌اندازی و هزینه‌های WebView بومی](#android-native-webview-startup-2-december-2026)
 - [سیاست سازگاری Android Chrome و موشن](#android-chrome-black-screen-mitigation-2-december-2026)
@@ -1052,3 +1053,8 @@ The dashboard owns sensor interpretation metadata for `analog_input` segments. T
 ## Capacitor and Android capability audit (4 December 2026)
 
 The detailed current API inventory, adoption decisions, Android API/ABI distribution matrix and staged implementation policy are maintained in [docs/CAPACITOR-ANDROID-CAPABILITY-AUDIT.md](docs/CAPACITOR-ANDROID-CAPABILITY-AUDIT.md). Keep that audit synchronized with package.json, capacitor.config.json, lib/capacitor/, features/iot/hooks/usePageVisibility.ts, scripts/prepare-android.mjs and .github/workflows/ota-release.yml. Do not introduce a plugin merely because Capacitor offers it; preserve the existing MQTT, native-permission and OTA contracts, and profile before adopting performance changes.
+
+
+## Android process ABI diagnostics
+
+The generated AndroidRuntimePermissions bridge reports the process bitness and an optional processAbi value selected from the matching Build.SUPPORTED_64_BIT_ABIS or Build.SUPPORTED_32_BIT_ABIS list. The field is optional so web/older native runtimes remain compatible. This is diagnostic metadata only; it does not select a different APK or change runtime rendering policy.

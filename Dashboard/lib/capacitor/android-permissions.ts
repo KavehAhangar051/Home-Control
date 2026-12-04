@@ -10,6 +10,7 @@ export interface AndroidDeviceInfo {
   manufacturer: string;
   model: string;
   is64BitRuntime?: boolean;
+  processAbi?: string;
   webViewPackageName?: string;
   webViewVersion?: string;
   supportedAbis: string[];

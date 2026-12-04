@@ -21,7 +21,7 @@ An AAB is the preferred store artifact: Google Play generates device-targeted AP
 | System bars / edge-to-edge | Capacitor Core SystemBars config; CSS inset handling and viewport-fit=cover | Implemented |
 | OTA updates | @capgo/capacitor-updater; notifyAppReady(), rollback settings and bootstrap | Implemented |
 | Device diagnostics | Custom AndroidRuntimePermissions.getDeviceInfo() Java bridge | Implemented; richer than the standard Device API for this app |
-| CPU / ABI | Build.SUPPORTED_ABIS and Process.is64Bit() | Implemented |
+| CPU / ABI | Build.SUPPORTED_ABIS, Process.is64Bit() and the first ABI matching the running process bitness | Implemented |
 | RAM pressure | ActivityManager.MemoryInfo, isLowRamDevice() | Implemented and displayed |
 | Android / WebView identity | Android API/release and WebViewCompat.getCurrentWebViewPackage() | Implemented |
 | Runtime permissions | Custom plugin for notifications and microphone | Implemented |
@@ -72,7 +72,7 @@ SystemBars is bundled with @capacitor/core; it is not a missing standalone depen
 - Keep AAB as the store artifact; let the store perform device targeting.
 - Do not publish separately named APKs that contain identical payloads.
 - Before adding ABI splits, inspect packaged native libraries and compare APK sizes. If splits are justified, publish a clear ABI label and a monotonic versionCode strategy; retain the same permanent signing certificate for every artifact.
-- Build.SUPPORTED_ABIS describes device-supported ABIs; Process.is64Bit() describes the running app process. Do not confuse either value with a guarantee that a separate APK is required.
+- Build.SUPPORTED_ABIS describes device-supported ABIs; Process.is64Bit() describes the running app process; processAbi reports the first supported ABI matching that process bitness. Do not confuse these values with a guarantee that a separate APK is required.
 
 ## Hardware profiles and rendering policy
 
