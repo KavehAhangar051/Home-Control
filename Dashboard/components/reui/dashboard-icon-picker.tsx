@@ -347,15 +347,22 @@ export function DashboardIconPicker({
                     reduceMotion
                       ? false
                       : isDesktop
-                        ? { opacity: 0, scale: 0.96, y: 14 }
+                        ? { opacity: 1, clipPath: "inset(48% 48% 48% 48% round 16px)" }
                         : { y: "100%" }
                   }
-                  animate={isDesktop ? { opacity: 1, scale: 1, y: 0 } : { y: 0 }}
+                  animate={
+                    isDesktop
+                      ? { opacity: 1, clipPath: "inset(0% 0% 0% 0% round 16px)" }
+                      : { y: 0 }
+                  }
                   exit={
                     reduceMotion
                       ? { opacity: 0, transition: { duration: 0 } }
                       : isDesktop
-                        ? { opacity: 0, scale: 0.97, y: 8, transition: TRANSITION_EXIT_MODAL }
+                        ? {
+                            clipPath: "inset(48% 48% 48% 48% round 16px)",
+                            transition: TRANSITION_EXIT_MODAL,
+                          }
                         : { y: "100%", transition: TRANSITION_EXIT_MODAL }
                   }
                   transition={
@@ -372,7 +379,7 @@ export function DashboardIconPicker({
                   aria-labelledby={titleId}
                   tabIndex={-1}
                   onClick={(event) => event.stopPropagation()}
-                  className="flex max-h-[min(86dvh,720px)] w-full flex-col overflow-hidden overscroll-contain rounded-t-3xl border border-b-0 border-border-color bg-card-bg-solid pb-[env(safe-area-inset-bottom)] text-right shadow-2xl md:max-h-[min(82dvh,680px)] md:max-w-lg md:rounded-2xl md:border-b md:pb-0"
+                  className="flex max-h-[min(86dvh,720px)] w-full flex-col overflow-hidden overscroll-contain rounded-t-3xl border border-b-0 border-border-color bg-card-bg-solid pb-[env(safe-area-inset-bottom)] text-right shadow-2xl md:max-h-[min(82dvh,680px)] md:max-w-lg md:rounded-2xl md:border-b md:pb-0 md:will-change-[clip-path]"
                 >
                   <div className="flex justify-center pt-2.5 pb-1 md:hidden" aria-hidden="true">
                     <span className="h-1 w-10 rounded-full bg-border-color" />
