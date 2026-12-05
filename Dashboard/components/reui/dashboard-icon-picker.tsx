@@ -526,7 +526,7 @@ export function DashboardIconPicker({
                       )}
                     </Suspense>
                   </div>
-                </m.div>
+                </CenterMorphModal>
               </m.div>
             )}
           </AnimatePresence>,

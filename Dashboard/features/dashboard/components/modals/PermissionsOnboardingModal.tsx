@@ -478,7 +478,7 @@ export default function PermissionsOnboardingModal() {
                       </CardFooter>
                     </Card>
                   </div>
-                </m.div>
+                </CenterMorphModal>
               </div>
             )}
           </PresenceGate>
