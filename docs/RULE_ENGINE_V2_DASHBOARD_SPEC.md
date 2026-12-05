@@ -309,3 +309,44 @@ export function encodeUpdateAnalogRangeRulesFrame(
    - **تست ۱ (دابل‌کلیک دیجیتال):** روی یک کلید `input`، تک‌کلیک (`hld=0`) برای رله ۱ و دابل‌کلیک (`hld=-1`) برای رله ۲ تعریف کنید -> ذخیره -> بررسی ارسال فریم `0x05`/`0x0B` با بایت‌های `FF FF FF FF` -> بررسی حضور `hld=-1` در خروجی `ESP_CFG_V2` -> تست ریبوت ESP32.
    - **تست ۲ (چندبازه آنالوگ):** روی یک سنسور `analog_input` سه بازه تعریف کنید: `[0..1000]` -> PWM=64، `[1500..2500]` -> PWM=160، `[3000..4095]` -> رله آلارم ON -> ذخیره -> بررسی ارسال فریم `0x0E` با طول `3 + 3*12 = 39` بایت -> بررسی حضور سه خط `RR ` در `ESP_CFG_V2` -> تست ریبوت ESP32.
    - **تست ۳ (پاک‌کردن قوانین آنالوگ):** حذف همه بازه‌ها -> ذخیره -> ارسال فریم ۳بایتی `[0x0E, pin, 0x00]` -> غیرفعال‌شدن قانون روی ESP32.
+
+---
+
+## Addendum — independent analog range edge action batches (2026-12-05)
+
+The legacy `RR` record and binary opcodes `0x0E`/`0x13` remain accepted for compatibility. New dashboard versions use the following model and wire formats.
+
+### Range model
+
+- A range stores its bounds, hysteresis, enabled flag and optional guard conditions once.
+- `onEnterActions[]` and `onExitActions[]` are independent ordered lists.
+- Each edge accepts up to `MAX_RULE_ACTIONS_PER_SIDE` (6) actions.
+- An action targets a managed digital or analog output pin. Digital actions use `ast=0|1`; PWM actions use `aval=0..4095`. `atp=0|1|2` means immediate, delayed or duration execution; `dly` is bounded to 0..60 seconds.
+- Legacy single-action records are migrated to the edge indicated by their old `triggerMode`; they are not discarded.
+
+### ESP_CFG_V2 text records
+
+Declare the range before its actions:
+
+```text
+RG rid=0 min=100 max=900 hyst=20
+RA rid=0 edge=enter tgt=2 ast=1 atp=0 dly=0
+RA rid=0 edge=enter tgt=18 aval=128 atp=1 dly=3
+RA rid=0 edge=exit tgt=18 aval=0 atp=0 dly=0
+```
+
+`RG` owns range-level guard conditions. Each `RA` appends one action to the specified edge list. `rid` is the zero-based range index.
+
+### Binary V3 frame — opcode 0x14
+
+- Frame prefix: `[opcode=0x14, inputPin, rangeCount]`.
+- Each range begins with a 10-byte header: `min:u16le, max:u16le, hysteresis:u16le, flags:u8, enterCount:u8, exitCount:u8, conditionMeta:u8`. Bit 0 of `flags` is enabled. `conditionMeta` and condition records use the existing range guard-condition encoding.
+- Conditions follow the header, then all entry actions, then all exit actions.
+- Each action is 5 bytes: `targetPin:i8, flags:u8, delay:u8, targetValue:i16le`. Bit 0 of action flags is the boolean state; bits 1–2 encode action type. `targetValue=-1` selects boolean mode; `0..4095` is an explicit PWM duty.
+- The parser rejects invalid pins, reserved flag bits, unsupported action types, excessive counts, invalid values and trailing/truncated bytes.
+
+### Persistence and execution
+
+- NVS storage is version 8. Versions 2–7 remain readable; legacy range records migrate into the matching enter or exit list.
+- The evaluator computes the complete range mask first, evaluates range-level guards against the pre-action snapshot, then executes the selected edge's ordered batch. A transition with no actions on that edge does not execute an action.
+- MQTT and WebSocket accept opcode `0x14`; legacy opcodes remain available for older dashboards.
