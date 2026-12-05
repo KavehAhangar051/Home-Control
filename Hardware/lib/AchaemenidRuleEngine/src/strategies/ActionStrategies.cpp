@@ -44,20 +44,68 @@ HOT_PATH static void applyState(int targetPin, bool stateToApply, int16_t analog
 }
 
 /**
+ * @brief Resolve a signed step against the current PWM duty of an analog output.
+ */
+static int16_t resolveAnalogStepValue(PinManager* pinManager, int targetPin, int16_t stepDelta,
+                                        RuleAnalogStepUnit stepUnit, bool& stateToApply) {
+  if (pinManager == nullptr || !pinManager->isAnalogOutputPin(targetPin)) return RULE_ANALOG_VALUE_UNSET;
+
+  const uint8_t resolution = pinManager->getPinPwmResolution(targetPin);
+  if (resolution == 0 || resolution > 12) return RULE_ANALOG_VALUE_UNSET;
+
+  const uint16_t maxDuty = static_cast<uint16_t>((1UL << resolution) - 1UL);
+  if (maxDuty == 0) return RULE_ANALOG_VALUE_UNSET;
+
+  int currentDuty = pinManager->getPinAnalogValue(targetPin);
+  if (currentDuty < 0) currentDuty = 0;
+  if (currentDuty > maxDuty) currentDuty = maxDuty;
+
+  int nextDuty = currentDuty;
+  if (stepUnit == RULE_ANALOG_STEP_RAW) {
+    nextDuty += stepDelta;
+  } else {
+    const int currentPercent = (currentDuty * 100 + (maxDuty / 2)) / maxDuty;
+    int nextPercent = currentPercent + stepDelta;
+    if (nextPercent < 0) nextPercent = 0;
+    if (nextPercent > 100) nextPercent = 100;
+    nextDuty = (nextPercent * maxDuty + 50) / 100;
+  }
+
+  if (nextDuty < 0) nextDuty = 0;
+  if (nextDuty > maxDuty) nextDuty = maxDuty;
+  stateToApply = nextDuty > 0;
+  return static_cast<int16_t>(nextDuty);
+}
+
+/**
  * @brief Shared helper to schedule a deferred rule action timer (used by AFTER_DELAY and FOR_DURATION).
  *        Eliminates duplicate lambda instantiations in Flash while keeping hot-path code compact.
  */
 static void scheduleDeferredRuleAction(RuleContext& ctx, int targetPin, bool stateToApply, int16_t analogValue,
-                                       int actDelay) {
+                                       int actDelay, RuleAnalogMode analogMode = RULE_ANALOG_MODE_SET,
+                                       int16_t stepDelta = 0, RuleAnalogStepUnit stepUnit = RULE_ANALOG_STEP_PERCENT,
+                                       bool powerToggle = false) {
   ctx.pinManager->setPendingRuleActionState(targetPin, stateToApply);
   ctx.pinManager->setPendingRuleActionAnalogValue(targetPin, analogValue);
   uniuno::TimerHandle newTimer = ctx.appTimer->setTimeout(
-      [ctx, targetPin, stateToApply, analogValue]() mutable {
+      [ctx, targetPin, stateToApply, analogValue, analogMode, stepDelta, stepUnit, powerToggle]() mutable {
         if (ctx.pinManager != nullptr) {
           ctx.pinManager->setRuleActionTimerIdByPin(targetPin, uniuno::TimerHandle());
           ctx.pinManager->setPendingRuleActionAnalogValue(targetPin, RULE_ANALOG_VALUE_UNSET);
         }
-        applyState(targetPin, stateToApply, analogValue, ctx);
+
+        bool resolvedState = stateToApply;
+        int16_t resolvedAnalog = analogValue;
+        if (analogMode == RULE_ANALOG_MODE_STEP) {
+          resolvedAnalog = resolveAnalogStepValue(ctx.pinManager, targetPin, stepDelta, stepUnit, resolvedState);
+          if (resolvedAnalog < 0) return;
+        } else if (analogMode == RULE_ANALOG_MODE_POWER) {
+          if (ctx.pinManager == nullptr || !ctx.pinManager->isAnalogOutputPin(targetPin)) return;
+          resolvedState = powerToggle ? !ctx.pinManager->getPinState(targetPin) : stateToApply;
+          resolvedAnalog = RULE_ANALOG_VALUE_UNSET;
+        }
+
+        applyState(targetPin, resolvedState, resolvedAnalog, ctx);
       },
       actDelay * 1000);
   ctx.pinManager->setRuleActionTimerIdByPin(targetPin, newTimer);
@@ -116,37 +164,22 @@ HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int source
   int16_t aVal = act.targetValue;
   const int actDelay = act.delay;
 
+  const bool originalState = ctx.pinManager->getPinState(tPin);
+  const int16_t originalAnalog = ctx.pinManager->getPinAnalogValue(tPin);
+
   if (act.analogMode == RULE_ANALOG_MODE_STEP) {
     if (!ctx.pinManager->isAnalogOutputPin(tPin)) {
       WARNINGF("[Rule] Rejected step action: GPIO %d is not an analog output segment", tPin);
       return;
     }
-
-    const uint8_t resolution = ctx.pinManager->getPinPwmResolution(tPin);
-    const uint16_t maxDuty = static_cast<uint16_t>((1UL << resolution) - 1UL);
-    const uint16_t currentDuty = ctx.pinManager->getPinAnalogValue(tPin);
-    int nextDuty = currentDuty;
-
-    if (act.stepUnit == RULE_ANALOG_STEP_RAW) {
-      nextDuty += act.targetValue;
-    } else {
-      const int currentPercent = (static_cast<int>(currentDuty) * 100 + (maxDuty / 2)) / maxDuty;
-      int nextPercent = currentPercent + act.targetValue;
-      if (nextPercent < 0) nextPercent = 0;
-      if (nextPercent > 100) nextPercent = 100;
-      nextDuty = (nextPercent * maxDuty + 50) / 100;
-    }
-
-    if (nextDuty < 0) nextDuty = 0;
-    if (nextDuty > maxDuty) nextDuty = maxDuty;
-    aVal = static_cast<int16_t>(nextDuty);
-    aState = nextDuty > 0;
+    aVal = resolveAnalogStepValue(ctx.pinManager, tPin, act.targetValue, act.stepUnit, aState);
+    if (aVal < 0) return;
   } else if (act.analogMode == RULE_ANALOG_MODE_POWER) {
     if (!ctx.pinManager->isAnalogOutputPin(tPin)) {
       WARNINGF("[Rule] Rejected power action: GPIO %d is not an analog output segment", tPin);
       return;
     }
-    aState = act.powerToggle ? !ctx.pinManager->getPinState(tPin) : act.actionState;
+    aState = act.powerToggle ? !originalState : act.actionState;
     aVal = RULE_ANALOG_VALUE_UNSET;
   }
 
@@ -177,7 +210,8 @@ HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int source
       INFOF("[Rule] Executing AFTER_DELAY action: Set Pin %d to %s after %ds", tPin, aState ? "HIGH" : "LOW", actDelay);
     }
     if (ctx.appTimer != nullptr && actDelay > 0 && actDelay <= 60) {
-      scheduleDeferredRuleAction(ctx, tPin, aState, aVal, actDelay);
+      scheduleDeferredRuleAction(ctx, tPin, aState, aVal, actDelay, act.analogMode, act.targetValue, act.stepUnit,
+                                 act.powerToggle);
     } else {
       applyState(tPin, aState, aVal, ctx);
     }
@@ -193,8 +227,12 @@ HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int source
     applyState(tPin, aState, aVal, ctx); // Apply immediately
     if (ctx.appTimer != nullptr && actDelay > 0 && actDelay <= 60) {
       const bool analogTarget = ctx.pinManager->isAnalogOutputPin(tPin);
-      const bool reverseState = analogTarget ? false : !aState;
-      const int16_t reverseAnalog = analogTarget ? static_cast<int16_t>(0) : RULE_ANALOG_VALUE_UNSET;
+      const bool restorePrevious =
+          analogTarget && (act.analogMode == RULE_ANALOG_MODE_STEP || act.analogMode == RULE_ANALOG_MODE_POWER);
+      const bool reverseState = restorePrevious ? originalState : (analogTarget ? false : !aState);
+      const int16_t reverseAnalog = analogTarget
+                                        ? (restorePrevious && originalState ? originalAnalog : static_cast<int16_t>(0))
+                                        : RULE_ANALOG_VALUE_UNSET;
       scheduleDeferredRuleAction(ctx, tPin, reverseState, reverseAnalog, actDelay);
     }
     break;
