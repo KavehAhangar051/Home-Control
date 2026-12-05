@@ -350,3 +350,13 @@ RA rid=0 edge=exit tgt=18 aval=0 atp=0 dly=0
 - NVS storage is version 8. Versions 2–7 remain readable; legacy range records migrate into the matching enter or exit list.
 - The evaluator computes the complete range mask first, evaluates range-level guards against the pre-action snapshot, then executes the selected edge's ordered batch. A transition with no actions on that edge does not execute an action.
 - MQTT and WebSocket accept opcode `0x14`; legacy opcodes remain available for older dashboards.
+
+
+## Analog output action parity
+
+Condition actions targeting `analog_output` segments share the custom-button action modes:
+- `SET`: `targetValue` is an absolute PWM duty (or `-1` for boolean state).
+- `STEP`: `targetValue` is a signed delta; `stepUnit` selects percentage points or raw PWM units.
+- `POWER`: `targetValue` is `-1`; `actionState` selects fixed ON/OFF and `powerToggle` toggles the current output state.
+
+The existing digital action-type byte keeps timing in bits 0–1, analog mode in bits 2–3, step unit in bit 4, and power-toggle in bit 5. Bits 6–7 remain reserved. The 0x14 analog-range action flags use bit 0 for state, bits 1–2 for timing, bits 3–4 for analog mode, bit 5 for step unit, bit 6 for power-toggle, and bit 7 as reserved. Legacy frames with the reserved metadata bits clear retain their original meaning.
