@@ -174,6 +174,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.os.Build;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.content.pm.PackageInfo;
 import androidx.webkit.WebViewCompat;
 
@@ -215,6 +219,15 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private static final String NOTIFICATION_CHANNEL_ID = "home-control-events";
     private ConnectivityManager.NetworkCallback wifiNetworkCallback;
     private String lastNetworkSignature = "";
+    private SpeechRecognizer speechRecognizer;
+    private PluginCall pendingSpeechStopCall;
+    private String lastPartialSpeechTranscript = "";
+    private String lastFinalSpeechTranscript = "";
+    private int speechSessionGeneration = 0;
+    private boolean speechPermissionRequestPending = false;
+    private boolean cancelPendingSpeechPermissionRequest = false;
+    private boolean speechRecognizerReady = false;
+    private boolean stopRequestedBeforeReady = false;
 
     @Override
     public void load() {
@@ -225,6 +238,10 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         unregisterWifiNetworkCallback();
+        if (speechPermissionRequestPending) {
+            cancelPendingSpeechPermissionRequest = true;
+        }
+        cancelActiveSpeechRecognition();
         super.handleOnDestroy();
     }
 
@@ -675,6 +692,305 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         call.resolve(result);
     }
 
+
+    @PluginMethod
+    public void isSpeechRecognitionAvailable(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("available", SpeechRecognizer.isRecognitionAvailable(getContext()));
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void startSpeechRecognition(PluginCall call) {
+        if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+            call.reject("Android speech recognition service is unavailable.");
+            return;
+        }
+
+        if (speechPermissionRequestPending) {
+            call.reject("A microphone permission request is already in progress.");
+            return;
+        }
+
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            speechPermissionRequestPending = true;
+            cancelPendingSpeechPermissionRequest = false;
+            try {
+                requestPermissionForAlias("microphone", call, "speechRecognitionPermissionCallback");
+            } catch (RuntimeException error) {
+                speechPermissionRequestPending = false;
+                call.reject("Could not request microphone permission.");
+            }
+            return;
+        }
+
+        startSpeechRecognitionAfterPermission(call);
+    }
+
+    @PermissionCallback
+    private void speechRecognitionPermissionCallback(PluginCall call) {
+        speechPermissionRequestPending = false;
+
+        if (cancelPendingSpeechPermissionRequest) {
+            cancelPendingSpeechPermissionRequest = false;
+            call.reject("Speech recognition start was cancelled.");
+            return;
+        }
+
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            call.reject("Microphone permission is required for voice commands.");
+            return;
+        }
+
+        startSpeechRecognitionAfterPermission(call);
+    }
+
+    private void startSpeechRecognitionAfterPermission(PluginCall call) {
+        if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+            call.reject("Android speech recognition service is unavailable.");
+            return;
+        }
+
+        cancelActiveSpeechRecognition();
+        lastPartialSpeechTranscript = "";
+        lastFinalSpeechTranscript = "";
+        final int sessionId = ++speechSessionGeneration;
+        String language = call.getString("language");
+        if (language == null || language.trim().isEmpty()) {
+            language = "fa-IR";
+        }
+
+        try {
+            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
+            speechRecognizer.setRecognitionListener(new RecognitionListener() {
+                @Override
+                public void onReadyForSpeech(Bundle params) {
+                    speechRecognizerReady = true;
+                    stopSpeechRecognitionWhenReady();
+                }
+
+                @Override
+                public void onBeginningOfSpeech() {
+                    speechRecognizerReady = true;
+                    stopSpeechRecognitionWhenReady();
+                }
+
+                @Override
+                public void onRmsChanged(float rmsdB) {}
+
+                @Override
+                public void onBufferReceived(byte[] buffer) {}
+
+                @Override
+                public void onEndOfSpeech() {}
+
+                @Override
+                public void onError(int errorCode) {
+                    if (sessionId != speechSessionGeneration) {
+                        return;
+                    }
+
+                    String message = speechRecognitionErrorMessage(errorCode);
+                    JSObject error = new JSObject();
+                    error.put("code", errorCode);
+                    error.put("error", message);
+                    notifyListeners("speechRecognitionError", error);
+                    rejectPendingSpeechStopCall(message);
+                    speechSessionGeneration++;
+                    destroySpeechRecognizer();
+                }
+
+                @Override
+                public void onResults(Bundle results) {
+                    if (sessionId != speechSessionGeneration) {
+                        return;
+                    }
+
+                    lastFinalSpeechTranscript = extractSpeechTranscript(results);
+                    if (!lastFinalSpeechTranscript.isEmpty()) {
+                        JSObject result = new JSObject();
+                        result.put("transcript", lastFinalSpeechTranscript);
+                        notifyListeners("speechRecognitionResult", result);
+                    }
+
+                    resolvePendingSpeechStopCall(lastFinalSpeechTranscript);
+                    speechSessionGeneration++;
+                    destroySpeechRecognizer();
+                }
+
+                @Override
+                public void onPartialResults(Bundle partialResults) {
+                    if (sessionId != speechSessionGeneration) {
+                        return;
+                    }
+
+                    lastPartialSpeechTranscript = extractSpeechTranscript(partialResults);
+                    if (!lastPartialSpeechTranscript.isEmpty()) {
+                        JSObject result = new JSObject();
+                        result.put("transcript", lastPartialSpeechTranscript);
+                        notifyListeners("speechRecognitionPartialResult", result);
+                    }
+                }
+
+                @Override
+                public void onEvent(int eventType, Bundle params) {}
+            });
+
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
+            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+            intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
+            speechRecognizer.startListening(intent);
+
+            JSObject result = new JSObject();
+            result.put("started", true);
+            call.resolve(result);
+        } catch (RuntimeException error) {
+            speechSessionGeneration++;
+            destroySpeechRecognizer();
+            call.reject("Could not start Android speech recognition.");
+        }
+    }
+
+    @PluginMethod
+    public void stopSpeechRecognition(PluginCall call) {
+        if (speechRecognizer == null) {
+            JSObject result = new JSObject();
+            result.put("transcript", lastFinalSpeechTranscript);
+            call.resolve(result);
+            return;
+        }
+
+        if (pendingSpeechStopCall != null) {
+            call.reject("A speech recognition stop request is already pending.");
+            return;
+        }
+
+        pendingSpeechStopCall = call;
+        stopRequestedBeforeReady = true;
+        stopSpeechRecognitionWhenReady();
+    }
+
+    @PluginMethod
+    public void cancelSpeechRecognition(PluginCall call) {
+        if (speechPermissionRequestPending) {
+            cancelPendingSpeechPermissionRequest = true;
+        }
+
+        cancelActiveSpeechRecognition();
+        JSObject result = new JSObject();
+        result.put("cancelled", true);
+        call.resolve(result);
+    }
+
+    private void stopSpeechRecognitionWhenReady() {
+        if (!stopRequestedBeforeReady || !speechRecognizerReady || speechRecognizer == null) {
+            return;
+        }
+
+        stopRequestedBeforeReady = false;
+        try {
+            speechRecognizer.stopListening();
+        } catch (RuntimeException error) {
+            rejectPendingSpeechStopCall("Could not stop Android speech recognition.");
+            speechSessionGeneration++;
+            destroySpeechRecognizer();
+        }
+    }
+
+    private void resolvePendingSpeechStopCall(String transcript) {
+        if (pendingSpeechStopCall == null) {
+            return;
+        }
+
+        JSObject result = new JSObject();
+        result.put("transcript", transcript == null ? "" : transcript);
+        pendingSpeechStopCall.resolve(result);
+        pendingSpeechStopCall = null;
+    }
+
+    private void rejectPendingSpeechStopCall(String message) {
+        if (pendingSpeechStopCall == null) {
+            return;
+        }
+
+        pendingSpeechStopCall.reject(message);
+        pendingSpeechStopCall = null;
+    }
+
+    private void cancelActiveSpeechRecognition() {
+        speechSessionGeneration++;
+        rejectPendingSpeechStopCall("Speech recognition was cancelled.");
+
+        if (speechRecognizer != null) {
+            try {
+                speechRecognizer.cancel();
+            } catch (RuntimeException ignored) {
+                // The recognizer may already have ended.
+            }
+            destroySpeechRecognizer();
+        }
+
+        lastPartialSpeechTranscript = "";
+        lastFinalSpeechTranscript = "";
+    }
+
+    private void destroySpeechRecognizer() {
+        speechRecognizerReady = false;
+        stopRequestedBeforeReady = false;
+
+        if (speechRecognizer == null) {
+            return;
+        }
+
+        try {
+            speechRecognizer.destroy();
+        } catch (RuntimeException ignored) {
+            // Ignore cleanup errors after the recognizer has stopped.
+        } finally {
+            speechRecognizer = null;
+        }
+    }
+
+    private String extractSpeechTranscript(Bundle results) {
+        if (results == null) {
+            return "";
+        }
+
+        ArrayList<String> matches = results.getStringArrayList(RecognizerIntent.EXTRA_RESULTS);
+        if (matches == null || matches.isEmpty() || matches.get(0) == null) {
+            return "";
+        }
+
+        return matches.get(0).trim();
+    }
+
+    private String speechRecognitionErrorMessage(int errorCode) {
+        switch (errorCode) {
+            case SpeechRecognizer.ERROR_AUDIO:
+                return "میکروفون در دسترس نیست یا دریافت صدا با خطا مواجه شد.";
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
+                return "دسترسی به میکروفون داده نشده است.";
+            case SpeechRecognizer.ERROR_NETWORK:
+            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
+            case SpeechRecognizer.ERROR_SERVER:
+            case SpeechRecognizer.ERROR_SERVER_DISCONNECTED:
+                return "سرویس تشخیص گفتار در دسترس نیست؛ اتصال اینترنت را بررسی کنید.";
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
+            case SpeechRecognizer.ERROR_NO_MATCH:
+                return "صدایی دریافت نشد. دوباره صحبت کنید.";
+            case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
+            case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE:
+                return "تشخیص گفتار فارسی روی سرویس این دستگاه در دسترس نیست.";
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:
+                return "سرویس تشخیص گفتار مشغول است؛ چند لحظه بعد دوباره تلاش کنید.";
+            default:
+                return "تشخیص فرمان صوتی ناموفق بود. دوباره تلاش کنید.";
+        }
+    }
+
     @PluginMethod
     public void openExternalUrl(PluginCall call) {
         String rawUrl = call.getString("url");
@@ -780,7 +1096,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
 
   if (existing !== pluginSource) {
     await writeFile(pluginPath, pluginSource);
-    console.info("[Android] Generated native notification and runtime permission bridge.");
+    console.info("[Android] Generated native notification, runtime permission and speech recognition bridge.");
   } else {
     console.info("[Android] Native runtime permissions plugin is already current.");
   }
@@ -808,6 +1124,35 @@ async function prepareAndroidManifestPermissions() {
   }
 
   let manifestChanged = false;
+
+  if (!manifest.includes("android.speech.RecognitionService")) {
+    const recognitionIntent = [
+      "        <intent>",
+      '            <action android:name="android.speech.RecognitionService" />',
+      "        </intent>",
+    ].join("\n");
+    const queriesStart = manifest.indexOf("<queries");
+    if (queriesStart >= 0) {
+      const queriesEnd = manifest.indexOf("</queries>", queriesStart);
+      if (queriesEnd < 0) {
+        throw new Error("AndroidManifest.xml contains an unclosed queries element.");
+      }
+      manifest =
+        manifest.slice(0, queriesEnd) +
+        recognitionIntent +
+        "\n    " +
+        manifest.slice(queriesEnd);
+    } else {
+      const manifestTagEnd = manifest.indexOf(">") + 1;
+      manifest =
+        manifest.slice(0, manifestTagEnd) +
+        "\n    <queries>\n" +
+        recognitionIntent +
+        "\n    </queries>\n" +
+        manifest.slice(manifestTagEnd);
+    }
+    manifestChanged = true;
+  }
   if (!/android:hardwareAccelerated\s*=/.test(applicationMatch[0])) {
     const acceleratedApplicationTag = applicationMatch[0].replace(
       />$/,

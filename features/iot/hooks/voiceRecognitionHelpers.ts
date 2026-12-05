@@ -4,6 +4,7 @@ export interface SpeechRecognitionResultEvent {
   results: {
     length: number;
     [index: number]: {
+      isFinal?: boolean;
       [alternativeIndex: number]: {
         transcript: string;
       };
@@ -80,6 +81,21 @@ export function extractTranscriptText(event: SpeechRecognitionResultEvent): stri
   return parts.join(" ");
 }
 
+export function extractFinalTranscriptText(event: SpeechRecognitionResultEvent): string {
+  const parts: string[] = [];
+
+  for (let i = 0; i < event.results.length; ++i) {
+    const result = event.results[i];
+    if (result.isFinal === false) continue;
+
+    const segment = result[0]?.transcript?.trim();
+    if (segment) parts.push(segment);
+  }
+
+  return parts.join(" ");
+}
+
+
 function safelyAbortRecognition(recognition: SpeechRecognitionInstance, phase: string): void {
   try {
     recognition.abort?.();
@@ -102,6 +118,7 @@ export interface VoiceRecognitionSessionDeps {
  */
 export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps) {
   let transcriptBuffer = "";
+  let finalTranscriptBuffer = "";
   let hasError = false;
   let sessionId = 0;
   let activeSessionId = 0;
@@ -156,6 +173,11 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
       if (activeSessionId !== sessionId) return;
 
       const fullTranscript = extractTranscriptText(event);
+      const finalTranscript = extractFinalTranscriptText(event);
+
+      if (finalTranscript) {
+        finalTranscriptBuffer = finalTranscript;
+      }
 
       if (fullTranscript) {
         deps.setTranscript(fullTranscript);
@@ -169,6 +191,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
       debugLog.warn("VoiceCommand", "Speech recognition reported an error.", { error: event.error });
       hasError = true;
       transcriptBuffer = "";
+      finalTranscriptBuffer = "";
       onCommandComplete = null;
       deps.setTranscript("");
       deps.setIsListening(false);
@@ -187,13 +210,14 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
       deps.setIsListening(false);
 
       const finalCallback = onCommandComplete;
-      const finalTranscript = transcriptBuffer;
+      const finalTranscript = finalTranscriptBuffer;
       const hadError = hasError;
 
       activeSessionId = 0;
       onCommandComplete = null;
       hasError = false;
       transcriptBuffer = "";
+      finalTranscriptBuffer = "";
       deps.setTranscript("");
 
       if (!hadError && finalTranscript && finalCallback) {
@@ -226,6 +250,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     activeSessionId = nextSessionId;
     deps.setTranscript("");
     transcriptBuffer = "";
+    finalTranscriptBuffer = "";
     hasError = false;
     onCommandComplete = onComplete ?? null;
     recognitionActive = true;
@@ -265,6 +290,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     stopRequested = false;
     hasError = false;
     transcriptBuffer = "";
+    finalTranscriptBuffer = "";
     onCommandComplete = null;
     deps.setIsListening(false);
     deps.setTranscript("");

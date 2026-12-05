@@ -46,8 +46,20 @@ interface AndroidRuntimePermissionsPlugin {
     eventName: "networkChanged",
     listenerFunc: (info: AndroidLocalNetworkInfo) => void,
   ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    eventName: "speechRecognitionPartialResult" | "speechRecognitionResult",
+    listenerFunc: (event: { transcript: string }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    eventName: "speechRecognitionError",
+    listenerFunc: (event: { code: number; error: string }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
   checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
+  isSpeechRecognitionAvailable(): Promise<{ available: boolean }>;
+  startSpeechRecognition(options: { language: string }): Promise<{ started: boolean }>;
+  stopSpeechRecognition(): Promise<{ transcript: string }>;
+  cancelSpeechRecognition(): Promise<{ cancelled: boolean }>;
   showNotification(options: { title: string; body: string }): Promise<void>;
   openExternalUrl(options: { url: string }): Promise<void>;
 }
