@@ -1,8 +1,14 @@
 "use client";
 
-import { forwardRef, type ComponentProps } from "react";
+import { forwardRef, type ComponentProps, useMemo } from "react";
 import { m } from "motion/react";
 import { TRANSITION_ENTER_MODAL, TRANSITION_EXIT_MODAL } from "@/lib/ease";
+
+const ZERO_DURATION_TRANSITION = { duration: 0 } as const;
+const REDUCED_MOTION_EXIT = {
+  opacity: 0,
+  transition: ZERO_DURATION_TRANSITION,
+} as const;
 
 type CenterMorphModalProps = Omit<
   ComponentProps<typeof m.div>,
@@ -20,28 +26,21 @@ type CenterMorphModalProps = Omit<
  */
 export const CenterMorphModal = forwardRef<HTMLDivElement, CenterMorphModalProps>(
   function CenterMorphModal({ reducedMotion, cornerRadius = 30, className, ...props }, ref) {
-    const foldedClip = `inset(48% 48% 48% 48% round ${cornerRadius}px)`;
-    const openClip = `inset(0% 0% 0% 0% round ${cornerRadius}px)`;
+    const animationProps = useMemo(() => {
+      const foldedClip = `inset(48% 48% 48% 48% round ${cornerRadius}px)`;
+      const openClip = `inset(0% 0% 0% 0% round ${cornerRadius}px)`;
 
-    return (
-      <m.div
-        ref={ref}
-        initial={reducedMotion ? false : { opacity: 1, clipPath: foldedClip }}
-        animate={{ opacity: 1, clipPath: openClip }}
-        exit={
-          reducedMotion
-            ? { opacity: 0, transition: { duration: 0 } }
-            : {
-                opacity: 1,
-                clipPath: foldedClip,
-                transition: TRANSITION_EXIT_MODAL,
-              }
-        }
-        transition={reducedMotion ? { duration: 0 } : TRANSITION_ENTER_MODAL}
-        className={className}
-        {...props}
-      />
-    );
+      return {
+        initial: reducedMotion ? false : { opacity: 1, clipPath: foldedClip },
+        animate: { opacity: 1, clipPath: openClip },
+        exit: reducedMotion
+          ? REDUCED_MOTION_EXIT
+          : { opacity: 1, clipPath: foldedClip, transition: TRANSITION_EXIT_MODAL },
+        transition: reducedMotion ? ZERO_DURATION_TRANSITION : TRANSITION_ENTER_MODAL,
+      };
+    }, [cornerRadius, reducedMotion]);
+
+    return <m.div ref={ref} {...animationProps} className={className} {...props} />;
   },
 );
 

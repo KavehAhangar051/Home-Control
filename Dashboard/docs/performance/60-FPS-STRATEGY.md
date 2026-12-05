@@ -148,3 +148,9 @@ The header marquee releases its explicit `will-change: transform` hint while hov
 ## Optional fourth accent rendering cost
 
 The global fourth-accent cycle animates one registered CSS color token only. Its alpha variants derive from that token through `color-mix()` on supporting browsers; older browsers retain the precomputed primary-color fallback. The cycle runs for 30 seconds with two 250ms interpolation windows and pauses when the document is backgrounded by the shared page-visibility lifecycle. This reduces the number of inherited animated custom properties and the fraction of time spent interpolating, but color changes still require style/paint work for elements consuming the token. Do not describe this path as GPU-composited. A true compositor-only cross-fade is appropriate only for isolated decorative elements that can be represented as two pre-painted layers with opacity; it is not a drop-in replacement for text, borders, icons and arbitrary backgrounds throughout the dashboard. Validate with matched Chrome Performance traces and Paint Flashing on the same device.
+
+
+## Motion interaction hot-path guardrails
+
+- Keep `CenterMorphModal` animation targets stable across unrelated modal form/status re-renders; its center-fold clip-path and timing remain unchanged.
+- In the DOM/WAAPI `PageTransition` fallback, measure container geometry only for the pointer-relative `iris` preset. Other presets must not trigger an unused synchronous layout read.

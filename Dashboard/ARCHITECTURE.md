@@ -1157,3 +1157,10 @@ The APK download link exposes its Android API compatibility note through aria-de
 ## Canvas touch-scroll scheduling (5 December 2026)
 
 Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y updates and applies the accumulated scroll delta once per display frame. The pending delta is flushed before pointer completion, pinch handoff, or gesture reset. Pan/pinch thresholds, scroll direction, Canvas viewport math, MQTT state, ESP32 commands, and persistence are unchanged. This is a source-level reduction in redundant DOM writes; no FPS or battery improvement is claimed without a matched physical-device trace.
+
+
+## Motion render stability and transition geometry (5 December 2026)
+
+- `CenterMorphModal` memoizes its enter/exit targets by corner radius and the dashboard animation preference. Re-renders caused by modal form input or status updates reuse the same Motion definitions; the center-fold clip path, timing tokens, reduced-motion behavior, focus management, and modal state remain unchanged.
+- The DOM/WAAPI `PageTransition` fallback reads the animated container's bounding rectangle only for the pointer-origin `iris` preset. Other presets do not use pointer-relative geometry and now build keyframes without that synchronous layout read.
+- These are Dashboard presentation/runtime optimizations only. Form validation, store actions, MQTT, ESP32 commands, persistence, and backend contracts are unchanged. No numeric FPS improvement is claimed without a matched device/browser trace.
