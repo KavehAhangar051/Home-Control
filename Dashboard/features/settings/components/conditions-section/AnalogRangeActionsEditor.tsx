@@ -64,12 +64,6 @@ function AnalogRangeActionCard({
 
   const resolution = clampPwmResolution(pwmResolutions[targetPin] ?? matchedTarget?.pwmResolution);
 
-  const currentDuty = hasExplicitAnalogTargetValue(action.targetValue)
-    ? clampAnalogValue(action.targetValue, resolution)
-    : action.actionState
-      ? percentToAnalogDuty(50, resolution)
-      : 0;
-
   const handleTargetChange = (nextPin: string) => {
     const nextTarget = outputSegments.find((segment) => segment.pin.trim() === nextPin);
 
