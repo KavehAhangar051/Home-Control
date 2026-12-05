@@ -119,6 +119,7 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
                   const nextResolution = clampPwmResolution(
                     pinsPwmResolution[targetPin] ?? targetSegment?.pwmResolution,
                   );
+
                   const nextDuty = hasExplicitAnalogTargetValue(action.targetValue)
                     ? clampAnalogValue(action.targetValue, nextResolution)
                     : percentToAnalogDuty(50, nextResolution);
