@@ -151,6 +151,12 @@ const OtaSection = createRetryableLazy(
   { loading: <FormPanelSkeleton /> },
 );
 
+const ActivityHistorySection = createRetryableLazy(
+  () =>
+    import("@/features/settings/components/activity-history-section/ActivityHistorySection"),
+  { loading: <FormPanelSkeleton /> },
+);
+
 type WorkspaceSectionView = "modules" | "automations" | "settings";
 
 function useActiveSubsectionMeta(view: WorkspaceSectionView) {
@@ -570,6 +576,8 @@ function ActiveSettingsPanel({ activeTab }: { activeTab: string }) {
           isDark={isDark}
         />
       );
+    case "history":
+      return <ActivityHistorySection />;
     case "updates":
       return <OtaSection />;
     default:

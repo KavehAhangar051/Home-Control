@@ -281,7 +281,7 @@ export interface UiToastAction {
 export interface UiSlice {
   workspaceDisplayMode: WorkspaceDisplayMode;
   lowDataMode: boolean;
-  toast: { message: string; type: UiToastType; action?: UiToastAction } | null;
+  toastQueue: Array<{ id: number; message: string; type: UiToastType; action?: UiToastAction }>;
   notificationLevel: NotificationLevel;
   selectedGroupFilter: string | null;
   isPageVisible: boolean;

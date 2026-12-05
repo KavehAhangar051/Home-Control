@@ -1,7 +1,6 @@
 "use client";
 
 import { create, type StateCreator } from "zustand";
-import { shallow } from "zustand/shallow";
 import { devtools, subscribeWithSelector } from "zustand/middleware";
 import { registerIoTStoreBridge } from "@/features/iot/services/storeBridge";
 import { usePreferencesStore } from "./usePreferencesStore";
@@ -78,14 +77,31 @@ useIoTStore.setState({
   manualSaveMode: savedPreferences.manualSaveMode,
 });
 
-useIoTStore.subscribe(
-  selectPersonalDashboardPreferences,
-  (preferences) =>
-    usePreferencesStore.setState({
-      ...preferences,
-      hasMigratedLegacyDashboardSettings: true,
-    }),
-  { equalityFn: shallow },
-);
+useIoTStore.subscribe((state, previousState) => {
+  const preferencesChanged =
+    state.groupsOrder !== previousState.groupsOrder ||
+    state.segmentOrderByGroup !== previousState.segmentOrderByGroup ||
+    state.groupConfigs !== previousState.groupConfigs ||
+    state.groupsCols !== previousState.groupsCols ||
+    state.workspaceDisplayMode !== previousState.workspaceDisplayMode ||
+    state.notificationLevel !== previousState.notificationLevel ||
+    state.isDark !== previousState.isDark ||
+    state.accent3 !== previousState.accent3 ||
+    state.accent4 !== previousState.accent4 ||
+    state.darkBlackness !== previousState.darkBlackness ||
+    state.lightWhiteness !== previousState.lightWhiteness ||
+    state.animationsEnabled !== previousState.animationsEnabled ||
+    state.headerTitle !== previousState.headerTitle ||
+    state.selectedFont !== previousState.selectedFont ||
+    state.isSidebarCollapsed !== previousState.isSidebarCollapsed ||
+    state.manualSaveMode !== previousState.manualSaveMode;
+
+  if (!preferencesChanged) return;
+
+  usePreferencesStore.setState({
+    ...selectPersonalDashboardPreferences(state),
+    hasMigratedLegacyDashboardSettings: true,
+  });
+});
 
 registerIoTStoreBridge(() => useIoTStore.getState());

@@ -11,6 +11,14 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 - Segment cards use plain-language states: digital inputs show only «فعال» or «غیرفعال»; PWM outputs show «روشن» or «خاموش» without protocol labels. Analog-input cards prioritize the interpreted sensor value and its bar/gauge over raw ADC diagnostics and threshold numbers.
 - LM35 sensor segments use the dedicated Gauge UI Temperature dial instead of the standard analog-input tile: the calibrated Celsius reading stays prominent, the 0–18 / 18–28 / 28–35 / above-35 °C bands use semantic cold/comfortable/warm/hot colors, and the live-read action remains available. The visual scale expands with readings up to the model's 150 °C limit; compact workspace display keeps its existing compact value treatment.
 
+## Activity history and notifications
+
+- The Settings workspace exposes a «تاریخچه فعالیت‌ها» tab on desktop and mobile. Keep it lazy-loaded so the log does not add startup work to the main dashboard.
+- Show hardware confirmation, command receipt, transport delivery, timeout and failure as distinct outcomes. Never present a successful MQTT/WebSocket publish as proof that the physical device changed state.
+- History is browser-local, limited to the latest 200 safe events, and displays at most 80 entries at once. Do not expose GPIO identifiers or transport payloads in the user-facing log.
+- Notification behavior must respect the selected notification level, keep retry actions attached to their error, suppress short-window duplicates, and prefer errors when the pending queue is full.
+- Digital-input cards should render configured active/inactive labels when present, falling back to «فعال» and «غیرفعال» only when no custom label exists.
+
 ## Android download experience
 
 - Provide a dedicated static `/download/` page with a direct link to the latest `Home-Control-Dashboard.apk` GitHub Release asset.

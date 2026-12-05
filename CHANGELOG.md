@@ -27,12 +27,16 @@ This file is the single place where dashboard version entries are maintained. [V
 
 - Device receipt and reported-state feedback for digital, PWM, grouped, and analog-input operations, with contextual results and safe one-click retry actions.
 - Browser-local notification levels so users can choose all notifications, important notifications, or errors only.
+- A lazy-loaded, browser-local activity history for device commands, sensor reads, and custom-button execution, with bounded storage and distinct hardware-confirmation outcomes.
 
 ### Changed
 
 - Hardware dispatch and Cloudflare persistence are now reported independently; cloud persistence can no longer masquerade as successful device execution.
 - Grouped PWM updates use the existing analog-output command path and report per-device results instead of being treated as generic digital state changes.
 - Toast announcements use one screen-reader live channel, suppress duplicate announcements, and keep retry controls accessible.
+- Global toast delivery uses a bounded, priority-aware queue with duplicate suppression while preserving retry actions and notification-level preferences.
+- Digital-input cards retain custom active/inactive labels, with plain-language defaults when no labels are configured.
+- The Zustand personal-preferences bridge skips unrelated IoT updates before creating preference snapshots, reducing hot-path selector overhead.
 
 ## [1.9.0] - 2026-12-05
 
