@@ -86,6 +86,7 @@ export function MqttOverview({
         isHealthy: true,
       }
     : BROKER_STATE_VIEW[brokerStatus];
+
   const isBrokerConnected = brokerStatus === "connected";
 
   const canRetry =

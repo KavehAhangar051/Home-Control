@@ -16,6 +16,7 @@ export interface UseVoiceCommandHandlerOptions {
  */
 export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = {}) {
   const { openSettingsOnStart = true } = options;
+
   const { isListening, transcript, startListening, stopListening, cancelListening } =
     useVoiceCommand();
 
