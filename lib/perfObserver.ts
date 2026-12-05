@@ -173,8 +173,7 @@ function getLoafAttribution(entry: LongAnimationFrameEntry): DashboardLoafAttrib
     ? (entry.firstUIEventTimestamp ?? 0)
     : 0;
 
-  const workDuration =
-    renderStartMs === null ? entry.duration : renderStartMs - entry.startTime;
+  const workDuration = renderStartMs === null ? entry.duration : renderStartMs - entry.startTime;
 
   const renderDuration = renderStartMs === null ? 0 : endTime - renderStartMs;
 
@@ -204,9 +203,7 @@ function getLoafAttribution(entry: LongAnimationFrameEntry): DashboardLoafAttrib
 
   return {
     durationMs: roundDuration(entry.duration),
-    blockingDurationMs: roundDuration(
-      entry.blockingDuration ?? Math.max(0, entry.duration - 50),
-    ),
+    blockingDurationMs: roundDuration(entry.blockingDuration ?? Math.max(0, entry.duration - 50)),
     workDurationMs: roundDuration(workDuration),
     renderDurationMs: roundDuration(renderDuration),
     preLayoutDurationMs: roundDuration(preLayoutDuration),
