@@ -1,4 +1,5 @@
 import { AnimatePresence, m } from "motion/react";
+import { TextShimmer } from "@/components/motion/text-shimmer";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 
@@ -35,7 +36,9 @@ export function VoiceTranscriptOverlay({ isListening, voiceTranscript }: Props) 
               <div
                 className={`size-2 rounded-full bg-accent4 ${reduceMotion ? "" : "animate-ping"}`}
               />
-              <span className="text-accent4 font-semibold text-sm">در حال شنیدن...</span>
+              <TextShimmer tone="accent4" duration={1.7} className="text-sm font-semibold">
+                در حال شنیدن...
+              </TextShimmer>
               <div
                 className={`size-2 rounded-full bg-accent4 ${reduceMotion ? "" : "animate-ping"}`}
               />

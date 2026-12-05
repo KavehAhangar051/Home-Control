@@ -106,3 +106,21 @@ Never claim the entire `bun run test` suite is green while these diagnostic fail
 - A successful Gradle build is not a successful release: APK/AAB signature, ZIP alignment, R8 mapping, provenance attestations and published asset digests must all pass before publication.
 
 - **Free Canvas compact view:** this is presentation-only. The preference is stored in the existing Canvas settings object and old settings default to the expanded view. Compact digital outputs reuse the existing Toggle command path; compact PWM outputs reuse the existing throttled slider dispatch and commit path. Compact input views only change rendering. Do not add UI-detail tests; report browser interaction verification separately.
+
+
+## Native updater bundle deferral (5 December 2026)
+
+`CapacitorUpdaterBootstrap` keeps the updater package behind the native-platform check. Validate this change through the existing `bun run lint`, `bun run typecheck`, regression suite, static build, and Bundle Analysis workflow. Browser Lighthouse and physical Capacitor startup/OTA readiness timing must be measured separately; no runtime score or native readiness improvement is inferred from source inspection alone. No hardware/protocol tests or UI-detail tests were added.
+
+The mobile Service Worker now reuses the browser HTTP cache for content-hashed Next.js chunks during install; mutable public fonts and shell metadata retain forced revalidation. Verify first-install network requests, worker activation/update, offline shell fallback and OTA/browser cache separation in a real mobile browser. No hardware, MQTT, Worker or UI-detail tests were added.
+
+## Analog input range action batches
+
+- Run `bun run test` (the `tests/mqtt-rule-frame.test.mjs` suite) to verify V3 frame encoding, action counts, digital/PWM values and independent enter/exit lists.
+- In the UI, create one range with at least two entry actions and two exit actions. Mix a digital output with a PWM output, reorder and remove actions, save, reload, and confirm the lists and PWM values persist.
+- Verify each edge independently: entering the range runs only entry actions; leaving it runs only exit actions. Repeat with immediate, delayed and duration actions.
+- Confirm legacy ranges with `triggerMode` and single-action fields still load and normalize without losing their original edge or target.
+- Firmware verification must include MQTT and WebSocket V3 parsing, NVS v8 round-trip, legacy NVS migration, and both ESP32 build environments.
+
+
+Cloudflare analog-range normalization must retain both ordered edge-specific action arrays and continue accepting legacy single-action fields. MQTT opcode 0x14 remains the active V3 frame path; legacy encoders and normalization must not narrow accepted historical values. Existing domain/protocol checks are the validation surface; no UI-detail tests are added.

@@ -378,7 +378,7 @@ export function Select({
               onPointerDown={(e) => e.stopPropagation()}
               data-slot="select-content"
               className={cn(
-                "z-[120] max-h-(--available-height) min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-border-color bg-card-bg-solid p-1 text-text-primary shadow-xl ring-1 ring-foreground/5 outline-none data-open:animate-in data-open:fade-in-0 data-open:duration-70 data-open:[animation-timing-function:cubic-bezier(0,0,0.58,1)] data-closed:duration-0 data-closed:animate-none motion-reduce:animate-none",
+                "z-[120] max-h-(--available-height) min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-1.5rem))] origin-(--transform-origin) overflow-hidden rounded-xl border border-border-color bg-card-bg-solid p-1 text-text-primary shadow-xl ring-1 ring-foreground/5 outline-none duration-160 data-closed:duration-120 data-open:[animation-timing-function:var(--ease-out)] data-closed:[animation-timing-function:var(--ease-out)] motion-reduce:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
                 contentClassName,
               )}
             >

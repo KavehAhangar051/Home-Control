@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  * Must sit inside a parent carrying the `group/swap` state classes (`TEXT_SWAP_HOST_CLASSES`).
  */
 export const TEXT_SWAP_HOST_CLASSES =
-  "group/swap [--swap-state:0] pointer-fine:hover:[--swap-state:1] focus-visible:[--swap-state:1] transition-transform duration-160 ease-[cubic-bezier(0.19,1,0.22,1)] motion-safe:active:scale-[0.97]";
+  "group/swap [--swap-state:0] pointer-fine:hover:[--swap-state:1] focus-visible:[--swap-state:1] transition-transform duration-160 ease-[cubic-bezier(0.19,1,0.22,1)] motion-safe:active:scale-[0.96]";
 
 export function TextSwapLabel({
   label,

@@ -33,7 +33,7 @@ export function ThemeToggle({ touchTarget = false }: { touchTarget?: boolean }):
               aria-label={titleText}
               className={`group relative inline-flex ${
                 touchTarget ? "size-11 min-w-11" : "size-9 min-w-9"
-              } shrink-0 cursor-pointer select-none touch-manipulation items-center justify-center gap-0 rounded-lg border border-border-color bg-card-bg-solid p-0 text-text-secondary transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-card-hover-bg hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.97]`}
+              } shrink-0 cursor-pointer select-none touch-manipulation items-center justify-center gap-0 rounded-lg border border-border-color bg-card-bg-solid p-0 text-text-secondary transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-card-hover-bg hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.96]`}
             >
               <span
                 className="relative flex size-4 items-center justify-center shrink-0"

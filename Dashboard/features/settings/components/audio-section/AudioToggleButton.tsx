@@ -1,6 +1,7 @@
 "use client";
 
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { TextShimmer } from "@/components/motion/text-shimmer";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Activity, VolumeX } from "@/components/ui/hugeicons-groups/media";
 import { Toggle } from "@/components/ui/toggle";
@@ -53,7 +54,13 @@ export function AudioToggleButton({ isMusicOn, isLoading, onToggle }: Props) {
             موزیک پس‌زمینه
           </span>
           <span className="block text-xs leading-relaxed text-text-muted">
-            {isLoading ? "در حال بارگذاری..." : isMusicOn ? "فعال · در حال پخش" : "غیرفعال · متوقف"}
+            {isLoading ? (
+              <TextShimmer duration={1.6}>در حال بارگذاری...</TextShimmer>
+            ) : isMusicOn ? (
+              "فعال · در حال پخش"
+            ) : (
+              "غیرفعال · متوقف"
+            )}
           </span>
         </div>
 

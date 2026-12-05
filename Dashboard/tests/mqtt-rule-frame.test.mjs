@@ -318,8 +318,8 @@ describe("Rule Engine V2 binary frame (0x0E) and validators", () => {
     ]);
     assert.equal(multiActionFrame[0], 0x14);
     assert.equal(multiActionFrame[2], 1);
-    assert.equal(multiActionFrame[7], 2);
-    assert.equal(multiActionFrame[8], 1);
+    assert.equal(multiActionFrame[10], 2);
+    assert.equal(multiActionFrame[11], 1);
     assert.equal(multiActionFrame.length, 3 + 10 + 3 * 5);
     assert.deepEqual(Array.from(multiActionFrame.slice(13, 18)), [2, 1, 0, 0xff, 0xff]);
     assert.deepEqual(Array.from(multiActionFrame.slice(18, 23)), [18, 3, 3, 128, 0]);

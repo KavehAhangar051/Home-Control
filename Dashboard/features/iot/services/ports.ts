@@ -20,6 +20,7 @@ export interface AddVirtualSegmentCommand {
 }
 
 export interface AnalogRangeAction {
+  id?: string;
   targetPin: string | number;
   actionState?: boolean;
   targetValue?: number | null;

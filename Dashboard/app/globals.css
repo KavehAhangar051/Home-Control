@@ -233,11 +233,11 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   --animate-fade-in: fade-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-fade-out: fade-out 0.14s cubic-bezier(0.7, 0, 0.84, 0);
+  --animate-fade-out: fade-out 0.14s cubic-bezier(0.22, 1, 0.36, 1);
   --animate-slide-in: slide-in 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-slide-out: slide-out 0.175s cubic-bezier(0.7, 0, 0.84, 0);
+  --animate-slide-out: slide-out 0.175s cubic-bezier(0.22, 1, 0.36, 1);
   --animate-dialog-in: dialog-fade-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-dialog-out: dialog-fade-out 0.14s cubic-bezier(0.7, 0, 0.84, 0);
+  --animate-dialog-out: dialog-fade-out 0.14s cubic-bezier(0.22, 1, 0.36, 1);
   --animate-node-spark: node-perimeter-orbit 2.4s linear infinite;
   --animate-node-spark-fast: node-perimeter-orbit 1.15s linear infinite;
   --animate-port-wakeup: port-wakeup-ring 1.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
@@ -688,8 +688,8 @@
 /* Native Popover API entry/exit transitions */
 [popover] {
   transition:
-    opacity 0.14s var(--ease-in),
-    transform 0.14s var(--ease-in),
+    opacity 0.14s var(--ease-out),
+    transform 0.14s var(--ease-out),
     display 0.14s allow-discrete;
   opacity: 0;
   transform: scale3d(0.96, 0.96, 1);
@@ -763,6 +763,15 @@ html[data-page-hidden="true"] .will-change-transform {
 .header-title-marquee:hover .header-title-marquee-track {
   animation-play-state: paused;
   will-change: auto;
+}
+
+@keyframes beui-text-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }
 
 html[data-dashboard-motion="reduced"] .header-title-marquee-track {

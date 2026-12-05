@@ -43,3 +43,12 @@ Capture the same Android WebView session on a physical device with a repeatable 
 - frame cadence and memory before/after the workload
 
 Compare before/after traces under the same device, browser/WebView version, scene, and interaction script.
+
+
+## Mobile PageSpeed source review — 5 December 2026
+
+The supplied mobile PageSpeed report identified unused JavaScript as an opportunity (reported estimate: 66 KiB) and cache lifetime as a larger opportunity. A source review found that `CapacitorUpdaterBootstrap` statically imported `@capgo/capacitor-updater` from the root layout even though the updater is used only by Capacitor native runtimes. The updater import is now deferred until after the existing native-platform guard. This is a module-graph optimization; no byte reduction or Lighthouse score change is claimed until the production Bundle Analysis and a matched PageSpeed/Lighthouse run are available.
+
+The report's cache-lifetime recommendation cannot be implemented by adding a `_headers` file to the current GitHub Pages deployment: GitHub Pages does not provide repository-controlled per-path response headers. The existing Service Worker already caches same-origin static assets and fonts after first fetch. A stronger HTTP cache policy requires a hosting layer that supports custom response headers (for example Cloudflare Pages or a configured CDN/proxy); changing hosting is outside this code-only pass. HTML remains update-sensitive and must not receive a year-long immutable policy.
+
+A second source-level adjustment prevents duplicate first-visit transfers during mobile Service Worker installation: content-hashed `/_next/static/` assets are staged with the browser's normal HTTP cache, while mutable public fonts and the shell/manifest/icons keep forced revalidation. The worker cache namespace advances to `home-control-pwa-v5` so the updated install policy is activated cleanly. The Service Worker still stages the complete referenced shell before activation and preserves its bounded caches and offline fallback. Transfer savings are not quantified until a matched mobile network trace is captured.

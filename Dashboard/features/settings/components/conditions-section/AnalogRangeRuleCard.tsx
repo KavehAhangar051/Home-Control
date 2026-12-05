@@ -66,7 +66,7 @@ export function AnalogRangeRuleCard({
     Math.min(100 - leftTrackPct, ((highBound - lowBound) / maxAdcValue) * 100),
   );
 
-  return (  return (
+  return (
     <div
       className={`rounded-xl border p-4 transition-colors ${
         isCurrentlyActive
@@ -89,7 +89,7 @@ export function AnalogRangeRuleCard({
             </span>
           ) : (
             <span className="inline-flex items-center rounded-md border border-border-color bg-bg-primary px-2 py-0.5 text-xs text-text-muted">
-              { `ورود: ${rule.onEnterActions?.length ?? 0} · خروج: ${rule.onExitActions?.length ?? 0} عملیات` }
+              {`ورود: ${rule.onEnterActions?.length ?? 0} · خروج: ${rule.onExitActions?.length ?? 0} عملیات`}
             </span>
           )}
         </div>

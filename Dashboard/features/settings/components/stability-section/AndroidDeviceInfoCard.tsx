@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Cpu, Gauge, MemoryStick, RefreshCw, Smartphone } from "lucide-react";
-import { getAndroidDeviceInfo, type AndroidDeviceInfo } from "@/lib/capacitor/android-device-info";
+import { useCallback, useEffect, useState } from "react";
+import { TextShimmer } from "@/components/motion/text-shimmer";
+import { type AndroidDeviceInfo, getAndroidDeviceInfo } from "@/lib/capacitor/android-device-info";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 
 function formatMemory(bytes: number): string {
@@ -123,7 +124,9 @@ export default function AndroidDeviceInfoCard() {
           </button>
         </div>
         {isLoading ? (
-          <p className="text-xs text-text-muted">در حال دریافت مشخصات دستگاه…</p>
+          <p className="text-xs text-text-muted">
+            <TextShimmer duration={1.8}>در حال دریافت مشخصات دستگاه…</TextShimmer>
+          </p>
         ) : device ? (
           <>
             <div className="divide-y divide-border-color/70 border-y border-border-color/70">

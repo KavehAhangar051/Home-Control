@@ -30,6 +30,7 @@ import {
   token,
   vibrate,
 } from "./kit";
+import { createToggleDitherTrack } from "./toggle-dither-track";
 
 export const TOGGLE_SIZES = {
   xs: { width: 36, height: 20, inset: 3, radius: 7, thumbRadius: 4 },
@@ -97,6 +98,8 @@ const FADE_AT = 395;
 const FADE = 105;
 const END = FADE_AT + FADE;
 const TRACK = 390;
+const DITHER_DELAY = 135;
+const DITHER_RUN = 520;
 const SLIDE = 260;
 
 /** Mid-flight grain physics constants matching official Dissolve proportions. */
@@ -209,10 +212,9 @@ function getToggleGrainPreset(sizeKey: ToggleSize): ToggleGrainPreset {
 const CSS = `
 :where([data-dissolve="toggle"]) { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 :where([data-dissolve="toggle"]:focus-visible) { outline: 2px solid var(--dissolve-accent, var(--accent3, rgb(10 132 255))); outline-offset: 2px; }
-:where(.dissolve-toggle-on) { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+:where(.dissolve-toggle-on) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: inherit; pointer-events: none; }
 :where(.dissolve-toggle-thumb) { position: absolute; left: 0; pointer-events: none; }
 :where(.dissolve-toggle-grains) { position: absolute; pointer-events: none; z-index: 2; }
-:where([data-dissolve="toggle"][data-flying]) :where(.dissolve-toggle-on) { will-change: opacity; }
 :where([data-dissolve="toggle"][data-flying]) :where(.dissolve-toggle-thumb) { will-change: transform, opacity; backface-visibility: hidden; }
 :where([data-dissolve="toggle"][data-flying]) :where(.dissolve-toggle-grains) { will-change: transform; backface-visibility: hidden; }
 `;
@@ -261,14 +263,15 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     overflow: "visible",
   });
 
-  const onLayer = el("div", "dissolve-toggle-on");
+  const initialOn = Boolean(p().value ?? p().defaultValue);
+  const ditherTrack = createToggleDitherTrack(initialOn);
   const ghost = el("div", "dissolve-toggle-thumb");
   const thumb = el("div", "dissolve-toggle-thumb");
   const cv = el("canvas", "dissolve-toggle-grains");
   cv.width = 0;
   cv.height = 0;
   let ctx: CanvasRenderingContext2D | null = null;
-  host.append(onLayer, ghost, thumb, cv);
+  host.append(ditherTrack.canvas, ghost, thumb, cv);
 
   // Track & thumb geometry from preset
   let W = 0;
@@ -328,9 +331,12 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
   };
 
   // Flight animation state
-  let target = (p().value ?? p().defaultValue) ? 1 : 0;
+  let target = initialOn ? 1 : 0;
   let req = false;
   let flying = false;
+  let covSettled = true;
+  let animating = false;
+  let lastFrameAt = 0;
   let startAt = 0;
   let thumbX = 0;
   let thumbA = 1;
@@ -355,15 +361,17 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     thumb.style.opacity = String(thumbA);
     ghost.style.transform = `translate3d(${ghostX}px, 0, 0)`;
     ghost.style.opacity = String(ghostA);
-    onLayer.style.opacity = String(onA);
   };
 
   function paint() {
     const o = p();
     host.style.background = o.offColor ?? "var(--dissolve-surface, var(--input))";
     host.style.boxShadow = "inset 0 0 0 1px var(--dissolve-border, var(--border-color))";
-    onLayer.style.background =
+
+    const onColorCss =
       o.onColor ?? (token(host, "primary", "") ? "var(--dissolve-primary)" : "var(--accent3)");
+
+    ditherTrack.setColor(resolveCssColor(host, onColorCss, "#ededed"));
 
     onThumbCss =
       o.thumbColor ?? "var(--dissolve-primary-foreground, var(--accent3-foreground, #ffffff))";
@@ -430,15 +438,27 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
 
     req = false;
     setFlyingState(false);
+    covSettled = true;
+    animating = false;
     thumbX = target ? onX : offX;
     thumbA = 1;
     ghostA = 0;
     onA = target;
+    ditherTrack.resize(W, H, target);
     apply();
   }
 
   function frame(now: number) {
-    if (!req && !flying) return;
+    if (!req && !flying && covSettled) return;
+
+    const dt =
+      animating && lastFrameAt > 0
+        ? Math.min(1 / 30, Math.max(0.001, (now - lastFrameAt) / 1000))
+        : 1 / 60;
+
+    lastFrameAt = now;
+    animating = true;
+
     const dashboardMotionDisabled = dashboardMotionReduced();
     const reduced = Boolean(p().reducedMotion) || dashboardMotionDisabled;
     const toX = target ? onX : offX;
@@ -482,6 +502,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       ghostA0 = thumbA;
       slideFrom = thumbX;
       startAt = now;
+      covSettled = false;
       setFlyingState(true);
 
       if (!reduced) {
@@ -491,30 +512,53 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     }
 
     const since = now - startAt;
-    const trackProgress = FLOW(clamp(since / (reduced ? SLIDE : TRACK)));
-    onA = onFrom + (target - onFrom) * trackProgress;
+    const trackProgress = flying ? FLOW(clamp(since / (reduced ? SLIDE : TRACK))) : 1;
+    onA = flying ? onFrom + (target - onFrom) * trackProgress : target;
 
     if (dashboardMotionDisabled) {
       thumbX = toX;
       thumbA = 1;
       ghostA = 0;
       onA = target;
+      covSettled = true;
+      animating = false;
       setFlyingState(false);
       releaseCanvas();
+      ditherTrack.snap(target);
 
       return apply();
     }
 
-    const activeCtx = reduced ? null : ensureCanvasReady();
+    const activeCtx = !flying || reduced ? null : ensureCanvasReady();
+
+    if (!flying) {
+      const ditherProgress = FLOW(clamp((since - DITHER_DELAY) / DITHER_RUN));
+      const ditherTarget = onFrom + (target - onFrom) * ditherProgress;
+      covSettled = ditherTrack.step(dt, ditherTarget, reduced, false);
+
+      if (covSettled) {
+        animating = false;
+      }
+
+      return apply();
+    }
 
     if (reduced || !activeCtx || !D || !F) {
-      thumbX = slideFrom + (toX - slideFrom) * CALM(clamp(since / SLIDE));
+      const calmT = CALM(clamp(since / SLIDE));
+      thumbX = slideFrom + (toX - slideFrom) * calmT;
       thumbA = 1;
       ghostA = 0;
+      onA = onFrom + (target - onFrom) * calmT;
+      covSettled = ditherTrack.step(dt, onA, true, false);
 
       if (since >= SLIDE) {
         setFlyingState(false);
         releaseCanvas();
+        covSettled = ditherTrack.step(dt, target, true, false);
+
+        if (covSettled) {
+          animating = false;
+        }
       }
 
       return apply();
@@ -599,10 +643,18 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       ghostA = 0;
     }
 
+    const ditherProgress = FLOW(clamp((since - DITHER_DELAY) / DITHER_RUN));
+    const ditherTarget = flying ? onFrom + (target - onFrom) * ditherProgress : target;
+    covSettled = ditherTrack.step(dt, ditherTarget, false, false);
+
+    if (!flying && covSettled) {
+      animating = false;
+    }
+
     apply();
   }
 
-  const { kick } = loop(sc, host, frame, () => req || flying);
+  const { kick } = loop(sc, host, frame, () => req || flying || !covSettled);
 
   const syncAria = () => {
     if (isInteractive) host.setAttribute("aria-checked", String(target === 1));
@@ -747,7 +799,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       }
 
       releaseCanvas();
-      onLayer.remove();
+      ditherTrack.destroy();
       ghost.remove();
       thumb.remove();
       cv.remove();

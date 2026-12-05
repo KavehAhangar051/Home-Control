@@ -79,10 +79,11 @@ void pushRangeEntry(std::vector<uint8_t>& buf, uint16_t minVal, uint16_t maxVal,
   buf.push_back(0); // reserved
 }
 
-void pushAnalogRangeV3Action(std::vector<uint8_t>& buf, int8_t targetPin, bool actionState,
-                             uint8_t actionType, uint8_t delaySec, int16_t targetValue) {
+void pushAnalogRangeV3Action(std::vector<uint8_t>& buf, int8_t targetPin, bool actionState, uint8_t actionType,
+                             uint8_t delaySec, int16_t targetValue) {
   buf.push_back(static_cast<uint8_t>(targetPin));
-  buf.push_back(static_cast<uint8_t>((actionState ? 0x01U : 0x00U) | ((actionType & 0x03U) << 1)));
+  const uint8_t flags = static_cast<uint8_t>((actionState ? 0x01U : 0x00U) | ((actionType & 0x03U) << 1));
+  buf.push_back(flags);
   buf.push_back(delaySec);
   pushI16LE(buf, targetValue);
 }

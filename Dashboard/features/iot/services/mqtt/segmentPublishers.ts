@@ -872,7 +872,7 @@ export const encodeUpdateAnalogRangeRulesFrame = (
 
     const actionState = hasAnalogTarget ? targetValue > 0 : Boolean(r.actionState);
     const actionType = (r.actionType ?? 0) & 0x03;
-    const triggerMode = (r.triggerMode ?? 0) & 0x01;
+    const triggerMode = r.triggerMode === 1 || r.triggerMode === "exit" ? 1 : 0;
     const flags = (actionState ? 0x01 : 0x00) | (actionType << 1) | (triggerMode << 3);
 
     view.setUint16(offset + 0, minVal, true);
@@ -896,7 +896,10 @@ export const buildUpdateAnalogRangeRulesFrame = encodeUpdateAnalogRangeRulesFram
  * Encodes Opcode `0x13` (`UPDATE_ANALOG_RANGE_RULES_CONDITIONAL`) Little-Endian binary frame:
  * Header: `[0x13][inputPin:u8][rangeCount:u8]` + variable-length 12B record + `condCount * 6B`.
  */
-export const encodeUpdateAnalogRangeRulesConditionalFrame = (
+/**
+ * Opcode 0x14 carries independent ordered enter/exit action batches per ADC range.
+ */
+export const encodeUpdateAnalogRangeRulesV3Frame = (
   inputPin: number,
   ranges: readonly AnalogRangeRule[] = [],
   segments?: readonly Pick<
@@ -914,93 +917,6 @@ export const encodeUpdateAnalogRangeRulesConditionalFrame = (
   }
 
   const activeRanges = ranges
-    .filter((r) => r.enabled !== false)
-    .slice(0, MAX_ANALOG_RANGE_RULES)
-    .map((r) => ({
-      range: r,
-      cond: encodeConditionListForWire(r.conditions, r.conditionLogic, segments),
-    }));
-
-  const totalSize = activeRanges.reduce(
-    (sum, entry) => sum + ANALOG_RANGE_RECORD_SIZE + entry.cond.items.length * RULE_CONDITION_SIZE,
-    ANALOG_RANGE_HEADER_SIZE,
-  );
-
-  const buf = new Uint8Array(totalSize);
-  const view = new DataView(buf.buffer);
-  buf[0] = MQTT_OPCODES.UPDATE_ANALOG_RANGE_RULES_CONDITIONAL;
-  buf[1] = inputPin & 0xff;
-  buf[2] = activeRanges.length & 0xff;
-
-  let offset = ANALOG_RANGE_HEADER_SIZE;
-
-  for (let i = 0; i < activeRanges.length; i++) {
-    const { range: r, cond } = activeRanges[i];
-
-    const minVal = Math.max(
-      0,
-      Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.min(r.minValue, r.maxValue))),
-    );
-
-    const maxVal = Math.max(
-      0,
-      Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.max(r.minValue, r.maxValue))),
-    );
-
-    const hysteresis = Math.max(0, Math.min(2047, Math.round(r.hysteresis ?? 0)));
-
-    const parsedTargetPin = isJsonNumber(r.targetPin)
-      ? r.targetPin
-      : Number.parseInt(String(r.targetPin).trim(), 10);
-
-    const targetPin = Number.isInteger(parsedTargetPin) ? parsedTargetPin : -1;
-    const hasAnalogTarget = hasExplicitAnalogTargetValue(r.targetValue);
-
-    const targetValue = hasExplicitAnalogTargetValue(r.targetValue)
-      ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(r.targetValue)))
-      : RULE_TARGET_VALUE_BOOLEAN;
-
-    const actionState = hasAnalogTarget ? targetValue > 0 : Boolean(r.actionState);
-    const actionType = (r.actionType ?? 0) & 0x03;
-    const triggerMode = (r.triggerMode ?? 0) & 0x01;
-    const flags = (actionState ? 0x01 : 0x00) | (actionType << 1) | (triggerMode << 3);
-
-    view.setUint16(offset + 0, minVal, true);
-    view.setUint16(offset + 2, maxVal, true);
-    view.setUint16(offset + 4, hysteresis, true);
-    view.setInt8(offset + 6, targetPin);
-    buf[offset + 7] = flags;
-    buf[offset + 8] = Math.min(60, Math.max(0, Math.round(r.delay ?? 0)));
-    view.setInt16(offset + 9, targetValue, true);
-    buf[offset + 11] = cond.metaByte;
-    offset += ANALOG_RANGE_RECORD_SIZE;
-
-    for (let c = 0; c < cond.items.length; c++) {
-      const item = cond.items[c];
-      buf[offset++] = item.sourcePin & 0xff;
-      buf[offset++] = item.opCode & 0xff;
-      view.setUint16(offset, item.value, true);
-      offset += 2;
-      view.setUint16(offset, item.maxValue, true);
-      offset += 2;
-    }
-  }
-
-  return buf;
-};
-
-/**
- * Opcode 0x14 carries independent ordered enter/exit action batches per ADC range.
- */
-export const encodeUpdateAnalogRangeRulesV3Frame = (
-  inputPin: number,
-  ranges: readonly AnalogRangeRule[] = [],
-  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution" | "analogInputSource" | "analogInterpretation">[],
-): Uint8Array => {
-  if (!isValidManagedPin(inputPin)) {
-    throw new RangeError(`Invalid input pin (expected 0..127): ${inputPin}`);
-  }
-  const activeRanges = ranges
     .filter((range) => range.enabled !== false)
     .slice(0, MAX_ANALOG_RANGE_RULES)
     .map((range) => ({
@@ -1009,13 +925,16 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
       exitActions: getAnalogRangeActions(range, "exit").slice(0, MAX_RULE_ACTIONS_PER_SIDE),
       conditions: encodeConditionListForWire(range.conditions, range.conditionLogic, segments),
     }));
+
   const totalSize = activeRanges.reduce(
     (size, entry) =>
-      size + ANALOG_RANGE_V3_RECORD_HEADER_SIZE +
+      size +
+      ANALOG_RANGE_V3_RECORD_HEADER_SIZE +
       entry.conditions.items.length * RULE_CONDITION_SIZE +
       (entry.enterActions.length + entry.exitActions.length) * ANALOG_RANGE_ACTION_SIZE,
     ANALOG_RANGE_HEADER_SIZE,
   );
+
   const buffer = new Uint8Array(totalSize);
   const view = new DataView(buffer.buffer);
   buffer[0] = MQTT_OPCODES.UPDATE_ANALOG_RANGE_RULES_V3;
@@ -1033,10 +952,13 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     const parsedPin = isJsonNumber(action.targetPin)
       ? action.targetPin
       : Number.parseInt(String(action.targetPin).trim(), 10);
+
     const targetPin = Number.isInteger(parsedPin) ? parsedPin : -1;
+
     const targetValue = hasExplicitAnalogTargetValue(action.targetValue)
       ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)))
       : RULE_TARGET_VALUE_BOOLEAN;
+
     const actionState = targetValue >= 0 ? targetValue > 0 : Boolean(action.actionState);
     const actionType = Math.min(2, Math.max(0, Math.round(action.actionType ?? 0)));
     const delay = Math.min(60, Math.max(0, Math.round(action.delay ?? 0)));
@@ -1050,8 +972,14 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
 
   for (const entry of activeRanges) {
     const range = entry.range;
-    const minValue = Math.max(0, Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.min(range.minValue, range.maxValue))));
-    const maxValue = Math.max(0, Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.max(range.minValue, range.maxValue))));
+    const minValue = Math.max(
+      0,
+      Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.min(range.minValue, range.maxValue))),
+    );
+    const maxValue = Math.max(
+      0,
+      Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.max(range.minValue, range.maxValue))),
+    );
     const hysteresis = Math.max(0, Math.min(2047, Math.round(range.hysteresis ?? 0)));
     view.setUint16(offset, minValue, true);
     view.setUint16(offset + 2, maxValue, true);
@@ -1061,6 +989,7 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     buffer[offset + 8] = entry.exitActions.length;
     buffer[offset + 9] = entry.conditions.metaByte;
     offset += ANALOG_RANGE_V3_RECORD_HEADER_SIZE;
+
     for (const condition of entry.conditions.items) {
       buffer[offset++] = condition.sourcePin & 0xff;
       buffer[offset++] = condition.opCode & 0xff;
@@ -1069,18 +998,30 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
       view.setUint16(offset, condition.maxValue, true);
       offset += 2;
     }
+
     for (const action of entry.enterActions) writeAction(action);
+
     for (const action of entry.exitActions) writeAction(action);
   }
+
   return buffer;
 };
 
 export const publishUpdateAnalogRangeRulesCommand = (
   inputPin: number,
   ranges: readonly AnalogRangeRule[] = [],
-  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution" | "analogInputSource" | "analogInterpretation">[],
+  segments?: readonly Pick<
+    Segment,
+    | "pin"
+    | "type"
+    | "adcResolution"
+    | "pwmResolution"
+    | "analogInputSource"
+    | "analogInterpretation"
+  >[],
 ): boolean => {
   const buffer = encodeUpdateAnalogRangeRulesV3Frame(inputPin, ranges, segments);
+
   return publishMqttCommand(
     buffer,
     `Published update_analog_range_rules_v3(0x14): input_pin=${inputPin} count=${buffer[2]} size=${buffer.length}b`,

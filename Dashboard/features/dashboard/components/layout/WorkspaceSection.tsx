@@ -1,28 +1,30 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import { createRetryableLazy } from "@/components/ui/retryable-lazy";
-import { Activity, useDeferredValue, useEffect, useState, type ComponentProps } from "react";
-import { AutoHeight, Blur, Effect } from "@/components/animate-ui/primitives/effects";
+import { AnimatePresence } from "motion/react";
+import { Activity, type ComponentProps, useDeferredValue, useEffect, useState } from "react";
+import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 // Source: https://microinteractions.dev/tab-indicator/
 import { TabIndicator } from "@/components/microinteractions";
+import { TextReveal } from "@/components/motion/text-reveal";
 import { Alert } from "@/components/reui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { Container } from "@/components/ui/grid";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
+import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
   AUTOMATIONS_TABS,
-  MODULES_TABS,
-  resolveSettingsTabId,
   type AutomationsTabId,
+  MODULES_TABS,
   type ModulesTabId,
-  type SettingsTabId,
+  resolveSettingsTabId,
   SETTINGS_TABS,
+  type SettingsTabId,
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { persistStoreConfigToCloudflare } from "@/features/iot/hooks/achaemenidState/core/buildEspConfig";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   publishDeleteAuxNodeCommand,
   publishDeleteSegmentCommand,
@@ -204,11 +206,15 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
               <SubsectionIcon className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
               <span>{meta.title}</span>
             </span>
-            <Blur key={`${view}-${activeSubsection.title}`} initialBlur={8} className="min-w-0">
-              <h1 className="truncate text-lg font-bold leading-snug tracking-tight text-balance text-text-primary sm:text-[1.75rem] lg:text-[2rem]">
-                {activeSubsection.title}
-              </h1>
-            </Blur>
+            <TextReveal
+              key={`${view}-${activeSubsection.title}`}
+              as="h1"
+              text={activeSubsection.title}
+              stagger={0.045}
+              blur={6}
+              yOffset="22%"
+              className="min-w-0 truncate text-lg font-bold leading-snug tracking-tight text-balance text-text-primary sm:text-[1.75rem] lg:text-[2rem]"
+            />
           </div>
         </div>
 
@@ -420,31 +426,33 @@ function ModulesWorkspace() {
       )}
 
       <AutoHeight deps={[Boolean(targetPlaceholder)]} className="-mx-1 px-1 py-0.5">
-        {targetPlaceholder && (
-          <Effect fade slide={{ direction: "down", offset: 6 }}>
-            <Alert
-              variant="info"
-              className="!flex !flex-wrap !items-center !justify-between !gap-3 !border-accent3-medium !bg-accent3-transparent text-sm text-text-primary"
-            >
-              <span>
-                {targetPlaceholder.isVirtual && targetPlaceholder.nodeId
-                  ? "در حال تخصیص قطعه جدید به برد کمکی در گروه "
-                  : "در حال تخصیص قطعه به جایگاه خالی در گروه "}
-                <strong className="font-bold">«{targetPlaceholder.group || "Test"}»</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  clearTargetPlaceholder();
-                  setActiveWorkspaceView("home");
-                }}
-                className="cursor-pointer rounded-md border border-border-color bg-card-bg px-3 py-1 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+        <AnimatePresence initial={false}>
+          {targetPlaceholder && (
+            <Effect key="target-placeholder-banner" fade slide={{ direction: "down", offset: 6 }}>
+              <Alert
+                variant="info"
+                className="!flex !flex-wrap !items-center !justify-between !gap-3 !border-accent3-medium !bg-accent3-transparent text-sm text-text-primary"
               >
-                انصراف و بازگشت
-              </button>
-            </Alert>
-          </Effect>
-        )}
+                <span>
+                  {targetPlaceholder.isVirtual && targetPlaceholder.nodeId
+                    ? "در حال تخصیص قطعه جدید به برد کمکی در گروه "
+                    : "در حال تخصیص قطعه به جایگاه خالی در گروه "}
+                  <strong className="font-bold">«{targetPlaceholder.group || "Test"}»</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearTargetPlaceholder();
+                    setActiveWorkspaceView("home");
+                  }}
+                  className="cursor-pointer rounded-md border border-border-color bg-card-bg px-3 py-1 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                >
+                  انصراف و بازگشت
+                </button>
+              </Alert>
+            </Effect>
+          )}
+        </AnimatePresence>
       </AutoHeight>
 
       {/* React 19.2 Activity preserves in-progress AddSegmentForm inputs while checking SegmentList */}

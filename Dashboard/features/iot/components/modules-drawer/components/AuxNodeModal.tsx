@@ -33,6 +33,7 @@ import {
   TRANSITION_EXIT_MODAL,
   TRANSITION_EXIT_QUICK,
 } from "@/lib/ease";
+import { PresenceGate } from "@/lib/presence-gate";
 
 const utf8Encoder = new TextEncoder();
 
@@ -344,320 +345,355 @@ export default function AuxNodeModal() {
               : { opacity: 0, transition: TRANSITION_BACKDROP_EXIT }
           }
           transition={reduceMotion ? { duration: 0 } : TRANSITION_BACKDROP_ENTER}
-          onClick={closeAuxNodeModal}
-          className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/60 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:p-4"
+          className="fixed inset-0 z-[120] overflow-y-auto overscroll-contain bg-black/60 backdrop-blur-xs"
         >
-          <m.div
-            key="aux-node-modal-panel"
-            initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 14 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={
-              reduceMotion
-                ? { opacity: 0, transition: { duration: 0 } }
-                : { opacity: 0, scale: 0.97, y: 8, transition: TRANSITION_EXIT_MODAL }
-            }
-            transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_MODAL}
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
-            tabIndex={-1}
-            onClick={(e) => e.stopPropagation()}
-            className="bezel-shell flex max-h-[min(88dvh,720px)] w-full max-w-md flex-col overflow-hidden shadow-2xl"
-          >
-            <div className="bezel-core flex min-h-0 flex-1 flex-col overflow-hidden rounded-[calc(var(--radius-2xl)-4px)] bg-card-bg-solid text-right">
-              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-color bg-card-hover-bg px-4 py-3.5">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-accent3/30 bg-accent3/12 text-accent3">
-                    <Cpu className="size-4.5" strokeWidth={1.75} aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2
-                      id={titleId}
-                      className="truncate font-sans text-sm font-semibold text-text-primary"
-                    >
-                      {isEditMode ? `ویرایش برد کمکی #${editingNode.nodeId}` : "افزودن برد کمکی"}
-                    </h2>
-                  </div>
-                </div>
-
+          <PresenceGate>
+            {({ gate }) => (
+              <div
+                inert={gate.inert}
+                style={gate.style}
+                className="relative flex min-h-full items-center justify-center p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4"
+              >
                 <button
                   type="button"
+                  tabIndex={-1}
+                  aria-label="بستن پنجره"
                   onClick={closeAuxNodeModal}
-                  aria-label="بستن پنجره برد کمکی"
-                  className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-muted transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none"
+                  className="fixed inset-0 cursor-default border-0 bg-transparent p-0"
+                />
+                <m.div
+                  key="aux-node-modal-panel"
+                  initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 14 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={
+                    reduceMotion
+                      ? { opacity: 0, transition: { duration: 0 } }
+                      : { opacity: 0, scale: 0.97, y: 8, transition: TRANSITION_EXIT_MODAL }
+                  }
+                  transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_MODAL}
+                  ref={dialogRef}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby={titleId}
+                  tabIndex={-1}
+                  className="bezel-shell relative z-10 flex max-h-[min(88dvh,720px)] w-full max-w-md flex-col overflow-hidden shadow-2xl"
                 >
-                  <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                </button>
-              </div>
+                  <div className="bezel-core flex min-h-0 flex-1 flex-col overflow-hidden rounded-[calc(var(--radius-2xl)-4px)] bg-card-bg-solid text-right">
+                    <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-color bg-card-hover-bg px-4 py-3.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-accent3/30 bg-accent3/12 text-accent3">
+                          <Cpu className="size-4.5" strokeWidth={1.75} aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <h2
+                            id={titleId}
+                            className="truncate font-sans text-sm font-semibold text-text-primary"
+                          >
+                            {isEditMode
+                              ? `ویرایش برد کمکی #${editingNode.nodeId}`
+                              : "افزودن برد کمکی"}
+                          </h2>
+                        </div>
+                      </div>
 
-              <form
-                onSubmit={handleSubmit}
-                autoComplete="off"
-                className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
-              >
-                {isCapacityFull && (
-                  <div
-                    role="status"
-                    className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                  >
-                    <Info className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span>حداکثر ظرفیت ثبت برد کمکی ({MAX_AUX_NODES} عدد) تکمیل شده است.</span>
-                  </div>
-                )}
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor={nameId} className="text-sm font-semibold text-text-primary">
-                      نام برد کمکی و گروه آن
-                    </Label>
-                    <span
-                      id={nameCounterId}
-                      className={`font-mono text-xs tabular-nums ${
-                        nameByteLength > AUX_NODE_NAME_MAX_BYTES
-                          ? "text-warning-foreground"
-                          : "text-text-muted"
-                      }`}
-                      dir="ltr"
-                    >
-                      {nameByteLength}/{AUX_NODE_NAME_MAX_BYTES} B
-                    </span>
-                  </div>
-                  <Input
-                    id={nameId}
-                    name="aux-node-name"
-                    type="text"
-                    required
-                    autoComplete="off"
-                    data-dialog-initial-focus
-                    aria-invalid={
-                      Boolean(duplicateGroup || (formErrorField === "name" && formError)) ||
-                      undefined
-                    }
-                    aria-describedby={nameDescribedBy || nameCounterId}
-                    placeholder="مثال: روشنایی باغچه…"
-                    value={name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      clearFieldError("name");
-                    }}
-                    className="h-11 rounded-lg text-right font-sans text-base sm:text-sm"
-                  />
-                  {duplicateGroup && (
-                    <p id={nameErrorId} className="text-sm leading-5 text-destructive">
-                      این نام گروه قبلاً استفاده شده است.
-                    </p>
-                  )}
-                  {formError && formErrorField === "name" && !duplicateGroup && (
-                    <p id={formErrorId} className="text-sm leading-5 text-destructive">
-                      {formError}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor={macId} className="text-sm font-semibold text-text-primary">
-                      آدرس MAC برد
-                    </Label>
-                    <AnimatePresence mode="wait">
-                      {macCheck?.ok && !duplicateMac && (
-                        <m.span
-                          key="aux-mac-valid"
-                          initial={reduceMotion ? false : { opacity: 0, scale: 0.9, x: -4 }}
-                          animate={{ opacity: 1, scale: 1, x: 0 }}
-                          exit={
-                            reduceMotion
-                              ? { opacity: 0, transition: { duration: 0 } }
-                              : { opacity: 0, scale: 0.94, transition: TRANSITION_EXIT_QUICK }
-                          }
-                          transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-success"
-                        >
-                          <Check className="size-3" />
-                          معتبر
-                        </m.span>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                  <p id={macHintId} className="text-xs leading-5 text-text-secondary">
-                    آدرس MAC شناسه یکتای برد در شبکه است؛ آن را از تنظیمات یا برچسب همان برد وارد
-                    کنید.
-                  </p>
-                  <Input
-                    id={macId}
-                    name="aux-node-mac"
-                    type="text"
-                    required
-                    autoComplete="off"
-                    dir="ltr"
-                    aria-invalid={
-                      Boolean(
-                        (mac.trim().length > 0 && (!macCheck?.ok || duplicateMac)) ||
-                          (formErrorField === "mac" && formError),
-                      ) || undefined
-                    }
-                    aria-describedby={macDescribedBy}
-                    placeholder="AA:BB:CC:DD:EE:01"
-                    value={mac}
-                    onChange={(e) => {
-                      setMac(formatMacLiveInput(e.target.value));
-                      clearFieldError("mac");
-                    }}
-                    maxLength={17}
-                    className="h-11 rounded-lg text-left font-mono text-base tracking-wider uppercase sm:text-sm"
-                  />
-                  {mac.trim().length > 0 && macCheck && !macCheck.ok && (
-                    <p id={macErrorId} className="text-sm leading-5 text-destructive">
-                      {macCheck.error}
-                    </p>
-                  )}
-                  {duplicateMac && (
-                    <p id={macDuplicateId} className="text-sm leading-5 text-destructive">
-                      این آدرس MAC قبلاً برای برد دیگری ثبت شده است.
-                    </p>
-                  )}
-                  {formError && formErrorField === "mac" && !macCheck && !duplicateMac && (
-                    <p id={formErrorId} className="text-sm leading-5 text-destructive">
-                      {formError}
-                    </p>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor={chipId} className="text-sm font-semibold text-text-primary">
-                      نوع میکروکنترلر
-                    </Label>
-                    <Select
-                      id={chipId}
-                      name="aux-node-chip-type"
-                      className="h-11 rounded-lg font-sans text-base sm:text-sm"
-                      value={chipType}
-                      onChange={(e) => {
-                        const option = AUX_CHIP_OPTIONS.find(
-                          (candidate) => candidate.chipType === e.target.value,
-                        );
-
-                        if (option) handleChipChange(option.chipType);
-                      }}
-                    >
-                      {AUX_CHIP_OPTIONS.map((opt) => (
-                        <option
-                          key={opt.chipType}
-                          value={opt.chipType}
-                          className="bg-card-bg-solid"
-                        >
-                          {opt.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-1">
-                      <Label
-                        htmlFor={capacityId}
-                        className="text-sm font-semibold text-text-primary"
+                      <button
+                        type="button"
+                        onClick={closeAuxNodeModal}
+                        aria-label="بستن پنجره برد کمکی"
+                        className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-muted transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none"
                       >
-                        تعداد پایه‌های قابل استفاده (۱ تا {MAX_AUX_PIN_CAPACITY})
-                      </Label>
+                        <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                      </button>
                     </div>
-                    <Input
-                      id={capacityId}
-                      name="aux-node-capacity"
-                      type="number"
+
+                    <form
+                      onSubmit={handleSubmit}
                       autoComplete="off"
-                      aria-invalid={
-                        Boolean(formErrorField === "capacity" && formError) || undefined
-                      }
-                      aria-describedby={
-                        formErrorField === "capacity" && formError ? formErrorId : undefined
-                      }
-                      min={minCapacity}
-                      max={MAX_AUX_PIN_CAPACITY}
-                      required
-                      dir="ltr"
-                      value={pinCapacity}
-                      onChange={(e) => {
-                        const next = Number.parseInt(e.target.value, 10);
-                        setPinCapacity(Number.isNaN(next) ? minCapacity : next);
-                        clearFieldError("capacity");
-                      }}
-                      className="h-11 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
-                    />
-                    {formError && formErrorField === "capacity" && (
-                      <p id={formErrorId} className="text-sm leading-5 text-destructive">
-                        {formError}
-                      </p>
-                    )}
-                  </div>
-                </div>
+                      className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+                    >
+                      {isCapacityFull && (
+                        <div
+                          role="status"
+                          className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                        >
+                          <Info className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          <span>
+                            حداکثر ظرفیت ثبت برد کمکی ({MAX_AUX_NODES} عدد) تکمیل شده است.
+                          </span>
+                        </div>
+                      )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-color bg-secondary/45 px-3 py-2.5 text-xs text-text-secondary">
-                  <span>GPIOهای پیشنهادی {chipMeta.shortLabel}</span>
-                  <span className="font-mono text-xs tabular-nums text-text-secondary" dir="ltr">
-                    {chipMeta.suggestedPins.slice(0, 8).join(", ")}
-                    {chipMeta.suggestedPins.length > 8 ? "…" : ""}
-                  </span>
-                </div>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label
+                            htmlFor={nameId}
+                            className="text-sm font-semibold text-text-primary"
+                          >
+                            نام برد کمکی و گروه آن
+                          </Label>
+                          <span
+                            id={nameCounterId}
+                            className={`font-mono text-xs tabular-nums ${
+                              nameByteLength > AUX_NODE_NAME_MAX_BYTES
+                                ? "text-warning-foreground"
+                                : "text-text-muted"
+                            }`}
+                            dir="ltr"
+                          >
+                            {nameByteLength}/{AUX_NODE_NAME_MAX_BYTES} B
+                          </span>
+                        </div>
+                        <Input
+                          id={nameId}
+                          name="aux-node-name"
+                          type="text"
+                          required
+                          autoComplete="off"
+                          data-dialog-initial-focus
+                          aria-invalid={
+                            Boolean(duplicateGroup || (formErrorField === "name" && formError)) ||
+                            undefined
+                          }
+                          aria-describedby={nameDescribedBy || nameCounterId}
+                          placeholder="مثال: روشنایی باغچه…"
+                          value={name}
+                          onChange={(e) => {
+                            setName(e.target.value);
+                            clearFieldError("name");
+                          }}
+                          className="h-11 rounded-lg text-right font-sans text-base sm:text-sm"
+                        />
+                        {duplicateGroup && (
+                          <p id={nameErrorId} className="text-sm leading-5 text-destructive">
+                            این نام گروه قبلاً استفاده شده است.
+                          </p>
+                        )}
+                        {formError && formErrorField === "name" && !duplicateGroup && (
+                          <p id={formErrorId} className="text-sm leading-5 text-destructive">
+                            {formError}
+                          </p>
+                        )}
+                      </div>
 
-                <AutoHeight deps={[formError, formErrorField]}>
-                  <AnimatePresence mode="wait">
-                    {formError && formErrorField === "form" && (
-                      <m.div
-                        key={`aux-form-error-${formError}`}
-                        id={formErrorId}
-                        role="alert"
-                        initial={reduceMotion ? false : { opacity: 0, y: -4 }}
-                        animate={
-                          reduceMotion
-                            ? { opacity: 1, y: 0 }
-                            : {
-                                opacity: 1,
-                                y: 0,
-                                x: [...ERROR_SHAKE_KEYFRAMES],
-                                transition: {
-                                  opacity: TRANSITION_ENTER_QUICK,
-                                  y: TRANSITION_ENTER_QUICK,
-                                  x: { duration: 0.34, ease: EASE_IN_OUT },
-                                },
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label
+                            htmlFor={macId}
+                            className="text-sm font-semibold text-text-primary"
+                          >
+                            آدرس MAC برد
+                          </Label>
+                          <AnimatePresence mode="wait">
+                            {macCheck?.ok && !duplicateMac && (
+                              <m.span
+                                key="aux-mac-valid"
+                                initial={reduceMotion ? false : { opacity: 0, scale: 0.9, x: -4 }}
+                                animate={{ opacity: 1, scale: 1, x: 0 }}
+                                exit={
+                                  reduceMotion
+                                    ? { opacity: 0, transition: { duration: 0 } }
+                                    : { opacity: 0, scale: 0.94, transition: TRANSITION_EXIT_QUICK }
+                                }
+                                transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-success"
+                              >
+                                <Check className="size-3" />
+                                معتبر
+                              </m.span>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                        <p id={macHintId} className="text-xs leading-5 text-text-secondary">
+                          آدرس MAC شناسه یکتای برد در شبکه است؛ آن را از تنظیمات یا برچسب همان برد
+                          وارد کنید.
+                        </p>
+                        <Input
+                          id={macId}
+                          name="aux-node-mac"
+                          type="text"
+                          required
+                          autoComplete="off"
+                          dir="ltr"
+                          aria-invalid={
+                            Boolean(
+                              (mac.trim().length > 0 && (!macCheck?.ok || duplicateMac)) ||
+                                (formErrorField === "mac" && formError),
+                            ) || undefined
+                          }
+                          aria-describedby={macDescribedBy}
+                          placeholder="AA:BB:CC:DD:EE:01"
+                          value={mac}
+                          onChange={(e) => {
+                            setMac(formatMacLiveInput(e.target.value));
+                            clearFieldError("mac");
+                          }}
+                          maxLength={17}
+                          className="h-11 rounded-lg text-left font-mono text-base tracking-wider uppercase sm:text-sm"
+                        />
+                        {mac.trim().length > 0 && macCheck && !macCheck.ok && (
+                          <p id={macErrorId} className="text-sm leading-5 text-destructive">
+                            {macCheck.error}
+                          </p>
+                        )}
+                        {duplicateMac && (
+                          <p id={macDuplicateId} className="text-sm leading-5 text-destructive">
+                            این آدرس MAC قبلاً برای برد دیگری ثبت شده است.
+                          </p>
+                        )}
+                        {formError && formErrorField === "mac" && !macCheck && !duplicateMac && (
+                          <p id={formErrorId} className="text-sm leading-5 text-destructive">
+                            {formError}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor={chipId}
+                            className="text-sm font-semibold text-text-primary"
+                          >
+                            نوع میکروکنترلر
+                          </Label>
+                          <Select
+                            id={chipId}
+                            name="aux-node-chip-type"
+                            className="h-11 rounded-lg font-sans text-base sm:text-sm"
+                            value={chipType}
+                            onChange={(e) => {
+                              const option = AUX_CHIP_OPTIONS.find(
+                                (candidate) => candidate.chipType === e.target.value,
+                              );
+
+                              if (option) handleChipChange(option.chipType);
+                            }}
+                          >
+                            {AUX_CHIP_OPTIONS.map((opt) => (
+                              <option
+                                key={opt.chipType}
+                                value={opt.chipType}
+                                className="bg-card-bg-solid"
+                              >
+                                {opt.label}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-1">
+                            <Label
+                              htmlFor={capacityId}
+                              className="text-sm font-semibold text-text-primary"
+                            >
+                              تعداد پایه‌های قابل استفاده (۱ تا {MAX_AUX_PIN_CAPACITY})
+                            </Label>
+                          </div>
+                          <Input
+                            id={capacityId}
+                            name="aux-node-capacity"
+                            type="number"
+                            autoComplete="off"
+                            aria-invalid={
+                              Boolean(formErrorField === "capacity" && formError) || undefined
+                            }
+                            aria-describedby={
+                              formErrorField === "capacity" && formError ? formErrorId : undefined
+                            }
+                            min={minCapacity}
+                            max={MAX_AUX_PIN_CAPACITY}
+                            required
+                            dir="ltr"
+                            value={pinCapacity}
+                            onChange={(e) => {
+                              const next = Number.parseInt(e.target.value, 10);
+                              setPinCapacity(Number.isNaN(next) ? minCapacity : next);
+                              clearFieldError("capacity");
+                            }}
+                            className="h-11 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
+                          />
+                          {formError && formErrorField === "capacity" && (
+                            <p id={formErrorId} className="text-sm leading-5 text-destructive">
+                              {formError}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-color bg-secondary/45 px-3 py-2.5 text-xs text-text-secondary">
+                        <span>GPIOهای پیشنهادی {chipMeta.shortLabel}</span>
+                        <span
+                          className="font-mono text-xs tabular-nums text-text-secondary"
+                          dir="ltr"
+                        >
+                          {chipMeta.suggestedPins.slice(0, 8).join(", ")}
+                          {chipMeta.suggestedPins.length > 8 ? "…" : ""}
+                        </span>
+                      </div>
+
+                      <AutoHeight deps={[formError, formErrorField]}>
+                        <AnimatePresence mode="wait">
+                          {formError && formErrorField === "form" && (
+                            <m.div
+                              key={`aux-form-error-${formError}`}
+                              id={formErrorId}
+                              role="alert"
+                              initial={reduceMotion ? false : { opacity: 0, y: -4 }}
+                              animate={
+                                reduceMotion
+                                  ? { opacity: 1, y: 0 }
+                                  : {
+                                      opacity: 1,
+                                      y: 0,
+                                      x: [...ERROR_SHAKE_KEYFRAMES],
+                                      transition: {
+                                        opacity: TRANSITION_ENTER_QUICK,
+                                        y: TRANSITION_ENTER_QUICK,
+                                        x: { duration: 0.34, ease: EASE_IN_OUT },
+                                      },
+                                    }
                               }
-                        }
-                        exit={
-                          reduceMotion
-                            ? { opacity: 0, transition: { duration: 0 } }
-                            : { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
-                        }
-                        className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                      >
-                        <Info className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                        <span>{formError}</span>
-                      </m.div>
-                    )}
-                  </AnimatePresence>
-                </AutoHeight>
+                              exit={
+                                reduceMotion
+                                  ? { opacity: 0, transition: { duration: 0 } }
+                                  : { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
+                              }
+                              className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                            >
+                              <Info
+                                className="size-4 shrink-0"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>{formError}</span>
+                            </m.div>
+                          )}
+                        </AnimatePresence>
+                      </AutoHeight>
 
-                <div className="flex items-center justify-end gap-2 border-t border-border-color pt-3">
-                  <button
-                    type="button"
-                    onClick={closeAuxNodeModal}
-                    className="min-h-11 cursor-pointer rounded-xl border border-border-color bg-card-bg px-4 text-sm font-medium text-text-secondary transition-colors hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none"
-                  >
-                    انصراف
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isCapacityFull}
-                    className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Cpu className="size-3.5" strokeWidth={2} aria-hidden="true" />
-                    <span>{isEditMode ? "ذخیره و همگام‌سازی" : "ثبت برد و ساخت گروه"}</span>
-                  </button>
-                </div>
-              </form>
-            </div>
-          </m.div>
+                      <div className="flex items-center justify-end gap-2 border-t border-border-color pt-3">
+                        <button
+                          type="button"
+                          onClick={closeAuxNodeModal}
+                          className="min-h-11 cursor-pointer rounded-xl border border-border-color bg-card-bg px-4 text-sm font-medium text-text-secondary transition-colors hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none"
+                        >
+                          انصراف
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isCapacityFull}
+                          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Cpu className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                          <span>{isEditMode ? "ذخیره و همگام‌سازی" : "ثبت برد و ساخت گروه"}</span>
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </m.div>
+              </div>
+            )}
+          </PresenceGate>
         </m.div>
       )}
     </AnimatePresence>

@@ -8,7 +8,6 @@
  */
 
 import { AnimatePresence, m, type PanInfo, type Variants } from "motion/react";
-import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import {
   type ReactNode,
   useCallback,
@@ -19,7 +18,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { EASE_IN, EASE_OUT, EXIT_DURATION, SPRING_LAYOUT } from "@/lib/ease";
+import { EASE_OUT, EXIT_DURATION, SPRING_LAYOUT } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import {
@@ -30,6 +29,7 @@ import {
   computeTargetShellSize,
   EXPANDABLE_TABS_METRICS,
 } from "./expandable-tabs-layout";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 
 export type ExpandableTabsItem = {
   id: string;
@@ -73,11 +73,11 @@ export interface ExpandableTabsProps {
   classNames?: ExpandableTabsClassNames;
 }
 
-const SHELL_SPRING = { type: "spring", duration: 0.5, bounce: 0.06 } as const;
-const TAB_CHANGE_SPRING = { type: "spring", duration: 0.42, bounce: 0.04 } as const;
-const LABEL_OPEN = { type: "spring", duration: 0.34, bounce: 0.03 } as const;
-const LABEL_CLOSE = { duration: EXIT_DURATION.quick, ease: EASE_IN } as const;
-const CONTENT_SPRING = { type: "spring", duration: 0.42, bounce: 0.06 } as const;
+const SHELL_SPRING = { type: "spring", duration: 0.45, bounce: 0 } as const;
+const TAB_CHANGE_SPRING = { type: "spring", duration: 0.38, bounce: 0 } as const;
+const LABEL_OPEN = { type: "spring", duration: 0.32, bounce: 0 } as const;
+const LABEL_CLOSE = { duration: EXIT_DURATION.quick, ease: EASE_OUT } as const;
+const CONTENT_SPRING = { type: "spring", duration: 0.38, bounce: 0 } as const;
 
 const CONTENT_VARIANTS: Variants = {
   enter: { y: -8, scale: 0.98, opacity: 0 },
@@ -86,7 +86,7 @@ const CONTENT_VARIANTS: Variants = {
     y: -6,
     scale: 0.98,
     opacity: 0,
-    transition: { duration: EXIT_DURATION.standard, ease: EASE_IN },
+    transition: { duration: EXIT_DURATION.standard, ease: EASE_OUT },
   },
 };
 
@@ -95,7 +95,7 @@ const REDUCED_CONTENT_VARIANTS: Variants = {
   center: { opacity: 1 },
   exit: {
     opacity: 0,
-    transition: { duration: EXIT_DURATION.quick, ease: EASE_IN },
+    transition: { duration: EXIT_DURATION.quick, ease: EASE_OUT },
   },
 };
 

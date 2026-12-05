@@ -33,6 +33,12 @@ const DEFAULT_BLUR_TRANSITION: Transition = {
   ease: EASE_OUT,
 };
 
+const DEFAULT_BLUR_EXIT = {
+  opacity: 0,
+  filter: "blur(6px)",
+  transition: { duration: 0.18, ease: EASE_OUT },
+} as const;
+
 function hasNumericTransitionDelay(value: Transition): value is Transition & { delay: number } {
   return (
     typeof value === "object" && value !== null && "delay" in value && isJsonNumber(value.delay)
@@ -57,6 +63,7 @@ function BlurInView({
   inViewMargin = "0px",
   inViewOnce = true,
   transition,
+  exit,
   className,
   style,
   children,
@@ -88,6 +95,7 @@ function BlurInView({
             }
           : undefined
       }
+      exit={exit ?? DEFAULT_BLUR_EXIT}
       transition={resolvedTransition}
       className={cn(className)}
       style={{
@@ -118,6 +126,7 @@ function Blur({
   inViewMargin = "0px",
   inViewOnce = true,
   transition,
+  exit,
   className,
   style,
   children,
@@ -133,7 +142,7 @@ function Blur({
         style={style}
         initial={false}
         animate={undefined}
-        exit={undefined}
+        exit={exit ?? { opacity: 0, transition: { duration: 0 } }}
         transition={{ duration: 0 }}
       >
         {children}
@@ -150,6 +159,7 @@ function Blur({
         inViewMargin={inViewMargin}
         inViewOnce={inViewOnce}
         transition={transition}
+        exit={exit}
         className={className}
         style={style}
         {...props}
@@ -174,6 +184,7 @@ function Blur({
           willChange: "auto",
         },
       }}
+      exit={exit ?? DEFAULT_BLUR_EXIT}
       transition={resolvedTransition}
       className={cn(className)}
       style={

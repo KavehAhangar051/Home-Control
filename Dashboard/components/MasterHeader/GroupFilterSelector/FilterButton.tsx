@@ -1,7 +1,7 @@
 import { m } from "motion/react";
 import type { Ref } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { DURATION, EASE_IN, EASE_OUT, EXIT_DURATION, SPRING_PRESS } from "@/lib/ease";
+import { DURATION, EASE_OUT, EXIT_DURATION, SPRING_PRESS } from "@/lib/ease";
 
 interface FilterButtonProps {
   ref?: Ref<HTMLDivElement>;
@@ -58,7 +58,7 @@ export default function FilterButton({
               opacity: 0,
               scale: 0.85,
               x: -direction * 36,
-              transition: { duration: EXIT_DURATION.standard, ease: EASE_IN },
+              transition: { duration: EXIT_DURATION.standard, ease: EASE_OUT },
             }
           : { opacity: 0, transition: { duration: 0 } }
       }
@@ -72,7 +72,7 @@ export default function FilterButton({
           render={
             <m.button
               type="button"
-              whileTap={animationsEnabled ? { scale: 0.97, transition: SPRING_PRESS } : undefined}
+              whileTap={animationsEnabled ? { scale: 0.96, transition: SPRING_PRESS } : undefined}
               onClick={onClick}
               className={`flex items-center justify-center border ${
                 isCompact

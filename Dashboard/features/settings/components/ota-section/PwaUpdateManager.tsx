@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, LoaderCircle, RefreshCw, Smartphone } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { HoldConfirmButton } from "@/components/microinteractions";
+import { TextShimmer } from "@/components/motion/text-shimmer";
 import { isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 
 type UpdateState = "idle" | "checking" | "available" | "applying" | "error";
@@ -199,7 +200,7 @@ export default function PwaUpdateManager() {
           className="flex items-center gap-2 rounded-xl border border-border-color bg-card-bg p-3 text-xs text-text-secondary"
         >
           <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-          در حال فعال‌سازی نسخه جدید...
+          <TextShimmer duration={1.6}>در حال فعال‌سازی نسخه جدید...</TextShimmer>
         </div>
       )}
 
@@ -221,7 +222,11 @@ export default function PwaUpdateManager() {
         ) : (
           <RefreshCw className="size-4" aria-hidden="true" />
         )}
-        {state === "checking" ? "در حال بررسی و دریافت نسخه..." : "بررسی نسخه جدید"}
+        {state === "checking" ? (
+          <TextShimmer duration={1.6}>در حال بررسی و دریافت نسخه...</TextShimmer>
+        ) : (
+          "بررسی نسخه جدید"
+        )}
       </button>
     </section>
   );

@@ -1,8 +1,9 @@
 "use client";
 
-import { m } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type React from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
+import { TextCascade } from "@/components/motion/text-cascade";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { CloudUpload, WifiOff } from "@/components/ui/hugeicons-groups/shell";
@@ -26,7 +27,7 @@ const ACTION_BUTTON_CLASS =
 interface WarningBannerCardProps {
   icon: React.ReactNode;
   title: string;
-  description: string;
+  description: React.ReactNode;
   actionLabel: string;
   onAction?: () => void;
   disabled?: boolean;
@@ -62,7 +63,7 @@ function WarningBannerCard({
             type="button"
             onClick={onAction}
             disabled={disabled}
-            whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+            whileTap={reduceMotion || disabled ? undefined : { scale: 0.96 }}
             transition={reduceMotion ? undefined : SPRING_PRESS}
             className={ACTION_BUTTON_CLASS}
           >
@@ -92,8 +93,12 @@ export default function LowDataModeBanner({
       deps={[lowDataMode, showUnsavedBanner, unsavedChangesCount]}
       className="mx-auto w-full max-w-5xl"
     >
-      {hasAnyBanner && (
-        <div className="flex w-full flex-col gap-2 max-md:mt-6 md:mt-0">
+      <div
+        className={
+          hasAnyBanner ? "flex w-full flex-col gap-2 max-md:mt-6 md:mt-0" : "flex w-full flex-col"
+        }
+      >
+        <AnimatePresence initial={false}>
           {lowDataMode && (
             <WarningBannerCard
               key="low-data-warning"
@@ -118,15 +123,23 @@ export default function LowDataModeBanner({
                 />
               }
               title="تغییرات ذخیره‌نشده"
-              description={`${unsavedChangesCount} تغییر هنوز در حافظه ابری کلودفلر ذخیره نشده است`}
+              description={
+                <>
+                  <TextCascade
+                    text={String(unsavedChangesCount)}
+                    className="font-semibold tabular-nums text-text-primary"
+                  />{" "}
+                  تغییر هنوز در حافظه ابری کلودفلر ذخیره نشده است
+                </>
+              }
               actionLabel="ذخیره‌سازی تغییرات"
               onAction={triggerCloudflarePush}
               disabled={!triggerCloudflarePush}
               reduceMotion={reduceMotion}
             />
           )}
-        </div>
-      )}
+        </AnimatePresence>
+      </div>
     </AutoHeight>
   );
 }

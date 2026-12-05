@@ -102,7 +102,7 @@ export default function AddSegmentFormActions({
             onPointerEnter={onNextIntent}
             onPointerDown={onNextIntent}
             onFocus={onNextIntent}
-            whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+            whileTap={reduceMotion ? undefined : { scale: 0.96 }}
             transition={SPRING_PRESS}
             className={cn(
               CHEVRON_MORPH_HOST_CLASSES,
@@ -117,7 +117,7 @@ export default function AddSegmentFormActions({
           <m.button
             key="add-segment-submit-btn"
             type="submit"
-            whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+            whileTap={reduceMotion ? undefined : { scale: 0.96 }}
             transition={SPRING_PRESS}
             className={cn(
               "group inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 font-sans text-sm font-bold text-accent3-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none sm:w-auto",
