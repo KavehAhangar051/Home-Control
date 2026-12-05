@@ -56,7 +56,7 @@ function getCloudflareFailureMessage(result: AckResponse | null): string {
   return "ذخیره‌سازی در فضای ابری انجام نشد.";
 }
 
-
+function formatPinStateNotification(
   segment:
     | {
         title: string;
@@ -109,7 +109,7 @@ function recordActivity(
   });
 }
 
- {
+export interface PinsStateMap {
   [pin: string]: boolean;
 }
 
@@ -403,7 +403,7 @@ export async function executeSinglePinUpdate(
       return false;
     }
 
-
+    clearTimerOverrides([pin]);
 
     const successMessage =
       isAnalog && nextAnalogDuty !== undefined
@@ -602,7 +602,7 @@ async function executeAnalogPinUpdate(
       return false;
     }
 
-
+    clearTimerOverrides([pin]);
 
     const successMessage = formatAnalogOutputNotification(
       segment,
