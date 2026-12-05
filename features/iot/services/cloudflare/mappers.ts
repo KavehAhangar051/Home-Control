@@ -207,10 +207,20 @@ function normalizeAnalogRangeRule(
     actionState,
     actionType: normalizeRuleActionType(raw.actionType),
     delay,
-    onEnterActions: raw.onEnterActions?.slice(0, MAX_RULE_ACTIONS_PER_SIDE).map(normalizeAnalogRangeAction),
-    onExitActions: raw.onExitActions?.slice(0, MAX_RULE_ACTIONS_PER_SIDE).map(normalizeAnalogRangeAction),
     enabled: raw.enabled !== false,
   };
+
+  if (Array.isArray(raw.onEnterActions)) {
+    normalizedRange.onEnterActions = raw.onEnterActions
+      .slice(0, MAX_RULE_ACTIONS_PER_SIDE)
+      .map(normalizeAnalogRangeAction);
+  }
+
+  if (Array.isArray(raw.onExitActions)) {
+    normalizedRange.onExitActions = raw.onExitActions
+      .slice(0, MAX_RULE_ACTIONS_PER_SIDE)
+      .map(normalizeAnalogRangeAction);
+  }
 
   if (targetValue !== undefined) {
     normalizedRange.targetValue = targetValue;
