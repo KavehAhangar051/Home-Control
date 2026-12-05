@@ -120,6 +120,7 @@ export default React.memo(function CanvasWiresLayer({
     () => createCanvasWireActivitySelector(connections),
     [connections],
   );
+
   const activeStates = useIoTStore(useShallow(selectActiveStates));
   const isLiteTier = useIsLitePerformanceTier();
   const showParticles = animationsEnabled && !isLiteTier;
