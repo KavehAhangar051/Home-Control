@@ -1,0 +1,145 @@
+import {
+  buildBezierWireGeometry,
+  buildDefaultCanvasNodes,
+  canvasGroupNodeId,
+  canvasSegmentNodeId,
+  computeFitCanvasViewport,
+  getCanvasGridTransform,
+  snapCanvasCoordinate,
+} from "../features/iot/components/canvas/canvasGeometry.ts";
+import {
+  computeDragTiltDeg,
+  findMagneticInputPort,
+  resolveCanvasNodeMotionState,
+} from "../features/iot/components/canvas/nodeMotion.ts";
+import { buildSegments } from "./fixtures.mjs";
+
+const segments = buildSegments();
+const groups = ["LivingRoom", "Kitchen", "Bedroom", "Yard"];
+const nodeRects = buildDefaultCanvasNodes("graph", groups, segments, "desktop");
+const visibleNodeIds = Object.keys(nodeRects);
+const wireSegments = segments.map((segment) => ({
+  source: nodeRects[canvasGroupNodeId(segment.group)],
+  target: nodeRects[canvasSegmentNodeId(segment.id)],
+}));
+const dragGroupName = "LivingRoom";
+const dragGroupId = canvasGroupNodeId(dragGroupName);
+const dragGroupRect = nodeRects[dragGroupId];
+const dragChildren = segments
+  .filter((segment) => segment.group === dragGroupName)
+  .map((segment) => ({
+    id: canvasSegmentNodeId(segment.id),
+    rect: nodeRects[canvasSegmentNodeId(segment.id)],
+  }));
+const dragDelta = { x: 37, y: -21 };
+
+function buildMagneticGraph(nodeCount = 96) {
+  const nodes = [];
+  const edges = [];
+
+  for (let i = 0; i < nodeCount; i++) {
+    nodes.push({
+      id: `drag-node-${i}`,
+      kind: i === 0 ? "trigger_manual" : "logic_and",
+      x: i * 64,
+      y: 128,
+      width: 160,
+      height: 80,
+      zIndex: i,
+      label: `Node ${i}`,
+    });
+
+    if (i > 0) {
+      edges.push({
+        id: `drag-edge-${i}`,
+        sourceId: `drag-node-${i - 1}`,
+        targetId: `drag-node-${i}`,
+      });
+    }
+  }
+
+  return { nodes, edges };
+}
+
+const magneticGraph = buildMagneticGraph();
+const magneticTarget = magneticGraph.nodes[90];
+
+const motionSamples = Array.from({ length: 128 }, (_, index) => ({
+  tilt: ((index % 17) - 8) * 0.42,
+  scale: index % 3 === 0 ? 1.016 : index % 3 === 1 ? 1.018 : 1.022,
+}));
+
+export function registerCanvasInteractionBenchmarks(bench) {
+  bench
+    .add("canvas: fit viewport for 23-segment graph", () =>
+      computeFitCanvasViewport(nodeRects, visibleNodeIds, 390, 844, {
+        top: 60,
+        right: 16,
+        bottom: 96,
+        left: 16,
+      }),
+    )
+    .add("canvas: cascade-drag group and all child nodes", () => {
+      const next = {
+        ...nodeRects,
+        [dragGroupId]: {
+          ...dragGroupRect,
+          x: snapCanvasCoordinate(dragGroupRect.x + dragDelta.x, true),
+          y: snapCanvasCoordinate(dragGroupRect.y + dragDelta.y, true),
+        },
+      };
+
+      for (let i = 0; i < dragChildren.length; i++) {
+        const child = dragChildren[i];
+        next[child.id] = {
+          ...child.rect,
+          x: snapCanvasCoordinate(child.rect.x + dragDelta.x, true),
+          y: snapCanvasCoordinate(child.rect.y + dragDelta.y, true),
+        };
+      }
+
+      return next;
+    })
+    .add("canvas: rebuild Bezier geometry for 23 segment wires", () => {
+      const geometry = [];
+
+      for (let i = 0; i < wireSegments.length; i++) {
+        const wire = wireSegments[i];
+        geometry.push(buildBezierWireGeometry(wire.source, wire.target));
+      }
+
+      return geometry;
+    })
+    .add("canvas: calculate grid transform for one pan frame", () =>
+      getCanvasGridTransform(483.25, -226.75, 0.92),
+    )
+    .add("canvas: find magnetic target in 96-node workflow graph", () =>
+      findMagneticInputPort({
+        nodes: magneticGraph.nodes,
+        edges: magneticGraph.edges,
+        sourceId: magneticGraph.nodes[0].id,
+        pointerWorldX: magneticTarget.x,
+        pointerWorldY: magneticTarget.y + magneticTarget.height / 2,
+      }),
+    )
+    .add("motion: compute drag tilt for 128 active nodes", () => {
+      let totalTilt = 0;
+
+      for (let i = 0; i < motionSamples.length; i++) {
+        totalTilt += computeDragTiltDeg(motionSamples[i].tilt);
+      }
+
+      return totalTilt;
+    })
+    .add("motion: resolve drag target state for 128 active nodes", () => {
+      let totalScale = 0;
+
+      for (let i = 0; i < motionSamples.length; i++) {
+        const sample = motionSamples[i];
+        const state = resolveCanvasNodeMotionState(true, true, sample.tilt, sample.scale);
+        totalScale += state.scale;
+      }
+
+      return totalScale;
+    });
+}
