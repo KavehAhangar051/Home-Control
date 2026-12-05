@@ -59,9 +59,16 @@ export interface Lm35CalibrationModel {
   pointCount: number;
 }
 
+export interface AnalogGaugeRangeConfig {
+  min: number;
+  max: number;
+  cutoffs: number[];
+}
+
 export interface AnalogInputInterpretationConfig {
   model: AnalogInterpretationModel;
   displayMode: AnalogDisplayMode;
+  gaugeRange: AnalogGaugeRangeConfig;
   lm35Calibration: {
     /** Legacy two-point calibration retained for backward compatibility. */
     rawAt0C: number;
@@ -101,6 +108,7 @@ export function getDefaultAnalogInputInterpretation(
   return {
     model: "raw",
     displayMode: "text",
+    gaugeRange: { min: 0, max: 100, cutoffs: [18, 28, 35] },
     lm35Calibration: {
       rawAt0C: 0,
       rawAt100C: Math.max(1, Math.round((maxValue * 1000) / 3100)),
@@ -114,6 +122,7 @@ export function normalizeAnalogInputInterpretation(
   raw?: {
     model?: AnalogInterpretationModel;
     displayMode?: AnalogDisplayMode;
+    gaugeRange?: { min?: number; max?: number; cutoffs?: number[] };
     lm35Calibration?: {
       rawAt0C?: number;
       rawAt100C?: number;
@@ -158,6 +167,29 @@ export function normalizeAnalogInputInterpretation(
         }))
     : [];
 
+  const rawGaugeMin = raw?.gaugeRange?.min;
+  const rawGaugeMax = raw?.gaugeRange?.max;
+  const rawGaugeCutoffs = raw?.gaugeRange?.cutoffs;
+  const gaugeMin = Number.isFinite(rawGaugeMin)
+    ? Math.min(149, Math.max(0, Number(rawGaugeMin)))
+    : defaults.gaugeRange.min;
+  const gaugeMax = Number.isFinite(rawGaugeMax)
+    ? Math.min(150, Math.max(gaugeMin + 1, Number(rawGaugeMax)))
+    : Math.max(gaugeMin + 1, defaults.gaugeRange.max);
+  const gaugeCutoffs = Array.isArray(rawGaugeCutoffs)
+    ? [...new Set(
+        rawGaugeCutoffs.filter(
+          (cutoff): cutoff is number =>
+            typeof cutoff === "number" &&
+            Number.isFinite(cutoff) &&
+            cutoff > gaugeMin &&
+            cutoff < gaugeMax,
+        ),
+      )]
+        .sort((a, b) => a - b)
+        .slice(0, 4)
+    : defaults.gaugeRange.cutoffs;
+
   const candidate = raw?.lm35Calibration?.applied;
 
   const applied =
@@ -184,6 +216,7 @@ export function normalizeAnalogInputInterpretation(
   return {
     model: source === "sensor" && raw?.model === "lm35" ? "lm35" : "raw",
     displayMode: raw?.displayMode === "gauge" ? "gauge" : "text",
+    gaugeRange: { min: gaugeMin, max: gaugeMax, cutoffs: gaugeCutoffs },
     lm35Calibration: {
       rawAt0C: calibrationIsValid ? rawAt0C : defaults.lm35Calibration.rawAt0C,
       rawAt100C: calibrationIsValid ? rawAt100C : defaults.lm35Calibration.rawAt100C,
