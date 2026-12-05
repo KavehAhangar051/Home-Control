@@ -4,6 +4,8 @@ All notable changes to Home Control Dashboard will be documented in this file. T
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Published release artefacts and exact source commits remain authoritative on [GitHub Releases](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases).
 
+This file is the single place where dashboard version entries are maintained. [VERSIONING.md](VERSIONING.md) defines the release policy and links here instead of repeating release notes.
+
 ## [Unreleased]
 
 ### Added
@@ -19,6 +21,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pub
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.8.19] - 2026-12-05
+
+### Changed
+
+- Workflow wire geometry now derives each incoming port index inside the geometry pass instead of a separate index map, removing one memoised pass over the edge list. Explicit `targetPortIndex` values keep priority over the positional fallback, so wire anchors are unchanged.
+
+## [1.8.18] - 2026-12-05
+
+### Removed
+
+- The signal particle that followed the draft wire while a magnetic target was active. Stable connection wires and their particles are unaffected.
+
 ## [1.8.17] - 2026-12-05
 
 ### Changed
@@ -31,6 +45,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pub
 
 - Dashboard tab visibility is now synchronized through one document-level state and event.
 - CSS animations and canvas render loops pause while the dashboard tab is hidden, then resume without resetting their visual phase.
+
+## Earlier dashboard versions
+
+Entries for 1.8.15 and earlier were not written in this format at the time. Their summaries are preserved in [VERSIONING.md](VERSIONING.md#dashboard-release-history-before-1816) and the published releases remain authoritative.
 
 ## Published releases
 
