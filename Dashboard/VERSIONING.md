@@ -203,3 +203,5 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 ### Dashboard 1.8.9
 
 - Moves Mobile Dock shell, tab and label size transitions to Motion layout projections, with scale-corrected nested content and geometry-keyed measurements. Existing panel/pill choreography, drag, RTL, reduced-motion preference and hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
+
+- Keeps off-screen Dock label measurement refs and observers stable across active-route/panel updates, remeasuring only when the rendered item IDs or labels change. Existing RTL sizing and responsive behavior are preserved.

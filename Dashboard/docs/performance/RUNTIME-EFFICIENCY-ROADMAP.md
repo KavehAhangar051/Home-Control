@@ -223,3 +223,5 @@ Workflow port dragging now retains its lazily constructed connection validator a
 ## Batch 4 follow-up — Mobile Dock layout projection
 
 The mobile `ExpandableTabs` navigation shell and active tab previously interpolated CSS `width`/`height` directly. They now update to their target layout and let Motion project the visual transition through transforms. Direct shell children and tab content wrappers use nested layout projections for scale correction. Stable layout dependencies limit measurements to real shell/tab geometry changes rather than every parent render. Existing panel, pill, spring, drag and RTL motion remain enabled. This is a source-level rendering-path optimization; physical-device FPS and frame-time improvements remain unmeasured pending a matched iPhone/Android trace.
+
+The Dock's off-screen Persian label measurement also uses stable per-item ref callbacks and a label-signature dependency. Active route/panel state changes reuse the existing measurements and observer rather than repeating geometry reads and observer setup; label additions/changes still trigger fresh measurements.

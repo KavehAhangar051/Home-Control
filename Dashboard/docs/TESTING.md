@@ -145,3 +145,5 @@ Cloudflare analog-range normalization must retain both ordered edge-specific act
 ## Presentation-only motion verification
 
 - Mobile Dock shell, tab, and label motion changes remain outside automated UI-detail tests under this repository's testing policy. Verify open/close, tab switching, panel drag dismissal, narrow-screen clamping, RTL, and the dashboard animation toggle in a real browser/device. Report performance measurements only from matched browser/device traces; source-level changes alone do not establish an FPS improvement.
+
+- Verify Mobile Dock label sizing after route/panel changes, optional macros appearing/disappearing, viewport resizing, and font loading. Unchanged labels should retain their measurements; label or item changes must still be measured correctly.
