@@ -156,6 +156,7 @@ export function ToastProvider({
   reducedMotion = false,
 }: ToastProviderProps) {
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
+
   const [announcements, setAnnouncements] = useState<Announcement>({
     polite: null,
     assertive: null,
@@ -200,6 +201,7 @@ export function ToastProvider({
   const hide = useCallback(
     (id: number) => {
       clearTimer(id);
+
       if (lastToastRef.current?.id === id) lastToastRef.current = null;
       setToasts((current) => current.filter((toast) => toast.id !== id));
     },
@@ -211,6 +213,7 @@ export function ToastProvider({
 
     const handle = setTimeout(() => {
       timersRef.current.delete(id);
+
       if (lastToastRef.current?.id === id) lastToastRef.current = null;
       setToasts((current) => current.filter((toast) => toast.id !== id));
     }, remaining);
@@ -259,8 +262,10 @@ export function ToastProvider({
           ),
         );
         clearTimer(previous.id);
+
         if (duration > 0) startTimer(previous.id, duration);
         lastToastRef.current = { ...previous, createdAt: now };
+
         return previous.id;
       }
 

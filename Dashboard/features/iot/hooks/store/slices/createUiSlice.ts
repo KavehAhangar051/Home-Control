@@ -48,7 +48,9 @@ export const createUiSlice: StateCreator<IoTStoreState, [], [], UiSlice> = (set,
 
   showToast: (message, type, action) => {
     const level = get().notificationLevel;
+
     if (level === "errors" && type !== "error") return;
+
     if (level === "important" && type === "success") return;
     set({ toast: { message, type, action } });
   },
