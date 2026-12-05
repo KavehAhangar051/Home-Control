@@ -393,6 +393,71 @@ describe("Cloudflare & ESP32 Config Boundary Serialization Contracts", () => {
     });
   });
 
+  it("preserves analog PWM operation metadata on digital-input rule actions during Cloudflare normalization", () => {
+    const normalized = normalizeSegmentRule({
+      highActions: [
+        {
+          reqHold: 0,
+          targetPin: "18",
+          actionOn: true,
+          actionType: 1,
+          delay: 3,
+          analogMode: "step",
+          stepDelta: -10,
+          stepUnit: "percent",
+        },
+        {
+          reqHold: 0,
+          targetPin: "19",
+          actionOn: true,
+          analogMode: "power",
+          powerToggle: true,
+        },
+      ],
+      lowActions: [
+        {
+          reqHold: 0,
+          targetPin: "20",
+          actionOn: false,
+          analogMode: "step",
+          stepDelta: 128,
+          stepUnit: "raw",
+        },
+      ],
+    });
+
+    assert.deepEqual(normalized, {
+      highActions: [
+        {
+          reqHold: 0,
+          targetPin: "18",
+          actionOn: true,
+          actionType: 1,
+          delay: 3,
+          analogMode: "step",
+          stepDelta: -10,
+          stepUnit: "percent",
+        },
+        {
+          reqHold: 0,
+          targetPin: "19",
+          actionOn: true,
+          analogMode: "power",
+          powerToggle: true,
+        },
+      ],
+      lowActions: [
+        {
+          reqHold: 0,
+          targetPin: "20",
+          actionOn: false,
+          analogMode: "step",
+          stepDelta: 128,
+          stepUnit: "raw",
+        },
+      ],
+    });
+  });
   it("round-trips and normalizes analog_input ADC1 fields across Cloudflare serialization", () => {
     const deserialized = deserializeFromCloudflare({
       segments_definition: [
