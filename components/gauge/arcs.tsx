@@ -102,6 +102,7 @@ export const GaugeZones = ({
         const from = index === 0 ? min : zones[index - 1].to;
         const to = index === zones.length - 1 ? max : Math.min(zone.to, max);
         const start = positionOf(from) + (index === 0 ? 0 : gap / 2);
+
         const end =
           positionOf(to) - (index === zones.length - 1 ? 0 : gap / 2);
 

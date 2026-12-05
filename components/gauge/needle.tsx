@@ -19,6 +19,7 @@ export const GaugeNeedle = ({
 }: GaugeNeedleProps) => {
   const { radius, min, max, value, startAngle, endAngle } =
     useRoundGauge("GaugeNeedle");
+
   const span = max - min;
   const progress = span === 0 ? 0 : (value - min) / span;
   const angle = startAngle + progress * (endAngle - startAngle);

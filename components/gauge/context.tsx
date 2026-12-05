@@ -95,6 +95,7 @@ export const useGaugeContextValue = ({
 
   const resolvedStart = startAngle + rotate;
   const resolvedEnd = endAngle + rotate;
+
   const positionOf = (nextValue: number) =>
     valueToAngle(nextValue, min, max, resolvedStart, resolvedEnd);
 
