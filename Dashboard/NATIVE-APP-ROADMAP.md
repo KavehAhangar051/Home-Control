@@ -8,11 +8,12 @@
 - محدوده: اپلیکیشن Android مبتنی بر Dashboard/ و مسیر آینده iOS
 - وضعیت جاری: Capacitor در manifest پروژه ثبت شده؛ ساخت Native و انتشار OTA/APK در معماری و CI جاری مستند شده‌اند. تست فیزیکی دستگاه باید جدا از موفقیت CI ارزیابی شود.
 
-## یادداشت اجرایی جدید — ۵ دسامبر ۲۰۲۶ (Native 1.1.9)
+## یادداشت اجرایی جدید — ۵ دسامبر ۲۰۲۶ (Native 1.1.10)
 
 - مسیر فرمان صوتی در اپلیکیشن Android از Web Speech API داخل WebView جدا شد؛ WebView اندروید این API را پشتیبانی نمی‌کند.
-- اپلیکیشن Native اکنون از `android.speech.SpeechRecognizer` از طریق متدهای افزوده‌شده به `AndroidRuntimePermissionsPlugin` استفاده می‌کند. مجوز موجود `microphone` و `RECORD_AUDIO` حفظ شده و query سرویس `RecognitionService` برای Android 11+ به Manifest تولیدشده افزوده می‌شود.
+- اپلیکیشن Native اکنون از `android.speech.SpeechRecognizer` از طریق متدهای افزوده‌شده به `AndroidRuntimePermissionsPlugin` استفاده می‌کند. مجوز موجود `microphone` و `RECORD_AUDIO` حفظ شده و query سرویس `RecognitionService` داخل عنصر ریشه Manifest برای Android 11+ افزوده می‌شود.
 - داشبورد وب همچنان از Web Speech API مرورگرهای پشتیبانی‌شده استفاده می‌کند؛ مرورگرهای فاقد این API باید خطای روشن نمایش دهند. این تغییر، پشتیبانی iOS Safari را اضافه نمی‌کند.
+- ساخت Native 1.1.9 به‌دلیل قرار گرفتن query بیرون از عنصر ریشه Manifest در مرحله پردازش Manifest متوقف شد و APK منتشر نشد. در Native 1.1.10 جایگذاری query اصلاح شده و ساخت مجدد انجام می‌شود.
 - قراردادهای Backend، MQTT، WebSocket، ESP32 و ساختار تنظیمات تغییر نکرده‌اند. تست سخت‌افزاری میکروفون و دسترس‌پذیری زبان فارسی باید روی دستگاه واقعی انجام شود.
 
 ## راهنمای سریع این دفتر تاریخی
