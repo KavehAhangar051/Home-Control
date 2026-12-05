@@ -748,8 +748,9 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     socket.onerror = () => {
       if (ws === socket) socket.close();
     };
+  };
 
-    const applyNetworkUpdate = (info: AndroidLocalNetworkInfo | null, forceReprobe: boolean) => {
+  const applyNetworkUpdate = (info: AndroidLocalNetworkInfo | null, forceReprobe: boolean) => {
       currentNetworkInfo = info;
       rebuildCandidates();
 
@@ -954,7 +955,6 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       deps.setIsLocalWebSocketConnected?.(false);
       deps.setIsLocal(deps.getIsMqttDeviceOnline?.() ?? false);
     };
-  }
 }
 
 export function useConnectionStrategy() {
