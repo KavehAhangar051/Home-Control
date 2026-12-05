@@ -263,7 +263,9 @@ export default function AnalogInputConfigEditor({
         interpretation.displayMode === "gauge" && (
           <div className="space-y-2 rounded-xl border border-border-color bg-secondary/50 p-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-text-primary">مقیاس و آستانه‌های دما</span>
+              <span className="text-[11px] font-semibold text-text-primary">
+                مقیاس و آستانه‌های دما
+              </span>
               <span className="text-[9px] text-text-muted">°C</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -314,7 +316,9 @@ export default function AnalogInputConfigEditor({
             </div>
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-medium text-text-secondary">مرز تقسیم‌بندی بازه‌ها</span>
+                <span className="text-[10px] font-medium text-text-secondary">
+                  مرز تقسیم‌بندی بازه‌ها
+                </span>
                 <span className="font-mono text-[9px] text-text-muted" dir="ltr">
                   {interpretation.gaugeRange.cutoffs.length}/4
                 </span>
@@ -371,7 +375,9 @@ export default function AnalogInputConfigEditor({
                   ))}
                 </div>
               ) : (
-                <p className="text-[10px] text-text-muted">همه دماها در یک بازه نمایش داده می‌شوند.</p>
+                <p className="text-[10px] text-text-muted">
+                  همه دماها در یک بازه نمایش داده می‌شوند.
+                </p>
               )}
               <button
                 type="button"
@@ -404,7 +410,8 @@ export default function AnalogInputConfigEditor({
               </button>
             </div>
             <p className="text-[9px] leading-4 text-text-muted">
-              این بازه‌ها فقط مقیاس و تقسیم‌بندی ظاهری Gauge را تغییر می‌دهند؛ کالیبراسیون و داده سنسور تغییر نمی‌کند.
+              این بازه‌ها فقط مقیاس و تقسیم‌بندی ظاهری Gauge را تغییر می‌دهند؛ کالیبراسیون و داده سنسور
+              تغییر نمی‌کند.
             </p>
           </div>
         )}
