@@ -151,6 +151,7 @@ export function appendActivityEvent(input: ActivityEventInput): void {
 
 
   const timestamp = Date.now();
+
   const entry: ActivityHistoryEntry = {
     id: `${timestamp}-${++nextEventId}`,
     timestamp,

@@ -138,7 +138,7 @@ export function normalizeAnalogInputInterpretation(
     gaugeRange?: {
       min?: number;
       max?: number;
-      cutoffs?: Array<number | { id?: string; value?: number }>;
+      cutoffs?: Array<{ id?: string; value?: number }>;
     };
     lm35Calibration?: {
       rawAt0C?: number;
@@ -187,25 +187,24 @@ export function normalizeAnalogInputInterpretation(
   const rawGaugeMin = raw?.gaugeRange?.min;
   const rawGaugeMax = raw?.gaugeRange?.max;
   const rawGaugeCutoffs = raw?.gaugeRange?.cutoffs;
+
   const gaugeMin = Number.isFinite(rawGaugeMin)
     ? Math.min(149, Math.max(0, Number(rawGaugeMin)))
     : defaults.gaugeRange.min;
+
   const gaugeMax = Number.isFinite(rawGaugeMax)
     ? Math.min(150, Math.max(gaugeMin + 1, Number(rawGaugeMax)))
     : Math.max(gaugeMin + 1, defaults.gaugeRange.max);
+
   const gaugeCutoffs = Array.isArray(rawGaugeCutoffs)
     ? rawGaugeCutoffs
         .map((cutoff, index) => ({
-          id:
-            typeof cutoff === "object" && cutoff.id?.trim()
-              ? cutoff.id
-              : `threshold-${index + 1}`,
-          value: typeof cutoff === "number" ? cutoff : cutoff.value,
+          id: cutoff.id?.trim() || `threshold-${index + 1}`,
+          value: cutoff.value,
         }))
         .filter(
-          (cutoff): cutoff is { id: string; value: number } =>
-            typeof cutoff.value === "number" &&
-            Number.isFinite(cutoff.value) &&
+          (cutoff): cutoff is AnalogGaugeThreshold =>
+            isJsonNumber(cutoff.value) &&
             cutoff.value > gaugeMin &&
             cutoff.value < gaugeMax,
         )
