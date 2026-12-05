@@ -156,3 +156,8 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 
 - Applies the beUI Morph Select shared-surface interaction to the centralized dashboard Select component.
 - Retains Base UI selection semantics, option values, form events, keyboard/focus behavior, and all ESP32/MQTT/backend contracts. Dashboard-only PATCH release.
+
+
+### Dashboard 1.8.1
+
+- Preserves the closing phase of the Morph Select shared-surface transition while keeping Base UI responsible for selection, focus, and keyboard behavior. Dashboard-only PATCH correction.
