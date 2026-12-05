@@ -1137,3 +1137,10 @@ The APK download link exposes its Android API compatibility note through aria-de
 - The trigger and popup now share a per-instance Motion `layoutId` inside an isolated `LayoutGroup`, so the trigger surface morphs into the option panel and back instead of running an independent zoom/slide entrance. The popup's old scale/slide keyframes are removed to avoid competing transform animations.
 - The morph uses the existing `SPRING_LAYOUT` token and the dashboard's authoritative `animationsEnabled` preference through `useDashboardReducedMotion`. When animations are disabled, the shared transition is immediate; no option, form, persistence, MQTT, ESP32, or backend contract changes.
 - All consumers of `@/components/ui/select` inherit the interaction centrally. Custom tabs, segmented controls, toggle groups, and radio-card selectors are not Select controls and remain unchanged.
+
+
+## Motion layout measurement gating (5 December 2026)
+
+- The Morph Select trigger and popup now scope Motion layout measurements to the open/closed state. The shared `layoutId` morph and its existing spring remain unchanged, while unrelated parent renders no longer request fresh layout measurements for the shared surface.
+- Toast stack items scope position-layout measurements to the ordered toast IDs. Measurements still run when a toast enters, exits, or the stack order changes, preserving the existing entrance, exit, and stack-reflow animations while skipping unrelated parent renders.
+- Both changes are presentation-only. Toast timing, announcement behavior, Select values/events/focus, store actions, MQTT, ESP32 commands, persistence, and backend contracts remain unchanged. No numeric FPS gain is claimed without a matched device/browser trace.
