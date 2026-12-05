@@ -40,8 +40,9 @@ jobs:
       - name: Install locked dashboard dependencies
         run: bun run r -- bun ci
 
-      - name: Build dashboard assets
-        run: bun run r -- bun run ios:build:assets
+      - name: Prepare placeholder web assets for native compilation
+        run: |
+          bun run r --raw sh -c 'mkdir -p out && printf "%s" "<!doctype html><html><body>Native iOS bridge validation</body></html>" > out/index.html'
 
       - name: Generate and synchronize the iOS platform
         run: bun run r -- bun run ios:prepare

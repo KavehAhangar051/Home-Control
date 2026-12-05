@@ -26,8 +26,8 @@ public class IOSSpeechRecognitionPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc public func isSpeechRecognitionAvailable(_ call: CAPPluginCall) {
         let language = call.getString("language") ?? "fa-IR"
-        let recognizer = makeSpeechRecognizer(language: language)
-        call.resolve(["available": recognizer != nil])
+        let locale = makeSpeechLocale(language: language)
+        call.resolve(["available": locale != nil])
     }
 
     @objc public func startSpeechRecognition(_ call: CAPPluginCall) {
@@ -38,17 +38,15 @@ public class IOSSpeechRecognitionPlugin: CAPPlugin, CAPBridgedPlugin {
         }
 
         let language = call.getString("language") ?? "fa-IR"
-        guard let recognizer = makeSpeechRecognizer(language: language) else {
+        guard let locale = makeSpeechLocale(language: language) else {
             call.reject("تشخیص گفتار فارسی توسط سرویس iOS این دستگاه پشتیبانی نمی‌شود.")
             return
         }
-
 
         cancelActiveRecognition()
         generation += 1
         let currentGeneration = generation
         activeSessionId = requestedSessionId
-        speechRecognizer = recognizer
         lastFinalTranscript = ""
         pendingStartCall = call
 
@@ -74,6 +72,12 @@ public class IOSSpeechRecognitionPlugin: CAPPlugin, CAPBridgedPlugin {
                             return
                         }
 
+                        guard let recognizer = SFSpeechRecognizer(locale: locale) else {
+                            self.rejectStart("ساخت سرویس تشخیص گفتار iOS ناموفق بود.")
+                            return
+                        }
+
+                        self.speechRecognizer = recognizer
                         self.beginRecognition(
                             call: call,
                             recognizer: recognizer,
@@ -109,7 +113,7 @@ public class IOSSpeechRecognitionPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(["cancelled": true])
     }
 
-    private func makeSpeechRecognizer(language: String) -> SFSpeechRecognizer? {
+    private func makeSpeechLocale(language: String) -> Locale? {
         let requestedIdentifier = language.replacingOccurrences(of: "_", with: "-").lowercased()
         let supportedLocales = SFSpeechRecognizer.supportedLocales()
         let exactLocale = supportedLocales.first {
@@ -119,11 +123,7 @@ public class IOSSpeechRecognitionPlugin: CAPPlugin, CAPBridgedPlugin {
             $0.identifier.lowercased().hasPrefix("fa")
         }
 
-        guard let locale = exactLocale ?? persianFallback else {
-            return nil
-        }
-
-        return SFSpeechRecognizer(locale: locale)
+        return exactLocale ?? persianFallback
     }
 
     private func requestSpeechAuthorization(completion: @escaping (Bool) -> Void) {
