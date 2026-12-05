@@ -2,6 +2,7 @@ import {
   isJsonBoolean,
   isJsonNumber,
   isJsonString,
+  type JsonObject,
   type JsonValue,
 } from "@/lib/json";
 
@@ -95,7 +96,7 @@ const textDecoder = new TextDecoder();
  * State payloads have already passed through JSON.parse. Check only the record
  * shape here; every field consumed below keeps its own type and range guard.
  */
-function isParsedJsonObject(value: unknown): value is Record<string, unknown> {
+function isParsedJsonObject(value: unknown): value is JsonObject {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
