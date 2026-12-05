@@ -130,3 +130,11 @@ Cloudflare analog-range normalization must retain both ordered edge-specific act
 
 - The group filter uses the group name for React child identity while retaining its existing controlled tab values and index-based selection mapping. This is a presentation reconciliation fix; no hardware, MQTT, persistence or backend behavior changes.
 - The unused `ChevronRight` shell export and its now-orphaned `ArrowRight01` component file were removed after Knip identified them as unreferenced. Five Oxlint spacing violations were corrected without changing the analog-range editor or MQTT frame logic. Keep the existing lint, typecheck, Knip and production-build gates; no UI-detail tests are added.
+
+
+### Shared Select Morph verification (5 December 2026)
+
+- The shared `components/ui/select.tsx` keeps Base UI as the selection and accessibility primitive; only the presentation surface changes to a shared-layout Morph transition.
+- Verify representative `xs`, `sm`, and `md` selects, long and grouped option lists, disabled options, empty-value options, controlled and uncontrolled forms, RTL placement, touch and fine-pointer positioning, keyboard open/navigation/escape/selection, focus return, and error descriptions.
+- Toggle the dashboard's `animationsEnabled` preference both ways: the morph must run only when enabled, while selection and focus behavior remain identical. Also verify operating-system reduced motion.
+- No new UI-detail tests are added under the repository testing policy. Run Biome lint/format, TypeScript typecheck, the existing regression suite, Knip CI audits, and the single final production build; report any pre-existing diagnostic test failures separately.
