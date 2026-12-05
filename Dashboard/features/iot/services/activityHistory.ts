@@ -3,7 +3,9 @@ export type ActivityCategory = "device" | "automation";
 export type ActivityOutcome = "sent" | "failed" | "saved" | "received";
 
 type LegacyActivityOutcome = "confirmed" | "acknowledged" | "state-only" | "timeout" | "mismatch";
+
 type StoredActivityOutcome = ActivityOutcome | LegacyActivityOutcome;
+
 type StoredActivityEntry = Omit<ActivityHistoryEntry, "outcome"> & { outcome: StoredActivityOutcome };
 
 export interface ActivityHistoryEntry {

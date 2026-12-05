@@ -32,6 +32,7 @@ function getOutcomeLabel(outcome: ActivityOutcome): string {
 
 function getOutcomeTone(outcome: ActivityOutcome): "success" | "danger" | "neutral" {
   if (outcome === "saved" || outcome === "received") return "success";
+
   if (outcome === "sent") return "neutral";
 
   return "danger";
@@ -140,14 +141,14 @@ export default function ActivityHistorySection() {
                 className={
                   entry.outcome === "saved" || entry.outcome === "received"
                     ? "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success"
-                    : entry.outcome === "failed" || entry.outcome === "timeout" || entry.outcome === "mismatch"
+                    : entry.outcome === "failed"
                       ? "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-danger/10 text-danger"
                       : "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary/70 text-text-secondary"
                 }
               >
                 {entry.outcome === "saved" || entry.outcome === "received" ? (
                   <CheckCircle2 className="size-4" aria-hidden="true" />
-                ) : entry.outcome === "failed" || entry.outcome === "timeout" || entry.outcome === "mismatch" ? (
+                ) : entry.outcome === "failed" ? (
                   <AlertCircle className="size-4" aria-hidden="true" />
                 ) : (
                   <Clock3 className="size-4" aria-hidden="true" />
