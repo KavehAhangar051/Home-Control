@@ -107,9 +107,11 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
               value={action.targetPin}
               onChange={(e) => {
                 const targetPin = e.target.value.replace(/[^0-9]/g, "");
+
                 const targetSegment = segments.find(
                   (segment) => segment.type !== "placeholder" && segment.pin.trim() === targetPin,
                 );
+
                 if (isAnalogOutputSegment(targetSegment)) {
                   onUpdate({ targetPin, analogMode: action.analogMode ?? "set" });
                 } else {
