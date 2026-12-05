@@ -21,6 +21,12 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.8.23] - 2026-12-05
+
+### Changed
+
+- On mobile, moves the auxiliary ESP board action below the Modules subsection tabs while keeping its desktop placement inline and preserving the existing board-creation behavior.
+
 ## [1.8.22] - 2026-12-05
 
 ### Changed

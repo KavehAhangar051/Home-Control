@@ -385,7 +385,7 @@ function ModulesWorkspace() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
         <SubsectionTabs
           items={MODULES_TABS}
           activeId={activeModulesTab}
