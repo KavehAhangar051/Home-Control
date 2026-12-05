@@ -234,6 +234,8 @@ The handle is registered after client mount, so it is expected to be unavailable
 - `cls` is the maximum observed CLS session window (1-second gap, 5-second maximum window), not a lifetime sum.
 - `inpWorstMs` is the longest observed Event Timing interaction group in the current document. It is not the official field INP percentile; use a field RUM implementation such as `web-vitals/attribution` when official INP reporting is required.
 - `inpWorstAttribution` breaks that observed interaction into input delay, event processing and presentation delay. Long Animation Frames remain an additional script/style/layout diagnostic where supported.
+- `loafWorstAttribution` describes the longest frame: blocking time, work before rendering, render/style-layout timing, whether a UI event occurred, and up to three longest attributed main-thread scripts. Each script includes its invocation source/type, function name, forced style/layout time and a query/hash-free asset path.
+- Missing script entries do not prove JavaScript was uninvolved: rendering work and cross-origin/privacy boundaries may not expose script attribution. The reported function is the entry point, not necessarily the deepest slow function.
 - Metrics are opt-in in production and stay local. No performance data is transmitted to a service.
 
 Use Chrome DevTools Performance traces or Android Perfetto for repeatable device-level validation. The local snapshot is a diagnostic aid, not a substitute for a controlled before/after trace or field data.

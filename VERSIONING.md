@@ -48,6 +48,10 @@ Commit types guide the release decision; they do not silently modify versions.
 
 ## Recent dashboard release notes
 
+### Dashboard 1.8.13
+
+- Extends the opt-in browser performance report with Long Animation Frame timing breakdowns and bounded attribution for the three longest contributing main-thread scripts. Script query strings and fragments are excluded; collection remains local and production-opt-in. No ESP32, MQTT, persistence, Native or backend behavior changes. Dashboard-only PATCH.
+
 ### Dashboard 1.8.12
 
 - Removes redundant recursive JSON-tree validation from MQTT `state_sync` record parsing after `JSON.parse`, while retaining the existing field-level type and range checks. Two CodSpeed CPU Simulation runs measured the full snapshot parser at 0.9438–0.9439 ms versus the 1.0275 ms baseline (about 8.1% lower modeled CPU time). MQTT payloads, ESP32 protocol semantics, state ordering, acknowledgements, and timer behavior are unchanged. Dashboard-only PATCH.

@@ -24,6 +24,8 @@ export interface DashboardPerfSnapshot {
   longTaskTotalBlockingMs: number;
   /** Worst Long Animation Frame duration (ms). */
   loafWorstMs: number | null;
+  /** Timing and script attribution for the worst observed Long Animation Frame. */
+  loafWorstAttribution: DashboardLoafAttribution | null;
   /** Total Long Animation Frame blocking duration (ms). */
   loafTotalBlockingMs: number;
   /** Supported PerformanceObserver entry types active in this session. */
@@ -37,6 +39,27 @@ export interface DashboardInteractionAttribution {
   inputDelayMs: number;
   processingDurationMs: number;
   presentationDelayMs: number;
+}
+
+export interface DashboardLoafScriptAttribution {
+  durationMs: number;
+  forcedStyleAndLayoutMs: number;
+  invoker: string | null;
+  invokerType: string | null;
+  sourceURL: string | null;
+  sourceFunctionName: string | null;
+  windowAttribution: string | null;
+}
+
+export interface DashboardLoafAttribution {
+  durationMs: number;
+  blockingDurationMs: number;
+  workDurationMs: number;
+  renderDurationMs: number;
+  preLayoutDurationMs: number;
+  styleAndLayoutDurationMs: number;
+  firstUIEventTimestampMs: number | null;
+  scripts: DashboardLoafScriptAttribution[];
 }
 
 export interface DashboardPerfHandle {
@@ -55,8 +78,22 @@ interface LayoutShiftEntry extends PerformanceEntry {
   hadRecentInput: boolean;
 }
 
+interface LongAnimationFrameScriptEntry {
+  duration: number;
+  forcedStyleAndLayoutDuration?: number;
+  invoker?: string;
+  invokerType?: string;
+  sourceURL?: string;
+  sourceFunctionName?: string;
+  windowAttribution?: string;
+}
+
 interface LongAnimationFrameEntry extends PerformanceEntry {
   blockingDuration?: number;
+  firstUIEventTimestamp?: number;
+  renderStart?: number;
+  styleAndLayoutStart?: number;
+  scripts?: readonly LongAnimationFrameScriptEntry[];
 }
 
 interface EventPerformanceObserverInit extends PerformanceObserverInit {
@@ -106,9 +143,66 @@ function createInitialSnapshot(supportedTypes: string[]): DashboardPerfSnapshot 
     longTaskWorstMs: null,
     longTaskTotalBlockingMs: 0,
     loafWorstMs: null,
+    loafWorstAttribution: null,
     loafTotalBlockingMs: 0,
     supportedTypes,
     updatedAt: Date.now(),
+  };
+}
+
+function roundDuration(value: number): number {
+  return Math.round(Math.max(0, value) * 10) / 10;
+}
+
+function getScriptPath(sourceURL?: string): string | null {
+  if (!sourceURL) return null;
+
+  // Keep the useful asset path while excluding query/hash data from diagnostics.
+  return sourceURL.split(/[?#]/, 1)[0].slice(0, 240) || null;
+}
+
+function getLoafAttribution(entry: LongAnimationFrameEntry): DashboardLoafAttribution {
+  const endTime = entry.startTime + entry.duration;
+  const renderStart = entry.renderStart;
+  const styleAndLayoutStart = entry.styleAndLayoutStart;
+  const hasRenderStart = typeof renderStart === "number" && Number.isFinite(renderStart);
+  const hasStyleAndLayoutStart =
+    typeof styleAndLayoutStart === "number" && Number.isFinite(styleAndLayoutStart);
+  const workDuration = hasRenderStart ? renderStart - entry.startTime : entry.duration;
+  const renderDuration = hasRenderStart ? endTime - renderStart : 0;
+  const preLayoutDuration =
+    hasRenderStart && hasStyleAndLayoutStart ? styleAndLayoutStart - renderStart : 0;
+  const styleAndLayoutDuration = hasStyleAndLayoutStart ? endTime - styleAndLayoutStart : 0;
+  const scripts = Array.isArray(entry.scripts)
+    ? [...entry.scripts]
+        .filter((script) => Number.isFinite(script.duration))
+        .sort((a, b) => b.duration - a.duration)
+        .slice(0, 3)
+        .map((script) => ({
+          durationMs: roundDuration(script.duration),
+          forcedStyleAndLayoutMs: roundDuration(script.forcedStyleAndLayoutDuration ?? 0),
+          invoker: script.invoker ?? null,
+          invokerType: script.invokerType ?? null,
+          sourceURL: getScriptPath(script.sourceURL),
+          sourceFunctionName: script.sourceFunctionName || null,
+          windowAttribution: script.windowAttribution ?? null,
+        }))
+    : [];
+
+  return {
+    durationMs: roundDuration(entry.duration),
+    blockingDurationMs: roundDuration(
+      entry.blockingDuration ?? Math.max(0, entry.duration - 50),
+    ),
+    workDurationMs: roundDuration(workDuration),
+    renderDurationMs: roundDuration(renderDuration),
+    preLayoutDurationMs: roundDuration(preLayoutDuration),
+    styleAndLayoutDurationMs: roundDuration(styleAndLayoutDuration),
+    firstUIEventTimestampMs:
+      typeof entry.firstUIEventTimestamp === "number" && entry.firstUIEventTimestamp > 0
+        ? roundDuration(entry.firstUIEventTimestamp)
+        : null,
+    scripts,
   };
 }
 
@@ -299,6 +393,7 @@ export function usePerfObserver(): void {
 
             if (snapshot.loafWorstMs === null || duration > snapshot.loafWorstMs) {
               snapshot.loafWorstMs = duration;
+              snapshot.loafWorstAttribution = getLoafAttribution(entry);
             }
 
             snapshot.updatedAt = Date.now();
