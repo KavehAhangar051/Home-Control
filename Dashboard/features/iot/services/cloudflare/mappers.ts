@@ -134,7 +134,10 @@ function normalizeRuleActionType(raw?: number): RuleActionType {
   return 0;
 }
 
-type AnalogActionMetadata = Pick<RuleAction, "analogMode" | "stepDelta" | "stepUnit" | "powerToggle">;
+type AnalogActionMetadata = Pick<
+  RuleAction,
+  "analogMode" | "stepDelta" | "stepUnit" | "powerToggle"
+>;
 
 function normalizeAnalogActionMetadata(
   action: Partial<AnalogActionMetadata>,
@@ -166,7 +169,7 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction): AnalogRangeAc
         ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)))
         : null;
 
-  const normalized: RawAnalogRangeAction = {
+  const normalized: AnalogRangeAction = {
     targetPin: String(action.targetPin).trim(),
     actionState: hasExplicitAnalogTargetValue(targetValue)
       ? targetValue > 0
