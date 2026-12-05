@@ -73,7 +73,7 @@ export default function GroupFilterSelector({
 
           return (
             <TabsTrigger
-              key={`group:${index}:${group}`}
+              key={`group:${group}`}
               value={`group:${index}`}
               icon={<Folder className="size-3 shrink-0" aria-hidden="true" />}
               className={

@@ -1114,3 +1114,9 @@ The APK download link exposes its Android API compatibility note through aria-de
 - Each action can target a digital output or an analog/PWM output. PWM actions carry an explicit duty value in the target pin's configured resolution; digital actions use the boolean state.
 - Legacy single-action range records are normalized into the matching edge list when loaded. The dashboard sends the V3 `0x14` binary frame, while the firmware continues accepting legacy `0x0E`/`0x13` frames.
 - The backend and ESP32 retain the existing action execution semantics for immediate, delayed and duration actions. The new arrays only define ordered actions per transition.
+
+
+## Stable group-filter tab identity (5 December 2026)
+
+- Group filter tabs use the group name as their React reconciliation key instead of the current array position. The controlled Tabs value and its existing index-to-group selection mapping remain unchanged, so filtering behavior and the device-command/data paths are unaffected.
+- `ChevronRight` was removed from the internal HugeIcons shell exports after the repository-wide Knip audit confirmed there is no consumer. The dedicated `ArrowRight01` wrapper import was removed with it; other shell icons and navigation exports are unchanged.

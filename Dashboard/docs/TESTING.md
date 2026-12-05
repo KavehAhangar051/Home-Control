@@ -124,3 +124,9 @@ The mobile Service Worker now reuses the browser HTTP cache for content-hashed N
 
 
 Cloudflare analog-range normalization must retain both ordered edge-specific action arrays and continue accepting legacy single-action fields. MQTT opcode 0x14 remains the active V3 frame path; legacy encoders and normalization must not narrow accepted historical values. Existing domain/protocol checks are the validation surface; no UI-detail tests are added.
+
+
+### Group-filter identity and icon export cleanup (5 December 2026)
+
+- The group filter uses the group name for React child identity while retaining its existing controlled tab values and index-based selection mapping. This is a presentation reconciliation fix; no hardware, MQTT, persistence or backend behavior changes.
+- The unused `ChevronRight` shell export and its sole icon import were removed after Knip identified the export as unreferenced. Keep the existing lint, typecheck, Knip and production-build gates; no UI-detail tests are added.
