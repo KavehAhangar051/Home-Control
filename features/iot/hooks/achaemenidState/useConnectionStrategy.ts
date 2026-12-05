@@ -958,51 +958,39 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 }
 
 export function useConnectionStrategy() {
-    const setLocalIp = useIoTStore((state) => state.setLocalIp);
-    const setIsLocal = useIoTStore((state) => state.setIsLocal);
-    const setIsLocalWebSocketConnected = useIoTStore((state) => state.setIsLocalWebSocketConnected);
-    const setPinsState = useIoTStore((state) => state.setPinsState);
-    const setAutoOffRemaining = useIoTStore((state) => state.setAutoOffRemaining);
-    const setPinsAnalogValue = useIoTStore((state) => state.setPinsAnalogValue);
-    const setPinsLastNonZeroValue = useIoTStore((state) => state.setPinsLastNonZeroValue);
-    const setPinsPwmResolution = useIoTStore((state) => state.setPinsPwmResolution);
-    const updateAuxNodesOnlineStatus = useIoTStore((state) => state.updateAuxNodesOnlineStatus);
-    const showToast = useIoTStore((state) => state.showToast);
+  const setLocalIp = useIoTStore((state) => state.setLocalIp);
+  const setIsLocal = useIoTStore((state) => state.setIsLocal);
+  const setIsLocalWebSocketConnected = useIoTStore((state) => state.setIsLocalWebSocketConnected);
+  const setPinsState = useIoTStore((state) => state.setPinsState);
+  const setAutoOffRemaining = useIoTStore((state) => state.setAutoOffRemaining);
+  const setPinsAnalogValue = useIoTStore((state) => state.setPinsAnalogValue);
+  const setPinsLastNonZeroValue = useIoTStore((state) => state.setPinsLastNonZeroValue);
+  const setPinsPwmResolution = useIoTStore((state) => state.setPinsPwmResolution);
+  const updateAuxNodesOnlineStatus = useIoTStore((state) => state.updateAuxNodesOnlineStatus);
+  const showToast = useIoTStore((state) => state.showToast);
 
-    useEffect(() => {
-      return createLocalWebSocketController({
-        getLocalIp: () => useIoTStore.getState().localIp,
-        setLocalIp,
-        subscribeLocalIp: (listener) => useIoTStore.subscribe((state) => state.localIp, listener),
-        setIsLocal,
-        setIsLocalWebSocketConnected,
-        getIsMqttDeviceOnline: () => useIoTStore.getState().isMqttDeviceOnline,
-          onLocalConnected: () => {
-            if (!getMqttClient()) return;
-
-              void import("@/features/iot/services/mqtt/init").then(
-                ({ suspendMqttForLocalWebSocket }) => {
-                  suspendMqttForLocalWebSocket();
-                },
-              );
-            },
-              requestMqttFallbackSync: () => {
-                void import("@/features/iot/services/mqtt/init").then(({ ensureMqttFallbackStarted }) => {
-                  ensureMqttFallbackStarted();
-                });
-              },
-              setPinsState,
-              setAutoOffRemaining,
-              setPinsAnalogValue,
-              setPinsLastNonZeroValue,
-              setPinsPwmResolution,
-              updateAuxNodesOnlineStatus,
-              showToast,
-    });
-    }, [
+  useEffect(() => {
+    return createLocalWebSocketController({
+      getLocalIp: () => useIoTStore.getState().localIp,
       setLocalIp,
+      subscribeLocalIp: (listener) => useIoTStore.subscribe((state) => state.localIp, listener),
       setIsLocal,
       setIsLocalWebSocketConnected,
+      getIsMqttDeviceOnline: () => useIoTStore.getState().isMqttDeviceOnline,
+      onLocalConnected: () => {
+        if (!getMqttClient()) return;
+
+        void import("@/features/iot/services/mqtt/init").then(
+          ({ suspendMqttForLocalWebSocket }) => {
+            suspendMqttForLocalWebSocket();
+          },
+        );
+      },
+      requestMqttFallbackSync: () => {
+        void import("@/features/iot/services/mqtt/init").then(({ ensureMqttFallbackStarted }) => {
+          ensureMqttFallbackStarted();
+        });
+      },
       setPinsState,
       setAutoOffRemaining,
       setPinsAnalogValue,
@@ -1010,5 +998,17 @@ export function useConnectionStrategy() {
       setPinsPwmResolution,
       updateAuxNodesOnlineStatus,
       showToast,
-    ]);
-  }
+    });
+  }, [
+    setLocalIp,
+    setIsLocal,
+    setIsLocalWebSocketConnected,
+    setPinsState,
+    setAutoOffRemaining,
+    setPinsAnalogValue,
+    setPinsLastNonZeroValue,
+    setPinsPwmResolution,
+    updateAuxNodesOnlineStatus,
+    showToast,
+  ]);
+}
