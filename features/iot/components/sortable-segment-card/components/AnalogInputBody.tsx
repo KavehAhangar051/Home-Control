@@ -266,9 +266,7 @@ function AnalogInputBody({
                 }
               />
               <TooltipContent>
-                {interpretation.model === "lm35"
-                  ? `دما: ${displayText}°C`
-                  : `مقدار: ${displayText} ${displayRange.unit}`}
+                {`مقدار: ${displayText} ${displayRange.unit}`}
               </TooltipContent>
             </Tooltip>
           )}
