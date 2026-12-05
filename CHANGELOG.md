@@ -21,6 +21,12 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.11.1] - 2026-12-05
+
+### Fixed
+
+- Aligns condition-triggered analog PWM power actions with custom-button behavior: switching a condition action to power mode now defaults to Toggle, while saved explicit ON/OFF selections remain unchanged.
+
 ## [1.11.0] - 2026-12-05
 
 ### Added
