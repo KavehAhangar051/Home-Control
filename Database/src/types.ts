@@ -25,6 +25,10 @@ export interface RuleGuardCondition {
 /** یک اکشن قابل اجرا بر روی پین هدف (پشتیبانی از حالت دیجیتال، دابل‌کلیک، PWM و شرطی) */
 export interface RuleAction {
 	targetPin: string | number;
+	analogMode?: "set" | "step" | "power";
+	stepDelta?: number;
+	stepUnit?: "percent" | "raw";
+	powerToggle?: boolean;
 	requiredHoldTime?: DigitalHoldTime | number;
 	reqHold?: DigitalHoldTime | number;
 	actionState?: boolean;
@@ -40,6 +44,10 @@ export interface RuleAction {
 /** An ordered action executed on one edge of an analog input range. */
 export interface AnalogRangeAction {
 	targetPin: string | number;
+	analogMode?: "set" | "step" | "power";
+	stepDelta?: number;
+	stepUnit?: "percent" | "raw";
+	powerToggle?: boolean;
 	actionState?: boolean;
 	actionOn?: boolean;
 	targetValue?: number | null;
