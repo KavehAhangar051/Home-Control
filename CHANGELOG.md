@@ -21,6 +21,11 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.11.2] - 2026-12-05
+
+### Fixed
+
+- Preserves analog PWM mode, step delta/unit, and power-toggle metadata when normalizing digital-input rules and legacy analog-range actions for Cloudflare save/load round trips.
 ## [1.11.1] - 2026-12-05
 
 ### Fixed
