@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Info, X, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, type LucideIcon, X, XCircle } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
 import {
-  createContext,
   type CSSProperties,
+  createContext,
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
@@ -15,6 +16,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/reui/alert";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { DissolvePreset } from "./engine";
 
 export type ToastTone = "default" | "neutral" | "info" | "success" | "warning" | "error";
@@ -72,6 +76,8 @@ type TimerEntry = { handle: ReturnType<typeof setTimeout>; startedAt: number; re
 
 type Announcement = { polite: string; assertive: string };
 
+type AlertVariant = "default" | "destructive" | "info" | "success" | "warning" | "invert";
+
 const NOOP_CONTROLLER: ToastController = {
   show: () => 0,
   hide: () => {},
@@ -81,18 +87,19 @@ const NOOP_CONTROLLER: ToastController = {
 
 const ToastContext = createContext<ToastController>(NOOP_CONTROLLER);
 
-const TONE_PRESENTATION: Record<ToastTone, { Icon: LucideIcon; label: string; className: string }> =
-  {
-    default: { Icon: Info, label: "اطلاع‌رسانی", className: "hc-toast--default" },
-    neutral: { Icon: Info, label: "اطلاع‌رسانی", className: "hc-toast--default" },
-    info: { Icon: Info, label: "اطلاع‌رسانی", className: "hc-toast--info" },
-    success: { Icon: CheckCircle2, label: "انجام شد", className: "hc-toast--success" },
-    warning: { Icon: AlertTriangle, label: "هشدار", className: "hc-toast--warning" },
-    error: { Icon: XCircle, label: "خطا", className: "hc-toast--error" },
-  };
+const TONE_PRESENTATION: Record<ToastTone, { Icon: LucideIcon; alertVariant: AlertVariant }> = {
+  default: { Icon: Info, alertVariant: "default" },
+  neutral: { Icon: Info, alertVariant: "default" },
+  info: { Icon: Info, alertVariant: "info" },
+  success: { Icon: CheckCircle2, alertVariant: "success" },
+  warning: { Icon: AlertTriangle, alertVariant: "warning" },
+  error: { Icon: XCircle, alertVariant: "destructive" },
+};
 
-const TOAST_STYLES = `
-.hc-toast-stack[data-reduced-motion="true"] .hc-toast { animation: none; }
+const TOAST_ENTER_TRANSITION = { duration: 0.18, ease: [0.22, 1, 0.36, 1] } as const;
+const TOAST_EXIT_TRANSITION = { duration: 0.14, ease: [0.7, 0, 0.84, 0] } as const;
+
+const TOAST_STACK_STYLES = `
 .hc-toast-stack {
   position: fixed;
   z-index: 120;
@@ -102,91 +109,10 @@ const TOAST_STYLES = `
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
-  width: min(360px, calc(100vw - 24px));
+  width: min(380px, calc(100vw - 24px));
   pointer-events: none;
   direction: rtl;
 }
-.hc-toast {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 40px;
-  align-items: start;
-  gap: 10px;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--border-color, var(--border));
-  border-radius: 14px;
-  background: var(--card-bg-solid, var(--card));
-  color: var(--text-primary, var(--foreground));
-  box-shadow: 0 8px 24px rgb(0 0 0 / .14);
-  pointer-events: auto;
-  animation: hc-toast-enter 160ms cubic-bezier(.2, 0, 0, 1) both;
-}
-.hc-toast__mark {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--hc-toast-tint);
-  color: var(--hc-toast-tone);
-}
-.hc-toast__content { min-width: 0; padding-block: 1px; }
-.hc-toast__label {
-  display: block;
-  margin-block-end: 2px;
-  color: var(--hc-toast-tone);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.hc-toast__title {
-  overflow-wrap: anywhere;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.55;
-}
-.hc-toast__message {
-  margin-block-start: 2px;
-  color: var(--text-secondary, var(--muted-foreground));
-  overflow-wrap: anywhere;
-  font-size: 12px;
-  line-height: 1.55;
-}
-.hc-toast__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-block-start: 8px;
-}
-.hc-toast__action {
-  min-height: 40px;
-  padding: 6px 12px;
-  border: 1px solid var(--border-color, var(--border));
-  border-radius: 8px;
-  color: var(--accent3, var(--primary));
-  font-size: 12px;
-  font-weight: 600;
-}
-.hc-toast__close {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  place-items: center;
-  border-radius: 8px;
-  color: var(--text-secondary, var(--muted-foreground));
-}
-@media (hover: hover) {
-  .hc-toast__close:hover, .hc-toast__action:hover { background: var(--bg-main, var(--muted)); }
-}
-.hc-toast :is(button):focus-visible {
-  outline: 2px solid var(--accent3, var(--primary));
-  outline-offset: 2px;
-}
-.hc-toast--default { --hc-toast-tone: var(--text-secondary, #8b8b92); --hc-toast-tint: var(--bg-main, rgb(128 128 128 / .12)); }
-.hc-toast--info { --hc-toast-tone: var(--info, #3b82f6); --hc-toast-tint: color-mix(in srgb, var(--hc-toast-tone) 12%, transparent); }
-.hc-toast--success { --hc-toast-tone: var(--success, #22a06b); --hc-toast-tint: color-mix(in srgb, var(--hc-toast-tone) 12%, transparent); }
-.hc-toast--warning { --hc-toast-tone: var(--warning, #d97706); --hc-toast-tint: color-mix(in srgb, var(--hc-toast-tone) 12%, transparent); }
-.hc-toast--error { --hc-toast-tone: var(--danger, #dc4444); --hc-toast-tint: color-mix(in srgb, var(--hc-toast-tone) 12%, transparent); }
 .hc-toast-sr {
   position: absolute;
   width: 1px;
@@ -198,19 +124,12 @@ const TOAST_STYLES = `
   white-space: nowrap;
   border: 0;
 }
-@keyframes hc-toast-enter {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
 @media (max-width: 767px) {
   .hc-toast-stack {
     inset-inline: 12px;
     inset-block-end: max(var(--hc-toast-bottom, 20px), calc(92px + env(safe-area-inset-bottom, 0px)));
     width: auto;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hc-toast { animation: none; }
 }
 `;
 
@@ -388,7 +307,7 @@ export function ToastProvider({
   return (
     <ToastContext.Provider value={controller}>
       {children}
-      <style>{TOAST_STYLES}</style>
+      <style>{TOAST_STACK_STYLES}</style>
       <div className="hc-toast-sr" role="status" aria-live="polite" aria-atomic="true">
         {announcements.polite}
       </div>
@@ -396,72 +315,103 @@ export function ToastProvider({
         {announcements.assertive}
       </div>
       <section
-        className={`hc-toast-stack ${className ?? ""}`}
+        className={cn("hc-toast-stack", className)}
         data-reduced-motion={reducedMotion ? "true" : undefined}
         style={stackStyle}
         aria-label="اعلان‌ها"
         onKeyDown={handleEscape}
       >
-        {toasts.map((toast) => {
-          const presentation = TONE_PRESENTATION[toast.tone];
-          const Icon = presentation.Icon;
-          const pause = () => pauseTimer(toast.id);
+        <AnimatePresence initial={false}>
+          {toasts.map((toast) => {
+            const presentation = TONE_PRESENTATION[toast.tone];
+            const Icon = presentation.Icon;
+            const pause = () => pauseTimer(toast.id);
 
-          const resume = (event: FocusEvent<HTMLElement> | MouseEvent<HTMLElement>) => {
-            if (event.currentTarget.contains(document.activeElement)) return;
+            const resume = (event: FocusEvent<HTMLElement> | MouseEvent<HTMLElement>) => {
+              if (event.currentTarget.contains(document.activeElement)) return;
 
-            if (
-              event.relatedTarget instanceof Node &&
-              event.currentTarget.contains(event.relatedTarget)
-            )
-              return;
-            resumeTimer(toast.id);
-          };
+              if (
+                event.relatedTarget instanceof Node &&
+                event.currentTarget.contains(event.relatedTarget)
+              ) {
+                return;
+              }
 
-          return (
-            <article
-              key={toast.id}
-              className={`hc-toast ${presentation.className} ${cardClassName ?? ""}`}
-              dir="rtl"
-              onMouseEnter={pause}
-              onMouseLeave={resume}
-              onFocusCapture={pause}
-              onBlurCapture={resume}
-            >
-              <span className="hc-toast__mark" aria-hidden="true">
-                <Icon size={17} strokeWidth={2} />
-              </span>
-              <div className="hc-toast__content">
-                <span className="hc-toast__label">{presentation.label}</span>
-                <div className="hc-toast__title">{toast.title}</div>
-                {toast.message ? <p className="hc-toast__message">{toast.message}</p> : null}
-                {toast.action ? (
-                  <div className="hc-toast__actions">
-                    <button
-                      type="button"
-                      className="hc-toast__action"
-                      onClick={() => {
-                        toast.action?.onPress?.();
-                        toast.action?.onClick?.();
-                        hide(toast.id);
-                      }}
-                    >
-                      {toast.action.label}
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                className="hc-toast__close"
-                aria-label="بستن اعلان"
-                onClick={() => hide(toast.id)}
+              resumeTimer(toast.id);
+            };
+
+            return (
+              <m.div
+                key={toast.id}
+                layout={!reducedMotion}
+                initial={reducedMotion ? false : { opacity: 0, y: 10, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={
+                  reducedMotion
+                    ? { opacity: 0, transition: { duration: 0 } }
+                    : { opacity: 0, y: 6, scale: 0.97, transition: TOAST_EXIT_TRANSITION }
+                }
+                transition={reducedMotion ? { duration: 0 } : TOAST_ENTER_TRANSITION}
+                className="pointer-events-auto rounded-xl bg-card-bg-solid/95 shadow-[0_12px_32px_rgb(0_0_0/0.22)] backdrop-blur-md"
+                onMouseEnter={pause}
+                onMouseLeave={resume}
+                onFocusCapture={pause}
+                onBlurCapture={resume}
               >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </article>
-          );
-        })}
+                <Alert
+                  dir="rtl"
+                  variant={presentation.alertVariant}
+                  role={toast.tone === "error" ? "alert" : "status"}
+                  className={cn(
+                    "!grid !grid-cols-[1rem_minmax(0,1fr)_auto] !items-start !gap-x-3 !gap-y-1 !rounded-xl !px-3.5 !py-3 !pe-3.5 text-right",
+                    presentation.alertVariant === "default" &&
+                      "border-border-color [&>svg]:text-text-secondary",
+                    cardClassName,
+                  )}
+                >
+                  <Icon
+                    className="col-start-1 row-start-1 mt-0.5 size-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <AlertTitle className="!col-start-2 !row-start-1 !min-h-0 !line-clamp-none min-w-0 break-words text-sm font-medium leading-5 text-text-primary">
+                    {toast.title}
+                  </AlertTitle>
+                  {toast.message ? (
+                    <AlertDescription className="!col-start-2 !row-start-2 min-w-0 break-words whitespace-normal text-xs leading-5 text-text-secondary">
+                      {toast.message}
+                    </AlertDescription>
+                  ) : null}
+                  <AlertAction className="!static !col-start-3 !row-start-1 !mt-0 row-span-2 flex items-center !justify-end gap-1.5 self-start">
+                    {toast.action ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => {
+                          toast.action?.onPress?.();
+                          toast.action?.onClick?.();
+                          hide(toast.id);
+                        }}
+                      >
+                        {toast.action.label}
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="بستن اعلان"
+                      className="size-7 text-text-secondary hover:text-text-primary"
+                      onClick={() => hide(toast.id)}
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  </AlertAction>
+                </Alert>
+              </m.div>
+            );
+          })}
+        </AnimatePresence>
       </section>
     </ToastContext.Provider>
   );

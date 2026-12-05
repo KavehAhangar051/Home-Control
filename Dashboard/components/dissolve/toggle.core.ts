@@ -98,6 +98,8 @@ const FADE_AT = 395;
 const FADE = 105;
 const END = FADE_AT + FADE;
 const TRACK = 390;
+const DITHER_DELAY = 135;
+const DITHER_RUN = 520;
 const SLIDE = 260;
 
 /** Mid-flight grain physics constants matching official Dissolve proportions. */
@@ -530,7 +532,9 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     const activeCtx = !flying || reduced ? null : ensureCanvasReady();
 
     if (!flying) {
-      covSettled = ditherTrack.step(dt, target, reduced, false);
+      const ditherProgress = FLOW(clamp((since - DITHER_DELAY) / DITHER_RUN));
+      const ditherTarget = onFrom + (target - onFrom) * ditherProgress;
+      covSettled = ditherTrack.step(dt, ditherTarget, reduced, false);
 
       if (covSettled) {
         animating = false;
@@ -639,7 +643,9 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       ghostA = 0;
     }
 
-    covSettled = ditherTrack.step(dt, flying ? onA : target, false, false);
+    const ditherProgress = FLOW(clamp((since - DITHER_DELAY) / DITHER_RUN));
+    const ditherTarget = flying ? onFrom + (target - onFrom) * ditherProgress : target;
+    covSettled = ditherTrack.step(dt, ditherTarget, false, false);
 
     if (!flying && covSettled) {
       animating = false;
