@@ -64,10 +64,12 @@ export const createSegmentsSlice: StateCreator<IoTStoreState, [], [], SegmentsSl
 
       if (!nextPinsState && !nextAnalogValues) return state;
 
-      return {
-        ...(nextPinsState ? { pinsState: nextPinsState } : {}),
-        ...(nextAnalogValues ? { pinsAnalogValue: nextAnalogValues } : {}),
-      };
+      const updates: Partial<Pick<IoTStoreState, "pinsState" | "pinsAnalogValue">> = {};
+
+      if (nextPinsState) updates.pinsState = nextPinsState;
+      if (nextAnalogValues) updates.pinsAnalogValue = nextAnalogValues;
+
+      return updates;
     });
   },
 
