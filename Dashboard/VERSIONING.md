@@ -152,7 +152,7 @@ A Dashboard-only release must not increment the Native version or Android versio
 All Git changes remain on main. Never run git pull, force-push, or rewrite history.
 
 
-### Dashboard 1.7.4
+### Dashboard 1.8.0
 
 - Applies the beUI Morph Select shared-surface interaction to the centralized dashboard Select component.
 - Retains Base UI selection semantics, option values, form events, keyboard/focus behavior, and all ESP32/MQTT/backend contracts. Dashboard-only PATCH release.
