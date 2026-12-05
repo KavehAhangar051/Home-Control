@@ -564,11 +564,6 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
         if (data.type === "state_sync" && pinStates) {
           deps.setPinsState(pinStates);
 
-          for (const [pin, state] of Object.entries(pinStates)) {
-            const rawValue = isJsonObject(data.values) ? data.values[pin] : undefined;
-            const rawResolution = isJsonObject(data.resolutions) ? data.resolutions[pin] : undefined;
-          }
-
           // Missing timer metadata in a full snapshot must clear any previous
           // countdown instead of falling back to the configured full duration.
           synchronizedTimers.clear();
