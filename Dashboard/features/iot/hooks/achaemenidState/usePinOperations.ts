@@ -682,6 +682,7 @@ export async function executeBatchPinUpdate(
   let digitalHardwareSent: boolean | undefined;
   let digitalDelivered = false;
   const cloudflareResults: Array<AckResponse | null> = [];
+  const cloudflareSavedPins = new Set<string>();
   const analogHardwareSent = new Map<string, boolean>();
   const analogDelivered = new Map<string, boolean>();
 
@@ -777,6 +778,14 @@ export async function executeBatchPinUpdate(
             },
             onCloudflareResult: (result) => {
               cloudflareResults.push(result);
+
+              if (result?.success === true) {
+                for (const action of digitalActions) {
+                  if (segmentByPin.get(action.targetPin)?.mode !== "push") {
+                    cloudflareSavedPins.add(action.targetPin);
+                  }
+                }
+              }
             },
           })
           .then((delivered) => {
@@ -801,6 +810,8 @@ export async function executeBatchPinUpdate(
             },
             onCloudflareResult: (result) => {
               cloudflareResults.push(result);
+
+              if (result?.success === true) cloudflareSavedPins.add(pin);
             },
           })
           .then((delivered) => {
@@ -947,7 +958,9 @@ export async function executeBatchPinUpdate(
           const title = segmentByPin.get(pin)?.title.trim() || "دستگاه";
 
           if (deliveryFailures.has(pin)) {
-            return `فرمان به «${title}» ارسال نشد. ارتباط دستگاه را بررسی کنید.`;
+            return cloudflareSavedPins.has(pin)
+              ? `فرمان به «${title}» ارسال نشد؛ تغییرات در فضای ابری ذخیره شد.`
+              : `فرمان به «${title}» ارسال نشد. ارتباط دستگاه را بررسی کنید.`;
           }
 
           return getUnconfirmedMessage(title, outcomes.get(pin) ?? "timeout");
