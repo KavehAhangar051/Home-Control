@@ -21,6 +21,19 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.10.0] - 2026-12-05
+
+### Added
+
+- Device receipt and reported-state feedback for digital, PWM, grouped, and analog-input operations, with contextual results and safe one-click retry actions.
+- Browser-local notification levels so users can choose all notifications, important notifications, or errors only.
+
+### Changed
+
+- Hardware dispatch and Cloudflare persistence are now reported independently; cloud persistence can no longer masquerade as successful device execution.
+- Grouped PWM updates use the existing analog-output command path and report per-device results instead of being treated as generic digital state changes.
+- Toast announcements use one screen-reader live channel, suppress duplicate announcements, and keep retry controls accessible.
+
 ## [1.9.0] - 2026-12-05
 
 ### Fixed

@@ -1,4 +1,4 @@
-import { notifyPinCommandAck } from "../pinAckBus";
+import { notifyPinCommandAck, notifyPinStateUpdate, type PinCommandAckPayload } from "../pinAckBus";
 import { type IoTStoreBridge, getIoTStoreSnapshot } from "../storeBridge";
 import {
   type StateChangeCallback,
@@ -344,7 +344,7 @@ export interface MqttMessageHandlerDeps {
     state: boolean,
     telemetry?: Omit<PinTelemetryPatch, "state">,
   ) => void;
-  onCommandAck?: (pinId: string) => void;
+  onCommandAck?: (pinId: string, acknowledgement?: PinCommandAckPayload) => void;
   flushStateUpdates?: () => void;
   publishFrame: (topic: string, buf: Uint8Array, qos: 0 | 1 | 2) => void;
   scheduleMicrotask?: (fn: () => void) => void;
@@ -450,12 +450,18 @@ export function createMqttMessageHandler(
         snapshot.showToast(toastMsg, "success");
       } else if (parsedState.kind === "command_ack") {
         logMqttDebug(`[MQTT] Received command_ack from ESP32: pin=${parsedState.pinId}`);
-        (deps.onCommandAck ?? notifyPinCommandAck)(parsedState.pinId);
+        (deps.onCommandAck ?? notifyPinCommandAck)(parsedState.pinId, parsedState);
       } else if (parsedState.kind === "pin_update") {
         const label = parsedState.source === "binary" ? "state update" : "JSON state update";
         logMqttDebug(
           `[MQTT] Received ${label} from ESP32: pin=${parsedState.pinId} state=${parsedState.state}${parsedState.value !== undefined ? ` value=${parsedState.value}` : ""}`,
         );
+
+        notifyPinStateUpdate(parsedState.pinId, {
+          state: parsedState.state,
+          value: parsedState.value,
+          resolution: parsedState.resolution,
+        });
 
         deps.queueStateUpdate(parsedState.pinId, parsedState.state, {
           analogValue: parsedState.value,
@@ -467,6 +473,15 @@ export function createMqttMessageHandler(
         const snapshot = deps.getSnapshot();
         logMqttDebug(`[MQTT] Received full state sync from ESP32:`, parsedState.states);
         snapshot.setPinsState(parsedState.states);
+
+        for (const [pin, state] of Object.entries(parsedState.states)) {
+          notifyPinStateUpdate(pin, {
+            state,
+            value: parsedState.values?.[pin],
+            resolution: parsedState.resolutions?.[pin],
+          });
+        }
+
         snapshot.setAutoOffRemaining(parsedState.timers);
 
         if (parsedState.values) {

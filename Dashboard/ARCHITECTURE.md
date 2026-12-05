@@ -33,6 +33,15 @@ This document is the primary technical guide for contributors and coding agents 
 - Digital input cards render only «فعال»/«غیرفعال» from the existing live pin state. PWM output cards use «روشن»/«خاموش» and omit the redundant PWM suffix. Analog-input cards retain the interpreted value and its bar/gauge while hiding raw ADC, voltage, threshold-number and GPIO metadata; instant-read interaction and threshold-driven bar visualization remain available.
 - These are presentation-only changes. Segment state, ADC/PWM calculations, slider commands, MQTT payloads, persistence and ESP32 firmware contracts are unchanged.
 
+## Verified device command feedback and notification preferences (5 December 2026)
+
+- The Dashboard subscribes to `command_ack` as a receipt-only signal and to `pin_update` / `state_sync` as reported device state. A successful MQTT/WebSocket publish or Cloudflare write alone is never presented as proof that a physical output changed.
+- The command monitor is registered before dispatch, waits up to 2.5 seconds for matching telemetry, and keeps one active Dashboard monitor per pin. The existing firmware acknowledgement has no request correlation ID, so same-pin Dashboard commands are serialized while pending; firmware and MQTT/WebSocket payload contracts remain unchanged.
+- Cloudflare persistence results and hardware dispatch results are reported separately. A successful cloud write cannot turn a failed hardware dispatch into a successful device operation; a successful device change with a failed cloud write is shown as a partial result.
+- Digital operations are confirmed from reported pin state. PWM operations are dispatched through the existing analog-output command path and confirmed against the reported duty value; grouped operations keep digital batch commands and issue PWM values through their existing analog command path. Unconfirmed optimistic values are rolled back without overwriting newer telemetry.
+- Analog-input reads wait for a value-bearing device update before announcing that a reading arrived. Failed, unconfirmed, and partial operations offer one manual retry where replay is idempotent; momentary push actions and arbitrary HTTP macro requests are not automatically retried.
+- Global Toasts use a single hidden live announcement channel, keep the visible action card as a non-live group, deduplicate repeated identical messages, and expose retry actions to keyboard and screen-reader users. Browser-local notification level (`all`, `important`, `errors`) is stored in the dedicated preferences store and never enters ESP32 or Cloudflare payloads.
+
 ## Mobile auxiliary-board action placement (5 December 2026)
 
 - In `ModulesWorkspace`, the auxiliary ESP board action remains within the «پالایه و ماژول‌ها» workspace. The mobile layout places it below the subsection tabs as a separate row; desktop keeps it inline with the tabs.

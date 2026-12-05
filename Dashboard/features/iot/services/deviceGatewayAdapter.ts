@@ -148,37 +148,24 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     return mqttSend();
   }
 
-  private async persistToCloudflareWithToast(
-    toast: ((message: string, type: "success" | "error") => void) | undefined,
+  private async persistToCloudflare(
     persistFn: () => Promise<AckResponse>,
     logErrorLabel: string,
-  ): Promise<{ succeeded: boolean; showedToast: boolean }> {
+  ): Promise<AckResponse | null> {
     try {
-      const result = await persistFn();
-
-      if (toast && result.message) {
-        toast(result.message, result.success ? "success" : "error");
-
-        return { succeeded: result.success, showedToast: true };
-      }
-
-      return { succeeded: result.success, showedToast: false };
-    } catch (e) {
-      console.error(logErrorLabel, e);
-
-      return { succeeded: false, showedToast: false };
+      return await persistFn();
+    } catch (error) {
+      console.error(logErrorLabel, error);
+      return null;
     }
   }
 
   private notifyIfOffline(
     delivered: boolean,
-    cfShowedToast: boolean,
     toast: ((message: string, type: "success" | "error") => void) | undefined,
     offlineMessage: string,
   ): void {
-    if (!delivered && toast && !cfShowedToast) {
-      toast(offlineMessage, "error");
-    }
+    if (!delivered && toast) toast(offlineMessage, "error");
   }
 
   private resolveIsPushMode(pin: string, options?: SinglePinSyncOptions): boolean {
@@ -237,34 +224,33 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     const toast = options?.showToast || this.deps.getShowToast();
     let cfSucceeded = false;
     let cfAttempted = false;
-    let cfShowedToast = false;
 
     if (this.deps.isCloudflareEnabled() && !isPushMode) {
       cfAttempted = true;
 
-      const cfOutcome = await this.persistToCloudflareWithToast(
-        toast,
+      const cfResult = await this.persistToCloudflare(
         () => this.deps.updatePinOnCloudflare(pin, state),
         `Failed to sync pin ${pin} value to Cloudflare:`,
       );
 
-      cfSucceeded = cfOutcome.succeeded;
-      cfShowedToast = cfOutcome.showedToast;
+      cfSucceeded = cfResult?.success === true;
+      options?.onCloudflareResult?.(cfResult);
     }
 
+    options?.onHardwareDispatch?.(hardwareSent);
+
     if (options?.preventMqtt) {
+      this.notifyIfOffline(cfSucceeded, toast, "ذخیره‌سازی تغییرات در فضای ابری انجام نشد.");
       return !cfAttempted || cfSucceeded;
     }
 
-    const delivered = hardwareSent || cfSucceeded;
     this.notifyIfOffline(
-      delivered,
-      cfShowedToast,
+      hardwareSent || cfSucceeded,
       toast,
       "ارتباط با دستگاه (MQTT/سرور) برقرار نیست؛ دستور ارسال نشد.",
     );
 
-    return delivered;
+    return hardwareSent || cfSucceeded;
   }
 
   async syncAnalogPin(
@@ -293,37 +279,35 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     const toast = options?.showToast || this.deps.getShowToast();
     let cfSucceeded = false;
     let cfAttempted = false;
-    let cfShowedToast = false;
 
     if (shouldPersist && this.deps.isCloudflareEnabled()) {
       cfAttempted = true;
 
-      const cfOutcome = await this.persistToCloudflareWithToast(
-        toast,
+      const cfResult = await this.persistToCloudflare(
         () => this.deps.updateAnalogPinOnCloudflare(pin, clampedValue),
         `Failed to sync analog pin ${pin} value to Cloudflare:`,
       );
 
-      cfSucceeded = cfOutcome.succeeded;
-      cfShowedToast = cfOutcome.showedToast;
+      cfSucceeded = cfResult?.success === true;
+      options?.onCloudflareResult?.(cfResult);
     }
 
+    options?.onHardwareDispatch?.(hardwareSent);
+
     if (options?.preventMqtt) {
+      this.notifyIfOffline(cfSucceeded, toast, "ذخیره‌سازی تغییرات در فضای ابری انجام نشد.");
       return !cfAttempted || cfSucceeded;
     }
 
-    const delivered = hardwareSent || cfSucceeded;
-
     if (shouldPersist) {
       this.notifyIfOffline(
-        delivered,
-        cfShowedToast,
+        hardwareSent || cfSucceeded,
         toast,
         "ارتباط با دستگاه (MQTT/سرور) برقرار نیست؛ مقدار PWM ارسال نشد.",
       );
     }
 
-    return delivered;
+    return hardwareSent || cfSucceeded;
   }
 
   async syncBatchPins(
@@ -348,28 +332,25 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     const toast = options?.showToast || this.deps.getShowToast();
     let cfSucceeded = false;
-    let cfShowedToast = false;
 
     if (cfActions.length > 0) {
-      const cfOutcome = await this.persistToCloudflareWithToast(
-        toast,
+      const cfResult = await this.persistToCloudflare(
         () => this.deps.updateBatchPinsOnCloudflare(cfActions),
         "Failed to batch sync pins to Cloudflare:",
       );
 
-      cfSucceeded = cfOutcome.succeeded;
-      cfShowedToast = cfOutcome.showedToast;
+      cfSucceeded = cfResult?.success === true;
+      options?.onCloudflareResult?.(cfResult);
     }
 
-    const delivered = hardwareSent || cfSucceeded;
+    options?.onHardwareDispatch?.(hardwareSent);
     this.notifyIfOffline(
-      delivered,
-      cfShowedToast,
+      hardwareSent || cfSucceeded,
       toast,
       "ارتباط با دستگاه (MQTT/سرور) برقرار نیست؛ دستور گروهی ارسال نشد.",
     );
 
-    return delivered;
+    return hardwareSent || cfSucceeded;
   }
 
   readAnalogInput(pin: string): boolean {
