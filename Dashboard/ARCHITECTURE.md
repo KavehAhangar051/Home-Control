@@ -1239,6 +1239,6 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 ## LM35 Temperature Gauge presentation
 
 - The LM35 display is owned by `features/iot/components/sortable-segment-card/components/TemperatureGauge.tsx`, rendered only when the existing normalized analog interpretation model is `lm35`. `AnalogInputBody` continues to own raw ADC reads, calibration conversion, resolution, refresh requests and the existing compact-display fallback.
-- `components/gauge/` contains the MIT-licensed Gauge UI registry primitives. The Temperature dial composes its SVG track, semantic temperature zones, ticks, labels, pointer needle and numeric Celsius readout; it uses no additional runtime package.
+- `components/gauge/` contains a small MIT-licensed adaptation of Gauge UI's composable SVG primitives, limited to the round dial used by LM35. The Temperature dial composes its SVG track, semantic temperature zones, ticks, labels, pointer needle and numeric Celsius readout; it uses no additional runtime package.
 - Gauge animation follows both the dashboard animation preference and the reduced-motion hook. The numeric reading remains visible independently of the needle's bounded scale.
 - This is a presentation-only change. LM35 calibration, ADC sampling, thresholds, pin mapping, ESP32 payloads, MQTT/WebSocket transport, persistence and Cloudflare synchronization remain on their existing paths.
