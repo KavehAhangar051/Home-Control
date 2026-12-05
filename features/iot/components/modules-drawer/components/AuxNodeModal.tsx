@@ -4,6 +4,7 @@ import { AnimatePresence, m } from "motion/react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
+import { CenterMorphModal } from "@/components/motion/center-morph-modal";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Check, Cpu, Info } from "@/components/ui/hugeicons-groups/controls";
 import { X } from "@/components/ui/hugeicons-groups/shell";
@@ -28,9 +29,7 @@ import {
   ERROR_SHAKE_KEYFRAMES,
   TRANSITION_BACKDROP_ENTER,
   TRANSITION_BACKDROP_EXIT,
-  TRANSITION_ENTER_MODAL,
   TRANSITION_ENTER_QUICK,
-  TRANSITION_EXIT_MODAL,
   TRANSITION_EXIT_QUICK,
 } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
@@ -361,16 +360,10 @@ export default function AuxNodeModal() {
                   onClick={closeAuxNodeModal}
                   className="fixed inset-0 cursor-default border-0 bg-transparent p-0"
                 />
-                <m.div
+                <CenterMorphModal
                   key="aux-node-modal-panel"
-                  initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 14 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={
-                    reduceMotion
-                      ? { opacity: 0, transition: { duration: 0 } }
-                      : { opacity: 0, scale: 0.97, y: 8, transition: TRANSITION_EXIT_MODAL }
-                  }
-                  transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_MODAL}
+                  reducedMotion={reduceMotion}
+                  cornerRadius={30}
                   ref={dialogRef}
                   role="dialog"
                   aria-modal="true"

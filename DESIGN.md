@@ -165,8 +165,9 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 - The Free Canvas toolbar provides a persisted `نمای فشرده` toggle for both group and segment layouts. In group layout, group identity remains visible while each segment tile reduces to its primary control; in segment layout, the group/header description is removed and drag/settings affordances remain available on selection/hover.
 - Compact segment controls show only the segment name and the functional control/value: digital outputs remain real toggles, analog outputs use the existing PWM slider with zero as OFF, and input segments show their live state/value. Keep hardware identifiers, pin metadata, timer descriptions and secondary status copy out of the compact surface; do not alter command handlers or device state semantics.
 
-## Center Morph modal — Dashboard Icon Picker
+## Center Morph modal surfaces
 
-- The desktop surface of `DashboardIconPicker` unfolds from its center with a `clip-path` reveal and folds back on dismissal, using the shared modal entrance/exit duration tokens. This spatial cue is reserved for this compact, infrequently opened centered picker; it is not a default for every dialog.
+- All true modal dialogs use the shared `CenterMorphModal` surface (`components/motion/center-morph-modal.tsx`): the panel unfolds from its own center with a `clip-path` reveal and folds back on dismissal. The primitive owns only the panel's motion; callers retain their existing backdrop, responsive placement (including mobile bottom-sheet geometry), focus handling, scroll lock, form state, and close behavior.
+- Drawers, popovers, menus, inline confirmations, and transient overlays are not modals and keep their purpose-built motion. The center morph follows the dashboard's explicit `animationsEnabled` preference; when disabled, it exits without movement.
 - The mobile presentation remains the existing bottom sheet with its directional slide, safe-area padding and touch ergonomics. Do not replace it with the centered morph.
 - Keep the existing portal, background inerting, focus containment/restoration, Escape dismissal, scroll lock, lazy picker loading and dashboard-level reduced-motion preference unchanged. Under reduced motion, use the existing instant/opacity fallback without clip-path travel.

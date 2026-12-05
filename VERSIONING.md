@@ -166,3 +166,8 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 ### Dashboard 1.8.2
 
 - Uses Motion's lazy `m.*` primitives for Morph Select so the shared-layout animation remains compatible with the dashboard's `LazyMotion` feature loading and avoids eagerly opting into the full motion component bundle. Dashboard-only PATCH optimization.
+
+
+### Dashboard 1.8.3
+
+- Standardizes true modal panels on the shared Center Morph surface while preserving each modal's existing responsive placement, focus behavior, form state, and close semantics. Dashboard-only PATCH release.

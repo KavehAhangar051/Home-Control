@@ -1,7 +1,7 @@
 "use client";
 
 import { LayoutGrid as IconModeGlyph, Smile, X } from "lucide-react";
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import React, {
   type CSSProperties,
   Suspense,
@@ -13,18 +13,15 @@ import React, {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { CenterMorphModal } from "@/components/motion/center-morph-modal";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import {
-  EASE_DRAWER,
   TRANSITION_BACKDROP_ENTER,
   TRANSITION_BACKDROP_EXIT,
-  TRANSITION_ENTER_MODAL,
-  TRANSITION_EXIT_MODAL,
 } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
@@ -130,7 +127,6 @@ export function DashboardIconPicker({
 }: DashboardIconPickerProps) {
   const reduceMotion = useDashboardReducedMotion();
   const animationsEnabled = !reduceMotion;
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const generatedId = useId();
   const titleId = `dashboard-icon-title-${generatedId}`;
   const dialogId = `dashboard-icon-dialog-${generatedId}`;
@@ -341,37 +337,10 @@ export function DashboardIconPicker({
                 onClick={closePicker}
                 className="fixed inset-0 z-[130] flex items-end justify-center bg-black/60 backdrop-blur-xs md:items-center md:p-4"
               >
-                <m.div
+                <CenterMorphModal
                   key="dashboard-icon-picker-surface"
-                  initial={
-                    reduceMotion
-                      ? false
-                      : isDesktop
-                        ? { opacity: 1, clipPath: "inset(48% 48% 48% 48% round 16px)" }
-                        : { y: "100%" }
-                  }
-                  animate={
-                    isDesktop
-                      ? { opacity: 1, clipPath: "inset(0% 0% 0% 0% round 16px)" }
-                      : { y: 0 }
-                  }
-                  exit={
-                    reduceMotion
-                      ? { opacity: 0, transition: { duration: 0 } }
-                      : isDesktop
-                        ? {
-                            clipPath: "inset(48% 48% 48% 48% round 16px)",
-                            transition: TRANSITION_EXIT_MODAL,
-                          }
-                        : { y: "100%", transition: TRANSITION_EXIT_MODAL }
-                  }
-                  transition={
-                    reduceMotion
-                      ? { duration: 0 }
-                      : isDesktop
-                        ? TRANSITION_ENTER_MODAL
-                        : { duration: 0.34, ease: EASE_DRAWER }
-                  }
+                  reducedMotion={reduceMotion}
+                  cornerRadius={24}
                   ref={dialogRef}
                   id={dialogId}
                   role="dialog"
