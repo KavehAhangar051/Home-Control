@@ -1204,3 +1204,11 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 - Canvas perimeter sparks and Workflow signal particles no longer carry permanent `will-change` or `backface-visibility` promotion hints. Their existing CSS/WAAPI transform animations remain intact; the browser decides whether and when to allocate compositor layers for active animations.
 - This avoids forcing long-lived layer-promotion hints onto every active decorative spark/particle, especially when many output segments or workflow edges are active at once. The existing conic-gradient artwork, particle paths, animation timing, visibility pausing, and reduced-motion behavior are unchanged.
 - This is a presentation-only rendering change. No ESP32 commands, MQTT messages, store actions, automation execution, persistence, or backend contracts are modified. GPU-memory and FPS impact still requires a matched device/browser trace.
+
+
+## CodSpeed interaction benchmark coverage (5 December 2026)
+
+- The deterministic Tinybench suite includes the production optimistic single-pin update function with a stubbed device gateway, an eight-output batch-sync path with already-matching states, and a separate eight-output Zustand state-merge scenario.
+- Canvas coverage includes the shared viewport fitter, a representative group cascade-drag frame, Bezier geometry for the 23-segment fixture, grid-transform updates, magnetic target lookup in a 96-node workflow, and drag/motion target calculations across 128 nodes.
+- These benchmarks measure JavaScript CPU work in CodSpeed Simulation. The device gateway is stubbed: they do not send MQTT, WebSocket, Cloudflare, or ESP32 commands. They also do not render React, CSS, SVG, WAAPI, or GPU frames.
+- Use matched Chrome/Android WebView Performance and Layers traces to measure real interaction latency, FPS, paint, compositor layers, and GPU memory. Do not infer those metrics from CodSpeed simulation timings.

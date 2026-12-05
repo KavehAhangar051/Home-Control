@@ -161,3 +161,20 @@ Cloudflare analog-range normalization must retain both ordered edge-specific act
 - Verify Canvas perimeter sparks with multiple active output segments and Workflow signal particles with multiple active edges. Their existing rotation/travel, timing, wire geometry, and visual appearance must remain intact after removing permanent layer-promotion hints.
 - Verify the dashboard animation preference still disables these effects and that Workflow particles still pause/resume with page visibility. Confirm normal pin toggles, batch group power actions, selection, and workflow editing are unchanged.
 - Use the browser Layers panel and Performance trace on the same physical device before/after if measuring GPU layer count, memory, or frame pacing. Source changes alone do not establish an FPS improvement; no UI-detail tests are added under the repository policy.
+
+
+## CodSpeed interaction benchmarks (5 December 2026)
+
+Run the deterministic benchmark suite with `bun run bench`. GitHub Actions also records CodSpeed Simulation measurements on pushes to `main`.
+
+| Benchmark file | Scenarios |
+|---|---|
+| `benchmarks/pin-interactions.bench.mjs` | Production optimistic single-pin update with a stub gateway; eight-output batch dispatch with idempotent state; eight-pin optimistic store merge |
+| `benchmarks/canvas-interactions.bench.mjs` | 23-segment graph viewport fit; group cascade-drag frame; 23 Bezier wires; pan grid transform; magnetic target search in a 96-node graph; 128-node drag-tilt and motion-state resolution |
+| Existing benchmark files | MQTT parsing/encoding, workflow graph compile/evaluation/connection validation, Cloudflare config mapping, firmware snapshot serialization, and macro execution |
+
+The single-pin benchmark calls the production `executeSinglePinUpdate` path but injects a successful in-memory gateway, so it measures optimistic state handling and acknowledgement plumbing without network or device I/O. The batch dispatch benchmark uses already-matching pin states to avoid loading the audio subsystem; the separate store benchmark measures a real eight-pin state merge.
+
+**Measurement boundary:** CodSpeed Simulation measures JavaScript CPU work. It does not measure React commit/render cost, browser event dispatch, CSS/WAAPI execution, SVG paint, compositor scheduling, GPU memory, or device FPS. Canvas drag and motion cases are deterministic CPU-side workloads, not browser interaction or frame-rate tests.
+
+For browser/device results, capture Chrome DevTools Performance and Layers traces on the same physical device, browser/WebView version, viewport, display refresh rate, and dashboard state before and after a change. Include: single relay toggle; batch group toggle with 8+ outputs; graph Canvas cascade drag; and multiple active Canvas/Workflow decorative animations. Record interaction-to-next-paint latency, dropped frames, long tasks, layer count, and GPU memory where available. Never report a source-level or CodSpeed result as a measured FPS improvement.
