@@ -71,7 +71,7 @@ type RawAnalogRangeAction = {
   targetValue?: number | null;
   actionType?: number;
   delay?: number;
-};
+} & Pick<RuleAction, "analogMode" | "stepDelta" | "stepUnit" | "powerToggle">;
 
 type RawAnalogRangeInput = Omit<AnalogRangeRule, "targetPin" | "triggerMode" | "actionType"> & {
   targetPin?: string | number;
@@ -138,6 +138,30 @@ function normalizeRuleActionType(raw?: number): RuleActionType {
   return 0;
 }
 
+type AnalogActionMetadata = Pick<RuleAction, "analogMode" | "stepDelta" | "stepUnit" | "powerToggle">;
+
+function normalizeAnalogActionMetadata(
+  action: Partial<AnalogActionMetadata>,
+): Partial<AnalogActionMetadata> {
+  const normalized: Partial<AnalogActionMetadata> = {};
+
+  if (action.analogMode === "set") {
+    normalized.analogMode = "set";
+  } else if (action.analogMode === "step") {
+    normalized.analogMode = "step";
+    normalized.stepDelta = isJsonNumber(action.stepDelta) ? Math.round(action.stepDelta) : 0;
+    normalized.stepUnit = action.stepUnit === "raw" ? "raw" : "percent";
+  } else if (action.analogMode === "power") {
+    normalized.analogMode = "power";
+
+    if (typeof action.powerToggle === "boolean") {
+      normalized.powerToggle = action.powerToggle;
+    }
+  }
+
+  return normalized;
+}
+
 function normalizeAnalogRangeAction(action: RawAnalogRangeAction) {
   const targetValue =
     action.targetValue === -1
@@ -147,7 +171,7 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction) {
         : null;
 
   return {
-    ...action,
+    ...(action.id !== undefined ? { id: action.id } : {}),
     targetPin: String(action.targetPin).trim(),
     actionState: hasExplicitAnalogTargetValue(targetValue)
       ? targetValue > 0
@@ -157,6 +181,7 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction) {
     delay: Number.isFinite(action.delay)
       ? Math.min(60, Math.max(0, Math.round(action.delay ?? 0)))
       : 0,
+    ...normalizeAnalogActionMetadata(action),
   };
 }
 
@@ -200,6 +225,7 @@ function normalizeAnalogRangeRule(
     : 0;
 
   const normalizedRange: AnalogRangeRule = {
+    ...normalizeAnalogActionMetadata(raw),
     minValue,
     maxValue,
     hysteresis,
@@ -334,6 +360,7 @@ export function normalizeSegmentRule(
       reqHold: Number.isFinite(rawHold) ? Math.round(rawHold) : 0,
       targetPin: String(action.targetPin ?? "").trim(),
       actionOn: Boolean(action.actionOn ?? action.actionState),
+      ...normalizeAnalogActionMetadata(action),
     };
 
     if (action.actionType !== undefined) normalizedAction.actionType = action.actionType;

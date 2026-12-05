@@ -457,6 +457,57 @@ describe("Cloudflare & ESP32 Config Boundary Serialization Contracts", () => {
         },
       ],
     });
+
+    const normalizedRanges = normalizeSegmentRule({
+      highActions: [],
+      lowActions: [],
+      analogRanges: [
+        {
+          minValue: 100,
+          maxValue: 300,
+          onEnterActions: [
+            { targetPin: "18", actionState: true, analogMode: "step", stepDelta: 15, stepUnit: "raw" },
+          ],
+          onExitActions: [
+            { targetPin: "19", actionState: false, analogMode: "power", powerToggle: false },
+          ],
+        },
+        {
+          minValue: 400,
+          maxValue: 600,
+          targetPin: "20",
+          actionState: true,
+          analogMode: "power",
+          powerToggle: true,
+        },
+      ],
+    });
+
+    assert.deepEqual(normalizedRanges?.analogRanges?.[0].onEnterActions, [
+      {
+        targetPin: "18",
+        actionState: true,
+        targetValue: null,
+        actionType: 0,
+        delay: 0,
+        analogMode: "step",
+        stepDelta: 15,
+        stepUnit: "raw",
+      },
+    ]);
+    assert.deepEqual(normalizedRanges?.analogRanges?.[0].onExitActions, [
+      {
+        targetPin: "19",
+        actionState: false,
+        targetValue: null,
+        actionType: 0,
+        delay: 0,
+        analogMode: "power",
+        powerToggle: false,
+      },
+    ]);
+    assert.equal(normalizedRanges?.analogRanges?.[1].analogMode, "power");
+    assert.equal(normalizedRanges?.analogRanges?.[1].powerToggle, true);
   });
   it("round-trips and normalizes analog_input ADC1 fields across Cloudflare serialization", () => {
     const deserialized = deserializeFromCloudflare({
