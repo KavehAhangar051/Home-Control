@@ -73,6 +73,10 @@ export interface AnalogRangeRule {
 	actionOn?: boolean;
 	targetValue?: number | null;
 	aval?: number;
+	analogMode?: "set" | "step" | "power";
+	stepDelta?: number;
+	stepUnit?: "percent" | "raw";
+	powerToggle?: boolean;
 	actionType?: RuleActionType | number;
 	delay?: number;
 }
