@@ -318,7 +318,7 @@ export default function AnalogInputConfigEditor({
               {interpretation.gaugeRange.cutoffs.length > 0 ? (
                 <div className="grid grid-cols-2 gap-2">
                   {interpretation.gaugeRange.cutoffs.map((cutoff, index) => (
-                    <label key={index} className="flex min-w-0 items-center gap-1">
+                    <label key={cutoff.id} className="flex min-w-0 items-center gap-1">
                       <span className="shrink-0 text-[9px] text-text-muted">{index + 1}.</span>
                       <input
                         type="number"
@@ -326,7 +326,7 @@ export default function AnalogInputConfigEditor({
                         min={interpretation.gaugeRange.min}
                         max={interpretation.gaugeRange.max}
                         step="0.5"
-                        value={cutoff}
+                        value={cutoff.value}
                         aria-label={`آستانه دمایی ${index + 1}`}
                         onChange={(event) => {
                           const next = Number(event.target.value);
@@ -335,8 +335,8 @@ export default function AnalogInputConfigEditor({
                             ...current,
                             gaugeRange: {
                               ...current.gaugeRange,
-                              cutoffs: current.gaugeRange.cutoffs.map((value, itemIndex) =>
-                                itemIndex === index ? next : value,
+                              cutoffs: current.gaugeRange.cutoffs.map((item) =>
+                                item.id === cutoff.id ? { ...item, value: next } : item,
                               ),
                             },
                           }));
@@ -352,7 +352,7 @@ export default function AnalogInputConfigEditor({
                             gaugeRange: {
                               ...current.gaugeRange,
                               cutoffs: current.gaugeRange.cutoffs.filter(
-                                (_, itemIndex) => itemIndex !== index,
+                                (item) => item.id !== cutoff.id,
                               ),
                             },
                           }))
@@ -372,14 +372,19 @@ export default function AnalogInputConfigEditor({
                 disabled={interpretation.gaugeRange.cutoffs.length >= 4}
                 onClick={() => {
                   const { min, max, cutoffs } = interpretation.gaugeRange;
-                  const previous = cutoffs.length ? Math.max(...cutoffs) : min;
+                  const previous = cutoffs.length
+                    ? Math.max(...cutoffs.map((cutoff) => cutoff.value))
+                    : min;
                   const next = Math.min(max - 1, previous + Math.max(1, (max - min) / 4));
                   if (next <= previous || next >= max) return;
                   setInterpretation((current) => ({
                     ...current,
                     gaugeRange: {
                       ...current.gaugeRange,
-                      cutoffs: [...current.gaugeRange.cutoffs, next],
+                      cutoffs: [
+                        ...current.gaugeRange.cutoffs,
+                        { id: crypto.randomUUID(), value: next },
+                      ],
                     },
                   }));
                 }}

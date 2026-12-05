@@ -53,7 +53,7 @@ function TemperatureGauge({
   const shouldAnimate = animationsEnabled && !dashboardReduced;
   const gaugeValue = Math.min(range.max, Math.max(range.min, value));
   const zones: Zone[] = [
-    ...range.cutoffs.map((to, index) => ({
+    ...range.cutoffs.map(({ value: to }, index) => ({
       to,
       color: ZONE_COLORS[index % ZONE_COLORS.length],
     })),

@@ -1,4 +1,5 @@
 export type ActivityCategory = "device" | "automation";
+
 export type ActivityOutcome =
   | "confirmed"
   | "acknowledged"
@@ -39,7 +40,9 @@ let storageListenerCount = 0;
 function isActivityEntry(value: unknown): value is ActivityHistoryEntry {
   if (!value || typeof value !== "object") return false;
 
+  // SAFETY: The object is accepted only after every required field is checked below.
   const entry = value as Partial<ActivityHistoryEntry>;
+
   const validOutcomes: ActivityOutcome[] = [
     "confirmed",
     "acknowledged",
@@ -59,7 +62,7 @@ function isActivityEntry(value: unknown): value is ActivityHistoryEntry {
     entry.timestamp > 0 &&
     entry.timestamp <= 8_640_000_000_000_000 &&
     (entry.category === "device" || entry.category === "automation") &&
-    validOutcomes.includes(entry.outcome as ActivityOutcome) &&
+    validOutcomes.some((outcome) => outcome === entry.outcome) &&
     typeof entry.title === "string" &&
     typeof entry.description === "string"
   );
@@ -145,6 +148,7 @@ export function appendActivityEvent(input: ActivityEventInput): void {
   if (typeof window === "undefined") return;
 
   loadHistory();
+
 
   const timestamp = Date.now();
   const entry: ActivityHistoryEntry = {

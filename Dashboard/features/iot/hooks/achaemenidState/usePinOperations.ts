@@ -124,7 +124,7 @@ function recordActivity(
     category,
     outcome,
     title: segment?.title.trim() || "دستگاه",
-    description: activityContext ? activityContext + " · " + description : description,
+    description: activityContext ? `${activityContext} · ${description}` : description,
   });
 }
 
@@ -143,9 +143,10 @@ function formatPinCommandActivityDescription(
   const stateLabel = (
     state ? segment?.stateLabels?.active : segment?.stateLabels?.inactive
   )?.trim();
+
   const label = stateLabel || (state ? "روشن" : "خاموش");
 
-  return "فرمان تغییر وضعیت به «" + label + "» ارسال شد.";
+  return `فرمان تغییر وضعیت به «${label}» ارسال شد.`;
 }
 
 function formatAnalogCommandActivityDescription(value: number, max: number): string {
@@ -154,7 +155,7 @@ function formatAnalogCommandActivityDescription(value: number, max: number): str
   const percent = Math.round((value / max) * 100);
   const formattedPercent = new Intl.NumberFormat("fa-IR").format(percent);
 
-  return "فرمان تنظیم خروجی روی " + formattedPercent + "٪ ارسال شد.";
+  return `فرمان تنظیم خروجی روی ${formattedPercent}٪ ارسال شد.`;
 }
 
 export interface PinsStateMap {
@@ -481,12 +482,14 @@ export async function executeSinglePinUpdate(
             getAnalogMaxDuty(resolveAnalogPinResolution(pin)),
           )
         : formatPinStateNotification(segment, pinState);
+
     const historyDescription = monitor
       ? successMessage
       : formatPinCommandActivityDescription(segment, pinState);
+
     const cloudflareHistoryWarning =
       cloudflareResult !== undefined && cloudflareResult?.success !== true
-        ? " " + getCloudflareFailureMessage(cloudflareResult)
+        ? ` ${getCloudflareFailureMessage(cloudflareResult)}`
         : "";
 
     recordActivity(
@@ -704,9 +707,11 @@ async function executeAnalogPinUpdate(
       clampedValue,
       getAnalogMaxDuty(resolution),
     );
+
     const historyDescription = monitor
       ? successMessage
       : formatAnalogCommandActivityDescription(clampedValue, getAnalogMaxDuty(resolution));
+
     const cloudflareHistoryWarning =
       cloudflareResult !== undefined && cloudflareResult?.success !== true
         ? " " + getCloudflareFailureMessage(cloudflareResult)
@@ -1058,7 +1063,7 @@ export async function executeBatchPinUpdate(
 
       if (deliveredFailure) {
         historyOutcome = "failed";
-        historyDescription = "فرمان به «" + title + "» ارسال نشد.";
+        historyDescription = `فرمان به «${title}» ارسال نشد.`;
       } else if (!monitoredPins.has(pin)) {
         historyOutcome = "sent";
         historyDescription = isAnalogOutputSegment(segment)
@@ -1076,7 +1081,7 @@ export async function executeBatchPinUpdate(
       }
 
       if (historyOutcome === "confirmed" && cloudflareWarning) {
-        historyDescription = historyDescription + " " + cloudflareWarning;
+        historyDescription = `${historyDescription} ${cloudflareWarning}`;
       }
 
       recordActivity(segment, historyOutcome, historyDescription, activityContext, activityCategory);
@@ -1275,7 +1280,7 @@ async function executeMacroActions(
   });
 
   const dispatchPromises: Array<Promise<boolean>> = [];
-  const activityContext = "دکمه سفارشی «" + macro.title + "»";
+  const activityContext = `دکمه سفارشی «${macro.title}»`;
 
   if (plan.digitalActions.length > 0) {
     dispatchPromises.push(
