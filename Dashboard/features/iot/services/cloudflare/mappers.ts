@@ -155,7 +155,7 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction) {
     actionType: normalizeRuleActionType(action.actionType),
     delay:
       Number.isFinite(action.delay)
-        ? Math.min(60, Math.max(0, Math.round(action.delay ?? 0))
+        ? Math.min(60, Math.max(0, Math.round(action.delay ?? 0)))
         : 0,
   };
 }
