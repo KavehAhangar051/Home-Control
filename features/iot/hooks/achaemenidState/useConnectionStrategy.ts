@@ -17,7 +17,7 @@ import {
 } from "@/lib/capacitor/local-network-discovery";
 import { debugLog } from "@/lib/debug";
 import { computeFullJitterDelayMs } from "@/lib/resilience";
-import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@/lib/json";
+import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@/lib/json";
 
 const LOCAL_WS_RECONNECT_BASE_MS = 1000;
 const LOCAL_WS_RECONNECT_MAX_MS = 30_000;
