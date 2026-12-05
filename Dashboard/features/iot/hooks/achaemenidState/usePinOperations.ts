@@ -613,7 +613,13 @@ async function executeAnalogPinUpdate(
   const monitor = requiresConfirmation ? createPinCommandMonitor(pin) : null;
 
   if (requiresConfirmation && !monitor) {
-    recordActivity(segment, "failed", "فرمان قبلی هنوز در حال تأیید است و فرمان جدید ارسال نشد.", activityContext, activityCategory);
+    recordActivity(
+      segment,
+      "failed",
+      "فرمان قبلی هنوز در حال تأیید است و فرمان جدید ارسال نشد.",
+      activityContext,
+      activityCategory,
+    );
     showToast(
       `فرمان قبلی برای «${segment?.title.trim() || "خروجی"}» هنوز در حال بررسی است.`,
       "warning",
@@ -1618,12 +1624,12 @@ export function usePinOperations() {
         if (!delivered) {
           monitor.dispose();
           recordActivity(
-              segment,
-              "failed",
-              "درخواست خواندن مقدار سنسور ارسال نشد.",
-              "خواندن سنسور",
-              "device",
-            );
+            segment,
+            "failed",
+            "درخواست خواندن مقدار سنسور ارسال نشد.",
+            "خواندن سنسور",
+            "device",
+          );
           showToast(
             `درخواست خواندن مقدار «${title}» ارسال نشد. اتصال دستگاه را بررسی کنید.`,
             "error",
@@ -1645,21 +1651,21 @@ export function usePinOperations() {
 
             if (update?.value !== undefined) {
               recordActivity(
-                  segment,
-                  "received",
-                  "مقدار جدید سنسور از دستگاه دریافت شد.",
-                  "خواندن سنسور",
-                  "device",
-                );
+                segment,
+                "received",
+                "مقدار جدید سنسور از دستگاه دریافت شد.",
+                "خواندن سنسور",
+                "device",
+              );
               showToast(`مقدار جدید «${title}» از دستگاه دریافت شد.`, "success");
             } else {
               recordActivity(
-                  segment,
-                  "timeout",
-                  "پاسخی برای خواندن مقدار سنسور دریافت نشد.",
-                  "خواندن سنسور",
-                  "device",
-                );
+                segment,
+                "timeout",
+                "پاسخی برای خواندن مقدار سنسور دریافت نشد.",
+                "خواندن سنسور",
+                "device",
+              );
               showToast(
                 `پاسخی برای خواندن مقدار «${title}» دریافت نشد.`,
                 "error",
