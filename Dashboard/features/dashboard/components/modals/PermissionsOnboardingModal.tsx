@@ -4,6 +4,7 @@ import { AnimatePresence, m } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { TextReveal } from "@/components/motion/text-reveal";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
@@ -279,7 +280,12 @@ export default function PermissionsOnboardingModal() {
                                 aria-hidden="true"
                                 className="size-4.5 shrink-0 text-accent3"
                               />
-                              <span>دسترسی‌های داشبورد</span>
+                              <TextReveal
+                                text="دسترسی‌های داشبورد"
+                                stagger={0.045}
+                                blur={5}
+                                yOffset="24%"
+                              />
                             </CardTitle>
                             <p className="text-xs leading-6 text-text-secondary">
                               مجوزهای موردنیاز را انتخاب کنید؛ وضعیت سیستم و انتخاب‌های داشبورد

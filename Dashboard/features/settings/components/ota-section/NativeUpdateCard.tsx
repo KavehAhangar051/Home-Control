@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -9,12 +8,14 @@ import {
   LoaderCircle,
   Smartphone,
 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { TextShimmer } from "@/components/motion/text-shimmer";
 import { AndroidRuntimePermissions } from "@/lib/capacitor/android-permissions";
 import { compareSemVer } from "@/lib/versioning/semver";
 import {
   fetchLatestNativeRelease,
-  summarizeReleaseNotes,
   type NativeRelease,
+  summarizeReleaseNotes,
 } from "./otaReleaseService";
 
 type NativeUpdateStatus = "checking" | "available" | "up-to-date" | "error";
@@ -146,7 +147,7 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
       {status === "checking" && (
         <div role="status" className="flex items-center gap-2 text-xs text-text-secondary">
           <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-          در حال بررسی نسخه Native...
+          <TextShimmer duration={1.6}>در حال بررسی نسخه Native...</TextShimmer>
         </div>
       )}
       {status === "error" && error && (

@@ -3,6 +3,7 @@
 import { AnimatePresence, m } from "motion/react";
 import type React from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
+import { TextCascade } from "@/components/motion/text-cascade";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { CloudUpload, WifiOff } from "@/components/ui/hugeicons-groups/shell";
@@ -26,7 +27,7 @@ const ACTION_BUTTON_CLASS =
 interface WarningBannerCardProps {
   icon: React.ReactNode;
   title: string;
-  description: string;
+  description: React.ReactNode;
   actionLabel: string;
   onAction?: () => void;
   disabled?: boolean;
@@ -122,7 +123,15 @@ export default function LowDataModeBanner({
                 />
               }
               title="تغییرات ذخیره‌نشده"
-              description={`${unsavedChangesCount} تغییر هنوز در حافظه ابری کلودفلر ذخیره نشده است`}
+              description={
+                <>
+                  <TextCascade
+                    text={String(unsavedChangesCount)}
+                    className="font-semibold tabular-nums text-text-primary"
+                  />{" "}
+                  تغییر هنوز در حافظه ابری کلودفلر ذخیره نشده است
+                </>
+              }
               actionLabel="ذخیره‌سازی تغییرات"
               onAction={triggerCloudflarePush}
               disabled={!triggerCloudflarePush}

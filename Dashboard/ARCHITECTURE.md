@@ -154,7 +154,7 @@ app/
 components/
   MasterHeader.tsx       Desktop right-rail header/layout dispatcher
   MasterHeader/          Desktop header & shared theme/voice/clock subcomponents
-  motion/                Shared Motion primitives (`dock.tsx`, `expandable-tabs.tsx`, `expandable-tabs-layout.ts`, `composited-bezier-particle.tsx`)
+  motion/                Shared Motion primitives (`dock.tsx`, `expandable-tabs.tsx`, `expandable-tabs-layout.ts`, `composited-bezier-particle.tsx`, `text-shimmer.tsx`, `text-reveal.tsx`, `chromatic-text-reveal.tsx`, `text-scramble.tsx`, `text-cascade.tsx`)
   reui/                  ReUI `@reui/emoji-picker`, `@reui/c-emoji-picker-1`, and `DashboardIconPicker`
   ui/                    Shared Base UI / shadcn `base-nova` primitives (`button`, `card`, `checkbox`, `dropdown-menu`, `empty`, `input`, `input-group`, `popover`, `select`, `skeleton`, `tabs`, `textarea`, `time-input`, `toggle-group`, `tooltip`, etc.)
   animate-ui/            Animate UI primitives (`icons/hugeicons/*` and `primitives/effects/{blur,effect,auto-height,page-transition,index}.tsx` with GPU layer hints, View Transitions isolation & reduced-motion/animationsEnabled gating)

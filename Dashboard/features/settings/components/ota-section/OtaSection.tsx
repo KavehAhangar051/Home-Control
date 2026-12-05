@@ -11,18 +11,21 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { HoldConfirmButton, PluckedLink } from "@/components/microinteractions";
-import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
-import { compareSemVer } from "@/lib/versioning/semver";
+import { TextCascade } from "@/components/motion/text-cascade";
+import { TextScramble } from "@/components/motion/text-scramble";
+import { TextShimmer } from "@/components/motion/text-shimmer";
 import { isAndroidNativeRuntime } from "@/lib/capacitor/android-permissions";
+import { compareSemVer } from "@/lib/versioning/semver";
+import AndroidDownloadCard from "./AndroidDownloadCard";
+import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
+import NativeUpdateCard from "./NativeUpdateCard";
 import {
   fetchLatestOtaManifest,
   fetchLatestOtaRelease,
   normalizeLegacyDashboardVersion,
-  summarizeReleaseNotes,
   type OtaRelease,
+  summarizeReleaseNotes,
 } from "./otaReleaseService";
-import AndroidDownloadCard from "./AndroidDownloadCard";
-import NativeUpdateCard from "./NativeUpdateCard";
 import PwaUpdateManager from "./PwaUpdateManager";
 
 type OtaStatus =
@@ -424,13 +427,21 @@ export default function OtaSection() {
         <div className="space-y-1">
           <span className="text-xs text-text-secondary">نسخه فعال داشبورد</span>
           <p className="break-all text-sm font-semibold text-text-primary" dir="ltr">
-            {activeVersion}
+            {activeVersion === "در حال دریافت..." ? (
+              <TextShimmer duration={1.6}>در حال دریافت...</TextShimmer>
+            ) : (
+              <TextCascade text={activeVersion} />
+            )}
           </p>
         </div>
         <div className="space-y-1">
           <span className="text-xs text-text-secondary">نسخه Native نصب‌شده</span>
           <p className="break-all text-sm font-semibold text-text-primary" dir="ltr">
-            {nativeVersion}
+            {nativeVersion === "در حال دریافت..." ? (
+              <TextShimmer duration={1.6}>در حال دریافت...</TextShimmer>
+            ) : (
+              <TextCascade text={nativeVersion} />
+            )}
           </p>
         </div>
       </div>
@@ -490,7 +501,7 @@ export default function OtaSection() {
                   <div className="min-w-0 space-y-1">
                     <span className="text-xs text-text-secondary">نسخه جدید در دسترس است</span>
                     <p className="break-all text-sm font-bold text-text-primary" dir="ltr">
-                      {release.version}
+                      <TextScramble text={release.version} />
                     </p>
                   </div>
                   <span className="shrink-0 rounded-lg bg-accent3/10 px-2.5 py-1 text-xs font-semibold text-accent3">
@@ -534,7 +545,9 @@ export default function OtaSection() {
             >
               <div className="space-y-3 rounded-2xl border border-border-color bg-card-bg p-4">
                 <div className="flex items-center justify-between gap-3 text-xs">
-                  <span className="font-medium text-text-primary">در حال دریافت فایل‌ها</span>
+                  <TextShimmer duration={1.6} className="font-medium">
+                    در حال دریافت فایل‌ها
+                  </TextShimmer>
                   <span className="tabular-nums text-text-secondary">{progress}%</span>
                 </div>
                 <div
@@ -618,9 +631,11 @@ export default function OtaSection() {
         ) : (
           <RefreshCw className="size-4" aria-hidden="true" />
         )}
-        {status === "checking"
-          ? "در حال بررسی ارتباط با GitHub و پلاگین Native..."
-          : "بررسی نسخه جدید"}
+        {status === "checking" ? (
+          <TextShimmer duration={1.6}>در حال بررسی ارتباط با GitHub و پلاگین Native...</TextShimmer>
+        ) : (
+          "بررسی نسخه جدید"
+        )}
       </button>
 
       <p className="text-xs leading-6 text-text-secondary">

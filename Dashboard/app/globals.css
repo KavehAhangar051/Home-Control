@@ -765,6 +765,15 @@ html[data-page-hidden="true"] .will-change-transform {
   will-change: auto;
 }
 
+@keyframes beui-text-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
 html[data-dashboard-motion="reduced"] .header-title-marquee-track {
   will-change: auto;
 }

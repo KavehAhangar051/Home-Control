@@ -1,5 +1,7 @@
 "use client";
 
+import { TextScramble } from "@/components/motion/text-scramble";
+import { TextShimmer } from "@/components/motion/text-shimmer";
 import { Button } from "@/components/ui/button";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { CheckCircle, RefreshCw, XCircle } from "@/components/ui/hugeicons-groups/shell";
@@ -137,13 +139,21 @@ export function MqttOverview({
                     داشبورد ← بروکر (WebSocket):
                   </span>
                   <span className={`text-sm font-bold ${brokerView.toneClass}`}>
-                    {brokerView.title}
+                    {brokerView.isPending ? (
+                      <TextShimmer tone="warning" duration={1.7}>
+                        {brokerView.title}
+                      </TextShimmer>
+                    ) : (
+                      brokerView.title
+                    )}
                   </span>
                 </div>
                 <p className="text-xs text-text-secondary">{brokerView.detail}</p>
                 {activeBrokerWsUrl && (
                   <p className="truncate font-mono text-xs text-text-muted">
-                    <bdi dir="ltr">{activeBrokerWsUrl}</bdi>
+                    <bdi dir="ltr">
+                      <TextScramble text={activeBrokerWsUrl} />
+                    </bdi>
                   </p>
                 )}
               </div>
@@ -175,14 +185,22 @@ export function MqttOverview({
                   <span className="text-xs font-medium text-text-secondary">
                     برد ESP32 ← بروکر (TCP):
                   </span>
-                  <span className={`text-sm font-bold ${espToneClass}`}>{espTitle}</span>
+                  <span className={`text-sm font-bold ${espToneClass}`}>
+                    {isBrokerConnected && !hasReceivedMqttStatus ? (
+                      <TextShimmer tone="warning" duration={2.0}>
+                        {espTitle}
+                      </TextShimmer>
+                    ) : (
+                      espTitle
+                    )}
+                  </span>
                 </div>
                 <p className="text-xs text-text-secondary">
                   {isBrokerConnected && hasReceivedMqttStatus && isEsp32Online && esp32Ip ? (
                     <>
                       آدرس محلی برد:{" "}
                       <bdi dir="ltr" className="font-mono tabular-nums text-text-primary">
-                        {esp32Ip}
+                        <TextScramble text={esp32Ip} />
                       </bdi>
                     </>
                   ) : (
@@ -192,7 +210,7 @@ export function MqttOverview({
                 {activeBrokerHost && (
                   <p className="truncate font-mono text-xs tabular-nums text-text-muted">
                     <bdi dir="ltr">
-                      {activeBrokerHost}:{activeBrokerPort}
+                      <TextScramble text={`${activeBrokerHost}:${activeBrokerPort}`} />
                     </bdi>
                   </p>
                 )}
