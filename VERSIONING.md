@@ -178,3 +178,8 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 
 - Removes unnecessary pop-layout positioning from fixed-slot action icon swaps while retaining the existing icon animations.
 - Removes persistent clip-path layer promotion from Center Morph modal surfaces without changing the reveal/exit choreography. Dashboard-only PATCH optimization; no Native or ESP32/backend protocol changes.
+
+
+### Dashboard 1.8.5
+
+- Coalesces Canvas group-body touch-scroll writes to the display frame and flushes the final pending delta on pointer completion and pinch handoff. Existing gesture thresholds, scroll behavior, Canvas motion, and hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
