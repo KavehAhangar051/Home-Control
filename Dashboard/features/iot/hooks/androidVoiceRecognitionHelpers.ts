@@ -11,8 +11,16 @@ interface NativeSpeechListenerHandle {
   remove: () => Promise<void>;
 }
 
-function getNativeStartErrorMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error ?? "");
+function toNativeError(input: unknown): Error {
+  if (input instanceof Error) return input;
+
+  if (typeof input === "string") return new Error(input);
+
+  return new Error("Unknown native speech recognition error.");
+}
+
+function getNativeStartErrorMessage(error: Error): string {
+  const message = error.message;
   const normalized = message.toLowerCase();
 
   if (normalized.includes("permission")) {
@@ -26,8 +34,8 @@ function getNativeStartErrorMessage(error: unknown): string {
   return "شروع ضبط صدا ناموفق بود. مجوز میکروفون و سرویس گفتار دستگاه را بررسی کنید.";
 }
 
-function getNativeStopErrorMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error ?? "");
+function getNativeStopErrorMessage(error: Error): string {
+  const message = error.message;
 
   return message.toLowerCase().includes("permission")
     ? "دسترسی به میکروفون داده نشده است."
@@ -37,10 +45,8 @@ function getNativeStopErrorMessage(error: unknown): string {
 export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognitionSessionDeps) {
   let sessionId = 0;
   let activeSessionId = 0;
-  let transcriptBuffer = "";
   let finalTranscript = "";
   let onCommandComplete: ((text: string) => void) | null = null;
-  let hasError = false;
   let disposed = false;
   let initialized = false;
   let listenerHandles: NativeSpeechListenerHandle[] = [];
@@ -53,10 +59,8 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
 
   const clearSession = () => {
     activeSessionId = 0;
-    transcriptBuffer = "";
     finalTranscript = "";
     onCommandComplete = null;
-    hasError = false;
     deps.setIsListening(false);
     deps.setTranscript("");
   };
@@ -71,8 +75,6 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
 
         const transcript = event.transcript?.trim();
         if (!transcript) return;
-
-        transcriptBuffer = transcript;
         deps.setTranscript(transcript);
       }),
       AndroidRuntimePermissions.addListener("speechRecognitionResult", (event) => {
@@ -82,14 +84,13 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
         if (!transcript) return;
 
         finalTranscript = transcript;
-        transcriptBuffer = transcript;
         deps.setTranscript(transcript);
       }),
       AndroidRuntimePermissions.addListener("speechRecognitionError", (event) => {
         if (event.sessionId !== activeSessionId) return;
 
         const message = event.error?.trim() || "تشخیص فرمان صوتی ناموفق بود.";
-        hasError = true;
+
         clearSession();
         deps.showToast(message, "error");
       }),
@@ -116,7 +117,6 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
     const waitForCleanup = cleanupPromise;
 
     activeSessionId = nextSessionId;
-    transcriptBuffer = "";
     finalTranscript = "";
     hasError = false;
     stopPromise = null;
@@ -131,6 +131,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
       if (!isActive(nextSessionId)) return;
 
       const availability = await AndroidRuntimePermissions.isSpeechRecognitionAvailable();
+
       if (!availability.available) {
         throw new Error("Android speech recognition service is unavailable.");
       }
@@ -141,6 +142,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
         language: "fa-IR",
         sessionId: nextSessionId,
       });
+
       if (result.sessionId !== nextSessionId) {
         throw new Error("Native speech recognition session mismatch.");
       }
@@ -149,7 +151,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
 
       debugLog.warn("VoiceCommand", "Native speech recognition start failed.", error);
       clearSession();
-      deps.showToast(getNativeStartErrorMessage(error), "error");
+      deps.showToast(getNativeStartErrorMessage(toNativeError(error)), "error");
     });
 
     return true;
@@ -157,6 +159,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
 
   const stop = () => {
     const currentSessionId = activeSessionId;
+
     if (!currentSessionId || stopPromise) return;
 
     stopPromise = (async () => {
@@ -170,7 +173,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
 
       const transcript = result.transcript?.trim() || finalTranscript;
       const callback = onCommandComplete;
-      const shouldComplete = !hasError && Boolean(transcript);
+      const shouldComplete = Boolean(transcript);
 
       clearSession();
 
@@ -182,7 +185,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
 
       debugLog.warn("VoiceCommand", "Native speech recognition stop failed.", error);
       clearSession();
-      deps.showToast(getNativeStopErrorMessage(error), "error");
+      deps.showToast(getNativeStopErrorMessage(toNativeError(error)), "error");
     });
   };
 
