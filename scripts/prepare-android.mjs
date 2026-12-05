@@ -694,15 +694,28 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     }
 
 
+    private void runOnMainThread(PluginCall call, Runnable action) {
+        android.app.Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Android activity is unavailable.");
+            return;
+        }
+        activity.runOnUiThread(action);
+    }
+
     @PluginMethod
     public void isSpeechRecognitionAvailable(PluginCall call) {
+        runOnMainThread(call, () -> {
         JSObject result = new JSObject();
         result.put("available", SpeechRecognizer.isRecognitionAvailable(getContext()));
         call.resolve(result);
+    
+        });
     }
 
     @PluginMethod
     public void startSpeechRecognition(PluginCall call) {
+        runOnMainThread(call, () -> {
         if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
             call.reject("Android speech recognition service is unavailable.");
             return;
@@ -733,10 +746,13 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         }
 
         startSpeechRecognitionAfterPermission(call);
+    
+        });
     }
 
     @PermissionCallback
     private void speechRecognitionPermissionCallback(PluginCall call) {
+        runOnMainThread(call, () -> {
         speechPermissionRequestPending = false;
 
         if (cancelPendingSpeechPermissionRequest) {
@@ -751,9 +767,12 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         }
 
         startSpeechRecognitionAfterPermission(call);
+    
+        });
     }
 
     private void startSpeechRecognitionAfterPermission(PluginCall call) {
+        runOnMainThread(call, () -> {
         if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
             call.reject("Android speech recognition service is unavailable.");
             return;
@@ -874,10 +893,13 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             destroySpeechRecognizer();
             call.reject("Could not start Android speech recognition.");
         }
+    
+        });
     }
 
     @PluginMethod
     public void stopSpeechRecognition(PluginCall call) {
+        runOnMainThread(call, () -> {
         if (speechRecognizer == null) {
             JSObject result = new JSObject();
             result.put("transcript", lastFinalSpeechTranscript);
@@ -893,10 +915,13 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         pendingSpeechStopCall = call;
         stopRequestedBeforeReady = true;
         stopSpeechRecognitionWhenReady();
+    
+        });
     }
 
     @PluginMethod
     public void cancelSpeechRecognition(PluginCall call) {
+        runOnMainThread(call, () -> {
         if (speechPermissionRequestPending) {
             cancelPendingSpeechPermissionRequest = true;
         }
@@ -905,6 +930,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         JSObject result = new JSObject();
         result.put("cancelled", true);
         call.resolve(result);
+    
+        });
     }
 
     private void stopSpeechRecognitionWhenReady() {
