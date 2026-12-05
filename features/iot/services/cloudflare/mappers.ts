@@ -139,11 +139,12 @@ function normalizeRuleActionType(raw?: number): RuleActionType {
 }
 
 function normalizeAnalogRangeAction(action: RawAnalogRangeAction) {
-  const targetValue = hasExplicitAnalogTargetValue(action.targetValue)
-    ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)))
-    : action.targetValue === -1
+  const targetValue =
+    action.targetValue === -1
       ? -1
-      : null;
+      : hasExplicitAnalogTargetValue(action.targetValue)
+        ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)))
+        : null;
 
   return {
     ...action,
