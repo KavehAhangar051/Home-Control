@@ -3,9 +3,10 @@
 import type { LucideIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { Activity, type ComponentProps, useDeferredValue, useEffect, useState } from "react";
-import { AutoHeight, Blur, Effect } from "@/components/animate-ui/primitives/effects";
+import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 // Source: https://microinteractions.dev/tab-indicator/
 import { TabIndicator } from "@/components/microinteractions";
+import { TextReveal } from "@/components/motion/text-reveal";
 import { Alert } from "@/components/reui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { Container } from "@/components/ui/grid";
@@ -205,11 +206,15 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
               <SubsectionIcon className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
               <span>{meta.title}</span>
             </span>
-            <Blur key={`${view}-${activeSubsection.title}`} initialBlur={8} className="min-w-0">
-              <h1 className="truncate text-lg font-bold leading-snug tracking-tight text-balance text-text-primary sm:text-[1.75rem] lg:text-[2rem]">
-                {activeSubsection.title}
-              </h1>
-            </Blur>
+            <TextReveal
+              key={`${view}-${activeSubsection.title}`}
+              as="h1"
+              text={activeSubsection.title}
+              stagger={0.045}
+              blur={6}
+              yOffset="22%"
+              className="min-w-0 truncate text-lg font-bold leading-snug tracking-tight text-balance text-text-primary sm:text-[1.75rem] lg:text-[2rem]"
+            />
           </div>
         </div>
 

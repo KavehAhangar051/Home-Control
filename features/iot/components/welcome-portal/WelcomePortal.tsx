@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Effect, Effects } from "@/components/animate-ui/primitives/effects";
 // Source: https://microinteractions.dev/worm-dots/
 import { WormDots } from "@/components/microinteractions";
+import { ChromaticTextReveal } from "@/components/motion/chromatic-text-reveal";
+import { TextReveal } from "@/components/motion/text-reveal";
 import WelcomeStageshow, { type WelcomeStageScene } from "@/components/stageshow/WelcomeStageshow";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Lightbulb, Network, Workflow } from "@/components/ui/hugeicons-groups/welcome";
@@ -56,11 +58,22 @@ export default function WelcomePortal() {
             >
               <div key="welcome-header" className="space-y-1">
                 <h2 className="text-fluid-lg font-bold tracking-tight text-balance text-text-primary">
-                  نمای کلی سامانه
+                  <ChromaticTextReveal
+                    prefix="کنترل هوشمند"
+                    words={["روشنایی.", "تجهیزات.", "اتوماسیون."]}
+                    startOnView={false}
+                    pauseDuration={1.6}
+                  />
                 </h2>
-                <p className="text-sm leading-6 text-text-secondary">
-                  کارت‌ها را ورق بزن یا روی نشانگرها بکش تا پیش‌نمایش هر بخش را زنده ببینی.
-                </p>
+                <TextReveal
+                  as="p"
+                  text="کارت‌ها را ورق بزن یا روی نشانگرها بکش تا پیش‌نمایش هر بخش را زنده ببینی."
+                  delay={0.12}
+                  stagger={0.03}
+                  blur={4}
+                  yOffset="20%"
+                  className="text-sm leading-6 text-text-secondary"
+                />
               </div>
 
               <div
