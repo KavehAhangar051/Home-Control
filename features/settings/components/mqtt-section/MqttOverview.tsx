@@ -10,6 +10,7 @@ import type { MqttBrokerConnectionStatus } from "./useMqttConnectionStatus";
 interface MqttOverviewProps {
   brokerStatus: MqttBrokerConnectionStatus;
   isEsp32Online: boolean;
+  isLocalWebSocketConnected: boolean;
   hasReceivedMqttStatus: boolean;
   esp32Ip: string | null;
   activeBrokerWsUrl: string;
@@ -68,6 +69,7 @@ const BROKER_STATE_VIEW: Record<
 export function MqttOverview({
   brokerStatus,
   isEsp32Online,
+  isLocalWebSocketConnected,
   hasReceivedMqttStatus,
   esp32Ip,
   activeBrokerWsUrl,
@@ -75,15 +77,30 @@ export function MqttOverview({
   activeBrokerPort,
   onReconnect,
 }: MqttOverviewProps) {
-  const brokerView = BROKER_STATE_VIEW[brokerStatus];
+  const brokerView = isLocalWebSocketConnected
+    ? {
+        title: "متوقف (اتصال محلی فعال)",
+        detail: "اپلیکیشن و برد در یک شبکه هستند؛ پیام‌ها از طریق WebSocket محلی ارسال می‌شوند.",
+        toneClass: "text-success",
+        isPending: false,
+        isHealthy: true,
+      }
+    : BROKER_STATE_VIEW[brokerStatus];
   const isBrokerConnected = brokerStatus === "connected";
-  const canRetry = brokerStatus === "disconnected" || brokerStatus === "error";
+  const canRetry =
+    !isLocalWebSocketConnected && (brokerStatus === "disconnected" || brokerStatus === "error");
 
   let espTitle = "منتظر اتصال به بروکر";
   let espDetail = "پس از برقراری ارتباط داشبورد با بروکر بررسی می‌شود.";
   let espToneClass = "text-text-secondary";
 
-  if (isBrokerConnected && !hasReceivedMqttStatus) {
+  if (isLocalWebSocketConnected) {
+    espTitle = "متصل از طریق WebSocket محلی";
+    espDetail = esp32Ip
+      ? `ارتباط مستقیم در شبکه محلی: ${esp32Ip}`
+      : "ارتباط مستقیم محلی با ESP32 برقرار است.";
+    espToneClass = "text-success";
+  } else if (isBrokerConnected && !hasReceivedMqttStatus) {
     espTitle = "در انتظار پاسخ برد";
     espDetail = "هنوز پیامی روی تاپیک Status دریافت نشده است.";
     espToneClass = "text-amber-700 dark:text-amber-300";
@@ -196,7 +213,9 @@ export function MqttOverview({
                   </span>
                 </div>
                 <p className="text-xs text-text-secondary">
-                  {isBrokerConnected && hasReceivedMqttStatus && isEsp32Online && esp32Ip ? (
+                  {(isLocalWebSocketConnected ||
+                    (isBrokerConnected && hasReceivedMqttStatus && isEsp32Online)) &&
+                  esp32Ip ? (
                     <>
                       آدرس محلی برد:{" "}
                       <bdi dir="ltr" className="font-mono tabular-nums text-text-primary">

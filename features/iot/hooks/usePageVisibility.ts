@@ -16,10 +16,13 @@ const syncDocumentPageHidden = (isVisible: boolean) => {
 };
 
 const resumeActiveMqtt = () => {
+  if (useIoTStore.getState().isLocalWebSocketConnected) return;
   if (!getMqttClient()) return;
 
   void import("@/features/iot/services/mqtt/init").then(({ notifyMqttResume }) => {
-    notifyMqttResume();
+    if (!useIoTStore.getState().isLocalWebSocketConnected) {
+      notifyMqttResume();
+    }
   });
 };
 

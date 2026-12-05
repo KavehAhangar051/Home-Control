@@ -1,8 +1,12 @@
+import { getIoTStoreSnapshot } from "../storeBridge";
+
 export interface MinimalLocalSocket {
   readyState: number;
-  send: (data: string) => void;
+  send: (data: string | ArrayBufferLike | ArrayBufferView) => void;
   close: () => void;
 }
+
+const WS_OPEN_READY_STATE = 1;
 
 let localWs: MinimalLocalSocket | null = null;
 
@@ -14,6 +18,28 @@ export const getLocalWs = () => localWs;
 
 export const setLocalWs = (ws: MinimalLocalSocket | null) => {
   localWs = ws;
+};
+
+/**
+ * Sends a binary protocol frame over the active Local WebSocket when connected.
+ * Returns true if transmitted locally, false when callers should fall back to MQTT.
+ */
+export const sendLocalWsBinaryFrame = (frame: Uint8Array): boolean => {
+  const snapshot = getIoTStoreSnapshot();
+
+  if (!snapshot.isLocalWebSocketConnected || localWs?.readyState !== WS_OPEN_READY_STATE) {
+    return false;
+  }
+
+  try {
+    localWs.send(frame);
+
+    return true;
+  } catch (error) {
+    console.warn("[LocalWS] Binary frame send failed; falling back to MQTT.", error);
+
+    return false;
+  }
 };
 
 export const onLocalStateUpdate = (callback: StateCallback) => {

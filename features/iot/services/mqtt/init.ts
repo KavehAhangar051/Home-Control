@@ -537,6 +537,10 @@ export function buildMqttClientId(randomFn: () => number = Math.random): string 
 }
 
 export const initMqtt = (): Promise<void> => {
+  if (getIoTStoreSnapshot().isLocalWebSocketConnected) {
+    return Promise.resolve();
+  }
+
   if (getMqttClient()) {
     return Promise.resolve();
   }
@@ -640,7 +644,59 @@ export const reconnectMqtt = () => {
     setMqttClient(null);
   }
 
+  if (getIoTStoreSnapshot().isLocalWebSocketConnected) {
+    return;
+  }
+
   void initMqtt();
+};
+
+/**
+ * Suspends the global MQTT connection while the Local WebSocket transport is active on the same LAN.
+ */
+export const suspendMqttForLocalWebSocket = () => {
+  connectionGeneration += 1;
+  initPromise = null;
+  defaultStateQueue.clear();
+
+  const client = getMqttClient();
+
+  if (client) {
+    client.end(true);
+    setMqttClient(null);
+  }
+
+  markMqttStatusUnknown(getIoTStoreSnapshot());
+};
+
+/**
+ * Starts or resumes MQTT fallback when Local WebSocket is unavailable and broker settings/segments exist.
+ */
+export const ensureMqttFallbackStarted = () => {
+  const snapshot = getIoTStoreSnapshot();
+
+  if (snapshot.isLocalWebSocketConnected) {
+    return;
+  }
+
+  if (getMqttClient()) {
+    notifyMqttResume(true);
+
+    return;
+  }
+
+  let hasStoredBroker = false;
+
+  try {
+    hasStoredBroker =
+      typeof window !== "undefined" && Boolean(window.localStorage.getItem("mqtt_broker_url"));
+  } catch {
+    hasStoredBroker = false;
+  }
+
+  if (snapshot.segments.length > 0 || Boolean(snapshot.mqttConfig?.broker_ws_url) || hasStoredBroker) {
+    void initMqtt();
+  }
 };
 
 const MIN_RESUME_SYNC_INTERVAL_MS = 3000;
