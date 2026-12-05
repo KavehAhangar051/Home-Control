@@ -67,7 +67,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
     initialized = true;
     listenersPromise = Promise.all([
       AndroidRuntimePermissions.addListener("speechRecognitionPartialResult", (event) => {
-        if (!activeSessionId) return;
+        if (event.sessionId !== activeSessionId) return;
 
         const transcript = event.transcript?.trim();
         if (!transcript) return;
@@ -76,7 +76,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
         deps.setTranscript(transcript);
       }),
       AndroidRuntimePermissions.addListener("speechRecognitionResult", (event) => {
-        if (!activeSessionId) return;
+        if (event.sessionId !== activeSessionId) return;
 
         const transcript = event.transcript?.trim();
         if (!transcript) return;
@@ -86,7 +86,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
         deps.setTranscript(transcript);
       }),
       AndroidRuntimePermissions.addListener("speechRecognitionError", (event) => {
-        if (!activeSessionId) return;
+        if (event.sessionId !== activeSessionId) return;
 
         const message = event.error?.trim() || "تشخیص فرمان صوتی ناموفق بود.";
         hasError = true;
@@ -137,7 +137,13 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
 
       if (!isActive(nextSessionId)) return;
 
-      await AndroidRuntimePermissions.startSpeechRecognition({ language: "fa-IR" });
+      const result = await AndroidRuntimePermissions.startSpeechRecognition({
+        language: "fa-IR",
+        sessionId: nextSessionId,
+      });
+      if (result.sessionId !== nextSessionId) {
+        throw new Error("Native speech recognition session mismatch.");
+      }
     })().catch((error) => {
       if (!isActive(nextSessionId)) return;
 

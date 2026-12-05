@@ -224,6 +224,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private String lastPartialSpeechTranscript = "";
     private String lastFinalSpeechTranscript = "";
     private int speechSessionGeneration = 0;
+    private int speechClientSessionId = 0;
     private boolean speechPermissionRequestPending = false;
     private boolean cancelPendingSpeechPermissionRequest = false;
     private boolean speechRecognizerReady = false;
@@ -712,6 +713,13 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             return;
         }
 
+        Integer requestedSessionId = call.getInt("sessionId");
+        if (requestedSessionId == null) {
+            call.reject("A voice recognition session ID is required.");
+            return;
+        }
+        speechClientSessionId = requestedSessionId;
+
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
             speechPermissionRequestPending = true;
             cancelPendingSpeechPermissionRequest = false;
@@ -751,7 +759,15 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             return;
         }
 
+        Integer requestedSessionId = call.getInt("sessionId");
+        if (requestedSessionId == null || requestedSessionId != speechClientSessionId) {
+            call.reject("Speech recognition start was cancelled.");
+            return;
+        }
+        final int clientSessionId = requestedSessionId;
+
         cancelActiveSpeechRecognition();
+        speechClientSessionId = clientSessionId;
         lastPartialSpeechTranscript = "";
         lastFinalSpeechTranscript = "";
         final int sessionId = ++speechSessionGeneration;
@@ -786,7 +802,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
 
                 @Override
                 public void onError(int errorCode) {
-                    if (sessionId != speechSessionGeneration) {
+                    if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) {
                         return;
                     }
 
@@ -794,15 +810,17 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     JSObject error = new JSObject();
                     error.put("code", errorCode);
                     error.put("error", message);
+                    error.put("sessionId", clientSessionId);
                     notifyListeners("speechRecognitionError", error);
                     rejectPendingSpeechStopCall(message);
                     speechSessionGeneration++;
+                    speechClientSessionId = 0;
                     destroySpeechRecognizer();
                 }
 
                 @Override
                 public void onResults(Bundle results) {
-                    if (sessionId != speechSessionGeneration) {
+                    if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) {
                         return;
                     }
 
@@ -810,17 +828,19 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     if (!lastFinalSpeechTranscript.isEmpty()) {
                         JSObject result = new JSObject();
                         result.put("transcript", lastFinalSpeechTranscript);
+                        result.put("sessionId", clientSessionId);
                         notifyListeners("speechRecognitionResult", result);
                     }
 
                     resolvePendingSpeechStopCall(lastFinalSpeechTranscript);
                     speechSessionGeneration++;
+                    speechClientSessionId = 0;
                     destroySpeechRecognizer();
                 }
 
                 @Override
                 public void onPartialResults(Bundle partialResults) {
-                    if (sessionId != speechSessionGeneration) {
+                    if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) {
                         return;
                     }
 
@@ -828,6 +848,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     if (!lastPartialSpeechTranscript.isEmpty()) {
                         JSObject result = new JSObject();
                         result.put("transcript", lastPartialSpeechTranscript);
+                        result.put("sessionId", clientSessionId);
                         notifyListeners("speechRecognitionPartialResult", result);
                     }
                 }
@@ -846,6 +867,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
 
             JSObject result = new JSObject();
             result.put("started", true);
+            result.put("sessionId", clientSessionId);
             call.resolve(result);
         } catch (RuntimeException error) {
             speechSessionGeneration++;
@@ -922,6 +944,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
 
     private void cancelActiveSpeechRecognition() {
         speechSessionGeneration++;
+        speechClientSessionId = 0;
         rejectPendingSpeechStopCall("Speech recognition was cancelled.");
 
         if (speechRecognizer != null) {
