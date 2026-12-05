@@ -67,7 +67,7 @@ function WorkflowEdgeCutBadge({
                   e.stopPropagation();
                   onDeleteEdge(edgeId);
                 }}
-                className="flex size-6 cursor-pointer items-center justify-center rounded-md border border-destructive/60 bg-card-bg-solid text-destructive shadow-lg transition-[transform,background-color,color] duration-150 ease-out hover:scale-110 hover:bg-destructive hover:text-destructive-foreground active:scale-[0.97]"
+                className="flex size-6 cursor-pointer items-center justify-center rounded-md border border-destructive/60 bg-card-bg-solid text-destructive shadow-lg transition-[transform,background-color,color] duration-150 ease-out hover:scale-110 hover:bg-destructive hover:text-destructive-foreground active:scale-[0.96]"
               >
                 {isSelected ? (
                   <X className="size-3.5" aria-hidden="true" />

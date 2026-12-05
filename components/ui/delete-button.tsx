@@ -356,7 +356,7 @@ function ActionButton({
           ? { opacity: 0, transition: { duration: 0 } }
           : { opacity: 0, scale, transition: TRANSITION_EXIT_QUICK }
       }
-      whileTap={reduced ? undefined : { scale: 0.97, transition: SPRING_PRESS }}
+      whileTap={reduced ? undefined : { scale: 0.96, transition: SPRING_PRESS }}
       transition={reduced ? { duration: 0 } : SPRING_SWAP}
       className={cn(
         "inline-grid shrink-0 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-sm ring-1 ring-border/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -576,7 +576,7 @@ export function DeleteButton({
           if (armed) return close();
           transitionPhase("armed");
         }}
-        whileTap={{ scale: 0.94, transition: SPRING_PRESS }}
+        whileTap={reduced || disabled ? undefined : { scale: 0.96, transition: SPRING_PRESS }}
         style={{ borderRadius: innerRadius }}
         className={cn(
           "relative grid shrink-0 cursor-pointer place-items-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",

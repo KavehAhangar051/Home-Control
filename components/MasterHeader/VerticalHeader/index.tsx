@@ -55,7 +55,7 @@ export default function VerticalHeader(props: MasterHeaderProps) {
                   pressed={true}
                   onPressedChange={() => setIsSidebarCollapsed(true)}
                   aria-label="بستن منوی کناری"
-                  className="flex size-8 min-w-8 shrink-0 items-center justify-center rounded-lg bg-transparent p-0 text-sidebar-muted transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] hover:bg-sidebar-hover hover:text-sidebar-text aria-pressed:bg-transparent data-[state=on]:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  className="flex size-8 min-w-8 shrink-0 items-center justify-center rounded-lg bg-transparent p-0 text-sidebar-muted transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] hover:bg-sidebar-hover hover:text-sidebar-text aria-pressed:bg-transparent data-[state=on]:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   <PanelRightClose className="size-4" strokeWidth={1.5} />
                 </Toggle>

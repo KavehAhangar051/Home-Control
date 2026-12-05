@@ -2,7 +2,6 @@
 // beui.dev/components/motion/color-picker
 
 import { Pipette } from "lucide-react";
-import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import {
   AnimatePresence,
   arc,
@@ -47,6 +46,7 @@ import { useMessages } from "@/lib/i18n";
 import { PresenceGate } from "@/lib/presence-gate";
 import { capturePointer, releasePointer, TOUCH_GESTURE_CLASS } from "@/lib/touch";
 import { cn } from "@/lib/utils";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 
 // ---------------------------------------------------------------------------
 // Color math
@@ -1164,7 +1164,7 @@ function TriggerLabel({ hex }: { hex: string }) {
               exit={{
                 opacity: 0,
                 x: reduce ? 0 : -4,
-                transition: { duration: EXIT_DURATION.quick, ease: EASE_IN },
+                transition: { duration: EXIT_DURATION.quick, ease: EASE_OUT },
               }}
               transition={SPRING_LAYOUT}
             >
@@ -1256,7 +1256,7 @@ const PANEL_ITEM_REDUCED = {
 const PANEL_ITEM_EXIT = {
   opacity: 0,
   y: -4,
-  transition: { duration: EXIT_DURATION.quick, ease: EASE_IN },
+  transition: { duration: EXIT_DURATION.quick, ease: EASE_OUT },
 };
 
 /**
@@ -1414,7 +1414,7 @@ export function ColorPickerContent({
                     className="absolute inset-0 -z-10 rounded-2xl border border-border bg-background shadow-[0_12px_32px_-8px_rgb(0_0_0/0.25)]"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_IN } }}
+                    exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
                     transition={{ duration: 0.16, ease: EASE_OUT, delay: PANEL_DELAY }}
                   />
                   <MorphContext.Provider value>

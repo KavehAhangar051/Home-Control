@@ -5,8 +5,9 @@ import { AnimatePresence, m } from "motion/react";
 import React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import type { Segment } from "@/features/iot/hooks/store/types";
-import { DURATION, EASE_DRAWER, EASE_IN, EXIT_DURATION, SPRING_LAYOUT } from "@/lib/ease";
+import { DURATION, EASE_DRAWER, EASE_OUT, EXIT_DURATION, SPRING_LAYOUT } from "@/lib/ease";
 import { normalizePersianSearch } from "@/lib/persianText";
+import { PresenceGate } from "@/lib/presence-gate";
 import {
   PaletteGroupsSection,
   PaletteSegmentsSection,
@@ -116,7 +117,7 @@ export default function WorkflowPalettePanel({
             type="button"
             onClick={onClose}
             aria-label="بستن کتابخانه گره‌ها"
-            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-secondary hover:text-text-primary active:scale-[0.97] motion-reduce:transition-none md:hidden"
+            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-secondary hover:text-text-primary active:scale-[0.96] motion-reduce:transition-none md:hidden"
           >
             <X className="size-4" />
           </button>
@@ -162,7 +163,7 @@ export default function WorkflowPalettePanel({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setCategoryFilter(tab.id)}
-                className={`relative h-6 cursor-pointer truncate rounded-md px-1.5 text-[10px] font-semibold whitespace-nowrap transition-[color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none ${
+                className={`relative h-6 cursor-pointer truncate rounded-md px-1.5 text-[10px] font-semibold whitespace-nowrap transition-[color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.96] motion-reduce:transition-none ${
                   active ? "text-text-primary" : "text-text-muted hover:text-text-primary"
                 }`}
               >
@@ -261,7 +262,7 @@ export default function WorkflowPalettePanel({
                   x: "-100%",
                   transition: {
                     duration: EXIT_DURATION.standard,
-                    ease: EASE_IN,
+                    ease: EASE_OUT,
                   },
                 }
               : { opacity: 0, transition: { duration: 0 } }
@@ -270,7 +271,13 @@ export default function WorkflowPalettePanel({
           onContextMenu={(e) => e.stopPropagation()}
           className="absolute top-12 bottom-0 left-0 z-30 flex w-[288px] max-w-[86vw] flex-col border-r border-border-color bg-card-bg-solid shadow-xl"
         >
-          {panelContent}
+          <PresenceGate>
+            {({ gate }) => (
+              <div inert={gate.inert} style={gate.style} className="flex min-h-0 flex-1 flex-col">
+                {panelContent}
+              </div>
+            )}
+          </PresenceGate>
         </m.aside>
       )}
     </AnimatePresence>

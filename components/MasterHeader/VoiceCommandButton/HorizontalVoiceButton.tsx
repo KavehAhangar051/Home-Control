@@ -25,7 +25,7 @@ export default function HorizontalVoiceButton({
   return (
     <m.button
       type="button"
-      whileTap={reduceMotion ? undefined : { scale: 0.95, transition: SPRING_PRESS }}
+      whileTap={reduceMotion ? undefined : { scale: 0.96, transition: SPRING_PRESS }}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}

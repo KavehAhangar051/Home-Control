@@ -43,7 +43,7 @@ const sizes: Record<ButtonSize, string> = {
   "icon-lg": "size-10",
 };
 
-const tapScale = "active:not-disabled:scale-[0.97]";
+const tapScale = "active:not-disabled:scale-[0.96]";
 
 export interface ButtonVariantsOptions {
   variant?: ButtonVariant;

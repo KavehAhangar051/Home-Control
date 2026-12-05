@@ -244,7 +244,7 @@ export default function WorkflowHeaderBar({
         <button
           type="button"
           onClick={onRunTest}
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-success px-2.5 text-xs font-bold text-success-foreground transition-colors hover:bg-success/90 active:scale-[0.98]"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-success px-2.5 text-xs font-bold text-success-foreground transition-[background-color,transform] duration-150 ease-out hover:bg-success/90 active:scale-[0.96]"
         >
           <Play className="size-3.5" aria-hidden="true" />
           <span className="hidden sm:inline">تست مدار</span>

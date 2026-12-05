@@ -7,6 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { isAnalogOutputSegment } from "@/features/iot/utils/analogOutput";
 import { DURATION, EASE_AMBIENT, TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
+import { PresenceGate } from "@/lib/presence-gate";
 import type { SegmentData } from "../core/types";
 
 interface SegmentControlsProps {
@@ -176,59 +177,65 @@ export default function SegmentControls({
                 : { opacity: 0, y: -4, scale: 0.96, transition: TRANSITION_EXIT_QUICK }
             }
             transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
-            className="absolute top-[calc(100%+8px)] left-0 w-64 origin-top-left transform-gpu [backface-visibility:hidden] bg-card-bg-solid border border-border-color rounded-xl shadow-xl p-3 z-[120] cursor-default text-right"
+            className="absolute top-[calc(100%+8px)] left-0 w-64 origin-top-left transform-gpu [backface-visibility:hidden] bg-card-bg-solid border border-border-color rounded-xl shadow-xl z-[120] cursor-default text-right"
           >
-            <div className="flex justify-between items-center mb-2.5">
-              <span className="text-[11px] font-bold text-text-primary tabular-nums">
-                تایمر: {formatTime(autoOffValue)}
-              </span>
-              {autoOffValue > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onUpdateSegmentAutoOff(segment.id, 0)}
-                  className="text-[10px] font-bold text-destructive bg-secondary px-2 py-0.5 rounded-md md:hover:bg-destructive md:hover:text-destructive-foreground transition-colors cursor-pointer"
-                >
-                  غیرفعال
-                </button>
-              )}
-            </div>
-            <span className="block text-[11px] text-text-secondary mb-2">
-              زمان خاموشی خودکار (ثانیه)
-            </span>
-            <DashboardSlider
-              defaultVariant="ruler"
-              min={0}
-              max={600}
-              step={1}
-              value={autoOffValue}
-              onValueChange={(val) => {
-                onUpdateSegmentAutoOff(segment.id, val);
+            <PresenceGate>
+              {({ gate }) => (
+                <div inert={gate.inert} style={gate.style} className="p-3">
+                  <div className="flex justify-between items-center mb-2.5">
+                    <span className="text-[11px] font-bold text-text-primary tabular-nums">
+                      تایمر: {formatTime(autoOffValue)}
+                    </span>
+                    {autoOffValue > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateSegmentAutoOff(segment.id, 0)}
+                        className="text-[10px] font-bold text-destructive bg-secondary px-2 py-0.5 rounded-md md:hover:bg-destructive md:hover:text-destructive-foreground transition-colors cursor-pointer"
+                      >
+                        غیرفعال
+                      </button>
+                    )}
+                  </div>
+                  <span className="block text-[11px] text-text-secondary mb-2">
+                    زمان خاموشی خودکار (ثانیه)
+                  </span>
+                  <DashboardSlider
+                    defaultVariant="ruler"
+                    min={0}
+                    max={600}
+                    step={1}
+                    value={autoOffValue}
+                    onValueChange={(val) => {
+                      onUpdateSegmentAutoOff(segment.id, val);
 
-                if (val > 0 && mode === "push") onUpdateSegmentMode(segment.id, "switch");
-              }}
-              label="تایمر"
-              format={(val) => (val === 0 ? "0s" : `${val}s`)}
-              unit="s"
-              rulerScale={{
-                min: 0,
-                max: 600,
-                step: 5,
-                majorEvery: 12,
-                gap: 10,
-                unit: "ثانیه",
-                toDisplay: (raw) => Math.round(raw / 5) * 5,
-                fromDisplay: (display) => display,
-              }}
-              aria-label="زمان خاموشی خودکار بر حسب ثانیه"
-              formatValueText={formatTime}
-            />
-            <div
-              dir="ltr"
-              className="flex justify-between text-[10px] text-text-muted mt-1.5 px-0.5 tabular-nums"
-            >
-              <span>غیرفعال</span>
-              <span>۱۰ دقیقه</span>
-            </div>
+                      if (val > 0 && mode === "push") onUpdateSegmentMode(segment.id, "switch");
+                    }}
+                    label="تایمر"
+                    format={(val) => (val === 0 ? "0s" : `${val}s`)}
+                    unit="s"
+                    rulerScale={{
+                      min: 0,
+                      max: 600,
+                      step: 5,
+                      majorEvery: 12,
+                      gap: 10,
+                      unit: "ثانیه",
+                      toDisplay: (raw) => Math.round(raw / 5) * 5,
+                      fromDisplay: (display) => display,
+                    }}
+                    aria-label="زمان خاموشی خودکار بر حسب ثانیه"
+                    formatValueText={formatTime}
+                  />
+                  <div
+                    dir="ltr"
+                    className="flex justify-between text-[10px] text-text-muted mt-1.5 px-0.5 tabular-nums"
+                  >
+                    <span>غیرفعال</span>
+                    <span>۱۰ دقیقه</span>
+                  </div>
+                </div>
+              )}
+            </PresenceGate>
           </m.div>
         )}
       </AnimatePresence>

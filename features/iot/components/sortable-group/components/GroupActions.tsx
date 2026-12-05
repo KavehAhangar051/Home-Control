@@ -80,7 +80,7 @@ export default function GroupActions({
               type="button"
               onClick={() => onAddPlaceholder(id)}
               aria-label={`افزودن قطعه جدید به گروه ${id}`}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border-color bg-card-bg text-text-primary md:hover:bg-accent3 md:hover:text-accent3-foreground md:hover:border-accent3 transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] cursor-pointer font-sans font-medium ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border-color bg-card-bg text-text-primary md:hover:bg-accent3 md:hover:text-accent3-foreground md:hover:border-accent3 transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] cursor-pointer font-sans font-medium ${
                 isDenseHeader ? "size-7" : showAddLabel ? "h-8 px-2.5 text-xs" : "size-8"
               }`}
             >

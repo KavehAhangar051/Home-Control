@@ -19,8 +19,8 @@ export const DURATION = {
 } as const;
 
 /**
- * Precomputed exit durations (70% of entrance durations per motion-design rules).
- * Exits must always feel snappier than entrances and use accelerating EASE_IN curves.
+ * Precomputed exit durations (~70% of entrance durations per motion-design rules).
+ * UI exits run shorter than entrances and use EASE_OUT so dismissals respond immediately without stalling.
  */
 export const EXIT_DURATION = {
   quick: 0.11, // ~70% of 0.15s (popovers, menus, inline reveals)
@@ -55,8 +55,8 @@ export function getStaggerDelay(
 export const ERROR_SHAKE_KEYFRAMES = [0, -10, 10, -6, 6, 0] as const;
 
 /** Easing curves (cubic-bezier tuples) */
-export const EASE_OUT = [0.22, 1, 0.36, 1] as const; // Decelerating entrance curve
-export const EASE_IN = [0.7, 0, 0.84, 0] as const; // Accelerating exit curve
+export const EASE_OUT = [0.22, 1, 0.36, 1] as const; // Decelerating entrance & snappy UI exit curve
+export const EASE_IN = [0.7, 0, 0.84, 0] as const; // Gravity/drop acceleration curve (avoid on UI dismissals)
 export const EASE_IN_OUT = [0.65, 0, 0.35, 1] as const; // On-screen transitions
 export const EASE_AMBIENT = [0.37, 0, 0.63, 1] as const; // Continuous ambient loops
 export const EASE_DRAWER = [0.32, 0.72, 0, 1] as const; // Bottom drawer/panel reveal
@@ -140,7 +140,7 @@ export const TRANSITION_ENTER_QUICK = {
 
 export const TRANSITION_EXIT_QUICK = {
   duration: getExitDuration(DURATION.quick),
-  ease: EASE_IN,
+  ease: EASE_OUT,
 } as const;
 
 export const TRANSITION_ENTER_STANDARD = {
@@ -150,7 +150,7 @@ export const TRANSITION_ENTER_STANDARD = {
 
 export const TRANSITION_EXIT_STANDARD = {
   duration: getExitDuration(DURATION.standard),
-  ease: EASE_IN,
+  ease: EASE_OUT,
 } as const;
 
 export const TRANSITION_ENTER_MODAL = {
@@ -160,7 +160,7 @@ export const TRANSITION_ENTER_MODAL = {
 
 export const TRANSITION_EXIT_MODAL = {
   duration: EXIT_DURATION.slow,
-  ease: EASE_IN,
+  ease: EASE_OUT,
 } as const;
 
 export const TRANSITION_BACKDROP_ENTER = {
@@ -170,5 +170,5 @@ export const TRANSITION_BACKDROP_ENTER = {
 
 export const TRANSITION_BACKDROP_EXIT = {
   duration: 0.14,
-  ease: EASE_IN,
+  ease: EASE_OUT,
 } as const;

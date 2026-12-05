@@ -6,7 +6,8 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { ArrowUp } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { DURATION, EASE_IN, EASE_OUT, EXIT_DURATION, SPRING_PRESS } from "@/lib/ease";
+import { DURATION, EASE_OUT, EXIT_DURATION, SPRING_PRESS } from "@/lib/ease";
+import { PresenceGate } from "@/lib/presence-gate";
 
 export default function ScrollToTopButton() {
   const [isVisible, setIsVisible] = useState(false);
@@ -59,41 +60,55 @@ export default function ScrollToTopButton() {
   }, []);
 
   return (
-    <AnimatePresence>
+    <AnimatePresence initial={false}>
       {isVisible && !isDragging && (
-        <Tooltip key="scroll-to-top-tooltip">
-          <TooltipTrigger
-            render={
-              <m.button
-                initial={reduceMotion ? false : { opacity: 0, scale: 0.9, y: 12 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={
-                  reduceMotion
-                    ? { opacity: 0, transition: { duration: 0 } }
-                    : {
-                        opacity: 0,
-                        scale: 0.92,
-                        y: 12,
-                        transition: { duration: EXIT_DURATION.standard, ease: EASE_IN },
-                      }
+        <m.div
+          key="scroll-to-top"
+          initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 12 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={
+            reduceMotion
+              ? { opacity: 0, transition: { duration: 0 } }
+              : {
+                  opacity: 0,
+                  scale: 0.96,
+                  y: 12,
+                  transition: { duration: EXIT_DURATION.standard, ease: EASE_OUT },
                 }
-                transition={
-                  reduceMotion ? { duration: 0 } : { duration: DURATION.standard, ease: EASE_OUT }
-                }
-                whileTap={reduceMotion ? undefined : { scale: 0.95, transition: SPRING_PRESS }}
-                onClick={scrollToTop}
-                className="fixed bottom-22 right-4 z-30 p-3 rounded-xl border border-border-color bg-card-hover-bg text-text-secondary hover:text-text-primary hover:bg-accent transition-[background-color,color,border-color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-ring group md:bottom-6 md:right-6 md:z-50"
-                aria-label="بازگشت به بالا"
-              >
-                <ArrowUp
-                  strokeWidth={1.5}
-                  className="size-5 group-hover:-translate-y-0.5 transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transform-none motion-reduce:transition-none"
-                />
-              </m.button>
-            }
-          />
-          <TooltipContent>بازگشت به بالا</TooltipContent>
-        </Tooltip>
+          }
+          transition={
+            reduceMotion ? { duration: 0 } : { duration: DURATION.standard, ease: EASE_OUT }
+          }
+          className="fixed bottom-22 right-4 z-30 md:bottom-6 md:right-6 md:z-50"
+        >
+          <PresenceGate>
+            {({ gate }) => (
+              <div inert={gate.inert} style={gate.style}>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <m.button
+                        type="button"
+                        whileTap={
+                          reduceMotion ? undefined : { scale: 0.96, transition: SPRING_PRESS }
+                        }
+                        onClick={scrollToTop}
+                        className="p-3 rounded-xl border border-border-color bg-card-hover-bg text-text-secondary hover:text-text-primary hover:bg-accent transition-[background-color,color,border-color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-ring group"
+                        aria-label="بازگشت به بالا"
+                      >
+                        <ArrowUp
+                          strokeWidth={1.5}
+                          className="size-5 group-hover:-translate-y-0.5 transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transform-none motion-reduce:transition-none"
+                        />
+                      </m.button>
+                    }
+                  />
+                  <TooltipContent>بازگشت به بالا</TooltipContent>
+                </Tooltip>
+              </div>
+            )}
+          </PresenceGate>
+        </m.div>
       )}
     </AnimatePresence>
   );
