@@ -297,6 +297,7 @@ export class SpatialSceneEngine {
 
     if (this.isSoftwareGl) {
       this.requestRender();
+
       return;
     }
 
