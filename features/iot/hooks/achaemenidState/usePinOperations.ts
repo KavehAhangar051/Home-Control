@@ -917,14 +917,17 @@ export async function executeBatchPinUpdate(
 
     const confirmedDescriptions = Array.from(confirmedPins).flatMap((pin) => {
       const description = describeAction(pin);
+
       return description ? [description] : [];
     });
 
     const cloudflareFailures = Array.from(
       new Set(
-        cloudflareResults
-          .filter((result) => result === null || result.success !== true)
-          .map((result) => getCloudflareFailureMessage(result)),
+        cloudflareResults.flatMap((result) =>
+          result === null || result.success !== true
+            ? [getCloudflareFailureMessage(result)]
+            : [],
+        ),
       ),
     );
 
@@ -968,7 +971,7 @@ export async function executeBatchPinUpdate(
         const cloudDetail = cloudflareWarning ? ` ${cloudflareWarning}` : "";
 
         const transportDetail =
-          transportFailureMessages.length > 0 ? " " + transportFailureMessages[0] : "";
+          transportFailureMessages.length > 0 ? ` ${transportFailureMessages[0]}` : "";
 
         showToast(
           successPrefix + unresolvedSummary + remaining + transportDetail + cloudDetail,
