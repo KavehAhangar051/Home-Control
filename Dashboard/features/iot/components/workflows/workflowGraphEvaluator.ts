@@ -173,43 +173,39 @@ function buildIncomingEdgesMap(edges: WorkflowEdge[]): Map<string, WorkflowEdge[
   return incomingEdgesByNode;
 }
 
-interface IncomingSignalSummary {
-  hasIncoming: boolean;
-  anyIncomingTrue: boolean;
-  allIncomingTrue: boolean;
-  firstIncoming: boolean;
-}
+const SIGNAL_HAS_INCOMING = 1 << 0;
+const SIGNAL_ANY_INCOMING_TRUE = 1 << 1;
+const SIGNAL_ALL_INCOMING_TRUE = 1 << 2;
+const SIGNAL_FIRST_INCOMING_TRUE = 1 << 3;
 
 function evaluateIncomingSignals(
   incomingEdges: WorkflowEdge[] | undefined,
   evalNode: (nodeId: string) => boolean,
-): IncomingSignalSummary {
+): number {
   const incomingLen = incomingEdges ? incomingEdges.length : 0;
-  const hasIncoming = incomingLen > 0;
-  let anyIncomingTrue = false;
-  let allIncomingTrue = hasIncoming;
-  let firstIncoming = false;
+  let flags = incomingLen > 0 ? SIGNAL_HAS_INCOMING | SIGNAL_ALL_INCOMING_TRUE : 0;
 
   if (incomingEdges) {
     for (let i = 0; i < incomingLen; i++) {
       const value = evalNode(incomingEdges[i].sourceId);
 
-      if (i === 0) firstIncoming = value;
+      if (i === 0 && value) flags |= SIGNAL_FIRST_INCOMING_TRUE;
 
       if (value) {
-        anyIncomingTrue = true;
+        flags |= SIGNAL_ANY_INCOMING_TRUE;
       } else {
-        allIncomingTrue = false;
+        flags &= ~SIGNAL_ALL_INCOMING_TRUE;
       }
     }
   }
 
-  return { hasIncoming, anyIncomingTrue, allIncomingTrue, firstIncoming };
+  return flags;
 }
 
 function evaluateSegmentNode(
   node: WorkflowNode,
-  signals: IncomingSignalSummary,
+  hasIncoming: boolean,
+  anyIncomingTrue: boolean,
   segmentMap: Map<string, Segment>,
   pinsState: Record<string, boolean>,
   pendingActionMap: Map<string, WorkflowActionDispatch>,
@@ -219,8 +215,8 @@ function evaluateSegmentNode(
   const mode = node.actionMode ?? "turn_on";
 
   if (
-    signals.hasIncoming &&
-    signals.anyIncomingTrue &&
+    hasIncoming &&
+    anyIncomingTrue &&
     mode !== "condition_only" &&
     segment?.pin &&
     !isReadOnlyInputSegment(segment)
@@ -242,7 +238,8 @@ function evaluateSegmentNode(
 
 function evaluateGroupNode(
   node: WorkflowNode,
-  signals: IncomingSignalSummary,
+  hasIncoming: boolean,
+  anyIncomingTrue: boolean,
   segmentMap: Map<string, Segment>,
   pinsState: Record<string, boolean>,
   pendingActionMap: Map<string, WorkflowActionDispatch>,
@@ -252,7 +249,7 @@ function evaluateGroupNode(
   const mode = node.actionMode ?? "turn_on";
 
   const shouldDispatch =
-    signals.hasIncoming && signals.anyIncomingTrue && mode !== "condition_only";
+    hasIncoming && anyIncomingTrue && mode !== "condition_only";
 
   const desired = mode !== "turn_off";
   let validMemberCount = 0;
@@ -357,6 +354,8 @@ export function createWorkflowGraphEvaluator(
 
       visiting.add(nodeId);
       const signals = evaluateIncomingSignals(incomingEdgesByNode.get(nodeId), evalNode);
+      const hasIncoming = (signals & SIGNAL_HAS_INCOMING) !== 0;
+      const anyIncomingTrue = (signals & SIGNAL_ANY_INCOMING_TRUE) !== 0;
       let output = false;
 
       switch (node.kind) {
@@ -368,26 +367,40 @@ export function createWorkflowGraphEvaluator(
             Boolean(manualPulseNodeIds?.has(node.id)) || isScheduleTriggerActive(node, nowDate);
           break;
         case "logic_and":
-          output = signals.allIncomingTrue;
+          output = (signals & SIGNAL_ALL_INCOMING_TRUE) !== 0;
           break;
         case "logic_or":
-          output = signals.anyIncomingTrue;
+          output = anyIncomingTrue;
           break;
         case "logic_not":
-          output = signals.hasIncoming ? !signals.firstIncoming : false;
+          output = hasIncoming && (signals & SIGNAL_FIRST_INCOMING_TRUE) === 0;
           break;
         case "timer":
-          if (signals.anyIncomingTrue) {
+          if (anyIncomingTrue) {
             triggeredTimerIds.push(node.id);
           }
 
           output = Boolean(timerOutputs?.get(node.id));
           break;
         case "segment":
-          output = evaluateSegmentNode(node, signals, segmentMap, pinsState, pendingActionMap);
+          output = evaluateSegmentNode(
+            node,
+            hasIncoming,
+            anyIncomingTrue,
+            segmentMap,
+            pinsState,
+            pendingActionMap,
+          );
           break;
         case "group":
-          output = evaluateGroupNode(node, signals, segmentMap, pinsState, pendingActionMap);
+          output = evaluateGroupNode(
+            node,
+            hasIncoming,
+            anyIncomingTrue,
+            segmentMap,
+            pinsState,
+            pendingActionMap,
+          );
           break;
       }
 

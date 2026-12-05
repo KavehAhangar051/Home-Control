@@ -343,6 +343,7 @@ Available scripts in `package.json`:
 - `bun run typecheck` — run TypeScript compiler check (`tsc --noEmit`).
 - `bun run test` — run core domain, hardware/MQTT protocol, and Cloudflare/workflow sync tests (`tests/*.test.mjs`). UI, CSS, layout, and throwaway tests are intentionally excluded.
 - `bun run bench` — run CodSpeed CPU Simulation benchmarks for MQTT parsing/encoding, workflow evaluation/validation, Cloudflare/ESP config mapping, macros, Canvas interactions, and pin updates. Synchronous workloads use Tinybench `runSync`; async pin updates run separately. `.github/workflows/codspeed.yml` tracks both suites on `main` and pull requests.
+- The precompiled workflow evaluator summarizes incoming signals with a compact bitmask rather than allocating a summary object for every visited node; preserve incoming-edge order, no-input defaults, cycle protection, and action/timer semantics when changing this hot path.
 - `bun run lint && bun run typecheck && bun run test` — run lint, TypeScript typecheck, and existing core domain tests together.
 - `bun run clean` — remove local Next.js/export/build-metadata outputs.
 

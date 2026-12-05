@@ -48,6 +48,10 @@ Commit types guide the release decision; they do not silently modify versions.
 
 ## Recent dashboard release notes
 
+### Dashboard 1.8.15
+
+- Replaces per-node workflow incoming-signal summary allocations with a compact bitmask in the precompiled evaluator. Preserves incoming-edge traversal order, cycle handling, timer/segment/group evaluation and action dispatch. Dashboard-only PATCH optimization.
+
 ### Dashboard 1.8.14
 
 - Merges optimistic digital and analog state for batch pin actions in one Zustand update, skipping unchanged values while preserving the existing gateway dispatch, rollback, timer and device protocol behavior. Corrects the magnetic-target benchmark to reuse the gesture-scoped validator used by the live pointer path. Dashboard-only PATCH optimization.
