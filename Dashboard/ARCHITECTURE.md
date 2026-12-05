@@ -21,6 +21,14 @@ This document is the primary technical guide for contributors and coding agents 
 
 ---
 
+## Activity history and notification queue (5 December 2026)
+
+- The Settings activity-history tab records device commands, analog-input reads, and custom-button execution outcomes in browser-local storage. It is capped at 200 entries and refreshes when another tab updates the same key.
+- History records only safe segment labels, category, timestamp, outcome, and a short description. It must never store GPIO identifiers, raw MQTT payloads, broker credentials, or other secrets. Storage failures are best-effort and must never block device control.
+- Outcomes distinguish hardware-confirmed state, command receipt, state-only telemetry, transport delivery, timeout, mismatch, failed dispatch, and saved settings. «ارسال شد» is not hardware confirmation.
+- Global toasts use a bounded priority queue, suppress repeated messages during a short cooldown, preserve retry actions, and respect the user's notification level. Errors outrank warnings, informational messages, and successes.
+- The personal-preferences bridge compares only the preference fields that changed before materializing a snapshot, avoiding per-update object allocation and shallow-entry scans on unrelated IoT state updates.
+
 ## Infinite Canvas viewport ownership (5 December 2026)
 
 - `useCanvasController` treats `viewportRef` as the synchronous source of truth for camera gestures. Pan, zoom, animation and submode-switch paths update the ref directly before React state commits.
