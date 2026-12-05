@@ -64,12 +64,25 @@ type LegacyDualTargetRule = SegmentRule & {
   delayLow?: number;
 };
 
-type RawAnalogRangeInput = Omit<AnalogRangeRule, "targetPin" | "triggerMode" | "actionType"> & {
+type RawAnalogRangeAction = {
+  id?: string;
   targetPin: string | number;
-  triggerMode: AnalogRangeTriggerMode | "enter" | "exit" | number;
+  actionState?: boolean;
+  targetValue?: number | null;
+  actionType?: number;
+  delay?: number;
+};
+
+type RawAnalogRangeInput = Omit<AnalogRangeRule, "targetPin" | "triggerMode" | "actionType"> & {
+  targetPin?: string | number;
+  triggerMode?: AnalogRangeTriggerMode | "enter" | "exit" | number;
   actionType?: RuleActionType | number;
+  actionState?: boolean;
+  delay?: number;
   actionOn?: boolean;
   aval?: number;
+  onEnterActions?: RawAnalogRangeAction[];
+  onExitActions?: RawAnalogRangeAction[];
 };
 
 type RawRuleActionInput = RuleAction & {
@@ -125,6 +138,28 @@ function normalizeRuleActionType(raw?: number): RuleActionType {
   return 0;
 }
 
+function normalizeAnalogRangeAction(action: RawAnalogRangeAction) {
+  const targetValue = hasExplicitAnalogTargetValue(action.targetValue)
+    ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)))
+    : action.targetValue === -1
+      ? -1
+      : null;
+
+  return {
+    ...action,
+    targetPin: String(action.targetPin).trim(),
+    actionState: hasExplicitAnalogTargetValue(targetValue)
+      ? targetValue > 0
+      : Boolean(action.actionState),
+    targetValue,
+    actionType: normalizeRuleActionType(action.actionType),
+    delay:
+      typeof action.delay === "number" && Number.isFinite(action.delay)
+        ? Math.min(60, Math.max(0, Math.round(action.delay)))
+        : 0,
+  };
+}
+
 function normalizeAnalogRangeRule(
   raw: RawAnalogRangeInput,
   adcResolution?: number | null,
@@ -160,17 +195,19 @@ function normalizeAnalogRangeRule(
     ? rawTargetValue > 0
     : Boolean(raw.actionState ?? raw.actionOn);
 
-  const delay = Number.isFinite(raw.delay) ? Math.min(60, Math.max(0, Math.round(raw.delay))) : 0;
+  const delay = typeof raw.delay === "number" && Number.isFinite(raw.delay) ? Math.min(60, Math.max(0, Math.round(raw.delay))) : 0;
 
   const normalizedRange: AnalogRangeRule = {
     minValue,
     maxValue,
     hysteresis,
-    triggerMode: normalizeTriggerMode(raw.triggerMode),
+    triggerMode: normalizeTriggerMode(raw.triggerMode ?? 0),
     targetPin: String(raw.targetPin ?? "").trim(),
     actionState,
     actionType: normalizeRuleActionType(raw.actionType),
     delay,
+    onEnterActions: raw.onEnterActions?.slice(0, MAX_RULE_ACTIONS_PER_SIDE).map(normalizeAnalogRangeAction),
+    onExitActions: raw.onExitActions?.slice(0, MAX_RULE_ACTIONS_PER_SIDE).map(normalizeAnalogRangeAction),
     enabled: raw.enabled !== false,
   };
 

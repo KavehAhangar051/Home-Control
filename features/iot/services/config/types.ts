@@ -259,12 +259,28 @@ export interface EspConfig {
         minValue: number;
         maxValue: number;
         hysteresis: number;
-        triggerMode: 0 | 1;
-        targetPin: string;
-        actionState: boolean;
+        triggerMode?: 0 | 1;
+        targetPin?: string;
+        actionState?: boolean;
         targetValue?: number | null;
-        actionType: 0 | 1 | 2;
-        delay: number;
+        actionType?: 0 | 1 | 2;
+        delay?: number;
+        onEnterActions?: Array<{
+          id?: string;
+          targetPin: string;
+          actionState?: boolean;
+          targetValue?: number | null;
+          actionType?: 0 | 1 | 2;
+          delay?: number;
+        }>;
+        onExitActions?: Array<{
+          id?: string;
+          targetPin: string;
+          actionState?: boolean;
+          targetValue?: number | null;
+          actionType?: 0 | 1 | 2;
+          delay?: number;
+        }>;
         enabled?: boolean;
         conditions?: RuleGuardCondition[];
         conditionLogic?: ConditionLogic;

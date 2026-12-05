@@ -55,21 +55,28 @@ function AnalogRangeActionCard({
   const isAnalogTarget = isAnalogOutputSegment(matchedTarget) || hasExplicitAnalogTargetValue(action.targetValue);
   const resolution = clampPwmResolution(pwmResolutions[targetPin] ?? matchedTarget?.pwmResolution);
   const maxDuty = getAnalogMaxDuty(resolution);
+
   const currentDuty = hasExplicitAnalogTargetValue(action.targetValue)
     ? clampAnalogValue(action.targetValue, resolution)
     : action.actionState ? percentToAnalogDuty(50, resolution) : 0;
+
   const currentPercent = analogDutyToPercent(currentDuty, resolution);
 
   const handleTargetChange = (nextPin: string) => {
     const nextTarget = outputSegments.find((segment) => segment.pin.trim() === nextPin);
+
     if (isAnalogOutputSegment(nextTarget)) {
       const nextResolution = clampPwmResolution(pwmResolutions[nextPin] ?? nextTarget?.pwmResolution);
+
       const nextDuty = hasExplicitAnalogTargetValue(action.targetValue)
         ? clampAnalogValue(action.targetValue, nextResolution)
         : action.actionState ? percentToAnalogDuty(50, nextResolution) : 0;
+
       onUpdate({ targetPin: nextPin, targetValue: nextDuty, actionState: nextDuty > 0 });
+
       return;
     }
+
     onUpdate({ targetPin: nextPin, targetValue: null });
   };
 
@@ -117,6 +124,7 @@ function AnalogRangeActionCard({
               {PWM_PRESETS.map((percent) => {
                 const duty = percentToAnalogDuty(percent, resolution);
                 const selected = currentPercent === percent;
+
                 return <button key={percent} type="button" onClick={() => onUpdate({ targetValue: duty, actionState: duty > 0 })}
                   className={`rounded-md border px-2 py-0.5 font-mono text-xs tabular-nums transition-colors ${selected ? "border-accent3 bg-accent3 text-accent3-foreground font-semibold" : "border-border-color bg-bg-primary text-text-muted hover:text-text-primary"}`}>{percent}%</button>;
               })}
@@ -140,8 +148,11 @@ function AnalogRangeActionCard({
         <div>
           <Label htmlFor={typeId} className="block font-semibold mb-1.5">نوع عملیات</Label>
           <Select id={typeId} value={String(action.actionType ?? 0)} onChange={(event) => {
-            const nextType = Number.parseInt(event.target.value, 10) as RuleActionType;
-            if (nextType !== 0 && nextType !== 1 && nextType !== 2) return;
+            const parsedType = Number.parseInt(event.target.value, 10);
+
+            if (parsedType !== 0 && parsedType !== 1 && parsedType !== 2) return;
+            const nextType: RuleActionType =
+              parsedType === 1 ? 1 : parsedType === 2 ? 2 : 0;
             onUpdate({ actionType: nextType, delay: nextType > 0 ? Math.max(1, action.delay || 5) : 0 });
           }} className="bg-card-bg-solid p-2.5 rounded-lg text-xs">
             <option value={0}>فوری</option><option value={1}>اجرا پس از تأخیر</option><option value={2}>اجرا برای مدت مشخص</option>
@@ -183,16 +194,21 @@ export function AnalogRangeActionsEditor({ title, edge, inputPin, actions, outpu
         actionType: 0,
         delay: 0,
       },
+
     ]);
   };
+
   const updateAction = (index: number, updates: Partial<AnalogRangeAction>) =>
+
     onChange(actions.map((action, position) => position === index ? { ...action, ...updates } : action));
   const removeAction = (index: number) => onChange(actions.filter((_, position) => position !== index));
+
   const moveAction = (index: number, direction: -1 | 1) => {
     const targetIndex = index + direction;
     if (targetIndex < 0 || targetIndex >= actions.length) return;
     const next = [...actions];
     [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+
     onChange(next);
   };
   return (

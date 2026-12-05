@@ -47,6 +47,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   );
 
   const normalizedRanges = ranges.map(normalizeAnalogRangeRuleActions);
+
   const keyedRanges = normalizedRanges.map((range, pos) => ({
     range,
     pos,
@@ -130,9 +131,11 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
     const defaultTarget = outputSegments[0];
     const defaultPin = defaultTarget?.pin.trim() ?? "";
     const isAnalogTarget = isAnalogOutputSegment(defaultTarget);
+
     const defaultPwmDuty = isAnalogTarget
       ? percentToAnalogDuty(50, clampPwmResolution(defaultTarget?.pwmResolution))
       : null;
+
     const defaultAction: AnalogRangeAction | null = defaultTarget
       ? { targetPin: defaultPin, actionState: true, targetValue: defaultPwmDuty, actionType: 0, delay: 0 }
       : null;

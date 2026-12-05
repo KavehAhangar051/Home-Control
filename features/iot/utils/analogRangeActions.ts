@@ -7,6 +7,8 @@ export interface AnalogRangeActionLike {
   delay?: number;
 }
 export interface AnalogRangeRuleLike {
+  minValue: number;
+  maxValue: number;
   onEnterActions?: AnalogRangeActionLike[];
   onExitActions?: AnalogRangeActionLike[];
   triggerMode?: number | "enter" | "exit";

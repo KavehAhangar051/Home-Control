@@ -34,6 +34,7 @@ const ArrowUpIcon: ComponentType<IconProps<never>> = (props) => (
 );
 
 export { Clock3, House, Layers, Settings, Settings2 };
+
 export const HousePlug = /*#__PURE__*/ createHugeIcon(PlugZap, "HousePlug");
 export const Clock = /*#__PURE__*/ createHugeIcon(Clock01, "Clock");
 export const PanelRightClose = /*#__PURE__*/ createHugeIcon(PanelRightCloseIcon, "PanelRightClose");

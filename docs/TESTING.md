@@ -121,3 +121,6 @@ The mobile Service Worker now reuses the browser HTTP cache for content-hashed N
 - Verify each edge independently: entering the range runs only entry actions; leaving it runs only exit actions. Repeat with immediate, delayed and duration actions.
 - Confirm legacy ranges with `triggerMode` and single-action fields still load and normalize without losing their original edge or target.
 - Firmware verification must include MQTT and WebSocket V3 parsing, NVS v8 round-trip, legacy NVS migration, and both ESP32 build environments.
+
+
+Cloudflare analog-range normalization must retain both ordered edge-specific action arrays and continue accepting legacy single-action fields. MQTT opcode 0x14 remains the active V3 frame path; legacy encoders and normalization must not narrow accepted historical values. Existing domain/protocol checks are the validation surface; no UI-detail tests are added.
