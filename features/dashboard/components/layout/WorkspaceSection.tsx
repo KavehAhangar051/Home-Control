@@ -395,7 +395,7 @@ function ModulesWorkspace() {
         />
         <button
           type="button"
-          onClick={openAuxNodeModal}
+          onClick={() => openAuxNodeModal()}
           aria-label="افزودن برد کمکی"
           className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-medium text-text-primary transition-colors duration-150 hover:border-accent3 hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:px-4 sm:text-sm"
         >
