@@ -21,6 +21,12 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.8.24] - 2026-12-05
+
+### Fixed
+
+- Replaces GPIO-oriented success notifications with segment-name and action-specific messages for digital switches, PWM outputs, analog-input reads, and grouped device actions. Cloudflare, MQTT, local WebSocket, optimistic state, rollback, and persisted payload contracts remain unchanged.
+
 ## [1.8.23] - 2026-12-05
 
 ### Changed

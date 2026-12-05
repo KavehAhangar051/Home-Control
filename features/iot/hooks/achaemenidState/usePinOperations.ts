@@ -41,6 +41,38 @@ type SetPinsStateFn = (
 
 type ShowToastFn = (message: string, type: "success" | "error") => void;
 
+function formatPinStateNotification(
+  segment: { title: string; mode?: "switch" | "push"; stateLabels?: { active?: string; inactive?: string } } | undefined,
+  state: boolean,
+): string {
+  const title = segment?.title.trim() || "دستگاه";
+
+  if (segment?.mode === "push") return `فرمان «${title}» اجرا شد.`;
+
+  const stateLabel = (
+    state ? segment?.stateLabels?.active : segment?.stateLabels?.inactive
+  )?.trim();
+
+  if (stateLabel) return `وضعیت «${title}» به «${stateLabel}» تغییر کرد.`;
+
+  return `${title} ${state ? "روشن" : "خاموش"} شد.`;
+}
+
+function formatAnalogOutputNotification(
+  segment: { title: string } | undefined,
+  value: number,
+  max: number,
+): string {
+  const title = segment?.title.trim() || "خروجی";
+
+  if (value <= 0) return `${title} خاموش شد.`;
+
+  const percent = Math.round((value / max) * 100);
+  const formattedPercent = new Intl.NumberFormat("fa-IR").format(percent);
+
+  return `میزان خروجی «${title}» روی ${formattedPercent}٪ تنظیم شد.`;
+}
+
 export interface PinsStateMap {
   [pin: string]: boolean;
 }
@@ -166,6 +198,14 @@ export async function executeSinglePinUpdate(
 
   if (isReadOnlyInputSegment(segment)) return false;
 
+  let failureNotified = false;
+  const contextualToast: ShowToastFn = (message, type) => {
+    if (type === "success") return;
+    failureNotified = true;
+    const title = segment?.title.trim() || "دستگاه";
+    showToast(`تغییر وضعیت «${title}» انجام نشد. ${message}`, "error");
+  };
+
   beginLoading();
   const isAnalog = isAnalogOutputSegment(segment);
   const prevAnalogValue = initialStore.pinsAnalogValue[pin];
@@ -204,10 +244,16 @@ export async function executeSinglePinUpdate(
       preventMqtt,
       autoOff: effectiveTimer,
       isPushMode: segment?.mode === "push",
-      showToast,
+      showToast: contextualToast,
     });
 
     if (delivered === false) {
+      if (!failureNotified) {
+        showToast(
+          `تغییر وضعیت «${segment?.title.trim() || "دستگاه"}» انجام نشد. ارتباط با دستگاه برقرار نیست؛ اتصال را بررسی کنید.`,
+          "error",
+        );
+      }
       setPinsState((prev) => rollbackSinglePinState(prev, pin, pinState, prevState));
       restoreAnalogRollback();
 
@@ -215,10 +261,17 @@ export async function executeSinglePinUpdate(
     }
 
     clearTimerOverrides([pin]);
+    showToast(formatPinStateNotification(segment, pinState), "success");
 
     return true;
   } catch (error) {
     console.error("Failed to update pin value:", error);
+    if (!failureNotified) {
+      showToast(
+        `تغییر وضعیت «${segment?.title.trim() || "دستگاه"}» انجام نشد. دوباره تلاش کنید.`,
+        "error",
+      );
+    }
     setPinsState((prev) => rollbackSinglePinState(prev, pin, pinState, prevState));
     restoreAnalogRollback();
 
@@ -255,6 +308,14 @@ async function executeAnalogPinUpdate(
 
   if (isReadOnlyInputSegment(segment)) return false;
 
+  let failureNotified = false;
+  const contextualToast: ShowToastFn = (message, type) => {
+    if (type === "success") return;
+    failureNotified = true;
+    const title = segment?.title.trim() || "خروجی";
+    showToast(`تنظیم خروجی «${title}» انجام نشد. ${message}`, "error");
+  };
+
   const resolution = resolveAnalogPinResolution(pin);
   const clampedValue = clampAnalogValue(value, resolution);
   const nextBoolState = clampedValue > 0;
@@ -287,10 +348,16 @@ async function executeAnalogPinUpdate(
       preventMqtt: options?.preventMqtt,
       autoOff: effectiveTimer,
       persistToCloud,
-      showToast,
+      showToast: contextualToast,
     });
 
     if (delivered === false && persistToCloud) {
+      if (!failureNotified) {
+        showToast(
+          `تنظیم خروجی «${segment?.title.trim() || "خروجی"}» انجام نشد. اتصال را بررسی کنید و دوباره تلاش کنید.`,
+          "error",
+        );
+      }
       setPinsState((prev) => rollbackSinglePinState(prev, pin, nextBoolState, prevState));
       useIoTStore.getState().setPinsAnalogValue((prev) => {
         if (prevAnalogValue === undefined) {
@@ -311,9 +378,22 @@ async function executeAnalogPinUpdate(
       clearTimerOverrides([pin]);
     }
 
+    if (persistToCloud && delivered !== false) {
+      showToast(
+        formatAnalogOutputNotification(segment, clampedValue, getAnalogMaxDuty(resolution)),
+        "success",
+      );
+    }
+
     return delivered;
   } catch (error) {
     console.error("Failed to update analog pin value:", error);
+    if (persistToCloud && !failureNotified) {
+      showToast(
+        `تنظیم خروجی «${segment?.title.trim() || "خروجی"}» انجام نشد. دوباره تلاش کنید.`,
+        "error",
+      );
+    }
 
     return false;
   } finally {
@@ -326,6 +406,7 @@ export async function executeBatchPinUpdate(
   beginLoading: () => void,
   endLoading: () => void,
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
+  showToast?: ShowToastFn,
 ): Promise<boolean> {
   if (actions.length === 0) return false;
 
@@ -365,9 +446,21 @@ export async function executeBatchPinUpdate(
 
     initialStore.setPinsStateAndAnalogValues(stateUpdates, analogUpdates);
 
-    const delivered = await syncGateway.syncBatchPins(actions);
+    const segmentByPin = new Map(initialStore.segments.map((segment) => [segment.pin, segment]));
+    let failureNotified = false;
+    const contextualToast: ShowToastFn | undefined = showToast
+      ? (message, type) => {
+          if (type === "success") return;
+          failureNotified = true;
+          showToast(`اجرای عملیات گروهی انجام نشد. ${message}`, "error");
+        }
+      : undefined;
+    const delivered = await syncGateway.syncBatchPins(actions, { showToast: contextualToast });
 
     if (delivered === false) {
+      if (showToast && !failureNotified) {
+        showToast("اجرای عملیات گروهی انجام نشد. اتصال به دستگاه را بررسی کنید.", "error");
+      }
       useIoTStore
         .getState()
         .setPinsState((prev) => rollbackBatchPinState(prev, previousSnapshots, stateUpdates));
@@ -376,6 +469,31 @@ export async function executeBatchPinUpdate(
     }
 
     clearTimerOverrides(Object.keys(stateUpdates));
+
+    if (showToast) {
+      if (actions.length === 1) {
+        const action = actions[0];
+        showToast(
+          formatPinStateNotification(segmentByPin.get(action.targetPin), action.actionOn),
+          "success",
+        );
+      } else {
+        const titles = actions
+          .map((action) => segmentByPin.get(action.targetPin)?.title.trim())
+          .filter((title): title is string => Boolean(title));
+        const uniqueTitles = Array.from(new Set(titles));
+        const devices = new Intl.ListFormat("fa-IR", {
+          style: "long",
+          type: "conjunction",
+        }).format(uniqueTitles);
+        showToast(
+          uniqueTitles.length > 0
+            ? `وضعیت ${devices} به‌روزرسانی شد.`
+            : `وضعیت ${actions.length} دستگاه به‌روزرسانی شد.`,
+          "success",
+        );
+      }
+    }
 
     return true;
   } catch (error) {
@@ -486,6 +604,7 @@ async function executeMacroActions(
         beginLoading,
         endLoading,
         syncGateway,
+        showToast,
       ),
     );
   }
@@ -673,9 +792,9 @@ export function usePinOperations() {
 
   const handleBatchPinState = useCallback(
     async (actions: Array<{ targetPin: string; actionOn: boolean }>) => {
-      return executeBatchPinUpdate(actions, beginLoading, endLoading);
+      return executeBatchPinUpdate(actions, beginLoading, endLoading, defaultDeviceSyncGateway, showToast);
     },
-    [setPinsState, beginLoading, endLoading],
+    [setPinsState, showToast, beginLoading, endLoading],
   );
 
   const handleExecuteMacro = useCallback(
@@ -691,8 +810,15 @@ export function usePinOperations() {
 
       const delivered = defaultDeviceSyncGateway.readAnalogInput(pin);
 
+      const segment = useIoTStore.getState().segments.find((item) => item.pin === pin);
+
       if (!delivered) {
-        showToast("ارتباط با دستگاه (MQTT/سرور) برقرار نیست؛ خواندن آنی ارسال نشد.", "error");
+        showToast(`خواندن مقدار «${segment?.title.trim() || "ورودی"}» انجام نشد. اتصال به دستگاه را بررسی کنید.`, "error");
+      } else {
+        showToast(
+          `درخواست خواندن مقدار «${segment?.title.trim() || "ورودی"}» ارسال شد.`,
+          "success",
+        );
       }
 
       return delivered;
