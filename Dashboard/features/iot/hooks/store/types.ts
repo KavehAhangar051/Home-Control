@@ -270,6 +270,7 @@ export interface SystemSlice {
 export type WorkspaceDisplayMode = "grid" | "trellis" | "canvas" | "spatial";
 
 export type UiToastType = "success" | "error" | "warning" | "info";
+
 export type NotificationLevel = "all" | "important" | "errors";
 
 export interface UiToastAction {
