@@ -709,7 +709,7 @@ export const ensureMqttFallbackStarted = () => {
     hasStoredBroker = false;
   }
 
-  if (snapshot.segments.length > 0 || Boolean(snapshot.mqttConfig?.broker_ws_url) || hasStoredBroker) {
+  if (snapshot.segments.length > 0 || snapshot.mqttConfig?.broker_ws_url || hasStoredBroker) {
     void initMqtt();
   }
 };
