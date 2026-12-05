@@ -253,6 +253,10 @@ const buildDigitalRuleActionLine = (
 	const analogMode = act.analogMode ?? "set";
 	const usesRelativeMode = analogMode === "step" || analogMode === "power";
 	const targetVal = usesRelativeMode ? null : resolveAnalogTarget(act.targetValue ?? act.aval);
+	const targetSegment = segmentByPin.get(targetPin);
+	const isAnalogTarget = isAnalogOutputType(targetSegment?.type ?? "");
+	if ((usesRelativeMode || targetVal !== null) && !isAnalogTarget) return "";
+	if (act.powerToggle === true && analogMode !== "power") return "";
 	const actionState = (act.actionState ?? act.actionOn) ? 1 : 0;
 	const statePart =
 		targetVal !== null
@@ -322,6 +326,8 @@ const buildAnalogRangeRuleLines = (
 			const analogMode = action.analogMode ?? "set";
 			const usesRelativeMode = analogMode === "step" || analogMode === "power";
 			const rawTargetValue = usesRelativeMode ? null : resolveAnalogTarget(action.targetValue ?? action.aval);
+			if ((usesRelativeMode || rawTargetValue !== null) && !isAnalogTarget) continue;
+			if (action.powerToggle === true && analogMode !== "power") continue;
 			const targetResolution = clampInt(targetSegment?.pwmResolution, 8, 12, 8);
 			const targetMaxDuty = (1 << targetResolution) - 1;
 			const actionState = action.actionState ?? action.actionOn ?? true;
