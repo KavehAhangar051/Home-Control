@@ -193,7 +193,7 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
               analogMode: action.analogMode ?? (hasExplicitAnalogTargetValue(action.targetValue) ? "set" : "power"),
               stepDelta: action.stepDelta,
               stepUnit: action.stepUnit,
-              powerToggle: action.powerToggle ?? false,
+              powerToggle: action.powerToggle,
             }}
             pwmResolution={resolution}
             onChange={(updates) =>
