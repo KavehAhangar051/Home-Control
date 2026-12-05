@@ -48,6 +48,10 @@ Commit types guide the release decision; they do not silently modify versions.
 
 ## Recent dashboard release notes
 
+### Dashboard 1.8.10
+
+- Prepares Spatial scene shaders through Three.js `WebGLRenderer.compileAsync()` before the first draw and repeats preparation after WebGL context restoration. Software-renderer pacing, scene contents, interactions, and all ESP32/MQTT/backend contracts remain unchanged. Dashboard-only PATCH release.
+
 ### Dashboard 1.6.3
 
 - Keeps registered-segment rows geometrically stable when delete confirmation opens on mobile. Presentation-only; segment records, GPIO validation, MQTT commands, persistence, Cloudflare synchronization and Native behavior are unchanged.
