@@ -16,6 +16,7 @@ import {
 } from "@/features/iot/utils/analogInput";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { getSegmentTileDensity } from "../core/segmentTileDensity";
+import TemperatureGauge from "./TemperatureGauge";
 import type { SegmentData } from "../core/types";
 
 interface AnalogInputBodyProps {
@@ -25,6 +26,7 @@ interface AnalogInputBodyProps {
   isUltraCompact?: boolean;
   hasExternalHeader?: boolean;
   compactDisplay?: boolean;
+  animationsEnabled?: boolean;
 }
 
 function AnalogInputBody({
@@ -34,6 +36,7 @@ function AnalogInputBody({
   isUltraCompact = false,
   hasExternalHeader = false,
   compactDisplay = false,
+  animationsEnabled = true,
 }: AnalogInputBodyProps) {
   const dashboard = useOptionalDashboard();
   const handleReadAnalogInput = dashboard?.handleReadAnalogInput;
@@ -123,6 +126,27 @@ function AnalogInputBody({
           <span className="ms-1 text-xs font-medium text-text-secondary">{displayRange.unit}</span>
         </span>
       </div>
+    );
+  }
+
+  if (interpretation.model === "lm35") {
+    return (
+      <TemperatureGauge
+        title={segment.title}
+        value={displayValue}
+        icon={
+          showEmojiIcon ? (
+            <span className="text-sm leading-none">{segment.icon}</span>
+          ) : (
+            React.createElement(SegmentIcon, { className: "size-4", strokeWidth: 1.5 })
+          )
+        }
+        isAlertHigh={isAlertHigh}
+        isRefreshing={isRefreshing}
+        isUltraCompact={isUltraCompact}
+        animationsEnabled={animationsEnabled}
+        onRefresh={handleInstantRead}
+      />
     );
   }
 

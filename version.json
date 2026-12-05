@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dashboard": "1.8.25",
+  "dashboard": "1.9.0",
   "native": "1.2.0",
   "androidVersionCode": 79213,
   "legacyBaseline": {

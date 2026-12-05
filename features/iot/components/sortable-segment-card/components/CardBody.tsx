@@ -191,6 +191,7 @@ function CardBody({
           isUltraCompact={isUltraCompact}
           hasExternalHeader={hasExternalHeader}
           compactDisplay={compactDisplay}
+          animationsEnabled={animationsEnabled}
         />
       ) : isAnalogOutputSegment(segment) ? (
         <AnalogOutputBody

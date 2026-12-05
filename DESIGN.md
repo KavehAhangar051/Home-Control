@@ -9,6 +9,7 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 
 - Enabling «نمایش منوهای تنظیمات سگمنت» reveals per-segment settings controls and hides GPIO pin-number badges from segment cards. GPIO assignments remain in segment configuration and device contracts.
 - Segment cards use plain-language states: digital inputs show only «فعال» or «غیرفعال»; PWM outputs show «روشن» or «خاموش» without protocol labels. Analog-input cards prioritize the interpreted sensor value and its bar/gauge over raw ADC diagnostics and threshold numbers.
+- LM35 sensor segments use the dedicated Gauge UI Temperature dial instead of the standard analog-input tile: the calibrated Celsius reading stays prominent, the 0–18 / 18–28 / 28–35 / above-35 °C bands use semantic cold/comfortable/warm/hot colors, and the live-read action remains available. The visual scale expands with readings up to the model's 150 °C limit; compact workspace display keeps its existing compact value treatment.
 
 ## Android download experience
 

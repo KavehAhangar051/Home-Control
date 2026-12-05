@@ -8,6 +8,13 @@ This file is the single place where dashboard version entries are maintained. [V
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-05
+
+### Changed
+
+- Replaces the standard LM35 analog-input tile with the Gauge UI Temperature dial, including calibrated Celsius readout, temperature zones, responsive scale, reduced-motion support and the existing instant-read action. ADC calibration, sampling, thresholds and all device/backend contracts remain unchanged.
+
+
 ### Added
 
 - Project-wide MIT licence.
