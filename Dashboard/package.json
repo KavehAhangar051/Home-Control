@@ -13,6 +13,7 @@
     "format": "biome format --write app components features lib",
     "typecheck": "tsc --noEmit",
     "test": "node --import ./tests/ts-loader.mjs --test tests/*.test.mjs",
+    "bench": "node --import ./tests/ts-loader.mjs benchmarks/index.bench.mjs",
     "check": "npm run version:check && npm run lint && npm run typecheck && npm run test",
     "clean": "node -e \"['.next', 'out', 'tsconfig.tsbuildinfo'].forEach(p => require('fs').rmSync(p, { recursive: true, force: true }))\"",
     "lint:ox": "oxlint --deny-warnings app components features lib",
@@ -54,6 +55,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
+    "@codspeed/tinybench-plugin": "^6.1.1",
     "@oxlint/plugins": "1.95.0",
     "@tailwindcss/postcss": "^4.1.11",
     "@types/node": "^26.6.11",
@@ -62,6 +64,7 @@
     "babel-plugin-react-compiler": "^1.0.0",
     "oxlint": "1.95.0",
     "tailwindcss": "4.3.5",
+    "tinybench": "^5.1.0",
     "@typescript/typescript6": "6.0.2",
     "typescript": "^7.0.2",
     "postcss": "^8.5.34"

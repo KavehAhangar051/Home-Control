@@ -1,5 +1,7 @@
 # Home Control Dashboard
 
+[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/KavehAhangar051/Home-Control-Dashboard?utm_source=badge)
+
 A browser-based dashboard for monitoring and controlling ESP32-based home-automation devices. The project focuses on a modular React UI, device communication over MQTT/WebSocket transports, and configurable dashboard/settings experiences.
 
 **[دسترسی به داشبورد در اندروید](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/)**
@@ -58,6 +60,7 @@ Do not commit `.env.local`, real credentials, private broker details, or API key
 | `bun run lint:ox` | Run the blocking Oxlint + Anti-Slop lint gate (`--deny-warnings`) |
 | `bun run typecheck` | Run TypeScript compiler checks (`tsc --noEmit`) |
 | `bun run test` | Run core domain, MQTT/ESP32 protocol, and sync tests (`tests/*.test.mjs`; excludes UI/throwaway tests) |
+| `bun run bench` | Run CPU benchmarks for MQTT parsing/encoding, workflow evaluation, and config sync (`benchmarks/`) |
 | `bun run check` | Run lint, typecheck, and core domain tests together |
 | `bun run format` | Format source directories in place with Biome |
 | `bun run clean` | Remove `.next`, `out`, and `tsconfig.tsbuildinfo` |
@@ -66,6 +69,12 @@ Do not commit `.env.local`, real credentials, private broker details, or API key
 | `bun run tools:check` | Verify and auto-repair `rtk`, symlinks, and permissions |
 
 Run `bun run lint`, `bun run typecheck`, and `bun run build` before submitting changes when possible, and update relevant documentation (`ARCHITECTURE.md`, `DESIGN.md`, `docs/*`) immediately after code changes.
+
+## Performance benchmarks
+
+`benchmarks/` contains tinybench workloads for MQTT state parsing and rule-frame encoding, workflow graph evaluation and wire validation, Cloudflare config serialization, ESP_CFG_V2 snapshot generation, and macro evaluation. The benchmarks use deterministic fixtures and load TypeScript sources through `tests/ts-loader.mjs`.
+
+Run `bun run bench` for local timings. CI runs the same suite through CodSpeed CPU simulation on pushes to `main` and pull requests, providing comparable performance tracking and regression reports. For local CodSpeed profiling, use `codspeed run -m simulation -- bun run bench`.
 
 ## GitHub Pages
 
