@@ -80,7 +80,7 @@ struct StoredAnalogRangeRule {
   int16_t targetValue;
   int8_t targetPin;
   uint8_t delay;
-  uint8_t flags; // bit0=state, bits1..2=timing, bits3..4=analog mode, bit5=step unit, bit6=power toggle, bit3=triggerMode, bit4=enabled
+  uint8_t flags; // bit0=actionState, bits1..2=actionType, bit3=triggerMode, bit4=enabled
   uint8_t reserved;
 };
 struct StoredAnalogRangeHeaderV8 {
@@ -94,7 +94,7 @@ struct StoredAnalogRangeHeaderV8 {
 };
 struct StoredAnalogRangeActionV8 {
   int8_t targetPin;
-  uint8_t flags; // bit0=actionState, bits1..2=actionType
+  uint8_t flags; // bit0=state, bits1..2=timing, bits3..4=analog mode, bit5=step unit, bit6=power toggle
   uint8_t delay;
   int16_t targetValue;
 };
@@ -188,10 +188,8 @@ void copyActionToStorage(const RuleAction& source, StoredRuleAction& target) {
   target.targetPin = static_cast<int8_t>(source.targetPin);
   target.actionState = source.actionState ? 1 : 0;
   target.actionType = static_cast<uint8_t>(
-      (static_cast<uint8_t>(source.actionType) & 0x03U) |
-      ((static_cast<uint8_t>(source.analogMode) & 0x03U) << 2) |
-      ((static_cast<uint8_t>(source.stepUnit) & 0x01U) << 4) |
-      (source.powerToggle ? 0x20U : 0x00U));
+      (static_cast<uint8_t>(source.actionType) & 0x03U) | ((static_cast<uint8_t>(source.analogMode) & 0x03U) << 2) |
+      ((static_cast<uint8_t>(source.stepUnit) & 0x01U) << 4) | (source.powerToggle ? 0x20U : 0x00U));
   target.delay = source.delay;
   target.targetValue = source.targetValue;
 }
@@ -291,25 +289,21 @@ bool copyRangeActionToStorage(const AnalogRangeAction& source, StoredAnalogRange
       source.analogMode == RULE_ANALOG_MODE_STEP
           ? (source.targetValue != 0 && source.targetValue >= -MAX_ANALOG_OUTPUT_VALUE &&
              source.targetValue <= MAX_ANALOG_OUTPUT_VALUE &&
-             (source.stepUnit != RULE_ANALOG_STEP_PERCENT ||
-              (source.targetValue >= -100 && source.targetValue <= 100)))
+             (source.stepUnit != RULE_ANALOG_STEP_PERCENT || (source.targetValue >= -100 && source.targetValue <= 100)))
           : (source.analogMode == RULE_ANALOG_MODE_POWER
                  ? source.targetValue == RULE_ANALOG_VALUE_UNSET
                  : (source.targetValue == RULE_ANALOG_VALUE_UNSET ||
                     (source.targetValue >= 0 && source.targetValue <= MAX_ANALOG_OUTPUT_VALUE)));
   if (!isValidManagedPin(source.targetPin) || source.actionType > ACTION_FOR_DURATION ||
-      source.analogMode > RULE_ANALOG_MODE_POWER || source.stepUnit > RULE_ANALOG_STEP_RAW ||
-      source.delay > 60 || (source.powerToggle && source.analogMode != RULE_ANALOG_MODE_POWER) ||
-      !validTargetValue) {
+      source.analogMode > RULE_ANALOG_MODE_POWER || source.stepUnit > RULE_ANALOG_STEP_RAW || source.delay > 60 ||
+      (source.powerToggle && source.analogMode != RULE_ANALOG_MODE_POWER) || !validTargetValue) {
     return false;
   }
   target.targetPin = source.targetPin;
   target.flags = static_cast<uint8_t>(
-      (source.actionState ? 0x01U : 0x00U) |
-      ((static_cast<uint8_t>(source.actionType) & 0x03U) << 1) |
+      (source.actionState ? 0x01U : 0x00U) | ((static_cast<uint8_t>(source.actionType) & 0x03U) << 1) |
       ((static_cast<uint8_t>(source.analogMode) & 0x03U) << 3) |
-      ((static_cast<uint8_t>(source.stepUnit) & 0x01U) << 5) |
-      (source.powerToggle ? 0x40U : 0x00U));
+      ((static_cast<uint8_t>(source.stepUnit) & 0x01U) << 5) | (source.powerToggle ? 0x40U : 0x00U));
   target.delay = source.delay;
   target.targetValue = source.targetValue;
   return true;
@@ -329,9 +323,9 @@ bool copyRangeActionFromStorage(const StoredAnalogRangeActionV8& source, AnalogR
                  ? source.targetValue == RULE_ANALOG_VALUE_UNSET
                  : (source.targetValue == RULE_ANALOG_VALUE_UNSET ||
                     (source.targetValue >= 0 && source.targetValue <= MAX_ANALOG_OUTPUT_VALUE)));
-  if (!isValidManagedPin(source.targetPin) || (source.flags & 0x80U) != 0U ||
-      analogMode > RULE_ANALOG_MODE_POWER || actionType > ACTION_FOR_DURATION ||
-      (powerToggle && analogMode != RULE_ANALOG_MODE_POWER) || source.delay > 60 || !validTargetValue) {
+  if (!isValidManagedPin(source.targetPin) || (source.flags & 0x80U) != 0U || analogMode > RULE_ANALOG_MODE_POWER ||
+      actionType > ACTION_FOR_DURATION || (powerToggle && analogMode != RULE_ANALOG_MODE_POWER) || source.delay > 60 ||
+      !validTargetValue) {
     return false;
   }
   target.reset();
@@ -342,9 +336,8 @@ bool copyRangeActionFromStorage(const StoredAnalogRangeActionV8& source, AnalogR
   target.powerToggle = powerToggle;
   target.delay = source.delay;
   target.targetValue = source.targetValue;
-  target.actionState = (analogMode == RULE_ANALOG_MODE_SET && source.targetValue >= 0)
-                           ? source.targetValue > 0
-                           : (source.flags & 0x01U) != 0U;
+  target.actionState = (analogMode == RULE_ANALOG_MODE_SET && source.targetValue >= 0) ? source.targetValue > 0
+                                                                                       : (source.flags & 0x01U) != 0U;
   return true;
 }
 
