@@ -269,10 +269,19 @@ export interface SystemSlice {
 
 export type WorkspaceDisplayMode = "grid" | "trellis" | "canvas" | "spatial";
 
+export type UiToastType = "success" | "error" | "warning" | "info";
+export type NotificationLevel = "all" | "important" | "errors";
+
+export interface UiToastAction {
+  label: string;
+  onPress: () => void;
+}
+
 export interface UiSlice {
   workspaceDisplayMode: WorkspaceDisplayMode;
   lowDataMode: boolean;
-  toast: { message: string; type: "success" | "error" } | null;
+  toast: { message: string; type: UiToastType; action?: UiToastAction } | null;
+  notificationLevel: NotificationLevel;
   selectedGroupFilter: string | null;
   isPageVisible: boolean;
   isListening: boolean;
@@ -286,7 +295,8 @@ export interface UiSlice {
   hasReceivedMqttStatus: boolean;
   setWorkspaceDisplayMode: (mode: WorkspaceDisplayMode) => void;
   setLowDataMode: (enabled: boolean) => void;
-  showToast: (message: string, type: "success" | "error") => void;
+  showToast: (message: string, type: UiToastType, action?: UiToastAction) => void;
+  setNotificationLevel: (level: NotificationLevel) => void;
   clearToast: () => void;
   setSelectedGroupFilter: (group: string | null) => void;
   setIsPageVisible: (visible: boolean) => void;

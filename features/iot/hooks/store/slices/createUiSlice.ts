@@ -20,10 +20,11 @@ export function readSavedDisplayMode(): WorkspaceDisplayMode {
   return "grid";
 }
 
-export const createUiSlice: StateCreator<IoTStoreState, [], [], UiSlice> = (set) => ({
+export const createUiSlice: StateCreator<IoTStoreState, [], [], UiSlice> = (set, get) => ({
   workspaceDisplayMode: "grid",
   lowDataMode: false,
   toast: null,
+  notificationLevel: "all",
   selectedGroupFilter: null,
   isPageVisible: true,
   isListening: false,
@@ -45,9 +46,14 @@ export const createUiSlice: StateCreator<IoTStoreState, [], [], UiSlice> = (set)
     set({ lowDataMode: enabled });
   },
 
-  showToast: (message, type) => {
-    set({ toast: { message, type } });
+  showToast: (message, type, action) => {
+    const level = get().notificationLevel;
+    if (level === "errors" && type !== "error") return;
+    if (level === "important" && type === "success") return;
+    set({ toast: { message, type, action } });
   },
+
+  setNotificationLevel: (notificationLevel) => set({ notificationLevel }),
 
   clearToast: () => {
     set({ toast: null });

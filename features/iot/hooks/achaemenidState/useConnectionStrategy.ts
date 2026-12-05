@@ -7,7 +7,11 @@ import {
   type MinimalLocalSocket,
   setLocalWs,
 } from "@/features/iot/services/localWs/client";
-import { notifyPinCommandAck } from "@/features/iot/services/pinAckBus";
+import {
+  notifyPinCommandAck,
+  notifyPinStateUpdate,
+  type PinCommandAckPayload,
+} from "@/features/iot/services/pinAckBus";
 import { getMqttClient } from "@/features/iot/services/mqtt/client";
 import {
   type AndroidDiscoveredEspHost,
@@ -284,7 +288,7 @@ export interface LocalWebSocketControllerDeps {
   createWebSocket?: (url: string) => LocalWebSocketLike;
   setLocalWs?: (ws: MinimalLocalSocket | null) => void;
   dispatchLocalState?: (pin: string, state: boolean) => void;
-  onCommandAck?: (pinId: string) => void;
+  onCommandAck?: (pinId: string, acknowledgement?: PinCommandAckPayload) => void;
   scheduleTimeout?: (fn: () => void, delayMs: number) => ReturnType<typeof setTimeout>;
   clearTimeoutFn?: (id: ReturnType<typeof setTimeout>) => void;
   randomFn?: () => number;
@@ -565,6 +569,17 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
         if (data.type === "state_sync" && pinStates) {
           deps.setPinsState(pinStates);
+
+          for (const [pin, state] of Object.entries(pinStates)) {
+            const rawValue = isJsonObject(data.values) ? data.values[pin] : undefined;
+            const rawResolution = isJsonObject(data.resolutions) ? data.resolutions[pin] : undefined;
+            notifyPinStateUpdate(pin, {
+              state,
+              value: isJsonNumber(rawValue) ? Math.min(4095, Math.max(0, Math.round(rawValue))) : undefined,
+              resolution: isJsonNumber(rawResolution) ? rawResolution : undefined,
+            });
+          }
+
           // Missing timer metadata in a full snapshot must clear any previous
           // countdown instead of falling back to the configured full duration.
           synchronizedTimers.clear();
@@ -674,7 +689,19 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           // Command receipt confirmations NEVER mutate pin state, analog value, or timers.
           const pinKey = normalizeManagedPinIdentifier(data.pin);
 
-          if (pinKey !== null) (deps.onCommandAck ?? notifyPinCommandAck)(pinKey);
+          if (pinKey !== null) {
+            const acknowledgement: PinCommandAckPayload = {
+              state:
+                typeof data.state === "boolean"
+                  ? data.state
+                  : isJsonNumber(data.state)
+                    ? data.state > 0
+                    : undefined,
+              value: isJsonNumber(data.value) ? data.value : undefined,
+              resolution: isJsonNumber(data.resolution) ? data.resolution : undefined,
+            };
+            (deps.onCommandAck ?? notifyPinCommandAck)(pinKey, acknowledgement);
+          }
         } else if (data.state !== undefined || data.value !== undefined) {
           const pinKey = normalizeManagedPinIdentifier(data.pin);
 
@@ -694,6 +721,14 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
                 : false;
 
           deps.setPinsState((prev) => ({ ...prev, [pinKey]: pinBool }));
+          notifyPinStateUpdate(pinKey, {
+            state: pinBool,
+            value: analogVal,
+            resolution:
+              isJsonNumber(data.resolution) && data.resolution >= 8 && data.resolution <= 12
+                ? Math.round(data.resolution)
+                : undefined,
+          });
 
           if (analogVal !== undefined) {
             deps.setPinsAnalogValue?.((prev) => ({ ...prev, [pinKey]: analogVal }));

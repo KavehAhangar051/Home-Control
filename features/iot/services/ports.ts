@@ -62,6 +62,8 @@ export interface SinglePinSyncOptions {
   autoOff?: number;
   isPushMode?: boolean;
   showToast?: (message: string, type: "success" | "error") => void;
+  onHardwareDispatch?: (sent: boolean) => void;
+  onCloudflareResult?: (result: AckResponse | null) => void;
 }
 
 export interface AnalogPinSyncOptions {
@@ -70,12 +72,16 @@ export interface AnalogPinSyncOptions {
   /** When false (e.g. during live slider drag), skips Cloudflare HTTP write until commit. */
   persistToCloud?: boolean;
   showToast?: (message: string, type: "success" | "error") => void;
+  onHardwareDispatch?: (sent: boolean) => void;
+  onCloudflareResult?: (result: AckResponse | null) => void;
 }
 
 export interface BatchPinSyncOptions {
   segments?: Array<{ pin: string; auto_off?: number; mode?: string }>;
   isCfEnabled?: boolean;
   showToast?: (message: string, type: "success" | "error") => void;
+  onHardwareDispatch?: (sent: boolean) => void;
+  onCloudflareResult?: (result: AckResponse | null) => void;
 }
 
 /**

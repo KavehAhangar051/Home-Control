@@ -76,7 +76,10 @@ type ToastEntry = ToastOptions & { id: number; tone: ToastTone };
 
 type TimerEntry = { handle: ReturnType<typeof setTimeout>; startedAt: number; remaining: number };
 
-type Announcement = { polite: string; assertive: string };
+type Announcement = {
+  polite: { id: number; text: string } | null;
+  assertive: { id: number; text: string } | null;
+};
 
 type AlertVariant = "default" | "destructive" | "info" | "success" | "warning" | "invert";
 
@@ -153,9 +156,14 @@ export function ToastProvider({
   reducedMotion = false,
 }: ToastProviderProps) {
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
-  const [announcements, setAnnouncements] = useState<Announcement>({ polite: "", assertive: "" });
+  const [announcements, setAnnouncements] = useState<Announcement>({
+    polite: null,
+    assertive: null,
+  });
 
   const nextIdRef = useRef(1);
+  const announcementIdRef = useRef(0);
+  const lastToastRef = useRef<{ signature: string; id: number; createdAt: number } | null>(null);
   const timersRef = useRef(new Map<number, TimerEntry>());
 
   useEffect(() => {
@@ -176,6 +184,7 @@ export function ToastProvider({
     () => () => {
       for (const timer of timersRef.current.values()) clearTimeout(timer.handle);
       timersRef.current.clear();
+      lastToastRef.current = null;
     },
     [],
   );
@@ -191,6 +200,7 @@ export function ToastProvider({
   const hide = useCallback(
     (id: number) => {
       clearTimer(id);
+      if (lastToastRef.current?.id === id) lastToastRef.current = null;
       setToasts((current) => current.filter((toast) => toast.id !== id));
     },
     [clearTimer],
@@ -201,6 +211,7 @@ export function ToastProvider({
 
     const handle = setTimeout(() => {
       timersRef.current.delete(id);
+      if (lastToastRef.current?.id === id) lastToastRef.current = null;
       setToasts((current) => current.filter((toast) => toast.id !== id));
     }, remaining);
 
@@ -234,16 +245,37 @@ export function ToastProvider({
       const options = normalizeToastOptions(input);
 
       const tone = options.tone ?? "default";
+      const signature = [tone, options.title.trim(), options.message?.trim() ?? ""].join("\u0000");
+      const now = Date.now();
+      const previous = lastToastRef.current;
+
+      if (previous?.signature === signature && now - previous.createdAt < 1000) {
+        const duration = options.duration ?? (tone === "error" || options.action ? 0 : 5000);
+        setToasts((current) =>
+          current.map((entry) =>
+            entry.id === previous.id
+              ? { ...entry, ...options, id: previous.id, tone, duration }
+              : entry,
+          ),
+        );
+        clearTimer(previous.id);
+        if (duration > 0) startTimer(previous.id, duration);
+        lastToastRef.current = { ...previous, createdAt: now };
+        return previous.id;
+      }
+
       const id = nextIdRef.current++;
 
       if (!options.title.trim()) return id;
 
       const entry: ToastEntry = { ...options, id, tone };
       const announcement = [options.title, options.message].filter(Boolean).join("، ");
+      const announcementId = ++announcementIdRef.current;
 
+      lastToastRef.current = { signature, id, createdAt: now };
       setAnnouncements({
-        polite: tone === "error" ? "" : announcement,
-        assertive: tone === "error" ? announcement : "",
+        polite: tone === "error" ? null : { id: announcementId, text: announcement },
+        assertive: tone === "error" ? { id: announcementId, text: announcement } : null,
       });
 
       setToasts((current) => {
@@ -258,11 +290,12 @@ export function ToastProvider({
 
       return id;
     },
-    [max, startTimer],
+    [clearTimer, max, startTimer],
   );
 
   const clear = useCallback(() => {
     for (const id of timersRef.current.keys()) clearTimer(id);
+    lastToastRef.current = null;
     setToasts([]);
   }, [clearTimer]);
 
@@ -314,10 +347,14 @@ export function ToastProvider({
       {children}
       <style>{TOAST_STACK_STYLES}</style>
       <div className="hc-toast-sr" role="status" aria-live="polite" aria-atomic="true">
-        {announcements.polite}
+        {announcements.polite ? (
+          <span key={announcements.polite.id}>{announcements.polite.text}</span>
+        ) : null}
       </div>
       <div className="hc-toast-sr" role="alert" aria-live="assertive" aria-atomic="true">
-        {announcements.assertive}
+        {announcements.assertive ? (
+          <span key={announcements.assertive.id}>{announcements.assertive.text}</span>
+        ) : null}
       </div>
       <section
         className={cn("hc-toast-stack", className)}
@@ -392,7 +429,8 @@ export function ToastProvider({
                       <Alert
                         dir="rtl"
                         variant={presentation.alertVariant}
-                        role={toast.tone === "error" ? "alert" : "status"}
+                        role="group"
+                        aria-label={`اعلان: ${toast.title}`}
                         className={cn(
                           "!grid !grid-cols-[1rem_minmax(0,1fr)_auto] !items-start !gap-x-3 !gap-y-1 !rounded-xl !px-3.5 !py-3 !pe-3.5 text-right",
                           presentation.alertVariant === "default" &&
