@@ -13,14 +13,14 @@ namespace uniuno {
 class WiFiConnector {
 
 public:
-  WiFiConnector(WiFiAdapter* wifi, unsigned long connection_attempt_ms = 2000) {
+  WiFiConnector(WiFiAdapter* wifi, unsigned long connection_attempt_ms = 6000) {
     this->wifi = wifi;
     this->connection_attempt_ms = connection_attempt_ms;
   }
 
   bool add_access_point(const char* ssid, const char* password) { return this->wifi->add_access_point(ssid, password); }
 
-  Future<void, void> connect(unsigned long timeout_ms = 15000) {
+  Future<void, void> connect(unsigned long timeout_ms = 25000) {
     if (this->wifi->get_mode() != WIFI_STA) {
       this->wifi->mode(WIFI_STA);
     }
@@ -44,7 +44,7 @@ public:
                                  timeout_ms);
   }
 
-  Future<void, void> connect(const char* ssid, const char* password, unsigned long timeout_ms = 15000) {
+  Future<void, void> connect(const char* ssid, const char* password, unsigned long timeout_ms = 25000) {
     if (!this->add_access_point(ssid, password)) {
       return Future<void, void>::reject(Error(ERROR_INVALID_ACCESS_POINT));
     }
