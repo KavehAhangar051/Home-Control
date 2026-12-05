@@ -90,6 +90,10 @@ export interface AnalogRangeRule {
   targetPin?: string;
   actionState?: boolean;
   targetValue?: number | null;
+  analogMode?: "set" | "step" | "power";
+  stepDelta?: number;
+  stepUnit?: "percent" | "raw";
+  powerToggle?: boolean;
   actionType?: RuleActionType;
   delay?: number;
 }

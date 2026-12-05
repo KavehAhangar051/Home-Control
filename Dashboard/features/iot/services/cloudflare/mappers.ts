@@ -1,4 +1,5 @@
 import type {
+  AnalogRangeAction,
   AnalogRangeRule,
   RuleGuardCondition,
   AnalogRangeTriggerMode,
@@ -64,14 +65,9 @@ type LegacyDualTargetRule = SegmentRule & {
   delayLow?: number;
 };
 
-type RawAnalogRangeAction = {
-  id?: string;
+type RawAnalogRangeAction = Omit<AnalogRangeAction, "targetPin"> & {
   targetPin: string | number;
-  actionState?: boolean;
-  targetValue?: number | null;
-  actionType?: number;
-  delay?: number;
-} & Pick<RuleAction, "analogMode" | "stepDelta" | "stepUnit" | "powerToggle">;
+};
 
 type RawAnalogRangeInput = Omit<AnalogRangeRule, "targetPin" | "triggerMode" | "actionType"> & {
   targetPin?: string | number;
@@ -162,7 +158,7 @@ function normalizeAnalogActionMetadata(
   return normalized;
 }
 
-function normalizeAnalogRangeAction(action: RawAnalogRangeAction) {
+function normalizeAnalogRangeAction(action: RawAnalogRangeAction): AnalogRangeAction {
   const targetValue =
     action.targetValue === -1
       ? -1
