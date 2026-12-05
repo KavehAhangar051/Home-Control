@@ -36,6 +36,8 @@ When an MQTT `state_sync` arrives, apply its full snapshot before flushing alrea
 
 ## Architecture seam coverage
 
+Workflow magnetic-port validation reuses a lazily created connection validator for the lifetime of one pointer gesture. Its graph indexes are invalidated when the immutable node or edge array identity changes, and the final pointer-up operation still revalidates against the latest workflow before an edge is committed. Existing domain coverage for workflow graph evaluation and connection validity remains authoritative; this rendering-path optimization adds no UI or gesture-timing tests.
+
 `ports.ts` owns application-level device command contracts; MQTT frame encoders consume those types without making the port depend on MQTT implementation types. Existing MQTT frame and adapter-routing suites remain the regression surface for this type-only dependency-direction refactor. MQTT settings storage remains optional and must retain the documented defaults when browser storage is unavailable or throws.
 
 ## Current Test Inventory (`tests/*.test.mjs`)

@@ -22,6 +22,7 @@ export interface FindMagneticPortOptions {
   pointerWorldX: number;
   pointerWorldY: number;
   snapRadius?: number;
+  validateTarget?: (targetId: string) => boolean;
 }
 
 export type CanvasNodeMotionState = {
@@ -170,10 +171,11 @@ export function findMagneticInputPort({
   pointerWorldX,
   pointerWorldY,
   snapRadius = 42,
+  validateTarget,
 }: FindMagneticPortOptions): MagneticPortMatch | null {
   let bestMatch: MagneticPortMatch | null = null;
   let maxDistSq = snapRadius * snapRadius;
-  let canConnect: ((targetId: string) => boolean) | null = null;
+  let canConnect: ((targetId: string) => boolean) | null = validateTarget ?? null;
 
   for (let i = 0; i < nodes.length; i++) {
     const candidate = nodes[i];
