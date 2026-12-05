@@ -21,6 +21,13 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.11.3] - 2026-12-05
+
+### Changed
+
+- Removes Dashboard-side firmware feedback waiting from digital, PWM, grouped, and sensor-read commands. Controls remain optimistic, notifications describe the requested action after transport dispatch, and live telemetry continues updating displayed device state.
+- Removes per-pin receipt indicators and feedback-specific activity-history messaging. Existing MQTT/WebSocket command payloads and Cloudflare persistence behavior are unchanged.
+
 ## [1.11.2] - 2026-12-05
 
 ### Fixed
@@ -36,7 +43,7 @@ This file is the single place where dashboard version entries are maintained. [V
 
 ### Added
 
-- A lazy-loaded, browser-local activity history for device commands, sensor reads, and custom-button execution, with bounded storage and distinct hardware-confirmation outcomes.
+- A lazy-loaded, browser-local activity history for device commands, sensor-read requests, and custom-button execution, with bounded storage and transport-oriented outcomes.
 - Per-segment LM35 Gauge display ranges with editable minimum/maximum values and up to four temperature cutoffs. The thresholds are saved in the existing dashboard-side sensor interpretation settings.
 
 

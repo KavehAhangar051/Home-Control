@@ -8,7 +8,6 @@ interface CardFooterProps {
   segment: SegmentData;
   isPinOn: boolean;
   isPending?: boolean;
-  isAckFlashing?: boolean;
   mode: "switch" | "push";
   countdown?: number | null;
   animationsEnabled?: boolean;
@@ -40,10 +39,7 @@ function getStatusDotClass(
   isPinOn: boolean,
   mode: "switch" | "push",
   isPending = false,
-  isAckFlashing = false,
 ): string {
-  if (isAckFlashing) return "bg-success ring-4 ring-success/35 scale-125";
-
   if (isPending) return "bg-accent3 animate-pulse";
 
   if (!isPinOn) return "bg-text-muted opacity-45";
@@ -95,7 +91,6 @@ function CardFooter({
   segment,
   isPinOn,
   isPending = false,
-  isAckFlashing = false,
   mode,
   countdown,
   animationsEnabled = true,
@@ -107,7 +102,7 @@ function CardFooter({
   const isSmallTrack = isCompact || isUltraCompact;
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
   const statusText = getStatusText(segment, isPinOn, mode, countdown);
-  const dotClass = getStatusDotClass(isPinOn, mode, isPending, isAckFlashing);
+  const dotClass = getStatusDotClass(isPinOn, mode, isPending);
 
   const showAutoOffBadge =
     !isUltraCompact && autoOffValue > 0 && (countdown === null || countdown === undefined);

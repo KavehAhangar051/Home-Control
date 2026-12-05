@@ -10,7 +10,6 @@ import SegmentActions from "@/features/iot/components/sortable-segment-card/comp
 import { useAutoOffTimer } from "@/features/iot/components/sortable-segment-card/hooks/useAutoOffTimer";
 import { useCardHeaderLayout } from "@/features/iot/components/sortable-segment-card/hooks/useCardHeaderLayout";
 import { useOptimisticPinState } from "@/features/iot/components/sortable-segment-card/hooks/useOptimisticPinState";
-import { usePinCommandAck } from "@/features/iot/components/sortable-segment-card/hooks/usePinCommandAck";
 import useSegmentButtonProps from "@/features/iot/components/sortable-segment-card/hooks/useSegmentButtonProps";
 import { createSegmentByIdSelector } from "@/features/iot/hooks/store/segmentSelectors";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -135,7 +134,6 @@ export default function TrellisSegmentView({
     onSetPinState: handleSetPinStateOptimistic,
   });
 
-  const isAckFlashing = usePinCommandAck(pin);
 
   const { countdown } = useAutoOffTimer({
     isPinOn: effectivePinOn,
@@ -212,7 +210,6 @@ export default function TrellisSegmentView({
           segment={segment}
           isPinOn={effectivePinOn}
           isPending={isPending}
-          isAckFlashing={isAckFlashing}
           isCompact={isCompact}
           isUltraCompact={isUltraCompact}
           mode={mode}

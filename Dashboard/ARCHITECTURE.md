@@ -25,7 +25,7 @@ This document is the primary technical guide for contributors and coding agents 
 
 - The Settings activity-history tab records device commands, analog-input reads, and custom-button execution outcomes in browser-local storage. It is capped at 200 entries and refreshes when another tab updates the same key.
 - History records only safe segment labels, category, timestamp, outcome, and a short description. It must never store GPIO identifiers, raw MQTT payloads, broker credentials, or other secrets. Storage failures are best-effort and must never block device control.
-- Outcomes distinguish hardware-confirmed state, command receipt, state-only telemetry, transport delivery, timeout, mismatch, failed dispatch, and saved settings. «ارسال شد» is not hardware confirmation.
+- New activity entries record command dispatch, failed dispatch, sensor-read requests, and saved settings. Legacy feedback-related history entries are normalized to ordinary sent events when loaded.
 - Global toasts use a bounded priority queue, suppress repeated messages during a short cooldown, preserve retry actions, and respect the user's notification level. Errors outrank warnings, informational messages, and successes.
 - The personal-preferences bridge compares only the preference fields that changed before materializing a snapshot, avoiding per-update object allocation and shallow-entry scans on unrelated IoT state updates.
 
@@ -43,14 +43,13 @@ This document is the primary technical guide for contributors and coding agents 
 - Gauge range settings are visual only. They do not modify LM35 conversion/calibration, ADC resolution or sampling settings, MQTT/WebSocket payloads, Cloudflare device configuration, ESP32 firmware contracts or backend behavior.
 - These are presentation-only changes. Segment state, ADC/PWM calculations, slider commands, MQTT payloads, persistence and ESP32 firmware contracts are unchanged.
 
-## Verified device command feedback and notification preferences (5 December 2026)
+## Optimistic device controls and dispatch feedback (5 December 2026)
 
-- The Dashboard subscribes to `command_ack` as a receipt-only signal and to `pin_update` / `state_sync` as reported device state. A successful MQTT/WebSocket publish or Cloudflare write alone is never presented as proof that a physical output changed.
-- The command monitor is registered before dispatch, waits up to 2.5 seconds for matching telemetry, and keeps one active Dashboard monitor per pin. The existing firmware acknowledgement has no request correlation ID, so same-pin Dashboard commands are serialized while pending; firmware and MQTT/WebSocket payload contracts remain unchanged.
-- Cloudflare persistence results and hardware dispatch results are reported separately. A successful cloud write cannot turn a failed hardware dispatch into a successful device operation; a successful device change with a failed cloud write is shown as a partial result.
-- Digital operations are confirmed from reported pin state. PWM operations are dispatched through the existing analog-output command path and confirmed against the reported duty value; grouped operations keep digital batch commands and issue PWM values through their existing analog command path. Unconfirmed optimistic values are rolled back without overwriting newer telemetry.
-- Analog-input reads wait for a value-bearing device update before announcing that a reading arrived. Failed, unconfirmed, and partial operations offer one manual retry where replay is idempotent; momentary push actions and arbitrary HTTP macro requests are not automatically retried.
-- Global Toasts use a single hidden live announcement channel, keep the visible action card as a non-live group, deduplicate repeated identical messages, and expose retry actions to keyboard and screen-reader users. Browser-local notification level (`all`, `important`, `errors`) is stored in the dedicated preferences store and never enters ESP32 or Cloudflare payloads.
+- Digital, PWM, grouped, and sensor-read actions update the Dashboard immediately and never wait for firmware feedback.
+- The Dashboard reports the requested user-facing action after the existing MQTT/Local WebSocket dispatch path accepts it. A failed transport dispatch may still restore the previous optimistic value; missing firmware feedback never blocks, rejects, or rolls back a command.
+- Cloudflare persistence remains a separate result. It does not substitute for hardware transport dispatch, and existing partial-failure messaging is preserved.
+- Incoming pin_update and state_sync telemetry remains active for live state, PWM values, timers, and sensor displays. Post-command telemetry is not used as a control-flow gate.
+- Digital and PWM batch commands retain their existing command routes and payloads. No ESP32 firmware, MQTT/WebSocket contract, Cloudflare schema, GPIO validation, or Native behavior changes.
 
 ## Mobile auxiliary-board action placement (5 December 2026)
 
@@ -321,8 +320,7 @@ A browser-delivered static app cannot keep secrets confidential. Never put priva
 ## 7. State, data flow, and UI behavior
 
 - Use the existing state owner for each domain. Do not introduce a second source of truth for a setting or device state already managed by a feature hook/store.
-- Separate user intent from confirmed device state where the transport can fail or report updates asynchronously. Provide visible pending, connected/disconnected, and error states when relevant.
-- Avoid assuming that publishing a command means the physical device has applied it.
+- Device controls update optimistically and do not wait for firmware feedback after dispatch. Show transport-send failures and connection errors, while keeping incoming telemetry available for normal live-state and sensor displays.
 - The dashboard currently has no TanStack Query dependency or global query provider. Keep server-state/cache libraries out unless a concrete remote-cache workflow is introduced.
 - Keep components accessible: use semantic elements, labels for controls, keyboard-operable interactions, clear focus states, and status text that does not rely on color alone.
 - Preserve responsive behavior and test narrow and wide viewports when modifying layouts.
@@ -539,7 +537,7 @@ When uncertain, prefer inspecting existing patterns and protocol documents over 
   - **Opcode `0x0A` (`SET_ANALOG_OUTPUT`, 8-byte LE frame):** `[0x0A, pin:u8, value:u16LE, timerSeconds:u32LE]` for real-time PWM duty control (and Local WebSocket `{"command":"set_state","pin":P,"value":V,"timer":T}`).
   - **Extended Opcode `0x02` (`ADD_SEGMENT`):** appends a 5-byte PWM tail (`res:u8`, `freq:u16LE`, `initVal:u16LE`) when adding `analog_output` segments.
   - **Opcode `0x0B` (`UPDATE_RULE_ANALOG`, 13-byte action records, max 4/side):** automatically selected by `publishUpdateRuleCommand` whenever any rule action specifies an explicit `targetValue >= 0` (`-1` preserves boolean/last-non-zero mode); pure boolean rules continue using Opcode `0x05`.
-  - **Incoming telemetry (`command_ack`, `pin_update`, `state_sync`):** parses optional `value`/`resolution` and `values`/`resolutions` maps cleanly (omitting absent keys to preserve legacy snapshot contracts) and preserves active Auto-Off countdowns on ON acknowledgments.
+  - **Incoming telemetry (`pin_update`, `state_sync`):** parses optional `value`/`resolution` and `values`/`resolutions` maps cleanly (omitting absent keys to preserve legacy snapshot contracts) and preserves the existing Auto-Off countdown rules.
   - **MQTT frame coalescing:** when a newer digital OFF update supersedes a queued analog PWM update for the same pin, the pending analog value is discarded so the OFF telemetry clear cannot be masked by stale PWM data. A later analog update in the same frame remains authoritative.
   - **Local WebSocket fallback:** when an established local socket closes in the foreground, the controller forces the existing MQTT resume path to publish presence and request a fresh state snapshot. This bypasses the ordinary resume cooldown because MQTT snapshots received while Local WebSocket was authoritative were intentionally ignored.
   - **Local WebSocket generation ownership:** incoming messages are accepted only from the socket instance currently owned by the controller. A delayed `message` event from a replaced connection cannot mark the transport online or overwrite pin, timer, PWM, or auxiliary-node state after a newer connection has taken ownership.
@@ -739,15 +737,6 @@ The Android shell uses Capacitor 8.6.3 and packages the existing static Next.js 
   - `DeferredPlatformRuntime` dynamically mounts `PermissionsOnboardingModal` only when `!hasDashboardConsent()` or when triggered via Settings, keeping repeat visits at zero extra bundle cost.
   - `DashboardContainer` registers a one-time passive `pointerdown`/`keydown` listener to unlock `audioContextManager` cleanly on returning sessions.
   - `StabilitySection` embeds `PermissionsStatusCard` so users can inspect live permission/cookie status, re-open the setup modal, or reset the consent cookie at any time.
-
-## 33. ESP32 `command_ack` State Isolation & Per-Pin ACK Indicator (22 November 2026)
-
-- **Strict `command_ack` vs. `pin_update` separation (`messageParser.ts`, `mqtt/init.ts`, `useConnectionStrategy.ts`):**
-  - `ParsedMqttStateMessage` parses `{"type":"command_ack", ...}` as its own `{ kind: "command_ack", pinId, state?, value?, resolution? }` variant (`isAck` removed from `"pin_update"`).
-  - Neither `createMqttMessageHandler` nor `createLocalWebSocketController` routes `"command_ack"` through `queueStateUpdate`, `setPinsState`, `setPinsAnalogValue`, `setPinsLastNonZeroValue`, `setPinsPwmResolution`, `setAutoOffRemaining`, or `stateCallbacks`/`dispatchLocalState`, eliminating Rapid-Toggle Race Condition state reversions while preserving full state updates for genuine `pin_update` and `state_sync` events.
-- **Per-Pin ACK Event Bus & Non-Mutating Status Dot Pulse (`pinAckBus.ts`, `usePinCommandAck.ts`, `CardFooter.tsx`, `AnalogOutputBody.tsx`):**
-  - `subscribePinCommandAck` / `notifyPinCommandAck` deliver hardware receipt events strictly to the matching GPIO pin's mounted segment card (`ActiveCard`, `TrellisSegmentTile`, `TrellisSegmentView`, `CanvasSegmentNode`) without mutating Zustand or broadcasting dashboard-wide re-renders.
-  - `usePinCommandAck(pin)` briefly lights up only the card's status indicator dot (`isAckFlashing`, 700ms `bg-success ring-4 ring-success/35 scale-125`) across digital `PinToggle`/`CardFooter` and PWM `AnalogOutputBody` tiles without altering switch/slider state.
 
 ## 34. Wi-Fi Access Point Explicit Save (`WifiSection.tsx`, 22 November 2026)
 
