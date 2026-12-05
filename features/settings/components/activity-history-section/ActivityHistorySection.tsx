@@ -19,20 +19,10 @@ const ACTIVITY_NUMBER_FORMATTER = new Intl.NumberFormat("fa-IR");
 
 function getOutcomeLabel(outcome: ActivityOutcome): string {
   switch (outcome) {
-    case "confirmed":
-      return "ارسال شد";
-    case "acknowledged":
-      return "ارسال شد";
-    case "state-only":
-      return "ارسال شد";
     case "sent":
       return "ارسال شد";
     case "failed":
       return "ارسال ناموفق";
-    case "timeout":
-      return "نامشخص";
-    case "mismatch":
-      return "نامشخص";
     case "saved":
       return "ذخیره شد";
     case "received":
@@ -40,17 +30,9 @@ function getOutcomeLabel(outcome: ActivityOutcome): string {
   }
 }
 
-function getOutcomeTone(outcome: ActivityOutcome): "success" | "warning" | "danger" | "neutral" {
+function getOutcomeTone(outcome: ActivityOutcome): "success" | "danger" | "neutral" {
   if (outcome === "saved" || outcome === "received") return "success";
-
-  if (
-    outcome === "sent" ||
-    outcome === "confirmed" ||
-    outcome === "acknowledged" ||
-    outcome === "state-only"
-  ) {
-    return "neutral";
-  }
+  if (outcome === "sent") return "neutral";
 
   return "danger";
 }
@@ -60,8 +42,6 @@ function getOutcomeClass(outcome: ActivityOutcome): string {
 
   if (tone === "success") return "text-success bg-success/10";
 
-  if (tone === "warning") return "text-warning bg-warning/10";
-
   if (tone === "danger") return "text-danger bg-danger/10";
 
   return "text-text-secondary bg-secondary/70";
@@ -70,18 +50,9 @@ function getOutcomeClass(outcome: ActivityOutcome): string {
 function getSummaryCounts(entries: readonly ActivityHistoryEntry[]) {
   return entries.reduce(
     (counts, entry) => {
-      if (
-        entry.outcome === "sent" ||
-        entry.outcome === "confirmed" ||
-        entry.outcome === "acknowledged" ||
-        entry.outcome === "state-only"
-      ) {
-        counts.sent += 1;
-      } else if (entry.outcome === "saved" || entry.outcome === "received") {
-        counts.stored += 1;
-      } else {
-        counts.attention += 1;
-      }
+      if (entry.outcome === "sent") counts.sent += 1;
+      else if (entry.outcome === "saved" || entry.outcome === "received") counts.stored += 1;
+      else counts.attention += 1;
 
       return counts;
     },
