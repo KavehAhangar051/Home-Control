@@ -284,6 +284,7 @@ export function ToastProvider({
 
   const resolvedPosition =
     top !== undefined && position === "bottom-right" ? "top-center" : position;
+
   const toastLayoutDependency = toasts.map((toast) => toast.id).join(":");
 
   const stackStyle: CSSProperties & { "--hc-toast-inset": string; "--hc-toast-bottom": string } = {
