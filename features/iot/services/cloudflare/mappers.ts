@@ -134,7 +134,10 @@ function normalizeRuleActionType(raw?: number): RuleActionType {
   return 0;
 }
 
-type AnalogActionMetadata = Pick<RuleAction, "analogMode" | "stepDelta" | "stepUnit" | "powerToggle">;
+type AnalogActionMetadata = Pick<
+  RuleAction,
+  "analogMode" | "stepDelta" | "stepUnit" | "powerToggle"
+>;
 
 function normalizeAnalogActionMetadata(
   action: Partial<AnalogActionMetadata>,
