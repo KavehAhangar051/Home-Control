@@ -714,7 +714,7 @@ async function executeAnalogPinUpdate(
 
     const cloudflareHistoryWarning =
       cloudflareResult !== undefined && cloudflareResult?.success !== true
-        ? " " + getCloudflareFailureMessage(cloudflareResult)
+        ? ` ${getCloudflareFailureMessage(cloudflareResult)}`
         : "";
 
     recordActivity(
