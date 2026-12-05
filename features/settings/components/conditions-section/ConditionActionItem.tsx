@@ -115,7 +115,6 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
                 );
 
                 if (isAnalogOutputSegment(targetSegment)) {
-
                   const nextResolution = clampPwmResolution(
                     pinsPwmResolution[targetPin] ?? targetSegment?.pwmResolution,
                   );
@@ -190,7 +189,9 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
               targetPin: action.targetPin,
               actionOn: action.actionOn,
               targetValue: action.targetValue,
-              analogMode: action.analogMode ?? (hasExplicitAnalogTargetValue(action.targetValue) ? "set" : "power"),
+              analogMode:
+                action.analogMode ??
+                (hasExplicitAnalogTargetValue(action.targetValue) ? "set" : "power"),
               stepDelta: action.stepDelta,
               stepUnit: action.stepUnit,
               powerToggle: action.powerToggle,
@@ -199,7 +200,8 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
             onChange={(updates) =>
               onUpdate({
                 targetValue: "targetValue" in updates ? updates.targetValue : action.targetValue,
-                actionOn: "actionOn" in updates ? updates.actionOn ?? action.actionOn : action.actionOn,
+                actionOn:
+                  "actionOn" in updates ? (updates.actionOn ?? action.actionOn) : action.actionOn,
                 analogMode: "analogMode" in updates ? updates.analogMode : action.analogMode,
                 stepDelta: "stepDelta" in updates ? updates.stepDelta : action.stepDelta,
                 stepUnit: "stepUnit" in updates ? updates.stepUnit : action.stepUnit,
