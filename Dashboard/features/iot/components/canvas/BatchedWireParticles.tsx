@@ -134,9 +134,7 @@ function drawParticlePhase(
  * The two particles, glow, timing, phase and equal-arc motion remain identical to the DOM version.
  * Particle circles are submitted as four batched fills per frame, independent of wire count.
  */
-export default React.memo(function BatchedWireParticles({
-  geometries,
-}: BatchedWireParticlesProps) {
+export default React.memo(function BatchedWireParticles({ geometries }: BatchedWireParticlesProps) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const tracks = React.useMemo(() => buildTracks(geometries), [geometries]);
 
@@ -195,10 +193,7 @@ export default React.memo(function BatchedWireParticles({
     const handleVisibility = () => setRunning(!isDashboardHidden());
 
     const handleDashboardVisibility = (event: Event) => {
-      if (
-        event instanceof CustomEvent &&
-        (event.detail === true || event.detail === false)
-      ) {
+      if (event instanceof CustomEvent && (event.detail === true || event.detail === false)) {
         setRunning(event.detail);
       } else {
         handleVisibility();
