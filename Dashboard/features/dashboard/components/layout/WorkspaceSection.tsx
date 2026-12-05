@@ -238,7 +238,7 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
   );
 }
 
-function MobileSubsectionTabs<T extends string>({
+function SubsectionTabs<T extends string>({
   items,
   activeId,
   onSelect,
@@ -260,7 +260,6 @@ function MobileSubsectionTabs<T extends string>({
       variant="pill"
       icons="selected"
       sound
-      className="md:hidden"
     >
       <TabsList aria-label={ariaLabel} className="shadow-xs">
         {items.map((tab) => {
@@ -271,7 +270,7 @@ function MobileSubsectionTabs<T extends string>({
               key={tab.id}
               value={tab.id}
               icon={<TabIcon aria-hidden="true" strokeWidth={1.75} className="size-3.5 shrink-0" />}
-              className="min-h-9 px-3 py-1.5 text-xs font-semibold"
+              className="min-h-9 px-3 py-1.5 text-xs font-semibold sm:px-3.5 sm:text-xs"
             >
               {tab.compactTitle}
             </TabsTrigger>
@@ -399,7 +398,7 @@ function ModulesWorkspace() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      <MobileSubsectionTabs
+      <SubsectionTabs
         items={MODULES_TABS}
         activeId={activeModulesTab}
         onSelect={handleModulesTabSelect}
@@ -511,7 +510,7 @@ function AutomationsWorkspace() {
 
   return (
     <div className="space-y-5">
-      <MobileSubsectionTabs
+      <SubsectionTabs
         items={AUTOMATIONS_TABS}
         activeId={activeAutomationsTab}
         onSelect={handleAutomationTabSelect}
@@ -598,7 +597,7 @@ function SettingsWorkspace() {
 
   return (
     <div className="min-w-0 space-y-3 sm:space-y-4">
-      <MobileSubsectionTabs
+      <SubsectionTabs
         items={SETTINGS_TABS}
         activeId={activeTab}
         onSelect={handleSettingsTabSelect}

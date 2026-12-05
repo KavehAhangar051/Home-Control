@@ -12,7 +12,7 @@ import {
   useSpring,
 } from "motion/react";
 import {
-  type ButtonHTMLAttributes,
+  type ComponentProps,
   createContext,
   type HTMLAttributes,
   type KeyboardEvent,
@@ -26,7 +26,6 @@ import {
   useState,
 } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { SPRING_SWAP } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
@@ -467,7 +466,7 @@ export function TabsList({
 
       previous = { left: pill.left, right: pill.right };
 
-      if (reduce || (frames > 2 && stillFrames >= 2)) {
+      if (reduce || (frames > 4 && stillFrames >= 4)) {
         cancelFrame(syncClips);
       }
     };
@@ -649,7 +648,7 @@ function TriggerIcon({ icon, active }: { icon: ReactNode; active: boolean }) {
         opacity: active ? 1 : 0,
         scale: active ? 1 : 0.6,
       }}
-      transition={reduce ? { duration: 0 } : SPRING_SWAP}
+      transition={reduce ? { duration: 0 } : TABS_TRANSITION}
       className="inline-flex shrink-0 items-center justify-center overflow-hidden"
     >
       {icon}
@@ -669,7 +668,7 @@ export function TabsTrigger({
   value: string;
   icon?: ReactNode;
   indicatorClassName?: string;
-} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "value">) {
+} & Omit<ComponentProps<"button">, "value">) {
   const {
     value: current,
     setValue,
