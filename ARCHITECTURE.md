@@ -21,6 +21,12 @@ This document is the primary technical guide for contributors and coding agents 
 
 ---
 
+## Segment card presentation (5 December 2026)
+
+- The browser-local `showSegmentSettingsMenus` preference controls per-segment settings controls and suppresses GPIO pin-number badges in user-facing cards while enabled; GPIO assignments and persisted segment records remain unchanged.
+- Digital input cards render only «فعال»/«غیرفعال» from the existing live pin state. PWM output cards use «روشن»/«خاموش» and omit the redundant PWM suffix. Analog-input cards retain the interpreted value and its bar/gauge while hiding raw ADC, voltage, threshold-number and GPIO metadata; instant-read interaction and threshold-driven bar visualization remain available.
+- These are presentation-only changes. Segment state, ADC/PWM calculations, slider commands, MQTT payloads, persistence and ESP32 firmware contracts are unchanged.
+
 ## Mobile auxiliary-board action placement (5 December 2026)
 
 - In `ModulesWorkspace`, the auxiliary ESP board action remains within the «پالایه و ماژول‌ها» workspace. The mobile layout places it below the subsection tabs as a separate row; desktop keeps it inline with the tabs.

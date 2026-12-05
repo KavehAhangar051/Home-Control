@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import type { SegmentData } from "../core/types";
 
 interface CardFooterProps {
@@ -104,6 +105,7 @@ function CardFooter({
 }: CardFooterProps) {
   const autoOffValue = segment.auto_off || 0;
   const isSmallTrack = isCompact || isUltraCompact;
+  const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
   const statusText = getStatusText(segment, isPinOn, mode, countdown);
   const dotClass = getStatusDotClass(isPinOn, mode, isPending, isAckFlashing);
 
@@ -128,7 +130,7 @@ function CardFooter({
         >
           {statusText}
         </span>
-        {!isUltraCompact && (
+        {!isUltraCompact && !showSegmentSettingsMenus && (
           <span
             className="rounded border border-accent4/30 bg-accent4-transparent px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent4 shrink-0"
             dir="ltr"

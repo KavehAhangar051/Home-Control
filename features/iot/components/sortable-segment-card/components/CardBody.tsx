@@ -2,6 +2,7 @@ import React, { type ComponentPropsWithoutRef } from "react";
 import { isAnalogInputSegment } from "@/features/iot/utils/analogInput";
 import { isAnalogOutputSegment } from "@/features/iot/utils/analogOutput";
 import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { getSegmentTileDensity } from "../core/segmentTileDensity";
 import type { SegmentData } from "../core/types";
@@ -49,10 +50,8 @@ function InputSegmentBody({
   const SegmentIcon = getSegmentIcon(segment.icon);
   const density = getSegmentTileDensity(isUltraCompact, isCompact, hasExternalHeader);
   const isSmallTrack = isCompact || isUltraCompact;
-
-  const inputStatusText = isPinOn
-    ? segment.stateLabels?.active?.trim() || "فعال"
-    : segment.stateLabels?.inactive?.trim() || "غیرفعال";
+  const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
+  const inputStatusText = isPinOn ? "فعال" : "غیرفعال";
 
   const surfaceTone = isPinOn
     ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
@@ -131,9 +130,9 @@ function InputSegmentBody({
               isUltraCompact ? "text-[11px]" : "text-xs"
             } ${isPinOn ? "text-text-primary" : "text-text-muted"}`}
           >
-            {inputStatusText} ({isPinOn ? "۱" : "۰"})
+            {inputStatusText}
           </span>
-          {!isUltraCompact && (
+          {!isUltraCompact && !showSegmentSettingsMenus && (
             <span
               className="rounded border border-accent4/30 bg-accent4-transparent px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent4 shrink-0"
               dir="ltr"
