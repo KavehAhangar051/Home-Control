@@ -4,9 +4,10 @@ import React from "react";
 import type { BezierWireGeometry } from "./canvasGeometry";
 import {
   buildWireParticleTrack,
-  sampleWireParticleTrack,
+  sampleWireParticleTrackInto,
   WIRE_PARTICLE_DURATION_MS,
   WIRE_PARTICLE_PHASE_OFFSETS,
+  type WireParticleSample,
   type WireParticleTrack,
 } from "./wireParticleGeometry";
 
@@ -25,6 +26,7 @@ interface CanvasMetrics {
 const OUTER_RADIUS = 7;
 const INNER_RADIUS = 3;
 const MAX_DPR = 2;
+const sharedSample: WireParticleSample = { x: 0, y: 0, opacity: 0 };
 
 function isDashboardHidden(): boolean {
   const dashboardState = document.documentElement.dataset.pageHidden;
@@ -84,29 +86,48 @@ function configureCanvas(canvas: HTMLCanvasElement, metrics: CanvasMetrics): voi
   canvas.style.height = `${metrics.height}px`;
 }
 
-function drawParticle(
+function appendParticleArc(
   context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  opacity: number,
+  sample: WireParticleSample,
+  metrics: CanvasMetrics,
+  radius: number,
+): void {
+  context.moveTo(sample.x - metrics.left + radius, sample.y - metrics.top);
+  context.arc(sample.x - metrics.left, sample.y - metrics.top, radius, 0, Math.PI * 2);
+}
+
+function drawParticlePhase(
+  context: CanvasRenderingContext2D,
+  tracks: readonly WireParticleTrack[],
+  progress: number,
+  metrics: CanvasMetrics,
   accentColor: string,
 ): void {
+  let opacity = 1;
+
+  context.beginPath();
+  for (const track of tracks) {
+    const sample = sampleWireParticleTrackInto(track, progress, sharedSample);
+    opacity = sample.opacity;
+    appendParticleArc(context, sample, metrics, OUTER_RADIUS);
+  }
   context.globalAlpha = opacity * 0.3;
   context.fillStyle = accentColor;
-  context.beginPath();
-  context.arc(x, y, OUTER_RADIUS, 0, Math.PI * 2);
   context.fill();
 
-  context.globalAlpha = opacity;
   context.beginPath();
-  context.arc(x, y, INNER_RADIUS, 0, Math.PI * 2);
+  for (const track of tracks) {
+    const sample = sampleWireParticleTrackInto(track, progress, sharedSample);
+    appendParticleArc(context, sample, metrics, INNER_RADIUS);
+  }
+  context.globalAlpha = opacity;
   context.fill();
 }
 
 /**
  * Draws all active wire signals in one canvas and one requestAnimationFrame callback.
- * The two particles, glow, timing, phase and equal-arc motion remain identical to the DOM version,
- * while active connection count no longer creates two elements and two WAAPI animations per wire.
+ * The two particles, glow, timing, phase and equal-arc motion remain identical to the DOM version.
+ * Particle circles are submitted as four batched fills per frame, independent of wire count.
  */
 export default React.memo(function BatchedWireParticles({
   geometries,
@@ -140,18 +161,8 @@ export default React.memo(function BatchedWireParticles({
 
       const baseProgress = (timestamp - timeOrigin) / WIRE_PARTICLE_DURATION_MS;
 
-      for (const track of tracks) {
-        for (const phase of WIRE_PARTICLE_PHASE_OFFSETS) {
-          const sample = sampleWireParticleTrack(track, baseProgress + phase);
-
-          drawParticle(
-            context,
-            sample.x - metrics.left,
-            sample.y - metrics.top,
-            sample.opacity,
-            accentColor,
-          );
-        }
+      for (const phase of WIRE_PARTICLE_PHASE_OFFSETS) {
+        drawParticlePhase(context, tracks, baseProgress + phase, metrics, accentColor);
       }
 
       context.globalAlpha = 1;

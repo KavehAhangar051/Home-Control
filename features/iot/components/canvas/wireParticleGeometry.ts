@@ -9,6 +9,12 @@ export interface WireParticleTrack {
   readonly points: Float32Array;
 }
 
+export interface WireParticleSample {
+  x: number;
+  y: number;
+  opacity: number;
+}
+
 /**
  * Pre-samples one active wire into a packed x/y lookup table. Rendering then needs only
  * interpolation between adjacent points, with no Bezier math or DOM allocation per frame.
@@ -28,13 +34,21 @@ export function buildWireParticleTrack(geometry: BezierWireGeometry): WirePartic
   return { points };
 }
 
-export function sampleWireParticleTrack(
+/** Writes a sampled position into a reusable object so the animation loop creates no garbage. */
+export function sampleWireParticleTrackInto(
   track: WireParticleTrack,
   progress: number,
-): { x: number; y: number; opacity: number } {
+  output: WireParticleSample,
+): WireParticleSample {
   const pointCount = track.points.length / 2;
 
-  if (pointCount < 2) return { x: 0, y: 0, opacity: 0 };
+  if (pointCount < 2) {
+    output.x = 0;
+    output.y = 0;
+    output.opacity = 0;
+
+    return output;
+  }
 
   const wrappedProgress = ((progress % 1) + 1) % 1;
   const scaled = wrappedProgress * (pointCount - 1);
@@ -46,16 +60,22 @@ export function sampleWireParticleTrack(
   const lowerY = track.points[lowerOffset + 1] ?? 0;
   const upperX = track.points[upperOffset] ?? lowerX;
   const upperY = track.points[upperOffset + 1] ?? lowerY;
-  const opacity =
+
+  output.x = lowerX + (upperX - lowerX) * mix;
+  output.y = lowerY + (upperY - lowerY) * mix;
+  output.opacity =
     wrappedProgress < 0.08
       ? wrappedProgress / 0.08
       : wrappedProgress > 0.92
         ? (1 - wrappedProgress) / 0.08
         : 1;
 
-  return {
-    x: lowerX + (upperX - lowerX) * mix,
-    y: lowerY + (upperY - lowerY) * mix,
-    opacity,
-  };
+  return output;
+}
+
+export function sampleWireParticleTrack(
+  track: WireParticleTrack,
+  progress: number,
+): WireParticleSample {
+  return sampleWireParticleTrackInto(track, progress, { x: 0, y: 0, opacity: 0 });
 }
