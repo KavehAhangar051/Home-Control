@@ -201,6 +201,7 @@ export async function executeSinglePinUpdate(
   let failureNotified = false;
   const contextualToast: ShowToastFn = (message, type) => {
     if (type === "success") return;
+
     failureNotified = true;
     const title = segment?.title.trim() || "دستگاه";
     showToast(`تغییر وضعیت «${title}» انجام نشد. ${message}`, "error");
@@ -254,6 +255,7 @@ export async function executeSinglePinUpdate(
           "error",
         );
       }
+
       setPinsState((prev) => rollbackSinglePinState(prev, pin, pinState, prevState));
       restoreAnalogRollback();
 
@@ -266,6 +268,7 @@ export async function executeSinglePinUpdate(
     return true;
   } catch (error) {
     console.error("Failed to update pin value:", error);
+
     if (!failureNotified) {
       showToast(
         `تغییر وضعیت «${segment?.title.trim() || "دستگاه"}» انجام نشد. دوباره تلاش کنید.`,
@@ -311,6 +314,7 @@ async function executeAnalogPinUpdate(
   let failureNotified = false;
   const contextualToast: ShowToastFn = (message, type) => {
     if (type === "success") return;
+
     failureNotified = true;
     const title = segment?.title.trim() || "خروجی";
     showToast(`تنظیم خروجی «${title}» انجام نشد. ${message}`, "error");
@@ -358,6 +362,7 @@ async function executeAnalogPinUpdate(
           "error",
         );
       }
+
       setPinsState((prev) => rollbackSinglePinState(prev, pin, nextBoolState, prevState));
       useIoTStore.getState().setPinsAnalogValue((prev) => {
         if (prevAnalogValue === undefined) {
@@ -388,6 +393,7 @@ async function executeAnalogPinUpdate(
     return delivered;
   } catch (error) {
     console.error("Failed to update analog pin value:", error);
+
     if (persistToCloud && !failureNotified) {
       showToast(
         `تنظیم خروجی «${segment?.title.trim() || "خروجی"}» انجام نشد. دوباره تلاش کنید.`,
@@ -461,6 +467,7 @@ export async function executeBatchPinUpdate(
       if (showToast && !failureNotified) {
         showToast("اجرای عملیات گروهی انجام نشد. اتصال به دستگاه را بررسی کنید.", "error");
       }
+
       useIoTStore
         .getState()
         .setPinsState((prev) => rollbackBatchPinState(prev, previousSnapshots, stateUpdates));
@@ -478,9 +485,11 @@ export async function executeBatchPinUpdate(
           "success",
         );
       } else {
-        const titles = actions
-          .map((action) => segmentByPin.get(action.targetPin)?.title.trim())
-          .filter((title): title is string => Boolean(title));
+        const titles = actions.flatMap((action) => {
+          const title = segmentByPin.get(action.targetPin)?.title.trim();
+
+          return title ? [title] : [];
+        });
         const uniqueTitles = Array.from(new Set(titles));
         const devices = new Intl.ListFormat("fa-IR", {
           style: "long",
@@ -498,6 +507,7 @@ export async function executeBatchPinUpdate(
     return true;
   } catch (error) {
     console.error("Failed to update batch pin values:", error);
+
     useIoTStore
       .getState()
       .setPinsState((prev) => rollbackBatchPinState(prev, previousSnapshots, stateUpdates));
@@ -794,7 +804,7 @@ export function usePinOperations() {
     async (actions: Array<{ targetPin: string; actionOn: boolean }>) => {
       return executeBatchPinUpdate(actions, beginLoading, endLoading, defaultDeviceSyncGateway, showToast);
     },
-    [setPinsState, showToast, beginLoading, endLoading],
+    [showToast, beginLoading, endLoading],
   );
 
   const handleExecuteMacro = useCallback(
