@@ -20,19 +20,19 @@ const ACTIVITY_NUMBER_FORMATTER = new Intl.NumberFormat("fa-IR");
 function getOutcomeLabel(outcome: ActivityOutcome): string {
   switch (outcome) {
     case "confirmed":
-      return "تأیید سخت‌افزار";
+      return "ارسال شد";
     case "acknowledged":
-      return "رسید دریافت شد";
+      return "ارسال شد";
     case "state-only":
-      return "وضعیت ناقص";
+      return "ارسال شد";
     case "sent":
       return "ارسال شد";
     case "failed":
       return "ارسال ناموفق";
     case "timeout":
-      return "بدون پاسخ";
+      return "نامشخص";
     case "mismatch":
-      return "مغایرت وضعیت";
+      return "نامشخص";
     case "saved":
       return "ذخیره شد";
     case "received":
@@ -41,10 +41,14 @@ function getOutcomeLabel(outcome: ActivityOutcome): string {
 }
 
 function getOutcomeTone(outcome: ActivityOutcome): "success" | "warning" | "danger" | "neutral" {
-  if (outcome === "confirmed" || outcome === "saved" || outcome === "received") return "success";
-
-  if (outcome === "acknowledged" || outcome === "state-only" || outcome === "sent") {
-    return outcome === "sent" ? "neutral" : "warning";
+  if (outcome === "saved" || outcome === "received") return "success";
+  if (
+    outcome === "sent" ||
+    outcome === "confirmed" ||
+    outcome === "acknowledged" ||
+    outcome === "state-only"
+  ) {
+    return "neutral";
   }
 
   return "danger";
@@ -65,14 +69,22 @@ function getOutcomeClass(outcome: ActivityOutcome): string {
 function getSummaryCounts(entries: readonly ActivityHistoryEntry[]) {
   return entries.reduce(
     (counts, entry) => {
-      if (entry.outcome === "confirmed") counts.confirmed += 1;
-      else if (entry.outcome === "sent" || entry.outcome === "saved" || entry.outcome === "received") {
-        counts.transported += 1;
-      } else counts.attention += 1;
+      if (
+        entry.outcome === "sent" ||
+        entry.outcome === "confirmed" ||
+        entry.outcome === "acknowledged" ||
+        entry.outcome === "state-only"
+      ) {
+        counts.sent += 1;
+      } else if (entry.outcome === "saved" || entry.outcome === "received") {
+        counts.stored += 1;
+      } else {
+        counts.attention += 1;
+      }
 
       return counts;
     },
-    { confirmed: 0, transported: 0, attention: 0 },
+    { sent: 0, stored: 0, attention: 0 },
   );
 }
 
@@ -97,7 +109,7 @@ export default function ActivityHistorySection() {
             تاریخچه فعالیت‌ها
           </h2>
           <p className="mt-1 text-xs leading-6 text-text-secondary">
-            فرمان‌ها، رسیدها و وضعیت گزارش‌شده تجهیزات در این مرورگر
+            فرمان‌ها و رویدادهای تجهیزات در این مرورگر
           </p>
         </div>
         <span className="rounded-full border border-border-color bg-secondary/60 px-3 py-1 text-xs tabular-nums text-text-secondary">
@@ -109,19 +121,19 @@ export default function ActivityHistorySection() {
         <div className="min-w-0 rounded-xl border border-border-color bg-card-bg p-3">
           <div className="flex items-center gap-1.5 text-[11px] text-text-secondary">
             <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />
-            تأییدشده
+            فرمان ارسال‌شده
           </div>
           <p className="mt-2 text-xl font-semibold tabular-nums text-text-primary">
-            {ACTIVITY_NUMBER_FORMATTER.format(counts.confirmed)}
+            {ACTIVITY_NUMBER_FORMATTER.format(counts.sent)}
           </p>
         </div>
         <div className="min-w-0 rounded-xl border border-border-color bg-card-bg p-3">
           <div className="flex items-center gap-1.5 text-[11px] text-text-secondary">
             <RadioTower className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
-            ارسال، دریافت، ذخیره
+            ذخیره و دریافت
           </div>
           <p className="mt-2 text-xl font-semibold tabular-nums text-text-primary">
-            {ACTIVITY_NUMBER_FORMATTER.format(counts.transported)}
+            {ACTIVITY_NUMBER_FORMATTER.format(counts.stored)}
           </p>
         </div>
         <div className="min-w-0 rounded-xl border border-border-color bg-card-bg p-3">
@@ -135,11 +147,7 @@ export default function ActivityHistorySection() {
         </div>
       </div>
 
-      <p className="rounded-lg border border-border-color/70 bg-secondary/35 px-3 py-2 text-xs leading-6 text-text-secondary">
-        «ارسال شد» فقط تحویل فرمان به مسیر ارتباطی را نشان می‌دهد. تنها وضعیت «تأیید سخت‌افزار» به معنی تطبیق گزارش ESP32 با فرمان است.
-      </p>
 
-      {entries.length === 0 ? (
         <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border-color bg-card-bg/50 px-5 text-center">
           <span className="flex size-11 items-center justify-center rounded-xl border border-border-color bg-secondary/70 text-text-muted">
             <History className="size-5" aria-hidden="true" />
@@ -158,14 +166,14 @@ export default function ActivityHistorySection() {
             >
               <span
                 className={
-                  entry.outcome === "confirmed" || entry.outcome === "saved" || entry.outcome === "received"
+                  entry.outcome === "saved" || entry.outcome === "received"
                     ? "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success"
                     : entry.outcome === "failed" || entry.outcome === "timeout" || entry.outcome === "mismatch"
                       ? "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-danger/10 text-danger"
                       : "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary/70 text-text-secondary"
                 }
               >
-                {entry.outcome === "confirmed" || entry.outcome === "saved" || entry.outcome === "received" ? (
+                {entry.outcome === "saved" || entry.outcome === "received" ? (
                   <CheckCircle2 className="size-4" aria-hidden="true" />
                 ) : entry.outcome === "failed" || entry.outcome === "timeout" || entry.outcome === "mismatch" ? (
                   <AlertCircle className="size-4" aria-hidden="true" />

@@ -50,30 +50,7 @@ describe("MQTT state snapshot parsing", () => {
   });
 });
 
-describe("command_ack parser & pinAckBus isolation", () => {
-  it("parses command_ack as its own variant rather than pin_update", () => {
-    const parsed = parseMqttStateMessage(encode({ type: "command_ack", pin: 5, state: true }));
-
-    assert.equal(parsed.kind, "command_ack");
-    assert.deepEqual(parsed, {
-      kind: "command_ack",
-      pinId: "5",
-      state: true,
-      value: undefined,
-      resolution: undefined,
-    });
-
-    const minimalAck = parseMqttStateMessage(encode({ type: "command_ack", pin: 12 }));
-
-    assert.deepEqual(minimalAck, {
-      kind: "command_ack",
-      pinId: "12",
-      state: undefined,
-      value: undefined,
-      resolution: undefined,
-    });
-  });
-
+describe("pin_update telemetry parser", () => {
   it("parses physical pin_update payloads as kind pin_update", () => {
     const parsed = parseMqttStateMessage(
       encode({ type: "pin_update", pin: 5, state: true, source: "physical_input" }),
@@ -87,31 +64,5 @@ describe("command_ack parser & pinAckBus isolation", () => {
       value: undefined,
       resolution: undefined,
     });
-  });
-
-  it("delivers per-pin ACK notifications only to matching pin listeners", async () => {
-    const { subscribePinCommandAck, notifyPinCommandAck } = await import(
-      "../features/iot/services/pinAckBus.ts"
-    );
-
-    let pin5Count = 0;
-    let pin18Count = 0;
-
-    const unsub5 = subscribePinCommandAck("5", () => {
-      pin5Count += 1;
-    });
-    const unsub18 = subscribePinCommandAck("18", () => {
-      pin18Count += 1;
-    });
-
-    notifyPinCommandAck("5");
-    assert.equal(pin5Count, 1);
-    assert.equal(pin18Count, 0);
-
-    unsub5();
-    notifyPinCommandAck("5");
-    assert.equal(pin5Count, 1);
-
-    unsub18();
   });
 });

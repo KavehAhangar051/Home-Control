@@ -60,15 +60,7 @@ export type ParsedMqttStateMessage =
       value?: number;
       resolution?: number;
     }
-  | {
-      kind: "command_ack";
-      pinId: string;
-      state?: boolean;
-      value?: number;
-      resolution?: number;
-    }
-  | {
-      kind: "aux_node_ack";
+
       action: "upsert" | "delete";
       id: number;
       nodeId: number;
@@ -183,8 +175,8 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
   try {
     const cmdType = payload[0];
 
-    // Legacy binary 0x06 frames have no origin metadata and may be delayed
-    // acknowledgements. Ignore them to prevent stale output states overwriting UI.
+    // Legacy binary 0x06 frames have no origin metadata.
+    // Ignore them to prevent stale output states overwriting the current UI.
     if (cmdType === 123) {
       // SAFETY: cmdType === 123 ('{') guarantees JSON object text parsed with field guards below
       const data = JSON.parse(decodePayloadText(payload)) as MqttStateSyncPayload;
@@ -223,19 +215,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         }
       }
 
-      // Command receipt confirmations NEVER mutate pin state or timers; keep them strictly isolated.
-      if (data.type === "command_ack" && data.pin !== undefined) {
-        return {
-          kind: "command_ack",
-          pinId: resolveMqttPinId(data.pin),
-          state: data.state !== undefined ? toBooleanPinState(data.state) : undefined,
-          value: parseOptionalNumericValue(data.value),
-          resolution: parseOptionalResolution(data.resolution),
-        };
-      }
 
-      if (
-        data.type === "pin_update" &&
         data.pin !== undefined &&
         (data.state !== undefined || data.value !== undefined)
       ) {

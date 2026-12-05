@@ -76,11 +76,22 @@ function parseHistory(raw: string | null): readonly ActivityHistoryEntry[] {
 
     if (!Array.isArray(parsed)) return EMPTY_HISTORY;
 
-    return parsed.filter(isActivityEntry).slice(0, MAX_HISTORY_ENTRIES).map((entry) => ({
-      ...entry,
-      title: entry.title.slice(0, 120),
-      description: entry.description.slice(0, 240),
-    }));
+    return parsed.filter(isActivityEntry).slice(0, MAX_HISTORY_ENTRIES).map((entry) => {
+      const legacyFeedback =
+        entry.outcome === "acknowledged" ||
+        entry.outcome === "state-only" ||
+        entry.outcome === "timeout" ||
+        entry.outcome === "mismatch";
+
+      return {
+        ...entry,
+        outcome: legacyFeedback || entry.outcome === "confirmed" ? "sent" : entry.outcome,
+        title: entry.title.slice(0, 120),
+        description: legacyFeedback
+          ? `فرمان برای «${entry.title.slice(0, 120)}» ارسال شد.`
+          : entry.description.slice(0, 240),
+      };
+    });
   } catch {
     return EMPTY_HISTORY;
   }
