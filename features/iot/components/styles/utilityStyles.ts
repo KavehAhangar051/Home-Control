@@ -4,6 +4,15 @@ interface UtilityStylesParams {
   accent4CycleEnabled: boolean;
 }
 
+const PAGE_VISIBILITY_STYLES = `
+  :root[data-page-hidden="true"],
+  :root[data-page-hidden="true"] *,
+  :root[data-page-hidden="true"] *::before,
+  :root[data-page-hidden="true"] *::after {
+    animation-play-state: paused !important;
+  }
+`;
+
 const ACCENT4_CYCLE_STYLES = `
   @property --accent4 {
     syntax: "<color>";
@@ -41,10 +50,6 @@ const ACCENT4_CYCLE_STYLES = `
       --accent4: var(--accent4-cycle-primary);
     }
   }
-
-  :root[data-page-hidden="true"] {
-    animation-play-state: paused !important;
-  }
 `;
 
 export function getUtilityStyles({
@@ -52,6 +57,7 @@ export function getUtilityStyles({
   accent4CycleEnabled,
 }: UtilityStylesParams): string {
   return `
+    ${PAGE_VISIBILITY_STYLES}
     ${accent4CycleEnabled ? ACCENT4_CYCLE_STYLES : ""}
     ${
       accent4CycleEnabled && animationsEnabled
