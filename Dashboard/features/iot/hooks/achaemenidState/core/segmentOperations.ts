@@ -450,6 +450,13 @@ export function validateRuleActionList(
       return "مقدار دقیق PWM باید عددی صحیح بین ۰ تا ۴۰۹۵ باشد.";
     }
 
+    if (action.analogMode === "step") {
+      const bound = action.stepUnit === "raw" ? MAX_ANALOG_OUTPUT_VALUE : 100;
+      if (!Number.isInteger(action.stepDelta) || action.stepDelta === 0 || Math.abs(action.stepDelta!) > bound) {
+        return `گام تغییر PWM باید عددی غیرصفر و بین -${bound} تا +${bound} باشد.`;
+      }
+    }
+
     if (Array.isArray(action.conditions) && action.conditions.length > 0) {
       if (action.conditions.length > MAX_RULE_CONDITIONS_PER_ACTION) {
         return `عملیات ${i + 1}: حداکثر ${MAX_RULE_CONDITIONS_PER_ACTION} شرط برای هر عملیات مجاز است.`;
@@ -557,13 +564,23 @@ export function validateAnalogRangeRuleList(
         if (!pinValidation.isValid) return `${actionLabel}: ${pinValidation.message}`;
 
         const hasPwmValue = hasExplicitAnalogTargetValue(action.targetValue);
+        const analogMode = action.analogMode ?? (hasPwmValue ? "set" : "power");
 
-        if (isAnalogTarget && !hasPwmValue) {
-          return `${actionLabel}: برای خروجی آنالوگ باید مقدار PWM مشخص شود.`;
+        if (isAnalogTarget && analogMode === "set" && !hasPwmValue) {
+          return `${actionLabel}: برای حالت مقدار دقیق باید مقدار PWM مشخص شود.`;
         }
 
-        if (!isAnalogTarget && hasPwmValue) {
-          return `${actionLabel}: مقدار PWM فقط برای خروجی آنالوگ مجاز است.`;
+        if (!isAnalogTarget && (hasPwmValue || analogMode === "step" || analogMode === "power")) {
+          return `${actionLabel}: عملیات آنالوگ فقط برای خروجی PWM مجاز است.`;
+        }
+
+        if (analogMode === "step") {
+          const stepBound = action.stepUnit === "raw"
+            ? (matchedSeg?.pwmResolution ? getAnalogMaxDuty(matchedSeg.pwmResolution) : MAX_ANALOG_OUTPUT_VALUE)
+            : 100;
+          if (!Number.isInteger(action.stepDelta) || action.stepDelta === 0 || Math.abs(action.stepDelta!) > stepBound) {
+            return `${actionLabel}: گام تغییر باید عددی غیرصفر و بین -${stepBound} تا +${stepBound} باشد.`;
+          }
         }
 
         const actionType = action.actionType ?? 0;

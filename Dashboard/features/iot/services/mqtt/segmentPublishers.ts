@@ -85,10 +85,34 @@ export interface RuleActionFrameInput {
   actionType?: number;
   delay?: number;
   targetValue?: number | null;
+  analogMode?: "set" | "step" | "power";
+  stepDelta?: number;
+  stepUnit?: "percent" | "raw";
+  powerToggle?: boolean;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
 }
 
+function packRuleActionType(action: RuleActionFrameInput): number {
+  const timing = Math.min(2, Math.max(0, Math.round(action.actionType ?? 0)));
+  const mode = action.analogMode === "step" ? 1 : action.analogMode === "power" ? 2 : 0;
+  const stepUnit = action.stepUnit === "raw" ? 1 : 0;
+  const powerToggle = action.powerToggle === true ? 1 : 0;
+  return timing | (mode << 2) | (stepUnit << 4) | (powerToggle << 5);
+}
+
+function encodeRuleActionTargetValue(action: RuleActionFrameInput): number {
+  if (action.analogMode === "step") {
+    const bound = action.stepUnit === "raw" ? MAX_ANALOG_OUTPUT_VALUE : 100;
+    const delta = Number.isFinite(action.stepDelta) ? Math.round(action.stepDelta!) : 0;
+    return Math.min(bound, Math.max(-bound, delta));
+  }
+  if (action.analogMode === "power") return RULE_TARGET_VALUE_BOOLEAN;
+  if (hasExplicitAnalogTargetValue(action.targetValue)) {
+    return Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)));
+  }
+  return RULE_TARGET_VALUE_BOOLEAN;
+}
 function writeTrailingSegmentMetadata(
   buf: Uint8Array,
   startOffset: number,
@@ -621,16 +645,13 @@ function writeRuleAnalogActionChunk(
   for (let i = 0; i < actions.length; i++) {
     const a = actions[i];
     const hasAnalog = hasExplicitAnalogTargetValue(a.targetValue);
-
-    const clampedTargetValue = hasExplicitAnalogTargetValue(a.targetValue)
-      ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(a.targetValue)))
-      : RULE_TARGET_VALUE_BOOLEAN;
+    const clampedTargetValue = encodeRuleActionTargetValue(a);
 
     buf[offset++] = (Number(a.targetPin || -1) | 0) & 0xff;
     view.setInt32(offset, a.reqHold ?? 0, true);
     offset += 4;
     buf[offset++] = hasAnalog ? (clampedTargetValue > 0 ? 1 : 0) : a.actionOn ? 1 : 0;
-    buf[offset++] = a.actionType || 0;
+    buf[offset++] = packRuleActionType(a);
     view.setInt32(offset, a.delay || 0, true);
     offset += 4;
     view.setInt16(offset, clampedTargetValue, true);
@@ -753,16 +774,13 @@ const buildUpdateRuleConditionalFrame = (
     for (let i = 0; i < side.length; i++) {
       const { action: a, cond } = side[i];
       const hasAnalog = hasExplicitAnalogTargetValue(a.targetValue);
-
-      const clampedTargetValue = hasExplicitAnalogTargetValue(a.targetValue)
-        ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(a.targetValue)))
-        : RULE_TARGET_VALUE_BOOLEAN;
+      const clampedTargetValue = encodeRuleActionTargetValue(a);
 
       buf[offset++] = (Number(a.targetPin || -1) | 0) & 0xff;
       view.setInt32(offset, a.reqHold ?? 0, true);
       offset += 4;
       buf[offset++] = hasAnalog ? (clampedTargetValue > 0 ? 1 : 0) : a.actionOn ? 1 : 0;
-      buf[offset++] = a.actionType || 0;
+      buf[offset++] = packRuleActionType(a);
       view.setInt32(offset, a.delay || 0, true);
       offset += 4;
       view.setInt16(offset, clampedTargetValue, true);
@@ -808,8 +826,18 @@ export const publishUpdateRuleCommand = (
     lowActions.some((a) => hasEnabledGuardConditions(a.conditions));
 
   const usesAnalogTargets =
-    highActions.some((a) => hasExplicitAnalogTargetValue(a.targetValue)) ||
-    lowActions.some((a) => hasExplicitAnalogTargetValue(a.targetValue));
+    highActions.some((a) =>
+      hasExplicitAnalogTargetValue(a.targetValue) ||
+      a.analogMode === "step" ||
+      a.analogMode === "power" ||
+      a.powerToggle === true,
+    ) ||
+    lowActions.some((a) =>
+      hasExplicitAnalogTargetValue(a.targetValue) ||
+      a.analogMode === "step" ||
+      a.analogMode === "power" ||
+      a.powerToggle === true,
+    );
 
   const buf = usesConditional
     ? buildUpdateRuleConditionalFrame(inputPin, highActions, lowActions, segments)
@@ -958,6 +986,10 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     targetPin: string | number;
     actionState?: boolean;
     targetValue?: number | null;
+    analogMode?: "set" | "step" | "power";
+    stepDelta?: number;
+    stepUnit?: "percent" | "raw";
+    powerToggle?: boolean;
     actionType?: number;
     delay?: number;
   }) => {
@@ -967,14 +999,29 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
 
     const targetPin = Number.isInteger(parsedPin) ? parsedPin : -1;
 
-    const targetValue = hasExplicitAnalogTargetValue(action.targetValue)
-      ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)))
-      : RULE_TARGET_VALUE_BOOLEAN;
+    const targetValue = encodeRuleActionTargetValue({
+      reqHold: 0,
+      targetPin: String(action.targetPin),
+      actionOn: Boolean(action.actionState),
+      targetValue: action.targetValue,
+      analogMode: action.analogMode,
+      stepDelta: action.stepDelta,
+      stepUnit: action.stepUnit,
+      powerToggle: action.powerToggle,
+    });
 
     const actionState = targetValue >= 0 ? targetValue > 0 : Boolean(action.actionState);
     const actionType = Math.min(2, Math.max(0, Math.round(action.actionType ?? 0)));
+    const analogMode = action.analogMode === "step" ? 1 : action.analogMode === "power" ? 2 : 0;
+    const stepUnit = action.stepUnit === "raw" ? 1 : 0;
+    const powerToggle = action.powerToggle === true ? 1 : 0;
     const delay = Math.min(60, Math.max(0, Math.round(action.delay ?? 0)));
-    const flags = (actionState ? 0x01 : 0x00) | (actionType << 1);
+    const flags =
+      (actionState ? 0x01 : 0x00) |
+      (actionType << 1) |
+      (analogMode << 3) |
+      (stepUnit << 5) |
+      (powerToggle << 6);
     view.setInt8(offset, targetPin);
     buffer[offset + 1] = flags;
     buffer[offset + 2] = delay;
