@@ -8,6 +8,14 @@
 - محدوده: اپلیکیشن Android مبتنی بر Dashboard/ و مسیر آینده iOS
 - وضعیت جاری: Capacitor در manifest پروژه ثبت شده؛ ساخت Native و انتشار OTA/APK در معماری و CI جاری مستند شده‌اند. تست فیزیکی دستگاه باید جدا از موفقیت CI ارزیابی شود.
 
+## یادداشت اجرایی جدید — ۵ دسامبر ۲۰۲۶ (Native 1.2.0)
+
+- پشتیبانی فرمان صوتی در اپلیکیشن Native iOS از طریق پلاگین محلی Capacitor و Apple Speech Framework اضافه می‌شود؛ دریافت زنده صدا با `AVAudioEngine` و تشخیص گفتار با `SFSpeechRecognizer` انجام می‌شود.
+- مجوزهای `NSSpeechRecognitionUsageDescription` و `NSMicrophoneUsageDescription` در Info.plist پروژه تولیدشده تنظیم می‌شوند. درخواست مجوز فقط هنگام شروع فرمان صوتی انجام می‌شود.
+- زبان فارسی با بررسی `supportedLocales()` در زمان اجرا انتخاب می‌شود. در صورت پشتیبانی on-device، پردازش روی دستگاه اجباری است؛ در غیر این صورت سرویس Apple ممکن است صدا را از طریق شبکه پردازش کند.
+- پروژه iOS در زمان آماده‌سازی از Capacitor 8.6.3 و SPM تولید می‌شود؛ سورس Native تولیدشده در مخزن commit نمی‌شود و CI روی macOS خروجی Simulator را کامپایل می‌کند.
+- این تغییر فقط Native است؛ منطق تشخیص فرمان، MQTT، WebSocket، ESP32، Cloudflare و قراردادهای Backend دست‌نخورده می‌مانند. تست میکروفون و تأیید عملی locale فارسی روی iPhone واقعی لازم است.
+
 ## یادداشت اجرایی جدید — ۵ دسامبر ۲۰۲۶ (Native 1.1.10)
 
 - مسیر فرمان صوتی در اپلیکیشن Android از Web Speech API داخل WebView جدا شد؛ WebView اندروید این API را پشتیبانی نمی‌کند.
