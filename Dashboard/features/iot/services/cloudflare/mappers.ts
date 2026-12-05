@@ -8,7 +8,7 @@ import type {
   SegmentRule,
 } from "@/features/iot/hooks/store/types";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
-import { isJsonNumber, isJsonObject } from "@/lib/json";
+import { isJsonBoolean, isJsonNumber, isJsonObject } from "@/lib/json";
 import {
   ANALOG_INPUT_TYPE,
   clampAdcResolution,
@@ -154,7 +154,7 @@ function normalizeAnalogActionMetadata(
   } else if (action.analogMode === "power") {
     normalized.analogMode = "power";
 
-    if (typeof action.powerToggle === "boolean") {
+    if (isJsonBoolean(action.powerToggle)) {
       normalized.powerToggle = action.powerToggle;
     }
   }
@@ -170,8 +170,7 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction) {
         ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)))
         : null;
 
-  return {
-    ...(action.id !== undefined ? { id: action.id } : {}),
+  const normalized: RawAnalogRangeAction = {
     targetPin: String(action.targetPin).trim(),
     actionState: hasExplicitAnalogTargetValue(targetValue)
       ? targetValue > 0
@@ -183,6 +182,12 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction) {
       : 0,
     ...normalizeAnalogActionMetadata(action),
   };
+
+  if (action.id !== undefined) {
+    normalized.id = action.id;
+  }
+
+  return normalized;
 }
 
 function normalizeAnalogRangeRule(
