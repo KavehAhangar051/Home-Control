@@ -41,7 +41,7 @@ jobs:
         run: bun run r -- bun ci
 
       - name: Build dashboard assets
-        run: bun run r -- bun run build
+        run: bun run r --raw bun run build
 
       - name: Generate and synchronize the iOS platform
         run: bun run r -- bun run ios:prepare

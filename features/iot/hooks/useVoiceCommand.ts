@@ -24,6 +24,7 @@ export const useVoiceCommand = () => {
 
   useEffect(() => {
     const platform = Capacitor.isNativePlatform() ? Capacitor.getPlatform() : "web";
+
     const session =
       platform === "ios"
         ? createIosVoiceRecognitionSession({
