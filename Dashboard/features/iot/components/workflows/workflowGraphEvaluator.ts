@@ -248,8 +248,7 @@ function evaluateGroupNode(
   const memberLen = memberIds ? memberIds.length : 0;
   const mode = node.actionMode ?? "turn_on";
 
-  const shouldDispatch =
-    hasIncoming && anyIncomingTrue && mode !== "condition_only";
+  const shouldDispatch = hasIncoming && anyIncomingTrue && mode !== "condition_only";
 
   const desired = mode !== "turn_off";
   let validMemberCount = 0;
