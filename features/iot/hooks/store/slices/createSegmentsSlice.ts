@@ -67,6 +67,7 @@ export const createSegmentsSlice: StateCreator<IoTStoreState, [], [], SegmentsSl
       const updates: Partial<Pick<IoTStoreState, "pinsState" | "pinsAnalogValue">> = {};
 
       if (nextPinsState) updates.pinsState = nextPinsState;
+
       if (nextAnalogValues) updates.pinsAnalogValue = nextAnalogValues;
 
       return updates;
