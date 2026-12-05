@@ -42,6 +42,7 @@ function getOutcomeLabel(outcome: ActivityOutcome): string {
 
 function getOutcomeTone(outcome: ActivityOutcome): "success" | "warning" | "danger" | "neutral" {
   if (outcome === "saved" || outcome === "received") return "success";
+
   if (
     outcome === "sent" ||
     outcome === "confirmed" ||

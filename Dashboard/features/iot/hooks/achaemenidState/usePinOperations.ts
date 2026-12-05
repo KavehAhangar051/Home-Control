@@ -835,6 +835,7 @@ export async function executeBatchPinUpdate(
     const successfulPins = Array.from(finalActions.keys()).filter(
       (pin) => !deliveryFailures.has(pin),
     );
+
     clearTimerOverrides(successfulPins);
 
     const describeAction = (pin: string) => {
@@ -856,11 +857,13 @@ export async function executeBatchPinUpdate(
 
     const successDescriptions = successfulPins.flatMap((pin) => {
       const description = describeAction(pin);
+
       return description ? [description] : [];
     });
 
     const failureDescriptions = Array.from(deliveryFailures).map((pin) => {
       const title = segmentByPin.get(pin)?.title.trim() || "دستگاه";
+
       return `ارسال فرمان به «${title}» ناموفق بود. ارتباط دستگاه را بررسی کنید.`;
     });
 
@@ -871,14 +874,17 @@ export async function executeBatchPinUpdate(
         ),
       ),
     );
+
     const cloudflareWarning = cloudflareFailures.join("؛ ");
 
     for (const [pin] of finalActions) {
       const segment = segmentByPin.get(pin);
       const succeeded = !deliveryFailures.has(pin);
+
       const description = succeeded
         ? describeAction(pin)
         : `ارسال فرمان به «${segment?.title.trim() || "دستگاه"}» ناموفق بود.`;
+
       const cloudflareDetail = succeeded && cloudflareWarning ? ` ${cloudflareWarning}` : "";
 
       recordActivity(
@@ -896,15 +902,19 @@ export async function executeBatchPinUpdate(
     if (showToast) {
       const successSummary =
         successDescriptions.length > 0 ? formatList(successDescriptions.slice(0, 3)) : "";
+
       const remaining =
         successDescriptions.length > 3
           ? ` و ${new Intl.NumberFormat("fa-IR").format(successDescriptions.length - 3)} دستگاه دیگر`
           : "";
+
       const failureSummary = formatList(failureDescriptions.slice(0, 3));
+
       const moreFailures =
         failureDescriptions.length > 3
           ? ` و ${new Intl.NumberFormat("fa-IR").format(failureDescriptions.length - 3)} مورد دیگر`
           : "";
+
       const cloudDetail = cloudflareWarning ? ` ${cloudflareWarning}` : "";
 
       if (failureDescriptions.length > 0) {
