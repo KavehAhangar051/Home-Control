@@ -21,6 +21,21 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.11.0] - 2026-12-05
+
+### Added
+
+- Per-segment LM35 Gauge display ranges with editable minimum/maximum values and up to four temperature cutoffs. The thresholds are saved in the existing dashboard-side sensor interpretation settings.
+
+### Changed
+
+- Restores the Temperature Gauge to the dashboard's monochrome visual language, reduces internal card spacing, stabilizes the display scale, and respects the selected Gauge or text display mode.
+- Keeps Gauge range and cutoff settings presentation-only; LM35 calibration, sensor conversion, ESP32 commands, MQTT payloads, and backend behavior remain unchanged.
+
+### Fixed
+
+- Prevents the temperature dial scale from changing dynamically with each sensor reading and keeps the calibrated numeric reading independent from the visual scale.
+
 ## [1.10.0] - 2026-12-05
 
 ### Added
