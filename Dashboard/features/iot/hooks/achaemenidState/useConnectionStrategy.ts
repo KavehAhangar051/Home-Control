@@ -9,6 +9,13 @@ import {
 } from "@/features/iot/services/localWs/client";
 import { notifyPinCommandAck } from "@/features/iot/services/pinAckBus";
 import { getMqttClient } from "@/features/iot/services/mqtt/client";
+import {
+  type AndroidDiscoveredEspHost,
+  type AndroidLocalNetworkInfo,
+  discoverAndroidLocalEspHosts,
+  getAndroidLocalNetworkInfo,
+  subscribeAndroidNetworkChanges,
+} from "@/lib/capacitor/local-network-discovery";
 import { debugLog } from "@/lib/debug";
 import { computeFullJitterDelayMs } from "@/lib/resilience";
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@/lib/json";
@@ -17,6 +24,8 @@ const LOCAL_WS_RECONNECT_BASE_MS = 1000;
 const LOCAL_WS_RECONNECT_MAX_MS = 30_000;
 const LOCAL_WS_HANDSHAKE_TIMEOUT_MS = 5_000;
 const LOCAL_WS_DISCOVERY_RETRY_MS = 400;
+const LOCAL_WS_KEEPALIVE_INTERVAL_MS = 15_000;
+const LOCAL_WS_KEEPALIVE_TIMEOUT_MS = 5_000;
 const LOCAL_WS_HOST_STORAGE_KEY = "home-control:local-ws-host";
 
 // Probe the deterministic SoftAP address before mDNS: Android may not resolve .local
@@ -24,6 +33,43 @@ const LOCAL_WS_HOST_STORAGE_KEY = "home-control:local-ws-host";
 const DEFAULT_LOCAL_WS_HOSTS = ["192.168.4.1", "achaemenid.local"] as const;
 
 type LocalWsHostStorage = Pick<Storage, "getItem" | "setItem">;
+
+function parseIpv4Int(host: string): number | null {
+  const parts = host.split(".");
+
+  if (parts.length !== 4) return null;
+
+  let value = 0;
+
+  for (let i = 0; i < 4; i++) {
+    const part = parts[i];
+
+    if (!/^(0|[1-9]\d{0,2})$/.test(part)) return null;
+    const octet = Number(part);
+
+    if (octet < 0 || octet > 255) return null;
+    value = ((value << 8) | octet) >>> 0;
+  }
+
+  return value;
+}
+
+export function isSameIpv4Subnet(ipA: string, ipB: string, prefixLength = 24): boolean {
+  const intA = parseIpv4Int(ipA);
+  const intB = parseIpv4Int(ipB);
+
+  if (intA === null || intB === null) return false;
+
+  const clampedPrefix = Math.max(1, Math.min(32, Math.round(prefixLength || 24)));
+  const mask = (~0 << (32 - clampedPrefix)) >>> 0;
+
+  return (intA & mask) === (intB & mask);
+}
+
+export interface ResolveLocalWebSocketCandidatesOptions {
+  networkInfo?: AndroidLocalNetworkInfo | null;
+  discoveredHosts?: ReadonlyArray<string>;
+}
 
 function normalizeLocalWsHost(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -39,7 +85,14 @@ function normalizeLocalWsHost(value: string | null | undefined): string | null {
 export function resolveLocalWebSocketCandidates(
   localIp?: string | null,
   storage?: Pick<Storage, "getItem"> | null,
+  options?: ResolveLocalWebSocketCandidatesOptions,
 ): string[] {
+  const networkInfo = options?.networkInfo ?? null;
+
+  if (networkInfo && !networkInfo.isWifi) {
+    return [];
+  }
+
   let rememberedHost: string | null = null;
 
   try {
@@ -55,23 +108,69 @@ export function resolveLocalWebSocketCandidates(
     );
   }
 
+  const discovered = options?.discoveredHosts ?? [];
   const seen = new Set<string>();
   const candidates: string[] = [];
 
-  // Prefer the current STA address, then try the fixed SoftAP address before mDNS.
-  // This keeps direct AP discovery independent of stale remembered addresses and .local resolution.
-  for (const rawHost of [
-    localIp,
-    DEFAULT_LOCAL_WS_HOSTS[0],
-    rememberedHost,
-    DEFAULT_LOCAL_WS_HOSTS[1],
-  ]) {
+  const pushCandidate = (rawHost: string | null | undefined) => {
     const host = normalizeLocalWsHost(rawHost);
 
     if (host && !seen.has(host)) {
       seen.add(host);
       candidates.push(host);
     }
+  };
+
+  if (networkInfo?.isWifi) {
+    const isSoftApSubnet =
+      networkInfo.gateway === DEFAULT_LOCAL_WS_HOSTS[0] ||
+      (networkInfo.ipv4 ? isSameIpv4Subnet(networkInfo.ipv4, DEFAULT_LOCAL_WS_HOSTS[0], 24) : false);
+
+    if (isSoftApSubnet) {
+      pushCandidate(DEFAULT_LOCAL_WS_HOSTS[0]);
+      for (const host of discovered) pushCandidate(host);
+      pushCandidate(localIp);
+      pushCandidate(rememberedHost);
+      pushCandidate(DEFAULT_LOCAL_WS_HOSTS[1]);
+
+      return candidates;
+    }
+
+    // Connected to a router Wi-Fi LAN: prioritize NSD-discovered hosts and same-subnet STA IPs,
+    // avoiding a 5s stall probing 192.168.4.1 when the phone has a known LAN IPv4 subnet.
+    for (const host of discovered) pushCandidate(host);
+
+    const prefix = networkInfo.prefixLength > 0 ? networkInfo.prefixLength : 24;
+
+    for (const rawHost of [localIp, rememberedHost]) {
+      const host = normalizeLocalWsHost(rawHost);
+
+      if (!host) continue;
+
+      if (!networkInfo.ipv4 || parseIpv4Int(host) === null || isSameIpv4Subnet(host, networkInfo.ipv4, prefix)) {
+        pushCandidate(host);
+      }
+    }
+
+    pushCandidate(DEFAULT_LOCAL_WS_HOSTS[1]);
+
+    if (!networkInfo.ipv4) {
+      pushCandidate(DEFAULT_LOCAL_WS_HOSTS[0]);
+    }
+
+    return candidates;
+  }
+
+  // Prefer the current STA address, then try the fixed SoftAP address before mDNS.
+  // This keeps direct AP discovery independent of stale remembered addresses and .local resolution.
+  for (const rawHost of [
+    localIp,
+    ...discovered,
+    DEFAULT_LOCAL_WS_HOSTS[0],
+    rememberedHost,
+    DEFAULT_LOCAL_WS_HOSTS[1],
+  ]) {
+    pushCandidate(rawHost);
   }
 
   return candidates;
@@ -156,12 +255,14 @@ export interface LocalWebSocketLike {
   onmessage: ((event: { data: string }) => void) | null;
   onclose: ((ev: CloseEvent) => void) | (() => void) | null;
   onerror: ((err: Event) => void) | null;
-  send: (data: string) => void;
+  send: (data: string | ArrayBufferLike | ArrayBufferView) => void;
   close: () => void;
 }
 
 export interface LocalWebSocketControllerDeps {
   localIp?: string | null;
+  getLocalIp?: () => string | null;
+  setLocalIp?: (ip: string | null) => void;
   setIsLocal: (val: boolean) => void;
   setPinsState: (
     updater: Record<string, boolean> | ((prev: Record<string, boolean>) => Record<string, boolean>),
@@ -188,16 +289,23 @@ export interface LocalWebSocketControllerDeps {
   randomFn?: () => number;
   setIsLocalWebSocketConnected?: (connected: boolean) => void;
   getIsMqttDeviceOnline?: () => boolean;
+  onLocalConnected?: () => void;
   requestMqttFallbackSync?: () => void;
+  getLocalNetworkInfo?: () => Promise<AndroidLocalNetworkInfo | null>;
+  discoverLocalHosts?: (timeoutMs?: number) => Promise<AndroidDiscoveredEspHost[]>;
+  subscribeNetworkChanges?: (listener: (info: AndroidLocalNetworkInfo) => void) => () => void;
+  subscribeLocalIp?: (listener: (ip: string | null) => void) => () => void;
   storage?: LocalWsHostStorage | null;
   handshakeTimeoutMs?: number;
   discoveryRetryMs?: number;
+  keepaliveIntervalMs?: number;
+  keepaliveTimeoutMs?: number;
 }
 
 /**
  * Dependency-injected Local WebSocket transport controller for Capacitor native builds.
- * Handles handshake (`get_state`), incoming `state_sync` / pin updates, fallback to MQTT,
- * and bounded exponential backoff + full jitter reconnects.
+ * Handles LAN/SoftAP discovery, handshake (`get_state`), incoming `state_sync` / pin updates,
+ * automatic MQTT handoff & fallback, keepalive pings, and bounded exponential backoff + jitter reconnects.
  */
 export function createLocalWebSocketController(deps: LocalWebSocketControllerDeps): () => void {
   const isNativeRuntime = deps.isNativeRuntime ?? isCapacitorNativeRuntime;
@@ -211,17 +319,29 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
   const scheduleTimeout = deps.scheduleTimeout ?? ((fn, delayMs) => setTimeout(fn, delayMs));
   const clearTimeoutFn = deps.clearTimeoutFn ?? ((id) => clearTimeout(id));
   const randomFn = deps.randomFn ?? Math.random;
+  const getLocalNetworkInfoFn = deps.getLocalNetworkInfo ?? getAndroidLocalNetworkInfo;
+  const discoverLocalHostsFn = deps.discoverLocalHosts ?? discoverAndroidLocalEspHosts;
+  const subscribeNetworkChangesFn =
+    deps.subscribeNetworkChanges ?? subscribeAndroidNetworkChanges;
 
-  const candidates = resolveLocalWebSocketCandidates(deps.localIp, deps.storage);
+  const readActiveLocalIp = () => (deps.getLocalIp ? deps.getLocalIp() : deps.localIp);
+
+  let currentNetworkInfo: AndroidLocalNetworkInfo | null = null;
+  let discoveredHosts: string[] = [];
+  let candidates = resolveLocalWebSocketCandidates(readActiveLocalIp(), deps.storage);
   let ws: LocalWebSocketLike | null = null;
+  let activeHost: string | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let handshakeTimer: ReturnType<typeof setTimeout> | null = null;
+  let keepaliveIntervalTimer: ReturnType<typeof setTimeout> | null = null;
+  let keepaliveTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
   let reconnectAttempt = 0;
   let candidateIndex = 0;
   let candidateFailures = 0;
   const synchronizedTimers = new Map<string, number>();
   let isConnected = false;
   let isMounted = true;
+  let discoveryInFlight = false;
 
   let isPageVisible =
     typeof document === "undefined" || document.documentElement.dataset.pageHidden !== "true";
@@ -236,8 +356,61 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     }
   };
 
+  const clearKeepaliveTimers = () => {
+    if (keepaliveIntervalTimer !== null) {
+      clearTimeoutFn(keepaliveIntervalTimer);
+      keepaliveIntervalTimer = null;
+    }
+
+    if (keepaliveTimeoutTimer !== null) {
+      clearTimeoutFn(keepaliveTimeoutTimer);
+      keepaliveTimeoutTimer = null;
+    }
+  };
+
+  const scheduleKeepalive = (socket: LocalWebSocketLike) => {
+    clearKeepaliveTimers();
+
+    if (!isMounted || !isPageVisible || ws !== socket || !isConnected) return;
+
+    const intervalMs = deps.keepaliveIntervalMs ?? LOCAL_WS_KEEPALIVE_INTERVAL_MS;
+    const timeoutMs = deps.keepaliveTimeoutMs ?? LOCAL_WS_KEEPALIVE_TIMEOUT_MS;
+
+    keepaliveIntervalTimer = scheduleTimeout(() => {
+      if (!isMounted || !isPageVisible || ws !== socket || !isConnected) return;
+
+      if (socket.readyState !== WS_OPEN) {
+        socket.close();
+
+        return;
+      }
+
+      try {
+        socket.send(JSON.stringify({ command: "ping" }));
+      } catch {
+        socket.close();
+
+        return;
+      }
+
+      keepaliveTimeoutTimer = scheduleTimeout(() => {
+        if (isMounted && ws === socket && isConnected) {
+          console.warn("[LocalWS] Keepalive pong timed out; closing stale local socket.");
+          socket.close();
+        }
+      }, timeoutMs);
+    }, intervalMs);
+  };
+
+  const rebuildCandidates = () => {
+    candidates = resolveLocalWebSocketCandidates(readActiveLocalIp(), deps.storage, {
+      networkInfo: currentNetworkInfo,
+      discoveredHosts,
+    });
+  };
+
   const scheduleReconnect = () => {
-    if (!isMounted || !isPageVisible) return;
+    if (!isMounted || !isPageVisible || candidates.length === 0) return;
 
     if (reconnectTimer !== null) clearTimeoutFn(reconnectTimer);
     candidateFailures += 1;
@@ -246,11 +419,11 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       candidateFailures < candidates.length
         ? (deps.discoveryRetryMs ?? LOCAL_WS_DISCOVERY_RETRY_MS)
         : computeFullJitterDelayMs(
-            reconnectAttempt++,
-            LOCAL_WS_RECONNECT_BASE_MS,
-            LOCAL_WS_RECONNECT_MAX_MS,
-            randomFn,
-          );
+          reconnectAttempt++,
+          LOCAL_WS_RECONNECT_BASE_MS,
+          LOCAL_WS_RECONNECT_MAX_MS,
+          randomFn,
+        );
 
     if (candidateFailures >= candidates.length) candidateFailures = 0;
     reconnectTimer = scheduleTimeout(connect, delayMs);
@@ -266,11 +439,25 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       return;
     }
 
+    if (currentNetworkInfo && !currentNetworkInfo.isWifi) {
+      deps.setIsLocalWebSocketConnected?.(false);
+      deps.requestMqttFallbackSync?.();
+
+      return;
+    }
+
+    if (candidates.length === 0) {
+      deps.requestMqttFallbackSync?.();
+
+      return;
+    }
+
     if (ws?.readyState === WS_OPEN || ws?.readyState === WS_CONNECTING) return;
 
     const hostIndex = candidateIndex % candidates.length;
     const host = candidates[hostIndex];
     candidateIndex = (hostIndex + 1) % candidates.length;
+    activeHost = host;
     console.log(`[LocalWS] Probing ESP32 at ws://${host}:81`);
 
     let socket: LocalWebSocketLike;
@@ -308,12 +495,38 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     socket.onmessage = (event) => {
       if (!isMounted || ws !== socket) return;
 
+      if (isConnected) {
+        scheduleKeepalive(socket);
+      }
+
       try {
         const parsed: unknown = JSON.parse(event.data);
 
         if (!isJsonObject(parsed)) return;
 
         const data = parsed;
+
+        if (data.type === "pong") {
+          return;
+        }
+
+        if (data.type === "transport_ack") {
+          if (data.mode === "sta" && isJsonString(data.ip)) {
+            const normalizedStaIp = normalizeLocalWsHost(data.ip);
+
+            if (
+              normalizedStaIp &&
+              parseIpv4Int(normalizedStaIp) !== null &&
+              normalizedStaIp !== "0.0.0.0" &&
+              readActiveLocalIp() !== normalizedStaIp
+            ) {
+              deps.setLocalIp?.(normalizedStaIp);
+            }
+          }
+
+          return;
+        }
+
         const pinStates = parsePinStateMap(data.states);
 
         if (data.type === "state_sync" && pinStates && !isConnected) {
@@ -329,6 +542,8 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
           deps.setIsLocalWebSocketConnected?.(true);
           deps.setIsLocal(true);
+          deps.onLocalConnected?.();
+          scheduleKeepalive(socket);
 
           try {
             const activeStorage =
@@ -508,133 +723,287 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       if (!isMounted || ws !== socket) return;
       const wasConnected = isConnected;
       clearHandshakeTimer();
+      clearKeepaliveTimers();
       ws = null;
+      activeHost = null;
       isConnected = false;
 
-      if (wasConnected) candidateIndex = (hostIndex + 1) % candidates.length;
+      if (wasConnected && candidates.length > 0) {
+        candidateIndex = (hostIndex + 1) % candidates.length;
+      }
+
       deps.setIsLocalWebSocketConnected?.(false);
       deps.setIsLocal(deps.getIsMqttDeviceOnline?.() ?? false);
       setLocalWsFn(null);
 
-      if (wasConnected && isPageVisible) {
-        deps.requestMqttFallbackSync?.();
+        const exhaustedCycle = candidates.length > 0 && candidateFailures + 1 >= candidates.length;
+
+        if ((wasConnected || exhaustedCycle) && isPageVisible) {
+          deps.requestMqttFallbackSync?.();
+        }
+
+        console.warn("[LocalWS] Local connection closed; trying the next discovery target.");
+        scheduleReconnect();
+      };
+
+      socket.onerror = () => {
+        if (ws === socket) socket.close();
+      };
+    };
+
+    const applyNetworkUpdate = (info: AndroidLocalNetworkInfo | null, forceReprobe: boolean) => {
+      currentNetworkInfo = info;
+      rebuildCandidates();
+
+      if (info && !info.isWifi) {
+        if (reconnectTimer !== null) {
+          clearTimeoutFn(reconnectTimer);
+          reconnectTimer = null;
+        }
+
+        discoveredHosts = [];
+        candidates = [];
+
+        if (ws) {
+          ws.close();
+        } else {
+          deps.setIsLocalWebSocketConnected?.(false);
+          deps.setIsLocal(deps.getIsMqttDeviceOnline?.() ?? false);
+          deps.requestMqttFallbackSync?.();
+        }
+
+        return;
       }
 
-      console.warn("[LocalWS] Local connection closed; trying the next discovery target.");
-      scheduleReconnect();
+      if (!isConnected) {
+        const shouldReplacePendingProbe =
+          ws !== null &&
+          ws.readyState === WS_CONNECTING &&
+          (forceReprobe ||
+            (activeHost !== null && !candidates.includes(activeHost)) ||
+            (discoveredHosts.length > 0 && activeHost !== discoveredHosts[0]));
+
+        if (shouldReplacePendingProbe && ws) {
+          ws.close();
+        }
+
+        if (!ws && candidates.length > 0) {
+          candidateIndex = 0;
+          candidateFailures = 0;
+          reconnectAttempt = 0;
+
+          if (reconnectTimer !== null) {
+            clearTimeoutFn(reconnectTimer);
+            reconnectTimer = null;
+          }
+
+          connect();
+        }
+      }
     };
 
-    socket.onerror = () => {
-      if (ws === socket) socket.close();
+    const refreshNativeDiscovery = async (forceReprobe = false) => {
+      if (!isMounted || !isPageVisible || !isNativeRuntime() || discoveryInFlight) return;
+      discoveryInFlight = true;
+
+      try {
+        const info = await getLocalNetworkInfoFn();
+
+        if (!isMounted || !isPageVisible) return;
+
+        if (info && !info.isWifi) {
+          applyNetworkUpdate(info, forceReprobe);
+
+          return;
+        }
+
+        if (info) {
+          currentNetworkInfo = info;
+        }
+
+        const hosts = await discoverLocalHostsFn(2000);
+
+        if (!isMounted || !isPageVisible) return;
+
+        discoveredHosts = hosts.map((item) => item.host);
+        applyNetworkUpdate(currentNetworkInfo, forceReprobe);
+      } finally {
+        discoveryInFlight = false;
+      }
     };
-  };
 
-  const handlePageVisibilityChange = (event: Event) => {
-    if (!(event instanceof CustomEvent)) return;
+    const handlePageVisibilityChange = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
 
-    if (event.detail !== true && event.detail !== false) return;
+      if (event.detail !== true && event.detail !== false) return;
 
-    const isVisible = event.detail;
+      const isVisible = event.detail;
 
-    isPageVisible = isVisible;
+      isPageVisible = isVisible;
 
-    if (!isVisible) {
+      if (!isVisible) {
+        clearKeepaliveTimers();
+
+        if (reconnectTimer !== null) {
+          clearTimeoutFn(reconnectTimer);
+          reconnectTimer = null;
+        }
+
+        return;
+      }
+
+      if (ws?.readyState === WS_OPEN) {
+        try {
+          if (!isConnected) {
+            ws.send(JSON.stringify({ command: "client_hello", client: "capacitor-dashboard" }));
+          }
+
+          // Repair any state updates missed while Android paused the WebView.
+          ws.send(JSON.stringify({ command: "get_state" }));
+          scheduleKeepalive(ws);
+        } catch (error) {
+          console.warn("[LocalWS] Failed to resynchronize after foreground resume:", error);
+          ws.close();
+        }
+
+        return;
+      }
+
+      if (ws?.readyState === WS_CONNECTING) {
+        // A connection attempt started before backgrounding may no longer be viable.
+        ws.close();
+
+        return;
+      }
+
+      connect();
+      void refreshNativeDiscovery(false);
+    };
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("dashboard:pagevisibilitychange", handlePageVisibilityChange);
+    }
+
+    const unsubscribeNetwork = isNativeRuntime()
+      ? subscribeNetworkChangesFn((info) => {
+        if (!isMounted) return;
+
+        if (!info.isWifi) {
+          applyNetworkUpdate(info, true);
+
+          return;
+        }
+
+        currentNetworkInfo = info;
+        void refreshNativeDiscovery(true);
+      })
+      : () => { };
+
+    const unsubscribeLocalIp = deps.subscribeLocalIp
+      ? deps.subscribeLocalIp((nextIp) => {
+        if (!isMounted || isConnected) return;
+
+        const normalized = normalizeLocalWsHost(nextIp);
+        rebuildCandidates();
+
+        if (normalized && candidates.includes(normalized) && isPageVisible) {
+          if (ws?.readyState === WS_CONNECTING && activeHost !== normalized) {
+            ws.close();
+          }
+
+          if (!ws) {
+            candidateIndex = candidates.indexOf(normalized);
+            candidateFailures = 0;
+            connect();
+          }
+        }
+      })
+      : () => { };
+
+    connect();
+    void refreshNativeDiscovery(false);
+
+    return () => {
+      if (typeof document !== "undefined") {
+        document.removeEventListener("dashboard:pagevisibilitychange", handlePageVisibilityChange);
+      }
+
+      unsubscribeNetwork();
+      unsubscribeLocalIp();
+      isMounted = false;
+
       if (reconnectTimer !== null) {
         clearTimeoutFn(reconnectTimer);
         reconnectTimer = null;
       }
 
-      return;
-    }
+      clearHandshakeTimer();
+      clearKeepaliveTimers();
 
-    if (ws?.readyState === WS_OPEN) {
-      try {
-        if (!isConnected) {
-          ws.send(JSON.stringify({ command: "client_hello", client: "capacitor-dashboard" }));
-        }
-
-        // Repair any state updates missed while Android paused the WebView.
-        ws.send(JSON.stringify({ command: "get_state" }));
-      } catch (error) {
-        console.warn("[LocalWS] Failed to resynchronize after foreground resume:", error);
-        ws.close();
+      if (ws) {
+        const activeSocket = ws;
+        ws = null;
+        activeHost = null;
+        activeSocket.onopen = null;
+        activeSocket.onmessage = null;
+        activeSocket.onclose = null;
+        activeSocket.onerror = null;
+        activeSocket.close();
+        setLocalWsFn(null);
       }
 
-      return;
-    }
-
-    if (ws?.readyState === WS_CONNECTING) {
-      // A connection attempt started before backgrounding may no longer be viable.
-      ws.close();
-
-      return;
-    }
-
-    connect();
-  };
-
-  if (typeof document !== "undefined") {
-    document.addEventListener("dashboard:pagevisibilitychange", handlePageVisibilityChange);
+      isConnected = false;
+      deps.setIsLocalWebSocketConnected?.(false);
+      deps.setIsLocal(deps.getIsMqttDeviceOnline?.() ?? false);
+    };
   }
 
-  connect();
+  export function useConnectionStrategy() {
+    const setLocalIp = useIoTStore((state) => state.setLocalIp);
+    const setIsLocal = useIoTStore((state) => state.setIsLocal);
+    const setIsLocalWebSocketConnected = useIoTStore((state) => state.setIsLocalWebSocketConnected);
+    const setPinsState = useIoTStore((state) => state.setPinsState);
+    const setAutoOffRemaining = useIoTStore((state) => state.setAutoOffRemaining);
+    const setPinsAnalogValue = useIoTStore((state) => state.setPinsAnalogValue);
+    const setPinsLastNonZeroValue = useIoTStore((state) => state.setPinsLastNonZeroValue);
+    const setPinsPwmResolution = useIoTStore((state) => state.setPinsPwmResolution);
+    const updateAuxNodesOnlineStatus = useIoTStore((state) => state.updateAuxNodesOnlineStatus);
+    const showToast = useIoTStore((state) => state.showToast);
 
-  return () => {
-    if (typeof document !== "undefined") {
-      document.removeEventListener("dashboard:pagevisibilitychange", handlePageVisibilityChange);
-    }
+    useEffect(() => {
+      return createLocalWebSocketController({
+        getLocalIp: () => useIoTStore.getState().localIp,
+        setLocalIp,
+        subscribeLocalIp: (listener) => useIoTStore.subscribe((state) => state.localIp, listener),
+        setIsLocal,
+        setIsLocalWebSocketConnected,
+        getIsMqttDeviceOnline: () => useIoTStore.getState().isMqttDeviceOnline,
+          onLocalConnected: () => {
+            if (!getMqttClient()) return;
 
-    isMounted = false;
-
-    if (reconnectTimer !== null) {
-      clearTimeoutFn(reconnectTimer);
-      reconnectTimer = null;
-    }
-
-    clearHandshakeTimer();
-
-    if (ws) {
-      const activeSocket = ws;
-      ws = null;
-      activeSocket.onopen = null;
-      activeSocket.onmessage = null;
-      activeSocket.onclose = null;
-      activeSocket.onerror = null;
-      activeSocket.close();
-      setLocalWsFn(null);
-    }
-
-    isConnected = false;
-    deps.setIsLocalWebSocketConnected?.(false);
-    deps.setIsLocal(deps.getIsMqttDeviceOnline?.() ?? false);
-  };
-}
-
-export function useConnectionStrategy() {
-  const localIp = useIoTStore((state) => state.localIp);
-  const setIsLocal = useIoTStore((state) => state.setIsLocal);
-  const setIsLocalWebSocketConnected = useIoTStore((state) => state.setIsLocalWebSocketConnected);
-  const setPinsState = useIoTStore((state) => state.setPinsState);
-  const setAutoOffRemaining = useIoTStore((state) => state.setAutoOffRemaining);
-  const setPinsAnalogValue = useIoTStore((state) => state.setPinsAnalogValue);
-  const setPinsLastNonZeroValue = useIoTStore((state) => state.setPinsLastNonZeroValue);
-  const setPinsPwmResolution = useIoTStore((state) => state.setPinsPwmResolution);
-  const updateAuxNodesOnlineStatus = useIoTStore((state) => state.updateAuxNodesOnlineStatus);
-  const showToast = useIoTStore((state) => state.showToast);
-
-  useEffect(() => {
-    return createLocalWebSocketController({
-      localIp,
+              void import("@/features/iot/services/mqtt/init").then(
+                ({ suspendMqttForLocalWebSocket }) => {
+                  suspendMqttForLocalWebSocket();
+                },
+              );
+            },
+              requestMqttFallbackSync: () => {
+                void import("@/features/iot/services/mqtt/init").then(({ ensureMqttFallbackStarted }) => {
+                  ensureMqttFallbackStarted();
+                });
+              },
+              setPinsState,
+              setAutoOffRemaining,
+              setPinsAnalogValue,
+              setPinsLastNonZeroValue,
+              setPinsPwmResolution,
+              updateAuxNodesOnlineStatus,
+              showToast,
+    });
+    }, [
+      setLocalIp,
       setIsLocal,
       setIsLocalWebSocketConnected,
-      getIsMqttDeviceOnline: () => useIoTStore.getState().isMqttDeviceOnline,
-      requestMqttFallbackSync: () => {
-        if (!getMqttClient()) return;
-
-        void import("@/features/iot/services/mqtt/init").then(({ notifyMqttResume }) => {
-          notifyMqttResume(true);
-        });
-      },
       setPinsState,
       setAutoOffRemaining,
       setPinsAnalogValue,
@@ -642,17 +1011,5 @@ export function useConnectionStrategy() {
       setPinsPwmResolution,
       updateAuxNodesOnlineStatus,
       showToast,
-    });
-  }, [
-    localIp,
-    setIsLocal,
-    setIsLocalWebSocketConnected,
-    setPinsState,
-    setAutoOffRemaining,
-    setPinsAnalogValue,
-    setPinsLastNonZeroValue,
-    setPinsPwmResolution,
-    updateAuxNodesOnlineStatus,
-    showToast,
-  ]);
-}
+    ]);
+  }

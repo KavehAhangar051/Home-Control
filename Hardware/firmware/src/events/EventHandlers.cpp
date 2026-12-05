@@ -20,6 +20,22 @@
 
 static SemaphoreHandle_t segmentStorageMutex = nullptr;
 
+static void publishLocalOrMqttState(const char* payload, size_t len, bool warnOnMqttFailure = false, int pin = -1,
+                                    const char* source = nullptr) {
+  if (payload == nullptr || len == 0) return;
+  if (wsServer != nullptr) {
+    wsServer->broadcastState(payload);
+  }
+  const bool suppressMqttForLocalWs = (wsServer != nullptr && wsServer->hasActiveDashboardClients());
+  if (suppressMqttForLocalWs) return;
+
+  const bool mqttPublished = mqttClient.publishState(payload, len);
+  if (warnOnMqttFailure && !mqttPublished) {
+    WARNINGF("[StateSync] MQTT publish failed for pin %d (source=%s); dashboard may remain stale", pin,
+             source != nullptr ? source : "unknown");
+  }
+}
+
 static void persistCurrentSegmentConfig(const char* reason) {
   if (segmentStorage == nullptr) {
     WARNINGF("[SegStorage] Cannot persist after %s: storage unavailable", reason);
@@ -247,11 +263,10 @@ auto onAuxNodeUpsert = [](AuxNodeUpsertRequestEvent* evt) {
         ackBuf, sizeof(ackBuf),
         "{\"type\":\"aux_node_ack\",\"action\":\"upsert\",\"id\":%u,\"mac\":\"%s\",\"cap\":%u,\"chip\":%u}",
         evt->nodeId, macText, evt->pinCapacity, static_cast<unsigned int>(evt->chipType));
-    if (wsServer) wsServer->broadcastState(ackBuf);
     if (ackLen > 0) {
       const size_t safeLen =
           static_cast<size_t>(ackLen) < sizeof(ackBuf) ? static_cast<size_t>(ackLen) : (sizeof(ackBuf) - 1);
-      mqttClient.publishState(ackBuf, safeLen);
+      publishLocalOrMqttState(ackBuf, safeLen);
     }
   }
 };
@@ -272,11 +287,10 @@ auto onAuxNodeRemove = [](AuxNodeRemoveRequestEvent* evt) {
     char ackBuf[96];
     const int ackLen =
         std::snprintf(ackBuf, sizeof(ackBuf), "{\"type\":\"aux_node_ack\",\"action\":\"delete\",\"id\":%u}", removedId);
-    if (wsServer) wsServer->broadcastState(ackBuf);
     if (ackLen > 0) {
       const size_t safeLen =
           static_cast<size_t>(ackLen) < sizeof(ackBuf) ? static_cast<size_t>(ackLen) : (sizeof(ackBuf) - 1);
-      mqttClient.publishState(ackBuf, safeLen);
+      publishLocalOrMqttState(ackBuf, safeLen);
     }
   }
 };
@@ -345,11 +359,10 @@ auto onPinChanged = [](PinStateChangedEvent* evt) {
       ackLen = std::snprintf(ackBuf, sizeof(ackBuf), "{\"type\":\"command_ack\",\"pin\":%d,\"state\":%s}", evt->pin,
                              evt->state ? "true" : "false");
     }
-    if (wsServer) wsServer->broadcastState(ackBuf);
     if (ackLen > 0) {
       const size_t safeLen =
           static_cast<size_t>(ackLen) < sizeof(ackBuf) ? static_cast<size_t>(ackLen) : (sizeof(ackBuf) - 1);
-      mqttClient.publishState(ackBuf, safeLen);
+      publishLocalOrMqttState(ackBuf, safeLen);
     }
     return;
   }
@@ -386,15 +399,11 @@ auto onPinChanged = [](PinStateChangedEvent* evt) {
                       evt->pin, evt->state ? "true" : "false", source);
   }
 
-  if (wsServer) wsServer->broadcastState(stateBuf);
   const size_t safeStateLen =
       stateLen > 0
           ? (static_cast<size_t>(stateLen) < sizeof(stateBuf) ? static_cast<size_t>(stateLen) : (sizeof(stateBuf) - 1))
           : 0;
-  const bool mqttPublished = safeStateLen > 0 && mqttClient.publishState(stateBuf, safeStateLen);
-  if (!mqttPublished) {
-    WARNINGF("[StateSync] MQTT publish failed for pin %d (source=%s); dashboard may remain stale", evt->pin, source);
-  }
+  publishLocalOrMqttState(stateBuf, safeStateLen, true, evt->pin, source);
   if (evt->syncCloudflare && wsClient) {
     wsClient->syncPinState(evt->pin, evt->state, evt->analogValue, evt->resolution);
   }

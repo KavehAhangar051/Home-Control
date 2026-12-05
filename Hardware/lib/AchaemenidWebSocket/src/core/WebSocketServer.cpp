@@ -10,6 +10,20 @@ namespace uniuno {
 AchaemenidWebSocketServer::AchaemenidWebSocketServer(IEventDispatcher* dispatcher, StateProvider stateProvider)
     : dispatcher_(dispatcher), parser_(dispatcher_, std::move(stateProvider)) {}
 
+void AchaemenidWebSocketServer::setBinaryHandler(BinaryMessageHandler handler) {
+  binaryHandler_ = std::move(handler);
+}
+
+bool AchaemenidWebSocketServer::hasActiveDashboardClients() const {
+  if (!_isStarted || clientCount == 0) return false;
+  for (uint8_t i = 0; i < clientCount; ++i) {
+    if (clientIdentified_[i]) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void AchaemenidWebSocketServer::begin(uint16_t port) {
   if (_isStarted) return;
   server.listen(port);
@@ -37,6 +51,7 @@ HOT_PATH void AchaemenidWebSocketServer::loop() {
     if (server.poll()) {
       const uint8_t idx = clientCount;
       clients[idx] = server.accept();
+      clientIdentified_[idx] = false;
       clientCount++;
 
       Serial.printf("[LocalWS] New client connected (slot %d/%d)\n", idx + 1, WS_SERVER_MAX_CLIENTS);
@@ -61,9 +76,13 @@ HOT_PATH void AchaemenidWebSocketServer::loop() {
         if (i < clientCount - 1) {
           const uint8_t lastIdx = clientCount - 1;
           clients[i] = std::move(clients[lastIdx]);
+          clientIdentified_[i] = clientIdentified_[lastIdx];
+          clientIdentified_[lastIdx] = false;
           clients[i].onMessage([this, i](const websockets::WebsocketsMessage& msg) { this->handleMessage(i, msg); });
           clients[i].onEvent(
               [this, i](websockets::WebsocketsEvent event, const String& data) { this->handleEvent(i, event, data); });
+        } else {
+          clientIdentified_[i] = false;
         }
         clientCount--;
       }
@@ -72,13 +91,22 @@ HOT_PATH void AchaemenidWebSocketServer::loop() {
 }
 
 void AchaemenidWebSocketServer::handleMessage(uint8_t idx, const websockets::WebsocketsMessage& msg) {
+  if (idx >= WS_SERVER_MAX_CLIENTS) return;
   if (msg.isText()) {
-    parser_.parseMessage(msg.c_str(), clients[idx]);
+    if (parser_.parseMessage(msg.c_str(), clients[idx])) {
+      clientIdentified_[idx] = true;
+    }
+  } else if (msg.isBinary() && msg.length() > 0 && binaryHandler_) {
+    clientIdentified_[idx] = true;
+    binaryHandler_(reinterpret_cast<const uint8_t*>(msg.c_str()), static_cast<size_t>(msg.length()));
   }
 }
 
 void AchaemenidWebSocketServer::handleEvent(uint8_t idx, websockets::WebsocketsEvent event, const String& /*data*/) {
   if (event == websockets::WebsocketsEvent::ConnectionClosed) {
+    if (idx < WS_SERVER_MAX_CLIENTS) {
+      clientIdentified_[idx] = false;
+    }
     Serial.printf("[LocalWS] Connection closed (slot %d)\n", idx + 1);
   }
 }

@@ -584,9 +584,9 @@ export function usePinOperations() {
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     const loadMqtt = () => {
-      if (cancelled) return;
+      if (cancelled || useIoTStore.getState().isLocalWebSocketConnected) return;
       void import("@/features/iot/services/mqtt/init").then(({ initMqtt }) => {
-        if (!cancelled) {
+        if (!cancelled && !useIoTStore.getState().isLocalWebSocketConnected) {
           void initMqtt();
         }
       });

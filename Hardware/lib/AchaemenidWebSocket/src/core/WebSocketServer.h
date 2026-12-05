@@ -3,6 +3,7 @@
 #include <ArduinoWebsockets.h>
 #include <Events/IEventDispatcher.h>
 #include <Optimization/CompilerTraits.h>
+#include <Optimization/FastFunction.h>
 #include "WebSocketConfig.h"
 #include "../parsers/WsServerParser.h"
 
@@ -15,11 +16,15 @@ namespace uniuno {
  */
 class AchaemenidWebSocketServer {
 public:
+  using BinaryMessageHandler = FastFunction<void(const uint8_t* payload, size_t len), ACHAEMENID_CALLBACK_SBO_BYTES>;
+
   AchaemenidWebSocketServer(IEventDispatcher* dispatcher, StateProvider stateProvider);
   ~AchaemenidWebSocketServer() = default;
 
   void begin(uint16_t port);
   HOT_PATH void loop();
+  void setBinaryHandler(BinaryMessageHandler handler);
+  bool hasActiveDashboardClients() const;
   void broadcastState(const String& stateJson);
   void broadcastState(const char* stateJson);
 
@@ -29,12 +34,14 @@ private:
 
   websockets::WebsocketsServer server;
   websockets::WebsocketsClient clients[WS_SERVER_MAX_CLIENTS];
+  bool clientIdentified_[WS_SERVER_MAX_CLIENTS]{};
   uint8_t clientCount = 0;
   bool _isStarted = false;
   uint32_t _lastAcceptCycle = 0;
   uint32_t _lastClientPollCycle = 0;
   IEventDispatcher* dispatcher_;
   WsServerParser parser_;
+  BinaryMessageHandler binaryHandler_;
 };
 
 } // namespace uniuno

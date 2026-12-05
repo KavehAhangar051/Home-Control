@@ -36,6 +36,7 @@ import {
   parseAndValidateMac,
   truncateUtf8Bytes,
 } from "@/features/iot/utils/auxNodeUtils";
+import { sendLocalWsBinaryFrame } from "../localWs/client";
 import { publishMqttCommand } from "./client";
 import { getAnalogRangeActions } from "@/features/iot/utils/analogRangeActions";
 import {
@@ -63,6 +64,14 @@ import {
 } from "./protocol";
 
 const textEncoder = new TextEncoder();
+
+function dispatchSegmentBinaryCommand(buf: Uint8Array, logLabel: string): boolean {
+  if (sendLocalWsBinaryFrame(buf)) {
+    return true;
+  }
+
+  return publishMqttCommand(buf, logLabel);
+}
 
 type UpsertAuxNodeCommand = Pick<
   AuxNodeConfig,
@@ -170,7 +179,7 @@ export const publishAddSegmentCommand = (
   analogInputOptions?: AnalogInputSegmentOptions,
 ) => {
   const buf = buildAddSegmentFrame(id, type, pin, value, analogOptions, analogInputOptions);
-  publishMqttCommand(buf, `Published add_segment: pin=${pin} id=${id} type=${type}`);
+  dispatchSegmentBinaryCommand(buf, `Published add_segment: pin=${pin} id=${id} type=${type}`);
 };
 
 /**
@@ -217,7 +226,7 @@ export const publishUpsertAuxNodeCommand = (
 ): boolean => {
   const buf = buildUpsertAuxNodeFrame(node);
 
-  return publishMqttCommand(
+  return dispatchSegmentBinaryCommand(
     buf,
     `Published upsert_aux_node(0x0F): nodeId=${node.nodeId} mac=${node.mac} cap=${node.pinCapacity}`,
   );
@@ -285,7 +294,7 @@ export const publishDeleteAuxNodeCommand = (
   const mac = isDeleteAuxNodeFrameOptions(cascadeOrOptions) ? cascadeOrOptions.mac : macArg;
   const buf = buildDeleteAuxNodeFrame(nodeId, cascadeSegments, mac);
 
-  return publishMqttCommand(
+  return dispatchSegmentBinaryCommand(
     buf,
     `Published delete_aux_node(0x10): nodeId=${nodeId} cascade=${cascadeSegments}${mac ? ` mac=${mac}` : ""}`,
   );
@@ -356,7 +365,7 @@ export const buildAddVirtualSegmentFrame = (input: AddVirtualSegmentCommand): Ui
 export const publishAddVirtualSegmentCommand = (input: AddVirtualSegmentCommand): boolean => {
   const buf = buildAddVirtualSegmentFrame(input);
 
-  return publishMqttCommand(
+  return dispatchSegmentBinaryCommand(
     buf,
     `Published add_virtual_segment(0x11): vPin=${input.virtualPin} nodeId=${input.nodeId} rPin=${input.remotePin} id=${input.id} type=${input.type}`,
   );
@@ -406,7 +415,7 @@ export const publishUpdateAnalogInputConfigCommand = (
 ): boolean => {
   const buf = buildUpdateAnalogInputConfigFrame(pin, config);
 
-  return publishMqttCommand(
+  return dispatchSegmentBinaryCommand(
     buf,
     `Published update_analog_input_config(0x0C): pin=${pin} size=${buf.length}b`,
   );
@@ -426,7 +435,7 @@ export const buildReadAnalogInputFrame = (pin: number): Uint8Array => {
 export const publishReadAnalogInputCommand = (pin: number): boolean => {
   const buf = buildReadAnalogInputFrame(pin);
 
-  return publishMqttCommand(buf, `Published read_analog_input(0x0D): pin=${pin}`);
+  return dispatchSegmentBinaryCommand(buf, `Published read_analog_input(0x0D): pin=${pin}`);
 };
 
 export const buildDeleteSegmentFrame = (id: string, pin?: number | string): Uint8Array => {
@@ -451,7 +460,7 @@ export const buildDeleteSegmentFrame = (id: string, pin?: number | string): Uint
 
 export const publishDeleteSegmentCommand = (id: string, pin?: number | string) => {
   const buf = buildDeleteSegmentFrame(id, pin);
-  publishMqttCommand(
+  dispatchSegmentBinaryCommand(
     buf,
     pin !== undefined
       ? `Published delete_segment: id=${id}, pin=${pin}`
@@ -814,7 +823,10 @@ export const publishUpdateRuleCommand = (
       ? "update_rule_analog(0x0B)"
       : "update_rule(0x05)";
 
-  return publishMqttCommand(buf, `Published ${label}: input_pin=${inputPin} size=${buf.length}b`);
+  return dispatchSegmentBinaryCommand(
+    buf,
+    `Published ${label}: input_pin=${inputPin} size=${buf.length}b`,
+  );
 };
 
 /**
@@ -1025,7 +1037,7 @@ export const publishUpdateAnalogRangeRulesCommand = (
 ): boolean => {
   const buffer = encodeUpdateAnalogRangeRulesV3Frame(inputPin, ranges, segments);
 
-  return publishMqttCommand(
+  return dispatchSegmentBinaryCommand(
     buffer,
     `Published update_analog_range_rules_v3(0x14): input_pin=${inputPin} count=${buffer[2]} size=${buffer.length}b`,
   );

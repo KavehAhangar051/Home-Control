@@ -22,8 +22,30 @@ export interface AndroidDeviceInfo {
   lowRamDevice: boolean;
 }
 
+export interface AndroidLocalNetworkInfo {
+  isWifi: boolean;
+  hasInternet: boolean;
+  ipv4: string;
+  prefixLength: number;
+  gateway: string;
+}
+
+export interface AndroidDiscoveredEspHost {
+  host: string;
+  port: number;
+  serviceName: string;
+}
+
 interface AndroidRuntimePermissionsPlugin {
   getDeviceInfo(): Promise<AndroidDeviceInfo>;
+  getLocalNetworkInfo(): Promise<AndroidLocalNetworkInfo>;
+  discoverLocalEspHosts(options?: {
+    timeoutMs?: number;
+  }): Promise<{ hosts: AndroidDiscoveredEspHost[] }>;
+  addListener(
+    eventName: "networkChanged",
+    listenerFunc: (info: AndroidLocalNetworkInfo) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
   checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
   showNotification(options: { title: string; body: string }): Promise<void>;

@@ -6,6 +6,10 @@
 #include <utility>
 #include <cstdlib>
 #include <cstring>
+#include <cstdio>
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+#include <WiFi.h>
+#endif
 
 namespace uniuno {
 
@@ -14,13 +18,14 @@ WsServerParser::WsServerParser(IEventDispatcher* dispatcher, StateProvider state
 
 /**
  * @brief Zero-heap message parser for dashboard commands using single-scan hash dispatch.
+ * @return true if a recognized local WebSocket command was parsed.
  */
-HOT_PATH void WsServerParser::parseMessage(const char* data, websockets::WebsocketsClient& client) {
-  if (data == nullptr || *data == '\0') return;
+HOT_PATH bool WsServerParser::parseMessage(const char* data, websockets::WebsocketsClient& client) {
+  if (data == nullptr || *data == '\0') return false;
 
   // Single scan for command tag instead of multi-pass String indexOf calls
   const char* cmdTag = std::strstr(data, "\"command\":\"");
-  if (cmdTag == nullptr) return;
+  if (cmdTag == nullptr) return false;
 
   const char* cmdPtr = cmdTag + 11;
   uint32_t cmdHash = 5381;
@@ -35,18 +40,36 @@ HOT_PATH void WsServerParser::parseMessage(const char* data, websockets::Websock
   constexpr uint32_t HASH_CONFIG_ANALOG_INPUT = hash_event_name("config_analog_input");
   constexpr uint32_t HASH_BATCH_STATE = hash_event_name("batch_state");
   constexpr uint32_t HASH_CLIENT_HELLO = hash_event_name("client_hello");
+  constexpr uint32_t HASH_PING = hash_event_name("ping");
 
   switch (cmdHash) {
   case HASH_CLIENT_HELLO: {
     Serial.println("[LocalWS] Capacitor dashboard identified; local WebSocket transport selected.");
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+    const bool staConnected = (WiFi.status() == WL_CONNECTED);
+    const IPAddress activeIp = staConnected ? WiFi.localIP() : WiFi.softAPIP();
+    char ackBuf[112];
+    std::snprintf(ackBuf, sizeof(ackBuf),
+                  "{\"type\":\"transport_ack\",\"transport\":\"websocket\",\"ip\":\"%u.%u.%u.%u\",\"mode\":\"%s\"}",
+                  static_cast<unsigned>(activeIp[0]), static_cast<unsigned>(activeIp[1]),
+                  static_cast<unsigned>(activeIp[2]), static_cast<unsigned>(activeIp[3]),
+                  staConnected ? "sta" : "ap");
+    client.send(ackBuf);
+#else
     client.send("{\"type\":\"transport_ack\",\"transport\":\"websocket\"}");
-    break;
+#endif
+    return true;
+  }
+
+  case HASH_PING: {
+    client.send("{\"type\":\"pong\"}");
+    return true;
   }
 
   case HASH_GET_STATE: {
     const String stateJson = _stateProvider ? _stateProvider() : "{}";
     client.send(stateJson);
-    break;
+    return true;
   }
 
   case HASH_SET_STATE:
@@ -149,16 +172,17 @@ HOT_PATH void WsServerParser::parseMessage(const char* data, websockets::Websock
         _dispatcher->dispatch(evt);
       }
     }
-    break;
+    return true;
   }
 
   default:
-    break;
+    return false;
   }
+  return true;
 }
 
-HOT_PATH void WsServerParser::parseMessage(const String& data, websockets::WebsocketsClient& client) {
-  parseMessage(data.c_str(), client);
+HOT_PATH bool WsServerParser::parseMessage(const String& data, websockets::WebsocketsClient& client) {
+  return parseMessage(data.c_str(), client);
 }
 
 } // namespace uniuno
