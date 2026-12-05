@@ -4,8 +4,8 @@ import { forwardRef, type ComponentProps, useMemo } from "react";
 import { m } from "motion/react";
 import { TRANSITION_ENTER_MODAL, TRANSITION_EXIT_MODAL } from "@/lib/ease";
 
-
 const ZERO_DURATION_TRANSITION = { duration: 0 } as const;
+
 const REDUCED_MOTION_EXIT = {
   opacity: 0,
   transition: ZERO_DURATION_TRANSITION,
