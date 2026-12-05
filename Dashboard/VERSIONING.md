@@ -171,3 +171,4 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 ### Dashboard 1.8.3
 
 - Standardizes true modal panels on the shared Center Morph surface while preserving each modal's existing responsive placement, focus behavior, form state, and close semantics. Dashboard-only PATCH release.
+- Scopes Morph Select shared-surface and toast-stack layout measurements to geometry-changing state updates, preserving all existing morph, entrance, exit, and stack-reflow animations without unnecessary measurements on unrelated renders.

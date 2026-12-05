@@ -2,6 +2,7 @@
 
 import { forwardRef, type ComponentProps } from "react";
 import { m } from "motion/react";
+import { TRANSITION_ENTER_MODAL, TRANSITION_EXIT_MODAL } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
 type CenterMorphModalProps = Omit<
@@ -34,11 +35,11 @@ export const CenterMorphModal = forwardRef<HTMLDivElement, CenterMorphModalProps
             : {
                 opacity: 1,
                 clipPath: foldedClip,
-                transition: { duration: 0.28, ease: [0.2, 0, 0.2, 1] },
+                transition: TRANSITION_EXIT_MODAL,
               }
         }
         transition={
-          reducedMotion ? { duration: 0 } : { duration: 0.43, ease: [0.2, 0, 0.2, 1] }
+          reducedMotion ? { duration: 0 } : TRANSITION_ENTER_MODAL
         }
         className={cn("will-change-[clip-path]", className)}
         {...props}

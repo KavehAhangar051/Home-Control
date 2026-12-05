@@ -334,6 +334,7 @@ export function Select({
             render={
               <m.button
                 layoutId={`${selectId}-surface`}
+                layoutDependency={isOpen}
                 transition={morphTransition}
                 animate={{ opacity: isOpen ? 0 : 1 }}
                 style={{ borderRadius: size === "xs" || size === "sm" ? 8 : 12 }}
@@ -393,6 +394,7 @@ export function Select({
                 render={
                   <m.div
                     layoutId={`${selectId}-surface`}
+                    layoutDependency={isOpen}
                     transition={morphTransition}
                     style={{ borderRadius: 16 }}
                   />

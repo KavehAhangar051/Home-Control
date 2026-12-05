@@ -284,6 +284,7 @@ export function ToastProvider({
 
   const resolvedPosition =
     top !== undefined && position === "bottom-right" ? "top-center" : position;
+  const toastLayoutDependency = toasts.map((toast) => toast.id).join(":");
 
   const stackStyle: CSSProperties & { "--hc-toast-inset": string; "--hc-toast-bottom": string } = {
     ...style,
@@ -349,6 +350,7 @@ export function ToastProvider({
               <m.div
                 key={toast.id}
                 layout={!reducedMotion ? "position" : false}
+                layoutDependency={toastLayoutDependency}
                 initial={
                   reducedMotion
                     ? false
