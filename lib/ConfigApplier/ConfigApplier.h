@@ -22,6 +22,11 @@ namespace ConfigApplier {
  * @return int The number of successfully applied local and virtual segments.
  */
 int apply(const ParseResult& config, PinManager* pinManager, AuxNodeManager* auxNodeManager = nullptr);
+
+/**
+ * @brief Applies a single parsed segment configuration to PinManager and optional AuxNodeManager.
+ */
+bool applySegment(const SegmentConfig& seg, PinManager* pinManager, AuxNodeManager* auxNodeManager = nullptr);
 } // namespace ConfigApplier
 
 #endif // CONFIG_APPLIER_H

@@ -12,6 +12,7 @@ namespace uniuno {
 class NvsAuxNodeStorage : public IAuxNodeStorage {
 public:
   void saveAuxNodes(const ParseResult& parsed) override;
+  void saveAuxNodes(const AuxNodeManager& auxNodes) override;
   bool loadAuxNodes(ParseResult& out) override;
 };
 

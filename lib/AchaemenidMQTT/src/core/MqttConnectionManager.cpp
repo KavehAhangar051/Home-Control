@@ -41,6 +41,11 @@ void MqttConnectionManager::scheduleImmediateReconnect(float delaySeconds) {
   _reconnectTimer.once(delaySeconds, MqttConnectionManager::reconnectWrapper, _mqttClient);
 }
 
+void MqttConnectionManager::scheduleRetryDelay(float delaySeconds) {
+  _reconnectTimer.detach();
+  _reconnectTimer.once(delaySeconds, MqttConnectionManager::reconnectWrapper, _mqttClient);
+}
+
 void MqttConnectionManager::reconnectWrapper(AchaemenidMQTT* instance) {
   if (instance) {
     instance->connect();

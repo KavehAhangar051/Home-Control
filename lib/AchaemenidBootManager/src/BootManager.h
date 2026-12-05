@@ -11,6 +11,7 @@
 #include <Optimization/CompilerTraits.h>
 #include <WebServer.h>
 #include <DNSServer.h>
+#include <memory>
 #include "ISegmentStorage.h"
 #include "IAuxNodeStorage.h"
 
@@ -45,8 +46,8 @@ private:
   unsigned long lastProvisioningIdleCheckMs_;
   uint32_t lastConnectedCheckCycle_ = 0;
 
-  WebServer provisioningServer_{80};
-  DNSServer dnsServer_;
+  std::unique_ptr<WebServer> provisioningServer_;
+  std::unique_ptr<DNSServer> dnsServer_;
   bool provisioningServerStarted_;
   bool provisioningRoutesRegistered_;
   bool dnsServerStarted_;
@@ -74,6 +75,7 @@ private:
   void touchProvisioningActivity();
 
   void registerCaptivePortalRoutes();
+  void ensureProvisioningServers();
   void sendCaptiveRedirect();
   void handlePortalRoot();
   void handleWifiScan();
@@ -101,7 +103,10 @@ public:
   const char* getMdnsFqdn() const { return mdnsFqdn_; }
   const char* getPortalUrl() const { return portalUrl_; }
 #ifdef UNIUNO_NATIVE_TEST
-  WebServer& testServer() { return provisioningServer_; }
+  WebServer& testServer() {
+    ensureProvisioningServers();
+    return *provisioningServer_;
+  }
 #endif
 };
 

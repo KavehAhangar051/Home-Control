@@ -1,4 +1,5 @@
 #include "NvsAuxNodeStorage.h"
+#include <AuxNodeManager.h>
 #include <Arduino.h>
 #include <cstdio>
 #include <cstring>
@@ -83,15 +84,8 @@ bool loadAuxBank(Preferences& prefs, char bank, ParseResult& out) {
   return true;
 }
 
-} // namespace
-
-void NvsAuxNodeStorage::saveAuxNodes(const ParseResult& parsed) {
-  Preferences prefs;
-  if (!prefs.begin(AUX_NVS_NAMESPACE, false)) {
-    Serial.println("[NodeStorage] Failed to open AuxNode Preferences for writing");
-    return;
-  }
-
+template <typename NodeProvider>
+void writeAuxNodes(Preferences& prefs, NodeProvider getSlotNode) {
   const String currentBank = prefs.getString("active", "");
   const char targetBank = (currentBank == "a") ? 'b' : 'a';
   const char* bankName = (targetBank == 'a') ? "a" : "b";
@@ -100,29 +94,29 @@ void NvsAuxNodeStorage::saveAuxNodes(const ParseResult& parsed) {
   bool writeOk = true;
 
   for (int i = 0; i < MAX_AUX_NODES; ++i) {
-    if (!parsed.auxNodes[i].valid) continue;
+    const AuxNodeConfig* node = getSlotNode(i);
+    if (node == nullptr || !node->valid) continue;
     if (savedCount >= MAX_AUX_NODES) {
       writeOk = false;
       break;
     }
 
-    const AuxNodeConfig& node = parsed.auxNodes[i];
-    if (!isValidAuxNodeId(node.nodeId) || !isValidUnicastMac(node.mac) || node.pinCapacity < 1 ||
-        node.pinCapacity > MAX_AUX_NODE_PIN_CAPACITY) {
+    if (!isValidAuxNodeId(node->nodeId) || !isValidUnicastMac(node->mac) || node->pinCapacity < 1 ||
+        node->pinCapacity > MAX_AUX_NODE_PIN_CAPACITY) {
       writeOk = false;
       Serial.printf("[NodeStorage] Refusing invalid aux node at slot %d\n", i);
       break;
     }
 
     StoredAuxNodeV1 record{};
-    record.nodeId = node.nodeId;
-    memcpy(record.mac, node.mac, 6);
-    record.pinCapacity = node.pinCapacity;
-    record.chipType = (static_cast<uint8_t>(node.chipType) <= static_cast<uint8_t>(AUX_CHIP_MAX))
-                          ? static_cast<uint8_t>(node.chipType)
+    record.nodeId = node->nodeId;
+    memcpy(record.mac, node->mac, 6);
+    record.pinCapacity = node->pinCapacity;
+    record.chipType = (static_cast<uint8_t>(node->chipType) <= static_cast<uint8_t>(AUX_CHIP_MAX))
+                          ? static_cast<uint8_t>(node->chipType)
                           : static_cast<uint8_t>(AUX_CHIP_UNKNOWN);
     record.reserved = 0;
-    strlcpy(record.name, node.name, sizeof(record.name));
+    strlcpy(record.name, node->name, sizeof(record.name));
 
     snprintf(key, sizeof(key), "%c%d", targetBank, savedCount);
     if (prefs.putBytes(key, &record, sizeof(record)) != sizeof(record)) {
@@ -157,6 +151,26 @@ void NvsAuxNodeStorage::saveAuxNodes(const ParseResult& parsed) {
   } else {
     Serial.println("[NodeStorage] Save failed; previous active NVS bank was preserved");
   }
+}
+
+} // namespace
+
+void NvsAuxNodeStorage::saveAuxNodes(const ParseResult& parsed) {
+  Preferences prefs;
+  if (!prefs.begin(AUX_NVS_NAMESPACE, false)) {
+    Serial.println("[NodeStorage] Failed to open AuxNode Preferences for writing");
+    return;
+  }
+  writeAuxNodes(prefs, [&parsed](int slot) -> const AuxNodeConfig* { return &parsed.auxNodes[slot]; });
+}
+
+void NvsAuxNodeStorage::saveAuxNodes(const AuxNodeManager& auxNodes) {
+  Preferences prefs;
+  if (!prefs.begin(AUX_NVS_NAMESPACE, false)) {
+    Serial.println("[NodeStorage] Failed to open AuxNode Preferences for writing");
+    return;
+  }
+  writeAuxNodes(prefs, [&auxNodes](int slot) -> const AuxNodeConfig* { return auxNodes.getNodeBySlot(slot); });
 }
 
 bool NvsAuxNodeStorage::loadAuxNodes(ParseResult& out) {

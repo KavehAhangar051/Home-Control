@@ -415,6 +415,51 @@ struct WifiNetworkConfig {
   WifiNetworkConfig() { reset(); }
 };
 
+struct ConfigHeaderResult {
+  AuxNodeConfig auxNodes[MAX_AUX_NODES];
+  MqttConfig mqtt;
+  WifiNetworkConfig wifi[5];
+
+  int wifiCount;
+  int segmentCount;
+  int auxNodeCount;
+  char apSsid[33];
+  char apPassword[64];
+  char mdnsHost[33];
+  bool apValid;
+  bool apProvided;
+  bool mdnsProvided;
+  bool wifiProvided;
+  bool segmentsProvided;
+  bool auxNodesProvided;
+  bool success : 1;
+
+  void reset() {
+    for (int i = 0; i < MAX_AUX_NODES; ++i) {
+      auxNodes[i].reset();
+    }
+    mqtt.reset();
+    for (int i = 0; i < 5; ++i) {
+      wifi[i].reset();
+    }
+    wifiCount = 0;
+    segmentCount = 0;
+    auxNodeCount = 0;
+    apSsid[0] = '\0';
+    apPassword[0] = '\0';
+    mdnsHost[0] = '\0';
+    apValid = false;
+    apProvided = false;
+    mdnsProvided = false;
+    wifiProvided = false;
+    segmentsProvided = false;
+    auxNodesProvided = false;
+    success = false;
+  }
+
+  ConfigHeaderResult() { reset(); }
+};
+
 struct ParseResult {
   SegmentConfig segments[MAX_SEGMENTS];
   AuxNodeConfig auxNodes[MAX_AUX_NODES];

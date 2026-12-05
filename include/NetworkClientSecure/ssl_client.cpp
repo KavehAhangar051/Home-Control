@@ -24,6 +24,7 @@
 #include "ssl_client.h"
 #include "esp_crt_bundle.h"
 #include <Optimization/CompilerTraits.h>
+#include <esp_heap_caps.h>
 
 #if !defined(MBEDTLS_KEY_EXCHANGE__SOME__PSK_ENABLED) && !defined(MBEDTLS_KEY_EXCHANGE_SOME_PSK_ENABLED)
 #warning                                                                                                               \
@@ -193,6 +194,10 @@ int start_ssl_client(sslclient_context* ssl_client, const IPAddress& ip, uint32_
     return handle_error(ret);
   }
 
+#if defined(MBEDTLS_SSL_SESSION_TICKETS) && defined(MBEDTLS_SSL_CLI_C)
+  mbedtls_ssl_conf_session_tickets(&ssl_client->ssl_conf, MBEDTLS_SSL_SESSION_TICKETS_DISABLED);
+#endif
+
   if (alpn_protos != NULL) {
     log_v("Setting ALPN protocols");
     if ((ret = mbedtls_ssl_conf_alpn_protocols(&ssl_client->ssl_conf, alpn_protos)) != 0) {
@@ -331,13 +336,15 @@ int start_ssl_client(sslclient_context* ssl_client, const IPAddress& ip, uint32_
 }
 
 int ssl_starttls_handshake(sslclient_context* ssl_client) {
-  char buf[512];
   int ret, flags;
 
   log_v("Performing the SSL/TLS handshake...");
   unsigned long handshake_start_time = millis();
   while ((ret = mbedtls_ssl_handshake(&ssl_client->ssl_ctx)) != 0) {
     if (ret != MBEDTLS_ERR_SSL_WANT_READ && ret != MBEDTLS_ERR_SSL_WANT_WRITE) {
+      log_e("TLS handshake failed (%d): free8=%u maxAlloc8=%u", ret,
+            static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
+            static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
       return handle_error(ret);
     }
     if ((millis() - handshake_start_time) > ssl_client->handshake_timeout) {
@@ -359,6 +366,7 @@ int ssl_starttls_handshake(sslclient_context* ssl_client) {
   log_v("Verifying peer X.509 certificate...");
 
   if ((flags = mbedtls_ssl_get_verify_result(&ssl_client->ssl_ctx)) != 0) {
+    char buf[512];
     memset(buf, 0, sizeof(buf));
     mbedtls_x509_crt_verify_info(buf, sizeof(buf), "  ! ", flags);
     log_e("Failed to verify peer certificate! verification info: %s", buf);
@@ -379,6 +387,14 @@ int ssl_starttls_handshake(sslclient_context* ssl_client) {
     mbedtls_x509_crt_free(&ssl_client->client_cert);
     mbedtls_pk_free(&ssl_client->client_key);
   }
+
+#if defined(MBEDTLS_SSL_KEEP_PEER_CERTIFICATE) && (MBEDTLS_VERSION_MAJOR < 3)
+  if (ssl_client->ssl_ctx.session != nullptr && ssl_client->ssl_ctx.session->peer_cert != nullptr) {
+    mbedtls_x509_crt_free(ssl_client->ssl_ctx.session->peer_cert);
+    mbedtls_free(ssl_client->ssl_ctx.session->peer_cert);
+    ssl_client->ssl_ctx.session->peer_cert = nullptr;
+  }
+#endif
 
   log_v("Free internal heap after TLS %" PRIu32, ESP.getFreeHeap());
 

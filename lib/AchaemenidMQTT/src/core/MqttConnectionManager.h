@@ -19,6 +19,7 @@ public:
   void resetRetries();
   void cancelReconnect();
   void scheduleImmediateReconnect(float delaySeconds = 0.15F);
+  void scheduleRetryDelay(float delaySeconds);
 
 private:
   static void reconnectWrapper(AchaemenidMQTT* instance);

@@ -19,6 +19,8 @@ public:
   using MessageCallback =
       uniuno::FastFunction<void(const uint8_t* payload, size_t length), ACHAEMENID_CALLBACK_SBO_BYTES>;
 
+  using TlsBusyCheck = bool (*)();
+
   AchaemenidMQTT();
   ~AchaemenidMQTT();
 
@@ -29,6 +31,8 @@ public:
   void connect();
   void disconnect(bool force = false);
   bool isConnected() const { return _mqttClient.connected(); }
+  bool isConnecting() const { return _connecting; }
+  void setExternalTlsBusyCheck(TlsBusyCheck fn) { _externalTlsBusy = fn; }
 
   /// ~2-cycle IRAM-safe check for commands queued from Core 0 (AsyncTCP) to Core 1 (loopTask).
   HOT_PATH FORCE_INLINE bool hasPendingCommands() const { return _rxRing.hasPending(); }
@@ -79,9 +83,12 @@ private:
   bool _configured = false;
   bool _reconnectAfterDisconnect = false;
   bool _subscribed = false;
+  volatile bool _connecting = false;
+  TlsBusyCheck _externalTlsBusy = nullptr;
 #ifndef UNIUNO_NATIVE_TEST
   uint32_t _tlsFirstAttemptMs = 0;
   bool _tlsInsecureFallbackApplied = false;
+  bool _tlsInsecureLoggedForUnsyncedClock = false;
 #endif
 
   void _onMqttConnect(bool sessionPresent);

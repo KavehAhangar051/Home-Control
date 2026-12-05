@@ -4,6 +4,53 @@
 
 namespace ConfigApplier {
 
+bool applySegment(const SegmentConfig& seg, PinManager* pinManager, AuxNodeManager* auxNodeManager) {
+  if (pinManager == nullptr || !seg.valid) {
+    return false;
+  }
+
+  const SegmentType sType = parseSegmentType(seg.type);
+  bool added = false;
+
+  if (seg.isVirtual) {
+    if (auxNodeManager != nullptr && !auxNodeManager->hasNodeId(seg.nodeId)) {
+      WARNINGF("[ConfigApplier] Skipping virtual segment '%s' (vpin=%d): aux node #%u not registered.", seg.id,
+               seg.pin, seg.nodeId);
+      return false;
+    }
+    added = pinManager->addVirtualSegment(seg.id, sType, seg.pin, seg.nodeId, seg.remotePin, seg.autoOffDelay, seg.rule,
+                                          seg.pwmResolution, seg.pwmFrequency, seg.adcResolution,
+                                          seg.adcSampleIntervalMs, seg.adcDeltaThreshold, seg.adcHighThreshold,
+                                          seg.adcLowThreshold);
+  } else {
+    added = pinManager->addSegment(seg.id, sType, seg.pin, seg.autoOffDelay, seg.rule, seg.pwmResolution,
+                                   seg.pwmFrequency, seg.adcResolution, seg.adcSampleIntervalMs, seg.adcDeltaThreshold,
+                                   seg.adcHighThreshold, seg.adcLowThreshold);
+  }
+
+  if (added) {
+    if (sType == SegmentType::AnalogOutput) {
+      if (seg.analogValue > 0) {
+        pinManager->setAnalogValueById(seg.id, seg.analogValue);
+      }
+      INFOF("[ConfigApplier] %sPin %d registered (id=%s, type=analog_output, duty=%u, %u-bit @ %uHz)",
+            seg.isVirtual ? "Virtual " : "", seg.pin, seg.id, seg.analogValue, seg.pwmResolution, seg.pwmFrequency);
+    } else if (sType == SegmentType::AnalogInput) {
+      INFOF("[ConfigApplier] %sPin %d registered (id=%s, type=analog_input, %u-bit sint=%ums delta=%u ath=%u atl=%u)",
+            seg.isVirtual ? "Virtual " : "", seg.pin, seg.id, seg.adcResolution, seg.adcSampleIntervalMs,
+            seg.adcDeltaThreshold, seg.adcHighThreshold, seg.adcLowThreshold);
+    } else {
+      pinManager->setStateById(seg.id, seg.value);
+      INFOF("[ConfigApplier] %sPin %d registered (id=%s, value=%d)", seg.isVirtual ? "Virtual " : "", seg.pin, seg.id,
+            seg.value);
+    }
+    return true;
+  }
+
+  WARNINGF("[ConfigApplier] Failed to register %spin %d (id=%s)", seg.isVirtual ? "virtual " : "", seg.pin, seg.id);
+  return false;
+}
+
 int apply(const ParseResult& config, PinManager* pinManager, AuxNodeManager* auxNodeManager) {
   if (pinManager == nullptr) {
     return 0;
@@ -25,47 +72,8 @@ int apply(const ParseResult& config, PinManager* pinManager, AuxNodeManager* aux
   int applied = 0;
 
   for (int i = 0; i < MAX_SEGMENTS; i++) {
-    const SegmentConfig& seg = config.segments[i];
-    if (!seg.valid) continue;
-
-    const SegmentType sType = parseSegmentType(seg.type);
-    bool added = false;
-
-    if (seg.isVirtual) {
-      if (auxNodeManager != nullptr && !auxNodeManager->hasNodeId(seg.nodeId)) {
-        WARNINGF("[ConfigApplier] Skipping virtual segment '%s' (vpin=%d): aux node #%u not registered.", seg.id,
-                 seg.pin, seg.nodeId);
-        continue;
-      }
-      added =
-          pinManager->addVirtualSegment(seg.id, sType, seg.pin, seg.nodeId, seg.remotePin, seg.autoOffDelay, seg.rule,
-                                        seg.pwmResolution, seg.pwmFrequency, seg.adcResolution, seg.adcSampleIntervalMs,
-                                        seg.adcDeltaThreshold, seg.adcHighThreshold, seg.adcLowThreshold);
-    } else {
-      added = pinManager->addSegment(seg.id, sType, seg.pin, seg.autoOffDelay, seg.rule, seg.pwmResolution,
-                                     seg.pwmFrequency, seg.adcResolution, seg.adcSampleIntervalMs,
-                                     seg.adcDeltaThreshold, seg.adcHighThreshold, seg.adcLowThreshold);
-    }
-
-    if (added) {
-      if (sType == SegmentType::AnalogOutput) {
-        if (seg.analogValue > 0) {
-          pinManager->setAnalogValueById(seg.id, seg.analogValue);
-        }
-        INFOF("[ConfigApplier] %sPin %d registered (id=%s, type=analog_output, duty=%u, %u-bit @ %uHz)",
-              seg.isVirtual ? "Virtual " : "", seg.pin, seg.id, seg.analogValue, seg.pwmResolution, seg.pwmFrequency);
-      } else if (sType == SegmentType::AnalogInput) {
-        INFOF("[ConfigApplier] %sPin %d registered (id=%s, type=analog_input, %u-bit sint=%ums delta=%u ath=%u atl=%u)",
-              seg.isVirtual ? "Virtual " : "", seg.pin, seg.id, seg.adcResolution, seg.adcSampleIntervalMs,
-              seg.adcDeltaThreshold, seg.adcHighThreshold, seg.adcLowThreshold);
-      } else {
-        pinManager->setStateById(seg.id, seg.value);
-        INFOF("[ConfigApplier] %sPin %d registered (id=%s, value=%d)", seg.isVirtual ? "Virtual " : "", seg.pin, seg.id,
-              seg.value);
-      }
+    if (applySegment(config.segments[i], pinManager, auxNodeManager)) {
       applied++;
-    } else {
-      WARNINGF("[ConfigApplier] Failed to register %spin %d (id=%s)", seg.isVirtual ? "virtual " : "", seg.pin, seg.id);
     }
   }
 
