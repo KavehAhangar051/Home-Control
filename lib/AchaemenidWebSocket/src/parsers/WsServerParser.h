@@ -19,8 +19,8 @@ public:
     _stateProvider = std::move(stateProvider);
   }
 
-  HOT_PATH void parseMessage(const char* data, websockets::WebsocketsClient& client);
-  HOT_PATH void parseMessage(const String& data, websockets::WebsocketsClient& client);
+  HOT_PATH bool parseMessage(const char* data, websockets::WebsocketsClient& client);
+  HOT_PATH bool parseMessage(const String& data, websockets::WebsocketsClient& client);
 
 private:
   IEventDispatcher* _dispatcher;

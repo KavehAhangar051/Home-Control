@@ -90,6 +90,7 @@ bool BootManager::startMdnsResponder(bool apMode) {
   MDNS.setInstanceName(apMode ? "Achaemenid Wi-Fi Setup" : "Achaemenid IoT Node");
   MDNS.addService("http", "tcp", 80);
   MDNS.addService("ws", "tcp", 81);
+  MDNS.addServiceTxt("ws", "tcp", "app", "home-control");
 
   INFOF("[mDNS] Responder active at %s (%s mode)", portalUrl_, apMode ? "AP" : "STA");
   return true;
@@ -108,6 +109,7 @@ bool BootManager::startMdnsResponder(bool apMode) {
   mdns_instance_name_set(apMode ? "Achaemenid Wi-Fi Setup" : "Achaemenid IoT Node");
   mdns_service_add(nullptr, "_http", "_tcp", 80, nullptr, 0);
   mdns_service_add(nullptr, "_ws", "_tcp", 81, nullptr, 0);
+  mdns_service_txt_item_set("_ws", "_tcp", "app", "home-control");
 
   INFOF("[mDNS] ESP-IDF responder active at %s (%s mode)", portalUrl_, apMode ? "AP" : "STA");
   return true;

@@ -6,7 +6,9 @@
 #include <PinManager.h>
 #include <Utilities/FixedJsonWriter.h>
 #include <Utilities/SystemDiagnostics.h>
+#include <core/WebSocketServer.h>
 #include <core/WssUrlParser.h>
+#include <parsers/WsServerParser.h>
 
 #include <cstring>
 
@@ -171,6 +173,26 @@ void test_ota_health_gate_state_machine() {
   TEST_ASSERT_TRUE(gate.shouldConfirm(84UL, true));
 }
 
+void test_local_ws_parser_hello_ping_and_unknown() {
+  uniuno::WsServerParser parser(nullptr, []() -> String { return "{\"type\":\"state_sync\",\"states\":{}}"; });
+  websockets::WebsocketsClient client;
+
+  TEST_ASSERT_FALSE(parser.parseMessage("{\"foo\":\"bar\"}", client));
+  TEST_ASSERT_FALSE(parser.parseMessage("{\"command\":\"unknown_cmd\"}", client));
+
+  TEST_ASSERT_TRUE(parser.parseMessage("{\"command\":\"client_hello\",\"client\":\"capacitor-dashboard\"}", client));
+  TEST_ASSERT_EQUAL_UINT(1U, client.sentMessages.size());
+  TEST_ASSERT_NOT_NULL(std::strstr(client.sentMessages[0].c_str(), "\"type\":\"transport_ack\""));
+
+  TEST_ASSERT_TRUE(parser.parseMessage("{\"command\":\"ping\"}", client));
+  TEST_ASSERT_EQUAL_UINT(2U, client.sentMessages.size());
+  TEST_ASSERT_EQUAL_STRING("{\"type\":\"pong\"}", client.sentMessages[1].c_str());
+
+  TEST_ASSERT_TRUE(parser.parseMessage("{\"command\":\"get_state\"}", client));
+  TEST_ASSERT_EQUAL_UINT(3U, client.sentMessages.size());
+  TEST_ASSERT_NOT_NULL(std::strstr(client.sentMessages[2].c_str(), "\"type\":\"state_sync\""));
+}
+
 int main(int argc, char** argv) {
   (void)argc;
   (void)argv;
@@ -182,5 +204,6 @@ int main(int argc, char** argv) {
   RUN_TEST(test_reset_reason_mapping);
   RUN_TEST(test_format_mqtt_online_status_json);
   RUN_TEST(test_ota_health_gate_state_machine);
+  RUN_TEST(test_local_ws_parser_hello_ping_and_unknown);
   return UNITY_END();
 }

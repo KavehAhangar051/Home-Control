@@ -140,6 +140,12 @@ void setupWebSocket() {
   wsClient = &wsClientInstance;
   wsServer = &wsServerInstance;
 
+  wsServer->setBinaryHandler([](const uint8_t* payload, size_t len) {
+    if (mqttDispatcher != nullptr) {
+      mqttDispatcher->handlePayload(payload, len, &eventBus);
+    }
+  });
+
   wsClient->begin(ACHAEMENID_DEFAULT_WS_URL);
 }
 
