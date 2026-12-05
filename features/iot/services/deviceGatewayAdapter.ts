@@ -156,6 +156,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       return await persistFn();
     } catch (error) {
       console.error(logErrorLabel, error);
+
       return null;
     }
   }
@@ -241,6 +242,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     if (options?.preventMqtt) {
       this.notifyIfOffline(cfSucceeded, toast, "ذخیره‌سازی تغییرات در فضای ابری انجام نشد.");
+
       return !cfAttempted || cfSucceeded;
     }
 
@@ -296,6 +298,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     if (options?.preventMqtt) {
       this.notifyIfOffline(cfSucceeded, toast, "ذخیره‌سازی تغییرات در فضای ابری انجام نشد.");
+
       return !cfAttempted || cfSucceeded;
     }
 

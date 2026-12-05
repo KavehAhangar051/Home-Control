@@ -22,7 +22,7 @@ import {
 } from "@/lib/capacitor/local-network-discovery";
 import { debugLog } from "@/lib/debug";
 import { computeFullJitterDelayMs } from "@/lib/resilience";
-import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@/lib/json";
+import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@/lib/json";
 
 const LOCAL_WS_RECONNECT_BASE_MS = 1000;
 const LOCAL_WS_RECONNECT_MAX_MS = 30_000;
@@ -692,7 +692,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           if (pinKey !== null) {
             const acknowledgement: PinCommandAckPayload = {
               state:
-                typeof data.state === "boolean"
+                isJsonBoolean(data.state)
                   ? data.state
                   : isJsonNumber(data.state)
                     ? data.state > 0
@@ -700,6 +700,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
               value: isJsonNumber(data.value) ? data.value : undefined,
               resolution: isJsonNumber(data.resolution) ? data.resolution : undefined,
             };
+
             (deps.onCommandAck ?? notifyPinCommandAck)(pinKey, acknowledgement);
           }
         } else if (data.state !== undefined || data.value !== undefined) {

@@ -11,6 +11,7 @@ export interface PinStateUpdatePayload {
 }
 
 type PinAckListener = (acknowledgement?: PinCommandAckPayload) => void;
+
 type PinStateListener = (update: PinStateUpdatePayload) => void;
 
 const pinAckListeners = new Map<string, Set<PinAckListener>>();
@@ -62,6 +63,7 @@ export function subscribePinCommandAck(pinId: string, listener: PinAckListener):
   if (!pinId) return () => {};
 
   let listeners = pinAckListeners.get(pinId);
+
   if (!listeners) {
     listeners = new Set();
     pinAckListeners.set(pinId, listeners);
@@ -71,8 +73,10 @@ export function subscribePinCommandAck(pinId: string, listener: PinAckListener):
 
   return () => {
     const activeListeners = pinAckListeners.get(pinId);
+
     if (!activeListeners) return;
     activeListeners.delete(listener);
+
     if (activeListeners.size === 0) pinAckListeners.delete(pinId);
   };
 }
@@ -82,6 +86,7 @@ export function subscribePinStateUpdate(pinId: string, listener: PinStateListene
   if (!pinId) return () => {};
 
   let listeners = pinStateListeners.get(pinId);
+
   if (!listeners) {
     listeners = new Set();
     pinStateListeners.set(pinId, listeners);
@@ -91,8 +96,10 @@ export function subscribePinStateUpdate(pinId: string, listener: PinStateListene
 
   return () => {
     const activeListeners = pinStateListeners.get(pinId);
+
     if (!activeListeners) return;
     activeListeners.delete(listener);
+
     if (activeListeners.size === 0) pinStateListeners.delete(pinId);
   };
 }
@@ -101,7 +108,9 @@ export function subscribePinStateUpdate(pinId: string, listener: PinStateListene
 export function notifyPinCommandAck(pinId: string, acknowledgement?: PinCommandAckPayload): void {
   if (!pinId) return;
   const listeners = pinAckListeners.get(pinId);
+
   if (!listeners || listeners.size === 0) return;
+
   for (const listener of Array.from(listeners)) listener(acknowledgement);
 }
 
@@ -109,7 +118,9 @@ export function notifyPinCommandAck(pinId: string, acknowledgement?: PinCommandA
 export function notifyPinStateUpdate(pinId: string, update: PinStateUpdatePayload): void {
   if (!pinId) return;
   const listeners = pinStateListeners.get(pinId);
+
   if (!listeners || listeners.size === 0) return;
+
   for (const listener of Array.from(listeners)) listener(update);
 }
 
@@ -124,6 +135,7 @@ export function createPinCommandMonitor(pinId: string): PinCommandMonitor | null
 
   let acknowledgementReceived = false;
   let latestState: PinStateUpdatePayload | null = null;
+
   let activeWaiter:
     | {
         expected: PinCommandExpectation;
@@ -131,6 +143,7 @@ export function createPinCommandMonitor(pinId: string): PinCommandMonitor | null
         timer: ReturnType<typeof setTimeout>;
       }
     | null = null;
+
   let activeStateWaiter:
     | {
         resolve: (update: PinStateUpdatePayload | null) => void;
@@ -149,6 +162,7 @@ export function createPinCommandMonitor(pinId: string): PinCommandMonitor | null
 
   const unsubscribeAck = subscribePinCommandAck(pinId, () => {
     acknowledgementReceived = true;
+
     if (activeWaiter?.expected === null) finish("acknowledged");
   });
 
@@ -173,6 +187,7 @@ export function createPinCommandMonitor(pinId: string): PinCommandMonitor | null
   return {
     waitForOutcome(expected, timeoutMs = 2500) {
       if (expected === null && acknowledgementReceived) return Promise.resolve("acknowledged");
+
       if (expected && latestState && matchesExpectedState(latestState, expected) === "confirmed") {
         return Promise.resolve("confirmed");
       }
@@ -181,10 +196,12 @@ export function createPinCommandMonitor(pinId: string): PinCommandMonitor | null
         const timer = setTimeout(() => {
           if (expected === null) {
             finish(acknowledgementReceived ? "acknowledged" : "timeout");
+
             return;
           }
 
           const latestMatch = latestState ? matchesExpectedState(latestState, expected) : "mismatch";
+
           if (latestMatch === "state-only") finish("state-only");
           else if (latestState && latestMatch === "mismatch") finish("mismatch");
           else finish(acknowledgementReceived ? "acknowledged" : "timeout");
@@ -212,12 +229,14 @@ export function createPinCommandMonitor(pinId: string): PinCommandMonitor | null
         clearTimeout(activeWaiter.timer);
         activeWaiter = null;
       }
+
       if (activeStateWaiter) {
         clearTimeout(activeStateWaiter.timer);
         const resolve = activeStateWaiter.resolve;
         activeStateWaiter = null;
         resolve(null);
       }
+
       unsubscribeAck();
       unsubscribeState();
       activeMonitors.delete(pinId);

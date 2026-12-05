@@ -192,6 +192,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               persisted.workspaceDisplayMode === "spatial"
                 ? persisted.workspaceDisplayMode
                 : readSavedDisplayMode();
+
             const notificationLevel =
               persisted.notificationLevel === "important" || persisted.notificationLevel === "errors"
                 ? persisted.notificationLevel
