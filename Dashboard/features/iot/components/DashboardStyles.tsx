@@ -27,6 +27,8 @@ interface DashboardStylesProps {
   selectedFont?: DashboardFontId;
 }
 
+const DASHBOARD_PAGE_VISIBILITY_EVENT = "dashboard:pagevisibilitychange";
+
 function suppressTransitionsTemporarily() {
   if (typeof document === "undefined") return;
 
@@ -86,6 +88,26 @@ function DashboardStyles({
   useEffect(() => {
     applyDashboardFontToDocument(selectedFont);
   }, [selectedFont]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+
+    const syncPageVisibility = () => {
+      const isVisible = !document.hidden;
+      root.dataset.pageHidden = String(!isVisible);
+      document.dispatchEvent(
+        new CustomEvent(DASHBOARD_PAGE_VISIBILITY_EVENT, { detail: isVisible }),
+      );
+    };
+
+    syncPageVisibility();
+    document.addEventListener("visibilitychange", syncPageVisibility);
+
+    return () => {
+      document.removeEventListener("visibilitychange", syncPageVisibility);
+      delete root.dataset.pageHidden;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof CSS === "undefined" || !("registerProperty" in CSS)) return;

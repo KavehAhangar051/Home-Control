@@ -19,6 +19,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pub
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.8.16] - 2026-12-05
+
+### Changed
+
+- Dashboard tab visibility is now synchronized through one document-level state and event.
+- CSS animations and canvas render loops pause while the dashboard tab is hidden, then resume without resetting their visual phase.
+
 ## Published releases
 
 Dashboard OTA and Native Android releases are maintained as separate histories:
