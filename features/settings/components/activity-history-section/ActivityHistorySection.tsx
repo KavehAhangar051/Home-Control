@@ -14,6 +14,7 @@ const ACTIVITY_TIME_FORMATTER = new Intl.DateTimeFormat("fa-IR", {
   dateStyle: "medium",
   timeStyle: "short",
 });
+
 const ACTIVITY_NUMBER_FORMATTER = new Intl.NumberFormat("fa-IR");
 
 function getOutcomeLabel(outcome: ActivityOutcome): string {
@@ -53,7 +54,9 @@ function getOutcomeClass(outcome: ActivityOutcome): string {
   const tone = getOutcomeTone(outcome);
 
   if (tone === "success") return "text-success bg-success/10";
+
   if (tone === "warning") return "text-warning bg-warning/10";
+
   if (tone === "danger") return "text-danger bg-danger/10";
 
   return "text-text-secondary bg-secondary/70";
@@ -79,6 +82,7 @@ export default function ActivityHistorySection() {
     getActivityHistorySnapshot,
     getActivityHistoryServerSnapshot,
   );
+
   const counts = getSummaryCounts(entries);
 
   return (

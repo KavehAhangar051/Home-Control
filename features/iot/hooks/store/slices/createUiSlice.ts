@@ -27,7 +27,9 @@ export const createUiSlice: StateCreator<IoTStoreState, [], [], UiSlice> = (set,
 
   const getToastPriority = (type: UiToastType): number => {
     if (type === "error") return 3;
+
     if (type === "warning") return 2;
+
     if (type === "info") return 1;
 
     return 0;
@@ -100,6 +102,7 @@ export const createUiSlice: StateCreator<IoTStoreState, [], [], UiSlice> = (set,
 
         if (queue.length >= maxPendingToasts) {
           const lowestPriority = Math.min(...queue.map((item) => getToastPriority(item.type)));
+
           const discardIndex =
             lowestPriority < getToastPriority(type)
               ? queue.findIndex((item) => getToastPriority(item.type) === lowestPriority)
