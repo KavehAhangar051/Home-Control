@@ -33,7 +33,10 @@
     "version:history": "node --import ./tests/ts-loader.mjs scripts/validate-release-history.mjs",
     "android:version": "node scripts/stamp-android-version.mjs",
     "bench:sync": "node --import ./tests/ts-loader.mjs benchmarks/index.bench.mjs sync",
-    "bench:async": "node --import ./tests/ts-loader.mjs benchmarks/index.bench.mjs async"
+    "bench:async": "node --import ./tests/ts-loader.mjs benchmarks/index.bench.mjs async",
+    "ios:prepare": "node scripts/prepare-ios.mjs",
+    "ios:sync": "cap sync ios",
+    "ios:build:simulator": "xcodebuild -project ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build"
   },
   "dependencies": {
     "@animate-ui/react": "^2.4.3",

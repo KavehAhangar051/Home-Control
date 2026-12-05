@@ -33,7 +33,8 @@ Thumbs.db
 .agent/
 .agent-state/
 
-# Capacitor / Android local build state
+# Capacitor / Native local build state
+ios/
 android/.gradle/
 android/local.properties
 android/**/build/

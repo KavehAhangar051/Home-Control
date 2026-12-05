@@ -1,7 +1,8 @@
+import { Capacitor } from "@capacitor/core";
 import { useCallback, useEffect, useRef } from "react";
-import { isAndroidNativeRuntime } from "@/lib/capacitor/android-permissions";
 import { useIoTStore } from "./useIoTStore";
 import { createAndroidVoiceRecognitionSession } from "./androidVoiceRecognitionHelpers";
+import { createIosVoiceRecognitionSession } from "./iosVoiceRecognitionHelpers";
 import {
   createVoiceRecognitionSession,
   resolveSpeechRecognitionConstructor,
@@ -9,7 +10,8 @@ import {
 
 type VoiceRecognitionSession =
   | ReturnType<typeof createVoiceRecognitionSession>
-  | ReturnType<typeof createAndroidVoiceRecognitionSession>;
+  | ReturnType<typeof createAndroidVoiceRecognitionSession>
+  | ReturnType<typeof createIosVoiceRecognitionSession>;
 
 export const useVoiceCommand = () => {
   const isListening = useIoTStore((s) => s.isListening);
@@ -21,31 +23,39 @@ export const useVoiceCommand = () => {
   const sessionRef = useRef<VoiceRecognitionSession | null>(null);
 
   useEffect(() => {
-    const session = isAndroidNativeRuntime()
-      ? createAndroidVoiceRecognitionSession({
-          setIsListening,
-          setTranscript,
-          showToast,
-        })
-      : createVoiceRecognitionSession({
-          createRecognition: () => {
-            const SpeechRecognition = resolveSpeechRecognitionConstructor();
+    const platform = Capacitor.isNativePlatform() ? Capacitor.getPlatform() : "web";
+    const session =
+      platform === "ios"
+        ? createIosVoiceRecognitionSession({
+            setIsListening,
+            setTranscript,
+            showToast,
+          })
+        : platform === "android"
+          ? createAndroidVoiceRecognitionSession({
+              setIsListening,
+              setTranscript,
+              showToast,
+            })
+          : createVoiceRecognitionSession({
+              createRecognition: () => {
+                const SpeechRecognition = resolveSpeechRecognitionConstructor();
 
-            if (!SpeechRecognition) {
-              if (typeof window !== "undefined") {
-                console.warn("Speech recognition is not supported in this browser.");
-              }
+                if (!SpeechRecognition) {
+                  if (typeof window !== "undefined") {
+                    console.warn("Speech recognition is not supported in this browser.");
+                  }
 
-              return null;
-            }
+                  return null;
+                }
 
-            return new SpeechRecognition();
-          },
-          getIsListening: () => useIoTStore.getState().isListening,
-          setIsListening,
-          setTranscript,
-          showToast,
-        });
+                return new SpeechRecognition();
+              },
+              getIsListening: () => useIoTStore.getState().isListening,
+              setIsListening,
+              setTranscript,
+              showToast,
+            });
 
     session.init();
     sessionRef.current = session;
