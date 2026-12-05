@@ -72,7 +72,7 @@ Run `bun run lint`, `bun run typecheck`, and `bun run build` before submitting c
 
 ## Performance benchmarks
 
-`benchmarks/` contains tinybench workloads for MQTT state parsing and rule-frame encoding, workflow graph evaluation and wire validation, Cloudflare config serialization, ESP_CFG_V2 snapshot generation, and macro evaluation. The benchmarks use deterministic fixtures and load TypeScript sources through `tests/ts-loader.mjs`.
+`benchmarks/` contains deterministic Tinybench workloads for MQTT parsing/encoding, workflow graph evaluation and wire validation, Cloudflare/ESP config mapping, macro evaluation, Canvas viewport/drag calculations, and optimistic/batch pin updates. Synchronous workloads use Tinybench `runSync`; asynchronous pin-update paths are measured separately.
 
 Run `bun run bench` for local timings. CI runs the same suite through CodSpeed CPU simulation on pushes to `main` and pull requests, providing comparable performance tracking and regression reports. For local CodSpeed profiling, use `codspeed run -m simulation -- bun run bench`.
 
