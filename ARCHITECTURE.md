@@ -1129,3 +1129,11 @@ The APK download link exposes its Android API compatibility note through aria-de
 - The frequently mounted dock shell no longer carries a permanent `translateZ(0)` compositor promotion. A local stacking context is retained with `isolate`; the existing blur, surface, shadow and motion choreography are preserved.
 - Shared button and pill-tab press transitions now explicitly include the CSS `scale` property used by their active-state feedback, rather than transitioning only `transform`. This keeps the existing 0.96 press animation interpolated by the browser.
 - These are dashboard presentation/rendering changes only. Store actions, navigation state, automation, MQTT messages, ESP32 commands, persistence and backend contracts are unchanged. No FPS improvement is claimed without a matched device/browser Performance trace.
+
+
+## Morph Select shared-surface interaction (5 December 2026)
+
+- The shared dashboard `Select` keeps its existing Base UI primitive, option/optgroup parsing, controlled and uncontrolled values, synthetic change-event compatibility, form naming, disabled options, keyboard behavior, focus management, and portal positioning.
+- The trigger and popup now share a per-instance Motion `layoutId` inside an isolated `LayoutGroup`, so the trigger surface morphs into the option panel and back instead of running an independent zoom/slide entrance. The popup's old scale/slide keyframes are removed to avoid competing transform animations.
+- The morph uses the existing `SPRING_LAYOUT` token and the dashboard's authoritative `animationsEnabled` preference through `useDashboardReducedMotion`. When animations are disabled, the shared transition is immediate; no option, form, persistence, MQTT, ESP32, or backend contract changes.
+- All consumers of `@/components/ui/select` inherit the interaction centrally. Custom tabs, segmented controls, toggle groups, and radio-card selectors are not Select controls and remain unchanged.

@@ -3,8 +3,11 @@
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import * as React from "react";
+import { LayoutGroup, motion } from "motion/react";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { SPRING_LAYOUT } from "@/lib/ease";
 import { cn, disabled as disabledClass } from "@/lib/utils";
 
 const EMPTY_VALUE_SENTINEL = "__DASHBOARD_SELECT_EMPTY__";
@@ -215,6 +218,9 @@ export function Select({
   const selectId = id ?? generatedId;
   const errorId = `${selectId}-error`;
   const [isFinePointer, setIsFinePointer] = React.useState(false);
+  const [isOpen, setIsOpen] = React.useState(false);
+  const reducedMotion = useDashboardReducedMotion();
+  const morphTransition = reducedMotion ? { duration: 0 } : SPRING_LAYOUT;
 
   React.useEffect(() => {
     const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
@@ -313,6 +319,7 @@ export function Select({
 
   return (
     <div className={cn("relative w-full", wrapperClassName)} dir={dir}>
+      <LayoutGroup id={`dashboard-select-${selectId}`}>
       <SelectPrimitive.Root
         name={name}
         disabled={disabled}
@@ -321,8 +328,17 @@ export function Select({
         value={controlledValue}
         defaultValue={uncontrolledDefault}
         onValueChange={handleValueChange}
+        onOpenChange={(open) => setIsOpen(open)}
       >
         <SelectPrimitive.Trigger
+          render={
+            <motion.button
+              layoutId={`${selectId}-surface`}
+              transition={morphTransition}
+              animate={{ opacity: isOpen ? 0 : 1 }}
+              style={{ borderRadius: size === "xs" || size === "sm" ? 8 : 12 }}
+            />
+          }
           id={selectId}
           ref={ref}
           data-slot="select"
@@ -374,11 +390,18 @@ export function Select({
             className="isolate z-[120] outline-none"
           >
             <SelectPrimitive.Popup
+              render={
+                <motion.div
+                  layoutId={`${selectId}-surface`}
+                  transition={morphTransition}
+                  style={{ borderRadius: 16 }}
+                />
+              }
               dir={dir ?? "rtl"}
               onPointerDown={(e) => e.stopPropagation()}
               data-slot="select-content"
               className={cn(
-                "z-[120] max-h-(--available-height) min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-1.5rem))] origin-(--transform-origin) overflow-hidden rounded-xl border border-border-color bg-card-bg-solid p-1 text-text-primary shadow-xl ring-1 ring-foreground/5 outline-none duration-160 data-closed:duration-120 data-open:[animation-timing-function:var(--ease-out)] data-closed:[animation-timing-function:var(--ease-out)] motion-reduce:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+                "z-[120] max-h-(--available-height) min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-1.5rem))] origin-(--transform-origin) overflow-hidden rounded-xl border border-border-color bg-card-bg-solid p-1 text-text-primary shadow-xl ring-1 ring-foreground/5 outline-none",
                 contentClassName,
               )}
             >
@@ -402,6 +425,7 @@ export function Select({
           </SelectPrimitive.Positioner>
         </SelectPrimitive.Portal>
       </SelectPrimitive.Root>
+      </LayoutGroup>
 
       {error && (
         <p id={errorId} className="mt-1.5 text-xs text-destructive" role="alert">
