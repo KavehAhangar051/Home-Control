@@ -378,6 +378,7 @@ export default function AnalogInputConfigEditor({
                 disabled={interpretation.gaugeRange.cutoffs.length >= 4}
                 onClick={() => {
                   const { min, max, cutoffs } = interpretation.gaugeRange;
+
                   const previous = cutoffs.length
                     ? Math.max(...cutoffs.map((cutoff) => cutoff.value))
                     : min;
