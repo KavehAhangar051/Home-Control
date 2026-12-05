@@ -127,7 +127,8 @@ export default function ActivityHistorySection() {
           </span>
           <p className="text-sm font-medium text-text-primary">هنوز فعالیتی ثبت نشده است</p>
           <p className="max-w-sm text-xs leading-6 text-text-secondary">
-            پس از کنترل تجهیزات، خواندن سنسورها یا اجرای دکمه‌های سفارشی، رویدادها اینجا نمایش داده می‌شوند.
+            پس از کنترل تجهیزات، خواندن سنسورها یا اجرای دکمه‌های سفارشی، رویدادها اینجا نمایش داده
+            می‌شوند.
           </p>
         </div>
       ) : (
