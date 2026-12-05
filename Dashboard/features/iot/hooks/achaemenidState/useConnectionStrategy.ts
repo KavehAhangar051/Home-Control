@@ -54,7 +54,7 @@ function parseIpv4Int(host: string): number | null {
   return value;
 }
 
-export function isSameIpv4Subnet(ipA: string, ipB: string, prefixLength = 24): boolean {
+function isSameIpv4Subnet(ipA: string, ipB: string, prefixLength = 24): boolean {
   const intA = parseIpv4Int(ipA);
   const intB = parseIpv4Int(ipB);
 
@@ -128,6 +128,7 @@ export function resolveLocalWebSocketCandidates(
 
     if (isSoftApSubnet) {
       pushCandidate(DEFAULT_LOCAL_WS_HOSTS[0]);
+
       for (const host of discovered) pushCandidate(host);
       pushCandidate(localIp);
       pushCandidate(rememberedHost);
@@ -321,6 +322,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
   const randomFn = deps.randomFn ?? Math.random;
   const getLocalNetworkInfoFn = deps.getLocalNetworkInfo ?? getAndroidLocalNetworkInfo;
   const discoverLocalHostsFn = deps.discoverLocalHosts ?? discoverAndroidLocalEspHosts;
+
   const subscribeNetworkChangesFn =
     deps.subscribeNetworkChanges ?? subscribeAndroidNetworkChanges;
 
