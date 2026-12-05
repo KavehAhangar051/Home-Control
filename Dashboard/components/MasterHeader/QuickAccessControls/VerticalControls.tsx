@@ -16,7 +16,7 @@ import {
 } from "@/features/dashboard/navigation";
 import type { WorkspaceView } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { EASE_IN, EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
+import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import SidebarTooltip from "../SidebarTooltip";
 import VoiceCommandButton from "../VoiceCommandButton";
 import type { QuickAccessControlsProps } from "./types";
@@ -48,7 +48,7 @@ const SUBMENU_ITEM_VARIANTS: Variants = {
     y: -5,
     transition: {
       duration: 0.12,
-      ease: EASE_IN,
+      ease: EASE_OUT,
     },
   },
   open: {

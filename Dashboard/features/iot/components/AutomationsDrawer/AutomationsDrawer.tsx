@@ -13,6 +13,7 @@ import {
   TRANSITION_BACKDROP_EXIT,
   TRANSITION_EXIT_MODAL,
 } from "@/lib/ease";
+import { PresenceGate } from "@/lib/presence-gate";
 import AutomationForm from "./components/AutomationForm";
 import AutomationList from "./components/AutomationList";
 import { AutomationProvider } from "./context/AutomationContext";
@@ -71,9 +72,6 @@ export default function AutomationsDrawer({
       {isOpen && (
         <m.div
           key="automations-panel"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="automations-drawer-title"
           initial={reduceMotion ? false : { x: "100%", opacity: 0.85 }}
           animate={{ x: 0, opacity: 1 }}
           exit={
@@ -83,48 +81,62 @@ export default function AutomationsDrawer({
           }
           transition={reduceMotion ? { duration: 0 } : SPRING_PANEL}
           style={{ contain: "layout style" }}
-          className="fixed top-0 right-0 size-full max-w-md bg-background border-l border-border rounded-l-xl shadow-2xl z-50 flex flex-col overflow-hidden"
+          className="fixed top-0 right-0 size-full max-w-md z-50"
           dir="rtl"
         >
-          {/* Header */}
-          <div className="p-6 pb-4 border-b border-border flex justify-between items-center bg-card shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-md bg-muted text-muted-foreground">
-                <Clock className="size-5" />
+          <PresenceGate>
+            {({ gate }) => (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="automations-drawer-title"
+                inert={gate.inert}
+                style={gate.style}
+                className="flex size-full flex-col overflow-hidden rounded-l-xl border-l border-border bg-background shadow-2xl"
+              >
+                {/* Header */}
+                <div className="p-6 pb-4 border-b border-border flex justify-between items-center bg-card shrink-0">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-md bg-muted text-muted-foreground">
+                      <Clock className="size-5" />
+                    </div>
+                    <h2 id="automations-drawer-title" className="font-bold text-lg text-foreground">
+                      مدیریت اتوماسیون‌ها
+                    </h2>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    onClick={onClose}
+                    aria-label="بستن مدیریت اتوماسیون‌ها"
+                    className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <X className="size-5" />
+                  </Button>
+                </div>
+
+                {/* Content Body */}
+                <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] p-6 space-y-6">
+                  {/* Info Box */}
+                  <Alert
+                    variant="info"
+                    className="!flex !items-start !gap-3 !rounded-xl !border-border !bg-muted !p-4 text-xs leading-relaxed text-muted-foreground shadow-none"
+                  >
+                    <Info className="size-4 shrink-0 mt-0.5" />
+                    <p>
+                      زمان‌بندی یا شرط دمایی را تعریف کنید تا فرمان‌ها در زمان مقرر به تجهیزات ارسال
+                      شوند.
+                    </p>
+                  </Alert>
+
+                  <AutomationProvider>
+                    <AutomationForm />
+                    <AutomationList />
+                  </AutomationProvider>
+                </div>
               </div>
-              <h2 id="automations-drawer-title" className="font-bold text-lg text-foreground">
-                مدیریت اتوماسیون‌ها
-              </h2>
-            </div>
-            <Button
-              variant="ghost"
-              type="button"
-              onClick={onClose}
-              aria-label="بستن مدیریت اتوماسیون‌ها"
-              className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <X className="size-5" />
-            </Button>
-          </div>
-
-          {/* Content Body */}
-          <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] p-6 space-y-6">
-            {/* Info Box */}
-            <Alert
-              variant="info"
-              className="!flex !items-start !gap-3 !rounded-xl !border-border !bg-muted !p-4 text-xs leading-relaxed text-muted-foreground shadow-none"
-            >
-              <Info className="size-4 shrink-0 mt-0.5" />
-              <p>
-                زمان‌بندی یا شرط دمایی را تعریف کنید تا فرمان‌ها در زمان مقرر به تجهیزات ارسال شوند.
-              </p>
-            </Alert>
-
-            <AutomationProvider>
-              <AutomationForm />
-              <AutomationList />
-            </AutomationProvider>
-          </div>
+            )}
+          </PresenceGate>
         </m.div>
       )}
     </AnimatePresence>

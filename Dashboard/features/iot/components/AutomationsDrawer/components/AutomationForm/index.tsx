@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, m } from "motion/react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 // Source: https://microinteractions.dev/chevron-morph/
@@ -24,7 +24,6 @@ import { validateConditionEntry } from "@/features/iot/utils/macroEngine";
 import { ActionConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
 import {
   DURATION,
-  EASE_IN,
   EASE_IN_OUT,
   EASE_OUT,
   ERROR_SHAKE_KEYFRAMES,
@@ -86,7 +85,7 @@ function AutomationWizardStepFrame({
       exit={
         reduceMotion
           ? { opacity: 0, transition: { duration: 0 } }
-          : { opacity: 0, x: -slideOffset, transition: { duration: 0.14, ease: EASE_IN } }
+          : { opacity: 0, x: -slideOffset, transition: { duration: 0.14, ease: EASE_OUT } }
       }
       transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
     >
@@ -650,7 +649,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                   variant="ghost"
                   type="button"
                   onClick={handleRuleSave}
-                  className="group min-h-11 gap-2 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 text-xs font-semibold text-accent3-foreground transition-opacity hover:bg-accent3 hover:text-accent3-foreground hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 active:scale-[0.98]"
+                  className="group min-h-11 gap-2 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 text-xs font-semibold text-accent3-foreground transition-[opacity,transform] duration-150 ease-out hover:bg-accent3 hover:text-accent3-foreground hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 active:scale-[0.96]"
                 >
                   <span>{editingId ? "ذخیره تغییرات" : "ثبت اتوماسیون"}</span>
                   <span className="flex size-7 items-center justify-center rounded-lg bg-accent3-foreground/15 transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-105 motion-reduce:transition-none">

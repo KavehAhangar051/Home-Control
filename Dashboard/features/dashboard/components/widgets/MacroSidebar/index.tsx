@@ -11,7 +11,6 @@ import type { Macro } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   DURATION,
-  EASE_IN,
   EASE_OUT,
   EASE_OUT_BACK,
   EXIT_DURATION,
@@ -19,6 +18,7 @@ import {
   TRANSITION_ENTER_QUICK,
 } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
+import { PresenceGate } from "@/lib/presence-gate";
 import { cn } from "@/lib/utils";
 import { isMultiCharTextIcon, MacroGlyph } from "./macro-utils";
 import { filterVisibleMacros } from "./macro-visibility";
@@ -164,7 +164,7 @@ export default function MacroSidebar({
               onClick={() => executeMacro(singleMacro)}
               aria-label={`اجرای دکمه سفارشی ${singleMacro.title}`}
               className={cn(
-                "group inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl border bg-card-bg-solid/95 text-[13px] font-semibold text-text-primary backdrop-blur-md transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main active:scale-[0.97] motion-reduce:transition-none",
+                "group inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl border bg-card-bg-solid/95 text-[13px] font-semibold text-text-primary backdrop-blur-md transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main active:scale-[0.96] motion-reduce:transition-none",
                 triggerPadding,
                 isRunning
                   ? "border-accent3/60 bg-accent3/12"
@@ -227,7 +227,7 @@ export default function MacroSidebar({
               aria-haspopup="menu"
               aria-label="انتخاب و اجرای دکمه‌های سفارشی"
               className={cn(
-                "group inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl border bg-card-bg-solid/95 text-[13px] font-semibold text-text-primary backdrop-blur-md transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main active:scale-[0.97] motion-reduce:transition-none",
+                "group inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl border bg-card-bg-solid/95 text-[13px] font-semibold text-text-primary backdrop-blur-md transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main active:scale-[0.96] motion-reduce:transition-none",
                 triggerPadding,
                 isOpen || hasRecentExecution
                   ? "border-accent3/60 bg-accent3/10"
@@ -302,106 +302,112 @@ export default function MacroSidebar({
                     opacity: 0,
                     y: exitOffsetY,
                     scale: 0.97,
-                    transition: { duration: EXIT_DURATION.quick, ease: EASE_IN },
+                    transition: { duration: EXIT_DURATION.quick, ease: EASE_OUT },
                   }
             }
             transition={
               reduceMotion ? { duration: 0 } : { duration: DURATION.quick, ease: EASE_OUT }
             }
             className={cn(
-              "absolute left-1/2 z-50 w-72 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid p-1.5 text-right shadow-xl ring-1 ring-foreground/5",
+              "absolute left-1/2 z-50 w-72 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid text-right shadow-xl ring-1 ring-foreground/5",
               dropup ? "bottom-full mb-2.5 origin-bottom" : "top-full mt-2.5 origin-top",
             )}
           >
-            <div className="flex items-center justify-between border-b border-border-color/70 px-2.5 pt-1 pb-2">
-              <span className="text-[11px] font-semibold text-text-secondary">
-                اجرای سریع ماکرو
-              </span>
-              <span className="font-mono text-[10px] tabular-nums text-text-muted">
-                {visibleMacros.length} مورد
-              </span>
-            </div>
+            <PresenceGate>
+              {({ gate }) => (
+                <div inert={gate.inert} style={gate.style} className="p-1.5">
+                  <div className="flex items-center justify-between border-b border-border-color/70 px-2.5 pt-1 pb-2">
+                    <span className="text-[11px] font-semibold text-text-secondary">
+                      اجرای سریع ماکرو
+                    </span>
+                    <span className="font-mono text-[10px] tabular-nums text-text-muted">
+                      {visibleMacros.length} مورد
+                    </span>
+                  </div>
 
-            <div className="custom-scrollbar mt-1 flex max-h-72 flex-col gap-0.5 overflow-y-auto pe-0.5">
-              {visibleMacros.map((macro, index) => {
-                const isRecent = recentMacroId === macro.id;
+                  <div className="custom-scrollbar mt-1 flex max-h-72 flex-col gap-0.5 overflow-y-auto pe-0.5">
+                    {visibleMacros.map((macro, index) => {
+                      const isRecent = recentMacroId === macro.id;
 
-                return (
-                  <m.button
-                    key={macro.id}
-                    type="button"
-                    role="menuitem"
-                    initial={reduceMotion ? false : { opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={
-                      reduceMotion
-                        ? { duration: 0 }
-                        : {
-                            ...TRANSITION_ENTER_QUICK,
-                            delay: 0.03 + getStaggerDelay(index, 0.02, 0.16),
+                      return (
+                        <m.button
+                          key={macro.id}
+                          type="button"
+                          role="menuitem"
+                          initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={
+                            reduceMotion
+                              ? { duration: 0 }
+                              : {
+                                  ...TRANSITION_ENTER_QUICK,
+                                  delay: 0.03 + getStaggerDelay(index, 0.02, 0.16),
+                                }
                           }
-                    }
-                    onClick={() => executeMacro(macro)}
-                    className={cn(
-                      "group/macro flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2 py-2 text-right transition-colors duration-150 focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.99]",
-                      isRecent
-                        ? "bg-accent3/12 text-text-primary"
-                        : "text-text-primary hover:bg-sidebar-hover",
-                    )}
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        className={cn(
-                          "flex h-9 shrink-0 items-center justify-center rounded-xl border transition-colors duration-150",
-                          isRecent
-                            ? "border-accent3 bg-accent3 text-accent3-foreground"
-                            : "border-border-color bg-bg-main text-accent3 group-hover/macro:border-accent3/40 group-hover/macro:bg-accent3 group-hover/macro:text-accent3-foreground",
-                          isMultiCharTextIcon(macro.icon) ? "min-w-9 px-1.5" : "w-9",
-                        )}
-                      >
-                        <MacroGlyph icon={macro.icon} className="size-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-semibold text-text-primary">
-                          {macro.title}
-                        </span>
-                        <span className="block text-[11px] tabular-nums text-text-muted">
-                          {macro.actions.length} فرمان هم‌زمان
-                        </span>
-                      </span>
-                    </span>
+                          onClick={() => executeMacro(macro)}
+                          className={cn(
+                            "group/macro flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2 py-2 text-right transition-colors duration-150 focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.99]",
+                            isRecent
+                              ? "bg-accent3/12 text-text-primary"
+                              : "text-text-primary hover:bg-sidebar-hover",
+                          )}
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              className={cn(
+                                "flex h-9 shrink-0 items-center justify-center rounded-xl border transition-colors duration-150",
+                                isRecent
+                                  ? "border-accent3 bg-accent3 text-accent3-foreground"
+                                  : "border-border-color bg-bg-main text-accent3 group-hover/macro:border-accent3/40 group-hover/macro:bg-accent3 group-hover/macro:text-accent3-foreground",
+                                isMultiCharTextIcon(macro.icon) ? "min-w-9 px-1.5" : "w-9",
+                              )}
+                            >
+                              <MacroGlyph icon={macro.icon} className="size-4" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-xs font-semibold text-text-primary">
+                                {macro.title}
+                              </span>
+                              <span className="block text-[11px] tabular-nums text-text-muted">
+                                {macro.actions.length} فرمان هم‌زمان
+                              </span>
+                            </span>
+                          </span>
 
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150",
-                        isRecent
-                          ? "border-accent3/40 bg-accent3/15 text-accent3"
-                          : "border-transparent bg-secondary/70 text-text-muted group-hover/macro:border-accent3/30 group-hover/macro:bg-accent3/12 group-hover/macro:text-accent3",
-                      )}
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150",
+                              isRecent
+                                ? "border-accent3/40 bg-accent3/15 text-accent3"
+                                : "border-transparent bg-secondary/70 text-text-muted group-hover/macro:border-accent3/30 group-hover/macro:bg-accent3/12 group-hover/macro:text-accent3",
+                            )}
+                          >
+                            {isRecent ? (
+                              <Check strokeWidth={2.2} className="size-3.5" />
+                            ) : (
+                              <Play strokeWidth={2} className="size-3" />
+                            )}
+                          </span>
+                        </m.button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-1 border-t border-border-color/70 pt-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleManageMacros}
+                      className="flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                     >
-                      {isRecent ? (
-                        <Check strokeWidth={2.2} className="size-3.5" />
-                      ) : (
-                        <Play strokeWidth={2} className="size-3" />
-                      )}
-                    </span>
-                  </m.button>
-                );
-              })}
-            </div>
-
-            <div className="mt-1 border-t border-border-color/70 pt-1">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={handleManageMacros}
-                className="flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-              >
-                <Settings2 aria-hidden="true" className="size-3.5 shrink-0" />
-                <span>مدیریت دکمه‌های سفارشی</span>
-              </button>
-            </div>
+                      <Settings2 aria-hidden="true" className="size-3.5 shrink-0" />
+                      <span>مدیریت دکمه‌های سفارشی</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </PresenceGate>
           </m.div>
         )}
       </AnimatePresence>

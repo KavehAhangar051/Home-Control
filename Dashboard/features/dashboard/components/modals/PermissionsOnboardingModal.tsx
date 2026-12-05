@@ -40,6 +40,7 @@ import {
   requestSelectedDashboardPermissions,
   subscribePermissionsModal,
 } from "@/lib/permissions";
+import { PresenceGate } from "@/lib/presence-gate";
 
 interface PermissionDescriptor {
   id: DashboardPermissionId;
@@ -236,224 +237,252 @@ export default function PermissionsOnboardingModal() {
               : { opacity: 0, transition: TRANSITION_BACKDROP_EXIT }
           }
           transition={reduceMotion ? { duration: 0 } : TRANSITION_BACKDROP_ENTER}
-          onClick={() => void handleCloseAsEssential()}
-          className="fixed inset-0 z-[185] flex items-end justify-center bg-black/65 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:items-center sm:p-5"
+          className="fixed inset-0 z-[185] bg-black/65 backdrop-blur-[2px]"
         >
-          <m.div
-            key="permissions-onboarding-dialog"
-            initial={reduceMotion ? false : { opacity: 0, y: 14, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={
-              reduceMotion
-                ? { opacity: 0, transition: { duration: 0 } }
-                : { opacity: 0, y: 8, scale: 0.97, transition: TRANSITION_EXIT_MODAL }
-            }
-            transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_MODAL}
-            onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-xl"
-          >
-            <div className="bezel-shell">
-              <Card className="bezel-core flex max-h-[calc(100dvh-1rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden overscroll-contain bg-card-bg-solid text-right shadow-2xl">
-                <CardHeader className="shrink-0 border-b border-border-color px-4 pb-3 pt-4 sm:px-6 sm:pb-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
-                      <CardTitle
-                        id="permissions-modal-title"
-                        className="flex items-center gap-2 text-base font-semibold text-balance text-text-primary sm:text-lg"
-                      >
-                        <ShieldCheck
-                          strokeWidth={1.8}
-                          aria-hidden="true"
-                          className="size-4.5 shrink-0 text-accent3"
-                        />
-                        <span>دسترسی‌های داشبورد</span>
-                      </CardTitle>
-                      <p className="text-xs leading-6 text-text-secondary">
-                        مجوزهای موردنیاز را انتخاب کنید؛ وضعیت سیستم و انتخاب‌های داشبورد جداگانه
-                        نگهداری می‌شوند.
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => void handleCloseAsEssential()}
-                      disabled={isSubmitting}
-                      aria-label="بستن پنجره دسترسی‌ها"
-                      className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-color bg-card-bg text-text-secondary transition-colors hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-                    >
-                      <X aria-hidden="true" className="size-4" strokeWidth={2} />
-                    </button>
-                  </div>
-                </CardHeader>
-
-                <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-0">
-                  <div className="divide-y divide-border-color">
-                    {PERMISSION_ITEMS.map(({ id, title, description, required, Icon }, index) => {
-                      const snapshot = statuses[id];
-                      const statusMeta = formatStatusLabel(snapshot?.status, snapshot?.detail);
-                      const isUnsupported = snapshot?.status === "unsupported";
-                      const isChecked = required ? true : selection[id] && !isUnsupported;
-
-                      return (
-                        <m.div
-                          key={id}
-                          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={
-                            reduceMotion
-                              ? { duration: 0 }
-                              : {
-                                  duration: 0.22,
-                                  ease: EASE_OUT,
-                                  delay: 0.1 + getStaggerDelay(index, 0.03, 0.16),
-                                }
-                          }
-                          className="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-6 sm:py-3.5"
-                        >
-                          <div className="flex min-w-0 flex-1 items-start gap-3">
-                            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-primary">
-                              <Icon aria-hidden="true" className="size-4" strokeWidth={1.7} />
-                            </div>
-
-                            <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                <span className="text-xs font-semibold text-text-primary sm:text-sm">
-                                  {title}
-                                </span>
-                                <span aria-hidden="true" className="text-text-muted">
-                                  ·
-                                </span>
-                                <span
-                                  className={`inline-flex items-center gap-1 text-[11px] font-medium ${statusMeta.toneClass}`}
-                                >
-                                  {snapshot?.status === "granted" && (
-                                    <Check aria-hidden="true" className="size-3 shrink-0" />
-                                  )}
-                                  {snapshot?.status === "denied" && (
-                                    <Info aria-hidden="true" className="size-3 shrink-0" />
-                                  )}
-                                  {statusMeta.text}
-                                </span>
-                              </div>
-                              <p className="text-[11px] leading-5 text-text-secondary sm:text-xs">
-                                {description}
-                              </p>
-                            </div>
+          <PresenceGate>
+            {({ gate }) => (
+              <div
+                inert={gate.inert}
+                style={gate.style}
+                className="relative flex size-full items-end justify-center p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:items-center sm:p-5"
+              >
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label="بستن پنجره دسترسی‌ها"
+                  onClick={() => void handleCloseAsEssential()}
+                  className="fixed inset-0 cursor-default border-0 bg-transparent p-0"
+                />
+                <m.div
+                  key="permissions-onboarding-dialog"
+                  initial={reduceMotion ? false : { opacity: 0, y: 14, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={
+                    reduceMotion
+                      ? { opacity: 0, transition: { duration: 0 } }
+                      : { opacity: 0, y: 8, scale: 0.97, transition: TRANSITION_EXIT_MODAL }
+                  }
+                  transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_MODAL}
+                  className="relative z-10 w-full max-w-xl"
+                >
+                  <div className="bezel-shell">
+                    <Card className="bezel-core flex max-h-[calc(100dvh-1rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden overscroll-contain bg-card-bg-solid text-right shadow-2xl">
+                      <CardHeader className="shrink-0 border-b border-border-color px-4 pb-3 pt-4 sm:px-6 sm:pb-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1">
+                            <CardTitle
+                              id="permissions-modal-title"
+                              className="flex items-center gap-2 text-base font-semibold text-balance text-text-primary sm:text-lg"
+                            >
+                              <ShieldCheck
+                                strokeWidth={1.8}
+                                aria-hidden="true"
+                                className="size-4.5 shrink-0 text-accent3"
+                              />
+                              <span>دسترسی‌های داشبورد</span>
+                            </CardTitle>
+                            <p className="text-xs leading-6 text-text-secondary">
+                              مجوزهای موردنیاز را انتخاب کنید؛ وضعیت سیستم و انتخاب‌های داشبورد
+                              جداگانه نگهداری می‌شوند.
+                            </p>
                           </div>
 
-                          {required ? (
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <span className="inline-flex shrink-0 cursor-help items-center gap-1 text-[11px] font-medium text-text-muted whitespace-nowrap">
-                                    <Lock aria-hidden="true" className="size-3.5" />
-                                    ضروری
-                                  </span>
-                                }
-                              />
-                              <TooltipContent>
-                                برای ذخیره رضایت کوکی و تنظیمات ضروری است
-                              </TooltipContent>
-                            </Tooltip>
-                          ) : (
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={isChecked}
-                              aria-label={title}
-                              disabled={isUnsupported || isSubmitting}
-                              onClick={() => handleToggleItem(id)}
-                              className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[7px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg-solid disabled:cursor-not-allowed disabled:opacity-45"
-                            >
-                              <GrainToggleEffect
-                                value={isChecked}
-                                size="sm"
-                                onColor="var(--accent3)"
-                                offColor="var(--bg-main)"
-                                reducedMotion={reduceMotion}
-                              />
-                            </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleCloseAsEssential()}
+                            disabled={isSubmitting}
+                            aria-label="بستن پنجره دسترسی‌ها"
+                            className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-color bg-card-bg text-text-secondary transition-colors hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                          >
+                            <X aria-hidden="true" className="size-4" strokeWidth={2} />
+                          </button>
+                        </div>
+                      </CardHeader>
+
+                      <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-0">
+                        <div className="divide-y divide-border-color">
+                          {PERMISSION_ITEMS.map(
+                            ({ id, title, description, required, Icon }, index) => {
+                              const snapshot = statuses[id];
+
+                              const statusMeta = formatStatusLabel(
+                                snapshot?.status,
+                                snapshot?.detail,
+                              );
+
+                              const isUnsupported = snapshot?.status === "unsupported";
+                              const isChecked = required ? true : selection[id] && !isUnsupported;
+
+                              return (
+                                <m.div
+                                  key={id}
+                                  initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={
+                                    reduceMotion
+                                      ? { duration: 0 }
+                                      : {
+                                          duration: 0.22,
+                                          ease: EASE_OUT,
+                                          delay: 0.1 + getStaggerDelay(index, 0.03, 0.16),
+                                        }
+                                  }
+                                  className="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-6 sm:py-3.5"
+                                >
+                                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                                    <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-primary">
+                                      <Icon
+                                        aria-hidden="true"
+                                        className="size-4"
+                                        strokeWidth={1.7}
+                                      />
+                                    </div>
+
+                                    <div className="min-w-0 flex-1 space-y-0.5">
+                                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                        <span className="text-xs font-semibold text-text-primary sm:text-sm">
+                                          {title}
+                                        </span>
+                                        <span aria-hidden="true" className="text-text-muted">
+                                          ·
+                                        </span>
+                                        <span
+                                          className={`inline-flex items-center gap-1 text-[11px] font-medium ${statusMeta.toneClass}`}
+                                        >
+                                          {snapshot?.status === "granted" && (
+                                            <Check aria-hidden="true" className="size-3 shrink-0" />
+                                          )}
+                                          {snapshot?.status === "denied" && (
+                                            <Info aria-hidden="true" className="size-3 shrink-0" />
+                                          )}
+                                          {statusMeta.text}
+                                        </span>
+                                      </div>
+                                      <p className="text-[11px] leading-5 text-text-secondary sm:text-xs">
+                                        {description}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  {required ? (
+                                    <Tooltip>
+                                      <TooltipTrigger
+                                        render={
+                                          <span className="inline-flex shrink-0 cursor-help items-center gap-1 text-[11px] font-medium text-text-muted whitespace-nowrap">
+                                            <Lock aria-hidden="true" className="size-3.5" />
+                                            ضروری
+                                          </span>
+                                        }
+                                      />
+                                      <TooltipContent>
+                                        برای ذخیره رضایت کوکی و تنظیمات ضروری است
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      role="switch"
+                                      aria-checked={isChecked}
+                                      aria-label={title}
+                                      disabled={isUnsupported || isSubmitting}
+                                      onClick={() => handleToggleItem(id)}
+                                      className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[7px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg-solid disabled:cursor-not-allowed disabled:opacity-45"
+                                    >
+                                      <GrainToggleEffect
+                                        value={isChecked}
+                                        size="sm"
+                                        onColor="var(--accent3)"
+                                        offColor="var(--bg-main)"
+                                        reducedMotion={reduceMotion}
+                                      />
+                                    </button>
+                                  )}
+                                </m.div>
+                              );
+                            },
                           )}
-                        </m.div>
-                      );
-                    })}
-                  </div>
+                        </div>
 
-                  <AutoHeight deps={[hasReviewedOnce, blockedIds.length]}>
-                    <AnimatePresence mode="wait">
-                      {hasReviewedOnce && blockedIds.length > 0 && (
-                        <m.div
-                          key={`blocked-permissions-${blockedIds.join(",")}`}
-                          initial={reduceMotion ? false : { opacity: 0, y: -4 }}
-                          animate={
-                            reduceMotion
-                              ? { opacity: 1, y: 0 }
-                              : {
-                                  opacity: 1,
-                                  y: 0,
-                                  x: [...ERROR_SHAKE_KEYFRAMES],
-                                  transition: {
-                                    opacity: TRANSITION_ENTER_QUICK,
-                                    y: TRANSITION_ENTER_QUICK,
-                                    x: { duration: 0.34, ease: EASE_IN_OUT },
-                                  },
+                        <AutoHeight deps={[hasReviewedOnce, blockedIds.length]}>
+                          <AnimatePresence mode="wait">
+                            {hasReviewedOnce && blockedIds.length > 0 && (
+                              <m.div
+                                key={`blocked-permissions-${blockedIds.join(",")}`}
+                                initial={reduceMotion ? false : { opacity: 0, y: -4 }}
+                                animate={
+                                  reduceMotion
+                                    ? { opacity: 1, y: 0 }
+                                    : {
+                                        opacity: 1,
+                                        y: 0,
+                                        x: [...ERROR_SHAKE_KEYFRAMES],
+                                        transition: {
+                                          opacity: TRANSITION_ENTER_QUICK,
+                                          y: TRANSITION_ENTER_QUICK,
+                                          x: { duration: 0.34, ease: EASE_IN_OUT },
+                                        },
+                                      }
                                 }
-                          }
-                          exit={
-                            reduceMotion
-                              ? { opacity: 0, transition: { duration: 0 } }
-                              : { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
-                          }
-                          className="border-t border-border-color px-4 py-3 sm:px-6"
+                                exit={
+                                  reduceMotion
+                                    ? { opacity: 0, transition: { duration: 0 } }
+                                    : { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
+                                }
+                                className="border-t border-border-color px-4 py-3 sm:px-6"
+                              >
+                                <Alert variant="warning" dir="rtl">
+                                  <Info aria-hidden="true" className="size-4" />
+                                  <AlertTitle>برخی دسترسی‌ها در مرورگر مسدود شده‌اند</AlertTitle>
+                                  <AlertDescription>
+                                    از تنظیمات دستگاه یا مرورگر مجوزهای مسدودشده را آزاد کنید یا
+                                    مستقیم وارد داشبورد شوید.
+                                  </AlertDescription>
+                                </Alert>
+                              </m.div>
+                            )}
+                          </AnimatePresence>
+                        </AutoHeight>
+                      </CardContent>
+
+                      <CardFooter className="sticky bottom-0 z-10 flex shrink-0 flex-col-reverse gap-2.5 border-t border-border-color bg-card-bg-solid px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => void handleCloseAsEssential()}
+                          disabled={isSubmitting}
+                          className="min-h-11 w-full whitespace-nowrap shrink-0 sm:w-auto"
                         >
-                          <Alert variant="warning" dir="rtl">
-                            <Info aria-hidden="true" className="size-4" />
-                            <AlertTitle>برخی دسترسی‌ها در مرورگر مسدود شده‌اند</AlertTitle>
-                            <AlertDescription>
-                              از تنظیمات دستگاه یا مرورگر مجوزهای مسدودشده را آزاد کنید یا مستقیم
-                              وارد داشبورد شوید.
-                            </AlertDescription>
-                          </Alert>
-                        </m.div>
-                      )}
-                    </AnimatePresence>
-                  </AutoHeight>
-                </CardContent>
+                          فقط موارد ضروری
+                        </Button>
 
-                <CardFooter className="sticky bottom-0 z-10 flex shrink-0 flex-col-reverse gap-2.5 border-t border-border-color bg-card-bg-solid px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => void handleCloseAsEssential()}
-                    disabled={isSubmitting}
-                    className="min-h-11 w-full whitespace-nowrap shrink-0 sm:w-auto"
-                  >
-                    فقط موارد ضروری
-                  </Button>
-
-                  {hasReviewedOnce && blockedIds.length > 0 ? (
-                    <Button
-                      type="button"
-                      onClick={() => setIsOpen(false)}
-                      className="min-h-11 w-full bg-accent3 text-accent3-foreground hover:opacity-90 whitespace-nowrap shrink-0 sm:w-auto"
-                    >
-                      ورود به داشبورد
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      onClick={() => void handleGrantAll()}
-                      disabled={isSubmitting}
-                      className="min-h-11 w-full bg-accent3 text-accent3-foreground hover:opacity-90 whitespace-nowrap shrink-0 sm:w-auto"
-                    >
-                      <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
-                      <span>{isSubmitting ? "در حال دریافت مجوزها..." : "تایید و فعال‌سازی"}</span>
-                    </Button>
-                  )}
-                </CardFooter>
-              </Card>
-            </div>
-          </m.div>
+                        {hasReviewedOnce && blockedIds.length > 0 ? (
+                          <Button
+                            type="button"
+                            onClick={() => setIsOpen(false)}
+                            className="min-h-11 w-full bg-accent3 text-accent3-foreground hover:opacity-90 whitespace-nowrap shrink-0 sm:w-auto"
+                          >
+                            ورود به داشبورد
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            onClick={() => void handleGrantAll()}
+                            disabled={isSubmitting}
+                            className="min-h-11 w-full bg-accent3 text-accent3-foreground hover:opacity-90 whitespace-nowrap shrink-0 sm:w-auto"
+                          >
+                            <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
+                            <span>
+                              {isSubmitting ? "در حال دریافت مجوزها..." : "تایید و فعال‌سازی"}
+                            </span>
+                          </Button>
+                        )}
+                      </CardFooter>
+                    </Card>
+                  </div>
+                </m.div>
+              </div>
+            )}
+          </PresenceGate>
         </m.div>
       )}
     </AnimatePresence>

@@ -23,6 +23,7 @@ import {
 } from "@/features/iot/utils/analogOutput";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
+import { PresenceGate } from "@/lib/presence-gate";
 import type { SegmentData } from "../core/types";
 import type { SegmentMenuPosition } from "../hooks/useCardHeaderLayout";
 import AnalogInputConfigEditor from "./AnalogInputConfigEditor";
@@ -121,104 +122,112 @@ export default function SegmentSettingsMenu({
       }
       transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
     >
-      <div
-        className={`relative ${
-          isAnalogInput ? "w-[280px] sm:w-[304px]" : "w-[256px] sm:w-[280px]"
-        } max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain bg-card-bg-solid transform-gpu border border-border-color rounded-2xl shadow-xl p-3.5 flex flex-col gap-3 cursor-default text-right [scrollbar-gutter:stable]`}
-      >
-        {/* Segment Identity & Pin Metadata */}
-        <div className="flex items-center justify-between gap-2 border-b border-border-color pb-2.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <div
-              className={`size-7 rounded-lg flex items-center justify-center shrink-0 ${
-                isPinOn ? "bg-accent3-transparent text-accent3" : "bg-muted text-muted-foreground"
-              }`}
-              aria-hidden="true"
-            >
-              {segment.icon && !hasIcon(segment.icon) ? (
-                <span className="text-xs leading-none flex items-center justify-center size-4">
-                  {segment.icon}
+      <PresenceGate>
+        {({ gate }) => (
+          <div
+            inert={gate.inert}
+            style={gate.style}
+            className={`relative ${
+              isAnalogInput ? "w-[280px] sm:w-[304px]" : "w-[256px] sm:w-[280px]"
+            } max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain bg-card-bg-solid transform-gpu border border-border-color rounded-2xl shadow-xl p-3.5 flex flex-col gap-3 cursor-default text-right [scrollbar-gutter:stable]`}
+          >
+            {/* Segment Identity & Pin Metadata */}
+            <div className="flex items-center justify-between gap-2 border-b border-border-color pb-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <div
+                  className={`size-7 rounded-lg flex items-center justify-center shrink-0 ${
+                    isPinOn
+                      ? "bg-accent3-transparent text-accent3"
+                      : "bg-muted text-muted-foreground"
+                  }`}
+                  aria-hidden="true"
+                >
+                  {segment.icon && !hasIcon(segment.icon) ? (
+                    <span className="text-xs leading-none flex items-center justify-center size-4">
+                      {segment.icon}
+                    </span>
+                  ) : (
+                    React.createElement(getSegmentIcon(segment.icon), { className: "size-4" })
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="block font-sans font-bold text-text-primary text-xs truncate">
+                    {segment.title}
+                  </span>
+                  <span className="block text-[10px] tabular-nums text-text-muted">
+                    پایه {segment.pin} ·{" "}
+                    {isAnalogOutput
+                      ? `${currentPercent}% (${currentDuty}/${maxDuty})`
+                      : isAnalogInput
+                        ? `${adcPercent}% · ~${adcVoltage}V (${adcRaw}/${adcMax})`
+                        : isPinOn
+                          ? "روشن"
+                          : "خاموش"}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* PWM Hardware Metadata for analog_output */}
+            {isAnalogOutput && (
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border-color bg-secondary px-2.5 py-2 text-[11px] tabular-nums">
+                <div className="flex flex-col">
+                  <span className="text-[10px] text-text-muted">رزولوشن PWM</span>
+                  <span className="font-mono font-semibold text-text-primary" dir="ltr">
+                    {pwmRes}-bit (0..{maxDuty})
+                  </span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-[10px] text-text-muted">فرکانس LEDC</span>
+                  <span className="font-mono font-semibold text-text-primary" dir="ltr">
+                    {pwmFreq} Hz
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Live ADC1 Parameter Editor for analog_input */}
+            {isAnalogInput && <AnalogInputConfigEditor segment={segment} onApplied={onCloseMenu} />}
+
+            {/* Mode & Auto-Off Timer Controls */}
+            {onUpdateSegmentMode && !isReadOnlyInput && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-semibold text-text-secondary">
+                  {isAnalogOutput ? "تایمر خاموشی خودکار" : "حالت کلید و تایمر خودکار"}
                 </span>
-              ) : (
-                React.createElement(getSegmentIcon(segment.icon), { className: "size-4" })
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <span className="block font-sans font-bold text-text-primary text-xs truncate">
-                {segment.title}
-              </span>
-              <span className="block text-[10px] tabular-nums text-text-muted">
-                پایه {segment.pin} ·{" "}
-                {isAnalogOutput
-                  ? `${currentPercent}% (${currentDuty}/${maxDuty})`
-                  : isAnalogInput
-                    ? `${adcPercent}% · ~${adcVoltage}V (${adcRaw}/${adcMax})`
-                    : isPinOn
-                      ? "روشن"
-                      : "خاموش"}
-              </span>
-            </div>
-          </div>
-        </div>
+                <div className="flex items-center justify-between bg-secondary rounded-xl p-2 border border-border-color">
+                  <SegmentControls
+                    segment={segment}
+                    mode={mode}
+                    onUpdateSegmentMode={onUpdateSegmentMode}
+                    onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
+                    countdown={countdown}
+                    {...autoOffMenuProps}
+                  />
+                </div>
+              </div>
+            )}
 
-        {/* PWM Hardware Metadata for analog_output */}
-        {isAnalogOutput && (
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border-color bg-secondary px-2.5 py-2 text-[11px] tabular-nums">
-            <div className="flex flex-col">
-              <span className="text-[10px] text-text-muted">رزولوشن PWM</span>
-              <span className="font-mono font-semibold text-text-primary" dir="ltr">
-                {pwmRes}-bit (0..{maxDuty})
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-[10px] text-text-muted">فرکانس LEDC</span>
-              <span className="font-mono font-semibold text-text-primary" dir="ltr">
-                {pwmFreq} Hz
-              </span>
+            {/* Destructive Action */}
+            <div className="pt-1.5 border-t border-border-color">
+              <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-secondary">
+                <span className="text-xs font-bold text-destructive truncate">
+                  حذف این قطعه از داشبورد
+                </span>
+                <DeleteButton
+                  size="sm"
+                  resetAfter={0}
+                  onConfirm={() => {
+                    onCloseMenu();
+                    onRemove(segment.id);
+                  }}
+                  label={`حذف قطعه ${segment.title}`}
+                />
+              </div>
             </div>
           </div>
         )}
-
-        {/* Live ADC1 Parameter Editor for analog_input */}
-        {isAnalogInput && <AnalogInputConfigEditor segment={segment} onApplied={onCloseMenu} />}
-
-        {/* Mode & Auto-Off Timer Controls */}
-        {onUpdateSegmentMode && !isReadOnlyInput && (
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold text-text-secondary">
-              {isAnalogOutput ? "تایمر خاموشی خودکار" : "حالت کلید و تایمر خودکار"}
-            </span>
-            <div className="flex items-center justify-between bg-secondary rounded-xl p-2 border border-border-color">
-              <SegmentControls
-                segment={segment}
-                mode={mode}
-                onUpdateSegmentMode={onUpdateSegmentMode}
-                onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
-                countdown={countdown}
-                {...autoOffMenuProps}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Destructive Action */}
-        <div className="pt-1.5 border-t border-border-color">
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-secondary">
-            <span className="text-xs font-bold text-destructive truncate">
-              حذف این قطعه از داشبورد
-            </span>
-            <DeleteButton
-              size="sm"
-              resetAfter={0}
-              onConfirm={() => {
-                onCloseMenu();
-                onRemove(segment.id);
-              }}
-              label={`حذف قطعه ${segment.title}`}
-            />
-          </div>
-        </div>
-      </div>
+      </PresenceGate>
     </m.div>
   );
 

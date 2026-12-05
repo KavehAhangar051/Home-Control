@@ -32,7 +32,7 @@ export function Checkbox({
       disabled={disabled}
       onCheckedChange={(nextChecked) => onCheckedChange?.(Boolean(nextChecked))}
       className={cn(
-        "peer inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-border-color bg-bg-main text-accent3-foreground transition-[background-color,border-color,transform] duration-150 hover:border-accent3/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3/35 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid active:scale-[0.94] data-checked:border-accent3 data-checked:bg-accent3 data-disabled:cursor-not-allowed data-disabled:opacity-50 motion-reduce:transition-none",
+        "peer inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-border-color bg-bg-main text-accent3-foreground transition-[background-color,border-color,transform] duration-150 hover:border-accent3/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3/35 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid active:not-disabled:scale-[0.96] data-checked:border-accent3 data-checked:bg-accent3 data-disabled:cursor-not-allowed data-disabled:opacity-50 motion-reduce:transition-none",
         size === "sm" ? "size-4" : "size-[18px]",
         className,
       )}

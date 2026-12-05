@@ -24,7 +24,7 @@ This document is the primary technical guide for contributors and coding agents 
 ## Current module inventory (4 December 2026)
 
 - Global notifications are owned by `components/dissolve/global-toast-provider.tsx`, mounted from `app/layout.tsx`. The old `ToastNotification.tsx` was a no-op compatibility component and is not part of the active notification path.
-- The pre-cleanup Knip graph identified 19 unreferenced files. The obsolete standalone ruler-slider wrapper, icon barrels/unused icons, ReUI IconStack/Scrollspy, obsolete mobile voice button, no-op toast wrapper, unused workflow schematic helpers, old MQTT wizard steps, and dashboard barrel were removed. The active ruler style remains implemented by `DashboardSlider` through Dissolve `RulerPicker`.  A subsequent full TypeScript build exposed that `InitialAppLoader` itself had no application consumer but still referenced the deleted Motion loader; the unused `InitialAppLoader` and its three-file private loader chain were therefore removed together. The unused Gooey Radio Group component and its custom-element registration module were also removed together after Knip confirmed no consumer.
+- The pre-cleanup Knip graph identified 19 unreferenced files. The obsolete standalone ruler-slider wrapper, icon barrels/unused icons, ReUI IconStack/Scrollspy, obsolete mobile voice button, no-op toast wrapper, unused workflow schematic helpers, old MQTT wizard steps, and dashboard barrel were removed. The active ruler style remains implemented by `DashboardSlider` through Dissolve `RulerPicker`. A subsequent full TypeScript build exposed that `InitialAppLoader` itself had no application consumer but still referenced the deleted Motion loader; the unused `InitialAppLoader` and its three-file private loader chain were therefore removed together. The unused Gooey Radio Group component and its custom-element registration module were also removed together after Knip confirmed no consumer.
 - The full Knip audit and production dependency/file audit pass on `main` (4 December 2026): no unused files, dependencies, or exports remain in the full graph.
 - `metadata.json` is Google AI Studio host metadata, not a dashboard runtime dependency. Keep `requestFramePermissions` aligned with browser capabilities actually used by the app; leave `majorCapabilities` empty unless a real Gemini API integration and its SDK are added. Browser speech recognition and the Cloudflare Worker do not require `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API`. `AddSegmentHardwareStep.tsx` is a lazy-loaded wizard entry referenced by `AddSegmentForm`; preserve it and its selector/panel dependencies even though ordinary static imports do not reveal the entry. The ADC high/low fallback constants remain module-private because they are used internally but are not public API.
 - Knip CI is an enforcing gate, not a diagnostic-only report. It runs the full audit (`bunx --bun knip@6.50.0 --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors`), the production dependency/file audit (`--production --exclude exports,types`), and a dedicated circular-dependency audit (`--cycles --reporter cycles`). Circular dependencies are configured as errors; the cycle audit intentionally uses Knip's default static-import graph and does not treat deferred dynamic imports as initialization cycles. Both configuration hints and tag hints fail CI. The full audit includes namespace exports and namespace types (`nsExports`, `nsTypes`) in addition to ordinary exports and types. The only targeted `ignoreIssues` exception is the default export of `tools/oxlint/anti-slop/index.ts`: Oxlint loads this plugin entry by its configured file path, outside the static import graph, so the exported plugin is an intentional external contract rather than dead code. Do not broaden this exception or remove the entry export. The `ignoreBinaries: ["cap"]` entry is also intentional: `android:prepare` installs the exact Capacitor CLI and Android platform versions from `package.json` with `--no-save`, keeping native-build-only tooling out of the normal dependency graph while making `cap sync` available to the Android workflow.
@@ -35,7 +35,6 @@ This document is the primary technical guide for contributors and coding agents 
 - `scripts/install-capacitor-platform.mjs` installs the generated Android platform and CLI at the exact `@capacitor/core` version, and refuses to proceed when the Capacitor App plugin or Capgo updater major does not match the Capacitor major. This prevents a native build from silently mixing incompatible bridge/plugin generations. It also creates the Android platform through Bun when absent, without relying on Unix-only shell directory checks.
 - Current compatible line: Capacitor `8.6.3`, `@capacitor/app` `8.1.2`, and Capgo Updater `8.54.2`. Capgo Updater `9.0.1` is now published for Capacitor 9, while `8.54.2` declares a Capacitor 8 peer dependency. Keep this project on the matched v8 line until a coordinated migration is approved: Capacitor 9 requires Node.js 24+, Android Studio `2026.1.4+`, AGP `9.4.1`, Gradle `9.8.2`, Android API 26+, and iOS 16+. Raising minSdk from the current API 24 would drop Android 7/7.1 support. Capacitor Updater v9 also removes the old per-event listeners and changes defaults, so migration must update all Capacitor packages together, review updater API/config changes, regenerate native projects, and validate OTA rollback on representative devices. Do not merge isolated Dependabot major bumps.
 - A Capacitor 9 migration is a coordinated native toolchain change, not a package-only bump: Android Studio `2026.1.4+`, AGP `9.4.1`, Gradle `9.8.2`, compile/target SDK `37`, and minimum SDK `26` are required by the current migration guide. The project currently supports Android API `24+`; moving to API 26 would drop Android 7/7.1 devices. Review that support loss explicitly, then migrate the generated Gradle project and validate native permissions, edge-to-edge/safe-area behavior, updater compatibility and rollback before publishing. Keep Capacitor 8 until those prerequisites are resolved.
-
 
 ## Android Release R8 optimization (3 December 2026)
 
@@ -57,7 +56,6 @@ This document is the primary technical guide for contributors and coding agents 
 - **OS compatibility is not a separate product variant:** keep the current Capacitor 8 minimum API baseline (`24`, Android 7+) unless a measured plugin/runtime incompatibility requires raising it. Android 9 (API 28) and Android 10 (API 29) are compatibility test targets, not separate APK flavors. CPU ABI splitting is independent of `minSdk`/`targetSdk`; Play App Bundles perform device-targeted APK delivery from one AAB. The universal APK remains available for direct GitHub installation when the ABI is unknown.
 - **Release signing:** every Native release requires the persistent JKS configured through the four GitHub Actions secrets and pinned by `docs/android-release-certificate.sha256`. The workflow fails before packaging if a secret is missing, the keystore/alias/password is invalid, or the certificate fingerprint differs; generating or falling back to a temporary key is prohibited. The APK and AAB signatures are both verified against the pinned certificate. Keep an encrypted, recoverable backup of the private keystore outside the repository and never rotate it casually: Android accepts updates only when the signing identity matches the installed app or a valid signing-certificate lineage is supplied. The AAB is an upload artifact for Play Console and is not directly installable; if Play App Signing is enabled, distinguish the upload key from the app-signing key used by Google Play for delivered APKs. See the [Android app-signing guidance](https://developer.android.com/studio/publish/app-signing) and [Play App Signing documentation](https://support.google.com/googleplay/android-developer/answer/9842756).
 
-
 ## Browser performance diagnostics accuracy (4 December 2026)
 
 - The opt-in `window.__dashboardPerf` observer keeps a maximum 1-second-gap / 5-second-duration CLS session window instead of summing every layout shift across the document.
@@ -78,7 +76,6 @@ This document is the primary technical guide for contributors and coding agents 
 ## Android Native WebView startup (2 December 2026)
 
 - The Android hardware diagnostics bridge reports the actual running process bitness (`Process.is64Bit`) and WebView provider package/version through AndroidX `WebViewCompat.getCurrentWebViewPackage`. The API reads provider metadata without initializing WebView; missing provider metadata remains non-fatal and the Dashboard hides unavailable optional rows.
-
 
 - The Android platform is generated by Capacitor during `android:prepare`; native customizations therefore live in the tracked `scripts/prepare-android.mjs` generator rather than relying on an untracked local `android/` directory.
 - `CapacitorUpdaterBootstrap` is mounted exactly once from `app/layout.tsx`.
@@ -245,6 +242,7 @@ Keep transport concerns out of presentational components where practical. Compon
 - **Device command contracts (`features/iot/services/ports.ts`):** Application-facing command types are owned by the transport-independent port. MQTT frame encoders consume those contracts and retain legacy type re-exports for source compatibility; the port must never import types from a concrete MQTT adapter. Broker-setting storage failures are diagnostic-only: saved settings fall back to the existing defaults without interrupting MQTT initialization.
 
 Informational MQTT connection and state-message logs are development-only to avoid per-message console overhead in production; warnings and errors remain visible.
+
 - Incoming pin updates are coalesced and applied once per animation frame. Before applying an authoritative full `state_sync`, flush earlier queued pin updates so a delayed frame cannot overwrite the newer snapshot with stale values. A manual flush cancels its pending animation-frame callback before applying the batch.
 
 ### Settings — `features/settings/`
@@ -362,7 +360,6 @@ Before submitting a change, run `bun run lint` and `bun run typecheck`; report e
 
 When uncertain, prefer inspecting existing patterns and protocol documents over inventing new conventions.
 
-
 ## 13. Current engineering decisions and lessons (November 2026)
 
 - The legacy `@dnd-kit/core`, `@dnd-kit/sortable`, and `@dnd-kit/utilities` stack was replaced by `@dnd-kit/react` and `@dnd-kit/dom` (both locked at 0.5.3). Preserve the existing interaction contract: groups reorder independently, segments stay within their owning group, trash targets remove supported items, and pointer activation retains its 5px threshold.
@@ -371,7 +368,6 @@ When uncertain, prefer inspecting existing patterns and protocol documents over 
 - The View Transition implementation follows the explicit dashboard animation preference. Do not let the OS `prefers-reduced-motion` media query silently override a dashboard setting that the user explicitly enabled.
 - Automated browser E2E testing frameworks are excluded from this repository by project policy; the project owner performs hands-on browser verification directly.
 - Performance changes follow a measure → identify → change → re-measure workflow. New libraries, memoization, or architectural abstractions are not improvements without evidence.
-
 
 ## 14. Modernization findings and current direction (18 November 2026)
 
@@ -421,7 +417,7 @@ When uncertain, prefer inspecting existing patterns and protocol documents over 
 - **Desktop header-integrated Macro selector (`MacroSidebar`):** Custom buttons / macros no longer render as a floating strip above the workspace. On desktop (`md:`+), `features/dashboard/components/widgets/MacroSidebar/index.tsx` mounts inside `DashboardBreadcrumb` next to `WorkspaceViewModeSelector` (offering 1-click execution for a single macro or an anchored popover selector for multiple macros) and exports shared `filterVisibleMacros` / `MacroGlyph` helpers reused by `MobileDockNav`.
 - **Global notifications (`GlobalToastProvider`):** `app/layout.tsx` mounts `components/dissolve/global-toast-provider.tsx`; it bridges store-level IoT notifications into the lightweight DOM `ToastProvider` and `useToast` lifecycle.
 - **Unified active (`1`) input segment styling & submenu icons:** Active input segments now share the same `accent3` active surface tint (`bg-accent3-transparent`), border (`border-accent3`), icon badge (`bg-accent3 text-accent3-foreground`), and Canvas wire/port styling as output segments while displaying a read-only `ورودی` badge. All submenu entries in `features/dashboard/navigation.ts` (`MODULES_TABS`, `AUTOMATIONS_TABS`, `SETTINGS_TABS`) define Lucide icons rendered across desktop sidebar submenus, mobile Dock panels, mobile subsection tabs, and header breadcrumbs.
-- **Breadcrumb active leaf hierarchy (`DashboardBreadcrumb.tsx`) & symmetric exit animations:** When a subsection is active, `DashboardBreadcrumb` renders the terminal subsection crumb as the bold active `<BreadcrumbPage>` (`aria-current="page"`, `font-semibold text-sidebar-text`) and keeps the parent section crumb muted (`font-medium text-sidebar-muted`) instead of bolding the parent. Across all expandable accordions, menus, popovers, and drawers (`VerticalControls.tsx`, `GroupActions.tsx`/`GroupSettingsMenu.tsx`, `SegmentActions.tsx`/`SegmentSettingsMenu.tsx`/`useCardHeaderLayout.ts`, `DashboardDrawers.tsx`/`AutomationsDrawer.tsx`, `TrellisChromeBar.tsx`, `IconPicker.tsx`, `AddSegmentForm.tsx`, `StabilitySection.tsx`, `MacrosSection.tsx`, `LowDataModeBanner.tsx`, `SegmentControls.tsx`, `WorkflowHeaderBar.tsx`), conditional mounting happens inside `<AnimatePresence>` (for `createPortal(..., document.body)` popovers like `SegmentSettingsMenu`, `<AnimatePresence>` mounts inside the portal while `useCardHeaderLayout` preserves `menuPosition` until exit completes so the menu fades out in-place rather than jumping to `-9999px`), `VerticalControls` uses `EASE_IN_OUT` height collapse + `EASE_IN` tail fade with reverse item stagger (avoiding compounded `EASE_OUT` opacity fades that turn exiting menus invisible in the first frames), accordions avoid `mode="popLayout"`, and reduced-motion/animation toggles are consistently honored.
+- **Breadcrumb active leaf hierarchy (`DashboardBreadcrumb.tsx`) & symmetric exit animations:** When a subsection is active, `DashboardBreadcrumb` renders the terminal subsection crumb as the bold active `<BreadcrumbPage>` (`aria-current="page"`, `font-semibold text-sidebar-text`) and keeps the parent section crumb muted (`font-medium text-sidebar-muted`) instead of bolding the parent. Across all expandable accordions, menus, popovers, toasts, banners, and drawers (`VerticalControls.tsx`, `GroupActions.tsx`/`GroupSettingsMenu.tsx`, `SegmentActions.tsx`/`SegmentSettingsMenu.tsx`/`useCardHeaderLayout.ts`, `DashboardDrawers.tsx`/`AutomationsDrawer.tsx`, `TrellisChromeBar.tsx`, `IconPicker.tsx`, `AddSegmentForm.tsx`, `StabilitySection.tsx`, `MacrosSection.tsx`, `LowDataModeBanner.tsx`, `SegmentControls.tsx`, `WorkflowHeaderBar.tsx`, `components/dissolve/toast.tsx`), conditional mounting happens inside `<AnimatePresence>` (for `createPortal(..., document.body)` popovers like `SegmentSettingsMenu`, `<AnimatePresence>` mounts inside the portal while `useCardHeaderLayout` preserves `menuPosition` until exit completes so the menu fades out in-place rather than jumping to `-9999px`), UI exits use shorter `EASE_OUT` curves so dismissals respond immediately without stalling, `PresenceGate` immediately applies `inert` and `pointer-events: none` to exiting overlays/toasts/menus, `Effect`/`Blur` provide default `EASE_OUT` exit animations, accordions avoid `mode="popLayout"`, and reduced-motion/animation toggles are consistently honored.
 - **Test & documentation hygiene:** Removed UI-focused and temporary tests (`mobile-dock.test.mjs`, `lazy-icons.test.mjs`, `performance-tier.test.mjs`, `dynamic-retry.test.mjs`, plus UI/CSS/layout/motion/DnD blocks inside `domain-contracts.test.mjs` and `legacy-seams.test.mjs`) and temporary verification artifacts. Repository policy strictly prohibits UI/throwaway tests and browser E2E automation tooling, and requires updating docs immediately after code changes.
 
 ## 18. Platform capability upgrades (19 November 2026)
@@ -520,6 +516,7 @@ When uncertain, prefer inspecting existing patterns and protocol documents over 
 ## 23. 60 FPS Main-Thread, Subscription, Async/Idle & Compositor Pipeline (19 November 2026)
 
 ### Phase 1 — Subscription, MQTT Batching, Context & CSSOM
+
 - **Zero-broadcast `useAutoOffTimer` & no-op slice guards (`useAutoOffTimer.ts`, `createSegmentsSlice.ts`):**
   - `useAutoOffTimer` subscribes to `state.autoOffRemaining[pin]` (single-pin primitive selector) instead of the entire `autoOffRemaining` map, preventing a single pin's MQTT frame from re-rendering every segment card across the dashboard, and skips redundant mount `setTimeout(..., 0)` churn on inactive cards.
   - `createSegmentsSlice` setters (`setAutoOffRemaining`, `setSegments`, `setPinsState`, `setPinsAnalogValue`, `setPinsLastNonZeroValue`, `setPinsPwmResolution`) short-circuit and return the existing `state` reference whenever unchanged, eliminating spurious Zustand subscriber notifications.
@@ -535,6 +532,7 @@ When uncertain, prefer inspecting existing patterns and protocol documents over 
   - Removed the continuous 60 Hz idle `requestAnimationFrame(tick)` polling loop from `usePerformanceTierObserver` and locked `resolveEffectivePerformanceTier` to the explicit animation toggle (`animationsEnabled === false`), guaranteeing full animations and full visual fidelity on every device unless the user disables them. The former 30 FPS option has been removed; the Settings UI now presents 60 FPS as the fixed target indicator.
 
 ### Phase 2 — Asynchronous / Idle Serialization, Concurrent Switches & Workflow/Canvas Isolation
+
 - **Reusable Idle Scheduler & Safe Storage Coalescer (`lib/asyncScheduler.ts`):**
   - `scheduleIdleTask` wraps `requestIdleCallback` (with bounded `setTimeout` fallback) and `scheduleIdleStorageWrite` / `cancelIdleStorageWrite` / `flushIdleStorageWrites` coalesce per-key `JSON.stringify` + `localStorage.setItem` writes into browser idle slices with automatic `pagehide` and `visibilitychange` (`hidden`) flush guarantees so zero user state is lost on tab close.
 - **Idle-deferred Cloudflare & Web Storage serialization (`useCloudflarePush.ts`, `buildEspConfig.ts`, `useCloudflareInit.ts`, `canvasStorage.ts`, `workflowStorage.ts`, `useTrellisWorkspaceController.ts`):**
@@ -631,41 +629,29 @@ The Android shell uses Capacitor 8.6.3 and packages the existing static Next.js 
 - The component is intentionally not mounted globally. Apply LUT grading only to non-semantic decorative imagery; do not recolor live device states, warning colors, controls, text, charts, or theme tokens.
 - This is a source-level foundation, not a measured production integration. Browser/OS policy still selects the physical GPU, and runtime GPU memory, context count, shader output, and visual quality must be profiled before wider adoption. See `docs/performance/GPU-RENDERING.md`.
 
-
 - **Exact identity-LUT bypass (`lib/gpu/lut3d.ts`, `components/gpu/GpuLutImage.tsx`):** `isIdentityLut()` recognizes an exact Float32 identity grid and standard domain. `GpuLutImage` keeps the original browser image visible and skips WebGL context/resource allocation for identity LUTs or non-positive intensity; a live transition back to identity disposes its renderer and hides the overlay. Creative LUTs continue through the existing WebGL2 shader. This is a no-op fast path, not a global LUT filter or a claim that browser image decode/DOM work uses VRAM exclusively.
-
 
 ### Demand-driven LUT redraw scheduling (20 November 2026)
 
 `components/gpu/GpuLutImage.tsx` coalesces image, resize, device-pixel-ratio, visibility, and LUT-state redraw requests into a single animation-frame callback. The callback is cancelled on unmount. This keeps the WebGL2 LUT surface demand-driven without adding a continuous render loop or changing shader output, image fit, transition, or fallback behavior. This is a source-level scheduling optimization; it does not guarantee GPU-only execution, dedicated VRAM placement, or a measured FPS improvement.
 
-
 ### Wave slider compositor-layer lifetime (20 November 2026)
 
 `components/motion/range-slider-wave.tsx` animates each bar using CSS `transform: scaleY(...)` transitions. The bars no longer carry permanent `will-change`, `backface-visibility`, or `translateZ(0)` promotion hints; the browser may promote them while transitions are active instead of being asked to retain 32 decorative layers while idle. Bar count, geometry, easing, stagger, reduced-motion behavior, and interaction remain unchanged. This is a source-level GPU-layer memory hygiene measure, not a measured VRAM/FPS gain; actual promotion is browser-dependent.
 
-
 ### Newton loader compositor hints (20 November 2026)
-
-
 
 ### Helix loader reduced-motion compositor hints (20 November 2026)
 
-
-
 ### Comet and Bubble Slider layer-hint policy (20 November 2026)
-
-
 
 ### Workspace swipe transient state (20 November 2026)
 
 `features/dashboard/hooks/useWorkspaceSwipe.ts` keeps touch-start and touch-move coordinates in refs rather than component state. Frequent touch-move events no longer trigger React renders merely to store pointer coordinates; swipe classification and selected-group updates still occur on touch end using the same thresholds and ordering. This is a main-thread React-work reduction, not a GPU operation or a visual change.
 
-
 ### Color Picker drag frame scheduling (20 November 2026)
 
 `components/motion/color-picker.tsx` coalesces shared drag-hook pointer coordinates into one `requestAnimationFrame` update. Pointer-down is applied immediately; pointer-up flushes the final coordinates before commit. Pointer cancellation, lost pointer capture, window blur, and unmount cancel pending work. This limits redundant React context updates during high-frequency pointer input while preserving coordinate mapping and visible color behavior. It is a main-thread scheduling optimization, not a GPU-rendering change or a measured performance result.
-
 
 ### Shared slider pointer-frame scheduling (20 November 2026)
 
@@ -789,19 +775,16 @@ The Android shell uses Capacitor 8.6.3 and packages the existing static Next.js 
   - Replaces the inline accordion and double-bordered `CEmojiPicker1` wrapper in `DashboardIconPicker` across both `AddSegmentForm` (`FormDetailsInput.tsx`) and `MacrosSection.tsx` with a clean `44px` trigger + quick-clear button that opens a portal-mounted Bottom Sheet (`< md`) / centered Dialog (`md:`+).
   - `CEmojiPicker1` adds a `bare` unboxed mode with responsive `columns="auto"` and `size="lg"` touch cells (zero horizontal overflow). `LineIconPicker` mirrors `EmojiPickerPanel` with a bilingual search bar, 8-folder tab bar with scroll-spy & jump-to-section, sticky folder headers, `44px` icon cells, and a live preview footer.
 
-
 ## 40. Workflow Magnetic-Port Validation Hot Path (29 November 2026)
 
 - **Reusable connection validator (workflowGraphEvaluator.ts, workflowEngine.ts):** `createWorkflowConnectionValidator(edges, nodes, sourceId)` builds the node lookup, outgoing adjacency index, and source duplicate-target set once for a stable graph snapshot. Its returned candidate validator reuses one visited set and queue while checking multiple target ports. The existing `canConnectWorkflowPorts` API remains backward-compatible by creating a one-shot validator.
 - **Canvas magnetic targeting (nodeMotion.ts):** `findMagneticInputPort` creates one validator per pointer-frame candidate scan instead of invoking `canConnectWorkflowPorts` for every nearby node. This removes repeated full-edge adjacency reconstruction for each candidate while preserving nearest-valid-port selection, self-loop rejection, duplicate-edge rejection, trigger-node rejection, and directed-cycle detection.
 - **Measurement status:** This is an algorithmic allocation/work reduction confirmed by source inspection, not a measured CPU percentage. Benchmark representative sparse/dense workflows and verify interaction latency before claiming a runtime speedup.
 
-
 ## 41. MQTT Pending Pin Patch Reuse (29 November 2026)
 
 - **`features/iot/services/mqtt/init.ts` (`createStateUpdateQueue`):** When a pin already has a pending entry in the active queue buffer, merge the new state and telemetry fields into that existing fixed-shape patch object rather than allocating and replacing a new object for every packet. Allocate only when a pin first enters the pending buffer; bounded-queue eviction, last-state/telemetry merge semantics, double-buffer isolation, and frame scheduling remain unchanged.
 - **Measurement status:** Source-level allocation reduction for repeated updates to the same pending pin. Validate under burst MQTT traffic with allocation sampling and confirm state/telemetry coalescing before assigning a runtime percentage.
-
 
 ## 42. Lazy Magnetic-Port Graph Indexing (29 November 2026)
 
@@ -809,13 +792,11 @@ The Android shell uses Capacitor 8.6.3 and packages the existing static Next.js 
 - **Behavior:** Candidate iteration order, nearest-valid-target selection, snap-radius boundary, and cycle/duplicate/trigger checks are unchanged.
 - **Measurement status:** Source-level allocation and skipped-work reduction; confirm on dense workflows using pointer traces before assigning a runtime percentage.
 
-
 ## 43. Canvas Wire Geometry Pair Cache (29 November 2026)
 
 - **`features/iot/components/canvas/CanvasWiresLayer.tsx`:** Cache Bezier wire geometry by the immutable source/target node-rectangle object pair using nested `WeakMap`s. When the canvas node map changes, the layer still checks connections, but geometry is recalculated only for edges whose source or target rectangle reference changed. Unchanged geometry objects retain identity, allowing memoized wire and particle items to skip unnecessary renders. Weak keys allow obsolete rectangle snapshots to be collected without an unbounded strong-reference cache.
 - **Behavior contract:** Node rectangle updates must remain immutable (replace the changed rectangle object). This matches the Canvas state update model; in-place mutation would invalidate reference-based caching and is not supported by the cache.
 - **Measurement status:** Reduces repeated Bezier construction and stabilizes memoized child props for unaffected edges at source level; confirm with a node-drag trace on a dense canvas.
-
 
 ## 44. Skip Pin-State Subscriptions for Unbound Canvas Wires (29 November 2026)
 
@@ -823,12 +804,10 @@ The Android shell uses Capacitor 8.6.3 and packages the existing static Next.js 
 - **Behavior:** Pin-bound wires retain the same selector and active styling; unbound wires remain inactive and keep the same geometry/highlight appearance.
 - **Measurement status:** Subscription count is reduced by the number of unbound connections; verify with a representative Canvas store-update profile before claiming an overall CPU percentage.
 
-
 ## 45. Reuse Immutable Bezier Curve Input for Particle Keyframes (29 November 2026)
 
 - **`components/motion/composited-bezier-particle.tsx`:** Pass the existing immutable curve object directly to the bounded keyframe cache instead of allocating a second object containing the same eight coordinates whenever a particle effect initializes or its geometry changes. The effect still depends on the individual numeric coordinates, duration, delay, and reduced-motion state, so animation restart semantics remain unchanged.
 - **Measurement status:** Removes one short-lived object allocation per keyframe lookup; this is a narrow allocation cleanup, not a claim of frame-time improvement.
-
 
 ## 46. Consolidate Canvas Wire Pin-State Subscription (29 November 2026)
 
@@ -836,19 +815,16 @@ The Android shell uses Capacitor 8.6.3 and packages the existing static Next.js 
 - **Expected work reduction:** Store notifications execute one selector instead of up to two selectors per pin-bound edge. Shallow equality prevents the layer from rerendering when unrelated store fields change or pin values remain unchanged. A pin-state change still updates the affected visual state without changing MQTT/device behavior.
 - **Measurement status:** Subscription fan-out is reduced structurally. Confirm render counts and interaction frame times on a large canvas before assigning a runtime percentage.
 
-
 ## 47. Consolidate Canvas Group Store Selectors (29 November 2026)
 
 - **`features/iot/components/canvas/CanvasGroupNode.tsx`:** Combine group icon, auxiliary-node lookup, auxiliary segment count, modal action, and group pin counts into one `useShallow`-compared Zustand selector. The previous implementation registered five subscriptions per group node; the consolidated selector registers one and returns a shallow-stable snapshot. The same fields and derived values feed the existing UI, so group status, auxiliary-board controls, and pin counts retain their behavior.
 - **Measurement status:** Reduces subscription registrations and selector fan-out from five to one per group node. Validate large-canvas store-update profiles; no measured frame-time percentage is claimed.
-
 
 ## 48. Single-Pass Canvas Wire Element Assembly (29 November 2026)
 
 - **`features/iot/components/canvas/CanvasWiresLayer.tsx`:** Assemble SVG wire elements and active particle elements in one indexed pass over the connection list, rather than running two independent `map` traversals. The particle array is populated only when particle animation is enabled and the corresponding pin is active; inactive and unbound connections no longer create null particle entries or inactive particle component elements. The existing geometry cache and bounded keyframe cache remain intact.
 - **Behavior:** Wire ordering, connection keys, active-state styling, particle timing, and animation gating remain unchanged.
 - **Measurement status:** Removes one full connection-list traversal and avoids inactive particle element creation per render. Validate with a dense-canvas React profiler trace.
-
 
 ## 49. Coalesce Canvas Viewport Measurement and Reuse Touch Iterators (29 November 2026)
 
@@ -858,7 +834,6 @@ The Android shell uses Capacitor 8.6.3 and packages the existing static Next.js 
 - **Measurement status:** Bounds container measurements to one per animation frame during event bursts and removes two short-lived arrays on gesture transitions; validate with nested-scroll and multi-touch traces.
 
 - **Focal zoom correctness:** The wheel handler refreshes the container's client rect synchronously before calculating the pointer anchor. This keeps wheel zoom accurate when a captured page/nested scroll occurred earlier in the same frame, while resize/scroll observer notifications remain coalesced.
-
 
 ## 50. Zero Browser-Default Controls, Themed Tooltips & Official Dissolve Core Lessons (29 November 2026)
 
@@ -873,7 +848,6 @@ Hard-won invariants established while eliminating all remaining native browser t
 - **Dust DOM snapshot fidelity & zero-ghost hiding (`kit.ts`, `engine.ts`, `dust.tsx`):** In `kit.ts`'s `capture(node)`, set `ctx.textAlign = "left"` and `ctx.direction` from computed style before `fillText(word, b.left - r.left, ...)` so Persian RTL text snaps to exact `Range.getClientRects()` positions instead of shifting left. Always keep a dissolving DOM node mounted until `capture()` resolves before mutating React list state, and disable CSS/Motion opacity transitions (`transition-none` / `{ duration: 0 }`) while `dissolving === true` so the underlying element hides on frame 0 with zero ghosting underneath the grain canvas.
 - **Controlled-drag safety & Canvas token probing (`ruler-picker.core.ts`, `number-ticker.core.ts`):** When a controlled parent binds both `onChanging` and `value` to `RulerPicker`, ignore `value` prop echoes in `update()` while `live || mode === "drag" || mode === "decay"` (without prematurely overwriting `emitted`, so `commit()` still fires `onChange` on rest). Always resolve `--dissolve-*` tokens through a temporary DOM `color` probe before passing them to Canvas 2D `fillStyle` (since nested `var(--accent3)` strings cannot be parsed directly by Canvas 2D), and enforce `direction: ltr` on `[data-dissolve="number-ticker"]` and `[data-dissolve="ruler-picker"]` so digits never reverse under RTL.
 
-
 ## Service Worker Cache Boundaries & Mobile Macro Imports (1 December 2026)
 
 - **Navigation HTML:** Uses Network First. Successful same-origin HTML navigations are stored in a dedicated page cache capped at 24 entries; offline navigation falls back to the exact cached page, then the precached application shell.
@@ -882,7 +856,6 @@ Hard-won invariants established while eliminating all remaining native browser t
 - **Cache migration:** The shell cache version is advanced so activation removes legacy shell entries created by the previous catch-all caching strategy.
 - **Mobile macro dependency boundary:** `filterVisibleMacros`, `isMultiCharTextIcon`, and `MacroGlyph` live in `MacroSidebar/macro-utils.tsx`. The mobile dock imports this focused module instead of the desktop sidebar entry, avoiding a dependency on its Motion menu implementation. Macro filtering, icon rendering, and macro execution contracts remain unchanged.
 - **Measurement status:** These are source-level cache-boundary and module-graph corrections. Device storage, cold-start time, memory use, and runtime bundle impact remain unmeasured until tested on representative Android/iOS devices and production bundle analysis.
-
 
 ## Dissolve Runtime Code Splitting (1 December 2026)
 
@@ -985,7 +958,6 @@ The existing Node suite is executed as a non-blocking diagnostic because several
 - Copy simplification is presentation-only: it must not rename persisted segment types, alter `useAddSegmentForm`, change hardware validation, or modify ESP32 payloads, MQTT topics, auxiliary-node routing, Cloudflare persistence or store actions.
 - Content guidance follows [GOV.UK interface writing](https://www.gov.uk/service-manual/design/writing-for-user-interfaces), [GOV.UK labels and legends](https://design-system.service.gov.uk/get-started/labels-legends-headings/), [DWP hint-text guidance](https://design-system.dwp.gov.uk/guidance/hint-text) and [Nielsen Norman Group microcopy principles](https://www.nngroup.com/articles/3-cs-microcopy/).
 
-
 ## Android Chrome compatibility rendering mode (2 December 2026)
 
 - The parser-executed bootstrap detects Android Chrome before React hydration and enables the mobile compatibility CSS mode automatically; users no longer need a query parameter or diagnostic panel.
@@ -993,7 +965,6 @@ The existing Node suite is executed as a non-blocking diagnostic because several
 - Dashboard-level MotionConfig and the shared PageTransition primitive preserve user-enabled CSS/Motion animations and use the DOM-based WAAPI route/workspace fallback on Android Chrome. Theme changes use the original beUI View Transition API reveal on web and Android Chrome; the mobile compatibility stylesheet permits only the explicitly marked `data-beui-vt` theme transition while route/workspace snapshots remain suppressed. The persisted local appearance preference selects Circle blur by default, with Circle and Rectangle alternatives. `ColorsSection.tsx` exposes them through responsive RTL ToggleGroup tiles with static reveal-shape previews; selection continues to write the same persisted `ThemeVariant` values and does not alter the theme-transition runtime. Version 2 preference migration maps the retired Blinds value to Circle blur without touching dashboard/device configuration. Theme reveal compositor hints are scoped to the short-lived View Transition snapshot; no permanent full-page GPU layer is retained. Only the full-viewport WebGL grain renderer is skipped on Android; Destructive-item Dissolve effects remain available through Canvas2D; global toasts use lightweight DOM rendering. Theme animation settings do not alter device state or communication contracts.
 - Other mobile browsers and desktop keep the existing motion and visual effects.
 - Shared `Effect` and `Blur` wrappers preserve caller-supplied DOM/accessibility props in the disabled-motion state while bypassing their entrance/exit targets; the reduced branch explicitly disables initial/animate/exit motion and applies a zero-duration transition. This prevents loss of IDs, ARIA labels, event handlers and data attributes when the preference is off.
-
 
 ## Dashboard motion preference (2 December 2026)
 
@@ -1004,14 +975,12 @@ The existing Node suite is executed as a non-blocking diagnostic because several
 - `PageTransition` cancels queued compositor entrances, active WAAPI animations, and native View Transition snapshots as soon as the persisted dashboard animation preference is disabled mid-flight. Re-enabling motion does not replay the canceled route transition.
 - On Android Chrome, full-screen route/workspace View Transition snapshots and the full-viewport WebGL dissolve canvas remain disabled; the beUI theme transition is the sole native snapshot exception. The Dissolve engine instead uses its existing Canvas2D particle renderer, preserving the same grain animation choreography without creating a WebGL compositor layer. Global notifications remain DOM-based and do not allocate Canvas2D effects.
 
-
 ## Analog input segment setup (3 December 2026)
 
 - The analog-input creation wizard asks whether the connected component is an analog sensor or a plain resistor. This `analogInputSource` value is dashboard metadata and is persisted with the segment; it is not added to the ESP32 MQTT binary frame.
 - Analog-input setup keeps ADC resolution, sampling interval and minimum-change reporting settings. The three preset profiles and per-segment high/low threshold inputs were removed from creation; range-based conditions remain the responsibility of the Conditions workspace.
 - The legacy ADC metadata fields remain in the device protocol for backward compatibility. Newly created segments leave ATH/ATL at their normalized zero defaults, so the device-side ADC sampling contract is unchanged.
 - The four segment type labels use Digital Input, Digital Output, Analog Input and Analog Output terminology; PWM remains the implementation used by analog output, not its user-facing type name.
-
 
 ## Native page visibility for compositor-driven animation loops (3 December 2026)
 
@@ -1020,24 +989,20 @@ The existing Node suite is executed as a non-blocking diagnostic because several
 - Backgrounding pauses particle timelines and cancels cursor rAF work; resuming continues the existing particle timeline and allows the cursor to restart on the next pointer interaction.
 - The native local ESP32 WebSocket controller also consumes this shared event: it cancels pending discovery retries while hidden, does not start new probes in the background, and requests a fresh `get_state` snapshot when an already-open socket returns to the foreground. A stale in-progress connection is closed on resume so normal discovery can restart. The existing MQTT state suppression while Local WebSocket is authoritative, MQTT fallback, reconnect backoff and wire protocol remain unchanged.
 
-
 ## Idle compositor-hint release (3 December 2026)
 
 - The header marquee's `will-change: transform` hint is released when the marquee is hovered and paused, when `data-dashboard-motion="reduced"` disables motion, and when the page is hidden. The running animation keeps its existing transform, duration, and infinite loop.
 - Do not apply blanket `translateZ(0)` or `will-change` promotion to static UI. Keep hints scoped to active motion and let the browser manage ordinary transform/opacity animation layers.
 
-
 ## Analog input interpretation engine (3 December 2026)
 
 The dashboard owns sensor interpretation metadata for `analog_input` segments. The first physical sensor model is LM35, with two-point raw ADC calibration, text/Gauge presentation, and a shared forward/inverse conversion contract. Raw ADC telemetry remains available for diagnostics and the ESP32 protocol is unchanged. Analog range rules continue to be stored and transmitted in raw counts; the conditions editor displays interpreted units and converts edited boundaries back to raw counts before validation and device publication. Macro guard conditions support interpreted LM35 thresholds and convert them at the dashboard/device boundary. See [Analog Interpretation Spec](docs/ANALOG_INTERPRETATION_SPEC.md) for the conversion, calibration, and compatibility contract.
-
 
 ## Lazy activation of workspace tabs (4 December 2026)
 
 - React `Activity` keeps a previously visited tab's component state while it is hidden, but it still renders its children. Wrapping every lazy tab in `Activity` alone therefore does not defer the first dynamic import.
 - The Modules and Automations workspaces now mount each tab's lazy component only when that tab is first selected. Once visited, the component remains under `Activity` so in-progress Add Segment and Automation form state is preserved when switching tabs.
 - The initial active tab is mounted immediately, and tab changes made through the shared store are also recognized. This only changes when UI modules are loaded; device state, persistence, MQTT commands, and backend contracts remain unchanged.
-
 
 ## Lazy settings panels and Activity boundaries (4 December 2026)
 
@@ -1053,7 +1018,6 @@ The dashboard owns sensor interpretation metadata for `analog_input` segments. T
 - Keep `css` rather than switching to `native` until the app has been audited for any dependency on Capacitor's injected `--safe-area-inset-*` variables and tested on WebView versions below and above Chromium 140. Avoid adding global safe-area padding without confirming the native WebView's inset behavior, as that can double-apply offsets.
 - Validate Android 9/API 28, Android 10/API 29, and Android 15+/API 35+ with gesture and three-button navigation. Confirm top/bottom content, keyboard resizing, display cutouts, and both dashboard themes before changing inset strategy.
 
-
 ## Zustand selector memoization for Grid and Trellis (4 December 2026)
 
 - `features/iot/hooks/store/segmentSelectors.ts` builds one shared, immutable segment index per `segments` array reference using a `WeakMap`. Grid card lookups become O(1) after the index is built, and group segment arrays/IDs are reused until their source references change.
@@ -1061,16 +1025,13 @@ The dashboard owns sensor interpretation metadata for `analog_input` segments. T
 - Trellis group membership, auxiliary-node lookup, auxiliary usage counts, and active-pin counts each cache against their actual dependencies (`segments`, `auxNodes`, or `pinsState`). MQTT telemetry and unrelated UI/store updates therefore avoid repeating these scans.
 - These selectors change presentation read costs only. Store actions, MQTT topics/payloads, ESP32 behavior, Cloudflare persistence, and segment schemas remain unchanged. Source-level complexity is improved; no device frame-time or React render reduction is claimed without profiling.
 
-
 ## Capacitor and Android capability audit (4 December 2026)
 
 The detailed current API inventory, adoption decisions, Android API/ABI distribution matrix and staged implementation policy are maintained in [docs/CAPACITOR-ANDROID-CAPABILITY-AUDIT.md](docs/CAPACITOR-ANDROID-CAPABILITY-AUDIT.md). Keep that audit synchronized with package.json, capacitor.config.json, lib/capacitor/, features/iot/hooks/usePageVisibility.ts, scripts/prepare-android.mjs and .github/workflows/ota-release.yml. Do not introduce a plugin merely because Capacitor offers it; preserve the existing MQTT, native-permission and OTA contracts, and profile before adopting performance changes.
 
-
 ## Android process ABI diagnostics
 
 The generated AndroidRuntimePermissions bridge reports the process bitness and an optional processAbi value selected from the matching Build.SUPPORTED_64_BIT_ABIS or Build.SUPPORTED_32_BIT_ABIS list. The field is optional so web/older native runtimes remain compatible. This is diagnostic metadata only; it does not select a different APK or change runtime rendering policy.
-
 
 ## Android installer guidance
 
@@ -1078,13 +1039,11 @@ The mobile-web Android download card points to the universal APK and explicitly 
 
 The APK download link exposes its Android API compatibility note through aria-describedby so assistive technology announces the minimum OS requirement with the download action.
 
-
 ## Spatial group selector reuse (4 December 2026)
 
 - CSS3D Spatial group cards now use the same dependency-aware selector factory as Canvas group cards. Auxiliary-node lookup, auxiliary usage counts, active-pin counts, and controllable counts are recalculated only when their corresponding store slices change.
 - This removes the per-store-update full group-segment scan and auxiliary-node search previously performed by every mounted Spatial group card. The selector factory is recreated only when the group identity or its immutable segment-list reference changes.
 - This is a source-level reduction in repeated work; no FPS, INP, or device-performance gain is claimed without browser profiling. Spatial rendering, node transforms, persisted layouts, store actions, MQTT/device commands, and ESP32 contracts are unchanged.
-
 
 ## Spatial and Trellis indexed segment lookup (4 December 2026)
 
@@ -1092,19 +1051,16 @@ The APK download link exposes its Android API compatibility note through aria-de
 - Trellis floating segment views now use the shared WeakMap-backed `createSegmentByIdSelector` instead of running `segments.find()` independently in every mounted view after each Zustand update. Lookups reuse the cached ID index until the canonical segment-array reference changes.
 - Both changes affect presentation-side data selection only. Segment ordering, layout persistence, store actions, MQTT/device commands, ESP32 behavior, and backend contracts are unchanged. No frame-rate or INP improvement is claimed without a browser trace.
 
-
 ## Canvas drag-path derivation reuse (4 December 2026)
 
 - The Canvas controller now builds one group-to-segments index from the canonical segment-array reference. Group-filtered segment selection and group-card contents consume the same index instead of independently filtering and regrouping the visible list.
 - Canvas wire rendering now resolves cached Bezier geometry in its existing connection pass. It no longer creates a second per-render geometry Map and traverses every connection a second time during node movement.
 - These changes reduce duplicated presentation-side iteration and transient Map allocation on the Canvas update path. They preserve segment order, node layout, drag/resize behavior, wire activity, animation behavior, persistence and all device/backend contracts. No FPS or INP improvement is claimed without a browser trace.
 
-
 ## Canvas cascade-drag group lookup (4 December 2026)
 
 - Graph-mode cascade dragging now obtains a group's child segments from the controller's existing `segmentsByGroup` index rather than scanning every segment and resolving each segment's group on pointer-down.
 - Child-node order, node existence checks, drag deltas, snapping, persistence and drag lifecycle are unchanged. The lookup is limited to the selected group's segments; no hardware, MQTT, Worker, database or firmware contract changes.
-
 
 ## Optional animated fourth dashboard color (4 December 2026)
 
@@ -1112,7 +1068,6 @@ The APK download link exposes its Android API compatibility note through aria-de
 - When enabled, DashboardStyles supplies both endpoints and the CSS utility layer animates only the registered solid `--accent4` color token in a 30-second round trip. The alpha variants are derived from that token with `color-mix()` where supported, with the precomputed inline colors retained as a compatibility fallback. A shared foreground is selected for the better worst-case contrast across both endpoints. Only two 250ms windows interpolate, reducing active color-interpolation time from 5% to about 1.67% of the cycle and cutting registered inherited color animations from five to one. No JavaScript timer or per-frame JavaScript loop is introduced; ESP32 payloads, MQTT messages, Cloudflare configuration and backend contracts remain unchanged.
 - The cycle runs only while the global UI-animation preference is enabled, the browser exposes CSS.registerProperty (needed for typed color interpolation), and the operating system does not request reduced motion. Older browsers retain the primary accent without a discrete color jump. Turning the feature off removes the animation rule and restores the primary accent. The secondary color remains browser-local and is shown in Personalization only while the feature is enabled.
 - Color interpolation still causes style updates and repaints for affected accent consumers; CSS.registerProperty and `color-mix()` do not make color interpolation compositor-only or guarantee GPU execution. The shorter transition windows and single animated token reduce the amount of work requested, but do not eliminate per-frame paint during each fade. The root animation pauses when the dashboard is backgrounded. Keep the feature opt-in and disable it when reduced motion is requested. Use Chrome Performance, Paint Flashing and matched hardware traces before claiming an FPS gain.
-
 
 ## Custom digital segment state labels (4 December 2026)
 
@@ -1143,7 +1098,6 @@ The APK download link exposes its Android API compatibility note through aria-de
 - Group layout keeps its group container/header and applies compact rendering to each `TrellisSegmentTile`. Segment layout removes the explanatory group header text and keeps drag/settings affordances in a small selected/hover toolbar.
 - `CardBody` forwards a presentation-only flag to the digital output, digital input, analog input and analog output bodies. Digital outputs keep the existing Toggle and its haptics/optimistic command path. Analog outputs use the existing throttled/committed PWM slider as the sole control, with zero duty as the OFF endpoint. Input bodies display only their name and current state/value.
 - The preference is UI-only. No segment schema, persistence contract, MQTT topic/payload, store action, GPIO mapping, PWM resolution or ESP32 firmware behavior changes.
-
 
 ## Spatial WebGL interaction hot-path optimization (4 December 2026)
 

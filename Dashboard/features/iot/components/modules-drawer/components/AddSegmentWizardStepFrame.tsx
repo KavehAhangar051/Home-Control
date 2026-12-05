@@ -2,7 +2,7 @@
 
 import { m } from "motion/react";
 import type { ReactNode } from "react";
-import { EASE_IN, EASE_OUT } from "@/lib/ease";
+import { EASE_OUT } from "@/lib/ease";
 
 interface AddSegmentWizardStepFrameProps {
   children: ReactNode;
@@ -25,7 +25,7 @@ export default function AddSegmentWizardStepFrame({
           : {
               opacity: 0,
               x: -slideOffset,
-              transition: { duration: 0.14, ease: EASE_IN },
+              transition: { duration: 0.14, ease: EASE_OUT },
             }
       }
       transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}

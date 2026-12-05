@@ -55,6 +55,11 @@ const DEFAULT_EFFECT_TRANSITION: Transition = {
   ease: EASE_OUT,
 };
 
+const DEFAULT_EFFECT_EXIT_TRANSITION: Transition = {
+  duration: 0.18,
+  ease: EASE_OUT,
+};
+
 function buildEffectTargets(params: {
   slide: EffectSlide;
   fade: EffectFade;
@@ -64,33 +69,41 @@ function buildEffectTargets(params: {
   const { slide, fade, zoom, blur } = params;
   const hidden: TargetAndTransition = {};
   const visible: TargetAndTransition = {};
+  const exit: TargetAndTransition = {};
   const hints: string[] = [];
 
   if (slide) {
     const direction: SlideDirection = slide === true ? "up" : (slide.direction ?? "up");
 
     const offset = slide === true ? DEFAULT_SLIDE_OFFSET : (slide.offset ?? DEFAULT_SLIDE_OFFSET);
+    const exitOffset = Math.max(4, Math.round(offset * 0.75));
 
     if (direction === "up" || direction === "down") {
       hidden.y = direction === "down" ? -offset : offset;
       visible.y = 0;
+      exit.y = direction === "down" ? -exitOffset : exitOffset;
     } else {
       hidden.x = direction === "right" ? -offset : offset;
       visible.x = 0;
+      exit.x = direction === "right" ? -exitOffset : exitOffset;
     }
 
     hints.push("transform");
   }
 
   if (fade) {
-    hidden.opacity = fade === true ? 0 : (fade.initialOpacity ?? 0);
+    const targetInitialOpacity = fade === true ? 0 : (fade.initialOpacity ?? 0);
+    hidden.opacity = targetInitialOpacity;
     visible.opacity = fade === true ? 1 : (fade.opacity ?? 1);
+    exit.opacity = targetInitialOpacity;
     hints.push("opacity");
   }
 
   if (zoom) {
-    hidden.scale = zoom === true ? 0.94 : (zoom.initialScale ?? 0.94);
+    const targetInitialScale = zoom === true ? 0.94 : (zoom.initialScale ?? 0.94);
+    hidden.scale = targetInitialScale;
     visible.scale = zoom === true ? 1 : (zoom.scale ?? 1);
+    exit.scale = Math.max(0.96, targetInitialScale);
 
     if (!hints.includes("transform")) hints.push("transform");
   }
@@ -100,8 +113,10 @@ function buildEffectTargets(params: {
 
     const targetBlur = blur === true ? 0 : (blur.blur ?? 0);
     const safeInitial = Math.min(Math.max(0, rawInitial), MAX_BLUR_PX);
+    const safeExitBlur = Math.min(safeInitial, 6);
     hidden.filter = `blur(${safeInitial}px)`;
     visible.filter = `blur(${targetBlur}px)`;
+    exit.filter = `blur(${safeExitBlur}px)`;
     visible.transitionEnd = {
       filter: targetBlur === 0 ? "none" : `blur(${targetBlur}px)`,
       willChange: "auto",
@@ -111,9 +126,16 @@ function buildEffectTargets(params: {
     visible.transitionEnd = { willChange: "auto" };
   }
 
+  if (Object.keys(exit).length === 0) {
+    exit.opacity = 0;
+  }
+
+  exit.transition = DEFAULT_EFFECT_EXIT_TRANSITION;
+
   return {
     hidden,
     visible,
+    exit,
     willChange: hints.length > 0 ? hints.join(", ") : "auto",
   };
 }
@@ -144,6 +166,7 @@ function EffectInView({
   inViewMargin = "0px",
   inViewOnce = true,
   transition,
+  exit,
   className,
   style,
   children,
@@ -156,7 +179,12 @@ function EffectInView({
     margin: inViewMargin,
   });
 
-  const { hidden, visible, willChange } = buildEffectTargets({
+  const {
+    hidden,
+    visible,
+    exit: defaultExit,
+    willChange,
+  } = buildEffectTargets({
     slide,
     fade,
     zoom,
@@ -168,6 +196,7 @@ function EffectInView({
       ref={ref}
       initial={hidden}
       animate={isInView ? visible : hidden}
+      exit={exit ?? defaultExit}
       transition={buildEffectTransition(transition, delay)}
       className={cn(className)}
       style={{
@@ -198,6 +227,7 @@ function Effect({
   inViewMargin = "0px",
   inViewOnce = true,
   transition,
+  exit,
   className,
   style,
   children,
@@ -213,7 +243,7 @@ function Effect({
         style={style}
         initial={false}
         animate={undefined}
-        exit={undefined}
+        exit={exit ?? { opacity: 0, transition: { duration: 0 } }}
         transition={{ duration: 0 }}
       >
         {children}
@@ -232,6 +262,7 @@ function Effect({
         inViewMargin={inViewMargin}
         inViewOnce={inViewOnce}
         transition={transition}
+        exit={exit}
         className={className}
         style={style}
         {...props}
@@ -243,7 +274,12 @@ function Effect({
 
   const skipMountAnim = props.initial === false;
 
-  const { hidden, visible, willChange } = buildEffectTargets({
+  const {
+    hidden,
+    visible,
+    exit: defaultExit,
+    willChange,
+  } = buildEffectTargets({
     slide,
     fade,
     zoom,
@@ -254,6 +290,7 @@ function Effect({
     <m.div
       initial={hidden}
       animate={visible}
+      exit={exit ?? defaultExit}
       transition={buildEffectTransition(transition, delay)}
       className={cn(className)}
       style={
