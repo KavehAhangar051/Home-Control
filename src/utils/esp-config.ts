@@ -259,7 +259,8 @@ const buildDigitalRuleActionLine = (
 			? `ast=${targetVal > 0 ? 1 : 0} aval=${targetVal}`
 			: `ast=${actionState}`;
 	const modeCode = analogMode === "step" ? 1 : analogMode === "power" ? 2 : 0;
-	const stepDelta = clampInt(act.stepDelta, -MAX_ANALOG_VALUE, MAX_ANALOG_VALUE, 0);
+	const stepBound = act.stepUnit === "raw" ? MAX_ANALOG_VALUE : 100;
+	const stepDelta = clampInt(act.stepDelta, -stepBound, stepBound, 0);
 	const stepUnit = act.stepUnit === "raw" ? 1 : 0;
 	const powerToggle = act.powerToggle === true ? 1 : 0;
 	const modePart = `am=${modeCode} sd=${stepDelta} su=${stepUnit} pt=${powerToggle}`;
@@ -331,7 +332,8 @@ const buildAnalogRangeRuleLines = (
 				? `aval=${targetValue}`
 				: `ast=${actionState ? 1 : 0}`;
 			const modeCode = analogMode === "step" ? 1 : analogMode === "power" ? 2 : 0;
-			const stepDelta = clampInt(action.stepDelta, -MAX_ANALOG_VALUE, MAX_ANALOG_VALUE, 0);
+			const stepBound = action.stepUnit === "raw" ? MAX_ANALOG_VALUE : 100;
+			const stepDelta = clampInt(action.stepDelta, -stepBound, stepBound, 0);
 			const stepUnit = action.stepUnit === "raw" ? 1 : 0;
 			const powerToggle = action.powerToggle === true ? 1 : 0;
 			const modePart = `am=${modeCode} sd=${stepDelta} su=${stepUnit} pt=${powerToggle}`;
