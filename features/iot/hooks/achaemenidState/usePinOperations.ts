@@ -457,6 +457,7 @@ export async function executeBatchPinUpdate(
 
     const segmentByPin = new Map(initialStore.segments.map((segment) => [segment.pin, segment]));
     let failureNotified = false;
+
     const contextualToast: ShowToastFn | undefined = showToast
       ? (message, type) => {
           if (type === "success") return;
