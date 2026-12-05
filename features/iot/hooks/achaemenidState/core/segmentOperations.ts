@@ -452,6 +452,7 @@ export function validateRuleActionList(
 
     if (action.analogMode === "step") {
       const bound = action.stepUnit === "raw" ? MAX_ANALOG_OUTPUT_VALUE : 100;
+
       if (!Number.isInteger(action.stepDelta) || action.stepDelta === 0 || Math.abs(action.stepDelta!) > bound) {
         return `گام تغییر PWM باید عددی غیرصفر و بین -${bound} تا +${bound} باشد.`;
       }
@@ -578,6 +579,7 @@ export function validateAnalogRangeRuleList(
           const stepBound = action.stepUnit === "raw"
             ? (matchedSeg?.pwmResolution ? getAnalogMaxDuty(matchedSeg.pwmResolution) : MAX_ANALOG_OUTPUT_VALUE)
             : 100;
+
           if (!Number.isInteger(action.stepDelta) || action.stepDelta === 0 || Math.abs(action.stepDelta!) > stepBound) {
             return `${actionLabel}: گام تغییر باید عددی غیرصفر و بین -${stepBound} تا +${stepBound} باشد.`;
           }
