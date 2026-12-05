@@ -154,12 +154,12 @@ app/
 components/
   MasterHeader.tsx       Desktop right-rail header/layout dispatcher
   MasterHeader/          Desktop header & shared theme/voice/clock subcomponents
-  motion/                Shared Motion primitives (`dock.tsx`, `expandable-tabs.tsx`, `expandable-tabs-layout.ts`, `composited-bezier-particle.tsx`, `text-shimmer.tsx`, `text-reveal.tsx`, `chromatic-text-reveal.tsx`, `text-scramble.tsx`, `text-cascade.tsx`)
+  motion/                Shared Motion primitives (`dock.tsx`, `expandable-tabs.tsx`, `expandable-tabs-layout.ts`, `composited-bezier-particle.tsx`, `tabs.tsx`, `text-shimmer.tsx`, `text-reveal.tsx`, `chromatic-text-reveal.tsx`, `text-scramble.tsx`, `text-cascade.tsx`)
   reui/                  ReUI `@reui/emoji-picker`, `@reui/c-emoji-picker-1`, and `DashboardIconPicker`
   ui/                    Shared Base UI / shadcn `base-nova` primitives (`button`, `card`, `checkbox`, `dropdown-menu`, `empty`, `input`, `input-group`, `popover`, `select`, `skeleton`, `tabs`, `textarea`, `time-input`, `toggle-group`, `tooltip`, etc.)
   animate-ui/            Animate UI primitives (`icons/hugeicons/*` and `primitives/effects/{blur,effect,auto-height,page-transition,index}.tsx` with GPU layer hints, View Transitions isolation & reduced-motion/animationsEnabled gating)
   dissolve/              Official Dissolve UI web cores + React wrappers (`engine.ts`, `webgl-stage.ts`, `dust.tsx`, `toggle.core.ts`, `toggle.tsx`, `elastic-slider.core.ts`, `elastic-slider.tsx`, `ruler-picker.core.ts`, `number-ticker.core.ts`, `ruler-picker.tsx`, `progress-steps.core.ts`, `progress-steps.tsx`, `global-toast-provider.tsx`, `theme.css`) plus shared helpers (`kit.ts`, `react.ts`)
-  microinteractions/     Zero-dependency `microinteractions.dev` custom-element & React primitives (`hold-confirm`, `text-swap`, `chevron-morph`, `plucked-underline`, `tab-indicator`, `worm-dots`, `faq-panel`, `resize-handle`), RTL-adapted and gated on `data-dashboard-motion="reduced"`
+  microinteractions/     Zero-dependency `microinteractions.dev` custom-element & React primitives (`hold-confirm`, `text-swap`, `chevron-morph`, `plucked-underline`, `worm-dots`, `faq-panel`, `resize-handle`), RTL-adapted and gated on `data-dashboard-motion="reduced"`
   stageshow/             RTL-adapted Stageshow product-demo primitives (`useStageLoop.ts`, `StagePrimitives.tsx`, `AndroidAppStageshow.tsx` on `/download`, `WelcomeStageshow.tsx` inside `WelcomePortal`, paused off-screen/hidden and gated on `animationsEnabled`)
   AudioInitializer.tsx   Lazy first-gesture Web Audio bootstrap with retry after transient chunk-load failures
 features/

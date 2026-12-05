@@ -1,11 +1,12 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { Cpu, FolderTree, LayoutGrid, Search, Workflow, X } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import React from "react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import type { Segment } from "@/features/iot/hooks/store/types";
-import { DURATION, EASE_DRAWER, EASE_OUT, EXIT_DURATION, SPRING_LAYOUT } from "@/lib/ease";
+import { DURATION, EASE_DRAWER, EASE_OUT, EXIT_DURATION } from "@/lib/ease";
 import { normalizePersianSearch } from "@/lib/persianText";
 import { PresenceGate } from "@/lib/presence-gate";
 import {
@@ -31,11 +32,15 @@ interface WorkflowPalettePanelProps {
   onAddNode: (payload: WorkflowPaletteDragPayload) => void;
 }
 
-const PALETTE_TABS: ReadonlyArray<{ id: PaletteCategoryFilter; label: string }> = [
-  { id: "all", label: "همه" },
-  { id: "logic", label: "گیت و منطق" },
-  { id: "groups", label: "گروه‌ها" },
-  { id: "segments", label: "قطعات" },
+const PALETTE_TABS: ReadonlyArray<{
+  id: PaletteCategoryFilter;
+  label: string;
+  Icon: typeof LayoutGrid;
+}> = [
+  { id: "all", label: "همه", Icon: LayoutGrid },
+  { id: "logic", label: "گیت و منطق", Icon: Workflow },
+  { id: "groups", label: "گروه‌ها", Icon: FolderTree },
+  { id: "segments", label: "قطعات", Icon: Cpu },
 ];
 
 export default function WorkflowPalettePanel({
@@ -51,7 +56,6 @@ export default function WorkflowPalettePanel({
   const [categoryFilter, setCategoryFilter] = React.useState<PaletteCategoryFilter>("all");
   const dashboardReduced = useDashboardReducedMotion();
   const shouldAnimateMotion = animationsEnabled && !dashboardReduced;
-  const categoryPillLayoutId = React.useId();
   const normalizedQuery = normalizePersianSearch(query);
 
   const matchesSearch = React.useCallback(
@@ -148,38 +152,26 @@ export default function WorkflowPalettePanel({
           )}
         </div>
 
-        <div
-          role="tablist"
-          aria-label="دسته‌بندی گره‌ها"
-          className="grid grid-cols-4 gap-1 rounded-lg bg-bg-main p-1"
+        <Tabs
+          value={categoryFilter}
+          onValueChange={setCategoryFilter}
+          variant="pill"
+          icons="selected"
+          sound
         >
-          {PALETTE_TABS.map((tab) => {
-            const active = categoryFilter === tab.id;
-
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setCategoryFilter(tab.id)}
-                className={`relative h-6 cursor-pointer truncate rounded-md px-1.5 text-[10px] font-semibold whitespace-nowrap transition-[color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.96] motion-reduce:transition-none ${
-                  active ? "text-text-primary" : "text-text-muted hover:text-text-primary"
-                }`}
+          <TabsList aria-label="دسته‌بندی گره‌ها" className="bg-bg-main p-1">
+            {PALETTE_TABS.map(({ id, label, Icon }) => (
+              <TabsTrigger
+                key={id}
+                value={id}
+                icon={<Icon className="size-3 shrink-0" aria-hidden="true" />}
+                className="min-h-7 px-2.5 py-1 text-[11px] font-semibold"
               >
-                {active && (
-                  <m.span
-                    layoutId={shouldAnimateMotion ? categoryPillLayoutId : undefined}
-                    transition={SPRING_LAYOUT}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-md bg-card-bg-solid shadow-xs"
-                  />
-                )}
-                <span className="relative z-10">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </div>
 
       <div
