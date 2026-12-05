@@ -242,7 +242,8 @@ void loadNetworkConfig(String ssid[5], String pass[5], int& count, MqttConfig& m
 
     ssid[i] = prefs.getString(ssidKey.c_str(), "");
     pass[i] = prefs.getString(passKey.c_str(), "");
-    INFOF("[NetworkStorage] Stored WiFi network %d - SSID: '%s'", i + 1, ssid[i].c_str());
+    INFOF("[NetworkStorage] Stored WiFi network %d - SSID: '%s' (passLen=%u)", i + 1, ssid[i].c_str(),
+          static_cast<unsigned int>(pass[i].length()));
   }
 
   bool mqValid = prefs.getBool("mqValid", false);

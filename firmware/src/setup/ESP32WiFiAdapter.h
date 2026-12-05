@@ -19,7 +19,23 @@ struct WiFiCredential {
 
 class ESP32WiFiAdapter : public WiFiAdapter {
 public:
-  ESP32WiFiAdapter() {}
+  ESP32WiFiAdapter() {
+    static bool eventHooked = false;
+    if (!eventHooked) {
+      eventHooked = true;
+      WiFi.onEvent(
+          [](WiFiEvent_t, WiFiEventInfo_t info) {
+            WARNINGF("[WiFi] STA disconnected (reason=%u)",
+                     static_cast<unsigned int>(info.wifi_sta_disconnected.reason));
+          },
+          ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+      WiFi.onEvent(
+          [](WiFiEvent_t, WiFiEventInfo_t) {
+            INFO("[WiFi] STA associated; waiting for DHCP IP...");
+          },
+          ARDUINO_EVENT_WIFI_STA_CONNECTED);
+    }
+  }
 
   FORCE_INLINE bool mode(WiFiMode_t m) override {
     WiFi.persistent(false);
