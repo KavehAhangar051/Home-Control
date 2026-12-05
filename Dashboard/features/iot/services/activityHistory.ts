@@ -1,15 +1,10 @@
 export type ActivityCategory = "device" | "automation";
 
-export type ActivityOutcome =
-  | "confirmed"
-  | "acknowledged"
-  | "state-only"
-  | "sent"
-  | "failed"
-  | "timeout"
-  | "mismatch"
-  | "saved"
-  | "received";
+export type ActivityOutcome = "sent" | "failed" | "saved" | "received";
+
+type LegacyActivityOutcome = "confirmed" | "acknowledged" | "state-only" | "timeout" | "mismatch";
+type StoredActivityOutcome = ActivityOutcome | LegacyActivityOutcome;
+type StoredActivityEntry = Omit<ActivityHistoryEntry, "outcome"> & { outcome: StoredActivityOutcome };
 
 export interface ActivityHistoryEntry {
   id: string;
@@ -37,13 +32,13 @@ let nextEventId = 0;
 const listeners = new Set<() => void>();
 let storageListenerCount = 0;
 
-function isActivityEntry(value: unknown): value is ActivityHistoryEntry {
+function isActivityEntry(value: unknown): value is StoredActivityEntry {
   if (!value || typeof value !== "object") return false;
 
   // SAFETY: The object is accepted only after every required field is checked below.
-  const entry = value as Partial<ActivityHistoryEntry>;
+  const entry = value as Partial<StoredActivityEntry>;
 
-  const validOutcomes: ActivityOutcome[] = [
+  const validOutcomes: StoredActivityOutcome[] = [
     "confirmed",
     "acknowledged",
     "state-only",
@@ -78,14 +73,25 @@ function parseHistory(raw: string | null): readonly ActivityHistoryEntry[] {
 
     return parsed.filter(isActivityEntry).slice(0, MAX_HISTORY_ENTRIES).map((entry) => {
       const legacyFeedback =
+        entry.outcome === "confirmed" ||
         entry.outcome === "acknowledged" ||
         entry.outcome === "state-only" ||
         entry.outcome === "timeout" ||
         entry.outcome === "mismatch";
 
+      const outcome: ActivityOutcome = legacyFeedback
+        ? "sent"
+        : entry.outcome === "failed"
+          ? "failed"
+          : entry.outcome === "saved"
+            ? "saved"
+            : entry.outcome === "received"
+              ? "received"
+              : "sent";
+
       return {
         ...entry,
-        outcome: legacyFeedback || entry.outcome === "confirmed" ? "sent" : entry.outcome,
+        outcome,
         title: entry.title.slice(0, 120),
         description: legacyFeedback
           ? `فرمان برای «${entry.title.slice(0, 120)}» ارسال شد.`
