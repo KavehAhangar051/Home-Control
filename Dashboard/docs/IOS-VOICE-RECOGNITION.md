@@ -18,7 +18,7 @@
 
 ```bash
 bun ci
-bun run r -- bun run build
+bun run r -- bun run ios:build:assets
 bun run r -- bun run ios:prepare
 bun run r -- bun run ios:build:simulator
 ```
