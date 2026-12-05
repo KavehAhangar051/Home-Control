@@ -77,6 +77,7 @@ export const GaugeTickLabels = ({
 }: GaugeTickLabelsProps) => {
   const { min, max, scale, positionOf } = useGauge();
   const intervals = Math.max(1, Math.round(count));
+
   const values = Array.from(
     { length: intervals + 1 },
     (_, index) => min + ((max - min) * index) / intervals,
