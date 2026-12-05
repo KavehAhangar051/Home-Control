@@ -59,10 +59,10 @@ function getCloudflareFailureMessage(result: AckResponse | null): string {
 }
 
 function getUnconfirmedMessage(title: string, outcome: PinCommandOutcome): string {
-  if (outcome === "acknowledged") return "فرمان به «" + title + "» رسید، اما وضعیت جدید دستگاه هنوز گزارش نشده است.";
-  if (outcome === "state-only") return "وضعیت «" + title + "» تغییر کرد، اما مقدار خروجی به‌طور کامل تأیید نشد.";
-  if (outcome === "mismatch") return "دستگاه «" + title + "» به وضعیت درخواستی نرسید.";
-  return "پاسخی از «" + title + "» دریافت نشد؛ وضعیت فعلی دستگاه نامشخص است.";
+  if (outcome === "acknowledged") return `فرمان به «${title}» رسید، اما وضعیت جدید دستگاه هنوز گزارش نشده است.`;
+  if (outcome === "state-only") return `وضعیت «${title}» تغییر کرد، اما مقدار خروجی به‌طور کامل تأیید نشد.`;
+  if (outcome === "mismatch") return `دستگاه «${title}» به وضعیت درخواستی نرسید.`;
+  return `پاسخی از «${title}» دریافت نشد؛ وضعیت فعلی دستگاه نامشخص است.`;
 }
 
 function formatPinStateNotification(
@@ -77,7 +77,7 @@ function formatPinStateNotification(
 ): string {
   const title = segment?.title.trim() || "دستگاه";
 
-  if (segment?.mode === "push") return "فرمان «" + title + "» به دستگاه رسید.";
+  if (segment?.mode === "push") return `فرمان «${title}» به دستگاه رسید.`;
 
   const stateLabel = (
     state ? segment?.stateLabels?.active : segment?.stateLabels?.inactive
@@ -255,7 +255,7 @@ export async function executeSinglePinUpdate(
   const monitor = requiresConfirmation ? createPinCommandMonitor(pin) : null;
 
   if (requiresConfirmation && !monitor) {
-    showToast("فرمان قبلی برای «" + (segment?.title.trim() || "دستگاه") + "» هنوز در حال بررسی است.", "warning");
+    showToast(`فرمان قبلی برای «${segment?.title.trim() || "دستگاه"}» هنوز در حال بررسی است.`, "warning");
     return false;
   }
 
@@ -348,7 +348,7 @@ export async function executeSinglePinUpdate(
       }
 
       clearTimerOverrides([pin]);
-      showToast("تنظیمات «" + (segment?.title.trim() || "دستگاه") + "» ذخیره شد.", "success");
+      showToast(`تنظیمات «${segment?.title.trim() || "دستگاه"}» ذخیره شد.`, "success");
       return true;
     }
 
@@ -365,7 +365,7 @@ export async function executeSinglePinUpdate(
             : transportFailureMessage || "اتصال دستگاه را بررسی کنید.";
 
       showToast(
-        "فرمان «" + (segment?.title.trim() || "دستگاه") + "» ارسال نشد. " + cloudflareDetail,
+        `فرمان «${segment?.title.trim() || "دستگاه"}» ارسال نشد. ${cloudflareDetail}`,
         "error",
         segment?.mode === "push" ? undefined : retryAction,
       );
@@ -401,7 +401,7 @@ export async function executeSinglePinUpdate(
 
     if (cloudflareResult !== undefined && cloudflareResult?.success !== true) {
       showToast(
-        successMessage + " " + getCloudflareFailureMessage(cloudflareResult),
+        `${successMessage} ${getCloudflareFailureMessage(cloudflareResult)}`,
         "warning",
         segment?.mode === "push" ? undefined : retryAction,
       );
@@ -416,7 +416,7 @@ export async function executeSinglePinUpdate(
     rollback();
 
     showToast(
-      "تغییر وضعیت «" + (segment?.title.trim() || "دستگاه") + "» انجام نشد. دوباره تلاش کنید.",
+      `تغییر وضعیت «${segment?.title.trim() || "دستگاه"}» انجام نشد. دوباره تلاش کنید.`,
       "error",
       segment?.mode === "push" ? undefined : retryAction,
     );
@@ -466,7 +466,7 @@ async function executeAnalogPinUpdate(
   const monitor = requiresConfirmation ? createPinCommandMonitor(pin) : null;
 
   if (requiresConfirmation && !monitor) {
-    showToast("فرمان قبلی برای «" + (segment?.title.trim() || "خروجی") + "» هنوز در حال بررسی است.", "warning");
+    showToast(`فرمان قبلی برای «${segment?.title.trim() || "خروجی"}» هنوز در حال بررسی است.`, "warning");
     return false;
   }
 
@@ -554,7 +554,7 @@ async function executeAnalogPinUpdate(
             : transportFailureMessage || "اتصال دستگاه را بررسی کنید.";
 
       showToast(
-        "تنظیم خروجی «" + (segment?.title.trim() || "خروجی") + "» انجام نشد. " + cloudflareDetail,
+        `تنظیم خروجی «${segment?.title.trim() || "خروجی"}» انجام نشد. ${cloudflareDetail}`,
         "error",
         retryAction,
       );
@@ -589,7 +589,7 @@ async function executeAnalogPinUpdate(
     );
 
     if (cloudflareResult !== undefined && cloudflareResult?.success !== true) {
-      showToast(successMessage + " " + getCloudflareFailureMessage(cloudflareResult), "warning", retryAction);
+      showToast(`${successMessage} ${getCloudflareFailureMessage(cloudflareResult)}`, "warning", retryAction);
     } else {
       showToast(successMessage, "success");
     }
@@ -601,7 +601,7 @@ async function executeAnalogPinUpdate(
     rollback();
 
     showToast(
-      "تنظیم خروجی «" + (segment?.title.trim() || "خروجی") + "» انجام نشد. دوباره تلاش کنید.",
+      `تنظیم خروجی «${segment?.title.trim() || "خروجی"}» انجام نشد. دوباره تلاش کنید.`,
       "error",
       retryAction,
     );
@@ -637,7 +637,7 @@ export async function executeBatchPinUpdate(
   const deliveryFailures = new Set<string>();
   let digitalHardwareSent: boolean | undefined;
   let digitalDelivered = false;
-  let cloudflareResults: Array<AckResponse | null> = [];
+  const cloudflareResults: Array<AckResponse | null> = [];
   const analogHardwareSent = new Map<string, boolean>();
   const analogDelivered = new Map<string, boolean>();
   const transportFailureMessages: string[] = [];
@@ -878,7 +878,7 @@ export async function executeBatchPinUpdate(
         const unresolvedPins = [...failedPins, ...stateOnlyPins];
         const unresolvedDescriptions = unresolvedPins.map((pin) => {
           const title = segmentByPin.get(pin)?.title.trim() || "دستگاه";
-          if (deliveryFailures.has(pin)) return "فرمان به «" + title + "» ارسال نشد.";
+          if (deliveryFailures.has(pin)) return `فرمان به «${title}» ارسال نشد.`;
           return getUnconfirmedMessage(title, outcomes.get(pin) ?? "timeout");
         });
         const successPrefix =
@@ -900,7 +900,7 @@ export async function executeBatchPinUpdate(
               new Intl.NumberFormat("fa-IR").format(unresolvedDescriptions.length - 3) +
               " مورد دیگر"
             : "";
-        const cloudDetail = cloudflareWarning ? " " + cloudflareWarning : "";
+        const cloudDetail = cloudflareWarning ? ` ${cloudflareWarning}` : "";
         const transportDetail =
           transportFailureMessages.length > 0 ? " " + transportFailureMessages[0] : "";
 
@@ -928,7 +928,7 @@ export async function executeBatchPinUpdate(
 
     if (showToast) {
       if (cloudflareWarning) {
-        showToast(successSummary + ". " + cloudflareWarning, "warning", retryAction);
+        showToast(`${successSummary}. ${cloudflareWarning}`, "warning", retryAction);
       } else {
         showToast(successSummary, "success");
       }
@@ -1264,7 +1264,7 @@ export function usePinOperations() {
         const monitor = createPinCommandMonitor(pin);
 
         if (!monitor) {
-          showToast("درخواست قبلی برای خواندن «" + title + "» هنوز در حال بررسی است.", "warning");
+          showToast(`درخواست قبلی برای خواندن «${title}» هنوز در حال بررسی است.`, "warning");
           return false;
         }
 
@@ -1272,7 +1272,7 @@ export function usePinOperations() {
         if (!delivered) {
           monitor.dispose();
           showToast(
-            "درخواست خواندن مقدار «" + title + "» ارسال نشد. اتصال دستگاه را بررسی کنید.",
+            `درخواست خواندن مقدار «${title}» ارسال نشد. اتصال دستگاه را بررسی کنید.`,
             "error",
             createRetryAction(retryAttempt, () => {
               sendReadRequest(retryAttempt + 1);
@@ -1290,10 +1290,10 @@ export function usePinOperations() {
           monitor.dispose();
 
           if (update?.value !== undefined) {
-            showToast("مقدار جدید «" + title + "» از دستگاه دریافت شد.", "success");
+            showToast(`مقدار جدید «${title}» از دستگاه دریافت شد.`, "success");
           } else {
             showToast(
-              "پاسخی برای خواندن مقدار «" + title + "» دریافت نشد.",
+              `پاسخی برای خواندن مقدار «${title}» دریافت نشد.`,
               "error",
               createRetryAction(retryAttempt, () => {
                 sendReadRequest(retryAttempt + 1);
