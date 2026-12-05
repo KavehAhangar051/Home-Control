@@ -422,8 +422,8 @@ export function createMqttMessageHandler(
       const parsedState = parseMqttStateMessage(payload);
       const localWebSocketActive = deps.getSnapshot().isLocalWebSocketConnected === true;
 
-      // Local WebSocket is authoritative for live state and also carries the corresponding
-      // command/aux-node acknowledgements. Keep MQTT ping handling alive for presence.
+      // Local WebSocket is authoritative for live state and auxiliary-node events.
+      // Keep MQTT ping handling alive for presence.
       if (
         localWebSocketActive &&
         (parsedState.kind === "pin_update" ||
@@ -445,7 +445,7 @@ export function createMqttMessageHandler(
             : `برد کمکی #${parsedState.nodeId} در برد مرکزی ثبت و همگام‌سازی شد.`;
 
         snapshot.showToast(toastMsg, "success");
-
+      } else if (parsedState.kind === "pin_update") {
         const label = parsedState.source === "binary" ? "state update" : "JSON state update";
         logMqttDebug(
           `[MQTT] Received ${label} from ESP32: pin=${parsedState.pinId} state=${parsedState.state}${parsedState.value !== undefined ? ` value=${parsedState.value}` : ""}`,
