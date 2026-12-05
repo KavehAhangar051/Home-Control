@@ -57,17 +57,21 @@ export default function buildNextConfig(phase: string): NextConfig {
       inlineCss: false,
       cssChunking: "graph",
       scrollRestoration: true,
-      optimizeServerReact: true,
+      optimizeServerReact: !isDevServer,
       turbopackGc: true,
-      turbopackRemoveUnusedImports: true,
-      turbopackRemoveUnusedExports: true,
-      turbopackCrossModuleConstants: true,
-      turbopackCjsTreeShaking: true,
-      turbopackCjsScopeHoisting: true,
-      turbopackChunking: {
-        firstPageLoadPriority: 0.85,
-        priorityRoutes: [/^\/$/],
-      },
+      turbopackRemoveUnusedImports: !isDevServer,
+      turbopackRemoveUnusedExports: !isDevServer,
+      turbopackCrossModuleConstants: !isDevServer,
+      turbopackCjsTreeShaking: !isDevServer,
+      turbopackCjsScopeHoisting: !isDevServer,
+      ...(isDevServer
+        ? {}
+        : {
+            turbopackChunking: {
+              firstPageLoadPriority: 0.85,
+              priorityRoutes: [/^\/$/],
+            },
+          }),
       optimizePackageImports: [
         "@animate-ui/react",
         "@base-ui/react",
@@ -106,7 +110,11 @@ export default function buildNextConfig(phase: string): NextConfig {
         },
       ],
     },
-    output: isDevServer || process.env.DISABLE_HMR === "true" ? undefined : "export",
+    output: isDevServer
+      ? undefined
+      : process.env.GITHUB_PAGES === "true" || process.env.CAPACITOR_BUILD === "true"
+        ? "export"
+        : "standalone",
     transpilePackages: ["motion"],
     webpack: (config, { dev, isServer }) => {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
