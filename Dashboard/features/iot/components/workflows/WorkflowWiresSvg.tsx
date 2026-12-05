@@ -183,9 +183,6 @@ export default React.memo(function WorkflowWiresSvg({
         )
       : null;
 
-  const draftBezierCurve =
-    showParticles && connectingDraft?.magneticTargetId ? draftGeometry : null;
-
   return (
     <>
       <svg
@@ -225,16 +222,6 @@ export default React.memo(function WorkflowWiresSvg({
             activeEdgeIds={activeEdgeIds}
             hoveredEdgeId={hoveredEdgeId}
           />
-
-          {draftBezierCurve && (
-            <CompositedBezierParticle
-              curve={draftBezierCurve}
-              durationMs={700}
-              className="flex size-3.5 items-center justify-center rounded-full bg-success/35"
-            >
-              <span className="size-1.5 rounded-full bg-success" />
-            </CompositedBezierParticle>
-          )}
         </div>
       )}
     </>
