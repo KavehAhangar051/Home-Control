@@ -257,13 +257,15 @@ const buildDigitalRuleActionLine = (
 	const isAnalogTarget = isAnalogOutputType(targetSegment?.type ?? "");
 	if ((usesRelativeMode || targetVal !== null) && !isAnalogTarget) return "";
 	if (act.powerToggle === true && analogMode !== "power") return "";
+	const targetResolution = clampInt(targetSegment?.pwmResolution, 8, 12, 8);
+	const targetMaxDuty = (1 << targetResolution) - 1;
 	const actionState = (act.actionState ?? act.actionOn) ? 1 : 0;
 	const statePart =
 		targetVal !== null
 			? `ast=${targetVal > 0 ? 1 : 0} aval=${targetVal}`
 			: `ast=${actionState}`;
 	const modeCode = analogMode === "step" ? 1 : analogMode === "power" ? 2 : 0;
-	const stepBound = act.stepUnit === "raw" ? MAX_ANALOG_VALUE : 100;
+	const stepBound = act.stepUnit === "raw" ? targetMaxDuty : 100;
 	const stepDelta = clampInt(act.stepDelta, -stepBound, stepBound, 0);
 	const stepUnit = act.stepUnit === "raw" ? 1 : 0;
 	const powerToggle = act.powerToggle === true ? 1 : 0;
@@ -338,7 +340,7 @@ const buildAnalogRangeRuleLines = (
 				? `aval=${targetValue}`
 				: `ast=${actionState ? 1 : 0}`;
 			const modeCode = analogMode === "step" ? 1 : analogMode === "power" ? 2 : 0;
-			const stepBound = action.stepUnit === "raw" ? MAX_ANALOG_VALUE : 100;
+			const stepBound = action.stepUnit === "raw" ? targetMaxDuty : 100;
 			const stepDelta = clampInt(action.stepDelta, -stepBound, stepBound, 0);
 			const stepUnit = action.stepUnit === "raw" ? 1 : 0;
 			const powerToggle = action.powerToggle === true ? 1 : 0;
