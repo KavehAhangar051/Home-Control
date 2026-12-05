@@ -972,6 +972,7 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
 
   for (const entry of activeRanges) {
     const range = entry.range;
+
     const minValue = Math.max(
       0,
       Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.min(range.minValue, range.maxValue))),
