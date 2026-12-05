@@ -9,7 +9,12 @@ import {
   findNodeTiltElement,
   setNodeDragTiltCssVar,
 } from "@/features/iot/components/canvas/nodeMotion";
-import { canConnectWorkflowPorts, clampWorkflowNodeSize, createWorkflowId } from "./workflowEngine";
+import {
+  canConnectWorkflowPorts,
+  clampWorkflowNodeSize,
+  createWorkflowConnectionValidator,
+  createWorkflowId,
+} from "./workflowEngine";
 import { expandGroupBoundsToFitChild, findContainingGroupNode } from "./workflowSubflowHelpers";
 import type { WorkflowDefinition, WorkflowEdge, WorkflowNode } from "./workflowTypes";
 
@@ -556,6 +561,29 @@ export function useWorkflowInteractions({
       const startY = e.clientY;
       let hasDragged = false;
       let lastMagneticTargetId: string | null = null;
+      let validatorNodes: WorkflowNode[] | null = null;
+      let validatorEdges: WorkflowEdge[] | null = null;
+      let cachedConnectionValidator: ((targetId: string) => boolean) | null = null;
+
+      const validateTarget = (targetId: string): boolean => {
+        const latestWorkflow = activeWorkflowRef.current ?? currentWorkflow;
+
+        if (
+          validatorNodes !== latestWorkflow.nodes ||
+          validatorEdges !== latestWorkflow.edges
+        ) {
+          validatorNodes = latestWorkflow.nodes;
+          validatorEdges = latestWorkflow.edges;
+          cachedConnectionValidator = createWorkflowConnectionValidator(
+            latestWorkflow.edges,
+            latestWorkflow.nodes,
+            sourceNodeId,
+          );
+        }
+
+        return cachedConnectionValidator?.(targetId) ?? false;
+      };
+
       const vp = currentWorkflow.viewport;
       const rect = el.getBoundingClientRect();
 
@@ -574,6 +602,7 @@ export function useWorkflowInteractions({
           sourceId: sourceNodeId,
           pointerWorldX: rawWorldX,
           pointerWorldY: rawWorldY,
+          validateTarget,
         });
 
         lastMagneticTargetId = magneticMatch?.targetId ?? null;

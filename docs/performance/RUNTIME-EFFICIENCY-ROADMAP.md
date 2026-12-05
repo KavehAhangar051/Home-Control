@@ -213,3 +213,8 @@ Canvas group-body touch scrolling now stores the latest pointer Y and applies th
 ## Implemented follow-up — stabilize modal motion props and skip unused transition geometry
 
 `CenterMorphModal` now memoizes its initial, animate, exit, and transition definitions for the active corner radius and animation preference. Modal form state changes therefore reuse stable Motion targets without changing the center-fold reveal or its timing. The WAAPI `PageTransition` fallback now measures the container rectangle only for `iris`, the sole preset that uses the pointer position; all other effects avoid that synchronous layout read. Both changes preserve the full motion design and dashboard animation preference. Device-level FPS gains remain unmeasured until a matched physical-device trace is captured.
+
+
+## Implemented follow-up — gesture-scoped magnetic connection validation
+
+Workflow port dragging now retains its lazily constructed connection validator across pointer frames. The validator is rebuilt only when the active workflow's immutable node or edge array identity changes, and only when a candidate enters the magnetic snap radius. This removes repeated node/edge index construction from steady-state pointer frames while preserving the same nearest-valid-target scan and final authoritative connection check. Graph traversal and connection rules are unchanged. The improvement is a source-level reduction in repeated graph setup; no browser FPS or Android WebView latency gain is claimed without a matched device trace.
