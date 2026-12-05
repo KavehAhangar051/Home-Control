@@ -199,6 +199,7 @@ export async function executeSinglePinUpdate(
   if (isReadOnlyInputSegment(segment)) return false;
 
   let failureNotified = false;
+
   const contextualToast: ShowToastFn = (message, type) => {
     if (type === "success") return;
 
@@ -275,6 +276,7 @@ export async function executeSinglePinUpdate(
         "error",
       );
     }
+
     setPinsState((prev) => rollbackSinglePinState(prev, pin, pinState, prevState));
     restoreAnalogRollback();
 
@@ -312,6 +314,7 @@ async function executeAnalogPinUpdate(
   if (isReadOnlyInputSegment(segment)) return false;
 
   let failureNotified = false;
+
   const contextualToast: ShowToastFn = (message, type) => {
     if (type === "success") return;
 
@@ -461,6 +464,7 @@ export async function executeBatchPinUpdate(
           showToast(`اجرای عملیات گروهی انجام نشد. ${message}`, "error");
         }
       : undefined;
+
     const delivered = await syncGateway.syncBatchPins(actions, { showToast: contextualToast });
 
     if (delivered === false) {
@@ -490,11 +494,14 @@ export async function executeBatchPinUpdate(
 
           return title ? [title] : [];
         });
+
         const uniqueTitles = Array.from(new Set(titles));
+
         const devices = new Intl.ListFormat("fa-IR", {
           style: "long",
           type: "conjunction",
         }).format(uniqueTitles);
+
         showToast(
           uniqueTitles.length > 0
             ? `وضعیت ${devices} به‌روزرسانی شد.`
