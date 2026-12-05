@@ -147,7 +147,7 @@ export default function ActivityHistorySection() {
         </div>
       </div>
 
-
+      {entries.length === 0 ? (
         <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border-color bg-card-bg/50 px-5 text-center">
           <span className="flex size-11 items-center justify-center rounded-xl border border-border-color bg-secondary/70 text-text-muted">
             <History className="size-5" aria-hidden="true" />

@@ -60,7 +60,8 @@ export type ParsedMqttStateMessage =
       value?: number;
       resolution?: number;
     }
-
+  | {
+      kind: "aux_node_ack";
       action: "upsert" | "delete";
       id: number;
       nodeId: number;
