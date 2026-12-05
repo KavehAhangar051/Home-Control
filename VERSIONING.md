@@ -188,3 +188,8 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 ### Dashboard 1.8.6
 
 - Memoizes Center Morph modal animation targets across form/status re-renders and skips unnecessary container geometry reads in non-Iris WAAPI page transitions. Existing modal/page choreography, reduced-motion behavior, and all hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
+
+
+### Dashboard 1.8.7
+
+- Restores the icon picker's independent responsive sheet/dialog choreography and removes the Center Morph wrapper from this frequent contextual selection flow. Clarifies that Center Morph is reserved for centered blocking dialogs; no Native, ESP32, MQTT, persistence or backend contract changes.

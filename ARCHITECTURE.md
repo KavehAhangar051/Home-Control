@@ -1164,3 +1164,11 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 - `CenterMorphModal` memoizes its enter/exit targets by corner radius and the dashboard animation preference. Re-renders caused by modal form input or status updates reuse the same Motion definitions; the center-fold clip path, timing tokens, reduced-motion behavior, focus management, and modal state remain unchanged.
 - The DOM/WAAPI `PageTransition` fallback reads the animated container's bounding rectangle only for the pointer-origin `iris` preset. Other presets do not use pointer-relative geometry and now build keyframes without that synchronous layout read.
 - These are Dashboard presentation/runtime optimizations only. Form validation, store actions, MQTT, ESP32 commands, persistence, and backend contracts are unchanged. No numeric FPS improvement is claimed without a matched device/browser trace.
+
+
+## Center Morph overlay selection (5 December 2026)
+
+- `CenterMorphModal` is reserved for centered, blocking modal panels; `AuxNodeModal` is a suitable example because the auxiliary-board create/edit form is a standalone interruptive task and remains centered at every supported viewport.
+- `DashboardIconPicker` is not a Center Morph consumer. It remains a contextual, frequently used picker with a mobile bottom sheet and its own desktop picker dialog. Its lazy icon/emoji loading, focus behavior and responsive transitions stay independent.
+- `AutomationsDrawer` and the Add Segment flow remain directional/embedded workflows, not center-morph dialogs. Popovers, menus, inline destructive confirmations and quick controls keep their existing interaction model.
+- `PermissionsOnboardingModal` has bottom-sheet geometry on mobile and centered geometry on desktop; its next motion refinement should preserve a directional mobile sheet and use Center Morph only for the centered desktop surface. This is a presentation follow-up, not a change to permission requests or consent behavior.
