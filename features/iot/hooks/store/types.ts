@@ -52,8 +52,12 @@ export interface RuleAction {
   actionOn: boolean;
   actionType?: number;
   delay?: number;
-  /** Explicit PWM duty (`0..4095`) for `analog_output` targets; `-1` or null preserves boolean ON/OFF semantics. */
+  /** Explicit PWM duty (`0..4095`) for `analog_output` targets. */
   targetValue?: number | null;
+  analogMode?: "set" | "step" | "power";
+  stepDelta?: number;
+  stepUnit?: "percent" | "raw";
+  powerToggle?: boolean;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
 }
@@ -63,6 +67,10 @@ export interface AnalogRangeAction {
   targetPin: string;
   actionState?: boolean;
   targetValue?: number | null;
+  analogMode?: "set" | "step" | "power";
+  stepDelta?: number;
+  stepUnit?: "percent" | "raw";
+  powerToggle?: boolean;
   actionType?: RuleActionType;
   delay?: number;
 }
