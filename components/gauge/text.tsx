@@ -1,39 +1,25 @@
-"use client"
 
-import type { ReactNode } from "react"
+"use client";
 
-import { cn } from "@/lib/utils"
-import {
-  fontClass,
-  weightClass,
-  type FontFamily,
-  type FontWeight,
-  type GaugeEnd,
-  type TextAnchor,
-} from "./utils"
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
-import { useGauge } from "./context"
+type GaugeTextProps = {
+  x?: number;
+  y?: number;
+  fontSize?: number;
+  color?: string;
+  weight?: "normal" | "medium" | "bold";
+  anchor?: "start" | "middle" | "end";
+  className?: string;
+  children: ReactNode;
+};
 
-export type GaugeTextProps = {
-  /** Position relative to the gauge centre in SVG units. Positive y is down. */
-  x?: number
-  y?: number
-  fontSize?: number
-  color?: string
-  font?: FontFamily
-  weight?: FontWeight
-  anchor?: TextAnchor
-  className?: string
-  children: ReactNode
-}
-
-/** A free-standing label anywhere on the gauge. */
 export const GaugeText = ({
   x = 0,
   y = 0,
   fontSize = 24,
   color = "currentColor",
-  font = "sans",
   weight = "medium",
   anchor = "middle",
   className,
@@ -44,49 +30,11 @@ export const GaugeText = ({
     y={y}
     fill={color}
     fontSize={fontSize}
+    fontWeight={weight}
     textAnchor={anchor}
     dominantBaseline="central"
-    className={cn(fontClass[font], weightClass[weight], className)}
+    className={cn("tabular-nums", className)}
   >
     {children}
   </text>
-)
-
-export type GaugeValueProps = Omit<GaugeTextProps, "children"> & {
-  decimals?: number
-  /** Formats each number shown; a range formats its two ends apart. */
-  format?: (value: number) => string
-  /** Placed between the two ends of a range. */
-  separator?: string
-  /** Show only one end of a range rather than both. */
-  end?: GaugeEnd
-}
-
-/** The current value as text, or a range as its two ends. */
-export const GaugeValue = ({
-  decimals = 0,
-  format,
-  separator = "–",
-  end,
-  className,
-  fontSize = 96,
-  weight = "semibold",
-  ...props
-}: GaugeValueProps) => {
-  const { value, from, range } = useGauge()
-  const text = (v: number) => (format ? format(v) : v.toFixed(decimals))
-  return (
-    <GaugeText
-      fontSize={fontSize}
-      weight={weight}
-      className={cn("tabular-nums", className)}
-      {...props}
-    >
-      {end === "from"
-        ? text(from)
-        : range && !end
-          ? `${text(from)}${separator}${text(value)}`
-          : text(value)}
-    </GaugeText>
-  )
-}
+);

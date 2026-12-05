@@ -51,13 +51,9 @@ function TemperatureGauge({
   ];
 
   return (
-    <div
-      role="group"
-      aria-label={title + ": " + value.toFixed(1) + " درجه سانتی‌گراد"}
-      className={
-        "flex size-full min-h-[136px] flex-col justify-between gap-1 rounded-xl px-3 pb-2 pt-2.5 text-text-primary " +
-        (isUltraCompact ? "min-h-[126px]" : "")
-      }
+    <section
+      aria-label={`${title}: ${value.toFixed(1)} درجه سانتی‌گراد`}
+      className={`flex size-full min-h-[136px] flex-col justify-between gap-1 rounded-xl px-3 pb-2 pt-2.5 text-text-primary ${isUltraCompact ? "min-h-[126px]" : ""}`}
     >
       <div className="flex min-w-0 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
@@ -79,7 +75,7 @@ function TemperatureGauge({
       <div className="relative flex min-h-0 flex-1 items-center justify-center" dir="ltr">
         <Gauge
           role="img"
-          aria-label={title + ": " + value.toFixed(1) + " °C"}
+          aria-label={`${title}: ${value.toFixed(1)} °C`}
           value={gaugeValue}
           min={0}
           max={scaleMax}
@@ -88,11 +84,7 @@ function TemperatureGauge({
           radius={108}
           padding={43}
           fit="content"
-          transition={
-            shouldAnimate
-              ? { type: "tween", duration: 0.28, ease: "easeOut" }
-              : false
-          }
+          transition={shouldAnimate ? { duration: 0.28 } : undefined}
           className="h-full w-full text-text-primary"
         >
           <GaugeTrack width={13} color="currentColor" opacity={0.12} />
@@ -119,16 +111,14 @@ function TemperatureGauge({
           <GaugeTickLabels
             count={5}
             offset={34}
-            fontSize={11}
+            fontSize={12}
             color="var(--text-secondary)"
             weight="medium"
             format={(tick) => String(Math.round(tick))}
           />
           <GaugeNeedle
-            style="pointer"
             length={0.76}
             width={7}
-            tail={0}
             gap={25}
             color="var(--text-primary)"
           />
@@ -160,11 +150,11 @@ function TemperatureGauge({
               <button
                 type="button"
                 onClick={onRefresh}
-                aria-label={"خواندن آنی " + title}
+                aria-label={`خواندن آنی ${title}`}
                 className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-accent3/60 hover:text-text-primary active:scale-[0.94]"
               >
                 <RefreshCw
-                  className={"size-4 " + (isRefreshing ? "animate-spin text-accent3" : "")}
+                  className={`size-4 ${isRefreshing ? "animate-spin text-accent3" : ""}`}
                   strokeWidth={2}
                 />
               </button>
@@ -178,7 +168,7 @@ function TemperatureGauge({
       <span className="sr-only">
         {title}: {value.toFixed(1)} درجه سانتی‌گراد
       </span>
-    </div>
+    </section>
   );
 }
 
