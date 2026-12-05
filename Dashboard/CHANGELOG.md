@@ -21,6 +21,12 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.8.25] - 2026-12-05
+
+### Changed
+
+- Simplifies segment cards: hides GPIO badges when segment settings menus are enabled, removes redundant PWM state text, uses plain-language digital input states, and prioritizes interpreted analog values and bars over raw ADC diagnostics.
+
 ## [1.8.24] - 2026-12-05
 
 ### Fixed

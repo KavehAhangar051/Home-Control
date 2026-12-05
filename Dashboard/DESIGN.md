@@ -5,6 +5,11 @@
 Home Control Dashboard is a Persian-first control surface for ESP32 home automation. The interface should feel like a focused product workspace: calm, operational, and predictable under frequent use.
 Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or exact copies. Prefer clear hierarchy, restrained chrome, subtle separators, consistent spacing, and controls whose state is immediately understandable.
 
+## Segment card information hierarchy
+
+- Enabling «نمایش منوهای تنظیمات سگمنت» reveals per-segment settings controls and hides GPIO pin-number badges from segment cards. GPIO assignments remain in segment configuration and device contracts.
+- Segment cards use plain-language states: digital inputs show only «فعال» or «غیرفعال»; PWM outputs show «روشن» or «خاموش» without protocol labels. Analog-input cards prioritize the interpreted sensor value and its bar/gauge over raw ADC diagnostics and threshold numbers.
+
 ## Android download experience
 
 - Provide a dedicated static `/download/` page with a direct link to the latest `Home-Control-Dashboard.apk` GitHub Release asset.
