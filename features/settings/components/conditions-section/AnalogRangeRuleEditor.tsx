@@ -137,7 +137,13 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
       : null;
 
     const defaultAction: AnalogRangeAction | null = defaultTarget
-      ? { targetPin: defaultPin, actionState: true, targetValue: defaultPwmDuty, actionType: 0, delay: 0 }
+      ? {
+          targetPin: defaultPin,
+          actionState: true,
+          targetValue: defaultPwmDuty,
+          actionType: 0,
+          delay: 0,
+        }
       : null;
 
     // Suggest an unused upper portion if earlier ranges already exist
