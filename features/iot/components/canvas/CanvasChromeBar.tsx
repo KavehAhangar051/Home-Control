@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { usePortalTarget } from "@/lib/hooks/use-portal-target";
 import type { CanvasSubMode } from "./canvasTypes";
@@ -69,38 +70,34 @@ export default React.memo(function CanvasChromeBar({
         <div className="pointer-events-auto inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-border-color/90 bg-card-bg-solid/95 px-1.5 py-1 text-xs shadow-md md:rounded-2xl md:px-2 md:shadow-lg [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
           {/* Home Dashboard Sub-mode switcher: Group Sheets | Segment Nodes */}
           {workspaceScope === "home" && (
-            <fieldset
-              aria-label="حالت نمایش شیت بوم"
-              className="m-0 inline-flex shrink-0 items-center gap-0.5 rounded-full border-0 bg-secondary/90 p-0.5 md:rounded-xl md:bg-secondary"
+            <Tabs
+              value={subMode}
+              onValueChange={onChangeSubMode}
+              variant="pill"
+              icons="selected"
+              sound
+              className="shrink-0"
             >
-              <button
-                type="button"
-                aria-pressed={subMode === "groups"}
-                onClick={() => onChangeSubMode("groups")}
-                className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-semibold transition-colors md:rounded-lg md:px-2.5 ${
-                  subMode === "groups"
-                    ? "bg-accent3 text-accent3-foreground shadow-2xs"
-                    : "text-text-muted hover:text-text-primary"
-                }`}
+              <TabsList
+                aria-label="حالت نمایش شیت بوم"
+                className="border-0 bg-secondary/90 p-0.5 md:bg-secondary"
               >
-                <Layers className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>گروه‌ها</span>
-              </button>
-
-              <button
-                type="button"
-                aria-pressed={subMode === "segments"}
-                onClick={() => onChangeSubMode("segments")}
-                className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-semibold transition-colors md:rounded-lg md:px-2.5 ${
-                  subMode === "segments"
-                    ? "bg-accent3 text-accent3-foreground shadow-2xs"
-                    : "text-text-muted hover:text-text-primary"
-                }`}
-              >
-                <LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>قطعات</span>
-              </button>
-            </fieldset>
+                <TabsTrigger
+                  value="groups"
+                  icon={<Layers className="size-3.5 shrink-0" aria-hidden="true" />}
+                  className="min-h-8 px-3 py-1 text-[11px] font-semibold md:min-h-7 md:px-2.5"
+                >
+                  گروه‌ها
+                </TabsTrigger>
+                <TabsTrigger
+                  value="segments"
+                  icon={<LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />}
+                  className="min-h-8 px-3 py-1 text-[11px] font-semibold md:min-h-7 md:px-2.5"
+                >
+                  قطعات
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           )}
 
           {workspaceScope === "home" && (

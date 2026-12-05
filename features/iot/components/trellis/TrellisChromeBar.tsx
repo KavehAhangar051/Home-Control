@@ -18,6 +18,7 @@ import { AnimatePresence, m } from "motion/react";
 import type React from "react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { SavedTrellisLayout } from "@/features/iot/hooks/usePreferencesStore";
@@ -119,52 +120,40 @@ export default function TrellisChromeBar({
         ref={barRef}
         className="pointer-events-auto relative flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-border-color bg-card-bg-solid px-2.5 py-1.5 text-xs shadow-lg"
       >
-        <fieldset
-          aria-label="سطح نمایش پنل‌های آزاد"
-          className="m-0 inline-flex min-w-0 items-center gap-1 rounded-xl border-0 bg-secondary p-0.5"
+        <Tabs
+          value={preset}
+          onValueChange={onChangePreset}
+          variant="pill"
+          icons="selected"
+          sound
         >
-          <button
-            type="button"
-            aria-pressed={preset === "groups"}
-            onClick={() => onChangePreset("groups")}
-            className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${
-              preset === "groups"
-                ? "bg-accent3 text-accent3-foreground shadow-2xs"
-                : "text-text-muted hover:text-text-primary"
-            }`}
+          <TabsList
+            aria-label="سطح نمایش پنل‌های آزاد"
+            className="border-0 bg-secondary p-0.5"
           >
-            <Layers className="size-3.5 shrink-0" aria-hidden="true" />
-            <span>نمای گروه‌ها</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={preset === "wall-panel"}
-            onClick={() => onChangePreset("wall-panel")}
-            className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${
-              preset === "wall-panel"
-                ? "bg-accent3 text-accent3-foreground shadow-2xs"
-                : "text-text-muted hover:text-text-primary"
-            }`}
-          >
-            <Tablet className="size-3.5 shrink-0" aria-hidden="true" />
-            <span>پنل دیواری</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={preset === "segments"}
-            onClick={() => onChangePreset("segments")}
-            className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${
-              preset === "segments"
-                ? "bg-accent3 text-accent3-foreground shadow-2xs"
-                : "text-text-muted hover:text-text-primary"
-            }`}
-          >
-            <LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />
-            <span>همه قطعات</span>
-          </button>
-        </fieldset>
+            <TabsTrigger
+              value="groups"
+              icon={<Layers className="size-3.5 shrink-0" aria-hidden="true" />}
+              className="min-h-7 px-2.5 py-1 text-[11px] font-semibold"
+            >
+              نمای گروه‌ها
+            </TabsTrigger>
+            <TabsTrigger
+              value="wall-panel"
+              icon={<Tablet className="size-3.5 shrink-0" aria-hidden="true" />}
+              className="min-h-7 px-2.5 py-1 text-[11px] font-semibold"
+            >
+              پنل دیواری
+            </TabsTrigger>
+            <TabsTrigger
+              value="segments"
+              icon={<LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />}
+              className="min-h-7 px-2.5 py-1 text-[11px] font-semibold"
+            >
+              همه قطعات
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
         {/* Saved Trellis Layout Presets Popover */}
         <div className="relative border-r border-border-color pr-1.5">
