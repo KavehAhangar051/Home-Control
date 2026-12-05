@@ -73,6 +73,7 @@ export default function CapacitorUpdaterBootstrap() {
     // The updater is a native-only dependency. Keep it out of the browser's
     // initial JavaScript graph and load it only after the platform guard.
     const updaterModule = import("@capgo/capacitor-updater");
+
     const readiness = updaterModule.then(({ CapacitorUpdater }) =>
       CapacitorUpdater.notifyAppReady(),
     );

@@ -16,6 +16,7 @@ import {
 import type { MacroExecutionPlan } from "@/features/iot/utils/macroEngine";
 
 type AudioModule = typeof import("@/lib/audio");
+
 let cachedAudioModule: AudioModule | null = null;
 
 function playPinToggleSound(isOn: boolean): void {

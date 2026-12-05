@@ -15,6 +15,7 @@ import { Temperature } from "@/components/animate-ui/icons/hugeicons/temperature
 import { Waves as WavesIcon } from "@/components/animate-ui/icons/hugeicons/waves";
 import { Wifi01 } from "@/components/animate-ui/icons/hugeicons/wifi-01";
 import { createHugeIcon } from "../hugeicon-factory";
+
 export { Cpu } from "./navigation";
 
 export const Activity = /*#__PURE__*/ createHugeIcon(Activity01, "Activity");

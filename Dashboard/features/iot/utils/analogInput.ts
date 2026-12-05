@@ -31,7 +31,6 @@ const DEFAULT_ADC_LOW_THRESHOLD = 0;
 const ADC_REFERENCE_VOLTAGE = 3.3;
 
 export const RULE_TRIGGER_DOUBLE_CLICK = -1 as const;
-export const RULE_ANALOG_VALUE_UNSET = -1 as const;
 export const MAX_ANALOG_RANGE_RULES = 6;
 export const MAX_RULE_ACTIONS_PER_SIDE = 6;
 export const MAX_RULE_CONDITIONS_PER_ACTION = 4;

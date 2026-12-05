@@ -359,6 +359,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           if (isJsonObject(data.timers)) {
             for (const [rawPin, value] of Object.entries(data.timers)) {
               const pin = normalizeManagedPinIdentifier(rawPin);
+
               if (pin === null) continue;
 
               const seconds = Number(value);
@@ -380,6 +381,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
             for (const [rawPin, val] of Object.entries(data.values)) {
               const pin = normalizeManagedPinIdentifier(rawPin);
+
               if (pin === null) continue;
 
               const num = Number(val);
@@ -410,6 +412,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
             for (const [rawPin, res] of Object.entries(data.resolutions)) {
               const pin = normalizeManagedPinIdentifier(rawPin);
+
               if (pin === null) continue;
 
               const num = Number(res);
@@ -453,9 +456,11 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
         } else if (data.type === "command_ack") {
           // Command receipt confirmations NEVER mutate pin state, analog value, or timers.
           const pinKey = normalizeManagedPinIdentifier(data.pin);
+
           if (pinKey !== null) (deps.onCommandAck ?? notifyPinCommandAck)(pinKey);
         } else if (data.state !== undefined || data.value !== undefined) {
           const pinKey = normalizeManagedPinIdentifier(data.pin);
+
           if (pinKey === null) return;
           const numericValue = isJsonNumber(data.value) ? data.value : undefined;
 
