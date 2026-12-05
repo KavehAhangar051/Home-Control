@@ -402,6 +402,7 @@ export function Select({
               data-slot="select-content"
               className={cn(
                 "z-[120] max-h-(--available-height) min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-1.5rem))] origin-(--transform-origin) overflow-hidden rounded-xl border border-border-color bg-card-bg-solid p-1 text-text-primary shadow-xl ring-1 ring-foreground/5 outline-none",
+                !reducedMotion && "duration-250 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 data-closed:duration-350",
                 contentClassName,
               )}
             >
