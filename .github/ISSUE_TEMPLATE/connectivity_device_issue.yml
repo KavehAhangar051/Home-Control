@@ -1,0 +1,79 @@
+name: Connectivity or device issue
+description: Report MQTT, WebSocket, Worker, ESP32, or network/device-control failures
+title: "connectivity: "
+labels:
+  - connectivity
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include broker passwords, private URLs, tokens, device serial numbers, Wi-Fi credentials, or exact household details.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      placeholder: Devices disconnect when...
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport
+      multiple: true
+      options:
+        - MQTT over WebSocket
+        - Direct WebSocket
+        - Cloudflare Worker configuration sync
+        - Local-only configuration
+        - Unknown
+    validations:
+      required: true
+  - type: input
+    id: broker_socket
+    attributes:
+      label: Broker/socket type
+      description: Product or implementation only, without credentials or private endpoints.
+      placeholder: Mosquitto 2.x, EMQX, custom ESP32 WebSocket server, Cloudflare Worker
+  - type: input
+    id: firmware
+    attributes:
+      label: ESP32 firmware/protocol version
+      placeholder: firmware commit, protocol version, or unknown
+  - type: textarea
+    id: symptoms
+    attributes:
+      label: Symptoms
+      description: Include disconnects, reconnect loops, stale state, rejected commands, rollback behaviour, or browser security errors.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      placeholder: |
+        1. Configure transport as ...
+        2. Start device ...
+        3. Toggle pin ...
+        4. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: redacted_config
+    attributes:
+      label: Redacted configuration
+      description: Include topic patterns, protocol mode, TLS/mixed-content notes, and ports only if safe.
+      render: json
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted dashboard, broker, socket, or firmware logs
+      render: text
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety checks
+      options:
+        - label: I removed credentials, private endpoints, tokens, and household-identifying details.
+          required: true
+        - label: I can reproduce this on the latest dashboard or native release, or I explained why not.
+          required: true
