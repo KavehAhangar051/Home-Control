@@ -344,6 +344,8 @@ export function ExpandableTabs({
     itemCount: items.length,
     trailingWidth: effectiveTrailingWidth,
   });
+  const shellLayoutDependency = `${targetSize.width}:${targetSize.height}`;
+  const tabLayoutDependency = `${visualOpenId ?? ""}:${maxActiveTabWidth}:${openDesiredTabWidth}`;
 
   const contentVariants = reduce ? REDUCED_CONTENT_VARIANTS : CONTENT_VARIANTS;
 
@@ -352,10 +354,16 @@ export function ExpandableTabs({
       <m.div
         ref={rootRef}
         dir={dir}
+        layout={!reduce}
+        layoutDependency={shellLayoutDependency}
         initial={false}
-        animate={{ width: targetSize.width, height: targetSize.height }}
         transition={reduce ? { duration: 0 } : SHELL_SPRING}
-        style={{ contain: "layout style" }}
+        style={{
+          width: targetSize.width,
+          height: targetSize.height,
+          contain: "layout style",
+          borderRadius: 26,
+        }}
         className={cn(
           "relative isolate max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[26px] border border-border-color bg-card-bg-solid/95 px-1.5 shadow-2xl backdrop-blur-xl",
           className,
@@ -363,10 +371,13 @@ export function ExpandableTabs({
         )}
       >
         {/* Animated content viewport clipped cleanly above the bottom dock bar */}
-        <section
+        <m.section
           id={`${panelId}-panel`}
           aria-labelledby={active ? `${panelId}-${active.id}-trigger` : undefined}
           inert={!active}
+          layout={!reduce}
+          layoutDependency={shellLayoutDependency}
+          transition={reduce ? { duration: 0 } : SHELL_SPRING}
           className={cn(
             "absolute inset-x-0 top-0 z-10 overflow-hidden",
             classNames?.panel,
@@ -404,10 +415,13 @@ export function ExpandableTabs({
               </m.div>
             ) : null}
           </AnimatePresence>
-        </section>
+        </m.section>
 
         {/* Bottom Dock Tab Bar */}
-        <div
+        <m.div
+          layout={!reduce}
+          layoutDependency={shellLayoutDependency}
+          transition={reduce ? { duration: 0 } : SHELL_SPRING}
           className={cn(
             "absolute inset-x-0 bottom-0 z-20 flex w-full items-center justify-between gap-0.5 px-1.5 py-1.5 transition-colors duration-150",
             active && "border-t border-border-color/60",
@@ -449,10 +463,9 @@ export function ExpandableTabs({
 
                     setActive(isOpenTab ? null : item.id);
                   }}
-                  layout={reduce ? false : "position"}
-                  animate={{
-                    width: isOpenTab ? activeTabWidth : tabWidth,
-                  }}
+                  layout={!reduce}
+                  layoutDependency={tabLayoutDependency}
+                  style={{ width: isOpenTab ? activeTabWidth : tabWidth }}
                   transition={reduce ? { duration: 0 } : TAB_CHANGE_SPRING}
                   className={cn(
                     "relative isolate flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[18px] px-2 text-xs font-medium outline-none select-none",
@@ -465,6 +478,7 @@ export function ExpandableTabs({
                 >
                   {showPill ? (
                     <m.span
+                      layout={!reduce}
                       layoutId={pillLayoutId}
                       transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
                       style={{ backfaceVisibility: "hidden" }}
@@ -475,7 +489,10 @@ export function ExpandableTabs({
                     />
                   ) : null}
 
-                  <span
+                  <m.span
+                    layout={!reduce}
+                    layoutDependency={tabLayoutDependency}
+                    transition={reduce ? { duration: 0 } : TAB_CHANGE_SPRING}
                     className={cn(
                       "grid shrink-0 place-items-center transition-colors duration-150",
                       item.id === activeNavId ? "text-accent3" : "text-current",
@@ -483,22 +500,29 @@ export function ExpandableTabs({
                     )}
                   >
                     {item.icon}
-                  </span>
+                  </m.span>
 
                   <m.span
+                    layout={!reduce}
+                    layoutDependency={isOpenTab ? fittedLabelWidth : 0}
                     aria-hidden="true"
                     initial={false}
-                    animate={{
-                      width: isOpenTab ? fittedLabelWidth : 0,
-                      opacity: isOpenTab ? 1 : 0,
-                    }}
+                    animate={{ opacity: isOpenTab ? 1 : 0 }}
                     transition={reduce ? { duration: 0 } : isOpenTab ? LABEL_OPEN : LABEL_CLOSE}
+                    style={{ width: isOpenTab ? fittedLabelWidth : 0 }}
                     className={cn(
                       "inline-block overflow-hidden whitespace-nowrap text-start",
                       classNames?.label,
                     )}
                   >
-                    <span className="inline-block max-w-full truncate ps-1.5">{item.label}</span>
+                    <m.span
+                      layout={!reduce}
+                      layoutDependency={isOpenTab ? fittedLabelWidth : 0}
+                      transition={reduce ? { duration: 0 } : isOpenTab ? LABEL_OPEN : LABEL_CLOSE}
+                      className="inline-block max-w-full truncate ps-1.5"
+                    >
+                      {item.label}
+                    </m.span>
                   </m.span>
                 </m.button>
               );
@@ -510,7 +534,7 @@ export function ExpandableTabs({
               {trailing}
             </div>
           ) : null}
-        </div>
+        </m.div>
       </m.div>
 
       {/* Off-screen measurement spans for exact Persian label pixel widths */}

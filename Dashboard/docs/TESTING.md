@@ -140,3 +140,8 @@ Cloudflare analog-range normalization must retain both ordered edge-specific act
 - Verify representative `xs`, `sm`, and `md` selects, long and grouped option lists, disabled options, empty-value options, controlled and uncontrolled forms, RTL placement, touch and fine-pointer positioning, keyboard open/navigation/escape/selection, focus return, and error descriptions.
 - Toggle the dashboard's `animationsEnabled` preference both ways: the morph must run only when enabled, while selection and focus behavior remain identical. Also verify operating-system reduced motion.
 - No new UI-detail tests are added under the repository testing policy. Run Biome lint/format, TypeScript typecheck, the existing regression suite, Knip CI audits, and the single final production build; report any pre-existing diagnostic test failures separately.
+
+
+## Presentation-only motion verification
+
+- Mobile Dock shell, tab, and label motion changes remain outside automated UI-detail tests under this repository's testing policy. Verify open/close, tab switching, panel drag dismissal, narrow-screen clamping, RTL, and the dashboard animation toggle in a real browser/device. Report performance measurements only from matched browser/device traces; source-level changes alone do not establish an FPS improvement.

@@ -193,3 +193,13 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 ### Dashboard 1.8.7
 
 - Restores the icon picker's independent responsive sheet/dialog choreography and removes the Center Morph wrapper from this frequent contextual selection flow. Clarifies that Center Morph is reserved for centered blocking dialogs and avoids persistent clip-path layer promotion in the picker; no Native, ESP32, MQTT, persistence or backend contract changes.
+
+
+### Dashboard 1.8.8
+
+- Reuses the workflow connection validator for magnetic target checks while workflow node/edge references remain stable, avoiding repeated graph-validator construction during pointer gestures.
+- Removes duplicate pointer-distance checks from the per-frame magnetic-target calculation while retaining the gesture threshold check in the pointer event handlers.
+
+### Dashboard 1.8.9
+
+- Moves Mobile Dock shell, tab and label size transitions to Motion layout projections, with scale-corrected nested content and geometry-keyed measurements. Existing panel/pill choreography, drag, RTL, reduced-motion preference and hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
