@@ -1234,3 +1234,11 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 - Canvas coverage includes the shared viewport fitter, a representative group cascade-drag frame, Bezier geometry for the 23-segment fixture, grid-transform updates, magnetic target lookup in a 96-node workflow with the same gesture-scoped validator cache used by the pointer interaction, and drag/motion target calculations across 128 nodes.
 - These benchmarks measure JavaScript CPU work in CodSpeed Simulation. The device gateway is stubbed: they do not send MQTT, WebSocket, Cloudflare, or ESP32 commands. They also do not render React, CSS, SVG, WAAPI, or GPU frames.
 - Use matched Chrome/Android WebView Performance and Layers traces to measure real interaction latency, FPS, paint, compositor layers, and GPU memory. Do not infer those metrics from CodSpeed simulation timings.
+
+
+## LM35 Temperature Gauge presentation
+
+- The LM35 display is owned by `features/iot/components/sortable-segment-card/components/TemperatureGauge.tsx`, rendered only when the existing normalized analog interpretation model is `lm35`. `AnalogInputBody` continues to own raw ADC reads, calibration conversion, resolution, refresh requests and the existing compact-display fallback.
+- `components/gauge/` contains the MIT-licensed Gauge UI registry primitives. The Temperature dial composes its SVG track, semantic temperature zones, ticks, labels, pointer needle and numeric Celsius readout; it uses no additional runtime package.
+- Gauge animation follows both the dashboard animation preference and the reduced-motion hook. The numeric reading remains visible independently of the needle's bounded scale.
+- This is a presentation-only change. LM35 calibration, ADC sampling, thresholds, pin mapping, ESP32 payloads, MQTT/WebSocket transport, persistence and Cloudflare synchronization remain on their existing paths.
