@@ -76,7 +76,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
         deps.setTranscript(transcript);
       }),
       AndroidRuntimePermissions.addListener("speechRecognitionResult", (event) => {
-        if (!activeSessionId) return;
+        if (event.sessionId !== activeSessionId) return;
 
         const transcript = event.transcript?.trim();
         if (!transcript) return;
@@ -86,7 +86,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
         deps.setTranscript(transcript);
       }),
       AndroidRuntimePermissions.addListener("speechRecognitionError", (event) => {
-        if (!activeSessionId) return;
+        if (event.sessionId !== activeSessionId) return;
 
         const message = event.error?.trim() || "تشخیص فرمان صوتی ناموفق بود.";
         hasError = true;
