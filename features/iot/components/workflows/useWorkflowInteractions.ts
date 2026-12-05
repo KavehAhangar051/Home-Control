@@ -568,10 +568,7 @@ export function useWorkflowInteractions({
       const validateTarget = (targetId: string): boolean => {
         const latestWorkflow = activeWorkflowRef.current ?? currentWorkflow;
 
-        if (
-          validatorNodes !== latestWorkflow.nodes ||
-          validatorEdges !== latestWorkflow.edges
-        ) {
+        if (validatorNodes !== latestWorkflow.nodes || validatorEdges !== latestWorkflow.edges) {
           validatorNodes = latestWorkflow.nodes;
           validatorEdges = latestWorkflow.edges;
           cachedConnectionValidator = createWorkflowConnectionValidator(
@@ -588,10 +585,6 @@ export function useWorkflowInteractions({
       const rect = el.getBoundingClientRect();
 
       const applyPointerMove = (moveEvent: PointerEvent) => {
-        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 6) {
-          hasDragged = true;
-        }
-
         const rawWorldX = (moveEvent.clientX - rect.left - vp.x) / vp.zoom;
         const rawWorldY = (moveEvent.clientY - rect.top - vp.y) / vp.zoom;
         const currentWf = activeWorkflowRef.current ?? currentWorkflow;
