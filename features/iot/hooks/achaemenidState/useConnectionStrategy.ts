@@ -735,19 +735,18 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       deps.setIsLocal(deps.getIsMqttDeviceOnline?.() ?? false);
       setLocalWsFn(null);
 
-        const exhaustedCycle = candidates.length > 0 && candidateFailures + 1 >= candidates.length;
+      const exhaustedCycle = candidates.length > 0 && candidateFailures + 1 >= candidates.length;
 
-        if ((wasConnected || exhaustedCycle) && isPageVisible) {
-          deps.requestMqttFallbackSync?.();
-        }
+      if ((wasConnected || exhaustedCycle) && isPageVisible) {
+        deps.requestMqttFallbackSync?.();
+      }
 
-        console.warn("[LocalWS] Local connection closed; trying the next discovery target.");
-        scheduleReconnect();
-      };
+      console.warn("[LocalWS] Local connection closed; trying the next discovery target.");
+      scheduleReconnect();
+    };
 
-      socket.onerror = () => {
-        if (ws === socket) socket.close();
-      };
+    socket.onerror = () => {
+      if (ws === socket) socket.close();
     };
 
     const applyNetworkUpdate = (info: AndroidLocalNetworkInfo | null, forceReprobe: boolean) => {
