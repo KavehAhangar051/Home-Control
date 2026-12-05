@@ -732,6 +732,7 @@ export function TabsTrigger({
           <m.span
             layoutId={layoutId}
             layout
+            layoutDependency={active}
             className={cn(
               "pointer-events-none absolute right-0 bottom-0 left-0 h-0.5 bg-accent3",
               indicatorClassName,
@@ -762,6 +763,7 @@ export function TabsTrigger({
           data-tabs-indicator=""
           layoutId={layoutId}
           layout
+          layoutDependency={active}
           style={{ borderRadius: 9999 }}
           className={cn(
             "pointer-events-none absolute inset-0 rounded-full bg-accent3 shadow-xs",

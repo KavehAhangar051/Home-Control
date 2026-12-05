@@ -1146,6 +1146,8 @@ function TriggerLabel({ hex }: { hex: string }) {
   return (
     <m.span
       layout={!reduce}
+      // Only alpha presence changes this label's width; color drag frames keep it stable.
+      layoutDependency={Boolean(alpha)}
       transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
       className="relative inline-flex overflow-hidden"
     >
