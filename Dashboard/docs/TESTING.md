@@ -62,10 +62,10 @@ The following UI-focused and temporary tests were removed to keep the suite lean
 ## Voice command capture and config-source notifications
 
 - The existing `tests/legacy-seams.test.mjs` suite remains the deterministic regression surface for transcript extraction, error mapping, recognition-session generation guards, and completion callbacks. No UI-detail or temporary tests are added.
-- On a real Android app/WebView and a supported desktop/mobile browser, verify microphone permission allow/deny/revoke, a normal hold-to-talk command, a very short press released before the browser emits `start`, a pointer-cancel gesture, silence/no-speech, and a second command immediately after the first session ends.
-- Confirm that pointer cancellation never executes a partial transcript, normal pointer release dispatches at most one command, and microphone errors restore the idle UI state.
+- On a real Android app, verify the native `SpeechRecognizer` path: microphone permission allow/deny/revoke, Persian `fa-IR` recognition, partial/final results, a very short press released during permission/startup, pointer cancellation, silence/no-match, and a second command immediately after the first session ends.
+- On supported desktop/mobile browsers, verify the Web Speech path with the same hold, release, cancellation, permission and error scenarios. Confirm that pointer cancellation never executes a partial transcript, normal release dispatches at most one command, and errors restore the idle UI state.
 - Verify the config notice in three conditions: successful Worker response, offline/failed Worker request with a valid local cache, and no valid cache. Only the first may report server retrieval; the second must identify local-cache recovery and the third must identify the empty fallback.
-- Web Speech recognition support, Persian locale availability, microphone permissions, and the speech service vary by browser/WebView. Source-level checks do not replace a real-device microphone test; report unsupported browser/service behavior rather than claiming universal recognition support.
+- Android recognition availability and Persian language support depend on the installed system speech provider; the Android API may stream audio to that provider. The Web Speech API is not supported by Android WebView or iOS Safari in the current browser support matrix, so the native Android adapter is required and unsupported web browsers must show the fallback error. Source-level checks do not replace a real-device microphone test.
 
 ## Android native diagnostics
 

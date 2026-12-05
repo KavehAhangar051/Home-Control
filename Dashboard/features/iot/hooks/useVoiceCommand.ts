@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useRef } from "react";
+import { isAndroidNativeRuntime } from "@/lib/capacitor/android-permissions";
 import { useIoTStore } from "./useIoTStore";
+import { createAndroidVoiceRecognitionSession } from "./androidVoiceRecognitionHelpers";
 import {
   createVoiceRecognitionSession,
   resolveSpeechRecognitionConstructor,
 } from "./voiceRecognitionHelpers";
+
+type VoiceRecognitionSession =
+  | ReturnType<typeof createVoiceRecognitionSession>
+  | ReturnType<typeof createAndroidVoiceRecognitionSession>;
 
 export const useVoiceCommand = () => {
   const isListening = useIoTStore((s) => s.isListening);
@@ -12,28 +18,34 @@ export const useVoiceCommand = () => {
   const setTranscript = useIoTStore((s) => s.setVoiceTranscript);
   const showToast = useIoTStore((s) => s.showToast);
 
-  const sessionRef = useRef<ReturnType<typeof createVoiceRecognitionSession> | null>(null);
+  const sessionRef = useRef<VoiceRecognitionSession | null>(null);
 
   useEffect(() => {
-    const session = createVoiceRecognitionSession({
-      createRecognition: () => {
-        const SpeechRecognition = resolveSpeechRecognitionConstructor();
+    const session = isAndroidNativeRuntime()
+      ? createAndroidVoiceRecognitionSession({
+          setIsListening,
+          setTranscript,
+          showToast,
+        })
+      : createVoiceRecognitionSession({
+          createRecognition: () => {
+            const SpeechRecognition = resolveSpeechRecognitionConstructor();
 
-        if (!SpeechRecognition) {
-          if (typeof window !== "undefined") {
-            console.warn("Speech recognition is not supported in this browser.");
-          }
+            if (!SpeechRecognition) {
+              if (typeof window !== "undefined") {
+                console.warn("Speech recognition is not supported in this browser.");
+              }
 
-          return null;
-        }
+              return null;
+            }
 
-        return new SpeechRecognition();
-      },
-      getIsListening: () => useIoTStore.getState().isListening,
-      setIsListening,
-      setTranscript,
-      showToast,
-    });
+            return new SpeechRecognition();
+          },
+          getIsListening: () => useIoTStore.getState().isListening,
+          setIsListening,
+          setTranscript,
+          showToast,
+        });
 
     session.init();
     sessionRef.current = session;
