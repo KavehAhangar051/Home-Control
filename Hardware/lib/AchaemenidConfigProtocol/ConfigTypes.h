@@ -165,16 +165,9 @@ inline bool isValidDigitalHoldTime(int32_t holdTime) {
 
 enum RuleActionType : uint8_t { ACTION_IMMEDIATE = 0, ACTION_AFTER_DELAY = 1, ACTION_FOR_DURATION = 2 };
 
-enum RuleAnalogMode : uint8_t {
-  RULE_ANALOG_MODE_SET = 0,
-  RULE_ANALOG_MODE_STEP = 1,
-  RULE_ANALOG_MODE_POWER = 2
-};
+enum RuleAnalogMode : uint8_t { RULE_ANALOG_MODE_SET = 0, RULE_ANALOG_MODE_STEP = 1, RULE_ANALOG_MODE_POWER = 2 };
 
-enum RuleAnalogStepUnit : uint8_t {
-  RULE_ANALOG_STEP_PERCENT = 0,
-  RULE_ANALOG_STEP_RAW = 1
-};
+enum RuleAnalogStepUnit : uint8_t { RULE_ANALOG_STEP_PERCENT = 0, RULE_ANALOG_STEP_RAW = 1 };
 
 enum AnalogRangeTriggerMode : uint8_t {
   RANGE_ON_ENTER = 0, // Fire action when analog value enters [minValue .. maxValue]
