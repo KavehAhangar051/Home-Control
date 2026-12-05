@@ -163,16 +163,29 @@ function getScriptPath(sourceURL?: string): string | null {
 
 function getLoafAttribution(entry: LongAnimationFrameEntry): DashboardLoafAttribution {
   const endTime = entry.startTime + entry.duration;
-  const renderStart = entry.renderStart;
-  const styleAndLayoutStart = entry.styleAndLayoutStart;
-  const hasRenderStart = typeof renderStart === "number" && Number.isFinite(renderStart);
-  const hasStyleAndLayoutStart =
-    typeof styleAndLayoutStart === "number" && Number.isFinite(styleAndLayoutStart);
-  const workDuration = hasRenderStart ? renderStart - entry.startTime : entry.duration;
-  const renderDuration = hasRenderStart ? endTime - renderStart : 0;
+  const renderStartMs = Number.isFinite(entry.renderStart) ? (entry.renderStart ?? 0) : null;
+
+  const styleAndLayoutStartMs = Number.isFinite(entry.styleAndLayoutStart)
+    ? (entry.styleAndLayoutStart ?? 0)
+    : null;
+
+  const firstUIEventTimestamp = Number.isFinite(entry.firstUIEventTimestamp)
+    ? (entry.firstUIEventTimestamp ?? 0)
+    : 0;
+
+  const workDuration =
+    renderStartMs === null ? entry.duration : renderStartMs - entry.startTime;
+
+  const renderDuration = renderStartMs === null ? 0 : endTime - renderStartMs;
+
   const preLayoutDuration =
-    hasRenderStart && hasStyleAndLayoutStart ? styleAndLayoutStart - renderStart : 0;
-  const styleAndLayoutDuration = hasStyleAndLayoutStart ? endTime - styleAndLayoutStart : 0;
+    renderStartMs === null || styleAndLayoutStartMs === null
+      ? 0
+      : styleAndLayoutStartMs - renderStartMs;
+
+  const styleAndLayoutDuration =
+    styleAndLayoutStartMs === null ? 0 : endTime - styleAndLayoutStartMs;
+
   const scripts = Array.isArray(entry.scripts)
     ? [...entry.scripts]
         .filter((script) => Number.isFinite(script.duration))
@@ -199,9 +212,7 @@ function getLoafAttribution(entry: LongAnimationFrameEntry): DashboardLoafAttrib
     preLayoutDurationMs: roundDuration(preLayoutDuration),
     styleAndLayoutDurationMs: roundDuration(styleAndLayoutDuration),
     firstUIEventTimestampMs:
-      typeof entry.firstUIEventTimestamp === "number" && entry.firstUIEventTimestamp > 0
-        ? roundDuration(entry.firstUIEventTimestamp)
-        : null,
+      firstUIEventTimestamp > 0 ? roundDuration(firstUIEventTimestamp) : null,
     scripts,
   };
 }
