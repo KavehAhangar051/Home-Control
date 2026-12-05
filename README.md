@@ -2,7 +2,7 @@
 
 [![Deploy to GitHub Pages](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/workflows/deploy-pages.yml/badge.svg?branch=main)](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/workflows/deploy-pages.yml)
 [![CodeQL](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/workflows/codeql.yml)
-[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/KavehAhangar051/Home-Control-Dashboard?utm_source=badge)
+[![CodSpeed](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/workflows/codspeed.yml/badge.svg?branch=main)](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/workflows/codspeed.yml)
 [![Version policy](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/workflows/version-policy.yml/badge.svg?branch=main)](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/workflows/version-policy.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4183c4.svg)](LICENSE)
 
