@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to Home Control Dashboard will be documented in this file. The project uses independent Semantic Versioning tracks for Dashboard and Native Android releases; see [VERSIONING.md](VERSIONING.md).
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Published release artefacts and exact source commits remain authoritative on [GitHub Releases](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases).
+
+## [Unreleased]
+
+### Added
+
+- Project-wide MIT licence.
+- Contribution and security policies.
+- Structured issue forms and pull request template.
+- Android installation and verification guide.
+- Canonical agent-instruction map.
+
+### Changed
+
+- README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
+- Android download page text now reflects persistent release signing and official checksum/provenance verification.
+
+## Published releases
+
+Dashboard OTA and Native Android releases are maintained as separate histories:
+
+- [All releases](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases)
+- [Latest published release](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest)
+
+Historical entries are not reconstructed here without verified release notes. New releases should add a dated section containing the exact release tag and a comparison link.
