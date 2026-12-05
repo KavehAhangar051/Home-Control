@@ -890,39 +890,39 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
   const unsubscribeNetwork = isNativeRuntime()
     ? subscribeNetworkChangesFn((info) => {
-      if (!isMounted) return;
+        if (!isMounted) return;
 
-      if (!info.isWifi) {
-        applyNetworkUpdate(info, true);
+        if (!info.isWifi) {
+          applyNetworkUpdate(info, true);
 
-        return;
-      }
+          return;
+        }
 
-      currentNetworkInfo = info;
-      void refreshNativeDiscovery(true);
-    })
-    : () => { };
+        currentNetworkInfo = info;
+        void refreshNativeDiscovery(true);
+      })
+    : () => {};
 
   const unsubscribeLocalIp = deps.subscribeLocalIp
     ? deps.subscribeLocalIp((nextIp) => {
-      if (!isMounted || isConnected) return;
+        if (!isMounted || isConnected) return;
 
-      const normalized = normalizeLocalWsHost(nextIp);
-      rebuildCandidates();
+        const normalized = normalizeLocalWsHost(nextIp);
+        rebuildCandidates();
 
-      if (normalized && candidates.includes(normalized) && isPageVisible) {
-        if (ws?.readyState === WS_CONNECTING && activeHost !== normalized) {
-          ws.close();
+        if (normalized && candidates.includes(normalized) && isPageVisible) {
+          if (ws?.readyState === WS_CONNECTING && activeHost !== normalized) {
+            ws.close();
+          }
+
+          if (!ws) {
+            candidateIndex = candidates.indexOf(normalized);
+            candidateFailures = 0;
+            connect();
+          }
         }
-
-        if (!ws) {
-          candidateIndex = candidates.indexOf(normalized);
-          candidateFailures = 0;
-          connect();
-        }
-      }
-    })
-    : () => { };
+      })
+    : () => {};
 
   connect();
   void refreshNativeDiscovery(false);
