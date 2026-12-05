@@ -51,6 +51,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
         if (event.sessionId !== activeSessionId) return;
 
         const transcript = event.transcript?.trim();
+
         if (!transcript) return;
 
         finalTranscript = transcript;
@@ -88,7 +89,6 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
 
     activeSessionId = nextSessionId;
     finalTranscript = "";
-    hasError = false;
     stopPromise = null;
     onCommandComplete = onComplete ?? null;
     deps.setTranscript("");
