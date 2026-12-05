@@ -48,6 +48,10 @@ Commit types guide the release decision; they do not silently modify versions.
 
 ## Recent dashboard release notes
 
+### Dashboard 1.8.11
+
+- Removes permanent `will-change` and `backface-visibility` promotion hints from Canvas perimeter sparks and Workflow signal particles. Existing CSS/WAAPI transforms, artwork, timing, reduced-motion behavior, and page-visibility pausing remain unchanged. Dashboard-only PATCH optimization; no Native, ESP32, MQTT, persistence, or backend contract changes.
+
 ### Dashboard 1.8.10
 
 - Prepares Spatial scene shaders through Three.js `WebGLRenderer.compileAsync()` before the first draw and repeats preparation after WebGL context restoration. Software-renderer pacing, scene contents, interactions, and all ESP32/MQTT/backend contracts remain unchanged. Dashboard-only PATCH release.

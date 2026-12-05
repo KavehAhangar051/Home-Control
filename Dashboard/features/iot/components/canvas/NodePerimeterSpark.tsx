@@ -24,9 +24,9 @@ const BORDER_MASK_STYLE: React.CSSProperties = {
 };
 
 /**
- * Renders a luminous perimeter spark with compositor-friendly conic-gradient layers.
- * Rotation can be composited by the browser; layer promotion and memory placement remain
- * browser- and device-managed.
+ * Renders a luminous perimeter spark with conic-gradient layers animated through CSS transforms.
+ * The browser manages compositor-layer allocation for the active animation; this component does
+ * not pin a separate layer for the full lifetime of every active segment.
  */
 export default React.memo(function NodePerimeterSpark({
   active,
@@ -63,7 +63,7 @@ export default React.memo(function NodePerimeterSpark({
         }}
       >
         <div
-          className={`pointer-events-none absolute top-1/2 left-1/2 aspect-square will-change-transform [backface-visibility:hidden] ${spinClass}`}
+          className={`pointer-events-none absolute top-1/2 left-1/2 aspect-square ${spinClass}`}
           style={{
             width: "max(220%, 560px)",
             backgroundImage: haloGradient,
@@ -81,7 +81,7 @@ export default React.memo(function NodePerimeterSpark({
         }}
       >
         <div
-          className={`pointer-events-none absolute top-1/2 left-1/2 aspect-square will-change-transform [backface-visibility:hidden] ${spinClass}`}
+          className={`pointer-events-none absolute top-1/2 left-1/2 aspect-square ${spinClass}`}
           style={{
             width: "max(220%, 560px)",
             backgroundImage: coreGradient,
