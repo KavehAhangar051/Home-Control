@@ -59,10 +59,15 @@ export interface Lm35CalibrationModel {
   pointCount: number;
 }
 
+export interface AnalogGaugeThreshold {
+  id: string;
+  value: number;
+}
+
 export interface AnalogGaugeRangeConfig {
   min: number;
   max: number;
-  cutoffs: number[];
+  cutoffs: AnalogGaugeThreshold[];
 }
 
 export interface AnalogInputInterpretationConfig {
@@ -108,7 +113,15 @@ export function getDefaultAnalogInputInterpretation(
   return {
     model: "raw",
     displayMode: "text",
-    gaugeRange: { min: 0, max: 100, cutoffs: [18, 28, 35] },
+    gaugeRange: {
+      min: 0,
+      max: 100,
+      cutoffs: [
+        { id: "threshold-1", value: 18 },
+        { id: "threshold-2", value: 28 },
+        { id: "threshold-3", value: 35 },
+      ],
+    },
     lm35Calibration: {
       rawAt0C: 0,
       rawAt100C: Math.max(1, Math.round((maxValue * 1000) / 3100)),
@@ -122,7 +135,11 @@ export function normalizeAnalogInputInterpretation(
   raw?: {
     model?: AnalogInterpretationModel;
     displayMode?: AnalogDisplayMode;
-    gaugeRange?: { min?: number; max?: number; cutoffs?: number[] };
+    gaugeRange?: {
+      min?: number;
+      max?: number;
+      cutoffs?: Array<number | { id?: string; value?: number }>;
+    };
     lm35Calibration?: {
       rawAt0C?: number;
       rawAt100C?: number;
@@ -177,16 +194,23 @@ export function normalizeAnalogInputInterpretation(
     ? Math.min(150, Math.max(gaugeMin + 1, Number(rawGaugeMax)))
     : Math.max(gaugeMin + 1, defaults.gaugeRange.max);
   const gaugeCutoffs = Array.isArray(rawGaugeCutoffs)
-    ? [...new Set(
-        rawGaugeCutoffs.filter(
-          (cutoff): cutoff is number =>
-            typeof cutoff === "number" &&
-            Number.isFinite(cutoff) &&
-            cutoff > gaugeMin &&
-            cutoff < gaugeMax,
-        ),
-      )]
-        .sort((a, b) => a - b)
+    ? rawGaugeCutoffs
+        .map((cutoff, index) => ({
+          id:
+            typeof cutoff === "object" && cutoff.id?.trim()
+              ? cutoff.id
+              : `threshold-${index + 1}`,
+          value: typeof cutoff === "number" ? cutoff : cutoff.value,
+        }))
+        .filter(
+          (cutoff): cutoff is { id: string; value: number } =>
+            typeof cutoff.value === "number" &&
+            Number.isFinite(cutoff.value) &&
+            cutoff.value > gaugeMin &&
+            cutoff.value < gaugeMax,
+        )
+        .sort((left, right) => left.value - right.value)
+        .filter((cutoff, index, values) => index === 0 || cutoff.value !== values[index - 1].value)
         .slice(0, 4)
     : defaults.gaugeRange.cutoffs;
 
