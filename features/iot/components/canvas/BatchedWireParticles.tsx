@@ -79,6 +79,7 @@ function configureCanvas(canvas: HTMLCanvasElement, metrics: CanvasMetrics): voi
   const pixelHeight = Math.max(1, Math.ceil(metrics.height * metrics.dpr));
 
   if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+
   if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
 
   canvas.style.transform = `translate3d(${metrics.left}px, ${metrics.top}px, 0)`;
@@ -106,20 +107,24 @@ function drawParticlePhase(
   let opacity = 1;
 
   context.beginPath();
+
   for (const track of tracks) {
     const sample = sampleWireParticleTrackInto(track, progress, sharedSample);
     opacity = sample.opacity;
     appendParticleArc(context, sample, metrics, OUTER_RADIUS);
   }
+
   context.globalAlpha = opacity * 0.3;
   context.fillStyle = accentColor;
   context.fill();
 
   context.beginPath();
+
   for (const track of tracks) {
     const sample = sampleWireParticleTrackInto(track, progress, sharedSample);
     appendParticleArc(context, sample, metrics, INNER_RADIUS);
   }
+
   context.globalAlpha = opacity;
   context.fill();
 }
@@ -177,6 +182,7 @@ export default React.memo(function BatchedWireParticles({
       if (!running) {
         pausedAt = performance.now();
         cancelAnimationFrame(frameId);
+
         return;
       }
 
@@ -187,8 +193,12 @@ export default React.memo(function BatchedWireParticles({
     };
 
     const handleVisibility = () => setRunning(!isDashboardHidden());
+
     const handleDashboardVisibility = (event: Event) => {
-      if (event instanceof CustomEvent && typeof event.detail === "boolean") {
+      if (
+        event instanceof CustomEvent &&
+        (event.detail === true || event.detail === false)
+      ) {
         setRunning(event.detail);
       } else {
         handleVisibility();
@@ -214,7 +224,7 @@ export default React.memo(function BatchedWireParticles({
   return (
     <canvas
       ref={canvasRef}
-      aria-hidden="true"
+      role="presentation"
       className="pointer-events-none absolute top-0 left-0 overflow-visible"
       style={{ contain: "strict", transformOrigin: "top left" }}
     />

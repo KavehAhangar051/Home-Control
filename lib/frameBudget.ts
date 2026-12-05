@@ -1,5 +1,5 @@
-export const FRAME_BUDGET_SAMPLE_LIMIT = 600;
-export const FRAME_BUDGET_MIN_SAMPLE_COUNT = 12;
+const FRAME_BUDGET_SAMPLE_LIMIT = 600;
+const FRAME_BUDGET_MIN_SAMPLE_COUNT = 12;
 
 export interface FrameBudgetSnapshot {
   sampleCount: number;

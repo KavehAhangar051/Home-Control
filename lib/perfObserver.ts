@@ -167,20 +167,26 @@ function getScriptPath(sourceURL?: string): string | null {
 function getLoafAttribution(entry: LongAnimationFrameEntry): DashboardLoafAttribution {
   const endTime = entry.startTime + entry.duration;
   const renderStartMs = Number.isFinite(entry.renderStart) ? (entry.renderStart ?? 0) : null;
+
   const styleAndLayoutStartMs = Number.isFinite(entry.styleAndLayoutStart)
     ? (entry.styleAndLayoutStart ?? 0)
     : null;
+
   const firstUIEventTimestamp = Number.isFinite(entry.firstUIEventTimestamp)
     ? (entry.firstUIEventTimestamp ?? 0)
     : 0;
+
   const workDuration = renderStartMs === null ? entry.duration : renderStartMs - entry.startTime;
   const renderDuration = renderStartMs === null ? 0 : endTime - renderStartMs;
+
   const preLayoutDuration =
     renderStartMs === null || styleAndLayoutStartMs === null
       ? 0
       : styleAndLayoutStartMs - renderStartMs;
+
   const styleAndLayoutDuration =
     styleAndLayoutStartMs === null ? 0 : endTime - styleAndLayoutStartMs;
+
   const scripts = Array.isArray(entry.scripts)
     ? [...entry.scripts]
         .filter((script) => Number.isFinite(script.duration))
@@ -215,6 +221,7 @@ function shouldAutoEnablePerfObservers(): boolean {
 
   try {
     if (window.location.search.includes("diagnostics=1")) return true;
+
     if (window.localStorage.getItem("dashboard_perf_diagnostics") === "1") return true;
   } catch {
     // Ignore storage access failures in restricted environments.
@@ -234,6 +241,7 @@ export function usePerfObserver(): void {
     const supported = Array.isArray(PerformanceObserver.supportedEntryTypes)
       ? PerformanceObserver.supportedEntryTypes
       : [];
+
     const activeTypes: string[] = [];
     const observers: PerformanceObserver[] = [];
     const interactionDurations = new Map<number, number>();
@@ -279,6 +287,7 @@ export function usePerfObserver(): void {
         { type: "largest-contentful-paint", buffered: true },
         (entries) => {
           const last = entries[entries.length - 1];
+
           if (!last) return;
           snapshot.lcpMs = roundDuration(last.startTime);
           snapshot.updatedAt = Date.now();
@@ -290,6 +299,7 @@ export function usePerfObserver(): void {
           if (!isLayoutShiftEntry(entry) || entry.hadRecentInput) continue;
 
           const shiftTime = entry.startTime;
+
           const startsNewSession =
             clsSessionStart === null ||
             clsLastShiftTime === null ||
@@ -328,6 +338,7 @@ export function usePerfObserver(): void {
             const processingEnd = entry.processingEnd ?? processingStart;
             const inputDelayMs = roundDuration(processingStart - entry.startTime);
             const processingDurationMs = roundDuration(processingEnd - processingStart);
+
             const presentationDelayMs = roundDuration(
               duration - inputDelayMs - processingDurationMs,
             );
@@ -345,6 +356,7 @@ export function usePerfObserver(): void {
 
           if (interactionDurations.size > 200) {
             const oldestId = interactionDurations.keys().next().value;
+
             if (oldestId !== undefined) interactionDurations.delete(oldestId);
           }
 
@@ -377,9 +389,11 @@ export function usePerfObserver(): void {
             if (!isLongAnimationFrameEntry(entry)) continue;
 
             const duration = roundDuration(entry.duration);
+
             const blocking = roundDuration(
               entry.blockingDuration ?? Math.max(0, duration - 50),
             );
+
             snapshot.loafCount += 1;
             snapshot.loafTotalBlockingMs = roundDuration(
               snapshot.loafTotalBlockingMs + blocking,

@@ -3,7 +3,7 @@ import type { BezierWireGeometry } from "./canvasGeometry";
 
 export const WIRE_PARTICLE_DURATION_MS = 1300;
 export const WIRE_PARTICLE_PHASE_OFFSETS = [0, 0.5] as const;
-export const WIRE_PARTICLE_SAMPLE_STEPS = 24;
+const WIRE_PARTICLE_SAMPLE_STEPS = 24;
 
 export interface WireParticleTrack {
   readonly points: Float32Array;
@@ -73,9 +73,3 @@ export function sampleWireParticleTrackInto(
   return output;
 }
 
-export function sampleWireParticleTrack(
-  track: WireParticleTrack,
-  progress: number,
-): WireParticleSample {
-  return sampleWireParticleTrackInto(track, progress, { x: 0, y: 0, opacity: 0 });
-}
