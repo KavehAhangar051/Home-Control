@@ -216,7 +216,8 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         }
       }
 
-
+      if (
+        data.type === "pin_update" &&
         data.pin !== undefined &&
         (data.state !== undefined || data.value !== undefined)
       ) {
