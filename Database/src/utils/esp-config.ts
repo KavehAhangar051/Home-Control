@@ -324,10 +324,8 @@ const buildAnalogRangeRuleLines = (
 			const targetResolution = clampInt(targetSegment?.pwmResolution, 8, 12, 8);
 			const targetMaxDuty = (1 << targetResolution) - 1;
 			const actionState = action.actionState ?? action.actionOn ?? true;
-			const targetValue = isAnalogTarget
-				? (rawTargetValue !== null
-					? clampInt(rawTargetValue, 0, targetMaxDuty, 0)
-					: (!usesRelativeMode && actionState ? Math.round(targetMaxDuty * 0.5) : 0))
+			const targetValue = isAnalogTarget && !usesRelativeMode
+				? clampInt(rawTargetValue ?? (actionState ? Math.round(targetMaxDuty * 0.5) : 0), 0, targetMaxDuty, 0)
 				: null;
 			const statePart = targetValue !== null
 				? `aval=${targetValue}`
