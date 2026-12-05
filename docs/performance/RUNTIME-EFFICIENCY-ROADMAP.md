@@ -218,3 +218,8 @@ Canvas group-body touch scrolling now stores the latest pointer Y and applies th
 ## Implemented follow-up — gesture-scoped magnetic connection validation
 
 Workflow port dragging now retains its lazily constructed connection validator across pointer frames. The validator is rebuilt only when the active workflow's immutable node or edge array identity changes, and only when a candidate enters the magnetic snap radius. This removes repeated node/edge index construction from steady-state pointer frames while preserving the same nearest-valid-target scan and final authoritative connection check. Graph traversal and connection rules are unchanged. The improvement is a source-level reduction in repeated graph setup; no browser FPS or Android WebView latency gain is claimed without a matched device trace.
+
+
+## Batch 4 follow-up — Mobile Dock layout projection
+
+The mobile `ExpandableTabs` navigation shell and active tab previously interpolated CSS `width`/`height` directly. They now update to their target layout and let Motion project the visual transition through transforms. Direct shell children and tab content wrappers use nested layout projections for scale correction. Stable layout dependencies limit measurements to real shell/tab geometry changes rather than every parent render. Existing panel, pill, spring, drag and RTL motion remain enabled. This is a source-level rendering-path optimization; physical-device FPS and frame-time improvements remain unmeasured pending a matched iPhone/Android trace.

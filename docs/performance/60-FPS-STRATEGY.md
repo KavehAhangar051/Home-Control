@@ -154,3 +154,10 @@ The global fourth-accent cycle animates one registered CSS color token only. Its
 
 - Keep `CenterMorphModal` animation targets stable across unrelated modal form/status re-renders; its center-fold clip-path and timing remain unchanged.
 - In the DOM/WAAPI `PageTransition` fallback, measure container geometry only for the pointer-relative `iris` preset. Other presets must not trigger an unused synchronous layout read.
+
+
+## Mobile Dock interaction hot path
+
+- Animate ExpandableTabs shell and tab sizing through Motion layout projections (transform-based FLIP) rather than per-frame CSS `width`/`height` interpolation. Keep the panel/bar and tab content scale-corrected with nested layout projections.
+- Gate layout measurement with stable `layoutDependency` values tied to effective shell dimensions and active tab sizing. Unrelated MobileDockNav re-renders must not cause fresh geometry measurement.
+- Preserve the existing springs, shared pill, panel enter/exit, drag, RTL and explicit dashboard animation preference. No global `will-change` promotion or reduced visual tier is introduced.
