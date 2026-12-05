@@ -43,6 +43,7 @@ function TemperatureGauge({
   const shouldAnimate = animationsEnabled && !dashboardReduced;
   const scaleMax = Math.min(150, Math.max(50, Math.ceil(value / 10) * 10));
   const gaugeValue = Math.min(scaleMax, Math.max(0, value));
+
   const zones: Zone[] = [
     { to: 18, color: "var(--accent4)" },
     { to: 28, color: "var(--success)" },

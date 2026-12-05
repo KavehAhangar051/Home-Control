@@ -44,11 +44,14 @@ export const Gauge = ({
     rotate,
     transition,
   });
+
   const half = gauge.radius + padding;
+
   const box =
     fit === "content"
       ? arcBox(gauge.radius, gauge.startAngle, gauge.endAngle, padding)
       : { x: -half, y: -half, width: half * 2, height: half * 2 };
+
   const label = ariaLabel ?? "Gauge";
 
   return (
