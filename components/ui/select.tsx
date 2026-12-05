@@ -368,7 +368,7 @@ export function Select({
                   currentVal !== null
                     ? optionMap.get(currentVal)
                     : (selectedOption ?? optionMap.values().next().value);
-  
+
                 return matched ? matched.label : fromInternalValue(currentVal);
               }}
             </SelectPrimitive.Value>
@@ -380,7 +380,7 @@ export function Select({
               />
             </SelectPrimitive.Icon>
           </SelectPrimitive.Trigger>
-  
+
           <SelectPrimitive.Portal>
             <SelectPrimitive.Positioner
               alignItemWithTrigger={isFinePointer}
