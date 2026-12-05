@@ -3,7 +3,7 @@
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import * as React from "react";
-import { LayoutGroup, motion } from "motion/react";
+import { LayoutGroup, m } from "motion/react";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -332,7 +332,7 @@ export function Select({
         >
           <SelectPrimitive.Trigger
             render={
-              <motion.button
+              <m.button
                 layoutId={`${selectId}-surface`}
                 transition={morphTransition}
                 animate={{ opacity: isOpen ? 0 : 1 }}
@@ -391,7 +391,7 @@ export function Select({
             >
               <SelectPrimitive.Popup
                 render={
-                  <motion.div
+                  <m.div
                     layoutId={`${selectId}-surface`}
                     transition={morphTransition}
                     style={{ borderRadius: 16 }}
