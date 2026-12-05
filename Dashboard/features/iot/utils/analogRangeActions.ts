@@ -6,6 +6,7 @@ export interface AnalogRangeActionLike {
   actionType?: number;
   delay?: number;
 }
+
 export interface AnalogRangeRuleLike {
   minValue: number;
   maxValue: number;
@@ -18,6 +19,7 @@ export interface AnalogRangeRuleLike {
   actionType?: number;
   delay?: number;
 }
+
 export type AnalogRangeEdge = "enter" | "exit";
 
 /** Read new edge-specific action arrays, falling back only for legacy saved ranges. */
@@ -27,13 +29,18 @@ export function getAnalogRangeActions(
 ): AnalogRangeActionLike[] {
   const hasEdgeArrays =
     Array.isArray(range.onEnterActions) || Array.isArray(range.onExitActions);
+
   if (hasEdgeArrays) {
     return edge === "enter" ? (range.onEnterActions ?? []) : (range.onExitActions ?? []);
   }
+
   const legacyEdge =
     range.triggerMode === 1 || range.triggerMode === "exit" ? "exit" : "enter";
+
   const targetPin = String(range.targetPin ?? "").trim();
+
   if (!targetPin || legacyEdge !== edge) return [];
+
   return [{
     targetPin,
     actionState: range.actionState ?? true,
@@ -56,6 +63,7 @@ export function normalizeAnalogRangeRuleActions<T extends AnalogRangeRuleLike>(
       id: action.id ?? `range-${range.minValue}-${range.maxValue}-${edge}-${index}`,
       targetPin: String(action.targetPin ?? "").trim(),
     }));
+
   return {
     ...range,
     triggerMode: undefined,

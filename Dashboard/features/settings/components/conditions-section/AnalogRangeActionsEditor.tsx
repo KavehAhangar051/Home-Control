@@ -151,8 +151,10 @@ function AnalogRangeActionCard({
             const parsedType = Number.parseInt(event.target.value, 10);
 
             if (parsedType !== 0 && parsedType !== 1 && parsedType !== 2) return;
+
             const nextType: RuleActionType =
               parsedType === 1 ? 1 : parsedType === 2 ? 2 : 0;
+
             onUpdate({ actionType: nextType, delay: nextType > 0 ? Math.max(1, action.delay || 5) : 0 });
           }} className="bg-card-bg-solid p-2.5 rounded-lg text-xs">
             <option value={0}>فوری</option><option value={1}>اجرا پس از تأخیر</option><option value={2}>اجرا برای مدت مشخص</option>
@@ -201,16 +203,19 @@ export function AnalogRangeActionsEditor({ title, edge, inputPin, actions, outpu
   const updateAction = (index: number, updates: Partial<AnalogRangeAction>) =>
 
     onChange(actions.map((action, position) => position === index ? { ...action, ...updates } : action));
+
   const removeAction = (index: number) => onChange(actions.filter((_, position) => position !== index));
 
   const moveAction = (index: number, direction: -1 | 1) => {
     const targetIndex = index + direction;
+
     if (targetIndex < 0 || targetIndex >= actions.length) return;
     const next = [...actions];
     [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
 
     onChange(next);
   };
+
   return (
     <section className="rounded-xl border border-border-color p-3 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
