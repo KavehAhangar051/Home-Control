@@ -132,23 +132,14 @@ export default React.memo(function WorkflowWiresSvg({
     return map;
   }, [nodes]);
 
-  const incomingIndexByEdgeId = React.useMemo(() => {
-    const countsByTarget = new Map<string, number>();
-    const indexMap = new Map<string, number>();
-
-    for (const edge of edges) {
-      const idx = countsByTarget.get(edge.targetId) ?? 0;
-      indexMap.set(edge.id, edge.targetPortIndex ?? idx);
-      countsByTarget.set(edge.targetId, idx + 1);
-    }
-
-    return indexMap;
-  }, [edges]);
-
   const geometryByEdgeId = React.useMemo(() => {
+    const countsByTarget = new Map<string, number>();
     const geometryMap = new Map<string, WorkflowBezierGeometry>();
 
     for (const edge of edges) {
+      const fallbackPortIndex = countsByTarget.get(edge.targetId) ?? 0;
+      countsByTarget.set(edge.targetId, fallbackPortIndex + 1);
+
       const source = nodeMap.get(edge.sourceId);
       const target = nodeMap.get(edge.targetId);
 
@@ -159,7 +150,7 @@ export default React.memo(function WorkflowWiresSvg({
       const end = getPortAnchor(
         target,
         "in",
-        incomingIndexByEdgeId.get(edge.id) ?? 0,
+        edge.targetPortIndex ?? fallbackPortIndex,
         getNodeInputCount(target),
       );
 
@@ -167,7 +158,7 @@ export default React.memo(function WorkflowWiresSvg({
     }
 
     return geometryMap;
-  }, [edges, incomingIndexByEdgeId, nodeMap]);
+  }, [edges, nodeMap]);
 
   const draftSource = connectingDraft ? nodeMap.get(connectingDraft.sourceId) : undefined;
   const draftAnchor = draftSource ? getPortAnchor(draftSource, "out") : null;
