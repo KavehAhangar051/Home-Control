@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { Macro, UiToastAction, UiToastType } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { appendActivityEvent, type ActivityCategory, type ActivityOutcome } from "@/features/iot/services/activityHistory";
+import {
+  appendActivityEvent,
+  type ActivityCategory,
+  type ActivityOutcome,
+} from "@/features/iot/services/activityHistory";
 import {
   LiveDeviceSyncAdapter,
   defaultDeviceSyncGateway,
@@ -313,7 +317,13 @@ export async function executeSinglePinUpdate(
   const monitor = requiresConfirmation ? createPinCommandMonitor(pin) : null;
 
   if (requiresConfirmation && !monitor) {
-    recordActivity(segment, "failed", "فرمان قبلی هنوز در حال تأیید است و فرمان جدید ارسال نشد.", activityContext, activityCategory);
+    recordActivity(
+      segment,
+      "failed",
+      "فرمان قبلی هنوز در حال تأیید است و فرمان جدید ارسال نشد.",
+      activityContext,
+      activityCategory,
+    );
     showToast(
       `فرمان قبلی برای «${segment?.title.trim() || "دستگاه"}» هنوز در حال بررسی است.`,
       "warning",
@@ -405,7 +415,13 @@ export async function executeSinglePinUpdate(
     if (preventMqtt) {
       if (!delivered) {
         rollback();
-        recordActivity(segment, "failed", "ذخیره تنظیمات دستگاه ناموفق بود.", activityContext, activityCategory);
+        recordActivity(
+          segment,
+          "failed",
+          "ذخیره تنظیمات دستگاه ناموفق بود.",
+          activityContext,
+          activityCategory,
+        );
         showToast(
           "ذخیره تنظیمات «" +
             (segment?.title.trim() || "دستگاه") +
@@ -419,7 +435,13 @@ export async function executeSinglePinUpdate(
       }
 
       clearTimerOverrides([pin]);
-      recordActivity(segment, "saved", "تنظیمات دستگاه ذخیره شد.", activityContext, activityCategory);
+      recordActivity(
+        segment,
+        "saved",
+        "تنظیمات دستگاه ذخیره شد.",
+        activityContext,
+        activityCategory,
+      );
       showToast(`تنظیمات «${segment?.title.trim() || "دستگاه"}» ذخیره شد.`, "success");
 
       return true;
@@ -430,7 +452,13 @@ export async function executeSinglePinUpdate(
     if (!hardwareWasSent) {
       monitor?.dispose();
       rollback();
-      recordActivity(segment, "failed", "فرمان به دستگاه ارسال نشد.", activityContext, activityCategory);
+      recordActivity(
+        segment,
+        "failed",
+        "فرمان به دستگاه ارسال نشد.",
+        activityContext,
+        activityCategory,
+      );
 
       const cloudflareDetail =
         cloudflareResult?.success === true
@@ -461,7 +489,13 @@ export async function executeSinglePinUpdate(
         if (outcome === "state-only") restoreAnalogRollback();
         else rollback();
 
-        recordActivity(segment, outcome, getUnconfirmedMessage(segment?.title.trim() || "دستگاه", outcome), activityContext, activityCategory);
+        recordActivity(
+          segment,
+          outcome,
+          getUnconfirmedMessage(segment?.title.trim() || "دستگاه", outcome),
+          activityContext,
+          activityCategory,
+        );
         showToast(
           getUnconfirmedMessage(segment?.title.trim() || "دستگاه", outcome),
           outcome === "acknowledged" || outcome === "state-only" ? "warning" : "error",
@@ -513,7 +547,13 @@ export async function executeSinglePinUpdate(
     return true;
   } catch (error) {
     console.error("Failed to update pin value:", error);
-    recordActivity(segment, "failed", "ارسال فرمان تغییر وضعیت با خطا مواجه شد.", activityContext, activityCategory);
+    recordActivity(
+      segment,
+      "failed",
+      "ارسال فرمان تغییر وضعیت با خطا مواجه شد.",
+      activityContext,
+      activityCategory,
+    );
     monitor?.dispose();
     rollback();
 
@@ -659,7 +699,13 @@ async function executeAnalogPinUpdate(
     if (!hardwareWasSent) {
       monitor?.dispose();
       rollback();
-      recordActivity(segment, "failed", "فرمان تنظیم خروجی به دستگاه ارسال نشد.", activityContext, activityCategory);
+      recordActivity(
+        segment,
+        "failed",
+        "فرمان تنظیم خروجی به دستگاه ارسال نشد.",
+        activityContext,
+        activityCategory,
+      );
 
       const cloudflareDetail =
         cloudflareResult?.success === true
@@ -689,7 +735,13 @@ async function executeAnalogPinUpdate(
         if (outcome === "state-only") rollbackAnalog();
         else rollback();
 
-        recordActivity(segment, outcome, getUnconfirmedMessage(segment?.title.trim() || "خروجی", outcome), activityContext, activityCategory);
+        recordActivity(
+          segment,
+          outcome,
+          getUnconfirmedMessage(segment?.title.trim() || "خروجی", outcome),
+          activityContext,
+          activityCategory,
+        );
         showToast(
           getUnconfirmedMessage(segment?.title.trim() || "خروجی", outcome),
           outcome === "acknowledged" || outcome === "state-only" ? "warning" : "error",
@@ -740,7 +792,13 @@ async function executeAnalogPinUpdate(
     console.error("Failed to update analog pin value:", error);
 
     if (persistToCloud) {
-      recordActivity(segment, "failed", "ارسال فرمان تنظیم خروجی با خطا مواجه شد.", activityContext, activityCategory);
+      recordActivity(
+        segment,
+        "failed",
+        "ارسال فرمان تنظیم خروجی با خطا مواجه شد.",
+        activityContext,
+        activityCategory,
+      );
     }
 
     monitor?.dispose();
@@ -1084,7 +1142,13 @@ export async function executeBatchPinUpdate(
         historyDescription = `${historyDescription} ${cloudflareWarning}`;
       }
 
-      recordActivity(segment, historyOutcome, historyDescription, activityContext, activityCategory);
+      recordActivity(
+        segment,
+        historyOutcome,
+        historyDescription,
+        activityContext,
+        activityCategory,
+      );
     }
 
     if (failedPins.size > 0 || stateOnlyPins.size > 0) {
@@ -1368,9 +1432,7 @@ async function executeMacroActions(
       category: "automation",
       outcome: delivered ? "sent" : "failed",
       title: macro.title,
-      description: delivered
-        ? "درخواست‌های HTTP ارسال شدند."
-        : "ارسال درخواست‌های HTTP ناموفق بود.",
+      description: delivered ? "درخواست‌های HTTP ارسال شدند." : "ارسال درخواست‌های HTTP ناموفق بود.",
     });
   }
 
@@ -1539,7 +1601,13 @@ export function usePinOperations() {
         const monitor = createPinCommandMonitor(pin);
 
         if (!monitor) {
-          recordActivity(segment, "failed", "درخواست قبلی خواندن سنسور هنوز در حال بررسی است.", "خواندن سنسور", "device");
+          recordActivity(
+            segment,
+            "failed",
+            "درخواست قبلی خواندن سنسور هنوز در حال بررسی است.",
+            "خواندن سنسور",
+            "device",
+          );
           showToast(`درخواست قبلی برای خواندن «${title}» هنوز در حال بررسی است.`, "warning");
 
           return false;
@@ -1549,7 +1617,13 @@ export function usePinOperations() {
 
         if (!delivered) {
           monitor.dispose();
-          recordActivity(segment, "failed", "درخواست خواندن مقدار سنسور ارسال نشد.", "خواندن سنسور", "device");
+          recordActivity(
+              segment,
+              "failed",
+              "درخواست خواندن مقدار سنسور ارسال نشد.",
+              "خواندن سنسور",
+              "device",
+            );
           showToast(
             `درخواست خواندن مقدار «${title}» ارسال نشد. اتصال دستگاه را بررسی کنید.`,
             "error",
@@ -1570,10 +1644,22 @@ export function usePinOperations() {
             monitor.dispose();
 
             if (update?.value !== undefined) {
-              recordActivity(segment, "received", "مقدار جدید سنسور از دستگاه دریافت شد.", "خواندن سنسور", "device");
+              recordActivity(
+                  segment,
+                  "received",
+                  "مقدار جدید سنسور از دستگاه دریافت شد.",
+                  "خواندن سنسور",
+                  "device",
+                );
               showToast(`مقدار جدید «${title}» از دستگاه دریافت شد.`, "success");
             } else {
-              recordActivity(segment, "timeout", "پاسخی برای خواندن مقدار سنسور دریافت نشد.", "خواندن سنسور", "device");
+              recordActivity(
+                  segment,
+                  "timeout",
+                  "پاسخی برای خواندن مقدار سنسور دریافت نشد.",
+                  "خواندن سنسور",
+                  "device",
+                );
               showToast(
                 `پاسخی برای خواندن مقدار «${title}» دریافت نشد.`,
                 "error",

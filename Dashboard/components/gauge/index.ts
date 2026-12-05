@@ -8,4 +8,4 @@ export { GaugeText } from "./text";
 
 export { GaugeNeedle, GaugeHub } from "./needle";
 
-export { type Zone } from "./utils";
+export type { Zone } from "./utils";
