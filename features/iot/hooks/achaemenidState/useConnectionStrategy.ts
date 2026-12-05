@@ -123,7 +123,9 @@ export function resolveLocalWebSocketCandidates(
   if (networkInfo?.isWifi) {
     const isSoftApSubnet =
       networkInfo.gateway === DEFAULT_LOCAL_WS_HOSTS[0] ||
-      (networkInfo.ipv4 ? isSameIpv4Subnet(networkInfo.ipv4, DEFAULT_LOCAL_WS_HOSTS[0], 24) : false);
+      (networkInfo.ipv4
+        ? isSameIpv4Subnet(networkInfo.ipv4, DEFAULT_LOCAL_WS_HOSTS[0], 24)
+        : false);
 
     if (isSoftApSubnet) {
       pushCandidate(DEFAULT_LOCAL_WS_HOSTS[0]);
@@ -147,7 +149,11 @@ export function resolveLocalWebSocketCandidates(
 
       if (!host) continue;
 
-      if (!networkInfo.ipv4 || parseIpv4Int(host) === null || isSameIpv4Subnet(host, networkInfo.ipv4, prefix)) {
+      if (
+        !networkInfo.ipv4 ||
+        parseIpv4Int(host) === null ||
+        isSameIpv4Subnet(host, networkInfo.ipv4, prefix)
+      ) {
         pushCandidate(host);
       }
     }
@@ -321,8 +327,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
   const getLocalNetworkInfoFn = deps.getLocalNetworkInfo ?? getAndroidLocalNetworkInfo;
   const discoverLocalHostsFn = deps.discoverLocalHosts ?? discoverAndroidLocalEspHosts;
 
-  const subscribeNetworkChangesFn =
-    deps.subscribeNetworkChanges ?? subscribeAndroidNetworkChanges;
+  const subscribeNetworkChangesFn = deps.subscribeNetworkChanges ?? subscribeAndroidNetworkChanges;
 
   const readActiveLocalIp = () => (deps.getLocalIp ? deps.getLocalIp() : deps.localIp);
 
@@ -419,11 +424,11 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       candidateFailures < candidates.length
         ? (deps.discoveryRetryMs ?? LOCAL_WS_DISCOVERY_RETRY_MS)
         : computeFullJitterDelayMs(
-          reconnectAttempt++,
-          LOCAL_WS_RECONNECT_BASE_MS,
-          LOCAL_WS_RECONNECT_MAX_MS,
-          randomFn,
-        );
+            reconnectAttempt++,
+            LOCAL_WS_RECONNECT_BASE_MS,
+            LOCAL_WS_RECONNECT_MAX_MS,
+            randomFn,
+          );
 
     if (candidateFailures >= candidates.length) candidateFailures = 0;
     reconnectTimer = scheduleTimeout(connect, delayMs);
@@ -751,210 +756,210 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
   };
 
   const applyNetworkUpdate = (info: AndroidLocalNetworkInfo | null, forceReprobe: boolean) => {
-      currentNetworkInfo = info;
-      rebuildCandidates();
+    currentNetworkInfo = info;
+    rebuildCandidates();
 
-      if (info && !info.isWifi) {
-        if (reconnectTimer !== null) {
-          clearTimeoutFn(reconnectTimer);
-          reconnectTimer = null;
-        }
-
-        discoveredHosts = [];
-        candidates = [];
-
-        if (ws) {
-          ws.close();
-        } else {
-          deps.setIsLocalWebSocketConnected?.(false);
-          deps.setIsLocal(deps.getIsMqttDeviceOnline?.() ?? false);
-          deps.requestMqttFallbackSync?.();
-        }
-
-        return;
+    if (info && !info.isWifi) {
+      if (reconnectTimer !== null) {
+        clearTimeoutFn(reconnectTimer);
+        reconnectTimer = null;
       }
 
-      if (!isConnected) {
-        const shouldReplacePendingProbe =
-          ws !== null &&
-          ws.readyState === WS_CONNECTING &&
-          (forceReprobe ||
-            (activeHost !== null && !candidates.includes(activeHost)) ||
-            (discoveredHosts.length > 0 && activeHost !== discoveredHosts[0]));
+      discoveredHosts = [];
+      candidates = [];
 
-        if (shouldReplacePendingProbe && ws) {
-          ws.close();
-        }
-
-        if (!ws && candidates.length > 0) {
-          candidateIndex = 0;
-          candidateFailures = 0;
-          reconnectAttempt = 0;
-
-          if (reconnectTimer !== null) {
-            clearTimeoutFn(reconnectTimer);
-            reconnectTimer = null;
-          }
-
-          connect();
-        }
-      }
-    };
-
-    const refreshNativeDiscovery = async (forceReprobe = false) => {
-      if (!isMounted || !isPageVisible || !isNativeRuntime() || discoveryInFlight) return;
-      discoveryInFlight = true;
-
-      try {
-        const info = await getLocalNetworkInfoFn();
-
-        if (!isMounted || !isPageVisible) return;
-
-        if (info && !info.isWifi) {
-          applyNetworkUpdate(info, forceReprobe);
-
-          return;
-        }
-
-        if (info) {
-          currentNetworkInfo = info;
-        }
-
-        const hosts = await discoverLocalHostsFn(2000);
-
-        if (!isMounted || !isPageVisible) return;
-
-        discoveredHosts = hosts.map((item) => item.host);
-        applyNetworkUpdate(currentNetworkInfo, forceReprobe);
-      } finally {
-        discoveryInFlight = false;
-      }
-    };
-
-    const handlePageVisibilityChange = (event: Event) => {
-      if (!(event instanceof CustomEvent)) return;
-
-      if (event.detail !== true && event.detail !== false) return;
-
-      const isVisible = event.detail;
-
-      isPageVisible = isVisible;
-
-      if (!isVisible) {
-        clearKeepaliveTimers();
-
-        if (reconnectTimer !== null) {
-          clearTimeoutFn(reconnectTimer);
-          reconnectTimer = null;
-        }
-
-        return;
-      }
-
-      if (ws?.readyState === WS_OPEN) {
-        try {
-          if (!isConnected) {
-            ws.send(JSON.stringify({ command: "client_hello", client: "capacitor-dashboard" }));
-          }
-
-          // Repair any state updates missed while Android paused the WebView.
-          ws.send(JSON.stringify({ command: "get_state" }));
-          scheduleKeepalive(ws);
-        } catch (error) {
-          console.warn("[LocalWS] Failed to resynchronize after foreground resume:", error);
-          ws.close();
-        }
-
-        return;
-      }
-
-      if (ws?.readyState === WS_CONNECTING) {
-        // A connection attempt started before backgrounding may no longer be viable.
+      if (ws) {
         ws.close();
-
-        return;
+      } else {
+        deps.setIsLocalWebSocketConnected?.(false);
+        deps.setIsLocal(deps.getIsMqttDeviceOnline?.() ?? false);
+        deps.requestMqttFallbackSync?.();
       }
 
-      connect();
-      void refreshNativeDiscovery(false);
-    };
-
-    if (typeof document !== "undefined") {
-      document.addEventListener("dashboard:pagevisibilitychange", handlePageVisibilityChange);
+      return;
     }
 
-    const unsubscribeNetwork = isNativeRuntime()
-      ? subscribeNetworkChangesFn((info) => {
-        if (!isMounted) return;
+    if (!isConnected) {
+      const shouldReplacePendingProbe =
+        ws !== null &&
+        ws.readyState === WS_CONNECTING &&
+        (forceReprobe ||
+          (activeHost !== null && !candidates.includes(activeHost)) ||
+          (discoveredHosts.length > 0 && activeHost !== discoveredHosts[0]));
 
-        if (!info.isWifi) {
-          applyNetworkUpdate(info, true);
-
-          return;
-        }
-
-        currentNetworkInfo = info;
-        void refreshNativeDiscovery(true);
-      })
-      : () => { };
-
-    const unsubscribeLocalIp = deps.subscribeLocalIp
-      ? deps.subscribeLocalIp((nextIp) => {
-        if (!isMounted || isConnected) return;
-
-        const normalized = normalizeLocalWsHost(nextIp);
-        rebuildCandidates();
-
-        if (normalized && candidates.includes(normalized) && isPageVisible) {
-          if (ws?.readyState === WS_CONNECTING && activeHost !== normalized) {
-            ws.close();
-          }
-
-          if (!ws) {
-            candidateIndex = candidates.indexOf(normalized);
-            candidateFailures = 0;
-            connect();
-          }
-        }
-      })
-      : () => { };
-
-    connect();
-    void refreshNativeDiscovery(false);
-
-    return () => {
-      if (typeof document !== "undefined") {
-        document.removeEventListener("dashboard:pagevisibilitychange", handlePageVisibilityChange);
+      if (shouldReplacePendingProbe && ws) {
+        ws.close();
       }
 
-      unsubscribeNetwork();
-      unsubscribeLocalIp();
-      isMounted = false;
+      if (!ws && candidates.length > 0) {
+        candidateIndex = 0;
+        candidateFailures = 0;
+        reconnectAttempt = 0;
+
+        if (reconnectTimer !== null) {
+          clearTimeoutFn(reconnectTimer);
+          reconnectTimer = null;
+        }
+
+        connect();
+      }
+    }
+  };
+
+  const refreshNativeDiscovery = async (forceReprobe = false) => {
+    if (!isMounted || !isPageVisible || !isNativeRuntime() || discoveryInFlight) return;
+    discoveryInFlight = true;
+
+    try {
+      const info = await getLocalNetworkInfoFn();
+
+      if (!isMounted || !isPageVisible) return;
+
+      if (info && !info.isWifi) {
+        applyNetworkUpdate(info, forceReprobe);
+
+        return;
+      }
+
+      if (info) {
+        currentNetworkInfo = info;
+      }
+
+      const hosts = await discoverLocalHostsFn(2000);
+
+      if (!isMounted || !isPageVisible) return;
+
+      discoveredHosts = hosts.map((item) => item.host);
+      applyNetworkUpdate(currentNetworkInfo, forceReprobe);
+    } finally {
+      discoveryInFlight = false;
+    }
+  };
+
+  const handlePageVisibilityChange = (event: Event) => {
+    if (!(event instanceof CustomEvent)) return;
+
+    if (event.detail !== true && event.detail !== false) return;
+
+    const isVisible = event.detail;
+
+    isPageVisible = isVisible;
+
+    if (!isVisible) {
+      clearKeepaliveTimers();
 
       if (reconnectTimer !== null) {
         clearTimeoutFn(reconnectTimer);
         reconnectTimer = null;
       }
 
-      clearHandshakeTimer();
-      clearKeepaliveTimers();
+      return;
+    }
 
-      if (ws) {
-        const activeSocket = ws;
-        ws = null;
-        activeHost = null;
-        activeSocket.onopen = null;
-        activeSocket.onmessage = null;
-        activeSocket.onclose = null;
-        activeSocket.onerror = null;
-        activeSocket.close();
-        setLocalWsFn(null);
+    if (ws?.readyState === WS_OPEN) {
+      try {
+        if (!isConnected) {
+          ws.send(JSON.stringify({ command: "client_hello", client: "capacitor-dashboard" }));
+        }
+
+        // Repair any state updates missed while Android paused the WebView.
+        ws.send(JSON.stringify({ command: "get_state" }));
+        scheduleKeepalive(ws);
+      } catch (error) {
+        console.warn("[LocalWS] Failed to resynchronize after foreground resume:", error);
+        ws.close();
       }
 
-      isConnected = false;
-      deps.setIsLocalWebSocketConnected?.(false);
-      deps.setIsLocal(deps.getIsMqttDeviceOnline?.() ?? false);
-    };
+      return;
+    }
+
+    if (ws?.readyState === WS_CONNECTING) {
+      // A connection attempt started before backgrounding may no longer be viable.
+      ws.close();
+
+      return;
+    }
+
+    connect();
+    void refreshNativeDiscovery(false);
+  };
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("dashboard:pagevisibilitychange", handlePageVisibilityChange);
+  }
+
+  const unsubscribeNetwork = isNativeRuntime()
+    ? subscribeNetworkChangesFn((info) => {
+      if (!isMounted) return;
+
+      if (!info.isWifi) {
+        applyNetworkUpdate(info, true);
+
+        return;
+      }
+
+      currentNetworkInfo = info;
+      void refreshNativeDiscovery(true);
+    })
+    : () => { };
+
+  const unsubscribeLocalIp = deps.subscribeLocalIp
+    ? deps.subscribeLocalIp((nextIp) => {
+      if (!isMounted || isConnected) return;
+
+      const normalized = normalizeLocalWsHost(nextIp);
+      rebuildCandidates();
+
+      if (normalized && candidates.includes(normalized) && isPageVisible) {
+        if (ws?.readyState === WS_CONNECTING && activeHost !== normalized) {
+          ws.close();
+        }
+
+        if (!ws) {
+          candidateIndex = candidates.indexOf(normalized);
+          candidateFailures = 0;
+          connect();
+        }
+      }
+    })
+    : () => { };
+
+  connect();
+  void refreshNativeDiscovery(false);
+
+  return () => {
+    if (typeof document !== "undefined") {
+      document.removeEventListener("dashboard:pagevisibilitychange", handlePageVisibilityChange);
+    }
+
+    unsubscribeNetwork();
+    unsubscribeLocalIp();
+    isMounted = false;
+
+    if (reconnectTimer !== null) {
+      clearTimeoutFn(reconnectTimer);
+      reconnectTimer = null;
+    }
+
+    clearHandshakeTimer();
+    clearKeepaliveTimers();
+
+    if (ws) {
+      const activeSocket = ws;
+      ws = null;
+      activeHost = null;
+      activeSocket.onopen = null;
+      activeSocket.onmessage = null;
+      activeSocket.onclose = null;
+      activeSocket.onerror = null;
+      activeSocket.close();
+      setLocalWsFn(null);
+    }
+
+    isConnected = false;
+    deps.setIsLocalWebSocketConnected?.(false);
+    deps.setIsLocal(deps.getIsMqttDeviceOnline?.() ?? false);
+  };
 }
 
 export function useConnectionStrategy() {
