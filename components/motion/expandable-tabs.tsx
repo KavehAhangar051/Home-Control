@@ -181,19 +181,31 @@ function useElementWidth() {
 
 function useLabelWidths(items: ExpandableTabsItem[]) {
   const refs = useRef<Record<string, HTMLSpanElement | null>>({});
+  const refCallbacks = useRef(new Map<string, (node: HTMLSpanElement | null) => void>());
+  const itemsRef = useRef(items);
   const [widths, setWidths] = useState<Record<string, number>>({});
+  const labelsKey = items.map((item) => `${item.id}\u0000${item.label}`).join("\u0001");
 
-  const setLabelMeasureRef = useCallback(
-    (id: string) => (node: HTMLSpanElement | null) => {
+  itemsRef.current = items;
+
+  const setLabelMeasureRef = useCallback((id: string) => {
+    const existing = refCallbacks.current.get(id);
+
+    if (existing) return existing;
+
+    const callback = (node: HTMLSpanElement | null) => {
       refs.current[id] = node;
-    },
-    [],
-  );
+    };
+
+    refCallbacks.current.set(id, callback);
+
+    return callback;
+  }, []);
 
   const measure = useCallback(() => {
     const next: Record<string, number> = {};
 
-    for (const item of items) {
+    for (const item of itemsRef.current) {
       const node = refs.current[item.id];
 
       if (node) {
@@ -202,18 +214,18 @@ function useLabelWidths(items: ExpandableTabsItem[]) {
     }
 
     setWidths((current) => (sameWidths(current, next) ? current : next));
-  }, [items]);
+  }, []);
 
   useLayoutEffect(() => {
     measure();
-  }, [measure]);
+  }, [labelsKey, measure]);
 
   useEffect(() => {
     if (typeof ResizeObserver === "undefined") return;
 
     const observer = new ResizeObserver(measure);
 
-    for (const item of items) {
+    for (const item of itemsRef.current) {
       const node = refs.current[item.id];
 
       if (node) {
@@ -222,7 +234,7 @@ function useLabelWidths(items: ExpandableTabsItem[]) {
     }
 
     return () => observer.disconnect();
-  }, [items, measure]);
+  }, [labelsKey, measure]);
 
   return { setLabelMeasureRef, widths };
 }
@@ -344,6 +356,7 @@ export function ExpandableTabs({
     itemCount: items.length,
     trailingWidth: effectiveTrailingWidth,
   });
+
   const shellLayoutDependency = `${targetSize.width}:${targetSize.height}`;
   const tabLayoutDependency = `${visualOpenId ?? ""}:${maxActiveTabWidth}:${openDesiredTabWidth}`;
 

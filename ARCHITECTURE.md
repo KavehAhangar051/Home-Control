@@ -1186,3 +1186,6 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 
 - `ExpandableTabs` expresses shell, panel, bar, tab and label size changes as Motion layout projections instead of animating their CSS `width`/`height` values directly. Motion interpolates measured layout changes with transforms; the shell's direct children and tab content wrappers receive matching layout projections to correct scale distortion. Layout measurements are keyed to effective shell/tab dimensions and the active panel, avoiding measurement work on unrelated renders.
 - Existing spring curves, panel enter/exit choreography, shared active pill, drag interaction, viewport clamping, RTL layout, reduced-motion preference and mobile navigation actions remain intact. This is a Dashboard presentation-only change; ESP32, MQTT, persistence, automation and backend contracts are unchanged.
+
+
+- `ExpandableTabs.useLabelWidths` now keeps label-measure refs stable and remeasures/rebinds its `ResizeObserver` only when the dock item IDs or labels change. Navigation state updates that only change the active route/panel no longer trigger repeated off-screen `offsetWidth` reads or observer teardown/recreation.

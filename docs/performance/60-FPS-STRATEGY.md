@@ -161,3 +161,5 @@ The global fourth-accent cycle animates one registered CSS color token only. Its
 - Animate ExpandableTabs shell and tab sizing through Motion layout projections (transform-based FLIP) rather than per-frame CSS `width`/`height` interpolation. Keep the panel/bar and tab content scale-corrected with nested layout projections.
 - Gate layout measurement with stable `layoutDependency` values tied to effective shell dimensions and active tab sizing. Unrelated MobileDockNav re-renders must not cause fresh geometry measurement.
 - Preserve the existing springs, shared pill, panel enter/exit, drag, RTL and explicit dashboard animation preference. No global `will-change` promotion or reduced visual tier is introduced.
+
+- Keep Dock label measurement keyed to item IDs and label text. Active route/panel updates must reuse stable measurement refs and avoid repeated `offsetWidth` reads or `ResizeObserver` re-registration when labels are unchanged.
