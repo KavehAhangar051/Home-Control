@@ -37,9 +37,7 @@ export const CenterMorphModal = forwardRef<HTMLDivElement, CenterMorphModalProps
                 transition: TRANSITION_EXIT_MODAL,
               }
         }
-        transition={
-          reducedMotion ? { duration: 0 } : TRANSITION_ENTER_MODAL
-        }
+        transition={reducedMotion ? { duration: 0 } : TRANSITION_ENTER_MODAL}
         className={className}
         {...props}
       />
