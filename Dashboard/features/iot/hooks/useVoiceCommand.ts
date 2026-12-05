@@ -61,10 +61,15 @@ export const useVoiceCommand = () => {
     sessionRef.current?.stop();
   }, []);
 
+  const cancelListening = useCallback(() => {
+    sessionRef.current?.cancel();
+  }, []);
+
   return {
     isListening,
     transcript,
     startListening,
     stopListening,
+    cancelListening,
   };
 };

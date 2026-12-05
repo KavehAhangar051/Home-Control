@@ -21,6 +21,14 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.8.20] - 2026-12-05
+
+### Fixed
+
+- Push-to-talk now waits for the browser's actual `start` event before stopping capture, so a quick pointer release cannot race microphone startup and leave recognition in an inconsistent state.
+- Cancelled pointer gestures abort recognition and discard partial transcripts instead of accidentally executing an incomplete voice command.
+- Startup notifications now distinguish a successful server response, local-cache recovery, and an empty fallback; cache hydration alone is no longer reported as a server fetch.
+
 ## [1.8.19] - 2026-12-05
 
 ### Changed

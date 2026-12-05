@@ -16,15 +16,24 @@ export interface UseVoiceCommandHandlerOptions {
  */
 export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = {}) {
   const { openSettingsOnStart = true } = options;
-  const { isListening, transcript, startListening, stopListening } = useVoiceCommand();
+  const { isListening, transcript, startListening, stopListening, cancelListening } =
+    useVoiceCommand();
   const { handleSetPinState, handleBatchPinState } = useDashboardActions();
   const setIsMenuOpen = useIoTStore((s) => s.setIsMenuOpen);
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
   const showToast = useIoTStore((s) => s.showToast);
 
   const handlePointerDown = (e: PointerEvent) => {
+    if (!e.isPrimary || e.button !== 0 || isListening) return;
+
     e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch (error) {
+      debugLog.warn("VoiceCommand", "Could not capture the push-to-talk pointer.", error);
+    }
+
     triggerHaptic("voice");
 
     if (openSettingsOnStart) {
@@ -45,17 +54,26 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
     });
   };
 
-  const releaseAndStop = (e: PointerEvent) => {
-    e.preventDefault();
-
+  const releasePointer = (e: PointerEvent) => {
     try {
       e.currentTarget.releasePointerCapture?.(e.pointerId);
     } catch (error) {
       debugLog.warn("VoiceCommand", "Pointer capture was already released.", error);
     }
+  };
 
+  const releaseAndStop = (e: PointerEvent) => {
+    e.preventDefault();
+    releasePointer(e);
     triggerHaptic("tap");
     stopListening();
+  };
+
+  const cancelPointer = (e: PointerEvent) => {
+    e.preventDefault();
+    releasePointer(e);
+    triggerHaptic("tap");
+    cancelListening();
   };
 
   return {
@@ -63,6 +81,6 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
     transcript,
     handlePointerDown,
     handlePointerUp: releaseAndStop,
-    handlePointerCancel: releaseAndStop,
+    handlePointerCancel: cancelPointer,
   };
 }

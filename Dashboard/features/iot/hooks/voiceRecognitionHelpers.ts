@@ -19,6 +19,7 @@ export interface SpeechRecognitionInstance {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
+  onstart: (() => void) | null;
   onresult: ((event: SpeechRecognitionResultEvent) => void) | null;
   onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
   onend: (() => void) | null;
@@ -33,15 +34,18 @@ export function getSpeechRecognitionErrorMessage(errorCode: string): string {
   switch (errorCode) {
     case "not-allowed":
     case "service-not-allowed":
-      return "دسترسی به میکروفون مسدود است. لطفاً مجوز میکروفون را فعال کنید.";
+      return "دسترسی به میکروفون مسدود است. مجوز میکروفون را بررسی کنید و داشبورد را با HTTPS باز کنید.";
     case "audio-capture":
-      return "میکروفونی روی دستگاه یافت نشد.";
+      return "میکروفونی روی دستگاه یافت نشد یا در دسترس نیست.";
     case "no-speech":
-      return "صدایی دریافت نشد. لطفاً دوباره امتحان کنید.";
+      return "صدایی دریافت نشد. میکروفون را نزدیک‌تر کنید و دوباره امتحان کنید.";
     case "network":
-      return "خطا در ارتباط سرویس تشخیص گفتار.";
+      return "سرویس تشخیص گفتار در دسترس نیست؛ اتصال اینترنت را بررسی کنید.";
+    case "language-not-supported":
+    case "language-unavailable":
+      return "تشخیص گفتار فارسی در سرویس این مرورگر در دسترس نیست.";
     default:
-      return "خطا در تشخیص فرمان صوتی.";
+      return "شروع یا ادامه تشخیص فرمان صوتی ناموفق بود.";
   }
 }
 
@@ -93,7 +97,8 @@ export interface VoiceRecognitionSessionDeps {
 }
 
 /**
- * Headless voice recognition session controller with generation-based stale-callback guarding.
+ * Owns one push-to-talk recognition lifecycle. Pointer release is deferred until the
+ * browser confirms that microphone capture has actually started.
  */
 export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps) {
   let transcriptBuffer = "";
@@ -102,17 +107,49 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
   let activeSessionId = 0;
   let onCommandComplete: ((text: string) => void) | null = null;
   let recognition: SpeechRecognitionInstance | null = null;
+  let recognitionActive = false;
+  let hasStarted = false;
+  let stopRequested = false;
+
+  const stopActiveRecognition = () => {
+    if (!recognition || !recognitionActive) return;
+
+    if (!hasStarted) {
+      stopRequested = true;
+      return;
+    }
+
+    stopRequested = false;
+
+    try {
+      recognition.stop();
+    } catch (error) {
+      hasError = true;
+      onCommandComplete = null;
+      deps.setIsListening(false);
+      debugLog.warn("VoiceCommand", "SpeechRecognition stop failed; aborting the active session.", error);
+      deps.showToast("توقف ضبط صدا ناموفق بود. دوباره تلاش کنید.", "error");
+      safelyAbortRecognition(recognition, "stop");
+    }
+  };
 
   const init = () => {
     const instance = deps.createRecognition();
 
-    if (!instance) {
-      return false;
-    }
+    if (!instance) return false;
 
     instance.continuous = true;
     instance.interimResults = true;
     instance.lang = "fa-IR";
+
+    instance.onstart = () => {
+      if (activeSessionId !== sessionId) return;
+
+      hasStarted = true;
+      recognitionActive = true;
+
+      if (stopRequested) stopActiveRecognition();
+    };
 
     instance.onresult = (event) => {
       if (activeSessionId !== sessionId) return;
@@ -128,7 +165,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     instance.onerror = (event) => {
       if (activeSessionId !== sessionId) return;
 
-      console.error("Speech recognition error", event.error);
+      debugLog.warn("VoiceCommand", "Speech recognition reported an error.", { error: event.error });
       hasError = true;
       transcriptBuffer = "";
       onCommandComplete = null;
@@ -143,12 +180,16 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     instance.onend = () => {
       if (activeSessionId !== sessionId) return;
 
+      recognitionActive = false;
+      hasStarted = false;
+      stopRequested = false;
       deps.setIsListening(false);
 
       const finalCallback = onCommandComplete;
       const finalTranscript = transcriptBuffer;
       const hadError = hasError;
 
+      activeSessionId = 0;
       onCommandComplete = null;
       hasError = false;
       transcriptBuffer = "";
@@ -174,8 +215,11 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     const nextSessionId = sessionId + 1;
     sessionId = nextSessionId;
 
-    if (deps.getIsListening()) {
+    if (recognitionActive || deps.getIsListening()) {
       safelyAbortRecognition(recognition, "restart");
+      recognitionActive = false;
+      hasStarted = false;
+      stopRequested = false;
     }
 
     activeSessionId = nextSessionId;
@@ -183,43 +227,63 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     transcriptBuffer = "";
     hasError = false;
     onCommandComplete = onComplete ?? null;
+    recognitionActive = true;
+    hasStarted = false;
+    stopRequested = false;
 
     try {
       recognition.start();
       deps.setIsListening(true);
 
       return true;
-    } catch (e) {
-      console.error(e);
+    } catch (error) {
+      debugLog.warn("VoiceCommand", "SpeechRecognition start failed.", error);
+      recognitionActive = false;
+      hasStarted = false;
+      stopRequested = false;
+      activeSessionId = 0;
       onCommandComplete = null;
       deps.setIsListening(false);
-      deps.showToast("شروع ضبط صدا ناموفق بود. لطفاً دوباره تلاش کنید.", "error");
+      deps.showToast("شروع ضبط صدا ناموفق بود. مجوز میکروفون و دسترسی مرورگر را بررسی کنید.", "error");
 
       return false;
     }
   };
 
   const stop = () => {
-    if (!recognition) return;
+    stopActiveRecognition();
+  };
 
-    try {
-      recognition.stop();
-    } catch (e) {
-      console.error(e);
+  const cancel = () => {
+    const shouldAbort = recognitionActive || deps.getIsListening();
+
+    sessionId += 1;
+    activeSessionId = 0;
+    recognitionActive = false;
+    hasStarted = false;
+    stopRequested = false;
+    hasError = false;
+    transcriptBuffer = "";
+    onCommandComplete = null;
+    deps.setIsListening(false);
+    deps.setTranscript("");
+
+    if (recognition && shouldAbort) {
+      safelyAbortRecognition(recognition, "cancel");
     }
   };
 
   const dispose = () => {
-    sessionId += 1;
+    cancel();
 
     if (recognition) {
+      recognition.onstart = null;
       recognition.onresult = null;
       recognition.onerror = null;
       recognition.onend = null;
-      safelyAbortRecognition(recognition, "unmount");
       recognition = null;
     }
   };
 
-  return { init, start, stop, dispose };
+  return { init, start, stop, cancel, dispose };
 }

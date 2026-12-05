@@ -140,6 +140,16 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       onBumpRemoteEpoch: bumpRemoteEpoch,
       onSyncStatus: setSyncStatus,
       onReady: markReady,
+      onCacheRecovered: () => {
+        useIoTStore
+          .getState()
+          .showToast("تنظیمات از حافظه محلی بارگذاری شد؛ دریافت از سرور انجام نشد.", "error");
+      },
+      onEmptyFallback: () => {
+        useIoTStore
+          .getState()
+          .showToast("تنظیمات از سرور یا حافظه محلی در دسترس نیست؛ داشبورد با وضعیت خالی باز شد.", "error");
+      },
       warn: debugLog.warn,
     });
   }, [
@@ -184,11 +194,23 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
             useIoTStore
               .getState()
               .showToast(
-                cachePersisted
-                  ? "تنظیمات جدید از دیتابیس دریافت شد و حافظه محلی به‌روزرسانی شد."
-                  : "تنظیمات جدید از دیتابیس دریافت شد، اما ذخیره‌سازی حافظه محلی ناموفق بود.",
-                cachePersisted ? "success" : "error",
+                cachePersisted === null
+                  ? "تنظیمات از سرور دریافت شد."
+                  : cachePersisted
+                    ? "تنظیمات از سرور دریافت شد و حافظه محلی همگام شد."
+                    : "تنظیمات از سرور دریافت شد؛ ذخیره در حافظه محلی ناموفق بود.",
+                cachePersisted === false ? "error" : "success",
               );
+          },
+          onCacheRecovered: () => {
+            useIoTStore
+              .getState()
+              .showToast("تنظیمات از حافظه محلی بارگذاری شد؛ دریافت از سرور انجام نشد.", "error");
+          },
+          onEmptyFallback: () => {
+            useIoTStore
+              .getState()
+              .showToast("تنظیمات از سرور یا حافظه محلی در دسترس نیست؛ داشبورد با وضعیت خالی باز شد.", "error");
           },
           clearLocalCache,
           applyConfig: handleApplyEspConfig,
