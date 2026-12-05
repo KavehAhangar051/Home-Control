@@ -4,8 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { Activity, type ComponentProps, useDeferredValue, useEffect, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
-// Source: https://microinteractions.dev/tab-indicator/
-import { TabIndicator } from "@/components/microinteractions";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { TextReveal } from "@/components/motion/text-reveal";
 import { Alert } from "@/components/reui/alert";
 import { Card, CardContent } from "@/components/ui/card";
@@ -251,34 +250,35 @@ function MobileSubsectionTabs<T extends string>({
   ariaLabel: string;
 }) {
   return (
-    <TabIndicator
-      tabsOnly
-      stretch={items.length <= 3}
-      aria-label={ariaLabel}
+    <Tabs
       value={activeId}
       onValueChange={(nextId) => {
         const selectedTab = items.find((tab) => tab.id === nextId);
 
         if (selectedTab) onSelect(selectedTab.id);
       }}
-      className="md:hidden shadow-xs"
-      tabs={items.map((tab) => {
-        const TabIcon = tab.icon;
-        const isActive = tab.id === activeId;
+      variant="pill"
+      icons="selected"
+      sound
+      className="md:hidden"
+    >
+      <TabsList aria-label={ariaLabel} className="shadow-xs">
+        {items.map((tab) => {
+          const TabIcon = tab.icon;
 
-        return {
-          value: tab.id,
-          label: tab.compactTitle,
-          icon: (
-            <TabIcon
-              aria-hidden="true"
-              strokeWidth={1.75}
-              className={`size-3.5 shrink-0 ${isActive ? "text-accent3" : "text-text-muted"}`}
-            />
-          ),
-        };
-      })}
-    />
+          return (
+            <TabsTrigger
+              key={tab.id}
+              value={tab.id}
+              icon={<TabIcon aria-hidden="true" strokeWidth={1.75} className="size-3.5 shrink-0" />}
+              className="min-h-9 px-3 py-1.5 text-xs font-semibold"
+            >
+              {tab.compactTitle}
+            </TabsTrigger>
+          );
+        })}
+      </TabsList>
+    </Tabs>
   );
 }
 

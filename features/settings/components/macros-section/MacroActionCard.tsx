@@ -1,6 +1,8 @@
 "use client";
 
+import { Cpu, Globe } from "lucide-react";
 import { useId } from "react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -162,39 +164,31 @@ export function MacroActionCard({
       </div>
 
       {/* Action Kind Switcher: GPIO Segment vs HTTP/HTTPS Request */}
-      <div
-        role="tablist"
-        aria-label={`نوع عملیات ${index + 1}`}
-        className="grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-primary p-1 text-xs"
+      <Tabs
+        value={isHttpAction ? "http" : "segment"}
+        onValueChange={handleActionKindChange}
+        variant="pill"
+        icons="selected"
+        sound
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!isHttpAction}
-          disabled={!outputs.length}
-          onClick={() => handleActionKindChange("segment")}
-          className={`cursor-pointer rounded-lg px-2 py-1.5 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-            !isHttpAction
-              ? "bg-accent3 text-accent3-foreground"
-              : "text-text-secondary hover:text-text-primary"
-          }`}
-        >
-          کنترل قطعه (GPIO)
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={isHttpAction}
-          onClick={() => handleActionKindChange("http")}
-          className={`cursor-pointer rounded-lg px-2 py-1.5 font-semibold transition-colors ${
-            isHttpAction
-              ? "bg-accent3 text-accent3-foreground"
-              : "text-text-secondary hover:text-text-primary"
-          }`}
-        >
-          درخواست HTTP / HTTPS
-        </button>
-      </div>
+        <TabsList aria-label={`نوع عملیات ${index + 1}`} className="bg-bg-primary">
+          <TabsTrigger
+            value="segment"
+            disabled={!outputs.length}
+            icon={<Cpu className="size-3.5 shrink-0" aria-hidden="true" />}
+            className="min-h-8 px-3 py-1 text-xs font-semibold"
+          >
+            کنترل قطعه (GPIO)
+          </TabsTrigger>
+          <TabsTrigger
+            value="http"
+            icon={<Globe className="size-3.5 shrink-0" aria-hidden="true" />}
+            className="min-h-8 px-3 py-1 text-xs font-semibold"
+          >
+            درخواست HTTP / HTTPS
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {isHttpAction ? (
         <MacroHttpActionFields
