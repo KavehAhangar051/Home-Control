@@ -683,7 +683,7 @@ export default function AuxNodeModal() {
                       </div>
                     </form>
                   </div>
-                </m.div>
+                </CenterMorphModal>
               </div>
             )}
           </PresenceGate>
