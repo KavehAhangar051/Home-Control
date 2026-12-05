@@ -669,7 +669,10 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
               : `برد کمکی #${data.id ?? ""} در حافظه ESP32 مرکزی ذخیره شد.`;
 
           deps.showToast?.(actionText, "success");
-
+        } else if (
+          (data.type === undefined || data.type === "pin_update") &&
+          (data.state !== undefined || data.value !== undefined)
+        ) {
           const pinKey = normalizeManagedPinIdentifier(data.pin);
 
           if (pinKey === null) return;
