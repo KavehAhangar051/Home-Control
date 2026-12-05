@@ -56,10 +56,11 @@ This document is the primary technical guide for contributors and coding agents 
 - **OS compatibility is not a separate product variant:** keep the current Capacitor 8 minimum API baseline (`24`, Android 7+) unless a measured plugin/runtime incompatibility requires raising it. Android 9 (API 28) and Android 10 (API 29) are compatibility test targets, not separate APK flavors. CPU ABI splitting is independent of `minSdk`/`targetSdk`; Play App Bundles perform device-targeted APK delivery from one AAB. The universal APK remains available for direct GitHub installation when the ABI is unknown.
 - **Release signing:** every Native release requires the persistent JKS configured through the four GitHub Actions secrets and pinned by `docs/android-release-certificate.sha256`. The workflow fails before packaging if a secret is missing, the keystore/alias/password is invalid, or the certificate fingerprint differs; generating or falling back to a temporary key is prohibited. The APK and AAB signatures are both verified against the pinned certificate. Keep an encrypted, recoverable backup of the private keystore outside the repository and never rotate it casually: Android accepts updates only when the signing identity matches the installed app or a valid signing-certificate lineage is supplied. The AAB is an upload artifact for Play Console and is not directly installable; if Play App Signing is enabled, distinguish the upload key from the app-signing key used by Google Play for delivered APKs. See the [Android app-signing guidance](https://developer.android.com/studio/publish/app-signing) and [Play App Signing documentation](https://support.google.com/googleplay/android-developer/answer/9842756).
 
-## Browser performance diagnostics accuracy (4 December 2026)
+## Browser performance diagnostics accuracy (5 December 2026)
 
 - The opt-in `window.__dashboardPerf` observer keeps a maximum 1-second-gap / 5-second-duration CLS session window instead of summing every layout shift across the document.
 - Event Timing entries are grouped by `interactionId`; the diagnostic worst-interaction estimate uses the longest event in each group and exposes input-delay, processing-duration and presentation-delay subparts. This remains a local in-session approximation, not the official field INP percentile.
+- Long Animation Frame attribution now records the worst frame's blocking/work/render/style-layout timing and up to three longest contributing main-thread scripts, including invoker type, function and asset path. Query strings and fragments are excluded from captured script paths; script attribution may be absent for rendering-only work or browser privacy boundaries.
 - The interaction grouping cache is capped at 200 recent IDs. `MotionProvider` mounts `usePerfObserver()` exactly once at the root; development starts collection automatically, while production remains opt-in through `?diagnostics=1`, the `dashboard_perf_diagnostics=1` local preference, or an explicit `window.__dashboardPerf.getReport()` call after hydration. `DashboardContainer` does not register a second performance-tier observer; the root provider owns that synchronization. No telemetry, device payload, MQTT contract, or backend behavior is introduced.
 
 ## Mobile Chrome Runtime Diagnostics (2 December 2026)
@@ -341,6 +342,7 @@ Available scripts in `package.json`:
 - `bun run format` — format those source directories in place; review the resulting diff before committing.
 - `bun run typecheck` — run TypeScript compiler check (`tsc --noEmit`).
 - `bun run test` — run core domain, hardware/MQTT protocol, and Cloudflare/workflow sync tests (`tests/*.test.mjs`). UI, CSS, layout, and throwaway tests are intentionally excluded.
+- `bun run bench` — run CodSpeed CPU Simulation benchmarks for MQTT parsing/encoding, workflow evaluation/validation, Cloudflare/ESP config mapping, macros, Canvas interactions, and pin updates. Synchronous workloads use Tinybench `runSync`; async pin updates run separately. `.github/workflows/codspeed.yml` tracks both suites on `main` and pull requests.
 - `bun run lint && bun run typecheck && bun run test` — run lint, TypeScript typecheck, and existing core domain tests together.
 - `bun run clean` — remove local Next.js/export/build-metadata outputs.
 
@@ -1189,3 +1191,25 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 
 
 - `ExpandableTabs.useLabelWidths` now keeps label-measure refs stable and remeasures/rebinds its `ResizeObserver` only when the dock item IDs or labels change. Navigation state updates that only change the active route/panel no longer trigger repeated off-screen `offsetWidth` reads or observer teardown/recreation.
+
+
+## Spatial renderer shader preparation (5 December 2026)
+
+- The Spatial scene uses Three.js `WebGLRenderer.compileAsync(scene, camera)` to prepare the initial scene's shader programs without forcing synchronous shader compilation into the first animation frame. The first draw is requested after the preparation promise settles; a rejected preparation still falls through to the normal renderer path.
+- The same preparation runs after WebGL context restoration. Software-WebGL keeps its existing immediate, paced-render path and skips the precompile step. Disposal during asynchronous preparation is guarded before scheduling another frame.
+- This is a Dashboard-only rendering optimization. It does not change scene geometry, camera controls, interaction/raycast behavior, device state, MQTT messages, persistence, or ESP32 commands.
+
+
+## Decorative animation layer allocation (5 December 2026)
+
+- Canvas perimeter sparks and Workflow signal particles no longer carry permanent `will-change` or `backface-visibility` promotion hints. Their existing CSS/WAAPI transform animations remain intact; the browser decides whether and when to allocate compositor layers for active animations.
+- This avoids forcing long-lived layer-promotion hints onto every active decorative spark/particle, especially when many output segments or workflow edges are active at once. The existing conic-gradient artwork, particle paths, animation timing, visibility pausing, and reduced-motion behavior are unchanged.
+- This is a presentation-only rendering change. No ESP32 commands, MQTT messages, store actions, automation execution, persistence, or backend contracts are modified. GPU-memory and FPS impact still requires a matched device/browser trace.
+
+
+## CodSpeed interaction benchmark coverage (5 December 2026)
+
+- The deterministic Tinybench suite includes the production optimistic single-pin update function with a stubbed device gateway, an eight-output batch-sync path with already-matching states, and a separate eight-output Zustand state-merge scenario.
+- Canvas coverage includes the shared viewport fitter, a representative group cascade-drag frame, Bezier geometry for the 23-segment fixture, grid-transform updates, magnetic target lookup in a 96-node workflow, and drag/motion target calculations across 128 nodes.
+- These benchmarks measure JavaScript CPU work in CodSpeed Simulation. The device gateway is stubbed: they do not send MQTT, WebSocket, Cloudflare, or ESP32 commands. They also do not render React, CSS, SVG, WAAPI, or GPU frames.
+- Use matched Chrome/Android WebView Performance and Layers traces to measure real interaction latency, FPS, paint, compositor layers, and GPU memory. Do not infer those metrics from CodSpeed simulation timings.

@@ -2,10 +2,9 @@
 
 /**
  * @file components/motion/composited-bezier-particle.tsx
- * @description Off-main-thread GPU-composited signal particle that glides along any cubic Bezier
- * wire using LUT-sampled equal-arc-length `translate3d` + `opacity` Web Animations API keyframes.
- * Runs at the display's full native refresh rate (60/120/144/240Hz) in VRAM with zero SVG SMIL
- * paint invalidations and one shared browser/native page-visibility controller.
+ * @description Signal particle that glides along any cubic Bezier wire using LUT-sampled
+ * equal-arc-length `translate3d` + `opacity` Web Animations API keyframes. The browser manages
+ * compositor-layer allocation for active animations; one shared visibility controller pauses them.
  */
 
 import React, { useEffect, useRef } from "react";
@@ -115,7 +114,7 @@ function getCurveKeyframes(curve: CubicBezierCurve): Keyframe[] {
 }
 
 /**
- * Renders a GPU-composited particle traveling at constant arc-length velocity along a cubic Bezier.
+ * Renders a particle traveling at constant arc-length velocity along a cubic Bezier.
  */
 export const CompositedBezierParticle = React.memo(function CompositedBezierParticle({
   curve,
@@ -182,8 +181,6 @@ export const CompositedBezierParticle = React.memo(function CompositedBezierPart
       aria-hidden="true"
       style={{
         transform: `translate3d(${startX}px, ${startY}px, 0) translate3d(-50%, -50%, 0)`,
-        willChange: "transform, opacity",
-        backfaceVisibility: "hidden",
         contain: "layout style",
       }}
       className={cn("pointer-events-none absolute top-0 left-0", className)}

@@ -225,3 +225,23 @@ Workflow port dragging now retains its lazily constructed connection validator a
 The mobile `ExpandableTabs` navigation shell and active tab previously interpolated CSS `width`/`height` directly. They now update to their target layout and let Motion project the visual transition through transforms. Direct shell children and tab content wrappers use nested layout projections for scale correction. Stable layout dependencies limit measurements to real shell/tab geometry changes rather than every parent render. Existing panel, pill, spring, drag and RTL motion remain enabled. This is a source-level rendering-path optimization; physical-device FPS and frame-time improvements remain unmeasured pending a matched iPhone/Android trace.
 
 The Dock's off-screen Persian label measurement also uses stable per-item ref callbacks and a label-signature dependency. Active route/panel state changes reuse the existing measurements and observer rather than repeating geometry reads and observer setup; label additions/changes still trigger fresh measurements.
+
+
+## CodSpeed baseline and verified MQTT parser optimization — 2026-12-05
+
+The new CodSpeed suite records 11 deterministic CPU Simulation benchmarks for MQTT, workflow evaluation, configuration synchronization, and macro execution. Baseline run: [6b1413f](https://app.codspeed.io/KavehAhangar051/Home-Control-Dashboard/runs/6b1413fed50cf18c8da50d99).
+
+The full `state_sync` parser initially modeled at **1.0275 ms**. Its flamegraph attributed **98.1 µs (9.55%)** to recursive `isJsonObject` / `isJsonValue` validation. Since the payload has already been decoded by `JSON.parse`, the parser now checks only the record shape at those boundaries and retains the existing field-specific type/range validation for every consumed field.
+
+Two post-change main runs measured **0.943833 ms** and **0.943938 ms** for the same workload (about **8.1% lower modeled CPU time** than baseline). The focused differential flamegraph reports an **8.86%** benchmark improvement and shows the recursive validators removed from the call tree, replaced by a 5.4 µs record guard. The suite-level comparison still labels all 11 benchmarks unchanged; treat the result as a focused CPU Simulation improvement, not as wall-clock latency or device FPS evidence. These values belong to the original single-bench async runner; after the sync/async split, use run `6b1416` as the new baseline and do not compare values across that harness change. [First post-change run](https://app.codspeed.io/KavehAhangar051/Home-Control-Dashboard/runs/6b1414a3427a8bdaefe6f4ca) · [Repeat run](https://app.codspeed.io/KavehAhangar051/Home-Control-Dashboard/runs/6b1415130090671719c8e1ef) · [Differential flamegraph](https://app.codspeed.io/KavehAhangar051/Home-Control-Dashboard/runs/compare/6b1413fed50cf18c8da50d99..6b1415130090671719c8e1ef?uri=benchmarks%2Fmqtt.bench.mjs%3A%3Amqtt%3A%2520parse%2520full%2520state_sync%2520snapshot&runnerMode=Simulation).
+
+No MQTT payload shape, ESP32 command, acknowledgement, timer, Cloudflare contract, or persistence behavior was changed. This does not replace physical-device profiling for end-to-end latency or FPS.
+
+
+## CodSpeed synchronous and asynchronous suite separation — 2026-12-05
+
+The benchmark entry point now separates CPU-only workloads from promise-based pin-update workloads. MQTT, workflow, configuration, macro, and Canvas benchmarks run through Tinybench `runSync()`; optimistic/batch pin-update benchmarks retain `run()` because their gateway path is asynchronous. CI uses a two-job matrix in the same workflow so CodSpeed aggregates both suites while keeping their execution models accurate.
+
+The first split-suite run contains 21 benchmarks: 18 synchronous MQTT/workflow/config/Canvas workloads measured with Tinybench `runSync()`, and 3 asynchronous pin-update workloads measured with `run()`. The run [6b1416](https://app.codspeed.io/KavehAhangar051/Home-Control-Dashboard/runs/6b1416eba105dade1006bdaf) is the new baseline. Its `state_sync` result is 790.7 µs with 5 system calls and no CodSpeed issue warning; the previous async-runner warning is no longer reported.
+
+CPU Simulation still excludes system-call time, so do not treat its values as end-to-end wall time or FPS. CodSpeed Walltime uses Macro Runners, which are limited to organization-owned repositories; this personal-account repository therefore remains on CPU Simulation. Use browser/Android WebView traces for real interaction latency and frame pacing.

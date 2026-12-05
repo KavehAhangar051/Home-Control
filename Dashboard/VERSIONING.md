@@ -48,6 +48,22 @@ Commit types guide the release decision; they do not silently modify versions.
 
 ## Recent dashboard release notes
 
+### Dashboard 1.8.13
+
+- Extends the opt-in browser performance report with Long Animation Frame timing breakdowns and bounded attribution for the three longest contributing main-thread scripts. Script query strings and fragments are excluded; collection remains local and production-opt-in. No ESP32, MQTT, persistence, Native or backend behavior changes. Dashboard-only PATCH.
+
+### Dashboard 1.8.12
+
+- Removes redundant recursive JSON-tree validation from MQTT `state_sync` record parsing after `JSON.parse`, while retaining the existing field-level type and range checks. Two CodSpeed CPU Simulation runs measured the full snapshot parser at 0.9438–0.9439 ms versus the 1.0275 ms baseline (about 8.1% lower modeled CPU time). MQTT payloads, ESP32 protocol semantics, state ordering, acknowledgements, and timer behavior are unchanged. Dashboard-only PATCH.
+
+### Dashboard 1.8.11
+
+- Removes permanent `will-change` and `backface-visibility` promotion hints from Canvas perimeter sparks and Workflow signal particles. Existing CSS/WAAPI transforms, artwork, timing, reduced-motion behavior, and page-visibility pausing remain unchanged. Dashboard-only PATCH optimization; no Native, ESP32, MQTT, persistence, or backend contract changes.
+
+### Dashboard 1.8.10
+
+- Prepares Spatial scene shaders through Three.js `WebGLRenderer.compileAsync()` before the first draw and repeats preparation after WebGL context restoration. Software-renderer pacing, scene contents, interactions, and all ESP32/MQTT/backend contracts remain unchanged. Dashboard-only PATCH release.
+
 ### Dashboard 1.6.3
 
 - Keeps registered-segment rows geometrically stable when delete confirmation opens on mobile. Presentation-only; segment records, GPIO validation, MQTT commands, persistence, Cloudflare synchronization and Native behavior are unchanged.
