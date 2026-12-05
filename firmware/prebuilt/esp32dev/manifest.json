@@ -5,7 +5,7 @@
   "flash_mode": "dio",
   "flash_freq": "40m",
   "flash_size": "4MB",
-  "built_at_utc": "2026-12-05T02:12:28Z",
+  "built_at_utc": "2026-12-05T13:37:31Z",
   "images": [
     {
       "offset": "0x1000",
@@ -28,8 +28,8 @@
     {
       "offset": "0x10000",
       "file": "firmware.bin",
-      "size": 1182240,
-      "sha256": "1ac8e22d0fc1c90caad99f334a2b60366258b124257c084756a3b6c2e8c26754"
+      "size": 1183040,
+      "sha256": "395f28f18b00d8bdb21aaacfe7c63622af11168d3ab14fd7a5dbd9910ce5ca53"
     }
   ]
 }

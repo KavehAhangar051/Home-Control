@@ -309,6 +309,9 @@ void BootManager::handlePortalRoot() {
       "var(--border);background:#0f172a;color:var(--text);font-size:14px;direction:ltr}"
       "input:focus{outline:none;border-color:var(--accent)}"
       ".hint{font-size:12px;color:var(--muted);margin:6px 0 0}"
+      ".pass-row{display:flex;gap:6px;align-items:center;margin-bottom:10px}"
+      ".pass-row input{margin-bottom:0;flex:1}"
+      ".eye-btn{cursor:pointer;border:1px solid var(--border);border-radius:8px;padding:10px 10px;background:#0f172a;color:var(--muted);font-size:12px;white-space:nowrap}"
       "</style></head><body><main>"
       "<h1>مدیریت وای‌فای دستگاه</h1>"
       "<p class='sub'>تا ۵ شبکه وای‌فای وارد کنید؛ ESP32 به‌صورت خودکار به "
@@ -352,11 +355,13 @@ void BootManager::handlePortalRoot() {
     }
     html += F("'><label for='pass");
     html += numBuf;
-    html += F("'>رمز عبور (خالی برای شبکه باز، یا حداقل ۸ کاراکتر)</label><input id='pass");
+    html += F("'>رمز عبور (خالی برای شبکه باز، یا حداقل ۸ کاراکتر)</label><div class='pass-row'><input id='pass");
     html += numBuf;
     html += F("' name='pass");
     html += numBuf;
-    html += F("' type='password' maxlength='63' autocomplete='new-password' placeholder='••••••••'></div>");
+    html += F("' type='password' maxlength='63' autocomplete='new-password' placeholder='••••••••'><button type='button' class='eye-btn' onclick='togglePass(\"pass");
+    html += numBuf;
+    html += F("\",this)'>نمایش</button></div></div>");
   }
 
   html += F("<div class='slot'><div class='slot-title'>نام محلی دستگاه (mDNS)</div>"
@@ -370,7 +375,8 @@ void BootManager::handlePortalRoot() {
             "<button type='submit' class='btn btn-full'>ذخیره و اتصال به وای‌فای</button>"
             "</form>"
             "<script>");
-  html += F("function fillSsid(name){"
+  html += F("function togglePass(id,btn){var e=document.getElementById(id);if(!e)return;var s=e.type==='password';e.type=s?'text':'password';btn.textContent=s?'مخفی':'نمایش';}"
+            "function fillSsid(name){"
             "for(var i=0;i<5;i++){var "
             "el=document.getElementById('ssid'+i);if(el&&el.value.trim()===''){el.value=name;document.getElementById('"
             "pass'+i).focus();return;}}"
