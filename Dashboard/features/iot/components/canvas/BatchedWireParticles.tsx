@@ -222,11 +222,12 @@ export default React.memo(function BatchedWireParticles({
   if (tracks.length === 0) return null;
 
   return (
-    <canvas
-      ref={canvasRef}
-      role="presentation"
-      className="pointer-events-none absolute top-0 left-0 overflow-visible"
-      style={{ contain: "strict", transformOrigin: "top left" }}
-    />
+    <div aria-hidden="true" className="contents">
+      <canvas
+        ref={canvasRef}
+        className="pointer-events-none absolute top-0 left-0 overflow-visible"
+        style={{ contain: "strict", transformOrigin: "top left" }}
+      />
+    </div>
   );
 });
