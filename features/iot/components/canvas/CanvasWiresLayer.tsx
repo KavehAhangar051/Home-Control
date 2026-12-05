@@ -3,8 +3,8 @@
 import React from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { CompositedBezierParticle } from "@/components/motion/composited-bezier-particle";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
+import BatchedWireParticles from "./BatchedWireParticles";
 import { buildBezierWireGeometry, type BezierWireGeometry } from "./canvasGeometry";
 import { createCanvasWireActivitySelector } from "./canvasStoreSelectors";
 import type { CanvasNodeRect, CanvasWireConnection } from "./canvasTypes";
@@ -17,17 +17,9 @@ interface CanvasWiresLayerProps {
 }
 
 interface CanvasWireItemProps {
-  sourceRect: CanvasNodeRect | undefined;
-  targetRect: CanvasNodeRect | undefined;
   isHighlighted: boolean;
   isActive: boolean;
-  geometry: BezierWireGeometry | undefined;
-}
-
-interface CanvasWireParticlesItemProps {
-  sourceRect: CanvasNodeRect | undefined;
-  targetRect: CanvasNodeRect | undefined;
-  geometry: BezierWireGeometry | undefined;
+  geometry: BezierWireGeometry;
 }
 
 const wireGeometryCache = new WeakMap<
@@ -57,16 +49,11 @@ function getCachedWireGeometry(
 }
 
 const CanvasWireItem = React.memo(function CanvasWireItem({
-  sourceRect,
-  targetRect,
   isHighlighted,
   isActive,
   geometry,
 }: CanvasWireItemProps) {
-  if (!sourceRect || !targetRect || !geometry) return null;
-
   const { path, startX, startY, endX, endY } = geometry;
-
   const strokeColor = isActive || isHighlighted ? "var(--accent3)" : "var(--border-color)";
 
   return (
@@ -123,34 +110,6 @@ const CanvasWireItem = React.memo(function CanvasWireItem({
   );
 });
 
-const CanvasWireSignalParticle = React.memo(function CanvasWireSignalParticle({
-  sourceRect,
-  targetRect,
-  geometry,
-}: CanvasWireParticlesItemProps) {
-  if (!sourceRect || !targetRect || !geometry) return null;
-
-  return (
-    <>
-      <CompositedBezierParticle
-        curve={geometry}
-        durationMs={1300}
-        className="flex size-3.5 items-center justify-center rounded-full bg-accent3/30"
-      >
-        <span className="size-1.5 rounded-full bg-accent3" />
-      </CompositedBezierParticle>
-      <CompositedBezierParticle
-        curve={geometry}
-        durationMs={1300}
-        delayMs={-650}
-        className="flex size-3.5 items-center justify-center rounded-full bg-accent3/30"
-      >
-        <span className="size-1.5 rounded-full bg-accent3" />
-      </CompositedBezierParticle>
-    </>
-  );
-});
-
 export default React.memo(function CanvasWiresLayer({
   connections,
   nodes,
@@ -161,16 +120,13 @@ export default React.memo(function CanvasWiresLayer({
     () => createCanvasWireActivitySelector(connections),
     [connections],
   );
-
   const activeStates = useIoTStore(useShallow(selectActiveStates));
-
   const isLiteTier = useIsLitePerformanceTier();
-
   const showParticles = animationsEnabled && !isLiteTier;
 
-  const { wireItems, particleItems } = React.useMemo(() => {
+  const { wireItems, activeGeometries } = React.useMemo(() => {
     const wireItems: React.ReactNode[] = [];
-    const particleItems: React.ReactNode[] = [];
+    const activeGeometries: BezierWireGeometry[] = [];
 
     for (let index = 0; index < connections.length; index += 1) {
       const connection = connections[index];
@@ -180,42 +136,26 @@ export default React.memo(function CanvasWiresLayer({
       const sourceRect = nodes[connection.sourceId];
       const targetRect = nodes[connection.targetId];
 
-      const geometry =
-        sourceRect && targetRect ? getCachedWireGeometry(sourceRect, targetRect) : undefined;
+      if (!sourceRect || !targetRect) continue;
+
+      const geometry = getCachedWireGeometry(sourceRect, targetRect);
+      const isActive = activeStates[index] ?? false;
 
       wireItems.push(
         <CanvasWireItem
           key={connection.id}
-          sourceRect={sourceRect}
-          targetRect={targetRect}
           geometry={geometry}
-          isActive={activeStates[index] ?? false}
+          isActive={isActive}
           isHighlighted={
             selectedNodeId === connection.sourceId || selectedNodeId === connection.targetId
           }
         />,
       );
 
-      if (
-        showParticles &&
-        connection.pin &&
-        activeStates[index] &&
-        sourceRect &&
-        targetRect &&
-        geometry
-      ) {
-        particleItems.push(
-          <CanvasWireSignalParticle
-            key={connection.id}
-            sourceRect={sourceRect}
-            targetRect={targetRect}
-            geometry={geometry}
-          />,
-        );
-      }
+      if (showParticles && connection.pin && isActive) activeGeometries.push(geometry);
     }
 
-    return { wireItems, particleItems };
+    return { wireItems, activeGeometries };
   }, [connections, nodes, activeStates, selectedNodeId, showParticles]);
 
   if (connections.length === 0) return null;
@@ -225,20 +165,12 @@ export default React.memo(function CanvasWiresLayer({
       <svg
         aria-hidden="true"
         className="pointer-events-none absolute top-0 left-0 overflow-visible"
-        style={{ width: 1, height: 1 }}
+        style={{ width: 1, height: 1, contain: "layout style" }}
       >
         {wireItems}
       </svg>
 
-      {showParticles && (
-        <div
-          aria-hidden="true"
-          style={{ contain: "layout style" }}
-          className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
-        >
-          {particleItems}
-        </div>
-      )}
+      {showParticles && <BatchedWireParticles geometries={activeGeometries} />}
     </>
   );
 });
