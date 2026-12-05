@@ -48,16 +48,16 @@ interface AndroidRuntimePermissionsPlugin {
   ): Promise<{ remove: () => Promise<void> }>;
   addListener(
     eventName: "speechRecognitionPartialResult" | "speechRecognitionResult",
-    listenerFunc: (event: { transcript: string }) => void,
+    listenerFunc: (event: { transcript: string; sessionId: number }) => void,
   ): Promise<{ remove: () => Promise<void> }>;
   addListener(
     eventName: "speechRecognitionError",
-    listenerFunc: (event: { code: number; error: string }) => void,
+    listenerFunc: (event: { code: number; error: string; sessionId: number }) => void,
   ): Promise<{ remove: () => Promise<void> }>;
   checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
   isSpeechRecognitionAvailable(): Promise<{ available: boolean }>;
-  startSpeechRecognition(options: { language: string }): Promise<{ started: boolean }>;
+  startSpeechRecognition(options: { language: string; sessionId: number }): Promise<{ started: boolean; sessionId: number }>;
   stopSpeechRecognition(): Promise<{ transcript: string }>;
   cancelSpeechRecognition(): Promise<{ cancelled: boolean }>;
   showNotification(options: { title: string; body: string }): Promise<void>;
