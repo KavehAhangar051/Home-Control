@@ -172,3 +172,9 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 
 - Standardizes true modal panels on the shared Center Morph surface while preserving each modal's existing responsive placement, focus behavior, form state, and close semantics. Dashboard-only PATCH release.
 - Scopes Morph Select shared-surface, toast-stack, ColorPicker label, and tab-indicator layout measurements to geometry-changing state updates. Existing morph, color-label, tab-indicator, entrance, exit, and stack-reflow animations remain intact.
+
+
+### Dashboard 1.8.4
+
+- Removes unnecessary pop-layout positioning from fixed-slot action icon swaps while retaining the existing icon animations.
+- Removes persistent clip-path layer promotion from Center Morph modal surfaces without changing the reveal/exit choreography. Dashboard-only PATCH optimization; no Native or ESP32/backend protocol changes.

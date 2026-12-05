@@ -194,3 +194,12 @@ The Modules and Automations workspaces now gate their lazy tab children until fi
 ## Implemented follow-up — lazy settings panels with state retention
 
 The Settings workspace now mounts only its active settings panel initially. A panel is mounted the first time its tab is selected, then retained in a hidden React `Activity` boundary. This prevents unvisited dynamic settings chunks from being requested during the first settings visit and preserves local form drafts when switching between already visited categories. The implementation intentionally excludes the expensive Canvas/Spatial/Trellis workspaces. Validate actual chunk requests and tab-switch behavior with a browser/WebView trace; this is a source-level optimization, not a measured speedup.
+
+
+## Implemented follow-up — remove idle modal layer promotion
+
+The shared `CenterMorphModal` no longer pins `will-change: clip-path` for the entire lifetime of an open dialog. Motion and the browser retain responsibility for animation-time layer decisions; the Center Morph clip-path reveal and exit remain unchanged. This avoids an unconditional large-surface compositing hint on browsers where clip-path promotion is not reliable. It is a source-level GPU-memory/layer-lifetime correction, not a measured FPS claim.
+
+## Implemented follow-up — avoid pop-layout for action icon swaps
+
+`ActionSwapIcon` uses `AnimatePresence`'s synchronous mode instead of `popLayout`. Both icon states already occupy the same grid cell in a fixed inline-grid wrapper, so removing the pop-layout positioning phase avoids unnecessary layout projection for frequent button-state changes while preserving the existing overlapping enter/exit variants, timings, and visual feedback. Validate interaction frame-time on a matched device before claiming a numeric gain.

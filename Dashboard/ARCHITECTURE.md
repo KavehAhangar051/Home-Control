@@ -1145,3 +1145,10 @@ The APK download link exposes its Android API compatibility note through aria-de
 - Toast stack items scope position-layout measurements to the ordered toast IDs. Measurements still run when a toast enters, exits, or the stack order changes, preserving the existing entrance, exit, and stack-reflow animations while skipping unrelated parent renders.
 - The ColorPicker trigger label measures its animated width only when the optional alpha suffix appears or disappears, not on every color-drag update. Tab indicators measure shared-layout geometry only when the active tab changes.
 - These changes are presentation-only. Toast timing, announcement behavior, Select values/events/focus, ColorPicker values, tab selection, store actions, MQTT, ESP32 commands, persistence, and backend contracts remain unchanged. No numeric FPS gain is claimed without a matched device/browser trace.
+
+
+## Action icon and modal motion efficiency (5 December 2026)
+
+- `ActionSwapIcon` keeps its existing blur/roll enter and exit choreography but uses synchronous presence because both icon states occupy the same fixed grid cell. It no longer invokes the pop-layout positioning mode for a swap that does not change surrounding layout.
+- `CenterMorphModal` keeps the same center-origin clip-path reveal and shared transition tokens without a persistent `will-change: clip-path` hint. Layer promotion is left to the browser during the short animation rather than pinned for the full open-dialog lifetime.
+- These are presentation/runtime-only changes. Button callbacks, icon state, modal focus/scroll behavior, forms, MQTT, ESP32 commands, persistence, and backend contracts are unchanged. Device-level FPS and GPU-memory gains remain unmeasured until a matched Android WebView trace is captured.
