@@ -14,6 +14,15 @@ import { evaluateMacroCondition } from "../features/iot/utils/macroEngine.ts";
 const lm35 = {
   model: "lm35",
   displayMode: "text",
+  gaugeRange: {
+    min: 0,
+    max: 100,
+    cutoffs: [
+      { id: "threshold-1", value: 18 },
+      { id: "threshold-2", value: 28 },
+      { id: "threshold-3", value: 35 },
+    ],
+  },
   lm35Calibration: {
     rawAt0C: 100,
     rawAt100C: 1100,
@@ -114,6 +123,40 @@ describe("Analog interpretation engine", () => {
     assert.equal(analogInputRawToDisplayValue(600, lm35, 12), 50);
     assert.equal(analogInputDisplayToRawValue(50, lm35, 12), 600);
     assert.equal(analogInputDisplayToRawValue(25.5, lm35, 12), 355);
+  });
+
+  it("normalizes editable Gauge ranges without changing calibrated sensor values", () => {
+    const interpretation = normalizeAnalogInputInterpretation(
+      {
+        ...lm35,
+        gaugeRange: {
+          min: -10,
+          max: 200,
+          cutoffs: [
+            { id: "warm", value: 80 },
+            { id: "cold", value: 20 },
+            { id: "duplicate", value: 20 },
+            { id: "outside", value: 180 },
+          ],
+        },
+      },
+      "sensor",
+      12,
+    );
+
+    assert.deepEqual(interpretation.gaugeRange, {
+      min: 0,
+      max: 150,
+      cutoffs: [
+        { id: "cold", value: 20 },
+        { id: "warm", value: 80 },
+      ],
+    });
+    assert.equal(analogInputRawToDisplayValue(600, interpretation, 12), 50);
+
+    const scaled = rescaleAnalogInputInterpretation(interpretation, "sensor", 12, 10);
+    assert.deepEqual(scaled.gaugeRange, interpretation.gaugeRange);
+    assert.equal(analogInputRawToDisplayValue(150, scaled, 10), 50);
   });
 
   it("clamps the supported single-supply LM35 display range", () => {
