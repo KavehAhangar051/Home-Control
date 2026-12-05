@@ -154,10 +154,9 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction) {
       : Boolean(action.actionState),
     targetValue,
     actionType: normalizeRuleActionType(action.actionType),
-    delay:
-      Number.isFinite(action.delay)
-        ? Math.min(60, Math.max(0, Math.round(action.delay ?? 0)))
-        : 0,
+    delay: Number.isFinite(action.delay)
+      ? Math.min(60, Math.max(0, Math.round(action.delay ?? 0)))
+      : 0,
   };
 }
 
@@ -196,7 +195,9 @@ function normalizeAnalogRangeRule(
     ? rawTargetValue > 0
     : Boolean(raw.actionState ?? raw.actionOn);
 
-  const delay = Number.isFinite(raw.delay) ? Math.min(60, Math.max(0, Math.round(raw.delay ?? 0))) : 0;
+  const delay = Number.isFinite(raw.delay)
+    ? Math.min(60, Math.max(0, Math.round(raw.delay ?? 0)))
+    : 0;
 
   const normalizedRange: AnalogRangeRule = {
     minValue,
