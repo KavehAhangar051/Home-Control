@@ -7,17 +7,12 @@ on:
     paths:
       - .github/workflows/release-retention.yml
       - scripts/cleanup-github-releases.mjs
-  workflow_run:
-    workflows:
-      - Publish OTA Bundle
-    types:
-      - completed
   workflow_dispatch:
   schedule:
     - cron: "23 4 * * 1"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: github-release-retention
@@ -25,10 +20,11 @@ concurrency:
 
 jobs:
   cleanup:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
     name: Retain current OTA releases and prune build noise
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
     steps:
       - name: Checkout main
         uses: actions/checkout@v7
