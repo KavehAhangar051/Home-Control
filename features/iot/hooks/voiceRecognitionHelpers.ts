@@ -116,6 +116,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
 
     if (!hasStarted) {
       stopRequested = true;
+
       return;
     }
 

@@ -18,9 +18,11 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
   const { openSettingsOnStart = true } = options;
   const { isListening, transcript, startListening, stopListening, cancelListening } =
     useVoiceCommand();
+
   const { handleSetPinState, handleBatchPinState } = useDashboardActions();
   const setIsMenuOpen = useIoTStore((s) => s.setIsMenuOpen);
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
+
   const showToast = useIoTStore((s) => s.showToast);
 
   const handlePointerDown = (e: PointerEvent) => {

@@ -87,6 +87,7 @@ export function MqttOverview({
       }
     : BROKER_STATE_VIEW[brokerStatus];
   const isBrokerConnected = brokerStatus === "connected";
+
   const canRetry =
     !isLocalWebSocketConnected && (brokerStatus === "disconnected" || brokerStatus === "error");
 
