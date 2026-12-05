@@ -362,9 +362,8 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
                 act.analogMode = analogMode;
                 act.stepUnit = stepUnit;
                 act.powerToggle = analogMode == RULE_ANALOG_MODE_POWER && powerToggle;
-                act.actionState = (analogMode == RULE_ANALOG_MODE_SET && hasAnalogVal)
-                                      ? (targetVal > 0)
-                                      : (kvp.getInt("ast", 1) > 0);
+                act.actionState =
+                    (analogMode == RULE_ANALOG_MODE_SET && hasAnalogVal) ? (targetVal > 0) : (kvp.getInt("ast", 1) > 0);
                 act.actionType = static_cast<RuleActionType>(kvp.getInt("atp", 0));
                 act.delay = kvp.getInt("dly", 0);
                 parseTextConditions(kvp, act.conditions, act.conditionCount, act.conditionLogic);
@@ -381,9 +380,8 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
                 act.analogMode = analogMode;
                 act.stepUnit = stepUnit;
                 act.powerToggle = analogMode == RULE_ANALOG_MODE_POWER && powerToggle;
-                act.actionState = (analogMode == RULE_ANALOG_MODE_SET && hasAnalogVal)
-                                      ? (targetVal > 0)
-                                      : (kvp.getInt("ast", 0) > 0);
+                act.actionState =
+                    (analogMode == RULE_ANALOG_MODE_SET && hasAnalogVal) ? (targetVal > 0) : (kvp.getInt("ast", 0) > 0);
                 act.actionType = static_cast<RuleActionType>(kvp.getInt("atp", 0));
                 act.delay = kvp.getInt("dly", 0);
                 parseTextConditions(kvp, act.conditions, act.conditionCount, act.conditionLogic);
@@ -473,9 +471,8 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
             action.analogMode = analogMode;
             action.stepUnit = stepUnit;
             action.powerToggle = analogMode == RULE_ANALOG_MODE_POWER && powerToggle;
-            action.actionState = (analogMode == RULE_ANALOG_MODE_SET && hasAnalogValue)
-                                     ? rawAval > 0
-                                     : kvp.getInt("ast", 1) > 0;
+            action.actionState =
+                (analogMode == RULE_ANALOG_MODE_SET && hasAnalogValue) ? rawAval > 0 : kvp.getInt("ast", 1) > 0;
             action.actionType = static_cast<RuleActionType>(rawAtp);
             action.delay = static_cast<uint8_t>(rawDelay);
           }
@@ -973,9 +970,8 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
         action.powerToggle = powerToggle;
         action.delay = delay;
         action.targetValue = targetValue;
-        action.actionState = (analogMode == RULE_ANALOG_MODE_SET && targetValue >= 0)
-                                 ? targetValue > 0
-                                 : (actionFlags & 0x01U) != 0U;
+        action.actionState =
+            (analogMode == RULE_ANALOG_MODE_SET && targetValue >= 0) ? targetValue > 0 : (actionFlags & 0x01U) != 0U;
         return true;
       };
 
