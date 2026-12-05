@@ -1121,3 +1121,11 @@ The APK download link exposes its Android API compatibility note through aria-de
 - Group filter tabs use the group name as their React reconciliation key instead of the current array position. The controlled Tabs value and its existing index-to-group selection mapping remain unchanged, so filtering behavior and the device-command/data paths are unaffected.
 - `ChevronRight` was removed from the internal HugeIcons shell exports after Knip confirmed there is no consumer. Its now-orphaned `ArrowRight01` icon component was removed as well; other shell icons and navigation exports are unchanged.
 - Five Oxlint spacing violations in the analog-range editor and MQTT range-frame encoder were corrected with whitespace-only separation. The MQTT calculations, frame offsets, payload bytes and editor behavior are unchanged.
+
+
+## Mobile dock render-path optimization (5 December 2026)
+
+- `ExpandableTabs` now measures the actual active panel instead of rendering a second invisible copy of its content. The same panel dimensions still drive the existing shell width/height spring, and the existing panel enter/exit, drag, tab indicator and label animations remain intact. The measurement observer follows the active panel as it mounts and changes.
+- The frequently mounted dock shell no longer carries a permanent `translateZ(0)` compositor promotion. A local stacking context is retained with `isolate`; the existing blur, surface, shadow and motion choreography are preserved.
+- Shared button and pill-tab press transitions now explicitly include the CSS `scale` property used by their active-state feedback, rather than transitioning only `transform`. This keeps the existing 0.96 press animation interpolated by the browser.
+- These are dashboard presentation/rendering changes only. Store actions, navigation state, automation, MQTT messages, ESP32 commands, persistence and backend contracts are unchanged. No FPS improvement is claimed without a matched device/browser Performance trace.
