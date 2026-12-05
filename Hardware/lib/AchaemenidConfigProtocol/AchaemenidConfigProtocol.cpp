@@ -317,8 +317,26 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
           int targetPin = parsePinNumber(tgtBuf);
           if (isValidManagedPin(targetPin)) {
             const int rawAval = kvp.getInt("aval", RULE_ANALOG_VALUE_UNSET);
-            const bool hasAnalogVal = (rawAval >= 0 && rawAval <= MAX_ANALOG_OUTPUT_VALUE);
-            const int16_t targetVal = hasAnalogVal ? static_cast<int16_t>(rawAval) : RULE_ANALOG_VALUE_UNSET;
+            const int rawMode = kvp.getInt("am", RULE_ANALOG_MODE_SET);
+            const int rawStep = kvp.getInt("sd", 10);
+            const int rawUnit = kvp.getInt("su", RULE_ANALOG_STEP_PERCENT);
+            const bool powerToggle = kvp.getInt("pt", 0) > 0;
+            const RuleAnalogMode analogMode =
+                rawMode == RULE_ANALOG_MODE_STEP ? RULE_ANALOG_MODE_STEP
+                : rawMode == RULE_ANALOG_MODE_POWER ? RULE_ANALOG_MODE_POWER
+                                                    : RULE_ANALOG_MODE_SET;
+            const RuleAnalogStepUnit stepUnit = rawUnit == RULE_ANALOG_STEP_RAW
+                                                    ? RULE_ANALOG_STEP_RAW
+                                                    : RULE_ANALOG_STEP_PERCENT;
+            const int stepBound = stepUnit == RULE_ANALOG_STEP_RAW ? MAX_ANALOG_OUTPUT_VALUE : 100;
+            const int clampedStep = rawStep == 0 ? 10 : (rawStep < -stepBound ? -stepBound : (rawStep > stepBound ? stepBound : rawStep));
+            const bool hasAnalogVal = rawAval >= 0 && rawAval <= MAX_ANALOG_OUTPUT_VALUE;
+            const int16_t targetVal =
+                analogMode == RULE_ANALOG_MODE_STEP
+                    ? static_cast<int16_t>(clampedStep)
+                    : (analogMode == RULE_ANALOG_MODE_POWER
+                           ? RULE_ANALOG_VALUE_UNSET
+                           : (hasAnalogVal ? static_cast<int16_t>(rawAval) : RULE_ANALOG_VALUE_UNSET));
 
             int holdTime = 0;
             char hldBuf[16] = {0};
@@ -342,7 +360,12 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
                 act.targetPin = targetPin;
                 act.requiredHoldTime = holdTime;
                 act.targetValue = targetVal;
-                act.actionState = hasAnalogVal ? (targetVal > 0) : (kvp.getInt("ast", 1) > 0);
+                act.analogMode = analogMode;
+                act.stepUnit = stepUnit;
+                act.powerToggle = analogMode == RULE_ANALOG_MODE_POWER && powerToggle;
+                act.actionState = (analogMode == RULE_ANALOG_MODE_SET && hasAnalogVal)
+                                      ? (targetVal > 0)
+                                      : (kvp.getInt("ast", 1) > 0);
                 act.actionType = static_cast<RuleActionType>(kvp.getInt("atp", 0));
                 act.delay = kvp.getInt("dly", 0);
                 parseTextConditions(kvp, act.conditions, act.conditionCount, act.conditionLogic);
@@ -356,7 +379,12 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
                 act.targetPin = targetPin;
                 act.requiredHoldTime = holdTime;
                 act.targetValue = targetVal;
-                act.actionState = hasAnalogVal ? (targetVal > 0) : (kvp.getInt("ast", 0) > 0);
+                act.analogMode = analogMode;
+                act.stepUnit = stepUnit;
+                act.powerToggle = analogMode == RULE_ANALOG_MODE_POWER && powerToggle;
+                act.actionState = (analogMode == RULE_ANALOG_MODE_SET && hasAnalogVal)
+                                      ? (targetVal > 0)
+                                      : (kvp.getInt("ast", 0) > 0);
                 act.actionType = static_cast<RuleActionType>(kvp.getInt("atp", 0));
                 act.delay = kvp.getInt("dly", 0);
                 parseTextConditions(kvp, act.conditions, act.conditionCount, act.conditionLogic);
@@ -415,7 +443,26 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
           AnalogRangeAction* actions = isExit ? range.onExitActions : range.onEnterActions;
           if ((isEnter || isExit) && isValidManagedPin(targetPin) && actionCount < MAX_RULE_ACTIONS_PER_SIDE) {
             const int rawAval = kvp.getInt("aval", RULE_ANALOG_VALUE_UNSET);
+            const int rawMode = kvp.getInt("am", RULE_ANALOG_MODE_SET);
+            const int rawStep = kvp.getInt("sd", 10);
+            const int rawUnit = kvp.getInt("su", RULE_ANALOG_STEP_PERCENT);
+            const bool powerToggle = kvp.getInt("pt", 0) > 0;
+            const RuleAnalogMode analogMode =
+                rawMode == RULE_ANALOG_MODE_STEP ? RULE_ANALOG_MODE_STEP
+                : rawMode == RULE_ANALOG_MODE_POWER ? RULE_ANALOG_MODE_POWER
+                                                    : RULE_ANALOG_MODE_SET;
+            const RuleAnalogStepUnit stepUnit = rawUnit == RULE_ANALOG_STEP_RAW
+                                                    ? RULE_ANALOG_STEP_RAW
+                                                    : RULE_ANALOG_STEP_PERCENT;
+            const int stepBound = stepUnit == RULE_ANALOG_STEP_RAW ? MAX_ANALOG_OUTPUT_VALUE : 100;
+            const int clampedStep = rawStep == 0 ? 10 : (rawStep < -stepBound ? -stepBound : (rawStep > stepBound ? stepBound : rawStep));
             const bool hasAnalogValue = rawAval >= 0 && rawAval <= MAX_ANALOG_OUTPUT_VALUE;
+            const int16_t targetValue =
+                analogMode == RULE_ANALOG_MODE_STEP
+                    ? static_cast<int16_t>(clampedStep)
+                    : (analogMode == RULE_ANALOG_MODE_POWER
+                           ? RULE_ANALOG_VALUE_UNSET
+                           : (hasAnalogValue ? static_cast<int16_t>(rawAval) : RULE_ANALOG_VALUE_UNSET));
             int rawAtp = kvp.getInt("atp", 0);
             rawAtp = rawAtp < 0 || rawAtp > ACTION_FOR_DURATION ? ACTION_IMMEDIATE : rawAtp;
             int rawDelay = kvp.getInt("dly", 0);
@@ -424,8 +471,13 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
             AnalogRangeAction& action = actions[actionCount++];
             action.reset();
             action.targetPin = static_cast<int8_t>(targetPin);
-            action.targetValue = hasAnalogValue ? static_cast<int16_t>(rawAval) : RULE_ANALOG_VALUE_UNSET;
-            action.actionState = hasAnalogValue ? rawAval > 0 : kvp.getInt("ast", 1) > 0;
+            action.targetValue = targetValue;
+            action.analogMode = analogMode;
+            action.stepUnit = stepUnit;
+            action.powerToggle = analogMode == RULE_ANALOG_MODE_POWER && powerToggle;
+            action.actionState = (analogMode == RULE_ANALOG_MODE_SET && hasAnalogValue)
+                                     ? rawAval > 0
+                                     : kvp.getInt("ast", 1) > 0;
             action.actionType = static_cast<RuleActionType>(rawAtp);
             action.delay = static_cast<uint8_t>(rawDelay);
           }
@@ -759,28 +811,44 @@ static bool readDigitalRuleAction(const uint8_t* payload, size_t len, size_t& of
   const int targetPin = static_cast<int8_t>(payload[offset]);
   const int32_t holdTime = readInt32LE(payload, offset + 1);
   const bool actionState = payload[offset + 5] == 0x01;
-  const uint8_t actionType = payload[offset + 6];
+  const uint8_t packedActionType = payload[offset + 6];
+  const uint8_t actionType = packedActionType & 0x03U;
+  const uint8_t analogMode = withAnalogTarget ? static_cast<uint8_t>((packedActionType >> 2) & 0x03U) : 0U;
+  const uint8_t stepUnit = withAnalogTarget ? static_cast<uint8_t>((packedActionType >> 4) & 0x01U) : 0U;
+  const bool powerToggle = withAnalogTarget && (packedActionType & 0x20U) != 0U;
   const int32_t delay = readInt32LE(payload, offset + 7);
   int16_t targetValue = RULE_ANALOG_VALUE_UNSET;
-  if (withAnalogTarget) {
-    targetValue = readInt16LE(payload, offset + 11);
-  }
+  if (withAnalogTarget) targetValue = readInt16LE(payload, offset + 11);
   const uint8_t condMeta = withConditions ? payload[offset + 13] : 0;
   offset += baseSize;
 
-  if (!isValidManagedPin(targetPin) || !isValidDigitalHoldTime(holdTime) || actionType > ACTION_FOR_DURATION ||
-      delay < 0 || delay > 60) {
+  if (!isValidManagedPin(targetPin) || !isValidDigitalHoldTime(holdTime) ||
+      (!withAnalogTarget && (packedActionType & 0xFCU) != 0U) ||
+      (withAnalogTarget && (packedActionType & 0xC0U) != 0U) ||
+      actionType > ACTION_FOR_DURATION || analogMode > RULE_ANALOG_MODE_POWER ||
+      (powerToggle && analogMode != RULE_ANALOG_MODE_POWER) || delay < 0 || delay > 60) {
     return false;
   }
-  if (targetValue != RULE_ANALOG_VALUE_UNSET && (targetValue < 0 || targetValue > MAX_ANALOG_OUTPUT_VALUE)) {
-    return false;
-  }
+
+  const bool validTargetValue =
+      analogMode == RULE_ANALOG_MODE_STEP
+          ? (targetValue != 0 && targetValue >= -MAX_ANALOG_OUTPUT_VALUE &&
+             targetValue <= MAX_ANALOG_OUTPUT_VALUE &&
+             (stepUnit != RULE_ANALOG_STEP_PERCENT || (targetValue >= -100 && targetValue <= 100)))
+          : (analogMode == RULE_ANALOG_MODE_POWER
+                 ? targetValue == RULE_ANALOG_VALUE_UNSET
+                 : (targetValue == RULE_ANALOG_VALUE_UNSET ||
+                    (targetValue >= 0 && targetValue <= MAX_ANALOG_OUTPUT_VALUE)));
+  if (withAnalogTarget && !validTargetValue) return false;
 
   action.targetPin = static_cast<int8_t>(targetPin);
   action.requiredHoldTime = static_cast<int8_t>(holdTime);
   action.targetValue = targetValue;
-  action.actionState = (targetValue != RULE_ANALOG_VALUE_UNSET) ? (targetValue > 0) : actionState;
+  action.actionState = (analogMode == RULE_ANALOG_MODE_SET && targetValue >= 0) ? targetValue > 0 : actionState;
   action.actionType = static_cast<RuleActionType>(actionType);
+  action.analogMode = static_cast<RuleAnalogMode>(analogMode);
+  action.stepUnit = static_cast<RuleAnalogStepUnit>(stepUnit);
+  action.powerToggle = powerToggle;
   action.delay = static_cast<uint8_t>(delay);
 
   if (withConditions) {
@@ -877,26 +945,41 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
       }
 
       auto readAction = [&](AnalogRangeAction& action) -> bool {
-        if (offset + 5U > len) {
-          return false;
-        }
+        if (offset + 5U > len) return false;
         const int8_t targetPin = static_cast<int8_t>(payload[offset]);
         const uint8_t actionFlags = payload[offset + 1];
         const uint8_t delay = payload[offset + 2];
         const int16_t targetValue = readInt16LE(payload, offset + 3);
         offset += 5;
         const uint8_t actionType = static_cast<uint8_t>((actionFlags >> 1) & 0x03U);
-        if (!isValidManagedPin(targetPin) || (actionFlags & 0xF8U) != 0U || actionType > ACTION_FOR_DURATION ||
-            delay > 60 ||
-            (targetValue != RULE_ANALOG_VALUE_UNSET && (targetValue < 0 || targetValue > MAX_ANALOG_OUTPUT_VALUE))) {
+        const uint8_t analogMode = static_cast<uint8_t>((actionFlags >> 3) & 0x03U);
+        const uint8_t stepUnit = static_cast<uint8_t>((actionFlags >> 5) & 0x01U);
+        const bool powerToggle = (actionFlags & 0x40U) != 0U;
+        const bool validTargetValue =
+            analogMode == RULE_ANALOG_MODE_STEP
+                ? (targetValue != 0 && targetValue >= -MAX_ANALOG_OUTPUT_VALUE &&
+                   targetValue <= MAX_ANALOG_OUTPUT_VALUE &&
+                   (stepUnit != RULE_ANALOG_STEP_PERCENT || (targetValue >= -100 && targetValue <= 100)))
+                : (analogMode == RULE_ANALOG_MODE_POWER
+                       ? targetValue == RULE_ANALOG_VALUE_UNSET
+                       : (targetValue == RULE_ANALOG_VALUE_UNSET ||
+                          (targetValue >= 0 && targetValue <= MAX_ANALOG_OUTPUT_VALUE)));
+        if (!isValidManagedPin(targetPin) || (actionFlags & 0x80U) != 0U ||
+            actionType > ACTION_FOR_DURATION || analogMode > RULE_ANALOG_MODE_POWER ||
+            (powerToggle && analogMode != RULE_ANALOG_MODE_POWER) || delay > 60 || !validTargetValue) {
           return false;
         }
         action.reset();
         action.targetPin = targetPin;
         action.actionType = static_cast<RuleActionType>(actionType);
+        action.analogMode = static_cast<RuleAnalogMode>(analogMode);
+        action.stepUnit = static_cast<RuleAnalogStepUnit>(stepUnit);
+        action.powerToggle = powerToggle;
         action.delay = delay;
         action.targetValue = targetValue;
-        action.actionState = targetValue != RULE_ANALOG_VALUE_UNSET ? targetValue > 0 : (actionFlags & 0x01U) != 0U;
+        action.actionState = (analogMode == RULE_ANALOG_MODE_SET && targetValue >= 0)
+                                 ? targetValue > 0
+                                 : (actionFlags & 0x01U) != 0U;
         return true;
       };
 
@@ -947,10 +1030,22 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
     const bool actionState = (flags & 0x01U) != 0U;
     const uint8_t actionType = static_cast<uint8_t>((flags >> 1) & 0x03U);
     const uint8_t triggerMode = static_cast<uint8_t>((flags >> 3) & 0x01U);
+    const uint8_t analogMode = static_cast<uint8_t>((flags >> 4) & 0x03U);
+    const uint8_t stepUnit = static_cast<uint8_t>((flags >> 6) & 0x01U);
+    const bool powerToggle = (flags & 0x80U) != 0U;
+    const bool validTargetValue =
+        analogMode == RULE_ANALOG_MODE_STEP
+            ? (targetValue != 0 && targetValue >= -MAX_ANALOG_OUTPUT_VALUE &&
+               targetValue <= MAX_ANALOG_OUTPUT_VALUE &&
+               (stepUnit != RULE_ANALOG_STEP_PERCENT || (targetValue >= -100 && targetValue <= 100)))
+            : (analogMode == RULE_ANALOG_MODE_POWER
+                   ? targetValue == RULE_ANALOG_VALUE_UNSET
+                   : (targetValue == RULE_ANALOG_VALUE_UNSET ||
+                      (targetValue >= 0 && targetValue <= MAX_ANALOG_OUTPUT_VALUE)));
     if (minVal > MAX_ANALOG_INPUT_VALUE || maxVal > MAX_ANALOG_INPUT_VALUE ||
         hysteresis > (MAX_ANALOG_INPUT_VALUE / 2U) || !isValidManagedPin(targetPin) ||
-        actionType > ACTION_FOR_DURATION || delay > 60 ||
-        (targetValue != RULE_ANALOG_VALUE_UNSET && (targetValue < 0 || targetValue > MAX_ANALOG_OUTPUT_VALUE))) {
+        actionType > ACTION_FOR_DURATION || analogMode > RULE_ANALOG_MODE_POWER ||
+        (powerToggle && analogMode != RULE_ANALOG_MODE_POWER) || delay > 60 || !validTargetValue) {
       return false;
     }
     if (minVal > maxVal) {

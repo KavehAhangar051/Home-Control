@@ -112,9 +112,43 @@ HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int source
   if (UNLIKELY(act.targetPin < 0 || ctx.pinManager == nullptr)) return;
 
   const int tPin = act.targetPin;
-  const bool aState = act.actionState;
-  const int16_t aVal = act.targetValue;
+  bool aState = act.actionState;
+  int16_t aVal = act.targetValue;
   const int actDelay = act.delay;
+
+  if (act.analogMode == RULE_ANALOG_MODE_STEP) {
+    if (!ctx.pinManager->isAnalogOutputPin(tPin)) {
+      WARNINGF("[Rule] Rejected step action: GPIO %d is not an analog output segment", tPin);
+      return;
+    }
+
+    const uint8_t resolution = ctx.pinManager->getPinPwmResolution(tPin);
+    const uint16_t maxDuty = static_cast<uint16_t>((1UL << resolution) - 1UL);
+    const uint16_t currentDuty = ctx.pinManager->getPinAnalogValue(tPin);
+    int nextDuty = currentDuty;
+
+    if (act.stepUnit == RULE_ANALOG_STEP_RAW) {
+      nextDuty += act.targetValue;
+    } else {
+      const int currentPercent = (static_cast<int>(currentDuty) * 100 + (maxDuty / 2)) / maxDuty;
+      int nextPercent = currentPercent + act.targetValue;
+      if (nextPercent < 0) nextPercent = 0;
+      if (nextPercent > 100) nextPercent = 100;
+      nextDuty = (nextPercent * maxDuty + 50) / 100;
+    }
+
+    if (nextDuty < 0) nextDuty = 0;
+    if (nextDuty > maxDuty) nextDuty = maxDuty;
+    aVal = static_cast<int16_t>(nextDuty);
+    aState = nextDuty > 0;
+  } else if (act.analogMode == RULE_ANALOG_MODE_POWER) {
+    if (!ctx.pinManager->isAnalogOutputPin(tPin)) {
+      WARNINGF("[Rule] Rejected power action: GPIO %d is not an analog output segment", tPin);
+      return;
+    }
+    aState = act.powerToggle ? !ctx.pinManager->getPinState(tPin) : act.actionState;
+    aVal = RULE_ANALOG_VALUE_UNSET;
+  }
 
   // Clear any existing rule action timer for the target pin
   if (ctx.appTimer != nullptr) {
