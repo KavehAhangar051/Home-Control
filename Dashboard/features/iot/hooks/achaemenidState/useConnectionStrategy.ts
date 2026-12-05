@@ -693,6 +693,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
                 : false;
 
           deps.setPinsState((prev) => ({ ...prev, [pinKey]: pinBool }));
+
           if (analogVal !== undefined) {
             deps.setPinsAnalogValue?.((prev) => ({ ...prev, [pinKey]: analogVal }));
 
