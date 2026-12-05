@@ -323,7 +323,6 @@ async function executeAnalogPinUpdate(
 
 export async function executeBatchPinUpdate(
   actions: Array<{ targetPin: string; actionOn: boolean }>,
-  setPinsState: SetPinsStateFn,
   beginLoading: () => void,
   endLoading: () => void,
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
@@ -336,7 +335,6 @@ export async function executeBatchPinUpdate(
   const previousSnapshots = new Map<string, boolean | undefined>();
   const stateUpdates: Record<string, boolean> = {};
   const analogUpdates: Record<string, number> = {};
-  let hasAnalogUpdates = false;
 
   try {
     let soundPlayed = false;
@@ -360,22 +358,19 @@ export async function executeBatchPinUpdate(
         analogUpdates[action.targetPin] = action.actionOn
           ? resolveRestoredAnalogDuty(action.targetPin)
           : 0;
-        hasAnalogUpdates = true;
       }
     }
 
     if (soundPlayed) playPinToggleSound(true);
 
-    setPinsState((prev) => ({ ...prev, ...stateUpdates }));
-
-    if (hasAnalogUpdates) {
-      initialStore.setPinsAnalogValue((prev) => ({ ...prev, ...analogUpdates }));
-    }
+    initialStore.setPinsStateAndAnalogValues(stateUpdates, analogUpdates);
 
     const delivered = await syncGateway.syncBatchPins(actions);
 
     if (delivered === false) {
-      setPinsState((prev) => rollbackBatchPinState(prev, previousSnapshots, stateUpdates));
+      useIoTStore
+        .getState()
+        .setPinsState((prev) => rollbackBatchPinState(prev, previousSnapshots, stateUpdates));
 
       return false;
     }
@@ -385,7 +380,9 @@ export async function executeBatchPinUpdate(
     return true;
   } catch (error) {
     console.error("Failed to update batch pin values:", error);
-    setPinsState((prev) => rollbackBatchPinState(prev, previousSnapshots, stateUpdates));
+    useIoTStore
+      .getState()
+      .setPinsState((prev) => rollbackBatchPinState(prev, previousSnapshots, stateUpdates));
 
     return false;
   } finally {
@@ -486,7 +483,6 @@ async function executeMacroActions(
     dispatchPromises.push(
       executeBatchPinUpdate(
         plan.digitalActions,
-        setPinsState,
         beginLoading,
         endLoading,
         syncGateway,
@@ -677,7 +673,7 @@ export function usePinOperations() {
 
   const handleBatchPinState = useCallback(
     async (actions: Array<{ targetPin: string; actionOn: boolean }>) => {
-      return executeBatchPinUpdate(actions, setPinsState, beginLoading, endLoading);
+      return executeBatchPinUpdate(actions, beginLoading, endLoading);
     },
     [setPinsState, beginLoading, endLoading],
   );

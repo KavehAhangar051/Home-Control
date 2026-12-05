@@ -63,7 +63,6 @@ export function registerPinInteractionBenchmarks(bench) {
             targetPin,
             actionOn: Boolean(useIoTStore.getState().pinsState[targetPin]),
           })),
-          setPinsState,
           noOp,
           noOp,
           syncGateway,

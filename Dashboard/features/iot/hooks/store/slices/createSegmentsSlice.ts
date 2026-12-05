@@ -1,6 +1,27 @@
 import type { StateCreator } from "zustand";
 import type { IoTStoreState, SegmentsSlice } from "../types";
 
+function mergeChangedValues<T>(
+  current: Record<string, T>,
+  updates: Record<string, T>,
+): Record<string, T> | null {
+  let next: Record<string, T> | null = null;
+
+  for (const key in updates) {
+    if (!Object.hasOwn(updates, key)) continue;
+
+    const source = next ?? current;
+    const value = updates[key];
+
+    if (source[key] === value) continue;
+
+    next ??= { ...current };
+    next[key] = value;
+  }
+
+  return next;
+}
+
 export const createSegmentsSlice: StateCreator<IoTStoreState, [], [], SegmentsSlice> = (set) => ({
   segments: [],
   pinsState: {},
@@ -33,6 +54,20 @@ export const createSegmentsSlice: StateCreator<IoTStoreState, [], [], SegmentsSl
       const nextValues = values instanceof Function ? values(state.pinsAnalogValue) : values;
 
       return nextValues === state.pinsAnalogValue ? state : { pinsAnalogValue: nextValues };
+    });
+  },
+
+  setPinsStateAndAnalogValues: (pins, analogValues) => {
+    set((state) => {
+      const nextPinsState = mergeChangedValues(state.pinsState, pins);
+      const nextAnalogValues = mergeChangedValues(state.pinsAnalogValue, analogValues);
+
+      if (!nextPinsState && !nextAnalogValues) return state;
+
+      return {
+        ...(nextPinsState ? { pinsState: nextPinsState } : {}),
+        ...(nextAnalogValues ? { pinsAnalogValue: nextAnalogValues } : {}),
+      };
     });
   },
 

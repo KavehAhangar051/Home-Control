@@ -12,6 +12,7 @@ import {
   findMagneticInputPort,
   resolveCanvasNodeMotionState,
 } from "../features/iot/components/canvas/nodeMotion.ts";
+import { createWorkflowConnectionValidator } from "../features/iot/components/workflows/workflowGraphEvaluator.ts";
 import { buildSegments } from "./fixtures.mjs";
 
 const segments = buildSegments();
@@ -63,6 +64,26 @@ function buildMagneticGraph(nodeCount = 96) {
 
 const magneticGraph = buildMagneticGraph();
 const magneticTarget = magneticGraph.nodes[90];
+let validatorNodes = null;
+let validatorEdges = null;
+let cachedConnectionValidator = null;
+
+const validateMagneticTarget = (targetId) => {
+  if (validatorNodes !== magneticGraph.nodes || validatorEdges !== magneticGraph.edges) {
+    validatorNodes = magneticGraph.nodes;
+    validatorEdges = magneticGraph.edges;
+    cachedConnectionValidator = createWorkflowConnectionValidator(
+      magneticGraph.edges,
+      magneticGraph.nodes,
+      magneticGraph.nodes[0].id,
+    );
+  }
+
+  return cachedConnectionValidator?.(targetId) ?? false;
+};
+
+// Prime the gesture-scoped graph index outside the per-pointer-frame benchmark.
+validateMagneticTarget(magneticTarget.id);
 
 const motionSamples = Array.from({ length: 128 }, (_, index) => ({
   tilt: ((index % 17) - 8) * 0.42,
@@ -113,13 +134,14 @@ export function registerCanvasInteractionBenchmarks(bench) {
     .add("canvas: calculate grid transform for one pan frame", () =>
       getCanvasGridTransform(483.25, -226.75, 0.92),
     )
-    .add("canvas: find magnetic target in 96-node workflow graph", () =>
+    .add("canvas: find magnetic target per frame with gesture-cached validator", () =>
       findMagneticInputPort({
         nodes: magneticGraph.nodes,
         edges: magneticGraph.edges,
         sourceId: magneticGraph.nodes[0].id,
         pointerWorldX: magneticTarget.x,
         pointerWorldY: magneticTarget.y + magneticTarget.height / 2,
+        validateTarget: validateMagneticTarget,
       }),
     )
     .add("motion: compute drag tilt for 128 active nodes", () => {
