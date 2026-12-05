@@ -154,3 +154,10 @@ Cloudflare analog-range normalization must retain both ordered edge-specific act
 - The Spatial renderer now prepares scene shaders asynchronously before its first draw and repeats preparation after WebGL context restoration. The software-WebGL path remains immediate and retains its existing paced draw behavior.
 - In a browser/device session, verify initial Spatial entry, context loss/restoration, switching away while shader preparation is pending, and software-renderer fallback. Check that the view renders after preparation and that no frame is scheduled after disposal.
 - These are presentation/runtime checks; no UI-detail tests are added under the repository policy. Browser traces and device FPS remain unmeasured until captured on representative hardware.
+
+
+### Decorative animation layer allocation
+
+- Verify Canvas perimeter sparks with multiple active output segments and Workflow signal particles with multiple active edges. Their existing rotation/travel, timing, wire geometry, and visual appearance must remain intact after removing permanent layer-promotion hints.
+- Verify the dashboard animation preference still disables these effects and that Workflow particles still pause/resume with page visibility. Confirm normal pin toggles, batch group power actions, selection, and workflow editing are unchanged.
+- Use the browser Layers panel and Performance trace on the same physical device before/after if measuring GPU layer count, memory, or frame pacing. Source changes alone do not establish an FPS improvement; no UI-detail tests are added under the repository policy.

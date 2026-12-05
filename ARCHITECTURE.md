@@ -1196,3 +1196,10 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 - The Spatial scene uses Three.js `WebGLRenderer.compileAsync(scene, camera)` to prepare the initial scene's shader programs without forcing synchronous shader compilation into the first animation frame. The first draw is requested after the preparation promise settles; a rejected preparation still falls through to the normal renderer path.
 - The same preparation runs after WebGL context restoration. Software-WebGL keeps its existing immediate, paced-render path and skips the precompile step. Disposal during asynchronous preparation is guarded before scheduling another frame.
 - This is a Dashboard-only rendering optimization. It does not change scene geometry, camera controls, interaction/raycast behavior, device state, MQTT messages, persistence, or ESP32 commands.
+
+
+## Decorative animation layer allocation (5 December 2026)
+
+- Canvas perimeter sparks and Workflow signal particles no longer carry permanent `will-change` or `backface-visibility` promotion hints. Their existing CSS/WAAPI transform animations remain intact; the browser decides whether and when to allocate compositor layers for active animations.
+- This avoids forcing long-lived layer-promotion hints onto every active decorative spark/particle, especially when many output segments or workflow edges are active at once. The existing conic-gradient artwork, particle paths, animation timing, visibility pausing, and reduced-motion behavior are unchanged.
+- This is a presentation-only rendering change. No ESP32 commands, MQTT messages, store actions, automation execution, persistence, or backend contracts are modified. GPU-memory and FPS impact still requires a matched device/browser trace.
