@@ -8,9 +8,11 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
 import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
 import {
+  clampAnalogValue,
   clampPwmResolution,
   hasExplicitAnalogTargetValue,
   isAnalogOutputSegment,
+  percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
 
 export interface ConditionAction {
@@ -113,7 +115,22 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
                 );
 
                 if (isAnalogOutputSegment(targetSegment)) {
-                  onUpdate({ targetPin, analogMode: action.analogMode ?? "set" });
+                  const nextResolution = clampPwmResolution(
+                    pinsPwmResolution[targetPin] ?? targetSegment?.pwmResolution,
+                  );
+                  const nextDuty = hasExplicitAnalogTargetValue(action.targetValue)
+                    ? clampAnalogValue(action.targetValue, nextResolution)
+                    : percentToAnalogDuty(50, nextResolution);
+
+                  onUpdate({
+                    targetPin,
+                    analogMode: "set",
+                    targetValue: nextDuty,
+                    actionOn: nextDuty > 0,
+                    stepDelta: undefined,
+                    stepUnit: undefined,
+                    powerToggle: undefined,
+                  });
                 } else {
                   onUpdate({
                     targetPin,
