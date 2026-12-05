@@ -35,7 +35,7 @@ export default function AndroidDownloadCard() {
             اپلیکیشن اندروید
           </h2>
           <p className="text-xs leading-6 text-text-secondary">
-            یک فایل نصب برای تمام معماری‌های پردازنده و نسخه‌های اندروید پشتیبانی‌شده.
+            یک APK عمومی برای تمام معماری‌ها و نسخه‌های پشتیبانی‌شده Android.
           </p>
         </div>
       </div>
@@ -44,27 +44,27 @@ export default function AndroidDownloadCard() {
         href={UNIVERSAL_APK_URL}
         target="_blank"
         rel="noreferrer"
-        aria-label="دانلود نسخه عمومی APK آخرین نسخه از GitHub"
+        aria-label="دانلود APK عمومی آخرین انتشار رسمی از GitHub"
         aria-describedby="android-download-compatibility"
         className={cn(
           TEXT_SWAP_HOST_CLASSES,
           "inline-flex min-h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-[opacity,transform] hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3",
         )}
       >
-        <TextSwapLabel label="دانلود نسخه عمومی" nextLabel="دریافت از GitHub" />
+        <TextSwapLabel label="دانلود APK رسمی" nextLabel="دریافت از GitHub" />
         <Download className="size-4 shrink-0" aria-hidden="true" />
       </Link>
       <p id="android-download-compatibility" className="text-[11px] leading-5 text-text-muted">
-        حداقل سیستم‌عامل موردنیاز Android 7 (API 24) است؛ برای Android 9 و 10 نیز همین فایل نصب مناسب
-        است و نیازی به نسخه جداگانه ندارند.
+        حداقل سیستم‌عامل موردنیاز Android 7 (API 24) است؛ برای Android 9 و 10 نیز همین فایل مناسب
+        است.
       </p>
       <p className="text-[11px] leading-5 text-text-muted">
-        نیازی به انتخاب ARM64، ARMv7 یا x86_64 نیست. اندروید نسخه سازگار را اجرا می‌کند و تنظیمات
-        بومی برنامه بر اساس قابلیت‌های سیستم‌عامل فعال می‌شوند.
+        فایل AAB برای انتشار در Google Play است و مستقیماً نصب نمی‌شود. نیازی به انتخاب ARM64، ARMv7
+        یا x86_64 ندارید.
       </p>
       <p className="text-xs leading-5 text-text-muted">
-        اگر کلید امضای پایدار تنظیم نشده باشد، نسخه جدید امضای متفاوتی دارد و باید نسخه قبلی را حذف
-        کنید؛ این کار ممکن است داده‌های محلی برنامه را پاک کند.
+        فایل را فقط از انتشار رسمی دریافت کنید و SHA-256 آن را با فایل SHA256SUMS همان انتشار تطبیق
+        دهید. نسخه‌های رسمی با کلید پایدار پروژه امضا می‌شوند.
       </p>
     </section>
   );

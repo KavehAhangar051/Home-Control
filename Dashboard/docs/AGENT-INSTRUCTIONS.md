@@ -1,0 +1,35 @@
+# Agent instruction map
+
+This repository contains several agent-facing paths with different purposes. They are not interchangeable.
+
+## Canonical policy
+
+[`AGENTS.md`](../AGENTS.md) is the canonical repository policy for every coding agent. Read it before inspecting, editing, testing, committing, or publishing repository changes.
+
+For release decisions, also read [`VERSIONING.md`](../VERSIONING.md). For structural changes, read [`ARCHITECTURE.md`](../ARCHITECTURE.md).
+
+## Adapters and integrations
+
+| Path | Purpose | Canonical? |
+| --- | --- | --- |
+| `AGENTS.md` | Repository-wide engineering, safety, verification, Git, and release policy | Yes |
+| `CLAUDE.md` | Small adapter that redirects compatible assistants to `AGENTS.md` | No |
+| `.github/copilot-instructions.md` | GitHub Copilot adapter/instructions | No |
+| `.agents/plugins/` | Installed agent plugin configuration | No |
+| `agents/skills/` | Optional task-specific playbooks; consult only when specialised guidance is needed | No |
+| `docs/AGENT-INSTRUCTIONS.md` | Human-readable map of these paths | No |
+
+If an adapter conflicts with `AGENTS.md`, follow `AGENTS.md`. An adapter should point to the canonical policy rather than duplicate it.
+
+## Parent repository context
+
+`Dashboard/` is synchronised with the parent `Home-Control` repository through subtree history. When this repository is opened inside the parent repository, agents must also read the parent root `AGENTS.md` and `SYNC_ARCHITECTURE.md`. Do not independently edit both copies of the same module.
+
+## Maintenance rule
+
+When adding another assistant integration:
+
+1. Keep the adapter short.
+2. Redirect it to `AGENTS.md`.
+3. Document its path and purpose in this file.
+4. Do not copy the full canonical policy into the adapter.
