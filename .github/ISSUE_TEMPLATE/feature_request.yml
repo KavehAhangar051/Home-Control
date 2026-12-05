@@ -1,0 +1,58 @@
+name: Feature request
+description: Propose a dashboard, Android, OTA, automation, or device-control improvement
+title: "feat: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What user or device-control problem should this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behaviour, UI, protocol, or release-flow change.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Dashboard UI
+        - Grid workspace
+        - Trellis workspace
+        - Canvas workspace
+        - Spatial workspace
+        - Workflows
+        - MQTT/WebSocket transport
+        - Configuration sync
+        - PWA
+        - Android native app
+        - OTA updates
+        - CI/release process
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility and safety impact
+      description: Note any firmware, broker, Android, release, or device-safety implications.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: |
+        - Users can ...
+        - Existing configurations continue to ...
+        - Failure state shows ...

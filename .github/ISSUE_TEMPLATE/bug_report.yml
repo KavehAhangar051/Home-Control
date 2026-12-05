@@ -1,0 +1,84 @@
+name: Bug report
+description: Report a reproducible dashboard, PWA, or Android defect
+title: "bug: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Remove credentials, private endpoints, broker passwords, device identifiers, and household information before submitting.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What went wrong?
+      placeholder: The dashboard...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Provide a minimal, repeatable path.
+      placeholder: |
+        1. Open ...
+        2. Configure ...
+        3. Click ...
+        4. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Affected surface
+      multiple: true
+      options:
+        - Web dashboard
+        - Mobile PWA
+        - Android APK
+        - GitHub Pages deployment
+        - OTA update flow
+        - Configuration sync
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Dashboard/native version, release tag, or commit SHA.
+      placeholder: dashboard-v1.8.15, native-v..., or commit SHA
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: Chrome 131 on Android 14, Safari on iOS 18, Edge on Windows 11
+  - type: input
+    id: android
+    attributes:
+      label: Android device and API level, if relevant
+      placeholder: Pixel 7, Android 15 / API 35
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste only redacted logs. Drag screenshots here if useful.
+      render: text
+  - type: textarea
+    id: verification
+    attributes:
+      label: Checks already tried
+      placeholder: Cleared cache, retried on latest release, reproduced in incognito, checked workflow logs...
