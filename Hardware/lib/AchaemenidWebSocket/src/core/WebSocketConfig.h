@@ -24,7 +24,7 @@ static constexpr unsigned long WS_SERVER_ACCEPT_INTERVAL_MS = 50UL; // 50ms (~20
 static constexpr unsigned long WS_SERVER_POLL_INTERVAL_MS = 15UL;   // 15ms (~66 Hz) for client poll
 
 // FreeRTOS task parameters
-static constexpr uint32_t WS_CONNECT_TASK_STACK = 8192;
+static constexpr uint32_t WS_CONNECT_TASK_STACK = 6144;
 static constexpr UBaseType_t WS_CONNECT_TASK_PRIO = 1;
 static constexpr BaseType_t WS_CONNECT_TASK_CORE = ACHAEMENID_WS_CONNECT_CORE; // Core 0 — away from Arduino loop
 

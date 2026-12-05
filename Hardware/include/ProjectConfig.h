@@ -175,7 +175,7 @@
 // ============================================================================
 
 #ifndef ACHAEMENID_LOOP_TASK_STACK_SIZE
-#define ACHAEMENID_LOOP_TASK_STACK_SIZE 10240
+#define ACHAEMENID_LOOP_TASK_STACK_SIZE 8192
 #endif
 
 #ifndef ACHAEMENID_ASYNC_TCP_STACK_SIZE

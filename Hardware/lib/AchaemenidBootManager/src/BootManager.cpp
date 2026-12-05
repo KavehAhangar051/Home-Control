@@ -179,10 +179,12 @@ void BootManager::beginWifiConnectAttempt(bool initialBoot) {
 
 uniuno::AsyncResult<void> BootManager::bootPollFn() {
   if (state_ == BootState::PROVISIONING) {
-    if (dnsServerStarted_) {
-      dnsServer_.processNextRequest();
+    if (dnsServerStarted_ && dnsServer_) {
+      dnsServer_->processNextRequest();
     }
-    provisioningServer_.handleClient();
+    if (provisioningServer_) {
+      provisioningServer_->handleClient();
+    }
     return uniuno::AsyncResult<void>::pending();
   }
 
@@ -231,18 +233,20 @@ void BootManager::bootErrorFn(uniuno::Error e) const {
 }
 
 void BootManager::sendCaptiveRedirect() {
-  provisioningServer_.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
-  provisioningServer_.sendHeader("Pragma", "no-cache");
-  provisioningServer_.sendHeader("Expires", "-1");
-  provisioningServer_.sendHeader("Location", portalUrl_, true);
-  provisioningServer_.send(302, "text/plain", "");
+  if (!provisioningServer_) return;
+  provisioningServer_->sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+  provisioningServer_->sendHeader("Pragma", "no-cache");
+  provisioningServer_->sendHeader("Expires", "-1");
+  provisioningServer_->sendHeader("Location", portalUrl_, true);
+  provisioningServer_->send(302, "text/plain", "");
 }
 
 void BootManager::handlePortalRoot() {
+  if (!provisioningServer_) return;
   touchProvisioningActivity();
 
-  String host = provisioningServer_.hostHeader();
-  String uri = provisioningServer_.uri();
+  String host = provisioningServer_->hostHeader();
+  String uri = provisioningServer_->uri();
   if (uniuno::captive_portal::shouldRedirectToCaptivePortal(host.c_str(), uri.c_str(), mdnsFqdn_,
                                                             uniuno::captive_portal::kDefaultApIp)) {
     sendCaptiveRedirect();
@@ -392,8 +396,8 @@ void BootManager::handlePortalRoot() {
             "تلاش کنید.';});}"
             "</script></main></body></html>");
 
-  provisioningServer_.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
-  provisioningServer_.send(200, "text/html; charset=utf-8", html);
+  provisioningServer_->sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+  provisioningServer_->send(200, "text/html; charset=utf-8", html);
 }
 
 void BootManager::handleWifiScan() {
@@ -465,8 +469,8 @@ void BootManager::handleWifiScan() {
   }
   json += F("]}");
 
-  provisioningServer_.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
-  provisioningServer_.send(200, "application/json; charset=utf-8", json);
+  provisioningServer_->sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+  provisioningServer_->send(200, "application/json; charset=utf-8", json);
 }
 
 void BootManager::handlePortalStatus() {
@@ -489,28 +493,32 @@ void BootManager::handlePortalStatus() {
   json += static_cast<int>(WiFi.softAPgetStationNum());
   json += '}';
 
-  provisioningServer_.sendHeader("Cache-Control", "no-store");
-  provisioningServer_.send(200, "application/json; charset=utf-8", json);
+  provisioningServer_->sendHeader("Cache-Control", "no-store");
+  provisioningServer_->send(200, "application/json; charset=utf-8", json);
 }
 
 void BootManager::handleSaveWifi() {
+  if (!provisioningServer_) return;
   touchProvisioningActivity();
 
   // Load previously saved credentials so leaving password blank on an existing SSID preserves it
   String prevSsids[5];
   String prevPasses[5];
   int prevCount = 0;
+  uint8_t prevPortalMask = 0;
   {
     Preferences readPrefs;
     if (readPrefs.begin("AchaemenidNet", true)) {
       prevCount = readPrefs.getInt("wifiCount", 0);
+      if (prevCount < 0) prevCount = 0;
       if (prevCount > 5) prevCount = 5;
+      prevPortalMask = readPrefs.isKey("wifiPortalMask") ? readPrefs.getUChar("wifiPortalMask", 0) : 0;
       char prevKey[16];
       for (int i = 0; i < prevCount; ++i) {
         snprintf(prevKey, sizeof(prevKey), "ssid%d", i);
-        prevSsids[i] = readPrefs.getString(prevKey, "");
+        prevSsids[i] = readPrefs.isKey(prevKey) ? readPrefs.getString(prevKey, "") : "";
         snprintf(prevKey, sizeof(prevKey), "pass%d", i);
-        prevPasses[i] = readPrefs.getString(prevKey, "");
+        prevPasses[i] = readPrefs.isKey(prevKey) ? readPrefs.getString(prevKey, "") : "";
       }
       readPrefs.end();
     }
@@ -519,27 +527,35 @@ void BootManager::handleSaveWifi() {
   String ssids[5];
   String passwords[5];
   int count = 0;
+  uint8_t nextPortalMask = 0;
 
   char keyBuf[16];
   for (int i = 0; i < 5; ++i) {
     snprintf(keyBuf, sizeof(keyBuf), "ssid%d", i);
-    String ssid = provisioningServer_.arg(keyBuf);
+    String ssid = provisioningServer_->arg(keyBuf);
     snprintf(keyBuf, sizeof(keyBuf), "pass%d", i);
-    String password = provisioningServer_.arg(keyBuf);
+    const String enteredPassword = provisioningServer_->arg(keyBuf);
+    String password = enteredPassword;
     ssid.trim();
     if (ssid.length() == 0) continue;
 
-    if (password.length() == 0) {
-      for (int j = 0; j < prevCount; ++j) {
-        if (prevSsids[j] == ssid && prevPasses[j].length() > 0) {
+    bool isPortalNetwork = true;
+    for (int j = 0; j < prevCount; ++j) {
+      if (prevSsids[j] == ssid) {
+        if (password.length() == 0 && prevPasses[j].length() > 0) {
           password = prevPasses[j];
-          break;
         }
+        const bool prevWasPortal = (prevPortalMask & static_cast<uint8_t>(1U << j)) != 0;
+        const bool passUnchanged = (enteredPassword.length() == 0) || (enteredPassword == prevPasses[j]);
+        if (!prevWasPortal && passUnchanged) {
+          isPortalNetwork = false;
+        }
+        break;
       }
     }
 
     if (!uniuno::captive_portal::isValidWifiCredential(ssid.c_str(), password.c_str())) {
-      provisioningServer_.send(
+      provisioningServer_->send(
           400, "text/html; charset=utf-8",
           "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'>"
           "<body style='font-family:sans-serif;padding:24px;background:#0f172a;color:#f8fafc'>"
@@ -548,27 +564,30 @@ void BootManager::handleSaveWifi() {
           "<p><a href='/' style='color:#38bdf8'>بازگشت به فرم</a></p></body></html>");
       return;
     }
+    if (isPortalNetwork) {
+      nextPortalMask |= static_cast<uint8_t>(1U << count);
+    }
     ssids[count] = ssid;
     passwords[count] = password;
     ++count;
   }
 
   if (count == 0) {
-    provisioningServer_.send(400, "text/html; charset=utf-8",
-                             "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'>"
-                             "<body style='font-family:sans-serif;padding:24px;background:#0f172a;color:#f8fafc'>"
-                             "<h2>حداقل یک شبکه وارد کنید</h2>"
-                             "<p><a href='/' style='color:#38bdf8'>بازگشت به فرم</a></p></body></html>");
+    provisioningServer_->send(400, "text/html; charset=utf-8",
+                              "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'>"
+                              "<body style='font-family:sans-serif;padding:24px;background:#0f172a;color:#f8fafc'>"
+                              "<h2>حداقل یک شبکه وارد کنید</h2>"
+                              "<p><a href='/' style='color:#38bdf8'>بازگشت به فرم</a></p></body></html>");
     return;
   }
 
   Preferences prefs;
   if (!prefs.begin("AchaemenidNet", false)) {
-    provisioningServer_.send(500, "text/plain; charset=utf-8", "Could not open network storage.");
+    provisioningServer_->send(500, "text/plain; charset=utf-8", "Could not open network storage.");
     return;
   }
 
-  String rawMdns = provisioningServer_.arg("mdnsHost");
+  String rawMdns = provisioningServer_->arg("mdnsHost");
   rawMdns.trim();
   if (rawMdns.length() > 0) {
     char cleanMdns[33];
@@ -577,6 +596,7 @@ void BootManager::handleSaveWifi() {
   }
 
   prefs.putInt("wifiCount", count);
+  prefs.putUChar("wifiPortalMask", nextPortalMask);
   for (int i = 0; i < count; ++i) {
     snprintf(keyBuf, sizeof(keyBuf), "ssid%d", i);
     prefs.putString(keyBuf, ssids[i]);
@@ -585,16 +605,16 @@ void BootManager::handleSaveWifi() {
   }
   for (int i = count; i < 5; ++i) {
     snprintf(keyBuf, sizeof(keyBuf), "ssid%d", i);
-    prefs.remove(keyBuf);
+    if (prefs.isKey(keyBuf)) prefs.remove(keyBuf);
     snprintf(keyBuf, sizeof(keyBuf), "pass%d", i);
-    prefs.remove(keyBuf);
+    if (prefs.isKey(keyBuf)) prefs.remove(keyBuf);
   }
   prefs.end();
 
   INFOF("[Provisioning] Saved %d Wi-Fi network(s) to NVS. Restarting...", count);
 
-  provisioningServer_.sendHeader("Cache-Control", "no-store");
-  provisioningServer_.send(
+  provisioningServer_->sendHeader("Cache-Control", "no-store");
+  provisioningServer_->send(
       200, "text/html; charset=utf-8",
       "<!doctype html><html lang='fa' dir='rtl'><head><meta charset='utf-8'>"
       "<meta name='viewport' content='width=device-width,initial-scale=1'>"
@@ -613,35 +633,47 @@ void BootManager::handleSaveWifi() {
   }
 }
 
+void BootManager::ensureProvisioningServers() {
+  if (!provisioningServer_) {
+    provisioningServer_.reset(new WebServer(80));
+  }
+  if (!dnsServer_) {
+    dnsServer_.reset(new DNSServer());
+  }
+}
+
 void BootManager::registerCaptivePortalRoutes() {
   if (provisioningRoutesRegistered_) return;
+  ensureProvisioningServers();
 
-  provisioningServer_.on("/", HTTP_GET, [this] { this->handlePortalRoot(); });
-  provisioningServer_.on("/scan", HTTP_GET, [this] { this->handleWifiScan(); });
-  provisioningServer_.on("/status", HTTP_GET, [this] { this->handlePortalStatus(); });
-  provisioningServer_.on("/save", HTTP_POST, [this] { this->handleSaveWifi(); });
-  provisioningServer_.on("/favicon.ico", HTTP_GET, [this] { provisioningServer_.send(204, "text/plain", ""); });
+  provisioningServer_->on("/", HTTP_GET, [this] { this->handlePortalRoot(); });
+  provisioningServer_->on("/scan", HTTP_GET, [this] { this->handleWifiScan(); });
+  provisioningServer_->on("/status", HTTP_GET, [this] { this->handlePortalStatus(); });
+  provisioningServer_->on("/save", HTTP_POST, [this] { this->handleSaveWifi(); });
+  provisioningServer_->on("/favicon.ico", HTTP_GET, [this] {
+    if (provisioningServer_) provisioningServer_->send(204, "text/plain", "");
+  });
 
   // Explicit OS Captive Portal connectivity probes (Android, iOS/macOS, Windows, Firefox/Linux)
   auto probeHandler = [this] {
     this->touchProvisioningActivity();
     this->sendCaptiveRedirect();
   };
-  provisioningServer_.on("/generate_204", HTTP_ANY, probeHandler);
-  provisioningServer_.on("/gen_204", HTTP_ANY, probeHandler);
-  provisioningServer_.on("/hotspot-detect.html", HTTP_ANY, probeHandler);
-  provisioningServer_.on("/library/test/success.html", HTTP_ANY, probeHandler);
-  provisioningServer_.on("/success.html", HTTP_ANY, probeHandler);
-  provisioningServer_.on("/connecttest.txt", HTTP_ANY, probeHandler);
-  provisioningServer_.on("/ncsi.txt", HTTP_ANY, probeHandler);
-  provisioningServer_.on("/redirect", HTTP_ANY, probeHandler);
-  provisioningServer_.on("/fwlink", HTTP_ANY, probeHandler);
-  provisioningServer_.on("/canonical.html", HTTP_ANY, probeHandler);
-  provisioningServer_.on("/success.txt", HTTP_ANY, probeHandler);
-  provisioningServer_.on("/check_network_status.txt", HTTP_ANY, probeHandler);
+  provisioningServer_->on("/generate_204", HTTP_ANY, probeHandler);
+  provisioningServer_->on("/gen_204", HTTP_ANY, probeHandler);
+  provisioningServer_->on("/hotspot-detect.html", HTTP_ANY, probeHandler);
+  provisioningServer_->on("/library/test/success.html", HTTP_ANY, probeHandler);
+  provisioningServer_->on("/success.html", HTTP_ANY, probeHandler);
+  provisioningServer_->on("/connecttest.txt", HTTP_ANY, probeHandler);
+  provisioningServer_->on("/ncsi.txt", HTTP_ANY, probeHandler);
+  provisioningServer_->on("/redirect", HTTP_ANY, probeHandler);
+  provisioningServer_->on("/fwlink", HTTP_ANY, probeHandler);
+  provisioningServer_->on("/canonical.html", HTTP_ANY, probeHandler);
+  provisioningServer_->on("/success.txt", HTTP_ANY, probeHandler);
+  provisioningServer_->on("/check_network_status.txt", HTTP_ANY, probeHandler);
 
   // Catch-all: redirect any unknown path or hijacked domain straight to http://achaemenid.local/
-  provisioningServer_.onNotFound([this] {
+  provisioningServer_->onNotFound([this] {
     this->touchProvisioningActivity();
     this->sendCaptiveRedirect();
   });
@@ -715,10 +747,12 @@ void BootManager::startProvisioningPortal() {
   Serial.println("================================================");
   Serial.println();
 
+  ensureProvisioningServers();
+
   // Start wildcard DNS server (UDP 53) so every OS captive check & achaemenid.local resolve to AP IP
-  dnsServer_.setErrorReplyCode(DNSReplyCode::NoError);
-  dnsServer_.setTTL(uniuno::captive_portal::kDnsTtlSeconds);
-  dnsServerStarted_ = dnsServer_.start(uniuno::captive_portal::kDnsPort, "*", WiFi.softAPIP());
+  dnsServer_->setErrorReplyCode(DNSReplyCode::NoError);
+  dnsServer_->setTTL(uniuno::captive_portal::kDnsTtlSeconds);
+  dnsServerStarted_ = dnsServer_->start(uniuno::captive_portal::kDnsPort, "*", WiFi.softAPIP());
   if (!dnsServerStarted_) {
     WARNING("[Provisioning] Failed to start Captive Portal DNS server on UDP/53.");
   }
@@ -727,7 +761,7 @@ void BootManager::startProvisioningPortal() {
   startMdnsResponder(true);
 
   registerCaptivePortalRoutes();
-  provisioningServer_.begin();
+  provisioningServer_->begin();
   provisioningServerStarted_ = true;
   // Start local WebSocket even when the phone connects directly to the ESP32 SoftAP.
   if (ctx_.startLocalWebSocketServer) ctx_.startLocalWebSocketServer();
@@ -741,14 +775,17 @@ void BootManager::startProvisioningPortal() {
 }
 
 void BootManager::stopProvisioningPortal() {
-  if (dnsServerStarted_) {
-    dnsServer_.stop();
+  if (dnsServerStarted_ && dnsServer_) {
+    dnsServer_->stop();
     dnsServerStarted_ = false;
   }
-  if (provisioningServerStarted_) {
-    provisioningServer_.stop();
+  if (provisioningServerStarted_ && provisioningServer_) {
+    provisioningServer_->stop();
     provisioningServerStarted_ = false;
   }
+  provisioningRoutesRegistered_ = false;
+  provisioningServer_.reset();
+  dnsServer_.reset();
   stopMdnsResponder();
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
@@ -760,10 +797,12 @@ void BootManager::stopProvisioningPortal() {
  */
 HOT_PATH void BootManager::loop() {
   if (UNLIKELY(state_ == BootState::PROVISIONING)) {
-    if (dnsServerStarted_) {
-      dnsServer_.processNextRequest();
+    if (dnsServerStarted_ && dnsServer_) {
+      dnsServer_->processNextRequest();
     }
-    provisioningServer_.handleClient();
+    if (provisioningServer_) {
+      provisioningServer_->handleClient();
+    }
 
     const unsigned long now = millis();
     if (now - lastProvisioningIdleCheckMs_ >= kProvisioningIdleCheckIntervalMs) {

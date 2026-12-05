@@ -148,9 +148,41 @@ struct ConfigLoadedEvent {
   WifiNetworkConfig wifi[5]; /**< WiFi configuration parsed from server */
   int wifiCount;
   const ParseResult* parsed;
+  const ConfigHeaderResult* header;
+  const char* rawConfigPayload;
   bool hasParsedConfig;
 
-  ConfigLoadedEvent() : pinCount(0), wifiCount(0), parsed(nullptr), hasParsedConfig(false) {}
+  ConfigLoadedEvent()
+      : pinCount(0), wifiCount(0), parsed(nullptr), header(nullptr), rawConfigPayload(nullptr),
+        hasParsedConfig(false) {}
+
+  bool isWifiProvided() const {
+    return (header != nullptr && header->wifiProvided) || (parsed != nullptr && parsed->wifiProvided);
+  }
+  bool isApProvided() const {
+    return (header != nullptr && header->apProvided) || (parsed != nullptr && parsed->apProvided);
+  }
+  bool isApValid() const {
+    return header != nullptr ? header->apValid : (parsed != nullptr && parsed->apValid);
+  }
+  const char* getApSsid() const { return header != nullptr ? header->apSsid : (parsed ? parsed->apSsid : ""); }
+  const char* getApPassword() const {
+    return header != nullptr ? header->apPassword : (parsed ? parsed->apPassword : "");
+  }
+  bool isMdnsProvided() const {
+    return (header != nullptr && header->mdnsProvided) || (parsed != nullptr && parsed->mdnsProvided);
+  }
+  const char* getMdnsHost() const { return header != nullptr ? header->mdnsHost : (parsed ? parsed->mdnsHost : ""); }
+  bool isAuxNodesProvided() const {
+    return (header != nullptr && header->auxNodesProvided) || (parsed != nullptr && parsed->auxNodesProvided);
+  }
+  int getAuxNodeCount() const { return header != nullptr ? header->auxNodeCount : (parsed ? parsed->auxNodeCount : 0); }
+  const AuxNodeConfig* getAuxNodes() const {
+    return header != nullptr ? header->auxNodes : (parsed ? parsed->auxNodes : nullptr);
+  }
+  bool isSegmentsProvided() const {
+    return (header != nullptr && header->segmentsProvided) || (parsed != nullptr && parsed->segmentsProvided);
+  }
 };
 
 /**

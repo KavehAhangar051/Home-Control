@@ -1,12 +1,13 @@
 #include "NetworkStorage.h"
 #include <NetworkConfigHelper.h>
 #include <Preferences.h>
+#include <WiFi.h>
 #include <Utilities/logging.h>
 #include <Optimization/StaticString.h>
 
 Preferences prefs;
 
-bool saveNetworkConfig(const ConfigLoadedEvent& config) {
+bool saveNetworkConfig(const ConfigLoadedEvent& config, bool* outHasSavedWifi) {
   bool wifiChanged = false;
   bool started = prefs.begin("AchaemenidNet", false); // false = read/write
   if (!started) {
@@ -15,59 +16,131 @@ bool saveNetworkConfig(const ConfigLoadedEvent& config) {
   }
 
   // Preserve existing WiFi credentials when this event carries no WiFi update.
-  // This is important for the boot-time ConfigLoadedEvent restored from NVS.
-  if (config.hasParsedConfig && config.parsed != nullptr && config.parsed->wifiProvided) {
-    int wifiCount = config.wifiCount > 5 ? 5 : (config.wifiCount < 0 ? 0 : config.wifiCount);
-    int currentCount = prefs.getInt("wifiCount", 0);
-    if (currentCount != wifiCount) {
-      wifiChanged = true;
-      prefs.putInt("wifiCount", wifiCount);
+  // Also retain locally-provisioned Captive Portal Wi-Fi credentials that Cloudflare
+  // does not know about so initial get_config never wipes the working router and traps
+  // the device back in the Captive Portal loop.
+  if (config.hasParsedConfig && config.isWifiProvided()) {
+    int prevCount = prefs.getInt("wifiCount", 0);
+    if (prevCount < 0) prevCount = 0;
+    if (prevCount > 5) prevCount = 5;
+
+    const uint8_t prevPortalMask = prefs.isKey("wifiPortalMask") ? prefs.getUChar("wifiPortalMask", 0) : 0;
+    String prevSsid[5];
+    String prevPass[5];
+    for (int i = 0; i < prevCount; ++i) {
+      uniuno::StaticString<8> ssidKey("ssid");
+      uniuno::StaticString<8> passKey("pass");
+      ssidKey += static_cast<char>('0' + i);
+      passKey += static_cast<char>('0' + i);
+      prevSsid[i] = prefs.isKey(ssidKey.c_str()) ? prefs.getString(ssidKey.c_str(), "") : "";
+      prevPass[i] = prefs.isKey(passKey.c_str()) ? prefs.getString(passKey.c_str(), "") : "";
     }
-    for (int i = 0; i < wifiCount; i++) {
+
+    String mergedSsid[5];
+    String mergedPass[5];
+    int mergedCount = 0;
+    uint8_t mergedPortalMask = 0;
+
+    const int serverCount = config.wifiCount > 5 ? 5 : (config.wifiCount < 0 ? 0 : config.wifiCount);
+    for (int i = 0; i < serverCount && mergedCount < 5; ++i) {
+      if (config.wifi[i].ssid[0] == '\0') continue;
+      bool dup = false;
+      for (int k = 0; k < mergedCount; ++k) {
+        if (mergedSsid[k] == config.wifi[i].ssid) {
+          dup = true;
+          break;
+        }
+      }
+      if (!dup) {
+        mergedSsid[mergedCount] = config.wifi[i].ssid;
+        mergedPass[mergedCount] = config.wifi[i].password;
+        ++mergedCount;
+      }
+    }
+
+    const String activeStaSsid = (WiFi.status() == WL_CONNECTED) ? WiFi.SSID() : String();
+    for (int j = 0; j < prevCount; ++j) {
+      if ((prevPortalMask & static_cast<uint8_t>(1U << j)) == 0 || prevSsid[j].length() == 0) {
+        continue;
+      }
+      bool alreadyInServer = false;
+      for (int k = 0; k < mergedCount; ++k) {
+        if (mergedSsid[k] == prevSsid[j]) {
+          alreadyInServer = true;
+          break;
+        }
+      }
+      if (alreadyInServer) continue;
+
+      if (mergedCount < 5) {
+        mergedSsid[mergedCount] = prevSsid[j];
+        mergedPass[mergedCount] = prevPass[j];
+        mergedPortalMask |= static_cast<uint8_t>(1U << mergedCount);
+        ++mergedCount;
+      } else if (activeStaSsid.length() > 0 && activeStaSsid == prevSsid[j]) {
+        mergedSsid[4] = prevSsid[j];
+        mergedPass[4] = prevPass[j];
+        mergedPortalMask |= static_cast<uint8_t>(1U << 4);
+      }
+    }
+
+    if (prevCount != mergedCount) {
+      wifiChanged = true;
+      prefs.putInt("wifiCount", mergedCount);
+    }
+    for (int i = 0; i < mergedCount; ++i) {
       uniuno::StaticString<8> ssidKey("ssid");
       uniuno::StaticString<8> passKey("pass");
       ssidKey += static_cast<char>('0' + i);
       passKey += static_cast<char>('0' + i);
 
-      String currentSsid = prefs.getString(ssidKey.c_str(), "");
-      String currentPass = prefs.getString(passKey.c_str(), "");
-      if (currentSsid != config.wifi[i].ssid) {
+      if (i >= prevCount || prevSsid[i] != mergedSsid[i]) {
         wifiChanged = true;
-        prefs.putString(ssidKey.c_str(), config.wifi[i].ssid);
+        prefs.putString(ssidKey.c_str(), mergedSsid[i]);
         INFOF("[NetworkStorage] Updated WiFi SSID slot %d.", i + 1);
       }
-      if (currentPass != config.wifi[i].password) {
+      if (i >= prevCount || prevPass[i] != mergedPass[i]) {
         wifiChanged = true;
-        prefs.putString(passKey.c_str(), config.wifi[i].password);
+        prefs.putString(passKey.c_str(), mergedPass[i]);
         INFO("[NetworkStorage] Updated WiFi password.");
       }
     }
-    for (int i = wifiCount; i < 5; ++i) {
+    for (int i = mergedCount; i < 5; ++i) {
       uniuno::StaticString<8> ssidKey("ssid");
       uniuno::StaticString<8> passKey("pass");
       ssidKey += static_cast<char>('0' + i);
       passKey += static_cast<char>('0' + i);
-      if (prefs.isKey(ssidKey.c_str()) || prefs.isKey(passKey.c_str())) wifiChanged = true;
-      prefs.remove(ssidKey.c_str());
-      prefs.remove(passKey.c_str());
+      if (prefs.isKey(ssidKey.c_str())) {
+        wifiChanged = true;
+        prefs.remove(ssidKey.c_str());
+      }
+      if (prefs.isKey(passKey.c_str())) {
+        wifiChanged = true;
+        prefs.remove(passKey.c_str());
+      }
+    }
+    if (!prefs.isKey("wifiPortalMask") || prevPortalMask != mergedPortalMask) {
+      prefs.putUChar("wifiPortalMask", mergedPortalMask);
     }
   }
 
-  if (config.hasParsedConfig && config.parsed != nullptr && config.parsed->apProvided) {
+  if (config.hasParsedConfig && config.isApProvided()) {
     const bool prevApConfigured = prefs.getBool("apConfigured", false);
-    const bool nextApConfigured = config.parsed->apValid;
+    const bool nextApConfigured = config.isApValid();
     if (prevApConfigured != nextApConfigured) {
       prefs.putBool("apConfigured", nextApConfigured);
     }
     if (nextApConfigured) {
+      const char* nextApSsid = config.getApSsid();
+      const char* nextApPass = config.getApPassword();
       const String prevApSsid = prefs.getString("apSsid", "");
       const String prevApPass = prefs.getString("apPass", "");
-      if (prevApSsid != config.parsed->apSsid) {
-        prefs.putString("apSsid", config.parsed->apSsid);
-        INFOF("[NetworkStorage] Updated custom AP SSID: '%s'", config.parsed->apSsid);
+      if (prevApSsid != nextApSsid) {
+        prefs.putString("apSsid", nextApSsid);
+        INFOF("[NetworkStorage] Updated custom AP SSID: '%s'", nextApSsid);
       }
-      if (prevApPass != config.parsed->apPassword) {
-        prefs.putString("apPass", config.parsed->apPassword);
+      if (prevApPass != nextApPass) {
+        prefs.putString("apPass", nextApPass);
         INFO("[NetworkStorage] Updated custom AP password.");
       }
     } else {
@@ -79,16 +152,17 @@ bool saveNetworkConfig(const ConfigLoadedEvent& config) {
     }
   }
 
-  if (config.hasParsedConfig && config.parsed != nullptr && config.parsed->mdnsProvided) {
+  if (config.hasParsedConfig && config.isMdnsProvided()) {
+    const char* nextMdns = config.getMdnsHost();
     const String prevMdns = prefs.getString("mdnsHost", "");
-    if (config.parsed->mdnsHost[0] == '\0') {
+    if (nextMdns[0] == '\0') {
       if (prevMdns.length() > 0) {
         prefs.remove("mdnsHost");
         INFO("[NetworkStorage] Reset custom mDNS hostname to default.");
       }
-    } else if (prevMdns != config.parsed->mdnsHost) {
-      prefs.putString("mdnsHost", config.parsed->mdnsHost);
-      INFOF("[NetworkStorage] Updated mDNS hostname: '%s'", config.parsed->mdnsHost);
+    } else if (prevMdns != nextMdns) {
+      prefs.putString("mdnsHost", nextMdns);
+      INFOF("[NetworkStorage] Updated mDNS hostname: '%s'", nextMdns);
     }
   }
 
@@ -137,6 +211,9 @@ bool saveNetworkConfig(const ConfigLoadedEvent& config) {
     }
   }
 
+  if (outHasSavedWifi != nullptr) {
+    *outHasSavedWifi = (prefs.getInt("wifiCount", 0) > 0);
+  }
   prefs.end();
   INFO("Network configuration saved to NVS (Preferences)");
   return wifiChanged;
@@ -194,6 +271,7 @@ void loadNetworkConfig(String ssid[5], String pass[5], int& count, MqttConfig& m
       prefs.remove("mqPass");
       prefs.remove("mqTopic");
       prefs.remove("mqQos");
+      prefs.remove("mqValid");
       prefs.end();
       mqttConfig.reset();
       return;

@@ -9,8 +9,12 @@
 #endif
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #ifdef ESP32
+#include <esp_heap_caps.h>
 #include <esp_system.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #endif
 
 namespace uniuno {
@@ -126,24 +130,50 @@ void AchaemenidMQTT::begin(const String& server, uint16_t port, const String& ba
 void AchaemenidMQTT::connect() {
   if (WiFi.status() != WL_CONNECTED || _mqttClient.connected() || _reconnectAfterDisconnect) return;
   if (!_config.isValid()) return;
+  if (_connecting) return;
 
 #ifndef UNIUNO_NATIVE_TEST
-  // Prefer CA validation; after repeated TLS failures, retain encryption but
-  // fall back to an unverified certificate so an unsynchronized clock won't block MQTT.
-  if (_tlsFirstAttemptMs == 0) _tlsFirstAttemptMs = millis();
-  if (!_tlsInsecureFallbackApplied && millis() - _tlsFirstAttemptMs >= 15000) {
-    _mqttClient.setInsecure();
-    _tlsInsecureFallbackApplied = true;
-    Serial.println("[MQTT] TLS fallback enabled: encrypted transport without certificate verification.");
+  if (_externalTlsBusy != nullptr && _externalTlsBusy()) {
+    _connManager.scheduleRetryDelay(0.5F);
+    return;
+  }
+
+  // Prefer CA validation once SNTP time is valid; if clock is still unsynchronized
+  // (e.g. 1970 right after boot), avoid guaranteed -9984 failures while keeping TLS encrypted.
+  // After 15s of failed CA attempts even with a synced clock, fall back permanently.
+  const bool clockSynced = (std::time(nullptr) >= 1700000000L);
+  if (!_tlsInsecureFallbackApplied) {
+    if (clockSynced) {
+      if (_tlsFirstAttemptMs == 0) _tlsFirstAttemptMs = millis();
+      if (millis() - _tlsFirstAttemptMs >= 15000) {
+        _mqttClient.setInsecure();
+        _tlsInsecureFallbackApplied = true;
+        Serial.println("[MQTT] TLS fallback enabled: encrypted transport without certificate verification.");
+      } else {
+        _mqttClient.setCACert(MQTTY_ROOT_CA);
+      }
+    } else {
+      _mqttClient.setInsecure();
+      if (!_tlsInsecureLoggedForUnsyncedClock) {
+        _tlsInsecureLoggedForUnsyncedClock = true;
+        Serial.println("[MQTT] System clock not synced yet; connecting over encrypted TLS without CA date check.");
+      }
+    }
   }
 #endif
   Serial.printf("[MQTT] Connecting to %s:%u (TLS)...\n", _config.server.c_str(),
                 static_cast<unsigned int>(_config.port));
 #ifdef ESP32
-  Serial.printf("[MQTT] Heap before TLS connect: free=%lu min=%lu\n", static_cast<unsigned long>(ESP.getFreeHeap()),
-                static_cast<unsigned long>(ESP.getMinFreeHeap()));
+  Serial.printf("[MQTT] Heap before TLS connect: free8=%u min8=%u maxAlloc8=%u (internal=%lu)\n",
+                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
+                static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)),
+                static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
+                static_cast<unsigned long>(ESP.getFreeHeap()));
 #endif
-  _mqttClient.connect();
+  _connecting = true;
+  if (!_mqttClient.connect()) {
+    _connecting = false;
+  }
 }
 
 void AchaemenidMQTT::disconnect(bool force) {
@@ -231,14 +261,18 @@ HOT_PATH void AchaemenidMQTT::processQueue() {
 }
 
 void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
+  _connecting = false;
 #ifndef UNIUNO_NATIVE_TEST
   _tlsFirstAttemptMs = 0;
 #endif
   (void)sessionPresent;
   Serial.println("[MQTT] Connected to MQTT broker (TLS).");
 #ifdef ESP32
-  Serial.printf("[MQTT] Heap after TLS handshake: free=%lu min=%lu\n", static_cast<unsigned long>(ESP.getFreeHeap()),
-                static_cast<unsigned long>(ESP.getMinFreeHeap()));
+  Serial.printf("[MQTT] Heap after TLS handshake: free8=%u min8=%u maxAlloc8=%u stackHWM=%lu\n",
+                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
+                static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)),
+                static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
+                static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
 #endif
   _reconnectAfterDisconnect = false;
   _connManager.onConnect();
@@ -264,6 +298,7 @@ void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
 }
 
 void AchaemenidMQTT::_onMqttDisconnect() {
+  _connecting = false;
   _subscribed = false;
   if (_reconnectAfterDisconnect) {
     _reconnectAfterDisconnect = false;

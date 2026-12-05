@@ -25,6 +25,8 @@ public:
   AchaemenidWebSocketClient(IEventDispatcher* dispatcher, StateProvider stateProvider);
   ~AchaemenidWebSocketClient();
 
+  using TlsBusyCheck = bool (*)();
+
   void begin(const String& serverUrl);
   void stop();
   void sendText(const char* payload, size_t len);
@@ -32,13 +34,10 @@ public:
   void sendText(const String& payload);
   void requestConfig();
   void syncPinState(int pin, bool state, int16_t analogValue = -1, uint8_t resolution = 0);
+  void setExternalTlsBusyCheck(TlsBusyCheck fn) { externalTlsBusy_ = fn; }
+  bool isConnecting() const { return (flags_ & FLAG_CONNECTING) != 0; }
 
-  FORCE_INLINE void setNetworkAvailable(bool available) {
-    if (available)
-      flags_ |= FLAG_NETWORK;
-    else
-      flags_ &= ~FLAG_NETWORK;
-  }
+  void setNetworkAvailable(bool available);
   FORCE_INLINE bool isNetworkAvailable() const { return (flags_ & FLAG_NETWORK) != 0; }
 
   HOT_PATH void loop();
@@ -55,8 +54,12 @@ private:
 
   volatile uint8_t flags_ = 0;
   volatile bool firstConnection_;
+  volatile bool pendingOpenSync_ = false;
+  volatile bool pendingSyncIsFirst_ = false;
+  portMUX_TYPE flagsMux_ = portMUX_INITIALIZER_UNLOCKED;
   portMUX_TYPE firstConnMux_ = portMUX_INITIALIZER_UNLOCKED;
   portMUX_TYPE clientMux_ = portMUX_INITIALIZER_UNLOCKED;
+  TlsBusyCheck externalTlsBusy_ = nullptr;
 
   unsigned long lastPingTime_ = 0;
   uint32_t lastPollCycle_ = 0;

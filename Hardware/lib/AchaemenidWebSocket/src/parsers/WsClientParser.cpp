@@ -106,45 +106,54 @@ HOT_PATH void WsClientParser::parseMessage(const websockets::WebsocketsMessage& 
     if (textLen >= 10U && std::strncmp(text, "ESP_CFG_V2", 10U) == 0) {
       Serial.println("[WebSocket] Received Config payload");
       AchaemenidConfigProtocol configParser;
-      std::unique_ptr<ParseResult> parsed(new (std::nothrow) ParseResult());
-      if (!parsed) {
-        Serial.println("[WebSocket] Out of heap memory parsing configuration payload.");
+      std::unique_ptr<ConfigHeaderResult> header(new (std::nothrow) ConfigHeaderResult());
+      if (!header) {
+        Serial.println("[WebSocket] Out of heap memory allocating configuration header.");
         return;
       }
-      (*parsed).reset();
-      if (configParser.parse(text, *parsed) &&
-          (parsed->segmentsProvided || parsed->auxNodesProvided || parsed->wifiProvided || parsed->apProvided ||
-           parsed->mdnsProvided || parsed->mqtt.valid)) {
+      if (configParser.parseStream(text, header.get()) &&
+          (header->segmentsProvided || header->auxNodesProvided || header->wifiProvided || header->apProvided ||
+           header->mdnsProvided || header->mqtt.valid)) {
         ConfigLoadedEvent event;
-        event.parsed = parsed.get();
+        event.header = header.get();
+        event.rawConfigPayload = text;
         event.hasParsedConfig = true;
-        event.pinCount = parsed->count;
-        event.mqtt = parsed->mqtt;
-        event.wifiCount = parsed->wifiCount;
-        for (int i = 0; i < parsed->wifiCount; ++i)
-          event.wifi[i] = parsed->wifi[i];
+        event.pinCount = header->segmentCount;
+        event.mqtt = header->mqtt;
+        event.wifiCount = header->wifiCount;
+        for (int i = 0; i < header->wifiCount; ++i)
+          event.wifi[i] = header->wifi[i];
         _dispatcher->dispatch(event);
       } else {
         Serial.println("[WebSocket] Rejected invalid configuration payload.");
       }
     } else if (std::strstr(text, "\"state_sync\"") != nullptr) {
       Serial.println("[WebSocket] Received state_sync payload from Cloudflare");
-      StaticJsonDocument<2048> doc;
+      DynamicJsonDocument doc(2048);
       DeserializationError error = deserializeJson(doc, text, textLen);
       if (!error) {
-        if (doc.containsKey("states")) {
-          JsonObject states = doc["states"].as<JsonObject>();
+        JsonObject states = doc.containsKey("states") ? doc["states"].as<JsonObject>() : JsonObject();
+        JsonObject values = doc.containsKey("values") ? doc["values"].as<JsonObject>() : JsonObject();
+
+        if (!states.isNull()) {
           for (JsonPair kv : states) {
+            const bool state = kv.value().as<bool>();
+            // For analog_output pins that are ON and present in "values", let the "values" pass apply the exact duty directly.
+            if (state && !values.isNull() && values.containsKey(kv.key())) {
+              continue;
+            }
             // Zero-heap integer parsing directly via standard atoi
             const int pin = atoi(kv.key().c_str());
-            const bool state = kv.value().as<bool>();
             PinStateChangeRequestEvent event{pin, state, 0, PinStateChangeOrigin::Cloudflare};
             _dispatcher->dispatch(event);
           }
         }
-        if (doc.containsKey("values")) {
-          JsonObject values = doc["values"].as<JsonObject>();
+        if (!values.isNull()) {
           for (JsonPair kv : values) {
+            // Respect explicit OFF boolean state when both maps contain the pin
+            if (!states.isNull() && states.containsKey(kv.key()) && !states[kv.key()].as<bool>()) {
+              continue;
+            }
             const int pin = atoi(kv.key().c_str());
             const int rawVal = kv.value().as<int>();
             const uint16_t clamped = rawVal <= 0 ? 0

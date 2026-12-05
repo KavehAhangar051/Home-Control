@@ -52,13 +52,7 @@ static void persistCurrentAuxNodeConfig(const char* reason) {
     xSemaphoreTake(segmentStorageMutex, portMAX_DELAY);
   }
 
-  std::unique_ptr<ParseResult> snapshot(new (std::nothrow) ParseResult());
-  if (snapshot) {
-    auxNodeManager.exportConfig(*snapshot);
-    auxNodeStorage->saveAuxNodes(*snapshot);
-  } else {
-    ERRORF("[AuxStorage] Out of memory persisting aux nodes after %s", reason);
-  }
+  auxNodeStorage->saveAuxNodes(auxNodeManager);
 
   if (segmentStorageMutex != nullptr) {
     xSemaphoreGive(segmentStorageMutex);
@@ -160,6 +154,12 @@ auto onPinChangeRequest = [](PinStateChangeRequestEvent* evt) {
       INFOF("[AutoOff] Scheduled auto-off for pin %d in %ds", evt->pin, delay);
     }
   } else {
+    if (evt->origin == PinStateChangeOrigin::Cloudflare && pinManager.hasPin(evt->pin)) {
+      const SegmentType sType = pinManager.getSegmentTypeByPin(evt->pin);
+      if (sType == SegmentType::Input || sType == SegmentType::AnalogInput) {
+        return;
+      }
+    }
     WARNINGF("[Event] Failed to set pin %d (not found or incompatible segment type)", evt->pin);
   }
 };
@@ -406,35 +406,55 @@ auto onPinChanged = [](PinStateChangedEvent* evt) {
 auto onConfigLoaded = [](ConfigLoadedEvent* evt) {
   if (evt == nullptr) return;
 
-  if (evt->hasParsedConfig && evt->parsed != nullptr) {
-    if (evt->parsed->auxNodesProvided) {
-      auxNodeManager.clearAllNodes();
-      for (int i = 0; i < evt->parsed->auxNodeCount; ++i) {
-        const AuxNodeConfig& node = evt->parsed->auxNodes[i];
-        if (!node.valid) continue;
-        auxNodeManager.upsertNode(node.nodeId, node.mac, node.pinCapacity, node.chipType, node.name);
+  if (evt->hasParsedConfig) {
+    if (evt->isAuxNodesProvided()) {
+      const AuxNodeConfig* nodes = evt->getAuxNodes();
+      const int nodeCount = evt->getAuxNodeCount();
+      if (nodes != nullptr) {
+        auxNodeManager.clearAllNodes();
+        for (int i = 0; i < nodeCount; ++i) {
+          const AuxNodeConfig& node = nodes[i];
+          if (!node.valid) continue;
+          auxNodeManager.upsertNode(node.nodeId, node.mac, node.pinCapacity, node.chipType, node.name);
+        }
+        persistCurrentAuxNodeConfig("full config apply");
       }
-      persistCurrentAuxNodeConfig("full config apply");
     }
-    if (evt->parsed->segmentsProvided) {
+    if (evt->isSegmentsProvided()) {
       pinManager.clearAllSegments();
-      evt->pinCount = ConfigApplier::apply(*evt->parsed, &pinManager, &auxNodeManager);
+      if (evt->rawConfigPayload != nullptr) {
+        int applied = 0;
+        uniuno::AchaemenidConfigProtocol configParser;
+        auto onStreamSegment = [](const SegmentConfig& seg, void* userData) {
+          int* appliedCount = static_cast<int*>(userData);
+          if (ConfigApplier::applySegment(seg, &pinManager, &auxNodeManager) && appliedCount != nullptr) {
+            (*appliedCount)++;
+          }
+        };
+        if (configParser.parseStream(evt->rawConfigPayload, nullptr, onStreamSegment, &applied)) {
+          evt->pinCount = applied;
+          INFOF("[ConfigApplier] Applied %d streamed segments.", applied);
+        }
+      } else if (evt->parsed != nullptr) {
+        evt->pinCount = ConfigApplier::apply(*evt->parsed, &pinManager, &auxNodeManager);
+      }
       persistCurrentSegmentConfig("full config apply");
     }
     configLoaded = true;
   }
 
   INFOF("[Event] Config loaded with %d pins.", evt->pinCount);
-  const bool wifiChanged = saveNetworkConfig(*evt);
+  bool hasSavedWifi = true;
+  const bool wifiChanged = saveNetworkConfig(*evt, &hasSavedWifi);
 
-  if (evt->hasParsedConfig && evt->parsed != nullptr && evt->parsed->mdnsProvided && bootManager != nullptr) {
+  if (evt->hasParsedConfig && evt->isMdnsProvided() && bootManager != nullptr) {
     bootManager->refreshMdnsIdentity();
   }
 
   if (wifiChanged && evt->hasParsedConfig) {
     WARNING("[Network] WiFi credentials changed. Restarting to apply saved networks.");
     mqttClient.disconnect(true);
-    if (evt->parsed != nullptr && evt->parsed->wifiProvided && evt->wifiCount == 0) {
+    if (evt->isWifiProvided() && !hasSavedWifi) {
       WiFi.disconnect(false, true);
     }
     Serial.flush();
@@ -497,15 +517,23 @@ auto onCloudSyncRequest = [](CloudSyncRequestEvent* evt) {
  */
 auto onNetworkStatus = [](NetworkStatusEvent* evt) {
   if (evt == nullptr) return;
-  if (wsClient) {
-    wsClient->setNetworkAvailable(evt->connected);
-  }
   if (evt->connected) {
     if (wsServer) wsServer->begin(81);
 
-    // Delay MQTT connection by 2 seconds to avoid LWIP TCP window crash
-    // caused by concurrent AsyncTCP and blocking WiFiClientSecure connections.
-    appTimer->setTimeout([] { mqttClient.connect(); }, 2000);
+    // Coordinate TLS handshakes so MQTT (RSA-2048) connects first on unfragmented
+    // DRAM and WebSocket never overlaps its TLS handshake with MQTT.
+    mqttClient.setExternalTlsBusyCheck([]() -> bool { return wsClient != nullptr && wsClient->isConnecting(); });
+    if (wsClient) {
+      wsClient->setExternalTlsBusyCheck([]() -> bool { return mqttClient.isConnecting(); });
+    }
+    mqttClient.connect();
+    if (wsClient) {
+      wsClient->setNetworkAvailable(true);
+    }
+  } else {
+    if (wsClient) {
+      wsClient->setNetworkAvailable(false);
+    }
   }
 };
 

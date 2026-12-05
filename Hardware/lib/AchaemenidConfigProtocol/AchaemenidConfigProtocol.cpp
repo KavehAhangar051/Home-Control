@@ -1,5 +1,7 @@
 #include "AchaemenidConfigProtocol.h"
 #include "NetworkConfigHelper.h"
+#include <memory>
+#include <new>
 #include <string.h>
 #include <stdlib.h>
 
@@ -106,22 +108,40 @@ static void parseTextConditions(KeyValueParser& kvp, RuleCondition* outConds, ui
   }
 }
 
-bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult) {
-  outResult.reset();
+bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResult* outHeader,
+                                           SegmentCallback onSegment, void* userData) {
+  if (outHeader != nullptr) {
+    outHeader->reset();
+  }
 
   if (!payload || payload[0] == '\0') {
     Serial.println("[ACP] Empty payload received.");
-    return outResult.success;
+    return false;
   }
 
   // بررسی هدر نسخه
   if (strncmp(payload, "ESP_CFG_V2", 10) != 0) {
     Serial.println("[ACP] Invalid protocol header.");
-    return outResult.success;
+    return false;
+  }
+
+  std::unique_ptr<SegmentConfig> activeSegPtr(new (std::nothrow) SegmentConfig());
+  if (!activeSegPtr) {
+    Serial.println("[ACP] Out of heap memory allocating segment scratch buffer.");
+    return false;
   }
 
   const char* p = payload;
-  int segIndex = -1;
+  int validSegmentCount = 0;
+  bool hasActiveSeg = false;
+
+  auto flushActiveSegment = [&]() {
+    if (hasActiveSeg && activeSegPtr->valid && onSegment != nullptr) {
+      onSegment(*activeSegPtr, userData);
+    }
+    activeSegPtr->reset();
+    hasActiveSeg = false;
+  };
 
   while (*p) {
     const char* eol = strchr(p, '\n');
@@ -138,67 +158,69 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
 
     if (strncmp(p, "C ", 2) == 0) {
       char markerBuf[4] = {0};
-      if (kvp.getValue("n", markerBuf, sizeof(markerBuf))) {
-        outResult.segmentsProvided = true;
+      if (outHeader != nullptr && kvp.getValue("n", markerBuf, sizeof(markerBuf))) {
+        outHeader->segmentsProvided = true;
       }
     } else if (strncmp(p, "E ", 2) == 0) {
-      char markerBuf[8] = {0};
-      if (kvp.getValue("n", markerBuf, sizeof(markerBuf))) {
-        outResult.auxNodesProvided = true;
-      }
-
-      char macBuf[32] = {0};
-      const int rawNodeId = kvp.getInt("id", 0);
-      const bool hasMac = kvp.getValue("mac", macBuf, sizeof(macBuf));
-      if (hasMac && isValidAuxNodeId(rawNodeId)) {
-        outResult.auxNodesProvided = true;
-        uint8_t parsedMac[6] = {0};
-        const int rawCap = kvp.getInt("cap", 4);
-        const int rawChip = kvp.getInt("chip", 0);
-        char nameEncBuf[96] = {0};
-        char nameBuf[32] = {0};
-        if (kvp.getValue("name", nameEncBuf, sizeof(nameEncBuf))) {
-          decodeValue(nameEncBuf, nameBuf, sizeof(nameBuf));
+      if (outHeader != nullptr) {
+        char markerBuf[8] = {0};
+        if (kvp.getValue("n", markerBuf, sizeof(markerBuf))) {
+          outHeader->auxNodesProvided = true;
         }
 
-        if (parseMacAddress(macBuf, parsedMac) && rawCap >= 1 &&
-            rawCap <= static_cast<int>(MAX_AUX_NODE_PIN_CAPACITY)) {
-          int targetIdx = -1;
-          for (int idx = 0; idx < outResult.auxNodeCount; ++idx) {
-            if (outResult.auxNodes[idx].nodeId == static_cast<uint8_t>(rawNodeId) ||
-                macEquals(outResult.auxNodes[idx].mac, parsedMac)) {
-              targetIdx = idx;
-              break;
+        char macBuf[32] = {0};
+        const int rawNodeId = kvp.getInt("id", 0);
+        const bool hasMac = kvp.getValue("mac", macBuf, sizeof(macBuf));
+        if (hasMac && isValidAuxNodeId(rawNodeId)) {
+          outHeader->auxNodesProvided = true;
+          uint8_t parsedMac[6] = {0};
+          const int rawCap = kvp.getInt("cap", 4);
+          const int rawChip = kvp.getInt("chip", 0);
+          char nameEncBuf[96] = {0};
+          char nameBuf[32] = {0};
+          if (kvp.getValue("name", nameEncBuf, sizeof(nameEncBuf))) {
+            decodeValue(nameEncBuf, nameBuf, sizeof(nameBuf));
+          }
+
+          if (parseMacAddress(macBuf, parsedMac) && rawCap >= 1 &&
+              rawCap <= static_cast<int>(MAX_AUX_NODE_PIN_CAPACITY)) {
+            int targetIdx = -1;
+            for (int idx = 0; idx < outHeader->auxNodeCount; ++idx) {
+              if (outHeader->auxNodes[idx].nodeId == static_cast<uint8_t>(rawNodeId) ||
+                  macEquals(outHeader->auxNodes[idx].mac, parsedMac)) {
+                targetIdx = idx;
+                break;
+              }
             }
-          }
-          if (targetIdx < 0 && outResult.auxNodeCount < MAX_AUX_NODES) {
-            targetIdx = outResult.auxNodeCount++;
-          }
-          if (targetIdx >= 0) {
-            AuxNodeConfig& node = outResult.auxNodes[targetIdx];
-            node.reset();
-            node.nodeId = static_cast<uint8_t>(rawNodeId);
-            memcpy(node.mac, parsedMac, 6);
-            node.pinCapacity = static_cast<uint8_t>(rawCap);
-            node.chipType = (rawChip >= 0 && rawChip <= static_cast<int>(AUX_CHIP_MAX))
-                                ? static_cast<AuxChipType>(rawChip)
-                                : AUX_CHIP_UNKNOWN;
-            if (nameBuf[0] != '\0') {
-              net_config::copySafeString(node.name, sizeof(node.name), nameBuf);
-            } else {
-              snprintf(node.name, sizeof(node.name), "Node-%d", rawNodeId);
+            if (targetIdx < 0 && outHeader->auxNodeCount < MAX_AUX_NODES) {
+              targetIdx = outHeader->auxNodeCount++;
             }
-            node.online = false;
-            node.valid = true;
+            if (targetIdx >= 0) {
+              AuxNodeConfig& node = outHeader->auxNodes[targetIdx];
+              node.reset();
+              node.nodeId = static_cast<uint8_t>(rawNodeId);
+              memcpy(node.mac, parsedMac, 6);
+              node.pinCapacity = static_cast<uint8_t>(rawCap);
+              node.chipType = (rawChip >= 0 && rawChip <= static_cast<int>(AUX_CHIP_MAX))
+                                  ? static_cast<AuxChipType>(rawChip)
+                                  : AUX_CHIP_UNKNOWN;
+              if (nameBuf[0] != '\0') {
+                net_config::copySafeString(node.name, sizeof(node.name), nameBuf);
+              } else {
+                snprintf(node.name, sizeof(node.name), "Node-%d", rawNodeId);
+              }
+              node.online = false;
+              node.valid = true;
+            }
+          } else {
+            Serial.printf("[ACP] Warning: Rejected invalid aux node line (id=%d mac=%s cap=%d).\n", rawNodeId, macBuf,
+                          rawCap);
           }
-        } else {
-          Serial.printf("[ACP] Warning: Rejected invalid aux node line (id=%d mac=%s cap=%d).\n", rawNodeId, macBuf,
-                        rawCap);
         }
       }
     } else if (strncmp(p, "S ", 2) == 0) {
-      segIndex++;
-      if (segIndex >= MAX_SEGMENTS) {
+      flushActiveSegment();
+      if (validSegmentCount >= MAX_SEGMENTS) {
         Serial.printf("[ACP] Max segments (%d) reached.\n", MAX_SEGMENTS);
         break;
       }
@@ -224,8 +246,10 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
           valid = valid && isLocalGpioPin(pinNum);
         }
 
-        strncpy(outResult.segments[segIndex].id, idBuf, sizeof(outResult.segments[segIndex].id) - 1);
-        strncpy(outResult.segments[segIndex].type, typeBuf, sizeof(outResult.segments[segIndex].type) - 1);
+        SegmentConfig& seg = *activeSegPtr;
+        seg.reset();
+        strncpy(seg.id, idBuf, sizeof(seg.id) - 1);
+        strncpy(seg.type, typeBuf, sizeof(seg.type) - 1);
 
         const bool isAnalogInput = (strcmp(typeBuf, "analog_input") == 0 || strcmp(typeBuf, "adc_input") == 0);
 
@@ -258,35 +282,34 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
         if (rawAth == 0 || rawAtl < 0) rawAtl = 0;
         if (rawAtl > rawAth) rawAtl = rawAth;
 
-        outResult.segments[segIndex].pin = pinNum;
-        outResult.segments[segIndex].isVirtual = isVirt;
-        outResult.segments[segIndex].nodeId = isVirt ? static_cast<uint8_t>(rawNode) : AUX_NODE_ID_LOCAL;
-        outResult.segments[segIndex].remotePin = isVirt ? static_cast<uint8_t>(rawRpin) : REMOTE_PIN_UNSET;
-        outResult.segments[segIndex].pwmResolution =
-            isAnalogInput ? DEFAULT_PWM_RESOLUTION : static_cast<uint8_t>(rawRes);
-        outResult.segments[segIndex].pwmFrequency = static_cast<uint16_t>(rawFreq);
-        outResult.segments[segIndex].adcResolution =
-            isAnalogInput ? static_cast<uint8_t>(rawRes) : DEFAULT_ADC_RESOLUTION;
-        outResult.segments[segIndex].adcSampleIntervalMs = static_cast<uint16_t>(rawSint);
-        outResult.segments[segIndex].adcDeltaThreshold = static_cast<uint16_t>(rawDelta);
-        outResult.segments[segIndex].adcHighThreshold = static_cast<uint16_t>(rawAth);
-        outResult.segments[segIndex].adcLowThreshold = static_cast<uint16_t>(rawAtl);
-        outResult.segments[segIndex].analogValue = static_cast<uint16_t>(rawVal);
-        outResult.segments[segIndex].value = (rawVal > 0);
-        outResult.segments[segIndex].autoOffDelay = kvp.getInt("ao", 0);
-        outResult.segments[segIndex].valid = valid;
+        seg.pin = pinNum;
+        seg.isVirtual = isVirt;
+        seg.nodeId = isVirt ? static_cast<uint8_t>(rawNode) : AUX_NODE_ID_LOCAL;
+        seg.remotePin = isVirt ? static_cast<uint8_t>(rawRpin) : REMOTE_PIN_UNSET;
+        seg.pwmResolution = isAnalogInput ? DEFAULT_PWM_RESOLUTION : static_cast<uint8_t>(rawRes);
+        seg.pwmFrequency = static_cast<uint16_t>(rawFreq);
+        seg.adcResolution = isAnalogInput ? static_cast<uint8_t>(rawRes) : DEFAULT_ADC_RESOLUTION;
+        seg.adcSampleIntervalMs = static_cast<uint16_t>(rawSint);
+        seg.adcDeltaThreshold = static_cast<uint16_t>(rawDelta);
+        seg.adcHighThreshold = static_cast<uint16_t>(rawAth);
+        seg.adcLowThreshold = static_cast<uint16_t>(rawAtl);
+        seg.analogValue = static_cast<uint16_t>(rawVal);
+        seg.value = (rawVal > 0);
+        seg.autoOffDelay = kvp.getInt("ao", 0);
+        seg.valid = valid;
         if (valid) {
-          outResult.segmentsProvided = true;
-          outResult.count++;
+          hasActiveSeg = true;
+          validSegmentCount++;
+          if (outHeader != nullptr) {
+            outHeader->segmentsProvided = true;
+            outHeader->segmentCount = validSegmentCount;
+          }
         } else {
-          outResult.segments[segIndex].reset();
-          segIndex--;
+          seg.reset();
         }
-      } else {
-        segIndex--;
       }
     } else if (strncmp(p, "RH ", 3) == 0 || strncmp(p, "RL ", 3) == 0) {
-      if (segIndex >= 0 && segIndex < MAX_SEGMENTS && outResult.segments[segIndex].valid) {
+      if (hasActiveSeg && activeSegPtr->valid) {
         bool isHigh = (p[1] == 'H');
         char tgtBuf[16] = {0};
 
@@ -310,11 +333,11 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
               holdTime = 0;
             }
 
-            outResult.segments[segIndex].rule.active = true;
+            activeSegPtr->rule.active = true;
             if (isHigh) {
-              int c = outResult.segments[segIndex].rule.highActionCount;
+              int c = activeSegPtr->rule.highActionCount;
               if (c < static_cast<int>(MAX_RULE_ACTIONS_PER_SIDE)) {
-                RuleAction& act = outResult.segments[segIndex].rule.highActions[c];
+                RuleAction& act = activeSegPtr->rule.highActions[c];
                 act.reset();
                 act.targetPin = targetPin;
                 act.requiredHoldTime = holdTime;
@@ -323,12 +346,12 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
                 act.actionType = static_cast<RuleActionType>(kvp.getInt("atp", 0));
                 act.delay = kvp.getInt("dly", 0);
                 parseTextConditions(kvp, act.conditions, act.conditionCount, act.conditionLogic);
-                outResult.segments[segIndex].rule.highActionCount++;
+                activeSegPtr->rule.highActionCount++;
               }
             } else {
-              int c = outResult.segments[segIndex].rule.lowActionCount;
+              int c = activeSegPtr->rule.lowActionCount;
               if (c < static_cast<int>(MAX_RULE_ACTIONS_PER_SIDE)) {
-                RuleAction& act = outResult.segments[segIndex].rule.lowActions[c];
+                RuleAction& act = activeSegPtr->rule.lowActions[c];
                 act.reset();
                 act.targetPin = targetPin;
                 act.requiredHoldTime = holdTime;
@@ -337,7 +360,7 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
                 act.actionType = static_cast<RuleActionType>(kvp.getInt("atp", 0));
                 act.delay = kvp.getInt("dly", 0);
                 parseTextConditions(kvp, act.conditions, act.conditionCount, act.conditionLogic);
-                outResult.segments[segIndex].rule.lowActionCount++;
+                activeSegPtr->rule.lowActionCount++;
               }
             }
           }
@@ -345,12 +368,12 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
       }
     } else if (strncmp(p, "RG ", 3) == 0) {
       // Range header. The following RA records append ordered actions to this range.
-      if (segIndex >= 0 && segIndex < MAX_SEGMENTS && outResult.segments[segIndex].valid) {
-        RuleConfig& rule = outResult.segments[segIndex].rule;
+      if (hasActiveSeg && activeSegPtr->valid) {
+        RuleConfig& rule = activeSegPtr->rule;
         const uint8_t c = rule.analogRangeCount;
         const int rangeId = kvp.getInt("rid", c);
         if (rangeId == c && c < MAX_ANALOG_RANGE_RULES) {
-          const uint8_t res = outResult.segments[segIndex].adcResolution;
+          const uint8_t res = activeSegPtr->adcResolution;
           const int maxScale = static_cast<int>((1UL << res) - 1UL);
           int rawMin = kvp.getInt("min", 0);
           int rawMax = kvp.getInt("max", maxScale);
@@ -373,8 +396,8 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
       }
     } else if (strncmp(p, "RA ", 3) == 0) {
       // One ordered action for a previously declared range: RA rid=0 edge=enter tgt=18 aval=128 atp=0 dly=0
-      if (segIndex >= 0 && segIndex < MAX_SEGMENTS && outResult.segments[segIndex].valid) {
-        RuleConfig& rule = outResult.segments[segIndex].rule;
+      if (hasActiveSeg && activeSegPtr->valid) {
+        RuleConfig& rule = activeSegPtr->rule;
         const int rangeId = kvp.getInt("rid", -1);
         char edgeBuf[12] = {0};
         char targetBuf[16] = {0};
@@ -406,14 +429,14 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
       }
     } else if (strncmp(p, "RR ", 3) == 0) {
       // Legacy single-action range record. Convert it into the matching edge list.
-      if (segIndex >= 0 && segIndex < MAX_SEGMENTS && outResult.segments[segIndex].valid) {
+      if (hasActiveSeg && activeSegPtr->valid) {
         char targetBuf[16] = {0};
         if (kvp.getValue("tgt", targetBuf, sizeof(targetBuf))) {
           const int targetPin = parsePinNumber(targetBuf);
-          RuleConfig& rule = outResult.segments[segIndex].rule;
+          RuleConfig& rule = activeSegPtr->rule;
           const uint8_t c = rule.analogRangeCount;
           if (isValidManagedPin(targetPin) && c < MAX_ANALOG_RANGE_RULES) {
-            const uint8_t res = outResult.segments[segIndex].adcResolution;
+            const uint8_t res = activeSegPtr->adcResolution;
             const int maxScale = static_cast<int>((1UL << res) - 1UL);
             int rawMin = kvp.getInt("min", 0);
             int rawMax = kvp.getInt("max", maxScale);
@@ -453,121 +476,129 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
       }
     } else if (strncmp(p, "M ", 2) == 0) {
       // تجزیه تنظیمات MQTT
-      char hostBuf[192] = {0};
-      char topicBuf[192] = {0};
-      char userBuf[100] = {0};
-      char passBuf[100] = {0};
+      if (outHeader != nullptr) {
+        char hostBuf[192] = {0};
+        char topicBuf[192] = {0};
+        char userBuf[100] = {0};
+        char passBuf[100] = {0};
 
-      bool hasHost = kvp.getValue("h", hostBuf, sizeof(hostBuf));
-      bool hasTopic = kvp.getValue("t", topicBuf, sizeof(topicBuf));
+        bool hasHost = kvp.getValue("h", hostBuf, sizeof(hostBuf));
+        bool hasTopic = kvp.getValue("t", topicBuf, sizeof(topicBuf));
 
-      if (hasHost && hasTopic) {
-        char decodedHost[64] = {0};
-        char decodedTopic[64] = {0};
-        char normalizedTopic[64] = {0};
-        decodeValue(hostBuf, decodedHost, sizeof(decodedHost));
-        decodeValue(topicBuf, decodedTopic, sizeof(decodedTopic));
+        if (hasHost && hasTopic) {
+          char decodedHost[64] = {0};
+          char decodedTopic[64] = {0};
+          char normalizedTopic[64] = {0};
+          decodeValue(hostBuf, decodedHost, sizeof(decodedHost));
+          decodeValue(topicBuf, decodedTopic, sizeof(decodedTopic));
 
-        if (net_config::isValidMqttHost(decodedHost) &&
-            net_config::normalizeMqttBaseTopic(decodedTopic, normalizedTopic, sizeof(normalizedTopic))) {
-          net_config::copySafeString(outResult.mqtt.host, sizeof(outResult.mqtt.host), decodedHost);
-          net_config::copySafeString(outResult.mqtt.baseTopic, sizeof(outResult.mqtt.baseTopic), normalizedTopic);
-          outResult.mqtt.port = net_config::sanitizeMqttPort(kvp.getInt("p", net_config::kDefaultMqttPort));
-          outResult.mqtt.qos = net_config::sanitizeMqttQos(kvp.getInt("q", net_config::kDefaultMqttQos));
+          if (net_config::isValidMqttHost(decodedHost) &&
+              net_config::normalizeMqttBaseTopic(decodedTopic, normalizedTopic, sizeof(normalizedTopic))) {
+            net_config::copySafeString(outHeader->mqtt.host, sizeof(outHeader->mqtt.host), decodedHost);
+            net_config::copySafeString(outHeader->mqtt.baseTopic, sizeof(outHeader->mqtt.baseTopic), normalizedTopic);
+            outHeader->mqtt.port = net_config::sanitizeMqttPort(kvp.getInt("p", net_config::kDefaultMqttPort));
+            outHeader->mqtt.qos = net_config::sanitizeMqttQos(kvp.getInt("q", net_config::kDefaultMqttQos));
 
-          if (kvp.getValue("u", userBuf, sizeof(userBuf))) {
-            decodeValue(userBuf, outResult.mqtt.user, sizeof(outResult.mqtt.user));
+            if (kvp.getValue("u", userBuf, sizeof(userBuf))) {
+              decodeValue(userBuf, outHeader->mqtt.user, sizeof(outHeader->mqtt.user));
+            } else {
+              outHeader->mqtt.user[0] = '\0';
+            }
+            if (kvp.getValue("pw", passBuf, sizeof(passBuf))) {
+              decodeValue(passBuf, outHeader->mqtt.password, sizeof(outHeader->mqtt.password));
+            } else {
+              outHeader->mqtt.password[0] = '\0';
+            }
+
+            outHeader->mqtt.valid = true;
+            Serial.printf("[ACP] MQTT Config Parsed: host=%s port=%d topic=%s qos=%d\n", outHeader->mqtt.host,
+                          outHeader->mqtt.port, outHeader->mqtt.baseTopic, outHeader->mqtt.qos);
           } else {
-            outResult.mqtt.user[0] = '\0';
+            outHeader->mqtt.reset();
+            Serial.println("[ACP] Warning: Rejected invalid MQTT config (empty/malformed host or topic).");
           }
-          if (kvp.getValue("pw", passBuf, sizeof(passBuf))) {
-            decodeValue(passBuf, outResult.mqtt.password, sizeof(outResult.mqtt.password));
-          } else {
-            outResult.mqtt.password[0] = '\0';
-          }
-
-          outResult.mqtt.valid = true;
-          Serial.printf("[ACP] MQTT Config Parsed: host=%s port=%d topic=%s qos=%d\n", outResult.mqtt.host,
-                        outResult.mqtt.port, outResult.mqtt.baseTopic, outResult.mqtt.qos);
-        } else {
-          outResult.mqtt.reset();
-          Serial.println("[ACP] Warning: Rejected invalid MQTT config (empty/malformed host or topic).");
         }
       }
     } else if (strncmp(p, "W ", 2) == 0) {
       // تجزیه تنظیمات وای‌فای
-      char ssidBuf[128] = {0};
-      char passBuf[200] = {0};
+      if (outHeader != nullptr) {
+        char ssidBuf[128] = {0};
+        char passBuf[200] = {0};
 
-      char markerBuf[4] = {0};
-      if (kvp.getValue("n", markerBuf, sizeof(markerBuf))) outResult.wifiProvided = true;
-      bool hasSsid = kvp.getValue("s", ssidBuf, sizeof(ssidBuf));
-      bool hasPass = kvp.getValue("p", passBuf, sizeof(passBuf));
+        char markerBuf[4] = {0};
+        if (kvp.getValue("n", markerBuf, sizeof(markerBuf))) outHeader->wifiProvided = true;
+        bool hasSsid = kvp.getValue("s", ssidBuf, sizeof(ssidBuf));
+        bool hasPass = kvp.getValue("p", passBuf, sizeof(passBuf));
 
-      if (hasSsid) {
-        if (!hasPass) {
-          passBuf[0] = '\0';
+        if (hasSsid) {
+          if (!hasPass) {
+            passBuf[0] = '\0';
+          }
+          outHeader->wifiProvided = true;
+          if (outHeader->wifiCount < 5) {
+            char decodedSsid[33] = {0};
+            char decodedPass[64] = {0};
+            decodeValue(ssidBuf, decodedSsid, sizeof(decodedSsid));
+            decodeValue(passBuf, decodedPass, sizeof(decodedPass));
+
+            if (net_config::isValidWifiCredential(decodedSsid, decodedPass)) {
+              int c = outHeader->wifiCount;
+              net_config::copySafeString(outHeader->wifi[c].ssid, sizeof(outHeader->wifi[c].ssid), decodedSsid);
+              net_config::copySafeString(outHeader->wifi[c].password, sizeof(outHeader->wifi[c].password), decodedPass);
+              outHeader->wifi[c].valid = true;
+              outHeader->wifiCount++;
+              Serial.printf("[ACP] WiFi Config Parsed: ssid=%s\n", outHeader->wifi[c].ssid);
+            } else if (decodedSsid[0] != '\0' || decodedPass[0] != '\0') {
+              Serial.printf("[ACP] Warning: Skipped invalid WiFi entry (ssid='%s', passLen=%u).\n", decodedSsid,
+                            static_cast<unsigned int>(strlen(decodedPass)));
+            }
+          } else {
+            Serial.println("[ACP] Warning: Max 5 WiFi networks supported; ignoring extra entry.");
+          }
         }
-        outResult.wifiProvided = true;
-        if (outResult.wifiCount < 5) {
+      }
+    } else if (strncmp(p, "A ", 2) == 0) {
+      if (outHeader != nullptr) {
+        char ssidBuf[128] = {0};
+        char passBuf[200] = {0};
+        char mdnsBuf[128] = {0};
+        const bool hasSsid = kvp.getValue("s", ssidBuf, sizeof(ssidBuf));
+        const bool hasPass = kvp.getValue("p", passBuf, sizeof(passBuf));
+        if (hasSsid && hasPass) {
           char decodedSsid[33] = {0};
           char decodedPass[64] = {0};
           decodeValue(ssidBuf, decodedSsid, sizeof(decodedSsid));
           decodeValue(passBuf, decodedPass, sizeof(decodedPass));
 
-          if (net_config::isValidWifiCredential(decodedSsid, decodedPass)) {
-            int c = outResult.wifiCount;
-            net_config::copySafeString(outResult.wifi[c].ssid, sizeof(outResult.wifi[c].ssid), decodedSsid);
-            net_config::copySafeString(outResult.wifi[c].password, sizeof(outResult.wifi[c].password), decodedPass);
-            outResult.wifi[c].valid = true;
-            outResult.wifiCount++;
-            Serial.printf("[ACP] WiFi Config Parsed: ssid=%s\n", outResult.wifi[c].ssid);
-          } else if (decodedSsid[0] != '\0' || decodedPass[0] != '\0') {
-            Serial.printf("[ACP] Warning: Skipped invalid WiFi entry (ssid='%s', passLen=%u).\n", decodedSsid,
-                          static_cast<unsigned int>(strlen(decodedPass)));
+          const bool isExplicitClear = (decodedSsid[0] == '\0' && decodedPass[0] == '\0');
+          const bool isValidAp = net_config::isValidSoftApCredential(decodedSsid, decodedPass);
+
+          if (isExplicitClear) {
+            outHeader->apProvided = true;
+            outHeader->apValid = false;
+            outHeader->apSsid[0] = '\0';
+            outHeader->apPassword[0] = '\0';
+          } else if (isValidAp) {
+            outHeader->apProvided = true;
+            outHeader->apValid = true;
+            net_config::copySafeString(outHeader->apSsid, sizeof(outHeader->apSsid), decodedSsid);
+            net_config::copySafeString(outHeader->apPassword, sizeof(outHeader->apPassword), decodedPass);
+          } else {
+            Serial.println("[ACP] Warning: Ignored partial/invalid AP config (keeping existing NVS AP settings).");
           }
-        } else {
-          Serial.println("[ACP] Warning: Max 5 WiFi networks supported; ignoring extra entry.");
         }
-      }
-    } else if (strncmp(p, "A ", 2) == 0) {
-      char ssidBuf[128] = {0};
-      char passBuf[200] = {0};
-      char mdnsBuf[128] = {0};
-      const bool hasSsid = kvp.getValue("s", ssidBuf, sizeof(ssidBuf));
-      const bool hasPass = kvp.getValue("p", passBuf, sizeof(passBuf));
-      if (hasSsid && hasPass) {
-        char decodedSsid[33] = {0};
-        char decodedPass[64] = {0};
-        decodeValue(ssidBuf, decodedSsid, sizeof(decodedSsid));
-        decodeValue(passBuf, decodedPass, sizeof(decodedPass));
-
-        const bool isExplicitClear = (decodedSsid[0] == '\0' && decodedPass[0] == '\0');
-        const bool isValidAp = net_config::isValidSoftApCredential(decodedSsid, decodedPass);
-
-        if (isExplicitClear) {
-          outResult.apProvided = true;
-          outResult.apValid = false;
-          outResult.apSsid[0] = '\0';
-          outResult.apPassword[0] = '\0';
-        } else if (isValidAp) {
-          outResult.apProvided = true;
-          outResult.apValid = true;
-          net_config::copySafeString(outResult.apSsid, sizeof(outResult.apSsid), decodedSsid);
-          net_config::copySafeString(outResult.apPassword, sizeof(outResult.apPassword), decodedPass);
-        } else {
-          Serial.println("[ACP] Warning: Ignored partial/invalid AP config (keeping existing NVS AP settings).");
+        if (kvp.getValue("m", mdnsBuf, sizeof(mdnsBuf))) {
+          decodeValue(mdnsBuf, outHeader->mdnsHost, sizeof(outHeader->mdnsHost));
+          outHeader->mdnsProvided = true;
         }
-      }
-      if (kvp.getValue("m", mdnsBuf, sizeof(mdnsBuf))) {
-        decodeValue(mdnsBuf, outResult.mdnsHost, sizeof(outResult.mdnsHost));
-        outResult.mdnsProvided = true;
       }
     } else if (strncmp(p, "N ", 2) == 0) {
-      char mdnsBuf[128] = {0};
-      if (kvp.getValue("m", mdnsBuf, sizeof(mdnsBuf))) {
-        decodeValue(mdnsBuf, outResult.mdnsHost, sizeof(outResult.mdnsHost));
-        outResult.mdnsProvided = true;
+      if (outHeader != nullptr) {
+        char mdnsBuf[128] = {0};
+        if (kvp.getValue("m", mdnsBuf, sizeof(mdnsBuf))) {
+          decodeValue(mdnsBuf, outHeader->mdnsHost, sizeof(outHeader->mdnsHost));
+          outHeader->mdnsProvided = true;
+        }
       }
     }
 
@@ -575,9 +606,53 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
     p = eol + 1;
   }
 
-  outResult.success = true;
-  Serial.printf("[ACP] Parsed %d valid segments.\n", outResult.count);
+  flushActiveSegment();
+  if (outHeader != nullptr) {
+    outHeader->success = true;
+  }
+  Serial.printf("[ACP] Parsed %d valid segments.\n", validSegmentCount);
   return true;
+}
+
+bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult) {
+  outResult.reset();
+  std::unique_ptr<ConfigHeaderResult> header(new (std::nothrow) ConfigHeaderResult());
+  if (!header) {
+    Serial.println("[ACP] Out of heap memory allocating config header.");
+    return false;
+  }
+
+  auto collectSegment = [](const SegmentConfig& seg, void* userData) {
+    auto* result = static_cast<ParseResult*>(userData);
+    if (result != nullptr && result->count < MAX_SEGMENTS) {
+      result->segments[result->count++] = seg;
+    }
+  };
+
+  if (!parseStream(payload, header.get(), collectSegment, &outResult)) {
+    return false;
+  }
+
+  for (int i = 0; i < MAX_AUX_NODES; ++i) {
+    outResult.auxNodes[i] = header->auxNodes[i];
+  }
+  outResult.auxNodeCount = header->auxNodeCount;
+  outResult.auxNodesProvided = header->auxNodesProvided;
+  outResult.mqtt = header->mqtt;
+  for (int i = 0; i < 5; ++i) {
+    outResult.wifi[i] = header->wifi[i];
+  }
+  outResult.wifiCount = header->wifiCount;
+  outResult.wifiProvided = header->wifiProvided;
+  memcpy(outResult.apSsid, header->apSsid, sizeof(outResult.apSsid));
+  memcpy(outResult.apPassword, header->apPassword, sizeof(outResult.apPassword));
+  memcpy(outResult.mdnsHost, header->mdnsHost, sizeof(outResult.mdnsHost));
+  outResult.apValid = header->apValid;
+  outResult.apProvided = header->apProvided;
+  outResult.mdnsProvided = header->mdnsProvided;
+  outResult.segmentsProvided = header->segmentsProvided;
+  outResult.success = header->success;
+  return outResult.success;
 }
 
 int AchaemenidConfigProtocol::parsePinNumber(const char* pinStr) {

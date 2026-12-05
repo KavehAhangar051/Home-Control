@@ -9,6 +9,9 @@
 #include "WssUrlParser.h"
 #include "../parsers/WsClientParser.h"
 #include <WiFi.h>
+#ifdef ESP32
+#include <esp_heap_caps.h>
+#endif
 
 namespace uniuno {
 
@@ -82,21 +85,36 @@ void AchaemenidWebSocketClient::syncPinState(int pin, bool state, int16_t analog
 void AchaemenidWebSocketClient::begin(const String& serverUrl) {
   if (UNLIKELY(flags_ & FLAG_RUNNING)) return;
   config_.serverUrl = serverUrl.c_str();
+  portENTER_CRITICAL(&flagsMux_);
   flags_ |= FLAG_RUNNING;
+  if (WiFi.status() == WL_CONNECTED)
+    flags_ |= FLAG_NETWORK;
+  else
+    flags_ &= ~FLAG_NETWORK;
+  portEXIT_CRITICAL(&flagsMux_);
   lastPingTime_ = 0;
   lastPollCycle_ = uniuno::asm_opt::get_cpu_cycle_count() - uniuno::asm_opt::ms_to_cycles(50);
   lastConnectAttemptTime_ = 0;
   nextConnectAttemptTime_ = 0;
   hasConnectAttempted_ = false;
+  pendingOpenSync_ = false;
   consecutiveFailures_ = 0;
-  if (WiFi.status() == WL_CONNECTED)
+}
+
+void AchaemenidWebSocketClient::setNetworkAvailable(bool available) {
+  portENTER_CRITICAL(&flagsMux_);
+  if (available)
     flags_ |= FLAG_NETWORK;
   else
     flags_ &= ~FLAG_NETWORK;
+  portEXIT_CRITICAL(&flagsMux_);
 }
 
 void AchaemenidWebSocketClient::stop() {
+  portENTER_CRITICAL(&flagsMux_);
   flags_ &= ~FLAG_RUNNING;
+  portEXIT_CRITICAL(&flagsMux_);
+  pendingOpenSync_ = false;
   if (client_) {
     client_->close();
   }
@@ -105,7 +123,9 @@ void AchaemenidWebSocketClient::stop() {
 void AchaemenidWebSocketClient::connectTask(void* param) {
   AchaemenidWebSocketClient* self = static_cast<AchaemenidWebSocketClient*>(param);
   self->doConnect();
+  portENTER_CRITICAL(&self->flagsMux_);
   self->flags_ &= ~FLAG_CONNECTING;
+  portEXIT_CRITICAL(&self->flagsMux_);
   self->connectTaskHandle_ = nullptr;
   vTaskDelete(nullptr);
 }
@@ -130,10 +150,13 @@ void AchaemenidWebSocketClient::doConnect() {
   newClient->onEvent([this](websockets::WebsocketsEvent ev, const String& data) { this->onEventsCallback(ev, data); });
 
 #ifdef ESP32
-  Serial.printf("[WebSocket] [Task] Free heap: %lu, Max alloc: %lu\n", static_cast<unsigned long>(ESP.getFreeHeap()),
-                static_cast<unsigned long>(ESP.getMaxAllocHeap()));
+  Serial.printf("[WebSocket] [Task] free8=%u, maxAlloc8=%u (internal=%lu)\n",
+                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
+                static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
+                static_cast<unsigned long>(ESP.getFreeHeap()));
 #endif
 
+  pendingOpenSync_ = false;
   bool connected = false;
   if (config_.isValid()) {
     Serial.printf("[WebSocket] [Task] Connecting to configured URL: %s\n", config_.serverUrl.c_str());
@@ -160,6 +183,12 @@ void AchaemenidWebSocketClient::doConnect() {
     consecutiveFailures_ = 0;
     nextConnectAttemptTime_ = 0;
     Serial.println("[WebSocket] [Task] Connected successfully!");
+#ifdef ESP32
+    Serial.printf("[WebSocket] [Task] Post-connect: free8=%u maxAlloc8=%u stackHWM=%lu\n",
+                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
+                  static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
+                  static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
+#endif
     lastPingTime_ = lastConnectAttemptTime_;
   } else {
     // Release failed TLS/WebSocket client immediately so its heap is free before next retry.
@@ -183,6 +212,18 @@ HOT_PATH void AchaemenidWebSocketClient::loop() {
   if (UNLIKELY((flags_ & (FLAGS_CAN_POLL | FLAG_CONNECTING)) != FLAGS_CAN_POLL)) return;
 
   if (client_ && LIKELY(client_->available())) {
+    if (UNLIKELY(pendingOpenSync_)) {
+      pendingOpenSync_ = false;
+      if (pendingSyncIsFirst_) {
+        Serial.println("[WebSocket] Sending initial state & config request...");
+        sendText("{\"type\":\"get_all_states\"}");
+      } else {
+        Serial.println("[WebSocket] Sending reconnect state sync & config request...");
+        sendText(stateProvider_ ? stateProvider_() : "{}");
+      }
+      requestConfig();
+    }
+
     // 4-cycle CCOUNT hardware throttle (~66 Hz / 15ms) — zero millis() calls when idle!
     if (LIKELY(!uniuno::asm_opt::is_cycle_interval_elapsed(
             lastPollCycle_, uniuno::asm_opt::ms_to_cycles(WS_CLIENT_POLL_INTERVAL_MS)))) {
@@ -210,7 +251,13 @@ HOT_PATH void AchaemenidWebSocketClient::loop() {
     return;
   }
 
+  if (externalTlsBusy_ != nullptr && externalTlsBusy_()) {
+    return;
+  }
+
+  portENTER_CRITICAL(&flagsMux_);
   flags_ |= FLAG_CONNECTING;
+  portEXIT_CRITICAL(&flagsMux_);
 
   const BaseType_t taskResult =
       xTaskCreatePinnedToCore(AchaemenidWebSocketClient::connectTask, "wsConnect", WS_CONNECT_TASK_STACK, this,
@@ -220,7 +267,9 @@ HOT_PATH void AchaemenidWebSocketClient::loop() {
     lastConnectAttemptTime_ = millis();
     hasConnectAttempted_ = true;
     if (consecutiveFailures_ < 255) ++consecutiveFailures_;
+    portENTER_CRITICAL(&flagsMux_);
     flags_ &= ~FLAG_CONNECTING;
+    portEXIT_CRITICAL(&flagsMux_);
     connectTaskHandle_ = nullptr;
     const unsigned long nextRetryDelay =
         consecutiveFailures_ >= WS_MAX_FAST_RETRIES ? WS_RETRY_DELAY_AFTER_MAX_FAILURES_MS : WS_RETRY_DELAY_MS;
@@ -243,14 +292,14 @@ void AchaemenidWebSocketClient::onEventsCallback(websockets::WebsocketsEvent eve
     portEXIT_CRITICAL(&firstConnMux_);
 
     if (isFirst) {
-      Serial.println("[WebSocket] Connection Opened (First). Requesting configuration and states...");
-      sendText("{\"type\":\"get_all_states\"}");
+      Serial.println("[WebSocket] Connection Opened (First). Queuing config and states request...");
     } else {
-      Serial.println("[WebSocket] Connection Reopened. Requesting configuration and syncing local state...");
-      sendText(stateProvider_ ? stateProvider_() : "{}");
+      Serial.println("[WebSocket] Connection Reopened. Queuing config and state sync...");
     }
-    requestConfig();
+    pendingSyncIsFirst_ = isFirst;
+    pendingOpenSync_ = true;
   } else if (event == websockets::WebsocketsEvent::ConnectionClosed) {
+    pendingOpenSync_ = false;
     Serial.println("[WebSocket] Connection Closed");
   }
 }
