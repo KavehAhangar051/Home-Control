@@ -35,10 +35,12 @@ This document is the primary technical guide for contributors and coding agents 
 - The settings/nodes synchronization Effect must not copy the render-time `viewport` snapshot back into the ref. Node drag updates can trigger renders while an imperative camera gesture has a newer frame, so doing so can restore an older camera position.
 - This is a frontend camera-state correction only. Canvas node geometry persistence, segment/group state, ESP32 commands, MQTT/WebSocket payloads and backend contracts are unchanged.
 
-## Segment card presentation (5 December 2026)
+## Segment card presentation and LM35 Gauge (5 December 2026)
 
 - The browser-local `showSegmentSettingsMenus` preference controls per-segment settings controls and suppresses GPIO pin-number badges in user-facing cards while enabled; GPIO assignments and persisted segment records remain unchanged.
 - Digital input cards render only «فعال»/«غیرفعال» from the existing live pin state. PWM output cards use «روشن»/«خاموش» and omit the redundant PWM suffix. Analog-input cards retain the interpreted value and its bar/gauge while hiding raw ADC, voltage, threshold-number and GPIO metadata; instant-read interaction and threshold-driven bar visualization remain available.
+- LM35 Gauge presentation uses a fixed, per-segment display range with up to four ordered cutoffs. The range and cutoffs are stored in the existing dashboard-side `analogInterpretation` config; normalization clamps them to the supported 0–150 °C model range. Gauge display mode is honored, so selecting text mode no longer forces the dial. The SVG keeps its content aspect ratio inside a compact card body and uses neutral theme tokens only.
+- Gauge range settings are visual only. They do not modify LM35 conversion/calibration, ADC resolution or sampling settings, MQTT/WebSocket payloads, Cloudflare device configuration, ESP32 firmware contracts or backend behavior.
 - These are presentation-only changes. Segment state, ADC/PWM calculations, slider commands, MQTT payloads, persistence and ESP32 firmware contracts are unchanged.
 
 ## Verified device command feedback and notification preferences (5 December 2026)

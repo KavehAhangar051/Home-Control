@@ -129,11 +129,12 @@ function AnalogInputBody({
     );
   }
 
-  if (interpretation.model === "lm35") {
+  if (interpretation.model === "lm35" && interpretation.displayMode === "gauge") {
     return (
       <TemperatureGauge
         title={segment.title}
         value={displayValue}
+        range={interpretation.gaugeRange}
         icon={
           showEmojiIcon ? (
             <span className="text-sm leading-none">{segment.icon}</span>

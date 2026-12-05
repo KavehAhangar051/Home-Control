@@ -258,6 +258,141 @@ export default function AnalogInputConfigEditor({
         </div>
       </div>
 
+      {source === "sensor" &&
+        interpretation.model === "lm35" &&
+        interpretation.displayMode === "gauge" && (
+          <div className="space-y-2 rounded-xl border border-border-color bg-secondary/50 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-text-primary">مقیاس و آستانه‌های دما</span>
+              <span className="text-[9px] text-text-muted">°C</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className="text-[10px] text-text-muted">حداقل مقیاس</span>
+                <input
+                  type="number"
+                  dir="ltr"
+                  min={0}
+                  max={149}
+                  step="0.5"
+                  value={interpretation.gaugeRange.min}
+                  onChange={(event) => {
+                    const min = Number(event.target.value);
+                    if (!Number.isFinite(min)) return;
+                    setInterpretation((current) => ({
+                      ...current,
+                      gaugeRange: { ...current.gaugeRange, min },
+                    }));
+                  }}
+                  className="h-8 w-full rounded-lg border border-border-color bg-card-bg-solid px-2 font-mono text-xs text-text-primary"
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className="text-[10px] text-text-muted">حداکثر مقیاس</span>
+                <input
+                  type="number"
+                  dir="ltr"
+                  min={1}
+                  max={150}
+                  step="0.5"
+                  value={interpretation.gaugeRange.max}
+                  onChange={(event) => {
+                    const max = Number(event.target.value);
+                    if (!Number.isFinite(max)) return;
+                    setInterpretation((current) => ({
+                      ...current,
+                      gaugeRange: { ...current.gaugeRange, max },
+                    }));
+                  }}
+                  className="h-8 w-full rounded-lg border border-border-color bg-card-bg-solid px-2 font-mono text-xs text-text-primary"
+                />
+              </label>
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-medium text-text-secondary">مرز تقسیم‌بندی بازه‌ها</span>
+                <span className="font-mono text-[9px] text-text-muted" dir="ltr">
+                  {interpretation.gaugeRange.cutoffs.length}/4
+                </span>
+              </div>
+              {interpretation.gaugeRange.cutoffs.length > 0 ? (
+                <div className="grid grid-cols-2 gap-2">
+                  {interpretation.gaugeRange.cutoffs.map((cutoff, index) => (
+                    <label key={index} className="flex min-w-0 items-center gap-1">
+                      <span className="shrink-0 text-[9px] text-text-muted">{index + 1}.</span>
+                      <input
+                        type="number"
+                        dir="ltr"
+                        min={interpretation.gaugeRange.min}
+                        max={interpretation.gaugeRange.max}
+                        step="0.5"
+                        value={cutoff}
+                        aria-label={`آستانه دمایی ${index + 1}`}
+                        onChange={(event) => {
+                          const next = Number(event.target.value);
+                          if (!Number.isFinite(next)) return;
+                          setInterpretation((current) => ({
+                            ...current,
+                            gaugeRange: {
+                              ...current.gaugeRange,
+                              cutoffs: current.gaugeRange.cutoffs.map((value, itemIndex) =>
+                                itemIndex === index ? next : value,
+                              ),
+                            },
+                          }));
+                        }}
+                        className="h-8 min-w-0 w-full rounded-lg border border-border-color bg-card-bg-solid px-2 font-mono text-xs text-text-primary"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`حذف آستانه ${index + 1}`}
+                        onClick={() =>
+                          setInterpretation((current) => ({
+                            ...current,
+                            gaugeRange: {
+                              ...current.gaugeRange,
+                              cutoffs: current.gaugeRange.cutoffs.filter(
+                                (_, itemIndex) => itemIndex !== index,
+                              ),
+                            },
+                          }))
+                        }
+                        className="flex size-7 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-card-bg-solid hover:text-text-primary"
+                      >
+                        ×
+                      </button>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[10px] text-text-muted">همه دماها در یک بازه نمایش داده می‌شوند.</p>
+              )}
+              <button
+                type="button"
+                disabled={interpretation.gaugeRange.cutoffs.length >= 4}
+                onClick={() => {
+                  const { min, max, cutoffs } = interpretation.gaugeRange;
+                  const previous = cutoffs.length ? Math.max(...cutoffs) : min;
+                  const next = Math.min(max - 1, previous + Math.max(1, (max - min) / 4));
+                  if (next <= previous || next >= max) return;
+                  setInterpretation((current) => ({
+                    ...current,
+                    gaugeRange: {
+                      ...current.gaugeRange,
+                      cutoffs: [...current.gaugeRange.cutoffs, next],
+                    },
+                  }));
+                }}
+                className="h-8 w-full rounded-lg border border-border-color text-[10px] font-semibold text-text-secondary transition-colors hover:bg-card-bg-solid disabled:opacity-40"
+              >
+                افزودن آستانه
+              </button>
+            </div>
+            <p className="text-[9px] leading-4 text-text-muted">
+              این بازه‌ها فقط مقیاس و تقسیم‌بندی ظاهری Gauge را تغییر می‌دهند؛ کالیبراسیون و داده سنسور تغییر نمی‌کند.
+            </p>
+          </div>
+        )}
       {source === "sensor" && interpretation.model === "lm35" && (
         <div className="space-y-2.5 rounded-xl border border-border-color bg-bg-primary p-2.5">
           <div className="flex items-center justify-between gap-2">

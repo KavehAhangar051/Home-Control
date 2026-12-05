@@ -11,16 +11,17 @@ import {
   GaugeTicks,
   GaugeTrack,
   GaugeZones,
-  zoneColor,
   type Zone,
 } from "@/components/gauge";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import type { AnalogGaugeRangeConfig } from "@/features/iot/utils/analogInput";
 
 interface TemperatureGaugeProps {
   title: string;
   value: number;
+  range: AnalogGaugeRangeConfig;
   icon: ReactNode;
   isAlertHigh: boolean;
   isRefreshing: boolean;
@@ -29,9 +30,18 @@ interface TemperatureGaugeProps {
   onRefresh: () => void;
 }
 
+const ZONE_COLORS = [
+  "var(--text-muted)",
+  "var(--text-secondary)",
+  "var(--text-primary)",
+  "var(--text-secondary)",
+  "var(--text-muted)",
+];
+
 function TemperatureGauge({
   title,
   value,
+  range,
   icon,
   isAlertHigh,
   isRefreshing,
@@ -41,130 +51,118 @@ function TemperatureGauge({
 }: TemperatureGaugeProps) {
   const dashboardReduced = useDashboardReducedMotion();
   const shouldAnimate = animationsEnabled && !dashboardReduced;
-  const scaleMax = Math.min(150, Math.max(50, Math.ceil(value / 10) * 10));
-  const gaugeValue = Math.min(scaleMax, Math.max(0, value));
-
+  const gaugeValue = Math.min(range.max, Math.max(range.min, value));
   const zones: Zone[] = [
-    { to: 18, color: "var(--accent4)" },
-    { to: 28, color: "var(--success)" },
-    { to: 35, color: "var(--warning)" },
-    { to: scaleMax, color: "var(--destructive)" },
+    ...range.cutoffs.map((to, index) => ({
+      to,
+      color: ZONE_COLORS[index % ZONE_COLORS.length],
+    })),
+    {
+      to: range.max,
+      color: ZONE_COLORS[range.cutoffs.length % ZONE_COLORS.length],
+    },
   ];
 
   return (
     <section
       aria-label={`${title}: ${value.toFixed(1)} درجه سانتی‌گراد`}
-      className={`flex size-full min-h-[184px] flex-col justify-between gap-1 rounded-xl px-3 pb-2 pt-2.5 text-text-primary ${isUltraCompact ? "min-h-[164px]" : ""}`}
+      className={`flex size-full min-h-[164px] flex-col gap-0.5 px-1.5 py-1 text-text-primary ${isUltraCompact ? "min-h-[148px]" : ""}`}
     >
-      <div className="flex min-w-0 items-center justify-between gap-2">
+      <div className="flex min-h-11 min-w-0 items-center justify-between gap-2 pe-14">
         <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden="true"
-            className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary"
+            className="flex size-7 shrink-0 items-center justify-center text-text-secondary"
           >
             {icon}
           </span>
           <span className="truncate text-sm font-semibold">{title}</span>
         </div>
-        {isAlertHigh ? (
-          <span className="shrink-0 rounded-md bg-warning/15 px-2 py-1 text-[11px] font-medium text-warning">
-            هشدار
-          </span>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-2">
+          {isAlertHigh ? (
+            <span className="rounded-md border border-border-color px-2 py-1 text-[10px] font-medium text-text-secondary">
+              هشدار
+            </span>
+          ) : null}
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={onRefresh}
+                  aria-label={`خواندن آنی ${title}`}
+                  className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-colors hover:text-text-primary active:scale-[0.96]"
+                >
+                  <RefreshCw
+                    className={`size-4 ${isRefreshing ? "animate-spin" : ""}`}
+                    strokeWidth={2}
+                  />
+                </button>
+              }
+            />
+            <TooltipContent dir="rtl" className="z-[150]">
+              خواندن آنی دما
+            </TooltipContent>
+          </Tooltip>
+        </div>
       </div>
 
-      <div className={`relative flex min-h-[88px] flex-1 items-center justify-center ${isUltraCompact ? "min-h-[76px]" : ""}`} dir="ltr">
-        <Gauge
-          role="img"
-          aria-label={`${title}: ${value.toFixed(1)} °C`}
-          value={gaugeValue}
-          min={0}
-          max={scaleMax}
-          startAngle={45}
-          endAngle={315}
-          radius={108}
-          padding={43}
-          fit="content"
-          transition={shouldAnimate ? { duration: 0.28 } : undefined}
-          className="h-full w-full text-text-primary"
-        >
-          <GaugeTrack width={13} color="currentColor" opacity={0.12} />
-          <GaugeZones
-            zones={zones}
-            width={13}
-            gap={2}
-            cap="butt"
-            endCap="round"
-          />
-          <GaugeArc
-            width={13}
-            color={zoneColor(zones, gaugeValue, "var(--accent3)")}
-            cap="round"
-          />
-          <GaugeTicks
-            count={20}
-            offset={18}
-            length={7}
-            width={1.5}
-            color="currentColor"
-            opacity={0.3}
-          />
-          <GaugeTickLabels
-            count={5}
-            offset={34}
-            fontSize={12}
-            color="var(--text-secondary)"
-            weight="medium"
-            format={(tick) => String(Math.round(tick))}
-          />
-          <GaugeNeedle
-            length={0.76}
-            width={7}
-            gap={25}
-            color="var(--text-primary)"
-          />
-          <GaugeHub radius={7} color="var(--text-primary)" />
-          <GaugeText
-            y={43}
-            fontSize={36}
-            weight="bold"
-            color="var(--text-primary)"
-            className="font-sans tabular-nums"
+      <div className="flex min-h-0 flex-1 items-center justify-center" dir="ltr">
+        <div className="inline-block h-full max-h-[126px] max-w-full aspect-[1.12/1]">
+          <Gauge
+            role="img"
+            aria-label={`${title}: ${value.toFixed(1)} °C`}
+            value={gaugeValue}
+            min={range.min}
+            max={range.max}
+            startAngle={45}
+            endAngle={315}
+            radius={88}
+            padding={30}
+            fit="content"
+            transition={shouldAnimate ? { duration: 0.28 } : undefined}
+            className="block size-full text-text-primary"
           >
-            {value.toFixed(1)}
-          </GaugeText>
-          <GaugeText
-            y={66}
-            fontSize={12}
-            weight="medium"
-            color="var(--text-secondary)"
-          >
-            °C
-          </GaugeText>
-        </Gauge>
-      </div>
-
-      <div className="flex items-center justify-end">
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                onClick={onRefresh}
-                aria-label={`خواندن آنی ${title}`}
-                className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-accent3/60 hover:text-text-primary active:scale-[0.94]"
-              >
-                <RefreshCw
-                  className={`size-4 ${isRefreshing ? "animate-spin text-accent3" : ""}`}
-                  strokeWidth={2}
-                />
-              </button>
-            }
-          />
-          <TooltipContent dir="rtl" className="z-[150]">
-            خواندن آنی دما
-          </TooltipContent>
-        </Tooltip>
+            <GaugeTrack width={10} color="var(--border-color)" opacity={1} />
+            <GaugeZones zones={zones} width={10} gap={1.5} cap="butt" endCap="round" />
+            <GaugeArc width={10} color="var(--text-primary)" cap="round" />
+            <GaugeTicks
+              count={12}
+              offset={13}
+              length={6}
+              width={1}
+              color="var(--text-muted)"
+              opacity={0.8}
+            />
+            <GaugeTickLabels
+              count={4}
+              offset={26}
+              fontSize={10}
+              color="var(--text-secondary)"
+              weight="medium"
+              format={(tick) => String(Number.isInteger(tick) ? tick : tick.toFixed(1))}
+            />
+            <GaugeNeedle length={0.72} width={5} gap={20} color="var(--text-primary)" />
+            <GaugeHub radius={5} color="var(--text-primary)" />
+            <GaugeText
+              y={34}
+              fontSize={30}
+              weight="bold"
+              color="var(--text-primary)"
+              className="font-sans tabular-nums"
+            >
+              {value.toFixed(1)}
+            </GaugeText>
+            <GaugeText
+              y={53}
+              fontSize={10}
+              weight="medium"
+              color="var(--text-secondary)"
+            >
+              °C
+            </GaugeText>
+          </Gauge>
+        </div>
       </div>
       <span className="sr-only">
         {title}: {value.toFixed(1)} درجه سانتی‌گراد
