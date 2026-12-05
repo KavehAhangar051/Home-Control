@@ -221,7 +221,7 @@ public class IOSSpeechRecognitionPlugin: CAPPlugin, CAPBridgedPlugin {
                         }
                     }
 
-                    if let error {
+                    if error != nil {
                         self.failRecognition("تشخیص فرمان صوتی در iOS ناموفق بود. دوباره تلاش کنید.", sessionId: sessionId)
                     }
                 }
