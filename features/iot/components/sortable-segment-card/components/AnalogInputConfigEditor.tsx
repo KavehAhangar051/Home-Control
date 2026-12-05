@@ -278,7 +278,9 @@ export default function AnalogInputConfigEditor({
                   value={interpretation.gaugeRange.min}
                   onChange={(event) => {
                     const min = Number(event.target.value);
+
                     if (!Number.isFinite(min)) return;
+
                     setInterpretation((current) => ({
                       ...current,
                       gaugeRange: { ...current.gaugeRange, min },
@@ -298,7 +300,9 @@ export default function AnalogInputConfigEditor({
                   value={interpretation.gaugeRange.max}
                   onChange={(event) => {
                     const max = Number(event.target.value);
+
                     if (!Number.isFinite(max)) return;
+
                     setInterpretation((current) => ({
                       ...current,
                       gaugeRange: { ...current.gaugeRange, max },
@@ -330,7 +334,9 @@ export default function AnalogInputConfigEditor({
                         aria-label={`آستانه دمایی ${index + 1}`}
                         onChange={(event) => {
                           const next = Number(event.target.value);
+
                           if (!Number.isFinite(next)) return;
+
                           setInterpretation((current) => ({
                             ...current,
                             gaugeRange: {
@@ -375,8 +381,11 @@ export default function AnalogInputConfigEditor({
                   const previous = cutoffs.length
                     ? Math.max(...cutoffs.map((cutoff) => cutoff.value))
                     : min;
+
                   const next = Math.min(max - 1, previous + Math.max(1, (max - min) / 4));
+
                   if (next <= previous || next >= max) return;
+
                   setInterpretation((current) => ({
                     ...current,
                     gaugeRange: {
