@@ -669,7 +669,10 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
               : `برد کمکی #${data.id ?? ""} در حافظه ESP32 مرکزی ذخیره شد.`;
 
           deps.showToast?.(actionText, "success");
-
+        } else if (
+          (data.type === undefined || data.type === "pin_update") &&
+          (data.state !== undefined || data.value !== undefined)
+        ) {
           const pinKey = normalizeManagedPinIdentifier(data.pin);
 
           if (pinKey === null) return;
@@ -732,19 +735,18 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       deps.setIsLocal(deps.getIsMqttDeviceOnline?.() ?? false);
       setLocalWsFn(null);
 
-        const exhaustedCycle = candidates.length > 0 && candidateFailures + 1 >= candidates.length;
+      const exhaustedCycle = candidates.length > 0 && candidateFailures + 1 >= candidates.length;
 
-        if ((wasConnected || exhaustedCycle) && isPageVisible) {
-          deps.requestMqttFallbackSync?.();
-        }
+      if ((wasConnected || exhaustedCycle) && isPageVisible) {
+        deps.requestMqttFallbackSync?.();
+      }
 
-        console.warn("[LocalWS] Local connection closed; trying the next discovery target.");
-        scheduleReconnect();
-      };
+      console.warn("[LocalWS] Local connection closed; trying the next discovery target.");
+      scheduleReconnect();
+    };
 
-      socket.onerror = () => {
-        if (ws === socket) socket.close();
-      };
+    socket.onerror = () => {
+      if (ws === socket) socket.close();
     };
 
     const applyNetworkUpdate = (info: AndroidLocalNetworkInfo | null, forceReprobe: boolean) => {

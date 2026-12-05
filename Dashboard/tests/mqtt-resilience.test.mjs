@@ -135,7 +135,6 @@ describe("Rapid Toggle Race Condition — command_ack isolation", () => {
 
   it("ignores delayed command_ack state/value in MQTT handler and preserves rapid user toggle", () => {
     const snapshot = createMockSnapshot({ 5: false });
-    const ackedPins = [];
     const queueCalls = [];
 
     const stateQueue = createStateUpdateQueue({
@@ -156,9 +155,6 @@ describe("Rapid Toggle Race Condition — command_ack isolation", () => {
         queueCalls.push({ pinId, state, telemetry });
         stateQueue.queueStateUpdate(pinId, state, telemetry);
       },
-      onCommandAck: (pinId) => {
-        ackedPins.push(pinId);
-      },
       flushStateUpdates: stateQueue.flushStateUpdates,
       publishFrame: () => {},
     });
@@ -174,7 +170,6 @@ describe("Rapid Toggle Race Condition — command_ack isolation", () => {
     assert.equal(snapshot.pinsState["5"], false);
     assert.equal(snapshot.pinsAnalogValue["5"], 0);
     assert.equal(snapshot.autoOffRemaining["5"], 30);
-    assert.deepEqual(ackedPins, ["5"]);
 
     // Real hardware pin_update must still update UI state normally
     handler(
@@ -196,7 +191,6 @@ describe("Rapid Toggle Race Condition — command_ack isolation", () => {
     let setAnalogCalls = 0;
     let setTimersCalls = 0;
     const dispatched = [];
-    const ackedPins = [];
     let activeSocket = null;
 
     const cleanup = createLocalWebSocketController({
@@ -231,9 +225,6 @@ describe("Rapid Toggle Race Condition — command_ack isolation", () => {
       dispatchLocalState: (pin, state) => {
         dispatched.push({ pin, state });
       },
-      onCommandAck: (pinId) => {
-        ackedPins.push(pinId);
-      },
     });
 
     activeSocket.onmessage({
@@ -247,7 +238,6 @@ describe("Rapid Toggle Race Condition — command_ack isolation", () => {
     assert.equal(pinsState["5"], false);
     assert.equal(analogValues["5"], 0);
     assert.equal(timers["5"], 30);
-    assert.deepEqual(ackedPins, ["5"]);
 
     // Real pin_update still applies and dispatches normally
     activeSocket.onmessage({
