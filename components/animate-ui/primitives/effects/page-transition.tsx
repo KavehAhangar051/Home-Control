@@ -129,6 +129,7 @@ function runCompositorEntrance(
 
   if (!container.animate) return;
 
+
   const isRtl = isRtlDocument();
   const keyframes =
     effect === "iris" && hasPointerOrigin && typeof window !== "undefined"
