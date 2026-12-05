@@ -320,112 +320,113 @@ export function Select({
   return (
     <div className={cn("relative w-full", wrapperClassName)} dir={dir}>
       <LayoutGroup id={`dashboard-select-${selectId}`}>
-      <SelectPrimitive.Root
-        name={name}
-        disabled={disabled}
-        required={required}
-        modal={false}
-        value={controlledValue}
-        defaultValue={uncontrolledDefault}
-        onValueChange={handleValueChange}
-        onOpenChange={(open) => setIsOpen(open)}
-      >
-        <SelectPrimitive.Trigger
-          render={
-            <motion.button
-              layoutId={`${selectId}-surface`}
-              transition={morphTransition}
-              animate={{ opacity: isOpen ? 0 : 1 }}
-              style={{ borderRadius: size === "xs" || size === "sm" ? 8 : 12 }}
-            />
-          }
-          id={selectId}
-          ref={ref}
-          data-slot="select"
-          dir={dir}
-          aria-label={ariaLabel}
-          aria-labelledby={ariaLabelledBy}
-          aria-invalid={Boolean(error) || undefined}
-          aria-describedby={error ? errorId : ariaDescribedBy}
-          onPointerDown={onPointerDown}
-          className={cn(
-            "group/select-trigger flex w-full cursor-pointer items-center justify-between border border-border-color bg-bg-main text-start text-text-primary transition-[border-color,background-color,color] duration-150 hover:border-accent3-medium hover:bg-card-hover-bg/45 focus-visible:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3/25 data-popup-open:border-accent3 data-popup-open:ring-2 data-popup-open:ring-accent3/25",
-            TRIGGER_SIZE_CLASSES[size],
-            disabledClass,
-            error &&
-              "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/25 data-popup-open:border-destructive",
-            className,
-          )}
+        <SelectPrimitive.Root
+          name={name}
+          disabled={disabled}
+          required={required}
+          modal={false}
+          value={controlledValue}
+          defaultValue={uncontrolledDefault}
+          onValueChange={handleValueChange}
+          onOpenChange={(open) => setIsOpen(open)}
         >
-          <SelectPrimitive.Value
+          <SelectPrimitive.Trigger
+            render={
+              <motion.button
+                layoutId={`${selectId}-surface`}
+                transition={morphTransition}
+                animate={{ opacity: isOpen ? 0 : 1 }}
+                style={{ borderRadius: size === "xs" || size === "sm" ? 8 : 12 }}
+              />
+            }
+            id={selectId}
+            ref={ref}
+            data-slot="select"
+            dir={dir}
+            aria-label={ariaLabel}
+            aria-labelledby={ariaLabelledBy}
+            aria-invalid={Boolean(error) || undefined}
+            aria-describedby={error ? errorId : ariaDescribedBy}
+            onPointerDown={onPointerDown}
             className={cn(
-              "min-w-0 flex-1 truncate",
-              isPlaceholderSelected && "text-text-muted font-normal",
+              "group/select-trigger flex w-full cursor-pointer items-center justify-between border border-border-color bg-bg-main text-start text-text-primary transition-[border-color,background-color,color] duration-150 hover:border-accent3-medium hover:bg-card-hover-bg/45 focus-visible:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3/25 data-popup-open:border-accent3 data-popup-open:ring-2 data-popup-open:ring-accent3/25",
+              TRIGGER_SIZE_CLASSES[size],
+              disabledClass,
+              error &&
+                "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/25 data-popup-open:border-destructive",
+              className,
             )}
           >
-            {(currentVal: string | null) => {
-              const matched =
-                currentVal !== null
-                  ? optionMap.get(currentVal)
-                  : (selectedOption ?? optionMap.values().next().value);
-
-              return matched ? matched.label : fromInternalValue(currentVal);
-            }}
-          </SelectPrimitive.Value>
-          <SelectPrimitive.Icon className="inline-flex shrink-0 items-center text-text-muted transition-[color,transform] duration-150 group-hover/select-trigger:text-text-primary group-data-popup-open/select-trigger:rotate-180 group-data-popup-open/select-trigger:text-accent3 motion-reduce:transition-none">
-            <ChevronDown
-              className={size === "xs" ? "size-3.5" : "size-4"}
-              strokeWidth={1.8}
-              aria-hidden="true"
-            />
-          </SelectPrimitive.Icon>
-        </SelectPrimitive.Trigger>
-
-        <SelectPrimitive.Portal>
-          <SelectPrimitive.Positioner
-            alignItemWithTrigger={isFinePointer}
-            side="bottom"
-            align="start"
-            sideOffset={isFinePointer ? 0 : 6}
-            className="isolate z-[120] outline-none"
-          >
-            <SelectPrimitive.Popup
-              render={
-                <motion.div
-                  layoutId={`${selectId}-surface`}
-                  transition={morphTransition}
-                  style={{ borderRadius: 16 }}
-                />
-              }
-              dir={dir ?? "rtl"}
-              onPointerDown={(e) => e.stopPropagation()}
-              data-slot="select-content"
+            <SelectPrimitive.Value
               className={cn(
-                "z-[120] max-h-(--available-height) min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-1.5rem))] origin-(--transform-origin) overflow-hidden rounded-xl border border-border-color bg-card-bg-solid p-1 text-text-primary shadow-xl ring-1 ring-foreground/5 outline-none",
-                !reducedMotion && "duration-250 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 data-closed:duration-350",
-                contentClassName,
+                "min-w-0 flex-1 truncate",
+                isPlaceholderSelected && "text-text-muted font-normal",
               )}
             >
-              <SelectPrimitive.List className="custom-scrollbar flex max-h-64 flex-col gap-0.5 overflow-y-auto p-0.5">
-                {entries.map((entry) =>
-                  entry.kind === "group" ? (
-                    <SelectPrimitive.Group key={`group-${entry.label}`} className="py-0.5">
-                      {entry.label && (
-                        <SelectPrimitive.GroupLabel className="px-2.5 py-1 text-[10px] font-semibold text-text-muted">
-                          {entry.label}
-                        </SelectPrimitive.GroupLabel>
-                      )}
-                      {entry.options.map(renderItem)}
-                    </SelectPrimitive.Group>
-                  ) : (
-                    renderItem(entry)
-                  ),
+              {(currentVal: string | null) => {
+                const matched =
+                  currentVal !== null
+                    ? optionMap.get(currentVal)
+                    : (selectedOption ?? optionMap.values().next().value);
+
+                return matched ? matched.label : fromInternalValue(currentVal);
+              }}
+            </SelectPrimitive.Value>
+            <SelectPrimitive.Icon className="inline-flex shrink-0 items-center text-text-muted transition-[color,transform] duration-150 group-hover/select-trigger:text-text-primary group-data-popup-open/select-trigger:rotate-180 group-data-popup-open/select-trigger:text-accent3 motion-reduce:transition-none">
+              <ChevronDown
+                className={size === "xs" ? "size-3.5" : "size-4"}
+                strokeWidth={1.8}
+                aria-hidden="true"
+              />
+            </SelectPrimitive.Icon>
+          </SelectPrimitive.Trigger>
+
+          <SelectPrimitive.Portal>
+            <SelectPrimitive.Positioner
+              alignItemWithTrigger={isFinePointer}
+              side="bottom"
+              align="start"
+              sideOffset={isFinePointer ? 0 : 6}
+              className="isolate z-[120] outline-none"
+            >
+              <SelectPrimitive.Popup
+                render={
+                  <motion.div
+                    layoutId={`${selectId}-surface`}
+                    transition={morphTransition}
+                    style={{ borderRadius: 16 }}
+                  />
+                }
+                dir={dir ?? "rtl"}
+                onPointerDown={(e) => e.stopPropagation()}
+                data-slot="select-content"
+                className={cn(
+                  "z-[120] max-h-(--available-height) min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-1.5rem))] origin-(--transform-origin) overflow-hidden rounded-xl border border-border-color bg-card-bg-solid p-1 text-text-primary shadow-xl ring-1 ring-foreground/5 outline-none",
+                  !reducedMotion &&
+                    "duration-250 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 data-closed:duration-350",
+                  contentClassName,
                 )}
-              </SelectPrimitive.List>
-            </SelectPrimitive.Popup>
-          </SelectPrimitive.Positioner>
-        </SelectPrimitive.Portal>
-      </SelectPrimitive.Root>
+              >
+                <SelectPrimitive.List className="custom-scrollbar flex max-h-64 flex-col gap-0.5 overflow-y-auto p-0.5">
+                  {entries.map((entry) =>
+                    entry.kind === "group" ? (
+                      <SelectPrimitive.Group key={`group-${entry.label}`} className="py-0.5">
+                        {entry.label && (
+                          <SelectPrimitive.GroupLabel className="px-2.5 py-1 text-[10px] font-semibold text-text-muted">
+                            {entry.label}
+                          </SelectPrimitive.GroupLabel>
+                        )}
+                        {entry.options.map(renderItem)}
+                      </SelectPrimitive.Group>
+                    ) : (
+                      renderItem(entry)
+                    ),
+                  )}
+                </SelectPrimitive.List>
+              </SelectPrimitive.Popup>
+            </SelectPrimitive.Positioner>
+          </SelectPrimitive.Portal>
+        </SelectPrimitive.Root>
       </LayoutGroup>
 
       {error && (
@@ -436,3 +437,4 @@ export function Select({
     </div>
   );
 }
+
