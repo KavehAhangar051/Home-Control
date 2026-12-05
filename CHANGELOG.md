@@ -23,6 +23,10 @@ This file is the single place where dashboard version entries are maintained. [V
 
 ## [1.9.0] - 2026-12-05
 
+### Fixed
+
+- Keeps the infinite Canvas camera position stable when node geometry updates trigger React renders. The viewport ref remains synchronized by the gesture and viewport mutation paths instead of being overwritten by a potentially stale React snapshot.
+
 ### Changed
 
 - Replaces the standard LM35 analog-input tile with the Gauge UI Temperature dial, including calibrated Celsius readout, temperature zones, responsive scale, reduced-motion support and the existing instant-read action. ADC calibration, sampling, thresholds and all device/backend contracts remain unchanged.

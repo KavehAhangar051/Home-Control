@@ -21,6 +21,12 @@ This document is the primary technical guide for contributors and coding agents 
 
 ---
 
+## Infinite Canvas viewport ownership (5 December 2026)
+
+- `useCanvasController` treats `viewportRef` as the synchronous source of truth for camera gestures. Pan, zoom, animation and submode-switch paths update the ref directly before React state commits.
+- The settings/nodes synchronization Effect must not copy the render-time `viewport` snapshot back into the ref. Node drag updates can trigger renders while an imperative camera gesture has a newer frame, so doing so can restore an older camera position.
+- This is a frontend camera-state correction only. Canvas node geometry persistence, segment/group state, ESP32 commands, MQTT/WebSocket payloads and backend contracts are unchanged.
+
 ## Segment card presentation (5 December 2026)
 
 - The browser-local `showSegmentSettingsMenus` preference controls per-segment settings controls and suppresses GPIO pin-number badges in user-facing cards while enabled; GPIO assignments and persisted segment records remain unchanged.

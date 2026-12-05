@@ -149,8 +149,9 @@ export function useCanvasController({
   React.useEffect(() => {
     settingsRef.current = settings;
     nodesRef.current = nodes;
-    viewportRef.current = viewport;
-  }, [settings, nodes, viewport]);
+    // Viewport mutations update this ref synchronously, including imperative gesture frames.
+    // Syncing it from React state here can overwrite a newer camera position with a stale render.
+  }, [settings, nodes]);
 
   const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
   const hasInitialFitRef = React.useRef<boolean>(Boolean(readStoredCanvasViewport(activeSubMode)));
