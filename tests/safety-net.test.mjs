@@ -623,7 +623,6 @@ describe("Phases 2-9 Hardening: Rollback, Circuit Breaker, Retries, Consistency 
         { targetPin: "2", actionOn: true },
         { targetPin: "4", actionOn: false },
       ],
-      useIoTStore.getState().setPinsState,
       () => {},
       () => {},
       {

@@ -1209,7 +1209,7 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 
 ## CodSpeed interaction benchmark coverage (5 December 2026)
 
-- The deterministic Tinybench suite includes the production optimistic single-pin update function with a stubbed device gateway, an eight-output batch-sync path with already-matching states, and a separate eight-output Zustand state-merge scenario.
-- Canvas coverage includes the shared viewport fitter, a representative group cascade-drag frame, Bezier geometry for the 23-segment fixture, grid-transform updates, magnetic target lookup in a 96-node workflow, and drag/motion target calculations across 128 nodes.
+- The deterministic Tinybench suite includes the production optimistic single-pin update function with a stubbed device gateway, an eight-output batch-sync path with already-matching states, and a separate eight-output Zustand state-merge scenario. Batch digital and analog optimistic state now commits through one atomic store update and preserves object identity when all supplied values already match.
+- Canvas coverage includes the shared viewport fitter, a representative group cascade-drag frame, Bezier geometry for the 23-segment fixture, grid-transform updates, magnetic target lookup in a 96-node workflow with the same gesture-scoped validator cache used by the pointer interaction, and drag/motion target calculations across 128 nodes.
 - These benchmarks measure JavaScript CPU work in CodSpeed Simulation. The device gateway is stubbed: they do not send MQTT, WebSocket, Cloudflare, or ESP32 commands. They also do not render React, CSS, SVG, WAAPI, or GPU frames.
 - Use matched Chrome/Android WebView Performance and Layers traces to measure real interaction latency, FPS, paint, compositor layers, and GPU memory. Do not infer those metrics from CodSpeed simulation timings.

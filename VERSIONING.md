@@ -48,6 +48,10 @@ Commit types guide the release decision; they do not silently modify versions.
 
 ## Recent dashboard release notes
 
+### Dashboard 1.8.14
+
+- Merges optimistic digital and analog state for batch pin actions in one Zustand update, skipping unchanged values while preserving the existing gateway dispatch, rollback, timer and device protocol behavior. Corrects the magnetic-target benchmark to reuse the gesture-scoped validator used by the live pointer path. Dashboard-only PATCH optimization.
+
 ### Dashboard 1.8.13
 
 - Extends the opt-in browser performance report with Long Animation Frame timing breakdowns and bounded attribution for the three longest contributing main-thread scripts. Script query strings and fragments are excluded; collection remains local and production-opt-in. No ESP32, MQTT, persistence, Native or backend behavior changes. Dashboard-only PATCH.

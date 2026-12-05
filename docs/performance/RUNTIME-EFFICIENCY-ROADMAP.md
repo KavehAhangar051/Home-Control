@@ -245,3 +245,10 @@ The benchmark entry point now separates CPU-only workloads from promise-based pi
 The first split-suite run contains 21 benchmarks: 18 synchronous MQTT/workflow/config/Canvas workloads measured with Tinybench `runSync()`, and 3 asynchronous pin-update workloads measured with `run()`. The run [6b1416](https://app.codspeed.io/KavehAhangar051/Home-Control-Dashboard/runs/6b1416eba105dade1006bdaf) is the new baseline. Its `state_sync` result is 790.7 µs with 5 system calls and no CodSpeed issue warning; the previous async-runner warning is no longer reported.
 
 CPU Simulation still excludes system-call time, so do not treat its values as end-to-end wall time or FPS. CodSpeed Walltime uses Macro Runners, which are limited to organization-owned repositories; this personal-account repository therefore remains on CPU Simulation. Use browser/Android WebView traces for real interaction latency and frame pacing.
+
+
+## CodSpeed batch-store atomic update and magnetic benchmark fidelity — 2026-12-05
+
+The eight-output batch pin path now merges digital state and analog duty updates in one Zustand state transition. The store action lazily copies only maps that contain changed values and returns the original state when both update maps are already identical. This removes a second listener notification and avoids publishing no-op updates in the idempotent batch case. The gateway call, action ordering, optimistic values, rollback behavior, timer cleanup, and MQTT/Local WebSocket/Cloudflare contracts remain unchanged.
+
+The 96-node magnetic-target benchmark now primes and reuses the same gesture-scoped connection validator as useWorkflowInteractions, measuring the per-pointer-frame scan rather than repeatedly rebuilding graph indexes. The separate workflow wire-validation benchmark continues to measure validator construction and a full target scan. CodSpeed comparison is pending; Simulation remains a CPU-work metric, not device FPS or wall-clock input latency.

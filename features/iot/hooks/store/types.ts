@@ -192,6 +192,10 @@ export interface SegmentsSlice {
   setPinsAnalogValue: (
     values: Record<string, number> | ((prev: Record<string, number>) => Record<string, number>),
   ) => void;
+  setPinsStateAndAnalogValues: (
+    pins: Record<string, boolean>,
+    analogValues: Record<string, number>,
+  ) => void;
   setPinsLastNonZeroValue: (
     values: Record<string, number> | ((prev: Record<string, number>) => Record<string, number>),
   ) => void;
