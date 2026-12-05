@@ -1,0 +1,804 @@
+"use client";
+// Adapted from https://beui.dev/components/motion/tabs (LazyMotion, RTL & dashboard semantic tokens)
+
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  cancelFrame,
+  frame,
+  MotionConfig,
+  type MotionValue,
+  m,
+  type Transition,
+  useSpring,
+} from "motion/react";
+import {
+  type ComponentProps,
+  createContext,
+  type HTMLAttributes,
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { triggerHaptic } from "@/lib/haptics";
+import { cn } from "@/lib/utils";
+
+const DEFAULT_LABELS = {
+  scrollLeft: "اسکرول تب‌ها به چپ",
+  scrollRight: "اسکرول تب‌ها به راست",
+} as const;
+
+interface TabsLabels {
+  scrollLeft: string;
+  scrollRight: string;
+}
+
+type Variant = "pill" | "underline" | "segment";
+
+type IconDisplay = "always" | "selected";
+
+type Track = Record<"x" | "y" | "width" | "height", MotionValue<number>>;
+
+interface TabsContextValue {
+  value: string;
+  setValue: (nextValue: string) => void;
+  layoutId: string;
+  variant: Variant;
+  icons: IconDisplay;
+  track: Track;
+  placed: boolean;
+  setPlaced: (placed: boolean) => void;
+  tabStop: string | null;
+  registerTab: (value: string, disabled: boolean) => void;
+  unregisterTab: (value: string) => void;
+  tabId: (value: string) => string;
+  scrollLeftLabel: string;
+  scrollRightLabel: string;
+}
+
+const TabsCtx = createContext<TabsContextValue | null>(null);
+
+function useTabs(): TabsContextValue {
+  const ctx = useContext(TabsCtx);
+
+  if (!ctx) {
+    throw new Error("Tabs.* must be used inside <Tabs>");
+  }
+
+  return ctx;
+}
+
+// Critically damped glide without overshoot so overflow lists never flash transient scrollbars.
+const TABS_TRANSITION: Transition = {
+  type: "spring",
+  stiffness: 245,
+  damping: 36,
+  mass: 1.2,
+};
+
+const ICON_GAP = 6;
+
+export function Tabs<T extends string = string>({
+  defaultValue,
+  value,
+  onValueChange,
+  variant = "pill",
+  icons = "always",
+  labels,
+  sound = false,
+  children,
+  className,
+}: {
+  defaultValue?: T;
+  value?: T;
+  onValueChange?: (value: T) => void;
+  variant?: Variant;
+  icons?: IconDisplay;
+  labels?: Partial<TabsLabels>;
+  sound?: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  const [internal, setInternal] = useState<string>(defaultValue ?? "");
+  const layoutId = useId();
+  const baseId = useId();
+  const reduce = useDashboardReducedMotion();
+  const controlled = value !== undefined;
+  const current = controlled ? value : internal;
+
+  const setValue = useCallback(
+    (nextValue: string) => {
+      if (nextValue !== current && sound) {
+        triggerHaptic("tap");
+      }
+
+      if (!controlled) {
+        setInternal(nextValue);
+      }
+
+      // SAFETY: Triggers inside <Tabs> only supply values from the T union.
+      onValueChange?.(nextValue as T);
+    },
+    [controlled, current, onValueChange, sound],
+  );
+
+  const x = useSpring(0, TABS_TRANSITION);
+  const y = useSpring(0, TABS_TRANSITION);
+  const width = useSpring(0, TABS_TRANSITION);
+  const height = useSpring(0, TABS_TRANSITION);
+  const track = useMemo(() => ({ x, y, width, height }), [x, y, width, height]);
+  const [placed, setPlaced] = useState(false);
+  const [tabs, setTabs] = useState<Map<string, boolean>>(() => new Map());
+
+  const registerTab = useCallback((tab: string, disabled: boolean) => {
+    setTabs((map) => (map.get(tab) === disabled ? map : new Map(map).set(tab, disabled)));
+  }, []);
+
+  const unregisterTab = useCallback((tab: string) => {
+    setTabs((map) => {
+      if (!map.has(tab)) return map;
+
+      const next = new Map(map);
+      next.delete(tab);
+
+      return next;
+    });
+  }, []);
+
+  let tabStop: string | null = null;
+
+  if (tabs.size > 0) {
+    const enabled = Array.from(tabs).filter(([, disabled]) => !disabled);
+
+    tabStop = enabled.some(([tab]) => tab === current) ? current : (enabled[0]?.[0] ?? "");
+  }
+
+  const tabId = useCallback(
+    (tab: string) => `${baseId}-tab-${tab.replace(/[^\w-]/g, "_")}`,
+    [baseId],
+  );
+
+  const scrollLeftLabel = labels?.scrollLeft ?? DEFAULT_LABELS.scrollLeft;
+  const scrollRightLabel = labels?.scrollRight ?? DEFAULT_LABELS.scrollRight;
+
+  const contextValue = useMemo<TabsContextValue>(
+    () => ({
+      value: current,
+      setValue,
+      layoutId,
+      variant,
+      icons,
+      track,
+      placed,
+      setPlaced,
+      tabStop,
+      registerTab,
+      unregisterTab,
+      tabId,
+      scrollLeftLabel,
+      scrollRightLabel,
+    }),
+    [
+      current,
+      icons,
+      layoutId,
+      placed,
+      registerTab,
+      scrollLeftLabel,
+      scrollRightLabel,
+      setValue,
+      tabId,
+      tabStop,
+      track,
+      unregisterTab,
+      variant,
+    ],
+  );
+
+  return (
+    <MotionConfig transition={reduce ? { duration: 0 } : TABS_TRANSITION}>
+      <TabsCtx.Provider value={contextValue}>
+        <m.div layoutRoot className={className}>
+          {children}
+        </m.div>
+      </TabsCtx.Provider>
+    </MotionConfig>
+  );
+}
+
+const LIST_CLASSES: Record<Variant, string> = {
+  pill: "inline-flex items-center gap-1 rounded-full border border-border-color bg-card-bg p-1",
+  underline: "inline-flex items-center gap-1 border-b border-border-color",
+  segment:
+    "inline-flex items-center gap-0 rounded-full border border-border-color bg-card-bg p-0.5",
+};
+
+export function TabsList({
+  children,
+  className,
+  wrapperClassName,
+  onKeyDown,
+  ...props
+}: {
+  wrapperClassName?: string;
+} & HTMLAttributes<HTMLDivElement>) {
+  const { variant, value, icons, track, placed, setPlaced, scrollLeftLabel, scrollRightLabel } =
+    useTabs();
+
+  const reduce = useDashboardReducedMotion();
+  const tracked = icons === "selected" && variant !== "underline";
+  const rootRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const viewportId = useId();
+  const [edges, setEdges] = useState({ overflow: false, left: false, right: false });
+
+  const measure = useCallback(() => {
+    const root = rootRef.current;
+    const viewport = viewportRef.current;
+
+    if (!root || !viewport) return;
+
+    const overflow = viewport.scrollWidth > root.clientWidth + 1;
+    const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+    const rtl = getComputedStyle(viewport).direction === "rtl";
+
+    const fromLeft = Math.max(
+      0,
+      Math.min(max, rtl ? max + viewport.scrollLeft : viewport.scrollLeft),
+    );
+
+    const next = {
+      overflow,
+      left: fromLeft > 1,
+      right: fromLeft < max - 1,
+    };
+
+    setEdges((previous) =>
+      previous.overflow === next.overflow &&
+      previous.left === next.left &&
+      previous.right === next.right
+        ? previous
+        : next,
+    );
+  }, []);
+
+  const reveal = useCallback(
+    (tab: HTMLElement | null) => {
+      const viewport = viewportRef.current;
+
+      if (!viewport || !tab) return;
+
+      const frameRect = viewport.getBoundingClientRect();
+      const itemRect = tab.getBoundingClientRect();
+      const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+      const rtl = getComputedStyle(viewport).direction === "rtl";
+
+      const fromLeft = Math.max(
+        0,
+        Math.min(max, rtl ? max + viewport.scrollLeft : viewport.scrollLeft),
+      );
+
+      const left = frameRect.left + (fromLeft > 1 ? 36 : 0);
+      const right = frameRect.right - (fromLeft < max - 1 ? 36 : 0);
+
+      const delta =
+        itemRect.left < left
+          ? itemRect.left - left
+          : itemRect.right > right
+            ? itemRect.right - right
+            : 0;
+
+      if (delta) {
+        viewport.scrollBy({ left: delta, behavior: reduce ? "instant" : "smooth" });
+      }
+    },
+    [reduce],
+  );
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const viewport = viewportRef.current;
+    const list = listRef.current;
+
+    if (!root || !viewport || !list) return;
+
+    const update = () => {
+      measure();
+      reveal(list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]'));
+    };
+
+    const observer = new ResizeObserver(update);
+    observer.observe(root);
+    observer.observe(viewport);
+    observer.observe(list);
+    viewport.addEventListener("scroll", measure, { passive: true });
+    update();
+
+    return () => {
+      observer.disconnect();
+      viewport.removeEventListener("scroll", measure);
+    };
+  }, [measure, reveal]);
+
+  useLayoutEffect(() => {
+    void children;
+    void value;
+    void edges.overflow;
+    measure();
+    reveal(
+      listRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ?? null,
+    );
+  }, [children, value, edges.overflow, measure, reveal]);
+
+  useLayoutEffect(() => {
+    if (!tracked) return;
+
+    const list = listRef.current;
+
+    if (!list) return;
+
+    void children;
+
+    const place = () => {
+      const tabs = Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]'));
+      const targetTab = tabs.find((tab) => tab.dataset.tabsValue === value);
+      const target = targetTab?.parentElement ?? null;
+
+      if (!target) return;
+
+      // Measure settled tab widths (selected icon open, others folded) before paint.
+      const iconSlots = Array.from(
+        list.querySelectorAll<HTMLElement>('[role="tab"] > [data-tabs-icon]'),
+      );
+
+      const saved = iconSlots.map((icon) => [icon.style.width, icon.style.marginInlineEnd]);
+
+      for (const icon of iconSlots) {
+        const open = icon.parentElement?.parentElement === target;
+        icon.style.width = open ? "auto" : "0px";
+        icon.style.marginInlineEnd = open ? `${ICON_GAP}px` : "0px";
+      }
+
+      const box = {
+        x: target.offsetLeft,
+        y: target.offsetTop,
+        width: target.getBoundingClientRect().width,
+        height: target.offsetHeight,
+      };
+
+      iconSlots.forEach((icon, index) => {
+        const prev = saved[index];
+
+        if (prev) {
+          icon.style.width = prev[0] ?? "";
+          icon.style.marginInlineEnd = prev[1] ?? "";
+        }
+      });
+
+      const instant = reduce || track.width.get() === 0;
+
+      for (const key of ["x", "y", "width", "height"] as const) {
+        if (instant) {
+          track[key].jump(box[key]);
+        } else {
+          track[key].set(box[key]);
+        }
+      }
+
+      if (box.width > 0) {
+        setPlaced(true);
+      }
+    };
+
+    place();
+
+    const observer = new ResizeObserver(place);
+
+    for (const tab of list.querySelectorAll('[role="tab"]')) {
+      if (tab.parentElement) observer.observe(tab.parentElement);
+    }
+
+    return () => observer.disconnect();
+  }, [tracked, value, children, reduce, track, setPlaced]);
+
+  useLayoutEffect(() => {
+    if (variant === "underline") return;
+
+    const list = listRef.current;
+
+    if (!list) return;
+
+    void children;
+    void placed;
+
+    const labels = Array.from(list.querySelectorAll<HTMLElement>("[data-tabs-label]"));
+    const indicator = list.querySelector<HTMLElement>("[data-tabs-indicator]");
+    const target = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+
+    if (!indicator || !target || target.dataset.tabsValue !== value) {
+      for (const label of labels) {
+        label.style.clipPath = "inset(0 100% 0 0)";
+      }
+
+      return;
+    }
+
+    let frames = 0;
+    let stillFrames = 0;
+    let previous: { left: number; right: number } | undefined;
+
+    const syncClips = () => {
+      const pill = (reduce ? target : indicator).getBoundingClientRect();
+
+      const clips = labels.map((label) => {
+        const bounds = label.getBoundingClientRect();
+        const left = Math.max(0, Math.min(bounds.width, pill.left - bounds.left));
+        const right = Math.max(0, Math.min(bounds.width, bounds.right - pill.right));
+
+        return left + right >= bounds.width
+          ? "inset(0 100% 0 0)"
+          : `inset(0 ${right}px 0 ${left}px)`;
+      });
+
+      labels.forEach((label, index) => {
+        const nextClip = clips[index];
+
+        if (nextClip && label.style.clipPath !== nextClip) {
+          label.style.clipPath = nextClip;
+        }
+      });
+
+      frames += 1;
+
+      stillFrames =
+        previous &&
+        Math.abs(pill.left - previous.left) < 0.01 &&
+        Math.abs(pill.right - previous.right) < 0.01
+          ? stillFrames + 1
+          : 0;
+
+      previous = { left: pill.left, right: pill.right };
+
+      if (reduce || (frames > 4 && stillFrames >= 4)) {
+        cancelFrame(syncClips);
+      }
+    };
+
+    frame.postRender(syncClips, true);
+
+    const resync = () => {
+      frames = 0;
+      stillFrames = 0;
+      previous = undefined;
+      cancelFrame(syncClips);
+      frame.postRender(syncClips, true);
+    };
+
+    const observer = new ResizeObserver(resync);
+    observer.observe(list);
+
+    return () => {
+      observer.disconnect();
+      cancelFrame(syncClips);
+    };
+  }, [value, children, variant, reduce, placed]);
+
+  const onListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(event);
+
+    if (event.defaultPrevented) return;
+
+    const list = listRef.current;
+
+    if (!list || !(event.target instanceof HTMLButtonElement)) return;
+
+    const tabs = Array.from(list.querySelectorAll<HTMLButtonElement>('[role="tab"]')).filter(
+      (tab) => !tab.disabled && tab.closest('[role="tablist"]') === list,
+    );
+
+    const at = tabs.indexOf(event.target);
+
+    if (at < 0) return;
+
+    const rtl = getComputedStyle(list).direction === "rtl";
+    const forward = rtl ? "ArrowLeft" : "ArrowRight";
+    const back = rtl ? "ArrowRight" : "ArrowLeft";
+
+    const next =
+      event.key === forward
+        ? tabs[(at + 1) % tabs.length]
+        : event.key === back
+          ? tabs[(at - 1 + tabs.length) % tabs.length]
+          : event.key === "Home"
+            ? tabs[0]
+            : event.key === "End"
+              ? tabs[tabs.length - 1]
+              : null;
+
+    if (!next) return;
+
+    event.preventDefault();
+    next.focus();
+    next.click();
+  };
+
+  const scroll = (direction: number) => {
+    const viewport = viewportRef.current;
+
+    if (viewport) {
+      viewport.scrollBy({
+        left: direction * viewport.clientWidth * 0.8,
+        behavior: reduce ? "instant" : "smooth",
+      });
+    }
+  };
+
+  const controlClass =
+    "absolute inset-y-0 z-20 inline-flex w-8 cursor-pointer items-center justify-center text-text-primary transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent3 disabled:pointer-events-none disabled:opacity-0";
+
+  const surfaceClass = variant === "pill" || variant === "segment" ? "rounded-full bg-card-bg" : "";
+
+  return (
+    <div
+      ref={rootRef}
+      className={cn(
+        "relative isolate flex w-full max-w-full min-w-0 items-center",
+        edges.overflow && surfaceClass,
+        wrapperClassName,
+      )}
+    >
+      {edges.overflow && (
+        <button
+          type="button"
+          aria-label={scrollLeftLabel}
+          aria-controls={viewportId}
+          disabled={!edges.left}
+          onClick={() => scroll(-1)}
+          className={cn(controlClass, "left-0 rounded-l-full")}
+        >
+          <ChevronLeft className="size-4" aria-hidden="true" />
+        </button>
+      )}
+      <m.div
+        ref={viewportRef}
+        id={viewportId}
+        layoutScroll
+        className={cn(
+          "w-full min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          edges.overflow && "[border-radius:inherit]",
+        )}
+        style={
+          edges.overflow
+            ? {
+                maskImage: `linear-gradient(to right, ${edges.left ? "transparent, black 36px" : "black, black 0px"}, ${edges.right ? "black calc(100% - 36px), transparent" : "black 100%"})`,
+              }
+            : undefined
+        }
+        onFocusCapture={(event) => {
+          if (event.target instanceof HTMLElement && event.target.getAttribute("role") === "tab") {
+            reveal(event.target);
+          }
+        }}
+      >
+        <div
+          {...props}
+          ref={listRef}
+          role="tablist"
+          onKeyDown={onListKeyDown}
+          className={cn(LIST_CLASSES[variant], "w-max", tracked && "relative", className)}
+        >
+          {children}
+        </div>
+      </m.div>
+      {edges.overflow && edges.left && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-9 rounded-l-[inherit] backdrop-blur-[2px] [mask-image:linear-gradient(to_right,black,transparent)]"
+        />
+      )}
+      {edges.overflow && edges.right && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-9 rounded-r-[inherit] backdrop-blur-[2px] [mask-image:linear-gradient(to_left,black,transparent)]"
+        />
+      )}
+      {edges.overflow && (
+        <button
+          type="button"
+          aria-label={scrollRightLabel}
+          aria-controls={viewportId}
+          disabled={!edges.right}
+          onClick={() => scroll(1)}
+          className={cn(controlClass, "right-0 rounded-r-full")}
+        >
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TriggerIcon({ icon, active }: { icon: ReactNode; active: boolean }) {
+  const { icons } = useTabs();
+  const reduce = useDashboardReducedMotion();
+
+  if (icons === "always") {
+    return (
+      <span aria-hidden="true" className="me-1.5 inline-flex shrink-0 items-center">
+        {icon}
+      </span>
+    );
+  }
+
+  return (
+    <m.span
+      aria-hidden="true"
+      data-tabs-icon=""
+      initial={false}
+      animate={{
+        width: active ? "auto" : 0,
+        marginInlineEnd: active ? ICON_GAP : 0,
+        opacity: active ? 1 : 0,
+        scale: active ? 1 : 0.6,
+      }}
+      transition={reduce ? { duration: 0 } : TABS_TRANSITION}
+      className="inline-flex shrink-0 items-center justify-center overflow-hidden"
+    >
+      {icon}
+    </m.span>
+  );
+}
+
+export function TabsTrigger({
+  value,
+  icon,
+  children,
+  className,
+  indicatorClassName,
+  onClick,
+  ...props
+}: {
+  value: string;
+  icon?: ReactNode;
+  indicatorClassName?: string;
+} & Omit<ComponentProps<"button">, "value">) {
+  const {
+    value: current,
+    setValue,
+    layoutId,
+    variant,
+    icons,
+    track,
+    placed,
+    tabStop,
+    registerTab,
+    unregisterTab,
+    tabId,
+  } = useTabs();
+
+  const active = current === value;
+  const disabled = Boolean(props.disabled);
+
+  useLayoutEffect(() => {
+    registerTab(value, disabled);
+  }, [registerTab, value, disabled]);
+
+  useLayoutEffect(() => () => unregisterTab(value), [unregisterTab, value]);
+
+  const a11y = {
+    id: tabId(value),
+    tabIndex: !disabled && (tabStop === null || tabStop === value) ? 0 : -1,
+  };
+
+  const content = icon ? (
+    <>
+      <TriggerIcon icon={icon} active={active} />
+      {children}
+    </>
+  ) : (
+    children
+  );
+
+  const [initialClip] = useState(() => (active ? "inset(0)" : "inset(0 100% 0 0)"));
+
+  if (variant === "underline") {
+    return (
+      <button
+        {...a11y}
+        {...props}
+        type="button"
+        role="tab"
+        aria-selected={active}
+        onClick={(event) => {
+          onClick?.(event);
+
+          if (!event.defaultPrevented) setValue(value);
+        }}
+        className={cn(
+          "relative isolate -mb-px inline-flex min-h-11 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-lg px-3 pt-1 pb-2.5 text-sm font-medium outline-none transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3",
+          active ? "text-text-primary" : "text-text-secondary hover:text-text-primary",
+          className,
+        )}
+      >
+        {content}
+        {active ? (
+          <m.span
+            layoutId={layoutId}
+            layout
+            layoutDependency={active}
+            className={cn(
+              "pointer-events-none absolute right-0 bottom-0 left-0 h-0.5 bg-accent3",
+              indicatorClassName,
+            )}
+          />
+        ) : null}
+      </button>
+    );
+  }
+
+  const tracked = icons === "selected" && placed;
+
+  return (
+    <div className={cn("shrink-0", !tracked && "relative")}>
+      {active && tracked ? (
+        <m.span
+          key="tracked"
+          data-tabs-indicator=""
+          style={{ ...track, borderRadius: 9999 }}
+          className={cn(
+            "pointer-events-none absolute top-0 left-0 rounded-full bg-accent3 shadow-xs",
+            indicatorClassName,
+          )}
+        />
+      ) : active ? (
+        <m.span
+          key="layout"
+          data-tabs-indicator=""
+          layoutId={layoutId}
+          layout
+          layoutDependency={active}
+          style={{ borderRadius: 9999 }}
+          className={cn(
+            "pointer-events-none absolute inset-0 rounded-full bg-accent3 shadow-xs",
+            indicatorClassName,
+          )}
+        />
+      ) : null}
+      <button
+        {...a11y}
+        {...props}
+        type="button"
+        role="tab"
+        aria-selected={active}
+        data-tabs-value={value}
+        onClick={(event) => {
+          onClick?.(event);
+
+          if (!event.defaultPrevented) setValue(value);
+        }}
+        className={cn(
+          "relative z-10 inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-full bg-transparent px-3.5 py-1.5 text-sm font-medium text-text-secondary outline-none transition-[color,scale] duration-150 hover:text-text-primary active:not-disabled:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3",
+          className,
+        )}
+      >
+        {content}
+        <span
+          data-tabs-label=""
+          aria-hidden="true"
+          inert
+          className="pointer-events-none absolute inset-0 inline-flex items-center justify-center text-accent3-foreground [gap:inherit] [padding:inherit]"
+          style={{ clipPath: initialClip }}
+        >
+          {content}
+        </span>
+      </button>
+    </div>
+  );
+}

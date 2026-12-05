@@ -194,3 +194,34 @@ The Modules and Automations workspaces now gate their lazy tab children until fi
 ## Implemented follow-up — lazy settings panels with state retention
 
 The Settings workspace now mounts only its active settings panel initially. A panel is mounted the first time its tab is selected, then retained in a hidden React `Activity` boundary. This prevents unvisited dynamic settings chunks from being requested during the first settings visit and preserves local form drafts when switching between already visited categories. The implementation intentionally excludes the expensive Canvas/Spatial/Trellis workspaces. Validate actual chunk requests and tab-switch behavior with a browser/WebView trace; this is a source-level optimization, not a measured speedup.
+
+
+## Implemented follow-up — remove idle modal layer promotion
+
+The shared `CenterMorphModal` no longer pins `will-change: clip-path` for the entire lifetime of an open dialog. Motion and the browser retain responsibility for animation-time layer decisions; the Center Morph clip-path reveal and exit remain unchanged. This avoids an unconditional large-surface compositing hint on browsers where clip-path promotion is not reliable. It is a source-level GPU-memory/layer-lifetime correction, not a measured FPS claim.
+
+## Implemented follow-up — avoid pop-layout for action icon swaps
+
+`ActionSwapIcon` uses `AnimatePresence`'s synchronous mode instead of `popLayout`. Both icon states already occupy the same grid cell in a fixed inline-grid wrapper, so removing the pop-layout positioning phase avoids unnecessary layout projection for frequent button-state changes while preserving the existing overlapping enter/exit variants, timings, and visual feedback. Validate interaction frame-time on a matched device before claiming a numeric gain.
+
+
+## Implemented follow-up — frame-aligned touch scroll delegation
+
+Canvas group-body touch scrolling now stores the latest pointer Y and applies the accumulated `scrollTop` delta at most once per animation frame. A pending delta is synchronously flushed on pointer completion, pinch handoff, and gesture reset so the final finger movement is not lost. The existing scroll delegation threshold, direction, native scroll container, pan/pinch state machine, and device-control behavior are unchanged. This reduces redundant per-event DOM writes at high pointer rates; device-level frame-time gains remain unmeasured until a matched Android WebView trace is captured.
+
+
+## Implemented follow-up — stabilize modal motion props and skip unused transition geometry
+
+`CenterMorphModal` now memoizes its initial, animate, exit, and transition definitions for the active corner radius and animation preference. Modal form state changes therefore reuse stable Motion targets without changing the center-fold reveal or its timing. The WAAPI `PageTransition` fallback now measures the container rectangle only for `iris`, the sole preset that uses the pointer position; all other effects avoid that synchronous layout read. Both changes preserve the full motion design and dashboard animation preference. Device-level FPS gains remain unmeasured until a matched physical-device trace is captured.
+
+
+## Implemented follow-up — gesture-scoped magnetic connection validation
+
+Workflow port dragging now retains its lazily constructed connection validator across pointer frames. The validator is rebuilt only when the active workflow's immutable node or edge array identity changes, and only when a candidate enters the magnetic snap radius. This removes repeated node/edge index construction from steady-state pointer frames while preserving the same nearest-valid-target scan and final authoritative connection check. Graph traversal and connection rules are unchanged. The improvement is a source-level reduction in repeated graph setup; no browser FPS or Android WebView latency gain is claimed without a matched device trace.
+
+
+## Batch 4 follow-up — Mobile Dock layout projection
+
+The mobile `ExpandableTabs` navigation shell and active tab previously interpolated CSS `width`/`height` directly. They now update to their target layout and let Motion project the visual transition through transforms. Direct shell children and tab content wrappers use nested layout projections for scale correction. Stable layout dependencies limit measurements to real shell/tab geometry changes rather than every parent render. Existing panel, pill, spring, drag and RTL motion remain enabled. This is a source-level rendering-path optimization; physical-device FPS and frame-time improvements remain unmeasured pending a matched iPhone/Android trace.
+
+The Dock's off-screen Persian label measurement also uses stable per-item ref callbacks and a label-signature dependency. Active route/panel state changes reuse the existing measurements and observer rather than repeating geometry reads and observer setup; label additions/changes still trigger fresh measurements.

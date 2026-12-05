@@ -150,3 +150,58 @@ A Dashboard-only release must not increment the Native version or Android versio
 9. If synchronization, ruleset permissions, validation, workflow execution, or artifact upload fails, stop and report the precise failure. Never bypass protection, force-push, delete/reuse a tag, or claim success without evidence.
 
 All Git changes remain on main. Never run git pull, force-push, or rewrite history.
+
+
+### Dashboard 1.8.0
+
+- Applies the beUI Morph Select shared-surface interaction to the centralized dashboard Select component.
+- Retains Base UI selection semantics, option values, form events, keyboard/focus behavior, and all ESP32/MQTT/backend contracts. Dashboard-only PATCH release.
+
+
+### Dashboard 1.8.1
+
+- Preserves the closing phase of the Morph Select shared-surface transition while keeping Base UI responsible for selection, focus, and keyboard behavior. Dashboard-only PATCH correction.
+
+
+### Dashboard 1.8.2
+
+- Uses Motion's lazy `m.*` primitives for Morph Select so the shared-layout animation remains compatible with the dashboard's `LazyMotion` feature loading and avoids eagerly opting into the full motion component bundle. Dashboard-only PATCH optimization.
+
+
+### Dashboard 1.8.3
+
+- Standardizes true modal panels on the shared Center Morph surface while preserving each modal's existing responsive placement, focus behavior, form state, and close semantics. Dashboard-only PATCH release.
+- Scopes Morph Select shared-surface, toast-stack, ColorPicker label, and tab-indicator layout measurements to geometry-changing state updates. Existing morph, color-label, tab-indicator, entrance, exit, and stack-reflow animations remain intact.
+
+
+### Dashboard 1.8.4
+
+- Removes unnecessary pop-layout positioning from fixed-slot action icon swaps while retaining the existing icon animations.
+- Removes persistent clip-path layer promotion from Center Morph modal surfaces without changing the reveal/exit choreography. Dashboard-only PATCH optimization; no Native or ESP32/backend protocol changes.
+
+
+### Dashboard 1.8.5
+
+- Coalesces Canvas group-body touch-scroll writes to the display frame and flushes the final pending delta on pointer completion and pinch handoff. Existing gesture thresholds, scroll behavior, Canvas motion, and hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
+
+
+### Dashboard 1.8.6
+
+- Memoizes Center Morph modal animation targets across form/status re-renders and skips unnecessary container geometry reads in non-Iris WAAPI page transitions. Existing modal/page choreography, reduced-motion behavior, and all hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
+
+
+### Dashboard 1.8.7
+
+- Restores the icon picker's independent responsive sheet/dialog choreography and removes the Center Morph wrapper from this frequent contextual selection flow. Clarifies that Center Morph is reserved for centered blocking dialogs and avoids persistent clip-path layer promotion in the picker; no Native, ESP32, MQTT, persistence or backend contract changes.
+
+
+### Dashboard 1.8.8
+
+- Reuses the workflow connection validator for magnetic target checks while workflow node/edge references remain stable, avoiding repeated graph-validator construction during pointer gestures.
+- Removes duplicate pointer-distance checks from the per-frame magnetic-target calculation while retaining the gesture threshold check in the pointer event handlers.
+
+### Dashboard 1.8.9
+
+- Moves Mobile Dock shell, tab and label size transitions to Motion layout projections, with scale-corrected nested content and geometry-keyed measurements. Existing panel/pill choreography, drag, RTL, reduced-motion preference and hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
+
+- Keeps off-screen Dock label measurement refs and observers stable across active-route/panel updates, remeasuring only when the rendered item IDs or labels change. Existing RTL sizing and responsive behavior are preserved.

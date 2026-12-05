@@ -365,6 +365,38 @@ export function useSheetViewportGestures({
     let frameId: number | null = null;
     let pendingPanEvent: PointerEvent | null = null;
     let pinchMoved = false;
+    let scrollFrameId: number | null = null;
+    let pendingScrollChildY: number | null = null;
+
+    const flushScrollChildMove = () => {
+      const pendingFrameId = scrollFrameId;
+      scrollFrameId = null;
+
+      if (pendingFrameId !== null) {
+        cancelAnimationFrame(pendingFrameId);
+      }
+
+      const nextY = pendingScrollChildY;
+      pendingScrollChildY = null;
+
+      if (nextY === null || gesture.mode !== "scroll-child") return;
+
+      const deltaY = nextY - gesture.lastY;
+      gesture.lastY = nextY;
+
+      if (deltaY !== 0) {
+        gesture.scrollEl.scrollTop -= deltaY;
+      }
+    };
+
+    const cancelScrollChildFrame = () => {
+      if (scrollFrameId !== null) {
+        cancelAnimationFrame(scrollFrameId);
+        scrollFrameId = null;
+      }
+
+      pendingScrollChildY = null;
+    };
 
     const cancelFrame = () => {
       if (frameId !== null) {
@@ -378,6 +410,7 @@ export function useSheetViewportGestures({
     const initializePinchFromTouches = () => {
       if (touchPointers.size < 2) return;
 
+      flushScrollChildMove();
       cancelFrame();
       animatorRef.current?.cancelAll();
       primeReadoutCache();
@@ -551,9 +584,14 @@ export function useSheetViewportGestures({
     const applyScrollChildMove = (moveEvent: PointerEvent) => {
       if (gesture.mode !== "scroll-child" || moveEvent.pointerId !== gesture.pointerId) return;
 
-      const deltaY = moveEvent.clientY - gesture.lastY;
-      gesture.lastY = moveEvent.clientY;
-      gesture.scrollEl.scrollTop -= deltaY;
+      pendingScrollChildY = moveEvent.clientY;
+
+      if (scrollFrameId !== null) return;
+
+      scrollFrameId = requestAnimationFrame(() => {
+        scrollFrameId = null;
+        flushScrollChildMove();
+      });
     };
 
     const onCapturePointerDown = (e: PointerEvent) => {
@@ -772,6 +810,7 @@ export function useSheetViewportGestures({
       }
 
       if (gesture.mode === "scroll-child" && endEvent.pointerId === gesture.pointerId) {
+        flushScrollChildMove();
         gesture = { mode: "idle" };
 
         return;
@@ -818,6 +857,7 @@ export function useSheetViewportGestures({
     const onWindowPointerCancel = (e: PointerEvent) => finishActivePointer(e, false);
 
     const resetOrphanGestures = () => {
+      flushScrollChildMove();
       cancelFrame();
       touchPointers.clear();
 
@@ -886,6 +926,7 @@ export function useSheetViewportGestures({
 
     return () => {
       cancelFrame();
+      cancelScrollChildFrame();
       el.removeEventListener("pointerdown", onCapturePointerDown, { capture: true });
       el.removeEventListener("wheel", onWheel);
       el.removeEventListener("touchend", onTouchEndSafety);

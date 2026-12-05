@@ -154,12 +154,12 @@ app/
 components/
   MasterHeader.tsx       Desktop right-rail header/layout dispatcher
   MasterHeader/          Desktop header & shared theme/voice/clock subcomponents
-  motion/                Shared Motion primitives (`dock.tsx`, `expandable-tabs.tsx`, `expandable-tabs-layout.ts`, `composited-bezier-particle.tsx`, `text-shimmer.tsx`, `text-reveal.tsx`, `chromatic-text-reveal.tsx`, `text-scramble.tsx`, `text-cascade.tsx`)
+  motion/                Shared Motion primitives (`dock.tsx`, `expandable-tabs.tsx`, `expandable-tabs-layout.ts`, `composited-bezier-particle.tsx`, `tabs.tsx`, `text-shimmer.tsx`, `text-reveal.tsx`, `chromatic-text-reveal.tsx`, `text-scramble.tsx`, `text-cascade.tsx`)
   reui/                  ReUI `@reui/emoji-picker`, `@reui/c-emoji-picker-1`, and `DashboardIconPicker`
   ui/                    Shared Base UI / shadcn `base-nova` primitives (`button`, `card`, `checkbox`, `dropdown-menu`, `empty`, `input`, `input-group`, `popover`, `select`, `skeleton`, `tabs`, `textarea`, `time-input`, `toggle-group`, `tooltip`, etc.)
   animate-ui/            Animate UI primitives (`icons/hugeicons/*` and `primitives/effects/{blur,effect,auto-height,page-transition,index}.tsx` with GPU layer hints, View Transitions isolation & reduced-motion/animationsEnabled gating)
   dissolve/              Official Dissolve UI web cores + React wrappers (`engine.ts`, `webgl-stage.ts`, `dust.tsx`, `toggle.core.ts`, `toggle.tsx`, `elastic-slider.core.ts`, `elastic-slider.tsx`, `ruler-picker.core.ts`, `number-ticker.core.ts`, `ruler-picker.tsx`, `progress-steps.core.ts`, `progress-steps.tsx`, `global-toast-provider.tsx`, `theme.css`) plus shared helpers (`kit.ts`, `react.ts`)
-  microinteractions/     Zero-dependency `microinteractions.dev` custom-element & React primitives (`hold-confirm`, `text-swap`, `chevron-morph`, `plucked-underline`, `tab-indicator`, `worm-dots`, `faq-panel`, `resize-handle`), RTL-adapted and gated on `data-dashboard-motion="reduced"`
+  microinteractions/     Zero-dependency `microinteractions.dev` custom-element & React primitives (`hold-confirm`, `text-swap`, `chevron-morph`, `plucked-underline`, `worm-dots`, `faq-panel`, `resize-handle`), RTL-adapted and gated on `data-dashboard-motion="reduced"`
   stageshow/             RTL-adapted Stageshow product-demo primitives (`useStageLoop.ts`, `StagePrimitives.tsx`, `AndroidAppStageshow.tsx` on `/download`, `WelcomeStageshow.tsx` inside `WelcomePortal`, paused off-screen/hidden and gated on `animationsEnabled`)
   AudioInitializer.tsx   Lazy first-gesture Web Audio bootstrap with retry after transient chunk-load failures
 features/
@@ -1114,3 +1114,78 @@ The APK download link exposes its Android API compatibility note through aria-de
 - Each action can target a digital output or an analog/PWM output. PWM actions carry an explicit duty value in the target pin's configured resolution; digital actions use the boolean state.
 - Legacy single-action range records are normalized into the matching edge list when loaded. The dashboard sends the V3 `0x14` binary frame, while the firmware continues accepting legacy `0x0E`/`0x13` frames.
 - The backend and ESP32 retain the existing action execution semantics for immediate, delayed and duration actions. The new arrays only define ordered actions per transition.
+
+
+## Stable group-filter tab identity (5 December 2026)
+
+- Group filter tabs use the group name as their React reconciliation key instead of the current array position. The controlled Tabs value and its existing index-to-group selection mapping remain unchanged, so filtering behavior and the device-command/data paths are unaffected.
+- `ChevronRight` was removed from the internal HugeIcons shell exports after Knip confirmed there is no consumer. Its now-orphaned `ArrowRight01` icon component was removed as well; other shell icons and navigation exports are unchanged.
+- Five Oxlint spacing violations in the analog-range editor and MQTT range-frame encoder were corrected with whitespace-only separation. The MQTT calculations, frame offsets, payload bytes and editor behavior are unchanged.
+
+
+## Mobile dock render-path optimization (5 December 2026)
+
+- `ExpandableTabs` now measures the actual active panel instead of rendering a second invisible copy of its content. The same panel dimensions still drive the existing shell width/height spring, and the existing panel enter/exit, drag, tab indicator and label animations remain intact. The measurement observer follows the active panel as it mounts and changes.
+- The frequently mounted dock shell no longer carries a permanent `translateZ(0)` compositor promotion. A local stacking context is retained with `isolate`; the existing blur, surface, shadow and motion choreography are preserved.
+- Shared button and pill-tab press transitions now explicitly include the CSS `scale` property used by their active-state feedback, rather than transitioning only `transform`. This keeps the existing 0.96 press animation interpolated by the browser.
+- These are dashboard presentation/rendering changes only. Store actions, navigation state, automation, MQTT messages, ESP32 commands, persistence and backend contracts are unchanged. No FPS improvement is claimed without a matched device/browser Performance trace.
+
+
+## Morph Select shared-surface interaction (5 December 2026)
+
+- The shared dashboard `Select` keeps its existing Base UI primitive, option/optgroup parsing, controlled and uncontrolled values, synthetic change-event compatibility, form naming, disabled options, keyboard behavior, focus management, and portal positioning.
+- The trigger and popup now share a per-instance Motion `layoutId` inside an isolated `LayoutGroup`, so the trigger surface morphs into the option panel and back instead of running an independent zoom/slide entrance. The popup's old scale/slide keyframes are removed to avoid competing transform animations.
+- The morph uses the existing `SPRING_LAYOUT` token and the dashboard's authoritative `animationsEnabled` preference through `useDashboardReducedMotion`. When animations are disabled, the shared transition is immediate; no option, form, persistence, MQTT, ESP32, or backend contract changes.
+- All consumers of `@/components/ui/select` inherit the interaction centrally. Custom tabs, segmented controls, toggle groups, and radio-card selectors are not Select controls and remain unchanged.
+
+
+## Motion layout measurement gating (5 December 2026)
+
+- The Morph Select trigger and popup now scope Motion layout measurements to the open/closed state. The shared `layoutId` morph and its existing spring remain unchanged, while unrelated parent renders no longer request fresh layout measurements for the shared surface.
+- Toast stack items scope position-layout measurements to the ordered toast IDs. Measurements still run when a toast enters, exits, or the stack order changes, preserving the existing entrance, exit, and stack-reflow animations while skipping unrelated parent renders.
+- The ColorPicker trigger label measures its animated width only when the optional alpha suffix appears or disappears, not on every color-drag update. Tab indicators measure shared-layout geometry only when the active tab changes.
+- These changes are presentation-only. Toast timing, announcement behavior, Select values/events/focus, ColorPicker values, tab selection, store actions, MQTT, ESP32 commands, persistence, and backend contracts remain unchanged. No numeric FPS gain is claimed without a matched device/browser trace.
+
+
+## Action icon and modal motion efficiency (5 December 2026)
+
+- `ActionSwapIcon` keeps its existing blur/roll enter and exit choreography but uses synchronous presence because both icon states occupy the same fixed grid cell. It no longer invokes the pop-layout positioning mode for a swap that does not change surrounding layout.
+- `CenterMorphModal` keeps the same center-origin clip-path reveal and shared transition tokens without a persistent `will-change: clip-path` hint. Layer promotion is left to the browser during the short animation rather than pinned for the full open-dialog lifetime.
+- These are presentation/runtime-only changes. Button callbacks, icon state, modal focus/scroll behavior, forms, MQTT, ESP32 commands, persistence, and backend contracts are unchanged. Device-level FPS and GPU-memory gains remain unmeasured until a matched Android WebView trace is captured.
+
+
+## Canvas touch-scroll scheduling (5 December 2026)
+
+Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y updates and applies the accumulated scroll delta once per display frame. The pending delta is flushed before pointer completion, pinch handoff, or gesture reset. Pan/pinch thresholds, scroll direction, Canvas viewport math, MQTT state, ESP32 commands, and persistence are unchanged. This is a source-level reduction in redundant DOM writes; no FPS or battery improvement is claimed without a matched physical-device trace.
+
+
+## Motion render stability and transition geometry (5 December 2026)
+
+- `CenterMorphModal` memoizes its enter/exit targets by corner radius and the dashboard animation preference. Re-renders caused by modal form input or status updates reuse the same Motion definitions; the center-fold clip path, timing tokens, reduced-motion behavior, focus management, and modal state remain unchanged.
+- The DOM/WAAPI `PageTransition` fallback reads the animated container's bounding rectangle only for the pointer-origin `iris` preset. Other presets do not use pointer-relative geometry and now build keyframes without that synchronous layout read.
+- These are Dashboard presentation/runtime optimizations only. Form validation, store actions, MQTT, ESP32 commands, persistence, and backend contracts are unchanged. No numeric FPS improvement is claimed without a matched device/browser trace.
+
+
+## Center Morph overlay selection (5 December 2026)
+
+- `CenterMorphModal` is reserved for centered, blocking modal panels; `AuxNodeModal` is a suitable example because the auxiliary-board create/edit form is a standalone interruptive task and remains centered at every supported viewport.
+- `DashboardIconPicker` is not a Center Morph consumer. It remains a contextual, frequently used picker with a mobile bottom sheet and its own desktop picker dialog. Its lazy icon/emoji loading, focus behavior and responsive transitions stay independent; it does not pin an idle clip-path compositing layer.
+- `AutomationsDrawer` and the Add Segment flow remain directional/embedded workflows, not center-morph dialogs. Popovers, menus, inline destructive confirmations and quick controls keep their existing interaction model.
+- `PermissionsOnboardingModal` has bottom-sheet geometry on mobile and centered geometry on desktop; its next motion refinement should preserve a directional mobile sheet and use Center Morph only for the centered desktop surface. This is a presentation follow-up, not a change to permission requests or consent behavior.
+
+
+## Gesture-scoped workflow connection validation (5 December 2026)
+
+- findMagneticInputPort accepts an optional target validator. The Workflow port-connect gesture now supplies a lazy validator whose node/edge indexes and traversal buffers are retained for the gesture instead of rebuilt on every animation-frame scan.
+- The cache is keyed by the immutable nodes and edges array identities. If either graph snapshot changes during a gesture, the next in-radius candidate rebuilds the validator before it is checked. Distant candidates still avoid graph-index construction entirely.
+- Pointer-up continues through connectNodes, which validates against the latest workflow state before committing the edge. Self-loop, duplicate-edge, trigger-node and directed-cycle rules remain unchanged.
+- This reduces repeated O(V + E) index construction across pointer frames to one construction per unchanged graph snapshot per gesture. BFS candidate checks remain unchanged; browser/WebView frame-time impact is not yet measured.
+
+
+## Mobile Dock layout-motion rendering (5 December 2026)
+
+- `ExpandableTabs` expresses shell, panel, bar, tab and label size changes as Motion layout projections instead of animating their CSS `width`/`height` values directly. Motion interpolates measured layout changes with transforms; the shell's direct children and tab content wrappers receive matching layout projections to correct scale distortion. Layout measurements are keyed to effective shell/tab dimensions and the active panel, avoiding measurement work on unrelated renders.
+- Existing spring curves, panel enter/exit choreography, shared active pill, drag interaction, viewport clamping, RTL layout, reduced-motion preference and mobile navigation actions remain intact. This is a Dashboard presentation-only change; ESP32, MQTT, persistence, automation and backend contracts are unchanged.
+
+
+- `ExpandableTabs.useLabelWidths` now keeps label-measure refs stable and remeasures/rebinds its `ResizeObserver` only when the dock item IDs or labels change. Navigation state updates that only change the active route/panel no longer trigger repeated off-screen `offsetWidth` reads or observer teardown/recreation.

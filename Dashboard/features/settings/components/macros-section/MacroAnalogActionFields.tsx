@@ -1,9 +1,9 @@
 "use client";
 
-import { isJsonNumber } from "@/lib/json";
-
+import { ArrowUpDown, Power, SlidersHorizontal } from "lucide-react";
 import { useId } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type {
@@ -18,6 +18,7 @@ import {
   hasExplicitAnalogTargetValue,
   percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
+import { isJsonNumber } from "@/lib/json";
 
 interface MacroAnalogActionFieldsProps {
   index: number;
@@ -96,51 +97,31 @@ export function MacroAnalogActionFields({
 
   return (
     <div className="space-y-3 rounded-xl border border-border-color bg-bg-primary/60 p-3 text-xs">
-      <div
-        role="tablist"
-        aria-label={`حالت کنترل آنالوگ عملیات ${index + 1}`}
-        className="grid grid-cols-3 gap-1 rounded-xl border border-border-color bg-card-bg-solid p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "set"}
-          onClick={() => handleModeChange("set")}
-          className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
-            mode === "set"
-              ? "bg-accent3 text-accent3-foreground"
-              : "text-text-secondary hover:text-text-primary"
-          }`}
-        >
-          مقدار دقیق
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "step"}
-          onClick={() => handleModeChange("step")}
-          className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
-            mode === "step"
-              ? "bg-accent3 text-accent3-foreground"
-              : "text-text-secondary hover:text-text-primary"
-          }`}
-        >
-          تغییر پله‌ای
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "power"}
-          onClick={() => handleModeChange("power")}
-          className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
-            mode === "power"
-              ? "bg-accent3 text-accent3-foreground"
-              : "text-text-secondary hover:text-text-primary"
-          }`}
-        >
-          روشن/خاموش
-        </button>
-      </div>
+      <Tabs value={mode} onValueChange={handleModeChange} variant="pill" icons="selected" sound>
+        <TabsList aria-label={`حالت کنترل آنالوگ عملیات ${index + 1}`} className="bg-card-bg-solid">
+          <TabsTrigger
+            value="set"
+            icon={<SlidersHorizontal className="size-3.5 shrink-0" aria-hidden="true" />}
+            className="min-h-8 px-2.5 py-1 text-xs font-semibold"
+          >
+            مقدار دقیق
+          </TabsTrigger>
+          <TabsTrigger
+            value="step"
+            icon={<ArrowUpDown className="size-3.5 shrink-0" aria-hidden="true" />}
+            className="min-h-8 px-2.5 py-1 text-xs font-semibold"
+          >
+            تغییر پله‌ای
+          </TabsTrigger>
+          <TabsTrigger
+            value="power"
+            icon={<Power className="size-3.5 shrink-0" aria-hidden="true" />}
+            className="min-h-8 px-2.5 py-1 text-xs font-semibold"
+          >
+            روشن/خاموش
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {mode === "set" && (
         <div className="space-y-2.5">

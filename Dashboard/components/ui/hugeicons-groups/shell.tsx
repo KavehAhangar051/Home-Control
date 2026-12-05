@@ -3,7 +3,6 @@
 import { Add01 } from "@/components/animate-ui/icons/hugeicons/add-01";
 import { ArrowDown01 } from "@/components/animate-ui/icons/hugeicons/arrow-down-01";
 import { ArrowLeft01 } from "@/components/animate-ui/icons/hugeicons/arrow-left-01";
-import { ArrowRight01 } from "@/components/animate-ui/icons/hugeicons/arrow-right-01";
 import type { IconProps } from "@animate-ui/react/icons";
 import type { ComponentType } from "react";
 import { Cancel01 } from "@/components/animate-ui/icons/hugeicons/cancel-01";
@@ -41,7 +40,6 @@ export const PanelRightClose = /*#__PURE__*/ createHugeIcon(PanelRightCloseIcon,
 export const PanelLeftClose = /*#__PURE__*/ createHugeIcon(PanelLeftCloseIcon, "PanelLeftClose");
 
 export const ChevronLeft = /*#__PURE__*/ createHugeIcon(ArrowLeft01, "ChevronLeft");
-export const ChevronRight = /*#__PURE__*/ createHugeIcon(ArrowRight01, "ChevronRight");
 export const ChevronDown = /*#__PURE__*/ createHugeIcon(ArrowDown01, "ChevronDown");
 export const ArrowUp = /*#__PURE__*/ createHugeIcon(ArrowUpIcon, "ArrowUp");
 

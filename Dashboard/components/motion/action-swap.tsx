@@ -22,7 +22,8 @@ export function ActionSwapIcon({
     <span
       className={cn("relative inline-grid shrink-0 place-items-center overflow-hidden", className)}
     >
-      <AnimatePresence mode="popLayout" initial={false}>
+      {/* Both states share this grid cell; popLayout would add unnecessary layout projection. */}
+      <AnimatePresence mode="sync" initial={false}>
         <m.span
           key={`${animation}-${value}`}
           aria-hidden

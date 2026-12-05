@@ -38,7 +38,7 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
             </p>
           </div>
 
-          <div className="shrink-0">
+          <div className="min-w-0 max-w-full shrink-0">
             <WorkspaceViewModeSelector />
           </div>
         </div>
@@ -47,7 +47,7 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
           <div className="flex flex-col gap-3 rounded-lg border border-border-color bg-card-bg-solid px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-xs font-medium text-text-primary">تعداد ستون گروه‌ها</span>
 
-            <div className="shrink-0">
+            <div className="min-w-0 max-w-full shrink-0">
               <GroupColsSelector />
             </div>
           </div>

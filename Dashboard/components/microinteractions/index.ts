@@ -11,8 +11,6 @@ export { PluckedLink, PluckedNextLink } from "./plucked-underline";
 
 export { ResizableSidebar } from "./resize-handle";
 
-export { TabIndicator } from "./tab-indicator";
-
 export {
   TEXT_SWAP_HOST_CLASSES,
   TextSwapLabel,

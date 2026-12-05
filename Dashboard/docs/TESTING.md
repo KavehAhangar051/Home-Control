@@ -36,6 +36,8 @@ When an MQTT `state_sync` arrives, apply its full snapshot before flushing alrea
 
 ## Architecture seam coverage
 
+Workflow magnetic-port validation reuses a lazily created connection validator for the lifetime of one pointer gesture. Its graph indexes are invalidated when the immutable node or edge array identity changes, and the final pointer-up operation still revalidates against the latest workflow before an edge is committed. Existing domain coverage for workflow graph evaluation and connection validity remains authoritative; this rendering-path optimization adds no UI or gesture-timing tests.
+
 `ports.ts` owns application-level device command contracts; MQTT frame encoders consume those types without making the port depend on MQTT implementation types. Existing MQTT frame and adapter-routing suites remain the regression surface for this type-only dependency-direction refactor. MQTT settings storage remains optional and must retain the documented defaults when browser storage is unavailable or throws.
 
 ## Current Test Inventory (`tests/*.test.mjs`)
@@ -124,3 +126,24 @@ The mobile Service Worker now reuses the browser HTTP cache for content-hashed N
 
 
 Cloudflare analog-range normalization must retain both ordered edge-specific action arrays and continue accepting legacy single-action fields. MQTT opcode 0x14 remains the active V3 frame path; legacy encoders and normalization must not narrow accepted historical values. Existing domain/protocol checks are the validation surface; no UI-detail tests are added.
+
+
+### Group-filter identity and icon export cleanup (5 December 2026)
+
+- The group filter uses the group name for React child identity while retaining its existing controlled tab values and index-based selection mapping. This is a presentation reconciliation fix; no hardware, MQTT, persistence or backend behavior changes.
+- The unused `ChevronRight` shell export and its now-orphaned `ArrowRight01` component file were removed after Knip identified them as unreferenced. Five Oxlint spacing violations were corrected without changing the analog-range editor or MQTT frame logic. Keep the existing lint, typecheck, Knip and production-build gates; no UI-detail tests are added.
+
+
+### Shared Select Morph verification (5 December 2026)
+
+- The shared `components/ui/select.tsx` keeps Base UI as the selection and accessibility primitive; only the presentation surface changes to a shared-layout Morph transition.
+- Verify representative `xs`, `sm`, and `md` selects, long and grouped option lists, disabled options, empty-value options, controlled and uncontrolled forms, RTL placement, touch and fine-pointer positioning, keyboard open/navigation/escape/selection, focus return, and error descriptions.
+- Toggle the dashboard's `animationsEnabled` preference both ways: the morph must run only when enabled, while selection and focus behavior remain identical. Also verify operating-system reduced motion.
+- No new UI-detail tests are added under the repository testing policy. Run Biome lint/format, TypeScript typecheck, the existing regression suite, Knip CI audits, and the single final production build; report any pre-existing diagnostic test failures separately.
+
+
+## Presentation-only motion verification
+
+- Mobile Dock shell, tab, and label motion changes remain outside automated UI-detail tests under this repository's testing policy. Verify open/close, tab switching, panel drag dismissal, narrow-screen clamping, RTL, and the dashboard animation toggle in a real browser/device. Report performance measurements only from matched browser/device traces; source-level changes alone do not establish an FPS improvement.
+
+- Verify Mobile Dock label sizing after route/panel changes, optional macros appearing/disappearing, viewport resizing, and font loading. Unchanged labels should retain their measurements; label or item changes must still be measured correctly.

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { TextReveal } from "@/components/motion/text-reveal";
+import { CenterMorphModal } from "@/components/motion/center-morph-modal";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
@@ -23,9 +24,7 @@ import {
   getStaggerDelay,
   TRANSITION_BACKDROP_ENTER,
   TRANSITION_BACKDROP_EXIT,
-  TRANSITION_ENTER_MODAL,
   TRANSITION_ENTER_QUICK,
-  TRANSITION_EXIT_MODAL,
   TRANSITION_EXIT_QUICK,
 } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
@@ -254,16 +253,10 @@ export default function PermissionsOnboardingModal() {
                   onClick={() => void handleCloseAsEssential()}
                   className="fixed inset-0 cursor-default border-0 bg-transparent p-0"
                 />
-                <m.div
+                <CenterMorphModal
                   key="permissions-onboarding-dialog"
-                  initial={reduceMotion ? false : { opacity: 0, y: 14, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={
-                    reduceMotion
-                      ? { opacity: 0, transition: { duration: 0 } }
-                      : { opacity: 0, y: 8, scale: 0.97, transition: TRANSITION_EXIT_MODAL }
-                  }
-                  transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_MODAL}
+                  reducedMotion={reduceMotion}
+                  cornerRadius={30}
                   className="relative z-10 w-full max-w-xl"
                 >
                   <div className="bezel-shell">
@@ -485,7 +478,7 @@ export default function PermissionsOnboardingModal() {
                       </CardFooter>
                     </Card>
                   </div>
-                </m.div>
+                </CenterMorphModal>
               </div>
             )}
           </PresenceGate>

@@ -46,7 +46,7 @@ Average FPS alone is insufficient. Review dropped/partially presented frames, fr
 - Color-picker panel children animate with compositor-friendly `transform`/`opacity` but do not retain explicit `will-change` hints after their entrance settles; the browser can manage promotion without pinning every open-panel child in GPU memory.
 - `components/motion/range-slider*.tsx`: drives fill and thumb transforms via `MotionValue` + `useSpring`.
 - `components/motion/theme-toggle.tsx` and `components/motion/theme-toggle-config.ts`: theme changes use native View Transitions without synchronous `document.body.offsetHeight` forced reflow. When dashboard animations are enabled, the selected Circle blur, Circle or Rectangle reveal remains full fidelity in both performance tiers; the short-lived Circle blur snapshot alone receives a scoped `will-change: filter` hint. No idle page-wide GPU layer is forced, and the hint is released with the View Transition cleanup.
-- Canvas & Workflow gestures (`useSheetViewportGestures.ts`, `useCanvasNodeInteractions.ts`, `useWorkflowInteractions.ts`, `useWorkflowStudio.ts`): pointer move, resize, wheel zoom, and 2-finger pinch zoom are coalesced to `requestAnimationFrame`; transient viewport changes avoid per-frame `localStorage` serialization; node drag tilt updates non-inherited `rotate`/`translate` without forcing React parent re-renders.
+- Canvas & Workflow gestures (`useSheetViewportGestures.ts`, `useCanvasNodeInteractions.ts`, `useWorkflowInteractions.ts`, `useWorkflowStudio.ts`): pointer move, resize, wheel zoom, 2-finger pinch zoom, and touch scroll-child `scrollTop` writes are coalesced to `requestAnimationFrame`; pending touch-scroll deltas flush on pointer completion and pinch handoff; transient viewport changes avoid per-frame `localStorage` serialization; node drag tilt updates non-inherited `rotate`/`translate` without forcing React parent re-renders.
 - Infinite background loops (`usePageVisibility.ts`, `app/globals.css`, `CanvasWiresLayer.tsx`, `WorkflowWiresSvg.tsx`): hidden tabs pause CSS keyframes; Canvas and Workflow wire particles use `CompositedBezierParticle`, which samples cubic Bezier paths only when geometry changes and animates equal-distance `translate3d`/opacity keyframes through the Web Animations API. The shared component pauses its animations while the document is hidden and respects the explicit dashboard animation preference. These transform/opacity animations are compositor candidates; actual compositor promotion remains browser-dependent. The explicit `"lite"` tier continues to suppress decorative wire particles when the user selects reduced animation settings.
 
 ## Mobile lifecycle and diagnostics guardrails
@@ -148,3 +148,18 @@ The header marquee releases its explicit `will-change: transform` hint while hov
 ## Optional fourth accent rendering cost
 
 The global fourth-accent cycle animates one registered CSS color token only. Its alpha variants derive from that token through `color-mix()` on supporting browsers; older browsers retain the precomputed primary-color fallback. The cycle runs for 30 seconds with two 250ms interpolation windows and pauses when the document is backgrounded by the shared page-visibility lifecycle. This reduces the number of inherited animated custom properties and the fraction of time spent interpolating, but color changes still require style/paint work for elements consuming the token. Do not describe this path as GPU-composited. A true compositor-only cross-fade is appropriate only for isolated decorative elements that can be represented as two pre-painted layers with opacity; it is not a drop-in replacement for text, borders, icons and arbitrary backgrounds throughout the dashboard. Validate with matched Chrome Performance traces and Paint Flashing on the same device.
+
+
+## Motion interaction hot-path guardrails
+
+- Keep `CenterMorphModal` animation targets stable across unrelated modal form/status re-renders; its center-fold clip-path and timing remain unchanged.
+- In the DOM/WAAPI `PageTransition` fallback, measure container geometry only for the pointer-relative `iris` preset. Other presets must not trigger an unused synchronous layout read.
+
+
+## Mobile Dock interaction hot path
+
+- Animate ExpandableTabs shell and tab sizing through Motion layout projections (transform-based FLIP) rather than per-frame CSS `width`/`height` interpolation. Keep the panel/bar and tab content scale-corrected with nested layout projections.
+- Gate layout measurement with stable `layoutDependency` values tied to effective shell dimensions and active tab sizing. Unrelated MobileDockNav re-renders must not cause fresh geometry measurement.
+- Preserve the existing springs, shared pill, panel enter/exit, drag, RTL and explicit dashboard animation preference. No global `will-change` promotion or reduced visual tier is introduced.
+
+- Keep Dock label measurement keyed to item IDs and label text. Active route/panel updates must reuse stable measurement refs and avoid repeated `offsetWidth` reads or `ResizeObserver` re-registration when labels are unchanged.

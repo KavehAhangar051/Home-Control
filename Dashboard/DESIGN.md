@@ -164,3 +164,11 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 
 - The Free Canvas toolbar provides a persisted `نمای فشرده` toggle for both group and segment layouts. In group layout, group identity remains visible while each segment tile reduces to its primary control; in segment layout, the group/header description is removed and drag/settings affordances remain available on selection/hover.
 - Compact segment controls show only the segment name and the functional control/value: digital outputs remain real toggles, analog outputs use the existing PWM slider with zero as OFF, and input segments show their live state/value. Keep hardware identifiers, pin metadata, timer descriptions and secondary status copy out of the compact surface; do not alter command handlers or device state semantics.
+
+## Center Morph modal surfaces
+
+- Use the shared `CenterMorphModal` (`components/motion/center-morph-modal.tsx`) only for a true, blocking dialog whose panel is visually centered and has a meaningful standalone surface, such as creating or editing an auxiliary board. The primitive owns only the panel reveal; callers retain backdrop, focus handling, scroll lock, form state and dismissal.
+- `DashboardIconPicker` is explicitly excluded. It is a frequent, contextual selection control: mobile uses its own bottom sheet and desktop uses its own picker dialog. Keep its responsive open/close choreography, lazy picker loading and focus behavior; do not wrap it in `CenterMorphModal` at either breakpoint or pin a `will-change: clip-path` layer while idle.
+- A surface that is bottom-aligned on mobile must retain directional sheet motion and safe-area/touch behavior. If a responsive blocking dialog is centered only on desktop, apply Center Morph only to that centered desktop variant; do not morph the mobile sheet from its own center.
+- Side drawers (including automation management), popovers, menus, tooltips, inline confirmations and transient overlays keep their purpose-built motion. Do not convert an overlay into a modal merely to reuse the effect.
+- Respect the dashboard's explicit `animationsEnabled` preference and reduced-motion behavior. Under reduced motion, use the existing instant/opacity fallback without clip-path travel.

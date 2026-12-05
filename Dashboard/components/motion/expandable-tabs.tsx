@@ -126,11 +126,18 @@ function useElementSize(activeKey: string | null) {
   }, []);
 
   useLayoutEffect(() => {
-    void activeKey;
+    if (!activeKey) {
+      setSize(null);
+
+      return;
+    }
+
     measure();
   }, [activeKey, measure]);
 
   useEffect(() => {
+    if (!activeKey) return;
+
     const el = ref.current;
 
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -139,7 +146,7 @@ function useElementSize(activeKey: string | null) {
     observer.observe(el);
 
     return () => observer.disconnect();
-  }, [measure]);
+  }, [activeKey, measure]);
 
   return [ref, size] as const;
 }
@@ -174,19 +181,31 @@ function useElementWidth() {
 
 function useLabelWidths(items: ExpandableTabsItem[]) {
   const refs = useRef<Record<string, HTMLSpanElement | null>>({});
+  const refCallbacks = useRef(new Map<string, (node: HTMLSpanElement | null) => void>());
+  const itemsRef = useRef(items);
   const [widths, setWidths] = useState<Record<string, number>>({});
+  const labelsKey = items.map((item) => `${item.id}\u0000${item.label}`).join("\u0001");
 
-  const setLabelMeasureRef = useCallback(
-    (id: string) => (node: HTMLSpanElement | null) => {
+  itemsRef.current = items;
+
+  const setLabelMeasureRef = useCallback((id: string) => {
+    const existing = refCallbacks.current.get(id);
+
+    if (existing) return existing;
+
+    const callback = (node: HTMLSpanElement | null) => {
       refs.current[id] = node;
-    },
-    [],
-  );
+    };
+
+    refCallbacks.current.set(id, callback);
+
+    return callback;
+  }, []);
 
   const measure = useCallback(() => {
     const next: Record<string, number> = {};
 
-    for (const item of items) {
+    for (const item of itemsRef.current) {
       const node = refs.current[item.id];
 
       if (node) {
@@ -195,18 +214,18 @@ function useLabelWidths(items: ExpandableTabsItem[]) {
     }
 
     setWidths((current) => (sameWidths(current, next) ? current : next));
-  }, [items]);
+  }, []);
 
   useLayoutEffect(() => {
     measure();
-  }, [measure]);
+  }, [labelsKey, measure]);
 
   useEffect(() => {
     if (typeof ResizeObserver === "undefined") return;
 
     const observer = new ResizeObserver(measure);
 
-    for (const item of items) {
+    for (const item of itemsRef.current) {
       const node = refs.current[item.id];
 
       if (node) {
@@ -215,7 +234,7 @@ function useLabelWidths(items: ExpandableTabsItem[]) {
     }
 
     return () => observer.disconnect();
-  }, [items, measure]);
+  }, [labelsKey, measure]);
 
   return { setLabelMeasureRef, widths };
 }
@@ -338,6 +357,9 @@ export function ExpandableTabs({
     trailingWidth: effectiveTrailingWidth,
   });
 
+  const shellLayoutDependency = `${targetSize.width}:${targetSize.height}`;
+  const tabLayoutDependency = `${visualOpenId ?? ""}:${maxActiveTabWidth}:${openDesiredTabWidth}`;
+
   const contentVariants = reduce ? REDUCED_CONTENT_VARIANTS : CONTENT_VARIANTS;
 
   return (
@@ -345,47 +367,31 @@ export function ExpandableTabs({
       <m.div
         ref={rootRef}
         dir={dir}
+        layout={!reduce}
+        layoutDependency={shellLayoutDependency}
         initial={false}
-        animate={{ width: targetSize.width, height: targetSize.height }}
         transition={reduce ? { duration: 0 } : SHELL_SPRING}
         style={{
-          transformOrigin: "bottom center",
-          backfaceVisibility: "hidden",
+          width: targetSize.width,
+          height: targetSize.height,
           contain: "layout style",
+          borderRadius: 26,
         }}
         className={cn(
-          "relative max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[26px] border border-border-color bg-card-bg-solid/95 px-1.5 shadow-2xl backdrop-blur-xl transform-gpu",
+          "relative isolate max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[26px] border border-border-color bg-card-bg-solid/95 px-1.5 shadow-2xl backdrop-blur-xl",
           className,
           classNames?.root,
         )}
       >
-        {/* Invisible active-panel sizer drives smooth per-tab height & width morphing */}
-        <div
-          ref={sizerRef}
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none invisible absolute start-0 top-0 w-max max-w-[calc(100vw-1.5rem-2px)] px-2.5 pt-2",
-            classNames?.panel,
-          )}
-          style={{ paddingBottom: barHeight + panelDockGap }}
-        >
-          {active ? (
-            <div className="w-max max-w-full">
-              <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-border-color/80" />
-              {active.content}
-            </div>
-          ) : null}
-        </div>
-
         {/* Animated content viewport clipped cleanly above the bottom dock bar */}
-        <section
+        <m.section
           id={`${panelId}-panel`}
           aria-labelledby={active ? `${panelId}-${active.id}-trigger` : undefined}
           inert={!active}
-          className={cn(
-            "absolute inset-x-0 top-0 z-10 overflow-hidden px-2.5 pt-2",
-            classNames?.panel,
-          )}
+          layout={!reduce}
+          layoutDependency={shellLayoutDependency}
+          transition={reduce ? { duration: 0 } : SHELL_SPRING}
+          className={cn("absolute inset-x-0 top-0 z-10 overflow-hidden", classNames?.panel)}
           style={{ bottom: barHeight + panelDockGap }}
         >
           <AnimatePresence mode="popLayout" initial={false}>
@@ -403,10 +409,12 @@ export function ExpandableTabs({
                 animate="center"
                 exit="exit"
                 transition={reduce ? { duration: 0.14, ease: EASE_OUT } : CONTENT_SPRING}
-                className="w-full touch-pan-x"
+                ref={sizerRef}
+                className="w-max max-w-[calc(100vw-1.5rem-2px)] px-2.5 pt-2 touch-pan-x"
                 style={{
                   transformOrigin: "top center",
                   backfaceVisibility: "hidden",
+                  paddingBottom: barHeight + panelDockGap,
                 }}
               >
                 <div
@@ -417,10 +425,13 @@ export function ExpandableTabs({
               </m.div>
             ) : null}
           </AnimatePresence>
-        </section>
+        </m.section>
 
         {/* Bottom Dock Tab Bar */}
-        <div
+        <m.div
+          layout={!reduce}
+          layoutDependency={shellLayoutDependency}
+          transition={reduce ? { duration: 0 } : SHELL_SPRING}
           className={cn(
             "absolute inset-x-0 bottom-0 z-20 flex w-full items-center justify-between gap-0.5 px-1.5 py-1.5 transition-colors duration-150",
             active && "border-t border-border-color/60",
@@ -462,10 +473,9 @@ export function ExpandableTabs({
 
                     setActive(isOpenTab ? null : item.id);
                   }}
-                  layout={reduce ? false : "position"}
-                  animate={{
-                    width: isOpenTab ? activeTabWidth : tabWidth,
-                  }}
+                  layout={!reduce}
+                  layoutDependency={tabLayoutDependency}
+                  style={{ width: isOpenTab ? activeTabWidth : tabWidth }}
                   transition={reduce ? { duration: 0 } : TAB_CHANGE_SPRING}
                   className={cn(
                     "relative isolate flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[18px] px-2 text-xs font-medium outline-none select-none",
@@ -478,6 +488,7 @@ export function ExpandableTabs({
                 >
                   {showPill ? (
                     <m.span
+                      layout={!reduce}
                       layoutId={pillLayoutId}
                       transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
                       style={{ backfaceVisibility: "hidden" }}
@@ -488,7 +499,10 @@ export function ExpandableTabs({
                     />
                   ) : null}
 
-                  <span
+                  <m.span
+                    layout={!reduce}
+                    layoutDependency={tabLayoutDependency}
+                    transition={reduce ? { duration: 0 } : TAB_CHANGE_SPRING}
                     className={cn(
                       "grid shrink-0 place-items-center transition-colors duration-150",
                       item.id === activeNavId ? "text-accent3" : "text-current",
@@ -496,22 +510,29 @@ export function ExpandableTabs({
                     )}
                   >
                     {item.icon}
-                  </span>
+                  </m.span>
 
                   <m.span
+                    layout={!reduce}
+                    layoutDependency={isOpenTab ? fittedLabelWidth : 0}
                     aria-hidden="true"
                     initial={false}
-                    animate={{
-                      width: isOpenTab ? fittedLabelWidth : 0,
-                      opacity: isOpenTab ? 1 : 0,
-                    }}
+                    animate={{ opacity: isOpenTab ? 1 : 0 }}
                     transition={reduce ? { duration: 0 } : isOpenTab ? LABEL_OPEN : LABEL_CLOSE}
+                    style={{ width: isOpenTab ? fittedLabelWidth : 0 }}
                     className={cn(
                       "inline-block overflow-hidden whitespace-nowrap text-start",
                       classNames?.label,
                     )}
                   >
-                    <span className="inline-block max-w-full truncate ps-1.5">{item.label}</span>
+                    <m.span
+                      layout={!reduce}
+                      layoutDependency={isOpenTab ? fittedLabelWidth : 0}
+                      transition={reduce ? { duration: 0 } : isOpenTab ? LABEL_OPEN : LABEL_CLOSE}
+                      className="inline-block max-w-full truncate ps-1.5"
+                    >
+                      {item.label}
+                    </m.span>
                   </m.span>
                 </m.button>
               );
@@ -523,7 +544,7 @@ export function ExpandableTabs({
               {trailing}
             </div>
           ) : null}
-        </div>
+        </m.div>
       </m.div>
 
       {/* Off-screen measurement spans for exact Persian label pixel widths */}

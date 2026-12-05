@@ -347,15 +347,20 @@ export function DashboardIconPicker({
                     reduceMotion
                       ? false
                       : isDesktop
-                        ? { opacity: 0, scale: 0.96, y: 14 }
+                        ? { opacity: 1, clipPath: "inset(48% 48% 48% 48% round 16px)" }
                         : { y: "100%" }
                   }
-                  animate={isDesktop ? { opacity: 1, scale: 1, y: 0 } : { y: 0 }}
+                  animate={
+                    isDesktop ? { opacity: 1, clipPath: "inset(0% 0% 0% 0% round 16px)" } : { y: 0 }
+                  }
                   exit={
                     reduceMotion
                       ? { opacity: 0, transition: { duration: 0 } }
                       : isDesktop
-                        ? { opacity: 0, scale: 0.97, y: 8, transition: TRANSITION_EXIT_MODAL }
+                        ? {
+                            clipPath: "inset(48% 48% 48% 48% round 16px)",
+                            transition: TRANSITION_EXIT_MODAL,
+                          }
                         : { y: "100%", transition: TRANSITION_EXIT_MODAL }
                   }
                   transition={

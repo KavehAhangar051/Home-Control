@@ -1,12 +1,10 @@
 "use client";
 
 import { Box, LayoutGrid, PanelsTopLeft, Workflow } from "lucide-react";
-import { m } from "motion/react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { SPRING_SWAP } from "@/lib/ease";
-import { cn } from "@/lib/utils";
 
 interface ViewModeOption {
   id: WorkspaceDisplayMode;
@@ -47,75 +45,43 @@ const VIEW_MODE_OPTIONS: readonly ViewModeOption[] = [
   },
 ];
 
-interface WorkspaceViewModeSelectorProps {
-  compact?: boolean;
-}
-
-export default function WorkspaceViewModeSelector({
-  compact = false,
-}: WorkspaceViewModeSelectorProps) {
+export default function WorkspaceViewModeSelector() {
   const displayMode = useIoTStore((s) => s.workspaceDisplayMode);
   const setDisplayMode = useIoTStore((s) => s.setWorkspaceDisplayMode);
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-
-  const pillLayoutId = compact
-    ? "workspace-display-mode-pill-compact"
-    : "workspace-display-mode-pill";
 
   return (
-    <fieldset
-      aria-label="فرم نمایش گروه‌ها و قطعات"
-      className={cn(
-        "m-0 inline-flex min-w-0 shrink-0 items-center rounded-xl border border-border-color bg-bg-main shadow-2xs",
-        compact ? "h-9 gap-0.5 p-0.5 sm:gap-1 sm:p-1" : "h-10 flex-wrap gap-1 p-1 sm:flex-nowrap",
-      )}
+    <Tabs
+      value={displayMode}
+      onValueChange={setDisplayMode}
+      variant="pill"
+      icons="selected"
+      sound
+      className="max-w-full"
     >
-      {VIEW_MODE_OPTIONS.map((option) => {
-        const Icon = option.icon;
-        const isActive = displayMode === option.id;
+      <TabsList aria-label="فرم نمایش گروه‌ها و قطعات" className="bg-bg-main p-1 shadow-2xs">
+        {VIEW_MODE_OPTIONS.map((option) => {
+          const Icon = option.icon;
 
-        return (
-          <Tooltip key={option.id}>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  aria-pressed={isActive}
-                  aria-label={option.label}
-                  onClick={() => setDisplayMode(option.id)}
-                  className={cn(
-                    "relative inline-flex cursor-pointer items-center gap-1 rounded-lg text-xs font-semibold transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:gap-1.5",
-                    compact ? "h-7 px-1.5 sm:px-2.5" : "h-8 px-2.5 sm:px-3",
-                    isActive
-                      ? "text-accent3-foreground"
-                      : "text-text-secondary hover:text-text-primary",
-                  )}
-                >
-                  {isActive && (
-                    <m.span
-                      layoutId={pillLayoutId}
-                      transition={animationsEnabled ? SPRING_SWAP : { duration: 0 }}
-                      className="absolute inset-0 rounded-lg bg-accent3 shadow-2xs"
-                    />
-                  )}
-                  <Icon className="relative z-10 size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="relative z-10 whitespace-nowrap">
-                    {compact ? (
-                      <span className="hidden sm:inline">{option.shortLabel}</span>
-                    ) : (
-                      <>
-                        <span className="hidden sm:inline">{option.label}</span>
-                        <span className="sm:hidden">{option.shortLabel}</span>
-                      </>
-                    )}
-                  </span>
-                </button>
-              }
-            />
-            <TooltipContent>{option.description}</TooltipContent>
-          </Tooltip>
-        );
-      })}
-    </fieldset>
+          return (
+            <Tooltip key={option.id}>
+              <TooltipTrigger
+                render={
+                  <TabsTrigger
+                    value={option.id}
+                    aria-label={option.label}
+                    icon={<Icon className="size-3.5 shrink-0" aria-hidden="true" />}
+                    className="min-h-8 px-2.5 py-1 text-xs font-semibold sm:px-3"
+                  >
+                    <span className="hidden sm:inline">{option.label}</span>
+                    <span className="sm:hidden">{option.shortLabel}</span>
+                  </TabsTrigger>
+                }
+              />
+              <TooltipContent>{option.description}</TooltipContent>
+            </Tooltip>
+          );
+        })}
+      </TabsList>
+    </Tabs>
   );
 }
