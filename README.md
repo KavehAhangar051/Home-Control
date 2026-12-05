@@ -1,38 +1,121 @@
 # Home Control Dashboard
 
 [![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/KavehAhangar051/Home-Control-Dashboard?utm_source=badge)
+[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-live-4183c4?logo=github)](https://KavehAhangar051.github.io/Home-Control-Dashboard/)
+[![Android](https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white)](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/)
 
-A browser-based dashboard for monitoring and controlling ESP32-based home-automation devices. The project focuses on a modular React UI, device communication over MQTT/WebSocket transports, and configurable dashboard/settings experiences.
+A browser-based dashboard for monitoring, configuring, and controlling ESP32 home-automation devices. It combines modular React workspaces with MQTT/WebSocket communication, Cloudflare-backed configuration sync, installable PWA support, and a Capacitor Android application.
 
-**[دسترسی به داشبورد در اندروید](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/)**
+> Device availability depends on the ESP32 firmware, network connectivity, broker or socket configuration, and browser security policies. A successful command publish does not by itself guarantee that a physical device changed state.
 
-## Features and project areas
+## Quick links
 
-- Multi-workspace dashboard and IoT UI (`Grid`, `Trellis`, infinite `Canvas`, 3D `Spatial`, and node-based `Workflows` studio).
-- IoT feature modules for ESP32 device communication over MQTT (WebSocket), local WebSocket, and Cloudflare KV sync.
-- Settings UI for theme/appearance presets (Light/Dark View Transitions, accents, contrast), typography, stability/FPS mode, and broker configuration.
-- Responsive RTL navigation: vertical right-rail header (`MasterHeader`) + footer on desktop (`md:`+), and a floating bottom Dock with upward-expanding `ExpandableTabs` panels and integrated voice trigger (`MobileDockNav`) on mobile (`< md`), alongside browser Web Audio feedback (`lib/audio`).
-- Static-site export and GitHub Pages deployment workflow.
+- **Live dashboard:** [KavehAhangar051.github.io/Home-Control-Dashboard](https://KavehAhangar051.github.io/Home-Control-Dashboard/)
+- **Android download:** [Download the latest APK](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/)
+- **Latest release:** [GitHub Releases](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest)
+- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
+- **Design system:** [DESIGN.md](DESIGN.md)
+- **Version and release policy:** [VERSIONING.md](VERSIONING.md)
+- **Testing guide:** [docs/TESTING.md](docs/TESTING.md)
 
-Device availability depends on the ESP32 firmware, network connectivity, broker/socket configuration, and browser security policies. A successful UI command publish does not by itself guarantee that a physical device changed state.
+## Table of contents
 
-## Technology
+- [Features](#features)
+- [Technology stack](#technology-stack)
+- [Project structure](#project-structure)
+- [Getting started](#getting-started)
+- [Configuration and security](#configuration-and-security)
+- [Commands](#commands)
+- [GitHub Pages deployment](#github-pages-deployment)
+- [Android application](#android-application)
+- [OTA updates](#ota-updates)
+- [PWA installation and updates](#pwa-installation-and-updates)
+- [Quality, testing, and performance](#quality-testing-and-performance)
+- [Release model](#release-model)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License](#license)
 
-- Next.js 16.4 App Router (`output: "export"` + Turbopack + React Compiler), React 19.3, TypeScript 7
-- Tailwind CSS v4 and PostCSS
-- Zustand 5 (`features/iot/hooks/useIoTStore.ts`) for client and hardware state
-- MQTT.js (async WebSocket transport) and native WebSocket client
-- Motion 14 (`LazyMotion` + async `domMax` + `AnimateView`), `@dnd-kit/react` / `@dnd-kit/dom`, Base UI, `@danfessler/trellis-react`, and `three` (WebGL 3D Spatial workspace)
-- Biome (lint/format), Oxlint + Anti-Slop blocking lint gate, and `node:test` deterministic suite
+## Features
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the current source layout, module responsibilities, communication constraints, and contributor guidance. See [DESIGN.md](DESIGN.md) for verified UI conventions, [docs/dimensional-drawings/index.html](docs/dimensional-drawings/index.html) for source-derived monochrome UI dimensional drawings (`UI-SEG-001`, `UI-DOCK-001`, `UI-GRP-001`), and [docs/TECHNOLOGY-ROADMAP.md](docs/TECHNOLOGY-ROADMAP.md) / [docs/performance/60-FPS-STRATEGY.md](docs/performance/60-FPS-STRATEGY.md) for the active optimization direction.
+### Dashboard workspaces
 
-## Requirements
+- **Grid:** structured device-control dashboard.
+- **Trellis:** flexible card and panel composition.
+- **Canvas:** infinite workspace with draggable device nodes and groups.
+- **Spatial:** WebGL-powered 3D workspace built with Three.js.
+- **Workflows:** node-based automation editor and evaluator.
 
-- Node.js 20.9.0 or newer
-- Bun (`bun@1.4.4`, matching `bun.lock`)
+### Device and configuration connectivity
 
-## Local development
+- MQTT communication over WebSocket for ESP32 devices.
+- Direct local WebSocket transport.
+- Cloudflare Worker/KV configuration synchronisation.
+- Optimistic digital and analogue pin updates with rollback paths.
+- Browser visibility and native app-state handling for connection recovery.
+
+### User experience
+
+- Responsive RTL interface.
+- Desktop right-rail navigation and mobile floating dock.
+- Configurable light/dark appearance, accents, contrast, typography, and animation behaviour.
+- Stability and performance controls.
+- Browser audio feedback and an integrated voice trigger.
+- Local runtime diagnostics through opt-in query parameters.
+
+### Distribution
+
+- Static export for GitHub Pages.
+- Installable mobile PWA with a controlled update flow.
+- Capacitor Android application for API 24+.
+- User-triggered web-asset OTA updates from public GitHub Releases.
+- Signed universal APK and Play-distribution AAB release pipeline.
+
+## Technology stack
+
+| Area | Technology |
+| --- | --- |
+| Framework | Next.js 16 App Router, React 19, TypeScript |
+| Styling | Tailwind CSS 4, PostCSS |
+| State | Zustand 5 |
+| Device transport | MQTT.js and native WebSocket |
+| Interaction and motion | Motion, dnd-kit, Animate UI, Base UI |
+| Advanced workspaces | Trellis and Three.js |
+| Android | Capacitor 8 and Capacitor Updater 8 |
+| Tooling | Bun, Biome, Oxlint, Knip |
+| Testing and benchmarks | `node:test`, Tinybench, CodSpeed |
+| Hosting | GitHub Pages static export |
+
+Exact dependency versions are defined in [`package.json`](package.json) and locked in [`bun.lock`](bun.lock).
+
+## Project structure
+
+```text
+app/                 Next.js routes, root layout, manifest, and download page
+components/          Shared UI, navigation, feedback, and motion components
+features/dashboard/  Dashboard shells and workspace-level behaviour
+features/iot/        Device models, transports, state, protocols, and workspaces
+features/settings/   Appearance, connectivity, permissions, and update settings
+lib/                 Shared runtime, audio, diagnostics, and utility modules
+public/              Static assets, PWA files, icons, and Service Worker assets
+scripts/             Build, Android preparation, compression, and release checks
+tests/               Domain, protocol, sync, and regression tests
+benchmarks/          Deterministic CPU benchmarks
+docs/                Protocol, Android, reliability, testing, and performance docs
+.github/workflows/    Pages, security, audit, benchmark, OTA, and native CI workflows
+```
+
+Read [`ARCHITECTURE.md`](ARCHITECTURE.md) before making structural, transport, persistence, or release changes.
+
+## Getting started
+
+### Requirements
+
+- Node.js 20.9.0 or newer.
+- [Bun](https://bun.sh/) compatible with the checked-in lockfile.
+- A modern browser matching the project's [`browserslist`](package.json) targets.
+
+### Install and run
 
 ```bash
 git clone https://github.com/KavehAhangar051/Home-Control-Dashboard.git
@@ -43,88 +126,168 @@ bun run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The core dashboard does not require a local `.env.local` file. Configure the Cloudflare Worker URL in Settings; it is stored in browser `localStorage`. Build and deployment flags are supplied by the corresponding scripts and GitHub Actions workflows.
+### Verify a change
 
-Do not commit `.env.local`, real credentials, private broker details, or API keys. Values embedded in a static client-side application are visible to users; do not put secrets in client-side configuration.
+```bash
+bun run check
+bun run build
+```
 
-## Available commands
+`bun run check` validates canonical version metadata, lint rules, TypeScript, and the core test suite.
+
+### Preview the static export
+
+A normal production build may use standalone output. To produce the same static form used by GitHub Pages, set the Pages flag:
+
+```bash
+GITHUB_PAGES=true bun run build
+bun run serve:static
+```
+
+The static files are written to `out/`. The Pages build uses `/Home-Control-Dashboard` as its base path and asset prefix.
+
+## Configuration and security
+
+The core dashboard does not require a local `.env.local` file. Configure the Cloudflare Worker URL and device transport settings from the application Settings workspace; browser-side preferences are stored locally.
+
+The optional environment template currently exposes:
+
+```dotenv
+NEXT_PUBLIC_ENABLE_DEV_RESET=
+```
+
+This flag controls a destructive development reset facility and should remain disabled in ordinary deployments.
+
+### Security boundaries
+
+- Never commit `.env.local`, API keys, broker credentials, keystores, passwords, or private endpoints.
+- Values bundled into a static web application are visible to its users. Do not treat `NEXT_PUBLIC_*` values or client-side configuration as secrets.
+- Device commands travel through browser-accessible transports. Apply authentication, authorisation, and network controls at the broker, socket server, Worker, and firmware boundaries.
+- Keep the Android signing keystore outside the repository and maintain a secure recoverable backup.
+
+## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `bun run dev` | Start the Next.js development server with Turbopack |
-| `bun run dev:webpack` | Start the Webpack dev workflow (`DISABLE_HMR=true` compatibility) |
-| `bun run build` | Run the production static export (`out/`) with Turbopack |
-| `bun run analyze` | Capture a Turbopack bundle analysis snapshot under `.next/diagnostics/analyze` |
-| `bun run analyze:export` | Export the saved Turbopack bundle analyzer graph as JSON Lines |
-| `bun run lint` | Run Biome lint checks across `app`, `components`, `features`, and `lib` |
-| `bun run lint:ox` | Run the blocking Oxlint + Anti-Slop lint gate (`--deny-warnings`) |
-| `bun run typecheck` | Run TypeScript compiler checks (`tsc --noEmit`) |
-| `bun run test` | Run core domain, MQTT/ESP32 protocol, and sync tests (`tests/*.test.mjs`; excludes UI/throwaway tests) |
-| `bun run bench` | Run CPU benchmarks for MQTT parsing/encoding, workflow evaluation, and config sync (`benchmarks/`) |
-| `bun run check` | Run lint, typecheck, and core domain tests together |
-| `bun run format` | Format source directories in place with Biome |
-| `bun run clean` | Remove `.next`, `out`, and `tsconfig.tsbuildinfo` |
-| `bun run start` | Run the Next.js server; not intended to preview the static `out/` export |
-| `bun run r -- <cmd>` | Run a shell command through the `rtk` Lite Mode bridge |
-| `bun run tools:check` | Verify and auto-repair `rtk`, symlinks, and permissions |
+| `bun run dev` | Start the Turbopack development server on port 3000 |
+| `bun run dev:webpack` | Start the Webpack compatibility development server |
+| `bun run build` | Create a production build and compress exported assets when applicable |
+| `bun run serve:static` | Serve the generated static output with compressed-asset support |
+| `bun run lint` | Run Biome lint checks |
+| `bun run lint:ox` | Run the blocking Oxlint and Anti-Slop gate |
+| `bun run typecheck` | Run TypeScript checks without emitting files |
+| `bun run test` | Run domain, protocol, and synchronisation tests |
+| `bun run bench` | Run synchronous and asynchronous CPU benchmarks |
+| `bun run check` | Run version validation, lint, typecheck, and tests |
+| `bun run format` | Format source directories with Biome |
+| `bun run analyze` | Capture a Turbopack bundle-analysis snapshot |
+| `bun run analyze:export` | Export the saved analyzer graph as JSON Lines |
+| `bun run clean` | Remove `.next`, `out`, and TypeScript build metadata |
+| `bun run version:check` | Validate canonical dashboard and package versions |
+| `bun run version:history` | Validate a proposed release against published history |
+| `bun run android:prepare` | Generate and prepare the Capacitor Android platform |
+| `bun run android:sync` | Synchronise web assets and plugins with Android |
+| `bun run android:debug-apk` | Build a local debug APK |
+| `bun run tools:check` | Verify and repair repository bridge tooling |
 
-Run `bun run lint`, `bun run typecheck`, and `bun run build` before submitting changes when possible, and update relevant documentation (`ARCHITECTURE.md`, `DESIGN.md`, `docs/*`) immediately after code changes.
+`bun run start` starts the Next.js server and is not the preferred way to preview the exported `out/` directory.
 
-## Performance benchmarks
+## GitHub Pages deployment
 
-`benchmarks/` contains deterministic Tinybench workloads for MQTT parsing/encoding, workflow graph evaluation and wire validation, Cloudflare/ESP config mapping, macro evaluation, Canvas viewport/drag calculations, and optimistic/batch pin updates. Synchronous workloads use Tinybench `runSync`; asynchronous pin-update paths are measured separately.
+The deployment workflow is defined in [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml). A push to `main` runs the following pipeline:
 
-Run `bun run bench` for local timings. CI runs the same suite through CodSpeed CPU simulation on pushes to `main` and pull requests, providing comparable performance tracking and regression reports. For local CodSpeed profiling, use `codspeed run -m simulation -- bun run bench`.
+1. Install locked dependencies with Bun.
+2. Validate version metadata and release history.
+3. Run lint, TypeScript, and regression tests.
+4. Build with `GITHUB_PAGES=true`.
+5. Upload `out/` as the Pages artifact.
+6. Deploy through the GitHub Pages environment.
 
-## GitHub Pages
+### Repository setup
 
-The Next.js configuration applies the `/Home-Control-Dashboard` base path and asset prefix when `GITHUB_PAGES=true`. The deployment workflow is located at [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml).
+In **Settings → Pages**, choose **GitHub Actions** as the source. Committing the workflow file alone does not enable Pages.
 
-The repository must have GitHub Pages configured to deploy using **GitHub Actions**. A workflow file alone does not enable Pages in repository settings. Check the Actions run and Pages settings if deployment fails.
+If deployment fails, check:
 
-## Repository hygiene
+- The latest **Deploy to GitHub Pages** workflow run.
+- Pages source and environment settings.
+- Repository Actions permissions.
+- Build, lint, typecheck, and test logs.
+- Whether generated asset URLs include `/Home-Control-Dashboard/`.
 
-Keep source, documentation, lockfiles, and required static assets under version control. Always update docs immediately after code changes so they remain trustworthy, avoid authoring temporary or UI-detail unit tests, and do not commit local environment files, dependencies, build output, console logs, temporary verification artifacts, credentials, or temporary migration files. The `.gitignore` file defines the primary exclusions.
+The workflow supports a manual `enable_developer_reset` input. Leave it off unless a controlled development deployment explicitly requires destructive reset controls.
 
-## License
+## Android application
 
-No license is declared in this repository yet. Do not assume the code is available for unrestricted reuse until a license is added.
+### Download and compatibility
 
-## Android APK and OTA updates
+The latest direct installer is published as `Home-Control-Dashboard.apk` in the [latest GitHub Release](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest). A dedicated [Android download page](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/) is also available.
 
-The latest Android installer is published as `Home-Control-Dashboard.apk` in the [latest GitHub Release](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest). The [Android download page](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/) and **Settings → به‌روزرسانی اپلیکیشن** link directly to that asset.
+- The universal APK is intended for direct installation.
+- `Home-Control-Dashboard.aab` is intended for Google Play distribution and is not directly installable.
+- The current Capacitor 8 baseline supports Android API 24+.
+- Native releases use a persistent signing identity so Android can accept future updates.
 
-The release publishes one universal `Home-Control-Dashboard.apk` for direct installation and `Home-Control-Dashboard.aab` for Google Play distribution. Separate ABI APKs were removed after inspecting the actual release artifact: the ARM64, ARMv7, x86_64 and universal APKs were byte-for-byte identical (same SHA-256, 3,752,653 bytes each) and contained no ABI-specific native libraries. Android 9/10 compatibility is governed by the app's minimum/target SDK and runtime capability checks, not by separate APK filenames. The current Capacitor 8 baseline supports API 24+.
+Users installing the APK outside an app store may need to permit installation from the browser or file manager they use. Only download packages from this repository's official Releases page.
 
-Every Android Release build uses the same persistent JKS signing identity, supplied to GitHub Actions through the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` secrets. Before building, CI validates the keystore and alias, then compares the signing certificate's SHA-256 fingerprint with the public pin in [`docs/android-release-certificate.sha256`](docs/android-release-certificate.sha256). A missing secret, invalid keystore, or fingerprint mismatch fails the release; CI must never generate or fall back to a temporary key. The APK and AAB signatures are checked against the same pinned certificate. Back up the private keystore securely outside the repository and do not rotate it after distribution: Android requires a matching signing identity (or a valid signing-certificate lineage) to accept an app update. See the [Android app-signing guidance](https://developer.android.com/studio/publish/app-signing).
+### Local Android build
 
-If GitHub Release publishing is blocked by repository Actions permissions, the verified APK is also uploaded as the `Home-Control-Dashboard-APK` workflow artifact for 90 days. Enable **Settings → Actions → General → Workflow permissions → Read and write permissions** to allow the workflow to attach it to the Release.
+The Android platform is generated and prepared from tracked scripts rather than treated as the primary source of truth.
 
-The Capacitor Android platform remains available locally with `bun run android:prepare`; `bun run android:debug-apk` is for development. OTA updates only web assets; native code, permissions, Capacitor plugins, and Android configuration still require a new APK.
+```bash
+bun install --frozen-lockfile
+bun run android:prepare
+bun run android:debug-apk
+```
 
-## Android OTA bundle updates
+The debug APK is produced by Gradle under the generated `android/app/build/outputs/apk/debug/` directory.
 
-The Android app supports manual web-asset updates through the open-source `@capgo/capacitor-updater` plugin and public GitHub Releases. No Capgo account, API key, or separate update server is required.
+`android:prepare` installs compatible Capacitor tooling, generates the platform when needed, applies project-owned native configuration, and prepares the application for synchronisation. Use a supported JDK and Android SDK/Android Studio installation for local native builds.
 
-- `.github/workflows/ota-release.yml` runs only for immutable `dashboard-vX.Y.Z` and `native-vX.Y.Z` tags. A Dashboard tag builds and publishes `home-control-ota.zip`; a Native tag builds and publishes the Android APK/AAB.
-- The Settings workspace includes **به‌روزرسانی اپلیکیشن**. On Android, the user can check for a release, download it, and explicitly restart the dashboard to apply it.
-- The client reads the public GitHub Releases API and selects the highest stable SemVer `dashboard-vX.Y.Z` release (not merely the newest timestamp). It requires the release asset's GitHub-provided SHA-256 digest before downloading.
-- The updater runs in manual mode (`autoUpdate: false`). The app calls `notifyAppReady()` at native startup; the plugin can roll back a bundle that fails its startup-readiness check.
-- Only HTML, CSS, JavaScript, and static web assets are included. Native code, permissions, Capacitor plugins, and Android configuration still require a new APK.
-- OTA is intentionally user-triggered. Downloading only stores the bundle locally; it is not queued or activated. The explicit apply action calls the plugin's immediate `set()` method after confirmation. Users should finish active device-control operations before applying it.
+### Release signing
 
-The parent `Home-Control` synchronization workflow creates release tags only after successful bidirectional synchronization and canonical SemVer validation. Ordinary pushes to `main`, including documentation-only commits, do not publish OTA or Android artifacts. Dashboard and Native releases use independent immutable version tags; the GitHub Releases API is public and subject to its unauthenticated rate limit.
+Native CI requires these repository secrets:
 
-## GitHub security and artifact integrity
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
 
-- Dependabot checks the Bun dependency graph and GitHub Actions every Monday. Minor and patch updates are grouped to keep review volume manageable; major updates remain separate.
-- CodeQL scans JavaScript/TypeScript source and GitHub Actions workflows on pushes and pull requests to `main`, with a weekly scheduled scan.
-- The OTA ZIP receives a GitHub Artifact Attestation associating the artifact with the repository workflow and source commit.
-- GitHub Pages exports omit standalone `.gz` and `.br` sidecars. The sidecars are retained for the repository's own compression-aware static server, while Android assets also omit them to avoid duplicate packaged files.
+CI validates the keystore, alias, APK/AAB signatures, and certificate fingerprint against [`docs/android-release-certificate.sha256`](docs/android-release-certificate.sha256). It must fail rather than generate a temporary signing key. See [`docs/ANDROID-RELEASE-SIGNING.md`](docs/ANDROID-RELEASE-SIGNING.md) for operational details.
 
-### Verify the downloaded OTA bundle
+## OTA updates
 
-Install the [GitHub CLI](https://cli.github.com/) and authenticate with access to the public repository, then verify the downloaded OTA file:
+The Android app uses `@capgo/capacitor-updater` in manual mode and discovers update bundles from public GitHub Releases. It does not require a Capgo account, API key, or separate update server.
+
+### What OTA can update
+
+- HTML
+- CSS
+- JavaScript
+- Static web assets
+
+### What requires a new APK/AAB
+
+- Native Android code
+- Permissions
+- Capacitor plugins
+- Gradle or Android configuration
+- Native dependencies
+
+### Update flow
+
+1. The user opens **Settings → به‌روزرسانی اپلیکیشن**.
+2. The app checks stable `dashboard-vX.Y.Z` releases and selects the highest valid SemVer version.
+3. It requires the GitHub-provided SHA-256 digest for `home-control-ota.zip`.
+4. The bundle is downloaded locally but not activated automatically.
+5. The user explicitly confirms application of the update.
+6. The app restarts into the selected bundle and reports readiness; a failed startup can be rolled back.
+
+Users should finish active device-control operations before applying an OTA bundle.
+
+### Verify an OTA bundle
+
+With an authenticated [GitHub CLI](https://cli.github.com/) installation:
 
 ```bash
 gh attestation verify ./home-control-ota.zip \
@@ -132,8 +295,88 @@ gh attestation verify ./home-control-ota.zip \
   --signer-workflow KavehAhangar051/Home-Control-Dashboard/.github/workflows/ota-release.yml
 ```
 
-The CI workflow performs this check before publication and requires the signer to be the matching workflow on `main`. Verification establishes artifact integrity and build provenance; it does not prove that the application is vulnerability-free.
+This verifies build provenance and integrity, not the absence of application vulnerabilities.
 
-## Mobile PWA installation and updates
+## PWA installation and updates
 
-The mobile dashboard can be installed from a supported browser using the web app manifest. On mobile browsers, the Service Worker stages the application shell and referenced Next.js scripts/styles for offline startup while leaving API, MQTT, WebSocket, and cross-origin traffic outside Cache Storage. A new Service Worker is downloaded in the background and waits until the user selects **Apply update** in Settings. Desktop browsers do not register this mobile-only update worker. Capacitor remains available for native development and APK distribution through GitHub Releases.
+On supported mobile browsers, the dashboard can be installed from the browser's install or **Add to Home Screen** action.
+
+The mobile Service Worker caches the application shell and referenced Next.js assets for offline startup. API, MQTT, WebSocket, and cross-origin traffic remain outside Cache Storage. New Service Worker versions wait until the user chooses to apply the update in Settings. Desktop browsers do not register this mobile-only update worker.
+
+Offline startup does not imply offline device control. Live automation still depends on the configured network transports and reachable devices or services.
+
+## Quality, testing, and performance
+
+### Required checks
+
+Before submitting a change, run:
+
+```bash
+bun run lint
+bun run lint:ox
+bun run typecheck
+bun run test
+bun run build
+```
+
+Update `ARCHITECTURE.md`, `DESIGN.md`, or relevant files under `docs/` whenever implementation changes make them inaccurate.
+
+### Benchmarks
+
+`benchmarks/` contains deterministic Tinybench workloads for MQTT parsing and encoding, workflow evaluation, configuration synchronisation, Canvas calculations, macro evaluation, and optimistic pin updates.
+
+```bash
+bun run bench
+```
+
+CI executes the benchmark suite through CodSpeed CPU simulation to track comparable regressions. A local timing result is useful for development but should not be presented as a field-device performance claim without representative hardware measurements.
+
+### Security and maintenance automation
+
+- Dependabot monitors Bun dependencies and GitHub Actions.
+- CodeQL scans JavaScript/TypeScript and workflow code.
+- Knip enforces unused-file, dependency, export, and cycle checks.
+- Oxlint and the project Anti-Slop plugin provide a blocking lint gate.
+- Release workflows validate versions, signatures, digests, and provenance.
+
+## Release model
+
+The project uses independent Semantic Versioning tracks stored in [`version.json`](version.json):
+
+| Track | Tag format | Artifact |
+| --- | --- | --- |
+| Dashboard | `dashboard-vX.Y.Z` | `home-control-ota.zip` |
+| Native Android | `native-vX.Y.Z` | APK and AAB |
+
+`package.json.version` must match `version.json.dashboard`. Documentation-only changes do not require a product version bump or release tag. Ordinary pushes to `main` deploy GitHub Pages but do not publish OTA or Android artifacts.
+
+Published release tags and artifacts are immutable. Fix a defective release by publishing a higher version rather than replacing an existing tag. Read [`VERSIONING.md`](VERSIONING.md) before changing versions or release workflows.
+
+## Documentation
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md): source layout, module boundaries, runtime constraints, and engineering decisions.
+- [`DESIGN.md`](DESIGN.md): verified UI and interaction conventions.
+- [`VERSIONING.md`](VERSIONING.md): SemVer tracks, release gates, and publication policy.
+- [`docs/TESTING.md`](docs/TESTING.md): testing scope and practices.
+- [`docs/RELIABILITY.md`](docs/RELIABILITY.md): reliability boundaries and failure handling.
+- [`docs/websocket-protocol-esp32.md`](docs/websocket-protocol-esp32.md): ESP32 WebSocket protocol.
+- [`docs/dashboard-configurations-protocol.md`](docs/dashboard-configurations-protocol.md): dashboard configuration contract.
+- [`docs/CAPACITOR-ANDROID-CAPABILITY-AUDIT.md`](docs/CAPACITOR-ANDROID-CAPABILITY-AUDIT.md): Android and Capacitor capability audit.
+- [`docs/performance/60-FPS-STRATEGY.md`](docs/performance/60-FPS-STRATEGY.md): performance direction.
+- [`docs/dimensional-drawings/index.html`](docs/dimensional-drawings/index.html): source-derived UI dimensional drawings.
+
+## Contributing
+
+1. Read [`AGENTS.md`](AGENTS.md) and [`ARCHITECTURE.md`](ARCHITECTURE.md).
+2. Create a focused branch.
+3. Keep transport, persistence, firmware, and release boundaries explicit.
+4. Add or update tests for domain and protocol behaviour.
+5. Run the required checks.
+6. Update documentation in the same change.
+7. Open a pull request with the impact, verification steps, and release classification.
+
+Do not commit dependencies, generated build output, local environment files, credentials, temporary diagnostics, console logs, or generated Android projects unless repository policy explicitly requires them.
+
+## License
+
+No project-wide licence is currently declared. Do not assume the source is available for unrestricted reuse or redistribution until the repository owner adds one. Third-party notices currently tracked by the repository are available under [`LICENSES/`](LICENSES/).
