@@ -126,11 +126,18 @@ function useElementSize(activeKey: string | null) {
   }, []);
 
   useLayoutEffect(() => {
-    void activeKey;
+    if (!activeKey) {
+      setSize(null);
+
+      return;
+    }
+
     measure();
   }, [activeKey, measure]);
 
   useEffect(() => {
+    if (!activeKey) return;
+
     const el = ref.current;
 
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -139,7 +146,7 @@ function useElementSize(activeKey: string | null) {
     observer.observe(el);
 
     return () => observer.disconnect();
-  }, [measure]);
+  }, [activeKey, measure]);
 
   return [ref, size] as const;
 }
@@ -348,42 +355,20 @@ export function ExpandableTabs({
         initial={false}
         animate={{ width: targetSize.width, height: targetSize.height }}
         transition={reduce ? { duration: 0 } : SHELL_SPRING}
-        style={{
-          transformOrigin: "bottom center",
-          backfaceVisibility: "hidden",
-          contain: "layout style",
-        }}
+        style={{ contain: "layout style" }}
         className={cn(
-          "relative max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[26px] border border-border-color bg-card-bg-solid/95 px-1.5 shadow-2xl backdrop-blur-xl transform-gpu",
+          "relative isolate max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[26px] border border-border-color bg-card-bg-solid/95 px-1.5 shadow-2xl backdrop-blur-xl",
           className,
           classNames?.root,
         )}
       >
-        {/* Invisible active-panel sizer drives smooth per-tab height & width morphing */}
-        <div
-          ref={sizerRef}
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none invisible absolute start-0 top-0 w-max max-w-[calc(100vw-1.5rem-2px)] px-2.5 pt-2",
-            classNames?.panel,
-          )}
-          style={{ paddingBottom: barHeight + panelDockGap }}
-        >
-          {active ? (
-            <div className="w-max max-w-full">
-              <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-border-color/80" />
-              {active.content}
-            </div>
-          ) : null}
-        </div>
-
         {/* Animated content viewport clipped cleanly above the bottom dock bar */}
         <section
           id={`${panelId}-panel`}
           aria-labelledby={active ? `${panelId}-${active.id}-trigger` : undefined}
           inert={!active}
           className={cn(
-            "absolute inset-x-0 top-0 z-10 overflow-hidden px-2.5 pt-2",
+            "absolute inset-x-0 top-0 z-10 overflow-hidden",
             classNames?.panel,
           )}
           style={{ bottom: barHeight + panelDockGap }}
@@ -403,10 +388,12 @@ export function ExpandableTabs({
                 animate="center"
                 exit="exit"
                 transition={reduce ? { duration: 0.14, ease: EASE_OUT } : CONTENT_SPRING}
-                className="w-full touch-pan-x"
+                ref={sizerRef}
+                className="w-max max-w-[calc(100vw-1.5rem-2px)] px-2.5 pt-2 touch-pan-x"
                 style={{
                   transformOrigin: "top center",
                   backfaceVisibility: "hidden",
+                  paddingBottom: barHeight + panelDockGap,
                 }}
               >
                 <div
