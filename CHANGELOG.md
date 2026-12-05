@@ -19,6 +19,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pub
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.8.17] - 2026-12-05
+
+### Changed
+
+- Workflow draft-wire pointer updates now render independently from stable connection wires and signal particles, reducing repeated work while creating connections.
+
 ## [1.8.16] - 2026-12-05
 
 ### Changed
