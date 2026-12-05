@@ -136,21 +136,17 @@ export function createPinCommandMonitor(pinId: string): PinCommandMonitor | null
   let acknowledgementReceived = false;
   let latestState: PinStateUpdatePayload | null = null;
 
-  let activeWaiter:
-    | {
-        expected: PinCommandExpectation;
-        resolve: (outcome: PinCommandOutcome) => void;
-        timer: ReturnType<typeof setTimeout>;
-      }
-    | null = null;
+  let activeWaiter: {
+    expected: PinCommandExpectation;
+    resolve: (outcome: PinCommandOutcome) => void;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
 
-  let activeStateWaiter:
-    | {
-        resolve: (update: PinStateUpdatePayload | null) => void;
-        timer: ReturnType<typeof setTimeout>;
-        predicate: (update: PinStateUpdatePayload) => boolean;
-      }
-    | null = null;
+  let activeStateWaiter: {
+    resolve: (update: PinStateUpdatePayload | null) => void;
+    timer: ReturnType<typeof setTimeout>;
+    predicate: (update: PinStateUpdatePayload) => boolean;
+  } | null = null;
 
   const finish = (outcome: PinCommandOutcome) => {
     if (!activeWaiter) return;
@@ -200,7 +196,9 @@ export function createPinCommandMonitor(pinId: string): PinCommandMonitor | null
             return;
           }
 
-          const latestMatch = latestState ? matchesExpectedState(latestState, expected) : "mismatch";
+          const latestMatch = latestState
+            ? matchesExpectedState(latestState, expected)
+            : "mismatch";
 
           if (latestMatch === "state-only") finish("state-only");
           else if (latestState && latestMatch === "mismatch") finish("mismatch");
