@@ -1152,3 +1152,8 @@ The APK download link exposes its Android API compatibility note through aria-de
 - `ActionSwapIcon` keeps its existing blur/roll enter and exit choreography but uses synchronous presence because both icon states occupy the same fixed grid cell. It no longer invokes the pop-layout positioning mode for a swap that does not change surrounding layout.
 - `CenterMorphModal` keeps the same center-origin clip-path reveal and shared transition tokens without a persistent `will-change: clip-path` hint. Layer promotion is left to the browser during the short animation rather than pinned for the full open-dialog lifetime.
 - These are presentation/runtime-only changes. Button callbacks, icon state, modal focus/scroll behavior, forms, MQTT, ESP32 commands, persistence, and backend contracts are unchanged. Device-level FPS and GPU-memory gains remain unmeasured until a matched Android WebView trace is captured.
+
+
+## Canvas touch-scroll scheduling (5 December 2026)
+
+Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y updates and applies the accumulated scroll delta once per display frame. The pending delta is flushed before pointer completion, pinch handoff, or gesture reset. Pan/pinch thresholds, scroll direction, Canvas viewport math, MQTT state, ESP32 commands, and persistence are unchanged. This is a source-level reduction in redundant DOM writes; no FPS or battery improvement is claimed without a matched physical-device trace.

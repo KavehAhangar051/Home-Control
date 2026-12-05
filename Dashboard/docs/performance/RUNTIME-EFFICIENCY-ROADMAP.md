@@ -203,3 +203,8 @@ The shared `CenterMorphModal` no longer pins `will-change: clip-path` for the en
 ## Implemented follow-up — avoid pop-layout for action icon swaps
 
 `ActionSwapIcon` uses `AnimatePresence`'s synchronous mode instead of `popLayout`. Both icon states already occupy the same grid cell in a fixed inline-grid wrapper, so removing the pop-layout positioning phase avoids unnecessary layout projection for frequent button-state changes while preserving the existing overlapping enter/exit variants, timings, and visual feedback. Validate interaction frame-time on a matched device before claiming a numeric gain.
+
+
+## Implemented follow-up — frame-aligned touch scroll delegation
+
+Canvas group-body touch scrolling now stores the latest pointer Y and applies the accumulated `scrollTop` delta at most once per animation frame. A pending delta is synchronously flushed on pointer completion, pinch handoff, and gesture reset so the final finger movement is not lost. The existing scroll delegation threshold, direction, native scroll container, pan/pinch state machine, and device-control behavior are unchanged. This reduces redundant per-event DOM writes at high pointer rates; device-level frame-time gains remain unmeasured until a matched Android WebView trace is captured.
