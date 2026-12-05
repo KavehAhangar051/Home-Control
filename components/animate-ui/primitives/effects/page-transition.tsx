@@ -129,16 +129,20 @@ function runCompositorEntrance(
 
   if (!container.animate) return;
 
-  const origin =
-    hasPointerOrigin && typeof window !== "undefined"
-      ? mapViewportOriginToContainer(
-          lastPointerOrigin,
-          { width: window.innerWidth, height: window.innerHeight },
-          container.getBoundingClientRect(),
+  const isRtl = isRtlDocument();
+  const keyframes =
+    effect === "iris" && hasPointerOrigin && typeof window !== "undefined"
+      ? buildPageTransitionEntranceKeyframes(
+          effect,
+          dir,
+          isRtl,
+          mapViewportOriginToContainer(
+            lastPointerOrigin,
+            { width: window.innerWidth, height: window.innerHeight },
+            container.getBoundingClientRect(),
+          ),
         )
-      : { x: 50, y: 50 };
-
-  const keyframes = buildPageTransitionEntranceKeyframes(effect, dir, isRtlDocument(), origin);
+      : buildPageTransitionEntranceKeyframes(effect, dir, isRtl);
 
   const usesClipPath =
     effect === "iris" || effect === "wipe" || effect === "bands" || effect === "chop";

@@ -183,3 +183,8 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 ### Dashboard 1.8.5
 
 - Coalesces Canvas group-body touch-scroll writes to the display frame and flushes the final pending delta on pointer completion and pinch handoff. Existing gesture thresholds, scroll behavior, Canvas motion, and hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
+
+
+### Dashboard 1.8.6
+
+- Memoizes Center Morph modal animation targets across form/status re-renders and skips unnecessary container geometry reads in non-Iris WAAPI page transitions. Existing modal/page choreography, reduced-motion behavior, and all hardware/backend contracts are preserved. Dashboard-only PATCH optimization.

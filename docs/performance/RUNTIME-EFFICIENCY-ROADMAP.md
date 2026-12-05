@@ -208,3 +208,8 @@ The shared `CenterMorphModal` no longer pins `will-change: clip-path` for the en
 ## Implemented follow-up — frame-aligned touch scroll delegation
 
 Canvas group-body touch scrolling now stores the latest pointer Y and applies the accumulated `scrollTop` delta at most once per animation frame. A pending delta is synchronously flushed on pointer completion, pinch handoff, and gesture reset so the final finger movement is not lost. The existing scroll delegation threshold, direction, native scroll container, pan/pinch state machine, and device-control behavior are unchanged. This reduces redundant per-event DOM writes at high pointer rates; device-level frame-time gains remain unmeasured until a matched Android WebView trace is captured.
+
+
+## Implemented follow-up — stabilize modal motion props and skip unused transition geometry
+
+`CenterMorphModal` now memoizes its initial, animate, exit, and transition definitions for the active corner radius and animation preference. Modal form state changes therefore reuse stable Motion targets without changing the center-fold reveal or its timing. The WAAPI `PageTransition` fallback now measures the container rectangle only for `iris`, the sole preset that uses the pointer position; all other effects avoid that synchronous layout read. Both changes preserve the full motion design and dashboard animation preference. Device-level FPS gains remain unmeasured until a matched physical-device trace is captured.
