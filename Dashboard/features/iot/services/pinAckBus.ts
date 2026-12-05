@@ -82,7 +82,7 @@ export function subscribePinCommandAck(pinId: string, listener: PinAckListener):
 }
 
 /** Subscribe to reported pin state/value updates from the active device transport. */
-export function subscribePinStateUpdate(pinId: string, listener: PinStateListener): () => void {
+function subscribePinStateUpdate(pinId: string, listener: PinStateListener): () => void {
   if (!pinId) return () => {};
 
   let listeners = pinStateListeners.get(pinId);
