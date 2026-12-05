@@ -403,7 +403,7 @@ describe("Legacy Seams: Local WebSocket Connection Controller", () => {
     sockets[0].onclose();
     assert.equal(isLocalEvents.at(-1), false);
     assert.equal(wsRefs.at(-1), null);
-    assert.equal(scheduledTimeouts.length, 2); // handshake timeout + reconnect timer
+    assert.equal(scheduledTimeouts.length, 4); // handshake, two keepalive registrations, and reconnect timer
     assert.equal(scheduledTimeouts.at(-1).delayMs, 400);
 
     // Fire the next discovery attempt (SoftAP) after the remembered STA IP disconnects.
@@ -414,7 +414,7 @@ describe("Legacy Seams: Local WebSocket Connection Controller", () => {
     // Cleanup closes active socket cleanly without scheduling another reconnect
     cleanup();
     assert.equal(sockets[1].closed, true);
-    assert.equal(scheduledTimeouts.length, 3); // both connection attempts schedule handshake timeouts
+    assert.equal(scheduledTimeouts.length, 5); // both handshakes, keepalive registrations, and reconnect timer
     assert.equal(isLocalEvents.at(-1), false);
   });
 });

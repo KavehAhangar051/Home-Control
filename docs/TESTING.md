@@ -186,3 +186,10 @@ The single-pin benchmark calls the production `executeSinglePinUpdate` path but 
 **Measurement boundary:** CodSpeed Simulation measures JavaScript CPU work. It does not measure React commit/render cost, browser event dispatch, CSS/WAAPI execution, SVG paint, compositor scheduling, GPU memory, or device FPS. Canvas drag and motion cases are deterministic CPU-side workloads, not browser interaction or frame-rate tests.
 
 For browser/device results, capture Chrome DevTools Performance and Layers traces on the same physical device, browser/WebView version, viewport, display refresh rate, and dashboard state before and after a change. Include: single relay toggle; batch group toggle with 8+ outputs; graph Canvas cascade drag; and multiple active Canvas/Workflow decorative animations. Record interaction-to-next-paint latency, dropped frames, long tasks, layer count, and GPU memory where available. Never report a source-level or CodSpeed result as a measured FPS improvement.
+
+
+## CI follow-up (5 December 2026)
+
+- The strict Oxlint failures and the Knip unused-export finding from commit `d1b20b4` were corrected in `c00ee242` and `1a2a9fad`. The subsequent Knip full, production, and cycle audits passed; Oxlint, TypeScript, and changed-source Biome format gates also passed.
+- The remaining regression failure was a stale timer-count assertion in the existing Local WebSocket controller test. The controller correctly registers a handshake timeout, refreshes the keepalive timeout after incoming traffic, and schedules reconnect after close; the injected test scheduler records registrations even after their timers are cleared. The test now accounts for those registrations without changing transport behavior or ESP32/MQTT contracts.
+- CI reported 167/168 tests passing before this correction. Re-run the full regression suite and OTA/static build gates after the test-only update; do not claim the suite or release is green until those runs complete.
