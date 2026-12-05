@@ -215,7 +215,6 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
             />
           </div>
         </div>
-
       </header>
 
       {view === "modules" && <ModulesWorkspace />}
