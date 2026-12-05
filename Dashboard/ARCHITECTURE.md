@@ -21,6 +21,23 @@ This document is the primary technical guide for contributors and coding agents 
 
 ---
 
+## Infinite Canvas viewport ownership (5 December 2026)
+
+- `useCanvasController` treats `viewportRef` as the synchronous source of truth for camera gestures. Pan, zoom, animation and submode-switch paths update the ref directly before React state commits.
+- The settings/nodes synchronization Effect must not copy the render-time `viewport` snapshot back into the ref. Node drag updates can trigger renders while an imperative camera gesture has a newer frame, so doing so can restore an older camera position.
+- This is a frontend camera-state correction only. Canvas node geometry persistence, segment/group state, ESP32 commands, MQTT/WebSocket payloads and backend contracts are unchanged.
+
+## Segment card presentation (5 December 2026)
+
+- The browser-local `showSegmentSettingsMenus` preference controls per-segment settings controls and suppresses GPIO pin-number badges in user-facing cards while enabled; GPIO assignments and persisted segment records remain unchanged.
+- Digital input cards render only «فعال»/«غیرفعال» from the existing live pin state. PWM output cards use «روشن»/«خاموش» and omit the redundant PWM suffix. Analog-input cards retain the interpreted value and its bar/gauge while hiding raw ADC, voltage, threshold-number and GPIO metadata; instant-read interaction and threshold-driven bar visualization remain available.
+- These are presentation-only changes. Segment state, ADC/PWM calculations, slider commands, MQTT payloads, persistence and ESP32 firmware contracts are unchanged.
+
+## Mobile auxiliary-board action placement (5 December 2026)
+
+- In `ModulesWorkspace`, the auxiliary ESP board action remains within the «پالایه و ماژول‌ها» workspace. The mobile layout places it below the subsection tabs as a separate row; desktop keeps it inline with the tabs.
+- This is a responsive presentation change only. The existing `openAuxNodeModal` store action, auxiliary-node form, persistence, MQTT commands, virtual-segment handling, and ESP32 contracts are unchanged.
+
 ## Current module inventory (4 December 2026)
 
 - Global notifications are owned by `components/dissolve/global-toast-provider.tsx`, mounted from `app/layout.tsx`. The old `ToastNotification.tsx` was a no-op compatibility component and is not part of the active notification path.
@@ -28,6 +45,15 @@ This document is the primary technical guide for contributors and coding agents 
 - The full Knip audit and production dependency/file audit pass on `main` (4 December 2026): no unused files, dependencies, or exports remain in the full graph.
 - `metadata.json` is Google AI Studio host metadata, not a dashboard runtime dependency. Keep `requestFramePermissions` aligned with browser capabilities actually used by the app; leave `majorCapabilities` empty unless a real Gemini API integration and its SDK are added. Browser speech recognition and the Cloudflare Worker do not require `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API`. `AddSegmentHardwareStep.tsx` is a lazy-loaded wizard entry referenced by `AddSegmentForm`; preserve it and its selector/panel dependencies even though ordinary static imports do not reveal the entry. The ADC high/low fallback constants remain module-private because they are used internally but are not public API.
 - Knip CI is an enforcing gate, not a diagnostic-only report. It runs the full audit (`bunx --bun knip@6.50.0 --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors`), the production dependency/file audit (`--production --exclude exports,types`), and a dedicated circular-dependency audit (`--cycles --reporter cycles`). Circular dependencies are configured as errors; the cycle audit intentionally uses Knip's default static-import graph and does not treat deferred dynamic imports as initialization cycles. Both configuration hints and tag hints fail CI. The full audit includes namespace exports and namespace types (`nsExports`, `nsTypes`) in addition to ordinary exports and types. The only targeted `ignoreIssues` exception is the default export of `tools/oxlint/anti-slop/index.ts`: Oxlint loads this plugin entry by its configured file path, outside the static import graph, so the exported plugin is an intentional external contract rather than dead code. Do not broaden this exception or remove the entry export. The `ignoreBinaries: ["cap"]` entry is also intentional: `android:prepare` installs the exact Capacitor CLI and Android platform versions from `package.json` with `--no-save`, keeping native-build-only tooling out of the normal dependency graph while making `cap sync` available to the Android workflow.
+
+## Voice command capture and source-aware configuration status (5 December 2026)
+
+- The web dashboard uses the browser's `SpeechRecognition` / `webkitSpeechRecognition` API with the Persian `fa-IR` locale where the browser supports it. The Capacitor Android app uses the native Android `SpeechRecognizer`; the Capacitor iOS app registers `IOSSpeechRecognitionPlugin` and uses Apple's `SFSpeechRecognizer` with `AVAudioEngine` for live microphone capture.
+- The iOS bridge requests speech-recognition and microphone permission only after the user starts a voice command. The generated iOS `Info.plist` includes both `NSSpeechRecognitionUsageDescription` and `NSMicrophoneUsageDescription`. When the recognizer supports on-device processing, the request requires it; otherwise Apple's Speech service may process audio over the network.
+- iOS language availability is checked against `SFSpeechRecognizer.supportedLocales()` at runtime. The bridge prefers `fa-IR` and may use another supported Persian locale; it reports an explicit unsupported/unavailable state rather than silently switching to another language. Actual availability still depends on the iOS version, device, locale assets and network conditions.
+- Browser push-to-talk tracks the requested session separately from confirmed microphone capture. A pointer release received before the browser's `start` event is queued and applied as soon as capture begins. Pointer cancellation aborts the session and discards partial text; only a final transcript can dispatch a command. Android, iOS and browser sessions invalidate stale callbacks and prevent cancelled partial transcripts from executing.
+- The Cloudflare initialization coordinator is the source of truth for config provenance. A valid `cached_esp_config` snapshot is applied immediately; a successful `/config` response is authoritative and refreshes the cache. Notifications distinguish remote success, cache recovery after remote failure, and an empty fallback. Manual refresh failures preserve the current state and do not claim that cache was reloaded.
+- These changes affect voice capture orchestration and native microphone/speech integration only. They do not change voice-command matching, macro expansion, ESP32 commands, MQTT/WebSocket payloads, Cloudflare Worker contracts, or persisted configuration schema. iOS Safari outside the Capacitor app continues to depend on the browser's own Web Speech API support.
 
 ## Capacitor version policy (3 December 2026)
 
@@ -1214,3 +1240,11 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 - Canvas coverage includes the shared viewport fitter, a representative group cascade-drag frame, Bezier geometry for the 23-segment fixture, grid-transform updates, magnetic target lookup in a 96-node workflow with the same gesture-scoped validator cache used by the pointer interaction, and drag/motion target calculations across 128 nodes.
 - These benchmarks measure JavaScript CPU work in CodSpeed Simulation. The device gateway is stubbed: they do not send MQTT, WebSocket, Cloudflare, or ESP32 commands. They also do not render React, CSS, SVG, WAAPI, or GPU frames.
 - Use matched Chrome/Android WebView Performance and Layers traces to measure real interaction latency, FPS, paint, compositor layers, and GPU memory. Do not infer those metrics from CodSpeed simulation timings.
+
+
+## LM35 Temperature Gauge presentation
+
+- The LM35 display is owned by `features/iot/components/sortable-segment-card/components/TemperatureGauge.tsx`, rendered only when the existing normalized analog interpretation model is `lm35`. `AnalogInputBody` continues to own raw ADC reads, calibration conversion, resolution, refresh requests and the existing compact-display fallback.
+- `components/gauge/` contains a small MIT-licensed adaptation of Gauge UI's composable SVG primitives, limited to the round dial used by LM35. The Temperature dial composes its SVG track, semantic temperature zones, ticks, labels, pointer needle and numeric Celsius readout; it uses no additional runtime package.
+- Gauge animation follows both the dashboard animation preference and the reduced-motion hook. The numeric reading remains visible independently of the needle's bounded scale.
+- This is a presentation-only change. LM35 calibration, ADC sampling, thresholds, pin mapping, ESP32 payloads, MQTT/WebSocket transport, persistence and Cloudflare synchronization remain on their existing paths.

@@ -16,7 +16,9 @@ export interface CloudflareInitSyncDeps {
   onSyncStatus: (loading: boolean, progress: number, message: string) => void;
   onBumpRemoteEpoch: () => void;
   onReady: () => void;
-  onRemoteConfigApplied?: (cachePersisted: boolean) => void;
+  onRemoteConfigApplied?: (cachePersisted: boolean | null) => void;
+  onCacheRecovered?: () => void;
+  onEmptyFallback?: () => void;
   sleep?: (ms: number) => Promise<void>;
   warn?: (tag: string, msg: string, cause?: unknown) => void;
   info?: (tag: string, msg: string, cause?: unknown) => void;
@@ -39,6 +41,8 @@ export function executeBypassFallback(
     | "onBumpRemoteEpoch"
     | "onSyncStatus"
     | "onReady"
+    | "onCacheRecovered"
+    | "onEmptyFallback"
     | "warn"
   >,
 ): "cache_recovered" | "empty_fallback" {
@@ -50,6 +54,7 @@ export function executeBypassFallback(
       deps.onBumpRemoteEpoch();
       deps.onSyncStatus(false, 100, "اتصال به سرور برقرار نیست؛ تنظیمات کش‌شده بارگذاری شد.");
       deps.onReady();
+      deps.onCacheRecovered?.();
       deps.warn?.("ConfigSync", "Recovered configuration from optional local cache.");
 
       return "cache_recovered";
@@ -64,6 +69,7 @@ export function executeBypassFallback(
     "تنظیمات از سرور دریافت نشد؛ داشبورد با گروه‌ها و سگمنت‌های خالی آماده است.",
   );
   deps.onReady();
+  deps.onEmptyFallback?.();
   deps.warn?.(
     "ConfigSync",
     "Cloud configuration unavailable; initialized empty groups and segments.",
@@ -130,6 +136,7 @@ export async function executeCloudflareInitSync(
 
     if (hasAppliedCache) {
       deps.onSyncStatus(false, 100, "اتصال به سرور برقرار نیست؛ تنظیمات کش‌شده بارگذاری شد.");
+      deps.onCacheRecovered?.();
 
       return { kind: "cache_recovered" };
     }
@@ -148,6 +155,7 @@ export async function executeCloudflareInitSync(
 
     if (hasAppliedCache) {
       deps.onSyncStatus(false, 100, "اتصال به سرور برقرار نیست؛ تنظیمات کش‌شده بارگذاری شد.");
+      deps.onCacheRecovered?.();
 
       return { kind: "cache_recovered" };
     }
@@ -180,7 +188,7 @@ export async function executeCloudflareInitSync(
 
         const cachePersisted = deps.configLocalCacheEnabled
           ? deps.writeLocalCache(cfConfig)
-          : false;
+          : null;
 
         const remoteMatchesAppliedCache =
           hasAppliedCache && appliedCacheSignature === JSON.stringify(cfConfig);
@@ -195,9 +203,11 @@ export async function executeCloudflareInitSync(
         deps.onSyncStatus(
           false,
           100,
-          cachePersisted
-            ? "تنظیمات جدید از دیتابیس دریافت و حافظه محلی به‌روزرسانی شد."
-            : "تنظیمات جدید از دیتابیس دریافت شد؛ ذخیره حافظه محلی ناموفق بود.",
+          cachePersisted === null
+            ? "تنظیمات از سرور دریافت شد."
+            : cachePersisted
+              ? "تنظیمات از سرور دریافت شد و حافظه محلی همگام شد."
+              : "تنظیمات از سرور دریافت شد؛ ذخیره در حافظه محلی ناموفق بود.",
         );
         deps.onRemoteConfigApplied?.(cachePersisted);
 
@@ -250,6 +260,7 @@ export async function executeCloudflareInitSync(
 
   if (hasAppliedCache || (hydrateCache && isValidCachedConfig(deps.readLocalCache()))) {
     deps.onSyncStatus(false, 100, "اتصال به سرور برقرار نیست؛ آخرین تنظیمات کش‌شده حفظ شد.");
+    deps.onCacheRecovered?.();
 
     return { kind: "cache_recovered" };
   }

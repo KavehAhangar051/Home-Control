@@ -1,5 +1,4 @@
 import { useId } from "react";
-import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -7,14 +6,11 @@ import { Select } from "@/components/ui/select";
 import type { ConditionLogic, RuleGuardCondition } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
+import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
 import {
-  analogDutyToPercent,
-  clampAnalogValue,
   clampPwmResolution,
-  getAnalogMaxDuty,
   hasExplicitAnalogTargetValue,
   isAnalogOutputSegment,
-  percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
 
 export interface ConditionAction {
@@ -23,13 +19,15 @@ export interface ConditionAction {
   actionOn: boolean;
   actionType?: number;
   delay?: number;
-  /** Optional explicit PWM duty cycle (`0..4095`). `-1` / null preserves boolean mode. */
+  /** Optional explicit PWM duty cycle (`0..4095`). */
   targetValue?: number | null;
+  analogMode?: "set" | "step" | "power";
+  stepDelta?: number;
+  stepUnit?: "percent" | "raw";
+  powerToggle?: boolean;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
 }
-
-const PWM_RULE_PERCENT_PRESETS = [0, 25, 50, 75, 100] as const;
 
 interface Props {
   action: ConditionAction;
@@ -57,20 +55,13 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
     : undefined;
 
   const isAnalogTarget =
-    isAnalogOutputSegment(matchedSegment) || hasExplicitAnalogTargetValue(action.targetValue);
+    isAnalogOutputSegment(matchedSegment) ||
+    hasExplicitAnalogTargetValue(action.targetValue) ||
+    action.analogMode !== undefined;
 
   const resolution = clampPwmResolution(
     pinsPwmResolution[normalizedPin] ?? matchedSegment?.pwmResolution,
   );
-
-  const maxDuty = getAnalogMaxDuty(resolution);
-  const isExactPwmMode = hasExplicitAnalogTargetValue(action.targetValue);
-
-  const exactDuty = hasExplicitAnalogTargetValue(action.targetValue)
-    ? clampAnalogValue(action.targetValue, resolution)
-    : 0;
-
-  const exactPercent = analogDutyToPercent(exactDuty, resolution);
 
   return (
     <div className="bg-card-bg-solid p-4 rounded-xl border border-border-color relative shadow-sm">
@@ -114,7 +105,26 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
               type="text"
               placeholder="مثال: 4"
               value={action.targetPin}
-              onChange={(e) => onUpdate({ targetPin: e.target.value.replace(/[^0-9]/g, "") })}
+              onChange={(e) => {
+                const targetPin = e.target.value.replace(/[^0-9]/g, "");
+
+                const targetSegment = segments.find(
+                  (segment) => segment.type !== "placeholder" && segment.pin.trim() === targetPin,
+                );
+
+                if (isAnalogOutputSegment(targetSegment)) {
+                  onUpdate({ targetPin, analogMode: action.analogMode ?? "set" });
+                } else {
+                  onUpdate({
+                    targetPin,
+                    targetValue: undefined,
+                    analogMode: undefined,
+                    stepDelta: undefined,
+                    stepUnit: undefined,
+                    powerToggle: undefined,
+                  });
+                }
+              }}
               className="bg-bg-primary p-2.5 rounded-lg text-xs text-left font-mono tabular-nums"
               dir="ltr"
             />
@@ -127,7 +137,7 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
               </p>
             )}
           </div>
-          {!isExactPwmMode && (
+          {!isAnalogTarget && (
             <div className="flex-1">
               <Label htmlFor={stateId} className="block font-semibold mb-1.5">
                 وضعیت خروجی
@@ -155,102 +165,29 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
         </div>
 
         {isAnalogTarget && (
-          <div className="space-y-2.5 rounded-xl border border-border-color bg-bg-primary/60 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-text-secondary">روش کنترل شدت PWM</span>
-              <div className="inline-flex rounded-lg border border-border-color bg-card-bg-solid p-0.5">
-                <button
-                  type="button"
-                  aria-pressed={!isExactPwmMode}
-                  onClick={() => onUpdate({ targetValue: -1 })}
-                  className={`rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer ${
-                    !isExactPwmMode
-                      ? "bg-accent3 text-accent3-foreground font-semibold"
-                      : "text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  روشن/خاموش با شدت قبلی
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={isExactPwmMode}
-                  onClick={() => {
-                    const fallbackDuty = action.actionOn ? percentToAnalogDuty(50, resolution) : 0;
-                    onUpdate({
-                      targetValue: isExactPwmMode ? exactDuty : fallbackDuty,
-                      actionOn: (isExactPwmMode ? exactDuty : fallbackDuty) > 0,
-                    });
-                  }}
-                  className={`rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer ${
-                    isExactPwmMode
-                      ? "bg-accent3 text-accent3-foreground font-semibold"
-                      : "text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  مقدار دقیق PWM
-                </button>
-              </div>
-            </div>
-
-            {isExactPwmMode && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-text-muted">شدت هدف ({resolution} بیت)</span>
-                  <span className="font-mono font-semibold tabular-nums text-accent3" dir="ltr">
-                    {exactPercent}% ({exactDuty}/{maxDuty})
-                  </span>
-                </div>
-                <DashboardSlider
-                  defaultVariant="range"
-                  min={0}
-                  max={maxDuty}
-                  step={1}
-                  value={exactDuty}
-                  onValueChange={(nextDuty) => {
-                    const clamped = clampAnalogValue(nextDuty, resolution);
-                    onUpdate({ targetValue: clamped, actionOn: clamped > 0 });
-                  }}
-                  label="شدت هدف"
-                  format={(val) => `${analogDutyToPercent(val, resolution)}%`}
-                  unit="%"
-                  rulerScale={{
-                    min: 0,
-                    max: 100,
-                    step: 1,
-                    majorEvery: 10,
-                    unit: "%",
-                    toDisplay: (raw) => analogDutyToPercent(raw, resolution),
-                    fromDisplay: (pct) => percentToAnalogDuty(pct, resolution),
-                  }}
-                  aria-label="مقدار دقیق PWM هدف"
-                  formatValueText={(val) => `${analogDutyToPercent(val, resolution)} درصد`}
-                />
-                <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
-                  {PWM_RULE_PERCENT_PRESETS.map((pct) => {
-                    const presetDuty = percentToAnalogDuty(pct, resolution);
-                    const isSelected = exactPercent === pct;
-
-                    return (
-                      <button
-                        key={pct}
-                        type="button"
-                        onClick={() =>
-                          onUpdate({ targetValue: presetDuty, actionOn: presetDuty > 0 })
-                        }
-                        className={`rounded-md border px-2 py-0.5 font-mono text-xs tabular-nums transition-colors cursor-pointer ${
-                          isSelected
-                            ? "border-accent3 bg-accent3 text-accent3-foreground font-semibold"
-                            : "border-border-color bg-card-bg-solid text-text-muted hover:text-text-primary"
-                        }`}
-                      >
-                        {pct}%
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
+          <MacroAnalogActionFields
+            index={idx + 1}
+            action={{
+              targetPin: action.targetPin,
+              actionOn: action.actionOn,
+              targetValue: action.targetValue,
+              analogMode: action.analogMode ?? (hasExplicitAnalogTargetValue(action.targetValue) ? "set" : "power"),
+              stepDelta: action.stepDelta,
+              stepUnit: action.stepUnit,
+              powerToggle: action.powerToggle ?? false,
+            }}
+            pwmResolution={resolution}
+            onChange={(updates) =>
+              onUpdate({
+                targetValue: "targetValue" in updates ? updates.targetValue : action.targetValue,
+                actionOn: "actionOn" in updates ? updates.actionOn ?? action.actionOn : action.actionOn,
+                analogMode: "analogMode" in updates ? updates.analogMode : action.analogMode,
+                stepDelta: "stepDelta" in updates ? updates.stepDelta : action.stepDelta,
+                stepUnit: "stepUnit" in updates ? updates.stepUnit : action.stepUnit,
+                powerToggle: "powerToggle" in updates ? updates.powerToggle : action.powerToggle,
+              })
+            }
+          />
         )}
 
         <div>

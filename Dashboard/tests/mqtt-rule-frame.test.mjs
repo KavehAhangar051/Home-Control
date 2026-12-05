@@ -87,6 +87,24 @@ describe("MQTT input rule frame", () => {
     ]);
   });
 
+  it("encodes analog step and power-toggle metadata without changing the 0x0B action size", () => {
+    const stepFrame = buildUpdateRuleAnalogFrame(4, [{
+      reqHold: 0, targetPin: "18", actionOn: true, actionType: 1, delay: 3,
+      analogMode: "step", stepDelta: -10, stepUnit: "percent",
+    }], []);
+    assert.equal(stepFrame[0], 0x0b);
+    assert.equal(stepFrame.length, 17);
+    assert.equal(stepFrame[9], 0x05);
+    assert.deepEqual(Array.from(stepFrame.slice(14, 16)), [0xf6, 0xff]);
+
+    const toggleFrame = buildUpdateRuleAnalogFrame(4, [{
+      reqHold: 0, targetPin: "18", actionOn: true, actionType: 0, delay: 0,
+      analogMode: "power", powerToggle: true,
+    }], []);
+    assert.equal(toggleFrame[9], 0x28);
+    assert.deepEqual(Array.from(toggleFrame.slice(14, 16)), [0xff, 0xff]);
+  });
+
   it("rejects invalid input GPIO values", () => {
     assert.doesNotThrow(() => buildUpdateRuleFrame(40));
     assert.doesNotThrow(() => buildUpdateRuleFrame(127));

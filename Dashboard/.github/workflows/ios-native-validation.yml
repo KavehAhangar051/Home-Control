@@ -1,0 +1,51 @@
+name: iOS Native Validation
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "native-v*"
+    paths:
+      - ".github/workflows/ios-native-validation.yml"
+      - "features/iot/hooks/**"
+      - "lib/capacitor/ios-speech-recognition.ts"
+      - "scripts/ios/**"
+      - "scripts/prepare-ios.mjs"
+      - "package.json"
+      - "capacitor.config.json"
+      - "ARCHITECTURE.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-native-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-ios-simulator:
+    name: Build Capacitor iOS Simulator
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install locked dashboard dependencies
+        run: bun run r -- bun ci
+
+      - name: Prepare placeholder web assets for native compilation
+        run: |
+          bun run r --raw sh -c 'mkdir -p out && printf "%s" "<!doctype html><html><body>Native iOS bridge validation</body></html>" > out/index.html'
+
+      - name: Generate and synchronize the iOS platform
+        run: bun run r -- bun run ios:prepare
+
+      - name: Compile iOS Simulator application
+        run: bun run r -- bun run ios:build:simulator

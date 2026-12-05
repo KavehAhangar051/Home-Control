@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useRef } from "react";
-import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,17 +8,14 @@ import { Select } from "@/components/ui/select";
 import type { AnalogRangeAction, RuleActionType, Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { MAX_RULE_ACTIONS_PER_SIDE } from "@/features/iot/utils/analogInput";
+import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
 import {
-  analogDutyToPercent,
   clampAnalogValue,
   clampPwmResolution,
-  getAnalogMaxDuty,
   hasExplicitAnalogTargetValue,
   isAnalogOutputSegment,
   percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
-
-const PWM_PRESETS = [0, 25, 50, 75, 100] as const;
 
 interface AnalogRangeActionsEditorProps {
   title: string;
@@ -62,18 +58,11 @@ function AnalogRangeActionCard({
   const hasOrphanTarget = Boolean(targetPin) && !matchedTarget;
 
   const isAnalogTarget =
-    isAnalogOutputSegment(matchedTarget) || hasExplicitAnalogTargetValue(action.targetValue);
+    isAnalogOutputSegment(matchedTarget) ||
+    hasExplicitAnalogTargetValue(action.targetValue) ||
+    action.analogMode !== undefined;
 
   const resolution = clampPwmResolution(pwmResolutions[targetPin] ?? matchedTarget?.pwmResolution);
-  const maxDuty = getAnalogMaxDuty(resolution);
-
-  const currentDuty = hasExplicitAnalogTargetValue(action.targetValue)
-    ? clampAnalogValue(action.targetValue, resolution)
-    : action.actionState
-      ? percentToAnalogDuty(50, resolution)
-      : 0;
-
-  const currentPercent = analogDutyToPercent(currentDuty, resolution);
 
   const handleTargetChange = (nextPin: string) => {
     const nextTarget = outputSegments.find((segment) => segment.pin.trim() === nextPin);
@@ -89,12 +78,27 @@ function AnalogRangeActionCard({
           ? percentToAnalogDuty(50, nextResolution)
           : 0;
 
-      onUpdate({ targetPin: nextPin, targetValue: nextDuty, actionState: nextDuty > 0 });
+      onUpdate({
+        targetPin: nextPin,
+        targetValue: nextDuty,
+        actionState: nextDuty > 0,
+        analogMode: "set",
+        stepDelta: undefined,
+        stepUnit: undefined,
+        powerToggle: undefined,
+      });
 
       return;
     }
 
-    onUpdate({ targetPin: nextPin, targetValue: null });
+    onUpdate({
+      targetPin: nextPin,
+      targetValue: null,
+      analogMode: undefined,
+      stepDelta: undefined,
+      stepUnit: undefined,
+      powerToggle: undefined,
+    });
   };
 
   return (
@@ -156,74 +160,29 @@ function AnalogRangeActionCard({
         )}
       </div>
       {isAnalogTarget ? (
-        <div className="space-y-2.5 rounded-xl border border-border-color bg-card-bg-solid p-3">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-text-secondary">
-              مقدار PWM هدف ({resolution} بیت)
-            </span>
-            <span className="font-mono font-semibold tabular-nums text-accent3" dir="ltr">
-              {currentPercent}% ({currentDuty}/{maxDuty})
-            </span>
-          </div>
-          <DashboardSlider
-            defaultVariant="range"
-            min={0}
-            max={maxDuty}
-            step={1}
-            value={currentDuty}
-            onValueChange={(nextDuty) => {
-              const duty = clampAnalogValue(nextDuty, resolution);
-              onUpdate({ targetValue: duty, actionState: duty > 0 });
-            }}
-            label="شدت خروجی PWM"
-            format={(value) => `${analogDutyToPercent(value, resolution)}%`}
-            unit="%"
-            rulerScale={{
-              min: 0,
-              max: 100,
-              step: 1,
-              majorEvery: 10,
-              unit: "%",
-              toDisplay: (raw) => analogDutyToPercent(raw, resolution),
-              fromDisplay: (percent) => percentToAnalogDuty(percent, resolution),
-            }}
-            aria-label={`مقدار PWM عملیات ${index + 1}`}
-            formatValueText={(value) => `${analogDutyToPercent(value, resolution)} درصد`}
-          />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
-              {PWM_PRESETS.map((percent) => {
-                const duty = percentToAnalogDuty(percent, resolution);
-                const selected = currentPercent === percent;
+        <MacroAnalogActionFields
+          index={index + 1}
+          action={{
+            targetPin,
+            actionOn: action.actionState ?? true,
+            targetValue: action.targetValue,
+            analogMode: action.analogMode ?? (hasExplicitAnalogTargetValue(action.targetValue) ? "set" : "power"),
+            stepDelta: action.stepDelta,
+            stepUnit: action.stepUnit,
+            powerToggle: action.powerToggle ?? false,
+          }}
+          pwmResolution={resolution}
+          onChange={(updates) => {
+            const { actionOn, ...rest } = updates;
+            const nextAction = { ...rest };
 
-                return (
-                  <button
-                    key={percent}
-                    type="button"
-                    onClick={() => onUpdate({ targetValue: duty, actionState: duty > 0 })}
-                    className={`rounded-md border px-2 py-0.5 font-mono text-xs tabular-nums transition-colors ${selected ? "border-accent3 bg-accent3 text-accent3-foreground font-semibold" : "border-border-color bg-bg-primary text-text-muted hover:text-text-primary"}`}
-                  >
-                    {percent}%
-                  </button>
-                );
-              })}
-            </div>
-            <Input
-              type="number"
-              dir="ltr"
-              min={0}
-              max={maxDuty}
-              aria-label={`عدد PWM عملیات ${index + 1}`}
-              value={currentDuty}
-              onChange={(event) => {
-                const parsed = Number.parseInt(event.target.value, 10);
-                const duty = clampAnalogValue(Number.isFinite(parsed) ? parsed : 0, resolution);
-                onUpdate({ targetValue: duty, actionState: duty > 0 });
-              }}
-              className="h-8 w-24 bg-bg-primary px-2 text-xs font-mono tabular-nums"
-            />
-          </div>
-        </div>
+            if (actionOn === undefined) {
+              onUpdate(nextAction);
+            } else {
+              onUpdate({ ...nextAction, actionState: actionOn });
+            }
+          }}
+        />
       ) : (
         <div>
           <Label htmlFor={stateId} className="block font-semibold mb-1.5">
@@ -323,6 +282,7 @@ export function AnalogRangeActionsEditor({
         targetPin,
         actionState: true,
         targetValue: duty,
+        analogMode: isAnalogOutputSegment(target) ? "set" : undefined,
         actionType: 0,
         delay: 0,
       },

@@ -250,15 +250,22 @@ const buildDigitalRuleActionLine = (
 	const hld = VALID_HOLD_TIMES.has(rawHold) ? rawHold : 0;
 	const atp = clampInt(act.actionType, 0, 2, 0);
 	const dly = clampInt(act.delay, 0, 60, 0);
-	const targetVal = resolveAnalogTarget(act.targetValue ?? act.aval);
-
+	const analogMode = act.analogMode ?? "set";
+	const usesRelativeMode = analogMode === "step" || analogMode === "power";
+	const targetVal = usesRelativeMode ? null : resolveAnalogTarget(act.targetValue ?? act.aval);
+	const actionState = (act.actionState ?? act.actionOn) ? 1 : 0;
 	const statePart =
 		targetVal !== null
 			? `ast=${targetVal > 0 ? 1 : 0} aval=${targetVal}`
-			: `ast=${(act.actionState ?? act.actionOn) ? 1 : 0}`;
+			: `ast=${actionState}`;
+	const modeCode = analogMode === "step" ? 1 : analogMode === "power" ? 2 : 0;
+	const stepDelta = clampInt(act.stepDelta, -MAX_ANALOG_VALUE, MAX_ANALOG_VALUE, 0);
+	const stepUnit = act.stepUnit === "raw" ? 1 : 0;
+	const powerToggle = act.powerToggle === true ? 1 : 0;
+	const modePart = `am=${modeCode} sd=${stepDelta} su=${stepUnit} pt=${powerToggle}`;
 
 	const condSuffix = buildConditionSuffix(act.conditions, act.conditionLogic, segmentByPin);
-	return `${prefix} tgt=${targetPin} hld=${hld} ${statePart} atp=${atp} dly=${dly}${condSuffix}\n`;
+	return `${prefix} tgt=${targetPin} hld=${hld} ${statePart} atp=${atp} dly=${dly} ${modePart}${condSuffix}\n`;
 };
 
 const getAnalogRangeActions = (
@@ -280,6 +287,10 @@ const getAnalogRangeActions = (
 		targetValue: range.targetValue ?? range.aval,
 		actionType: range.actionType,
 		delay: range.delay,
+		analogMode: range.analogMode,
+		stepDelta: range.stepDelta,
+		stepUnit: range.stepUnit,
+		powerToggle: range.powerToggle,
 	}];
 };
 
@@ -307,22 +318,29 @@ const buildAnalogRangeRuleLines = (
 
 			const targetSegment = segmentByPin.get(targetPin);
 			const isAnalogTarget = isAnalogOutputType(targetSegment?.type ?? "");
-			const rawTargetValue = resolveAnalogTarget(action.targetValue ?? action.aval);
+			const analogMode = action.analogMode ?? "set";
+			const usesRelativeMode = analogMode === "step" || analogMode === "power";
+			const rawTargetValue = usesRelativeMode ? null : resolveAnalogTarget(action.targetValue ?? action.aval);
 			const targetResolution = clampInt(targetSegment?.pwmResolution, 8, 12, 8);
 			const targetMaxDuty = (1 << targetResolution) - 1;
 			const actionState = action.actionState ?? action.actionOn ?? true;
-			const targetValue = isAnalogTarget
+			const targetValue = isAnalogTarget && !usesRelativeMode
 				? clampInt(rawTargetValue ?? (actionState ? Math.round(targetMaxDuty * 0.5) : 0), 0, targetMaxDuty, 0)
 				: null;
 			const statePart = targetValue !== null
 				? `aval=${targetValue}`
 				: `ast=${actionState ? 1 : 0}`;
+			const modeCode = analogMode === "step" ? 1 : analogMode === "power" ? 2 : 0;
+			const stepDelta = clampInt(action.stepDelta, -MAX_ANALOG_VALUE, MAX_ANALOG_VALUE, 0);
+			const stepUnit = action.stepUnit === "raw" ? 1 : 0;
+			const powerToggle = action.powerToggle === true ? 1 : 0;
+			const modePart = `am=${modeCode} sd=${stepDelta} su=${stepUnit} pt=${powerToggle}`;
 			const atp = clampInt(action.actionType, 0, 2, 0);
 			const dly = atp > 0
 				? clampInt(action.delay, 1, 60, 5)
 				: clampInt(action.delay, 0, 60, 0);
 
-			lines += `RA rid=${rangeId} edge=${edge} tgt=${targetPin} ${statePart} atp=${atp} dly=${dly}\\n`;
+			lines += `RA rid=${rangeId} edge=${edge} tgt=${targetPin} ${statePart} atp=${atp} dly=${dly} ${modePart}\\n`;
 		}
 	}
 

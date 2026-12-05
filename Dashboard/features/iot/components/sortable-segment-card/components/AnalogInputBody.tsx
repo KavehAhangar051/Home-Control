@@ -6,8 +6,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useOptionalDashboard } from "@/features/dashboard/context/DashboardContext";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
-  adcValueToPercent,
-  adcValueToVoltage,
   analogInputRawToDisplayValue,
   clampAdcResolution,
   clampAdcValue,
@@ -16,9 +14,9 @@ import {
   normalizeAdcThresholds,
   normalizeAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
-import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { getSegmentTileDensity } from "../core/segmentTileDensity";
+import TemperatureGauge from "./TemperatureGauge";
 import type { SegmentData } from "../core/types";
 
 interface AnalogInputBodyProps {
@@ -28,6 +26,7 @@ interface AnalogInputBodyProps {
   isUltraCompact?: boolean;
   hasExternalHeader?: boolean;
   compactDisplay?: boolean;
+  animationsEnabled?: boolean;
 }
 
 function AnalogInputBody({
@@ -37,6 +36,7 @@ function AnalogInputBody({
   isUltraCompact = false,
   hasExternalHeader = false,
   compactDisplay = false,
+  animationsEnabled = true,
 }: AnalogInputBodyProps) {
   const dashboard = useOptionalDashboard();
   const handleReadAnalogInput = dashboard?.handleReadAnalogInput;
@@ -46,8 +46,6 @@ function AnalogInputBody({
   const resolution = clampAdcResolution(liveResolution ?? segment.adcResolution);
   const maxVal = getAdcMaxValue(resolution);
   const rawValue = clampAdcValue(liveAnalogValue ?? segment.analogValue ?? 0, resolution);
-  const rawPercent = adcValueToPercent(rawValue, resolution);
-  const approxVoltage = adcValueToVoltage(rawValue, resolution);
 
   const interpretation = normalizeAnalogInputInterpretation(
     segment.analogInterpretation,
@@ -115,12 +113,6 @@ function AnalogInputBody({
     ? "bg-accent3 text-accent3-foreground dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]"
     : "bg-secondary text-text-secondary border border-border-color";
 
-  const statusDotClass = hasThreshold
-    ? isPinOn
-      ? "bg-success"
-      : "bg-text-muted opacity-50"
-    : "bg-accent3/80";
-
   if (compactDisplay) {
     return (
       <div
@@ -134,6 +126,27 @@ function AnalogInputBody({
           <span className="ms-1 text-xs font-medium text-text-secondary">{displayRange.unit}</span>
         </span>
       </div>
+    );
+  }
+
+  if (interpretation.model === "lm35") {
+    return (
+      <TemperatureGauge
+        title={segment.title}
+        value={displayValue}
+        icon={
+          showEmojiIcon ? (
+            <span className="text-sm leading-none">{segment.icon}</span>
+          ) : (
+            React.createElement(SegmentIcon, { className: "size-4", strokeWidth: 1.5 })
+          )
+        }
+        isAlertHigh={isAlertHigh}
+        isRefreshing={isRefreshing}
+        isUltraCompact={isUltraCompact}
+        animationsEnabled={animationsEnabled}
+        onRefresh={handleInstantRead}
+      />
     );
   }
 
@@ -213,36 +226,6 @@ function AnalogInputBody({
             )}
           </div>
 
-          {!isUltraCompact && (
-            <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[11px] text-text-muted">
-              <span className={`size-1.5 rounded-full shrink-0 ${statusDotClass}`} />
-              <span className="truncate font-mono tabular-nums" dir="ltr">
-                ADC {rawValue}/{maxVal}
-              </span>
-              <span className="font-mono tabular-nums" dir="ltr">
-                {rawPercent}%
-              </span>
-              {interpretation.model !== "lm35" && (
-                <span className="text-[10px] font-medium text-accent4" dir="ltr">
-                  ~{approxVoltage}V
-                </span>
-              )}
-              {hasThreshold && (
-                <span
-                  className={`rounded border px-1 py-0 font-mono text-[10px] font-semibold shrink-0 ${isPinOn ? "border-accent3/50 bg-accent3/15 text-accent3" : "border-border-color bg-secondary text-text-muted"}`}
-                  dir="ltr"
-                >
-                  {isPinOn ? "HIGH" : "LOW"}
-                </span>
-              )}
-              <span
-                className="rounded border border-accent4/30 bg-accent4-transparent px-1 py-0 font-mono text-[10px] font-medium tabular-nums text-accent4 shrink-0"
-                dir="ltr"
-              >
-                {formatSegmentPinLabel(segment, isCompact)}
-              </span>
-            </div>
-          )}
         </div>
       </div>
 
@@ -257,7 +240,7 @@ function AnalogInputBody({
             max={displayRange.max}
             value={displayValue}
             aria-label={`مقدار تفسیرشده ${segment.title}`}
-            aria-valuetext={`${displayText} ${displayRange.unit}; ADC ${rawValue}`}
+            aria-valuetext={`${displayText} ${displayRange.unit}`}
           />
           {interpretation.displayMode === "text" && (
             <Tooltip>
@@ -283,20 +266,9 @@ function AnalogInputBody({
                 }
               />
               <TooltipContent>
-                {interpretation.model === "lm35"
-                  ? `دما: ${displayText}°C | مقدار خام ADC: ${rawValue}/${maxVal}`
-                  : `مقدار: ${displayText} ADC | ${rawValue}/${maxVal} (~${approxVoltage}V)`}
+                {`مقدار: ${displayText} ${displayRange.unit}`}
               </TooltipContent>
             </Tooltip>
-          )}
-          {interpretation.displayMode === "text" && !isUltraCompact && hasThreshold && (
-            <div
-              dir="ltr"
-              className="flex items-center justify-between text-[10px] font-mono tabular-nums text-text-muted px-0.5"
-            >
-              <span>ATL {adcLowThreshold}</span>
-              <span>ATH {adcHighThreshold}</span>
-            </div>
           )}
         </div>
 

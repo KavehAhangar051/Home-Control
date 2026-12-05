@@ -13,6 +13,7 @@ import {
   percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
 import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { getSegmentTileDensity } from "../core/segmentTileDensity";
 import type { SegmentData } from "../core/types";
@@ -57,6 +58,7 @@ function AnalogOutputBody({
 }: AnalogOutputBodyProps) {
   const dashboard = useOptionalDashboard();
   const handleSetPinAnalogValue = dashboard?.handleSetPinAnalogValue;
+  const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
 
   const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);
   const liveLastNonZero = useIoTStore((s) => s.pinsLastNonZeroValue[segment.pin]);
@@ -259,15 +261,17 @@ function AnalogOutputBody({
                 {countdown !== null && countdown !== undefined
                   ? `${countdown} ثانیه تا خاموشی`
                   : effectiveOn
-                    ? "روشن (PWM)"
+                    ? "روشن"
                     : "خاموش"}
               </span>
-              <span
-                className="rounded border border-accent4/30 bg-accent4-transparent px-1 py-0 font-mono text-[10px] font-medium tabular-nums text-accent4 shrink-0"
-                dir="ltr"
-              >
-                {formatSegmentPinLabel(segment, isCompact)}
-              </span>
+              {!showSegmentSettingsMenus && (
+                <span
+                  className="rounded border border-accent4/30 bg-accent4-transparent px-1 py-0 font-mono text-[10px] font-medium tabular-nums text-accent4 shrink-0"
+                  dir="ltr"
+                >
+                  {formatSegmentPinLabel(segment, isCompact)}
+                </span>
+              )}
               {showAutoOffBadge && (
                 <span
                   className="rounded border border-accent4/35 bg-accent4-transparent px-1 py-0 font-mono text-[10px] font-medium tabular-nums text-accent4 shrink-0"

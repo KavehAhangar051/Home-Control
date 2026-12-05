@@ -21,6 +21,54 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.9.0] - 2026-12-05
+
+### Fixed
+
+- Keeps the infinite Canvas camera position stable when node geometry updates trigger React renders. The viewport ref remains synchronized by the gesture and viewport mutation paths instead of being overwritten by a potentially stale React snapshot.
+
+### Changed
+
+- Replaces the standard LM35 analog-input tile with the Gauge UI Temperature dial, including calibrated Celsius readout, temperature zones, responsive scale, reduced-motion support and the existing instant-read action. ADC calibration, sampling, thresholds and all device/backend contracts remain unchanged.
+
+## [1.8.25] - 2026-12-05
+
+### Changed
+
+- Simplifies segment cards: hides GPIO badges when segment settings menus are enabled, removes redundant PWM state text, uses plain-language digital input states, and prioritizes interpreted analog values and bars over raw ADC diagnostics.
+
+## [1.8.24] - 2026-12-05
+
+### Fixed
+
+- Replaces GPIO-oriented success notifications with segment-name and action-specific messages for digital switches, PWM outputs, analog-input reads, and grouped device actions. Cloudflare, MQTT, local WebSocket, optimistic state, rollback, and persisted payload contracts remain unchanged.
+
+## [1.8.23] - 2026-12-05
+
+### Changed
+
+- On mobile, moves the auxiliary ESP board action below the Modules subsection tabs while keeping its desktop placement inline and preserving the existing board-creation behavior.
+
+## [1.8.22] - 2026-12-05
+
+### Changed
+
+- Moves auxiliary ESP board creation from the workspace page header into the Modules workspace action row while preserving the existing modal and store action.
+
+## [1.8.21] - 2026-12-05
+
+### Fixed
+
+- Browser voice commands now execute only finalized speech results; interim transcripts and callbacks from cancelled or replaced recognition sessions are ignored.
+
+## [1.8.20] - 2026-12-05
+
+### Fixed
+
+- Push-to-talk now waits for the browser's actual `start` event before stopping capture, so a quick pointer release cannot race microphone startup and leave recognition in an inconsistent state.
+- Cancelled pointer gestures abort recognition and discard partial transcripts instead of accidentally executing an incomplete voice command.
+- Startup notifications now distinguish a successful server response, local-cache recovery, and an empty fallback; cache hydration alone is no longer reported as a server fetch.
+
 ## [1.8.19] - 2026-12-05
 
 ### Changed
