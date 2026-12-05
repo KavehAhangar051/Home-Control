@@ -56,7 +56,7 @@ function createRetryAction(retryAttempt: number, retry: () => void): UiToastActi
 function getCloudflareFailureMessage(result: AckResponse | null): string {
   if (result === null) return "ارتباط با فضای ابری برقرار نشد.";
 
-  return result.message.trim() || "ذخیره‌سازی در فضای ابری انجام نشد.";
+  return "ذخیره‌سازی در فضای ابری انجام نشد.";
 }
 
 function getUnconfirmedMessage(title: string, outcome: PinCommandOutcome): string {
@@ -268,7 +268,6 @@ export async function executeSinglePinUpdate(
 
   let hardwareSent: boolean | undefined;
   let cloudflareResult: AckResponse | null | undefined;
-  let transportFailureMessage = "";
 
   const restoreAnalogRollback = () => {
     if (!isAnalog || nextAnalogDuty === undefined) return;
@@ -320,14 +319,10 @@ export async function executeSinglePinUpdate(
 
     const effectiveTimer = timer !== undefined ? timer : segment?.auto_off;
 
-    const captureTransportError = (message: string, type: "success" | "error") => {
-      if (type === "error") transportFailureMessage = message;
-    };
-
     const syncOptions = {
       preventMqtt,
       autoOff: effectiveTimer,
-      showToast: captureTransportError,
+      showToast: () => undefined,
       onHardwareDispatch: (sent: boolean) => {
         hardwareSent = sent;
       },
@@ -351,7 +346,7 @@ export async function executeSinglePinUpdate(
         rollback();
         showToast(
           "ذخیره تنظیمات «" + (segment?.title.trim() || "دستگاه") + "» انجام نشد. " +
-            (transportFailureMessage || "اتصال را بررسی کنید و دوباره تلاش کنید."),
+            getCloudflareFailureMessage(cloudflareResult ?? null),
           "error",
           segment?.mode === "push" ? undefined : retryAction,
         );
@@ -376,7 +371,7 @@ export async function executeSinglePinUpdate(
           ? "تغییرات در فضای ابری ذخیره شد، اما فرمان به دستگاه ارسال نشد."
           : cloudflareResult !== undefined
             ? getCloudflareFailureMessage(cloudflareResult)
-            : transportFailureMessage || "اتصال دستگاه را بررسی کنید.";
+            : "ارتباط با دستگاه برقرار نیست؛ فرمان ارسال نشد.";
 
       showToast(
         `فرمان «${segment?.title.trim() || "دستگاه"}» ارسال نشد. ${cloudflareDetail}`,
@@ -493,7 +488,6 @@ async function executeAnalogPinUpdate(
 
   let hardwareSent: boolean | undefined;
   let cloudflareResult: AckResponse | null | undefined;
-  let transportFailureMessage = "";
 
   const rollbackAnalog = () => {
     useIoTStore.getState().setPinsAnalogValue((prev) => {
@@ -553,9 +547,7 @@ async function executeAnalogPinUpdate(
       preventMqtt: options?.preventMqtt,
       autoOff: effectiveTimer,
       persistToCloud,
-      showToast: (message, type) => {
-        if (type === "error") transportFailureMessage = message;
-      },
+      showToast: () => undefined,
       onHardwareDispatch: (sent) => {
         hardwareSent = sent;
       },
@@ -577,7 +569,7 @@ async function executeAnalogPinUpdate(
           ? "مقدار جدید در فضای ابری ذخیره شد، اما فرمان به دستگاه ارسال نشد."
           : cloudflareResult !== undefined
             ? getCloudflareFailureMessage(cloudflareResult)
-            : transportFailureMessage || "اتصال دستگاه را بررسی کنید.";
+            : "ارتباط با دستگاه برقرار نیست؛ فرمان ارسال نشد.";
 
       showToast(
         `تنظیم خروجی «${segment?.title.trim() || "خروجی"}» انجام نشد. ${cloudflareDetail}`,
@@ -671,7 +663,6 @@ export async function executeBatchPinUpdate(
   const cloudflareResults: Array<AckResponse | null> = [];
   const analogHardwareSent = new Map<string, boolean>();
   const analogDelivered = new Map<string, boolean>();
-  const transportFailureMessages: string[] = [];
 
   const retryableActions = actions.filter(
     (action) => segmentByPin.get(action.targetPin)?.mode !== "push",
@@ -759,9 +750,7 @@ export async function executeBatchPinUpdate(
       dispatches.push(
         syncGateway
           .syncBatchPins(digitalActions, {
-            showToast: (message, type) => {
-              if (type === "error") transportFailureMessages.push(message);
-            },
+            showToast: () => undefined,
             onHardwareDispatch: (sent) => {
               digitalHardwareSent = sent;
             },
@@ -785,9 +774,7 @@ export async function executeBatchPinUpdate(
           .syncAnalogPin(pin, value, {
             autoOff: action.actionOn ? segment?.auto_off : 0,
             persistToCloud: true,
-            showToast: (message, type) => {
-              if (type === "error") transportFailureMessages.push(message);
-            },
+            showToast: () => undefined,
             onHardwareDispatch: (sent) => {
               analogHardwareSent.set(pin, sent);
             },
@@ -941,7 +928,9 @@ export async function executeBatchPinUpdate(
         const unresolvedDescriptions = unresolvedPins.map((pin) => {
           const title = segmentByPin.get(pin)?.title.trim() || "دستگاه";
 
-          if (deliveryFailures.has(pin)) return `فرمان به «${title}» ارسال نشد.`;
+          if (deliveryFailures.has(pin)) {
+            return `فرمان به «${title}» ارسال نشد. ارتباط دستگاه را بررسی کنید.`;
+          }
 
           return getUnconfirmedMessage(title, outcomes.get(pin) ?? "timeout");
         });
@@ -970,11 +959,8 @@ export async function executeBatchPinUpdate(
 
         const cloudDetail = cloudflareWarning ? ` ${cloudflareWarning}` : "";
 
-        const transportDetail =
-          transportFailureMessages.length > 0 ? ` ${transportFailureMessages[0]}` : "";
-
         showToast(
-          successPrefix + unresolvedSummary + remaining + transportDetail + cloudDetail,
+          successPrefix + unresolvedSummary + remaining + cloudDetail,
           confirmedPins.size > 0 || stateOnlyPins.size > 0 || acknowledgedPins.size > 0
             ? "warning"
             : "error",
