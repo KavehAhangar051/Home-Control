@@ -13,15 +13,18 @@ import React, {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { CenterMorphModal } from "@/components/motion/center-morph-modal";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import {
+  EASE_DRAWER,
   TRANSITION_BACKDROP_ENTER,
   TRANSITION_BACKDROP_EXIT,
+  TRANSITION_ENTER_MODAL,
+  TRANSITION_EXIT_MODAL,
 } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
@@ -127,6 +130,7 @@ export function DashboardIconPicker({
 }: DashboardIconPickerProps) {
   const reduceMotion = useDashboardReducedMotion();
   const animationsEnabled = !reduceMotion;
+  const isDesktop = useMediaQuery("(min-width: 768px)");
   const generatedId = useId();
   const titleId = `dashboard-icon-title-${generatedId}`;
   const dialogId = `dashboard-icon-dialog-${generatedId}`;
@@ -337,10 +341,37 @@ export function DashboardIconPicker({
                 onClick={closePicker}
                 className="fixed inset-0 z-[130] flex items-end justify-center bg-black/60 backdrop-blur-xs md:items-center md:p-4"
               >
-                <CenterMorphModal
+                <m.div
                   key="dashboard-icon-picker-surface"
-                  reducedMotion={reduceMotion}
-                  cornerRadius={24}
+                  initial={
+                    reduceMotion
+                      ? false
+                      : isDesktop
+                        ? { opacity: 1, clipPath: "inset(48% 48% 48% 48% round 16px)" }
+                        : { y: "100%" }
+                  }
+                  animate={
+                    isDesktop
+                      ? { opacity: 1, clipPath: "inset(0% 0% 0% 0% round 16px)" }
+                      : { y: 0 }
+                  }
+                  exit={
+                    reduceMotion
+                      ? { opacity: 0, transition: { duration: 0 } }
+                      : isDesktop
+                        ? {
+                            clipPath: "inset(48% 48% 48% 48% round 16px)",
+                            transition: TRANSITION_EXIT_MODAL,
+                          }
+                        : { y: "100%", transition: TRANSITION_EXIT_MODAL }
+                  }
+                  transition={
+                    reduceMotion
+                      ? { duration: 0 }
+                      : isDesktop
+                        ? TRANSITION_ENTER_MODAL
+                        : { duration: 0.34, ease: EASE_DRAWER }
+                  }
                   ref={dialogRef}
                   id={dialogId}
                   role="dialog"
@@ -348,7 +379,7 @@ export function DashboardIconPicker({
                   aria-labelledby={titleId}
                   tabIndex={-1}
                   onClick={(event) => event.stopPropagation()}
-                  className="flex max-h-[min(86dvh,720px)] w-full flex-col overflow-hidden overscroll-contain rounded-t-3xl border border-b-0 border-border-color bg-card-bg-solid pb-[env(safe-area-inset-bottom)] text-right shadow-2xl md:max-h-[min(82dvh,680px)] md:max-w-lg md:rounded-2xl md:border-b md:pb-0"
+                  className="flex max-h-[min(86dvh,720px)] w-full flex-col overflow-hidden overscroll-contain rounded-t-3xl border border-b-0 border-border-color bg-card-bg-solid pb-[env(safe-area-inset-bottom)] text-right shadow-2xl md:max-h-[min(82dvh,680px)] md:max-w-lg md:rounded-2xl md:border-b md:pb-0 md:will-change-[clip-path]"
                 >
                   <div className="flex justify-center pt-2.5 pb-1 md:hidden" aria-hidden="true">
                     <span className="h-1 w-10 rounded-full bg-border-color" />
@@ -526,7 +557,7 @@ export function DashboardIconPicker({
                       )}
                     </Suspense>
                   </div>
-                </CenterMorphModal>
+                </m.div>
               </m.div>
             )}
           </AnimatePresence>,
