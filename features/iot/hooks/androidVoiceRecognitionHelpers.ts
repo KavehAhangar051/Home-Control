@@ -74,7 +74,11 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
         listenerHandles = handles;
       })
       .catch((error) => {
-        debugLog.warn("VoiceCommand", "Could not register native speech recognition listeners.", error);
+        debugLog.warn(
+          "VoiceCommand",
+          "Could not register native speech recognition listeners.",
+          error,
+        );
         throw error;
       });
 
