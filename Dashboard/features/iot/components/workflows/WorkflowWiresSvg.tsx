@@ -8,6 +8,8 @@ import { WorkflowDraftWire, WorkflowEdgeItem } from "./WorkflowEdgeItem";
 import { buildWorkflowBezierPath, getNodeInputCount, getPortAnchor } from "./workflowEngine";
 import type { WorkflowEdge, WorkflowNode } from "./workflowTypes";
 
+type WorkflowBezierGeometry = ReturnType<typeof buildWorkflowBezierPath>;
+
 interface WorkflowWiresSvgProps {
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
@@ -19,8 +21,93 @@ interface WorkflowWiresSvgProps {
   onDeleteEdge: (edgeId: string) => void;
 }
 
+interface WorkflowEdgeItemsProps {
+  edges: WorkflowEdge[];
+  geometryByEdgeId: Map<string, WorkflowBezierGeometry>;
+  activeEdgeIds: Set<string>;
+  selectedEdgeId: string | null;
+  animationsEnabled: boolean;
+  onSelectEdge: (edgeId: string | null) => void;
+  onDeleteEdge: (edgeId: string) => void;
+  onHoverEdge: (edgeId: string | null) => void;
+}
+
+const WorkflowEdgeItems = React.memo(function WorkflowEdgeItems({
+  edges,
+  geometryByEdgeId,
+  activeEdgeIds,
+  selectedEdgeId,
+  animationsEnabled,
+  onSelectEdge,
+  onDeleteEdge,
+  onHoverEdge,
+}: WorkflowEdgeItemsProps) {
+  return edges.map((edge) => {
+    const geometry = geometryByEdgeId.get(edge.id);
+
+    if (!geometry) return null;
+
+    return (
+      <WorkflowEdgeItem
+        key={edge.id}
+        edge={edge}
+        geometry={geometry}
+        isActive={activeEdgeIds.has(edge.id)}
+        isSelected={selectedEdgeId === edge.id}
+        animationsEnabled={animationsEnabled}
+        onSelectEdge={onSelectEdge}
+        onDeleteEdge={onDeleteEdge}
+        onHoverEdge={onHoverEdge}
+      />
+    );
+  });
+});
+
+interface WorkflowSignalParticlesProps {
+  edges: WorkflowEdge[];
+  geometryByEdgeId: Map<string, WorkflowBezierGeometry>;
+  activeEdgeIds: Set<string>;
+  hoveredEdgeId: string | null;
+}
+
+const WorkflowSignalParticles = React.memo(function WorkflowSignalParticles({
+  edges,
+  geometryByEdgeId,
+  activeEdgeIds,
+  hoveredEdgeId,
+}: WorkflowSignalParticlesProps) {
+  return edges.map((edge) => {
+    if (!activeEdgeIds.has(edge.id) || hoveredEdgeId === edge.id) return null;
+
+    const curve = geometryByEdgeId.get(edge.id);
+
+    if (!curve) return null;
+
+    return (
+      <React.Fragment key={`${edge.id}-particles`}>
+        <CompositedBezierParticle
+          curve={curve}
+          durationMs={1250}
+          className="flex size-3.5 items-center justify-center rounded-full bg-success/30"
+        >
+          <span className="size-1.5 rounded-full bg-success" />
+        </CompositedBezierParticle>
+        <CompositedBezierParticle
+          curve={curve}
+          durationMs={1250}
+          delayMs={-625}
+          className="flex size-3.5 items-center justify-center rounded-full bg-success/30"
+        >
+          <span className="size-1.5 rounded-full bg-success" />
+        </CompositedBezierParticle>
+      </React.Fragment>
+    );
+  });
+});
+
 /**
  * Renders interactive workflow Bezier wires with compositor-friendly signal particle animations.
+ * Stable edge and particle layers are isolated from the pointer-rate draft wire updates.
  */
 export default React.memo(function WorkflowWiresSvg({
   nodes,
@@ -59,7 +146,7 @@ export default React.memo(function WorkflowWiresSvg({
   }, [edges]);
 
   const geometryByEdgeId = React.useMemo(() => {
-    const geometryMap = new Map<string, ReturnType<typeof buildWorkflowBezierPath>>();
+    const geometryMap = new Map<string, WorkflowBezierGeometry>();
 
     for (const edge of edges) {
       const source = nodeMap.get(edge.sourceId);
@@ -106,25 +193,16 @@ export default React.memo(function WorkflowWiresSvg({
         className="pointer-events-none absolute top-0 left-0 overflow-visible"
         style={{ width: 1, height: 1 }}
       >
-        {edges.map((edge) => {
-          const geometry = geometryByEdgeId.get(edge.id);
-
-          if (!geometry) return null;
-
-          return (
-            <WorkflowEdgeItem
-              key={edge.id}
-              edge={edge}
-              geometry={geometry}
-              isActive={activeEdgeIds.has(edge.id)}
-              isSelected={selectedEdgeId === edge.id}
-              animationsEnabled={animationsEnabled}
-              onSelectEdge={onSelectEdge}
-              onDeleteEdge={onDeleteEdge}
-              onHoverEdge={setHoveredEdgeId}
-            />
-          );
-        })}
+        <WorkflowEdgeItems
+          edges={edges}
+          geometryByEdgeId={geometryByEdgeId}
+          activeEdgeIds={activeEdgeIds}
+          selectedEdgeId={selectedEdgeId}
+          animationsEnabled={animationsEnabled}
+          onSelectEdge={onSelectEdge}
+          onDeleteEdge={onDeleteEdge}
+          onHoverEdge={setHoveredEdgeId}
+        />
 
         {draftAnchor && connectingDraft && draftGeometry && (
           <WorkflowDraftWire
@@ -141,33 +219,12 @@ export default React.memo(function WorkflowWiresSvg({
           style={{ contain: "layout style" }}
           className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
         >
-          {edges.map((edge) => {
-            if (!activeEdgeIds.has(edge.id) || hoveredEdgeId === edge.id) return null;
-
-            const curve = geometryByEdgeId.get(edge.id);
-
-            if (!curve) return null;
-
-            return (
-              <React.Fragment key={`${edge.id}-particles`}>
-                <CompositedBezierParticle
-                  curve={curve}
-                  durationMs={1250}
-                  className="flex size-3.5 items-center justify-center rounded-full bg-success/30"
-                >
-                  <span className="size-1.5 rounded-full bg-success" />
-                </CompositedBezierParticle>
-                <CompositedBezierParticle
-                  curve={curve}
-                  durationMs={1250}
-                  delayMs={-625}
-                  className="flex size-3.5 items-center justify-center rounded-full bg-success/30"
-                >
-                  <span className="size-1.5 rounded-full bg-success" />
-                </CompositedBezierParticle>
-              </React.Fragment>
-            );
-          })}
+          <WorkflowSignalParticles
+            edges={edges}
+            geometryByEdgeId={geometryByEdgeId}
+            activeEdgeIds={activeEdgeIds}
+            hoveredEdgeId={hoveredEdgeId}
+          />
 
           {draftBezierCurve && (
             <CompositedBezierParticle
