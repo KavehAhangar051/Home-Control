@@ -26,11 +26,8 @@ export default function NotificationLevelControl() {
         </div>
       </div>
 
-      <div
-        role="group"
-        aria-label="سطح نمایش اعلان‌ها"
-        className="grid grid-cols-3 gap-2"
-      >
+      <fieldset className="grid grid-cols-3 gap-2">
+        <legend className="sr-only">سطح نمایش اعلان‌ها</legend>
         {OPTIONS.map((option) => {
           const selected = notificationLevel === option.value;
 
@@ -51,7 +48,7 @@ export default function NotificationLevelControl() {
             </button>
           );
         })}
-      </div>
+      </fieldset>
     </section>
   );
 }
