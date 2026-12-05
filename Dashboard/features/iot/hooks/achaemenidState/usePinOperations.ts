@@ -42,7 +42,13 @@ type SetPinsStateFn = (
 type ShowToastFn = (message: string, type: "success" | "error") => void;
 
 function formatPinStateNotification(
-  segment: { title: string; mode?: "switch" | "push"; stateLabels?: { active?: string; inactive?: string } } | undefined,
+  segment:
+    | {
+        title: string;
+        mode?: "switch" | "push";
+        stateLabels?: { active?: string; inactive?: string };
+      }
+    | undefined,
   state: boolean,
 ): string {
   const title = segment?.title.trim() || "دستگاه";
@@ -617,13 +623,7 @@ async function executeMacroActions(
 
   if (plan.digitalActions.length > 0) {
     dispatchPromises.push(
-      executeBatchPinUpdate(
-        plan.digitalActions,
-        beginLoading,
-        endLoading,
-        syncGateway,
-        showToast,
-      ),
+      executeBatchPinUpdate(plan.digitalActions, beginLoading, endLoading, syncGateway, showToast),
     );
   }
 
@@ -810,7 +810,13 @@ export function usePinOperations() {
 
   const handleBatchPinState = useCallback(
     async (actions: Array<{ targetPin: string; actionOn: boolean }>) => {
-      return executeBatchPinUpdate(actions, beginLoading, endLoading, defaultDeviceSyncGateway, showToast);
+      return executeBatchPinUpdate(
+        actions,
+        beginLoading,
+        endLoading,
+        defaultDeviceSyncGateway,
+        showToast,
+      );
     },
     [showToast, beginLoading, endLoading],
   );
@@ -831,7 +837,10 @@ export function usePinOperations() {
       const segment = useIoTStore.getState().segments.find((item) => item.pin === pin);
 
       if (!delivered) {
-        showToast(`خواندن مقدار «${segment?.title.trim() || "ورودی"}» انجام نشد. اتصال به دستگاه را بررسی کنید.`, "error");
+        showToast(
+          `خواندن مقدار «${segment?.title.trim() || "ورودی"}» انجام نشد. اتصال به دستگاه را بررسی کنید.`,
+          "error",
+        );
       } else {
         showToast(
           `درخواست خواندن مقدار «${segment?.title.trim() || "ورودی"}» ارسال شد.`,
