@@ -166,7 +166,9 @@ function AnalogRangeActionCard({
             targetPin,
             actionOn: action.actionState ?? true,
             targetValue: action.targetValue,
-            analogMode: action.analogMode ?? (hasExplicitAnalogTargetValue(action.targetValue) ? "set" : "power"),
+            analogMode:
+              action.analogMode ??
+              (hasExplicitAnalogTargetValue(action.targetValue) ? "set" : "power"),
             stepDelta: action.stepDelta,
             stepUnit: action.stepUnit,
             powerToggle: action.powerToggle,
