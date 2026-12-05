@@ -192,4 +192,4 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 
 ### Dashboard 1.8.7
 
-- Restores the icon picker's independent responsive sheet/dialog choreography and removes the Center Morph wrapper from this frequent contextual selection flow. Clarifies that Center Morph is reserved for centered blocking dialogs; no Native, ESP32, MQTT, persistence or backend contract changes.
+- Restores the icon picker's independent responsive sheet/dialog choreography and removes the Center Morph wrapper from this frequent contextual selection flow. Clarifies that Center Morph is reserved for centered blocking dialogs and avoids persistent clip-path layer promotion in the picker; no Native, ESP32, MQTT, persistence or backend contract changes.

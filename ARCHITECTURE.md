@@ -1169,6 +1169,6 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 ## Center Morph overlay selection (5 December 2026)
 
 - `CenterMorphModal` is reserved for centered, blocking modal panels; `AuxNodeModal` is a suitable example because the auxiliary-board create/edit form is a standalone interruptive task and remains centered at every supported viewport.
-- `DashboardIconPicker` is not a Center Morph consumer. It remains a contextual, frequently used picker with a mobile bottom sheet and its own desktop picker dialog. Its lazy icon/emoji loading, focus behavior and responsive transitions stay independent.
+- `DashboardIconPicker` is not a Center Morph consumer. It remains a contextual, frequently used picker with a mobile bottom sheet and its own desktop picker dialog. Its lazy icon/emoji loading, focus behavior and responsive transitions stay independent; it does not pin an idle clip-path compositing layer.
 - `AutomationsDrawer` and the Add Segment flow remain directional/embedded workflows, not center-morph dialogs. Popovers, menus, inline destructive confirmations and quick controls keep their existing interaction model.
 - `PermissionsOnboardingModal` has bottom-sheet geometry on mobile and centered geometry on desktop; its next motion refinement should preserve a directional mobile sheet and use Center Morph only for the centered desktop surface. This is a presentation follow-up, not a change to permission requests or consent behavior.

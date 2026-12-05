@@ -351,9 +351,7 @@ export function DashboardIconPicker({
                         : { y: "100%" }
                   }
                   animate={
-                    isDesktop
-                      ? { opacity: 1, clipPath: "inset(0% 0% 0% 0% round 16px)" }
-                      : { y: 0 }
+                    isDesktop ? { opacity: 1, clipPath: "inset(0% 0% 0% 0% round 16px)" } : { y: 0 }
                   }
                   exit={
                     reduceMotion
@@ -379,7 +377,7 @@ export function DashboardIconPicker({
                   aria-labelledby={titleId}
                   tabIndex={-1}
                   onClick={(event) => event.stopPropagation()}
-                  className="flex max-h-[min(86dvh,720px)] w-full flex-col overflow-hidden overscroll-contain rounded-t-3xl border border-b-0 border-border-color bg-card-bg-solid pb-[env(safe-area-inset-bottom)] text-right shadow-2xl md:max-h-[min(82dvh,680px)] md:max-w-lg md:rounded-2xl md:border-b md:pb-0 md:will-change-[clip-path]"
+                  className="flex max-h-[min(86dvh,720px)] w-full flex-col overflow-hidden overscroll-contain rounded-t-3xl border border-b-0 border-border-color bg-card-bg-solid pb-[env(safe-area-inset-bottom)] text-right shadow-2xl md:max-h-[min(82dvh,680px)] md:max-w-lg md:rounded-2xl md:border-b md:pb-0"
                 >
                   <div className="flex justify-center pt-2.5 pb-1 md:hidden" aria-hidden="true">
                     <span className="h-1 w-10 rounded-full bg-border-color" />
