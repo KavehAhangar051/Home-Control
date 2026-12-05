@@ -183,7 +183,6 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
   const activeSubsection = useActiveSubsectionMeta(view);
   const SubsectionIcon = activeSubsection.icon;
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
-  const openAuxNodeModal = useIoTStore((state) => state.openAuxNodeModal);
 
   if (view === "automations" && activeAutomationsTab === "workflows") {
     return <WorkflowsCanvasSection />;
@@ -217,18 +216,6 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
           </div>
         </div>
 
-        {view === "modules" && (
-          <button
-            type="button"
-            onClick={() => openAuxNodeModal()}
-            aria-label="افزودن برد کمکی (ESP)"
-            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-medium text-text-primary transition-colors duration-150 hover:border-accent3 hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:gap-2 sm:px-4 sm:text-sm md:hidden"
-          >
-            <Cpu className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span className="sm:hidden">برد کمکی</span>
-            <span className="hidden sm:inline">افزودن برد کمکی (ESP)</span>
-          </button>
-        )}
       </header>
 
       {view === "modules" && <ModulesWorkspace />}
@@ -305,6 +292,7 @@ function ModulesWorkspace() {
   const segments = useIoTStore((state) => state.segments);
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
   const setActiveWorkspaceView = useIoTStore((state) => state.setActiveWorkspaceView);
+  const openAuxNodeModal = useIoTStore((state) => state.openAuxNodeModal);
   const activeModulesTab = useIoTStore((state) => state.activeModulesTab);
   const setActiveModulesTab = useIoTStore((state) => state.setActiveModulesTab);
 
@@ -398,12 +386,23 @@ function ModulesWorkspace() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      <SubsectionTabs
-        items={MODULES_TABS}
-        activeId={activeModulesTab}
-        onSelect={handleModulesTabSelect}
-        ariaLabel="زیربخش‌های پالایه و ماژول‌ها"
-      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SubsectionTabs
+          items={MODULES_TABS}
+          activeId={activeModulesTab}
+          onSelect={handleModulesTabSelect}
+          ariaLabel="زیربخش‌های پالایه و ماژول‌ها"
+        />
+        <button
+          type="button"
+          onClick={openAuxNodeModal}
+          aria-label="افزودن برد کمکی"
+          className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-medium text-text-primary transition-colors duration-150 hover:border-accent3 hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:px-4 sm:text-sm"
+        >
+          <Cpu className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>افزودن برد کمکی</span>
+        </button>
+      </div>
 
       {FEATURE_FLAGS.developerReset && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
