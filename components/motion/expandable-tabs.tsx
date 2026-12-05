@@ -391,10 +391,7 @@ export function ExpandableTabs({
           layout={!reduce}
           layoutDependency={shellLayoutDependency}
           transition={reduce ? { duration: 0 } : SHELL_SPRING}
-          className={cn(
-            "absolute inset-x-0 top-0 z-10 overflow-hidden",
-            classNames?.panel,
-          )}
+          className={cn("absolute inset-x-0 top-0 z-10 overflow-hidden", classNames?.panel)}
           style={{ bottom: barHeight + panelDockGap }}
         >
           <AnimatePresence mode="popLayout" initial={false}>
