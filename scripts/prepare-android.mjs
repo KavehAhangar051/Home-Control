@@ -1175,32 +1175,53 @@ async function prepareAndroidManifestPermissions() {
 
   let manifestChanged = false;
 
-  if (!manifest.includes("android.speech.RecognitionService")) {
-    const recognitionIntent = [
-      "        <intent>",
-      '            <action android:name="android.speech.RecognitionService" />',
-      "        </intent>",
-    ].join("\n");
-    const queriesStart = manifest.indexOf("<queries");
-    if (queriesStart >= 0) {
-      const queriesEnd = manifest.indexOf("</queries>", queriesStart);
-      if (queriesEnd < 0) {
-        throw new Error("AndroidManifest.xml contains an unclosed queries element.");
-      }
+  const recognitionIntent = [
+    "        <intent>",
+    '            <action android:name="android.speech.RecognitionService" />',
+    "        </intent>",
+  ].join("\n");
+  let manifestRootStart = manifest.indexOf("<manifest");
+  if (manifestRootStart < 0) {
+    throw new Error("AndroidManifest.xml does not contain a manifest root element.");
+  }
+
+  const misplacedQueryPattern = /<queries>\s*<intent>\s*<action android:name="android.speech.RecognitionService"\s*\/>\s*<\/intent>\s*<\/queries>/g;
+  const manifestPrefix = manifest.slice(0, manifestRootStart);
+  const normalizedPrefix = manifestPrefix.replace(misplacedQueryPattern, "");
+  if (normalizedPrefix !== manifestPrefix) {
+    manifest = normalizedPrefix + manifest.slice(manifestRootStart);
+    manifestChanged = true;
+    manifestRootStart = manifest.indexOf("<manifest");
+  }
+
+  const manifestRootOpenEnd = manifest.indexOf(">", manifestRootStart);
+  if (manifestRootOpenEnd < 0) {
+    throw new Error("AndroidManifest.xml contains an unclosed manifest root element.");
+  }
+
+  const queriesStart = manifest.indexOf("<queries", manifestRootStart);
+  if (queriesStart >= 0) {
+    const queriesEnd = manifest.indexOf("</queries>", queriesStart);
+    if (queriesEnd < 0) {
+      throw new Error("AndroidManifest.xml contains an unclosed queries element.");
+    }
+
+    const queriesContent = manifest.slice(queriesStart, queriesEnd);
+    if (!queriesContent.includes("android.speech.RecognitionService")) {
       manifest =
         manifest.slice(0, queriesEnd) +
         recognitionIntent +
         "\n    " +
         manifest.slice(queriesEnd);
-    } else {
-      const manifestTagEnd = manifest.indexOf(">") + 1;
-      manifest =
-        manifest.slice(0, manifestTagEnd) +
-        "\n    <queries>\n" +
-        recognitionIntent +
-        "\n    </queries>\n" +
-        manifest.slice(manifestTagEnd);
+      manifestChanged = true;
     }
+  } else {
+    manifest =
+      manifest.slice(0, manifestRootOpenEnd + 1) +
+      "\n    <queries>\n" +
+      recognitionIntent +
+      "\n    </queries>\n" +
+      manifest.slice(manifestRootOpenEnd + 1);
     manifestChanged = true;
   }
   if (!/android:hardwareAccelerated\s*=/.test(applicationMatch[0])) {
