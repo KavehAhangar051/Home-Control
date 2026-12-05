@@ -1,5 +1,7 @@
 # Home Control Dashboard
 
+[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/KavehAhangar051/Home-Control?utm_source=badge)
+
 A browser-based dashboard for monitoring and controlling ESP32-based home-automation devices. The project focuses on a modular React UI, device communication over MQTT/WebSocket transports, and configurable dashboard/settings experiences.
 
 **[دسترسی به داشبورد در اندروید](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/)**
@@ -58,6 +60,7 @@ Do not commit `.env.local`, real credentials, private broker details, or API key
 | `bun run lint:ox` | Run the blocking Oxlint + Anti-Slop lint gate (`--deny-warnings`) |
 | `bun run typecheck` | Run TypeScript compiler checks (`tsc --noEmit`) |
 | `bun run test` | Run core domain, MQTT/ESP32 protocol, and sync tests (`tests/*.test.mjs`; excludes UI/throwaway tests) |
+| `bun run bench` | Run CPU benchmarks for the MQTT message parser, workflow graph evaluator, and macro engine (`benches/*.bench.ts`); CI runs them with [CodSpeed](https://codspeed.io) on every pull request |
 | `bun run check` | Run lint, typecheck, and core domain tests together |
 | `bun run format` | Format source directories in place with Biome |
 | `bun run clean` | Remove `.next`, `out`, and `tsconfig.tsbuildinfo` |
