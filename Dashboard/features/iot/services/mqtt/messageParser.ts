@@ -1,7 +1,6 @@
 import {
   isJsonBoolean,
   isJsonNumber,
-  isJsonObject,
   isJsonString,
   type JsonValue,
 } from "@/lib/json";
@@ -91,6 +90,14 @@ export type ParsedMqttStateMessage =
   | { kind: "error"; error: unknown };
 
 const textDecoder = new TextDecoder();
+
+/**
+ * State payloads have already passed through JSON.parse. Check only the record
+ * shape here; every field consumed below keeps its own type and range guard.
+ */
+function isParsedJsonObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
 
 // Pre-computed pin string table for 0..255 to avoid per-packet .toString() allocations on binary 0x06 frames
 const PIN_ID_STRINGS: readonly string[] = (() => {
@@ -315,7 +322,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
         let normalizedIds: Record<string, string> | undefined;
 
-        if (isJsonObject(data.ids)) {
+        if (isParsedJsonObject(data.ids)) {
           normalizedIds = {};
 
           for (const key in data.ids) {
@@ -331,14 +338,14 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
         let normalizedVirtual: Record<string, ParsedStateSyncVirtualEntry> | undefined;
 
-        if (isJsonObject(data.virtual)) {
+        if (isParsedJsonObject(data.virtual)) {
           normalizedVirtual = {};
 
           for (const key in data.virtual) {
             if (!Object.hasOwn(data.virtual, key)) continue;
             const rawEntry = data.virtual[key];
 
-            if (isJsonObject(rawEntry)) {
+            if (isParsedJsonObject(rawEntry)) {
               const node = Number(rawEntry.node);
               const rpin = Number(rawEntry.rpin);
 
@@ -364,7 +371,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
           for (let i = 0; i < data.nodes.length; i++) {
             const rawNode = data.nodes[i];
 
-            if (!isJsonObject(rawNode)) continue;
+            if (!isParsedJsonObject(rawNode)) continue;
 
             const rec = rawNode;
 
