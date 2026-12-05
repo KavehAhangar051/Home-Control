@@ -180,10 +180,13 @@ function AnalogRangeActionCard({
           pwmResolution={resolution}
           onChange={(updates) => {
             const { actionOn, ...rest } = updates;
-            onUpdate({
-              ...rest,
-              ...(actionOn === undefined ? {} : { actionState: actionOn }),
-            });
+            const nextAction = { ...rest };
+
+            if (actionOn === undefined) {
+              onUpdate(nextAction);
+            } else {
+              onUpdate({ ...nextAction, actionState: actionOn });
+            }
           }}
         />
       ) : (

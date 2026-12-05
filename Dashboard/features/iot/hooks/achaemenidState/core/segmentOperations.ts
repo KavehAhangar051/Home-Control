@@ -382,6 +382,10 @@ export function validateRuleActionList(
     actionType?: number;
     delay?: number;
     targetValue?: number | null;
+    analogMode?: "set" | "step" | "power";
+    stepDelta?: number;
+    stepUnit?: "percent" | "raw";
+    powerToggle?: boolean;
     conditions?: RuleGuardCondition[];
   }>,
   segments?: readonly Segment[],
@@ -405,6 +409,18 @@ export function validateRuleActionList(
 
     if (isReadOnlyInputSegment(matchedSeg)) {
       return `پایه GPIO ${targetPin} به‌عنوان ورودی تعریف شده و نمی‌تواند هدف خروجی باشد.`;
+    }
+
+    if (
+      segments &&
+      (action.analogMode === "step" || action.analogMode === "power" || action.powerToggle === true) &&
+      !isAnalogOutputType(matchedSeg?.type)
+    ) {
+      return `عملیات آنالوگ فقط برای خروجی PWM مجاز است (GPIO ${targetPin}).`;
+    }
+
+    if (action.powerToggle === true && action.analogMode !== "power") {
+      return "قابلیت Toggle فقط در حالت روشن/خاموش آنالوگ مجاز است.";
     }
 
     const validation = validateManagedPin(
@@ -451,7 +467,13 @@ export function validateRuleActionList(
     }
 
     if (action.analogMode === "step") {
-      const bound = action.stepUnit === "raw" ? MAX_ANALOG_OUTPUT_VALUE : 100;
+      const bound =
+        action.stepUnit === "raw"
+          ? matchedSeg?.pwmResolution
+            ? getAnalogMaxDuty(matchedSeg.pwmResolution)
+            : MAX_ANALOG_OUTPUT_VALUE
+          : 100;
+
       if (!Number.isInteger(action.stepDelta) || action.stepDelta === 0 || Math.abs(action.stepDelta!) > bound) {
         return `گام تغییر PWM باید عددی غیرصفر و بین -${bound} تا +${bound} باشد.`;
       }
@@ -578,6 +600,7 @@ export function validateAnalogRangeRuleList(
           const stepBound = action.stepUnit === "raw"
             ? (matchedSeg?.pwmResolution ? getAnalogMaxDuty(matchedSeg.pwmResolution) : MAX_ANALOG_OUTPUT_VALUE)
             : 100;
+
           if (!Number.isInteger(action.stepDelta) || action.stepDelta === 0 || Math.abs(action.stepDelta!) > stepBound) {
             return `${actionLabel}: گام تغییر باید عددی غیرصفر و بین -${stepBound} تا +${stepBound} باشد.`;
           }

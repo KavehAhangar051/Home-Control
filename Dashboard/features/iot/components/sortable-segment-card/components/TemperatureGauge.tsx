@@ -54,7 +54,7 @@ function TemperatureGauge({
   return (
     <section
       aria-label={`${title}: ${value.toFixed(1)} درجه سانتی‌گراد`}
-      className={`flex size-full min-h-[136px] flex-col justify-between gap-1 rounded-xl px-3 pb-2 pt-2.5 text-text-primary ${isUltraCompact ? "min-h-[126px]" : ""}`}
+      className={`flex size-full min-h-[184px] flex-col justify-between gap-1 rounded-xl px-3 pb-2 pt-2.5 text-text-primary ${isUltraCompact ? "min-h-[164px]" : ""}`}
     >
       <div className="flex min-w-0 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
@@ -73,7 +73,7 @@ function TemperatureGauge({
         ) : null}
       </div>
 
-      <div className="relative flex min-h-0 flex-1 items-center justify-center" dir="ltr">
+      <div className={`relative flex min-h-[88px] flex-1 items-center justify-center ${isUltraCompact ? "min-h-[76px]" : ""}`} dir="ltr">
         <Gauge
           role="img"
           aria-label={`${title}: ${value.toFixed(1)} °C`}

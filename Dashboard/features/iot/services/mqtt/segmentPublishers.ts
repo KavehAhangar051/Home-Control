@@ -98,6 +98,7 @@ function packRuleActionType(action: RuleActionFrameInput): number {
   const mode = action.analogMode === "step" ? 1 : action.analogMode === "power" ? 2 : 0;
   const stepUnit = action.stepUnit === "raw" ? 1 : 0;
   const powerToggle = action.powerToggle === true ? 1 : 0;
+
   return timing | (mode << 2) | (stepUnit << 4) | (powerToggle << 5);
 }
 
@@ -105,14 +106,18 @@ function encodeRuleActionTargetValue(action: RuleActionFrameInput): number {
   if (action.analogMode === "step") {
     const bound = action.stepUnit === "raw" ? MAX_ANALOG_OUTPUT_VALUE : 100;
     const delta = Number.isFinite(action.stepDelta) ? Math.round(action.stepDelta!) : 0;
+
     return Math.min(bound, Math.max(-bound, delta));
   }
   if (action.analogMode === "power") return RULE_TARGET_VALUE_BOOLEAN;
+
   if (hasExplicitAnalogTargetValue(action.targetValue)) {
     return Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)));
   }
+
   return RULE_TARGET_VALUE_BOOLEAN;
 }
+
 function writeTrailingSegmentMetadata(
   buf: Uint8Array,
   startOffset: number,
@@ -689,8 +694,9 @@ export const buildUpdateRuleFrame = (
 };
 
 /**
- * Builds Opcode `0x0B` (`UPDATE_RULE_ANALOG`) binary frame with 13-byte actions carrying
- * `int16 LE targetValue` (`-1` for boolean ON/OFF, `0..4095` for explicit PWM duty).
+ * Builds Opcode `0x0B` (`UPDATE_RULE_ANALOG`) binary frame with 13-byte actions.
+ * The packed action-type byte carries timing, analog mode, step unit and power-toggle metadata;
+ * `targetValue` is an absolute duty, a signed step delta, or `-1` for power mode.
  */
 export const buildUpdateRuleAnalogFrame = (
   inputPin: number,
@@ -726,7 +732,7 @@ function hasEnabledGuardConditions(conditions?: readonly RuleGuardCondition[]): 
 
 /**
  * Builds Opcode `0x12` (`UPDATE_RULE_CONDITIONAL`) binary frame supporting up to
- * 6 actions per side, explicit PWM targetValue, and 0..4 guard conditions per action.
+ * 6 actions per side, analog set/step/power modes, and 0..4 guard conditions per action.
  */
 const buildUpdateRuleConditionalFrame = (
   inputPin: number,
@@ -1016,12 +1022,14 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     const stepUnit = action.stepUnit === "raw" ? 1 : 0;
     const powerToggle = action.powerToggle === true ? 1 : 0;
     const delay = Math.min(60, Math.max(0, Math.round(action.delay ?? 0)));
+
     const flags =
       (actionState ? 0x01 : 0x00) |
       (actionType << 1) |
       (analogMode << 3) |
       (stepUnit << 5) |
       (powerToggle << 6);
+
     view.setInt8(offset, targetPin);
     buffer[offset + 1] = flags;
     buffer[offset + 2] = delay;
