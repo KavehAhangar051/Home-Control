@@ -1189,3 +1189,10 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 
 
 - `ExpandableTabs.useLabelWidths` now keeps label-measure refs stable and remeasures/rebinds its `ResizeObserver` only when the dock item IDs or labels change. Navigation state updates that only change the active route/panel no longer trigger repeated off-screen `offsetWidth` reads or observer teardown/recreation.
+
+
+## Spatial renderer shader preparation (5 December 2026)
+
+- The Spatial scene uses Three.js `WebGLRenderer.compileAsync(scene, camera)` to prepare the initial scene's shader programs without forcing synchronous shader compilation into the first animation frame. The first draw is requested after the preparation promise settles; a rejected preparation still falls through to the normal renderer path.
+- The same preparation runs after WebGL context restoration. Software-WebGL keeps its existing immediate, paced-render path and skips the precompile step. Disposal during asynchronous preparation is guarded before scheduling another frame.
+- This is a Dashboard-only rendering optimization. It does not change scene geometry, camera controls, interaction/raycast behavior, device state, MQTT messages, persistence, or ESP32 commands.

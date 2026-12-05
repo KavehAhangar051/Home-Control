@@ -147,3 +147,10 @@ Cloudflare analog-range normalization must retain both ordered edge-specific act
 - Mobile Dock shell, tab, and label motion changes remain outside automated UI-detail tests under this repository's testing policy. Verify open/close, tab switching, panel drag dismissal, narrow-screen clamping, RTL, and the dashboard animation toggle in a real browser/device. Report performance measurements only from matched browser/device traces; source-level changes alone do not establish an FPS improvement.
 
 - Verify Mobile Dock label sizing after route/panel changes, optional macros appearing/disappearing, viewport resizing, and font loading. Unchanged labels should retain their measurements; label or item changes must still be measured correctly.
+
+
+### Spatial shader preparation
+
+- The Spatial renderer now prepares scene shaders asynchronously before its first draw and repeats preparation after WebGL context restoration. The software-WebGL path remains immediate and retains its existing paced draw behavior.
+- In a browser/device session, verify initial Spatial entry, context loss/restoration, switching away while shader preparation is pending, and software-renderer fallback. Check that the view renders after preparation and that no frame is scheduled after disposal.
+- These are presentation/runtime checks; no UI-detail tests are added under the repository policy. Browser traces and device FPS remain unmeasured until captured on representative hardware.

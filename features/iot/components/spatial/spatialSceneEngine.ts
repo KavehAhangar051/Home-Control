@@ -289,11 +289,27 @@ export class SpatialSceneEngine {
 
     this.bindEvents();
 
-    if (!this.isSoftwareGl) {
-      this.renderer.compile(this.scene, this.camera);
+    this.prepareSceneForRendering();
+  }
+
+  private prepareSceneForRendering(): void {
+    if (this.disposed) return;
+
+    if (this.isSoftwareGl) {
+      this.requestRender();
+      return;
     }
 
-    this.requestRender();
+    const requestFrame = () => {
+      if (!this.disposed) this.requestRender();
+    };
+
+    // Let the browser/GPU finish shader compilation asynchronously before the first draw.
+    try {
+      void this.renderer.compileAsync(this.scene, this.camera).then(requestFrame, requestFrame);
+    } catch {
+      requestFrame();
+    }
   }
 
   private applyPixelRatio(dpr: number): void {
@@ -371,7 +387,7 @@ export class SpatialSceneEngine {
 
   private handleContextRestored = (): void => {
     this.callbacks.onContextRestored();
-    this.requestRender();
+    this.prepareSceneForRendering();
   };
 
   private handleCanvasPointerDown = (event: PointerEvent): void => {
