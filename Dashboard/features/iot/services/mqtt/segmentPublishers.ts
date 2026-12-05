@@ -902,7 +902,15 @@ export const buildUpdateAnalogRangeRulesFrame = encodeUpdateAnalogRangeRulesFram
 export const encodeUpdateAnalogRangeRulesV3Frame = (
   inputPin: number,
   ranges: readonly AnalogRangeRule[] = [],
-  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution" | "analogInputSource" | "analogInterpretation">[],
+  segments?: readonly Pick<
+    Segment,
+    | "pin"
+    | "type"
+    | "adcResolution"
+    | "pwmResolution"
+    | "analogInputSource"
+    | "analogInterpretation"
+  >[],
 ): Uint8Array => {
   if (!isValidManagedPin(inputPin)) {
     throw new RangeError(`Invalid input pin (expected 0..127): ${inputPin}`);
@@ -920,7 +928,8 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
 
   const totalSize = activeRanges.reduce(
     (size, entry) =>
-      size + ANALOG_RANGE_V3_RECORD_HEADER_SIZE +
+      size +
+      ANALOG_RANGE_V3_RECORD_HEADER_SIZE +
       entry.conditions.items.length * RULE_CONDITION_SIZE +
       (entry.enterActions.length + entry.exitActions.length) * ANALOG_RANGE_ACTION_SIZE,
     ANALOG_RANGE_HEADER_SIZE,
@@ -963,8 +972,14 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
 
   for (const entry of activeRanges) {
     const range = entry.range;
-    const minValue = Math.max(0, Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.min(range.minValue, range.maxValue))));
-    const maxValue = Math.max(0, Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.max(range.minValue, range.maxValue))));
+    const minValue = Math.max(
+      0,
+      Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.min(range.minValue, range.maxValue))),
+    );
+    const maxValue = Math.max(
+      0,
+      Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.max(range.minValue, range.maxValue))),
+    );
     const hysteresis = Math.max(0, Math.min(2047, Math.round(range.hysteresis ?? 0)));
     view.setUint16(offset, minValue, true);
     view.setUint16(offset + 2, maxValue, true);
@@ -995,7 +1010,15 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
 export const publishUpdateAnalogRangeRulesCommand = (
   inputPin: number,
   ranges: readonly AnalogRangeRule[] = [],
-  segments?: readonly Pick<Segment, "pin" | "type" | "adcResolution" | "pwmResolution" | "analogInputSource" | "analogInterpretation">[],
+  segments?: readonly Pick<
+    Segment,
+    | "pin"
+    | "type"
+    | "adcResolution"
+    | "pwmResolution"
+    | "analogInputSource"
+    | "analogInterpretation"
+  >[],
 ): boolean => {
   const buffer = encodeUpdateAnalogRangeRulesV3Frame(inputPin, ranges, segments);
 

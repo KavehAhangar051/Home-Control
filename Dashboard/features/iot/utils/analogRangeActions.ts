@@ -27,27 +27,27 @@ export function getAnalogRangeActions(
   range: AnalogRangeRuleLike,
   edge: AnalogRangeEdge,
 ): AnalogRangeActionLike[] {
-  const hasEdgeArrays =
-    Array.isArray(range.onEnterActions) || Array.isArray(range.onExitActions);
+  const hasEdgeArrays = Array.isArray(range.onEnterActions) || Array.isArray(range.onExitActions);
 
   if (hasEdgeArrays) {
     return edge === "enter" ? (range.onEnterActions ?? []) : (range.onExitActions ?? []);
   }
 
-  const legacyEdge =
-    range.triggerMode === 1 || range.triggerMode === "exit" ? "exit" : "enter";
+  const legacyEdge = range.triggerMode === 1 || range.triggerMode === "exit" ? "exit" : "enter";
 
   const targetPin = String(range.targetPin ?? "").trim();
 
   if (!targetPin || legacyEdge !== edge) return [];
 
-  return [{
-    targetPin,
-    actionState: range.actionState ?? true,
-    targetValue: range.targetValue,
-    actionType: range.actionType ?? 0,
-    delay: range.delay ?? 0,
-  }];
+  return [
+    {
+      targetPin,
+      actionState: range.actionState ?? true,
+      targetValue: range.targetValue,
+      actionType: range.actionType ?? 0,
+      delay: range.delay ?? 0,
+    },
+  ];
 }
 
 /** Convert a persisted legacy range into the explicit edge-action model. */
