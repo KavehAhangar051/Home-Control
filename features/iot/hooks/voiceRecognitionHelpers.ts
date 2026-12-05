@@ -81,7 +81,7 @@ export function extractTranscriptText(event: SpeechRecognitionResultEvent): stri
   return parts.join(" ");
 }
 
-export function extractFinalTranscriptText(event: SpeechRecognitionResultEvent): string {
+function extractFinalTranscriptText(event: SpeechRecognitionResultEvent): string {
   const parts: string[] = [];
 
   for (let i = 0; i < event.results.length; ++i) {
