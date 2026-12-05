@@ -86,15 +86,16 @@ function extractFinalTranscriptText(event: SpeechRecognitionResultEvent): string
 
   for (let i = 0; i < event.results.length; ++i) {
     const result = event.results[i];
+
     if (result.isFinal === false) continue;
 
     const segment = result[0]?.transcript?.trim();
+
     if (segment) parts.push(segment);
   }
 
   return parts.join(" ");
 }
-
 
 function safelyAbortRecognition(recognition: SpeechRecognitionInstance, phase: string): void {
   try {
@@ -117,7 +118,6 @@ export interface VoiceRecognitionSessionDeps {
  * browser confirms that microphone capture has actually started.
  */
 export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps) {
-  let transcriptBuffer = "";
   let finalTranscriptBuffer = "";
   let hasError = false;
   let sessionId = 0;
@@ -181,7 +181,6 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
 
       if (fullTranscript) {
         deps.setTranscript(fullTranscript);
-        transcriptBuffer = fullTranscript;
       }
     };
 
@@ -190,7 +189,6 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
 
       debugLog.warn("VoiceCommand", "Speech recognition reported an error.", { error: event.error });
       hasError = true;
-      transcriptBuffer = "";
       finalTranscriptBuffer = "";
       onCommandComplete = null;
       deps.setTranscript("");
@@ -216,7 +214,6 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
       activeSessionId = 0;
       onCommandComplete = null;
       hasError = false;
-      transcriptBuffer = "";
       finalTranscriptBuffer = "";
       deps.setTranscript("");
 
@@ -249,7 +246,6 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
 
     activeSessionId = nextSessionId;
     deps.setTranscript("");
-    transcriptBuffer = "";
     finalTranscriptBuffer = "";
     hasError = false;
     onCommandComplete = onComplete ?? null;
@@ -289,7 +285,6 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     hasStarted = false;
     stopRequested = false;
     hasError = false;
-    transcriptBuffer = "";
     finalTranscriptBuffer = "";
     onCommandComplete = null;
     deps.setIsListening(false);

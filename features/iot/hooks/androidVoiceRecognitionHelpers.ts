@@ -11,37 +11,6 @@ interface NativeSpeechListenerHandle {
   remove: () => Promise<void>;
 }
 
-function toNativeError(input: unknown): Error {
-  if (input instanceof Error) return input;
-
-  if (typeof input === "string") return new Error(input);
-
-  return new Error("Unknown native speech recognition error.");
-}
-
-function getNativeStartErrorMessage(error: Error): string {
-  const message = error.message;
-  const normalized = message.toLowerCase();
-
-  if (normalized.includes("permission")) {
-    return "برای استفاده از فرمان صوتی، مجوز میکروفون را فعال کنید.";
-  }
-
-  if (normalized.includes("unavailable")) {
-    return "سرویس تشخیص گفتار روی این دستگاه در دسترس نیست.";
-  }
-
-  return "شروع ضبط صدا ناموفق بود. مجوز میکروفون و سرویس گفتار دستگاه را بررسی کنید.";
-}
-
-function getNativeStopErrorMessage(error: Error): string {
-  const message = error.message;
-
-  return message.toLowerCase().includes("permission")
-    ? "دسترسی به میکروفون داده نشده است."
-    : "پایان ضبط صدا ناموفق بود. دوباره تلاش کنید.";
-}
-
 export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognitionSessionDeps) {
   let sessionId = 0;
   let activeSessionId = 0;
@@ -74,6 +43,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
         if (event.sessionId !== activeSessionId) return;
 
         const transcript = event.transcript?.trim();
+
         if (!transcript) return;
         deps.setTranscript(transcript);
       }),
@@ -151,7 +121,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
 
       debugLog.warn("VoiceCommand", "Native speech recognition start failed.", error);
       clearSession();
-      deps.showToast(getNativeStartErrorMessage(toNativeError(error)), "error");
+      deps.showToast("دسترسی به میکروفون یا سرویس تشخیص گفتار در دسترس نیست.", "error");
     });
 
     return true;
@@ -185,7 +155,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
 
       debugLog.warn("VoiceCommand", "Native speech recognition stop failed.", error);
       clearSession();
-      deps.showToast(getNativeStopErrorMessage(toNativeError(error)), "error");
+      deps.showToast("توقف ضبط صدا ناموفق بود. دوباره تلاش کنید.", "error");
     });
   };
 
