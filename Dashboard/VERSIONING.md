@@ -48,7 +48,7 @@ Commit types guide the release decision; they do not silently modify versions.
 
 ## Dashboard release notes
 
-From 1.8.16 onward, release notes are maintained in [CHANGELOG.md](CHANGELOG.md). That file is the single authoritative source for dashboard version entries. The summaries below are preserved for versions 1.8.15 and earlier that were not written in Keep a Changelog format at the time.
+From 1.8.16 onward, dashboard version entries are maintained in [CHANGELOG.md](CHANGELOG.md). The summaries below are preserved for earlier dashboard versions that were not written in Keep a Changelog format at the time.
 
 <a id="dashboard-release-history-before-1816"></a>
 
@@ -75,6 +75,51 @@ From 1.8.16 onward, release notes are maintained in [CHANGELOG.md](CHANGELOG.md)
 ### Dashboard 1.8.10
 
 - Prepares Spatial scene shaders through Three.js `WebGLRenderer.compileAsync()` before the first draw and repeats preparation after WebGL context restoration. Software-renderer pacing, scene contents, interactions, and all ESP32/MQTT/backend contracts remain unchanged. Dashboard-only PATCH release.
+
+### Dashboard 1.8.9
+
+- Moves Mobile Dock shell, tab and label size transitions to Motion layout projections, with scale-corrected nested content and geometry-keyed measurements. Existing panel/pill choreography, drag, RTL, reduced-motion preference and hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
+- Keeps off-screen Dock label measurement refs and observers stable across active-route/panel updates, remeasuring only when the rendered item IDs or labels change. Existing RTL sizing and responsive behavior are preserved.
+
+### Dashboard 1.8.8
+
+- Reuses the workflow connection validator for magnetic target checks while workflow node/edge references remain stable, avoiding repeated graph-validator construction during pointer gestures.
+- Removes duplicate pointer-distance checks from the per-frame magnetic-target calculation while retaining the gesture threshold check in the pointer event handlers.
+
+### Dashboard 1.8.7
+
+- Restores the icon picker's independent responsive sheet/dialog choreography and removes the Center Morph wrapper from this frequent contextual selection flow. Clarifies that Center Morph is reserved for centered blocking dialogs and avoids persistent clip-path layer promotion in the picker; no Native, ESP32, MQTT, persistence or backend contract changes.
+
+### Dashboard 1.8.6
+
+- Memoizes Center Morph modal animation targets across form/status re-renders and skips unnecessary container geometry reads in non-Iris WAAPI page transitions. Existing modal/page choreography, reduced-motion behavior, and all hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
+
+### Dashboard 1.8.5
+
+- Coalesces Canvas group-body touch-scroll writes to the display frame and flushes the final pending delta on pointer completion and pinch handoff. Existing gesture thresholds, scroll behavior, Canvas motion, and hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
+
+### Dashboard 1.8.4
+
+- Removes unnecessary pop-layout positioning from fixed-slot action icon swaps while retaining the existing icon animations.
+- Removes persistent clip-path layer promotion from Center Morph modal surfaces without changing the reveal/exit choreography. Dashboard-only PATCH optimization; no Native or ESP32/backend protocol changes.
+
+### Dashboard 1.8.3
+
+- Standardizes true modal panels on the shared Center Morph surface while preserving each modal's existing responsive placement, focus behavior, form state, and close semantics. Dashboard-only PATCH release.
+- Scopes Morph Select shared-surface, toast-stack, ColorPicker label, and tab-indicator layout measurements to geometry-changing state updates. Existing morph, color-label, tab-indicator, entrance, exit, and stack-reflow animations remain intact.
+
+### Dashboard 1.8.2
+
+- Uses Motion's lazy `m.*` primitives for Morph Select so the shared-layout animation remains compatible with the dashboard's `LazyMotion` feature loading and avoids eagerly opting into the full motion component bundle. Dashboard-only PATCH optimization.
+
+### Dashboard 1.8.1
+
+- Preserves the closing phase of the Morph Select shared-surface transition while keeping Base UI responsible for selection, focus, and keyboard behavior. Dashboard-only PATCH correction.
+
+### Dashboard 1.8.0
+
+- Applies the beUI Morph Select shared-surface interaction to the centralized dashboard Select component.
+- Retains Base UI selection semantics, option values, form events, keyboard/focus behavior, and all ESP32/MQTT/backend contracts. Dashboard-only PATCH release.
 
 ### Dashboard 1.6.3
 
@@ -151,4 +196,29 @@ Every coding agent must read the repository-root AGENTS.md before inspecting or 
 
 A user request to implement/fix a change and complete the work under this project's normal commit/push workflow authorizes the agent to perform the required version bump and publish the matching release tag(s) for affected shipped artifact(s). The agent must not ask for a second confirmation solely to perform these routine release steps.
 
-This authorization does not apply to analysis, explanation, review, or planning-only requests; requests explicitly limited to code changes without publication; or requests that explicitly say not to release. If the affected release track or publication impact is materially ambiguous, the agent must stop before publishing and ask.
+This authorization does not apply to analysis, explanation, review, or planning-only requests; requests explicitly limited to code changes without publication; or requests that explicitly say not to release. If the affected release track or publication impact is materially ambiguous, the agent must stop before publishing and ask one focused question.
+
+### Release decision matrix
+
+| Change scope | Version track | Release tag | Expected artifact |
+|---|---|---|---|
+| Dashboard UI, frontend logic, web assets, OTA runtime behavior | Dashboard | dashboard-vX.Y.Z | OTA ZIP |
+| Android source, Capacitor/native plugins, permissions, Gradle/native build config, native-only dependencies | Native | native-vX.Y.Z | APK and AAB |
+| Changes affecting both shipped tracks | Both | Both matching tags on the same verified commit | OTA ZIP, APK, AAB |
+| Documentation, tests, CI, or internal tooling only, without shipped runtime changes | None | No product tag | No product release |
+
+A Dashboard-only release must not increment the Native version or Android versionCode. A Native-only release must not increment the Dashboard version. For a combined release, update both independent tracks. Never invent a Hardware or Database release tag; those repositories currently have no independent product release track defined here.
+
+### Mandatory release sequence
+
+1. Classify actual code impact before editing and inspect current version.json, package.json, published tags, and release history.
+2. Choose PATCH/MINOR/MAJOR based on compatibility and behavior impact. Never lower, reuse, or overwrite a version.
+3. Update only affected version fields. For Dashboard, keep package.json.version equal to version.json.dashboard. For Native, increase androidVersionCode above every previously published value.
+4. Run documented checks, including bun run version:check, bun run check where available, and bun run version:history -- <tag> for the intended tag. Resolve failures before release.
+5. Commit the complete change and version metadata to main with a meaningful Conventional Commit.
+6. Wait for the parent Home-Control synchronization workflow to complete successfully. Verify the parent subtree and this child repository contain the intended final content and commit before tagging.
+7. After successful synchronization and release validation, the parent Home-Control workflow automatically creates matching tag(s) in Home-Control-Dashboard. Do not create duplicate tags manually. ota-release.yml is tag-triggered; a normal push to main without a product version increase does not build OTA/APK artifacts.
+8. Verify the tag-triggered workflow completed successfully, the GitHub Release is published, and expected assets exist. Do not report an artifact as built or published until confirmed.
+9. If synchronization, ruleset permissions, validation, workflow execution, or artifact upload fails, stop and report the precise failure. Never bypass protection, force-push, delete/reuse a tag, or claim success without evidence.
+
+All Git changes remain on main. Never run git pull, force-push, or rewrite history.
