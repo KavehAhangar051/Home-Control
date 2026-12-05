@@ -115,6 +115,7 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
                 );
 
                 if (isAnalogOutputSegment(targetSegment)) {
+
                   const nextResolution = clampPwmResolution(
                     pinsPwmResolution[targetPin] ?? targetSegment?.pwmResolution,
                   );
