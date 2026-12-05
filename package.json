@@ -13,7 +13,7 @@
     "format": "biome format --write app components features lib",
     "typecheck": "tsc --noEmit",
     "test": "node --import ./tests/ts-loader.mjs --test tests/*.test.mjs",
-    "bench": "node --import ./tests/ts-loader.mjs benchmarks/index.bench.mjs",
+    "bench": "bun run bench:sync && bun run bench:async",
     "check": "npm run version:check && npm run lint && npm run typecheck && npm run test",
     "clean": "node -e \"['.next', 'out', 'tsconfig.tsbuildinfo'].forEach(p => require('fs').rmSync(p, { recursive: true, force: true }))\"",
     "lint:ox": "oxlint --deny-warnings app components features lib",
@@ -31,7 +31,9 @@
     "test:anti-slop": "node tools/oxlint/anti-slop/tests/run.ts",
     "version:check": "node scripts/validate-version.mjs",
     "version:history": "node --import ./tests/ts-loader.mjs scripts/validate-release-history.mjs",
-    "android:version": "node scripts/stamp-android-version.mjs"
+    "android:version": "node scripts/stamp-android-version.mjs",
+    "bench:sync": "node --import ./tests/ts-loader.mjs benchmarks/index.bench.mjs sync",
+    "bench:async": "node --import ./tests/ts-loader.mjs benchmarks/index.bench.mjs async"
   },
   "dependencies": {
     "@animate-ui/react": "^2.4.3",

@@ -6,13 +6,21 @@ import { registerMqttBenchmarks } from "./mqtt.bench.mjs";
 import { registerPinInteractionBenchmarks } from "./pin-interactions.bench.mjs";
 import { registerWorkflowBenchmarks } from "./workflow.bench.mjs";
 
-const bench = withCodSpeed(new Bench());
+const suite = process.argv[2];
 
-registerMqttBenchmarks(bench);
-registerWorkflowBenchmarks(bench);
-registerConfigSyncBenchmarks(bench);
-registerPinInteractionBenchmarks(bench);
-registerCanvasInteractionBenchmarks(bench);
-
-await bench.run();
-console.table(bench.table());
+if (suite === "sync") {
+  const bench = withCodSpeed(new Bench());
+  registerMqttBenchmarks(bench);
+  registerWorkflowBenchmarks(bench);
+  registerConfigSyncBenchmarks(bench);
+  registerCanvasInteractionBenchmarks(bench);
+  bench.runSync();
+  console.table(bench.table());
+} else if (suite === "async") {
+  const bench = withCodSpeed(new Bench());
+  registerPinInteractionBenchmarks(bench);
+  await bench.run();
+  console.table(bench.table());
+} else {
+  throw new Error('Expected "sync" or "async" benchmark suite.');
+}
