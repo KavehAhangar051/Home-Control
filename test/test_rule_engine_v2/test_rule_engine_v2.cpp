@@ -552,7 +552,9 @@ void test_nvs_v8_roundtrip_and_v4_migration() {
   btnRule.highActions[1].targetPin = 18;
   btnRule.highActions[1].requiredHoldTime = RULE_TRIGGER_DOUBLE_CLICK;
   btnRule.highActions[1].actionState = true;
-  btnRule.highActions[1].targetValue = 190;
+  btnRule.highActions[1].targetValue = RULE_ANALOG_VALUE_UNSET;
+  btnRule.highActions[1].analogMode = RULE_ANALOG_MODE_POWER;
+  btnRule.highActions[1].powerToggle = true;
 
   RuleConfig adcRule;
   adcRule.active = true;
@@ -563,7 +565,9 @@ void test_nvs_v8_roundtrip_and_v4_migration() {
   adcRule.analogRanges[0].enabled = true;
   adcRule.analogRanges[0].enterActionCount = 2;
   adcRule.analogRanges[0].onEnterActions[0].targetPin = 18;
-  adcRule.analogRanges[0].onEnterActions[0].targetValue = 80;
+  adcRule.analogRanges[0].onEnterActions[0].targetValue = -10;
+  adcRule.analogRanges[0].onEnterActions[0].analogMode = RULE_ANALOG_MODE_STEP;
+  adcRule.analogRanges[0].onEnterActions[0].stepUnit = RULE_ANALOG_STEP_PERCENT;
   adcRule.analogRanges[0].onEnterActions[0].actionState = true;
   adcRule.analogRanges[0].onEnterActions[1].targetPin = 2;
   adcRule.analogRanges[0].onEnterActions[1].targetValue = RULE_ANALOG_VALUE_UNSET;
@@ -606,7 +610,9 @@ void test_nvs_v8_roundtrip_and_v4_migration() {
 
   TEST_ASSERT_EQUAL_STRING("btn_1", loaded.segments[2].id);
   TEST_ASSERT_EQUAL_INT(RULE_TRIGGER_DOUBLE_CLICK, loaded.segments[2].rule.highActions[1].requiredHoldTime);
-  TEST_ASSERT_EQUAL_INT16(190, loaded.segments[2].rule.highActions[1].targetValue);
+  TEST_ASSERT_EQUAL_INT16(RULE_ANALOG_VALUE_UNSET, loaded.segments[2].rule.highActions[1].targetValue);
+  TEST_ASSERT_EQUAL_UINT8(RULE_ANALOG_MODE_POWER, loaded.segments[2].rule.highActions[1].analogMode);
+  TEST_ASSERT_TRUE(loaded.segments[2].rule.highActions[1].powerToggle);
 
   TEST_ASSERT_EQUAL_STRING("adc_1", loaded.segments[3].id);
   TEST_ASSERT_TRUE(loaded.segments[3].rule.active);
@@ -615,7 +621,9 @@ void test_nvs_v8_roundtrip_and_v4_migration() {
   TEST_ASSERT_EQUAL_UINT16(900, loaded.segments[3].rule.analogRanges[0].maxValue);
   TEST_ASSERT_EQUAL_UINT16(25, loaded.segments[3].rule.analogRanges[0].hysteresis);
   TEST_ASSERT_EQUAL_UINT8(2, loaded.segments[3].rule.analogRanges[0].enterActionCount);
-  TEST_ASSERT_EQUAL_INT16(80, loaded.segments[3].rule.analogRanges[0].onEnterActions[0].targetValue);
+  TEST_ASSERT_EQUAL_INT16(-10, loaded.segments[3].rule.analogRanges[0].onEnterActions[0].targetValue);
+  TEST_ASSERT_EQUAL_UINT8(RULE_ANALOG_MODE_STEP, loaded.segments[3].rule.analogRanges[0].onEnterActions[0].analogMode);
+  TEST_ASSERT_EQUAL_UINT8(RULE_ANALOG_STEP_PERCENT, loaded.segments[3].rule.analogRanges[0].onEnterActions[0].stepUnit);
   TEST_ASSERT_EQUAL_INT8(2, loaded.segments[3].rule.analogRanges[0].onEnterActions[1].targetPin);
   TEST_ASSERT_EQUAL_UINT8(1, loaded.segments[3].rule.analogRanges[0].exitActionCount);
   TEST_ASSERT_EQUAL_INT16(0, loaded.segments[3].rule.analogRanges[0].onExitActions[0].targetValue);
@@ -775,6 +783,89 @@ void test_mqtt_and_ws_binary_0x0E_and_double_click() {
   TEST_ASSERT_EQUAL_UINT8(2, bus.ruleUpdates[4].rule.analogRanges[0].enterActionCount);
 }
 
+void test_analog_step_and_power_toggle_binary_metadata() {
+  const uint8_t stepActionType = static_cast<uint8_t>(ACTION_IMMEDIATE | (RULE_ANALOG_MODE_STEP << 2));
+  std::vector<uint8_t> stepFrame{0x0B, 4, 1, 18};
+  pushI32LE(stepFrame, 0);
+  stepFrame.push_back(1);
+  stepFrame.push_back(stepActionType);
+  pushI32LE(stepFrame, 0);
+  pushI16LE(stepFrame, -10);
+  stepFrame.push_back(0);
+
+  int inputPin = -1;
+  RuleConfig parsed;
+  TEST_ASSERT_TRUE(rule_codec::parseBinaryRuleUpdate(stepFrame.data(), stepFrame.size(), inputPin, parsed));
+  TEST_ASSERT_EQUAL_INT(4, inputPin);
+  TEST_ASSERT_EQUAL_UINT8(RULE_ANALOG_MODE_STEP, parsed.highActions[0].analogMode);
+  TEST_ASSERT_EQUAL_INT16(-10, parsed.highActions[0].targetValue);
+
+  const uint8_t toggleActionType = static_cast<uint8_t>((RULE_ANALOG_MODE_POWER << 2) | 0x20U);
+  std::vector<uint8_t> toggleFrame{0x0B, 4, 1, 18};
+  pushI32LE(toggleFrame, 0);
+  toggleFrame.push_back(1);
+  toggleFrame.push_back(toggleActionType);
+  pushI32LE(toggleFrame, 0);
+  pushI16LE(toggleFrame, RULE_ANALOG_VALUE_UNSET);
+  toggleFrame.push_back(0);
+  TEST_ASSERT_TRUE(rule_codec::parseBinaryRuleUpdate(toggleFrame.data(), toggleFrame.size(), inputPin, parsed));
+  TEST_ASSERT_EQUAL_UINT8(RULE_ANALOG_MODE_POWER, parsed.highActions[0].analogMode);
+  TEST_ASSERT_TRUE(parsed.highActions[0].powerToggle);
+  TEST_ASSERT_EQUAL_INT16(RULE_ANALOG_VALUE_UNSET, parsed.highActions[0].targetValue);
+
+  std::vector<uint8_t> rangeFrame{0x14, 34, 1};
+  pushU16LE(rangeFrame, 100);
+  pushU16LE(rangeFrame, 900);
+  pushU16LE(rangeFrame, 20);
+  rangeFrame.push_back(0x01);
+  rangeFrame.push_back(1);
+  rangeFrame.push_back(0);
+  rangeFrame.push_back(0);
+  rangeFrame.push_back(18);
+  rangeFrame.push_back(static_cast<uint8_t>(1U | (RULE_ANALOG_MODE_STEP << 3)));
+  rangeFrame.push_back(0);
+  pushI16LE(rangeFrame, -5);
+  TEST_ASSERT_TRUE(rule_codec::parseBinaryAnalogRangeUpdate(rangeFrame.data(), rangeFrame.size(), inputPin, parsed));
+  TEST_ASSERT_EQUAL_UINT8(RULE_ANALOG_MODE_STEP, parsed.analogRanges[0].onEnterActions[0].analogMode);
+  TEST_ASSERT_EQUAL_INT16(-5, parsed.analogRanges[0].onEnterActions[0].targetValue);
+}
+
+void test_analog_step_and_power_toggle_action_execution() {
+  PinManager pm;
+  TEST_ASSERT_TRUE(pm.addSegment("pwm_step", SegmentType::AnalogOutput, 18, 0, RuleConfig(), 8, 5000));
+  TEST_ASSERT_TRUE(pm.addSegment("button_step", SegmentType::Input, 4));
+
+  RuleContext ctx{};
+  ctx.pinManager = &pm;
+  RuleEngine engine(ctx);
+
+  TEST_ASSERT_TRUE(pm.setPinAnalogValue(18, 128));
+  RuleConfig rule;
+  rule.active = true;
+  rule.highActionCount = 1;
+  RuleAction& action = rule.highActions[0];
+  action.targetPin = 18;
+  action.actionState = true;
+  action.actionType = ACTION_IMMEDIATE;
+  action.analogMode = RULE_ANALOG_MODE_STEP;
+  action.stepUnit = RULE_ANALOG_STEP_PERCENT;
+  action.targetValue = 10;
+
+  engine.handleInput(4, true, 0, rule);
+  TEST_ASSERT_EQUAL_UINT16(153, pm.getPinAnalogValue(18));
+
+  engine.handleInput(4, false, 0, rule);
+  action.analogMode = RULE_ANALOG_MODE_POWER;
+  action.targetValue = RULE_ANALOG_VALUE_UNSET;
+  action.powerToggle = true;
+  engine.handleInput(4, true, 0, rule);
+  TEST_ASSERT_FALSE(pm.getPinState(18));
+
+  engine.handleInput(4, false, 0, rule);
+  engine.handleInput(4, true, 0, rule);
+  TEST_ASSERT_TRUE(pm.getPinState(18));
+}
+
 } // namespace
 
 void setUp() {
@@ -797,5 +888,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_digital_double_click_coexists_with_hold_time_and_zero_latency_single);
   RUN_TEST(test_nvs_v8_roundtrip_and_v4_migration);
   RUN_TEST(test_mqtt_and_ws_binary_0x0E_and_double_click);
+  RUN_TEST(test_analog_step_and_power_toggle_binary_metadata);
+  RUN_TEST(test_analog_step_and_power_toggle_action_execution);
   return UNITY_END();
 }

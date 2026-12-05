@@ -165,6 +165,17 @@ inline bool isValidDigitalHoldTime(int32_t holdTime) {
 
 enum RuleActionType : uint8_t { ACTION_IMMEDIATE = 0, ACTION_AFTER_DELAY = 1, ACTION_FOR_DURATION = 2 };
 
+enum RuleAnalogMode : uint8_t {
+  RULE_ANALOG_MODE_SET = 0,
+  RULE_ANALOG_MODE_STEP = 1,
+  RULE_ANALOG_MODE_POWER = 2
+};
+
+enum RuleAnalogStepUnit : uint8_t {
+  RULE_ANALOG_STEP_PERCENT = 0,
+  RULE_ANALOG_STEP_RAW = 1
+};
+
 enum AnalogRangeTriggerMode : uint8_t {
   RANGE_ON_ENTER = 0, // Fire action when analog value enters [minValue .. maxValue]
   RANGE_ON_EXIT = 1   // Fire action when analog value exits [minValue .. maxValue] (respecting hysteresis)
@@ -210,14 +221,17 @@ inline bool isValidRuleCondition(const RuleCondition& cond) {
 }
 
 struct RuleAction {
-  int16_t targetValue;     // -1 = boolean actionState mode, 0..4095 = explicit PWM duty
+  int16_t targetValue;     // SET/POWER: -1 or 0..4095 duty; STEP: signed delta in selected stepUnit
   int8_t requiredHoldTime; // -1 = double_click, 0 = single/immediate, 3/5/10 = hold seconds
   int8_t targetPin;
   uint8_t delay;
   RuleActionType actionType;
   uint8_t conditionCount;
   uint8_t conditionLogic;
+  RuleAnalogMode analogMode;
+  RuleAnalogStepUnit stepUnit;
   bool actionState : 1;
+  bool powerToggle : 1;
   RuleCondition conditions[MAX_RULE_CONDITIONS_PER_ACTION];
 
   void reset() {
@@ -228,7 +242,10 @@ struct RuleAction {
     actionType = ACTION_IMMEDIATE;
     conditionCount = 0;
     conditionLogic = COND_LOGIC_AND;
+    analogMode = RULE_ANALOG_MODE_SET;
+    stepUnit = RULE_ANALOG_STEP_PERCENT;
     actionState = false;
+    powerToggle = false;
     for (uint8_t i = 0; i < MAX_RULE_CONDITIONS_PER_ACTION; ++i) {
       conditions[i].reset();
     }
@@ -238,18 +255,24 @@ struct RuleAction {
 };
 
 struct AnalogRangeAction {
-  int16_t targetValue; // -1 = boolean actionState mode, 0..4095 = explicit PWM duty
+  int16_t targetValue; // SET/POWER: -1 or 0..4095 duty; STEP: signed delta in selected stepUnit
   int8_t targetPin;
   uint8_t delay;
   RuleActionType actionType;
+  RuleAnalogMode analogMode;
+  RuleAnalogStepUnit stepUnit;
   bool actionState : 1;
+  bool powerToggle : 1;
 
   void reset() {
     targetValue = RULE_ANALOG_VALUE_UNSET;
     targetPin = -1;
     delay = 0;
     actionType = ACTION_IMMEDIATE;
+    analogMode = RULE_ANALOG_MODE_SET;
+    stepUnit = RULE_ANALOG_STEP_PERCENT;
     actionState = false;
+    powerToggle = false;
   }
 
   RuleAction toRuleAction() const {
@@ -259,7 +282,10 @@ struct AnalogRangeAction {
     action.delay = delay;
     action.targetValue = targetValue;
     action.actionType = actionType;
+    action.analogMode = analogMode;
+    action.stepUnit = stepUnit;
     action.actionState = actionState;
+    action.powerToggle = powerToggle;
     return action;
   }
 
