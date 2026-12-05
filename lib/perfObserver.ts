@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { debugLog } from "@/lib/debug";
+import { FrameBudgetTracker, type FrameBudgetSnapshot } from "@/lib/frameBudget";
 
 export interface DashboardPerfSnapshot {
   /** Largest Contentful Paint (ms) if reported by the browser. */
@@ -28,6 +29,8 @@ export interface DashboardPerfSnapshot {
   loafWorstAttribution: DashboardLoafAttribution | null;
   /** Total Long Animation Frame blocking duration (ms). */
   loafTotalBlockingMs: number;
+  /** Rolling requestAnimationFrame cadence and missed-frame data. */
+  frameBudget: FrameBudgetSnapshot;
   /** Supported PerformanceObserver entry types active in this session. */
   supportedTypes: string[];
   /** Timestamp (ms since epoch) of the most recent metric update. */
@@ -145,6 +148,7 @@ function createInitialSnapshot(supportedTypes: string[]): DashboardPerfSnapshot 
     loafWorstMs: null,
     loafWorstAttribution: null,
     loafTotalBlockingMs: 0,
+    frameBudget: new FrameBudgetTracker().getSnapshot(),
     supportedTypes,
     updatedAt: Date.now(),
   };
@@ -157,34 +161,26 @@ function roundDuration(value: number): number {
 function getScriptPath(sourceURL?: string): string | null {
   if (!sourceURL) return null;
 
-  // Keep the useful asset path while excluding query/hash data from diagnostics.
   return sourceURL.split(/[?#]/, 1)[0].slice(0, 240) || null;
 }
 
 function getLoafAttribution(entry: LongAnimationFrameEntry): DashboardLoafAttribution {
   const endTime = entry.startTime + entry.duration;
   const renderStartMs = Number.isFinite(entry.renderStart) ? (entry.renderStart ?? 0) : null;
-
   const styleAndLayoutStartMs = Number.isFinite(entry.styleAndLayoutStart)
     ? (entry.styleAndLayoutStart ?? 0)
     : null;
-
   const firstUIEventTimestamp = Number.isFinite(entry.firstUIEventTimestamp)
     ? (entry.firstUIEventTimestamp ?? 0)
     : 0;
-
   const workDuration = renderStartMs === null ? entry.duration : renderStartMs - entry.startTime;
-
   const renderDuration = renderStartMs === null ? 0 : endTime - renderStartMs;
-
   const preLayoutDuration =
     renderStartMs === null || styleAndLayoutStartMs === null
       ? 0
       : styleAndLayoutStartMs - renderStartMs;
-
   const styleAndLayoutDuration =
     styleAndLayoutStartMs === null ? 0 : endTime - styleAndLayoutStartMs;
-
   const scripts = Array.isArray(entry.scripts)
     ? [...entry.scripts]
         .filter((script) => Number.isFinite(script.duration))
@@ -219,19 +215,17 @@ function shouldAutoEnablePerfObservers(): boolean {
 
   try {
     if (window.location.search.includes("diagnostics=1")) return true;
-
     if (window.localStorage.getItem("dashboard_perf_diagnostics") === "1") return true;
   } catch {
-    // Ignore storage access failures in restricted environments
+    // Ignore storage access failures in restricted environments.
   }
 
   return false;
 }
 
 /**
- * Headless runtime PerformanceObserver (LoAF, INP/Event Timing, LCP, CLS).
- * Zero DOM/UI overhead — auto-attaches in dev or diagnostics mode and starts lazily
- * on demand if `window.__dashboardPerf.getReport()` is queried in production.
+ * Headless runtime telemetry for web vitals, long frames and display-relative frame cadence.
+ * Production starts lazily unless diagnostics mode is enabled, so normal sessions pay no monitor cost.
  */
 export function usePerfObserver(): void {
   useEffect(() => {
@@ -240,15 +234,23 @@ export function usePerfObserver(): void {
     const supported = Array.isArray(PerformanceObserver.supportedEntryTypes)
       ? PerformanceObserver.supportedEntryTypes
       : [];
-
     const activeTypes: string[] = [];
     const observers: PerformanceObserver[] = [];
     const interactionDurations = new Map<number, number>();
+    const frameBudget = new FrameBudgetTracker();
     let clsSessionStart: number | null = null;
     let clsLastShiftTime: number | null = null;
     let clsSessionValue = 0;
     let snapshot = createInitialSnapshot(activeTypes);
     let started = false;
+    let frameId = 0;
+    let lastFrameTimestamp = 0;
+
+    const sampleFrameBudget = (timestamp: number) => {
+      if (lastFrameTimestamp > 0) frameBudget.addFrameDuration(timestamp - lastFrameTimestamp);
+      lastFrameTimestamp = timestamp;
+      frameId = requestAnimationFrame(sampleFrameBudget);
+    };
 
     const observeType = (
       type: string,
@@ -258,58 +260,51 @@ export function usePerfObserver(): void {
       if (!supported.includes(type)) return;
 
       try {
-        const observer = new PerformanceObserver((list) => {
-          onEntries(list.getEntries());
-        });
-
+        const observer = new PerformanceObserver((list) => onEntries(list.getEntries()));
         observer.observe(options);
         observers.push(observer);
         activeTypes.push(type);
       } catch {
-        // Ignore unsupported observer option combinations in older engines
+        // Ignore unsupported observer option combinations in older engines.
       }
     };
 
     const startObservers = () => {
       if (started) return;
       started = true;
+      frameId = requestAnimationFrame(sampleFrameBudget);
 
       observeType(
         "largest-contentful-paint",
         { type: "largest-contentful-paint", buffered: true },
         (entries) => {
           const last = entries[entries.length - 1];
-
           if (!last) return;
-
-          snapshot.lcpMs = Math.round(last.startTime * 10) / 10;
+          snapshot.lcpMs = roundDuration(last.startTime);
           snapshot.updatedAt = Date.now();
         },
       );
 
       observeType("layout-shift", { type: "layout-shift", buffered: true }, (entries) => {
         for (const entry of entries) {
-          if (!isLayoutShiftEntry(entry)) continue;
+          if (!isLayoutShiftEntry(entry) || entry.hadRecentInput) continue;
 
-          if (!entry.hadRecentInput) {
-            const shiftTime = entry.startTime;
+          const shiftTime = entry.startTime;
+          const startsNewSession =
+            clsSessionStart === null ||
+            clsLastShiftTime === null ||
+            shiftTime - clsLastShiftTime >= 1000 ||
+            shiftTime - clsSessionStart >= 5000;
 
-            const startsNewSession =
-              clsSessionStart === null ||
-              clsLastShiftTime === null ||
-              shiftTime - clsLastShiftTime >= 1000 ||
-              shiftTime - clsSessionStart >= 5000;
-
-            if (startsNewSession) {
-              clsSessionStart = shiftTime;
-              clsSessionValue = 0;
-            }
-
-            clsSessionValue += entry.value;
-            clsLastShiftTime = shiftTime;
-            snapshot.cls = Math.max(snapshot.cls, Math.round(clsSessionValue * 10000) / 10000);
-            snapshot.updatedAt = Date.now();
+          if (startsNewSession) {
+            clsSessionStart = shiftTime;
+            clsSessionValue = 0;
           }
+
+          clsSessionValue += entry.value;
+          clsLastShiftTime = shiftTime;
+          snapshot.cls = Math.max(snapshot.cls, Math.round(clsSessionValue * 10000) / 10000);
+          snapshot.updatedAt = Date.now();
         }
       });
 
@@ -323,25 +318,19 @@ export function usePerfObserver(): void {
         for (const entry of entries) {
           if (!isEventTimingEntry(entry) || !entry.interactionId) continue;
 
-          const duration = Math.round(entry.duration * 10) / 10;
+          const duration = roundDuration(entry.duration);
           snapshot.interactionCount += 1;
+          const previousDuration = interactionDurations.get(entry.interactionId);
 
-          const previousInteractionDuration = interactionDurations.get(entry.interactionId);
-
-          if (previousInteractionDuration === undefined || duration > previousInteractionDuration) {
+          if (previousDuration === undefined || duration > previousDuration) {
             interactionDurations.set(entry.interactionId, duration);
-
             const processingStart = entry.processingStart ?? entry.startTime;
             const processingEnd = entry.processingEnd ?? processingStart;
-
-            const inputDelayMs =
-              Math.round(Math.max(0, processingStart - entry.startTime) * 10) / 10;
-
-            const processingDurationMs =
-              Math.round(Math.max(0, processingEnd - processingStart) * 10) / 10;
-
-            const presentationDelayMs =
-              Math.round(Math.max(0, duration - inputDelayMs - processingDurationMs) * 10) / 10;
+            const inputDelayMs = roundDuration(processingStart - entry.startTime);
+            const processingDurationMs = roundDuration(processingEnd - processingStart);
+            const presentationDelayMs = roundDuration(
+              duration - inputDelayMs - processingDurationMs,
+            );
 
             if (snapshot.inpWorstMs === null || duration > snapshot.inpWorstMs) {
               snapshot.inpWorstMs = duration;
@@ -354,12 +343,9 @@ export function usePerfObserver(): void {
             }
           }
 
-          // Event Timing can emit multiple entries for one interaction. Keep the
-          // short-lived grouping cache bounded on long-running dashboard sessions.
           if (interactionDurations.size > 200) {
-            const oldestInteractionId = interactionDurations.keys().next().value;
-
-            if (oldestInteractionId !== undefined) interactionDurations.delete(oldestInteractionId);
+            const oldestId = interactionDurations.keys().next().value;
+            if (oldestId !== undefined) interactionDurations.delete(oldestId);
           }
 
           snapshot.updatedAt = Date.now();
@@ -368,12 +354,12 @@ export function usePerfObserver(): void {
 
       observeType("longtask", { type: "longtask", buffered: true }, (entries) => {
         for (const entry of entries) {
-          const duration = Math.round(entry.duration * 10) / 10;
-          const blocking = Math.round(Math.max(0, duration - 50) * 10) / 10;
-
+          const duration = roundDuration(entry.duration);
+          const blocking = roundDuration(duration - 50);
           snapshot.longTaskCount += 1;
-          snapshot.longTaskTotalBlockingMs =
-            Math.round((snapshot.longTaskTotalBlockingMs + blocking) * 10) / 10;
+          snapshot.longTaskTotalBlockingMs = roundDuration(
+            snapshot.longTaskTotalBlockingMs + blocking,
+          );
 
           if (snapshot.longTaskWorstMs === null || duration > snapshot.longTaskWorstMs) {
             snapshot.longTaskWorstMs = duration;
@@ -390,14 +376,14 @@ export function usePerfObserver(): void {
           for (const entry of entries) {
             if (!isLongAnimationFrameEntry(entry)) continue;
 
-            const duration = Math.round(entry.duration * 10) / 10;
-
-            const blocking =
-              Math.round((entry.blockingDuration ?? Math.max(0, duration - 50)) * 10) / 10;
-
+            const duration = roundDuration(entry.duration);
+            const blocking = roundDuration(
+              entry.blockingDuration ?? Math.max(0, duration - 50),
+            );
             snapshot.loafCount += 1;
-            snapshot.loafTotalBlockingMs =
-              Math.round((snapshot.loafTotalBlockingMs + blocking) * 10) / 10;
+            snapshot.loafTotalBlockingMs = roundDuration(
+              snapshot.loafTotalBlockingMs + blocking,
+            );
 
             if (snapshot.loafWorstMs === null || duration > snapshot.loafWorstMs) {
               snapshot.loafWorstMs = duration;
@@ -419,31 +405,38 @@ export function usePerfObserver(): void {
       snapshot.supportedTypes = [...activeTypes];
     };
 
-    if (shouldAutoEnablePerfObservers()) {
-      startObservers();
-    }
+    if (shouldAutoEnablePerfObservers()) startObservers();
 
     window.__dashboardPerf = {
       getReport: () => {
         startObservers();
+        snapshot.frameBudget = frameBudget.getSnapshot();
 
-        return { ...snapshot, supportedTypes: [...snapshot.supportedTypes] };
+        return {
+          ...snapshot,
+          frameBudget: { ...snapshot.frameBudget },
+          supportedTypes: [...snapshot.supportedTypes],
+        };
       },
       reset: () => {
         clsSessionStart = null;
         clsLastShiftTime = null;
         clsSessionValue = 0;
         interactionDurations.clear();
+        frameBudget.reset();
+        lastFrameTimestamp = 0;
         snapshot = createInitialSnapshot([...activeTypes]);
       },
     };
 
     return () => {
+      cancelAnimationFrame(frameId);
+
       for (const observer of observers) {
         try {
           observer.disconnect();
         } catch {
-          // Ignore disconnect errors
+          // Ignore disconnect errors.
         }
       }
 
