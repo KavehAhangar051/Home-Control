@@ -21,9 +21,9 @@ Use GitHub's private vulnerability reporting for this repository:
 2. Select **Advisories**.
 3. Choose **Report a vulnerability**.
 
-If private reporting is unavailable, contact the repository owner through the contact method shown on the [KavehAhangar051 GitHub profile](https://github.com/KavehAhangar051) and ask for a private security channel. Do not include exploit details in the first public message and do not open a public issue.
+If private reporting is unavailable, contact the repository owner through the contact method shown on the [KavehAhangar051 GitHub profile](https://github.com/KavehAhangar051) and ask for a private security channel before sharing technical details. If no private contact method is visible, open a public issue only to request a private reporting channel; include the affected area and severity estimate, but do not include exploit steps, credentials, device identifiers, network endpoints, logs, or proof-of-concept code in that public issue.
 
-Include:
+Include in the private report:
 
 - affected dashboard/native version and commit, if known;
 - affected browser, Android version, ESP32 firmware, broker, or socket configuration;
