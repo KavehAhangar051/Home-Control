@@ -89,7 +89,6 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
 
     activeSessionId = nextSessionId;
     finalTranscript = "";
-    hasError = false;
     stopPromise = null;
     onCommandComplete = onComplete ?? null;
     deps.setTranscript("");
