@@ -130,7 +130,7 @@ void writeAuxNodes(Preferences& prefs, NodeProvider getSlotNode) {
   if (writeOk) {
     for (int i = savedCount; i < MAX_AUX_NODES; ++i) {
       snprintf(key, sizeof(key), "%c%d", targetBank, i);
-      prefs.remove(key);
+      if (prefs.isKey(key)) prefs.remove(key);
     }
 
     char countKey[8];

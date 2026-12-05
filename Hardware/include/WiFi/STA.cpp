@@ -60,6 +60,7 @@ static size_t _wifi_strncpy(char* dst, const char* src, size_t dst_len) {
 #endif
 
 static STAClass* _sta_network_if = NULL;
+static bool s_retryWithoutPmf = false;
 
 static esp_event_handler_instance_t _sta_ev_instance = NULL;
 static void _sta_event_cb(void* arg, esp_event_base_t event_base, int32_t event_id, void* event_data) {
@@ -125,6 +126,7 @@ static void _onStaArduinoEvent(arduino_event_t* ev) {
   } else if (ev->event_id == ARDUINO_EVENT_WIFI_STA_STOP) {
     _sta_network_if->_setStatus(WL_STOPPED);
   } else if (ev->event_id == ARDUINO_EVENT_WIFI_STA_CONNECTED) {
+    s_retryWithoutPmf = false;
     _sta_network_if->_setStatus(WL_IDLE_STATUS);
 #if CONFIG_LWIP_IPV6
     if (_sta_network_if->getStatusBits() & ESP_NETIF_WANT_IP6_BIT) {
@@ -149,6 +151,10 @@ static void _onStaArduinoEvent(arduino_event_t* ev) {
       _sta_network_if->_setStatus(WL_CONNECT_FAILED);
     } else if (reason == WIFI_REASON_BEACON_TIMEOUT || reason == WIFI_REASON_HANDSHAKE_TIMEOUT) {
       _sta_network_if->_setStatus(WL_CONNECTION_LOST);
+    } else if (reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT) {
+      // Some WPA2 APs/hotspots time out 4-way handshake when PMF-capable is advertised; toggle on retry.
+      s_retryWithoutPmf = !s_retryWithoutPmf;
+      _sta_network_if->_setStatus(WL_DISCONNECTED);
     } else if (reason == WIFI_REASON_AUTH_EXPIRE) {
 
     } else {
@@ -339,8 +345,12 @@ bool STAClass::connect() {
   }
 
   wifi_config_t current_conf;
-  if (esp_wifi_get_config(WIFI_IF_STA, &current_conf) != ESP_OK ||
-      esp_wifi_set_config(WIFI_IF_STA, &current_conf) != ESP_OK) {
+  if (esp_wifi_get_config(WIFI_IF_STA, &current_conf) != ESP_OK) {
+    log_e("STA config failed");
+    return false;
+  }
+  current_conf.sta.pmf_cfg.capable = !s_retryWithoutPmf;
+  if (esp_wifi_set_config(WIFI_IF_STA, &current_conf) != ESP_OK) {
     log_e("STA config failed");
     return false;
   }
@@ -399,7 +409,10 @@ bool STAClass::connect(const char* ssid, const char* passphrase, int32_t channel
   conf.sta.scan_method = _scanMethod;
   conf.sta.sort_method = _sortMethod;
   conf.sta.threshold.rssi = -127;
-  conf.sta.pmf_cfg.capable = true;
+  conf.sta.pmf_cfg.capable = !s_retryWithoutPmf;
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(4, 4, 0)
+  conf.sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
+#endif
   if (ssid != NULL && ssid[0] != 0) {
     _wifi_strncpy((char*)conf.sta.ssid, ssid, 32);
     if (passphrase != NULL && passphrase[0] != 0) {
