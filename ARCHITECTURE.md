@@ -1119,4 +1119,5 @@ The APK download link exposes its Android API compatibility note through aria-de
 ## Stable group-filter tab identity (5 December 2026)
 
 - Group filter tabs use the group name as their React reconciliation key instead of the current array position. The controlled Tabs value and its existing index-to-group selection mapping remain unchanged, so filtering behavior and the device-command/data paths are unaffected.
-- `ChevronRight` was removed from the internal HugeIcons shell exports after the repository-wide Knip audit confirmed there is no consumer. The dedicated `ArrowRight01` wrapper import was removed with it; other shell icons and navigation exports are unchanged.
+- `ChevronRight` was removed from the internal HugeIcons shell exports after Knip confirmed there is no consumer. Its now-orphaned `ArrowRight01` icon component was removed as well; other shell icons and navigation exports are unchanged.
+- Five Oxlint spacing violations in the analog-range editor and MQTT range-frame encoder were corrected with whitespace-only separation. The MQTT calculations, frame offsets, payload bytes and editor behavior are unchanged.

@@ -129,4 +129,4 @@ Cloudflare analog-range normalization must retain both ordered edge-specific act
 ### Group-filter identity and icon export cleanup (5 December 2026)
 
 - The group filter uses the group name for React child identity while retaining its existing controlled tab values and index-based selection mapping. This is a presentation reconciliation fix; no hardware, MQTT, persistence or backend behavior changes.
-- The unused `ChevronRight` shell export and its sole icon import were removed after Knip identified the export as unreferenced. Keep the existing lint, typecheck, Knip and production-build gates; no UI-detail tests are added.
+- The unused `ChevronRight` shell export and its now-orphaned `ArrowRight01` component file were removed after Knip identified them as unreferenced. Five Oxlint spacing violations were corrected without changing the analog-range editor or MQTT frame logic. Keep the existing lint, typecheck, Knip and production-build gates; no UI-detail tests are added.

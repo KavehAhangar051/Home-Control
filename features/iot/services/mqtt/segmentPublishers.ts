@@ -976,10 +976,12 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
       0,
       Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.min(range.minValue, range.maxValue))),
     );
+
     const maxValue = Math.max(
       0,
       Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.max(range.minValue, range.maxValue))),
     );
+
     const hysteresis = Math.max(0, Math.min(2047, Math.round(range.hysteresis ?? 0)));
     view.setUint16(offset, minValue, true);
     view.setUint16(offset + 2, maxValue, true);

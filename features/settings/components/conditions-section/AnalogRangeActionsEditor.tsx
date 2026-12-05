@@ -60,8 +60,10 @@ function AnalogRangeActionCard({
   const targetPin = String(action.targetPin ?? "").trim();
   const matchedTarget = outputSegments.find((segment) => segment.pin.trim() === targetPin);
   const hasOrphanTarget = Boolean(targetPin) && !matchedTarget;
+
   const isAnalogTarget =
     isAnalogOutputSegment(matchedTarget) || hasExplicitAnalogTargetValue(action.targetValue);
+
   const resolution = clampPwmResolution(pwmResolutions[targetPin] ?? matchedTarget?.pwmResolution);
   const maxDuty = getAnalogMaxDuty(resolution);
 
