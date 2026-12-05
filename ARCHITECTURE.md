@@ -341,6 +341,7 @@ Available scripts in `package.json`:
 - `bun run format` — format those source directories in place; review the resulting diff before committing.
 - `bun run typecheck` — run TypeScript compiler check (`tsc --noEmit`).
 - `bun run test` — run core domain, hardware/MQTT protocol, and Cloudflare/workflow sync tests (`tests/*.test.mjs`). UI, CSS, layout, and throwaway tests are intentionally excluded.
+- `bun run bench` — run tinybench + CodSpeed benchmarks for MQTT parsing/encoding, workflow evaluation, Cloudflare/ESP config mapping, and macro evaluation. `.github/workflows/codspeed.yml` tracks CPU simulation results on `main` and pull requests.
 - `bun run lint && bun run typecheck && bun run test` — run lint, TypeScript typecheck, and existing core domain tests together.
 - `bun run clean` — remove local Next.js/export/build-metadata outputs.
 
