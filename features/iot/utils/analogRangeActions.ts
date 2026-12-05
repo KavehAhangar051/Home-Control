@@ -3,6 +3,10 @@ export interface AnalogRangeActionLike {
   targetPin: string | number;
   actionState?: boolean;
   targetValue?: number | null;
+  analogMode?: "set" | "step" | "power";
+  stepDelta?: number;
+  stepUnit?: "percent" | "raw";
+  powerToggle?: boolean;
   actionType?: number;
   delay?: number;
 }
@@ -16,6 +20,10 @@ export interface AnalogRangeRuleLike {
   targetPin?: string | number;
   actionState?: boolean;
   targetValue?: number | null;
+  analogMode?: "set" | "step" | "power";
+  stepDelta?: number;
+  stepUnit?: "percent" | "raw";
+  powerToggle?: boolean;
   actionType?: number;
   delay?: number;
 }
@@ -44,6 +52,10 @@ export function getAnalogRangeActions(
       targetPin,
       actionState: range.actionState ?? true,
       targetValue: range.targetValue,
+      analogMode: range.analogMode,
+      stepDelta: range.stepDelta,
+      stepUnit: range.stepUnit,
+      powerToggle: range.powerToggle,
       actionType: range.actionType ?? 0,
       delay: range.delay ?? 0,
     },
@@ -70,6 +82,10 @@ export function normalizeAnalogRangeRuleActions<T extends AnalogRangeRuleLike>(
     targetPin: undefined,
     actionState: undefined,
     targetValue: undefined,
+    analogMode: undefined,
+    stepDelta: undefined,
+    stepUnit: undefined,
+    powerToggle: undefined,
     actionType: undefined,
     delay: undefined,
     onEnterActions: normalize("enter"),
