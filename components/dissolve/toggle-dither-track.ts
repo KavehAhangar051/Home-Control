@@ -179,12 +179,12 @@ export function createToggleDitherTrack(initialOn: boolean): ToggleDitherTrack {
         covX = clampedTarget;
         covV = 0;
       } else {
-        covV += (-52 * (covX - clampedTarget) - 12.8 * covV) * dt;
+        covV += (-26 * (covX - clampedTarget) - 9.6 * covV) * dt;
         covX = clamp(covX + covV * dt, -0.05, 1.05);
       }
 
-      const act = reduced ? 0 : Math.min(1, Math.abs(covV) * 1.4);
-      phase += dt * 9;
+      const act = reduced ? 0 : Math.min(1, Math.abs(covV) * 1.75);
+      phase += dt * 7.2;
 
       const settled =
         act <= 0.01 && Math.abs(covX - clampedTarget) < 0.001 && Math.abs(covV) < 0.01;
