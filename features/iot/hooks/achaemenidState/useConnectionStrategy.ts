@@ -955,8 +955,9 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       deps.setIsLocal(deps.getIsMqttDeviceOnline?.() ?? false);
     };
   }
+}
 
-  export function useConnectionStrategy() {
+export function useConnectionStrategy() {
     const setLocalIp = useIoTStore((state) => state.setLocalIp);
     const setIsLocal = useIoTStore((state) => state.setIsLocal);
     const setIsLocalWebSocketConnected = useIoTStore((state) => state.setIsLocalWebSocketConnected);
