@@ -44,7 +44,8 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
       setActiveSettingsTab("voice");
     }
 
-    const { voiceCommands: configuredCommands, segments: configuredSegments } = useIoTStore.getState();
+    const { voiceCommands: configuredCommands, segments: configuredSegments } =
+      useIoTStore.getState();
 
     const contextualPhrases = Array.from(
       new Set(
@@ -59,17 +60,20 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
       ),
     ).slice(0, 100);
 
-    startListening((finalTranscript) => {
-      const { voiceCommands, macros, segments } = useIoTStore.getState();
-      executeVoiceCommand(finalTranscript, {
-        voiceCommands,
-        macros,
-        segments,
-        handleSetPinState,
-        handleBatchPinState,
-        showToast,
-      });
-    }, { contextualPhrases });
+    startListening(
+      (finalTranscript) => {
+        const { voiceCommands, macros, segments } = useIoTStore.getState();
+        executeVoiceCommand(finalTranscript, {
+          voiceCommands,
+          macros,
+          segments,
+          handleSetPinState,
+          handleBatchPinState,
+          showToast,
+        });
+      },
+      { contextualPhrases },
+    );
   };
 
   const releasePointer = (e: PointerEvent) => {
