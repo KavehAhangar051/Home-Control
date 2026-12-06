@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useOptionalDashboard } from "@/features/dashboard/context/DashboardContext";
@@ -17,6 +18,7 @@ import {
 } from "@/features/iot/utils/analogInput";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { getSegmentTileDensity } from "../core/segmentTileDensity";
+import { CompactAnalogGauge } from "./custom-gauge";
 import TemperatureGauge from "./TemperatureGauge";
 import type { AnalogGaugeTone } from "@/features/iot/utils/analogInput";
 import type { SegmentData } from "../core/types";
@@ -41,6 +43,8 @@ function AnalogInputBody({
   animationsEnabled = true,
 }: AnalogInputBodyProps) {
   const dashboard = useOptionalDashboard();
+  const dashboardReduced = useDashboardReducedMotion();
+  const shouldAnimate = animationsEnabled && !dashboardReduced;
   const handleReadAnalogInput = dashboard?.handleReadAnalogInput;
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
   const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);
@@ -200,33 +204,16 @@ function AnalogInputBody({
             </span>
             {interpretation.displayMode === "gauge" ? (
               <div className="flex shrink-0 items-center gap-1.5" dir="ltr">
-                <svg
-                  viewBox="0 0 100 58"
-                  className={isUltraCompact ? "h-7 w-12" : "h-9 w-16"}
-                  role="img"
-                  aria-label={`${displayText} ${displayRange.unit}`}
-                >
-                  <title>{`${displayText} ${displayRange.unit}`}</title>
-                  <path
-                    d="M10 50 A40 40 0 0 1 90 50"
-                    pathLength="100"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="8"
-                    className="text-border-color"
-                    strokeLinecap="round"
+                <div className={isUltraCompact ? "h-7 w-12 shrink-0" : "h-9 w-16 shrink-0"}>
+                  <CompactAnalogGauge
+                    value={displayValue}
+                    min={displayRange.min}
+                    max={displayRange.max}
+                    ariaLabel={`${displayText} ${displayRange.unit}`}
+                    isAlertHigh={isAlertHigh}
+                    animationsEnabled={shouldAnimate}
                   />
-                  <path
-                    d="M10 50 A40 40 0 0 1 90 50"
-                    pathLength="100"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="8"
-                    strokeDasharray={`${displayPercent} 100`}
-                    className={isAlertHigh ? "text-accent3" : "text-success"}
-                    strokeLinecap="round"
-                  />
-                </svg>
+                </div>
                 <span
                   className={`font-mono font-bold tabular-nums ${isUltraCompact ? "text-[10px]" : "text-xs"}`}
                 >
@@ -247,7 +234,6 @@ function AnalogInputBody({
               </div>
             )}
           </div>
-
         </div>
       </div>
 
@@ -288,9 +274,7 @@ function AnalogInputBody({
                 }
               />
               {showSegmentSettingsMenus ? (
-                <TooltipContent>
-                  {`مقدار: ${displayText} ${displayRange.unit}`}
-                </TooltipContent>
+                <TooltipContent>{`مقدار: ${displayText} ${displayRange.unit}`}</TooltipContent>
               ) : null}
             </Tooltip>
           )}

@@ -1319,8 +1319,8 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 
 ## LM35 temperature gauge (6 December 2026)
 
-- The LM35 gauge is composed from the upstream gauge-ui registry primitives in `components/gauge/`; its feature-specific composition lives in `features/iot/components/sortable-segment-card/components/custom-gauge.tsx`.
-- The LM35 gauge uses the fixed -20–40 °C dial and the requested spring transition, zone bands, 60 ticks, value dot and Cabin/°C labels. Analog-input interpretation, ADC conversion, refresh action, threshold state, MQTT payloads and ESP32 behavior remain unchanged.
+- Every gauge rendered in the dashboard is composed exclusively from the upstream `gauge-ui` shadcn registry primitives in `components/gauge/` (`https://gauge-ui.dev/r/gauge.json`). Feature-specific compositions live in `features/iot/components/sortable-segment-card/components/custom-gauge.tsx`: `CustomGauge` for the configurable LM35 temperature dial and `CompactAnalogGauge` for compact semi-circular gauges on generic (`raw`) analog sensors and resistors when `displayMode === "gauge"`.
+- Both gauge compositions respect `animationsEnabled` and `useDashboardReducedMotion`, use semantic dashboard CSS tokens, and avoid hand-written `<svg>` gauge paths or native `<svg><title>` tooltips. Analog-input interpretation, ADC conversion, refresh action, threshold state, MQTT payloads and ESP32 behavior remain unchanged.
 - `TemperatureGauge` receives the existing segment density flags and sizes its dial to the card's available density. Compact and ultra-compact cards use smaller content-fit SVG bounds; the card body and gauge section allow flex shrinking instead of forcing the dial below the card edge. The gauge remains content-fitted to its configured sweep and keeps the existing animation preference.
 
 

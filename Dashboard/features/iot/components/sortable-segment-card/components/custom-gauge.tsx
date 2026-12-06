@@ -81,15 +81,17 @@ export function CustomGauge({
       <GaugeTrack width={16} color="var(--muted)" opacity={1} cap="round" offset={0} />
       <GaugeZones zones={zones} width={6} offset={-20} gap={1} cap="butt" opacity={0.9} />
       <GaugeArc width={16} color={activeColor} opacity={1} cap="round" offset={0} />
-      <GaugeTicks
-        count={tickCount}
-        length={6}
-        width={1.5}
-        color="var(--muted-foreground)"
-        offset={-34}
-        cap="round"
-        opacity={0.5}
-      />
+      {tickCount > 0 ? (
+        <GaugeTicks
+          count={tickCount}
+          length={6}
+          width={1.5}
+          color="var(--muted-foreground)"
+          offset={-34}
+          cap="round"
+          opacity={0.5}
+        />
+      ) : null}
       <GaugeDot radius={5} color={activeColor} opacity={1} offset={-54} />
       <GaugeValue
         x={0}
@@ -120,6 +122,53 @@ export function CustomGauge({
       >
         {title}
       </GaugeText>
+    </Gauge>
+  );
+}
+
+interface CompactAnalogGaugeProps {
+  value: number;
+  min: number;
+  max: number;
+  ariaLabel: string;
+  isAlertHigh?: boolean;
+  animationsEnabled?: boolean;
+  className?: string;
+}
+
+export function CompactAnalogGauge({
+  value,
+  min,
+  max,
+  ariaLabel,
+  isAlertHigh = false,
+  animationsEnabled = true,
+  className,
+}: CompactAnalogGaugeProps) {
+  return (
+    <Gauge
+      fit="content"
+      role="img"
+      aria-label={ariaLabel}
+      value={value}
+      min={min}
+      max={max}
+      startAngle={90}
+      endAngle={270}
+      radius={40}
+      padding={10}
+      transition={
+        animationsEnabled ? { type: "spring", visualDuration: 0.45, bounce: 0.1 } : undefined
+      }
+      className={className}
+    >
+      <GaugeTrack width={8} color="var(--border-color)" opacity={1} cap="round" />
+      <GaugeArc
+        width={8}
+        color={isAlertHigh ? "var(--accent3)" : "var(--success)"}
+        opacity={1}
+        cap="round"
+      />
     </Gauge>
   );
 }
