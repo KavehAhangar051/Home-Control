@@ -1195,7 +1195,7 @@ function resolveEndBehaviorCode(mode: LightingEffectEndBehavior): number {
 }
 
 /** Builds Opcode `0x15` start frame for ESP32-autonomous lighting effects. */
-export const buildStartLightingEffectFrame = (params: {
+const buildStartLightingEffectFrame = (params: {
   pins: readonly number[];
   effect: RuleEffectConfig;
   durationSec?: number;
@@ -1230,7 +1230,7 @@ export const buildStartLightingEffectFrame = (params: {
 };
 
 /** Builds Opcode `0x15` stop frame (`pins = []` stops all running ESP32 effects). */
-export const buildStopLightingEffectFrame = (
+const buildStopLightingEffectFrame = (
   pins: readonly number[] = [],
   endBehavior: LightingEffectEndBehavior = "restore",
 ): Uint8Array => {
