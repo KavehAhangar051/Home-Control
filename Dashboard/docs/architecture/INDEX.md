@@ -14,7 +14,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 
 ## Core map (start here)
 
-- Current module inventory (4 December 2026)
+- Current module inventory (6 December 2026)
 - 1. Project purpose
 - 2. Technology stack
 - 3. Repository map
