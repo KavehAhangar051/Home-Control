@@ -315,7 +315,7 @@ const buildAnalogRangeRuleLines = (
 	const maxVal = Math.max(rawMin, rawMax);
 	const hyst = clampInt(range.hysteresis, 0, Math.floor(maxAdcScale / 2), 0);
 	const condSuffix = buildConditionSuffix(range.conditions, range.conditionLogic, segmentByPin);
-	let lines = `RG rid=${rangeId} min=${minVal} max=${maxVal} hyst=${hyst}${condSuffix}\\n`;
+	let lines = `RG rid=${rangeId} min=${minVal} max=${maxVal} hyst=${hyst}${condSuffix}\n`;
 
 	for (const edge of ["enter", "exit"] as const) {
 		const actions = getAnalogRangeActions(range, edge).slice(0, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE);
@@ -350,7 +350,7 @@ const buildAnalogRangeRuleLines = (
 				? clampInt(action.delay, 1, 60, 5)
 				: clampInt(action.delay, 0, 60, 0);
 
-			lines += `RA rid=${rangeId} edge=${edge} tgt=${targetPin} ${statePart} atp=${atp} dly=${dly} ${modePart}\\n`;
+			lines += `RA rid=${rangeId} edge=${edge} tgt=${targetPin} ${statePart} atp=${atp} dly=${dly} ${modePart}\n`;
 		}
 	}
 
