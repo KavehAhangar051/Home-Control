@@ -120,7 +120,7 @@ export const GaugeDots = ({
     >
       {at.map((value, i) => {
         const { x, y } = scale.point(positionOf(value), offset)
-        return <circle key={value} cx={x} cy={y} r={radius} fill={each?.(value)} />
+        return <circle key={i} cx={x} cy={y} r={radius} fill={each?.(value)} />
       })}
     </g>
   )

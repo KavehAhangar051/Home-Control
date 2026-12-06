@@ -323,9 +323,7 @@ const Surface = ({
   return (
     <div
       ref={element}
-      role="slider"
-      aria-hidden={range}
-      {...(range ? { "aria-label": label } : slider(0))}
+      {...(range ? { role: "group", "aria-label": label } : slider(0))}
       data-slot="gauge-control"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -345,7 +343,7 @@ const Surface = ({
       {range &&
         ends.map((_, i) => (
           <div
-            key={i === 0 ? "from" : "to"}
+            key={i}
             ref={(el) => {
               thumbs.current[i] = el
             }}

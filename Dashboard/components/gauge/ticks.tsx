@@ -67,7 +67,7 @@ const CrossLines = ({
         const b = scale.point(positionOf(value), offset + half)
         return (
           <line
-            key={value}
+            key={i}
             x1={a.x}
             y1={a.y}
             x2={b.x}
@@ -254,7 +254,7 @@ export const GaugeTickLabels = ({
       {values.map((value, i) => {
         const p = scale.point(positionOf(value), offset)
         return (
-          <text key={value} x={p.x} y={p.y} fill={each?.(value)}>
+          <text key={i} x={p.x} y={p.y} fill={each?.(value)}>
             {format ? format(value) : value.toFixed(decimals)}
           </text>
         )

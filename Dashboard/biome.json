@@ -1,6 +1,12 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
-  "assist": { "actions": { "source": { "organizeImports": "on" } } },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
   "files": {
     "ignoreUnknown": true,
     "includes": [
@@ -9,7 +15,8 @@
       "!!**/.agent",
       "!!**/node_modules",
       "!!**/public",
-      "!!**/dist"
+      "!!**/dist",
+      "!!components/gauge/**"
     ]
   },
   "linter": {

@@ -49,8 +49,6 @@ export const LinearGauge = ({
   padding = 32,
   className,
   style,
-  role = "img",
-  "aria-label": ariaLabel = "Linear gauge",
   children,
   ...props
 }: LinearGaugeProps) => {
@@ -89,8 +87,6 @@ export const LinearGauge = ({
     <GaugeContext.Provider value={gauge}>
       <GaugeControlSurface>
         <svg
-          role={role}
-          aria-label={ariaLabel}
           viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
           preserveAspectRatio="xMidYMid meet"
           style={{ aspectRatio: `${box.width} / ${box.height}`, ...style }}
@@ -101,7 +97,6 @@ export const LinearGauge = ({
           )}
           {...props}
         >
-          <title>{ariaLabel}</title>
           {children}
         </svg>
       </GaugeControlSurface>

@@ -25,6 +25,8 @@ export function CustomGauge({
 }) {
   return (
     <Gauge
+      role="img"
+      aria-label={`LM35 temperature: ${value.toFixed(1)} °C`}
       value={value}
       min={-20}
       max={40}
@@ -32,7 +34,11 @@ export function CustomGauge({
       endAngle={320}
       radius={200}
       padding={56}
-      transition={animationsEnabled ? { type: "spring", visualDuration: 0.5, bounce: 0.1 } : undefined}
+      transition={
+        animationsEnabled
+          ? { type: "spring", visualDuration: 0.5, bounce: 0.1 }
+          : undefined
+      }
     >
       <GaugeTrack
         width={16}
