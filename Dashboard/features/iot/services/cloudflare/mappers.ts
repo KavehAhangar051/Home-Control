@@ -17,6 +17,7 @@ import {
   getAdcMaxValue,
   isAnalogInputType,
   MAX_ANALOG_RANGE_RULES,
+  MAX_ANALOG_RANGE_ACTIONS_PER_EDGE,
   MAX_RULE_ACTIONS_PER_SIDE,
   MAX_RULE_CONDITIONS_PER_ACTION,
   normalizeAnalogInputConfig,
@@ -252,13 +253,13 @@ function normalizeAnalogRangeRule(
 
   if (Array.isArray(raw.onEnterActions)) {
     normalizedRange.onEnterActions = raw.onEnterActions
-      .slice(0, MAX_RULE_ACTIONS_PER_SIDE)
+      .slice(0, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE)
       .map(normalizeAnalogRangeAction);
   }
 
   if (Array.isArray(raw.onExitActions)) {
     normalizedRange.onExitActions = raw.onExitActions
-      .slice(0, MAX_RULE_ACTIONS_PER_SIDE)
+      .slice(0, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE)
       .map(normalizeAnalogRangeAction);
   }
 

@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { DeleteButton } from "@/components/ui/delete-button";
+import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -43,11 +44,21 @@ interface Props {
   action: ConditionAction;
   idx: number;
   inputPin: string;
+  canAddSameTrigger?: boolean;
+  onAddSameTrigger?: () => void;
   onRemove: () => void;
   onUpdate: (updates: Partial<ConditionAction>) => void;
 }
 
-export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate }: Props) {
+export function ConditionActionItem({
+  action,
+  idx,
+  inputPin,
+  canAddSameTrigger = false,
+  onAddSameTrigger,
+  onRemove,
+  onUpdate,
+}: Props) {
   const baseId = useId();
   const holdId = `${baseId}-hold`;
   const pinId = `${baseId}-pin`;
@@ -129,14 +140,29 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
 
   return (
     <div className="bg-card-bg-solid p-4 rounded-xl border border-border-color relative shadow-sm">
-      <DeleteButton
-        size="sm"
-        resetAfter={0}
-        onConfirm={onRemove}
-        label="حذف عملیات"
-        className="absolute top-2.5 left-2.5 z-10"
-      />
-      <div className="flex flex-col gap-3 text-xs pr-2">
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold text-text-primary">عملیات {idx + 1}</span>
+          {onAddSameTrigger && (
+            <button
+              type="button"
+              disabled={!canAddSameTrigger}
+              onClick={onAddSameTrigger}
+              className="inline-flex items-center gap-1 rounded-md border border-accent3/40 bg-accent3/10 px-2 py-0.5 text-[11px] font-semibold text-accent3 hover:bg-accent3/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <Plus aria-hidden="true" className="size-3" />
+              <span>عملیات دیگر برای همین الگو</span>
+            </button>
+          )}
+        </div>
+        <DeleteButton
+          size="sm"
+          resetAfter={0}
+          onConfirm={onRemove}
+          label="حذف عملیات"
+        />
+      </div>
+      <div className="flex flex-col gap-3 text-xs">
         <div>
           <Label htmlFor={holdId} className="block font-semibold mb-1.5">
             الگوی فشردن کلید

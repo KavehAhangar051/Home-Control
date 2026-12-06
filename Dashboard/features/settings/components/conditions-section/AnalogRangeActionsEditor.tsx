@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { AnalogRangeAction, RuleActionType, Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { MAX_RULE_ACTIONS_PER_SIDE } from "@/features/iot/utils/analogInput";
+import { MAX_ANALOG_RANGE_ACTIONS_PER_EDGE } from "@/features/iot/utils/analogInput";
 import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
 import {
   isLightingOutputSegment,
@@ -337,7 +337,7 @@ export function AnalogRangeActionsEditor({
   const nextActionIdRef = useRef(0);
 
   const addAction = () => {
-    if (actions.length >= MAX_RULE_ACTIONS_PER_SIDE) return;
+    if (actions.length >= MAX_ANALOG_RANGE_ACTIONS_PER_EDGE) return;
     const target = outputSegments[0];
     const targetPin = target?.pin.trim() ?? "";
     const isAnalogTarget = isAnalogOutputSegment(target);
@@ -383,7 +383,7 @@ export function AnalogRangeActionsEditor({
           <p className="mt-0.5 text-xs text-text-muted">عملیات به‌ترتیب فهرست اجرا می‌شوند.</p>
         </div>
         <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1 text-xs tabular-nums text-text-secondary">
-          {actions.length}/{MAX_RULE_ACTIONS_PER_SIDE}
+          {actions.length}/{MAX_ANALOG_RANGE_ACTIONS_PER_EDGE}
         </span>
       </div>
       {actions.length === 0 ? (
@@ -415,7 +415,7 @@ export function AnalogRangeActionsEditor({
       <button
         type="button"
         onClick={addAction}
-        disabled={actions.length >= MAX_RULE_ACTIONS_PER_SIDE}
+        disabled={actions.length >= MAX_ANALOG_RANGE_ACTIONS_PER_EDGE}
         className="inline-flex items-center justify-center rounded-lg border border-dashed border-accent3/50 px-3 py-2 text-xs font-semibold text-accent3 hover:bg-accent3/10 disabled:opacity-40 disabled:cursor-not-allowed"
       >
         افزودن عملیات

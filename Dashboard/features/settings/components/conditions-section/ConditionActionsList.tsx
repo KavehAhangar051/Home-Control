@@ -1,9 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
-  DIGITAL_HOLD_TIME_VALUES,
   isReadOnlyInputSegment,
   MAX_RULE_ACTIONS_PER_SIDE,
   RULE_TRIGGER_DOUBLE_CLICK,
@@ -15,6 +14,14 @@ import {
 } from "@/features/iot/utils/analogOutput";
 import { type ConditionAction, ConditionActionItem } from "./ConditionActionItem";
 
+const TRIGGER_QUICK_ADD_OPTIONS: ReadonlyArray<{ hold: number; label: string }> = [
+  { hold: 0, label: "تک‌کلیک" },
+  { hold: RULE_TRIGGER_DOUBLE_CLICK, label: "دابل‌کلیک" },
+  { hold: 3, label: "۳ ثانیه" },
+  { hold: 5, label: "۵ ثانیه" },
+  { hold: 10, label: "۱۰ ثانیه" },
+];
+
 interface Props {
   type: "high" | "low";
   inputPin: string;
@@ -23,8 +30,10 @@ interface Props {
 }
 
 export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Props) {
+  const keyCounterRef = useRef(actions.length);
+
   const [rowKeys, setRowKeys] = useState<string[]>(() =>
-    actions.map((_, pos) => `act-${pos}-${Math.random().toString(36).slice(2, 8)}`),
+    actions.map((_, pos) => `act-${pos}`),
   );
 
   const segments = useIoTStore((state) => state.segments);
@@ -41,19 +50,21 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
   const hasSingleClick = actions.some((action) => action.reqHold === 0);
   const hasDoubleClick = actions.some((action) => action.reqHold === RULE_TRIGGER_DOUBLE_CLICK);
   const hasClickCoexistence = hasSingleClick && hasDoubleClick;
+  const canAddMore = actions.length < MAX_RULE_ACTIONS_PER_SIDE;
 
-  const addAction = () => {
-    if (actions.length >= MAX_RULE_ACTIONS_PER_SIDE) {
+  const addAction = (preferredHold?: number) => {
+    if (!canAddMore) {
       showToast(`حداکثر ${MAX_RULE_ACTIONS_PER_SIDE} عملیات برای هر وضعیت مجاز است`, "error");
 
       return;
     }
 
-    const unusedHold = DIGITAL_HOLD_TIME_VALUES.find(
-      (hold) => !actions.some((action) => action.reqHold === hold),
-    );
-
-    const defaultHold = unusedHold ?? 0;
+    const defaultHold =
+      preferredHold !== undefined
+        ? preferredHold
+        : actions.length > 0
+          ? actions[actions.length - 1].reqHold
+          : 0;
 
     const defaultOutput = segments.find(
       (seg) =>
@@ -70,10 +81,8 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
       pinsPwmResolution[targetPin] ?? defaultOutput?.pwmResolution,
     );
 
-    setRowKeys((prev) => [
-      ...prev.slice(0, actions.length),
-      `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    ]);
+    const nextKey = `act-${++keyCounterRef.current}`;
+    setRowKeys((prev) => [...prev.slice(0, actions.length), nextKey]);
     onUpdate([
       ...actions,
       isAnalogTarget
@@ -105,15 +114,23 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
 
   return (
     <div className={`border ${borderClass} ${containerBg} p-4 rounded-xl`}>
-      <div className="flex justify-between items-center mb-4">
-        <h4 className={`${colorClasses} font-bold text-sm flex items-center gap-2`}>
-          <span aria-hidden="true" className={`size-2 rounded-full ${bgClass}`} />
-          هنگام {isHigh ? "فعال شدن" : "غیرفعال شدن"}
-        </h4>
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
+        <div className="flex items-center gap-2">
+          <h4 className={`${colorClasses} font-bold text-sm flex items-center gap-2`}>
+            <span aria-hidden="true" className={`size-2 rounded-full ${bgClass}`} />
+            هنگام {isHigh ? "فعال شدن" : "غیرفعال شدن"}
+          </h4>
+          <span
+            dir="ltr"
+            className="rounded-md border border-border-color bg-card-bg-solid px-2 py-0.5 font-mono text-[11px] tabular-nums text-text-muted"
+          >
+            {actions.length}/{MAX_RULE_ACTIONS_PER_SIDE}
+          </span>
+        </div>
         <button
           type="button"
-          onClick={addAction}
-          disabled={actions.length >= MAX_RULE_ACTIONS_PER_SIDE}
+          onClick={() => addAction()}
+          disabled={!canAddMore}
           className={`flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg border transition-colors disabled:opacity-50 ${
             isHigh
               ? "border-accent3 text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
@@ -123,6 +140,36 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
           <Plus aria-hidden="true" className="size-3" /> افزودن عملیات
         </button>
       </div>
+
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-medium text-text-muted">افزودن سریع برای حالت:</span>
+        {TRIGGER_QUICK_ADD_OPTIONS.map((opt) => {
+          const count = actions.filter((a) => a.reqHold === opt.hold).length;
+
+          return (
+            <button
+              key={opt.hold}
+              type="button"
+              disabled={!canAddMore}
+              onClick={() => addAction(opt.hold)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-45 ${
+                count > 0
+                  ? "border-accent3/50 bg-accent3/10 text-accent3 hover:bg-accent3/20"
+                  : "border-border-color bg-card-bg-solid text-text-secondary hover:border-accent3/40 hover:text-text-primary"
+              }`}
+            >
+              <Plus aria-hidden="true" className="size-2.5" />
+              <span>{opt.label}</span>
+              {count > 0 && (
+                <span className="rounded bg-accent3/20 px-1 font-mono text-[10px] tabular-nums">
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
       {hasClickCoexistence && (
         <div
           role="note"
@@ -143,10 +190,12 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
         <div className="space-y-3">
           {actions.map((action, idx) => (
             <ConditionActionItem
-              key={rowKeys[idx] ?? `act-${action.reqHold}-${idx}`}
+              key={rowKeys[idx] ?? `act-${idx}`}
               action={action}
               idx={idx}
               inputPin={inputPin}
+              canAddSameTrigger={canAddMore}
+              onAddSameTrigger={() => addAction(action.reqHold)}
               onRemove={() => removeAction(idx)}
               onUpdate={(updates) => updateAction(idx, updates)}
             />

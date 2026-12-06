@@ -15,6 +15,7 @@ import {
   isAnalogInputType,
   isReadOnlyInputSegment,
   MAX_ANALOG_RANGE_RULES,
+  MAX_ANALOG_RANGE_ACTIONS_PER_EDGE,
   MAX_RULE_ACTIONS_PER_SIDE,
   MAX_RULE_CONDITIONS_PER_ACTION,
   normalizeAnalogInputConfig,
@@ -625,8 +626,8 @@ export function validateAnalogRangeRuleList(
     ] as const) {
       const actions = getAnalogRangeActions(range, edge);
 
-      if (actions.length > MAX_RULE_ACTIONS_PER_SIDE) {
-        return `بازه ${indexLabel}، هنگام ${label}: حداکثر ${MAX_RULE_ACTIONS_PER_SIDE} عملیات مجاز است.`;
+      if (actions.length > MAX_ANALOG_RANGE_ACTIONS_PER_EDGE) {
+        return `بازه ${indexLabel}، هنگام ${label}: حداکثر ${MAX_ANALOG_RANGE_ACTIONS_PER_EDGE} عملیات مجاز است.`;
       }
 
       for (let actionIndex = 0; actionIndex < actions.length; actionIndex++) {

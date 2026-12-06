@@ -54,6 +54,7 @@ import {
   ANALOG_RANGE_ACTION_SIZE,
   ANALOG_SEGMENT_EXT_SIZE,
   AUX_NODE_DELETE_CASCADE_FLAG,
+  MAX_ANALOG_RANGE_ACTIONS_PER_EDGE,
   MAX_ANALOG_RANGE_RULES,
   MAX_RULE_ACTIONS_PER_SIDE,
   MAX_RULE_CONDITIONS_PER_ACTION,
@@ -1035,8 +1036,8 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     .slice(0, MAX_ANALOG_RANGE_RULES)
     .map((range) => ({
       range,
-      enterActions: getAnalogRangeActions(range, "enter").slice(0, MAX_RULE_ACTIONS_PER_SIDE),
-      exitActions: getAnalogRangeActions(range, "exit").slice(0, MAX_RULE_ACTIONS_PER_SIDE),
+      enterActions: getAnalogRangeActions(range, "enter").slice(0, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE),
+      exitActions: getAnalogRangeActions(range, "exit").slice(0, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE),
       conditions: encodeConditionListForWire(range.conditions, range.conditionLogic, segments),
     }));
 
