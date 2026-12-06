@@ -48,6 +48,47 @@ test("creates a Brotli manifest with raw-file SHA-256 hashes and official releas
   }
 });
 
+test("changes the immutable delta asset name when a file payload changes", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "home-control-ota-content-addressed-"));
+  const outputDir = path.join(root, "out");
+  const assetsDir = path.join(root, "assets");
+  const manifestPath = path.join(root, "home-control-ota-manifest.json");
+  const scriptPath = path.join(outputDir, "_next", "static", "app.js");
+
+  try {
+    await mkdir(path.dirname(scriptPath), { recursive: true });
+    await writeFile(path.join(outputDir, "index.html"), "index");
+    await writeFile(scriptPath, Buffer.from(("const revision = 'first';\\n").repeat(2000)));
+
+    const options = {
+      outputDir,
+      assetsDir,
+      manifestPath,
+      tag: "dashboard-v1.4.0",
+      repository: "KavehAhangar051/Home-Control-Dashboard",
+    };
+
+    await createOtaDeltaPackage(options);
+    const firstManifest = JSON.parse((await readFile(manifestPath)).toString("utf8"));
+    const firstEntry = firstManifest.files.find((entry) => entry.file_name.startsWith("_next/static/app.js"));
+    const firstAssetName = new URL(firstEntry.download_url).pathname.split("/").pop();
+
+    await writeFile(scriptPath, Buffer.from(("const revision = 'second';\\n").repeat(2000)));
+    await createOtaDeltaPackage(options);
+    const secondManifest = JSON.parse((await readFile(manifestPath)).toString("utf8"));
+    const secondEntry = secondManifest.files.find((entry) => entry.file_name.startsWith("_next/static/app.js"));
+    const secondAssetName = new URL(secondEntry.download_url).pathname.split("/").pop();
+    const secondAsset = await readFile(path.join(assetsDir, secondAssetName));
+
+    assert.notEqual(secondAssetName, firstAssetName);
+    assert.equal(secondEntry.asset_sha256, createHash("sha256").update(secondAsset).digest("hex"));
+    assert.equal(secondEntry.download_size, secondAsset.byteLength);
+    assert.deepEqual(brotliDecompressSync(secondAsset), await readFile(scriptPath));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("rejects invalid release tags and repository names", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "home-control-ota-invalid-"));
   const outputDir = path.join(root, "out");

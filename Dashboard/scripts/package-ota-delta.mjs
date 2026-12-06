@@ -120,8 +120,10 @@ export async function createOtaDeltaPackage({
       }
     }
 
+    // Bind each immutable release asset to both its destination and exact payload bytes.
+    const assetIdentity = Buffer.concat([Buffer.from(file.relativePath + "\0", "utf8"), payload]);
     const assetName =
-      "home-control-delta-" + sha256(file.relativePath) + (compressed ? ".br" : ".bin");
+      "home-control-delta-" + sha256(assetIdentity) + (compressed ? ".br" : ".bin");
     const fileName = file.relativePath + (compressed ? ".br" : "");
     const downloadUrl = releasePrefix + assetName;
 

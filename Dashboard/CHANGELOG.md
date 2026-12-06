@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.17] - 2026-12-06
+
+### Fixed
+
+- Prevents OTA delta releases from reusing stale per-file assets when a built file changes. Delta asset names now include a SHA-256 identity of the destination path and final payload, keeping retried uploads immutable and manifest size/digest checks consistent.
+
 ## [1.12.16] - 2026-12-06
 
 ### Changed
