@@ -344,6 +344,7 @@
 }
 
 @theme inline {
+  --font-rounded: ui-rounded, "Arial Rounded MT Bold", var(--font-sans);
   --font-sans: var(--selected-font, var(--font-dana)), "Dana", system-ui, -apple-system, sans-serif;
   --font-mono:
     ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Monaco, Consolas, "Liberation Mono",
