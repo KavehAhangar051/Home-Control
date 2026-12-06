@@ -2,6 +2,7 @@
 
 import React, { type ReactNode } from "react";
 import { CustomGauge } from "./custom-gauge";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -12,6 +13,7 @@ interface TemperatureGaugeProps {
   isAlertHigh: boolean;
   isRefreshing: boolean;
   isUltraCompact: boolean;
+  animationsEnabled: boolean;
   onRefresh: () => void;
 }
 
@@ -22,8 +24,12 @@ function TemperatureGauge({
   isAlertHigh,
   isRefreshing,
   isUltraCompact,
+  animationsEnabled,
   onRefresh,
 }: TemperatureGaugeProps) {
+  const dashboardReduced = useDashboardReducedMotion();
+  const shouldAnimate = animationsEnabled && !dashboardReduced;
+
   return (
     <section
       aria-label={`${title}: ${value.toFixed(1)} درجه سانتی‌گراد`}
@@ -70,7 +76,7 @@ function TemperatureGauge({
 
       <div className="flex min-h-0 flex-1 items-center justify-center" dir="ltr">
         <div className="inline-block h-full max-h-[126px] max-w-full aspect-[1.12/1]">
-          <CustomGauge value={value} />
+          <CustomGauge value={value} animationsEnabled={shouldAnimate} />
         </div>
       </div>
       <span className="sr-only">

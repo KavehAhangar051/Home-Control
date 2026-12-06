@@ -16,7 +16,13 @@ const zones = [
   { to: 40, color: "var(--foreground)" },
 ];
 
-export function CustomGauge({ value }: { value: number }) {
+export function CustomGauge({
+  value,
+  animationsEnabled = true,
+}: {
+  value: number;
+  animationsEnabled?: boolean;
+}) {
   return (
     <Gauge
       value={value}
@@ -26,7 +32,7 @@ export function CustomGauge({ value }: { value: number }) {
       endAngle={320}
       radius={200}
       padding={56}
-      transition={{ type: "spring", visualDuration: 0.5, bounce: 0.1 }}
+      transition={animationsEnabled ? { type: "spring", visualDuration: 0.5, bounce: 0.1 } : undefined}
     >
       <GaugeTrack
         width={16}
