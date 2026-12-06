@@ -43,6 +43,10 @@ The bounded MQTT state queue coalesces updates per pin. A newer digital OFF upda
 
 When an MQTT `state_sync` arrives, apply its full snapshot before flushing already-received, frame-queued `pin_update` telemetry. This preserves the stream order for updates delivered while the snapshot response was in flight; do not flush the queue before writing the snapshot.
 
+## Canvas Sheet drag/resize rendering path
+
+Canvas node drag and resize use a frame-coalesced, gesture-scoped geometry draft. Per-frame writes update only the existing node's CSS custom properties; React receives the immutable node map once at gesture completion. Group cascade positions are committed together, and the final pointer-up event is flushed before persistence. This is a presentation/render scheduling optimization only; no new UI-detail tests are added under this repository's test policy. The CodSpeed Canvas interaction suite benchmarks the per-frame draft update separately from the final immutable snapshot commit.
+
 ## Architecture seam coverage
 
 Workflow magnetic-port validation reuses a lazily created connection validator for the lifetime of one pointer gesture. Its graph indexes are invalidated when the immutable node or edge array identity changes, and the final pointer-up operation still revalidates against the latest workflow before an edge is committed. Existing domain coverage for workflow graph evaluation and connection validity remains authoritative; this rendering-path optimization adds no UI or gesture-timing tests.

@@ -5,8 +5,12 @@ import {
   canvasSegmentNodeId,
   computeFitCanvasViewport,
   getCanvasGridTransform,
-  snapCanvasCoordinate,
 } from "../features/iot/components/canvas/canvasGeometry.ts";
+import {
+  commitCanvasNodePositionDraft,
+  createCanvasNodePositionDraft,
+  updateCanvasNodePositionDraft,
+} from "../features/iot/components/canvas/canvasNodePositionDraft.ts";
 import {
   computeDragTiltDeg,
   findMagneticInputPort,
@@ -33,6 +37,12 @@ const dragChildren = segments
     rect: nodeRects[canvasSegmentNodeId(segment.id)],
   }));
 const dragDelta = { x: 37, y: -21 };
+const dragPositionDraft = createCanvasNodePositionDraft(
+  dragGroupId,
+  dragGroupRect,
+  dragChildren,
+);
+let dragFrameIndex = 0;
 
 function buildMagneticGraph(nodeCount = 96) {
   const nodes = [];
@@ -101,25 +111,18 @@ export function registerCanvasInteractionBenchmarks(bench) {
       }),
     )
     .add("canvas: cascade-drag group and all child nodes", () => {
-      const next = {
-        ...nodeRects,
-        [dragGroupId]: {
-          ...dragGroupRect,
-          x: snapCanvasCoordinate(dragGroupRect.x + dragDelta.x, true),
-          y: snapCanvasCoordinate(dragGroupRect.y + dragDelta.y, true),
-        },
-      };
+      const offset = dragFrameIndex++ % 2 === 0 ? dragDelta : { x: 53, y: -37 };
+      updateCanvasNodePositionDraft(dragPositionDraft, offset.x, offset.y, true);
 
-      for (let i = 0; i < dragChildren.length; i++) {
-        const child = dragChildren[i];
-        next[child.id] = {
-          ...child.rect,
-          x: snapCanvasCoordinate(child.rect.x + dragDelta.x, true),
-          y: snapCanvasCoordinate(child.rect.y + dragDelta.y, true),
-        };
-      }
+      const primary = dragPositionDraft.entries[0];
 
-      return next;
+      return primary ? primary.x + primary.y : 0;
+    })
+    .add("canvas: commit cascade-drag snapshot once", () => {
+      const draft = createCanvasNodePositionDraft(dragGroupId, dragGroupRect, dragChildren);
+      updateCanvasNodePositionDraft(draft, dragDelta.x, dragDelta.y, true);
+
+      return commitCanvasNodePositionDraft(nodeRects, draft);
     })
     .add("canvas: rebuild Bezier geometry for 23 segment wires", () => {
       const geometry = [];
