@@ -16,6 +16,11 @@
 - **Command:** `bun run test` (`node --import ./tests/ts-loader.mjs --test tests/*.test.mjs`).
 - **Verification reporting:** Report `bun run lint`, `bun run typecheck`, `bun run test`, browser verification, and `bun run build` separately. Tests remain a diagnostic/regression suite rather than a mandatory production-build gate.
 
+## OTA release integrity invariants
+
+- Delta asset filenames are derived from normalized output paths, so the same name can exist with stale bytes from an earlier attempt. Before reusing a draft-release asset, compare its GitHub byte size and SHA-256 with the freshly packaged file. Replace a mismatched asset only while the release is a draft; never delete or overwrite assets in a published release.
+- The final release gate must validate the embedded manifest digest, manifest version/schema, safe target paths, asset URLs, every referenced asset's size and SHA-256, and the required Next.js entry files before publishing. The full OTA ZIP remains the verified fallback when delta packaging is unavailable.
+
 ## Voice command matching invariants
 
 - Semantic voice matching canonicalizes Persian spelling variants, command particles and equivalent state words while preserving ON/OFF polarity. A command for «روشن» must never match an utterance meaning «خاموش». Exact mode accepts only the normalized saved phrase; it does not apply synonyms or fuzzy matching, and a near-match to an exact command must not fall through to the generic segment parser.
