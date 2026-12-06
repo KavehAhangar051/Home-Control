@@ -43,7 +43,11 @@ export type SegmentSourceMode = "local" | "virtual";
 
 export type AddSegmentWizardStep = 0 | 1 | 2;
 
-type AddSegmentErrorField = "form" | "local-pin" | "remote-pin" | "output-category";
+export type AddSegmentErrorField =
+  | "form"
+  | "local-pin"
+  | "remote-pin"
+  | "output-category";
 
 export type OnAddSegmentFn = (
   type: string,

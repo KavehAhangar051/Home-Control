@@ -27,6 +27,7 @@ This file is the single place where dashboard version entries are maintained. [V
 
 - Makes each lighting segment selection a single accessible checkbox control, preserving the full-card click target without nesting a checkbox button inside an invalid form label.
 - Removes unused output-category metadata and keeps the flasher frame calculator private to its engine module.
+- Shares one Add Segment validation-error field type between the form hook and its action component, preventing the two independently maintained unions from drifting.
 
 ## [1.12.2] - 2026-12-06
 
