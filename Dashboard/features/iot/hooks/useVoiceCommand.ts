@@ -6,6 +6,7 @@ import { createIosVoiceRecognitionSession } from "./iosVoiceRecognitionHelpers";
 import {
   createVoiceRecognitionSession,
   resolveSpeechRecognitionConstructor,
+  type VoiceRecognitionStartOptions,
 } from "./voiceRecognitionHelpers";
 
 type VoiceRecognitionSession =
@@ -68,14 +69,14 @@ export const useVoiceCommand = () => {
   }, [setIsListening, setTranscript, showToast]);
 
   const startListening = useCallback(
-    (onComplete?: (text: string) => void) => {
+    (onComplete?: (text: string) => void, options?: VoiceRecognitionStartOptions) => {
       if (!sessionRef.current) {
         showToast("مرورگر شما از قابلیت تشخیص صدا پشتیبانی نمی‌کند.", "error");
 
         return;
       }
 
-      sessionRef.current.start(onComplete);
+      sessionRef.current.start(onComplete, options);
     },
     [showToast],
   );

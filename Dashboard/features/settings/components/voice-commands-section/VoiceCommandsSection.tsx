@@ -16,6 +16,7 @@ export default function VoiceCommandsSection() {
   const showToast = useIoTStore((s) => s.showToast);
   const [editingCommandId, setEditingCommandId] = useState<string | null>(null);
   const [newCommandPhrase, setNewCommandPhrase] = useState("");
+  const [matchingMode, setMatchingMode] = useState<"semantic" | "exact">("semantic");
 
   const [tempActions, setTempActions] = useState<
     Array<{ targetPin?: string; targetMacro?: string; actionOn?: boolean }>
@@ -26,11 +27,13 @@ export default function VoiceCommandsSection() {
       id: `voice_${Date.now()}`,
       phrase: "فرمان جدید",
       actions: [],
+      matchingMode: "semantic" as const,
     };
 
     setVoiceCommands([...(voiceCommands || []), newCommand]);
     setEditingCommandId(newCommand.id);
     setNewCommandPhrase(newCommand.phrase);
+    setMatchingMode("semantic");
     setTempActions([]);
   };
 
@@ -52,7 +55,12 @@ export default function VoiceCommandsSection() {
     setVoiceCommands(
       (voiceCommands || []).map((cmd) =>
         cmd.id === id
-          ? { ...cmd, phrase: trimmedPhrase, actions: tempActions.map((a) => ({ ...a })) }
+          ? {
+              ...cmd,
+              phrase: trimmedPhrase,
+              matchingMode,
+              actions: tempActions.map((a) => ({ ...a })),
+            }
           : cmd,
       ),
     );
@@ -101,6 +109,8 @@ export default function VoiceCommandsSection() {
                 key={cmd.id}
                 newCommandPhrase={newCommandPhrase}
                 setNewCommandPhrase={setNewCommandPhrase}
+                matchingMode={matchingMode}
+                setMatchingMode={setMatchingMode}
                 tempActions={tempActions}
                 setTempActions={setTempActions}
                 onSave={() => handleSaveCommand(cmd.id)}
@@ -115,6 +125,7 @@ export default function VoiceCommandsSection() {
                 onEditStart={() => {
                   setEditingCommandId(cmd.id);
                   setNewCommandPhrase(cmd.phrase);
+                  setMatchingMode(cmd.matchingMode ?? "semantic");
                   setTempActions(cmd.actions.map((a) => ({ ...a })));
                 }}
                 onDelete={() => handleDeleteCommand(cmd.id)}

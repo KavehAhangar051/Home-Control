@@ -105,6 +105,10 @@ function safelyAbortRecognition(recognition: SpeechRecognitionInstance, phase: s
   }
 }
 
+export interface VoiceRecognitionStartOptions {
+  contextualPhrases?: string[];
+}
+
 export interface VoiceRecognitionSessionDeps {
   createRecognition: () => SpeechRecognitionInstance | null;
   getIsListening: () => boolean;
@@ -227,7 +231,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     return true;
   };
 
-  const start = (onComplete?: (text: string) => void) => {
+  const start = (onComplete?: (text: string) => void, _options?: VoiceRecognitionStartOptions) => {
     if (!recognition) {
       deps.showToast("مرورگر شما از قابلیت تشخیص صدا پشتیبانی نمی‌کند.", "error");
 

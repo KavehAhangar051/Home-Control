@@ -56,6 +56,20 @@ interface AnalogInputConfigHardwarePayload {
   res?: number;
 }
 
+interface HardwareCommandPayload {
+  command: string;
+  pin?: number;
+  state?: number;
+  value?: number;
+  timer?: number;
+  actions?: PinAction[];
+  sint?: number;
+  delta?: number;
+  ath?: number;
+  atl?: number;
+  res?: number;
+}
+
 export interface LocalWsSocketLike {
   readyState: number;
   send(data: string): void;
@@ -91,8 +105,15 @@ const WS_OPEN_READY_STATE = 1;
  */
 export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
   private readonly deps: Required<LiveDeviceSyncDependencies>;
+  private readonly canWaitForMqtt: { pin: boolean; analog: boolean; batch: boolean };
 
   constructor(dependencies: LiveDeviceSyncDependencies = {}) {
+    this.canWaitForMqtt = {
+      pin: dependencies.publishPinCommand === undefined,
+      analog: dependencies.publishAnalogOutputCommand === undefined,
+      batch: dependencies.publishBatchPinCommand === undefined,
+    };
+
     this.deps = {
       getIsLocal: dependencies.getIsLocal ?? (() => getIoTStoreSnapshot().isLocal),
       getIsLocalWebSocketConnected:
@@ -117,35 +138,49 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     };
   }
 
-  private dispatchHardwareCommand(
-    wsPayload: {
-      command: string;
-      pin?: number;
-      state?: number;
-      value?: number;
-      timer?: number;
-      actions?: PinAction[];
-      sint?: number;
-      delta?: number;
-      ath?: number;
-      atl?: number;
-      res?: number;
-    },
-    mqttSend: () => boolean,
-  ): boolean {
+  private dispatchLocalWebSocketCommand(wsPayload: HardwareCommandPayload): boolean {
     const ws = this.deps.getLocalWs();
 
-    if (this.deps.getIsLocalWebSocketConnected() && ws?.readyState === WS_OPEN_READY_STATE) {
-      try {
-        ws.send(JSON.stringify(wsPayload));
-
-        return true;
-      } catch (error) {
-        console.warn("[DeviceSync] Local WebSocket send failed; falling back to MQTT.", error);
-      }
+    if (!this.deps.getIsLocalWebSocketConnected() || ws?.readyState !== WS_OPEN_READY_STATE) {
+      return false;
     }
 
-    return mqttSend();
+    try {
+      ws.send(JSON.stringify(wsPayload));
+
+      return true;
+    } catch (error) {
+      console.warn("[DeviceSync] Local WebSocket send failed; falling back to MQTT.", error);
+
+      return false;
+    }
+  }
+
+  private dispatchHardwareCommand(
+    wsPayload: HardwareCommandPayload,
+    mqttSend: () => boolean,
+  ): boolean {
+    return this.dispatchLocalWebSocketCommand(wsPayload) || mqttSend();
+  }
+
+  private async dispatchHardwareCommandWithRetry(
+    wsPayload: HardwareCommandPayload,
+    mqttSend: () => boolean,
+    retryMqtt: boolean,
+  ): Promise<boolean> {
+    if (this.dispatchLocalWebSocketCommand(wsPayload)) return true;
+
+    if (mqttSend()) return true;
+
+    if (!retryMqtt) return false;
+
+    const { waitForMqttConnection } = await import("./mqtt/client");
+
+    if (await waitForMqttConnection()) {
+      return mqttSend();
+    }
+
+    return this.dispatchLocalWebSocketCommand(wsPayload);
   }
 
   private async persistToCloudflare(
@@ -216,9 +251,10 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       timer: options?.autoOff,
     };
 
-    const hardwareSent = this.dispatchHardwareCommand(
+    const hardwareSent = await this.dispatchHardwareCommandWithRetry(
       wsPayload,
       () => !options?.preventMqtt && this.deps.publishPinCommand(pin, state, options?.autoOff),
+      !options?.preventMqtt && this.canWaitForMqtt.pin,
     );
 
     const isPushMode = this.resolveIsPushMode(pin, options);
@@ -270,14 +306,16 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     if (options?.autoOff !== undefined) wsPayload.timer = options.autoOff;
 
-    const hardwareSent = this.dispatchHardwareCommand(
+    const shouldPersist = options?.persistToCloud !== false;
+
+    const hardwareSent = await this.dispatchHardwareCommandWithRetry(
       wsPayload,
       () =>
         !options?.preventMqtt &&
         this.deps.publishAnalogOutputCommand(pin, clampedValue, options?.autoOff),
+      shouldPersist && !options?.preventMqtt && this.canWaitForMqtt.analog,
     );
 
-    const shouldPersist = options?.persistToCloud !== false;
     const toast = options?.showToast || this.deps.getShowToast();
     let cfSucceeded = false;
     let cfAttempted = false;
@@ -328,9 +366,10 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       cfEnabled,
     );
 
-    const hardwareSent = this.dispatchHardwareCommand(
+    const hardwareSent = await this.dispatchHardwareCommandWithRetry(
       { command: "batch_state", actions: mqttActions },
       () => this.deps.publishBatchPinCommand(mqttActions),
+      this.canWaitForMqtt.batch,
     );
 
     const toast = options?.showToast || this.deps.getShowToast();

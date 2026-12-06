@@ -348,6 +348,7 @@ export interface EspConfig {
   voiceCommands?: Array<{
     id: string;
     phrase: string;
+    matchingMode?: "semantic" | "exact";
     actions: Array<{
       targetPin?: string;
       targetMacro?: string;

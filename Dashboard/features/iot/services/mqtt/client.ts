@@ -83,6 +83,49 @@ export const setMqttClient = (newClient: MqttClient | null) => {
   client = newClient;
 };
 
+const MQTT_CONNECT_TIMEOUT_MS = 5000;
+
+export async function waitForMqttConnection(timeoutMs = MQTT_CONNECT_TIMEOUT_MS): Promise<boolean> {
+  if (client?.connected) return true;
+
+  try {
+    const { initMqtt } = await import("./init");
+    await initMqtt();
+  } catch (error) {
+    debugLog.warn("MQTT", "Could not initialize the command transport.", error);
+
+    return false;
+  }
+
+  const activeClient = client;
+
+  if (!activeClient) return false;
+
+  if (activeClient.connected) return true;
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
+    const finish = (connected: boolean) => {
+      if (settled) return;
+      settled = true;
+
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+
+      activeClient.removeListener("connect", handleConnect);
+      resolve(connected || activeClient.connected);
+    };
+
+    const handleConnect = () => finish(true);
+
+    activeClient.once("connect", handleConnect);
+    timeoutId = setTimeout(() => finish(false), Math.max(0, timeoutMs));
+
+    if (activeClient.connected) finish(true);
+  });
+}
+
 export interface PublishMqttCommandDeps {
   getClient?: () => Pick<MqttClient, "connected" | "publish"> | null;
   getSettings?: () => MqttResolvedSettings;

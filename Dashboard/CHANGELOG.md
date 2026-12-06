@@ -21,6 +21,26 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.12.2] - 2026-12-06
+
+### Changed
+
+- Removes success and mixed-result toast messages from device controls; transport failures remain visible without implying that the physical action was verified.
+- Makes single-pin, PWM commit, and batch commands wait briefly for MQTT connectivity and retry once when the broker is still starting and Local WebSocket is unavailable. Live PWM slider updates remain non-blocking.
+- Preserves optimistic Dashboard state updates and the existing MQTT/WebSocket command payloads, Cloudflare persistence, and firmware contracts.
+
+## [1.12.1] - 2026-12-06
+
+### Changed
+
+- Added native speech vocabulary hints from configured commands and equipment names, improved iOS search-style recognition, and refined Android offline-service fallback.
+
+## [1.12.0] - 2026-12-06
+
+### Added
+
+- Persian semantic voice-command matching with per-command exact matching, ambiguity protection, adaptive on-device speech recognition, and dynamic native vocabulary biasing for Android and iOS.
+
 ## [1.11.5] - 2026-12-06
 
 ### Changed

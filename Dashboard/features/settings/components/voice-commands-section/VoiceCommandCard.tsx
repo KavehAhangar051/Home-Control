@@ -74,7 +74,8 @@ export function VoiceCommandViewCard({ cmd, onEditStart, onDelete }: VoiceComman
           <div className="flex flex-col gap-1.5">
             <span className="font-bold text-text-primary">&quot;{cmd.phrase}&quot;</span>
             <span className="text-xs text-text-secondary opacity-80">
-              {cmd.actions.length} عملیات
+              {cmd.actions.length} عملیات ·{" "}
+              {cmd.matchingMode === "exact" ? "تطبیق دقیق" : "تطبیق هوشمند"}
             </span>
           </div>
         </div>
@@ -109,6 +110,8 @@ export function VoiceCommandViewCard({ cmd, onEditStart, onDelete }: VoiceComman
 interface VoiceCommandEditCardProps {
   newCommandPhrase: string;
   setNewCommandPhrase: (val: string) => void;
+  matchingMode: "semantic" | "exact";
+  setMatchingMode: (val: "semantic" | "exact") => void;
   tempActions: AutomationAction[];
   setTempActions: (val: AutomationAction[]) => void;
   onSave: () => void;
@@ -120,6 +123,8 @@ interface VoiceCommandEditCardProps {
 export function VoiceCommandEditCard({
   newCommandPhrase,
   setNewCommandPhrase,
+  matchingMode,
+  setMatchingMode,
   tempActions,
   setTempActions,
   onSave,
@@ -132,6 +137,8 @@ export function VoiceCommandEditCard({
       <VoiceCommandEditor
         newCommandPhrase={newCommandPhrase}
         setNewCommandPhrase={setNewCommandPhrase}
+        matchingMode={matchingMode}
+        setMatchingMode={setMatchingMode}
         tempActions={tempActions}
         setTempActions={setTempActions}
         onSave={onSave}

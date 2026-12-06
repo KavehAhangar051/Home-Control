@@ -5,7 +5,7 @@ import type { Macro, UiToastAction, UiToastType } from "@/features/iot/hooks/sto
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { defaultDeviceSyncGateway } from "@/features/iot/services/deviceGatewayAdapter";
 import { onMqttStateChange } from "@/features/iot/services/mqtt/client";
-import type { AckResponse, IDeviceSyncPort } from "@/features/iot/services/ports";
+import type { IDeviceSyncPort } from "@/features/iot/services/ports";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 import {
   clampAnalogValue,
@@ -43,50 +43,6 @@ type ShowToastFn = (message: string, type: UiToastType, action?: UiToastAction) 
 
 function createRetryAction(retryAttempt: number, retry: () => void): UiToastAction | undefined {
   return retryAttempt < 1 ? { label: "تلاش دوباره", onPress: retry } : undefined;
-}
-
-function getCloudflareFailureMessage(result: AckResponse | null): string {
-  if (result === null) return "ارتباط با فضای ابری برقرار نشد.";
-
-  return "ذخیره‌سازی در فضای ابری انجام نشد.";
-}
-
-function formatPinStateNotification(
-  segment:
-    | {
-        title: string;
-        mode?: "switch" | "push";
-        stateLabels?: { active?: string; inactive?: string };
-      }
-    | undefined,
-  state: boolean,
-): string {
-  const title = segment?.title.trim() || "دستگاه";
-
-  if (segment?.mode === "push") return `فرمان «${title}» ارسال شد.`;
-
-  const stateLabel = (
-    state ? segment?.stateLabels?.active : segment?.stateLabels?.inactive
-  )?.trim();
-
-  if (stateLabel) return `وضعیت «${title}» به «${stateLabel}» تغییر کرد.`;
-
-  return `${title} ${state ? "روشن" : "خاموش"} شد.`;
-}
-
-function formatAnalogOutputNotification(
-  segment: { title: string } | undefined,
-  value: number,
-  max: number,
-): string {
-  const title = segment?.title.trim() || "خروجی";
-
-  if (value <= 0) return `${title} خاموش شد.`;
-
-  const percent = Math.round((value / max) * 100);
-  const formattedPercent = new Intl.NumberFormat("fa-IR").format(percent);
-
-  return `میزان خروجی «${title}» روی ${formattedPercent}٪ تنظیم شد.`;
 }
 
 export interface PinsStateMap {
@@ -239,7 +195,6 @@ export async function executeSinglePinUpdate(
   const prevAnalogValue = initialStore.pinsAnalogValue[pin];
   const nextAnalogDuty = isAnalog ? (pinState ? resolveRestoredAnalogDuty(pin) : 0) : undefined;
   let hardwareSent: boolean | undefined;
-  let cloudflareResult: AckResponse | null | undefined;
 
   const restoreAnalogRollback = () => {
     if (!isAnalog || nextAnalogDuty === undefined) return;
@@ -300,9 +255,6 @@ export async function executeSinglePinUpdate(
       onHardwareDispatch: (sent: boolean) => {
         hardwareSent = sent;
       },
-      onCloudflareResult: (result: AckResponse | null) => {
-        cloudflareResult = result;
-      },
     };
 
     const delivered =
@@ -320,10 +272,7 @@ export async function executeSinglePinUpdate(
       if (!delivered) {
         rollback();
         showToast(
-          "ذخیره تنظیمات «" +
-            (segment?.title.trim() || "دستگاه") +
-            "» انجام نشد. " +
-            getCloudflareFailureMessage(cloudflareResult ?? null),
+          `ذخیره تنظیمات «${segment?.title.trim() || "دستگاه"}» انجام نشد.`,
           "error",
           segment?.mode === "push" ? undefined : retryAction,
         );
@@ -332,7 +281,6 @@ export async function executeSinglePinUpdate(
       }
 
       clearTimerOverrides([pin]);
-      showToast(`تنظیمات «${segment?.title.trim() || "دستگاه"}» ذخیره شد.`, "success");
 
       return true;
     }
@@ -342,15 +290,8 @@ export async function executeSinglePinUpdate(
     if (!hardwareWasSent) {
       rollback();
 
-      const cloudflareDetail =
-        cloudflareResult?.success === true
-          ? "تغییرات در فضای ابری ذخیره شد، اما فرمان به دستگاه ارسال نشد."
-          : cloudflareResult !== undefined
-            ? getCloudflareFailureMessage(cloudflareResult)
-            : "ارتباط با دستگاه برقرار نیست؛ فرمان ارسال نشد.";
-
       showToast(
-        `فرمان «${segment?.title.trim() || "دستگاه"}» ارسال نشد. ${cloudflareDetail}`,
+        `فرمان «${segment?.title.trim() || "دستگاه"}» ارسال نشد. اتصال دستگاه را بررسی کنید.`,
         "error",
         segment?.mode === "push" ? undefined : retryAction,
       );
@@ -359,25 +300,6 @@ export async function executeSinglePinUpdate(
     }
 
     clearTimerOverrides([pin]);
-
-    const successMessage =
-      isAnalog && nextAnalogDuty !== undefined
-        ? formatAnalogOutputNotification(
-            segment,
-            nextAnalogDuty,
-            getAnalogMaxDuty(resolveAnalogPinResolution(pin)),
-          )
-        : formatPinStateNotification(segment, pinState);
-
-    if (cloudflareResult !== undefined && cloudflareResult?.success !== true) {
-      showToast(
-        `${successMessage} ${getCloudflareFailureMessage(cloudflareResult)}`,
-        "warning",
-        segment?.mode === "push" ? undefined : retryAction,
-      );
-    } else {
-      showToast(successMessage, "success");
-    }
 
     return true;
   } catch (error) {
@@ -432,7 +354,6 @@ async function executeAnalogPinUpdate(
   const prevState = store.pinsState[pin];
   const prevAnalogValue = store.pinsAnalogValue[pin];
   let hardwareSent: boolean | undefined;
-  let cloudflareResult: AckResponse | null | undefined;
 
   const rollbackAnalog = () => {
     useIoTStore.getState().setPinsAnalogValue((prev) => {
@@ -496,9 +417,6 @@ async function executeAnalogPinUpdate(
       onHardwareDispatch: (sent) => {
         hardwareSent = sent;
       },
-      onCloudflareResult: (result) => {
-        cloudflareResult = result;
-      },
     });
 
     if (!persistToCloud) return hardwareSent ?? delivered;
@@ -508,15 +426,8 @@ async function executeAnalogPinUpdate(
     if (!hardwareWasSent) {
       rollback();
 
-      const cloudflareDetail =
-        cloudflareResult?.success === true
-          ? "مقدار جدید در فضای ابری ذخیره شد، اما فرمان به دستگاه ارسال نشد."
-          : cloudflareResult !== undefined
-            ? getCloudflareFailureMessage(cloudflareResult)
-            : "ارتباط با دستگاه برقرار نیست؛ فرمان ارسال نشد.";
-
       showToast(
-        `تنظیم خروجی «${segment?.title.trim() || "خروجی"}» انجام نشد. ${cloudflareDetail}`,
+        `ارسال مقدار خروجی «${segment?.title.trim() || "خروجی"}» ناموفق بود. اتصال دستگاه را بررسی کنید.`,
         "error",
         retryAction,
       );
@@ -525,22 +436,6 @@ async function executeAnalogPinUpdate(
     }
 
     clearTimerOverrides([pin]);
-
-    const successMessage = formatAnalogOutputNotification(
-      segment,
-      clampedValue,
-      getAnalogMaxDuty(resolution),
-    );
-
-    if (cloudflareResult !== undefined && cloudflareResult?.success !== true) {
-      showToast(
-        `${successMessage} ${getCloudflareFailureMessage(cloudflareResult)}`,
-        "warning",
-        retryAction,
-      );
-    } else {
-      showToast(successMessage, "success");
-    }
 
     return true;
   } catch (error) {
@@ -581,7 +476,7 @@ export async function executeBatchPinUpdate(
   const deliveryFailures = new Set<string>();
   let digitalHardwareSent: boolean | undefined;
   let digitalDelivered = false;
-  const cloudflareResults: Array<AckResponse | null> = [];
+
   const analogHardwareSent = new Map<string, boolean>();
   const analogDelivered = new Map<string, boolean>();
 
@@ -649,9 +544,6 @@ export async function executeBatchPinUpdate(
             onHardwareDispatch: (sent) => {
               digitalHardwareSent = sent;
             },
-            onCloudflareResult: (result) => {
-              cloudflareResults.push(result);
-            },
           })
           .then((delivered) => {
             digitalDelivered = delivered;
@@ -672,9 +564,6 @@ export async function executeBatchPinUpdate(
             showToast: () => undefined,
             onHardwareDispatch: (sent) => {
               analogHardwareSent.set(pin, sent);
-            },
-            onCloudflareResult: (result) => {
-              cloudflareResults.push(result);
             },
           })
           .then((delivered) => {
@@ -731,79 +620,13 @@ export async function executeBatchPinUpdate(
 
     clearTimerOverrides(successfulPins);
 
-    const describeAction = (pin: string) => {
-      const action = finalActions.get(pin);
-      const segment = segmentByPin.get(pin);
-
-      if (!action) return "";
-
-      if (isAnalogOutputSegment(segment)) {
-        return formatAnalogOutputNotification(
-          segment,
-          analogUpdates[pin] ?? 0,
-          getAnalogMaxDuty(resolveAnalogPinResolution(pin)),
-        );
-      }
-
-      return formatPinStateNotification(segment, action.actionOn);
-    };
-
-    const successDescriptions = successfulPins.flatMap((pin) => {
-      const description = describeAction(pin);
-
-      return description ? [description] : [];
-    });
-
-    const failureDescriptions = Array.from(deliveryFailures).map((pin) => {
-      const title = segmentByPin.get(pin)?.title.trim() || "دستگاه";
-
-      return `ارسال فرمان به «${title}» ناموفق بود. ارتباط دستگاه را بررسی کنید.`;
-    });
-
-    const cloudflareFailures = Array.from(
-      new Set(
-        cloudflareResults.flatMap((result) =>
-          result === null || result.success !== true ? [getCloudflareFailureMessage(result)] : [],
-        ),
-      ),
-    );
-
-    const cloudflareWarning = cloudflareFailures.join("؛ ");
-
-
-    const formatList = (items: string[]) =>
-      new Intl.ListFormat("fa-IR", { style: "long", type: "conjunction" }).format(items);
-
-    if (showToast) {
-      const successSummary =
-        successDescriptions.length > 0 ? formatList(successDescriptions.slice(0, 3)) : "";
-
-      const remaining =
-        successDescriptions.length > 3
-          ? ` و ${new Intl.NumberFormat("fa-IR").format(successDescriptions.length - 3)} دستگاه دیگر`
-          : "";
-
-      const failureSummary = formatList(failureDescriptions.slice(0, 3));
-
-      const moreFailures =
-        failureDescriptions.length > 3
-          ? ` و ${new Intl.NumberFormat("fa-IR").format(failureDescriptions.length - 3)} مورد دیگر`
-          : "";
-
-      const cloudDetail = cloudflareWarning ? ` ${cloudflareWarning}` : "";
-
-      if (failureDescriptions.length > 0) {
-        const successDetail = successSummary ? `${successSummary}${remaining}. ` : "";
-        showToast(
-          `${successDetail}${failureSummary}${moreFailures}.${cloudDetail}`,
-          successDescriptions.length > 0 ? "warning" : "error",
-          retryAction,
-        );
-      } else if (cloudflareWarning) {
-        showToast(`${successSummary}${remaining}. ${cloudflareWarning}`, "warning", retryAction);
-      } else {
-        showToast(successSummary + remaining, "success");
-      }
+    if (deliveryFailures.size > 0 && showToast) {
+      const failedCount = new Intl.NumberFormat("fa-IR").format(deliveryFailures.size);
+      showToast(
+        `ارسال فرمان برای ${failedCount} خروجی ناموفق بود. اتصال دستگاه را بررسی کنید.`,
+        "error",
+        retryAction,
+      );
     }
 
     return deliveryFailures.size === 0;
@@ -1156,8 +979,6 @@ export function usePinOperations() {
 
           return false;
         }
-
-        showToast(`درخواست خواندن مقدار «${title}» ارسال شد.`, "success");
 
         return true;
       };
