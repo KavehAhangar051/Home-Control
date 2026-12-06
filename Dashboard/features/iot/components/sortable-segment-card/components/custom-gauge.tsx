@@ -40,6 +40,7 @@ export function CustomGauge({
 }: CustomGaugeProps) {
 
   const tones: AnalogGaugeTone[] = ["neutral", "accent", "warning", "danger", "success"];
+
   const zones = [
     ...cutoffs.map((cutoff, index) => ({
       to: cutoff.value,

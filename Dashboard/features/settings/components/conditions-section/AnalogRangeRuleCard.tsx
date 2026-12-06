@@ -9,11 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { AnalogRangeRule, Segment } from "@/features/iot/hooks/store/types";
-
-const GAUGE_TONES = ["accent", "success", "warning", "danger", "neutral"] as const;
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
 import { AnalogRangeActionsEditor } from "./AnalogRangeActionsEditor";
+
+const GAUGE_TONES = ["accent", "success", "warning", "danger", "neutral"] as const;
 
 interface AnalogRangeRuleCardProps {
   rule: AnalogRangeRule;
