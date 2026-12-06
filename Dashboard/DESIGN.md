@@ -5,6 +5,10 @@
 Home Control Dashboard is a Persian-first control surface for ESP32 home automation. The interface should feel like a focused product workspace: calm, operational, and predictable under frequent use.
 Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or exact copies. Prefer clear hierarchy, restrained chrome, subtle separators, consistent spacing, and controls whose state is immediately understandable.
 
+## Select controls
+
+All dashboard dropdown selectors use the shared Morph Select surface: the trigger grows into the option panel and folds back into the same trigger, with a mirrored selected-value header and staggered option reveal. Keep sizing variants only where the surrounding layout requires density; do not create a visually separate dropdown pattern. Keyboard selection, disabled options, grouped options, RTL, error feedback, and reduced-motion support remain part of the shared primitive.
+
 ## Segment card information hierarchy
 
 - Enabling «نمایش منوهای تنظیمات سگمنت» reveals per-segment settings controls and secondary technical details. When disabled, GPIO/auto-off badges, threshold markers and redundant detail tooltips are hidden while primary device status, PWM percentage/slider and interpreted sensor readings remain visible. GPIO assignments remain in segment configuration and device contracts.

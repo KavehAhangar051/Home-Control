@@ -101,6 +101,13 @@ export const SPRING_LAYOUT = {
   mass: 0.6,
 } as const;
 
+/** Morph Select surface transition, matching the shared-surface unfold interaction. */
+export const SPRING_MORPH = {
+  type: "spring",
+  duration: 0.5,
+  bounce: 0.22,
+} as const;
+
 /** Dock magnification physics matching Apple HIG spring guidelines */
 /** Bouncy feedback for success badge pop and delightful confirmations */
 export const SPRING_BOUNCE = {
