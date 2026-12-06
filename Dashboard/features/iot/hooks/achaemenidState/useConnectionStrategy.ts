@@ -243,7 +243,11 @@ function normalizeManagedPinIdentifier(value: JsonValue | undefined): string | n
  * Update an own data property without assigning through a remote-derived key.
  * Object.fromEntries uses CreateDataProperty and cannot invoke prototype setters.
  */
-function withOwnRecordEntry<Value>(record: Record<string, Value>, key: string, value: Value): Record<string, Value> {
+function withOwnRecordEntry<Value>(
+  record: Record<string, Value>,
+  key: string,
+  value: Value,
+): Record<string, Value> {
   const entries = Object.entries(record).filter(([existingKey]) => existingKey !== key);
   entries.push([key, value]);
 
@@ -707,9 +711,12 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           if (analogVal !== undefined) {
             deps.setPinsAnalogValue?.((prev) => withOwnRecordEntry(prev, pinKey, analogVal));
 
-            if (analogVal > 0) deps.setPinsLastNonZeroValue?.((prev) => withOwnRecordEntry(prev, pinKey, analogVal));
+            if (analogVal > 0)
+              deps.setPinsLastNonZeroValue?.((prev) => withOwnRecordEntry(prev, pinKey, analogVal));
           } else if (!pinBool) {
-            deps.setPinsAnalogValue?.((prev) => Object.hasOwn(prev, pinKey) ? withOwnRecordEntry(prev, pinKey, 0) : prev);
+            deps.setPinsAnalogValue?.((prev) =>
+              Object.hasOwn(prev, pinKey) ? withOwnRecordEntry(prev, pinKey, 0) : prev,
+            );
           }
 
           if (isJsonNumber(data.resolution) && data.resolution >= 8 && data.resolution <= 12) {
