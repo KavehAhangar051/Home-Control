@@ -767,7 +767,7 @@ const MAX_DUST = 48;
 const BAR_PAD = 14;
 
 const BAR_CSS = `
-:where([data-dissolve="progress-steps"][data-variant="bars"]) { display: flex; align-items: center; min-height: 24px; }
+:where([data-dissolve="progress-steps"][data-variant="bars"]) { position: relative; display: flex; align-items: center; min-height: 24px; }
 :where([data-dissolve="progress-steps"][data-variant="bars"][data-interactive="true"]) { min-height: 44px; }
 :where(.dissolve-bars) { position: relative; flex: 1; display: flex; }
 :where(.dissolve-bar) { position: relative; flex: 1; overflow: hidden; border-radius: 999px; }
