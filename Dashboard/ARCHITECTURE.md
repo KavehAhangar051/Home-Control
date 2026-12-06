@@ -39,13 +39,13 @@ This document is the primary technical guide for contributors and coding agents 
 - Gauge range settings are visual only. They do not modify LM35 conversion/calibration, ADC resolution or sampling settings, MQTT/WebSocket payloads, Cloudflare device configuration, ESP32 firmware contracts or backend behavior.
 - These are presentation-only changes. Segment state, ADC/PWM calculations, slider commands, MQTT payloads, persistence and ESP32 firmware contracts are unchanged.
 
-## Optimistic device controls and dispatch feedback (5 December 2026)
+## Optimistic device command dispatch (6 December 2026)
 
-- Digital, PWM, grouped, and sensor-read actions update the Dashboard immediately and never wait for firmware feedback.
-- The Dashboard reports the requested user-facing action after the existing MQTT/Local WebSocket dispatch path accepts it. A failed transport dispatch may still restore the previous optimistic value; missing firmware feedback never blocks, rejects, or rolls back a command.
-- Cloudflare persistence remains a separate result. It does not substitute for hardware transport dispatch, and existing partial-failure messaging is preserved.
-- Incoming pin_update and state_sync telemetry remains active for live state, PWM values, timers, and sensor displays. Post-command telemetry is not used as a control-flow gate.
-- Digital and PWM batch commands retain their existing command routes and payloads. No ESP32 firmware, MQTT/WebSocket contract, Cloudflare schema, GPIO validation, or Native behavior changes.
+- Digital, PWM, grouped, and sensor-read actions update the Dashboard state immediately and use the existing Local WebSocket JSON or MQTT binary command routes.
+- If neither transport is ready, single-pin, PWM, and batch commands initialize or wait up to five seconds for MQTT connectivity, then retry the same command once. Live PWM slider updates remain non-blocking and do not wait for broker startup.
+- Device actions do not produce success toasts. A single error toast is shown only when the command cannot be dispatched; Cloudflare persistence remains separate from hardware transport.
+- Incoming pin_update and state_sync telemetry continues to update live device state, PWM values, timers, and sensor displays.
+- MQTT/WebSocket payloads, Cloudflare schemas, GPIO validation, ESP32 firmware, and Native behavior are unchanged.
 
 ## Mobile auxiliary-board action placement (5 December 2026)
 

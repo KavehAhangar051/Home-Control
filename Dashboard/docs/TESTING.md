@@ -21,6 +21,10 @@
 - Semantic voice matching canonicalizes Persian spelling variants, command particles and equivalent state words while preserving ON/OFF polarity. A command for «روشن» must never match an utterance meaning «خاموش». Exact mode accepts only the normalized saved phrase; it does not apply synonyms or fuzzy matching, and a near-match to an exact command must not fall through to the generic segment parser.
 - Fuzzy matching for short equipment names must reject near-tied candidates rather than dispatching to an arbitrary output. Native recognition receives configured command and segment names only as vocabulary hints; hints must not bypass semantic/exact matching or GPIO validation. Existing GPIO validation and action-dispatch guards remain the final execution boundary.
 
+## Device command dispatch invariant
+
+Digital, PWM, and batch controls apply their local optimistic state immediately. When Local WebSocket is unavailable and MQTT is still starting, the production adapter waits up to five seconds for broker connectivity and retries that same command once. A successful transport dispatch produces no success toast; an unavailable transport produces one error toast and restores the attempted state. Live PWM slider frames remain non-blocking. Verify the browser MQTT-startup path and the native Local WebSocket path separately; no firmware or backend changes are part of this behavior.
+
 ## Local transport fallback invariant
 
 When an established Local WebSocket closes while the page is visible, MQTT fallback must request a fresh ESP32 state snapshot even if a recent lifecycle resume already requested one. That earlier MQTT snapshot may have been intentionally ignored while Local WebSocket was authoritative; ordinary resume cooldown must not suppress the fallback repair.
