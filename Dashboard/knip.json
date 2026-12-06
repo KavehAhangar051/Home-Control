@@ -29,6 +29,9 @@
   "ignoreIssues": {
     "tools/oxlint/anti-slop/index.ts": [
       "exports"
+    ],
+    "components/gauge/**": [
+      "exports"
     ]
   },
   "rules": {

@@ -321,6 +321,7 @@ const Surface = ({
   })
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: The gauge surface captures pointer gestures for its accessible slider controls.
     <div
       ref={element}
       role={range ? "group" : "slider"}
