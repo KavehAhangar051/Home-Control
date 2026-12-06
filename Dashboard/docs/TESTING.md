@@ -235,3 +235,11 @@ For browser/device results, capture Chrome DevTools Performance and Layers trace
 - Feed values below -20 °C, at -20 °C, at 10 °C, at 26 °C, at 40 °C and above 40 °C. Confirm the dial clamps visually to its configured domain, zone color changes at the requested cutoffs, and the numeric reading remains the live LM35 value.
 - Update the live reading repeatedly with dashboard animations enabled and disabled; confirm the gauge transition remains smooth and that refresh and alert controls behave as before.
 - Run the repository's existing lint, format, typecheck, regression, Knip and production-build gates. Do not add UI-detail tests under the project testing policy.
+
+
+## Add Component wizard navigation verification
+
+- From the hardware step, continue to the name/group step with the GPIO pin empty, invalid, already occupied, or with an output category still unselected. Navigation must succeed without discarding the entered form values.
+- From the final step, submit with each invalid hardware condition. The wizard must return to the hardware step, retain the name/group inputs and hardware settings, and expose the existing field-specific validation message/focus.
+- Repeat with a valid local GPIO and with a valid auxiliary-board pin. The final step must remain reachable, and a valid submission must preserve the existing segment creation behavior.
+- Verify the step transition at desktop and mobile widths, including 200% zoom. Keep existing animations and reduced-motion behavior intact. These are manual interaction checks; do not add UI-detail tests.

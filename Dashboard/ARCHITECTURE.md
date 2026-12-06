@@ -1317,3 +1317,9 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 
 - The LM35 gauge is composed from the upstream gauge-ui registry primitives in `components/gauge/`; its feature-specific composition lives in `features/iot/components/sortable-segment-card/components/custom-gauge.tsx`.
 - The LM35 gauge uses the fixed -20–40 °C dial and the requested spring transition, zone bands, 60 ticks, value dot and Cabin/°C labels. Analog-input interpretation, ADC conversion, refresh action, threshold state, MQTT payloads and ESP32 behavior remain unchanged.
+
+
+## Add Component wizard navigation and validation (6 December 2026)
+
+- The three wizard steps remain independently navigable after a step is unlocked. Moving from hardware setup to name/group details must not be blocked by incomplete or invalid GPIO, auxiliary-board pin, capacity, or output-category fields.
+- Hardware validation remains mandatory at final submission. If validation fails, the wizard returns to the hardware step, preserves entered values, focuses the affected field where applicable, and displays the existing field-level error. This changes only wizard navigation timing; GPIO rules, capacity limits, MQTT/WebSocket payloads, persistence, and ESP32 behavior are unchanged.

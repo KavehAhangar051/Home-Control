@@ -369,7 +369,8 @@ export function useAddSegmentForm(
     }
 
     if (step === 1) {
-      if (!validateHardwareStep(false)) return;
+      // Hardware validation belongs to final submission, not wizard navigation.
+      // Let users complete naming/group details even when a pin still needs correction.
       setStep(2);
       setMaxUnlockedStep(2);
     }
@@ -398,7 +399,8 @@ export function useAddSegmentForm(
       return;
     }
 
-    if (clamped === 2 && maxUnlockedStep >= 2 && validateHardwareStep(false)) {
+    if (clamped === 2 && maxUnlockedStep >= 2) {
+      clearValidationError();
       setStep(2);
     }
   };
