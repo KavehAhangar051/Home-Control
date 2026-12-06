@@ -5,6 +5,9 @@ export const WIRE_PARTICLE_DURATION_MS = 1300;
 export const WIRE_PARTICLE_PHASE_OFFSETS = [0, 0.5] as const;
 const WIRE_PARTICLE_SAMPLE_STEPS = 24;
 
+// Geometry snapshots are immutable and weakly keyed so stale nodes can be collected.
+const wireParticleTrackCache = new WeakMap<BezierWireGeometry, WireParticleTrack>();
+
 export interface WireParticleTrack {
   readonly points: Float32Array;
 }
@@ -20,6 +23,10 @@ export interface WireParticleSample {
  * interpolation between adjacent points, with no Bezier math or DOM allocation per frame.
  */
 export function buildWireParticleTrack(geometry: BezierWireGeometry): WireParticleTrack {
+  const cached = wireParticleTrackCache.get(geometry);
+
+  if (cached) return cached;
+
   const samples = sampleEqualArcCubicBezier(geometry, WIRE_PARTICLE_SAMPLE_STEPS);
   const points = new Float32Array(samples.length * 2);
 
@@ -31,7 +38,10 @@ export function buildWireParticleTrack(geometry: BezierWireGeometry): WirePartic
     points[offset + 1] = sample?.y ?? 0;
   }
 
-  return { points };
+  const track = { points };
+  wireParticleTrackCache.set(geometry, track);
+
+  return track;
 }
 
 /** Writes a sampled position into a reusable object so the animation loop creates no garbage. */

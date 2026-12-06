@@ -3,10 +3,10 @@
 import React from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import type { IoTStoreState } from "@/features/iot/hooks/store/types";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 import BatchedWireParticles from "./BatchedWireParticles";
 import { buildBezierWireGeometry, type BezierWireGeometry } from "./canvasGeometry";
-import { createCanvasWireActivitySelector } from "./canvasStoreSelectors";
 import type { CanvasNodeRect, CanvasWireConnection } from "./canvasTypes";
 
 interface CanvasWiresLayerProps {
@@ -17,9 +17,14 @@ interface CanvasWiresLayerProps {
 }
 
 interface CanvasWireItemProps {
-  isHighlighted: boolean;
-  isActive: boolean;
+  connection: CanvasWireConnection;
   geometry: BezierWireGeometry;
+  isHighlighted: boolean;
+}
+
+interface CanvasActiveWireParticlesProps {
+  connections: CanvasWireConnection[];
+  nodes: Record<string, CanvasNodeRect>;
 }
 
 const wireGeometryCache = new WeakMap<
@@ -48,11 +53,62 @@ function getCachedWireGeometry(
   return geometry;
 }
 
+/**
+ * Resolves active particle geometry independently from the SVG path subtree.
+ * Geometry is prepared once per connections/nodes reference; pin updates only rebuild
+ * the active list, and useShallow keeps it stable when unrelated pins change.
+ */
+function createActiveWireGeometrySelector(
+  connections: readonly CanvasWireConnection[],
+  nodes: Record<string, CanvasNodeRect>,
+) {
+  const entries = connections.map((connection) => {
+    if (!connection.pin) return null;
+
+    const sourceRect = nodes[connection.sourceId];
+    const targetRect = nodes[connection.targetId];
+
+    if (!sourceRect || !targetRect) return null;
+
+    return {
+      pin: connection.pin,
+      geometry: getCachedWireGeometry(sourceRect, targetRect),
+    };
+  });
+
+  let previousPinsState: IoTStoreState["pinsState"] | undefined;
+  let previousActiveGeometries: BezierWireGeometry[] = [];
+
+  return (state: Pick<IoTStoreState, "pinsState">): BezierWireGeometry[] => {
+    if (state.pinsState === previousPinsState) return previousActiveGeometries;
+
+    previousPinsState = state.pinsState;
+    const nextActiveGeometries: BezierWireGeometry[] = [];
+
+    for (const entry of entries) {
+      if (entry && state.pinsState[entry.pin]) {
+        nextActiveGeometries.push(entry.geometry);
+      }
+    }
+
+    previousActiveGeometries = nextActiveGeometries;
+
+    return previousActiveGeometries;
+  };
+}
+
+/**
+ * Each wire subscribes only to its own GPIO state. A single pin transition updates
+ * its own visual path instead of invalidating every sibling wire in the SVG layer.
+ */
 const CanvasWireItem = React.memo(function CanvasWireItem({
-  isHighlighted,
-  isActive,
+  connection,
   geometry,
+  isHighlighted,
 }: CanvasWireItemProps) {
+  const isActive = useIoTStore((state) =>
+    connection.pin ? Boolean(state.pinsState[connection.pin]) : false,
+  );
   const { path, startX, startY, endX, endY } = geometry;
   const strokeColor = isActive || isHighlighted ? "var(--accent3)" : "var(--border-color)";
 
@@ -110,68 +166,83 @@ const CanvasWireItem = React.memo(function CanvasWireItem({
   );
 });
 
+/** Stable SVG subtree: it changes only when wire geometry or node selection changes. */
+const CanvasWirePaths = React.memo(function CanvasWirePaths({
+  connections,
+  nodes,
+  selectedNodeId,
+}: Omit<CanvasWiresLayerProps, "animationsEnabled">) {
+  if (connections.length === 0) return null;
+
+  const wireItems: React.ReactNode[] = [];
+
+  for (const connection of connections) {
+    const sourceRect = nodes[connection.sourceId];
+    const targetRect = nodes[connection.targetId];
+
+    if (!sourceRect || !targetRect) continue;
+
+    const geometry = getCachedWireGeometry(sourceRect, targetRect);
+
+    wireItems.push(
+      <CanvasWireItem
+        key={connection.id}
+        connection={connection}
+        geometry={geometry}
+        isHighlighted={
+          selectedNodeId === connection.sourceId || selectedNodeId === connection.targetId
+        }
+      />,
+    );
+  }
+
+  return (
+    <svg
+      aria-hidden="true"
+      className="pointer-events-none absolute top-0 left-0 overflow-visible"
+      style={{ width: 1, height: 1, contain: "layout style" }}
+    >
+      {wireItems}
+    </svg>
+  );
+});
+
+/** Particle updates cannot force the stable SVG path list to be rebuilt. */
+const CanvasActiveWireParticles = React.memo(function CanvasActiveWireParticles({
+  connections,
+  nodes,
+}: CanvasActiveWireParticlesProps) {
+  const selectActiveGeometries = React.useMemo(
+    () => createActiveWireGeometrySelector(connections, nodes),
+    [connections, nodes],
+  );
+  const activeGeometries = useIoTStore(useShallow(selectActiveGeometries));
+
+  if (activeGeometries.length === 0) return null;
+
+  return <BatchedWireParticles geometries={activeGeometries} />;
+});
+
 export default React.memo(function CanvasWiresLayer({
   connections,
   nodes,
   selectedNodeId,
   animationsEnabled,
 }: CanvasWiresLayerProps) {
-  const selectActiveStates = React.useMemo(
-    () => createCanvasWireActivitySelector(connections),
-    [connections],
-  );
-
-  const activeStates = useIoTStore(useShallow(selectActiveStates));
   const isLiteTier = useIsLitePerformanceTier();
   const showParticles = animationsEnabled && !isLiteTier;
-
-  const { wireItems, activeGeometries } = React.useMemo(() => {
-    const wireItems: React.ReactNode[] = [];
-    const activeGeometries: BezierWireGeometry[] = [];
-
-    for (let index = 0; index < connections.length; index += 1) {
-      const connection = connections[index];
-
-      if (!connection) continue;
-
-      const sourceRect = nodes[connection.sourceId];
-      const targetRect = nodes[connection.targetId];
-
-      if (!sourceRect || !targetRect) continue;
-
-      const geometry = getCachedWireGeometry(sourceRect, targetRect);
-      const isActive = activeStates[index] ?? false;
-
-      wireItems.push(
-        <CanvasWireItem
-          key={connection.id}
-          geometry={geometry}
-          isActive={isActive}
-          isHighlighted={
-            selectedNodeId === connection.sourceId || selectedNodeId === connection.targetId
-          }
-        />,
-      );
-
-      if (showParticles && connection.pin && isActive) activeGeometries.push(geometry);
-    }
-
-    return { wireItems, activeGeometries };
-  }, [connections, nodes, activeStates, selectedNodeId, showParticles]);
 
   if (connections.length === 0) return null;
 
   return (
     <>
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 overflow-visible"
-        style={{ width: 1, height: 1, contain: "layout style" }}
-      >
-        {wireItems}
-      </svg>
+      <CanvasWirePaths
+        connections={connections}
+        nodes={nodes}
+        selectedNodeId={selectedNodeId}
+      />
 
-      {showParticles && <BatchedWireParticles geometries={activeGeometries} />}
+      {showParticles && <CanvasActiveWireParticles connections={connections} nodes={nodes} />}
     </>
   );
 });

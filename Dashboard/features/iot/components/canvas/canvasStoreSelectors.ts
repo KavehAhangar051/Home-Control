@@ -4,9 +4,6 @@ import {
   findAuxNodeByGroup,
   getAuxNodeActiveSegmentCount,
 } from "@/features/iot/utils/auxNodeUtils";
-import type { CanvasWireConnection } from "./canvasTypes";
-
-type CanvasWireSelectorState = Pick<IoTStoreState, "pinsState">;
 
 type CanvasGroupSelectorState = Pick<
   IoTStoreState,
@@ -20,29 +17,6 @@ export interface CanvasGroupNodeSnapshot {
   openAuxNodeModal: IoTStoreState["openAuxNodeModal"];
   activeCount: number;
   controllableCount: number;
-}
-
-/**
- * Reuses the derived pin-activity array until the immutable pinsState reference changes.
- * Zustand still checks the selector on every store update, but unrelated UI/theme updates
- * no longer allocate and map a new array for every Canvas wire.
- */
-export function createCanvasWireActivitySelector(connections: readonly CanvasWireConnection[]) {
-  let previousPinsState: CanvasWireSelectorState["pinsState"] | undefined;
-  let previousActiveStates: boolean[] = [];
-
-  return (state: CanvasWireSelectorState): boolean[] => {
-    if (state.pinsState === previousPinsState) {
-      return previousActiveStates;
-    }
-
-    previousPinsState = state.pinsState;
-    previousActiveStates = connections.map((connection) =>
-      connection.pin ? Boolean(state.pinsState[connection.pin]) : false,
-    );
-
-    return previousActiveStates;
-  };
 }
 
 function countGroupSegments(

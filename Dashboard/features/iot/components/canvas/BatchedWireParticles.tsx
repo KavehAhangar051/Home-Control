@@ -137,6 +137,8 @@ function drawParticlePhase(
 export default React.memo(function BatchedWireParticles({ geometries }: BatchedWireParticlesProps) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const tracks = React.useMemo(() => buildTracks(geometries), [geometries]);
+  const animationOriginRef = React.useRef<number | null>(null);
+  const pausedAtRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     const canvas = canvasRef.current;
@@ -152,8 +154,18 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
 
     let frameId = 0;
     let running = !isDashboardHidden();
-    let timeOrigin = performance.now();
-    let pausedAt = running ? 0 : timeOrigin;
+    const now = performance.now();
+
+    if (animationOriginRef.current === null) animationOriginRef.current = now;
+
+    if (running && pausedAtRef.current !== null) {
+      animationOriginRef.current =
+        (animationOriginRef.current ?? now) + now - pausedAtRef.current;
+      pausedAtRef.current = null;
+    } else if (!running && pausedAtRef.current === null) {
+      pausedAtRef.current = now;
+    }
+
     let accentColor = readAccentColor(canvas);
 
     const render = (timestamp: number) => {
@@ -162,7 +174,8 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
       context.setTransform(metrics.dpr, 0, 0, metrics.dpr, 0, 0);
       context.clearRect(0, 0, metrics.width, metrics.height);
 
-      const baseProgress = (timestamp - timeOrigin) / WIRE_PARTICLE_DURATION_MS;
+      const baseProgress =
+        (timestamp - (animationOriginRef.current ?? timestamp)) / WIRE_PARTICLE_DURATION_MS;
 
       for (const phase of WIRE_PARTICLE_PHASE_OFFSETS) {
         drawParticlePhase(context, tracks, baseProgress + phase, metrics, accentColor);
@@ -178,14 +191,20 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
       running = nextRunning;
 
       if (!running) {
-        pausedAt = performance.now();
+        pausedAtRef.current = performance.now();
         cancelAnimationFrame(frameId);
 
         return;
       }
 
-      const now = performance.now();
-      timeOrigin += now - pausedAt;
+      const resumedAt = performance.now();
+
+      if (pausedAtRef.current !== null) {
+        animationOriginRef.current =
+          (animationOriginRef.current ?? resumedAt) + resumedAt - pausedAtRef.current;
+        pausedAtRef.current = null;
+      }
+
       accentColor = readAccentColor(canvas);
       frameId = requestAnimationFrame(render);
     };

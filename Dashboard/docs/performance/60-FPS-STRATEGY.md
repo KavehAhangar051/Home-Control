@@ -163,3 +163,12 @@ The global fourth-accent cycle animates one registered CSS color token only. Its
 - Preserve the existing springs, shared pill, panel enter/exit, drag, RTL and explicit dashboard animation preference. No global `will-change` promotion or reduced visual tier is introduced.
 
 - Keep Dock label measurement keyed to item IDs and label text. Active route/panel updates must reuse stable measurement refs and avoid repeated `offsetWidth` reads or `ResizeObserver` re-registration when labels are unchanged.
+
+
+## Canvas wire activity and particle-track invalidation
+
+- Stable SVG wire paths are isolated from live pin telemetry. Each wire subscribes only to its own GPIO state, so a pin transition updates the affected path instead of rebuilding the full SVG list.
+- The batched particle renderer has a separate shallow-selected list of active wire geometries. Unrelated pin updates preserve the previous list reference and do not restart the canvas effect.
+- Equal-arc particle tracks are cached by immutable Bezier-geometry identity in a `WeakMap`. Moving or resizing a node creates new geometry only for affected wires; unchanged wires reuse their packed samples. Weak keys allow removed geometry snapshots and their cached tracks to be collected.
+- The particle timeline is held in refs across active-geometry list changes. Replacing a wire set no longer resets the 1300ms cycle or its two phase offsets. The 24 output intervals, equal-arc sampling, radii, opacity envelope, accent color, DPR cap, and native-refresh-rate requestAnimationFrame loop remain unchanged.
+- CodSpeed's 2026-12-06 cold-build baseline for 96 tracks was 22.7ms in Simulation; its flamegraph attributed 20.9ms (92.16%) to `sampleEqualArcCubicBezier`. The wire-particle benchmark now also measures repeated lookups for 96 stable geometry objects so the cache-hit path can be compared independently. This synthetic benchmark does not substitute for a browser frame-time trace.
