@@ -22,13 +22,26 @@ export interface RuleGuardCondition {
 	maxValue?: number;
 }
 
-/** یک اکشن قابل اجرا بر روی پین هدف (پشتیبانی از حالت دیجیتال، دابل‌کلیک، PWM و شرطی) */
+export type LightingEffectType = "blink" | "fade";
+export type LightingEffectEndBehavior = "restore" | "off" | "on";
+
+export interface RuleEffectConfig {
+	type: LightingEffectType;
+	intervalMs: number;
+	repeatCount?: number;
+	minPercent?: number;
+	maxPercent?: number | null;
+	endBehavior?: LightingEffectEndBehavior;
+}
+
+/** یک اکشن قابل اجرا بر روی پین هدف (پشتیبانی از حالت دیجیتال، دابل‌کلیک، PWM و افکت روشنایی) */
 export interface RuleAction {
 	targetPin: string | number;
-	analogMode?: "set" | "step" | "power";
+	analogMode?: "set" | "step" | "power" | "effect";
 	stepDelta?: number;
 	stepUnit?: "percent" | "raw";
 	powerToggle?: boolean;
+	effectConfig?: RuleEffectConfig;
 	requiredHoldTime?: DigitalHoldTime | number;
 	reqHold?: DigitalHoldTime | number;
 	actionState?: boolean;
@@ -44,10 +57,11 @@ export interface RuleAction {
 /** An ordered action executed on one edge of an analog input range. */
 export interface AnalogRangeAction {
 	targetPin: string | number;
-	analogMode?: "set" | "step" | "power";
+	analogMode?: "set" | "step" | "power" | "effect";
 	stepDelta?: number;
 	stepUnit?: "percent" | "raw";
 	powerToggle?: boolean;
+	effectConfig?: RuleEffectConfig;
 	actionState?: boolean;
 	actionOn?: boolean;
 	targetValue?: number | null;
@@ -73,10 +87,11 @@ export interface AnalogRangeRule {
 	actionOn?: boolean;
 	targetValue?: number | null;
 	aval?: number;
-	analogMode?: "set" | "step" | "power";
+	analogMode?: "set" | "step" | "power" | "effect";
 	stepDelta?: number;
 	stepUnit?: "percent" | "raw";
 	powerToggle?: boolean;
+	effectConfig?: RuleEffectConfig;
 	actionType?: RuleActionType | number;
 	delay?: number;
 }

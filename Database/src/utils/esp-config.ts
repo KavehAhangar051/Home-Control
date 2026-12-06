@@ -18,6 +18,7 @@ import {
 	type PinConfig,
 	type PinState,
 	type RuleAction,
+	type RuleEffectConfig,
 	type RuleGuardCondition,
 } from "../types";
 
@@ -238,6 +239,20 @@ const buildSegmentLine = (seg: PinConfig, pinNum: number, pinState: PinState): s
 	return line + "\n";
 };
 
+const buildEffectSuffix = (effect: RuleEffectConfig | undefined, isAnalogTarget: boolean): string => {
+	const fxType = effect?.type === "fade" && isAnalogTarget ? 1 : 0;
+	const intervalMs = clampInt(effect?.intervalMs, 100, 30000, fxType === 1 ? 2000 : 1000);
+	const repeatCount = clampInt(effect?.repeatCount, 0, 250, 0);
+	const minPercent = clampInt(effect?.minPercent, 0, 100, 0);
+	const maxPercentRaw = effect?.maxPercent;
+	const maxPercent =
+		maxPercentRaw === null || maxPercentRaw === undefined || Number(maxPercentRaw) === 255
+			? 255
+			: clampInt(maxPercentRaw, minPercent, 100, 100);
+	const endBehavior = effect?.endBehavior === "off" ? 1 : effect?.endBehavior === "on" ? 2 : 0;
+	return ` fx=${fxType} fxi=${intervalMs} fxr=${repeatCount} fxmn=${minPercent} fxmx=${maxPercent} fxe=${endBehavior}`;
+};
+
 const buildDigitalRuleActionLine = (
 	prefix: "RH" | "RL",
 	act: RuleAction,
@@ -251,11 +266,12 @@ const buildDigitalRuleActionLine = (
 	const atp = clampInt(act.actionType, 0, 2, 0);
 	const dly = clampInt(act.delay, 0, 60, 0);
 	const analogMode = act.analogMode ?? "set";
-	const usesRelativeMode = analogMode === "step" || analogMode === "power";
+	const isEffectMode = analogMode === "effect";
+	const usesRelativeMode = analogMode === "step" || analogMode === "power" || isEffectMode;
 	const targetVal = usesRelativeMode ? null : resolveAnalogTarget(act.targetValue ?? act.aval);
 	const targetSegment = segmentByPin.get(targetPin);
 	const isAnalogTarget = isAnalogOutputType(targetSegment?.type ?? "");
-	if ((usesRelativeMode || targetVal !== null) && !isAnalogTarget) return "";
+	if (!isEffectMode && (usesRelativeMode || targetVal !== null) && !isAnalogTarget) return "";
 	if (act.powerToggle === true && analogMode !== "power") return "";
 	const targetResolution = clampInt(targetSegment?.pwmResolution, 8, 12, 8);
 	const targetMaxDuty = (1 << targetResolution) - 1;
@@ -264,12 +280,14 @@ const buildDigitalRuleActionLine = (
 		targetVal !== null
 			? `ast=${targetVal > 0 ? 1 : 0} aval=${targetVal}`
 			: `ast=${actionState}`;
-	const modeCode = analogMode === "step" ? 1 : analogMode === "power" ? 2 : 0;
+	const modeCode = isEffectMode ? 3 : analogMode === "step" ? 1 : analogMode === "power" ? 2 : 0;
 	const stepBound = act.stepUnit === "raw" ? targetMaxDuty : 100;
 	const stepDelta = clampInt(act.stepDelta, -stepBound, stepBound, 0);
 	const stepUnit = act.stepUnit === "raw" ? 1 : 0;
 	const powerToggle = act.powerToggle === true ? 1 : 0;
-	const modePart = `am=${modeCode} sd=${stepDelta} su=${stepUnit} pt=${powerToggle}`;
+	const modePart = `am=${modeCode} sd=${stepDelta} su=${stepUnit} pt=${powerToggle}${
+		isEffectMode ? buildEffectSuffix(act.effectConfig, isAnalogTarget) : ""
+	}`;
 
 	const condSuffix = buildConditionSuffix(act.conditions, act.conditionLogic, segmentByPin);
 	return `${prefix} tgt=${targetPin} hld=${hld} ${statePart} atp=${atp} dly=${dly} ${modePart}${condSuffix}\n`;
@@ -326,9 +344,10 @@ const buildAnalogRangeRuleLines = (
 			const targetSegment = segmentByPin.get(targetPin);
 			const isAnalogTarget = isAnalogOutputType(targetSegment?.type ?? "");
 			const analogMode = action.analogMode ?? "set";
-			const usesRelativeMode = analogMode === "step" || analogMode === "power";
+			const isEffectMode = analogMode === "effect";
+			const usesRelativeMode = analogMode === "step" || analogMode === "power" || isEffectMode;
 			const rawTargetValue = usesRelativeMode ? null : resolveAnalogTarget(action.targetValue ?? action.aval);
-			if ((usesRelativeMode || rawTargetValue !== null) && !isAnalogTarget) continue;
+			if (!isEffectMode && (usesRelativeMode || rawTargetValue !== null) && !isAnalogTarget) continue;
 			if (action.powerToggle === true && analogMode !== "power") continue;
 			const targetResolution = clampInt(targetSegment?.pwmResolution, 8, 12, 8);
 			const targetMaxDuty = (1 << targetResolution) - 1;
@@ -339,12 +358,14 @@ const buildAnalogRangeRuleLines = (
 			const statePart = targetValue !== null
 				? `aval=${targetValue}`
 				: `ast=${actionState ? 1 : 0}`;
-			const modeCode = analogMode === "step" ? 1 : analogMode === "power" ? 2 : 0;
+			const modeCode = isEffectMode ? 3 : analogMode === "step" ? 1 : analogMode === "power" ? 2 : 0;
 			const stepBound = action.stepUnit === "raw" ? targetMaxDuty : 100;
 			const stepDelta = clampInt(action.stepDelta, -stepBound, stepBound, 0);
 			const stepUnit = action.stepUnit === "raw" ? 1 : 0;
 			const powerToggle = action.powerToggle === true ? 1 : 0;
-			const modePart = `am=${modeCode} sd=${stepDelta} su=${stepUnit} pt=${powerToggle}`;
+			const modePart = `am=${modeCode} sd=${stepDelta} su=${stepUnit} pt=${powerToggle}${
+				isEffectMode ? buildEffectSuffix(action.effectConfig, isAnalogTarget) : ""
+			}`;
 			const atp = clampInt(action.actionType, 0, 2, 0);
 			const dly = atp > 0
 				? clampInt(action.delay, 1, 60, 5)
