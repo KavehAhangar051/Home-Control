@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.16] - 2026-12-06
+
+### Changed
+
+- Combines the module add/list tabs and auxiliary-board action into one responsive toolbar, and reduces excess height in segment-type choices while preserving the existing selection behavior, accessibility and motion.
+
 ## [1.12.15] - 2026-12-06
 
 ### Changed

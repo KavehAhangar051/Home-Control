@@ -48,11 +48,11 @@ export default function AddSegmentTypeStep({
               <label
                 key={option.value}
                 className={cn(
-                  "group flex min-h-[76px] cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset",
+                  "group flex min-h-[68px] cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset",
                   selectionTransition,
                   "motion-reduce:transition-none",
                   isSelected
-                    ? "border-accent3/45 bg-accent3/10"
+                    ? "border-accent3/55 bg-accent3/10"
                     : "border-border-color/70 bg-bg-main hover:border-border-color hover:bg-card-hover-bg",
                 )}
               >
@@ -82,7 +82,7 @@ export default function AddSegmentTypeStep({
                   <span className="block whitespace-normal break-words text-sm font-semibold leading-5 text-text-primary">
                     {option.label}
                   </span>
-                  <span id={hintId} className="block text-xs leading-[1.35rem] text-text-secondary">
+                  <span id={hintId} className="block text-xs leading-4 text-text-secondary">
                     {option.summary}
                   </span>
                 </span>

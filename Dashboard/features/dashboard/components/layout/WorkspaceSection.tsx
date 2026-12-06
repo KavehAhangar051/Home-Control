@@ -243,11 +243,13 @@ function SubsectionTabs<T extends string>({
   activeId,
   onSelect,
   ariaLabel,
+  stretch = false,
 }: {
   items: ReadonlyArray<{ id: T; compactTitle: string; icon: LucideIcon }>;
   activeId: T;
   onSelect: (id: T) => void;
   ariaLabel: string;
+  stretch?: boolean;
 }) {
   return (
     <Tabs
@@ -260,8 +262,14 @@ function SubsectionTabs<T extends string>({
       variant="pill"
       icons="selected"
       sound
+      className={stretch ? "min-w-0 flex-1" : undefined}
     >
-      <TabsList aria-label={ariaLabel} className="shadow-xs">
+      <TabsList
+        aria-label={ariaLabel}
+        className={
+          stretch ? "w-full shadow-none [&>div]:flex-1 [&>div>button]:w-full" : "shadow-xs"
+        }
+      >
         {items.map((tab) => {
           const TabIcon = tab.icon;
 
@@ -270,7 +278,11 @@ function SubsectionTabs<T extends string>({
               key={tab.id}
               value={tab.id}
               icon={<TabIcon aria-hidden="true" strokeWidth={1.75} className="size-3.5 shrink-0" />}
-              className="min-h-9 px-3 py-1.5 text-xs font-semibold sm:px-3.5 sm:text-xs"
+              className={
+                stretch
+                  ? "min-h-11 min-w-0 flex-1 px-2 py-1.5 text-xs font-semibold"
+                  : "min-h-9 px-3 py-1.5 text-xs font-semibold sm:px-3.5 sm:text-xs"
+              }
             >
               {tab.compactTitle}
             </TabsTrigger>
@@ -399,21 +411,28 @@ function ModulesWorkspace() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <SubsectionTabs
-          items={MODULES_TABS}
-          activeId={activeModulesTab}
-          onSelect={handleModulesTabSelect}
-          ariaLabel="زیربخش‌های پالایه و ماژول‌ها"
-        />
+      <div className="flex min-w-0 items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <SubsectionTabs
+            items={MODULES_TABS}
+            activeId={activeModulesTab}
+            onSelect={handleModulesTabSelect}
+            ariaLabel="زیربخش‌های پالایه و ماژول‌ها"
+            stretch
+          />
+        </div>
         <button
           type="button"
           onClick={() => openAuxNodeModal()}
           aria-label="افزودن برد کمکی"
-          className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-medium text-text-primary transition-colors duration-150 hover:border-accent3 hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:px-4 sm:text-sm"
+          className={
+            "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-semibold text-text-secondary hover:border-accent3/60 hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 " +
+            (animationsEnabled ? "transition-colors duration-150" : "transition-none") +
+            " motion-reduce:transition-none sm:w-auto sm:text-sm"
+          }
         >
-          <Cpu className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>افزودن برد کمکی</span>
+          <Cpu className="size-4 shrink-0 text-accent3" strokeWidth={1.75} aria-hidden="true" />
+          <span className="hidden sm:inline">افزودن برد کمکی</span>
         </button>
       </div>
 

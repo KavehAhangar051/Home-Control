@@ -15,6 +15,11 @@ All dashboard dropdown selectors use the shared Morph Select surface: the trigge
 - Segment cards use plain-language states: digital inputs show configured active/inactive labels or «فعال»/«غیرفعال» defaults; PWM outputs show «روشن» or «خاموش» without protocol labels. Analog-input cards prioritize the interpreted sensor value and its bar/gauge over raw ADC diagnostics and threshold numbers.
 - LM35 sensor segments use the Gauge UI Temperature dial only when Gauge display mode is selected. The dial uses the dashboard's monochrome text/border tokens, a stable per-segment display domain and editable cutoffs; its numeric reading remains the calibrated Celsius value. Display-domain settings are presentation-only and do not alter LM35 calibration, ADC values or ESP32 commands. Text mode and compact workspace display retain their existing value treatment.
 
+## Module management and add-segment flow
+
+- Keep the add/list subsection tabs and auxiliary-board action in one responsive toolbar. On narrow screens the auxiliary-board action becomes icon-only while retaining its accessible label.
+- Use compact, content-led selection rows for segment types. Selected state remains explicit through the accent surface and checkmark without reserving unnecessary blank height.
+
 ## Android download experience
 
 - Provide a dedicated static `/download/` page with a direct link to the latest `Home-Control-Dashboard.apk` GitHub Release asset.
