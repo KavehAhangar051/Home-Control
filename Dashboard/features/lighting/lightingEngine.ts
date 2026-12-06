@@ -70,7 +70,7 @@ function resolveTickDelayMs(config: FlasherConfig): number {
 }
 
 /** Computes each target lighting segment's target state and % brightness for the given effect tick. */
-export function computeFlasherFrameEntries(params: {
+function computeFlasherFrameEntries(params: {
   effectId: FlasherEffectId;
   segments: Segment[];
   tickIndex: number;

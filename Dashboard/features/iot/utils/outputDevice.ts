@@ -62,12 +62,4 @@ export function isLightingOutputSegment(
   return isOutputSegmentType(segment.type) && segment.outputCategory === "lighting";
 }
 
-/** Returns display metadata for a given output category. */
-export function getOutputDeviceCategoryMeta(
-  category?: OutputDeviceCategory | null,
-): OutputDeviceCategoryOption {
-  return category === "lighting"
-    ? OUTPUT_DEVICE_CATEGORY_OPTIONS[0]
-    : OUTPUT_DEVICE_CATEGORY_OPTIONS[1];
-}
 

@@ -21,6 +21,13 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.12.3] - 2026-12-06
+
+### Fixed
+
+- Makes each lighting segment selection a single accessible checkbox control, preserving the full-card click target without nesting a checkbox button inside an invalid form label.
+- Removes unused output-category metadata and keeps the flasher frame calculator private to its engine module.
+
 ## [1.12.2] - 2026-12-06
 
 ### Changed
