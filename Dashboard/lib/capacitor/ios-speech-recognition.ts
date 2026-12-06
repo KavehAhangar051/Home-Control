@@ -29,9 +29,8 @@ export interface IosSpeechRecognitionPlugin {
   cancelSpeechRecognition(): Promise<{ cancelled: boolean }>;
 }
 
-export const IosSpeechRecognition = registerPlugin<IosSpeechRecognitionPlugin>(
-  "IOSSpeechRecognition",
-);
+export const IosSpeechRecognition =
+  registerPlugin<IosSpeechRecognitionPlugin>("IOSSpeechRecognition");
 
 export function isIosNativeRuntime(): boolean {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios";
