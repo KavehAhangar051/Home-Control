@@ -71,8 +71,10 @@ export function updateCanvasNodePositionDraft(
 
   for (let i = 0; i < draft.entries.length; i++) {
     const entry = draft.entries[i];
+
     const entryX =
       i === 0 ? nextX : snapCanvasCoordinate(entry.startX + appliedDx, snapToGrid);
+
     const entryY =
       i === 0 ? nextY : snapCanvasCoordinate(entry.startY + appliedDy, snapToGrid);
 

@@ -37,6 +37,7 @@ const dragChildren = segments
     rect: nodeRects[canvasSegmentNodeId(segment.id)],
   }));
 const dragDelta = { x: 37, y: -21 };
+const alternateDragDelta = { x: 53, y: -37 };
 const dragPositionDraft = createCanvasNodePositionDraft(
   dragGroupId,
   dragGroupRect,
@@ -111,7 +112,7 @@ export function registerCanvasInteractionBenchmarks(bench) {
       }),
     )
     .add("canvas: cascade-drag group and all child nodes", () => {
-      const offset = dragFrameIndex++ % 2 === 0 ? dragDelta : { x: 53, y: -37 };
+      const offset = dragFrameIndex++ % 2 === 0 ? dragDelta : alternateDragDelta;
       updateCanvasNodePositionDraft(dragPositionDraft, offset.x, offset.y, true);
 
       const primary = dragPositionDraft.entries[0];

@@ -27,9 +27,11 @@ export function getCanvasNodeDomStyle(rect: CanvasNodeRect): CanvasNodeDomStyle 
 export function findCanvasNodeElement(nodeId: string): HTMLElement | null {
   if (typeof document === "undefined") return null;
 
-  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+  const escapeSelector = globalThis.CSS?.escape;
+
+  if (escapeSelector) {
     return document.querySelector<HTMLElement>(
-      `[data-canvas-node-id="${CSS.escape(nodeId)}"]`,
+      `[data-canvas-node-id="${escapeSelector(nodeId)}"]`,
     );
   }
 

@@ -111,10 +111,12 @@ function updateResizedNodeRect(
   if (direction.includes("n")) rawHeight = startRect.height - dy;
 
   const clamped = clampCanvasNodeSize(kind, activeSubMode, rawWidth, rawHeight, snapToGrid);
+
   const nextX = snapCanvasCoordinate(
     direction.includes("w") ? snappedRightEdge - clamped.width : rawX,
     snapToGrid,
   );
+
   const nextY = snapCanvasCoordinate(
     direction.includes("n") ? snappedBottomEdge - clamped.height : rawY,
     snapToGrid,
@@ -210,6 +212,7 @@ export function useCanvasNodeInteractions({
       let hasExceededThreshold = false;
       const zoom = viewportRef.current.zoom;
       const nodeElement = findCanvasNodeElement(nodeId);
+
       const tiltEl =
         nodeElement?.querySelector<HTMLElement>('[data-canvas-node-motion="true"]') ??
         nodeElement;
@@ -225,11 +228,13 @@ export function useCanvasNodeInteractions({
         segmentsByGroup,
         nodesRef.current,
       );
+
       const positionDraft = createCanvasNodePositionDraft(
         nodeId,
         startRect,
         childInitialRects,
       );
+
       const nodeElements: Array<HTMLElement | null> = [nodeElement];
 
       for (let i = 0; i < childInitialRects.length; i++) {
