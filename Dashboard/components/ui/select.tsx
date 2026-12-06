@@ -307,6 +307,7 @@ export function Select({
   );
 
   const selectedOption = currentValue !== null ? optionMap.get(currentValue) : undefined;
+
   const panelLabel =
     selectedOption?.label ?? optionMap.values().next().value?.label ?? "انتخاب کنید";
 
