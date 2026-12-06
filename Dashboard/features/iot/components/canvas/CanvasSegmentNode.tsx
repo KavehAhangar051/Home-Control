@@ -329,7 +329,6 @@ export default React.memo(function CanvasSegmentNode({
     onSetPinState: handleSetPinStateOptimistic,
   });
 
-
   const { countdown } = useAutoOffTimer({
     isPinOn: effectivePinOn,
     autoOff: segment.auto_off,

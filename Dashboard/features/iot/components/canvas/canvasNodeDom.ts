@@ -30,9 +30,7 @@ export function findCanvasNodeElement(nodeId: string): HTMLElement | null {
   const escapeSelector = globalThis.CSS?.escape;
 
   if (escapeSelector) {
-    return document.querySelector<HTMLElement>(
-      `[data-canvas-node-id="${escapeSelector(nodeId)}"]`,
-    );
+    return document.querySelector<HTMLElement>(`[data-canvas-node-id="${escapeSelector(nodeId)}"]`);
   }
 
   const nodes = document.querySelectorAll<HTMLElement>("[data-canvas-node='true']");
@@ -65,10 +63,7 @@ export function applyCanvasNodePositionToDom(
 }
 
 /** Update the complete committed geometry during a resize gesture. */
-export function applyCanvasNodeRectToDom(
-  element: HTMLElement | null,
-  rect: CanvasNodeRect,
-): void {
+export function applyCanvasNodeRectToDom(element: HTMLElement | null, rect: CanvasNodeRect): void {
   if (!element?.isConnected) return;
 
   writePixelValue(element, "--canvas-node-x", rect.x);
