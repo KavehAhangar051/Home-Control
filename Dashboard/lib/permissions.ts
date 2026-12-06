@@ -514,7 +514,9 @@ async function requestNotificationAccess(): Promise<PermissionStateStatus> {
 
 export async function openDashboardAppSettings(): Promise<boolean> {
   if (isAndroidNativeRuntime()) return openAndroidAppSettings();
+
   if (isIosNativeRuntime()) return openIosAppSettings();
+
   return false;
 }
 
