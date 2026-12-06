@@ -1,5 +1,6 @@
 import type { SegmentRule, SegmentStateLabels } from "@/features/iot/hooks/store/types";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
+import type { OutputDeviceCategory } from "@/features/iot/utils/outputDevice";
 
 export interface SegmentData {
   id: string;
@@ -26,6 +27,7 @@ export interface SegmentData {
   isVirtual?: boolean;
   nodeId?: number;
   remotePin?: number;
+  outputCategory?: OutputDeviceCategory;
   rule?: SegmentRule;
 }
 

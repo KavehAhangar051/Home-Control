@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import type { Segment, SegmentStateLabels } from "@/features/iot/hooks/store/types";
+import type {
+  Segment,
+  SegmentStateLabels,
+  WorkspaceView,
+} from "@/features/iot/hooks/store/types";
+import { isLightingOutputSegment, type OutputDeviceCategory } from "@/features/iot/utils/outputDevice";
+import { syncSelectedLightingSegments } from "@/features/lighting/lightingEngine";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import {
@@ -44,7 +50,7 @@ export interface VirtualSegmentAddOptions {
 }
 
 interface UseSegmentManagementProps {
-  setActiveWorkspaceView: (view: "home" | "modules" | "automations" | "settings") => void;
+  setActiveWorkspaceView: (view: WorkspaceView) => void;
   updatePinOnServer: (pin: string, state: boolean) => Promise<boolean>;
 }
 
@@ -84,6 +90,7 @@ export function useSegmentManagement({
       analogInputConfig?: AnalogInputSegmentOptions,
       virtualOptions?: VirtualSegmentAddOptions,
       stateLabels?: SegmentStateLabels,
+      outputCategory?: OutputDeviceCategory,
     ) => {
       const storeBefore = useIoTStore.getState();
 
@@ -100,6 +107,7 @@ export function useSegmentManagement({
           analogConfig,
           analogInputConfig,
           stateLabels,
+          outputCategory,
           isVirtual: virtualOptions?.isVirtual,
           nodeId: virtualOptions?.nodeId,
           remotePin: virtualOptions?.remotePin,
@@ -340,6 +348,7 @@ export function useSegmentManagement({
       });
 
       setSegments(nextSegments);
+      syncSelectedLightingSegments(nextSegments.filter(isLightingOutputSegment));
 
       if (removed && removed.type !== "placeholder") {
         publishDeleteSegmentCommand(removed.id, removed.pin);
@@ -359,13 +368,17 @@ export function useSegmentManagement({
         setGroupsOrder(
           (prev) => planRemoveGroup({ groupsOrder: prev, segments: [], groupId }).nextGroupsOrder,
         );
-        setSegments((prev) =>
-          prev.filter(
+        setSegments((prev) => {
+          const nextSegments = prev.filter(
             (segment) =>
               resolveSegmentGroup(segment.group) !== groupId &&
               !(segment.isVirtual && segment.nodeId === auxNode.nodeId),
-          ),
-        );
+          );
+
+          syncSelectedLightingSegments(nextSegments.filter(isLightingOutputSegment));
+
+          return nextSegments;
+        });
         store.showToast(`برد کمکی «${auxNode.name}» و سگمنت‌های آن حذف شدند.`, "success");
 
         return;
@@ -382,9 +395,17 @@ export function useSegmentManagement({
       setGroupsOrder(
         (prev) => planRemoveGroup({ groupsOrder: prev, segments: [], groupId }).nextGroupsOrder,
       );
-      setSegments(
-        (prev) => planRemoveGroup({ groupsOrder: [], segments: prev, groupId }).nextSegments,
-      );
+      setSegments((prev) => {
+        const nextSegments = planRemoveGroup({
+          groupsOrder: [],
+          segments: prev,
+          groupId,
+        }).nextSegments;
+
+        syncSelectedLightingSegments(nextSegments.filter(isLightingOutputSegment));
+
+        return nextSegments;
+      });
     },
     [removeAuxNode, setGroupsOrder, setSegments],
   );

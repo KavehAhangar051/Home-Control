@@ -92,6 +92,8 @@ export default function AddSegmentForm({
     errorField,
     buttonMode,
     setButtonMode,
+    outputCategory,
+    setOutputCategory,
     pwmResolution,
     setPwmResolution,
     pwmFrequency,
@@ -163,7 +165,9 @@ export default function AddSegmentForm({
         ? "esp32-hardware-pin"
         : errorField === "remote-pin"
           ? "virtual-remote-pin-input"
-          : null;
+          : errorField === "output-category"
+            ? "output-device-category"
+            : null;
 
     if (fieldId) document.getElementById(fieldId)?.focus();
   }, [errorField, errorText, step]);
@@ -262,6 +266,8 @@ export default function AddSegmentForm({
                           onOpenAuxNodeModal={openAuxNodeModal}
                           buttonMode={buttonMode}
                           setButtonMode={setButtonMode}
+                          outputCategory={outputCategory}
+                          setOutputCategory={setOutputCategory}
                           pwmResolution={pwmResolution}
                           setPwmResolution={setPwmResolution}
                           pwmFrequency={pwmFrequency}

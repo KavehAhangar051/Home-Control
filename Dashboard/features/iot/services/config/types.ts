@@ -1,4 +1,5 @@
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
+import type { OutputDeviceCategory } from "@/features/iot/utils/outputDevice";
 
 export type MacroConditionParameter =
   | "time_range"
@@ -231,6 +232,8 @@ export interface EspConfig {
     isVirtual?: boolean;
     nodeId?: number;
     remotePin?: number;
+    /** Dashboard-only output device category (`lighting` vs `other`). */
+    outputCategory?: OutputDeviceCategory;
     rule?: {
       active?: boolean;
       highActions?: Array<{

@@ -43,6 +43,11 @@ import {
 } from "@/features/iot/utils/auxNodeUtils";
 import { validateConditionEntry } from "@/features/iot/utils/conditionValidation";
 import { validateEsp32Pin, validateManagedPin } from "@/features/iot/utils/pinValidation";
+import {
+  isOutputSegmentType,
+  normalizeOutputDeviceCategory,
+  type OutputDeviceCategory,
+} from "@/features/iot/utils/outputDevice";
 import { getAnalogRangeActions } from "@/features/iot/utils/analogRangeActions";
 
 export interface AddSegmentInput {
@@ -57,6 +62,7 @@ export interface AddSegmentInput {
   analogConfig?: AnalogSegmentOptions;
   analogInputConfig?: AnalogInputSegmentOptions;
   stateLabels?: SegmentStateLabels;
+  outputCategory?: OutputDeviceCategory;
   isVirtual?: boolean;
   nodeId?: number;
   remotePin?: number;
@@ -309,6 +315,14 @@ export function planAddSegment(params: {
     );
     newSegment.analogValue = 0;
     newSegment.state = false;
+  }
+
+  const resolvedCategory = isOutputSegmentType(input.type)
+    ? normalizeOutputDeviceCategory(input.outputCategory)
+    : undefined;
+
+  if (resolvedCategory !== undefined) {
+    newSegment.outputCategory = resolvedCategory;
   }
 
   const nextSegments = [...segments];

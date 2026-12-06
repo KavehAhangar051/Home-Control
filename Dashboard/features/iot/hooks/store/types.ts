@@ -21,6 +21,7 @@ export type {
 
 import type { DashboardFontId } from "@/lib/fonts";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
+import type { OutputDeviceCategory } from "@/features/iot/utils/outputDevice";
 
 export type {
   AuxNodeConfig,
@@ -135,6 +136,7 @@ export interface Segment {
   isVirtual?: boolean;
   nodeId?: number;
   remotePin?: number;
+  outputCategory?: OutputDeviceCategory;
   rule?: SegmentRule;
 }
 
@@ -312,9 +314,11 @@ export interface UiSlice {
   setHasReceivedMqttStatus: (received: boolean) => void;
 }
 
-export type WorkspaceView = "home" | "modules" | "automations" | "settings";
+export type WorkspaceView = "home" | "modules" | "lighting" | "automations" | "settings";
 
 export type ModulesSubTab = "add" | "list";
+
+export type LightingSubTab = "flasher" | "devices";
 
 export type AutomationsSubTab = "create" | "manage" | "workflows";
 
@@ -328,6 +332,7 @@ export interface MenuSlice {
   editingAuxNodeId: number | null;
   activeSettingsTab: string;
   activeModulesTab: ModulesSubTab;
+  activeLightingTab: LightingSubTab;
   activeAutomationsTab: AutomationsSubTab;
   openSegmentMenuId: string | null;
   setIsMenuOpen: (o: boolean) => void;
@@ -337,6 +342,7 @@ export interface MenuSlice {
   closeAuxNodeModal: () => void;
   setActiveSettingsTab: (t: string) => void;
   setActiveModulesTab: (tab: ModulesSubTab) => void;
+  setActiveLightingTab: (tab: LightingSubTab) => void;
   setActiveAutomationsTab: (tab: AutomationsSubTab) => void;
   setOpenSegmentMenuId: (id: string | null) => void;
 }

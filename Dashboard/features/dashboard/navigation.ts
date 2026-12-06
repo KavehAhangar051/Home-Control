@@ -5,12 +5,14 @@ import {
   GitBranch,
   LayoutGrid,
   LayoutList,
+  Lightbulb as LucideLightbulb,
   ListChecks,
   type LucideIcon,
   Mic,
   PackagePlus,
   Palette,
   Radio,
+  Sparkles,
   Volume2,
   Wifi,
   Workflow,
@@ -21,6 +23,7 @@ import {
   Clock3,
   House,
   Layers,
+  Lightbulb,
   Settings,
   Settings2,
 } from "@/components/ui/hugeicons-groups/navigation";
@@ -53,6 +56,13 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
     navIcon: Layers,
     sectionIcon: Layers,
   },
+  lighting: {
+    id: "lighting",
+    title: "تجهیزات روشنایی",
+    description: "مدیریت روشنایی، دیمر، رقص نور و افکت‌های چراغ‌ها",
+    navIcon: Lightbulb,
+    sectionIcon: Lightbulb,
+  },
   automations: {
     id: "automations",
     title: "اتوماسیون‌ها",
@@ -81,6 +91,25 @@ export interface ModulesTabMeta {
 export const MODULES_TABS: readonly ModulesTabMeta[] = [
   { id: "add", title: "افزودن قطعه جدید", compactTitle: "افزودن قطعه", icon: PackagePlus },
   { id: "list", title: "مدیریت و لیست قطعات", compactTitle: "لیست قطعات", icon: LayoutList },
+] as const;
+
+export type LightingTabId = "flasher" | "devices";
+
+export interface LightingTabMeta {
+  id: LightingTabId;
+  title: string;
+  compactTitle: string;
+  icon: LucideIcon;
+}
+
+export const LIGHTING_TABS: readonly LightingTabMeta[] = [
+  { id: "flasher", title: "رقص نور و افکت‌ها", compactTitle: "رقص نور", icon: Sparkles },
+  {
+    id: "devices",
+    title: "کنترل تجهیزات روشنایی",
+    compactTitle: "کنترل روشنایی",
+    icon: LucideLightbulb,
+  },
 ] as const;
 
 export type AutomationsTabId = "create" | "manage" | "workflows";

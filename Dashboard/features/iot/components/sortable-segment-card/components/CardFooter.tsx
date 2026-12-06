@@ -2,6 +2,8 @@ import { memo } from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
+import { useIsSegmentFlashing } from "@/features/lighting/lightingEngine";
 import type { SegmentData } from "../core/types";
 
 interface CardFooterProps {
@@ -103,6 +105,7 @@ function CardFooter({
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
   const statusText = getStatusText(segment, isPinOn, mode, countdown);
   const dotClass = getStatusDotClass(isPinOn, mode, isPending);
+  const isFlashing = useIsSegmentFlashing(segment.id) && isLightingOutputSegment(segment);
 
   const showAutoOffBadge =
     showSegmentSettingsMenus &&
@@ -140,6 +143,11 @@ function CardFooter({
             dir="ltr"
           >
             {autoOffValue}s
+          </span>
+        )}
+        {!isUltraCompact && isFlashing && (
+          <span className="rounded border border-accent3/40 bg-accent3/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent3 shrink-0">
+            رقص نور
           </span>
         )}
       </div>

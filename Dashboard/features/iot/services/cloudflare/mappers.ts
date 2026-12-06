@@ -41,6 +41,10 @@ import {
   normalizeMacroRecord,
   normalizeRuleGuardCondition,
 } from "@/features/iot/utils/macroEngine";
+import {
+  isOutputSegmentType,
+  normalizeOutputDeviceCategory,
+} from "@/features/iot/utils/outputDevice";
 import { CANONICAL_CONFIG_VERSION, createDefaultDeviceInfo } from "../config/defaults";
 import { getCloudflareWorkerUrl } from "./config";
 
@@ -500,6 +504,14 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
 
   if (normalizedRule !== undefined) {
     normalized.rule = normalizedRule;
+  }
+
+  const normalizedCategory = normalizeOutputDeviceCategory(segment.outputCategory);
+
+  if (isOutputSegmentType(normalized.type) && normalizedCategory !== undefined) {
+    normalized.outputCategory = normalizedCategory;
+  } else {
+    delete normalized.outputCategory;
   }
 
   const parsedPin = Number(segment.pin);

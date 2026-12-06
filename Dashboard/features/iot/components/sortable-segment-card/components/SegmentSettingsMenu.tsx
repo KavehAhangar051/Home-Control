@@ -1,9 +1,22 @@
+import { Sparkles, Square } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import React from "react";
 import { createPortal } from "react-dom";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
+import { Select } from "@/components/ui/select";
+import { useOptionalDashboard } from "@/features/dashboard/context/DashboardContext";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import {
+  isLightingOutputSegment,
+  isOutputSegmentType,
+  OUTPUT_DEVICE_CATEGORY_OPTIONS,
+} from "@/features/iot/utils/outputDevice";
+import {
+  toggleSingleSegmentFlasher,
+  useIsSegmentFlashing,
+} from "@/features/lighting/lightingEngine";
 import {
   adcValueToPercent,
   adcValueToVoltage,
@@ -70,12 +83,21 @@ export default function SegmentSettingsMenu({
   countdown,
   autoOffMenuProps,
 }: SegmentSettingsMenuProps) {
+  const dashboard = useOptionalDashboard();
+  const handleUpdateOutputCategory = dashboard?.handleUpdateOutputCategory;
+  const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
+  const setActiveLightingTab = useIoTStore((s) => s.setActiveLightingTab);
+  const isSegmentFlashing = useIsSegmentFlashing(segment.id);
   const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);
   const livePwmResolution = useIoTStore((s) => s.pinsPwmResolution[segment.pin]);
   const reduceMotion = useDashboardReducedMotion();
   const isAnalogOutput = isAnalogOutputSegment(segment);
   const isAnalogInput = isAnalogInputSegment(segment);
   const isReadOnlyInput = isReadOnlyInputSegment(segment);
+  const isOutputSegment = isOutputSegmentType(segment.type);
+  const isLightingOutput = isLightingOutputSegment(segment);
+
+  const isFlashingHere = isLightingOutput && isSegmentFlashing;
 
   const pwmRes = clampPwmResolution(livePwmResolution ?? segment.pwmResolution);
   const pwmFreq = clampPwmFrequency(segment.pwmFrequency);
@@ -204,6 +226,75 @@ export default function SegmentSettingsMenu({
                     countdown={countdown}
                     {...autoOffMenuProps}
                   />
+                </div>
+              </div>
+            )}
+
+            {/* Output Device Category (Lighting vs Other) */}
+            {isOutputSegment && handleUpdateOutputCategory && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-semibold text-text-secondary">
+                  نوع دستگاه متصل
+                </span>
+                <Select
+                  aria-label={`نوع دستگاه متصل به ${segment.title}`}
+                  value={segment.outputCategory === "lighting" ? "lighting" : "other"}
+                  onChange={(event) => {
+                    const next = event.target.value;
+
+                    if (next === "lighting" || next === "other") {
+                      handleUpdateOutputCategory(segment.id, next);
+                    }
+                  }}
+                  className="h-9 rounded-xl font-sans text-xs"
+                >
+                  {OUTPUT_DEVICE_CATEGORY_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value} className="bg-card-bg-solid">
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
+
+            {/* Flasher / Light-Show Controls — strictly exposed only for lighting outputs */}
+            {isLightingOutput && (
+              <div className="flex flex-col gap-1.5 rounded-xl border border-accent3/30 bg-accent3/8 p-2.5">
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-text-primary">
+                  <Sparkles className="size-3.5 text-accent3" aria-hidden="true" />
+                  <span>رقص نور و فلاشر</span>
+                </span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Button
+                    variant={isFlashingHere ? "destructive" : "accent"}
+                    size="sm"
+                    onClick={() => toggleSingleSegmentFlasher(segment.id)}
+                    className="min-h-8 gap-1 px-2 text-[11px] font-semibold"
+                  >
+                    {isFlashingHere ? (
+                      <>
+                        <Square className="size-3 fill-current" aria-hidden="true" />
+                        <span>توقف فلاشر</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="size-3" aria-hidden="true" />
+                        <span>شروع فلاشر</span>
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      onCloseMenu();
+                      setActiveLightingTab("flasher");
+                      setActiveWorkspaceView("lighting");
+                    }}
+                    className="min-h-8 px-2 text-[11px] font-semibold"
+                  >
+                    مدیریت روشنایی
+                  </Button>
                 </div>
               </div>
             )}

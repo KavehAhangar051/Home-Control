@@ -15,6 +15,8 @@ import {
 import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
+import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
+import { useIsSegmentFlashing } from "@/features/lighting/lightingEngine";
 import { getSegmentTileDensity } from "../core/segmentTileDensity";
 import type { SegmentData } from "../core/types";
 
@@ -57,6 +59,7 @@ function AnalogOutputBody({
   const dashboard = useOptionalDashboard();
   const handleSetPinAnalogValue = dashboard?.handleSetPinAnalogValue;
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
+  const isFlashing = useIsSegmentFlashing(segment.id) && isLightingOutputSegment(segment);
 
   const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);
   const liveLastNonZero = useIoTStore((s) => s.pinsLastNonZeroValue[segment.pin]);
@@ -275,6 +278,11 @@ function AnalogOutputBody({
                   dir="ltr"
                 >
                   {autoOffValue}s
+                </span>
+              )}
+              {isFlashing && (
+                <span className="rounded border border-accent3/40 bg-accent3/15 px-1 py-0 text-[10px] font-semibold text-accent3 shrink-0">
+                  رقص نور
                 </span>
               )}
             </div>

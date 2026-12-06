@@ -21,8 +21,17 @@ import { DockItem, DockSeparator } from "@/components/motion/dock";
 import { ExpandableTabs, type ExpandableTabsItem } from "@/components/motion/expandable-tabs";
 import { resolveMobileDockTabAction } from "@/components/motion/expandable-tabs-layout";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
-import { Clock3, House, Layers, Mic, Settings, Zap } from "@/components/ui/hugeicons-groups/shell";
+import {
+  Clock3,
+  House,
+  Layers,
+  Mic,
+  Settings,
+  Zap,
+} from "@/components/ui/hugeicons-groups/shell";
+import { Lightbulb } from "@/components/ui/hugeicons-groups/navigation";
 import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
+import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import { useMobileVoiceCommand } from "@/features/dashboard/hooks/useMobileVoiceCommand";
 import {
@@ -46,6 +55,7 @@ function isMobileDockTabId(value: string | null): value is MobileDockTabId {
   return (
     value === "home" ||
     value === "modules" ||
+    value === "lighting" ||
     value === "automations" ||
     value === "settings" ||
     value === "macros"
@@ -63,7 +73,7 @@ const DISPLAY_MODE_OPTIONS: ReadonlyArray<{
   { id: "spatial", label: "سه‌بعدی", icon: Box },
 ];
 
-const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home"];
+const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "lighting"];
 
 function MobileDockMacrosLoading() {
   return (
@@ -144,6 +154,7 @@ export default function MobileDockNav() {
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const activeGroupId = useIoTStore((s) => s.activeGroupId);
   const activeSegmentId = useIoTStore((s) => s.activeSegmentId);
+  const hasLightingSegments = useIoTStore((s) => s.segments.some(isLightingOutputSegment));
 
   const visibleMacros = useMemo(() => filterVisibleMacros(macros), [macros]);
   const activeSettingsTab = resolveSettingsTabId(rawSettingsTab);
@@ -229,14 +240,24 @@ export default function MobileDockNav() {
 
   const handleTabClick = useCallback(
     (id: string) => {
-      triggerHaptic("tap");
-
       if (!isMobileDockTabId(id)) return;
 
       const clicked = id;
 
+      if (clicked === "lighting" && !hasLightingSegments) return;
+
+      triggerHaptic("tap");
+
       if (clicked === "macros") {
         setOpenPanel((current) => (current === "macros" ? null : "macros"));
+
+        return;
+      }
+
+      if (clicked === "lighting") {
+        preloadWorkspaceSection();
+        setActiveWorkspaceView("lighting");
+        setOpenPanel(null);
 
         return;
       }
@@ -258,7 +279,7 @@ export default function MobileDockNav() {
 
       setOpenPanel(result.nextOpenPanelId);
     },
-    [activeWorkspaceView, openPanel, setActiveWorkspaceView],
+    [activeWorkspaceView, hasLightingSegments, openPanel, setActiveWorkspaceView],
   );
 
   const items = useMemo<ExpandableTabsItem[]>(() => {
@@ -363,6 +384,16 @@ export default function MobileDockNav() {
         ),
       },
       {
+        id: "lighting",
+        label: "روشنایی",
+        ariaLabel: hasLightingSegments
+          ? "تجهیزات روشنایی"
+          : "تجهیزات روشنایی (برای فعال‌سازی، یک خروجی روشنایی اضافه کنید)",
+        icon: <Lightbulb className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />,
+        disabled: !hasLightingSegments,
+        content: null,
+      },
+      {
         id: "automations",
         label: "اتوماسیون",
         icon: <Clock3 className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />,
@@ -455,6 +486,7 @@ export default function MobileDockNav() {
     handleSelectGroupFilter,
     handleSelectModulesTab,
     handleSelectSettingsTab,
+    hasLightingSegments,
     recentMacroId,
     selectedGroupFilter,
     visibleMacros,

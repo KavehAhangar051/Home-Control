@@ -14,8 +14,9 @@ import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
   AUTOMATIONS_TABS,
-  type AutomationsTabId,
+  LIGHTING_TABS,
   MODULES_TABS,
+  type AutomationsTabId,
   type ModulesTabId,
   resolveSettingsTabId,
   SETTINGS_TABS,
@@ -151,15 +152,27 @@ const OtaSection = createRetryableLazy(
   { loading: <FormPanelSkeleton /> },
 );
 
-type WorkspaceSectionView = "modules" | "automations" | "settings";
+const LightingWorkspace = createRetryableLazy(
+  () => import("@/features/lighting/components/LightingWorkspace"),
+  { loading: <FormPanelSkeleton /> },
+);
+
+type WorkspaceSectionView = "modules" | "lighting" | "automations" | "settings";
 
 function useActiveSubsectionMeta(view: WorkspaceSectionView) {
   const activeModulesTab = useIoTStore((state) => state.activeModulesTab);
+  const activeLightingTab = useIoTStore((state) => state.activeLightingTab);
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
   const rawActiveSettingsTab = useIoTStore((state) => state.activeSettingsTab);
 
   if (view === "modules") {
     const found = MODULES_TABS.find((t) => t.id === activeModulesTab) ?? MODULES_TABS[0];
+
+    return { title: found.title, icon: found.icon };
+  }
+
+  if (view === "lighting") {
+    const found = LIGHTING_TABS.find((t) => t.id === activeLightingTab) ?? LIGHTING_TABS[0];
 
     return { title: found.title, icon: found.icon };
   }
@@ -218,6 +231,7 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
       </header>
 
       {view === "modules" && <ModulesWorkspace />}
+      {view === "lighting" && <LightingWorkspace />}
       {view === "automations" && <AutomationsWorkspace />}
       {view === "settings" && <SettingsWorkspace />}
     </Container>

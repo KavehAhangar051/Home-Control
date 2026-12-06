@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Sliders } from "@/components/ui/hugeicons-groups/shell";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
+import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
 import {
   clampAdcResolution,
   clampAdcSampleInterval,
@@ -89,11 +90,14 @@ function getSegmentSpecLabel(seg: Segment): string {
   if (isAnalogOutputSegment(seg)) {
     const res = clampPwmResolution(seg.pwmResolution);
     const freq = clampPwmFrequency(seg.pwmFrequency);
+    const lightingSuffix = isLightingOutputSegment(seg) ? " · تجهیز روشنایی" : "";
 
-    return `خروجی PWM · ${res} بیت · ${freq}Hz`;
+    return `خروجی PWM · ${res} بیت · ${freq}Hz${lightingSuffix}`;
   }
 
-  return seg.mode === "push" ? "شستی لحظه‌ای" : "کلید دوحالته";
+  const lightingSuffix = isLightingOutputSegment(seg) ? " · تجهیز روشنایی" : "";
+
+  return `${seg.mode === "push" ? "شستی لحظه‌ای" : "کلید دوحالته"}${lightingSuffix}`;
 }
 
 export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }: SegmentListProps) {

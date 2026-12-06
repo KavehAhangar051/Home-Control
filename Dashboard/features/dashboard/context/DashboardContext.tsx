@@ -27,6 +27,7 @@ export interface DashboardContextInterface {
     | "handleUpdateSegmentRule"
     | "handleUpdateSegmentAutoOff"
     | "handleUpdateAnalogInputConfig"
+    | "handleUpdateOutputCategory"
     | "handleRemoveGroup"
     | "handleTogglePin"
     | "handleSetPinState"
@@ -100,6 +101,7 @@ export function DashboardProvider({ children, value }: DashboardProviderProps) {
       handleUpdateSegmentRule: resolved.handleUpdateSegmentRule,
       handleUpdateSegmentAutoOff: resolved.handleUpdateSegmentAutoOff,
       handleUpdateAnalogInputConfig: resolved.handleUpdateAnalogInputConfig,
+      handleUpdateOutputCategory: resolved.handleUpdateOutputCategory,
       handleRemoveGroup: resolved.handleRemoveGroup,
       handleTogglePin: resolved.handleTogglePin,
       handleSetPinState: resolved.handleSetPinState,
@@ -128,6 +130,7 @@ export function DashboardProvider({ children, value }: DashboardProviderProps) {
       resolved.handleUpdateSegmentRule,
       resolved.handleUpdateSegmentAutoOff,
       resolved.handleUpdateAnalogInputConfig,
+      resolved.handleUpdateOutputCategory,
       resolved.handleRemoveGroup,
       resolved.handleTogglePin,
       resolved.handleSetPinState,

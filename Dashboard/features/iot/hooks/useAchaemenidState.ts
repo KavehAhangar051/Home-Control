@@ -64,6 +64,7 @@ function useAchaemenidState() {
     handleUpdateSegmentRule,
     handleUpdateSegmentAutoOff,
     handleUpdateAnalogInputConfig,
+    handleUpdateOutputCategory,
   } = useSegmentUpdates();
 
   return {
@@ -86,6 +87,7 @@ function useAchaemenidState() {
     handleUpdateSegmentRule,
     handleUpdateSegmentAutoOff,
     handleUpdateAnalogInputConfig,
+    handleUpdateOutputCategory,
     handleRemoveGroup,
     handleTogglePin,
     handleSetPinState,

@@ -31,6 +31,11 @@ import {
   MAX_TOTAL_SEGMENTS,
 } from "@/features/iot/utils/auxNodeUtils";
 import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
+import {
+  isOutputSegmentType,
+  type OutputDeviceCategory,
+  type OutputDeviceCategoryDraft,
+} from "@/features/iot/utils/outputDevice";
 import type { Segment } from "../core/types";
 import type { SegmentStateLabels } from "@/features/iot/hooks/store/types";
 
@@ -38,7 +43,7 @@ export type SegmentSourceMode = "local" | "virtual";
 
 export type AddSegmentWizardStep = 0 | 1 | 2;
 
-type AddSegmentErrorField = "form" | "local-pin" | "remote-pin";
+type AddSegmentErrorField = "form" | "local-pin" | "remote-pin" | "output-category";
 
 export type OnAddSegmentFn = (
   type: string,
@@ -53,6 +58,7 @@ export type OnAddSegmentFn = (
   analogInputConfig?: AnalogInputSegmentOptions,
   virtualOptions?: VirtualSegmentAddOptions,
   stateLabels?: SegmentStateLabels,
+  outputCategory?: OutputDeviceCategory,
 ) => void;
 
 export function useAddSegmentForm(
@@ -112,6 +118,7 @@ export function useAddSegmentForm(
   };
 
   const [buttonMode, setButtonMode] = useState<"switch" | "push">("switch");
+  const [outputCategory, setOutputCategoryState] = useState<OutputDeviceCategoryDraft>("");
   const [pwmResolution, setPwmResolution] = useState<number>(DEFAULT_PWM_RESOLUTION);
   const [pwmFrequency, setPwmFrequency] = useState<number>(DEFAULT_PWM_FREQUENCY);
   const [initialPercent, setInitialPercent] = useState<number>(0);
@@ -154,9 +161,15 @@ export function useAddSegmentForm(
 
   const setSelectedType = (next: string) => {
     setSelectedTypeState(next);
+    setOutputCategoryState("");
     setActiveStateLabel("");
     setInactiveStateLabel("");
     clearValidationError();
+  };
+
+  const setOutputCategory = (next: OutputDeviceCategoryDraft) => {
+    setOutputCategoryState(next);
+    clearFieldValidationError("output-category");
   };
 
   const setTargetPin = (next: string) => {
@@ -279,6 +292,15 @@ export function useAddSegmentForm(
         return false;
       }
 
+      if (isOutputSegmentType(selectedType) && outputCategory === "") {
+        setValidationError(
+          "لطفاً نوع دستگاه متصل به این خروجی را انتخاب کنید (تجهیزات روشنایی یا سایر تجهیزات).",
+          "output-category",
+        );
+
+        return false;
+      }
+
       return true;
     }
 
@@ -319,6 +341,15 @@ export function useAddSegmentForm(
       setValidationError(
         `پایه GPIO ${normalizedLocalPin} قبلاً به «${occupiedLocalSegment.title || "قطعه دیگری"}» اختصاص یافته است.`,
         "local-pin",
+      );
+
+      return false;
+    }
+
+    if (isOutputSegmentType(selectedType) && outputCategory === "") {
+      setValidationError(
+        "لطفاً نوع دستگاه متصل به این خروجی را انتخاب کنید (تجهیزات روشنایی یا سایر تجهیزات).",
+        "output-category",
       );
 
       return false;
@@ -426,6 +457,11 @@ export function useAddSegmentForm(
           }
         : undefined;
 
+    const resolvedOutputCategory: OutputDeviceCategory | undefined =
+      isOutputSegmentType(selectedType) && (outputCategory === "lighting" || outputCategory === "other")
+        ? outputCategory
+        : undefined;
+
     if (sourceMode === "virtual" && selectedAuxNode) {
       const parsedRemote = Number(remotePin.trim());
 
@@ -455,6 +491,7 @@ export function useAddSegmentForm(
           remotePin: parsedRemote,
         },
         stateLabels,
+        resolvedOutputCategory,
       );
     } else {
       const finalPin = targetPin.trim();
@@ -481,12 +518,14 @@ export function useAddSegmentForm(
         analogInputConfig,
         undefined,
         stateLabels,
+        resolvedOutputCategory,
       );
     }
 
     setCustomTitle("");
     setActiveStateLabel("");
     setInactiveStateLabel("");
+    setOutputCategoryState("");
     setGroupName(groupsOrder.length > 0 ? groupsOrder[0] : "Test");
     setTargetPinState("");
     setRemotePinState("");
@@ -541,6 +580,8 @@ export function useAddSegmentForm(
     errorField,
     buttonMode,
     setButtonMode,
+    outputCategory,
+    setOutputCategory,
     pwmResolution,
     setPwmResolution,
     pwmFrequency,

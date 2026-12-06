@@ -38,6 +38,10 @@ export type ExpandableTabsItem = {
   icon: ReactNode;
   /** Panel shown above the dock bar when this tab is open. */
   content: ReactNode;
+  /** Disables interaction and dims the tab button (e.g., locked Lighting tab with zero lighting devices). */
+  disabled?: boolean;
+  /** Accessible description override (e.g. explaining why a disabled tab is locked). */
+  ariaLabel?: string;
 };
 
 export type ExpandableTabsClassNames = {
@@ -460,11 +464,15 @@ export function ExpandableTabs({
                   key={item.id}
                   type="button"
                   id={`${panelId}-${item.id}-trigger`}
-                  aria-expanded={isOpenTab}
+                  disabled={item.disabled}
+                  aria-disabled={item.disabled || undefined}
+                  aria-expanded={item.disabled ? undefined : isOpenTab}
                   aria-controls={`${panelId}-panel`}
                   aria-current={item.id === activeNavId ? "page" : undefined}
-                  aria-label={item.label}
+                  aria-label={item.ariaLabel ?? item.label}
                   onClick={() => {
+                    if (item.disabled) return;
+
                     if (onTabClick) {
                       onTabClick(item.id);
 
@@ -478,10 +486,14 @@ export function ExpandableTabs({
                   style={{ width: isOpenTab ? activeTabWidth : tabWidth }}
                   transition={reduce ? { duration: 0 } : TAB_CHANGE_SPRING}
                   className={cn(
-                    "relative isolate flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[18px] px-2 text-xs font-medium outline-none select-none",
+                    "relative isolate flex h-11 min-w-11 shrink-0 items-center justify-center overflow-hidden rounded-[18px] px-2 text-xs font-medium outline-none select-none",
                     "focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid",
+                    item.disabled
+                      ? "cursor-not-allowed opacity-35 text-text-muted"
+                      : "cursor-pointer",
                     isOpenTab && "min-w-0 justify-start ps-3 pe-3.5",
-                    showPill ? "text-text-primary" : "text-text-muted hover:text-text-primary",
+                    !item.disabled &&
+                      (showPill ? "text-text-primary" : "text-text-muted hover:text-text-primary"),
                     classNames?.tab,
                     showPill && classNames?.activeTab,
                   )}

@@ -17,6 +17,7 @@ export const createMenuSlice: StateCreator<IoTStoreState, [], [], MenuSlice> = (
   editingAuxNodeId: null,
   activeSettingsTab: "layout",
   activeModulesTab: "add",
+  activeLightingTab: "flasher",
   activeAutomationsTab: "create",
   openSegmentMenuId: null,
 
@@ -35,6 +36,7 @@ export const createMenuSlice: StateCreator<IoTStoreState, [], [], MenuSlice> = (
     }),
   setActiveSettingsTab: (t) => set({ activeSettingsTab: t === "voice-commands" ? "voice" : t }),
   setActiveModulesTab: (activeModulesTab) => set({ activeModulesTab }),
+  setActiveLightingTab: (activeLightingTab) => set({ activeLightingTab }),
   setActiveAutomationsTab: (activeAutomationsTab) => set({ activeAutomationsTab }),
   setOpenSegmentMenuId: (id) => set({ openSegmentMenuId: id }),
 });

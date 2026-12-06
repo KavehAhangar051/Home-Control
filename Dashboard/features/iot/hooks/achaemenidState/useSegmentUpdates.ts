@@ -19,6 +19,8 @@ import {
   rescaleAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
 import { isValidManagedPin, isVirtualSegment } from "@/features/iot/utils/auxNodeUtils";
+import { isOutputSegmentType, type OutputDeviceCategory } from "@/features/iot/utils/outputDevice";
+import { isSegmentActiveInFlasher, stopFlasher } from "@/features/lighting/lightingEngine";
 import { validateAnalogRangeRuleList, validateRuleActionList } from "./core/segmentOperations";
 
 export function useSegmentUpdates() {
@@ -219,10 +221,35 @@ export function useSegmentUpdates() {
     [setSegments],
   );
 
+  const handleUpdateOutputCategory = useCallback(
+    (id: string, outputCategory: OutputDeviceCategory) => {
+      const store = useIoTStore.getState();
+      const targetSegment = store.segments.find((segment) => segment.id === id);
+
+      if (!targetSegment || !isOutputSegmentType(targetSegment.type)) return;
+
+      if (targetSegment.outputCategory === outputCategory) return;
+
+      if (outputCategory === "other" && isSegmentActiveInFlasher(id)) {
+        stopFlasher("off");
+      }
+
+      setSegments((prev) => prev.map((s) => (s.id === id ? { ...s, outputCategory } : s)));
+      store.showToast(
+        outputCategory === "lighting"
+          ? `«${targetSegment.title}» به‌عنوان تجهیز روشنایی تنظیم شد.`
+          : `«${targetSegment.title}» به سایر تجهیزات تغییر یافت.`,
+        "success",
+      );
+    },
+    [setSegments],
+  );
+
   return {
     handleUpdateSegmentMode,
     handleUpdateSegmentAutoOff,
     handleUpdateSegmentRule,
     handleUpdateAnalogInputConfig,
+    handleUpdateOutputCategory,
   };
 }

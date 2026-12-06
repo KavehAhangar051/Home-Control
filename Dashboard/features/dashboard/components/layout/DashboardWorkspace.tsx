@@ -16,7 +16,7 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";
 import { WorkspaceSectionSkeleton } from "./WorkspaceSectionSkeletons";
 
-const WORKSPACE_VIEW_ORDER = ["home", "modules", "automations", "settings"] as const;
+const WORKSPACE_VIEW_ORDER = ["home", "modules", "lighting", "automations", "settings"] as const;
 
 const WelcomePortal = dynamic(() => import("@/features/iot/components/welcome-portal"), {
   ssr: false,

@@ -10,6 +10,10 @@ import type { AuxNodeConfig } from "@/features/iot/services/config/types";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
 import { isAnalogInputType } from "@/features/iot/utils/analogInput";
 import {
+  isOutputSegmentType,
+  type OutputDeviceCategoryDraft,
+} from "@/features/iot/utils/outputDevice";
+import {
   getAnalogMaxDuty,
   isAnalogOutputType,
   MAX_PWM_FREQUENCY,
@@ -21,6 +25,7 @@ import type { Segment } from "../core/types";
 import type { SegmentSourceMode } from "../hooks/useAddSegmentForm";
 import AnalogInputSettingsPanel from "./AnalogInputSettingsPanel";
 import ButtonModeSelector from "./ButtonModeSelector";
+import OutputDeviceSettingsPanel from "./OutputDeviceSettingsPanel";
 import PinSelector from "./PinSelector";
 import { formatPwmFrequency, getSegmentTypeMeta } from "./segmentWizardMeta";
 import VirtualPinSelector from "./VirtualPinSelector";
@@ -42,6 +47,8 @@ interface AddSegmentHardwareStepProps {
   onOpenAuxNodeModal: () => void;
   buttonMode: "switch" | "push";
   setButtonMode: (mode: "switch" | "push") => void;
+  outputCategory: OutputDeviceCategoryDraft;
+  setOutputCategory: (val: OutputDeviceCategoryDraft) => void;
   pwmResolution: number;
   setPwmResolution: (val: number) => void;
   pwmFrequency: number;
@@ -61,7 +68,7 @@ interface AddSegmentHardwareStepProps {
   analogInputInterpretation: AnalogInputInterpretationConfig;
   setAnalogInputInterpretation: (val: AnalogInputInterpretationConfig) => void;
   errorText?: string;
-  errorField?: "form" | "local-pin" | "remote-pin";
+  errorField?: "form" | "local-pin" | "remote-pin" | "output-category";
   animationsEnabled: boolean;
 }
 
@@ -83,6 +90,8 @@ export default function AddSegmentHardwareStep({
   onOpenAuxNodeModal,
   buttonMode,
   setButtonMode,
+  outputCategory,
+  setOutputCategory,
   pwmResolution,
   setPwmResolution,
   pwmFrequency,
@@ -108,6 +117,7 @@ export default function AddSegmentHardwareStep({
   const typeMeta = getSegmentTypeMeta(selectedType);
   const isAnalogOutput = isAnalogOutputType(selectedType);
   const isAnalogInput = isAnalogInputType(selectedType);
+  const isOutput = isOutputSegmentType(selectedType);
   const maxDuty = getAnalogMaxDuty(pwmResolution);
   const initialDuty = percentToAnalogDuty(initialPercent, pwmResolution);
 
@@ -142,6 +152,14 @@ export default function AddSegmentHardwareStep({
           segments={segments}
           validationMessage={errorField === "local-pin" ? errorText : undefined}
           animationsEnabled={animationsEnabled}
+        />
+      )}
+
+      {isOutput && (
+        <OutputDeviceSettingsPanel
+          outputCategory={outputCategory}
+          setOutputCategory={setOutputCategory}
+          hasValidationError={errorField === "output-category"}
         />
       )}
 

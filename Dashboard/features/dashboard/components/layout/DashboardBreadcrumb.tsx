@@ -19,6 +19,7 @@ import {
 } from "@/components/reui/breadcrumb";
 import {
   AUTOMATIONS_TABS,
+  LIGHTING_TABS,
   MODULES_TABS,
   resolveSettingsTabId,
   SETTINGS_TABS,
@@ -107,6 +108,7 @@ export default function DashboardBreadcrumb() {
     };
   }, []);
   const activeModulesTab = useIoTStore((s) => s.activeModulesTab);
+  const activeLightingTab = useIoTStore((s) => s.activeLightingTab);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
   const rawSettingsTab = useIoTStore((s) => s.activeSettingsTab);
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
@@ -121,11 +123,13 @@ export default function DashboardBreadcrumb() {
   const subSectionMeta =
     activeView === "modules"
       ? MODULES_TABS.find((t) => t.id === activeModulesTab)
-      : activeView === "automations"
-        ? AUTOMATIONS_TABS.find((t) => t.id === activeAutomationsTab)
-        : activeView === "settings"
-          ? SETTINGS_TABS.find((t) => t.id === resolveSettingsTabId(rawSettingsTab))
-          : null;
+      : activeView === "lighting"
+        ? LIGHTING_TABS.find((t) => t.id === activeLightingTab)
+        : activeView === "automations"
+          ? AUTOMATIONS_TABS.find((t) => t.id === activeAutomationsTab)
+          : activeView === "settings"
+            ? SETTINGS_TABS.find((t) => t.id === resolveSettingsTabId(rawSettingsTab))
+            : null;
 
   const SubSectionIcon = subSectionMeta?.icon;
 

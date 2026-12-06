@@ -16,6 +16,7 @@ import {
 } from "@/features/dashboard/navigation";
 import type { WorkspaceView } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
 import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import SidebarTooltip from "../SidebarTooltip";
 import VoiceCommandButton from "../VoiceCommandButton";
@@ -61,7 +62,7 @@ const SUBMENU_ITEM_VARIANTS: Variants = {
   },
 };
 
-const PRIMARY_NAV_VIEWS: readonly WorkspaceView[] = ["home", "modules", "automations"];
+const PRIMARY_NAV_VIEWS: readonly WorkspaceView[] = ["home", "modules", "lighting", "automations"];
 
 function getSubItemsForView(view: WorkspaceView): readonly SubMenuItem[] | null {
   switch (view) {
@@ -90,6 +91,7 @@ export default function VerticalControls({
   const setActiveAutomationsTab = useIoTStore((s) => s.setActiveAutomationsTab);
   const rawActiveSettingsTab = useIoTStore((s) => s.activeSettingsTab);
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
+  const hasLightingSegments = useIoTStore((s) => s.segments.some(isLightingOutputSegment));
 
   const activeSettingsTab = resolveSettingsTabId(rawActiveSettingsTab);
   const dashboardReduced = useDashboardReducedMotion();
@@ -129,7 +131,9 @@ export default function VerticalControls({
     return null;
   };
 
-  const handleParentClick = (view: WorkspaceView, hasChildren: boolean) => {
+  const handleParentClick = (view: WorkspaceView, hasChildren: boolean, isDisabled: boolean) => {
+    if (isDisabled) return;
+
     if (!hasChildren) {
       setAccordionState({ forView: view, open: null });
       setActiveWorkspaceView(view);
@@ -168,44 +172,61 @@ export default function VerticalControls({
   const renderNavItem = (view: WorkspaceView) => {
     const meta = WORKSPACE_VIEW_META[view];
     const NavIcon = meta.navIcon;
-    const subItems = getSubItemsForView(view);
+    const isDisabled = view === "lighting" && !hasLightingSegments;
+    const subItems = isDisabled ? null : getSubItemsForView(view);
     const hasChildren = Boolean(subItems && subItems.length > 0);
     const isExpanded = hasChildren && openSection === view && !isSidebarCollapsed;
     const isParentActive = activeWorkspaceView === view;
     const activeSubId = getActiveSubItemId(view);
 
+    const tooltipLabel = isDisabled
+      ? `${meta.title} — برای فعال‌سازی، یک خروجی با نوع «تجهیزات روشنایی» اضافه کنید`
+      : meta.title;
+
+    const navButton = (
+      <Button
+        variant="ghost"
+        type="button"
+        disabled={isDisabled}
+        aria-disabled={isDisabled || undefined}
+        onPointerEnter={!isDisabled && view !== "home" ? preloadWorkspaceSection : undefined}
+        onFocus={!isDisabled && view !== "home" ? preloadWorkspaceSection : undefined}
+        onClick={() => handleParentClick(view, hasChildren, isDisabled)}
+        className={`${itemClass} ${
+          isDisabled
+            ? "cursor-not-allowed opacity-40 hover:bg-transparent hover:text-text-secondary"
+            : isParentActive
+              ? "border-sidebar-border bg-sidebar-hover font-medium text-sidebar-text dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+              : ""
+        }`}
+        aria-current={isParentActive && !hasChildren ? "page" : undefined}
+        aria-expanded={hasChildren ? isExpanded : undefined}
+        aria-label={tooltipLabel}
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <NavIcon className="size-4 shrink-0 text-sidebar-muted" strokeWidth={1.5} />
+          {!isSidebarCollapsed && <span className="truncate text-sm">{meta.title}</span>}
+        </div>
+        {!isSidebarCollapsed && hasChildren && (
+          <ChevronLeft
+            aria-hidden="true"
+            strokeWidth={1.5}
+            className={`hidden size-3.5 shrink-0 text-sidebar-muted transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] md:block ${
+              isExpanded ? "-rotate-90 text-sidebar-text" : "rotate-0"
+            }`}
+          />
+        )}
+      </Button>
+    );
+
     return (
       <div key={view} className="min-w-0">
-        <SidebarTooltip label={meta.title} enabled={Boolean(isSidebarCollapsed)}>
-          <Button
-            variant="ghost"
-            type="button"
-            onPointerEnter={view !== "home" ? preloadWorkspaceSection : undefined}
-            onFocus={view !== "home" ? preloadWorkspaceSection : undefined}
-            onClick={() => handleParentClick(view, hasChildren)}
-            className={`${itemClass} ${
-              isParentActive
-                ? "border-sidebar-border bg-sidebar-hover font-medium text-sidebar-text dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                : ""
-            }`}
-            aria-current={isParentActive && !hasChildren ? "page" : undefined}
-            aria-expanded={hasChildren ? isExpanded : undefined}
-            aria-label={meta.title}
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <NavIcon className="size-4 shrink-0 text-sidebar-muted" strokeWidth={1.5} />
-              {!isSidebarCollapsed && <span className="truncate text-sm">{meta.title}</span>}
-            </div>
-            {!isSidebarCollapsed && hasChildren && (
-              <ChevronLeft
-                aria-hidden="true"
-                strokeWidth={1.5}
-                className={`hidden size-3.5 shrink-0 text-sidebar-muted transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] md:block ${
-                  isExpanded ? "-rotate-90 text-sidebar-text" : "rotate-0"
-                }`}
-              />
-            )}
-          </Button>
+        <SidebarTooltip label={tooltipLabel} enabled={Boolean(isSidebarCollapsed) || isDisabled}>
+          {isDisabled ? (
+            <span className="block min-w-0 cursor-not-allowed">{navButton}</span>
+          ) : (
+            navButton
+          )}
         </SidebarTooltip>
 
         <AutoHeight
