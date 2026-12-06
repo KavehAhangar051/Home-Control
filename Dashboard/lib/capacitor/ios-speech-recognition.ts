@@ -63,6 +63,7 @@ export async function openIosAppSettings(): Promise<boolean> {
     const result = await IosSpeechRecognition.openAppSettings();
     return result.opened;
   } catch {
+
     return false;
   }
 }

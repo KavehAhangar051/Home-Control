@@ -275,6 +275,7 @@ function getIosVoicePermissionSnapshot(permissions: {
   speechRecognition: IosVoicePermissionStatus;
 }): DashboardPermissionSnapshot {
   const { microphone, speechRecognition } = permissions;
+
   const status: PermissionStateStatus =
     microphone === "denied" || speechRecognition === "denied"
       ? "denied"
