@@ -20,6 +20,7 @@ import {
   updateCanvasNodePositionDraft,
 } from "./canvasNodePositionDraft";
 import { createLatestFrameQueue } from "./canvasPointerFrame";
+import type { CanvasTransientNodeGeometryStore } from "./canvasTransientNodeGeometry";
 import type {
   CanvasNodeRect,
   CanvasResizeDirection,
@@ -139,6 +140,18 @@ function updateResizedNodeRect(
   return true;
 }
 
+function resolveResizePresentationSignature(
+  kind: "group" | "segment",
+  rect: CanvasNodeRect,
+): number {
+  if (kind === "group") return rect.width < 320 ? 1 : 0;
+
+  const isUltraCompact = rect.width < 185 || rect.height < 118;
+  const isCompact = rect.width < 235 || rect.height < 142;
+
+  return (isUltraCompact ? 1 : 0) | (isCompact ? 2 : 0);
+}
+
 export interface UseCanvasNodeInteractionsOptions {
   activeSubMode: CanvasSubMode;
   isLocked: boolean;
@@ -150,6 +163,7 @@ export interface UseCanvasNodeInteractionsOptions {
   topZIndexRef: React.RefObject<number>;
   setNodes: React.Dispatch<React.SetStateAction<Record<string, CanvasNodeRect>>>;
   setSelectedNodeId: React.Dispatch<React.SetStateAction<string | null>>;
+  transientNodeGeometry: CanvasTransientNodeGeometryStore;
 }
 
 export function useCanvasNodeInteractions({
@@ -163,6 +177,7 @@ export function useCanvasNodeInteractions({
   topZIndexRef,
   setNodes,
   setSelectedNodeId,
+  transientNodeGeometry,
 }: UseCanvasNodeInteractionsOptions) {
   const [draggingNodeId, setDraggingNodeId] = React.useState<string | null>(null);
 
@@ -273,6 +288,8 @@ export function useCanvasNodeInteractions({
           const entry = entries[i];
           applyCanvasNodePositionToDom(nodeElements[i], entry.x, entry.y);
         }
+
+        transientNodeGeometry.publishPositions(entries, nodesRef.current);
       };
 
       const moveQueue = createLatestFrameQueue(applyPointerMove);
@@ -297,6 +314,8 @@ export function useCanvasNodeInteractions({
           if (updated !== nodesRef.current) {
             nodesRef.current = updated;
             setNodes(updated);
+          } else {
+            transientNodeGeometry.clear();
           }
 
           replaceStoredCanvasNodes(activeSubMode, nodesRef.current);
@@ -342,6 +361,7 @@ export function useCanvasNodeInteractions({
       segmentsByGroup,
       setNodes,
       snapToGrid,
+      transientNodeGeometry,
       viewportRef,
     ],
   );
@@ -368,6 +388,7 @@ export function useCanvasNodeInteractions({
       const startClientY = e.clientY;
       let hasExceededThreshold = resizeThreshold === 0;
       let didChangeRect = false;
+      let presentationSignature = resolveResizePresentationSignature(kind, startRect);
       const zoom = viewportRef.current.zoom;
       const snappedRightEdge = snapCanvasCoordinate(startRect.x + startRect.width, snapToGrid);
       const snappedBottomEdge = snapCanvasCoordinate(startRect.y + startRect.height, snapToGrid);
@@ -409,6 +430,28 @@ export function useCanvasNodeInteractions({
 
         didChangeRect = true;
         applyCanvasNodeRectToDom(nodeElement, pendingRect);
+        transientNodeGeometry.publishRect(nodeId, pendingRect, nodesRef.current);
+
+        const nextPresentationSignature = resolveResizePresentationSignature(kind, pendingRect);
+
+        if (nextPresentationSignature !== presentationSignature) {
+          presentationSignature = nextPresentationSignature;
+          const prev = nodesRef.current;
+          const current = prev[nodeId] ?? startRect;
+          const updated = {
+            ...prev,
+            [nodeId]: {
+              ...current,
+              x: pendingRect.x,
+              y: pendingRect.y,
+              width: pendingRect.width,
+              height: pendingRect.height,
+            },
+          };
+
+          nodesRef.current = updated;
+          setNodes(updated);
+        }
       };
 
       const moveQueue = createLatestFrameQueue(applyPointerMove);
@@ -450,7 +493,11 @@ export function useCanvasNodeInteractions({
 
               nodesRef.current = updated;
               setNodes(updated);
+            } else {
+              transientNodeGeometry.clear();
             }
+          } else {
+            transientNodeGeometry.clear();
           }
 
           replaceStoredCanvasNodes(activeSubMode, nodesRef.current);
@@ -487,7 +534,16 @@ export function useCanvasNodeInteractions({
       window.addEventListener("pointerdown", handleMultiTouchAbort, true);
       window.addEventListener("blur", handleAbort);
     },
-    [activeSubMode, bringNodeToFront, isLocked, nodesRef, setNodes, snapToGrid, viewportRef],
+    [
+      activeSubMode,
+      bringNodeToFront,
+      isLocked,
+      nodesRef,
+      setNodes,
+      snapToGrid,
+      transientNodeGeometry,
+      viewportRef,
+    ],
   );
 
   const applyNodeSizePreset = React.useCallback(

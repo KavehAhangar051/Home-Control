@@ -8,12 +8,14 @@ import BatchedWireParticles from "./BatchedWireParticles";
 import { buildBezierWireGeometry, type BezierWireGeometry } from "./canvasGeometry";
 import { createCanvasActiveWireGeometrySelector } from "./canvasStoreSelectors";
 import type { CanvasNodeRect, CanvasWireConnection } from "./canvasTypes";
+import type { CanvasTransientNodeGeometryStore } from "./canvasTransientNodeGeometry";
 
 interface CanvasWiresLayerProps {
   connections: CanvasWireConnection[];
   nodes: Record<string, CanvasNodeRect>;
   selectedNodeId: string | null;
   animationsEnabled: boolean;
+  transientNodeGeometry: CanvasTransientNodeGeometryStore;
 }
 
 interface CanvasWireItemProps {
@@ -209,17 +211,42 @@ export default React.memo(function CanvasWiresLayer({
   nodes,
   selectedNodeId,
   animationsEnabled,
+  transientNodeGeometry,
 }: CanvasWiresLayerProps) {
   const isLiteTier = useIsLitePerformanceTier();
+  const transientVersion = React.useSyncExternalStore(
+    transientNodeGeometry.subscribe,
+    transientNodeGeometry.getVersion,
+    transientNodeGeometry.getServerVersion,
+  );
+  const resolvedNodes = React.useMemo(() => {
+    const transientRects = transientNodeGeometry.getRects();
+
+    if (transientRects.size === 0) return nodes;
+
+    const nextNodes = { ...nodes };
+
+    for (const [nodeId, rect] of transientRects) {
+      nextNodes[nodeId] = rect;
+    }
+
+    return nextNodes;
+  }, [nodes, transientNodeGeometry, transientVersion]);
   const showParticles = animationsEnabled && !isLiteTier;
 
   if (connections.length === 0) return null;
 
   return (
     <>
-      <CanvasWirePaths connections={connections} nodes={nodes} selectedNodeId={selectedNodeId} />
+      <CanvasWirePaths
+        connections={connections}
+        nodes={resolvedNodes}
+        selectedNodeId={selectedNodeId}
+      />
 
-      {showParticles && <CanvasActiveWireParticles connections={connections} nodes={nodes} />}
+      {showParticles && (
+        <CanvasActiveWireParticles connections={connections} nodes={resolvedNodes} />
+      )}
     </>
   );
 });
