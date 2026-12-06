@@ -174,6 +174,7 @@ function AutoHeight({
 
       if (prevHeight === null) {
         lastHeightRef.current = nextHeight;
+
         return;
       }
 
@@ -182,6 +183,7 @@ function AutoHeight({
       // Let an active descendant finish its own height transition before resizing this parent.
       if (!isTransitioningRef.current && inner.querySelector('[data-auto-height-active="true"]')) {
         lastHeightRef.current = nextHeight;
+
         return;
       }
 
@@ -190,7 +192,9 @@ function AutoHeight({
 
       if (shouldSnap) {
         lastHeightRef.current = nextHeight;
+
         if (isTransitioningRef.current) releaseStyles();
+
         return;
       }
 
@@ -263,6 +267,7 @@ function AutoHeight({
       typeof ResizeObserver !== "undefined"
         ? new ResizeObserver((entries) => {
             const entry = entries[0];
+
             if (!entry) return;
 
             const rawHeight =
