@@ -131,11 +131,28 @@ export async function executeSinglePinUpdate(
             isPushMode: segment?.mode === "push",
           });
 
+    if (preventMqtt) {
+      if (!dispatched) {
+        store.showToast(`ذخیره تنظیمات «${segment?.title.trim() || "دستگاه"}» انجام نشد.`, "error");
+
+        return false;
+      }
+
+      clearTimerOverrides([pin]);
+      store.showToast(`تنظیمات «${segment?.title.trim() || "دستگاه"}» ذخیره شد.`, "success");
+
+      return true;
+    }
+
     if (dispatched) clearTimerOverrides([pin]);
 
     return dispatched;
   } catch (error) {
     console.error("Failed to update pin value:", error);
+
+    if (preventMqtt) {
+      store.showToast(`ذخیره تنظیمات «${segment?.title.trim() || "دستگاه"}» انجام نشد.`, "error");
+    }
 
     return false;
   } finally {
@@ -201,11 +218,28 @@ async function executeAnalogPinUpdate(
       persistToCloud,
     });
 
+    if (options?.preventMqtt) {
+      if (!dispatched) {
+        store.showToast(`ذخیره تنظیمات «${segment?.title.trim() || "خروجی"}» انجام نشد.`, "error");
+
+        return false;
+      }
+
+      clearTimerOverrides([pin]);
+      store.showToast(`تنظیمات «${segment?.title.trim() || "خروجی"}» ذخیره شد.`, "success");
+
+      return true;
+    }
+
     if (dispatched) clearTimerOverrides([pin]);
 
     return dispatched;
   } catch (error) {
     console.error("Failed to update analog pin value:", error);
+
+    if (options?.preventMqtt) {
+      store.showToast(`ذخیره تنظیمات «${segment?.title.trim() || "خروجی"}» انجام نشد.`, "error");
+    }
 
     return false;
   } finally {

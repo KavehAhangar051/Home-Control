@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pub
 
 This file is the single place where dashboard version entries are maintained. [VERSIONING.md](VERSIONING.md) defines the release policy and links here instead of repeating release notes.
 
+## [1.12.6] - 2026-12-06
+
+### Fixed
+
+- Restores ordinary success and error toasts for cloud-only segment-setting saves without reintroducing hardware-command notifications, acknowledgement handling, retries, or rollback.
+
 ## [Unreleased]
 
 ### Added
