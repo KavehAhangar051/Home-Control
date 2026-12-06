@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.8] - 2026-12-06
+
+### Changed
+
+- Displays mobile toast notifications as an overlapping stack, with the newest card in front and older notifications retained behind it; desktop layout and notification behavior remain unchanged.
+
 ## [1.12.7] - 2026-12-06
 
 ### Fixed

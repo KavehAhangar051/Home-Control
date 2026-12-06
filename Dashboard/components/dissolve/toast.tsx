@@ -135,6 +135,20 @@ const TOAST_STACK_STYLES = `
     inset-inline: 12px;
     inset-block-end: max(var(--hc-toast-bottom, 20px), calc(92px + env(safe-area-inset-bottom, 0px)));
     width: auto;
+    gap: 0;
+  }
+
+  .hc-toast-stack > [data-toast-stack-item] {
+    z-index: calc(100 - var(--hc-toast-depth, 0));
+  }
+
+  .hc-toast-stack > [data-toast-stack-item]:not(:last-child) {
+    margin-block-end: -42px;
+  }
+
+  .hc-toast-stack [data-toast-card] {
+    transform: scale(calc(1 - min(var(--hc-toast-depth, 0), 2) * 0.025));
+    transform-origin: center bottom;
   }
 }
 `;
@@ -369,8 +383,9 @@ export function ToastProvider({
         onKeyDown={handleEscape}
       >
         <AnimatePresence mode="popLayout" initial={false}>
-          {toasts.map((toast) => {
+          {toasts.map((toast, index) => {
             const presentation = TONE_PRESENTATION[toast.tone];
+            const stackDepth = toasts.length - index - 1;
             const Icon = presentation.Icon;
             const isTopEdge = resolvedPosition.startsWith("top");
             const edgeOffsetY = isTopEdge ? -12 : 12;
@@ -392,6 +407,8 @@ export function ToastProvider({
             return (
               <m.div
                 key={toast.id}
+                data-toast-stack-item
+                style={{ "--hc-toast-depth": stackDepth } as CSSProperties}
                 layout={!reducedMotion ? "position" : false}
                 layoutDependency={toastLayoutDependency}
                 initial={
@@ -430,7 +447,12 @@ export function ToastProvider({
               >
                 <PresenceGate>
                   {({ gate }) => (
-                    <div inert={gate.inert} style={gate.style} className="rounded-xl">
+                    <div
+                      inert={gate.inert}
+                      style={gate.style}
+                      className="hc-toast-card rounded-xl"
+                      data-toast-card
+                    >
                       <Alert
                         dir="rtl"
                         variant={presentation.alertVariant}

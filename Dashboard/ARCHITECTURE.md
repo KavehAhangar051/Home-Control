@@ -60,6 +60,12 @@ This document is the primary technical guide for contributors and coding agents 
 - In `ModulesWorkspace`, the auxiliary ESP board action remains within the «پالایه و ماژول‌ها» workspace. The mobile layout places it below the subsection tabs as a separate row; desktop keeps it inline with the tabs.
 - This is a responsive presentation change only. The existing `openAuxNodeModal` store action, auxiliary-node form, persistence, MQTT commands, virtual-segment handling, and ESP32 contracts are unchanged.
 
+## Mobile toast stacking (6 December 2026)
+
+- The global DOM-based toast provider keeps its existing notification state, three-item cap, per-toast timers, dismissal actions, keyboard handling, and polite/assertive live announcements.
+- Below the mobile breakpoint, the toast list uses a compact overlapping stack: the newest notification remains nearest the bottom dock and above older cards, while each older card exposes a visible strip behind it. Removing the newest card reveals the next one without replacing or discarding it.
+- Desktop keeps the existing separated vertical list. This is a presentation-only CSS/layout change; toast creation, persistence, hardware commands, MQTT/WebSocket payloads, Cloudflare synchronization, and ESP32 behavior are unchanged.
+
 ## Current module inventory (4 December 2026)
 
 - Global notifications are owned by `components/dissolve/global-toast-provider.tsx`, mounted from `app/layout.tsx`. The old `ToastNotification.tsx` was a no-op compatibility component and is not part of the active notification path.
