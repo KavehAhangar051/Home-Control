@@ -166,6 +166,7 @@ export interface VoiceCommand {
   id: string;
   phrase: string;
   actions: AutomationAction[];
+  matchingMode?: "semantic" | "exact";
 }
 
 export interface WifiNetwork {

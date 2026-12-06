@@ -703,11 +703,16 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         activity.runOnUiThread(action);
     }
 
+    private boolean hasSpeechRecognitionService() {
+        return SpeechRecognizer.isRecognitionAvailable(getContext()) ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext()));
+    }
+
     @PluginMethod
     public void isSpeechRecognitionAvailable(PluginCall call) {
         runOnMainThread(call, () -> {
         JSObject result = new JSObject();
-        result.put("available", SpeechRecognizer.isRecognitionAvailable(getContext()));
+        result.put("available", hasSpeechRecognitionService());
         call.resolve(result);
     
         });
@@ -716,7 +721,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     @PluginMethod
     public void startSpeechRecognition(PluginCall call) {
         runOnMainThread(call, () -> {
-        if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+        if (!hasSpeechRecognitionService()) {
             call.reject("Android speech recognition service is unavailable.");
             return;
         }
@@ -773,7 +778,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
 
     private void startSpeechRecognitionAfterPermission(PluginCall call) {
         runOnMainThread(call, () -> {
-        if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+        if (!hasSpeechRecognitionService()) {
             call.reject("Android speech recognition service is unavailable.");
             return;
         }
@@ -796,7 +801,16 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         }
 
         try {
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
+                try {
+                    speechRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
+                } catch (RuntimeException unavailableOfflineService) {
+                    speechRecognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
+                }
+            } else {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
+            }
             speechRecognizer.setRecognitionListener(new RecognitionListener() {
                 @Override
                 public void onReadyForSpeech(Bundle params) {
@@ -880,6 +894,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
             speechRecognizer.startListening(intent);

@@ -1,6 +1,7 @@
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { X } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AutomationAction, Macro, Segment } from "@/features/iot/hooks/store/types";
 import { VoiceCommandActionsEditor } from "./VoiceCommandActionsEditor";
@@ -8,6 +9,8 @@ import { VoiceCommandActionsEditor } from "./VoiceCommandActionsEditor";
 interface Props {
   newCommandPhrase: string;
   setNewCommandPhrase: (val: string) => void;
+  matchingMode: "semantic" | "exact";
+  setMatchingMode: (val: "semantic" | "exact") => void;
   tempActions: AutomationAction[];
   setTempActions: (val: AutomationAction[]) => void;
   onSave: () => void;
@@ -19,6 +22,8 @@ interface Props {
 export function VoiceCommandEditor({
   newCommandPhrase,
   setNewCommandPhrase,
+  matchingMode,
+  setMatchingMode,
   tempActions,
   setTempActions,
   onSave,
@@ -67,6 +72,22 @@ export function VoiceCommandEditor({
           />
           <TooltipContent>انصراف</TooltipContent>
         </Tooltip>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <label className="text-xs font-medium text-text-secondary" htmlFor="voice-command-matching-mode">
+          روش تشخیص فرمان
+        </label>
+        <Select
+          id="voice-command-matching-mode"
+          dir="rtl"
+          value={matchingMode}
+          onChange={(event) => setMatchingMode(event.target.value as "semantic" | "exact")}
+          className="w-full"
+        >
+          <option value="semantic">هوشمند؛ تشخیص عبارت‌های هم‌معنی و مشابه</option>
+          <option value="exact">دقیق؛ فقط همان عبارت ثبت‌شده</option>
+        </Select>
       </div>
 
       <VoiceCommandActionsEditor

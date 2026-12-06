@@ -21,6 +21,12 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.12.0] - 2026-12-06
+
+### Added
+
+- Persian semantic voice-command matching with per-command exact matching, ambiguity protection, and adaptive on-device speech recognition preference on Android.
+
 ## [1.11.5] - 2026-12-06
 
 ### Changed

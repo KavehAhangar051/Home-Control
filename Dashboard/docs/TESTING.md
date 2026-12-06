@@ -16,6 +16,11 @@
 - **Command:** `bun run test` (`node --import ./tests/ts-loader.mjs --test tests/*.test.mjs`).
 - **Verification reporting:** Report `bun run lint`, `bun run typecheck`, `bun run test`, browser verification, and `bun run build` separately. Tests remain a diagnostic/regression suite rather than a mandatory production-build gate.
 
+## Voice command matching invariants
+
+- Semantic voice matching canonicalizes Persian spelling variants, command particles and equivalent state words while preserving ON/OFF polarity. A command for «روشن» must never match an utterance meaning «خاموش». Exact mode accepts only the normalized saved phrase; it does not apply synonyms or fuzzy matching, and a near-match to an exact command must not fall through to the generic segment parser.
+- Fuzzy matching for short equipment names must reject near-tied candidates rather than dispatching to an arbitrary output. Existing GPIO validation and action-dispatch guards remain the final execution boundary.
+
 ## Local transport fallback invariant
 
 When an established Local WebSocket closes while the page is visible, MQTT fallback must request a fresh ESP32 state snapshot even if a recent lifecycle resume already requested one. That earlier MQTT snapshot may have been intentionally ignored while Local WebSocket was authoritative; ordinary resume cooldown must not suppress the fallback repair.
