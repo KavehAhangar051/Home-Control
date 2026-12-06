@@ -64,7 +64,6 @@ export function isLightingOutputSegment(
   return isOutputSegmentType(segment.type) && segment.outputCategory === "lighting";
 }
 
-
 export type LightingEffectType = "blink" | "fade";
 
 export type LightingEffectEndBehavior = "restore" | "off" | "on";
@@ -130,9 +129,7 @@ export function normalizeRuleEffectConfig(
     };
   }
 
-  const minPercent = Number.isFinite(rawMin)
-    ? Math.min(99, Math.max(0, Math.round(rawMin)))
-    : 0;
+  const minPercent = Number.isFinite(rawMin) ? Math.min(99, Math.max(0, Math.round(rawMin))) : 0;
 
   const maxPercent =
     rawMax === EFFECT_PEAK_CURRENT
@@ -150,4 +147,3 @@ export function normalizeRuleEffectConfig(
     endBehavior,
   };
 }
-

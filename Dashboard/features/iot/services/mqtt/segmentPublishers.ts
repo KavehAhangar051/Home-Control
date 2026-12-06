@@ -896,19 +896,21 @@ export const publishUpdateRuleCommand = (
     lowActions.some((a) => hasEnabledGuardConditions(a.conditions));
 
   const usesAnalogTargets =
-    highActions.some((a) =>
-      hasExplicitAnalogTargetValue(a.targetValue) ||
-      a.analogMode === "step" ||
-      a.analogMode === "power" ||
-      a.analogMode === "effect" ||
-      a.powerToggle === true,
+    highActions.some(
+      (a) =>
+        hasExplicitAnalogTargetValue(a.targetValue) ||
+        a.analogMode === "step" ||
+        a.analogMode === "power" ||
+        a.analogMode === "effect" ||
+        a.powerToggle === true,
     ) ||
-    lowActions.some((a) =>
-      hasExplicitAnalogTargetValue(a.targetValue) ||
-      a.analogMode === "step" ||
-      a.analogMode === "power" ||
-      a.analogMode === "effect" ||
-      a.powerToggle === true,
+    lowActions.some(
+      (a) =>
+        hasExplicitAnalogTargetValue(a.targetValue) ||
+        a.analogMode === "step" ||
+        a.analogMode === "power" ||
+        a.analogMode === "effect" ||
+        a.powerToggle === true,
     );
 
   const buf = usesConditional
@@ -1268,8 +1270,5 @@ export const publishStopLightingEffect = (
 ): boolean => {
   const buf = buildStopLightingEffectFrame(pins, endBehavior);
 
-  return dispatchSegmentBinaryCommand(
-    buf,
-    `Published lighting_effect stop(0x15): pins=${buf[3]}`,
-  );
+  return dispatchSegmentBinaryCommand(buf, `Published lighting_effect stop(0x15): pins=${buf[3]}`);
 };
