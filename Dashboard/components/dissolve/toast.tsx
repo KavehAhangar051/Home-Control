@@ -76,6 +76,7 @@ type ToastEntry = ToastOptions & { id: number; tone: ToastTone };
 
 type TimerEntry = { handle: ReturnType<typeof setTimeout>; startedAt: number; remaining: number };
 
+
 type Announcement = {
   polite: { id: number; text: string } | null;
   assertive: { id: number; text: string } | null;
@@ -138,16 +139,29 @@ const TOAST_STACK_STYLES = `
     gap: 0;
   }
 
-  .hc-toast-stack > [data-toast-stack-item] {
-    z-index: calc(100 - var(--hc-toast-depth, 0));
+  .hc-toast-stack > [data-toast-stack-item][data-toast-stack-depth="0"] {
+    z-index: 3;
+  }
+
+  .hc-toast-stack > [data-toast-stack-item][data-toast-stack-depth="1"] {
+    z-index: 2;
+  }
+
+  .hc-toast-stack > [data-toast-stack-item][data-toast-stack-depth="2"] {
+    z-index: 1;
   }
 
   .hc-toast-stack > [data-toast-stack-item]:not(:last-child) {
     margin-block-end: -42px;
   }
 
-  .hc-toast-stack [data-toast-card] {
-    transform: scale(calc(1 - min(var(--hc-toast-depth, 0), 2) * 0.025));
+  .hc-toast-stack > [data-toast-stack-item][data-toast-stack-depth="1"] [data-toast-card] {
+    transform: scale(0.975);
+    transform-origin: center bottom;
+  }
+
+  .hc-toast-stack > [data-toast-stack-item][data-toast-stack-depth="2"] [data-toast-card] {
+    transform: scale(0.95);
     transform-origin: center bottom;
   }
 }
@@ -408,7 +422,7 @@ export function ToastProvider({
               <m.div
                 key={toast.id}
                 data-toast-stack-item
-                style={{ "--hc-toast-depth": stackDepth } as CSSProperties}
+                data-toast-stack-depth={stackDepth}
                 layout={!reducedMotion ? "position" : false}
                 layoutDependency={toastLayoutDependency}
                 initial={
