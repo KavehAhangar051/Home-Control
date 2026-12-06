@@ -54,6 +54,8 @@ export function createCanvasTransientNodeGeometryStore(): CanvasTransientNodeGeo
     getRects: () => rects,
 
     publishPositions(entries, nodes) {
+      const hadRects = rects.size > 0;
+
       rects.clear();
 
       for (let i = 0; i < entries.length; i++) {
@@ -69,7 +71,7 @@ export function createCanvasTransientNodeGeometryStore(): CanvasTransientNodeGeo
         });
       }
 
-      if (rects.size > 0) notify();
+      if (rects.size > 0 || hadRects) notify();
     },
 
     publishRect(nodeId, rect, nodes) {

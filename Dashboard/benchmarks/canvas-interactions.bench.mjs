@@ -11,6 +11,7 @@ import {
   createCanvasNodePositionDraft,
   updateCanvasNodePositionDraft,
 } from "../features/iot/components/canvas/canvasNodePositionDraft.ts";
+import { createCanvasTransientNodeGeometryStore } from "../features/iot/components/canvas/canvasTransientNodeGeometry.ts";
 import {
   computeDragTiltDeg,
   findMagneticInputPort,
@@ -44,6 +45,7 @@ const dragPositionDraft = createCanvasNodePositionDraft(
   dragChildren,
 );
 let dragFrameIndex = 0;
+const transientNodeGeometry = createCanvasTransientNodeGeometryStore();
 
 function buildMagneticGraph(nodeCount = 96) {
   const nodes = [];
@@ -114,10 +116,11 @@ export function registerCanvasInteractionBenchmarks(bench) {
     .add("canvas: cascade-drag group and all child nodes", () => {
       const offset = dragFrameIndex++ % 2 === 0 ? dragDelta : alternateDragDelta;
       updateCanvasNodePositionDraft(dragPositionDraft, offset.x, offset.y, true);
+      transientNodeGeometry.publishPositions(dragPositionDraft.entries, nodeRects);
 
       const primary = dragPositionDraft.entries[0];
 
-      return primary ? primary.x + primary.y : 0;
+      return primary ? primary.x + primary.y + transientNodeGeometry.getRects().size : 0;
     })
     .add("canvas: commit cascade-drag snapshot once", () => {
       const draft = createCanvasNodePositionDraft(dragGroupId, dragGroupRect, dragChildren);
