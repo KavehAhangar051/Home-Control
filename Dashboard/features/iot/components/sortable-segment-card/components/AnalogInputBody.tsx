@@ -136,11 +136,12 @@ function AnalogInputBody({
     const activeRange = segment.rule?.analogRanges?.find((range) => {
       const min = Math.min(range.minValue, range.maxValue);
       const max = Math.max(range.minValue, range.maxValue);
+
       return range.enabled !== false && rawValue >= min && rawValue <= max;
     });
-    const activeTone: AnalogGaugeTone | undefined = activeRange?.gaugeTone ?? (
-      activeRange ? "success" : undefined
-    );
+
+    const activeTone: AnalogGaugeTone | undefined =
+      activeRange?.gaugeTone ?? (activeRange ? "success" : undefined);
 
     return (
       <TemperatureGauge

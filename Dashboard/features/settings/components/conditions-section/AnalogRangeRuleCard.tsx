@@ -8,6 +8,8 @@ import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+
+const GAUGE_TONES = ["accent", "success", "warning", "danger", "neutral"] as const;
 import type { AnalogRangeRule, Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
@@ -279,9 +281,10 @@ export function AnalogRangeRuleCard({
               id={`analog-range-gauge-tone-${baseId}`}
               value={rule.gaugeTone ?? "success"}
               onChange={(event) => {
-                const value = event.target.value;
-                if (["accent", "success", "warning", "danger", "neutral"].includes(value)) {
-                  onUpdate({ gaugeTone: value as NonNullable<AnalogRangeRule["gaugeTone"]> });
+                const gaugeTone = GAUGE_TONES.find((tone) => tone === event.target.value);
+
+                if (gaugeTone) {
+                  onUpdate({ gaugeTone });
                 }
               }}
               className="h-10 text-sm"

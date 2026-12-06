@@ -289,14 +289,26 @@ export default function AnalogInputConfigEditor({
                 <Label htmlFor={`lm35-gauge-start-${segment.id}`} className="text-[10px] text-text-muted">زاویه شروع</Label>
                 <Input id={`lm35-gauge-start-${segment.id}`} type="number" min={-360} max={360} dir="ltr"
                   value={interpretation.gaugeStartAngle}
-                  onChange={(event) => { const value = Number(event.target.value); if (Number.isFinite(value)) setInterpretation((current) => ({ ...current, gaugeStartAngle: value })); }}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+
+                    if (Number.isFinite(value)) {
+                      setInterpretation((current) => ({ ...current, gaugeStartAngle: value }));
+                    }
+                  }}
                   className="h-8 bg-card-bg-solid font-mono text-xs" />
               </div>
               <div className="space-y-1">
                 <Label htmlFor={`lm35-gauge-end-${segment.id}`} className="text-[10px] text-text-muted">زاویه پایان</Label>
                 <Input id={`lm35-gauge-end-${segment.id}`} type="number" min={-360} max={360} dir="ltr"
                   value={interpretation.gaugeEndAngle}
-                  onChange={(event) => { const value = Number(event.target.value); if (Number.isFinite(value)) setInterpretation((current) => ({ ...current, gaugeEndAngle: value })); }}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+
+                    if (Number.isFinite(value)) {
+                      setInterpretation((current) => ({ ...current, gaugeEndAngle: value }));
+                    }
+                  }}
                   className="h-8 bg-card-bg-solid font-mono text-xs" />
               </div>
             </div>
@@ -305,14 +317,26 @@ export default function AnalogInputConfigEditor({
                 <Label htmlFor={`lm35-gauge-ticks-${segment.id}`} className="text-[10px] text-text-muted">تعداد درجه‌بندی</Label>
                 <Input id={`lm35-gauge-ticks-${segment.id}`} type="number" min={0} max={120} dir="ltr"
                   value={interpretation.gaugeTickCount}
-                  onChange={(event) => { const value = Number(event.target.value); if (Number.isFinite(value)) setInterpretation((current) => ({ ...current, gaugeTickCount: value })); }}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+
+                    if (Number.isFinite(value)) {
+                      setInterpretation((current) => ({ ...current, gaugeTickCount: value }));
+                    }
+                  }}
                   className="h-8 bg-card-bg-solid font-mono text-xs" />
               </div>
               <div className="space-y-1">
                 <Label htmlFor={`lm35-gauge-decimals-${segment.id}`} className="text-[10px] text-text-muted">رقم اعشار</Label>
                 <Input id={`lm35-gauge-decimals-${segment.id}`} type="number" min={0} max={2} dir="ltr"
                   value={interpretation.gaugeDecimals}
-                  onChange={(event) => { const value = Number(event.target.value); if (Number.isFinite(value)) setInterpretation((current) => ({ ...current, gaugeDecimals: value })); }}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+
+                    if (Number.isFinite(value)) {
+                      setInterpretation((current) => ({ ...current, gaugeDecimals: value }));
+                    }
+                  }}
                   className="h-8 bg-card-bg-solid font-mono text-xs" />
               </div>
             </div>

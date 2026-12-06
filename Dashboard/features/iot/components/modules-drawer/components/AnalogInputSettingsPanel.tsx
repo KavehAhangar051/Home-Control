@@ -148,25 +148,49 @@ export default function AnalogInputSettingsPanel({
                 <Label htmlFor="lm35-gauge-start" className="text-xs">زاویه شروع</Label>
                 <Input id="lm35-gauge-start" type="number" min={-360} max={360} dir="ltr"
                   value={interpretation.gaugeStartAngle}
-                  onChange={(event) => { const value = Number(event.target.value); if (Number.isFinite(value)) setInterpretation({ ...interpretation, gaugeStartAngle: value }); }} />
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+
+                    if (Number.isFinite(value)) {
+                      setInterpretation({ ...interpretation, gaugeStartAngle: value });
+                    }
+                  }} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="lm35-gauge-end" className="text-xs">زاویه پایان</Label>
                 <Input id="lm35-gauge-end" type="number" min={-360} max={360} dir="ltr"
                   value={interpretation.gaugeEndAngle}
-                  onChange={(event) => { const value = Number(event.target.value); if (Number.isFinite(value)) setInterpretation({ ...interpretation, gaugeEndAngle: value }); }} />
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+
+                    if (Number.isFinite(value)) {
+                      setInterpretation({ ...interpretation, gaugeEndAngle: value });
+                    }
+                  }} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="lm35-gauge-ticks" className="text-xs">تعداد درجه‌بندی</Label>
                 <Input id="lm35-gauge-ticks" type="number" min={0} max={120} dir="ltr"
                   value={interpretation.gaugeTickCount}
-                  onChange={(event) => { const value = Number(event.target.value); if (Number.isFinite(value)) setInterpretation({ ...interpretation, gaugeTickCount: value }); }} />
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+
+                    if (Number.isFinite(value)) {
+                      setInterpretation({ ...interpretation, gaugeTickCount: value });
+                    }
+                  }} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="lm35-gauge-decimals" className="text-xs">رقم اعشار</Label>
                 <Input id="lm35-gauge-decimals" type="number" min={0} max={2} dir="ltr"
                   value={interpretation.gaugeDecimals}
-                  onChange={(event) => { const value = Number(event.target.value); if (Number.isFinite(value)) setInterpretation({ ...interpretation, gaugeDecimals: value }); }} />
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+
+                    if (Number.isFinite(value)) {
+                      setInterpretation({ ...interpretation, gaugeDecimals: value });
+                    }
+                  }} />
               </div>
             </div>
           </div>

@@ -1,4 +1,4 @@
-import { isJsonNumber } from "@/lib/json";
+import { isJsonNumber, isJsonString } from "@/lib/json";
 /**
  * Domain utilities, presets, and hardware constraints for ESP32 ADC1 (`analog_input`) segments.
  * Mirrors the firmware contract defined in ANALOG_INPUT_SPEC.md.
@@ -254,17 +254,22 @@ export function normalizeAnalogInputInterpretation(
         }
       : null;
 
-  const gaugeTitle = typeof raw?.gaugeTitle === "string" ? raw.gaugeTitle.trim().slice(0, 32) : "";
-  const gaugeUnit = typeof raw?.gaugeUnit === "string" ? raw.gaugeUnit.trim().slice(0, 10) : "";
+  const gaugeTitle = isJsonString(raw?.gaugeTitle) ? raw.gaugeTitle.trim().slice(0, 32) : "";
+
+  const gaugeUnit = isJsonString(raw?.gaugeUnit) ? raw.gaugeUnit.trim().slice(0, 10) : "";
+
   const gaugeStartAngle = isJsonNumber(raw?.gaugeStartAngle)
     ? Math.min(360, Math.max(-360, raw.gaugeStartAngle))
     : defaults.gaugeStartAngle;
+
   const gaugeEndAngle = isJsonNumber(raw?.gaugeEndAngle)
     ? Math.min(360, Math.max(-360, raw.gaugeEndAngle))
     : defaults.gaugeEndAngle;
+
   const gaugeDecimals = isJsonNumber(raw?.gaugeDecimals)
     ? Math.min(2, Math.max(0, Math.round(raw.gaugeDecimals)))
     : defaults.gaugeDecimals;
+
   const gaugeTickCount = isJsonNumber(raw?.gaugeTickCount)
     ? Math.min(120, Math.max(0, Math.round(raw.gaugeTickCount)))
     : defaults.gaugeTickCount;
