@@ -192,6 +192,7 @@ jobs:
             exit 1
           fi
 
+          NEEDS_UPLOAD=()
           while IFS= read -r FILE; do
             ASSET_NAME="${FILE##*/}"
             EXPECTED_SIZE="$(stat -c '%s' "$FILE")"
@@ -209,22 +210,26 @@ jobs:
 
               echo "::warning::Replacing stale draft OTA delta asset: $ASSET_NAME"
               # Recheck draft state immediately before deletion; published assets are never changed.
-              RELEASE_JSON="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
-              if [[ "$(jq -r '.draft' <<< "$RELEASE_JSON")" != "true" ]]; then
+              IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.draft')"
+              if [[ "$IS_DRAFT" != "true" ]]; then
                 echo "::error::Release was published concurrently; refusing to replace $ASSET_NAME."
                 exit 1
               fi
               gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$EXISTING_ID"
-              RELEASE_JSON="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
             fi
 
-            if [[ "$(jq -r '.draft' <<< "$RELEASE_JSON")" != "true" ]]; then
-              echo "::error::Release is no longer a draft; refusing to upload $ASSET_NAME."
+            NEEDS_UPLOAD+=("$FILE")
+          done < <(find .ota-delta-assets -maxdepth 1 -type f -print | sort)
+
+          if (( ${#NEEDS_UPLOAD[@]} > 0 )); then
+            IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.draft')"
+            if [[ "$IS_DRAFT" != "true" ]]; then
+              echo "::error::Release is no longer a draft; refusing to upload stale or missing assets."
               exit 1
             fi
-            gh release upload "$RELEASE_TAG" "$FILE" --repo "$GITHUB_REPOSITORY"
-            RELEASE_JSON="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
-          done < <(find .ota-delta-assets -maxdepth 1 -type f -print | sort)
+            # Upload as one batch to minimize GitHub API calls and avoid secondary rate limits.
+            gh release upload "$RELEASE_TAG" "${NEEDS_UPLOAD[@]}" --repo "$GITHUB_REPOSITORY"
+          fi
 
       - name: Embed digest-pinned OTA manifest in release metadata
         if: steps.release.outputs.is-draft == 'true' && hashFiles('home-control-ota-manifest.json.gz') != ''
