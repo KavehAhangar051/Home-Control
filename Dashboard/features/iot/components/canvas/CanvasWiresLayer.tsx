@@ -153,7 +153,7 @@ const CanvasWirePaths = React.memo(function CanvasWirePaths({
   connections,
   nodes,
   selectedNodeId,
-}: Omit<CanvasWiresLayerProps, "animationsEnabled">) {
+}: Omit<CanvasWiresLayerProps, "animationsEnabled" | "transientNodeGeometry">) {
   if (connections.length === 0) return null;
 
   const wireItems: React.ReactNode[] = [];

@@ -33,10 +33,10 @@ This document is the primary technical guide for contributors and coding agents 
 
 ## Canvas node interaction frame ownership (6 December 2026)
 
-- `useCanvasNodeInteractions` keeps node drag/resize geometry in a gesture-scoped draft. The pointer loop coalesces to the latest event once per animation frame and writes the existing node's CSS custom properties directly; it does not publish a new `nodes` map to React on every frame.
+- `useCanvasNodeInteractions` keeps node drag/resize geometry in a gesture-scoped draft. The pointer loop coalesces to the latest event once per animation frame and writes the existing node's CSS custom properties directly; it does not publish a new `nodes` map to the Canvas workspace on every frame.
 - Cascade group drag uses one fixed-shape position record per affected node. The final immutable node snapshot is merged into the latest `nodesRef` and committed once when the gesture finishes, preserving z-index and other metadata changes that may have occurred during the gesture.
 - Resize uses one mutable rectangle draft and updates position/size custom properties during the gesture. Drag/resize still flush the final pointer-up coordinates, retain pointer-id filtering, touch thresholds, multi-touch/blur cancellation, tilt motion, spring feedback, grid snapping, cascade movement and gesture-end persistence.
-- `CanvasGroupNode` and `CanvasSegmentNode` render the same committed geometry through `--canvas-node-*` variables. React remains the owner of committed state; imperative writes are limited to those existing geometry variables and are reconciled by the final state commit. No animation, transition, hit target, UI state, ESP32 command, GPIO rule, MQTT/WebSocket payload or persistence format is changed.
+- `CanvasGroupNode` and `CanvasSegmentNode` render the same committed geometry through `--canvas-node-*` variables. `CanvasWiresLayer` subscribes to a narrow transient-geometry store so SVG endpoints and active particle paths continue following the moving nodes without invalidating the workspace node tree. Resize publishes React state only when the existing compact-layout breakpoints are crossed, keeping responsive content live without frame-by-frame card renders. React remains the owner of committed state; imperative writes are limited to geometry variables and are reconciled by the final state commit. No animation, transition, hit target, UI state, ESP32 command, GPIO rule, MQTT/WebSocket payload or persistence format is changed.
 
 ## Segment card presentation and LM35 Gauge (5 December 2026)
 

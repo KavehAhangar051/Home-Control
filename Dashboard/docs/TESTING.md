@@ -45,7 +45,7 @@ When an MQTT `state_sync` arrives, apply its full snapshot before flushing alrea
 
 ## Canvas Sheet drag/resize rendering path
 
-Canvas node drag and resize use a frame-coalesced, gesture-scoped geometry draft. Per-frame writes update only the existing node's CSS custom properties; React receives the immutable node map once at gesture completion. Group cascade positions are committed together, and the final pointer-up event is flushed before persistence. This is a presentation/render scheduling optimization only; no new UI-detail tests are added under this repository's test policy. The CodSpeed Canvas interaction suite benchmarks the per-frame draft update separately from the final immutable snapshot commit.
+Canvas node drag and resize use a frame-coalesced, gesture-scoped geometry draft. Per-frame writes update only the existing node's CSS custom properties; a narrow external store keeps wire paths and active particles synchronized without rerendering the complete Canvas workspace. React receives the immutable node map once at gesture completion, with additional resize commits only when the existing compact-layout breakpoints are crossed. Group cascade positions are committed together, and the final pointer-up event is flushed before persistence. This is a presentation/render scheduling optimization only; no new UI-detail tests are added under this repository's test policy. The CodSpeed Canvas interaction suite benchmarks the per-frame draft update separately from the final immutable snapshot commit.
 
 ## Architecture seam coverage
 

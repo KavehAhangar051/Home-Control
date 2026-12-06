@@ -8,6 +8,10 @@ This file is the single place where dashboard version entries are maintained. [V
 
 ## [1.12.6] - 2026-12-06
 
+### Changed
+
+- Refactors Canvas Sheet drag and resize into frame-coalesced geometry drafts, direct node CSS-variable updates, and a narrow transient wire-geometry subscription. Keeps SVG wires, active particles, group cascade movement, resize breakpoints, gesture feedback, and final persistence synchronized without rerendering the complete Canvas workspace on every pointer frame.
+
 ### Fixed
 
 - Restores ordinary success and error toasts for cloud-only segment-setting saves without reintroducing hardware-command notifications, acknowledgement handling, retries, or rollback.
