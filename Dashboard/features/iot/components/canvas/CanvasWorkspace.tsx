@@ -124,10 +124,8 @@ export default function CanvasWorkspace({
       <div
         ref={worldPlaneRef}
         style={{
-          transform: `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale3d(${viewport.zoom}, ${viewport.zoom}, 1)`,
+          transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
           transformOrigin: "0 0",
-          willChange: "transform",
-          backfaceVisibility: "hidden",
         }}
         className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
       >

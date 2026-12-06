@@ -11,8 +11,8 @@ import type { CanvasViewport } from "./canvasTypes";
 import { areSheetAnimationsAllowed } from "./nodeMotion";
 
 /**
- * Directly updates GPU-composited `translate3d`/`scale3d` world-plane and dot-grid layers
- * plus cached zoom readouts without a React render pass, quantized to native device pixels.
+ * Directly updates the 2D-transformed world plane and dot-grid layers plus cached zoom
+ * readouts without a React render pass, quantized to native device pixels.
  */
 export function applyViewportToDom(
   container: HTMLElement | null,
@@ -23,7 +23,7 @@ export function applyViewportToDom(
   cachedReadouts?: HTMLElement[] | null,
 ): void {
   if (worldPlane) {
-    const transform = `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale3d(${viewport.zoom}, ${viewport.zoom}, 1)`;
+    const transform = `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`;
 
     if (worldPlane.style.transform !== transform) {
       worldPlane.style.transform = transform;

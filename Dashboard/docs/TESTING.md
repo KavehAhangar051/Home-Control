@@ -116,6 +116,12 @@ Never claim the entire `bun run test` suite is green while these diagnostic fail
 - Wire geometry continues to use the endpoint-reference WeakMap cache; lookup now occurs in the existing connection pass without a second per-render Map.
 - Validate with existing lint, format, typecheck, Knip, static build and OTA release gates. Manual drag, resize, wire-activity and mobile-device checks remain owner-led; no browser trace or frame-rate measurement was available for this change.
 
+### Canvas text sharpness verification (6 December 2026)
+
+- Check the Home Canvas in Chrome and Edge with animations enabled at 50%, 75%, 90%, 100%, 125%, and 150% zoom. Segment titles, labels, borders and controls should remain equally crisp before hover, while hovered/selected nodes retain their existing elevation and interaction feedback.
+- Verify pan, wheel/pinch zoom, zoom buttons, fit/reset, drag, resize, group cascade drag, wire endpoints and viewport inertia. Confirm the existing motion choreography and drag tilt remain intact.
+- Source changes do not establish measured FPS or GPU-memory improvements. Capture matched DevTools Performance/Layers traces on the same device before making performance claims; no UI-detail tests are added under repository policy.
+
 
 ### Canvas cascade-drag verification (4 December 2026)
 

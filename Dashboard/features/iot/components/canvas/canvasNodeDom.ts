@@ -13,7 +13,7 @@ export type CanvasNodeDomStyle = CSSProperties & {
  */
 export function getCanvasNodeDomStyle(rect: CanvasNodeRect): CanvasNodeDomStyle {
   return {
-    transform: "translate3d(var(--canvas-node-x), var(--canvas-node-y), 0)",
+    transform: "translate(var(--canvas-node-x), var(--canvas-node-y))",
     width: "var(--canvas-node-width)",
     height: "var(--canvas-node-height)",
     "--canvas-node-x": `${rect.x}px`,

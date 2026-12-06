@@ -31,6 +31,11 @@ This document is the primary technical guide for contributors and coding agents 
 - The settings/nodes synchronization Effect must not copy the render-time `viewport` snapshot back into the ref. Node drag updates can trigger renders while an imperative camera gesture has a newer frame, so doing so can restore an older camera position.
 - This is a frontend camera-state correction only. Canvas node geometry persistence, segment/group state, ESP32 commands, MQTT/WebSocket payloads and backend contracts are unchanged.
 
+## Canvas text rasterization and viewport transforms (6 December 2026)
+
+- The Home Canvas world plane and individual node positions use 2D `translate()`/`scale()` transforms. Do not force a permanent compositor layer on text-bearing Canvas surfaces with `will-change: transform` or `backface-visibility: hidden`; Chromium can retain a pre-scaled raster and make segment text appear soft at fractional zoom.
+- Keep Motion's existing entrance, drag tilt, resize, pan, zoom, inertia and spring choreography. The dot grid may retain its own transform hint because it contains no text-bearing controls. Promote only gesture/animation surfaces that demonstrably need it; do not claim FPS gains without a matched browser trace.
+
 ## Canvas node interaction frame ownership (6 December 2026)
 
 - `useCanvasNodeInteractions` keeps node drag/resize geometry in a gesture-scoped draft. The pointer loop coalesces to the latest event once per animation frame and writes the existing node's CSS custom properties directly; it does not publish a new `nodes` map to the Canvas workspace on every frame.

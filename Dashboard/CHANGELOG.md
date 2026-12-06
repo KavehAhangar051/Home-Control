@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.12] - 2026-12-06
+
+### Fixed
+
+- Keeps Home Canvas segment text and surfaces crisp during animated pan/zoom by avoiding permanently promoted 3D/backface-hidden layers and using 2D viewport/node transforms. Existing entrance, drag, resize, pan, zoom and inertia animations are preserved.
+
 ## [1.12.11] - 2026-12-06
 
 ### Fixed

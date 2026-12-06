@@ -363,7 +363,6 @@ export default React.memo(function CanvasSegmentNode({
         ...getCanvasNodeDomStyle(rect),
         zIndex,
         contain: "layout style",
-        backfaceVisibility: "hidden",
         willChange: isDragging ? "transform" : undefined,
       }}
       className="absolute top-0 left-0 flex flex-col select-none"
@@ -373,7 +372,7 @@ export default React.memo(function CanvasSegmentNode({
         initial={animationsEnabled ? { opacity: 0, scale: 0.94, y: 8 } : false}
         animate={animateState}
         transition={isDragging ? SPRING_MOUSE : SPRING_PANEL}
-        className="group/canvas-segment-node relative size-full [backface-visibility:hidden]"
+        className="group/canvas-segment-node relative size-full"
       >
         {showPort && (
           <CanvasSegmentGraphOverlay
