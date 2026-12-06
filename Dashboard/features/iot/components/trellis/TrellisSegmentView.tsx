@@ -101,7 +101,7 @@ export default function TrellisSegmentView({
 
   const isPinOn = useIoTStore((s) => (segment ? Boolean(s.pinsState[segment.pin]) : false));
 
-  const { effectivePinOn, isPending, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
+  const { effectivePinOn, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
     useOptimisticPinState({
       isPinOn,
       onTogglePin,
@@ -209,7 +209,6 @@ export default function TrellisSegmentView({
         <CardBody
           segment={segment}
           isPinOn={effectivePinOn}
-          isPending={isPending}
           isCompact={isCompact}
           isUltraCompact={isUltraCompact}
           mode={mode}

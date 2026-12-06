@@ -299,7 +299,7 @@ export default React.memo(function CanvasSegmentNode({
 }: CanvasSegmentNodeProps) {
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
 
-  const { effectivePinOn, isPending, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
+  const { effectivePinOn, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
     useOptimisticPinState({
       isPinOn,
       onTogglePin,
@@ -433,7 +433,6 @@ export default React.memo(function CanvasSegmentNode({
               <CardBody
                 segment={segment}
                 isPinOn={effectivePinOn}
-                isPending={isPending}
                 isCompact={isCompact}
                 isUltraCompact={isUltraCompact}
                 hasExternalHeader
