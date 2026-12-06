@@ -81,19 +81,23 @@ export function AnalogRangeRuleCard({
       }`}
     >
       {/* Header Row: Index, Live Range Status, Enable Toggle, Delete */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border-color pb-2.5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-lg bg-bg-primary px-2.5 py-1 text-xs font-bold text-text-primary border border-border-color">
             بازه {index + 1}
           </span>
           {isCurrentlyActive ? (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-success/40 bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-success/40 bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-success animate-pulse" />
-              فعال در مقدار فعلی
+              مقدار فعلی داخل بازه است
             </span>
           ) : (
-            <span className="inline-flex items-center rounded-md border border-border-color bg-bg-primary px-2 py-0.5 text-xs text-text-muted">
-              {`ورود: ${rule.onEnterActions?.length ?? 0} · خروج: ${rule.onExitActions?.length ?? 0} عملیات`}
+            <span className={`inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium ${
+              isEnabled
+                ? "border-border-color bg-bg-primary text-text-muted"
+                : "border-border-color/70 bg-bg-primary/60 text-text-muted"
+            }`}>
+              {isEnabled ? "در انتظار ورود به بازه" : "این بازه غیرفعال است"}
             </span>
           )}
         </div>
@@ -133,16 +137,24 @@ export function AnalogRangeRuleCard({
         </div>
       </div>
 
-      {/* Visual Range Band Preview over 0..maxAdcValue */}
-      <div className="mb-3 space-y-1">
+      <div className="mb-4 space-y-2.5 rounded-xl border border-border-color/70 bg-bg-primary/60 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <span className="text-xs font-semibold text-text-secondary">نمای محدوده اندازه‌گیری</span>
+          <span className="text-xs text-text-muted">
+            مقدار فعلی:
+            <b dir="ltr" className="ms-1 font-mono tabular-nums text-text-primary">
+              {liveValue.toFixed(valuePrecision)} {valueUnit}
+            </b>
+          </span>
+        </div>
         <div
           dir="ltr"
           aria-hidden="true"
-          className="relative h-2 w-full overflow-hidden rounded-full border border-border-color bg-bg-primary"
+          className="relative h-3 w-full overflow-hidden rounded-full border border-border-color bg-card-bg-solid"
         >
           <div
             className={`absolute inset-y-0 rounded-full transition-colors ${
-              isCurrentlyActive ? "bg-success/80" : "bg-accent3/60"
+              isCurrentlyActive ? "bg-success/80" : "bg-accent3/65"
             }`}
             style={{
               left: `${leftTrackPct}%`,
@@ -150,17 +162,25 @@ export function AnalogRangeRuleCard({
             }}
           />
           <span
-            className="absolute inset-y-0 w-0.5 bg-text-primary"
+            className="absolute inset-y-[-2px] z-10 w-0.5 rounded-full bg-text-primary shadow-[0_0_0_1px_var(--bg-main)]"
             style={{ left: `${Math.min(99.5, Math.max(0, (liveValue / maxAdcValue) * 100))}%` }}
           />
+        </div>
+        <div dir="ltr" className="flex items-center justify-between font-mono text-[10px] tabular-nums text-text-muted">
+          <span>0 {valueUnit}</span>
+          <span>{maxAdcValue} {valueUnit}</span>
         </div>
       </div>
 
       <div className="grid gap-3 text-xs">
-        {/* Min Value, Max Value, Hysteresis */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-1">
+        <section aria-label="تنظیم محدوده شرط" className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-bold text-text-primary">حدود فعال شدن شرط</h4>
+            <span className="text-[11px] text-text-muted">مقادیر بر اساس {valueUnit}</span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="min-w-0 space-y-2 rounded-xl border border-border-color/70 bg-bg-primary/55 p-3">
+            <div className="flex min-h-5 items-center justify-between gap-2">
               <Label htmlFor={minId} className="font-semibold">
                 حداقل ({valueUnit})
               </Label>
@@ -178,7 +198,7 @@ export function AnalogRangeRuleCard({
               min={0}
               max={maxAdcValue}
               step={valuePrecision > 0 ? 0.1 : 1}
-              value={rule.minValue}
+              value={Number(rule.minValue.toFixed(valuePrecision))}
               onChange={(e) => {
                 const parsed =
                   valuePrecision > 0
@@ -195,8 +215,8 @@ export function AnalogRangeRuleCard({
             />
           </div>
 
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-1">
+          <div className="min-w-0 space-y-2 rounded-xl border border-border-color/70 bg-bg-primary/55 p-3">
+            <div className="flex min-h-5 items-center justify-between gap-2">
               <Label htmlFor={maxId} className="font-semibold">
                 حداکثر ({valueUnit})
               </Label>
@@ -214,7 +234,7 @@ export function AnalogRangeRuleCard({
               min={0}
               max={maxAdcValue}
               step={valuePrecision > 0 ? 0.1 : 1}
-              value={rule.maxValue}
+              value={Number(rule.maxValue.toFixed(valuePrecision))}
               onChange={(e) => {
                 const parsed =
                   valuePrecision > 0
@@ -231,13 +251,13 @@ export function AnalogRangeRuleCard({
             />
           </div>
 
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-1">
+          <div className="min-w-0 space-y-2 rounded-xl border border-border-color/70 bg-bg-primary/55 p-3">
+            <div className="flex min-h-5 items-center justify-between gap-2">
               <Label htmlFor={hystId} className="font-semibold">
                 مقدار هیسترزیس ({valueUnit})
               </Label>
               <span dir="ltr" className="font-mono text-xs text-text-muted tabular-nums">
-                0..{maxHysteresis}
+                0..{maxHysteresis.toFixed(valuePrecision)}
               </span>
             </div>
             <Input
@@ -248,7 +268,7 @@ export function AnalogRangeRuleCard({
               min={0}
               max={maxHysteresis}
               step={valuePrecision > 0 ? 0.1 : 1}
-              value={rule.hysteresis}
+              value={Number(rule.hysteresis.toFixed(valuePrecision))}
               onChange={(e) => {
                 const parsed =
                   valuePrecision > 0
@@ -264,7 +284,8 @@ export function AnalogRangeRuleCard({
               className="h-11 bg-bg-primary p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
             />
           </div>
-        </div>
+          </div>
+        </section>
 
         {isInvertedBounds && (
           <p id={boundsHintId} className="text-xs font-semibold leading-relaxed text-destructive">
@@ -273,7 +294,7 @@ export function AnalogRangeRuleCard({
         )}
 
         <div className="space-y-3">
-          <div className="space-y-1.5">
+          <div className="space-y-2 rounded-xl border border-border-color/70 bg-bg-primary/55 p-3">
             <Label htmlFor={`analog-range-gauge-tone-${baseId}`} className="text-xs font-semibold">
               رنگ Gauge هنگام فعال شدن این شرط
             </Label>

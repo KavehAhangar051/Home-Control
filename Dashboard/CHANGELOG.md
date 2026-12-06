@@ -1,3 +1,7 @@
+## 1.13.2 — Refine analog condition and input UX
+
+- Clarifies analog range state and measurement bounds, separates live-value indication from configured range bands, and formats LM35 threshold values to the sensor's configured display precision. Improves responsive grouping and field hierarchy without changing ADC conversion, LM35 calibration, rule validation, MQTT commands, persistence or Native behavior.
+
 ## 1.13.1 — Add Component wizard navigation
 
 - Allows users to reach the name/group step without prematurely validating hardware fields. GPIO, auxiliary-board pin, capacity and output-category checks remain mandatory at final submission, with field errors returning users to hardware setup. No ESP32, MQTT/WebSocket, persistence or Native contracts change.

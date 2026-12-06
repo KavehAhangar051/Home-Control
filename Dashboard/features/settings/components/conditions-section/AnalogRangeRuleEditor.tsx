@@ -215,22 +215,22 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   return (
     <div className="space-y-4">
       {/* Live Sensor Status Bar */}
-      <div className="rounded-xl border border-border-color bg-bg-primary p-3.5 space-y-2.5">
+      <div className="space-y-3 rounded-2xl border border-border-color bg-card-bg-solid p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 space-y-2">
             <span className="text-xs font-semibold text-text-secondary">وضعیت زنده سنسور</span>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span dir="ltr" className="font-mono text-lg font-bold tabular-nums text-accent3">
+              <span dir="ltr" className="font-mono text-2xl font-bold tabular-nums tracking-tight text-text-primary">
                 {displayRange.precision > 0
                   ? displayLiveValue.toFixed(displayRange.precision)
                   : Math.round(displayLiveValue)}{" "}
-                {displayRange.unit}
+                <span className="text-sm font-semibold text-text-secondary">{displayRange.unit}</span>
               </span>
               <span dir="ltr" className="font-mono text-xs tabular-nums text-text-muted">
                 ADC {liveValue}/{maxAdcValue} · {livePercent}%
               </span>
               <span dir="ltr" className="font-mono text-xs tabular-nums text-text-muted">
-                ~{liveVoltage}V
+                ~{liveVoltage.toFixed(2)}V
               </span>
             </div>
           </div>
@@ -250,7 +250,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
 
         <meter
           className="sr-only"
-          min={0}
+          min={displayRange.min}
           max={displayRange.max}
           value={displayLiveValue}
           aria-label={`مقدار تفسیرشده سنسور ${segment.title}`}
@@ -289,16 +289,16 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
               />
             );
           })}
-          <div
-            className="relative z-10 h-full w-full origin-left bg-accent3/80 transition-transform duration-200 ease-out"
-            style={{ transform: `scaleX(${displayPercent / 100})` }}
+          <span
+            className="absolute inset-y-[-2px] z-20 w-0.5 -translate-x-1/2 rounded-full bg-text-primary shadow-[0_0_0_1px_var(--bg-main)]"
+            style={{ left: `${displayPercent}%` }}
           />
         </div>
       </div>
 
       {/* Range List Header + Add Button */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-color/70 bg-bg-primary/45 px-3 py-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h4 className="font-bold text-sm text-text-primary">بازه‌های شرط آنالوگ</h4>
           <span
             dir="ltr"
