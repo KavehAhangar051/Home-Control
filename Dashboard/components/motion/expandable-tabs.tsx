@@ -123,12 +123,17 @@ function useElementSize(activeKey: string | null) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState<BoxSize | null>(null);
 
-  const measure = useCallback(() => {
+  const measure = useCallback((entries?: ResizeObserverEntry[]) => {
     const el = ref.current;
 
     if (!el) return;
 
-    const next = { width: Math.ceil(el.offsetWidth), height: Math.ceil(el.offsetHeight) };
+    const entry = entries?.[0];
+    const borderBox = entry?.target === el ? entry.borderBoxSize?.[0] : undefined;
+    const next = borderBox
+      ? { width: Math.ceil(borderBox.inlineSize), height: Math.ceil(borderBox.blockSize) }
+      : { width: Math.ceil(el.offsetWidth), height: Math.ceil(el.offsetHeight) };
+
     setSize((current) => (sameSize(current, next) ? current : next));
   }, []);
 

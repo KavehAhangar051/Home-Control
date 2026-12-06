@@ -190,6 +190,7 @@ export default function MobileDockNav() {
     }
 
     let cancelIdle: (() => void) | null = null;
+
     const timer = window.setTimeout(() => {
       cancelIdle = scheduleIdleTask(preloadWorkspaceSection, 1200);
     }, animationsEnabled ? DOCK_PANEL_PRELOAD_DELAY_MS : 0);
