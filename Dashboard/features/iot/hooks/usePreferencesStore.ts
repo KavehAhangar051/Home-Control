@@ -182,9 +182,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               notificationLevel: _legacyNotificationLevel,
               ...preferences
             } = persisted;
-            void _legacyAnimationsFps;
 
-            void _legacyNotificationLevel;
+            void [_legacyAnimationsFps, _legacyNotificationLevel];
 
             const themeTransitionVariant =
               THEME_VARIANTS.find((variant) => variant === persisted.themeTransitionVariant) ??
