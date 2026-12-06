@@ -18,7 +18,6 @@ type PinToggleButtonProps = Pick<
 interface CardBodyProps {
   segment: SegmentData;
   isPinOn: boolean;
-  isPending?: boolean;
   isCompact: boolean;
   isUltraCompact: boolean;
   hasExternalHeader?: boolean;
@@ -159,7 +158,6 @@ function InputSegmentBody({
 function CardBody({
   segment,
   isPinOn,
-  isPending = false,
   isCompact,
   isUltraCompact,
   hasExternalHeader = false,
@@ -200,7 +198,6 @@ function CardBody({
         <AnalogOutputBody
           segment={segment}
           isPinOn={isPinOn}
-          isPending={isPending}
           isCompact={isCompact}
           isUltraCompact={isUltraCompact}
           hasExternalHeader={hasExternalHeader}
@@ -213,7 +210,6 @@ function CardBody({
         <PinToggle
           segment={segment}
           isPinOn={isPinOn}
-          isPending={isPending}
           mode={mode}
           buttonProps={buttonProps}
           animationsEnabled={animationsEnabled}

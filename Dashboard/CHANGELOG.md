@@ -1,10 +1,32 @@
 # Changelog
 
+## [1.12.8] - 2026-12-06
+
+### Changed
+
+- Displays mobile toast notifications as an overlapping stack, with the newest card in front and older notifications retained behind it; desktop layout and notification behavior remain unchanged.
+
+## [1.12.7] - 2026-12-06
+
+### Fixed
+
+- Prevents an in-progress Canvas resize from restoring a node that was removed while the gesture was active; transient wire geometry now drops removed nodes safely.
+
 All notable changes to Home Control Dashboard will be documented in this file. The project uses independent Semantic Versioning tracks for Dashboard and Native Android releases; see [VERSIONING.md](VERSIONING.md).
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Published release artefacts and exact source commits remain authoritative on [GitHub Releases](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases).
 
 This file is the single place where dashboard version entries are maintained. [VERSIONING.md](VERSIONING.md) defines the release policy and links here instead of repeating release notes.
+
+## [1.12.6] - 2026-12-06
+
+### Changed
+
+- Refactors Canvas Sheet drag and resize into frame-coalesced geometry drafts, direct node CSS-variable updates, and a narrow transient wire-geometry subscription. Keeps SVG wires, active particles, group cascade movement, resize breakpoints, gesture feedback, and final persistence synchronized without rerendering the complete Canvas workspace on every pointer frame.
+
+### Fixed
+
+- Restores ordinary success and error toasts for cloud-only segment-setting saves without reintroducing hardware-command notifications, acknowledgement handling, retries, or rollback.
 
 ## [Unreleased]
 
@@ -20,6 +42,27 @@ This file is the single place where dashboard version entries are maintained. [V
 
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
+
+## [1.12.5] - 2026-12-06
+
+### Changed
+
+- Simplifies digital, PWM, grouped, and sensor-read controls by removing pending indicators, state rollback, manual retry actions, and command-specific notifications.
+- Preserves immediate Dashboard state updates, existing MQTT/WebSocket command routes, live telemetry synchronization, and independent Cloudflare persistence.
+
+## [1.12.4] - 2026-12-06
+
+### Changed
+
+- Isolates Canvas wire visuals by GPIO state, caches equal-arc particle tracks for unchanged geometry, and preserves the running particle timeline without restarting its frame loop or visibility listeners when active wires change. Particle speed, timing, phases, density, and visual effects remain unchanged.
+
+## [1.12.3] - 2026-12-06
+
+### Fixed
+
+- Makes each lighting segment selection a single accessible checkbox control, preserving the full-card click target without nesting a checkbox button inside an invalid form label.
+- Removes unused output-category metadata and keeps the flasher frame calculator private to its engine module.
+- Shares one Add Segment validation-error field type between the form hook and its action component, preventing the two independently maintained unions from drifting.
 
 ## [1.12.2] - 2026-12-06
 

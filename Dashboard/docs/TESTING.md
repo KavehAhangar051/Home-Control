@@ -2,7 +2,7 @@
 
 ## Policy: High-Signal Domain/Protocol Tests Only (No UI or Throwaway Tests)
 
-- **What belongs in `tests/`:** Only deterministic, high-signal tests covering hardware/wire protocols (ESP32 GPIO validation, MQTT binary/JSON frames, Local WS controller), Cloudflare sync & mappers, Zustand state/rollback invariants, workflow graph evaluation, automation scheduling/validation, and voice command matching.
+- **What belongs in `tests/`:** Only deterministic, high-signal tests covering hardware/wire protocols (ESP32 GPIO validation, MQTT binary/JSON frames, Local WS controller), Cloudflare sync & mappers, Zustand optimistic-state invariants, workflow graph evaluation, automation scheduling/validation, and voice command matching.
 - **What is strictly prohibited:** Do **not** write or keep temporary, throwaway, or UI-detail unit tests (such as Tailwind/CSS class merging, pixel-grid geometry, animation easing/FPS tiers, icon chunk loaders, DnD layout indices, or component visual layout assertions).
 - **Presentation-only analog output feedback:** the shared segment icon tile follows the live normalized PWM percentage with semantic `--accent3` colors. This CSS/UI detail remains outside automated tests under the policy above; report browser verification separately.
 - **Presentation-only segment inventory:** search and type/group filters derive from the current segment array in `SegmentList`; they do not modify segment records, ESP32 commands, MQTT frames, or Cloudflare payloads. On narrow phones, browser verification must also confirm that opening/canceling delete confirmation does not reflow segment text or increase row height; the existing confirmation and Dissolve behavior remain intact. Keep these UI details outside automated tests under the policy above and report browser verification separately.
@@ -23,7 +23,7 @@
 
 ## Device command dispatch invariant
 
-Digital, PWM, and batch controls apply their local optimistic state immediately. When Local WebSocket is unavailable and MQTT is still starting, the production adapter waits up to five seconds for broker connectivity and retries that same command once. A successful transport dispatch produces no success toast; an unavailable transport produces one error toast and restores the attempted state. Live PWM slider frames remain non-blocking. Verify the browser MQTT-startup path and the native Local WebSocket path separately; no firmware or backend changes are part of this behavior.
+Digital, PWM, and batch controls update local optimistic state immediately and dispatch through the existing Local WebSocket/MQTT routes. They do not show command-in-flight indicators, revert requested state after transport failure, or display command-specific success/error/retry notifications. MQTT connection readiness is handled separately from the UI state update. Incoming ESP32 telemetry continues to update the store. No firmware or backend contract changes are part of this behavior.
 
 ## Local transport fallback invariant
 
@@ -43,6 +43,10 @@ The bounded MQTT state queue coalesces updates per pin. A newer digital OFF upda
 
 When an MQTT `state_sync` arrives, apply its full snapshot before flushing already-received, frame-queued `pin_update` telemetry. This preserves the stream order for updates delivered while the snapshot response was in flight; do not flush the queue before writing the snapshot.
 
+## Canvas Sheet drag/resize rendering path
+
+Canvas node drag and resize use a frame-coalesced, gesture-scoped geometry draft. Per-frame writes update only the existing node's CSS custom properties; a narrow external store keeps wire paths and active particles synchronized without rerendering the complete Canvas workspace. React receives the immutable node map once at gesture completion, with additional resize commits only when the existing compact-layout breakpoints are crossed. Group cascade positions are committed together, and the final pointer-up event is flushed before persistence. This is a presentation/render scheduling optimization only; no new UI-detail tests are added under this repository's test policy. The CodSpeed Canvas interaction suite benchmarks the per-frame draft update separately from the final immutable snapshot commit.
+
 ## Architecture seam coverage
 
 Workflow magnetic-port validation reuses a lazily created connection validator for the lifetime of one pointer gesture. Its graph indexes are invalidated when the immutable node or edge array identity changes, and the final pointer-up operation still revalidates against the latest workflow before an edge is committed. Existing domain coverage for workflow graph evaluation and connection validity remains authoritative; this rendering-path optimization adds no UI or gesture-timing tests.
@@ -54,7 +58,7 @@ Workflow magnetic-port validation reuses a lazily created connection validator f
 | Test file | Covered core logic |
 |---|---|
 | `tests/domain-contracts.test.mjs` | ESP32 GPIO pin validation (`pinValidation.ts`), Persian voice command matching & macro unfolding (`VoiceCommandButton/utils.ts`), Cloudflare/ESP32 config serialization (`buildEspConfig.ts`, `mappers.ts`), `InMemoryDeviceSyncAdapter`, workflow graph & schedule evaluation (`workflowEngine.ts`), automation draft validation (`useAutomationForm.ts`). |
-| `tests/safety-net.test.mjs` | MQTT binary encoders & incoming state/status parsers (`pinPublishers.ts`, `segmentPublishers.ts`, `messageParser.ts`), Cloudflare Worker URL/API client (`config.ts`, `api.ts`), `LiveDeviceSyncAdapter` routing, `useIoTStore` + `applyEspConfig` SSOT hydration, optimistic pin state and dispatch-failure rollback (`usePinOperations.ts`), `CircuitBreaker` / `retryWithBackoff` / timeout signals (`lib/resilience.ts`), local WS client, Archive playlist resolver. |
+| `tests/safety-net.test.mjs` | MQTT binary encoders & incoming state/status parsers (`pinPublishers.ts`, `segmentPublishers.ts`, `messageParser.ts`), Cloudflare Worker URL/API client (`config.ts`, `api.ts`), `LiveDeviceSyncAdapter` routing, `useIoTStore` + `applyEspConfig` SSOT hydration, optimistic pin state retained after dispatch failure (`usePinOperations.ts`), `CircuitBreaker` / `retryWithBackoff` / timeout signals (`lib/resilience.ts`), local WS client, Archive playlist resolver. |
 | `tests/legacy-seams.test.mjs` | MQTT client settings/publish/connect/state queue, including rAF cancellation on manual flush and clear (`mqtt/client.ts`, `mqtt/init.ts`), Local WS reconnect controller (`useConnectionStrategy.ts`), segment/group operations & Cloudflare init/push coordinator (`segmentOperations.ts`, `cloudflareSyncCoordinator.ts`), automation form/actions, workflow runtime timer latch & action dedup (`workflowRuntimeHelpers.ts`), `SpeechRecognition` session lifecycle (`voiceRecognitionHelpers.ts`). |
 | `tests/mqtt-resilience.test.mjs` | Tab-wake & network-online MQTT resume/reconnect controller with cooldown (`createMqttResumeController`). |
 | `tests/mqtt-rule-frame.test.mjs` | Input GPIO binary rule frame encoding & range validation (`buildUpdateRuleFrame`). |
@@ -190,7 +194,7 @@ Run the deterministic benchmark suite with `bun run bench`. GitHub Actions also 
 | `benchmarks/canvas-interactions.bench.mjs` | 23-segment graph viewport fit; group cascade-drag frame; 23 Bezier wires; pan grid transform; magnetic target search in a 96-node graph; 128-node drag-tilt and motion-state resolution |
 | Existing benchmark files | MQTT parsing/encoding, workflow graph compile/evaluation/connection validation, Cloudflare config mapping, firmware snapshot serialization, and macro execution |
 
-The single-pin benchmark calls the production `executeSinglePinUpdate` path but injects a successful in-memory gateway, so it measures optimistic state handling and acknowledgement plumbing without network or device I/O. The batch dispatch benchmark uses already-matching pin states to avoid loading the audio subsystem; the separate store benchmark measures a real eight-pin state merge.
+The single-pin benchmark calls the production `executeSinglePinUpdate` path but injects a successful in-memory gateway, so it measures optimistic state handling without network or device I/O. The batch dispatch benchmark uses already-matching pin states to avoid loading the audio subsystem; the separate store benchmark measures a real eight-pin state merge.
 
 **Measurement boundary:** CodSpeed Simulation measures JavaScript CPU work. It does not measure React commit/render cost, browser event dispatch, CSS/WAAPI execution, SVG paint, compositor scheduling, GPU memory, or device FPS. Canvas drag and motion cases are deterministic CPU-side workloads, not browser interaction or frame-rate tests.
 

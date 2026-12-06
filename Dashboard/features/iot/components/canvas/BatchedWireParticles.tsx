@@ -137,27 +137,53 @@ function drawParticlePhase(
 export default React.memo(function BatchedWireParticles({ geometries }: BatchedWireParticlesProps) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const tracks = React.useMemo(() => buildTracks(geometries), [geometries]);
+  const tracksRef = React.useRef<readonly WireParticleTrack[]>(tracks);
+  const metricsRef = React.useRef<CanvasMetrics | null>(null);
+  const accentColorRef = React.useRef("#22d3ee");
+
+  // Update only the data consumed by the existing frame loop. Changing active wires
+  // must not tear down/re-register visibility listeners or restart requestAnimationFrame.
+  React.useLayoutEffect(() => {
+    tracksRef.current = tracks;
+
+    const canvas = canvasRef.current;
+
+    if (!canvas) return;
+
+    const metrics = getCanvasMetrics(tracks);
+    metricsRef.current = metrics;
+
+    if (!metrics) return;
+
+    configureCanvas(canvas, metrics);
+    accentColorRef.current = readAccentColor(canvas);
+  }, [tracks]);
 
   React.useEffect(() => {
     const canvas = canvasRef.current;
 
-    if (!canvas || tracks.length === 0) return;
+    if (!canvas) return;
 
     const context = canvas.getContext("2d", { alpha: true });
-    const metrics = getCanvasMetrics(tracks);
 
-    if (!context || !metrics) return;
-
-    configureCanvas(canvas, metrics);
+    if (!context) return;
 
     let frameId = 0;
     let running = !isDashboardHidden();
     let timeOrigin = performance.now();
     let pausedAt = running ? 0 : timeOrigin;
-    let accentColor = readAccentColor(canvas);
 
     const render = (timestamp: number) => {
       if (!running) return;
+
+      const metrics = metricsRef.current;
+      const currentTracks = tracksRef.current;
+
+      if (!metrics || currentTracks.length === 0) {
+        frameId = requestAnimationFrame(render);
+
+        return;
+      }
 
       context.setTransform(metrics.dpr, 0, 0, metrics.dpr, 0, 0);
       context.clearRect(0, 0, metrics.width, metrics.height);
@@ -165,7 +191,13 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
       const baseProgress = (timestamp - timeOrigin) / WIRE_PARTICLE_DURATION_MS;
 
       for (const phase of WIRE_PARTICLE_PHASE_OFFSETS) {
-        drawParticlePhase(context, tracks, baseProgress + phase, metrics, accentColor);
+        drawParticlePhase(
+          context,
+          currentTracks,
+          baseProgress + phase,
+          metrics,
+          accentColorRef.current,
+        );
       }
 
       context.globalAlpha = 1;
@@ -184,9 +216,9 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         return;
       }
 
-      const now = performance.now();
-      timeOrigin += now - pausedAt;
-      accentColor = readAccentColor(canvas);
+      const resumedAt = performance.now();
+      timeOrigin += resumedAt - pausedAt;
+      accentColorRef.current = readAccentColor(canvas);
       frameId = requestAnimationFrame(render);
     };
 
@@ -212,7 +244,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
       document.removeEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
       context.clearRect(0, 0, canvas.width, canvas.height);
     };
-  }, [tracks]);
+  }, []);
 
   if (tracks.length === 0) return null;
 

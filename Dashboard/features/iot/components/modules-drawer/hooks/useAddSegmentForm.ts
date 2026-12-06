@@ -43,12 +43,7 @@ export type SegmentSourceMode = "local" | "virtual";
 
 export type AddSegmentWizardStep = 0 | 1 | 2;
 
-export type AddSegmentErrorField =
-  | "form"
-  | "local-pin"
-  | "remote-pin"
-  | "adc-threshold"
-  | "output-category";
+export type AddSegmentErrorField = "form" | "local-pin" | "remote-pin" | "output-category";
 
 export type OnAddSegmentFn = (
   type: string,
@@ -463,7 +458,8 @@ export function useAddSegmentForm(
         : undefined;
 
     const resolvedOutputCategory: OutputDeviceCategory | undefined =
-      isOutputSegmentType(selectedType) && (outputCategory === "lighting" || outputCategory === "other")
+      isOutputSegmentType(selectedType) &&
+      (outputCategory === "lighting" || outputCategory === "other")
         ? outputCategory
         : undefined;
 

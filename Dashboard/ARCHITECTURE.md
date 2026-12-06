@@ -31,6 +31,13 @@ This document is the primary technical guide for contributors and coding agents 
 - The settings/nodes synchronization Effect must not copy the render-time `viewport` snapshot back into the ref. Node drag updates can trigger renders while an imperative camera gesture has a newer frame, so doing so can restore an older camera position.
 - This is a frontend camera-state correction only. Canvas node geometry persistence, segment/group state, ESP32 commands, MQTT/WebSocket payloads and backend contracts are unchanged.
 
+## Canvas node interaction frame ownership (6 December 2026)
+
+- `useCanvasNodeInteractions` keeps node drag/resize geometry in a gesture-scoped draft. The pointer loop coalesces to the latest event once per animation frame and writes the existing node's CSS custom properties directly; it does not publish a new `nodes` map to the Canvas workspace on every frame.
+- Cascade group drag uses one fixed-shape position record per affected node. The final immutable node snapshot is merged into the latest `nodesRef` and committed once when the gesture finishes, preserving z-index and other metadata changes that may have occurred during the gesture.
+- Resize uses one mutable rectangle draft and updates position/size custom properties during the gesture. Drag/resize still flush the final pointer-up coordinates, retain pointer-id filtering, touch thresholds, multi-touch/blur cancellation, tilt motion, spring feedback, grid snapping, cascade movement and gesture-end persistence.
+- `CanvasGroupNode` and `CanvasSegmentNode` render the same committed geometry through `--canvas-node-*` variables. `CanvasWiresLayer` subscribes to a narrow transient-geometry store so SVG endpoints and active particle paths continue following the moving nodes without invalidating the workspace node tree. Resize publishes React state only when the existing compact-layout breakpoints are crossed, keeping responsive content live without frame-by-frame card renders. React remains the owner of committed state; imperative writes are limited to geometry variables and are reconciled by the final state commit. No animation, transition, hit target, UI state, ESP32 command, GPIO rule, MQTT/WebSocket payload or persistence format is changed.
+
 ## Segment card presentation and LM35 Gauge (5 December 2026)
 
 - The browser-local `showSegmentSettingsMenus` preference reveals per-segment settings controls and secondary technical details when enabled. When disabled, GPIO and auto-off badges, threshold markers and redundant detail tooltips are hidden; GPIO assignments and persisted segment records remain unchanged.
@@ -41,16 +48,23 @@ This document is the primary technical guide for contributors and coding agents 
 
 ## Optimistic device command dispatch (6 December 2026)
 
-- Digital, PWM, grouped, and sensor-read actions update the Dashboard state immediately and use the existing Local WebSocket JSON or MQTT binary command routes.
-- If neither transport is ready, single-pin, PWM, and batch commands initialize or wait up to five seconds for MQTT connectivity, then retry the same command once. Live PWM slider updates remain non-blocking and do not wait for broker startup.
-- Device actions do not produce success toasts. A single error toast is shown only when the command cannot be dispatched; Cloudflare persistence remains separate from hardware transport.
-- Incoming pin_update and state_sync telemetry continues to update live device state, PWM values, timers, and sensor displays.
+- Digital, PWM, grouped, and sensor-read actions update Dashboard state immediately and dispatch through the existing Local WebSocket JSON or MQTT binary routes.
+- Device controls do not use per-card pending indicators, rollback, manual retry actions, or command-specific success/error notifications.
+- MQTT connection readiness remains a transport-startup concern; the UI action itself is not gated on device feedback.
+- Cloudflare persistence remains independent of hardware dispatch.
+- Incoming pin_update and state_sync telemetry continues to update device state, PWM values, timers, and sensor displays.
 - MQTT/WebSocket payloads, Cloudflare schemas, GPIO validation, ESP32 firmware, and Native behavior are unchanged.
 
 ## Mobile auxiliary-board action placement (5 December 2026)
 
 - In `ModulesWorkspace`, the auxiliary ESP board action remains within the «پالایه و ماژول‌ها» workspace. The mobile layout places it below the subsection tabs as a separate row; desktop keeps it inline with the tabs.
 - This is a responsive presentation change only. The existing `openAuxNodeModal` store action, auxiliary-node form, persistence, MQTT commands, virtual-segment handling, and ESP32 contracts are unchanged.
+
+## Mobile toast stacking (6 December 2026)
+
+- The global DOM-based toast provider keeps its existing notification state, three-item cap, per-toast timers, dismissal actions, keyboard handling, and polite/assertive live announcements.
+- Below the mobile breakpoint, the toast list uses a compact overlapping stack: the newest notification remains nearest the bottom dock and above older cards, while each older card exposes a visible strip behind it. Removing the newest card reveals the next one without replacing or discarding it.
+- Desktop keeps the existing separated vertical list. This is a presentation-only CSS/layout change; toast creation, persistence, hardware commands, MQTT/WebSocket payloads, Cloudflare synchronization, and ESP32 behavior are unchanged.
 
 ## Current module inventory (4 December 2026)
 
@@ -464,7 +478,7 @@ When uncertain, prefer inspecting existing patterns and protocol documents over 
 ## 18. Platform capability upgrades (19 November 2026)
 
 - **React 19.3 (`useEffectEvent`, `<Activity>`, and `ViewTransition` / external-store discipline):**
-  - `features/iot/components/sortable-segment-card/hooks/useOptimisticPinState.ts` tracks per-card in-flight command state (`isPending`) with local state while delegating zero-lag optimistic pin updates and automatic failure rollback directly to `executeSinglePinUpdate` on `useIoTStore`. **Invariant:** Never wrap external Zustand store pin mutations (`onTogglePin` / `onSetPinState`) in React's `startTransition` so high-frequency IoT toggles remain urgent and never interfere with View Transitions. Similarly, `WorkspaceGrid` and `SortableSegmentCard` do not re-render on global `isLoadingIoT` transitions.
+  - `features/iot/components/sortable-segment-card/hooks/useOptimisticPinState.ts` delegates button actions directly to the existing pin handlers. Zustand updates immediately; there is no per-card pending indicator or dispatch-failure rollback. **Invariant:** Never wrap external Zustand store pin mutations (`onTogglePin` / `onSetPinState`) in React's `startTransition` so high-frequency IoT toggles remain urgent and never interfere with View Transitions. Similarly, `WorkspaceGrid` and `SortableSegmentCard` do not re-render on global `isLoadingIoT` transitions.
   - `useEffectEvent` decouples non-reactive callbacks from `useEffect` subscriptions in `useCloudflarePush.ts`, `MacroSidebar/index.tsx`, `ExpandableTabs`, and `TrellisChromeBar.tsx` (strictly invoked inside `useEffect`, never inside event handlers).
   - `<Activity mode="visible" | "hidden">` in `WorkspaceSection.tsx` preserves in-progress form state when switching between `AddSegmentForm` ↔ `SegmentList` and `AutomationForm` ↔ `AutomationList`, while keeping `WorkflowsCanvasSection` conditionally unmounted when hidden.
 - **Zustand 5 (`subscribeWithSelector`, dev-only `devtools`, `persist`):**

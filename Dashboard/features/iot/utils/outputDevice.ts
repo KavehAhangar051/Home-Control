@@ -43,11 +43,11 @@ export function isOutputSegmentType(type?: string | null): boolean {
 
 /** Normalizes persisted or user-supplied output category metadata. */
 export function normalizeOutputDeviceCategory(
-  raw?: string | null,
+  category?: OutputDeviceCategoryDraft | string | null,
 ): OutputDeviceCategory | undefined {
-  if (raw === "lighting") return "lighting";
+  if (category === "lighting") return "lighting";
 
-  if (raw === "other") return "other";
+  if (category === "other") return "other";
 
   return undefined;
 }
@@ -64,14 +64,6 @@ export function isLightingOutputSegment(
   return isOutputSegmentType(segment.type) && segment.outputCategory === "lighting";
 }
 
-/** Returns display metadata for a given output category. */
-export function getOutputDeviceCategoryMeta(
-  category?: OutputDeviceCategory | null,
-): OutputDeviceCategoryOption {
-  return category === "lighting"
-    ? OUTPUT_DEVICE_CATEGORY_OPTIONS[0]
-    : OUTPUT_DEVICE_CATEGORY_OPTIONS[1];
-}
 
 export type LightingEffectType = "blink" | "fade";
 

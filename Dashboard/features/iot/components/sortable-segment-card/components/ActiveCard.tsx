@@ -57,7 +57,7 @@ function ActiveCard({
   const shouldAnimate = animationsEnabled && !dashboardReduced;
   const mode = segment.mode || "switch";
 
-  const { effectivePinOn, isPending, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
+  const { effectivePinOn, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
     useOptimisticPinState({
       isPinOn,
       onTogglePin,
@@ -114,7 +114,6 @@ function ActiveCard({
         <CardBody
           segment={segment}
           isPinOn={effectivePinOn}
-          isPending={isPending}
           isCompact={isCompact}
           isUltraCompact={isUltraCompact}
           isMobileTwoCol={isMobileTwoCol}

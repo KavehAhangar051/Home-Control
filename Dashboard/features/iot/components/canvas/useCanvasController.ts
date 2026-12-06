@@ -32,6 +32,7 @@ import type {
   CanvasWireConnection,
 } from "./canvasTypes";
 import { useCanvasNodeInteractions } from "./useCanvasNodeInteractions";
+import { createCanvasTransientNodeGeometryStore } from "./canvasTransientNodeGeometry";
 import { useSheetViewportGestures } from "./useSheetViewportGestures";
 
 export type { CanvasWorkspaceScope } from "./canvasStorage";
@@ -139,6 +140,33 @@ export function useCanvasController({
   );
 
   const nodesRef = React.useRef<Record<string, CanvasNodeRect>>(nodes);
+  const [transientNodeGeometry] = React.useState(createCanvasTransientNodeGeometryStore);
+
+  React.useLayoutEffect(() => {
+    const transientRects = transientNodeGeometry.getRects();
+
+    if (transientRects.size === 0) return;
+
+    let geometryIsCommitted = true;
+
+    for (const [nodeId, rect] of transientRects) {
+      const committed = nodes[nodeId];
+
+      if (
+        !committed ||
+        committed.x !== rect.x ||
+        committed.y !== rect.y ||
+        committed.width !== rect.width ||
+        committed.height !== rect.height
+      ) {
+        geometryIsCommitted = false;
+
+        break;
+      }
+    }
+
+    if (geometryIsCommitted) transientNodeGeometry.clear();
+  }, [nodes, transientNodeGeometry]);
 
   const [viewport, setViewportState] = React.useState<CanvasViewport>(
     () => readStoredCanvasViewport(activeSubMode) ?? DEFAULT_HOME_VIEWPORT,
@@ -391,6 +419,7 @@ export function useCanvasController({
       topZIndexRef,
       setNodes,
       setSelectedNodeId,
+      transientNodeGeometry,
     });
 
   const handlePanToWorldPoint = React.useCallback(
@@ -475,6 +504,7 @@ export function useCanvasController({
     segmentsByGroup,
     visibleNodeIds,
     wireConnections,
+    transientNodeGeometry,
     bringNodeToFront,
     startNodeDrag,
     startNodeResize,

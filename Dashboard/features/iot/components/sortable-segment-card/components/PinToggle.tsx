@@ -14,7 +14,6 @@ type PinToggleButtonProps = Pick<
 interface PinToggleProps {
   segment: SegmentData;
   isPinOn: boolean;
-  isPending?: boolean;
   buttonProps: PinToggleButtonProps;
   animationsEnabled?: boolean;
   isCompact?: boolean;
@@ -48,7 +47,6 @@ function getPinToggleAriaLabel(
 function PinToggle({
   segment,
   isPinOn,
-  isPending = false,
   buttonProps,
   animationsEnabled = true,
   isCompact = false,
@@ -86,7 +84,6 @@ function PinToggle({
         {...buttonProps}
         onClick={handleToggleClick}
         aria-label={ariaLabel}
-        aria-busy={isPending || undefined}
         className={`switch-toggle flex size-full items-center justify-center rounded-xl px-3 py-5 text-center font-sans text-sm font-semibold text-text-primary transition-colors duration-150 cursor-pointer select-none ${surfaceTone}`}
       >
         <span className="min-w-0 truncate">{segment.title}</span>
@@ -100,7 +97,6 @@ function PinToggle({
       {...buttonProps}
       onClick={handleToggleClick}
       aria-label={ariaLabel}
-      aria-busy={isPending || undefined}
       className={`switch-toggle group/tile relative flex flex-col items-stretch justify-between size-full text-right whitespace-normal font-sans transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-fine:active:scale-[0.98] cursor-pointer select-none ${radiusClass} ${density.container} ${surfaceTone}`}
     >
       {/* Top Row: Device Icon Badge & Title */}
@@ -131,7 +127,6 @@ function PinToggle({
       <CardFooter
         segment={segment}
         isPinOn={isPinOn}
-        isPending={isPending}
         mode={mode}
         countdown={countdown}
         animationsEnabled={animationsEnabled}

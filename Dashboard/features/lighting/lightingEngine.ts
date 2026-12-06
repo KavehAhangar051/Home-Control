@@ -70,7 +70,7 @@ function resolveTickDelayMs(config: FlasherConfig): number {
 }
 
 /** Computes each target lighting segment's target state and % brightness for the given effect tick. */
-export function computeFlasherFrameEntries(params: {
+function computeFlasherFrameEntries(params: {
   effectId: FlasherEffectId;
   segments: Segment[];
   tickIndex: number;
@@ -221,15 +221,15 @@ class LightingEngineController {
       }
     }
 
-    const resolved: Segment[] = [];
+    const targetSegments: Segment[] = [];
 
     for (const id of selectedIds) {
-      const seg = lightingById.get(id);
+      const segment = lightingById.get(id);
 
-      if (seg) resolved.push(seg);
+      if (segment) targetSegments.push(segment);
     }
 
-    return resolved;
+    return targetSegments;
   }
 
   private captureInitialPinStates(segments: Segment[]): void {

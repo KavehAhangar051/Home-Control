@@ -64,7 +64,7 @@ export default React.memo(function TrellisSegmentTile({
 
   const mode = segment.mode || "switch";
 
-  const { effectivePinOn, isPending, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
+  const { effectivePinOn, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
     useOptimisticPinState({
       isPinOn,
       onTogglePin,
@@ -189,7 +189,6 @@ export default React.memo(function TrellisSegmentTile({
         <CardBody
           segment={segment}
           isPinOn={effectivePinOn}
-          isPending={isPending}
           isCompact={compact}
           isUltraCompact={false}
           mode={mode}

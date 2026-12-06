@@ -30,6 +30,9 @@ function buildGeometry(index) {
   };
 }
 
+const stableGeometries = Array.from({ length: 96 }, (_, index) => buildGeometry(index));
+const warmedStableTracks = stableGeometries.map(buildWireParticleTrack);
+
 const tracksByDensity = new Map(
   DENSITIES.map((density) => [
     density,
@@ -60,6 +63,16 @@ export function registerWireParticleBenchmarks(bench) {
     checksum = Array.from({ length: 96 }, (_, index) =>
       buildWireParticleTrack(buildGeometry(index)),
     ).length;
+  });
+
+  bench.add("wire particles: reuse cached tracks (96 stable geometries)", () => {
+    let pointCount = 0;
+
+    for (let index = 0; index < stableGeometries.length; index += 1) {
+      pointCount += buildWireParticleTrack(stableGeometries[index]).points.length;
+    }
+
+    checksum = pointCount + warmedStableTracks.length;
   });
 }
 

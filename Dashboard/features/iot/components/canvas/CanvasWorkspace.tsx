@@ -58,6 +58,7 @@ export default function CanvasWorkspace({
     visibleSegments,
     segmentsByGroup,
     wireConnections,
+    transientNodeGeometry,
     bringNodeToFront,
     startNodeDrag,
     startNodeResize,
@@ -135,6 +136,7 @@ export default function CanvasWorkspace({
           nodes={nodes}
           selectedNodeId={selectedNodeId}
           animationsEnabled={animationsEnabled}
+          transientNodeGeometry={transientNodeGeometry}
         />
 
         {(settings.subMode === "graph" || settings.subMode === "groups") &&

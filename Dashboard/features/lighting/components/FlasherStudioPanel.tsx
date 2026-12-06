@@ -247,21 +247,19 @@ export default function FlasherStudioPanel({
             const isAnalog = isAnalogOutputSegment(seg);
 
             return (
-              <label
+              <Checkbox
                 key={seg.id}
+                checked={isChecked}
+                onCheckedChange={() => toggleSegmentSelection(seg.id)}
+                aria-label={`انتخاب ${seg.title} برای رقص نور`}
                 className={cn(
-                  "flex min-h-13 cursor-pointer items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 transition-colors duration-150",
+                  "flex h-auto min-h-13 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-right transition-colors duration-150",
                   isChecked
                     ? "border-accent3/60 bg-accent3/10 text-text-primary"
                     : "border-border-color bg-bg-main/70 text-text-secondary hover:border-text-muted/50",
                 )}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <Checkbox
-                    checked={isChecked}
-                    onCheckedChange={() => toggleSegmentSelection(seg.id)}
-                    aria-label={`انتخاب ${seg.title} برای رقص نور`}
-                  />
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-semibold text-text-primary">
                       {seg.title}
@@ -275,7 +273,7 @@ export default function FlasherStudioPanel({
                 <span className="shrink-0 rounded-md border border-border-color bg-card-bg-solid px-2 py-0.5 text-[10px] font-medium text-text-secondary">
                   {isAnalog ? "دیمر آنالوگ" : "دیجیتال"}
                 </span>
-              </label>
+              </Checkbox>
             );
           })}
         </div>
@@ -449,8 +447,10 @@ export default function FlasherStudioPanel({
               onChange={(event) => {
                 const value = event.target.value;
 
-                if (value === "restore" || value === "off" || value === "keep") {
-                  updateFlasherConfig({ stopBehavior: value });
+                const stopBehavior = STOP_BEHAVIOR_OPTIONS.find((option) => option.value === value)?.value;
+
+                if (stopBehavior) {
+                  updateFlasherConfig({ stopBehavior });
                 }
               }}
               className="h-11 rounded-xl font-sans text-sm"

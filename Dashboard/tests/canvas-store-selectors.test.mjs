@@ -2,43 +2,28 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   createCanvasGroupNodeSelector,
-  createCanvasWireActivitySelector,
+  createCanvasActiveWireGeometrySelector,
 } from "../features/iot/components/canvas/canvasStoreSelectors.ts";
 
 describe("Canvas store selectors", () => {
-  it("reuses wire activity when pinsState has not changed", () => {
-    const connections = [
-      {
-        id: "wire-18",
-        sourceId: "group:living",
-        targetId: "segment:18",
-        groupName: "living",
-        segmentId: "18",
-        pin: "18",
-        isInput: false,
-      },
-      {
-        id: "wire-34",
-        sourceId: "group:living",
-        targetId: "segment:34",
-        groupName: "living",
-        segmentId: "34",
-        pin: "34",
-        isInput: true,
-      },
-    ];
-    const selector = createCanvasWireActivitySelector(connections);
+  it("selects active particle geometries and reuses the result for unchanged pin state", () => {
+    const geometry18 = { path: "M0 0 C1 1 2 2 3 3" };
+    const geometry34 = { path: "M4 4 C5 5 6 6 7 7" };
+    const selector = createCanvasActiveWireGeometrySelector([
+      { pin: "18", geometry: geometry18 },
+      { pin: "34", geometry: geometry34 },
+    ]);
     const pinsState = { "18": true, "34": false };
 
     const first = selector({ pinsState });
 
-    assert.deepEqual(first, [true, false]);
+    assert.deepEqual(first, [geometry18]);
     assert.strictEqual(selector({ pinsState }), first);
     assert.strictEqual(selector({ pinsState }), first);
 
-    const next = selector({ pinsState: { ...pinsState, "18": false } });
+    const next = selector({ pinsState: { ...pinsState, "18": false, "34": true } });
 
-    assert.deepEqual(next, [false, false]);
+    assert.deepEqual(next, [geometry34]);
     assert.notStrictEqual(next, first);
   });
 

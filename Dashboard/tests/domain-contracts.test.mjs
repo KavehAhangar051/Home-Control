@@ -1058,30 +1058,21 @@ describe("Extended Macro Actions (Analog Step/Power & HTTP)", () => {
 describe("IDeviceSyncPort In-Memory Boundary Contract", () => {
   it("records single and batch pin synchronization without network side effects", async () => {
     const adapter = new InMemoryDeviceSyncAdapter();
-    const notifications = [];
 
-    const singleOk = await adapter.syncSinglePin("14", true, {
-      showToast: (msg, type) => notifications.push({ msg, type }),
-    });
+    const singleOk = await adapter.syncSinglePin("14", true);
     assert.equal(singleOk, true);
     assert.equal(adapter.pinsState.get("14"), true);
     assert.equal(adapter.dispatchLog.length, 1);
 
-    const batchOk = await adapter.syncBatchPins(
-      [
-        { targetPin: "14", actionOn: false },
-        { targetPin: "27", actionOn: true },
-      ],
-      {
-        showToast: (msg, type) => notifications.push({ msg, type }),
-      },
-    );
+    const batchOk = await adapter.syncBatchPins([
+      { targetPin: "14", actionOn: false },
+      { targetPin: "27", actionOn: true },
+    ]);
 
     assert.equal(batchOk, true);
     assert.equal(adapter.pinsState.get("14"), false);
     assert.equal(adapter.pinsState.get("27"), true);
     assert.equal(adapter.dispatchLog.length, 2);
-    assert.equal(notifications.length, 2);
 
     adapter.reset();
     assert.equal(adapter.pinsState.size, 0);

@@ -21,6 +21,7 @@ import type {
   CanvasSubMode,
 } from "./canvasTypes";
 import NodePerimeterSpark from "./NodePerimeterSpark";
+import { getCanvasNodeDomStyle } from "./canvasNodeDom";
 import { resolveCanvasNodeMotionState } from "./nodeMotion";
 
 interface CanvasGroupNodeProps extends CanvasGroupHandlers {
@@ -296,9 +297,7 @@ export default React.memo(function CanvasGroupNode({
         if (e.button !== 2 && e.pointerType !== "touch") onSelect(nodeId);
       }}
       style={{
-        transform: `translate3d(${rect.x}px, ${rect.y}px, 0)`,
-        width: rect.width,
-        height: rect.height,
+        ...getCanvasNodeDomStyle(rect),
         zIndex,
         contain: "layout style",
         backfaceVisibility: "hidden",
