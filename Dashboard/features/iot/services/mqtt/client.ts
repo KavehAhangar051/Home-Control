@@ -112,6 +112,7 @@ export async function waitForMqttConnection(
     const finish = (connected: boolean) => {
       if (settled) return;
       settled = true;
+
       if (timeoutId !== undefined) clearTimeout(timeoutId);
 
       activeClient.removeListener("connect", handleConnect);
