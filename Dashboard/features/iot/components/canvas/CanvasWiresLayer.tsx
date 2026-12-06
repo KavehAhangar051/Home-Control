@@ -3,10 +3,10 @@
 import React from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import type { IoTStoreState } from "@/features/iot/hooks/store/types";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 import BatchedWireParticles from "./BatchedWireParticles";
 import { buildBezierWireGeometry, type BezierWireGeometry } from "./canvasGeometry";
+import { createCanvasActiveWireGeometrySelector } from "./canvasStoreSelectors";
 import type { CanvasNodeRect, CanvasWireConnection } from "./canvasTypes";
 
 interface CanvasWiresLayerProps {
@@ -53,48 +53,27 @@ function getCachedWireGeometry(
   return geometry;
 }
 
-/**
- * Resolves active particle geometry independently from the SVG path subtree.
- * Geometry is prepared once per connections/nodes reference; pin updates only rebuild
- * the active list, and useShallow keeps it stable when unrelated pins change.
- */
 function createActiveWireGeometrySelector(
   connections: readonly CanvasWireConnection[],
   nodes: Record<string, CanvasNodeRect>,
 ) {
-  const entries = connections.map((connection) => {
-    if (!connection.pin) return null;
+  const entries: Array<{ pin: string; geometry: BezierWireGeometry }> = [];
+
+  for (const connection of connections) {
+    if (!connection.pin) continue;
 
     const sourceRect = nodes[connection.sourceId];
     const targetRect = nodes[connection.targetId];
 
-    if (!sourceRect || !targetRect) return null;
+    if (!sourceRect || !targetRect) continue;
 
-    return {
+    entries.push({
       pin: connection.pin,
       geometry: getCachedWireGeometry(sourceRect, targetRect),
-    };
-  });
+    });
+  }
 
-  let previousPinsState: IoTStoreState["pinsState"] | undefined;
-  let previousActiveGeometries: BezierWireGeometry[] = [];
-
-  return (state: Pick<IoTStoreState, "pinsState">): BezierWireGeometry[] => {
-    if (state.pinsState === previousPinsState) return previousActiveGeometries;
-
-    previousPinsState = state.pinsState;
-    const nextActiveGeometries: BezierWireGeometry[] = [];
-
-    for (const entry of entries) {
-      if (entry && state.pinsState[entry.pin]) {
-        nextActiveGeometries.push(entry.geometry);
-      }
-    }
-
-    previousActiveGeometries = nextActiveGeometries;
-
-    return previousActiveGeometries;
-  };
+  return createCanvasActiveWireGeometrySelector(entries);
 }
 
 /**

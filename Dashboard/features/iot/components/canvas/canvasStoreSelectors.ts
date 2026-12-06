@@ -1,4 +1,5 @@
 import type { AuxNodeConfig, IoTStoreState, Segment } from "@/features/iot/hooks/store/types";
+import type { BezierWireGeometry } from "./canvasGeometry";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 import {
   findAuxNodeByGroup,
@@ -9,6 +10,28 @@ type CanvasGroupSelectorState = Pick<
   IoTStoreState,
   "auxNodes" | "groupConfigs" | "segments" | "pinsState" | "openAuxNodeModal"
 >;
+
+export function createCanvasActiveWireGeometrySelector(
+  entries: readonly { pin: string; geometry: BezierWireGeometry }[],
+) {
+  let previousPinsState: IoTStoreState["pinsState"] | undefined;
+  let previousActiveGeometries: BezierWireGeometry[] = [];
+
+  return (state: Pick<IoTStoreState, "pinsState">): BezierWireGeometry[] => {
+    if (state.pinsState === previousPinsState) return previousActiveGeometries;
+
+    previousPinsState = state.pinsState;
+    const nextActiveGeometries: BezierWireGeometry[] = [];
+
+    for (const entry of entries) {
+      if (state.pinsState[entry.pin]) nextActiveGeometries.push(entry.geometry);
+    }
+
+    previousActiveGeometries = nextActiveGeometries;
+
+    return previousActiveGeometries;
+  };
+}
 
 export interface CanvasGroupNodeSnapshot {
   groupIcon: string | undefined;
