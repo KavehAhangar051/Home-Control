@@ -289,6 +289,7 @@ function finalizeDispatchToast(
 
 function extractSegmentIntent(cleanTranscript: string): ExtractedSegmentIntent {
   const intent = extractVoiceStateIntent(cleanTranscript);
+
   return { targetState: intent.targetState, segmentName: intent.subject };
 }
 
@@ -302,7 +303,9 @@ function findBestCustomVoiceCommand(
   voiceCommands: ReadonlyArray<CustomVoiceCommandItem> | undefined,
   transcript: string,
 ): CustomVoiceCommandMatch {
-  if (!voiceCommands?.length) return { command: null, ambiguous: false, rejectedStrictMatch: false };
+  if (!voiceCommands?.length) {
+    return { command: null, ambiguous: false, rejectedStrictMatch: false };
+  }
 
   let bestMatchCmd: CustomVoiceCommandItem | null = null;
   let highestSimilarity = 0;
@@ -314,9 +317,11 @@ function findBestCustomVoiceCommand(
   for (let i = 0; i < voiceCommands.length; i++) {
     const command = voiceCommands[i];
     const isExact = command.matchingMode === "exact";
+
     const normalizedPhrase = isExact
       ? normalizeStrictVoicePhrase(command.phrase)
       : normalizeSemanticVoicePhrase(command.phrase);
+
     const normalizedTranscript = isExact ? strictTranscript : semanticTranscript;
 
     if (!normalizedPhrase || !normalizedTranscript) continue;
@@ -324,6 +329,7 @@ function findBestCustomVoiceCommand(
     const similarity = isExact
       ? normalizedPhrase === normalizedTranscript ? 1 : 0
       : getSimilarity(normalizedPhrase, normalizedTranscript);
+
     const threshold =
       Math.min(normalizedPhrase.length, normalizedTranscript.length) <= 4
         ? SHORT_NAME_SIMILARITY_THRESHOLD
@@ -332,10 +338,12 @@ function findBestCustomVoiceCommand(
     if (similarity < threshold) {
       if (isExact) {
         const semanticPhrase = normalizeSemanticVoicePhrase(command.phrase);
+
         if (semanticPhrase && getSimilarity(semanticPhrase, semanticTranscript) >= threshold) {
           rejectedStrictMatch = true;
         }
       }
+
       continue;
     }
 
@@ -350,7 +358,9 @@ function findBestCustomVoiceCommand(
 
   return {
     command: bestMatchCmd,
-    ambiguous: bestMatchCmd !== null && secondHighestSimilarity > 0 &&
+    ambiguous:
+      bestMatchCmd !== null &&
+      secondHighestSimilarity > 0 &&
       highestSimilarity - secondHighestSimilarity < VOICE_MATCH_AMBIGUITY_MARGIN,
     rejectedStrictMatch,
   };
@@ -433,10 +443,14 @@ function findBestMatchingOutputSegment(
 
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
-    if (!segment.pin || isReadOnlyInputType(segment.type) || segment.type === "placeholder") continue;
+
+    if (!segment.pin || isReadOnlyInputType(segment.type) || segment.type === "placeholder") {
+      continue;
+    }
 
     const normalizedTitle = normalizeSemanticVoicePhrase(segment.title);
     const similarity = getSimilarity(normalizedTitle, normalizedSegmentName);
+
     const threshold =
       Math.min(normalizedTitle.length, normalizedSegmentName.length) <= 4
         ? SHORT_NAME_SIMILARITY_THRESHOLD
@@ -455,7 +469,9 @@ function findBestMatchingOutputSegment(
 
   return {
     segment: bestSegment,
-    ambiguous: bestSegment !== null && secondHighestSimilarity > 0 &&
+    ambiguous:
+      bestSegment !== null &&
+      secondHighestSimilarity > 0 &&
       highestSimilarity - secondHighestSimilarity < VOICE_MATCH_AMBIGUITY_MARGIN,
   };
 }
@@ -487,6 +503,7 @@ export function executeVoiceCommand(
       "این عبارت با چند فرمان ثبت‌شده مطابقت دارد؛ نام فرمان‌ها را متمایز کنید.",
       "error",
     );
+
     return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
   }
 
@@ -495,6 +512,7 @@ export function executeVoiceCommand(
       "این فرمان روی حالت تطبیق دقیق است؛ عبارت ثبت‌شده را کامل و بدون تغییر بگویید.",
       "error",
     );
+
     return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
   }
 
@@ -509,6 +527,7 @@ export function executeVoiceCommand(
 
     if (batchActions.length > 0) {
       const dispatchResult = context.handleBatchPinState(batchActions);
+
       finalizeDispatchToast(
         dispatchResult,
         `فرمان صوتی اجرا شد: ${cleanTranscript}`,
@@ -531,7 +550,7 @@ export function executeVoiceCommand(
     return { matched: true, kind: "custom", dispatchedCount: 0, skippedPins };
   }
 
-  // 2. Try matching controllable output segment suffix/prefix commands ("روشن" or "خاموش")
+  // 2. Try matching controllable output segment state commands
   const { targetState, segmentName } = extractSegmentIntent(cleanTranscript);
 
   if (targetState !== null && segmentName) {
@@ -542,6 +561,7 @@ export function executeVoiceCommand(
 
     if (segmentMatch.ambiguous) {
       context.showToast("نام تجهیز با چند خروجی مطابقت دارد؛ نام آن‌ها را متمایز کنید.", "error");
+
       return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
     }
 
@@ -562,6 +582,7 @@ export function executeVoiceCommand(
       }
 
       const dispatchResult = context.handleSetPinState(bestSegment.pin, targetState);
+
       finalizeDispatchToast(
         dispatchResult,
         `فرمان صوتی اجرا شد: ${cleanTranscript}`,

@@ -82,7 +82,7 @@ export function VoiceCommandEditor({
           id="voice-command-matching-mode"
           dir="rtl"
           value={matchingMode}
-          onChange={(event) => setMatchingMode(event.target.value as "semantic" | "exact")}
+          onChange={(event) => setMatchingMode(event.target.value === "exact" ? "exact" : "semantic")}
           className="w-full"
         >
           <option value="semantic">هوشمند؛ تشخیص عبارت‌های هم‌معنی و مشابه</option>
