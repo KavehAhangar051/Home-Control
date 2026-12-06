@@ -363,14 +363,15 @@ function timingSafeEqualStr(a, b) {
 }
 
 function parseCookies(header) {
-  const out = {};
-  if (!header) return out;
+  const cookies = new Map();
+  if (!header) return cookies;
   for (const part of header.split(";")) {
     const eq = part.indexOf("=");
     if (eq < 0) continue;
-    out[part.slice(0, eq).trim()] = part.slice(eq + 1).trim();
+    const name = part.slice(0, eq).trim();
+    if (name) cookies.set(name, part.slice(eq + 1).trim());
   }
-  return out;
+  return cookies;
 }
 
 // A request is authorized if it carries the session key as ?key= or as the
@@ -384,7 +385,7 @@ function isAuthorized(req) {
       return Boolean(key && timingSafeEqualStr(key, TOKEN));
     }
   }
-  const cookie = parseCookies(req.headers["cookie"])[COOKIE_NAME];
+  const cookie = parseCookies(req.headers["cookie"]).get(COOKIE_NAME);
   if (cookie && timingSafeEqualStr(cookie, TOKEN)) return true;
   return false;
 }
@@ -590,10 +591,12 @@ function maybeOpenBrowser() {
   if (clients.size > 0) return; // the user already opened it
   const url = companionUrl(); // must carry the key or the gate 403s it
   const cp = require("child_process");
-  // Operator-provided launcher: run as given (this env var is trusted operator input).
+  // Operator-selected executable path; the companion URL is a separate argv item, never shell input.
   if (process.env.BRAINSTORM_OPEN_CMD) {
+    const executable = process.env.BRAINSTORM_OPEN_CMD.trim();
+    if (!executable || /[\0\r\n]/.test(executable)) return;
     try {
-      cp.exec(process.env.BRAINSTORM_OPEN_CMD + " " + JSON.stringify(url), () => {});
+      cp.execFile(executable, [url], { windowsHide: true }, () => {});
     } catch (e) {
       /* best effort */
     }
@@ -683,10 +686,22 @@ function startServer() {
     console.log(JSON.stringify({ type: "server-stopped", reason }));
     const infoFile = path.join(STATE_DIR, "server-info");
     if (fs.existsSync(infoFile)) fs.unlinkSync(infoFile);
-    fs.writeFileSync(
-      path.join(STATE_DIR, "server-stopped"),
-      JSON.stringify({ reason, timestamp: Date.now() }) + "\n",
-    );
+    const stoppedFile = path.join(STATE_DIR, "server-stopped");
+    let stoppedFd;
+    try {
+      const noFollow = fs.constants.O_NOFOLLOW || 0;
+      stoppedFd = fs.openSync(
+        stoppedFile,
+        fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | noFollow,
+        0o600,
+      );
+      fs.writeFileSync(stoppedFd, JSON.stringify({ reason, timestamp: Date.now() }) + "\n");
+    } catch (error) {
+      // The marker is intentionally one-shot; EEXIST also rejects a pre-created symlink.
+      if (error.code !== "EEXIST") throw error;
+    } finally {
+      if (stoppedFd !== undefined) fs.closeSync(stoppedFd);
+    }
     watcher.close();
     clearInterval(lifecycleCheck);
     // Close any upgraded WebSocket sockets so server.close() can complete and

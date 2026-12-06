@@ -49,6 +49,7 @@ function TemperatureGauge({
   const dashboardReduced = useDashboardReducedMotion();
   const shouldAnimate = animationsEnabled && !dashboardReduced;
   const sectionSize = isUltraCompact ? "min-h-36" : isCompact ? "min-h-44" : "min-h-48";
+
   const gaugeSize = isUltraCompact
     ? "max-h-20 max-w-24"
     : isCompact

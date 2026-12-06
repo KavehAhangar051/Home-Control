@@ -14,6 +14,8 @@ Read these companion documents directly from [obra/superpowers@22f0b463e7a5e5799
 
 The local server, helper scripts, frame template, and stop/start scripts remain local because they are executable assets; some are customized for this repository.
 
+The optional `BRAINSTORM_OPEN_CMD` setting is a single operator-selected executable path (not a shell command). The companion URL is appended as one argument and launched with `execFile`; shell operators and command-string arguments are intentionally unsupported. Use a small local wrapper executable when a custom launcher needs fixed arguments.
+
 
 You are very good at building. You build what you believe your human
 partner wants, and that belief is usually thinner than it feels. This

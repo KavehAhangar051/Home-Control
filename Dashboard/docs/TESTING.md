@@ -16,6 +16,13 @@
 - **Command:** `bun run test` (`node --import ./tests/ts-loader.mjs --test tests/*.test.mjs`).
 - **Verification reporting:** Report `bun run lint`, `bun run typecheck`, `bun run test`, browser verification, and `bun run build` separately. Tests remain a diagnostic/regression suite rather than a mandatory production-build gate.
 
+## Security remediation verification (6 December 2026)
+
+- Existing Local WebSocket protocol suites remain the regression surface. Incoming pin keys are normalized before use, state maps are built from safe entry tuples, and log records no longer contain raw remote state payloads. No UI-detail or temporary tests were added.
+- Service Worker control messages require the same origin and an in-scope page client. Impeccable detector messages require the current window and exact page origin; its HTTP helper scripts are limited to fixed loopback `localhost` sources for the opt-in local development tool and carry a narrow CodeQL suppression rationale.
+- The Brainstorming helper stores cookies in a `Map`, uses `execFile` rather than a shell for its configured browser executable, and creates its stop marker exclusively with no-follow semantics.
+- Third-party GitHub Actions are pinned to immutable commit SHAs. Source-level validation does not prove that CodeQL has re-analyzed this commit; check its next run before claiming the alert set is clear.
+
 ## OTA release integrity invariants
 
 - Delta asset filenames are derived from normalized output paths, so the same name can exist with stale bytes from an earlier attempt. Before reusing a draft-release asset, compare its GitHub byte size and SHA-256 with the freshly packaged file. Replace a mismatched asset only while the release is a draft; never delete or overwrite assets in a published release.

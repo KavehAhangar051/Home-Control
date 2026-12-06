@@ -1,3 +1,10 @@
+## 1.13.5 — Harden local transport and development tooling
+
+- Builds Local WebSocket state maps only from validated managed-pin entries, avoids dynamic property writes from remote values, and removes raw device payloads from state-sync logs.
+- Restricts Service Worker control messages to same-origin clients inside its registration scope and validates Impeccable detector messages by origin and source.
+- Hardens the local Brainstorming helper's cookie parsing, browser launcher and one-shot stop marker. Pins third-party GitHub Actions to immutable commit SHAs.
+- Preserves ESP32 commands, GPIO validation, MQTT/WebSocket payloads, Cloudflare persistence and Native behavior; Dashboard-only PATCH.
+
 ## 1.13.4 — Fix LM35 gauge card layout
 
 - Sizes the LM35 dial from the segment card's compact/regular density, fits the SVG to its configured sweep, and removes the flex minimum-size constraint that allowed the dial to overflow the card. Preserves the gauge configuration, live reading, refresh action, spring animation, sensor calibration, ADC interpretation, MQTT/WebSocket payloads and ESP32 behavior.

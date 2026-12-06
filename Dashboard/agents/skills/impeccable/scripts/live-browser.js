@@ -24,9 +24,9 @@
   if (window.__IMPECCABLE_LIVE_INIT__) return;
   window.__IMPECCABLE_LIVE_INIT__ = true;
 
-  const PORT = window.__IMPECCABLE_PORT__;
+  const PORT = Number(window.__IMPECCABLE_PORT__);
   const APP_ROOT = window.__IMPECCABLE_APP_ROOT__ || null;
-  if (!TOKEN || !PORT) {
+  if (!TOKEN || !Number.isInteger(PORT) || PORT < 1024 || PORT > 65535) {
     window.__IMPECCABLE_LIVE_INIT__ = false; // reset so the real load can init
     return;
   }
@@ -8724,6 +8724,10 @@
     if (msLoadPromise) return msLoadPromise;
     msLoadPromise = new Promise((resolve, reject) => {
       const s = document.createElement('script');
+      // Opt-in Impeccable development helper, fixed to loopback; no remote host or page data chooses this source.
+      // The server-provided port is constrained to the TCP port range above.
+
+      // codeql[js/functionality-from-untrusted-source]
       s.src = 'http://localhost:' + PORT + '/modern-screenshot.js';
       s.onload = () => resolve(window.modernScreenshot);
       s.onerror = () => { msLoadPromise = null; reject(new Error('modern-screenshot failed to load')); };
@@ -12508,7 +12512,7 @@ void main() {
         disabledValues: ignores.disabledValues || [],
         skipScan: ignores.skipScan === true,
       },
-    }, '*');
+    }, window.location.origin);
   }
 
   function toggleDetect() {
@@ -12526,7 +12530,7 @@ void main() {
         detectPendingScan = true;
       }
     } else {
-      window.postMessage({ source: 'impeccable-command', action: 'remove' }, '*');
+      window.postMessage({ source: 'impeccable-command', action: 'remove' }, window.location.origin);
       activeDetectScanId = null;
       pendingDetectScanId = null;
       detectCount = 0;
@@ -12587,12 +12591,17 @@ void main() {
     if (detectScriptLoaded) return;
     detectScriptLoaded = true;
     const s = document.createElement('script');
+    // Opt-in Impeccable development helper, fixed to loopback; no remote host or page data chooses this source.
+    // The server-provided port is constrained to the TCP port range above.
+
+    // codeql[js/functionality-from-untrusted-source]
     s.src = 'http://localhost:' + PORT + '/detect.js';
     s.dataset.impeccableExtension = 'true';
     document.head.appendChild(s);
   }
 
   function onDetectMessage(e) {
+    if (e.origin !== window.location.origin || e.source !== window) return;
     if (!e.data || typeof e.data.source !== 'string') return;
     // Detection script is loaded and ready
     if (e.data.source === 'impeccable-ready') {
@@ -12679,7 +12688,7 @@ void main() {
     document.removeEventListener('focusout', stopFocusOutIntoChrome, true);
     window.removeEventListener('message', onDetectMessage);
     // Remove detection overlays
-    window.postMessage({ source: 'impeccable-command', action: 'remove' }, '*');
+    window.postMessage({ source: 'impeccable-command', action: 'remove' }, window.location.origin);
     setLiveState('IDLE');
     document.getElementById(PICK_CURSOR_STYLE_ID)?.remove();
     removeVariantStateStylesheet();

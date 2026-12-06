@@ -239,6 +239,16 @@ function normalizeManagedPinIdentifier(value: JsonValue | undefined): string | n
   return Number.isInteger(pin) && pin >= 0 && pin <= 127 ? String(pin) : null;
 }
 
+/**
+ * Update an own data property without assigning through a remote-derived key.
+ * Object.fromEntries uses CreateDataProperty and cannot invoke prototype setters.
+ */
+function withOwnRecordEntry<Value>(record: Record<string, Value>, key: string, value: Value): Record<string, Value> {
+  const entries = Object.entries(record).filter(([existingKey]) => existingKey !== key);
+  entries.push([key, value]);
+  return Object.fromEntries(entries);
+}
+
 function parsePinStateMap(value: JsonValue | undefined): Record<string, boolean> | null {
   if (!isJsonObject(value)) return null;
 
@@ -598,7 +608,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           deps.setAutoOffRemaining?.(Object.fromEntries(synchronizedTimers));
 
           if (isJsonObject(data.values)) {
-            const syncedValues: Record<string, number> = {};
+            const syncedValueEntries: Array<[string, number]> = [];
 
             for (const [rawPin, val] of Object.entries(data.values)) {
               const pin = normalizeManagedPinIdentifier(rawPin);
@@ -608,28 +618,23 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
               const num = Number(val);
 
               if (Number.isFinite(num)) {
-                syncedValues[pin] = Math.min(4095, Math.max(0, Math.round(num)));
+                syncedValueEntries.push([pin, Math.min(4095, Math.max(0, Math.round(num)))]);
               }
             }
 
+            const syncedValues = Object.fromEntries(syncedValueEntries);
             deps.setPinsAnalogValue?.(syncedValues);
             deps.setPinsLastNonZeroValue?.((prev) => {
-              const next = { ...prev };
-              let changed = false;
-
-              for (const [pin, val] of Object.entries(syncedValues)) {
-                if (val > 0 && next[pin] !== val) {
-                  next[pin] = val;
-                  changed = true;
-                }
+              let next = prev;
+              for (const [pin, val] of syncedValueEntries) {
+                if (val > 0 && next[pin] !== val) next = withOwnRecordEntry(next, pin, val);
               }
-
-              return changed ? next : prev;
+              return next;
             });
           }
 
           if (isJsonObject(data.resolutions)) {
-            const syncedResolutions: Record<string, number> = {};
+            const syncedResolutionEntries: Array<[string, number]> = [];
 
             for (const [rawPin, res] of Object.entries(data.resolutions)) {
               const pin = normalizeManagedPinIdentifier(rawPin);
@@ -639,11 +644,11 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
               const num = Number(res);
 
               if (Number.isFinite(num) && num >= 8 && num <= 12) {
-                syncedResolutions[pin] = Math.round(num);
+                syncedResolutionEntries.push([pin, Math.round(num)]);
               }
             }
 
-            deps.setPinsPwmResolution?.(syncedResolutions);
+            deps.setPinsPwmResolution?.(Object.fromEntries(syncedResolutionEntries));
           }
 
           if (Array.isArray(data.nodes)) {
@@ -662,11 +667,10 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             }
           }
 
-          console.log(
-            "[LocalWS] Received full state sync:",
-            data.states,
-            Object.fromEntries(synchronizedTimers),
-          );
+          console.info("[LocalWS] Received full state sync.", {
+            pinCount: Object.keys(pinStates).length,
+            timerCount: synchronizedTimers.size,
+          });
         } else if (data.type === "aux_node_ack") {
           const actionText =
             data.action === "delete"
@@ -695,23 +699,18 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
                 ? analogVal > 0
                 : false;
 
-          deps.setPinsState((prev) => ({ ...prev, [pinKey]: pinBool }));
+          deps.setPinsState((prev) => withOwnRecordEntry(prev, pinKey, pinBool));
 
           if (analogVal !== undefined) {
-            deps.setPinsAnalogValue?.((prev) => ({ ...prev, [pinKey]: analogVal }));
-
-            if (analogVal > 0) {
-              deps.setPinsLastNonZeroValue?.((prev) => ({ ...prev, [pinKey]: analogVal }));
-            }
+            deps.setPinsAnalogValue?.((prev) => withOwnRecordEntry(prev, pinKey, analogVal));
+            if (analogVal > 0) deps.setPinsLastNonZeroValue?.((prev) => withOwnRecordEntry(prev, pinKey, analogVal));
           } else if (!pinBool) {
-            deps.setPinsAnalogValue?.((prev) =>
-              Object.hasOwn(prev, pinKey) ? { ...prev, [pinKey]: 0 } : prev,
-            );
+            deps.setPinsAnalogValue?.((prev) => Object.hasOwn(prev, pinKey) ? withOwnRecordEntry(prev, pinKey, 0) : prev);
           }
 
           if (isJsonNumber(data.resolution) && data.resolution >= 8 && data.resolution <= 12) {
             const res = Math.round(data.resolution);
-            deps.setPinsPwmResolution?.((prev) => ({ ...prev, [pinKey]: res }));
+            deps.setPinsPwmResolution?.((prev) => withOwnRecordEntry(prev, pinKey, res));
           }
 
           synchronizedTimers.set(pinKey, 0);

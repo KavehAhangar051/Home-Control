@@ -138,6 +138,20 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
+  if (event.origin !== self.location.origin) return;
+
+  const source = event.source;
+  if (!source || !("url" in source) || typeof source.url !== "string") return;
+  try {
+    const sourceUrl = new URL(source.url);
+    const scopeUrl = new URL(self.registration.scope);
+    const scopePath = scopeUrl.pathname.endsWith("/") ? scopeUrl.pathname : scopeUrl.pathname + "/";
+    const insideScope = sourceUrl.pathname === scopeUrl.pathname || sourceUrl.pathname.startsWith(scopePath);
+    if (sourceUrl.origin !== scopeUrl.origin || !insideScope) return;
+  } catch {
+    return;
+  }
+
   if (event.data?.type === "SKIP_WAITING") {
     self.skipWaiting();
     return;
