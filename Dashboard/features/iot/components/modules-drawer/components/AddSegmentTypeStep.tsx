@@ -82,10 +82,7 @@ export default function AddSegmentTypeStep({
                   <span className="block whitespace-normal break-words text-sm font-semibold leading-5 text-text-primary">
                     {option.label}
                   </span>
-                  <span
-                    id={hintId}
-                    className="block text-xs leading-[1.35rem] text-text-secondary"
-                  >
+                  <span id={hintId} className="block text-xs leading-[1.35rem] text-text-secondary">
                     {option.summary}
                   </span>
                 </span>
@@ -142,12 +139,14 @@ export default function AddSegmentTypeStep({
               <span className="block text-xs font-semibold leading-5 text-text-primary sm:text-sm">
                 برد مرکزی
               </span>
-              <span className="block text-[11px] leading-4 text-text-secondary">
-                ESP32
-              </span>
+              <span className="block text-[11px] leading-4 text-text-secondary">ESP32</span>
             </span>
             {sourceMode === "local" && (
-              <Check className="size-4 shrink-0 text-accent3" strokeWidth={2.5} aria-hidden="true" />
+              <Check
+                className="size-4 shrink-0 text-accent3"
+                strokeWidth={2.5}
+                aria-hidden="true"
+              />
             )}
           </label>
 
@@ -182,9 +181,7 @@ export default function AddSegmentTypeStep({
                 برد کمکی
               </span>
               <span className="block text-[11px] leading-4 text-text-secondary">
-                {auxNodes.length > 0
-                  ? `${auxNodes.length} برد ثبت‌شده`
-                  : "بی‌سیم · ESP-NOW"}
+                {auxNodes.length > 0 ? `${auxNodes.length} برد ثبت‌شده` : "بی‌سیم · ESP-NOW"}
               </span>
             </span>
             {sourceMode === "virtual" && (
@@ -195,9 +192,7 @@ export default function AddSegmentTypeStep({
 
         {sourceMode === "virtual" && auxNodes.length === 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border-color/80 px-3 py-2.5 text-xs text-text-secondary">
-            <p role="status">
-              هنوز برد کمکی ثبت نشده است؛ ابتدا آن را تعریف کنید.
-            </p>
+            <p role="status">هنوز برد کمکی ثبت نشده است؛ ابتدا آن را تعریف کنید.</p>
             <button
               type="button"
               onClick={onOpenAuxNodeModal}
