@@ -170,22 +170,25 @@ export function MacroActionCard({
         value={isHttpAction ? "http" : "segment"}
         onValueChange={handleActionKindChange}
         variant="pill"
-        icons="selected"
+        icons="always"
         sound
       >
-        <TabsList aria-label={`نوع عملیات ${index + 1}`} className="grid w-full grid-cols-2 rounded-xl border border-border-color bg-bg-primary p-1">
+        <TabsList
+          aria-label={`نوع عملیات ${index + 1}`}
+          className="grid w-full grid-cols-2 rounded-xl border border-border-color bg-bg-primary p-1"
+        >
           <TabsTrigger
             value="segment"
             disabled={!outputs.length}
             icon={<Cpu className="size-3.5 shrink-0" aria-hidden="true" />}
-            className="min-h-11 px-2.5 py-1 text-xs font-semibold sm:min-h-10"
+            className="min-h-12 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-semibold leading-5 sm:min-h-11 sm:px-3 sm:text-sm"
           >
             کنترل قطعه (GPIO)
           </TabsTrigger>
           <TabsTrigger
             value="http"
             icon={<Globe className="size-3.5 shrink-0" aria-hidden="true" />}
-            className="min-h-11 px-2.5 py-1 text-xs font-semibold sm:min-h-10"
+            className="min-h-12 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-semibold leading-5 sm:min-h-11 sm:px-3 sm:text-sm"
           >
             درخواست HTTP / HTTPS
           </TabsTrigger>
@@ -233,26 +236,26 @@ export function MacroActionCard({
             <fieldset className="space-y-2 rounded-xl border border-border-color bg-bg-primary p-2">
               <legend className="px-1 text-xs font-semibold text-text-secondary">وضعیت خروجی</legend>
               <div className="grid grid-cols-2 gap-2">
-              <Button
-                type="button"
-                variant={action.actionOn ? "accent" : "outline"}
-                size="lg"
-                aria-pressed={action.actionOn}
-                onClick={() => onChange({ actionOn: true, targetValue: undefined })}
-                className="min-h-11 w-full"
-              >
-                روشن
-              </Button>
-              <Button
-                type="button"
-                variant={!action.actionOn ? "accent" : "outline"}
-                size="lg"
-                aria-pressed={!action.actionOn}
-                onClick={() => onChange({ actionOn: false, targetValue: undefined })}
-                className="min-h-11 w-full"
-              >
-                خاموش
-              </Button>
+                <Button
+                  type="button"
+                  variant={action.actionOn ? "accent" : "outline"}
+                  size="lg"
+                  aria-pressed={action.actionOn}
+                  onClick={() => onChange({ actionOn: true, targetValue: undefined })}
+                  className="min-h-11 w-full"
+                >
+                  روشن
+                </Button>
+                <Button
+                  type="button"
+                  variant={!action.actionOn ? "accent" : "outline"}
+                  size="lg"
+                  aria-pressed={!action.actionOn}
+                  onClick={() => onChange({ actionOn: false, targetValue: undefined })}
+                  className="min-h-11 w-full"
+                >
+                  خاموش
+                </Button>
               </div>
             </fieldset>
           )}
