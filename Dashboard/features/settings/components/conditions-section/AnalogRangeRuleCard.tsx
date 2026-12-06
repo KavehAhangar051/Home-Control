@@ -44,6 +44,7 @@ export function AnalogRangeRuleCard({
   const minId = `${baseId}-min`;
   const maxId = `${baseId}-max`;
   const hystId = `${baseId}-hyst`;
+  const boundsHintId = `${baseId}-bounds-hint`;
 
   const segments = useIoTStore((state) => state.segments);
 
@@ -73,7 +74,7 @@ export function AnalogRangeRuleCard({
           ? "border-success/60 bg-success/5"
           : isEnabled
             ? "border-border-color bg-card-bg-solid"
-            : "border-border-color/60 bg-card-bg-solid opacity-65"
+            : "border-border-color/70 bg-bg-primary/60"
       }`}
     >
       {/* Header Row: Index, Live Range Status, Enable Toggle, Delete */}
@@ -105,7 +106,7 @@ export function AnalogRangeRuleCard({
               onUpdate({ enabled: nextEnabled });
               triggerHaptic(nextEnabled ? "toggleOn" : "toggleOff");
             }}
-            className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 ${
               isEnabled
                 ? "border-accent3/50 bg-accent3/15 text-accent3"
                 : "border-border-color bg-bg-primary text-text-muted"
@@ -167,6 +168,8 @@ export function AnalogRangeRuleCard({
             <Input
               id={minId}
               aria-label={`حداقل مقدار بازه ${index + 1}`}
+              aria-invalid={isInvertedBounds}
+              aria-describedby={isInvertedBounds ? boundsHintId : undefined}
               type="number"
               dir="ltr"
               min={0}
@@ -185,7 +188,7 @@ export function AnalogRangeRuleCard({
 
                 onUpdate({ minValue: next });
               }}
-              className="bg-bg-primary p-2.5 rounded-lg text-xs text-left font-mono tabular-nums"
+              className="h-11 bg-bg-primary p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
             />
           </div>
 
@@ -201,6 +204,8 @@ export function AnalogRangeRuleCard({
             <Input
               id={maxId}
               aria-label={`حداکثر مقدار بازه ${index + 1}`}
+              aria-invalid={isInvertedBounds}
+              aria-describedby={isInvertedBounds ? boundsHintId : undefined}
               type="number"
               dir="ltr"
               min={0}
@@ -219,7 +224,7 @@ export function AnalogRangeRuleCard({
 
                 onUpdate({ maxValue: next });
               }}
-              className="bg-bg-primary p-2.5 rounded-lg text-xs text-left font-mono tabular-nums"
+              className="h-11 bg-bg-primary p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
             />
           </div>
 
@@ -253,19 +258,16 @@ export function AnalogRangeRuleCard({
 
                 onUpdate({ hysteresis: next });
               }}
-              className="bg-bg-primary p-2.5 rounded-lg text-xs text-left font-mono tabular-nums"
+              className="h-11 bg-bg-primary p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
             />
           </div>
         </div>
 
-        <p className="text-xs text-text-muted leading-relaxed">
-          فاصله محافظ اطراف مرز بازه برای جلوگیری از تغییر وضعیت‌های پیاپی هنگام نوسان مقدار سنسور.
-          {isInvertedBounds && (
-            <span className="ms-2 text-destructive font-semibold">
-              (توجه: حداقل نباید از حداکثر بزرگ‌تر باشد)
-            </span>
-          )}
-        </p>
+        {isInvertedBounds && (
+          <p id={boundsHintId} className="text-xs font-semibold leading-relaxed text-destructive">
+            حداقل باید کمتر یا برابر حداکثر باشد؛ یکی از دو مقدار را اصلاح کنید.
+          </p>
+        )}
 
         <div className="space-y-3">
           <AnalogRangeActionsEditor

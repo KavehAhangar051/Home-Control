@@ -149,6 +149,15 @@ Never claim the entire `bun run test` suite is green while these diagnostic fail
 
 The mobile Service Worker now reuses the browser HTTP cache for content-hashed Next.js chunks during install; mutable public fonts and shell metadata retain forced revalidation. Verify first-install network requests, worker activation/update, offline shell fallback and OTA/browser cache separation in a real mobile browser. No hardware, MQTT, Worker or UI-detail tests were added.
 
+## Input conditions editor UI verification
+
+- On desktop, confirm each registered digital/analog input has a readable identity, input-type label and GPIO metadata. Digital active/inactive condition groups should use two columns only when the card has enough width; verify the one-column fallback in a narrow drawer.
+- On a phone-width viewport (320 CSS px and above), verify the live analog reading, ADC/voltage diagnostics, refresh action, range fields, speed presets, add/remove actions and reorder controls remain visible, scrollable and tappable without horizontal page overflow.
+- With keyboard only, tab through every input, select and action. Confirm visible focus, useful accessible names, correct DOM order, and that min/max inversion is announced through the associated inline instruction.
+- Toggle a range off and confirm its fields remain legible and editable. Verify active state is conveyed by text as well as color.
+- Verify LTR numeric editing for GPIO, ADC ranges, hysteresis, delays and effect timings at 100% and 200% zoom. Toggle the dashboard animation preference and verify all existing entrance, exit, toggle and feedback motion remains governed by that setting.
+- Keep these presentation checks manual under the repository policy: do not add UI-detail tests or change digital/analog validation, action ordering, persistence, MQTT frames or ESP32 behavior.
+
 ## Analog input range action batches
 
 - Run `bun run test` (the `tests/mqtt-rule-frame.test.mjs` suite) to verify V3 frame encoding, action counts, digital/PWM values and independent enter/exit lists.

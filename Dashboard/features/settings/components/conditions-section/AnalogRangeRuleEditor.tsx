@@ -216,30 +216,29 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
     <div className="space-y-4">
       {/* Live Sensor Status Bar */}
       <div className="rounded-xl border border-border-color bg-bg-primary p-3.5 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-semibold text-text-primary">وضعیت زنده سنسور</span>
-            <span
-              dir="ltr"
-              className="rounded-md border border-border-color bg-card-bg-solid px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-accent3"
-            >
-              {displayRange.precision > 0
-                ? displayLiveValue.toFixed(displayRange.precision)
-                : Math.round(displayLiveValue)}{" "}
-              {displayRange.unit}
-              <span className="text-xs text-text-muted">
-                · ADC {liveValue}/{maxAdcValue} ({livePercent}%)
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-2">
+            <span className="text-xs font-semibold text-text-secondary">وضعیت زنده سنسور</span>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span dir="ltr" className="font-mono text-lg font-bold tabular-nums text-accent3">
+                {displayRange.precision > 0
+                  ? displayLiveValue.toFixed(displayRange.precision)
+                  : Math.round(displayLiveValue)}{" "}
+                {displayRange.unit}
               </span>
-            </span>
-            <span dir="ltr" className="font-mono text-xs text-text-muted tabular-nums">
-              ~{liveVoltage}V
-            </span>
+              <span dir="ltr" className="font-mono text-xs tabular-nums text-text-muted">
+                ADC {liveValue}/{maxAdcValue} · {livePercent}%
+              </span>
+              <span dir="ltr" className="font-mono text-xs tabular-nums text-text-muted">
+                ~{liveVoltage}V
+              </span>
+            </div>
           </div>
           <button
             type="button"
             onClick={handleRefreshSensor}
             aria-label={`به‌روزرسانی آنی سنسور ${segment.title}`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border-color bg-card-bg-solid px-2.5 py-1 text-xs font-medium text-text-secondary hover:border-accent3/60 hover:text-text-primary transition-colors cursor-pointer"
+            className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-border-color bg-card-bg-solid px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:border-accent3/60 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 sm:w-auto"
           >
             <RefreshCw
               aria-hidden="true"
@@ -313,7 +312,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
           type="button"
           onClick={handleAddRange}
           disabled={isMaxReached}
-          className="flex items-center gap-1.5 rounded-lg border border-accent3 px-3 py-1.5 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-accent3 px-4 py-2 text-sm font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
         >
           <Plus aria-hidden="true" className="size-3.5" /> افزودن بازه جدید
         </button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef } from "react";
+import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -121,18 +122,18 @@ function AnalogRangeActionCard({
             disabled={!canMoveUp}
             onClick={() => onMove(-1)}
             aria-label={`انتقال عملیات ${index + 1} به بالا`}
-            className="size-8 rounded-lg border border-border-color text-sm text-text-secondary disabled:opacity-35 disabled:cursor-not-allowed hover:text-text-primary"
+            className="grid size-11 shrink-0 place-items-center rounded-lg border border-border-color text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-35"
           >
-            ↑
+            <ChevronDown aria-hidden="true" className="size-4 rotate-180" />
           </button>
           <button
             type="button"
             disabled={!canMoveDown}
             onClick={() => onMove(1)}
             aria-label={`انتقال عملیات ${index + 1} به پایین`}
-            className="size-8 rounded-lg border border-border-color text-sm text-text-secondary disabled:opacity-35 disabled:cursor-not-allowed hover:text-text-primary"
+            className="grid size-11 shrink-0 place-items-center rounded-lg border border-border-color text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-35"
           >
-            ↓
+            <ChevronDown aria-hidden="true" className="size-4" />
           </button>
           <DeleteButton
             size="sm"
@@ -150,7 +151,7 @@ function AnalogRangeActionCard({
           id={targetId}
           value={targetPin}
           onChange={(event) => handleTargetChange(event.target.value)}
-          className="bg-card-bg-solid p-2.5 rounded-lg text-xs"
+          className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-base sm:text-sm"
         >
           <option value="">
             {outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف..."}
@@ -244,7 +245,7 @@ function AnalogRangeActionCard({
                   targetValue: null,
                 });
               }}
-              className="bg-card-bg-solid p-2.5 rounded-lg text-xs"
+              className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-base sm:text-sm"
             >
               <option value="1">روشن</option>
               <option value="0">خاموش</option>
@@ -289,7 +290,7 @@ function AnalogRangeActionCard({
                 delay: nextType > 0 ? Math.max(1, action.delay || 5) : 0,
               });
             }}
-            className="bg-card-bg-solid p-2.5 rounded-lg text-xs"
+            className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-base sm:text-sm"
           >
             <option value={0}>فوری</option>
             <option value={1}>اجرا پس از تأخیر</option>
@@ -316,7 +317,7 @@ function AnalogRangeActionCard({
                   delay: Number.isFinite(parsed) ? Math.min(60, Math.max(1, parsed)) : 1,
                 });
               }}
-              className="bg-card-bg-solid p-2.5 rounded-lg text-xs text-left font-mono tabular-nums"
+              className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
             />
           </div>
         )}
@@ -416,7 +417,7 @@ export function AnalogRangeActionsEditor({
         type="button"
         onClick={addAction}
         disabled={actions.length >= MAX_ANALOG_RANGE_ACTIONS_PER_EDGE}
-        className="inline-flex items-center justify-center rounded-lg border border-dashed border-accent3/50 px-3 py-2 text-xs font-semibold text-accent3 hover:bg-accent3/10 disabled:opacity-40 disabled:cursor-not-allowed"
+        className="inline-flex min-h-11 items-center justify-center rounded-lg border border-dashed border-accent3/50 px-4 py-2 text-sm font-semibold text-accent3 transition-colors hover:bg-accent3/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-40"
       >
         افزودن عملیات
       </button>

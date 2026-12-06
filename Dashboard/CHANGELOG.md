@@ -1,3 +1,9 @@
+## [1.12.20] - 2026-12-06
+
+### Changed
+
+- Refines digital and analog input condition cards with responsive grouping, clearer sensor status hierarchy, touch-sized rule controls, consistent form dimensions, and field-associated range-bound guidance. Preserves rule validation, action semantics, MQTT commands, and ESP32 payloads.
+
 ## [1.12.19] - 2026-12-06
 
 ### Changed

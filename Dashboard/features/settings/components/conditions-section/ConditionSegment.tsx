@@ -1,3 +1,5 @@
+"use client";
+
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import type { AnalogRangeRule, Segment, SegmentRule } from "@/features/iot/hooks/store/types";
 import {
@@ -27,27 +29,42 @@ export function ConditionSegment({
   const isAnalogInput = isAnalogInputSegment(segment);
   const resolution = isAnalogInput ? clampAdcResolution(segment.adcResolution) : 12;
   const maxAdcValue = isAnalogInput ? getAdcMaxValue(resolution) : 4095;
+  const titleId = `condition-segment-title-${segment.id}`;
 
   return (
-    <div className="p-5 border border-border-color rounded-2xl bg-card-bg-solid shadow-sm flex flex-col gap-5">
-      <div className="font-bold text-sm text-accent3 flex flex-wrap items-center justify-between gap-2 border-b border-border-color pb-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="p-1.5 rounded-lg bg-accent3-transparent text-accent3 shrink-0">
-            <Settings2 aria-hidden="true" className="size-4" />
+    <section
+      aria-labelledby={titleId}
+      className="flex flex-col gap-4 rounded-2xl border border-border-color bg-card-bg-solid p-4 sm:gap-5 sm:p-5"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-color/70 pb-4">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent3-transparent text-accent3">
+            <Settings2 aria-hidden="true" className="size-5" />
           </div>
-          <span className="truncate">
-            {segment.title} (پایه: {segment.pin})
-          </span>
+          <div className="min-w-0 space-y-1">
+            <h3 id={titleId} className="min-w-0 break-words text-sm font-bold text-text-primary">
+              {segment.title}
+            </h3>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              <span className="font-semibold text-accent3">
+                {isAnalogInput ? "ورودی آنالوگ" : "ورودی دیجیتال"}
+              </span>
+              <span dir="ltr" className="font-mono tabular-nums text-text-muted">
+                GPIO {segment.pin}
+              </span>
+            </div>
+          </div>
         </div>
+
         {isAnalogInput && (
           <span
             dir="ltr"
-            className="rounded-md border border-border-color bg-secondary px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-text-secondary"
+            className="rounded-lg border border-border-color bg-bg-primary px-3 py-2 font-mono text-xs font-medium tabular-nums text-text-secondary"
           >
             ADC {resolution}-bit · 0..{maxAdcValue}
           </span>
         )}
-      </div>
+      </header>
 
       {isAnalogInput ? (
         <AnalogRangeRuleEditor
@@ -56,7 +73,7 @@ export function ConditionSegment({
           onUpdate={updateAnalogRanges}
         />
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <ConditionActionsList
             type="high"
             inputPin={segment.pin}
@@ -72,15 +89,15 @@ export function ConditionSegment({
         </div>
       )}
 
-      <div className="flex justify-end mt-2">
+      <div className="flex justify-end pt-1">
         <button
           type="button"
           onClick={onSave}
-          className="w-full py-3 bg-accent3 hover:bg-accent3-dark text-accent3-foreground text-sm font-bold rounded-xl transition-colors shadow-xs cursor-pointer"
+          className="min-h-11 w-full cursor-pointer rounded-xl bg-accent3 px-5 py-2.5 text-sm font-bold text-accent3-foreground transition-colors hover:bg-accent3-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 sm:w-auto sm:min-w-40"
         >
           ثبت و ارسال
         </button>
       </div>
-    </div>
+    </section>
   );
 }

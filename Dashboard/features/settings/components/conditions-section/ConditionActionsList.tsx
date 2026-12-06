@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -40,6 +40,7 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
   const showToast = useIoTStore((state) => state.showToast);
   const isHigh = type === "high";
+  const headingId = useId();
   const colorClasses = isHigh ? "text-accent3" : "text-text-primary";
   const bgClass = isHigh ? "bg-accent3" : "bg-text-muted";
 
@@ -113,10 +114,10 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
   };
 
   return (
-    <div className={`border ${borderClass} ${containerBg} p-4 rounded-xl`}>
+    <section aria-labelledby={headingId} className={`border ${borderClass} ${containerBg} rounded-xl p-4`}>
       <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
         <div className="flex items-center gap-2">
-          <h4 className={`${colorClasses} font-bold text-sm flex items-center gap-2`}>
+          <h4 id={headingId} className={`${colorClasses} flex items-center gap-2 text-sm font-bold`}>
             <span aria-hidden="true" className={`size-2 rounded-full ${bgClass}`} />
             هنگام {isHigh ? "فعال شدن" : "غیرفعال شدن"}
           </h4>
@@ -131,7 +132,7 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
           type="button"
           onClick={() => addAction()}
           disabled={!canAddMore}
-          className={`flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg border transition-colors disabled:opacity-50 ${
+          className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:opacity-50 ${
             isHigh
               ? "border-accent3 text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
               : "border-border-color text-text-primary hover:border-accent3 hover:text-accent3"
@@ -142,7 +143,7 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-medium text-text-muted">افزودن سریع برای حالت:</span>
+        <span className="text-xs font-medium text-text-muted">افزودن سریع برای حالت:</span>
         {TRIGGER_QUICK_ADD_OPTIONS.map((opt) => {
           const count = actions.filter((a) => a.reqHold === opt.hold).length;
 
@@ -152,7 +153,7 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
               type="button"
               disabled={!canAddMore}
               onClick={() => addAction(opt.hold)}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-45 ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:opacity-45 ${
                 count > 0
                   ? "border-accent3/50 bg-accent3/10 text-accent3 hover:bg-accent3/20"
                   : "border-border-color bg-card-bg-solid text-text-secondary hover:border-accent3/40 hover:text-text-primary"
@@ -202,6 +203,6 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }

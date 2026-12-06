@@ -139,7 +139,7 @@ export function ConditionActionItem({
   };
 
   return (
-    <div className="bg-card-bg-solid p-4 rounded-xl border border-border-color relative shadow-sm">
+    <div className="relative rounded-xl border border-border-color bg-card-bg-solid p-4">
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-text-primary">عملیات {idx + 1}</span>
@@ -148,7 +148,7 @@ export function ConditionActionItem({
               type="button"
               disabled={!canAddSameTrigger}
               onClick={onAddSameTrigger}
-              className="inline-flex items-center gap-1 rounded-md border border-accent3/40 bg-accent3/10 px-2 py-0.5 text-[11px] font-semibold text-accent3 hover:bg-accent3/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent3/40 bg-accent3/10 px-3 py-2 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Plus aria-hidden="true" className="size-3" />
               <span>عملیات دیگر برای همین الگو</span>
@@ -175,7 +175,7 @@ export function ConditionActionItem({
               const val = Number.parseInt(e.target.value, 10);
               onUpdate({ reqHold: val });
             }}
-            className="bg-bg-primary p-2.5 rounded-lg text-xs"
+            className="h-11 bg-bg-primary p-2.5 rounded-lg text-base sm:text-sm"
           >
             <option value={0}>یک‌بار فشردن (لحظه‌ای)</option>
             <option value={-1}>دو بار فشردن سریع</option>
@@ -194,7 +194,7 @@ export function ConditionActionItem({
               aria-label="پایه هدف GPIO"
               value={normalizedPin}
               onChange={(e) => handleTargetPinChange(e.target.value)}
-              className="bg-bg-primary p-2.5 rounded-lg text-xs"
+              className="h-11 bg-bg-primary p-2.5 rounded-lg text-base sm:text-sm"
             >
               <option value="">
                 {outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف..."}
@@ -251,7 +251,7 @@ export function ConditionActionItem({
                     targetValue: undefined,
                   });
                 }}
-                className="bg-bg-primary p-2.5 rounded-lg text-xs"
+                className="h-11 bg-bg-primary p-2.5 rounded-lg text-base sm:text-sm"
               >
                 <option value="1">روشن</option>
                 <option value="0">خاموش</option>
@@ -335,7 +335,7 @@ export function ConditionActionItem({
                 delay: nextType > 0 ? Math.max(1, action.delay || 10) : 0,
               });
             }}
-            className="bg-bg-primary p-2.5 rounded-lg text-xs"
+            className="h-11 bg-bg-primary p-2.5 rounded-lg text-base sm:text-sm"
           >
             <option value={0}>فوری</option>
             <option value={1}>اجرا پس از تأخیر</option>
@@ -360,20 +360,22 @@ export function ConditionActionItem({
                   delay: Number.isFinite(parsed) ? Math.min(60, Math.max(1, parsed)) : 1,
                 });
               }}
-              className="bg-bg-primary p-2.5 rounded-lg text-xs text-left font-mono tabular-nums"
+              className="h-11 bg-bg-primary p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
               dir="ltr"
             />
           </div>
         )}
 
-        <RuleGuardConditionsEditor
+        <div className="border-t border-border-color/70 pt-3">
+          <RuleGuardConditionsEditor
           actionLabel={`عملیات ${idx + 1}`}
           conditions={action.conditions}
           conditionLogic={action.conditionLogic}
           segments={segments}
           excludeSourcePin={inputPin}
-          onChange={(conditions, conditionLogic) => onUpdate({ conditions, conditionLogic })}
-        />
+            onChange={(conditions, conditionLogic) => onUpdate({ conditions, conditionLogic })}
+          />
+        </div>
       </div>
     </div>
   );

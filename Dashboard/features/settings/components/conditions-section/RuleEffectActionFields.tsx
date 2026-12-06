@@ -77,7 +77,7 @@ export function RuleEffectActionFields({
 
               commit({ effectType: nextType });
             }}
-            className="bg-card-bg-solid p-2 rounded-lg text-xs"
+            className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-base sm:text-sm"
           >
             <option value="fade">فید نرم (کاهش و افزایش تدریجی)</option>
             <option value="blink">چشمک‌زن سریع (قطع و وصل)</option>
@@ -105,7 +105,7 @@ export function RuleEffectActionFields({
 
               commit({ intervalMs: parsed });
             }}
-            className="bg-card-bg-solid p-2 rounded-lg text-xs text-left font-mono tabular-nums"
+            className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
           />
           <div className="mt-1.5 flex flex-wrap gap-1" dir="ltr">
             {speedPresets.map((presetMs) => (
@@ -113,7 +113,7 @@ export function RuleEffectActionFields({
                 key={presetMs}
                 type="button"
                 onClick={() => commit({ intervalMs: presetMs })}
-                className={`rounded-md border px-2 py-0.5 font-mono text-[11px] tabular-nums transition-colors ${
+                className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border px-3 py-2 font-mono text-xs tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 ${
                   fx.intervalMs === presetMs
                     ? "border-accent3 bg-accent3 text-accent3-foreground font-semibold"
                     : "border-border-color bg-card-bg-solid text-text-muted hover:text-text-primary"
@@ -143,7 +143,7 @@ export function RuleEffectActionFields({
 
               commit({ repeatCount: parsed });
             }}
-            className="bg-card-bg-solid p-2 rounded-lg text-xs text-left font-mono tabular-nums"
+            className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
           />
           <p className="mt-1 text-[11px] text-text-muted">
             اگر ۰ بماند، تا توقف دستی یا پایان «مدت اجرا» ادامه دارد.
@@ -167,7 +167,7 @@ export function RuleEffectActionFields({
                   commit({ maxPercent: Math.max(fx.minPercent + 10, 80) });
                 }
               }}
-              className="bg-card-bg-solid p-2 rounded-lg text-xs"
+              className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-base sm:text-sm"
             >
               <option value="current">از روشنایی فعلی چراغ (اگر خاموش است ۵۰٪)</option>
               <option value="custom">درصد ثابت دلخواه</option>
@@ -192,7 +192,7 @@ export function RuleEffectActionFields({
 
                     commit({ maxPercent: parsed });
                   }}
-                  className="bg-card-bg-solid p-2 rounded-lg text-xs text-left font-mono tabular-nums"
+                  className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
                 />
               </div>
             )}
@@ -216,7 +216,7 @@ export function RuleEffectActionFields({
 
                 commit({ minPercent: parsed });
               }}
-              className="bg-card-bg-solid p-2 rounded-lg text-xs text-left font-mono tabular-nums"
+              className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
             />
           </div>
         </div>
@@ -237,7 +237,7 @@ export function RuleEffectActionFields({
 
             commit({ endBehavior });
           }}
-          className="bg-card-bg-solid p-2 rounded-lg text-xs"
+          className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-base sm:text-sm"
         >
           <option value="restore">بازگشت به وضعیت قبل از شروع افکت</option>
           <option value="off">خاموش شدن کامل خروجی</option>
