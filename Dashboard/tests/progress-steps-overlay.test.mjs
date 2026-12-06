@@ -22,7 +22,7 @@ describe("Dissolve progress steps hit-area containment", () => {
     );
     assert.match(
       barsCss,
-      /:where\(\.dissolve-bars-hits\)\s*\{\s*position:absolute;\s*inset:0;/,
+      /:where\(\.dissolve-bars-hits\)\s*\{\s*position:\s*absolute;\s*inset:\s*0;/,
       "the test protects the full-host hit layer from escaping its progress-step host",
     );
   });
