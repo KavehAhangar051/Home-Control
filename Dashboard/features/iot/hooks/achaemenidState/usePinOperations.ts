@@ -117,6 +117,7 @@ export async function executeSinglePinUpdate(
     }
 
     const effectiveTimer = timer !== undefined ? timer : segment?.auto_off;
+
     const dispatched =
       isAnalog && nextAnalogDuty !== undefined
         ? await syncGateway.syncAnalogPin(pin, nextAnalogDuty, {
@@ -193,6 +194,7 @@ async function executeAnalogPinUpdate(
 
     const effectiveTimer =
       options?.timer !== undefined ? options.timer : nextBoolState ? segment?.auto_off : 0;
+
     const dispatched = await syncGateway.syncAnalogPin(pin, clampedValue, {
       preventMqtt: options?.preventMqtt,
       autoOff: effectiveTimer,
@@ -250,6 +252,7 @@ export async function executeBatchPinUpdate(
     const digitalActions = Array.from(finalActions.values()).filter(
       (action) => !isAnalogOutputSegment(segmentByPin.get(action.targetPin)),
     );
+
     const analogActions = Array.from(finalActions.values()).filter((action) =>
       isAnalogOutputSegment(segmentByPin.get(action.targetPin)),
     );

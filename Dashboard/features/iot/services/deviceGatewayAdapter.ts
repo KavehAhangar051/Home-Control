@@ -253,10 +253,12 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     if (this.deps.isCloudflareEnabled() && !isPushMode) {
       cloudflareAttempted = true;
+
       const result = await this.persistToCloudflare(
         () => this.deps.updatePinOnCloudflare(pin, state),
         `Failed to sync pin ${pin} value to Cloudflare:`,
       );
+
       cloudflareSucceeded = result?.success === true;
     }
 
@@ -271,6 +273,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     options?: AnalogPinSyncOptions,
   ): Promise<boolean> {
     const clampedValue = Math.min(4095, Math.max(0, Math.round(value)));
+
     const wsPayload: AnalogPinHardwarePayload = {
       command: "set_state",
       pin: Number(pin) | 0,
@@ -280,6 +283,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     if (options?.autoOff !== undefined) wsPayload.timer = options.autoOff;
 
     const shouldPersist = options?.persistToCloud !== false;
+
     const hardwareSent = await this.dispatchHardwareCommandWhenReady(
       wsPayload,
       () =>
@@ -313,6 +317,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     const availableSegments = options?.segments ?? this.deps.getSegments();
     const cfEnabled = options?.isCfEnabled ?? this.deps.isCloudflareEnabled();
+
     const { mqttActions, cfActions } = this.partitionBatchActions(
       actions,
       availableSegments,
