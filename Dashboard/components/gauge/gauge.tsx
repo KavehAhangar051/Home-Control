@@ -45,6 +45,8 @@ export const Gauge = ({
   fit = "square",
   className,
   style,
+  role = "img",
+  "aria-label": ariaLabel = "Gauge",
   children,
   ...props
 }: GaugeProps) => {
@@ -71,6 +73,8 @@ export const Gauge = ({
     <GaugeContext.Provider value={gauge}>
       <GaugeControlSurface>
         <svg
+          role={role}
+          aria-label={ariaLabel}
           viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
           preserveAspectRatio="xMidYMid meet"
           style={
@@ -85,6 +89,7 @@ export const Gauge = ({
           )}
           {...props}
         >
+          <title>{ariaLabel}</title>
           {children}
         </svg>
       </GaugeControlSurface>

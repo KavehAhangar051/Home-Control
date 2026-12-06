@@ -174,7 +174,7 @@ export const GaugeStack = ({
         if (a1 <= a0) return null
         return (
           <path
-            key={i}
+            key={p.to ?? p.color}
             d={scale.path(a0, a1, offset)}
             fill="none"
             stroke={p.color}
@@ -246,7 +246,7 @@ export const GaugeZones = ({
         const startCap = isFirst ? endCap : cap
         const finishCap = isLast ? endCap : cap
         return (
-          <g key={i}>
+          <g key={zone.to}>
             <path
               d={scale.path(a0, a1, offset)}
               fill="none"

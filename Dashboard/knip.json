@@ -19,7 +19,8 @@
   "entry": [
     "public/sw.js!",
     "tests/**/*.test.mjs",
-    "tools/oxlint/anti-slop/index.ts"
+    "tools/oxlint/anti-slop/index.ts",
+    "components/gauge/index.ts"
   ],
   "ignoreBinaries": [
     "cap"
