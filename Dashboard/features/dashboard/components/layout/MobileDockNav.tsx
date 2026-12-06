@@ -45,6 +45,7 @@ import {
 } from "@/features/dashboard/navigation";
 import type { Macro, WorkspaceDisplayMode, WorkspaceView } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { preloadWorkspaceSection } from "./preloadWorkspaceSection";
@@ -74,6 +75,13 @@ const DISPLAY_MODE_OPTIONS: ReadonlyArray<{
 ];
 
 const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "lighting"];
+const DOCK_PANEL_PRELOAD_DELAY_MS = 460;
+
+function preloadMobileDockMacrosPanel() {
+  void import("./MobileDockMacrosPanel").catch((cause: unknown) => {
+    console.warn("[MobileDock] Could not preload macros panel:", cause);
+  });
+}
 
 function MobileDockMacrosLoading() {
   return (
@@ -172,6 +180,26 @@ export default function MobileDockNav() {
     return () => clearTimeout(timer);
   }, [recentMacroId]);
 
+  useEffect(() => {
+    if (
+      openPanel !== "modules" &&
+      openPanel !== "automations" &&
+      openPanel !== "settings"
+    ) {
+      return;
+    }
+
+    let cancelIdle: (() => void) | null = null;
+    const timer = window.setTimeout(() => {
+      cancelIdle = scheduleIdleTask(preloadWorkspaceSection, 1200);
+    }, animationsEnabled ? DOCK_PANEL_PRELOAD_DELAY_MS : 0);
+
+    return () => {
+      window.clearTimeout(timer);
+      cancelIdle?.();
+    };
+  }, [animationsEnabled, openPanel]);
+
   const handleExecuteMacro = useCallback(
     (macro: Macro) => {
       triggerHaptic("macro");
@@ -249,6 +277,7 @@ export default function MobileDockNav() {
       triggerHaptic("tap");
 
       if (clicked === "macros") {
+        preloadMobileDockMacrosPanel();
         setOpenPanel((current) => (current === "macros" ? null : "macros"));
 
         return;
@@ -260,10 +289,6 @@ export default function MobileDockNav() {
         setOpenPanel(null);
 
         return;
-      }
-
-      if (clicked !== "home") {
-        preloadWorkspaceSection();
       }
 
       const result = resolveMobileDockTabAction<MobileDockTabId>({
@@ -281,6 +306,10 @@ export default function MobileDockNav() {
     },
     [activeWorkspaceView, hasLightingSegments, openPanel, setActiveWorkspaceView],
   );
+
+  const handleTabPointerDown = useCallback((id: string) => {
+    if (id === "macros") preloadMobileDockMacrosPanel();
+  }, []);
 
   const items = useMemo<ExpandableTabsItem[]>(() => {
     const baseItems: ExpandableTabsItem[] = [
@@ -513,6 +542,7 @@ export default function MobileDockNav() {
             else if (next === null) setOpenPanel(null);
           }}
           onTabClick={handleTabClick}
+          onTabPointerDown={handleTabPointerDown}
           activeNavId={activeWorkspaceView}
           dir="rtl"
           trailing={

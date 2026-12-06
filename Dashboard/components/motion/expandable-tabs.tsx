@@ -66,6 +66,8 @@ export interface ExpandableTabsProps {
    * from another section before opening its quick panel).
    */
   onTabClick?: (id: string) => void;
+  /** Optional intent hook for warming a tab's deferred content before it opens. */
+  onTabPointerDown?: (id: string) => void;
   /**
    * Currently active route/section id highlighted with a gliding Dock pill when all panels are closed.
    */
@@ -136,15 +138,15 @@ function useElementSize(activeKey: string | null) {
       return;
     }
 
-    measure();
-  }, [activeKey, measure]);
-
-  useEffect(() => {
-    if (!activeKey) return;
-
     const el = ref.current;
 
-    if (!el || typeof ResizeObserver === "undefined") return;
+    if (!el) return;
+
+    if (typeof ResizeObserver === "undefined") {
+      measure();
+
+      return;
+    }
 
     const observer = new ResizeObserver(measure);
     observer.observe(el);
@@ -402,6 +404,8 @@ export function ExpandableTabs({
             {active ? (
               <m.div
                 key={active.id}
+                layout={!reduce}
+                layoutDependency={shellLayoutDependency}
                 drag={reduce ? false : "y"}
                 dragDirectionLock
                 dragConstraints={{ top: 0, bottom: 110 }}
@@ -481,6 +485,7 @@ export function ExpandableTabs({
 
                     setActive(isOpenTab ? null : item.id);
                   }}
+                  onPointerDown={() => onTabPointerDown?.(item.id)}
                   layout={!reduce}
                   layoutDependency={tabLayoutDependency}
                   style={{ width: isOpenTab ? activeTabWidth : tabWidth }}

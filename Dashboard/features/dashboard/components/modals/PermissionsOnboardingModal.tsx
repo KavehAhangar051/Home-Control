@@ -218,7 +218,7 @@ export default function PermissionsOnboardingModal() {
       window.removeEventListener("focus", refreshWhenActive);
       document.removeEventListener("visibilitychange", refreshWhenActive);
     };
-  }, [isOpen, syncLiveStatus]);
+  }, [isOpen]);
 
   const handleOpenDeviceSettings = async () => {
     const opened = await openDashboardAppSettings();

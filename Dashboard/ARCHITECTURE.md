@@ -1282,3 +1282,12 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 - iOS exposes separate microphone and Speech Recognition states through the `IOSSpeechRecognition` Capacitor bridge. The Stability card and onboarding summarize both states while retaining their individual labels, and native recovery opens the current app's system settings.
 - Android's voice path uses the native `SpeechRecognizer` and therefore must not follow its native `RECORD_AUDIO` grant with a second WebView `getUserMedia` request. Browser-only builds continue to request and release a short `getUserMedia` stream.
 - Permission consent records remain dashboard preferences, not evidence of OS authorization. Every status refresh probes the live platform state; denied native permissions are recovered through system settings. ESP32, GPIO, MQTT/WebSocket, device dispatch and persistence contracts are unchanged.
+
+
+## Mobile Dock first-open scheduling and panel scale correction (6 December 2026)
+
+- Opening the Modules, Automations, or Settings quick panel no longer starts the large `WorkspaceSection` dynamic import in the same click task. The chunk is warmed after the panel's existing entrance spring and during browser idle time; choosing a submenu still loads/navigates immediately, and direct Lighting navigation still preloads on intent.
+- The deferred Custom Macros panel chunk is warmed on tab pointer-down (and on keyboard activation) so its loading fallback is less likely to replace the panel after it opens.
+- The active panel's `ResizeObserver` now supplies its first size measurement instead of forcing synchronous `offsetWidth`/`offsetHeight` reads in the click's layout-effect path. Motion's existing spring and panel entrance remain unchanged.
+- The panel content wrapper participates in nested Motion layout projection, counter-scaling its contents while the expanding shell and panel viewport animate. The original panel content, drag dismissal, RTL layout, reduced-motion behavior, and visual surface are preserved.
+- These are Dashboard-only presentation/runtime scheduling changes. No hardware state, MQTT/WebSocket payload, persistence, automation, or ESP32 behavior changes. FPS improvement remains unverified until a matched mobile browser/WebView trace is captured.

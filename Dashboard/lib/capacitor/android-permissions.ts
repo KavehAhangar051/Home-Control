@@ -131,7 +131,6 @@ export async function openAndroidAppSettings(): Promise<boolean> {
 
     return result.opened;
   } catch {
-
     return false;
   }
 }

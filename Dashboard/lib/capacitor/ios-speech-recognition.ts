@@ -24,10 +24,7 @@ export interface IosSpeechRecognitionPlugin {
     language: string;
     sessionId: number;
     contextualPhrases?: string[];
-  }): Promise<{
-    started: boolean;
-    sessionId: number;
-  }>;
+  }): Promise<{ started: boolean; sessionId: number }>;
   stopSpeechRecognition(): Promise<{ transcript: string }>;
   cancelSpeechRecognition(): Promise<{ cancelled: boolean }>;
 }
@@ -68,7 +65,6 @@ export async function openIosAppSettings(): Promise<boolean> {
 
     return result.opened;
   } catch {
-
     return false;
   }
 }

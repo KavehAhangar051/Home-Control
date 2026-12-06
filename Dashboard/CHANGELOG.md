@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.10] - 2026-12-06
+
+### Fixed
+
+- Prevents the mobile Dock's contextual panel from competing with a large workspace-chunk preload during its opening animation. Panel sizing now uses ResizeObserver delivery, nested layout projection preserves the original content proportions, and the deferred macros panel is warmed on pointer intent without reducing animation quality.
+
 ## [1.12.9] - 2026-12-06
 
 ### Fixed
