@@ -6,7 +6,7 @@ This repository contains several agent-facing paths with different purposes. The
 
 [`AGENTS.md`](../AGENTS.md) is the canonical repository policy for every coding agent. Read it before inspecting, editing, testing, committing, or publishing repository changes.
 
-For release decisions, also read [`VERSIONING.md`](../VERSIONING.md). For structural changes, read [`ARCHITECTURE.md`](../ARCHITECTURE.md).
+For release decisions, also read [`VERSIONING.md`](../VERSIONING.md). For structural changes, read [`docs/architecture/INDEX.md`](architecture/INDEX.md) first, then open only the relevant sections of [`ARCHITECTURE.md`](../ARCHITECTURE.md); do not read that file in full.
 
 ## Adapters and integrations
 

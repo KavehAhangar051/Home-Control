@@ -3,7 +3,7 @@
 ## نحوه پاسخ‌گویی و شروع کار
 - خلاصه، دقیق و صادق باش؛ از اغراق، تکرار و توضیحات اضافه پرهیز کن.
 - برای ویرایش‌های محدود، کل فایل را بازنویسی نکن. هرگز `.env` را حذف نکن.
-- فایل `ARCHITECTURE.md` را هنگام تغییر کد، معماری یا ناوبری بخوان (برای پرس‌وجوهای ساده نیازی به خواندن کامل آن نیست).
+- `ARCHITECTURE.md` بسیار حجیم است و هرگز کامل خوانده نمی‌شود. هنگام تغییر کد، معماری یا ناوبری ابتدا `docs/architecture/INDEX.md` را بخوان، سپس فقط بخش‌های مرتبط را با `grep -n '^## ' ARCHITECTURE.md` و خواندن بازه‌ای باز کن. برای پرس‌وجوهای ساده نیازی به خواندن آن نیست. `NATIVE-APP-ROADMAP.md` خواندنِ پیش‌فرض نیست و فقط برای کار روی نقشه راه Native لازم است.
 
 ## قبل از کدنویسی و استاندارد کد
 - **Think Before Coding:** فرضیات و ابهام‌ها را پیش از اجرا مشخص کن؛ راه‌حل ساده‌تر را ترجیح بده؛ کارهای مستقل (خواندن/ویرایش فایل‌ها) را موازی انجام بده.
@@ -61,10 +61,11 @@
 1. Complete implementation, tests, lint/typecheck, and required build checks.
 2. Update release metadata only for affected track(s), and run the version/history validation commands in VERSIONING.md.
 3. Commit all completed changes to main using a meaningful Conventional Commit. Do not tag an incomplete or failing implementation.
-4. Wait for the parent Home-Control synchronization workflow to finish successfully. Verify the corresponding parent subtree contains the same final content and child main contains the intended commit.
+4. Push to `main`. **Do not wait** for the parent Home-Control synchronization workflow, GitHub Pages, build, tag-triggered, or artifact workflows; the owner does not want blocking on them. Never poll or loop on workflow status.
 5. The parent synchronization workflow validates the synchronized Dashboard and automatically creates matching tag(s) in this repository when the version is newer than the latest published version and immutable baseline. Do not manually create duplicate tags. dashboard-vX.Y.Z builds OTA ZIP; native-vX.Y.Z builds Android APK/AAB.
-6. Verify the tag-triggered workflow, release status, and expected artifacts. A successful tag push is not proof an APK, AAB, or OTA artifact was built or published.
-7. If synchronization, validation, tag creation, workflow, or artifact verification fails, stop and report the exact failure. Never bypass rulesets, force-push, replace a published tag, or claim success without evidence.
+6. After the push, report the commit SHA, the version bump, and the expected tag(s) and artifact(s). Mark synchronization, tag creation, workflow results, and artifacts as **not awaited / unverified** unless the user asks for verification or a result is already visible without waiting. A successful push is not proof that a tag, APK, AAB, or OTA artifact exists.
+7. If a failure is already visible (rejected push, failing local gate, protection ruleset), stop and report the exact failure. Never bypass rulesets, force-push, replace a published tag, or claim success without evidence.
+
 ### Android release signing safety
 - Android release builds must use the single persistent JKS key whose SHA-256 certificate fingerprint is pinned in `docs/android-release-certificate.sha256`.
 - Never generate or fall back to a temporary signing key in CI. Missing secrets, an invalid keystore, or a fingerprint mismatch must fail the Native build before packaging.
@@ -80,7 +81,7 @@
 - Do not independently edit parent and child copies of the same module in one task. Use the natural repository and let subtree synchronization propagate it.
 - Keep related changes grouped into meaningful commits; do not commit or push one-line fragments separately.
 - If GitHub tag protection prevents an authorized release, report the ruleset/permission failure; do not bypass it.
-- Report exact version bump, tag, commit, workflow result, and artifact links/status. Distinguish completed, failed, and unverified steps.
+- Report exact version bump, expected tag, commit, and workflow/artifact status. Distinguish completed, failed, and unverified (not awaited) steps; never present an unverified step as done.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
@@ -99,3 +100,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
