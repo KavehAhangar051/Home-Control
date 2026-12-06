@@ -217,14 +217,19 @@ export default function MacrosSection() {
                     {title.trim() || (editingId === "new" ? "دکمه جدید" : "ویرایش دکمه")}
                   </h3>
                   <p className="text-xs text-text-secondary">
-                    {editingId === "new" ? "نام، آیکون و عملیات دکمه را مشخص کنید." : "مشخصات و عملیات این دکمه را ویرایش کنید."}
+                    {editingId === "new"
+                      ? "نام، آیکون و عملیات دکمه را مشخص کنید."
+                      : "مشخصات و عملیات این دکمه را ویرایش کنید."}
                   </p>
                 </div>
               </div>
 
               <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
                 <div className="space-y-2 text-sm text-text-secondary">
-                  <label htmlFor="custom-macro-title" className="block font-semibold text-text-primary">
+                  <label
+                    htmlFor="custom-macro-title"
+                    className="block font-semibold text-text-primary"
+                  >
                     نام دکمه
                   </label>
                   <Input
@@ -275,7 +280,8 @@ export default function MacrosSection() {
                       <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
                     </span>
                     <p className="text-xs leading-5 text-text-secondary">
-                      هنوز عملیاتی تعریف نشده است. برای این دکمه یک خروجی یا درخواست HTTP اضافه کنید.
+                      هنوز عملیاتی تعریف نشده است. برای این دکمه یک خروجی یا درخواست HTTP اضافه
+                      کنید.
                     </p>
                   </div>
                 ) : (
@@ -359,7 +365,10 @@ export default function MacrosSection() {
                   <h4 className="break-words text-sm font-semibold leading-6 text-text-primary">
                     {macro.title}
                   </h4>
-                  <ul aria-label="خلاصه عملیات دکمه" className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
+                  <ul
+                    aria-label="خلاصه عملیات دکمه"
+                    className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary"
+                  >
                     <li className="rounded-md border border-border-color bg-bg-primary px-2 py-1 tabular-nums">
                       {macro.actions.length} عملیات
                     </li>
