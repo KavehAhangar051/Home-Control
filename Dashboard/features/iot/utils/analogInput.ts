@@ -37,7 +37,6 @@ export const MAX_ANALOG_RANGE_ACTIONS_PER_EDGE = 6;
 export const MAX_RULE_CONDITIONS_PER_ACTION = 4;
 const DEFAULT_ANALOG_HYSTERESIS_12BIT = 30;
 const DEFAULT_ANALOG_HYSTERESIS_8BIT = 5;
-export const DIGITAL_HOLD_TIME_VALUES = [0, -1, 3, 5, 10] as const;
 
 export type AnalogInputSource = "sensor" | "resistor";
 

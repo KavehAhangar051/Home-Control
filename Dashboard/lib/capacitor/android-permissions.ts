@@ -114,14 +114,6 @@ export async function checkAndroidPermissions(): Promise<
   }
 }
 
-export async function checkAndroidPermission(
-  alias: AndroidPermissionAlias,
-): Promise<AndroidPermissionStatus> {
-  const statuses = await checkAndroidPermissions();
-
-  return statuses[alias];
-}
-
 export async function requestAndroidPermission(
   alias: AndroidPermissionAlias,
 ): Promise<AndroidPermissionStatus> {

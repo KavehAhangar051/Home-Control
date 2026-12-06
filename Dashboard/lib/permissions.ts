@@ -451,9 +451,11 @@ export function probeAllDashboardPermissions(): Promise<
   })();
 
   permissionProbeInFlight = probe;
+
   const clearPendingProbe = () => {
     if (permissionProbeInFlight === probe) permissionProbeInFlight = null;
   };
+
   void probe.then(clearPendingProbe, clearPendingProbe);
 
   return probe;
