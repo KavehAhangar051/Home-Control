@@ -220,17 +220,22 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
           <div className="min-w-0 space-y-2">
             <span className="text-xs font-semibold text-text-secondary">وضعیت زنده سنسور</span>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span dir="ltr" className="font-mono text-2xl font-bold tabular-nums tracking-tight text-text-primary">
+              <span
+                dir="ltr"
+                className="font-mono text-2xl font-bold tabular-nums tracking-tight text-text-primary"
+              >
                 {displayRange.precision > 0
                   ? displayLiveValue.toFixed(displayRange.precision)
                   : Math.round(displayLiveValue)}{" "}
-                <span className="text-sm font-semibold text-text-secondary">{displayRange.unit}</span>
+                <span className="text-sm font-semibold text-text-secondary">
+                  {displayRange.unit}
+                </span>
               </span>
               <span dir="ltr" className="font-mono text-xs tabular-nums text-text-muted">
                 ADC {liveValue}/{maxAdcValue} · {livePercent}%
               </span>
               <span dir="ltr" className="font-mono text-xs tabular-nums text-text-muted">
-                ~{liveVoltage.toFixed(2)}V
+                ~{liveVoltage}V
               </span>
             </div>
           </div>

@@ -92,11 +92,13 @@ export function AnalogRangeRuleCard({
               مقدار فعلی داخل بازه است
             </span>
           ) : (
-            <span className={`inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium ${
-              isEnabled
-                ? "border-border-color bg-bg-primary text-text-muted"
-                : "border-border-color/70 bg-bg-primary/60 text-text-muted"
-            }`}>
+            <span
+              className={`inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium ${
+                isEnabled
+                  ? "border-border-color bg-bg-primary text-text-muted"
+                  : "border-border-color/70 bg-bg-primary/60 text-text-muted"
+              }`}
+            >
               {isEnabled ? "در انتظار ورود به بازه" : "این بازه غیرفعال است"}
             </span>
           )}
@@ -169,9 +171,14 @@ export function AnalogRangeRuleCard({
             style={{ left: `${Math.min(99.5, Math.max(0, (liveValue / maxAdcValue) * 100))}%` }}
           />
         </div>
-        <div dir="ltr" className="flex items-center justify-between font-mono text-[10px] tabular-nums text-text-muted">
+        <div
+          dir="ltr"
+          className="flex items-center justify-between font-mono text-[10px] tabular-nums text-text-muted"
+        >
           <span>0 {valueUnit}</span>
-          <span>{maxAdcValue} {valueUnit}</span>
+          <span>
+            {maxAdcValue} {valueUnit}
+          </span>
         </div>
       </div>
 
