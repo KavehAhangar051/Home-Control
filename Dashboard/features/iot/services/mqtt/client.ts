@@ -95,22 +95,25 @@ export async function waitForMqttConnection(
     await initMqtt();
   } catch (error) {
     debugLog.warn("MQTT", "Could not initialize the command transport.", error);
+
     return false;
   }
 
   const activeClient = client;
 
   if (!activeClient) return false;
+
   if (activeClient.connected) return true;
 
   return new Promise((resolve) => {
     let settled = false;
-    let timeoutId: ReturnType<typeof setTimeout>;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
     const finish = (connected: boolean) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timeoutId);
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+
       activeClient.removeListener("connect", handleConnect);
       resolve(connected || activeClient.connected);
     };

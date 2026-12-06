@@ -169,7 +169,9 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     retryMqtt: boolean,
   ): Promise<boolean> {
     if (this.dispatchLocalWebSocketCommand(wsPayload)) return true;
+
     if (mqttSend()) return true;
+
     if (!retryMqtt) return false;
 
     const { waitForMqttConnection } = await import("./mqtt/client");
@@ -305,6 +307,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     if (options?.autoOff !== undefined) wsPayload.timer = options.autoOff;
 
     const shouldPersist = options?.persistToCloud !== false;
+
     const hardwareSent = await this.dispatchHardwareCommandWithRetry(
       wsPayload,
       () =>
@@ -312,6 +315,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
         this.deps.publishAnalogOutputCommand(pin, clampedValue, options?.autoOff),
       shouldPersist && !options?.preventMqtt && this.canWaitForMqtt.analog,
     );
+
     const toast = options?.showToast || this.deps.getShowToast();
     let cfSucceeded = false;
     let cfAttempted = false;
