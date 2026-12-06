@@ -250,14 +250,17 @@ export function Select({
           Array.isArray(defaultValue) ? String(defaultValue[0] ?? "") : String(defaultValue),
         )
       : undefined;
+
   const [uncontrolledValue, setUncontrolledValue] = React.useState<string | null>(
     uncontrolledDefault ?? null,
   );
+
   const currentValue = controlledValue ?? uncontrolledValue;
 
   const handleValueChange = React.useCallback(
     (nextInternal: string | null) => {
       if (controlledValue === undefined) setUncontrolledValue(nextInternal);
+
       if (!onChange) return;
 
       const nextExternal = fromInternalValue(nextInternal);
@@ -300,11 +303,12 @@ export function Select({
 
       onChange(syntheticEvent);
     },
-    [controlledValue, name, onChange, optionMap, selectId, setUncontrolledValue],
+    [controlledValue, name, onChange, optionMap, selectId],
   );
 
   const selectedOption = currentValue !== null ? optionMap.get(currentValue) : undefined;
-  const panelLabel = selectedOption?.label ?? optionMap.values().next().value?.label ?? "انتخاب کنید";
+  const panelLabel =
+    selectedOption?.label ?? optionMap.values().next().value?.label ?? "انتخاب کنید";
 
   const isPlaceholderSelected =
     selectedOption !== undefined &&
@@ -424,7 +428,9 @@ export function Select({
                   <span
                     className={cn(
                       "min-w-0 flex-1 truncate",
-                      isPlaceholderSelected ? "font-normal text-text-muted" : "font-medium text-text-primary",
+                      isPlaceholderSelected
+                        ? "font-normal text-text-muted"
+                        : "font-medium text-text-primary",
                     )}
                   >
                     {panelLabel}
@@ -435,7 +441,11 @@ export function Select({
                     onClick={() => setIsOpen(false)}
                     className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
-                    <ChevronDown className="size-4 rotate-180" strokeWidth={1.8} aria-hidden="true" />
+                    <ChevronDown
+                      className="size-4 rotate-180"
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
                   </button>
                 </div>
                 <div className="h-px bg-border-color/70" />
