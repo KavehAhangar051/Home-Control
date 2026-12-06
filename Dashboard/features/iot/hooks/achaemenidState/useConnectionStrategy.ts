@@ -246,6 +246,7 @@ function normalizeManagedPinIdentifier(value: JsonValue | undefined): string | n
 function withOwnRecordEntry<Value>(record: Record<string, Value>, key: string, value: Value): Record<string, Value> {
   const entries = Object.entries(record).filter(([existingKey]) => existingKey !== key);
   entries.push([key, value]);
+
   return Object.fromEntries(entries);
 }
 
@@ -626,9 +627,11 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             deps.setPinsAnalogValue?.(syncedValues);
             deps.setPinsLastNonZeroValue?.((prev) => {
               let next = prev;
+
               for (const [pin, val] of syncedValueEntries) {
                 if (val > 0 && next[pin] !== val) next = withOwnRecordEntry(next, pin, val);
               }
+
               return next;
             });
           }
@@ -703,6 +706,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
           if (analogVal !== undefined) {
             deps.setPinsAnalogValue?.((prev) => withOwnRecordEntry(prev, pinKey, analogVal));
+
             if (analogVal > 0) deps.setPinsLastNonZeroValue?.((prev) => withOwnRecordEntry(prev, pinKey, analogVal));
           } else if (!pinBool) {
             deps.setPinsAnalogValue?.((prev) => Object.hasOwn(prev, pinKey) ? withOwnRecordEntry(prev, pinKey, 0) : prev);
