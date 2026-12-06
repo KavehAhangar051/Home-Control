@@ -217,11 +217,7 @@ export default React.memo(function CanvasWiresLayer({
 
   return (
     <>
-      <CanvasWirePaths
-        connections={connections}
-        nodes={nodes}
-        selectedNodeId={selectedNodeId}
-      />
+      <CanvasWirePaths connections={connections} nodes={nodes} selectedNodeId={selectedNodeId} />
 
       {showParticles && <CanvasActiveWireParticles connections={connections} nodes={nodes} />}
     </>

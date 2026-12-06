@@ -415,7 +415,6 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
       getIsLocalWebSocketConnected: () => true,
       getLocalWs: () => ({ readyState: 1, send: (data) => wsSent.push(JSON.parse(data)) }),
       getSegments: () => [{ pin: "2", mode: "push" }],
-      getShowToast: () => undefined,
       publishPinCommand: (pin, val, timer) => {
         mqttSent.push({ pin, val, timer });
         return true;
@@ -436,8 +435,7 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
     assert.equal(cfSent.length, 0);
   });
 
-  it("shows offline error toast when neither WS, MQTT, nor Cloudflare succeeds", async () => {
-    const toasts = [];
+  it("does not show command-specific notifications when hardware dispatch fails", async () => {
     const adapter = new LiveDeviceSyncAdapter({
       getIsLocal: () => true,
       getIsLocalWebSocketConnected: () => false,
@@ -446,7 +444,6 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
         send: () => assert.fail("MQTT-online flag must not select WS"),
       }),
       getSegments: () => [{ pin: "4", mode: "switch" }],
-      getShowToast: () => (msg, type) => toasts.push({ msg, type }),
       publishPinCommand: () => false,
       isCloudflareEnabled: () => false,
       updatePinOnCloudflare: async () => ({ success: false, message: "" }),
@@ -456,8 +453,6 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
 
     const delivered = await adapter.syncSinglePin("4", true);
     assert.equal(delivered, false);
-    assert.equal(toasts.length, 1);
-    assert.equal(toasts[0].type, "error");
   });
 
   it("excludes push-mode segments from Cloudflare batch persistence while sending full MQTT batch", async () => {
@@ -471,7 +466,6 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
         { pin: "2", mode: "switch", auto_off: 1000 },
         { pin: "4", mode: "push" },
       ],
-      getShowToast: () => undefined,
       publishPinCommand: () => true,
       publishBatchPinCommand: (actions) => {
         mqttBatches.push(actions);

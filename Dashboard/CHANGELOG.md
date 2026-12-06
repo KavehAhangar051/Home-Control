@@ -32,7 +32,7 @@ This file is the single place where dashboard version entries are maintained. [V
 
 ### Changed
 
-- Isolates Canvas wire visuals by GPIO state, caches equal-arc particle tracks for unchanged geometry, and preserves the running particle timeline when active wires change. Particle speed, timing, phases, density, and visual effects remain unchanged.
+- Isolates Canvas wire visuals by GPIO state, caches equal-arc particle tracks for unchanged geometry, and preserves the running particle timeline without restarting its frame loop or visibility listeners when active wires change. Particle speed, timing, phases, density, and visual effects remain unchanged.
 
 ## [1.12.3] - 2026-12-06
 
