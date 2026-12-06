@@ -175,6 +175,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -693,6 +694,21 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         call.resolve(result);
     }
 
+    @PluginMethod
+    public void openAppSettings(PluginCall call) {
+        runOnMainThread(call, () -> {
+            try {
+                Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.fromParts("package", getContext().getPackageName(), null));
+                getActivity().startActivity(intent);
+                JSObject result = new JSObject();
+                result.put("opened", true);
+                call.resolve(result);
+            } catch (RuntimeException error) {
+                call.reject("Could not open Android application settings.");
+            }
+        });
+    }
 
     private void runOnMainThread(PluginCall call, Runnable action) {
         android.app.Activity activity = getActivity();

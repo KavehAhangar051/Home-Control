@@ -1274,3 +1274,11 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 - **Execution boundary:** Custom buttons evaluate and dispatch actions in the browser when clicked; hardware conditions are evaluated by the ESP32 and execute without an open dashboard. The two paths intentionally share the action vocabulary, not the execution owner.
 - **Backward compatibility:** An omitted `powerToggle` lets a newly selected power mode use the shared editor's Toggle default. Persisted explicit `false` remains an ON-only or OFF-only action and is not rewritten.
 - **Cloudflare persistence:** `normalizeSegmentRule` retains `analogMode`, `stepDelta`, `stepUnit`, and `powerToggle` on HIGH/LOW actions, modern analog-range edge action arrays, and legacy single-action analog ranges. The Database Worker then emits these values as `am`/`sd`/`su`/`pt` in `ESP_CFG_V2` for the firmware parser.
+
+
+## Native microphone permission lifecycle (6 December 2026)
+
+- The Dashboard permission manager uses the platform's real permission authority: Android `RECORD_AUDIO` through `AndroidRuntimePermissions`, iOS microphone recording permission through `AVAudioApplication` (iOS 17+) or `AVAudioSession` (older iOS), and iOS Speech Recognition authorization through `SFSpeechRecognizer`. Browser builds continue to use browser permission APIs.
+- iOS exposes separate microphone and Speech Recognition states through the `IOSSpeechRecognition` Capacitor bridge. The Stability card and onboarding summarize both states while retaining their individual labels, and native recovery opens the current app's system settings.
+- Android's voice path uses the native `SpeechRecognizer` and therefore must not follow its native `RECORD_AUDIO` grant with a second WebView `getUserMedia` request. Browser-only builds continue to request and release a short `getUserMedia` stream.
+- Permission consent records remain dashboard preferences, not evidence of OS authorization. Every status refresh probes the live platform state; denied native permissions are recovered through system settings. ESP32, GPIO, MQTT/WebSocket, device dispatch and persistence contracts are unchanged.

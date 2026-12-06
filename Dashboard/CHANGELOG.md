@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.9] - 2026-12-06
+
+### Fixed
+
+- Routes microphone permission checks and requests through the native platform APIs in Capacitor apps. iOS now reports microphone and Speech Recognition authorization independently and can open the app's system settings; Android no longer follows its native `RECORD_AUDIO` grant with an unrelated WebView `getUserMedia` request. Browser permission behavior remains unchanged.
+
 ## [1.12.8] - 2026-12-06
 
 ### Changed

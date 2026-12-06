@@ -62,6 +62,7 @@ interface AndroidRuntimePermissionsPlugin {
   cancelSpeechRecognition(): Promise<{ cancelled: boolean }>;
   showNotification(options: { title: string; body: string }): Promise<void>;
   openExternalUrl(options: { url: string }): Promise<void>;
+  openAppSettings(): Promise<{ opened: boolean }>;
 }
 
 export const AndroidRuntimePermissions = registerPlugin<AndroidRuntimePermissionsPlugin>(
@@ -116,4 +117,15 @@ export async function showAndroidNotification(title: string, body: string): Prom
   if (!isAndroidNativeRuntime()) return;
 
   await AndroidRuntimePermissions.showNotification({ title, body });
+}
+
+export async function openAndroidAppSettings(): Promise<boolean> {
+  if (!isAndroidNativeRuntime()) return false;
+
+  try {
+    const result = await AndroidRuntimePermissions.openAppSettings();
+    return result.opened;
+  } catch {
+    return false;
+  }
 }

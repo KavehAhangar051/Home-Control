@@ -13,6 +13,7 @@ import {
   type DashboardPermissionId,
   type DashboardPermissionSnapshot,
   openPermissionsSetupModal,
+  openDashboardAppSettings,
   type PermissionStateStatus,
   probeAllDashboardPermissions,
   readDashboardConsent,
@@ -30,16 +31,16 @@ const STATUS_ROWS: ReadonlyArray<{
   { id: "wakeLock", label: "روشن‌ماندن نمایشگر", Icon: Monitor },
 ];
 
-function getStatusText(status?: PermissionStateStatus) {
+function getStatusText(status?: PermissionStateStatus, detail?: string) {
   switch (status) {
     case "granted":
-      return { label: "مجاز", className: "text-success" };
+      return { label: detail ?? "مجاز", className: "text-success" };
     case "denied":
-      return { label: "ردشده", className: "text-destructive" };
+      return { label: detail ?? "ردشده", className: "text-destructive" };
     case "unsupported":
-      return { label: "پشتیبانی نمی‌شود", className: "text-text-muted" };
+      return { label: detail ?? "پشتیبانی نمی‌شود", className: "text-text-muted" };
     default:
-      return { label: "درخواست‌نشده", className: "text-text-secondary" };
+      return { label: detail ?? "درخواست‌نشده", className: "text-text-secondary" };
   }
 }
 
@@ -86,6 +87,14 @@ export default function PermissionsStatusCard() {
     openPermissionsSetupModal();
   };
 
+  const handleOpenDeviceSettings = async () => {
+    const opened = await openDashboardAppSettings();
+
+    if (!opened) {
+      showToast("برای تغییر مجوز میکروفون، تنظیمات سایت را در مرورگر باز کنید.", "error");
+    }
+  };
+
   const handleResetConsent = () => {
     soundManager.playClick();
     triggerHaptic("tap");
@@ -122,7 +131,7 @@ export default function PermissionsStatusCard() {
 
         <div className="divide-y divide-border-color/70 border-y border-border-color/70">
           {STATUS_ROWS.map(({ id, label, Icon }) => {
-            const meta = getStatusText(statuses[id]?.status);
+            const meta = getStatusText(statuses[id]?.status, statuses[id]?.detail);
 
             return (
               <div key={id} className="flex items-center justify-between gap-2 py-2 text-xs">
@@ -137,6 +146,16 @@ export default function PermissionsStatusCard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          {statuses.microphone?.status === "denied" && (
+            <button
+              type="button"
+              onClick={() => void handleOpenDeviceSettings()}
+              className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border-color bg-bg-main px-3 py-2 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary whitespace-nowrap"
+            >
+              <Mic aria-hidden="true" className="size-3.5 shrink-0" />
+              <span>تنظیمات مجوز دستگاه</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleOpenWizard}

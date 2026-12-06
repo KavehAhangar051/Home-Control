@@ -24,7 +24,7 @@ An AAB is the preferred store artifact: Google Play generates device-targeted AP
 | CPU / ABI | Build.SUPPORTED_ABIS, Process.is64Bit() and the first ABI matching the running process bitness | Implemented |
 | RAM pressure | ActivityManager.MemoryInfo, isLowRamDevice() | Implemented and displayed |
 | Android / WebView identity | Android API/release and WebViewCompat.getCurrentWebViewPackage() | Implemented |
-| Runtime permissions | Custom plugin for notifications and microphone | Implemented |
+| Runtime permissions | Custom plugin for notifications and microphone, with an app-settings deep link | Implemented; native SpeechRecognizer uses `RECORD_AUDIO` directly and does not request a second WebView `getUserMedia` grant |
 | Immediate background notifications | DeferredPlatformRuntime subscribes to useIoTStore.isLocal and calls notifyWhenBackgrounded() on online/offline transitions after an initial online state; Android uses the custom showNotification() bridge | Implemented for connection-state transitions only; requires explicit dashboard consent and OS notification permission; not scheduled delivery or remote push |
 | Haptics | Web Vibration API in lib/haptics.ts | Implemented without the Capacitor Haptics plugin |
 | Page/network resume | Browser online event plus throttled MQTT resume controller; local WebSocket pauses discovery retries while hidden and requests a fresh ESP32 state snapshot on foreground resume | Implemented; no Capacitor Network plugin |

@@ -1,12 +1,16 @@
 import AVFoundation
 import Capacitor
 import Speech
+import UIKit
 
 @objc(IOSSpeechRecognitionPlugin)
 public class IOSSpeechRecognitionPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "IOSSpeechRecognitionPlugin"
     public let jsName = "IOSSpeechRecognition"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "checkVoicePermissions", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestVoicePermissions", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openAppSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "isSpeechRecognitionAvailable", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startSpeechRecognition", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopSpeechRecognition", returnType: CAPPluginReturnPromise),
@@ -23,6 +27,44 @@ public class IOSSpeechRecognitionPlugin: CAPPlugin, CAPBridgedPlugin {
     private var pendingStartCall: CAPPluginCall?
     private var pendingStopCall: CAPPluginCall?
     private var inputTapInstalled = false
+
+    @objc public func checkVoicePermissions(_ call: CAPPluginCall) {
+        call.resolve([
+            "microphone": microphonePermissionStatus(),
+            "speechRecognition": speechRecognitionPermissionStatus()
+        ])
+    }
+
+    @objc public func requestVoicePermissions(_ call: CAPPluginCall) {
+        requestSpeechAuthorization { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.requestMicrophonePermission { _ in
+                    DispatchQueue.main.async {
+                        call.resolve([
+                            "microphone": self.microphonePermissionStatus(),
+                            "speechRecognition": self.speechRecognitionPermissionStatus()
+                        ])
+                    }
+                }
+            }
+        }
+    }
+
+    @objc public func openAppSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let settingsURL = URL(string: UIApplication.openSettingsURLString) else {
+                call.resolve(["opened": false])
+                return
+            }
+
+            UIApplication.shared.open(settingsURL, options: [:]) { opened in
+                DispatchQueue.main.async {
+                    call.resolve(["opened": opened])
+                }
+            }
+        }
+    }
 
     @objc public func isSpeechRecognitionAvailable(_ call: CAPPluginCall) {
         let language = call.getString("language") ?? "fa-IR"
@@ -126,6 +168,33 @@ public class IOSSpeechRecognitionPlugin: CAPPlugin, CAPBridgedPlugin {
         return exactLocale ?? persianFallback
     }
 
+    private func microphonePermissionStatus() -> String {
+        if #available(iOS 17.0, *) {
+            switch AVAudioApplication.shared.recordPermission {
+            case .granted: return "granted"
+            case .denied: return "denied"
+            case .undetermined: return "prompt"
+            @unknown default: return "unsupported"
+            }
+        }
+
+        switch AVAudioSession.sharedInstance().recordPermission {
+        case .granted: return "granted"
+        case .denied: return "denied"
+        case .undetermined: return "prompt"
+        @unknown default: return "unsupported"
+        }
+    }
+
+    private func speechRecognitionPermissionStatus() -> String {
+        switch SFSpeechRecognizer.authorizationStatus() {
+        case .authorized: return "granted"
+        case .notDetermined: return "prompt"
+        case .denied, .restricted: return "denied"
+        @unknown default: return "unsupported"
+        }
+    }
+
     private func requestSpeechAuthorization(completion: @escaping (Bool) -> Void) {
         switch SFSpeechRecognizer.authorizationStatus() {
         case .authorized:
@@ -142,8 +211,12 @@ public class IOSSpeechRecognitionPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func requestMicrophonePermission(completion: @escaping (Bool) -> Void) {
-        let audioSession = AVAudioSession.sharedInstance()
+        if #available(iOS 17.0, *) {
+            AVAudioApplication.requestRecordPermission(completionHandler: completion)
+            return
+        }
 
+        let audioSession = AVAudioSession.sharedInstance()
         switch audioSession.recordPermission {
         case .granted:
             completion(true)

@@ -38,6 +38,7 @@ import {
   probeAllDashboardPermissions,
   readDashboardConsent,
   requestSelectedDashboardPermissions,
+  openDashboardAppSettings,
   subscribePermissionsModal,
 } from "@/lib/permissions";
 import { PresenceGate } from "@/lib/presence-gate";
@@ -61,7 +62,7 @@ const PERMISSION_ITEMS: readonly PermissionDescriptor[] = [
   {
     id: "microphone",
     title: "میکروفون فرمان صوتی",
-    description: "اجرای مستقیم دستورات صوتی بدون نیاز به تایید مجدد",
+    description: "دسترسی به میکروفون و سرویس تشخیص گفتار برای دریافت فرمان صوتی",
     Icon: Mic,
   },
   {
@@ -89,9 +90,9 @@ function formatStatusLabel(status?: PermissionStateStatus, detail?: string) {
     case "granted":
       return { text: detail ?? "فعال و تاییدشده", toneClass: "text-success" };
     case "denied":
-      return { text: "مسدود در تنظیمات دستگاه یا مرورگر", toneClass: "text-destructive" };
+      return { text: detail ?? "مسدود در تنظیمات دستگاه یا مرورگر", toneClass: "text-destructive" };
     case "unsupported":
-      return { text: "پشتیبانی نمی‌شود", toneClass: "text-text-muted" };
+      return { text: detail ?? "پشتیبانی نمی‌شود", toneClass: "text-text-muted" };
     default:
       return { text: "آماده درخواست", toneClass: "text-text-secondary" };
   }
@@ -194,6 +195,30 @@ export default function PermissionsOnboardingModal() {
     soundManager.playClick();
     triggerHaptic("tap");
     setSelection((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const refreshWhenActive = () => {
+      if (document.visibilityState === "visible") void syncLiveStatus();
+    };
+
+    window.addEventListener("focus", refreshWhenActive);
+    document.addEventListener("visibilitychange", refreshWhenActive);
+
+    return () => {
+      window.removeEventListener("focus", refreshWhenActive);
+      document.removeEventListener("visibilitychange", refreshWhenActive);
+    };
+  }, [isOpen, syncLiveStatus]);
+
+  const handleOpenDeviceSettings = async () => {
+    const opened = await openDashboardAppSettings();
+
+    if (!opened) {
+      showToast("برای تغییر مجوز میکروفون، تنظیمات سایت را در مرورگر باز کنید.", "error");
+    }
   };
 
   const handleGrantAll = async () => {
@@ -431,11 +456,21 @@ export default function PermissionsOnboardingModal() {
                               >
                                 <Alert variant="warning" dir="rtl">
                                   <Info aria-hidden="true" className="size-4" />
-                                  <AlertTitle>برخی دسترسی‌ها در مرورگر مسدود شده‌اند</AlertTitle>
+                                  <AlertTitle>برخی دسترسی‌ها فعال نشده‌اند</AlertTitle>
                                   <AlertDescription>
-                                    از تنظیمات دستگاه یا مرورگر مجوزهای مسدودشده را آزاد کنید یا
-                                    مستقیم وارد داشبورد شوید.
+                                    در اپلیکیشن، مجوزها را از تنظیمات دستگاه فعال کنید. در نسخه وب،
+                                    تنظیمات مجوزهای سایت در مرورگر را بررسی کنید.
                                   </AlertDescription>
+                                  {blockedIds.includes("microphone") && (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      onClick={() => void handleOpenDeviceSettings()}
+                                      className="mt-2 min-h-9"
+                                    >
+                                      باز کردن تنظیمات مجوزها
+                                    </Button>
+                                  )}
                                 </Alert>
                               </m.div>
                             )}

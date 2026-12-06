@@ -4,9 +4,17 @@ import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import {
   checkAndroidPermission,
   isAndroidNativeRuntime,
+  openAndroidAppSettings,
   requestAndroidPermission,
   showAndroidNotification,
 } from "@/lib/capacitor/android-permissions";
+import {
+  checkIosVoicePermissions,
+  isIosNativeRuntime,
+  openIosAppSettings,
+  requestIosVoicePermissions,
+  type IosVoicePermissionStatus,
+} from "@/lib/capacitor/ios-speech-recognition";
 import { audioContextManager } from "@/lib/audio/context";
 import { debugLog } from "@/lib/debug";
 import { isHapticsSupported, triggerHaptic } from "@/lib/haptics";
@@ -249,6 +257,40 @@ async function probeStoragePermission(): Promise<DashboardPermissionSnapshot> {
   return { id: "storage", status: "prompt" };
 }
 
+function formatNativeVoicePermissionStatus(status: IosVoicePermissionStatus): string {
+  switch (status) {
+    case "granted":
+      return "مجاز";
+    case "denied":
+      return "ردشده";
+    case "prompt":
+      return "درخواست‌نشده";
+    default:
+      return "پشتیبانی‌نشده";
+  }
+}
+
+function getIosVoicePermissionSnapshot(permissions: {
+  microphone: IosVoicePermissionStatus;
+  speechRecognition: IosVoicePermissionStatus;
+}): DashboardPermissionSnapshot {
+  const { microphone, speechRecognition } = permissions;
+  const status: PermissionStateStatus =
+    microphone === "denied" || speechRecognition === "denied"
+      ? "denied"
+      : microphone === "granted" && speechRecognition === "granted"
+        ? "granted"
+        : microphone === "unsupported" || speechRecognition === "unsupported"
+          ? "unsupported"
+          : "prompt";
+
+  return {
+    id: "microphone",
+    status,
+    detail: `میکروفون: ${formatNativeVoicePermissionStatus(microphone)} · تشخیص گفتار: ${formatNativeVoicePermissionStatus(speechRecognition)}`,
+  };
+}
+
 async function probeMicrophonePermission(): Promise<DashboardPermissionSnapshot> {
   if (isAndroidNativeRuntime()) {
     const nativeStatus = await checkAndroidPermission("microphone");
@@ -260,6 +302,12 @@ async function probeMicrophonePermission(): Promise<DashboardPermissionSnapshot>
         detail: nativeStatus === "granted" ? "مجوز میکروفون اندروید فعال است" : undefined,
       };
     }
+  }
+
+  if (isIosNativeRuntime()) {
+    const nativePermissions = await checkIosVoicePermissions();
+
+    if (nativePermissions) return getIosVoicePermissionSnapshot(nativePermissions);
   }
 
   if (typeof navigator === "undefined") {
@@ -398,9 +446,16 @@ async function requestStoragePersistence(): Promise<boolean> {
 
 async function requestMicrophoneAccess(): Promise<PermissionStateStatus> {
   if (isAndroidNativeRuntime()) {
-    const nativeStatus = await requestAndroidPermission("microphone");
+    // Native SpeechRecognizer captures audio directly; do not request a second WebView getUserMedia grant.
+    return requestAndroidPermission("microphone");
+  }
 
-    if (nativeStatus !== "granted") return nativeStatus;
+  if (isIosNativeRuntime()) {
+    const nativePermissions = await requestIosVoicePermissions();
+
+    return nativePermissions
+      ? getIosVoicePermissionSnapshot(nativePermissions).status
+      : "unsupported";
   }
 
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
@@ -461,6 +516,12 @@ async function requestNotificationAccess(): Promise<PermissionStateStatus> {
  * Requests all selected dashboard permissions inside a single user click gesture,
  * unlocks Web Audio + optional Wake Lock, and persists the resulting consent cookie.
  */
+export async function openDashboardAppSettings(): Promise<boolean> {
+  if (isAndroidNativeRuntime()) return openAndroidAppSettings();
+  if (isIosNativeRuntime()) return openIosAppSettings();
+  return false;
+}
+
 export async function requestSelectedDashboardPermissions(
   selection: PermissionSelectionMap,
   mode: "all" | "essential" = "all",
@@ -536,7 +597,7 @@ export async function requestSelectedDashboardPermissions(
       detail: storagePersisted ? "حافظه پایدار تایید شد" : "کوکی رضایت ذخیره شد",
     },
     microphone: {
-      id: "microphone",
+      ...initialStatuses.microphone,
       status: effectiveMicStatus,
     },
     audio: probeAudioPermission(),
