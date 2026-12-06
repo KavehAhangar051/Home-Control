@@ -85,9 +85,7 @@ export const setMqttClient = (newClient: MqttClient | null) => {
 
 const MQTT_CONNECT_TIMEOUT_MS = 5000;
 
-export async function waitForMqttConnection(
-  timeoutMs = MQTT_CONNECT_TIMEOUT_MS,
-): Promise<boolean> {
+export async function waitForMqttConnection(timeoutMs = MQTT_CONNECT_TIMEOUT_MS): Promise<boolean> {
   if (client?.connected) return true;
 
   try {
