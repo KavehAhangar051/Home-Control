@@ -800,12 +800,15 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             language = "fa-IR";
         }
 
+        boolean preferOfflineRecognition = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
+
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
+            if (preferOfflineRecognition) {
                 try {
                     speechRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
                 } catch (RuntimeException unavailableOfflineService) {
+                    preferOfflineRecognition = false;
                     speechRecognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
                 }
             } else {
@@ -905,7 +908,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     intent.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, biasingStrings);
                 }
             }
-            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOfflineRecognition);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
             speechRecognizer.startListening(intent);
