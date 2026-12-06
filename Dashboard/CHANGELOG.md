@@ -1,3 +1,7 @@
+## 1.13.1 — Add Component wizard navigation
+
+- Allows users to reach the name/group step without prematurely validating hardware fields. GPIO, auxiliary-board pin, capacity and output-category checks remain mandatory at final submission, with field errors returning users to hardware setup. No ESP32, MQTT/WebSocket, persistence or Native contracts change.
+
 ## 1.13.0 — Configurable LM35 Gauge
 
 - Adds per-sensor Gauge title, unit, decimal precision, sweep angles and tick density controls. Analog condition ranges can select semantic tones that immediately update the active Gauge arc and indicator. Existing LM35 calibration, ADC sampling, MQTT/WebSocket payloads, ESP32 firmware contracts and Native behavior remain unchanged.
