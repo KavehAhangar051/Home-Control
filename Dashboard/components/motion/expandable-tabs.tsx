@@ -66,8 +66,9 @@ export interface ExpandableTabsProps {
    * from another section before opening its quick panel).
    */
   onTabClick?: (id: string) => void;
-  /** Optional intent hook for warming a tab's deferred content before it opens. */
+  /** Optional intent hooks for warming a tab's deferred content before it opens. */
   onTabPointerDown?: (id: string) => void;
+  onTabFocus?: (id: string) => void;
   /**
    * Currently active route/section id highlighted with a gliding Dock pill when all panels are closed.
    */
@@ -270,6 +271,8 @@ export function ExpandableTabs({
   defaultValue = null,
   onValueChange,
   onTabClick,
+  onTabPointerDown,
+  onTabFocus,
   activeNavId = null,
   trailing,
   dir = "rtl",
@@ -486,6 +489,7 @@ export function ExpandableTabs({
                     setActive(isOpenTab ? null : item.id);
                   }}
                   onPointerDown={() => onTabPointerDown?.(item.id)}
+                  onFocus={() => onTabFocus?.(item.id)}
                   layout={!reduce}
                   layoutDependency={tabLayoutDependency}
                   style={{ width: isOpenTab ? activeTabWidth : tabWidth }}

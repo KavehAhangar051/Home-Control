@@ -307,7 +307,7 @@ export default function MobileDockNav() {
     [activeWorkspaceView, hasLightingSegments, openPanel, setActiveWorkspaceView],
   );
 
-  const handleTabPointerDown = useCallback((id: string) => {
+  const handleTabIntent = useCallback((id: string) => {
     if (id === "macros") preloadMobileDockMacrosPanel();
   }, []);
 
@@ -542,7 +542,8 @@ export default function MobileDockNav() {
             else if (next === null) setOpenPanel(null);
           }}
           onTabClick={handleTabClick}
-          onTabPointerDown={handleTabPointerDown}
+          onTabPointerDown={handleTabIntent}
+          onTabFocus={handleTabIntent}
           activeNavId={activeWorkspaceView}
           dir="rtl"
           trailing={
