@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpDown, Power, SlidersHorizontal } from "lucide-react";
+import { ArrowUpDown, Power, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
@@ -18,12 +18,32 @@ import {
   hasExplicitAnalogTargetValue,
   percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
+import {
+  normalizeRuleEffectConfig,
+  type RuleEffectConfig,
+} from "@/features/iot/utils/outputDevice";
+import { RuleEffectActionFields } from "@/features/settings/components/conditions-section/RuleEffectActionFields";
 import { isJsonNumber } from "@/lib/json";
+
+type AnalogTabMode = MacroAnalogMode | "effect";
+
+export interface AnalogControlActionValue {
+  targetPin: string;
+  actionOn: boolean;
+  targetValue?: number | null;
+  analogMode?: AnalogTabMode;
+  stepDelta?: number;
+  stepUnit?: MacroAnalogStepUnit;
+  powerToggle?: boolean;
+  effectConfig?: RuleEffectConfig;
+}
 
 interface MacroAnalogActionFieldsProps {
   index: number;
-  action: MacroAction;
+  action: AnalogControlActionValue;
   pwmResolution: number;
+  allowLightingEffect?: boolean;
+  onSelectEffect?: (effect: RuleEffectConfig) => void;
   onChange: (updates: Partial<MacroAction>) => void;
 }
 
@@ -34,6 +54,8 @@ export function MacroAnalogActionFields({
   index,
   action,
   pwmResolution,
+  allowLightingEffect = false,
+  onSelectEffect,
   onChange,
 }: MacroAnalogActionFieldsProps) {
   const baseId = useId();
@@ -41,7 +63,13 @@ export function MacroAnalogActionFields({
   const rawInputId = `${baseId}-raw`;
 
   const maxDuty = getAnalogMaxDuty(pwmResolution);
-  const mode: MacroAnalogMode = action.analogMode ?? "set";
+
+  const mode: AnalogTabMode =
+    action.analogMode === "effect" && allowLightingEffect
+      ? "effect"
+      : action.analogMode === "step" || action.analogMode === "power"
+        ? action.analogMode
+        : "set";
 
   const currentDuty = hasExplicitAnalogTargetValue(action.targetValue)
     ? clampAnalogValue(action.targetValue, pwmResolution)
@@ -60,8 +88,14 @@ export function MacroAnalogActionFields({
     setStepDraft(String(stepDelta));
   }, [stepDelta]);
 
-  const handleModeChange = (nextMode: MacroAnalogMode) => {
+  const handleModeChange = (nextMode: AnalogTabMode) => {
     if (nextMode === mode) return;
+
+    if (nextMode === "effect" && allowLightingEffect && onSelectEffect) {
+      onSelectEffect(normalizeRuleEffectConfig(action.effectConfig, true));
+
+      return;
+    }
 
     if (nextMode === "set") {
       onChange({
@@ -125,8 +159,26 @@ export function MacroAnalogActionFields({
           >
             روشن/خاموش
           </TabsTrigger>
+          {allowLightingEffect && (
+            <TabsTrigger
+              value="effect"
+              icon={<Sparkles className="size-3.5 shrink-0" aria-hidden="true" />}
+              className="min-h-8 px-2.5 py-1 text-xs font-semibold"
+            >
+              افکت نوری
+            </TabsTrigger>
+          )}
         </TabsList>
       </Tabs>
+
+      {mode === "effect" && allowLightingEffect && (
+        <RuleEffectActionFields
+          index={index + 1}
+          isAnalog
+          value={action.effectConfig}
+          onChange={(nextEffect) => onSelectEffect?.(nextEffect)}
+        />
+      )}
 
       {mode === "set" && (
         <div className="space-y-2.5">

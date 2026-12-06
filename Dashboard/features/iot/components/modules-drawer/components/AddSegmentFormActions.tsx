@@ -14,8 +14,7 @@ import {
   TRANSITION_EXIT_QUICK,
 } from "@/lib/ease";
 import { cn } from "@/lib/utils";
-
-type AddSegmentErrorField = "form" | "local-pin" | "remote-pin" | "adc-threshold";
+import type { AddSegmentErrorField } from "../hooks/useAddSegmentForm";
 
 interface AddSegmentFormActionsProps {
   step: 0 | 1 | 2;

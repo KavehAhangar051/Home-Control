@@ -44,6 +44,7 @@ import {
 import {
   isOutputSegmentType,
   normalizeOutputDeviceCategory,
+  normalizeRuleEffectConfig,
 } from "@/features/iot/utils/outputDevice";
 import { CANONICAL_CONFIG_VERSION, createDefaultDeviceInfo } from "../config/defaults";
 import { getCloudflareWorkerUrl } from "./config";
@@ -140,11 +141,12 @@ function normalizeRuleActionType(raw?: number): RuleActionType {
 
 type AnalogActionMetadata = Pick<
   RuleAction,
-  "analogMode" | "stepDelta" | "stepUnit" | "powerToggle"
+  "analogMode" | "stepDelta" | "stepUnit" | "powerToggle" | "effectConfig"
 >;
 
 function normalizeAnalogActionMetadata(
   action: Partial<AnalogActionMetadata>,
+  isAnalogTarget = false,
 ): Partial<AnalogActionMetadata> {
   const normalized: Partial<AnalogActionMetadata> = {};
 
@@ -160,6 +162,9 @@ function normalizeAnalogActionMetadata(
     if (isJsonBoolean(action.powerToggle)) {
       normalized.powerToggle = action.powerToggle;
     }
+  } else if (action.analogMode === "effect") {
+    normalized.analogMode = "effect";
+    normalized.effectConfig = normalizeRuleEffectConfig(action.effectConfig, isAnalogTarget);
   }
 
   return normalized;
@@ -183,7 +188,7 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction): AnalogRangeAc
     delay: Number.isFinite(action.delay)
       ? Math.min(60, Math.max(0, Math.round(action.delay ?? 0)))
       : 0,
-    ...normalizeAnalogActionMetadata(action),
+    ...normalizeAnalogActionMetadata(action, action.effectConfig?.effectType === "fade"),
   };
 
   if (action.id !== undefined) {
@@ -233,7 +238,7 @@ function normalizeAnalogRangeRule(
     : 0;
 
   const normalizedRange: AnalogRangeRule = {
-    ...normalizeAnalogActionMetadata(raw),
+    ...normalizeAnalogActionMetadata(raw, raw.effectConfig?.effectType === "fade"),
     minValue,
     maxValue,
     hysteresis,
@@ -368,7 +373,7 @@ export function normalizeSegmentRule(
       reqHold: Number.isFinite(rawHold) ? Math.round(rawHold) : 0,
       targetPin: String(action.targetPin ?? "").trim(),
       actionOn: Boolean(action.actionOn ?? action.actionState),
-      ...normalizeAnalogActionMetadata(action),
+      ...normalizeAnalogActionMetadata(action, action.effectConfig?.effectType === "fade"),
     };
 
     if (action.actionType !== undefined) normalizedAction.actionType = action.actionType;

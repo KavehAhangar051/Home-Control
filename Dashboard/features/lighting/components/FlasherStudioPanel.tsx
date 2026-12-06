@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import HardwareEffectPanel from "./HardwareEffectPanel";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   analogDutyToPercent,
@@ -25,7 +26,6 @@ import {
 import {
   DURATION_PRESETS,
   FLASHER_EFFECT_META,
-  type FlasherStopBehavior,
   MAX_FLASHER_INTERVAL_MS,
   MIN_FLASHER_INTERVAL_MS,
   SPEED_PRESETS,
@@ -58,6 +58,7 @@ export default function FlasherStudioPanel({
   const selectedSet = new Set(config.selectedSegmentIds);
   const selectedSegments = lightingSegments.filter((seg) => selectedSet.has(seg.id));
   const hasAnalogSelected = selectedSegments.some(isAnalogOutputSegment);
+
   const hasDigitalAndAnalog =
     lightingSegments.some(isAnalogOutputSegment) &&
     lightingSegments.some((s) => !isAnalogOutputSegment(s));
@@ -449,7 +450,7 @@ export default function FlasherStudioPanel({
                 const value = event.target.value;
 
                 if (value === "restore" || value === "off" || value === "keep") {
-                  updateFlasherConfig({ stopBehavior: value as FlasherStopBehavior });
+                  updateFlasherConfig({ stopBehavior: value });
                 }
               }}
               className="h-11 rounded-xl font-sans text-sm"
@@ -463,6 +464,8 @@ export default function FlasherStudioPanel({
           </div>
         </div>
       </Card>
+
+      <HardwareEffectPanel lightingSegments={lightingSegments} />
     </div>
   );
 }

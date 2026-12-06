@@ -36,6 +36,8 @@ export const MQTT_OPCODES = {
   UPDATE_RULE_CONDITIONAL: 0x12,
   /** Update analog_input ranges with independent ordered entry/exit action lists (0x14) */
   UPDATE_ANALOG_RANGE_RULES_V3: 0x14,
+  /** Direct ESP32 autonomous lighting effect start/stop control (0x15) */
+  LIGHTING_EFFECT: 0x15,
   /** Update analog_input multi-range rules with guard conditions (legacy 0x13) */
   UPDATE_ANALOG_RANGE_RULES_CONDITIONAL: 0x13,
 } as const;
@@ -60,6 +62,7 @@ export const BATCH_HEADER_SIZE = 2;
 export const BATCH_ACTION_SIZE = 6;
 export const RULE_ACTION_SIZE = 11;
 export const RULE_ANALOG_ACTION_SIZE = 13;
+export const RULE_EFFECT_TRAILER_SIZE = 6;
 export const RULE_TARGET_VALUE_BOOLEAN = -1;
 export const MAX_RULE_ACTIONS_PER_SIDE = 6;
 export const MAX_RULE_CONDITIONS_PER_ACTION = 4;

@@ -44,9 +44,15 @@ import {
 import { validateConditionEntry } from "@/features/iot/utils/conditionValidation";
 import { validateEsp32Pin, validateManagedPin } from "@/features/iot/utils/pinValidation";
 import {
+  EFFECT_PEAK_CURRENT,
+  isLightingOutputSegment,
   isOutputSegmentType,
+  MAX_EFFECT_INTERVAL_MS,
+  MAX_EFFECT_REPEAT_COUNT,
+  MIN_EFFECT_INTERVAL_MS,
   normalizeOutputDeviceCategory,
   type OutputDeviceCategory,
+  type RuleEffectConfig,
 } from "@/features/iot/utils/outputDevice";
 import { getAnalogRangeActions } from "@/features/iot/utils/analogRangeActions";
 
@@ -389,6 +395,39 @@ export function planRemoveGroup(params: {
   };
 }
 
+function validateEffectConfigField(
+  effectConfig: RuleEffectConfig | undefined,
+  label: string,
+): string | null {
+  if (!effectConfig) return null;
+
+  if (
+    !Number.isInteger(effectConfig.intervalMs) ||
+    effectConfig.intervalMs < MIN_EFFECT_INTERVAL_MS ||
+    effectConfig.intervalMs > MAX_EFFECT_INTERVAL_MS
+  ) {
+    return `${label}: سرعت تغییر افکت باید بین ${MIN_EFFECT_INTERVAL_MS} تا ${MAX_EFFECT_INTERVAL_MS} میلی‌ثانیه باشد.`;
+  }
+
+  if (
+    !Number.isInteger(effectConfig.repeatCount) ||
+    effectConfig.repeatCount < 0 ||
+    effectConfig.repeatCount > MAX_EFFECT_REPEAT_COUNT
+  ) {
+    return `${label}: تعداد تکرار افکت باید بین ۰ تا ${MAX_EFFECT_REPEAT_COUNT} باشد.`;
+  }
+
+  if (
+    effectConfig.effectType === "fade" &&
+    effectConfig.maxPercent !== EFFECT_PEAK_CURRENT &&
+    effectConfig.minPercent >= effectConfig.maxPercent
+  ) {
+    return `${label}: حداقل روشنایی افکت فید باید کمتر از حداکثر آن باشد.`;
+  }
+
+  return null;
+}
+
 export function validateRuleActionList(
   actions?: Array<{
     targetPin: string;
@@ -396,10 +435,11 @@ export function validateRuleActionList(
     actionType?: number;
     delay?: number;
     targetValue?: number | null;
-    analogMode?: "set" | "step" | "power";
+    analogMode?: "set" | "step" | "power" | "effect";
     stepDelta?: number;
     stepUnit?: "percent" | "raw";
     powerToggle?: boolean;
+    effectConfig?: RuleEffectConfig;
     conditions?: RuleGuardCondition[];
   }>,
   segments?: readonly Segment[],
@@ -423,6 +463,20 @@ export function validateRuleActionList(
 
     if (isReadOnlyInputSegment(matchedSeg)) {
       return `پایه GPIO ${targetPin} به‌عنوان ورودی تعریف شده و نمی‌تواند هدف خروجی باشد.`;
+    }
+
+    if (
+      segments &&
+      action.analogMode === "effect" &&
+      !isLightingOutputSegment(matchedSeg)
+    ) {
+      return `افکت مستقل فقط برای خروجی‌های تجهیزات روشنایی مجاز است (GPIO ${targetPin}).`;
+    }
+
+    if (action.analogMode === "effect") {
+      const fxErr = validateEffectConfigField(action.effectConfig, `عملیات ${i + 1}`);
+
+      if (fxErr) return fxErr;
     }
 
     if (
@@ -613,6 +667,16 @@ export function validateAnalogRangeRuleList(
 
         if (isAnalogTarget && analogMode === "set" && !hasPwmValue) {
           return `${actionLabel}: برای حالت مقدار دقیق باید مقدار PWM مشخص شود.`;
+        }
+
+        if (segments && analogMode === "effect" && !isLightingOutputSegment(matchedSeg)) {
+          return `${actionLabel}: افکت مستقل فقط برای تجهیزات روشنایی مجاز است.`;
+        }
+
+        if (analogMode === "effect") {
+          const fxErr = validateEffectConfigField(action.effectConfig, actionLabel);
+
+          if (fxErr) return fxErr;
         }
 
         if (!isAnalogTarget && (hasPwmValue || analogMode === "step" || analogMode === "power")) {

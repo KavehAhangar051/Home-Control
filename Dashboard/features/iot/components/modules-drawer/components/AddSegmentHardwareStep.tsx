@@ -22,7 +22,7 @@ import {
 } from "@/features/iot/utils/analogOutput";
 import { cn } from "@/lib/utils";
 import type { Segment } from "../core/types";
-import type { SegmentSourceMode } from "../hooks/useAddSegmentForm";
+import type { AddSegmentErrorField, SegmentSourceMode } from "../hooks/useAddSegmentForm";
 import AnalogInputSettingsPanel from "./AnalogInputSettingsPanel";
 import ButtonModeSelector from "./ButtonModeSelector";
 import OutputDeviceSettingsPanel from "./OutputDeviceSettingsPanel";
@@ -68,7 +68,7 @@ interface AddSegmentHardwareStepProps {
   analogInputInterpretation: AnalogInputInterpretationConfig;
   setAnalogInputInterpretation: (val: AnalogInputInterpretationConfig) => void;
   errorText?: string;
-  errorField?: "form" | "local-pin" | "remote-pin" | "output-category";
+  errorField?: AddSegmentErrorField;
   animationsEnabled: boolean;
 }
 

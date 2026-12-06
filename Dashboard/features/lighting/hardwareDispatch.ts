@@ -23,9 +23,13 @@ export interface LightingFrameEntry {
   percent: number;
 }
 
+type LocalWsLightingPayload =
+  | { command: "batch_state"; actions: Array<{ pin: string; state: boolean }> }
+  | { command: "set_state"; pin: number; value: number };
+
 const WS_OPEN_READY_STATE = 1;
 
-function dispatchLocalWsJson(payload: unknown): boolean {
+function dispatchLocalWsJson(payload: LocalWsLightingPayload): boolean {
   const store = useIoTStore.getState();
 
   if (!store.isLocalWebSocketConnected) return false;

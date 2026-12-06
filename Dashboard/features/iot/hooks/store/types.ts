@@ -21,7 +21,7 @@ export type {
 
 import type { DashboardFontId } from "@/lib/fonts";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
-import type { OutputDeviceCategory } from "@/features/iot/utils/outputDevice";
+import type { OutputDeviceCategory, RuleEffectConfig } from "@/features/iot/utils/outputDevice";
 
 export type {
   AuxNodeConfig,
@@ -55,10 +55,11 @@ export interface RuleAction {
   delay?: number;
   /** Explicit PWM duty (`0..4095`) for `analog_output` targets. */
   targetValue?: number | null;
-  analogMode?: "set" | "step" | "power";
+  analogMode?: "set" | "step" | "power" | "effect";
   stepDelta?: number;
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
+  effectConfig?: RuleEffectConfig;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
 }
@@ -68,10 +69,11 @@ export interface AnalogRangeAction {
   targetPin: string;
   actionState?: boolean;
   targetValue?: number | null;
-  analogMode?: "set" | "step" | "power";
+  analogMode?: "set" | "step" | "power" | "effect";
   stepDelta?: number;
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
+  effectConfig?: RuleEffectConfig;
   actionType?: RuleActionType;
   delay?: number;
 }
@@ -91,10 +93,11 @@ export interface AnalogRangeRule {
   targetPin?: string;
   actionState?: boolean;
   targetValue?: number | null;
-  analogMode?: "set" | "step" | "power";
+  analogMode?: "set" | "step" | "power" | "effect";
   stepDelta?: number;
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
+  effectConfig?: RuleEffectConfig;
   actionType?: RuleActionType;
   delay?: number;
 }

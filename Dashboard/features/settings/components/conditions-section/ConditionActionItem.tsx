@@ -13,7 +13,13 @@ import {
   isAnalogOutputSegment,
   percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
+import {
+  isLightingOutputSegment,
+  normalizeRuleEffectConfig,
+  type RuleEffectConfig,
+} from "@/features/iot/utils/outputDevice";
 import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
+import { RuleEffectActionFields } from "./RuleEffectActionFields";
 import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
 
 export interface ConditionAction {
@@ -24,10 +30,11 @@ export interface ConditionAction {
   delay?: number;
   /** Optional explicit PWM duty cycle (`0..4095`). */
   targetValue?: number | null;
-  analogMode?: "set" | "step" | "power";
+  analogMode?: "set" | "step" | "power" | "effect";
   stepDelta?: number;
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
+  effectConfig?: RuleEffectConfig;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
 }
@@ -69,10 +76,13 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
   const hasOrphanTarget =
     Boolean(normalizedPin) && !outputSegments.some((s) => s.pin.trim() === normalizedPin);
 
+  const isLightingTarget = isLightingOutputSegment(matchedSegment);
+
   const isAnalogTarget =
     isAnalogOutputSegment(matchedSegment) ||
     hasExplicitAnalogTargetValue(action.targetValue) ||
-    action.analogMode !== undefined;
+    (action.analogMode !== undefined && action.analogMode !== "effect") ||
+    (action.analogMode === "effect" && action.effectConfig?.effectType === "fade");
 
   const resolution = clampPwmResolution(
     pinsPwmResolution[normalizedPin] ?? matchedSegment?.pwmResolution,
@@ -100,6 +110,7 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
         stepDelta: undefined,
         stepUnit: undefined,
         powerToggle: undefined,
+        effectConfig: undefined,
       });
 
       return;
@@ -112,6 +123,7 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
       stepDelta: undefined,
       stepUnit: undefined,
       powerToggle: undefined,
+      effectConfig: undefined,
     });
   };
 
@@ -185,21 +197,59 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
               <Select
                 id={stateId}
                 aria-label="وضعیت خروجی"
-                value={action.actionOn ? "1" : "0"}
-                onChange={(e) =>
-                  onUpdate({
-                    actionOn: e.target.value === "1",
-                    targetValue: undefined,
-                  })
+                value={
+                  isLightingTarget && action.analogMode === "effect"
+                    ? "effect"
+                    : action.actionOn
+                      ? "1"
+                      : "0"
                 }
+                onChange={(e) => {
+                  const val = e.target.value;
+
+                  if (val === "effect" && isLightingTarget) {
+                    onUpdate({
+                      actionOn: true,
+                      analogMode: "effect",
+                      targetValue: undefined,
+                      effectConfig: normalizeRuleEffectConfig(action.effectConfig, false),
+                    });
+
+                    return;
+                  }
+
+                  onUpdate({
+                    actionOn: val === "1",
+                    analogMode: undefined,
+                    effectConfig: undefined,
+                    targetValue: undefined,
+                  });
+                }}
                 className="bg-bg-primary p-2.5 rounded-lg text-xs"
               >
                 <option value="1">روشن</option>
                 <option value="0">خاموش</option>
+                {isLightingTarget && <option value="effect">افکت چشمک‌زن (مستقل روی میکرو)</option>}
               </Select>
             </div>
           )}
         </div>
+
+        {!isAnalogTarget && isLightingTarget && action.analogMode === "effect" && (
+          <RuleEffectActionFields
+            index={idx + 1}
+            isAnalog={false}
+            value={action.effectConfig}
+            onChange={(nextEffect) =>
+              onUpdate({
+                analogMode: "effect",
+                actionOn: true,
+                targetValue: undefined,
+                effectConfig: nextEffect,
+              })
+            }
+          />
+        )}
 
         {isAnalogTarget && (
           <MacroAnalogActionFields
@@ -214,8 +264,21 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
               stepDelta: action.stepDelta,
               stepUnit: action.stepUnit,
               powerToggle: action.powerToggle,
+              effectConfig: action.effectConfig,
             }}
             pwmResolution={resolution}
+            allowLightingEffect={isLightingTarget}
+            onSelectEffect={(nextEffect) =>
+              onUpdate({
+                analogMode: "effect",
+                actionOn: true,
+                targetValue: undefined,
+                stepDelta: undefined,
+                stepUnit: undefined,
+                powerToggle: undefined,
+                effectConfig: nextEffect,
+              })
+            }
             onChange={(updates) =>
               onUpdate({
                 targetValue: "targetValue" in updates ? updates.targetValue : action.targetValue,
@@ -225,6 +288,7 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
                 stepDelta: "stepDelta" in updates ? updates.stepDelta : action.stepDelta,
                 stepUnit: "stepUnit" in updates ? updates.stepUnit : action.stepUnit,
                 powerToggle: "powerToggle" in updates ? updates.powerToggle : action.powerToggle,
+                effectConfig: "analogMode" in updates ? undefined : action.effectConfig,
               })
             }
           />

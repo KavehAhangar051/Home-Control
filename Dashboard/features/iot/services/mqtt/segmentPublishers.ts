@@ -40,6 +40,11 @@ import { sendLocalWsBinaryFrame } from "../localWs/client";
 import { publishMqttCommand } from "./client";
 import { getAnalogRangeActions } from "@/features/iot/utils/analogRangeActions";
 import {
+  type LightingEffectEndBehavior,
+  normalizeRuleEffectConfig,
+  type RuleEffectConfig,
+} from "@/features/iot/utils/outputDevice";
+import {
   ANALOG_INPUT_CONFIG_BASE_SIZE,
   ANALOG_INPUT_CONFIG_WITH_RES_SIZE,
   ANALOG_INPUT_SEGMENT_EXT_SIZE,
@@ -60,6 +65,7 @@ import {
   RULE_ANALOG_ACTION_SIZE,
   RULE_CONDITION_SIZE,
   RULE_CONDITIONAL_ACTION_BASE_SIZE,
+  RULE_EFFECT_TRAILER_SIZE,
   RULE_TARGET_VALUE_BOOLEAN,
 } from "./protocol";
 
@@ -85,21 +91,50 @@ export interface RuleActionFrameInput {
   actionType?: number;
   delay?: number;
   targetValue?: number | null;
-  analogMode?: "set" | "step" | "power";
+  analogMode?: "set" | "step" | "power" | "effect";
   stepDelta?: number;
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
+  effectConfig?: RuleEffectConfig;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
 }
 
 function packRuleActionType(action: RuleActionFrameInput): number {
   const timing = Math.min(2, Math.max(0, Math.round(action.actionType ?? 0)));
-  const mode = action.analogMode === "step" ? 1 : action.analogMode === "power" ? 2 : 0;
+
+  const mode =
+    action.analogMode === "step"
+      ? 1
+      : action.analogMode === "power"
+        ? 2
+        : action.analogMode === "effect"
+          ? 3
+          : 0;
+
   const stepUnit = action.stepUnit === "raw" ? 1 : 0;
   const powerToggle = action.powerToggle === true ? 1 : 0;
 
   return timing | (mode << 2) | (stepUnit << 4) | (powerToggle << 5);
+}
+
+function writeBinaryEffectTrailer(
+  buf: Uint8Array,
+  view: DataView,
+  offset: number,
+  rawEffect?: RuleEffectConfig,
+): number {
+  const fx = normalizeRuleEffectConfig(rawEffect, rawEffect?.effectType === "fade");
+  const typeBit = fx.effectType === "fade" ? 0x01 : 0x00;
+  const endBits = fx.endBehavior === "off" ? 1 : fx.endBehavior === "on" ? 2 : 0;
+
+  view.setUint16(offset, fx.intervalMs, true);
+  buf[offset + 2] = fx.repeatCount & 0xff;
+  buf[offset + 3] = fx.minPercent & 0xff;
+  buf[offset + 4] = fx.maxPercent & 0xff;
+  buf[offset + 5] = typeBit | (endBits << 1);
+
+  return offset + RULE_EFFECT_TRAILER_SIZE;
 }
 
 function encodeRuleActionTargetValue(action: RuleActionFrameInput): number {
@@ -110,7 +145,9 @@ function encodeRuleActionTargetValue(action: RuleActionFrameInput): number {
     return Math.min(bound, Math.max(-bound, delta));
   }
 
-  if (action.analogMode === "power") return RULE_TARGET_VALUE_BOOLEAN;
+  if (action.analogMode === "power" || action.analogMode === "effect") {
+    return RULE_TARGET_VALUE_BOOLEAN;
+  }
 
   if (hasExplicitAnalogTargetValue(action.targetValue)) {
     return Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)));
@@ -666,6 +703,10 @@ function writeRuleAnalogActionChunk(
     offset += 4;
     view.setInt16(offset, clampedTargetValue, true);
     offset += 2;
+
+    if (a.analogMode === "effect") {
+      offset = writeBinaryEffectTrailer(buf, view, offset, a.effectConfig);
+    }
   }
 
   return offset;
@@ -713,7 +754,15 @@ export const buildUpdateRuleAnalogFrame = (
 
   const hi = highActions.slice(0, MAX_RULE_ACTIONS_PER_SIDE);
   const lo = lowActions.slice(0, MAX_RULE_ACTIONS_PER_SIDE);
-  const bufSize = 4 + (hi.length + lo.length) * RULE_ANALOG_ACTION_SIZE;
+
+  const sideBytes = (side: RuleActionFrameInput[]) =>
+    side.reduce(
+      (sum, a) =>
+        sum + RULE_ANALOG_ACTION_SIZE + (a.analogMode === "effect" ? RULE_EFFECT_TRAILER_SIZE : 0),
+      0,
+    );
+
+  const bufSize = 4 + sideBytes(hi) + sideBytes(lo);
 
   const buf = new Uint8Array(bufSize);
   const view = new DataView(buf.buffer);
@@ -768,7 +817,10 @@ const buildUpdateRuleConditionalFrame = (
   const sideBytes = (side: ReturnType<typeof encodeSide>) =>
     side.reduce(
       (sum, entry) =>
-        sum + RULE_CONDITIONAL_ACTION_BASE_SIZE + entry.cond.items.length * RULE_CONDITION_SIZE,
+        sum +
+        RULE_CONDITIONAL_ACTION_BASE_SIZE +
+        entry.cond.items.length * RULE_CONDITION_SIZE +
+        (entry.action.analogMode === "effect" ? RULE_EFFECT_TRAILER_SIZE : 0),
       0,
     );
 
@@ -810,6 +862,10 @@ const buildUpdateRuleConditionalFrame = (
         view.setUint16(offset, item.maxValue, true);
         offset += 2;
       }
+
+      if (a.analogMode === "effect") {
+        offset = writeBinaryEffectTrailer(buf, view, offset, a.effectConfig);
+      }
     }
   };
 
@@ -844,12 +900,14 @@ export const publishUpdateRuleCommand = (
       hasExplicitAnalogTargetValue(a.targetValue) ||
       a.analogMode === "step" ||
       a.analogMode === "power" ||
+      a.analogMode === "effect" ||
       a.powerToggle === true,
     ) ||
     lowActions.some((a) =>
       hasExplicitAnalogTargetValue(a.targetValue) ||
       a.analogMode === "step" ||
       a.analogMode === "power" ||
+      a.analogMode === "effect" ||
       a.powerToggle === true,
     );
 
@@ -980,12 +1038,20 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
       conditions: encodeConditionListForWire(range.conditions, range.conditionLogic, segments),
     }));
 
+  const actionExtraBytes = (actions: readonly { analogMode?: string }[]) =>
+    actions.reduce(
+      (acc, act) => acc + (act.analogMode === "effect" ? RULE_EFFECT_TRAILER_SIZE : 0),
+      0,
+    );
+
   const totalSize = activeRanges.reduce(
     (size, entry) =>
       size +
       ANALOG_RANGE_V3_RECORD_HEADER_SIZE +
       entry.conditions.items.length * RULE_CONDITION_SIZE +
-      (entry.enterActions.length + entry.exitActions.length) * ANALOG_RANGE_ACTION_SIZE,
+      (entry.enterActions.length + entry.exitActions.length) * ANALOG_RANGE_ACTION_SIZE +
+      actionExtraBytes(entry.enterActions) +
+      actionExtraBytes(entry.exitActions),
     ANALOG_RANGE_HEADER_SIZE,
   );
 
@@ -1000,10 +1066,11 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     targetPin: string | number;
     actionState?: boolean;
     targetValue?: number | null;
-    analogMode?: "set" | "step" | "power";
+    analogMode?: "set" | "step" | "power" | "effect";
     stepDelta?: number;
     stepUnit?: "percent" | "raw";
     powerToggle?: boolean;
+    effectConfig?: RuleEffectConfig;
     actionType?: number;
     delay?: number;
   }) => {
@@ -1022,6 +1089,7 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
       stepDelta: action.stepDelta,
       stepUnit: action.stepUnit,
       powerToggle: action.powerToggle,
+      effectConfig: action.effectConfig,
     });
 
     const isExplicitSet =
@@ -1029,7 +1097,16 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
 
     const actionState = isExplicitSet ? targetValue > 0 : Boolean(action.actionState);
     const actionType = Math.min(2, Math.max(0, Math.round(action.actionType ?? 0)));
-    const analogMode = action.analogMode === "step" ? 1 : action.analogMode === "power" ? 2 : 0;
+
+    const analogMode =
+      action.analogMode === "step"
+        ? 1
+        : action.analogMode === "power"
+          ? 2
+          : action.analogMode === "effect"
+            ? 3
+            : 0;
+
     const stepUnit = action.stepUnit === "raw" ? 1 : 0;
     const powerToggle = action.powerToggle === true ? 1 : 0;
     const delay = Math.min(60, Math.max(0, Math.round(action.delay ?? 0)));
@@ -1046,6 +1123,10 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     buffer[offset + 2] = delay;
     view.setInt16(offset + 3, targetValue, true);
     offset += ANALOG_RANGE_ACTION_SIZE;
+
+    if (action.analogMode === "effect") {
+      offset = writeBinaryEffectTrailer(buffer, view, offset, action.effectConfig);
+    }
   };
 
   for (const entry of activeRanges) {
@@ -1106,5 +1187,89 @@ export const publishUpdateAnalogRangeRulesCommand = (
   return dispatchSegmentBinaryCommand(
     buffer,
     `Published update_analog_range_rules_v3(0x14): input_pin=${inputPin} count=${buffer[2]} size=${buffer.length}b`,
+  );
+};
+
+function resolveEndBehaviorCode(mode: LightingEffectEndBehavior): number {
+  return mode === "off" ? 1 : mode === "on" ? 2 : 0;
+}
+
+/** Builds Opcode `0x15` start frame for ESP32-autonomous lighting effects. */
+export const buildStartLightingEffectFrame = (params: {
+  pins: readonly number[];
+  effect: RuleEffectConfig;
+  durationSec?: number;
+}): Uint8Array => {
+  const validPins = params.pins.filter((pin) => isValidManagedPin(pin)).slice(0, 16);
+
+  if (validPins.length === 0) {
+    throw new RangeError("At least one valid managed pin is required for lighting effect");
+  }
+
+  const fx = normalizeRuleEffectConfig(params.effect, params.effect.effectType === "fade");
+  const durationSec = Math.min(3600, Math.max(0, Math.round(params.durationSec ?? 0)));
+
+  const buf = new Uint8Array(12 + validPins.length);
+  const view = new DataView(buf.buffer);
+  buf[0] = MQTT_OPCODES.LIGHTING_EFFECT;
+  buf[1] = 0x01;
+  buf[2] = fx.effectType === "fade" ? 1 : 0;
+  view.setUint16(3, fx.intervalMs, true);
+  buf[5] = fx.repeatCount & 0xff;
+  view.setUint16(6, durationSec, true);
+  buf[8] = fx.minPercent & 0xff;
+  buf[9] = fx.maxPercent & 0xff;
+  buf[10] = resolveEndBehaviorCode(fx.endBehavior);
+  buf[11] = validPins.length & 0xff;
+
+  for (let i = 0; i < validPins.length; i++) {
+    buf[12 + i] = validPins[i] & 0xff;
+  }
+
+  return buf;
+};
+
+/** Builds Opcode `0x15` stop frame (`pins = []` stops all running ESP32 effects). */
+export const buildStopLightingEffectFrame = (
+  pins: readonly number[] = [],
+  endBehavior: LightingEffectEndBehavior = "restore",
+): Uint8Array => {
+  const validPins = pins.filter((pin) => isValidManagedPin(pin)).slice(0, 16);
+  const buf = new Uint8Array(4 + validPins.length);
+
+  buf[0] = MQTT_OPCODES.LIGHTING_EFFECT;
+  buf[1] = 0x00;
+  buf[2] = resolveEndBehaviorCode(endBehavior);
+  buf[3] = validPins.length & 0xff;
+
+  for (let i = 0; i < validPins.length; i++) {
+    buf[4 + i] = validPins[i] & 0xff;
+  }
+
+  return buf;
+};
+
+export const publishStartLightingEffect = (params: {
+  pins: readonly number[];
+  effect: RuleEffectConfig;
+  durationSec?: number;
+}): boolean => {
+  const buf = buildStartLightingEffectFrame(params);
+
+  return dispatchSegmentBinaryCommand(
+    buf,
+    `Published lighting_effect start(0x15): type=${params.effect.effectType} pins=${buf[11]}`,
+  );
+};
+
+export const publishStopLightingEffect = (
+  pins: readonly number[] = [],
+  endBehavior: LightingEffectEndBehavior = "restore",
+): boolean => {
+  const buf = buildStopLightingEffectFrame(pins, endBehavior);
+
+  return dispatchSegmentBinaryCommand(
+    buf,
+    `Published lighting_effect stop(0x15): pins=${buf[3]}`,
   );
 };

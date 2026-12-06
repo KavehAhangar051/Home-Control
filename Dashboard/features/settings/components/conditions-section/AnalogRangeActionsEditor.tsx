@@ -10,6 +10,11 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { MAX_RULE_ACTIONS_PER_SIDE } from "@/features/iot/utils/analogInput";
 import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
 import {
+  isLightingOutputSegment,
+  normalizeRuleEffectConfig,
+} from "@/features/iot/utils/outputDevice";
+import { RuleEffectActionFields } from "./RuleEffectActionFields";
+import {
   clampAnalogValue,
   clampPwmResolution,
   hasExplicitAnalogTargetValue,
@@ -57,10 +62,13 @@ function AnalogRangeActionCard({
   const matchedTarget = outputSegments.find((segment) => segment.pin.trim() === targetPin);
   const hasOrphanTarget = Boolean(targetPin) && !matchedTarget;
 
+  const isLightingTarget = isLightingOutputSegment(matchedTarget);
+
   const isAnalogTarget =
     isAnalogOutputSegment(matchedTarget) ||
     hasExplicitAnalogTargetValue(action.targetValue) ||
-    action.analogMode !== undefined;
+    (action.analogMode !== undefined && action.analogMode !== "effect") ||
+    (action.analogMode === "effect" && action.effectConfig?.effectType === "fade");
 
   const resolution = clampPwmResolution(pwmResolutions[targetPin] ?? matchedTarget?.pwmResolution);
 
@@ -86,6 +94,7 @@ function AnalogRangeActionCard({
         stepDelta: undefined,
         stepUnit: undefined,
         powerToggle: undefined,
+        effectConfig: undefined,
       });
 
       return;
@@ -98,6 +107,7 @@ function AnalogRangeActionCard({
       stepDelta: undefined,
       stepUnit: undefined,
       powerToggle: undefined,
+      effectConfig: undefined,
     });
   };
 
@@ -172,11 +182,24 @@ function AnalogRangeActionCard({
             stepDelta: action.stepDelta,
             stepUnit: action.stepUnit,
             powerToggle: action.powerToggle,
+            effectConfig: action.effectConfig,
           }}
           pwmResolution={resolution}
+          allowLightingEffect={isLightingTarget}
+          onSelectEffect={(nextEffect) =>
+            onUpdate({
+              analogMode: "effect",
+              actionState: true,
+              targetValue: null,
+              stepDelta: undefined,
+              stepUnit: undefined,
+              powerToggle: undefined,
+              effectConfig: nextEffect,
+            })
+          }
           onChange={(updates) => {
             const { actionOn, ...rest } = updates;
-            const nextAction = { ...rest };
+            const nextAction = { ...rest, effectConfig: undefined };
 
             if (actionOn === undefined) {
               onUpdate(nextAction);
@@ -186,21 +209,64 @@ function AnalogRangeActionCard({
           }}
         />
       ) : (
-        <div>
-          <Label htmlFor={stateId} className="block font-semibold mb-1.5">
-            وضعیت خروجی
-          </Label>
-          <Select
-            id={stateId}
-            value={action.actionState ? "1" : "0"}
-            onChange={(event) =>
-              onUpdate({ actionState: event.target.value === "1", targetValue: null })
-            }
-            className="bg-card-bg-solid p-2.5 rounded-lg text-xs"
-          >
-            <option value="1">روشن</option>
-            <option value="0">خاموش</option>
-          </Select>
+        <div className="space-y-3">
+          <div>
+            <Label htmlFor={stateId} className="block font-semibold mb-1.5">
+              وضعیت خروجی
+            </Label>
+            <Select
+              id={stateId}
+              value={
+                isLightingTarget && action.analogMode === "effect"
+                  ? "effect"
+                  : action.actionState
+                    ? "1"
+                    : "0"
+              }
+              onChange={(event) => {
+                const val = event.target.value;
+
+                if (val === "effect" && isLightingTarget) {
+                  onUpdate({
+                    actionState: true,
+                    analogMode: "effect",
+                    targetValue: null,
+                    effectConfig: normalizeRuleEffectConfig(action.effectConfig, false),
+                  });
+
+                  return;
+                }
+
+                onUpdate({
+                  actionState: val === "1",
+                  analogMode: undefined,
+                  effectConfig: undefined,
+                  targetValue: null,
+                });
+              }}
+              className="bg-card-bg-solid p-2.5 rounded-lg text-xs"
+            >
+              <option value="1">روشن</option>
+              <option value="0">خاموش</option>
+              {isLightingTarget && <option value="effect">افکت چشمک‌زن (مستقل روی میکرو)</option>}
+            </Select>
+          </div>
+
+          {isLightingTarget && action.analogMode === "effect" && (
+            <RuleEffectActionFields
+              index={index + 1}
+              isAnalog={false}
+              value={action.effectConfig}
+              onChange={(nextEffect) =>
+                onUpdate({
+                  analogMode: "effect",
+                  actionState: true,
+                  targetValue: null,
+                  effectConfig: nextEffect,
+                })
+              }
+            />
+          )}
         </div>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

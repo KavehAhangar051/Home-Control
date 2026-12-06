@@ -42,7 +42,9 @@ export function isOutputSegmentType(type?: string | null): boolean {
 }
 
 /** Normalizes persisted or user-supplied output category metadata. */
-export function normalizeOutputDeviceCategory(raw?: unknown): OutputDeviceCategory | undefined {
+export function normalizeOutputDeviceCategory(
+  raw?: string | null,
+): OutputDeviceCategory | undefined {
   if (raw === "lighting") return "lighting";
 
   if (raw === "other") return "other";
@@ -69,5 +71,91 @@ export function getOutputDeviceCategoryMeta(
   return category === "lighting"
     ? OUTPUT_DEVICE_CATEGORY_OPTIONS[0]
     : OUTPUT_DEVICE_CATEGORY_OPTIONS[1];
+}
+
+export type LightingEffectType = "blink" | "fade";
+
+export type LightingEffectEndBehavior = "restore" | "off" | "on";
+
+export interface RuleEffectConfig {
+  effectType: LightingEffectType;
+  intervalMs: number;
+  repeatCount: number;
+  minPercent: number;
+  maxPercent: number;
+  endBehavior: LightingEffectEndBehavior;
+}
+
+export const MIN_EFFECT_INTERVAL_MS = 100;
+
+export const MAX_EFFECT_INTERVAL_MS = 30000;
+
+export const DEFAULT_EFFECT_INTERVAL_MS = 1000;
+
+export const MAX_EFFECT_REPEAT_COUNT = 250;
+
+export const EFFECT_PEAK_CURRENT = 255;
+
+/** Normalizes ESP32 autonomous lighting effect config with safe protocol bounds. */
+export function normalizeRuleEffectConfig(
+  raw?: Partial<RuleEffectConfig> | null,
+  isAnalogTarget = false,
+): RuleEffectConfig {
+  const effectType: LightingEffectType =
+    raw?.effectType === "fade" || (raw?.effectType !== "blink" && isAnalogTarget)
+      ? "fade"
+      : "blink";
+
+  const rawInterval = Number(raw?.intervalMs);
+
+  const intervalMs = Number.isFinite(rawInterval)
+    ? Math.min(MAX_EFFECT_INTERVAL_MS, Math.max(MIN_EFFECT_INTERVAL_MS, Math.round(rawInterval)))
+    : DEFAULT_EFFECT_INTERVAL_MS;
+
+  const rawRepeat = Number(raw?.repeatCount);
+
+  const repeatCount = Number.isFinite(rawRepeat)
+    ? Math.min(MAX_EFFECT_REPEAT_COUNT, Math.max(0, Math.round(rawRepeat)))
+    : 0;
+
+  const rawMin = Number(raw?.minPercent);
+
+  const rawMax = Number(raw?.maxPercent);
+
+  const rawEnd = raw?.endBehavior;
+
+  const endBehavior: LightingEffectEndBehavior =
+    rawEnd === "off" || rawEnd === "on" ? rawEnd : "restore";
+
+  if (!isAnalogTarget && effectType === "blink") {
+    return {
+      effectType,
+      intervalMs,
+      repeatCount,
+      minPercent: 0,
+      maxPercent: 100,
+      endBehavior,
+    };
+  }
+
+  const minPercent = Number.isFinite(rawMin)
+    ? Math.min(99, Math.max(0, Math.round(rawMin)))
+    : 0;
+
+  const maxPercent =
+    rawMax === EFFECT_PEAK_CURRENT
+      ? EFFECT_PEAK_CURRENT
+      : Number.isFinite(rawMax)
+        ? Math.min(100, Math.max(minPercent + 1, Math.round(rawMax)))
+        : EFFECT_PEAK_CURRENT;
+
+  return {
+    effectType,
+    intervalMs,
+    repeatCount,
+    minPercent,
+    maxPercent,
+    endBehavior,
+  };
 }
 
