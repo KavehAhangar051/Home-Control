@@ -35,13 +35,55 @@ const getMountedServerSnapshot = () => false;
 
 const CURSOR_HIDE_STYLE = (
   <style
-    // biome-ignore lint/security/noDangerouslySetInnerHtml: Static CSS rule to hide hardware cursor on fine pointer devices
+    // biome-ignore lint/security/noDangerouslySetInnerHtml: Static CSS rule to hide hardware cursor on fine pointer devices and Chromium scrollbar parts
     dangerouslySetInnerHTML={{
       __html: `
         @media (pointer: fine) {
-          body.dashboard-custom-cursor-active,
-          body.dashboard-custom-cursor-active * {
+          html.dashboard-custom-cursor-active,
+          html.dashboard-custom-cursor-active body,
+          html.dashboard-custom-cursor-active body * {
             cursor: none !important;
+          }
+
+          html.dashboard-custom-cursor-active::-webkit-scrollbar,
+          html.dashboard-custom-cursor-active::-webkit-scrollbar-thumb,
+          html.dashboard-custom-cursor-active::-webkit-scrollbar-track,
+          html.dashboard-custom-cursor-active::-webkit-scrollbar-track-piece,
+          html.dashboard-custom-cursor-active::-webkit-scrollbar-button,
+          html.dashboard-custom-cursor-active::-webkit-scrollbar-corner,
+          html.dashboard-custom-cursor-active::-webkit-resizer,
+          html.dashboard-custom-cursor-active *::-webkit-scrollbar,
+          html.dashboard-custom-cursor-active *::-webkit-scrollbar-thumb,
+          html.dashboard-custom-cursor-active *::-webkit-scrollbar-track,
+          html.dashboard-custom-cursor-active *::-webkit-scrollbar-track-piece,
+          html.dashboard-custom-cursor-active *::-webkit-scrollbar-button,
+          html.dashboard-custom-cursor-active *::-webkit-scrollbar-corner,
+          html.dashboard-custom-cursor-active *::-webkit-resizer {
+            cursor: none !important;
+          }
+
+          /* Standard scrollbar properties disable WebKit pseudo styling. Mirror the
+             existing thin/accent scrollbar only while the custom cursor is active. */
+          @supports selector(::-webkit-scrollbar) {
+            html.dashboard-custom-cursor-active .custom-scrollbar {
+              scrollbar-color: auto !important;
+              scrollbar-width: auto !important;
+            }
+
+            html.dashboard-custom-cursor-active .custom-scrollbar::-webkit-scrollbar {
+              width: 8px;
+              height: 8px;
+            }
+
+            html.dashboard-custom-cursor-active .custom-scrollbar::-webkit-scrollbar-thumb {
+              background-color: var(--accent3-medium);
+              border-radius: 999px;
+              cursor: none !important;
+            }
+
+            html.dashboard-custom-cursor-active .custom-scrollbar::-webkit-scrollbar-track {
+              background-color: transparent;
+            }
           }
         }
       `,

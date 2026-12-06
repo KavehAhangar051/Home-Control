@@ -11,6 +11,21 @@ function readDashboardPageVisibility(): boolean {
   return dashboardState === undefined ? !document.hidden : dashboardState !== "true";
 }
 
+function isPointerOverViewportScrollbar(event: PointerEvent): boolean {
+  const root = document.documentElement;
+  const rootRight = root.clientLeft + root.clientWidth;
+  const rootBottom = root.clientTop + root.clientHeight;
+  const leftGutter = root.clientLeft;
+  const rightGutter = window.innerWidth - rootRight;
+  const bottomGutter = window.innerHeight - rootBottom;
+
+  return (
+    (leftGutter > 0 && event.clientX < leftGutter) ||
+    (rightGutter > 0 && event.clientX >= rootRight) ||
+    (bottomGutter > 0 && event.clientY >= rootBottom)
+  );
+}
+
 export interface CursorElementsRef {
   cursorRef: RefObject<HTMLDivElement | null>;
   innerRef: RefObject<HTMLDivElement | null>;
@@ -201,6 +216,7 @@ export function useHardwareCursorListeners({
     };
 
     const setHardwareCursorHidden = (hidden: boolean) => {
+      document.documentElement.classList.toggle("dashboard-custom-cursor-active", hidden);
       document.body.classList.toggle("dashboard-custom-cursor-active", hidden);
     };
 
@@ -247,7 +263,35 @@ export function useHardwareCursorListeners({
       startLoop();
     };
 
-    const onPointerLeave = hideCustomCursor;
+    const onPointerLeave = (event: PointerEvent) => {
+      if (!isPointerOverViewportScrollbar(event)) {
+        hideCustomCursor();
+
+        return;
+      }
+
+      // The viewport scrollbar sits outside the document's content hit-test area.
+      // Keep the custom pointer active instead of restoring the OS cursor there.
+      setHardwareCursorHidden(true);
+      isVisible = true;
+      targetX = event.clientX;
+      targetY = event.clientY;
+      currentX = targetX;
+      currentY = targetY;
+
+      const cursor = cursorRef.current;
+
+      if (cursor) {
+        const rx = snapToDevicePixel(targetX, cachedDpr);
+        const ry = snapToDevicePixel(targetY, cachedDpr);
+        cursor.style.opacity = "1";
+        cursor.style.transform = `translate3d(${rx}px,${ry}px,0)`;
+        lastCursorX = rx;
+        lastCursorY = ry;
+      }
+
+      startLoop();
+    };
 
     const onPointerEnter = (e: PointerEvent) => {
       setHardwareCursorHidden(true);

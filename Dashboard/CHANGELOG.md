@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.11] - 2026-12-06
+
+### Fixed
+
+- Keeps the animated custom cursor active over desktop scrollbars without removing native scrollbar interaction. Chromium scrollbar cursor handling is covered while the existing thin accent scrollbar appearance is preserved.
+
 ## [1.12.10] - 2026-12-06
 
 ### Fixed
