@@ -19,7 +19,7 @@
 ## Voice command matching invariants
 
 - Semantic voice matching canonicalizes Persian spelling variants, command particles and equivalent state words while preserving ON/OFF polarity. A command for «روشن» must never match an utterance meaning «خاموش». Exact mode accepts only the normalized saved phrase; it does not apply synonyms or fuzzy matching, and a near-match to an exact command must not fall through to the generic segment parser.
-- Fuzzy matching for short equipment names must reject near-tied candidates rather than dispatching to an arbitrary output. Existing GPIO validation and action-dispatch guards remain the final execution boundary.
+- Fuzzy matching for short equipment names must reject near-tied candidates rather than dispatching to an arbitrary output. Native recognition receives configured command and segment names only as vocabulary hints; hints must not bypass semantic/exact matching or GPIO validation. Existing GPIO validation and action-dispatch guards remain the final execution boundary.
 
 ## Local transport fallback invariant
 

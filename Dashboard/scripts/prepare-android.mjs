@@ -894,7 +894,17 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+            JSArray contextualPhrases = call.getArray("contextualPhrases");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && contextualPhrases != null) {
+                ArrayList<String> biasingStrings = new ArrayList<>();
+                for (int i = 0; i < contextualPhrases.length(); i++) {
+                    String phrase = contextualPhrases.optString(i, "").trim();
+                    if (!phrase.isEmpty()) biasingStrings.add(phrase);
+                }
+                if (!biasingStrings.isEmpty()) {
+                    intent.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, biasingStrings);
+                }
+            }
             intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());

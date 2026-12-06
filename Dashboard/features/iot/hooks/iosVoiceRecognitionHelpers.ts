@@ -1,5 +1,6 @@
 import { IosSpeechRecognition } from "@/lib/capacitor/ios-speech-recognition";
 import { debugLog } from "@/lib/debug";
+import type { VoiceRecognitionStartOptions } from "./voiceRecognitionHelpers";
 
 export interface IosSpeechRecognitionSessionDeps {
   setIsListening: (listening: boolean) => void;
@@ -81,7 +82,7 @@ export function createIosVoiceRecognitionSession(deps: IosSpeechRecognitionSessi
     return true;
   };
 
-  const start = (onComplete?: (text: string) => void) => {
+  const start = (onComplete?: (text: string) => void, options?: VoiceRecognitionStartOptions) => {
     if (activeSessionId) cancel();
 
     const nextSessionId = ++sessionId;
@@ -113,6 +114,7 @@ export function createIosVoiceRecognitionSession(deps: IosSpeechRecognitionSessi
       const result = await IosSpeechRecognition.startSpeechRecognition({
         language: "fa-IR",
         sessionId: nextSessionId,
+        contextualPhrases: options?.contextualPhrases?.slice(0, 100),
       });
 
       if (result.sessionId !== nextSessionId) {

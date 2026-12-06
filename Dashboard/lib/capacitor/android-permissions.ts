@@ -57,7 +57,7 @@ interface AndroidRuntimePermissionsPlugin {
   checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
   isSpeechRecognitionAvailable(): Promise<{ available: boolean }>;
-  startSpeechRecognition(options: { language: string; sessionId: number }): Promise<{ started: boolean; sessionId: number }>;
+  startSpeechRecognition(options: { language: string; sessionId: number; contextualPhrases?: string[] }): Promise<{ started: boolean; sessionId: number }>;
   stopSpeechRecognition(): Promise<{ transcript: string }>;
   cancelSpeechRecognition(): Promise<{ cancelled: boolean }>;
   showNotification(options: { title: string; body: string }): Promise<void>;

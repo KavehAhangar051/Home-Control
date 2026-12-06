@@ -10,7 +10,7 @@ export interface IosSpeechRecognitionPlugin {
     listenerFunc: (event: { code: number; error: string; sessionId: number }) => void,
   ): Promise<{ remove: () => Promise<void> }>;
   isSpeechRecognitionAvailable(options?: { language?: string }): Promise<{ available: boolean }>;
-  startSpeechRecognition(options: { language: string; sessionId: number }): Promise<{
+  startSpeechRecognition(options: { language: string; sessionId: number; contextualPhrases?: string[] }): Promise<{
     started: boolean;
     sessionId: number;
   }>;

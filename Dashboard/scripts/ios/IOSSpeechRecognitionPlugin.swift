@@ -170,7 +170,8 @@ public class IOSSpeechRecognitionPlugin: CAPPlugin, CAPBridgedPlugin {
         let audioSession = AVAudioSession.sharedInstance()
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
-        request.taskHint = .dictation
+        request.taskHint = .search
+        request.contextualStrings = call.getArray("contextualPhrases", String.self) ?? []
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
 
         do {

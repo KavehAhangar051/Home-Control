@@ -25,7 +25,7 @@ This file is the single place where dashboard version entries are maintained. [V
 
 ### Added
 
-- Persian semantic voice-command matching with per-command exact matching, ambiguity protection, and adaptive on-device speech recognition preference on Android.
+- Persian semantic voice-command matching with per-command exact matching, ambiguity protection, adaptive on-device speech recognition, and dynamic native vocabulary biasing for Android and iOS.
 
 ## [1.11.5] - 2026-12-06
 

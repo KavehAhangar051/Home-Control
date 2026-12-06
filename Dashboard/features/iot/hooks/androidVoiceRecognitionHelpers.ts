@@ -1,5 +1,6 @@
 import { AndroidRuntimePermissions } from "@/lib/capacitor/android-permissions";
 import { debugLog } from "@/lib/debug";
+import type { VoiceRecognitionStartOptions } from "./voiceRecognitionHelpers";
 
 export interface AndroidSpeechRecognitionSessionDeps {
   setIsListening: (listening: boolean) => void;
@@ -85,7 +86,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
     return true;
   };
 
-  const start = (onComplete?: (text: string) => void) => {
+  const start = (onComplete?: (text: string) => void, options?: VoiceRecognitionStartOptions) => {
     if (activeSessionId) cancel();
 
     const nextSessionId = ++sessionId;
@@ -115,6 +116,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
       const result = await AndroidRuntimePermissions.startSpeechRecognition({
         language: "fa-IR",
         sessionId: nextSessionId,
+        contextualPhrases: options?.contextualPhrases?.slice(0, 100),
       });
 
       if (result.sessionId !== nextSessionId) {
