@@ -156,6 +156,7 @@ function computeFlasherFrameEntries(params: {
     const previous = prevRandomByPin.get(segment.id) ?? false;
     const toggleChance = count === 1 ? !previous : Math.random() >= 0.45;
     prevRandomByPin.set(segment.id, toggleChance);
+
     const randomPct = toggleChance
       ? Math.round(lowPct + spanPct * (0.35 + Math.random() * 0.65))
       : 0;
@@ -220,9 +221,15 @@ class LightingEngineController {
       }
     }
 
-    return selectedIds
-      .map((id) => lightingById.get(id))
-      .filter((segment): segment is Segment => Boolean(segment));
+    const targetSegments: Segment[] = [];
+
+    for (const id of selectedIds) {
+      const segment = lightingById.get(id);
+
+      if (segment) targetSegments.push(segment);
+    }
+
+    return targetSegments;
   }
 
   private captureInitialPinStates(segments: Segment[]): void {

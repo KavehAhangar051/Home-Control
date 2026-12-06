@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import { Lightbulb, Sparkles, Square } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
-import { LIGHTING_TABS, type LightingTabId } from "@/features/dashboard/navigation";
+import { LIGHTING_TABS } from "@/features/dashboard/navigation";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isAnalogOutputSegment } from "@/features/iot/utils/analogOutput";
 import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
@@ -73,7 +73,7 @@ export default function LightingWorkspace() {
           onValueChange={(nextId) => {
             const matched = LIGHTING_TABS.find((t) => t.id === nextId);
 
-            if (matched) setActiveLightingTab(matched.id as LightingTabId);
+            if (matched) setActiveLightingTab(matched.id);
           }}
           variant="pill"
           icons="selected"

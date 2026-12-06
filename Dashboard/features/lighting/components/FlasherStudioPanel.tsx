@@ -25,7 +25,6 @@ import {
 import {
   DURATION_PRESETS,
   FLASHER_EFFECT_META,
-  type FlasherStopBehavior,
   MAX_FLASHER_INTERVAL_MS,
   MIN_FLASHER_INTERVAL_MS,
   SPEED_PRESETS,
@@ -58,6 +57,7 @@ export default function FlasherStudioPanel({
   const selectedSet = new Set(config.selectedSegmentIds);
   const selectedSegments = lightingSegments.filter((seg) => selectedSet.has(seg.id));
   const hasAnalogSelected = selectedSegments.some(isAnalogOutputSegment);
+
   const hasDigitalAndAnalog =
     lightingSegments.some(isAnalogOutputSegment) &&
     lightingSegments.some((s) => !isAnalogOutputSegment(s));
@@ -446,8 +446,10 @@ export default function FlasherStudioPanel({
               onChange={(event) => {
                 const value = event.target.value;
 
-                if (value === "restore" || value === "off" || value === "keep") {
-                  updateFlasherConfig({ stopBehavior: value as FlasherStopBehavior });
+                const stopBehavior = STOP_BEHAVIOR_OPTIONS.find((option) => option.value === value)?.value;
+
+                if (stopBehavior) {
+                  updateFlasherConfig({ stopBehavior });
                 }
               }}
               className="h-11 rounded-xl font-sans text-sm"

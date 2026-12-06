@@ -42,10 +42,12 @@ export function isOutputSegmentType(type?: string | null): boolean {
 }
 
 /** Normalizes persisted or user-supplied output category metadata. */
-export function normalizeOutputDeviceCategory(raw?: unknown): OutputDeviceCategory | undefined {
-  if (raw === "lighting") return "lighting";
+export function normalizeOutputDeviceCategory(
+  category?: OutputDeviceCategoryDraft | null,
+): OutputDeviceCategory | undefined {
+  if (category === "lighting") return "lighting";
 
-  if (raw === "other") return "other";
+  if (category === "other") return "other";
 
   return undefined;
 }
