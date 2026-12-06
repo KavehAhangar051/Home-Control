@@ -1,3 +1,9 @@
+## [1.12.22] - 2026-12-06
+
+### Fixed
+
+- Reconciles the Add Component wizard's dynamic height after presence-driven step swaps and nested height transitions, so the name/group step does not depend on a later viewport resize to become visible. Restores the explicit default-event guard on step navigation while preserving the existing layout, animation timing, validation, and ESP32/MQTT behavior.
+
 ## [1.12.21] - 2026-12-06
 
 ### Changed

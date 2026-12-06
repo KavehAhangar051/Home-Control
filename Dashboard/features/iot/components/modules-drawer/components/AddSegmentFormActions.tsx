@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, m } from "motion/react";
+import type { MouseEvent } from "react";
 // Source: https://microinteractions.dev/chevron-morph/
 import { CHEVRON_MORPH_HOST_CLASSES, ChevronMorphIcon } from "@/components/microinteractions";
 import { Info } from "@/components/ui/hugeicons-groups/controls";
@@ -23,7 +24,7 @@ interface AddSegmentFormActionsProps {
   reduceMotion: boolean;
   animationsEnabled: boolean;
   onPrevious: () => void;
-  onNext: () => void;
+  onNext: (event: MouseEvent<HTMLButtonElement>) => void;
   onNextIntent: () => void;
 }
 

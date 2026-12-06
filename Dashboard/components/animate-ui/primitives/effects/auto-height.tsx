@@ -11,6 +11,8 @@ export interface AutoHeightProps extends React.ComponentPropsWithoutRef<"div"> {
   children: React.ReactNode;
   /** Optional dependency list kept for API compatibility; ResizeObserver tracks height automatically. */
   deps?: React.DependencyList;
+  /** Re-measure once after descendant nodes change, for presence-driven content swaps. */
+  observeContentMutations?: boolean;
   /** Animate from 0px on initial mount when `true`. Default: `false` (no mount flash). */
   initial?: boolean;
   /** Optional transition duration override (seconds). Default: `0.28s` ease-out. */
@@ -20,6 +22,21 @@ export interface AutoHeightProps extends React.ComponentPropsWithoutRef<"div"> {
 const DEFAULT_DURATION_MS = 280;
 const HEIGHT_EPSILON_PX = 0.5;
 const HEIGHT_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const AUTO_HEIGHT_SETTLED_EVENT = "dashboard:auto-height-settled";
+
+function clearAutoHeightTransitionStyles(outer: HTMLDivElement) {
+  const wasActive = outer.dataset.autoHeightActive === "true";
+
+  delete outer.dataset.autoHeightActive;
+  outer.style.height = "";
+  outer.style.transition = "";
+  outer.style.overflow = "";
+  outer.style.contain = "";
+
+  if (wasActive) {
+    outer.dispatchEvent(new Event(AUTO_HEIGHT_SETTLED_EVENT, { bubbles: true }));
+  }
+}
 
 function hasNumericTransitionDuration(
   value: Transition,
@@ -54,6 +71,7 @@ function resolveDurationMs(transition?: Transition): number {
 function AutoHeight({
   children,
   deps: _deps,
+  observeContentMutations = false,
   initial = false,
   transition,
   className,
@@ -67,6 +85,7 @@ function AutoHeight({
   const lastHeightRef = useRef<number | null>(null);
   const isTransitioningRef = useRef(false);
   const rafRef = useRef<number | null>(null);
+  const measureRafRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
   const reduceMotionRef = useRef(reduceMotion);
   const durationMsRef = useRef(resolveDurationMs(transition));
@@ -91,13 +110,7 @@ function AutoHeight({
     isTransitioningRef.current = false;
     const outer = outerRef.current;
 
-    if (outer) {
-      delete outer.dataset.autoHeightActive;
-      outer.style.height = "";
-      outer.style.transition = "";
-      outer.style.overflow = "";
-      outer.style.contain = "";
-    }
+    if (outer) clearAutoHeightTransitionStyles(outer);
   }, [reduceMotion, transition]);
 
   // Measure initial height once on mount without triggering a 0px flash unless `initial={true}`.
@@ -134,11 +147,7 @@ function AutoHeight({
       settleTimerRef.current = window.setTimeout(() => {
         if (!outerRef.current) return;
         isTransitioningRef.current = false;
-        delete outerRef.current.dataset.autoHeightActive;
-        outerRef.current.style.height = "";
-        outerRef.current.style.transition = "";
-        outerRef.current.style.overflow = "";
-        outerRef.current.style.contain = "";
+        clearAutoHeightTransitionStyles(outerRef.current);
       }, durationMs + 60);
     });
   }, [initial]);
@@ -147,7 +156,7 @@ function AutoHeight({
     const outer = outerRef.current;
     const inner = innerRef.current;
 
-    if (!outer || !inner || typeof ResizeObserver === "undefined") return;
+    if (!outer || !inner) return;
 
     const releaseStyles = () => {
       if (settleTimerRef.current !== null) {
@@ -156,49 +165,23 @@ function AutoHeight({
       }
 
       isTransitioningRef.current = false;
-      delete outer.dataset.autoHeightActive;
-      outer.style.height = "";
-      outer.style.transition = "";
-      outer.style.overflow = "";
-      outer.style.contain = "";
+      clearAutoHeightTransitionStyles(outer);
     };
 
-    const handleTransitionEnd = (event: TransitionEvent) => {
-      if (event.target === outer && event.propertyName === "height") {
-        releaseStyles();
-      }
-    };
-
-    outer.addEventListener("transitionend", handleTransitionEnd);
-
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-
-      if (!entry) return;
-
-      const rawHeight =
-        entry.borderBoxSize && entry.borderBoxSize.length > 0
-          ? entry.borderBoxSize[0].blockSize
-          : entry.contentRect.height;
-
+    const reconcileHeight = (rawHeight: number) => {
       const nextHeight = snapToDevicePixel(Math.max(0, rawHeight), getDisplayDpr());
       const prevHeight = lastHeightRef.current;
 
       if (prevHeight === null) {
         lastHeightRef.current = nextHeight;
-
         return;
       }
 
-      if (Math.abs(nextHeight - prevHeight) < HEIGHT_EPSILON_PX) {
-        return;
-      }
+      if (Math.abs(nextHeight - prevHeight) < HEIGHT_EPSILON_PX) return;
 
-      // If a nested descendant AutoHeight is currently driving its own smooth transition,
-      // stay at native `height: auto` and stay synced so both never fight each other.
+      // Let an active descendant finish its own height transition before resizing this parent.
       if (!isTransitioningRef.current && inner.querySelector('[data-auto-height-active="true"]')) {
         lastHeightRef.current = nextHeight;
-
         return;
       }
 
@@ -207,15 +190,11 @@ function AutoHeight({
 
       if (shouldSnap) {
         lastHeightRef.current = nextHeight;
-
-        if (isTransitioningRef.current) {
-          releaseStyles();
-        }
-
+        if (isTransitioningRef.current) releaseStyles();
         return;
       }
 
-      // If interrupting an in-flight transition, start smoothly from the current visual height.
+      // If interrupting an in-flight transition, start from its current visual height.
       const startHeight = isTransitioningRef.current
         ? snapToDevicePixel(outer.offsetHeight, getDisplayDpr())
         : prevHeight;
@@ -247,13 +226,66 @@ function AutoHeight({
         outerRef.current.style.height = `${nextHeight}px`;
         settleTimerRef.current = window.setTimeout(releaseStyles, durationMs + 60);
       });
+    };
+
+    const scheduleReconcile = () => {
+      if (measureRafRef.current !== null) return;
+
+      measureRafRef.current = window.requestAnimationFrame(() => {
+        measureRafRef.current = null;
+        reconcileHeight(inner.getBoundingClientRect().height);
+      });
+    };
+
+    // Descendant AutoHeight instances notify ancestors after releasing their temporary height.
+    inner.addEventListener(AUTO_HEIGHT_SETTLED_EVENT, scheduleReconcile);
+
+    const mutationObserver =
+      observeContentMutations && typeof MutationObserver !== "undefined"
+        ? new MutationObserver(scheduleReconcile)
+        : null;
+
+    mutationObserver?.observe(inner, {
+      childList: true,
+      subtree: true,
+      characterData: true,
     });
 
-    observer.observe(inner, { box: "border-box" });
+    const handleTransitionEnd = (event: TransitionEvent) => {
+      if (event.target === outer && event.propertyName === "height") {
+        releaseStyles();
+      }
+    };
+
+    outer.addEventListener("transitionend", handleTransitionEnd);
+
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver((entries) => {
+            const entry = entries[0];
+            if (!entry) return;
+
+            const rawHeight =
+              entry.borderBoxSize && entry.borderBoxSize.length > 0
+                ? entry.borderBoxSize[0].blockSize
+                : entry.contentRect.height;
+
+            reconcileHeight(rawHeight);
+          })
+        : null;
+
+    observer?.observe(inner, { box: "border-box" });
 
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
+      mutationObserver?.disconnect();
+      inner.removeEventListener(AUTO_HEIGHT_SETTLED_EVENT, scheduleReconcile);
       outer.removeEventListener("transitionend", handleTransitionEnd);
+
+      if (measureRafRef.current !== null) {
+        window.cancelAnimationFrame(measureRafRef.current);
+        measureRafRef.current = null;
+      }
 
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
@@ -267,7 +299,7 @@ function AutoHeight({
 
       releaseStyles();
     };
-  }, []);
+  }, [observeContentMutations]);
 
   return (
     <div ref={outerRef} data-slot="auto-height" className={className} style={style} {...props}>

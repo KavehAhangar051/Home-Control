@@ -2,6 +2,7 @@
 
 import { AnimatePresence } from "motion/react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import type { MouseEvent } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -113,7 +114,8 @@ export default function AddSegmentForm({
     handleSubmit,
   } = useAddSegmentForm(segments, onAddSegment, onClose, targetPlaceholder);
 
-  const handleNext = useCallback(() => {
+  const handleNext = useCallback((event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
     setStepDirection(1);
     goToNextStep();
   }, [goToNextStep]);
@@ -219,6 +221,7 @@ export default function AddSegmentForm({
             <div className="min-w-0 space-y-4">
               <AutoHeight
                 deps={[step, selectedType, sourceMode, showPwmAdvanced]}
+                observeContentMutations
                 className="-mx-1 px-1 py-0.5"
               >
                 <AnimatePresence mode="wait" initial={false}>
