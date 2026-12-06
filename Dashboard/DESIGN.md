@@ -7,17 +7,9 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 
 ## Segment card information hierarchy
 
-- Enabling «نمایش منوهای تنظیمات سگمنت» reveals per-segment settings controls and hides GPIO pin-number badges from segment cards. GPIO assignments remain in segment configuration and device contracts.
+- Enabling «نمایش منوهای تنظیمات سگمنت» reveals per-segment settings controls and secondary technical details. When disabled, GPIO/auto-off badges, threshold markers and redundant detail tooltips are hidden while primary device status, PWM percentage/slider and interpreted sensor readings remain visible. GPIO assignments remain in segment configuration and device contracts.
 - Segment cards use plain-language states: digital inputs show configured active/inactive labels or «فعال»/«غیرفعال» defaults; PWM outputs show «روشن» or «خاموش» without protocol labels. Analog-input cards prioritize the interpreted sensor value and its bar/gauge over raw ADC diagnostics and threshold numbers.
 - LM35 sensor segments use the Gauge UI Temperature dial only when Gauge display mode is selected. The dial uses the dashboard's monochrome text/border tokens, a stable per-segment display domain and editable cutoffs; its numeric reading remains the calibrated Celsius value. Display-domain settings are presentation-only and do not alter LM35 calibration, ADC values or ESP32 commands. Text mode and compact workspace display retain their existing value treatment.
-
-## Activity history and notifications
-
-- The Settings workspace exposes a «تاریخچه فعالیت‌ها» tab on desktop and mobile. Keep it lazy-loaded so the log does not add startup work to the main dashboard.
-- Show hardware confirmation, command receipt, transport delivery, timeout and failure as distinct outcomes. Never present a successful MQTT/WebSocket publish as proof that the physical device changed state.
-- History is browser-local, limited to the latest 200 safe events, and displays at most 80 entries at once. Do not expose GPIO identifiers or transport payloads in the user-facing log.
-- Notification behavior must respect the selected notification level, keep retry actions attached to their error, suppress short-window duplicates, and prefer errors when the pending queue is full.
-- Digital-input cards should render configured active/inactive labels when present, falling back to «فعال» and «غیرفعال» only when no custom label exists.
 
 ## Android download experience
 

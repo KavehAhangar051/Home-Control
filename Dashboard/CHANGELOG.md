@@ -56,24 +56,11 @@ This file is the single place where dashboard version entries are maintained. [V
 
 - Per-segment LM35 Gauge display ranges with editable minimum/maximum values and up to four temperature cutoffs. The thresholds are saved in the existing dashboard-side sensor interpretation settings.
 
-
 ### Changed
 
 - Restores the Temperature Gauge to the dashboard's monochrome visual language, reduces internal card spacing, stabilizes the display scale, and respects the selected Gauge or text display mode.
 - Keeps Gauge range and cutoff settings presentation-only; LM35 calibration, sensor conversion, ESP32 commands, MQTT payloads, and backend behavior remain unchanged.
-
-
-
-
-### Changed
-
-
-### Changed
-
 - Digital-input cards retain custom active/inactive labels, with plain-language defaults when no labels are configured.
-
-### Changed
-
 - The Zustand personal-preferences bridge skips unrelated IoT updates before creating preference snapshots, reducing hot-path selector overhead.
 
 ### Fixed
