@@ -122,7 +122,7 @@ export function AnalogRangeRuleCard({
             />
           </button>
           <DeleteButton
-            size="sm"
+            size="default"
             resetAfter={0}
             onConfirm={onRemove}
             label={`حذف بازه ${index + 1}`}

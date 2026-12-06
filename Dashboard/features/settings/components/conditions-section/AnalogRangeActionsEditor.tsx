@@ -136,7 +136,7 @@ function AnalogRangeActionCard({
             <ChevronDown aria-hidden="true" className="size-4" />
           </button>
           <DeleteButton
-            size="sm"
+            size="default"
             resetAfter={0}
             onConfirm={onRemove}
             label={`حذف عملیات ${index + 1}`}

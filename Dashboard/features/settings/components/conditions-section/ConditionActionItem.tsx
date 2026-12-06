@@ -155,12 +155,7 @@ export function ConditionActionItem({
             </button>
           )}
         </div>
-        <DeleteButton
-          size="sm"
-          resetAfter={0}
-          onConfirm={onRemove}
-          label="حذف عملیات"
-        />
+        <DeleteButton size="default" resetAfter={0} onConfirm={onRemove} label="حذف عملیات" />
       </div>
       <div className="flex flex-col gap-3 text-xs">
         <div>
@@ -368,11 +363,11 @@ export function ConditionActionItem({
 
         <div className="border-t border-border-color/70 pt-3">
           <RuleGuardConditionsEditor
-          actionLabel={`عملیات ${idx + 1}`}
-          conditions={action.conditions}
-          conditionLogic={action.conditionLogic}
-          segments={segments}
-          excludeSourcePin={inputPin}
+            actionLabel={`عملیات ${idx + 1}`}
+            conditions={action.conditions}
+            conditionLogic={action.conditionLogic}
+            segments={segments}
+            excludeSourcePin={inputPin}
             onChange={(conditions, conditionLogic) => onUpdate({ conditions, conditionLogic })}
           />
         </div>

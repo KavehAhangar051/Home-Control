@@ -55,9 +55,7 @@ export function RuleEffectActionFields({
   return (
     <div className="space-y-3 rounded-xl border border-accent3/30 bg-accent3/5 p-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold text-accent3">
-          افکت مستقل میکروکنترلر (عملیات {index})
-        </span>
+        <span className="font-semibold text-accent3">افکت مستقل میکروکنترلر (عملیات {index})</span>
         <span className="text-[11px] text-text-muted">
           حتی با بستن داشبورد روی ESP32 اجرا می‌شود
         </span>

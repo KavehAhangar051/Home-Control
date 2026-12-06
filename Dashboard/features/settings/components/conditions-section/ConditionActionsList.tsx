@@ -32,9 +32,7 @@ interface Props {
 export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Props) {
   const keyCounterRef = useRef(actions.length);
 
-  const [rowKeys, setRowKeys] = useState<string[]>(() =>
-    actions.map((_, pos) => `act-${pos}`),
-  );
+  const [rowKeys, setRowKeys] = useState<string[]>(() => actions.map((_, pos) => `act-${pos}`));
 
   const segments = useIoTStore((state) => state.segments);
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
@@ -114,10 +112,16 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
   };
 
   return (
-    <section aria-labelledby={headingId} className={`border ${borderClass} ${containerBg} rounded-xl p-4`}>
+    <section
+      aria-labelledby={headingId}
+      className={`border ${borderClass} ${containerBg} rounded-xl p-4`}
+    >
       <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
         <div className="flex items-center gap-2">
-          <h4 id={headingId} className={`${colorClasses} flex items-center gap-2 text-sm font-bold`}>
+          <h4
+            id={headingId}
+            className={`${colorClasses} flex items-center gap-2 text-sm font-bold`}
+          >
             <span aria-hidden="true" className={`size-2 rounded-full ${bgClass}`} />
             هنگام {isHigh ? "فعال شدن" : "غیرفعال شدن"}
           </h4>
