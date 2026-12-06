@@ -38,6 +38,7 @@ export function CustomGauge({
   value, min, max, title, unit, decimals, startAngle, endAngle, tickCount,
   cutoffs, activeTone, animationsEnabled = true,
 }: CustomGaugeProps) {
+
   const tones: AnalogGaugeTone[] = ["neutral", "accent", "warning", "danger", "success"];
   const zones = [
     ...cutoffs.map((cutoff, index) => ({
@@ -46,6 +47,7 @@ export function CustomGauge({
     })),
     { to: max, color: toneColors[tones[cutoffs.length] ?? "success"] },
   ];
+
   const activeColor = activeTone
     ? toneColors[activeTone]
     : zoneColor(zones, value, "var(--primary)");
