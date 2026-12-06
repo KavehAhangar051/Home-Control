@@ -305,26 +305,26 @@ export function normalizeSegmentRule(
       highActions:
         triggerState && targetPin
           ? [
-              {
-                reqHold: 0,
-                targetPin,
-                actionOn: rule.actionState ?? true,
-                actionType: 0,
-                delay: 0,
-              },
-            ]
+            {
+              reqHold: 0,
+              targetPin,
+              actionOn: rule.actionState ?? true,
+              actionType: 0,
+              delay: 0,
+            },
+          ]
           : [],
       lowActions:
         !triggerState && targetPin
           ? [
-              {
-                reqHold: 0,
-                targetPin,
-                actionOn: rule.actionState ?? false,
-                actionType: 0,
-                delay: 0,
-              },
-            ]
+            {
+              reqHold: 0,
+              targetPin,
+              actionOn: rule.actionState ?? false,
+              actionType: 0,
+              delay: 0,
+            },
+          ]
           : [],
     };
   }
@@ -343,25 +343,25 @@ export function normalizeSegmentRule(
     return {
       highActions: highPin
         ? [
-            {
-              reqHold: rule.reqHoldHigh ?? 0,
-              targetPin: highPin,
-              actionOn: rule.actionOnHigh ?? true,
-              actionType: rule.actionTypeHigh ?? 0,
-              delay: rule.delayHigh ?? 0,
-            },
-          ]
+          {
+            reqHold: rule.reqHoldHigh ?? 0,
+            targetPin: highPin,
+            actionOn: rule.actionOnHigh ?? true,
+            actionType: rule.actionTypeHigh ?? 0,
+            delay: rule.delayHigh ?? 0,
+          },
+        ]
         : [],
       lowActions: lowPin
         ? [
-            {
-              reqHold: rule.reqHoldLow ?? 0,
-              targetPin: lowPin,
-              actionOn: rule.actionOnLow ?? false,
-              actionType: rule.actionTypeLow ?? 0,
-              delay: rule.delayLow ?? 0,
-            },
-          ]
+          {
+            reqHold: rule.reqHoldLow ?? 0,
+            targetPin: lowPin,
+            actionOn: rule.actionOnLow ?? false,
+            actionType: rule.actionTypeLow ?? 0,
+            delay: rule.delayLow ?? 0,
+          },
+        ]
         : [],
     };
   }
@@ -417,8 +417,8 @@ export function normalizeSegmentRule(
 
   const analogRanges = Array.isArray(rule.analogRanges)
     ? rule.analogRanges
-        .slice(0, MAX_ANALOG_RANGE_RULES)
-        .map((range) => normalizeAnalogRangeRule(range, adcResolution))
+      .slice(0, MAX_ANALOG_RANGE_RULES)
+      .map((range) => normalizeAnalogRangeRule(range, adcResolution))
     : undefined;
 
   const normalizedRule: SegmentRule = {
@@ -634,8 +634,8 @@ function normalizeAutomationRecord(
 
   const normalizedSegConds = Array.isArray(auto.segmentConditions)
     ? auto.segmentConditions
-        .map((c) => normalizeRuleGuardCondition(c))
-        .filter((c): c is RuleGuardCondition => Boolean(c))
+      .map((c) => normalizeRuleGuardCondition(c))
+      .filter((c): c is RuleGuardCondition => Boolean(c))
     : undefined;
 
   if (normalizedSegConds && normalizedSegConds.length > 0) {
