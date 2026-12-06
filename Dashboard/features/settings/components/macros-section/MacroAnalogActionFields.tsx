@@ -140,26 +140,26 @@ export function MacroAnalogActionFields({
       <Tabs value={mode} onValueChange={handleModeChange} variant="pill" icons="selected" sound>
         <TabsList
           aria-label={`حالت کنترل آنالوگ عملیات ${index + 1}`}
-          className={`grid w-full gap-1 bg-bg-primary p-1 ${allowLightingEffect ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
+          className={`grid w-full min-w-0 gap-1 rounded-xl border border-border-color bg-bg-primary p-1 ${allowLightingEffect ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
         >
           <TabsTrigger
             value="set"
             icon={<SlidersHorizontal className="size-3.5 shrink-0" aria-hidden="true" />}
-            className="min-h-11 px-2 py-1 text-xs font-semibold sm:min-h-9 sm:px-2.5"
+            className="min-h-12 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-semibold leading-5 sm:min-h-11 sm:px-2.5 sm:text-sm"
           >
             مقدار دقیق
           </TabsTrigger>
           <TabsTrigger
             value="step"
             icon={<ArrowUpDown className="size-3.5 shrink-0" aria-hidden="true" />}
-            className="min-h-11 px-2 py-1 text-xs font-semibold sm:min-h-9 sm:px-2.5"
+            className="min-h-12 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-semibold leading-5 sm:min-h-11 sm:px-2.5 sm:text-sm"
           >
             تغییر پله‌ای
           </TabsTrigger>
           <TabsTrigger
             value="power"
             icon={<Power className="size-3.5 shrink-0" aria-hidden="true" />}
-            className="min-h-11 px-2 py-1 text-xs font-semibold sm:min-h-9 sm:px-2.5"
+            className="min-h-12 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-semibold leading-5 sm:min-h-11 sm:px-2.5 sm:text-sm"
           >
             روشن/خاموش
           </TabsTrigger>
@@ -167,7 +167,7 @@ export function MacroAnalogActionFields({
             <TabsTrigger
               value="effect"
               icon={<Sparkles className="size-3.5 shrink-0" aria-hidden="true" />}
-              className="min-h-11 px-2 py-1 text-xs font-semibold sm:min-h-9 sm:px-2.5"
+              className="min-h-12 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-semibold leading-5 sm:min-h-11 sm:px-2.5 sm:text-sm"
             >
               افکت نوری
             </TabsTrigger>

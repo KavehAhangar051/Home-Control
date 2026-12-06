@@ -30,6 +30,7 @@ export function MacroConditionEditor({
       segments={segments}
       allowTimeRange
       allowFailureMessage
+      animatedLogicSelector
       onChange={onChange}
     />
   );

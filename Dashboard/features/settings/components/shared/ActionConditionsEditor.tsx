@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { TimeInput } from "@/components/ui/time-input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type {
   ConditionLogic,
@@ -51,6 +52,7 @@ interface ActionConditionsEditorProps {
   allowFailureMessage?: boolean;
   maxConditions?: number;
   excludeSourcePin?: string;
+  animatedLogicSelector?: boolean;
   onChange: (nextConditions: MacroActionCondition[], nextLogic?: ConditionLogic) => void;
 }
 
@@ -96,6 +98,7 @@ export function ActionConditionsEditor({
   allowFailureMessage = true,
   maxConditions = 6,
   excludeSourcePin,
+  animatedLogicSelector = false,
   onChange,
 }: ActionConditionsEditorProps) {
   const baseId = useId();
@@ -160,32 +163,62 @@ export function ActionConditionsEditor({
           <span className="text-[11px] font-medium text-text-secondary">
             ترکیب منطقی شرط‌های {actionLabel}:
           </span>
-          <div className="inline-flex rounded-lg border border-border-color bg-bg-primary p-0.5">
-            <button
-              type="button"
-              aria-pressed={conditionLogic !== "or"}
-              onClick={() => onChange([...conditions], "and")}
-              className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                conditionLogic !== "or"
-                  ? "bg-accent3 text-accent3-foreground"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
+          {animatedLogicSelector ? (
+            <Tabs
+              value={conditionLogic === "or" ? "or" : "and"}
+              onValueChange={(nextLogic) =>
+                onChange([...conditions], nextLogic === "or" ? "or" : "and")
+              }
+              variant="pill"
+              icons="selected"
+              className="min-w-0 flex-1 sm:max-w-sm"
             >
-              همه شرط‌ها (AND)
-            </button>
-            <button
-              type="button"
-              aria-pressed={conditionLogic === "or"}
-              onClick={() => onChange([...conditions], "or")}
-              className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                conditionLogic === "or"
-                  ? "bg-accent3 text-accent3-foreground"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              حداقل یک شرط (OR)
-            </button>
-          </div>
+              <TabsList
+                aria-label={`ترکیب منطقی شرط‌های ${actionLabel}`}
+                className="grid w-full min-w-0 grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-primary p-1"
+              >
+                <TabsTrigger
+                  value="and"
+                  className="min-h-12 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-semibold leading-5 sm:min-h-11 sm:px-3 sm:text-sm"
+                >
+                  همه شرط‌ها (AND)
+                </TabsTrigger>
+                <TabsTrigger
+                  value="or"
+                  className="min-h-12 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-semibold leading-5 sm:min-h-11 sm:px-3 sm:text-sm"
+                >
+                  حداقل یک شرط (OR)
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          ) : (
+            <div className="inline-flex rounded-lg border border-border-color bg-bg-primary p-0.5">
+              <button
+                type="button"
+                aria-pressed={conditionLogic !== "or"}
+                onClick={() => onChange([...conditions], "and")}
+                className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  conditionLogic !== "or"
+                    ? "bg-accent3 text-accent3-foreground"
+                    : "text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                همه شرط‌ها (AND)
+              </button>
+              <button
+                type="button"
+                aria-pressed={conditionLogic === "or"}
+                onClick={() => onChange([...conditions], "or")}
+                className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  conditionLogic === "or"
+                    ? "bg-accent3 text-accent3-foreground"
+                    : "text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                حداقل یک شرط (OR)
+              </button>
+            </div>
+          )}
         </div>
       )}
 
