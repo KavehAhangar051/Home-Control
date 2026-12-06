@@ -650,6 +650,7 @@ function writeRuleAnalogActionChunk(
 
   for (let i = 0; i < actions.length; i++) {
     const a = actions[i];
+
     const isExplicitSet =
       (a.analogMode === undefined || a.analogMode === "set") &&
       hasExplicitAnalogTargetValue(a.targetValue);
@@ -782,6 +783,7 @@ const buildUpdateRuleConditionalFrame = (
 
     for (let i = 0; i < side.length; i++) {
       const { action: a, cond } = side[i];
+
       const isExplicitSet =
         (a.analogMode === undefined || a.analogMode === "set") &&
         hasExplicitAnalogTargetValue(a.targetValue);

@@ -183,6 +183,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               ...preferences
             } = persisted;
             void _legacyAnimationsFps;
+
             void _legacyNotificationLevel;
 
             const themeTransitionVariant =
@@ -196,6 +197,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               persisted.workspaceDisplayMode === "spatial"
                 ? persisted.workspaceDisplayMode
                 : readSavedDisplayMode();
+
             // SAFETY: Zustand's persist merge overlays this migrated snapshot on the live defaults, preserving fields absent in older versions.
             return {
               ...preferences,

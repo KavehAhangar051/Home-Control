@@ -65,6 +65,7 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
 
     const targetPin = defaultOutput?.pin.trim() ?? "";
     const isAnalogTarget = isAnalogOutputSegment(defaultOutput);
+
     const resolution = clampPwmResolution(
       pinsPwmResolution[targetPin] ?? defaultOutput?.pwmResolution,
     );
