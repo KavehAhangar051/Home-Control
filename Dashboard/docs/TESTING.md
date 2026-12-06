@@ -227,3 +227,11 @@ For browser/device results, capture Chrome DevTools Performance and Layers trace
 - The strict Oxlint failures and the Knip unused-export finding from commit `d1b20b4` were corrected in `c00ee242` and `1a2a9fad`. The subsequent Knip full, production, and cycle audits passed; Oxlint, TypeScript, and changed-source Biome format gates also passed.
 - The remaining regression failure was a stale timer-count assertion in the existing Local WebSocket controller test. The controller correctly registers a handshake timeout, refreshes the keepalive timeout after incoming traffic, and schedules reconnect after close; the injected test scheduler records registrations even after their timers are cleared. The test now accounts for those registrations without changing transport behavior or ESP32/MQTT contracts.
 - CI reported 167/168 tests passing before this correction. Re-run the full regression suite and OTA/static build gates after the test-only update; do not claim the suite or release is green until those runs complete.
+
+
+## LM35 gauge verification
+
+- Confirm that only LM35 inputs configured with `displayMode: "gauge"` render the gauge-ui dial; other analog-input models and LM35 text mode retain their existing displays.
+- Feed values below -20 °C, at -20 °C, at 10 °C, at 26 °C, at 40 °C and above 40 °C. Confirm the dial clamps visually to its configured domain, zone color changes at the requested cutoffs, and the numeric reading remains the live LM35 value.
+- Update the live reading repeatedly with dashboard animations enabled and disabled; confirm the gauge transition remains smooth and that refresh and alert controls behave as before.
+- Run the repository's existing lint, format, typecheck, regression, Knip and production-build gates. Do not add UI-detail tests under the project testing policy.

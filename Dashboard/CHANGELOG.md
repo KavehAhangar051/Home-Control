@@ -1,3 +1,7 @@
+## 1.12.23 — LM35 gauge-ui
+
+- Replaces the LM35 temperature dial with the upstream gauge-ui composable SVG gauge, preserving the requested spring animation, zones, ticks, value dot, typography and °C labels. ADC conversion, MQTT, persistence, hardware behavior and Native code are unchanged.
+
 ## [1.12.22] - 2026-12-06
 
 ### Fixed

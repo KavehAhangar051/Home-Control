@@ -136,7 +136,6 @@ function AnalogInputBody({
       <TemperatureGauge
         title={segment.title}
         value={displayValue}
-        range={interpretation.gaugeRange}
         icon={
           showEmojiIcon ? (
             <span className="text-sm leading-none">{segment.icon}</span>
@@ -147,7 +146,6 @@ function AnalogInputBody({
         isAlertHigh={isAlertHigh}
         isRefreshing={isRefreshing}
         isUltraCompact={isUltraCompact}
-        animationsEnabled={animationsEnabled}
         onRefresh={handleInstantRead}
       />
     );

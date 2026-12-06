@@ -1310,3 +1310,9 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 - Android microphone and notification status are read from one `AndroidRuntimePermissions.checkPermissions()` bridge call per probe instead of two independent native calls.
 - Dashboard permission status reads are single-flight: the onboarding modal and Settings stability card share an already-running probe, while later refreshes still query the live platform state. No time-based permission cache is introduced, so returning from system settings continues to refresh authoritative status.
 - Existing onboarding layout, backdrop, row entrance choreography, status labels, permission prompts, consent persistence, and reduced-motion behavior are unchanged. This is a Dashboard-only runtime optimization; native permission APIs and ESP32/MQTT/backend contracts are unchanged. Device-level frame-time impact remains unmeasured without a matched browser/Android WebView trace.
+
+
+## LM35 temperature gauge (6 December 2026)
+
+- The LM35 gauge is composed from the upstream gauge-ui registry primitives in `components/gauge/`; its feature-specific composition lives in `features/iot/components/sortable-segment-card/components/custom-gauge.tsx`.
+- The LM35 gauge uses the fixed -20–40 °C dial and the requested spring transition, zone bands, 60 ticks, value dot and Cabin/°C labels. Analog-input interpretation, ADC conversion, refresh action, threshold state, MQTT payloads and ESP32 behavior remain unchanged.
