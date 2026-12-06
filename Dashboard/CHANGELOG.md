@@ -6,6 +6,10 @@
 
 - Coalesces concurrent permission-status refreshes across onboarding and Settings, and reads Android microphone/notification states through one native bridge call. Permission status remains live on each refresh; the onboarding UI and all existing motion are preserved.
 
+### Changed
+
+- Removes the duplicate mobile «برد کمکی» action from the Home header. The existing «افزودن برد کمکی» action remains in «پالایه و ماژول‌ها» beside its subsection tabs, with the same modal and board-creation behavior.
+
 ## [1.12.12] - 2026-12-06
 
 ### Fixed
