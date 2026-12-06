@@ -452,9 +452,18 @@ export function validateRuleActionList(
 
     if (
       action.delay !== undefined &&
-      (!Number.isInteger(action.delay) || action.delay < 0 || action.delay > 60)
+      (!Number.isInteger(action.delay) ||
+        action.delay < 0 ||
+        action.delay > 60 ||
+        ((action.actionType ?? 0) > 0 && action.delay < 1))
     ) {
-      return "تأخیر عملیات باید بین ۰ تا ۶۰ ثانیه باشد.";
+      return (action.actionType ?? 0) > 0
+        ? "زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد."
+        : "تأخیر عملیات باید بین ۰ تا ۶۰ ثانیه باشد.";
+    }
+
+    if ((action.actionType ?? 0) > 0 && action.delay === undefined) {
+      return "زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد.";
     }
 
     if (

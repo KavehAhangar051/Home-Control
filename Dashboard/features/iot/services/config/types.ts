@@ -241,6 +241,10 @@ export interface EspConfig {
         delay?: number;
         targetValue?: number | null;
         aval?: number;
+        analogMode?: "set" | "step" | "power";
+        stepDelta?: number;
+        stepUnit?: "percent" | "raw";
+        powerToggle?: boolean;
         conditions?: RuleGuardCondition[];
         conditionLogic?: ConditionLogic;
       }>;
@@ -252,6 +256,10 @@ export interface EspConfig {
         delay?: number;
         targetValue?: number | null;
         aval?: number;
+        analogMode?: "set" | "step" | "power";
+        stepDelta?: number;
+        stepUnit?: "percent" | "raw";
+        powerToggle?: boolean;
         conditions?: RuleGuardCondition[];
         conditionLogic?: ConditionLogic;
       }>;
@@ -263,6 +271,10 @@ export interface EspConfig {
         targetPin?: string;
         actionState?: boolean;
         targetValue?: number | null;
+        analogMode?: "set" | "step" | "power";
+        stepDelta?: number;
+        stepUnit?: "percent" | "raw";
+        powerToggle?: boolean;
         actionType?: 0 | 1 | 2;
         delay?: number;
         onEnterActions?: Array<{
@@ -270,6 +282,10 @@ export interface EspConfig {
           targetPin: string;
           actionState?: boolean;
           targetValue?: number | null;
+          analogMode?: "set" | "step" | "power";
+          stepDelta?: number;
+          stepUnit?: "percent" | "raw";
+          powerToggle?: boolean;
           actionType?: 0 | 1 | 2;
           delay?: number;
         }>;
@@ -278,6 +294,10 @@ export interface EspConfig {
           targetPin: string;
           actionState?: boolean;
           targetValue?: number | null;
+          analogMode?: "set" | "step" | "power";
+          stepDelta?: number;
+          stepUnit?: "percent" | "raw";
+          powerToggle?: boolean;
           actionType?: 0 | 1 | 2;
           delay?: number;
         }>;

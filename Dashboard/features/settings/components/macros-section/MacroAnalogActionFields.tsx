@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpDown, Power, SlidersHorizontal } from "lucide-react";
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Input } from "@/components/ui/input";
@@ -54,6 +54,11 @@ export function MacroAnalogActionFields({
   const stepUnit: MacroAnalogStepUnit = action.stepUnit === "raw" ? "raw" : "percent";
   const stepDelta = isJsonNumber(action.stepDelta) ? action.stepDelta : 10;
   const maxStepBound = stepUnit === "percent" ? 100 : maxDuty;
+  const [stepDraft, setStepDraft] = useState<string>(String(stepDelta));
+
+  useEffect(() => {
+    setStepDraft(String(stepDelta));
+  }, [stepDelta]);
 
   const handleModeChange = (nextMode: MacroAnalogMode) => {
     if (nextMode === mode) return;
@@ -258,16 +263,26 @@ export function MacroAnalogActionFields({
               dir="ltr"
               min={-maxStepBound}
               max={maxStepBound}
-              value={stepDelta}
+              value={stepDraft}
               onChange={(e) => {
-                const parsed = Number.parseInt(e.target.value, 10);
+                const raw = e.target.value;
+                setStepDraft(raw);
+
+                if (raw === "" || raw === "-" || raw === "+") return;
+
+                const parsed = Number.parseInt(raw, 10);
+
+                if (!Number.isFinite(parsed)) return;
+
+                const clamped = Math.min(maxStepBound, Math.max(-maxStepBound, parsed));
                 onChange({
                   analogMode: "step",
                   stepUnit,
-                  stepDelta: Number.isFinite(parsed)
-                    ? Math.min(maxStepBound, Math.max(-maxStepBound, parsed))
-                    : 0,
+                  stepDelta: clamped,
                 });
+              }}
+              onBlur={() => {
+                setStepDraft(String(stepDelta));
               }}
               className="bg-card-bg-solid font-mono text-xs tabular-nums"
             />

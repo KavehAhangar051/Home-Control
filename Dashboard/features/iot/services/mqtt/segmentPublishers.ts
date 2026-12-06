@@ -650,13 +650,16 @@ function writeRuleAnalogActionChunk(
 
   for (let i = 0; i < actions.length; i++) {
     const a = actions[i];
-    const hasAnalog = hasExplicitAnalogTargetValue(a.targetValue);
+    const isExplicitSet =
+      (a.analogMode === undefined || a.analogMode === "set") &&
+      hasExplicitAnalogTargetValue(a.targetValue);
+
     const clampedTargetValue = encodeRuleActionTargetValue(a);
 
     buf[offset++] = (Number(a.targetPin || -1) | 0) & 0xff;
     view.setInt32(offset, a.reqHold ?? 0, true);
     offset += 4;
-    buf[offset++] = hasAnalog ? (clampedTargetValue > 0 ? 1 : 0) : a.actionOn ? 1 : 0;
+    buf[offset++] = isExplicitSet ? (clampedTargetValue > 0 ? 1 : 0) : a.actionOn ? 1 : 0;
     buf[offset++] = packRuleActionType(a);
     view.setInt32(offset, a.delay || 0, true);
     offset += 4;
@@ -779,13 +782,16 @@ const buildUpdateRuleConditionalFrame = (
 
     for (let i = 0; i < side.length; i++) {
       const { action: a, cond } = side[i];
-      const hasAnalog = hasExplicitAnalogTargetValue(a.targetValue);
+      const isExplicitSet =
+        (a.analogMode === undefined || a.analogMode === "set") &&
+        hasExplicitAnalogTargetValue(a.targetValue);
+
       const clampedTargetValue = encodeRuleActionTargetValue(a);
 
       buf[offset++] = (Number(a.targetPin || -1) | 0) & 0xff;
       view.setInt32(offset, a.reqHold ?? 0, true);
       offset += 4;
-      buf[offset++] = hasAnalog ? (clampedTargetValue > 0 ? 1 : 0) : a.actionOn ? 1 : 0;
+      buf[offset++] = isExplicitSet ? (clampedTargetValue > 0 ? 1 : 0) : a.actionOn ? 1 : 0;
       buf[offset++] = packRuleActionType(a);
       view.setInt32(offset, a.delay || 0, true);
       offset += 4;
@@ -1016,7 +1022,10 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
       powerToggle: action.powerToggle,
     });
 
-    const actionState = targetValue >= 0 ? targetValue > 0 : Boolean(action.actionState);
+    const isExplicitSet =
+      (action.analogMode === undefined || action.analogMode === "set") && targetValue >= 0;
+
+    const actionState = isExplicitSet ? targetValue > 0 : Boolean(action.actionState);
     const actionType = Math.min(2, Math.max(0, Math.round(action.actionType ?? 0)));
     const analogMode = action.analogMode === "step" ? 1 : action.analogMode === "power" ? 2 : 0;
     const stepUnit = action.stepUnit === "raw" ? 1 : 0;

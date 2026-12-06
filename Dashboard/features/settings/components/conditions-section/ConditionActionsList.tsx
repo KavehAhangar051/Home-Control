@@ -4,9 +4,15 @@ import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   DIGITAL_HOLD_TIME_VALUES,
+  isReadOnlyInputSegment,
   MAX_RULE_ACTIONS_PER_SIDE,
   RULE_TRIGGER_DOUBLE_CLICK,
 } from "@/features/iot/utils/analogInput";
+import {
+  clampPwmResolution,
+  isAnalogOutputSegment,
+  percentToAnalogDuty,
+} from "@/features/iot/utils/analogOutput";
 import { type ConditionAction, ConditionActionItem } from "./ConditionActionItem";
 
 interface Props {
@@ -21,6 +27,8 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
     actions.map((_, pos) => `act-${pos}-${Math.random().toString(36).slice(2, 8)}`),
   );
 
+  const segments = useIoTStore((state) => state.segments);
+  const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
   const showToast = useIoTStore((state) => state.showToast);
   const isHigh = type === "high";
   const colorClasses = isHigh ? "text-accent3" : "text-text-primary";
@@ -47,13 +55,37 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
 
     const defaultHold = unusedHold ?? 0;
 
+    const defaultOutput = segments.find(
+      (seg) =>
+        seg.type !== "placeholder" &&
+        !isReadOnlyInputSegment(seg) &&
+        seg.pin.trim().length > 0 &&
+        seg.pin.trim() !== inputPin.trim(),
+    );
+
+    const targetPin = defaultOutput?.pin.trim() ?? "";
+    const isAnalogTarget = isAnalogOutputSegment(defaultOutput);
+    const resolution = clampPwmResolution(
+      pinsPwmResolution[targetPin] ?? defaultOutput?.pwmResolution,
+    );
+
     setRowKeys((prev) => [
       ...prev.slice(0, actions.length),
       `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     ]);
     onUpdate([
       ...actions,
-      { reqHold: defaultHold, targetPin: "", actionOn: true, actionType: 0, delay: 0 },
+      isAnalogTarget
+        ? {
+            reqHold: defaultHold,
+            targetPin,
+            actionOn: true,
+            analogMode: "set",
+            targetValue: percentToAnalogDuty(50, resolution),
+            actionType: 0,
+            delay: 0,
+          }
+        : { reqHold: defaultHold, targetPin, actionOn: true, actionType: 0, delay: 0 },
     ]);
   };
 

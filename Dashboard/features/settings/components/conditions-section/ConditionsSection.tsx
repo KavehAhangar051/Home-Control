@@ -99,6 +99,12 @@ export default function ConditionsSection() {
                 };
 
                 updateSegmentRule(segment.id, nextRule);
+                setLocalRules((prev) => {
+                  const next = { ...prev };
+                  delete next[segment.id];
+
+                  return next;
+                });
 
                 const delivered = publishUpdateAnalogRangeRulesCommand(
                   inputPin,
@@ -134,6 +140,12 @@ export default function ConditionsSection() {
               };
 
               updateSegmentRule(segment.id, nextRule);
+              setLocalRules((prev) => {
+                const next = { ...prev };
+                delete next[segment.id];
+
+                return next;
+              });
 
               const delivered = publishUpdateRuleCommand(
                 inputPin,

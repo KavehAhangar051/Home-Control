@@ -5,8 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { ConditionLogic, RuleGuardCondition } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
-import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
+import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 import {
   clampAnalogValue,
   clampPwmResolution,
@@ -14,6 +13,8 @@ import {
   isAnalogOutputSegment,
   percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
+import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
+import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
 
 export interface ConditionAction {
   reqHold: number;
@@ -50,11 +51,23 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
   const segments = useIoTStore((state) => state.segments);
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
 
+  const normalizedInputPin = inputPin.trim();
   const normalizedPin = action.targetPin.trim();
+
+  const outputSegments = segments.filter(
+    (s) =>
+      s.type !== "placeholder" &&
+      !isReadOnlyInputSegment(s) &&
+      s.pin.trim().length > 0 &&
+      s.pin.trim() !== normalizedInputPin,
+  );
 
   const matchedSegment = normalizedPin
     ? segments.find((s) => s.type !== "placeholder" && s.pin.trim() === normalizedPin)
     : undefined;
+
+  const hasOrphanTarget =
+    Boolean(normalizedPin) && !outputSegments.some((s) => s.pin.trim() === normalizedPin);
 
   const isAnalogTarget =
     isAnalogOutputSegment(matchedSegment) ||
@@ -64,6 +77,43 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
   const resolution = clampPwmResolution(
     pinsPwmResolution[normalizedPin] ?? matchedSegment?.pwmResolution,
   );
+
+  const handleTargetPinChange = (targetPin: string) => {
+    const targetSegment = segments.find(
+      (segment) => segment.type !== "placeholder" && segment.pin.trim() === targetPin,
+    );
+
+    if (isAnalogOutputSegment(targetSegment)) {
+      const nextResolution = clampPwmResolution(
+        pinsPwmResolution[targetPin] ?? targetSegment?.pwmResolution,
+      );
+
+      const nextDuty = hasExplicitAnalogTargetValue(action.targetValue)
+        ? clampAnalogValue(action.targetValue, nextResolution)
+        : percentToAnalogDuty(50, nextResolution);
+
+      onUpdate({
+        targetPin,
+        analogMode: "set",
+        targetValue: nextDuty,
+        actionOn: nextDuty > 0,
+        stepDelta: undefined,
+        stepUnit: undefined,
+        powerToggle: undefined,
+      });
+
+      return;
+    }
+
+    onUpdate({
+      targetPin,
+      targetValue: undefined,
+      analogMode: undefined,
+      stepDelta: undefined,
+      stepUnit: undefined,
+      powerToggle: undefined,
+    });
+  };
 
   return (
     <div className="bg-card-bg-solid p-4 rounded-xl border border-border-color relative shadow-sm">
@@ -99,59 +149,31 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="flex-1">
             <Label htmlFor={pinId} className="block font-semibold mb-1.5">
-              پایه خروجی GPIO
+              خروجی هدف
             </Label>
-            <Input
+            <Select
               id={pinId}
               aria-label="پایه هدف GPIO"
-              type="text"
-              placeholder="مثال: 4"
-              value={action.targetPin}
-              onChange={(e) => {
-                const targetPin = e.target.value.replace(/[^0-9]/g, "");
-
-                const targetSegment = segments.find(
-                  (segment) => segment.type !== "placeholder" && segment.pin.trim() === targetPin,
-                );
-
-                if (isAnalogOutputSegment(targetSegment)) {
-                  const nextResolution = clampPwmResolution(
-                    pinsPwmResolution[targetPin] ?? targetSegment?.pwmResolution,
-                  );
-
-                  const nextDuty = hasExplicitAnalogTargetValue(action.targetValue)
-                    ? clampAnalogValue(action.targetValue, nextResolution)
-                    : percentToAnalogDuty(50, nextResolution);
-
-                  onUpdate({
-                    targetPin,
-                    analogMode: "set",
-                    targetValue: nextDuty,
-                    actionOn: nextDuty > 0,
-                    stepDelta: undefined,
-                    stepUnit: undefined,
-                    powerToggle: undefined,
-                  });
-                } else {
-                  onUpdate({
-                    targetPin,
-                    targetValue: undefined,
-                    analogMode: undefined,
-                    stepDelta: undefined,
-                    stepUnit: undefined,
-                    powerToggle: undefined,
-                  });
-                }
-              }}
-              className="bg-bg-primary p-2.5 rounded-lg text-xs text-left font-mono tabular-nums"
-              dir="ltr"
-            />
-            {matchedSegment && (
-              <p className="mt-1 text-xs text-text-muted truncate">
-                متصل به: <span className="text-text-secondary">{matchedSegment.title}</span>
-                {isAnalogOutputSegment(matchedSegment) && (
-                  <span className="ms-1 text-accent3 font-medium">(PWM {resolution}-bit)</span>
-                )}
+              value={normalizedPin}
+              onChange={(e) => handleTargetPinChange(e.target.value)}
+              className="bg-bg-primary p-2.5 rounded-lg text-xs"
+            >
+              <option value="">
+                {outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف..."}
+              </option>
+              {hasOrphanTarget && (
+                <option value={normalizedPin}>GPIO {normalizedPin} (قطعه ثبت‌شده قبلی)</option>
+              )}
+              {outputSegments.map((segment) => (
+                <option key={segment.id} value={segment.pin.trim()}>
+                  {segment.title} — GPIO {segment.pin} (
+                  {isAnalogOutputSegment(segment) ? "PWM آنالوگ" : "دیجیتال"})
+                </option>
+              ))}
+            </Select>
+            {normalizedPin === normalizedInputPin && normalizedPin.length > 0 && (
+              <p className="mt-1 text-xs text-destructive">
+                خروجی هدف نمی‌تواند همان پایه ورودی باشد.
               </p>
             )}
           </div>
@@ -164,18 +186,15 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
                 id={stateId}
                 aria-label="وضعیت خروجی"
                 value={action.actionOn ? "1" : "0"}
-                onChange={(e) => {
-                  const updates: Partial<ConditionAction> = {
+                onChange={(e) =>
+                  onUpdate({
                     actionOn: e.target.value === "1",
-                  };
-
-                  if (isAnalogTarget) updates.targetValue = -1;
-
-                  onUpdate(updates);
-                }}
+                    targetValue: undefined,
+                  })
+                }
                 className="bg-bg-primary p-2.5 rounded-lg text-xs"
               >
-                <option value="1">{isAnalogTarget ? "روشن (بازیابی آخرین شدت)" : "روشن"}</option>
+                <option value="1">روشن</option>
                 <option value="0">خاموش</option>
               </Select>
             </div>
@@ -184,7 +203,7 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
 
         {isAnalogTarget && (
           <MacroAnalogActionFields
-            index={idx + 1}
+            index={idx}
             action={{
               targetPin: action.targetPin,
               actionOn: action.actionOn,
@@ -219,7 +238,13 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
             id={typeId}
             aria-label="زمان‌بندی عملیات"
             value={action.actionType || 0}
-            onChange={(e) => onUpdate({ actionType: Number.parseInt(e.target.value, 10) })}
+            onChange={(e) => {
+              const nextType = Number.parseInt(e.target.value, 10);
+              onUpdate({
+                actionType: nextType,
+                delay: nextType > 0 ? Math.max(1, action.delay || 10) : 0,
+              });
+            }}
             className="bg-bg-primary p-2.5 rounded-lg text-xs"
           >
             <option value={0}>فوری</option>
@@ -238,23 +263,14 @@ export function ConditionActionItem({ action, idx, inputPin, onRemove, onUpdate 
               type="number"
               min="1"
               max="60"
-              value={action.delay || 10}
+              value={Math.max(1, action.delay || 10)}
               onChange={(e) => {
-                const raw = e.target.value;
-
-                if (!raw) {
-                  onUpdate({ delay: undefined });
-
-                  return;
-                }
-
-                const parsed = Number.parseInt(raw, 10);
-
-                if (!Number.isNaN(parsed)) {
-                  onUpdate({ delay: parsed });
-                }
+                const parsed = Number.parseInt(e.target.value, 10);
+                onUpdate({
+                  delay: Number.isFinite(parsed) ? Math.min(60, Math.max(1, parsed)) : 1,
+                });
               }}
-              className="bg-bg-primary p-2.5 rounded-lg text-xs text-left"
+              className="bg-bg-primary p-2.5 rounded-lg text-xs text-left font-mono tabular-nums"
               dir="ltr"
             />
           </div>
