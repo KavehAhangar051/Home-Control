@@ -185,7 +185,11 @@ export default function AddSegmentTypeStep({
               </span>
             </span>
             {sourceMode === "virtual" && (
-              <Check className="size-4 shrink-0 text-accent3" strokeWidth={2.5} aria-hidden="true" />
+              <Check
+                className="size-4 shrink-0 text-accent3"
+                strokeWidth={2.5}
+                aria-hidden="true"
+              />
             )}
           </label>
         </div>
