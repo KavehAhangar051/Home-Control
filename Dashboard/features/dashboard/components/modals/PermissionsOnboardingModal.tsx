@@ -201,7 +201,14 @@ export default function PermissionsOnboardingModal() {
     if (!isOpen) return;
 
     const refreshWhenActive = () => {
-      if (document.visibilityState === "visible") void syncLiveStatus();
+      if (document.visibilityState !== "visible") return;
+
+      void probeAllDashboardPermissions().then((nextStatuses) => {
+        setStatuses(nextStatuses);
+        setBlockedIds((currentIds) =>
+          currentIds.filter((id) => nextStatuses[id].status === "denied"),
+        );
+      });
     };
 
     window.addEventListener("focus", refreshWhenActive);

@@ -512,16 +512,16 @@ async function requestNotificationAccess(): Promise<PermissionStateStatus> {
   }
 }
 
-/**
- * Requests all selected dashboard permissions inside a single user click gesture,
- * unlocks Web Audio + optional Wake Lock, and persists the resulting consent cookie.
- */
 export async function openDashboardAppSettings(): Promise<boolean> {
   if (isAndroidNativeRuntime()) return openAndroidAppSettings();
   if (isIosNativeRuntime()) return openIosAppSettings();
   return false;
 }
 
+/**
+ * Requests all selected dashboard permissions inside a single user click gesture,
+ * unlocks Web Audio + optional Wake Lock, and persists the resulting consent cookie.
+ */
 export async function requestSelectedDashboardPermissions(
   selection: PermissionSelectionMap,
   mode: "all" | "essential" = "all",

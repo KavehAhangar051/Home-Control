@@ -134,12 +134,12 @@ export default function PermissionsStatusCard() {
             const meta = getStatusText(statuses[id]?.status, statuses[id]?.detail);
 
             return (
-              <div key={id} className="flex items-center justify-between gap-2 py-2 text-xs">
+              <div key={id} className="flex items-start justify-between gap-2 py-2 text-xs">
                 <span className="flex items-center gap-2 text-text-secondary">
                   <Icon aria-hidden="true" className="size-3.5 shrink-0" />
                   <span>{label}</span>
                 </span>
-                <span className={`font-medium tabular-nums ${meta.className}`}>{meta.label}</span>
+                <span className={`max-w-[62%] break-words text-right font-medium ${meta.className}`}>{meta.label}</span>
               </div>
             );
           })}
