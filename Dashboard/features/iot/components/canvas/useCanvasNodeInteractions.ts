@@ -438,6 +438,7 @@ export function useCanvasNodeInteractions({
           presentationSignature = nextPresentationSignature;
           const prev = nodesRef.current;
           const current = prev[nodeId] ?? startRect;
+
           const updated = {
             ...prev,
             [nodeId]: {

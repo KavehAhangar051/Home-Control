@@ -214,11 +214,13 @@ export default React.memo(function CanvasWiresLayer({
   transientNodeGeometry,
 }: CanvasWiresLayerProps) {
   const isLiteTier = useIsLitePerformanceTier();
+
   const transientVersion = React.useSyncExternalStore(
     transientNodeGeometry.subscribe,
     transientNodeGeometry.getVersion,
     transientNodeGeometry.getServerVersion,
   );
+
   const resolvedNodes = React.useMemo(() => {
     const transientRects = transientNodeGeometry.getRects();
 
@@ -232,6 +234,7 @@ export default React.memo(function CanvasWiresLayer({
 
     return nextNodes;
   }, [nodes, transientNodeGeometry, transientVersion]);
+
   const showParticles = animationsEnabled && !isLiteTier;
 
   if (connections.length === 0) return null;
