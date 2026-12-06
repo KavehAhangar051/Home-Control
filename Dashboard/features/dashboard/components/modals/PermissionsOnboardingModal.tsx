@@ -130,11 +130,8 @@ export default function PermissionsOnboardingModal() {
   }, []);
 
   useEffect(() => {
-    if (!hasDashboardConsent()) {
-      setIsOpen(true);
-      void syncLiveStatus();
-    }
-
+    // Permission onboarding must never block the dashboard on first load.
+    // Open it only after an explicit user action from Settings.
     return subscribePermissionsModal((nextOpen) => {
       if (nextOpen) {
         setBlockedIds([]);

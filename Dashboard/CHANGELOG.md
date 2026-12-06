@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.18] - 2026-12-06
+
+### Fixed
+
+- Prevents the permissions onboarding dialog from opening automatically on first load and blocking the entire dashboard. Users can still open and manage permissions explicitly from Settings.
+
 ## [1.12.17] - 2026-12-06
 
 ### Fixed
