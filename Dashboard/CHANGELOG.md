@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.7] - 2026-12-06
+
+### Fixed
+
+- Prevents an in-progress Canvas resize from restoring a node that was removed while the gesture was active; transient wire geometry now drops removed nodes safely.
+
 All notable changes to Home Control Dashboard will be documented in this file. The project uses independent Semantic Versioning tracks for Dashboard and Native Android releases; see [VERSIONING.md](VERSIONING.md).
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Published release artefacts and exact source commits remain authoritative on [GitHub Releases](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases).
