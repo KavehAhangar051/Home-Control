@@ -65,12 +65,12 @@ export interface AddSegmentInput {
 export type AddSegmentDecision =
   | { ok: false; errorMessage: string }
   | {
-      ok: true;
-      newSegment: Segment;
-      finalGroup: string;
-      nextSegments: Segment[];
-      replacedPlaceholder: boolean;
-    };
+    ok: true;
+    newSegment: Segment;
+    finalGroup: string;
+    nextSegments: Segment[];
+    replacedPlaceholder: boolean;
+  };
 
 export function createSegmentId(randomFn: () => number = Math.random): string {
   return randomFn().toString(36).substring(2, 9);
@@ -197,7 +197,7 @@ export function planAddSegment(params: {
 
     const allocatedVirtualPin =
       isVirtualPin(explicitVirtualPin) &&
-      !segments.some((s) => s.type !== "placeholder" && Number(s.pin) === explicitVirtualPin)
+        !segments.some((s) => s.type !== "placeholder" && Number(s.pin) === explicitVirtualPin)
         ? explicitVirtualPin
         : allocateNextVirtualPin(segments);
 

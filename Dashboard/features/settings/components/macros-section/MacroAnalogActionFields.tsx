@@ -180,11 +180,10 @@ export function MacroAnalogActionFields({
                         actionOn: presetDuty > 0,
                       })
                     }
-                    className={`min-h-8 cursor-pointer rounded-md border px-2 font-mono text-xs tabular-nums transition-colors ${
-                      selected
+                    className={`min-h-8 cursor-pointer rounded-md border px-2 font-mono text-xs tabular-nums transition-colors ${selected
                         ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
                         : "border-border-color bg-card-bg-solid text-text-muted hover:text-text-primary"
-                    }`}
+                      }`}
                   >
                     {pct}%
                   </button>
@@ -226,11 +225,10 @@ export function MacroAnalogActionFields({
               type="button"
               aria-pressed={stepUnit === "percent"}
               onClick={() => onChange({ analogMode: "step", stepUnit: "percent" })}
-              className={`min-h-8 cursor-pointer rounded-lg px-2 text-xs font-semibold transition-colors ${
-                stepUnit === "percent"
+              className={`min-h-8 cursor-pointer rounded-lg px-2 text-xs font-semibold transition-colors ${stepUnit === "percent"
                   ? "bg-accent3 text-accent3-foreground"
                   : "text-text-secondary hover:text-text-primary"
-              }`}
+                }`}
             >
               تغییر درصدی (٪)
             </button>
@@ -238,11 +236,10 @@ export function MacroAnalogActionFields({
               type="button"
               aria-pressed={stepUnit === "raw"}
               onClick={() => onChange({ analogMode: "step", stepUnit: "raw" })}
-              className={`min-h-8 cursor-pointer rounded-lg px-2 text-xs font-semibold transition-colors ${
-                stepUnit === "raw"
+              className={`min-h-8 cursor-pointer rounded-lg px-2 text-xs font-semibold transition-colors ${stepUnit === "raw"
                   ? "bg-accent3 text-accent3-foreground"
                   : "text-text-secondary hover:text-text-primary"
-              }`}
+                }`}
             >
               تغییر خام (۰..{maxDuty})
             </button>
@@ -294,7 +291,7 @@ export function MacroAnalogActionFields({
                 stepUnit === "percent"
                   ? delta
                   : (delta < 0 ? -1 : 1) *
-                    Math.max(1, percentToAnalogDuty(Math.abs(delta), pwmResolution));
+                  Math.max(1, percentToAnalogDuty(Math.abs(delta), pwmResolution));
 
               const isSelected = stepDelta === targetDelta;
 
@@ -309,11 +306,10 @@ export function MacroAnalogActionFields({
                       stepDelta: targetDelta,
                     })
                   }
-                  className={`min-h-8 cursor-pointer rounded-md border px-2 font-mono text-xs tabular-nums transition-colors ${
-                    isSelected
+                  className={`min-h-8 cursor-pointer rounded-md border px-2 font-mono text-xs tabular-nums transition-colors ${isSelected
                       ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
                       : "border-border-color bg-card-bg-solid text-text-muted hover:text-text-primary"
-                  }`}
+                    }`}
                 >
                   {targetDelta > 0 ? `+${targetDelta}` : targetDelta}
                   {stepUnit === "percent" ? "%" : ""}
@@ -338,11 +334,10 @@ export function MacroAnalogActionFields({
                   targetValue: undefined,
                 })
               }
-              className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
-                !action.powerToggle && action.actionOn
+              className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${!action.powerToggle && action.actionOn
                   ? "bg-accent3 text-accent3-foreground"
                   : "text-text-secondary hover:text-text-primary"
-              }`}
+                }`}
             >
               روشن کردن
             </button>
@@ -357,11 +352,10 @@ export function MacroAnalogActionFields({
                   targetValue: undefined,
                 })
               }
-              className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
-                !action.powerToggle && !action.actionOn
+              className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${!action.powerToggle && !action.actionOn
                   ? "bg-destructive text-destructive-foreground"
                   : "text-text-secondary hover:text-text-primary"
-              }`}
+                }`}
             >
               خاموش کردن
             </button>
@@ -376,11 +370,10 @@ export function MacroAnalogActionFields({
                   targetValue: undefined,
                 })
               }
-              className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
-                action.powerToggle
+              className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${action.powerToggle
                   ? "bg-accent3 text-accent3-foreground"
                   : "text-text-secondary hover:text-text-primary"
-              }`}
+                }`}
             >
               معکوس (Toggle)
             </button>
