@@ -20,7 +20,11 @@ export interface IosSpeechRecognitionPlugin {
   requestVoicePermissions(): Promise<IosVoicePermissionSnapshot>;
   openAppSettings(): Promise<{ opened: boolean }>;
   isSpeechRecognitionAvailable(options?: { language?: string }): Promise<{ available: boolean }>;
-  startSpeechRecognition(options: { language: string; sessionId: number; contextualPhrases?: string[] }): Promise<{
+  startSpeechRecognition(options: {
+    language: string;
+    sessionId: number;
+    contextualPhrases?: string[];
+  }): Promise<{
     started: boolean;
     sessionId: number;
   }>;
@@ -61,6 +65,7 @@ export async function openIosAppSettings(): Promise<boolean> {
 
   try {
     const result = await IosSpeechRecognition.openAppSettings();
+
     return result.opened;
   } catch {
 
