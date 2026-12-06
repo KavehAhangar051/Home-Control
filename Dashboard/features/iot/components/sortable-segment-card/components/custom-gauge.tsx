@@ -34,7 +34,9 @@ export function CustomGauge({
       endAngle={320}
       radius={200}
       padding={56}
-      transition={animationsEnabled ? { type: "spring", visualDuration: 0.5, bounce: 0.1 } : undefined}
+      transition={
+        animationsEnabled ? { type: "spring", visualDuration: 0.5, bounce: 0.1 } : undefined
+      }
     >
       <GaugeTrack width={16} color="var(--muted)" opacity={1} cap="round" offset={0} />
       <GaugeZones zones={zones} width={6} offset={-20} gap={1} cap="butt" opacity={0.9} />
