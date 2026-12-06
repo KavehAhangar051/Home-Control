@@ -14,6 +14,12 @@ import { evaluateMacroCondition } from "../features/iot/utils/macroEngine.ts";
 const lm35 = {
   model: "lm35",
   displayMode: "text",
+  gaugeTitle: "Cabin",
+  gaugeUnit: "°C",
+  gaugeDecimals: 1,
+  gaugeStartAngle: 40,
+  gaugeEndAngle: 320,
+  gaugeTickCount: 60,
   gaugeRange: {
     min: 0,
     max: 100,
