@@ -60,6 +60,12 @@ This document is the primary technical guide for contributors and coding agents 
 - Incoming pin_update and state_sync telemetry continues to update device state, PWM values, timers, and sensor displays.
 - MQTT/WebSocket payloads, Cloudflare schemas, GPIO validation, ESP32 firmware, and Native behavior are unchanged.
 
+## Dashboard Select morph interaction (6 December 2026)
+
+- Every dashboard dropdown selector uses the shared `components/ui/select.tsx` implementation. Its trigger and popup share one Motion layout identity: the trigger morphs into the expanded panel and back as a single surface, with the selected value mirrored in the panel header and a staggered option entrance.
+- Preserve the shared Select API (`<Select><option /></Select>`), controlled/uncontrolled values, empty-value sentinel, optgroups, disabled options, error descriptions, RTL direction, and Base UI listbox keyboard/focus behavior. Do not introduce native `<select>` or one-off dropdown implementations for ordinary selection fields.
+- The morph spring and option entrance use the project's shared reduced-motion preference. When animations are enabled, keep the full morph and stagger; when reduced motion is requested, skip motion without changing selection behavior.
+
 ## Mobile auxiliary-board action placement (5 December 2026)
 
 - In `ModulesWorkspace`, the auxiliary ESP board action remains within the «پالایه و ماژول‌ها» workspace. The mobile layout places it below the subsection tabs as a separate row; desktop keeps it inline with the tabs.

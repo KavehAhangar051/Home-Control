@@ -3,14 +3,24 @@
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import * as React from "react";
-import { LayoutGroup, m } from "motion/react";
+import { LayoutGroup, m, type Variants } from "motion/react";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { SPRING_LAYOUT } from "@/lib/ease";
+import { SPRING_MORPH } from "@/lib/ease";
 import { cn, disabled as disabledClass } from "@/lib/utils";
 
 const EMPTY_VALUE_SENTINEL = "__DASHBOARD_SELECT_EMPTY__";
+
+const MORPH_LIST_VARIANTS: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.035, delayChildren: 0.08 } },
+};
+
+const MORPH_ITEM_VARIANTS: Variants = {
+  hidden: { opacity: 0, y: -6, filter: "blur(3px)" },
+  show: { opacity: 1, y: 0, filter: "blur(0px)" },
+};
 
 interface ParsedSelectOption {
   kind: "option";
@@ -220,7 +230,7 @@ export function Select({
   const [isFinePointer, setIsFinePointer] = React.useState(false);
   const [isOpen, setIsOpen] = React.useState(false);
   const reducedMotion = useDashboardReducedMotion();
-  const morphTransition = reducedMotion ? { duration: 0 } : SPRING_LAYOUT;
+  const morphTransition = reducedMotion ? { duration: 0 } : SPRING_MORPH;
 
   React.useEffect(() => {
     const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
@@ -244,9 +254,14 @@ export function Select({
           Array.isArray(defaultValue) ? String(defaultValue[0] ?? "") : String(defaultValue),
         )
       : undefined;
+  const [uncontrolledValue, setUncontrolledValue] = React.useState<string | null>(
+    uncontrolledDefault ?? null,
+  );
+  const currentValue = controlledValue ?? uncontrolledValue;
 
   const handleValueChange = React.useCallback(
     (nextInternal: string | null) => {
+      if (controlledValue === undefined) setUncontrolledValue(nextInternal);
       if (!onChange) return;
 
       const nextExternal = fromInternalValue(nextInternal);
@@ -289,10 +304,11 @@ export function Select({
 
       onChange(syntheticEvent);
     },
-    [name, onChange, optionMap, selectId],
+    [controlledValue, name, onChange, optionMap, selectId, setUncontrolledValue],
   );
 
-  const selectedOption = controlledValue !== undefined ? optionMap.get(controlledValue) : undefined;
+  const selectedOption = currentValue !== null ? optionMap.get(currentValue) : undefined;
+  const panelLabel = selectedOption?.label ?? optionMap.values().next().value?.label ?? "انتخاب کنید";
 
   const isPlaceholderSelected =
     selectedOption !== undefined &&
@@ -301,6 +317,7 @@ export function Select({
   const renderItem = (opt: ParsedSelectOption) => (
     <SelectPrimitive.Item
       key={opt.internalValue}
+      render={<m.div variants={MORPH_ITEM_VARIANTS} />}
       value={opt.internalValue}
       disabled={opt.disabled}
       className={cn(
@@ -325,8 +342,8 @@ export function Select({
           disabled={disabled}
           required={required}
           modal={false}
-          value={controlledValue}
-          defaultValue={uncontrolledDefault}
+          open={isOpen}
+          value={currentValue}
           onValueChange={handleValueChange}
           onOpenChange={(open) => setIsOpen(open)}
         >
@@ -337,7 +354,7 @@ export function Select({
                 layoutDependency={isOpen}
                 transition={morphTransition}
                 animate={{ opacity: isOpen ? 0 : 1 }}
-                style={{ borderRadius: size === "xs" || size === "sm" ? 8 : 12 }}
+                style={{ borderRadius: 20 }}
               />
             }
             id={selectId}
@@ -403,13 +420,39 @@ export function Select({
                 onPointerDown={(e) => e.stopPropagation()}
                 data-slot="select-content"
                 className={cn(
-                  "z-[120] max-h-(--available-height) min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-1.5rem))] origin-(--transform-origin) overflow-hidden rounded-xl border border-border-color bg-card-bg-solid p-1 text-text-primary shadow-xl ring-1 ring-foreground/5 outline-none",
-                  !reducedMotion &&
-                    "duration-250 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 data-closed:duration-350",
+                  "z-[120] max-h-(--available-height) min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-1.5rem))] origin-(--transform-origin) overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid text-text-primary shadow-xl ring-1 ring-foreground/5 outline-none",
                   contentClassName,
                 )}
               >
-                <SelectPrimitive.List className="custom-scrollbar flex max-h-64 flex-col gap-0.5 overflow-y-auto p-0.5">
+                <div className="flex h-10 w-full items-center justify-between gap-2 px-4 text-sm">
+                  <span
+                    className={cn(
+                      "min-w-0 flex-1 truncate",
+                      isPlaceholderSelected ? "font-normal text-text-muted" : "font-medium text-text-primary",
+                    )}
+                  >
+                    {panelLabel}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="بستن فهرست انتخاب"
+                    onClick={() => setIsOpen(false)}
+                    className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  >
+                    <ChevronDown className="size-4 rotate-180" strokeWidth={1.8} aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="h-px bg-border-color/70" />
+                <SelectPrimitive.List
+                  render={
+                    <m.div
+                      initial={reducedMotion ? false : "hidden"}
+                      animate={reducedMotion ? undefined : "show"}
+                      variants={reducedMotion ? undefined : MORPH_LIST_VARIANTS}
+                      className="custom-scrollbar max-h-64 overflow-y-auto p-2"
+                    />
+                  }
+                >
                   {entries.map((entry) =>
                     entry.kind === "group" ? (
                       <SelectPrimitive.Group key={`group-${entry.label}`} className="py-0.5">

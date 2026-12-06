@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.14] - 2026-12-06
+
+### Changed
+
+- Unifies dashboard dropdowns on the BeUI Morph Select interaction: the trigger and option panel morph as one shared surface, the selected value remains visible in the panel header, and options reveal with the original stagger. Preserves the existing Select API, grouped/disabled options, keyboard handling, RTL, validation, and reduced-motion behavior.
+
 ## [1.12.13] - 2026-12-06
 
 ### Fixed
