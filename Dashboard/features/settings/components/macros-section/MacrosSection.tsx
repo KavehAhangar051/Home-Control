@@ -359,26 +359,26 @@ export default function MacrosSection() {
                   <h4 className="break-words text-sm font-semibold leading-6 text-text-primary">
                     {macro.title}
                   </h4>
-                  <div role="group" aria-label="خلاصه عملیات دکمه" className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
-                    <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1 tabular-nums">
+                  <ul aria-label="خلاصه عملیات دکمه" className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
+                    <li className="rounded-md border border-border-color bg-bg-primary px-2 py-1 tabular-nums">
                       {macro.actions.length} عملیات
-                    </span>
+                    </li>
                     {analogCount > 0 && (
-                      <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1">
+                      <li className="rounded-md border border-border-color bg-bg-primary px-2 py-1">
                         {analogCount} آنالوگ
-                      </span>
+                      </li>
                     )}
                     {httpCount > 0 && (
-                      <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1">
+                      <li className="rounded-md border border-border-color bg-bg-primary px-2 py-1">
                         {httpCount} HTTP
-                      </span>
+                      </li>
                     )}
                     {conditionedCount > 0 && (
-                      <span className="rounded-md border border-accent3/35 bg-accent3/10 px-2 py-1 text-text-primary">
+                      <li className="rounded-md border border-accent3/35 bg-accent3/10 px-2 py-1 text-text-primary">
                         {conditionedCount} شرط‌دار
-                      </span>
+                      </li>
                     )}
-                  </div>
+                  </ul>
                 </div>
               </div>
 
