@@ -70,3 +70,4 @@ export function getOutputDeviceCategoryMeta(
     ? OUTPUT_DEVICE_CATEGORY_OPTIONS[0]
     : OUTPUT_DEVICE_CATEGORY_OPTIONS[1];
 }
+

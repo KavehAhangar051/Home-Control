@@ -148,3 +148,4 @@ export async function persistSettledLightingOutputs(segments: Segment[]): Promis
     await Promise.all(tasks);
   }
 }
+
