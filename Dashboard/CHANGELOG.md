@@ -1,3 +1,7 @@
+## 1.13.4 — Fix LM35 gauge card layout
+
+- Sizes the LM35 dial from the segment card's compact/regular density, fits the SVG to its configured sweep, and removes the flex minimum-size constraint that allowed the dial to overflow the card. Preserves the gauge configuration, live reading, refresh action, spring animation, sensor calibration, ADC interpretation, MQTT/WebSocket payloads and ESP32 behavior.
+
 ## 1.13.3 — Refine custom-button editor UX
 
 - Clarifies the custom-button list and creation flow, removes nested operation-card framing, improves responsive operation selectors and analog presets, and aligns HTTP/analog input sizing for mobile. Preserves macro records, validation, GPIO/HTTP payloads, MQTT, ESP32 execution, and Native behavior.

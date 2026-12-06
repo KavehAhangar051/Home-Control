@@ -64,6 +64,7 @@ export function CustomGauge({
 
   return (
     <Gauge
+      fit="content"
       role="img"
       aria-label={`${title}: ${value.toFixed(decimals)} ${unit}`}
       value={value}

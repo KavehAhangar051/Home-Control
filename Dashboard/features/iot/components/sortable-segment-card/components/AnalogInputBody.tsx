@@ -164,6 +164,7 @@ function AnalogInputBody({
         }
         isAlertHigh={isAlertHigh}
         isRefreshing={isRefreshing}
+        isCompact={isCompact}
         isUltraCompact={isUltraCompact}
         animationsEnabled={animationsEnabled}
         onRefresh={handleInstantRead}

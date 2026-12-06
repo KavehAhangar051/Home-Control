@@ -21,6 +21,7 @@ interface TemperatureGaugeProps {
   icon: ReactNode;
   isAlertHigh: boolean;
   isRefreshing: boolean;
+  isCompact: boolean;
   isUltraCompact: boolean;
   animationsEnabled: boolean;
   onRefresh: () => void;
@@ -40,17 +41,24 @@ function TemperatureGauge({
   icon,
   isAlertHigh,
   isRefreshing,
+  isCompact,
   isUltraCompact,
   animationsEnabled,
   onRefresh,
 }: TemperatureGaugeProps) {
   const dashboardReduced = useDashboardReducedMotion();
   const shouldAnimate = animationsEnabled && !dashboardReduced;
+  const sectionSize = isUltraCompact ? "min-h-36" : isCompact ? "min-h-44" : "min-h-48";
+  const gaugeSize = isUltraCompact
+    ? "max-h-20 max-w-24"
+    : isCompact
+      ? "max-h-26 max-w-32"
+      : "max-h-30 max-w-36";
 
   return (
     <section
       aria-label={`${title}: ${value.toFixed(gaugeDecimals)} ${gaugeUnit}`}
-      className={`flex size-full min-h-[164px] flex-col gap-0.5 px-1.5 py-1 text-text-primary ${isUltraCompact ? "min-h-[148px]" : ""}`}
+      className={`flex size-full flex-col gap-0.5 px-1.5 py-1 text-text-primary ${sectionSize}`}
     >
       <div className="flex min-h-11 min-w-0 items-center justify-between gap-2 pe-14">
         <div className="flex min-w-0 items-center gap-2">
@@ -92,7 +100,7 @@ function TemperatureGauge({
       </div>
 
       <div className="flex min-h-0 flex-1 items-center justify-center" dir="ltr">
-        <div className="inline-block h-full max-h-[126px] max-w-full aspect-[1.12/1]">
+        <div className={`inline-block h-full max-w-full aspect-[1.12/1] ${gaugeSize}`}>
           <CustomGauge
             value={value}
             min={gaugeRange.min}

@@ -174,7 +174,7 @@ function CardBody({
   };
 
   return (
-    <div className="size-full flex-1 flex items-stretch">
+    <div className="size-full min-h-0 flex-1 flex items-stretch">
       {segment.type === "input" ? (
         <InputSegmentBody
           segment={segment}
