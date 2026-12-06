@@ -29,7 +29,6 @@ type AnalogOutputIconProgressStyle = React.CSSProperties & {
 interface AnalogOutputBodyProps {
   segment: SegmentData;
   isPinOn: boolean;
-  isPending?: boolean;
   isCompact?: boolean;
   isUltraCompact?: boolean;
   hasExternalHeader?: boolean;
@@ -47,7 +46,6 @@ interface AnalogOutputBodyProps {
 function AnalogOutputBody({
   segment,
   isPinOn,
-  isPending = false,
   isCompact = false,
   isUltraCompact = false,
   hasExternalHeader = false,
@@ -164,11 +162,7 @@ function AnalogOutputBody({
       "color-mix(in oklab, var(--text-primary) calc(100% - var(--analog-output-progress)), var(--accent3-foreground) var(--analog-output-progress))",
   };
 
-  const statusDotClass = isPending
-    ? "bg-accent3 animate-pulse"
-    : effectiveOn
-      ? "bg-success"
-      : "bg-text-muted opacity-45";
+  const statusDotClass = effectiveOn ? "bg-success" : "bg-text-muted opacity-45";
 
   const autoOffValue = segment.auto_off || 0;
 

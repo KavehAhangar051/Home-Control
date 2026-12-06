@@ -41,10 +41,11 @@ This document is the primary technical guide for contributors and coding agents 
 
 ## Optimistic device command dispatch (6 December 2026)
 
-- Digital, PWM, grouped, and sensor-read actions update the Dashboard state immediately and use the existing Local WebSocket JSON or MQTT binary command routes.
-- If neither transport is ready, single-pin, PWM, and batch commands initialize or wait up to five seconds for MQTT connectivity, then retry the same command once. Live PWM slider updates remain non-blocking and do not wait for broker startup.
-- Device actions do not produce success toasts. A single error toast is shown only when the command cannot be dispatched; Cloudflare persistence remains separate from hardware transport.
-- Incoming pin_update and state_sync telemetry continues to update live device state, PWM values, timers, and sensor displays.
+- Digital, PWM, grouped, and sensor-read actions update Dashboard state immediately and dispatch through the existing Local WebSocket JSON or MQTT binary routes.
+- Device controls do not use per-card pending indicators, rollback, manual retry actions, or command-specific success/error notifications.
+- MQTT connection readiness remains a transport-startup concern; the UI action itself is not gated on device feedback.
+- Cloudflare persistence remains independent of hardware dispatch.
+- Incoming pin_update and state_sync telemetry continues to update device state, PWM values, timers, and sensor displays.
 - MQTT/WebSocket payloads, Cloudflare schemas, GPIO validation, ESP32 firmware, and Native behavior are unchanged.
 
 ## Mobile auxiliary-board action placement (5 December 2026)
@@ -464,7 +465,7 @@ When uncertain, prefer inspecting existing patterns and protocol documents over 
 ## 18. Platform capability upgrades (19 November 2026)
 
 - **React 19.3 (`useEffectEvent`, `<Activity>`, and `ViewTransition` / external-store discipline):**
-  - `features/iot/components/sortable-segment-card/hooks/useOptimisticPinState.ts` tracks per-card in-flight command state (`isPending`) with local state while delegating zero-lag optimistic pin updates and automatic failure rollback directly to `executeSinglePinUpdate` on `useIoTStore`. **Invariant:** Never wrap external Zustand store pin mutations (`onTogglePin` / `onSetPinState`) in React's `startTransition` so high-frequency IoT toggles remain urgent and never interfere with View Transitions. Similarly, `WorkspaceGrid` and `SortableSegmentCard` do not re-render on global `isLoadingIoT` transitions.
+  - `features/iot/components/sortable-segment-card/hooks/useOptimisticPinState.ts` delegates button actions directly to the existing pin handlers. Zustand updates immediately; there is no per-card pending indicator or dispatch-failure rollback. **Invariant:** Never wrap external Zustand store pin mutations (`onTogglePin` / `onSetPinState`) in React's `startTransition` so high-frequency IoT toggles remain urgent and never interfere with View Transitions. Similarly, `WorkspaceGrid` and `SortableSegmentCard` do not re-render on global `isLoadingIoT` transitions.
   - `useEffectEvent` decouples non-reactive callbacks from `useEffect` subscriptions in `useCloudflarePush.ts`, `MacroSidebar/index.tsx`, `ExpandableTabs`, and `TrellisChromeBar.tsx` (strictly invoked inside `useEffect`, never inside event handlers).
   - `<Activity mode="visible" | "hidden">` in `WorkspaceSection.tsx` preserves in-progress form state when switching between `AddSegmentForm` ↔ `SegmentList` and `AutomationForm` ↔ `AutomationList`, while keeping `WorkflowsCanvasSection` conditionally unmounted when hidden.
 - **Zustand 5 (`subscribeWithSelector`, dev-only `devtools`, `persist`):**

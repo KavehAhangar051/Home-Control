@@ -8,7 +8,7 @@
 
 A browser-based dashboard for monitoring, configuring, and controlling ESP32 home-automation devices. It combines modular React workspaces with MQTT/WebSocket communication, Cloudflare-backed configuration sync, installable PWA support, and a Capacitor Android application.
 
-> Device availability depends on ESP32 firmware, network connectivity, broker/socket configuration, and browser security policies. A successful command publish does not guarantee that a physical device changed state.
+> Device availability depends on ESP32 firmware, network connectivity, broker/socket configuration, and browser security policies.
 
 ![Source-derived preview of the Home Control Dashboard](docs/assets/readme/dashboard-overview.svg)
 
@@ -36,7 +36,7 @@ A browser-based dashboard for monitoring, configuring, and controlling ESP32 hom
 
 - MQTT communication over WebSocket and direct local WebSocket transport.
 - Cloudflare Worker/KV configuration synchronisation.
-- Optimistic digital and analogue pin updates with rollback paths.
+- Immediate optimistic digital and analogue pin updates with live ESP32 telemetry synchronization.
 - Responsive RTL interface with configurable appearance and motion.
 - Static GitHub Pages export, mobile PWA, and Capacitor Android app.
 - User-triggered web-asset OTA updates from verified GitHub Releases.

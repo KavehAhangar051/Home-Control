@@ -79,7 +79,6 @@ export interface LiveDeviceSyncDependencies {
   getIsLocal?: () => boolean;
   getIsLocalWebSocketConnected?: () => boolean;
   getSegments?: () => Array<{ pin: string; auto_off?: number; mode?: string }>;
-  getShowToast?: () => ((message: string, type: "success" | "error") => void) | undefined;
   getLocalWs?: () => LocalWsSocketLike | null;
   publishPinCommand?: (pinId: string, value: boolean, timer?: number) => boolean;
   publishAnalogOutputCommand?: (pinId: string, value: number, timer?: number) => boolean;
@@ -120,7 +119,6 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
         dependencies.getIsLocalWebSocketConnected ??
         (() => getIoTStoreSnapshot().isLocalWebSocketConnected ?? false),
       getSegments: dependencies.getSegments ?? (() => getIoTStoreSnapshot().segments),
-      getShowToast: dependencies.getShowToast ?? (() => getIoTStoreSnapshot().showToast),
       getLocalWs: dependencies.getLocalWs ?? (() => getLocalWs()),
       publishPinCommand: dependencies.publishPinCommand ?? mqttPublishPin,
       publishAnalogOutputCommand: dependencies.publishAnalogOutputCommand ?? mqttPublishAnalog,
@@ -163,16 +161,16 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     return this.dispatchLocalWebSocketCommand(wsPayload) || mqttSend();
   }
 
-  private async dispatchHardwareCommandWithRetry(
+  private async dispatchHardwareCommandWhenReady(
     wsPayload: HardwareCommandPayload,
     mqttSend: () => boolean,
-    retryMqtt: boolean,
+    waitForMqtt: boolean,
   ): Promise<boolean> {
     if (this.dispatchLocalWebSocketCommand(wsPayload)) return true;
 
     if (mqttSend()) return true;
 
-    if (!retryMqtt) return false;
+    if (!waitForMqtt) return false;
 
     const { waitForMqttConnection } = await import("./mqtt/client");
 
@@ -194,14 +192,6 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
       return null;
     }
-  }
-
-  private notifyIfOffline(
-    delivered: boolean,
-    toast: ((message: string, type: "success" | "error") => void) | undefined,
-    offlineMessage: string,
-  ): void {
-    if (!delivered && toast) toast(offlineMessage, "error");
   }
 
   private resolveIsPushMode(pin: string, options?: SinglePinSyncOptions): boolean {
@@ -251,44 +241,28 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       timer: options?.autoOff,
     };
 
-    const hardwareSent = await this.dispatchHardwareCommandWithRetry(
+    const hardwareSent = await this.dispatchHardwareCommandWhenReady(
       wsPayload,
       () => !options?.preventMqtt && this.deps.publishPinCommand(pin, state, options?.autoOff),
       !options?.preventMqtt && this.canWaitForMqtt.pin,
     );
 
     const isPushMode = this.resolveIsPushMode(pin, options);
-    const toast = options?.showToast || this.deps.getShowToast();
-    let cfSucceeded = false;
-    let cfAttempted = false;
+    let cloudflareSucceeded = false;
+    let cloudflareAttempted = false;
 
     if (this.deps.isCloudflareEnabled() && !isPushMode) {
-      cfAttempted = true;
-
-      const cfResult = await this.persistToCloudflare(
+      cloudflareAttempted = true;
+      const result = await this.persistToCloudflare(
         () => this.deps.updatePinOnCloudflare(pin, state),
         `Failed to sync pin ${pin} value to Cloudflare:`,
       );
-
-      cfSucceeded = cfResult?.success === true;
-      options?.onCloudflareResult?.(cfResult);
+      cloudflareSucceeded = result?.success === true;
     }
 
-    options?.onHardwareDispatch?.(hardwareSent);
+    if (options?.preventMqtt) return !cloudflareAttempted || cloudflareSucceeded;
 
-    if (options?.preventMqtt) {
-      this.notifyIfOffline(cfSucceeded, toast, "ذخیره‌سازی تغییرات در فضای ابری انجام نشد.");
-
-      return !cfAttempted || cfSucceeded;
-    }
-
-    this.notifyIfOffline(
-      hardwareSent || cfSucceeded,
-      toast,
-      "ارتباط با دستگاه (MQTT/سرور) برقرار نیست؛ دستور ارسال نشد.",
-    );
-
-    return hardwareSent || cfSucceeded;
+    return hardwareSent;
   }
 
   async syncAnalogPin(
@@ -297,7 +271,6 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     options?: AnalogPinSyncOptions,
   ): Promise<boolean> {
     const clampedValue = Math.min(4095, Math.max(0, Math.round(value)));
-
     const wsPayload: AnalogPinHardwarePayload = {
       command: "set_state",
       pin: Number(pin) | 0,
@@ -307,8 +280,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     if (options?.autoOff !== undefined) wsPayload.timer = options.autoOff;
 
     const shouldPersist = options?.persistToCloud !== false;
-
-    const hardwareSent = await this.dispatchHardwareCommandWithRetry(
+    const hardwareSent = await this.dispatchHardwareCommandWhenReady(
       wsPayload,
       () =>
         !options?.preventMqtt &&
@@ -316,39 +288,21 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       shouldPersist && !options?.preventMqtt && this.canWaitForMqtt.analog,
     );
 
-    const toast = options?.showToast || this.deps.getShowToast();
-    let cfSucceeded = false;
-    let cfAttempted = false;
+    let cloudflareSucceeded = false;
+    let cloudflareAttempted = false;
 
     if (shouldPersist && this.deps.isCloudflareEnabled()) {
-      cfAttempted = true;
-
-      const cfResult = await this.persistToCloudflare(
+      cloudflareAttempted = true;
+      const result = await this.persistToCloudflare(
         () => this.deps.updateAnalogPinOnCloudflare(pin, clampedValue),
         `Failed to sync analog pin ${pin} value to Cloudflare:`,
       );
-
-      cfSucceeded = cfResult?.success === true;
-      options?.onCloudflareResult?.(cfResult);
+      cloudflareSucceeded = result?.success === true;
     }
 
-    options?.onHardwareDispatch?.(hardwareSent);
+    if (options?.preventMqtt) return !cloudflareAttempted || cloudflareSucceeded;
 
-    if (options?.preventMqtt) {
-      this.notifyIfOffline(cfSucceeded, toast, "ذخیره‌سازی تغییرات در فضای ابری انجام نشد.");
-
-      return !cfAttempted || cfSucceeded;
-    }
-
-    if (shouldPersist) {
-      this.notifyIfOffline(
-        hardwareSent || cfSucceeded,
-        toast,
-        "ارتباط با دستگاه (MQTT/سرور) برقرار نیست؛ مقدار PWM ارسال نشد.",
-      );
-    }
-
-    return hardwareSent || cfSucceeded;
+    return hardwareSent;
   }
 
   async syncBatchPins(
@@ -359,40 +313,26 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     const availableSegments = options?.segments ?? this.deps.getSegments();
     const cfEnabled = options?.isCfEnabled ?? this.deps.isCloudflareEnabled();
-
     const { mqttActions, cfActions } = this.partitionBatchActions(
       actions,
       availableSegments,
       cfEnabled,
     );
 
-    const hardwareSent = await this.dispatchHardwareCommandWithRetry(
+    const hardwareSent = await this.dispatchHardwareCommandWhenReady(
       { command: "batch_state", actions: mqttActions },
       () => this.deps.publishBatchPinCommand(mqttActions),
       this.canWaitForMqtt.batch,
     );
 
-    const toast = options?.showToast || this.deps.getShowToast();
-    let cfSucceeded = false;
-
     if (cfActions.length > 0) {
-      const cfResult = await this.persistToCloudflare(
+      await this.persistToCloudflare(
         () => this.deps.updateBatchPinsOnCloudflare(cfActions),
         "Failed to batch sync pins to Cloudflare:",
       );
-
-      cfSucceeded = cfResult?.success === true;
-      options?.onCloudflareResult?.(cfResult);
     }
 
-    options?.onHardwareDispatch?.(hardwareSent);
-    this.notifyIfOffline(
-      hardwareSent || cfSucceeded,
-      toast,
-      "ارتباط با دستگاه (MQTT/سرور) برقرار نیست؛ دستور گروهی ارسال نشد.",
-    );
-
-    return hardwareSent || cfSucceeded;
+    return hardwareSent;
   }
 
   readAnalogInput(pin: string): boolean {
@@ -472,10 +412,6 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
       timestamp: Date.now(),
     });
 
-    if (options?.showToast) {
-      options.showToast(`[Simulation] Pin ${pin} synced to ${state}`, "success");
-    }
-
     return true;
   }
 
@@ -493,10 +429,6 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
       timestamp: Date.now(),
     });
 
-    if (options?.showToast && options?.persistToCloud !== false) {
-      options.showToast(`[Simulation] Analog pin ${pin} synced to ${clamped}`, "success");
-    }
-
     return true;
   }
 
@@ -513,10 +445,6 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
       payload: { actions, options },
       timestamp: Date.now(),
     });
-
-    if (options?.showToast) {
-      options.showToast(`[Simulation] ${actions.length} pins batch synced`, "success");
-    }
 
     return true;
   }

@@ -109,6 +109,7 @@ const CanvasWireItem = React.memo(function CanvasWireItem({
   const isActive = useIoTStore((state) =>
     connection.pin ? Boolean(state.pinsState[connection.pin]) : false,
   );
+
   const { path, startX, startY, endX, endY } = geometry;
   const strokeColor = isActive || isHighlighted ? "var(--accent3)" : "var(--border-color)";
 
@@ -216,6 +217,7 @@ const CanvasActiveWireParticles = React.memo(function CanvasActiveWireParticles(
     () => createActiveWireGeometrySelector(connections, nodes),
     [connections, nodes],
   );
+
   const activeGeometries = useIoTStore(useShallow(selectActiveGeometries));
 
   if (activeGeometries.length === 0) return null;

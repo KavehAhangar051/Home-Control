@@ -597,11 +597,11 @@ describe("Phase 1 Safety Net: IoT Store, Local WS Client, Playlist & AP Validati
   });
 });
 
-describe("Phases 2-9 Hardening: Rollback, Circuit Breaker, Retries, Consistency & Sizing", () => {
-  it("rolls back optimistic pin updates cleanly on delivery failure or thrown error (single & batch)", async () => {
+describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing", () => {
+  it("keeps optimistic pin state when command dispatch fails or throws (single & batch)", async () => {
     useIoTStore.getState().setPinsState({ 2: false, 4: true });
 
-    const okSingle = await executeSinglePinUpdate(
+    const failedSingle = await executeSinglePinUpdate(
       "2",
       true,
       false,
@@ -609,16 +609,15 @@ describe("Phases 2-9 Hardening: Rollback, Circuit Breaker, Retries, Consistency 
       useIoTStore.getState().setPinsState,
       () => {},
       () => {},
-      () => {},
       {
         syncSinglePin: async () => false,
         syncBatchPins: async () => false,
       },
     );
-    assert.equal(okSingle, false);
-    assert.equal(useIoTStore.getState().pinsState["2"], false);
+    assert.equal(failedSingle, false);
+    assert.equal(useIoTStore.getState().pinsState["2"], true);
 
-    const okBatchThrow = await executeBatchPinUpdate(
+    const failedBatch = await executeBatchPinUpdate(
       [
         { targetPin: "2", actionOn: true },
         { targetPin: "4", actionOn: false },
@@ -632,9 +631,9 @@ describe("Phases 2-9 Hardening: Rollback, Circuit Breaker, Retries, Consistency 
         },
       },
     );
-    assert.equal(okBatchThrow, false);
-    assert.equal(useIoTStore.getState().pinsState["2"], false);
-    assert.equal(useIoTStore.getState().pinsState["4"], true);
+    assert.equal(failedBatch, false);
+    assert.equal(useIoTStore.getState().pinsState["2"], true);
+    assert.equal(useIoTStore.getState().pinsState["4"], false);
   });
 
   it("trips CircuitBreaker OPEN after threshold failures and recovers cleanly via HALF_OPEN", async () => {

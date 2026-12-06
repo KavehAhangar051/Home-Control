@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import type { Macro, UiToastAction, UiToastType } from "@/features/iot/hooks/store/types";
+import type { Macro, UiToastType } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { defaultDeviceSyncGateway } from "@/features/iot/services/deviceGatewayAdapter";
 import { onMqttStateChange } from "@/features/iot/services/mqtt/client";
@@ -41,14 +41,6 @@ type SetPinsStateFn = (
 
 type ShowToastFn = (message: string, type: UiToastType, action?: UiToastAction) => void;
 
-function createRetryAction(retryAttempt: number, retry: () => void): UiToastAction | undefined {
-  return retryAttempt < 1 ? { label: "تلاش دوباره", onPress: retry } : undefined;
-}
-
-export interface PinsStateMap {
-  [pin: string]: boolean;
-}
-
 function clearTimerOverrides(pins: string[]): void {
   const store = useIoTStore.getState();
   const next = { ...store.autoOffRemaining };
@@ -62,84 +54,6 @@ function clearTimerOverrides(pins: string[]): void {
   }
 
   if (changed) store.setAutoOffRemaining(next);
-}
-
-function rollbackSinglePinState(
-  prev: PinsStateMap,
-  pin: string,
-  attemptedState: boolean,
-  prevState: boolean | undefined,
-): PinsStateMap {
-  if (prev[pin] !== attemptedState) return prev;
-
-  if (prevState === undefined) {
-    const next: PinsStateMap = {};
-
-    for (const key in prev) {
-      if (Object.hasOwn(prev, key) && key !== pin) {
-        next[key] = prev[key];
-      }
-    }
-
-    return next;
-  }
-
-  return { ...prev, [pin]: prevState };
-}
-
-function rollbackBatchPinState(
-  prev: PinsStateMap,
-  previousSnapshots: ReadonlyMap<string, boolean | undefined>,
-  attemptedUpdates: Readonly<Record<string, boolean>>,
-): PinsStateMap {
-  let changed = false;
-
-  for (const [pinKey] of previousSnapshots) {
-    if (prev[pinKey] === attemptedUpdates[pinKey]) {
-      changed = true;
-      break;
-    }
-  }
-
-  if (!changed) return prev;
-
-  const next: PinsStateMap = {};
-
-  for (const key in prev) {
-    if (!Object.hasOwn(prev, key)) continue;
-
-    if (previousSnapshots.has(key) && prev[key] === attemptedUpdates[key]) {
-      const prevVal = previousSnapshots.get(key);
-
-      if (prevVal !== undefined) {
-        next[key] = prevVal;
-      }
-    } else {
-      next[key] = prev[key];
-    }
-  }
-
-  return next;
-}
-
-function rollbackBatchAnalogValues(
-  prev: Record<string, number>,
-  previousSnapshots: ReadonlyMap<string, number | undefined>,
-  attemptedUpdates: Readonly<Record<string, number>>,
-): Record<string, number> {
-  let changed = false;
-  const next = { ...prev };
-
-  for (const [pin, attemptedValue] of Object.entries(attemptedUpdates)) {
-    if (!previousSnapshots.has(pin) || prev[pin] !== attemptedValue) continue;
-    const previousValue = previousSnapshots.get(pin);
-
-    if (previousValue === undefined) delete next[pin];
-    else next[pin] = previousValue;
-    changed = true;
-  }
-
-  return changed ? next : prev;
 }
 
 function resolveAnalogPinResolution(pin: string): number {
@@ -177,61 +91,19 @@ export async function executeSinglePinUpdate(
   preventMqtt: boolean,
   timer: number | undefined,
   setPinsState: SetPinsStateFn,
-  showToast: ShowToastFn,
   beginLoading: () => void,
   endLoading: () => void,
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
-  retryAttempt = 0,
 ): Promise<boolean> {
   if (!pin) return false;
 
-  const initialStore = useIoTStore.getState();
-  const prevState = initialStore.pinsState[pin];
-  const segment = initialStore.segments.find((item) => item.pin === pin);
+  const store = useIoTStore.getState();
+  const segment = store.segments.find((item) => item.pin === pin);
 
   if (isReadOnlyInputSegment(segment)) return false;
 
   const isAnalog = isAnalogOutputSegment(segment);
-  const prevAnalogValue = initialStore.pinsAnalogValue[pin];
   const nextAnalogDuty = isAnalog ? (pinState ? resolveRestoredAnalogDuty(pin) : 0) : undefined;
-  let hardwareSent: boolean | undefined;
-
-  const restoreAnalogRollback = () => {
-    if (!isAnalog || nextAnalogDuty === undefined) return;
-
-    useIoTStore.getState().setPinsAnalogValue((prev) => {
-      if (prev[pin] !== nextAnalogDuty) return prev;
-
-      if (prevAnalogValue === undefined) {
-        const next = { ...prev };
-        delete next[pin];
-
-        return next;
-      }
-
-      return { ...prev, [pin]: prevAnalogValue };
-    });
-  };
-
-  const rollback = () => {
-    setPinsState((prev) => rollbackSinglePinState(prev, pin, pinState, prevState));
-    restoreAnalogRollback();
-  };
-
-  const retryAction = createRetryAction(retryAttempt, () => {
-    void executeSinglePinUpdate(
-      pin,
-      pinState,
-      preventMqtt,
-      timer,
-      setPinsState,
-      showToast,
-      beginLoading,
-      endLoading,
-      syncGateway,
-      retryAttempt + 1
-    );
-  });
 
   beginLoading();
 
@@ -239,78 +111,30 @@ export async function executeSinglePinUpdate(
     setPinsState((prev) => (prev[pin] === pinState ? prev : { ...prev, [pin]: pinState }));
 
     if (isAnalog && nextAnalogDuty !== undefined) {
-      useIoTStore
-        .getState()
-        .setPinsAnalogValue((prev) =>
-          prev[pin] === nextAnalogDuty ? prev : { ...prev, [pin]: nextAnalogDuty },
-        );
+      store.setPinsAnalogValue((prev) =>
+        prev[pin] === nextAnalogDuty ? prev : { ...prev, [pin]: nextAnalogDuty },
+      );
     }
 
     const effectiveTimer = timer !== undefined ? timer : segment?.auto_off;
-
-    const syncOptions = {
-      preventMqtt,
-      autoOff: effectiveTimer,
-      showToast: () => undefined,
-      onHardwareDispatch: (sent: boolean) => {
-        hardwareSent = sent;
-      },
-    };
-
-    const delivered =
+    const dispatched =
       isAnalog && nextAnalogDuty !== undefined
         ? await syncGateway.syncAnalogPin(pin, nextAnalogDuty, {
-            ...syncOptions,
+            preventMqtt,
+            autoOff: effectiveTimer,
             persistToCloud: true,
           })
         : await syncGateway.syncSinglePin(pin, pinState, {
-            ...syncOptions,
+            preventMqtt,
+            autoOff: effectiveTimer,
             isPushMode: segment?.mode === "push",
           });
 
-    if (preventMqtt) {
-      if (!delivered) {
-        rollback();
-        showToast(
-          `ذخیره تنظیمات «${segment?.title.trim() || "دستگاه"}» انجام نشد.`,
-          "error",
-          segment?.mode === "push" ? undefined : retryAction,
-        );
+    if (dispatched) clearTimerOverrides([pin]);
 
-        return false;
-      }
-
-      clearTimerOverrides([pin]);
-
-      return true;
-    }
-
-    const hardwareWasSent = hardwareSent ?? delivered;
-
-    if (!hardwareWasSent) {
-      rollback();
-
-      showToast(
-        `فرمان «${segment?.title.trim() || "دستگاه"}» ارسال نشد. اتصال دستگاه را بررسی کنید.`,
-        "error",
-        segment?.mode === "push" ? undefined : retryAction,
-      );
-
-      return false;
-    }
-
-    clearTimerOverrides([pin]);
-
-    return true;
+    return dispatched;
   } catch (error) {
     console.error("Failed to update pin value:", error);
-    rollback();
-
-    showToast(
-      `تغییر وضعیت «${segment?.title.trim() || "دستگاه"}» انجام نشد. دوباره تلاش کنید.`,
-      "error",
-      segment?.mode === "push" ? undefined : retryAction,
-    );
 
     return false;
   } finally {
@@ -334,11 +158,9 @@ async function executeAnalogPinUpdate(
   value: number,
   options: SetPinAnalogOptions | undefined,
   setPinsState: SetPinsStateFn,
-  showToast: ShowToastFn,
   beginLoading: () => void,
   endLoading: () => void,
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
-  retryAttempt = 0,
 ): Promise<boolean> {
   if (!pin) return false;
 
@@ -351,43 +173,6 @@ async function executeAnalogPinUpdate(
   const clampedValue = clampAnalogValue(value, resolution);
   const nextBoolState = clampedValue > 0;
   const persistToCloud = options?.persistToCloud !== false;
-  const prevState = store.pinsState[pin];
-  const prevAnalogValue = store.pinsAnalogValue[pin];
-  let hardwareSent: boolean | undefined;
-
-  const rollbackAnalog = () => {
-    useIoTStore.getState().setPinsAnalogValue((prev) => {
-      if (prev[pin] !== clampedValue) return prev;
-
-      if (prevAnalogValue === undefined) {
-        const next = { ...prev };
-        delete next[pin];
-
-        return next;
-      }
-
-      return { ...prev, [pin]: prevAnalogValue };
-    });
-  };
-
-  const rollback = () => {
-    setPinsState((prev) => rollbackSinglePinState(prev, pin, nextBoolState, prevState));
-    rollbackAnalog();
-  };
-
-  const retryAction = createRetryAction(retryAttempt, () => {
-    void executeAnalogPinUpdate(
-      pin,
-      clampedValue,
-      options,
-      setPinsState,
-      showToast,
-      beginLoading,
-      endLoading,
-      syncGateway,
-      retryAttempt + 1,
-    );
-  });
 
   if (persistToCloud) beginLoading();
 
@@ -408,46 +193,17 @@ async function executeAnalogPinUpdate(
 
     const effectiveTimer =
       options?.timer !== undefined ? options.timer : nextBoolState ? segment?.auto_off : 0;
-
-    const delivered = await syncGateway.syncAnalogPin(pin, clampedValue, {
+    const dispatched = await syncGateway.syncAnalogPin(pin, clampedValue, {
       preventMqtt: options?.preventMqtt,
       autoOff: effectiveTimer,
       persistToCloud,
-      showToast: () => undefined,
-      onHardwareDispatch: (sent) => {
-        hardwareSent = sent;
-      },
     });
 
-    if (!persistToCloud) return hardwareSent ?? delivered;
+    if (dispatched) clearTimerOverrides([pin]);
 
-    const hardwareWasSent = hardwareSent ?? delivered;
-
-    if (!hardwareWasSent) {
-      rollback();
-
-      showToast(
-        `ارسال مقدار خروجی «${segment?.title.trim() || "خروجی"}» ناموفق بود. اتصال دستگاه را بررسی کنید.`,
-        "error",
-        retryAction,
-      );
-
-      return false;
-    }
-
-    clearTimerOverrides([pin]);
-
-    return true;
+    return dispatched;
   } catch (error) {
     console.error("Failed to update analog pin value:", error);
-
-    rollback();
-
-    showToast(
-      `تنظیم خروجی «${segment?.title.trim() || "خروجی"}» انجام نشد. دوباره تلاش کنید.`,
-      "error",
-      retryAction,
-    );
 
     return false;
   } finally {
@@ -460,192 +216,80 @@ export async function executeBatchPinUpdate(
   beginLoading: () => void,
   endLoading: () => void,
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
-  showToast?: ShowToastFn,
-  retryAttempt = 0,
 ): Promise<boolean> {
   if (actions.length === 0) return false;
 
   beginLoading();
-  const initialStore = useIoTStore.getState();
-  const previousSnapshots = new Map<string, boolean | undefined>();
-  const previousAnalogSnapshots = new Map<string, number | undefined>();
-  const stateUpdates: Record<string, boolean> = {};
-  const analogUpdates: Record<string, number> = {};
-  const segmentByPin = new Map(initialStore.segments.map((segment) => [segment.pin, segment]));
-  const finalActions = new Map<string, { targetPin: string; actionOn: boolean }>();
-  const deliveryFailures = new Set<string>();
-  let digitalHardwareSent: boolean | undefined;
-  let digitalDelivered = false;
-
-  const analogHardwareSent = new Map<string, boolean>();
-  const analogDelivered = new Map<string, boolean>();
-
-  const retryableActions = actions.filter(
-    (action) => segmentByPin.get(action.targetPin)?.mode !== "push",
-  );
-
-  const retryAction =
-    showToast && retryableActions.length > 0
-      ? createRetryAction(retryAttempt, () => {
-          void executeBatchPinUpdate(
-            retryableActions,
-            beginLoading,
-            endLoading,
-            syncGateway,
-            showToast,
-            retryAttempt + 1
-          );
-        })
-      : undefined;
 
   try {
+    const store = useIoTStore.getState();
+    const segmentByPin = new Map(store.segments.map((segment) => [segment.pin, segment]));
+    const finalActions = new Map<string, { targetPin: string; actionOn: boolean }>();
+    const stateUpdates: Record<string, boolean> = {};
+    const analogUpdates: Record<string, number> = {};
     let soundPlayed = false;
 
     for (const action of actions) {
       const pin = action.targetPin;
       const segment = segmentByPin.get(pin);
 
-      if (!previousSnapshots.has(pin)) previousSnapshots.set(pin, initialStore.pinsState[pin]);
       finalActions.set(pin, action);
-
-      if (action.actionOn !== initialStore.pinsState[pin]) soundPlayed = true;
       stateUpdates[pin] = action.actionOn;
 
+      if (action.actionOn !== store.pinsState[pin]) soundPlayed = true;
+
       if (isAnalogOutputSegment(segment)) {
-        const nextValue = action.actionOn ? resolveRestoredAnalogDuty(pin) : 0;
-
-        if (!previousAnalogSnapshots.has(pin)) {
-          previousAnalogSnapshots.set(pin, initialStore.pinsAnalogValue[pin]);
-        }
-
-        analogUpdates[pin] = nextValue;
+        analogUpdates[pin] = action.actionOn ? resolveRestoredAnalogDuty(pin) : 0;
       }
     }
 
     if (soundPlayed) playPinToggleSound(true);
 
-    initialStore.setPinsStateAndAnalogValues(stateUpdates, analogUpdates);
+    store.setPinsStateAndAnalogValues(stateUpdates, analogUpdates);
 
     const digitalActions = Array.from(finalActions.values()).filter(
       (action) => !isAnalogOutputSegment(segmentByPin.get(action.targetPin)),
     );
-
     const analogActions = Array.from(finalActions.values()).filter((action) =>
       isAnalogOutputSegment(segmentByPin.get(action.targetPin)),
     );
 
-    const dispatches: Promise<void>[] = [];
+    const dispatches: Promise<boolean>[] = [];
 
     if (digitalActions.length > 0) {
-      dispatches.push(
-        syncGateway
-          .syncBatchPins(digitalActions, {
-            showToast: () => undefined,
-            onHardwareDispatch: (sent) => {
-              digitalHardwareSent = sent;
-            },
-          })
-          .then((delivered) => {
-            digitalDelivered = delivered;
-          }),
-      );
+      dispatches.push(syncGateway.syncBatchPins(digitalActions));
     }
 
     for (const action of analogActions) {
-      const pin = action.targetPin;
-      const value = analogUpdates[pin] ?? 0;
-      const segment = segmentByPin.get(pin);
+      const segment = segmentByPin.get(action.targetPin);
 
       dispatches.push(
-        syncGateway
-          .syncAnalogPin(pin, value, {
-            autoOff: action.actionOn ? segment?.auto_off : 0,
-            persistToCloud: true,
-            showToast: () => undefined,
-            onHardwareDispatch: (sent) => {
-              analogHardwareSent.set(pin, sent);
-            },
-          })
-          .then((delivered) => {
-            analogDelivered.set(pin, delivered);
-          }),
+        syncGateway.syncAnalogPin(action.targetPin, analogUpdates[action.targetPin] ?? 0, {
+          autoOff: action.actionOn ? segment?.auto_off : 0,
+          persistToCloud: true,
+        }),
       );
     }
 
-    await Promise.all(dispatches);
+    const results = await Promise.all(dispatches);
+    let resultIndex = 0;
 
-    for (const action of digitalActions) {
-      if (!(digitalHardwareSent ?? digitalDelivered)) deliveryFailures.add(action.targetPin);
+    if (digitalActions.length > 0) {
+      if (results[resultIndex]) {
+        clearTimerOverrides(digitalActions.map((action) => action.targetPin));
+      }
+
+      resultIndex += 1;
     }
 
     for (const action of analogActions) {
-      const pin = action.targetPin;
-      const sent = analogHardwareSent.get(pin) ?? analogDelivered.get(pin) ?? false;
-
-      if (!sent) deliveryFailures.add(pin);
+      if (results[resultIndex]) clearTimerOverrides([action.targetPin]);
+      resultIndex += 1;
     }
 
-    if (deliveryFailures.size > 0) {
-      const failedSnapshots = new Map<string, boolean | undefined>();
-      const failedUpdates: Record<string, boolean> = {};
-      const failedAnalogSnapshots = new Map<string, number | undefined>();
-      const failedAnalogUpdates: Record<string, number> = {};
-
-      for (const pin of deliveryFailures) {
-        failedSnapshots.set(pin, previousSnapshots.get(pin));
-        failedUpdates[pin] = stateUpdates[pin];
-
-        if (Object.hasOwn(analogUpdates, pin)) {
-          failedAnalogSnapshots.set(pin, previousAnalogSnapshots.get(pin));
-          failedAnalogUpdates[pin] = analogUpdates[pin];
-        }
-      }
-
-      useIoTStore
-        .getState()
-        .setPinsState((prev) => rollbackBatchPinState(prev, failedSnapshots, failedUpdates));
-
-      if (failedAnalogSnapshots.size > 0) {
-        useIoTStore
-          .getState()
-          .setPinsAnalogValue((prev) =>
-            rollbackBatchAnalogValues(prev, failedAnalogSnapshots, failedAnalogUpdates),
-          );
-      }
-    }
-
-    const successfulPins = Array.from(finalActions.keys()).filter(
-      (pin) => !deliveryFailures.has(pin),
-    );
-
-    clearTimerOverrides(successfulPins);
-
-    if (deliveryFailures.size > 0 && showToast) {
-      const failedCount = new Intl.NumberFormat("fa-IR").format(deliveryFailures.size);
-      showToast(
-        `ارسال فرمان برای ${failedCount} خروجی ناموفق بود. اتصال دستگاه را بررسی کنید.`,
-        "error",
-        retryAction,
-      );
-    }
-
-    return deliveryFailures.size === 0;
+    return results.every(Boolean);
   } catch (error) {
     console.error("Failed to update batch pin values:", error);
-
-
-    useIoTStore
-      .getState()
-      .setPinsState((prev) => rollbackBatchPinState(prev, previousSnapshots, stateUpdates));
-    useIoTStore
-      .getState()
-      .setPinsAnalogValue((prev) =>
-        rollbackBatchAnalogValues(prev, previousAnalogSnapshots, analogUpdates),
-      );
-
-    if (showToast) {
-      showToast("ارسال فرمان‌های گروهی انجام نشد. دوباره تلاش کنید.", "error", retryAction);
-    }
 
     return false;
   } finally {
@@ -744,14 +388,7 @@ async function executeMacroActions(
 
   if (plan.digitalActions.length > 0) {
     dispatchPromises.push(
-      executeBatchPinUpdate(
-        plan.digitalActions,
-        beginLoading,
-        endLoading,
-        syncGateway,
-        showToast,
-        0,
-      ),
+      executeBatchPinUpdate(plan.digitalActions, beginLoading, endLoading, syncGateway),
     );
   }
 
@@ -766,11 +403,8 @@ async function executeMacroActions(
         executeAnalogPinUpdate(
           act.targetPin,
           act.targetValue,
-          {
-            persistToCloud: true,
-          },
+          { persistToCloud: true },
           setPinsState,
-          showToast,
           beginLoading,
           endLoading,
           syncGateway,
@@ -890,7 +524,6 @@ export function usePinOperations() {
         preventMqtt,
         timer,
         setPinsState,
-        showToast,
         beginLoading,
         endLoading,
       );
@@ -930,7 +563,6 @@ export function usePinOperations() {
         value,
         options,
         setPinsState,
-        showToast,
         beginLoading,
         endLoading,
       );
@@ -940,13 +572,7 @@ export function usePinOperations() {
 
   const handleBatchPinState = useCallback(
     async (actions: Array<{ targetPin: string; actionOn: boolean }>) => {
-      return executeBatchPinUpdate(
-        actions,
-        beginLoading,
-        endLoading,
-        defaultDeviceSyncGateway,
-        showToast,
-      );
+      return executeBatchPinUpdate(actions, beginLoading, endLoading, defaultDeviceSyncGateway);
     },
     [showToast, beginLoading, endLoading],
   );
@@ -962,30 +588,9 @@ export function usePinOperations() {
     (pin: string): boolean => {
       if (!pin) return false;
 
-      const segment = useIoTStore.getState().segments.find((item) => item.pin === pin);
-      const title = segment?.title.trim() || "ورودی";
-
-      const sendReadRequest = (retryAttempt = 0): boolean => {
-        const delivered = defaultDeviceSyncGateway.readAnalogInput(pin);
-
-        if (!delivered) {
-          showToast(
-            `درخواست خواندن مقدار «${title}» ارسال نشد. اتصال دستگاه را بررسی کنید.`,
-            "error",
-            createRetryAction(retryAttempt, () => {
-              sendReadRequest(retryAttempt + 1);
-            }),
-          );
-
-          return false;
-        }
-
-        return true;
-      };
-
-      return sendReadRequest();
+      return defaultDeviceSyncGateway.readAnalogInput(pin);
     },
-    [showToast],
+    [],
   );
 
   return {

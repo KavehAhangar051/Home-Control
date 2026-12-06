@@ -35,6 +35,13 @@ This file is the single place where dashboard version entries are maintained. [V
 - Removes unused output-category metadata and keeps the flasher frame calculator private to its engine module.
 - Shares one Add Segment validation-error field type between the form hook and its action component, preventing the two independently maintained unions from drifting.
 
+## [1.12.3] - 2026-12-06
+
+### Changed
+
+- Simplifies digital, PWM, grouped, and sensor-read controls by removing pending indicators, state rollback, manual retry actions, and command-specific notifications.
+- Preserves immediate Dashboard state updates, existing MQTT/WebSocket command routes, live telemetry synchronization, and independent Cloudflare persistence.
+
 ## [1.12.2] - 2026-12-06
 
 ### Changed
