@@ -3,6 +3,7 @@
 import { Cpu, Globe } from "lucide-react";
 import { useId } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
+import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -139,7 +140,7 @@ export function MacroActionCard({
   };
 
   return (
-    <div className="space-y-3 rounded-xl border border-border-color bg-card-bg-solid p-3.5">
+    <div className="space-y-4 rounded-xl border border-border-color bg-card-bg-solid p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color/70 pb-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="rounded-lg border border-border-color bg-bg-primary px-2 py-0.5 text-xs font-bold text-text-primary">
@@ -160,6 +161,7 @@ export function MacroActionCard({
           resetAfter={0}
           onConfirm={onRemove}
           label={`حذف عملیات ${index + 1}`}
+          classNames={{ tile: "min-h-11 min-w-11 sm:min-h-8 sm:min-w-8" }}
         />
       </div>
 
@@ -171,19 +173,19 @@ export function MacroActionCard({
         icons="selected"
         sound
       >
-        <TabsList aria-label={`نوع عملیات ${index + 1}`} className="bg-bg-primary">
+        <TabsList aria-label={`نوع عملیات ${index + 1}`} className="grid w-full grid-cols-2 bg-bg-primary">
           <TabsTrigger
             value="segment"
             disabled={!outputs.length}
             icon={<Cpu className="size-3.5 shrink-0" aria-hidden="true" />}
-            className="min-h-8 px-3 py-1 text-xs font-semibold"
+            className="min-h-11 px-2.5 py-1 text-xs font-semibold sm:min-h-9"
           >
             کنترل قطعه (GPIO)
           </TabsTrigger>
           <TabsTrigger
             value="http"
             icon={<Globe className="size-3.5 shrink-0" aria-hidden="true" />}
-            className="min-h-8 px-3 py-1 text-xs font-semibold"
+            className="min-h-11 px-2.5 py-1 text-xs font-semibold sm:min-h-9"
           >
             درخواست HTTP / HTTPS
           </TabsTrigger>
@@ -200,7 +202,7 @@ export function MacroActionCard({
         <>
           {/* Target Output Selection */}
           <div className="space-y-1.5 text-xs">
-            <Label htmlFor={targetPinId} className="font-semibold text-text-secondary">
+            <Label htmlFor={targetPinId} className="text-sm font-semibold text-text-secondary">
               قطعه هدف
             </Label>
             <Select
@@ -208,7 +210,7 @@ export function MacroActionCard({
               aria-label={`پایه عملیات ${index + 1}`}
               value={action.targetPin}
               onChange={(event) => handleTargetPinChange(event.target.value)}
-              className="bg-bg-primary text-xs"
+              className="min-h-11 bg-bg-primary text-sm"
             >
               {outputs.map((segment) => (
                 <option key={segment.id} value={segment.pin}>
@@ -230,32 +232,28 @@ export function MacroActionCard({
           ) : (
             <fieldset
               aria-label={`وضعیت خروجی عملیات ${index + 1}`}
-              className="grid grid-cols-2 gap-1.5 rounded-xl border border-border-color bg-bg-primary p-1"
+              className="grid grid-cols-2 gap-2 rounded-xl border border-border-color bg-bg-primary p-1.5"
             >
-              <button
+              <Button
                 type="button"
+                variant={action.actionOn ? "accent" : "outline"}
+                size="lg"
                 aria-pressed={action.actionOn}
                 onClick={() => onChange({ actionOn: true, targetValue: undefined })}
-                className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                  action.actionOn
-                    ? "bg-accent3 text-accent3-foreground"
-                    : "text-text-secondary hover:text-text-primary"
-                }`}
+                className="min-h-11 w-full"
               >
                 روشن
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant={!action.actionOn ? "accent" : "outline"}
+                size="lg"
                 aria-pressed={!action.actionOn}
                 onClick={() => onChange({ actionOn: false, targetValue: undefined })}
-                className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                  !action.actionOn
-                    ? "bg-destructive text-destructive-foreground"
-                    : "text-text-secondary hover:text-text-primary"
-                }`}
+                className="min-h-11 w-full"
               >
                 خاموش
-              </button>
+              </Button>
             </fieldset>
           )}
         </>

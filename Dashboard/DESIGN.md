@@ -29,6 +29,15 @@ All dashboard dropdown selectors use the shared Morph Select surface: the trigge
 - Keep the download hub usable without device setup and provide a direct route back to the dashboard.
 - Pair the `/download/` action column with `AndroidAppStageshow` (pinned bottom-bleed phone frame + straddling ESP32 ACK satellite) and replace empty `IconStack` placeholders in `WelcomePortal` with the 3-scene stepped `WelcomeStageshow` showcase—both built strictly on semantic dashboard tokens, Persian RTL copy, zero faux `h1–h6` headings, visibility-paused choreography, and the authoritative `animationsEnabled` motion gate.
 
+## Custom Buttons settings
+
+- Keep `Settings → دکمه‌های سفارشی` as an inline editor. Preserve the shared `DashboardIconPicker`, live title/icon preview, existing operation builder, validation and `MacroSidebar` quick-run behavior.
+- Show saved buttons as responsive, easy-to-scan rows. Keep custom titles readable, group operation counts as compact metadata, and place edit/remove controls in a separate action area.
+- Use shared `Button` variants for primary, secondary and selected actions. Keep touch controls at least 44px high on narrow layouts, with visible keyboard focus.
+- Remove saved buttons through the shared `DeleteButton` confirmation. «خاموش» is an ordinary output state, not a destructive action.
+- When no digital/PWM output exists, state briefly that HTTP actions are still available.
+- UI refinements must not change macro records, GPIO/HTTP action payloads, MQTT or ESP32 execution behavior.
+
 ## Navigation and header
 
 - On desktop (`md` and above), navigation uses a vertical rail on the right side of the viewport, consistent with the application's RTL direction, paired with a bottom desktop footer bar.

@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { Plus, Trash2 } from "@/components/ui/hugeicons-groups/shell";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -177,14 +178,16 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="font-semibold text-text-secondary">سربرگ‌های سفارشی (Headers)</span>
-          <button
+          <Button
             type="button"
             onClick={handleAddHeader}
-            className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg-solid px-2.5 text-xs font-semibold text-text-primary transition-colors hover:border-accent3/60 hover:text-accent3"
+            variant="outline"
+            size="sm"
+            className="min-h-11 sm:min-h-9"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             افزودن سربرگ
-          </button>
+          </Button>
         </div>
 
         {(current.headers ?? []).length > 0 && (
@@ -211,14 +214,16 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
                   aria-label="Header value"
                   className="bg-card-bg-solid font-mono text-xs"
                 />
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={() => handleRemoveHeader(hIdx)}
-                  aria-label="حذف سربرگ"
-                  className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg-solid text-text-muted transition-colors hover:border-destructive/50 hover:text-destructive"
+                  aria-label={`حذف سربرگ ${hIdx + 1}`}
+                  className="min-h-11 min-w-11 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive sm:min-h-9 sm:min-w-9"
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             ))}
           </div>

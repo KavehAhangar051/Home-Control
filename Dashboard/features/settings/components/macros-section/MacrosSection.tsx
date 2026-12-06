@@ -5,6 +5,8 @@ import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { DashboardIconPicker } from "@/components/reui/dashboard-icon-picker";
 import { Edit2, Info } from "@/components/ui/hugeicons-groups/controls";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
+import { Button } from "@/components/ui/button";
+import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
 import { MacroGlyph } from "@/features/dashboard/components/widgets/MacroSidebar";
 import type { Macro, MacroAction } from "@/features/iot/hooks/store/types";
@@ -160,24 +162,29 @@ export default function MacrosSection() {
   return (
     <section className="space-y-4 text-right" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs font-medium tabular-nums text-text-muted">
-          {macros.length} دکمه ثبت‌شده
-        </span>
-        <button
+        <Button
           type="button"
           onClick={startNewMacro}
-          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-accent3 px-4 py-2 text-xs font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset"
+          variant="accent"
+          size="lg"
+          className="min-h-11 shrink-0"
         >
-          <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
+          <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
           <span>دکمه جدید</span>
-        </button>
+        </Button>
+        <span className="inline-flex min-h-8 items-center rounded-lg border border-border-color bg-bg-primary px-3 text-xs font-medium tabular-nums text-text-secondary">
+          {macros.length} دکمه ثبت‌شده
+        </span>
       </div>
 
       {!outputs.length && (
-        <p className="rounded-xl border border-dashed border-border-color p-4 text-xs leading-6 text-text-secondary">
-          برای ساخت دکمه، ابتدا در «پالایه و ماژول‌ها» یک خروجی دیجیتال یا PWM اضافه کنید؛ سپس آن را
-          به‌عنوان عملیات دکمه انتخاب کنید.
-        </p>
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-border-color/80 bg-bg-primary/60 px-3 py-2.5 text-xs leading-5 text-text-secondary"
+        >
+          <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <p>خروجی دیجیتال یا PWM تعریف نشده است؛ عملیات HTTP همچنان در دسترس است.</p>
+        </div>
       )}
 
       <AutoHeight
@@ -191,27 +198,30 @@ export default function MacrosSection() {
             slide={{ direction: "down", offset: 8 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="space-y-4 rounded-2xl border border-accent3/40 bg-card-bg-solid p-4">
-              <div className="flex items-center justify-between gap-2 border-b border-border-color/80 pb-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-accent3">
-                    {icon ? (
-                      <MacroGlyph icon={icon} className="size-4" />
-                    ) : editingId === "new" ? (
-                      <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                    ) : (
-                      <Edit2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                    )}
-                  </span>
-                  <h4 className="truncate text-sm font-semibold text-text-primary">
+            <div className="space-y-4 rounded-2xl border border-accent3/40 bg-card-bg-solid p-3 sm:p-4">
+              <div className="flex min-w-0 items-center gap-3 border-b border-border-color/80 pb-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border-color bg-bg-main text-accent3">
+                  {icon ? (
+                    <MacroGlyph icon={icon} className="size-5" />
+                  ) : editingId === "new" ? (
+                    <Plus className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Edit2 className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </span>
+                <div className="min-w-0 space-y-0.5">
+                  <h3 className="truncate text-sm font-semibold text-text-primary">
                     {title.trim() || (editingId === "new" ? "دکمه جدید" : "ویرایش دکمه")}
-                  </h4>
+                  </h3>
+                  <p className="text-xs text-text-muted">
+                    {editingId === "new" ? "ساخت دکمه سفارشی" : "ویرایش تنظیمات دکمه"}
+                  </p>
                 </div>
               </div>
 
-              <div className="grid items-start gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5 text-xs text-text-secondary">
-                  <label htmlFor="custom-macro-title" className="block font-medium">
+              <div className="grid items-start gap-4 sm:grid-cols-2">
+                <div className="space-y-2 text-sm text-text-secondary">
+                  <label htmlFor="custom-macro-title" className="block font-semibold text-text-primary">
                     نام دکمه
                   </label>
                   <Input
@@ -236,24 +246,29 @@ export default function MacrosSection() {
                 />
               </div>
 
-              <div className="space-y-3 border-t border-border-color/80 pt-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-text-secondary">
-                    عملیات‌ها ({actions.length})
-                  </span>
-                  <button
+              <div className="space-y-3 border-t border-border-color/80 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h4 className="text-sm font-semibold text-text-primary">عملیات</h4>
+                    <span className="rounded-md border border-border-color bg-bg-primary px-2 py-0.5 text-xs font-medium tabular-nums text-text-secondary">
+                      {actions.length}
+                    </span>
+                  </div>
+                  <Button
                     type="button"
-                    onClick={() => addAction()}
-                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border-color bg-bg-main px-3 text-xs font-medium text-text-primary transition-colors hover:border-accent3 disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={addAction}
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 sm:min-h-9"
                   >
-                    <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                    <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
                     <span>افزودن عملیات</span>
-                  </button>
+                  </Button>
                 </div>
 
                 {actions.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-border-color bg-card-bg/60 px-3 py-4 text-center text-xs text-text-muted">
-                    برای اجرای دکمه، دست‌کم یک عملیات و قطعه هدف به آن اضافه کنید.
+                  <p className="rounded-lg border border-dashed border-border-color bg-bg-primary/50 px-3 py-3 text-center text-xs text-text-muted">
+                    هنوز عملیاتی اضافه نشده است.
                   </p>
                 ) : (
                   <div className="space-y-3">
@@ -282,28 +297,32 @@ export default function MacrosSection() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border-color/80 pt-3">
-                <button
-                  type="button"
-                  onClick={resetEditor}
-                  className="min-h-10 cursor-pointer rounded-xl border border-border-color px-4 py-2 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary"
-                >
-                  انصراف
-                </button>
-                <button
+              <div className="flex flex-col-reverse gap-2 border-t border-border-color/80 pt-3 sm:flex-row sm:justify-end">
+                <Button
                   type="button"
                   onClick={saveMacro}
-                  className="min-h-10 cursor-pointer rounded-xl bg-accent3 px-4 py-2 text-xs font-semibold text-accent3-foreground transition-opacity hover:opacity-90"
+                  variant="accent"
+                  size="lg"
+                  className="min-h-11 sm:min-w-32"
                 >
                   ذخیره دکمه
-                </button>
+                </Button>
+                <Button
+                  type="button"
+                  onClick={resetEditor}
+                  variant="outline"
+                  size="lg"
+                  className="min-h-11"
+                >
+                  انصراف
+                </Button>
               </div>
             </div>
           </Effect>
         )}
       </AutoHeight>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-2.5">
         {macros.map((macro) => {
           const analogCount = macro.actions.filter(
             (a) =>
@@ -316,49 +335,69 @@ export default function MacrosSection() {
           const httpCount = macro.actions.filter((a) => a.actionKind === "http").length;
 
           const conditionedCount = macro.actions.filter((a) =>
-            getMacroActionConditions(a).some((c) => c.enabled),
+            getMacroActionConditions(a).some((c) => c.enabled !== false),
           ).length;
 
           return (
             <article
               key={macro.id}
-              className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid p-3"
+              className="flex min-w-0 flex-col gap-3 rounded-xl border border-border-color bg-card-bg-solid p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4"
             >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-card-hover-bg text-lg">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-card-hover-bg text-accent3">
                   <MacroGlyph icon={macro.icon} className="size-5" />
                 </span>
-                <div className="min-w-0 space-y-0.5">
-                  <h4 className="truncate text-sm font-semibold text-text-primary">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <h4 className="break-words text-sm font-semibold leading-6 text-text-primary">
                     {macro.title}
                   </h4>
-                  <p className="text-xs text-text-secondary">
-                    {macro.actions.length} عملیات
-                    {analogCount > 0 ? ` • ${analogCount} آنالوگ` : ""}
-                    {httpCount > 0 ? ` • ${httpCount} HTTP` : ""}
-                    {conditionedCount > 0 ? ` • ${conditionedCount} شرط‌دار` : ""}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
+                    <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1 tabular-nums">
+                      {macro.actions.length} عملیات
+                    </span>
+                    {analogCount > 0 && (
+                      <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1">
+                        {analogCount} آنالوگ
+                      </span>
+                    )}
+                    {httpCount > 0 && (
+                      <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1">
+                        {httpCount} HTTP
+                      </span>
+                    )}
+                    {conditionedCount > 0 && (
+                      <span className="rounded-md border border-accent3/35 bg-accent3/10 px-2 py-1 text-text-primary">
+                        {conditionedCount} شرط‌دار
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
-              <div className="flex shrink-0 gap-1">
-                <button
+
+              <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:items-center">
+                <Button
                   type="button"
                   onClick={() => editMacro(macro)}
-                  className="cursor-pointer rounded-lg border border-border-color px-3 py-2 text-xs text-text-secondary hover:border-accent3 hover:text-text-primary"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 sm:min-h-9"
                 >
+                  <Edit2 className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                   ویرایش
-                </button>
-                <button
-                  type="button"
-                  onClick={() => removeMacro(macro.id)}
-                  className="cursor-pointer rounded-lg border border-border-color px-3 py-2 text-xs text-destructive hover:border-destructive/60"
-                >
-                  حذف
-                </button>
+                </Button>
+                <DeleteButton
+                  size="sm"
+                  classNames={{ tile: "min-h-11 min-w-11 sm:min-h-8 sm:min-w-8" }}
+                  onConfirm={() => removeMacro(macro.id)}
+                  label={`حذف دکمه ${macro.title}`}
+                  confirmLabel="تأیید"
+                  cancelLabel="انصراف"
+                />
               </div>
             </article>
           );
         })}
+
         {macros.length === 0 && editingId === null && (
           <Effect
             fade
@@ -366,9 +405,12 @@ export default function MacrosSection() {
             slide={{ direction: "up", offset: 6 }}
             className="sm:col-span-2"
           >
-            <p className="rounded-xl border border-dashed border-border-color p-6 text-center text-xs text-text-secondary">
-              دکمه‌ای ثبت نشده است
-            </p>
+            <div className="flex items-center gap-3 rounded-xl border border-dashed border-border-color px-4 py-4">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-bg-primary text-accent3">
+                <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <p className="text-sm text-text-secondary">هنوز دکمه‌ای نساخته‌اید.</p>
+            </div>
           </Effect>
         )}
       </div>

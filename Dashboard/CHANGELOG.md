@@ -1,3 +1,9 @@
+## [1.12.21] - 2026-12-06
+
+### Changed
+
+- Refines Settings custom-button management with a clearer responsive list and inline editor, compact operation summaries, shared accessible controls, and confirmed removal. Clarifies HTTP availability when no output is registered while preserving macro data and device command behavior.
+
 ## [1.12.20] - 2026-12-06
 
 ### Changed
