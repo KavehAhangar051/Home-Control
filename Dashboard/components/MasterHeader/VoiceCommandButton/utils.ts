@@ -201,6 +201,7 @@ import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
 export interface VoiceCommandExecutionContext {
   voiceCommands?: Array<{
     phrase: string;
+    matchingMode?: "semantic" | "exact";
     actions?: Array<{ targetPin?: string; actionOn?: boolean; targetMacro?: string }>;
   }>;
   macros?: Array<{ id: string; actions: Array<{ targetPin: string; actionOn: boolean }> }>;
