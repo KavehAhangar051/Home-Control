@@ -11,6 +11,8 @@ import {
 } from "@/components/gauge";
 import type { AnalogGaugeTone, AnalogGaugeThreshold } from "@/features/iot/utils/analogInput";
 
+const tones: AnalogGaugeTone[] = ["neutral", "accent", "warning", "danger", "success"];
+
 const toneColors: Record<AnalogGaugeTone, string> = {
   accent: "var(--primary)",
   success: "var(--success)",
@@ -48,9 +50,6 @@ export function CustomGauge({
   activeTone,
   animationsEnabled = true,
 }: CustomGaugeProps) {
-
-  const tones: AnalogGaugeTone[] = ["neutral", "accent", "warning", "danger", "success"];
-
   const zones = [
     ...cutoffs.map((cutoff, index) => ({
       to: cutoff.value,
