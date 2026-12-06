@@ -76,7 +76,6 @@ type ToastEntry = ToastOptions & { id: number; tone: ToastTone };
 
 type TimerEntry = { handle: ReturnType<typeof setTimeout>; startedAt: number; remaining: number };
 
-
 type Announcement = {
   polite: { id: number; text: string } | null;
   assertive: { id: number; text: string } | null;
