@@ -89,10 +89,7 @@ function normalizePermissionStatus(status?: string): AndroidPermissionStatus {
   return "unsupported";
 }
 
-const UNSUPPORTED_PERMISSION_STATUSES: Record<
-  AndroidPermissionAlias,
-  AndroidPermissionStatus
-> = {
+const UNSUPPORTED_PERMISSION_STATUSES: Record<AndroidPermissionAlias, AndroidPermissionStatus> = {
   notifications: "unsupported",
   microphone: "unsupported",
 };

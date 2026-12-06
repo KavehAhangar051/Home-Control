@@ -204,9 +204,7 @@ export function normalizeAnalogInputInterpretation(
         }))
         .filter(
           (cutoff): cutoff is AnalogGaugeThreshold =>
-            isJsonNumber(cutoff.value) &&
-            cutoff.value > gaugeMin &&
-            cutoff.value < gaugeMax,
+            isJsonNumber(cutoff.value) && cutoff.value > gaugeMin && cutoff.value < gaugeMax,
         )
         .sort((left, right) => left.value - right.value)
         .filter((cutoff, index, values) => index === 0 || cutoff.value !== values[index - 1].value)
