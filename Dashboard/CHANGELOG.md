@@ -1,3 +1,7 @@
+## 1.13.0 — Configurable LM35 Gauge
+
+- Adds per-sensor Gauge title, unit, decimal precision, sweep angles and tick density controls. Analog condition ranges can select semantic tones that immediately update the active Gauge arc and indicator. Existing LM35 calibration, ADC sampling, MQTT/WebSocket payloads, ESP32 firmware contracts and Native behavior remain unchanged.
+
 ## 1.12.23 — LM35 gauge-ui
 
 - Replaces the LM35 temperature dial with the upstream gauge-ui composable SVG gauge, preserving the requested spring animation, zones, ticks, value dot, typography and °C labels. ADC conversion, MQTT, persistence, hardware behavior and Native code are unchanged.
