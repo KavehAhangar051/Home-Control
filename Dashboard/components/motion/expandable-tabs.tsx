@@ -130,6 +130,7 @@ function useElementSize(activeKey: string | null) {
 
     const entry = entries?.[0];
     const borderBox = entry?.target === el ? entry.borderBoxSize?.[0] : undefined;
+
     const next = borderBox
       ? { width: Math.ceil(borderBox.inlineSize), height: Math.ceil(borderBox.blockSize) }
       : { width: Math.ceil(el.offsetWidth), height: Math.ceil(el.offsetHeight) };

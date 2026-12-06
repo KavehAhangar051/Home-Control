@@ -21,14 +21,7 @@ import { DockItem, DockSeparator } from "@/components/motion/dock";
 import { ExpandableTabs, type ExpandableTabsItem } from "@/components/motion/expandable-tabs";
 import { resolveMobileDockTabAction } from "@/components/motion/expandable-tabs-layout";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
-import {
-  Clock3,
-  House,
-  Layers,
-  Mic,
-  Settings,
-  Zap,
-} from "@/components/ui/hugeicons-groups/shell";
+import { Clock3, House, Layers, Mic, Settings, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { Lightbulb } from "@/components/ui/hugeicons-groups/navigation";
 import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
@@ -48,7 +41,7 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
-import { preloadWorkspaceSection } from "./preloadWorkspaceSection";
+import { createRetryablePreloader, preloadWorkspaceSection } from "./preloadWorkspaceSection";
 
 type MobileDockTabId = WorkspaceView | "macros";
 
@@ -77,8 +70,12 @@ const DISPLAY_MODE_OPTIONS: ReadonlyArray<{
 const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "lighting"];
 const DOCK_PANEL_PRELOAD_DELAY_MS = 460;
 
+const preloadMobileDockMacrosPanelOnce = createRetryablePreloader(
+  () => import("./MobileDockMacrosPanel"),
+);
+
 function preloadMobileDockMacrosPanel() {
-  void import("./MobileDockMacrosPanel").catch((cause: unknown) => {
+  void preloadMobileDockMacrosPanelOnce().catch((cause: unknown) => {
     console.warn("[MobileDock] Could not preload macros panel:", cause);
   });
 }
@@ -181,19 +178,18 @@ export default function MobileDockNav() {
   }, [recentMacroId]);
 
   useEffect(() => {
-    if (
-      openPanel !== "modules" &&
-      openPanel !== "automations" &&
-      openPanel !== "settings"
-    ) {
+    if (openPanel !== "modules" && openPanel !== "automations" && openPanel !== "settings") {
       return;
     }
 
     let cancelIdle: (() => void) | null = null;
 
-    const timer = window.setTimeout(() => {
-      cancelIdle = scheduleIdleTask(preloadWorkspaceSection, 1200);
-    }, animationsEnabled ? DOCK_PANEL_PRELOAD_DELAY_MS : 0);
+    const timer = window.setTimeout(
+      () => {
+        cancelIdle = scheduleIdleTask(preloadWorkspaceSection, 1200);
+      },
+      animationsEnabled ? DOCK_PANEL_PRELOAD_DELAY_MS : 0,
+    );
 
     return () => {
       window.clearTimeout(timer);
