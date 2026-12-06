@@ -18,6 +18,7 @@ import {
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { getSegmentTileDensity } from "../core/segmentTileDensity";
 import TemperatureGauge from "./TemperatureGauge";
+import type { AnalogGaugeTone } from "@/features/iot/utils/analogInput";
 import type { SegmentData } from "../core/types";
 
 interface AnalogInputBodyProps {
@@ -132,10 +133,27 @@ function AnalogInputBody({
   }
 
   if (interpretation.model === "lm35" && interpretation.displayMode === "gauge") {
+    const activeRange = segment.rule?.analogRanges?.find((range) => {
+      const min = Math.min(range.minValue, range.maxValue);
+      const max = Math.max(range.minValue, range.maxValue);
+      return range.enabled !== false && rawValue >= min && rawValue <= max;
+    });
+    const activeTone: AnalogGaugeTone | undefined = activeRange?.gaugeTone ?? (
+      activeRange ? "success" : undefined
+    );
+
     return (
       <TemperatureGauge
         title={segment.title}
         value={displayValue}
+        gaugeTitle={interpretation.gaugeTitle}
+        gaugeUnit={interpretation.gaugeUnit}
+        gaugeDecimals={interpretation.gaugeDecimals}
+        gaugeRange={interpretation.gaugeRange}
+        gaugeStartAngle={interpretation.gaugeStartAngle}
+        gaugeEndAngle={interpretation.gaugeEndAngle}
+        gaugeTickCount={interpretation.gaugeTickCount}
+        activeTone={activeTone}
         icon={
           showEmojiIcon ? (
             <span className="text-sm leading-none">{segment.icon}</span>

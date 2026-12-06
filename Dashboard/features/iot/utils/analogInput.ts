@@ -70,9 +70,17 @@ export interface AnalogGaugeRangeConfig {
   cutoffs: AnalogGaugeThreshold[];
 }
 
+export type AnalogGaugeTone = "accent" | "success" | "warning" | "danger" | "neutral";
+
 export interface AnalogInputInterpretationConfig {
   model: AnalogInterpretationModel;
   displayMode: AnalogDisplayMode;
+  gaugeTitle: string;
+  gaugeUnit: string;
+  gaugeDecimals: number;
+  gaugeStartAngle: number;
+  gaugeEndAngle: number;
+  gaugeTickCount: number;
   gaugeRange: AnalogGaugeRangeConfig;
   lm35Calibration: {
     /** Legacy two-point calibration retained for backward compatibility. */
@@ -113,6 +121,12 @@ export function getDefaultAnalogInputInterpretation(
   return {
     model: "raw",
     displayMode: "text",
+    gaugeTitle: "Cabin",
+    gaugeUnit: "°C",
+    gaugeDecimals: 1,
+    gaugeStartAngle: 40,
+    gaugeEndAngle: 320,
+    gaugeTickCount: 60,
     gaugeRange: {
       min: 0,
       max: 100,
@@ -135,6 +149,12 @@ export function normalizeAnalogInputInterpretation(
   raw?: {
     model?: AnalogInterpretationModel;
     displayMode?: AnalogDisplayMode;
+    gaugeTitle?: string;
+    gaugeUnit?: string;
+    gaugeDecimals?: number;
+    gaugeStartAngle?: number;
+    gaugeEndAngle?: number;
+    gaugeTickCount?: number;
     gaugeRange?: {
       min?: number;
       max?: number;
@@ -234,9 +254,30 @@ export function normalizeAnalogInputInterpretation(
         }
       : null;
 
+  const gaugeTitle = typeof raw?.gaugeTitle === "string" ? raw.gaugeTitle.trim().slice(0, 32) : "";
+  const gaugeUnit = typeof raw?.gaugeUnit === "string" ? raw.gaugeUnit.trim().slice(0, 10) : "";
+  const gaugeStartAngle = isJsonNumber(raw?.gaugeStartAngle)
+    ? Math.min(360, Math.max(-360, raw.gaugeStartAngle))
+    : defaults.gaugeStartAngle;
+  const gaugeEndAngle = isJsonNumber(raw?.gaugeEndAngle)
+    ? Math.min(360, Math.max(-360, raw.gaugeEndAngle))
+    : defaults.gaugeEndAngle;
+  const gaugeDecimals = isJsonNumber(raw?.gaugeDecimals)
+    ? Math.min(2, Math.max(0, Math.round(raw.gaugeDecimals)))
+    : defaults.gaugeDecimals;
+  const gaugeTickCount = isJsonNumber(raw?.gaugeTickCount)
+    ? Math.min(120, Math.max(0, Math.round(raw.gaugeTickCount)))
+    : defaults.gaugeTickCount;
+
   return {
     model: source === "sensor" && raw?.model === "lm35" ? "lm35" : "raw",
     displayMode: raw?.displayMode === "gauge" ? "gauge" : "text",
+    gaugeTitle: gaugeTitle || defaults.gaugeTitle,
+    gaugeUnit: gaugeUnit || defaults.gaugeUnit,
+    gaugeDecimals,
+    gaugeStartAngle,
+    gaugeEndAngle,
+    gaugeTickCount,
     gaugeRange: { min: gaugeMin, max: gaugeMax, cutoffs: gaugeCutoffs },
     lm35Calibration: {
       rawAt0C: calibrationIsValid ? rawAt0C : defaults.lm35Calibration.rawAt0C,

@@ -9,29 +9,56 @@ import {
   GaugeZones,
   zoneColor,
 } from "@/components/gauge";
+import type { AnalogGaugeTone, AnalogGaugeThreshold } from "@/features/iot/utils/analogInput";
 
-const zones = [
-  { to: 10, color: "var(--muted-foreground)" },
-  { to: 26, color: "var(--primary)" },
-  { to: 40, color: "var(--foreground)" },
-];
+const toneColors: Record<AnalogGaugeTone, string> = {
+  accent: "var(--primary)",
+  success: "var(--success)",
+  warning: "var(--warning)",
+  danger: "var(--destructive)",
+  neutral: "var(--muted-foreground)",
+};
+
+interface CustomGaugeProps {
+  value: number;
+  min: number;
+  max: number;
+  title: string;
+  unit: string;
+  decimals: number;
+  startAngle: number;
+  endAngle: number;
+  tickCount: number;
+  cutoffs: AnalogGaugeThreshold[];
+  activeTone?: AnalogGaugeTone;
+  animationsEnabled?: boolean;
+}
 
 export function CustomGauge({
-  value,
-  animationsEnabled = true,
-}: {
-  value: number;
-  animationsEnabled?: boolean;
-}) {
+  value, min, max, title, unit, decimals, startAngle, endAngle, tickCount,
+  cutoffs, activeTone, animationsEnabled = true,
+}: CustomGaugeProps) {
+  const tones: AnalogGaugeTone[] = ["neutral", "accent", "warning", "danger", "success"];
+  const zones = [
+    ...cutoffs.map((cutoff, index) => ({
+      to: cutoff.value,
+      color: toneColors[tones[index] ?? "accent"],
+    })),
+    { to: max, color: toneColors[tones[cutoffs.length] ?? "success"] },
+  ];
+  const activeColor = activeTone
+    ? toneColors[activeTone]
+    : zoneColor(zones, value, "var(--primary)");
+
   return (
     <Gauge
       role="img"
-      aria-label={`LM35 temperature: ${value.toFixed(1)} °C`}
+      aria-label={`${title}: ${value.toFixed(decimals)} ${unit}`}
       value={value}
-      min={-20}
-      max={40}
-      startAngle={40}
-      endAngle={320}
+      min={min}
+      max={max}
+      startAngle={startAngle}
+      endAngle={endAngle}
       radius={200}
       padding={56}
       transition={
@@ -40,51 +67,15 @@ export function CustomGauge({
     >
       <GaugeTrack width={16} color="var(--muted)" opacity={1} cap="round" offset={0} />
       <GaugeZones zones={zones} width={6} offset={-20} gap={1} cap="butt" opacity={0.9} />
-      <GaugeArc
-        width={16}
-        color={zoneColor(zones, value, "var(--primary)")}
-        opacity={1}
-        cap="round"
-        offset={0}
-      />
-      <GaugeTicks
-        count={60}
-        length={6}
-        width={1.5}
-        color="var(--muted-foreground)"
-        offset={-34}
-        cap="round"
-        opacity={0.5}
-      />
-      <GaugeDot radius={5} color="var(--foreground)" opacity={1} offset={-54} />
-      <GaugeValue
-        x={0}
-        y={0}
-        fontSize={84}
-        color="var(--foreground)"
-        font="rounded"
-        weight="semibold"
-        decimals={1}
-      />
-      <GaugeText
-        x={0}
-        y={68}
-        fontSize={28}
-        color="var(--muted-foreground)"
-        font="sans"
-        weight="medium"
-      >
-        °C
+      <GaugeArc width={16} color={activeColor} opacity={1} cap="round" offset={0} />
+      <GaugeTicks count={tickCount} length={6} width={1.5} color="var(--muted-foreground)" offset={-34} cap="round" opacity={0.5} />
+      <GaugeDot radius={5} color={activeColor} opacity={1} offset={-54} />
+      <GaugeValue x={0} y={0} fontSize={84} color="var(--foreground)" font="rounded" weight="semibold" decimals={decimals} />
+      <GaugeText x={0} y={68} fontSize={28} color="var(--muted-foreground)" font="sans" weight="medium">
+        {unit}
       </GaugeText>
-      <GaugeText
-        x={0}
-        y={-72}
-        fontSize={22}
-        color="var(--muted-foreground)"
-        font="sans"
-        weight="medium"
-      >
-        Cabin
+      <GaugeText x={0} y={-72} fontSize={22} color="var(--muted-foreground)" font="sans" weight="medium">
+        {title}
       </GaugeText>
     </Gauge>
   );

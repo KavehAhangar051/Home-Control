@@ -2,6 +2,7 @@
 
 import React, { type ReactNode } from "react";
 import { CustomGauge } from "./custom-gauge";
+import type { AnalogGaugeRangeConfig, AnalogGaugeTone } from "@/features/iot/utils/analogInput";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -9,6 +10,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 interface TemperatureGaugeProps {
   title: string;
   value: number;
+  gaugeTitle: string;
+  gaugeUnit: string;
+  gaugeDecimals: number;
+  gaugeRange: AnalogGaugeRangeConfig;
+  gaugeStartAngle: number;
+  gaugeEndAngle: number;
+  gaugeTickCount: number;
+  activeTone?: AnalogGaugeTone;
   icon: ReactNode;
   isAlertHigh: boolean;
   isRefreshing: boolean;
@@ -20,6 +29,14 @@ interface TemperatureGaugeProps {
 function TemperatureGauge({
   title,
   value,
+  gaugeTitle,
+  gaugeUnit,
+  gaugeDecimals,
+  gaugeRange,
+  gaugeStartAngle,
+  gaugeEndAngle,
+  gaugeTickCount,
+  activeTone,
   icon,
   isAlertHigh,
   isRefreshing,
@@ -32,7 +49,7 @@ function TemperatureGauge({
 
   return (
     <section
-      aria-label={`${title}: ${value.toFixed(1)} درجه سانتی‌گراد`}
+      aria-label={`${title}: ${value.toFixed(gaugeDecimals)} ${gaugeUnit}`}
       className={`flex size-full min-h-[164px] flex-col gap-0.5 px-1.5 py-1 text-text-primary ${isUltraCompact ? "min-h-[148px]" : ""}`}
     >
       <div className="flex min-h-11 min-w-0 items-center justify-between gap-2 pe-14">
@@ -76,11 +93,24 @@ function TemperatureGauge({
 
       <div className="flex min-h-0 flex-1 items-center justify-center" dir="ltr">
         <div className="inline-block h-full max-h-[126px] max-w-full aspect-[1.12/1]">
-          <CustomGauge value={value} animationsEnabled={shouldAnimate} />
+          <CustomGauge
+            value={value}
+            min={gaugeRange.min}
+            max={gaugeRange.max}
+            title={gaugeTitle}
+            unit={gaugeUnit}
+            decimals={gaugeDecimals}
+            startAngle={gaugeStartAngle}
+            endAngle={gaugeEndAngle}
+            tickCount={gaugeTickCount}
+            cutoffs={gaugeRange.cutoffs}
+            activeTone={activeTone}
+            animationsEnabled={shouldAnimate}
+          />
         </div>
       </div>
       <span className="sr-only">
-        {title}: {value.toFixed(1)} درجه سانتی‌گراد
+        {title}: {value.toFixed(gaugeDecimals)} {gaugeUnit}
       </span>
     </section>
   );

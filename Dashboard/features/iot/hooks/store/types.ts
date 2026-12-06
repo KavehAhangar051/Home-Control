@@ -83,6 +83,7 @@ export interface AnalogRangeRule {
   minValue: number;
   maxValue: number;
   hysteresis: number;
+  gaugeTone?: "accent" | "success" | "warning" | "danger" | "neutral";
   onEnterActions?: AnalogRangeAction[];
   onExitActions?: AnalogRangeAction[];
   enabled?: boolean;

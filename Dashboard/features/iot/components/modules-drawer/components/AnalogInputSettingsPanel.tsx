@@ -128,6 +128,50 @@ export default function AnalogInputSettingsPanel({
         </div>
       </div>
 
+      {analogInputSource === "sensor" &&
+        interpretation.model === "lm35" &&
+        interpretation.displayMode === "gauge" && (
+          <div className="space-y-3 rounded-xl border border-border-color bg-bg-primary p-3">
+            <h3 className="text-sm font-semibold text-text-primary">شخصی‌سازی Gauge دما</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="lm35-gauge-title" className="text-xs">عنوان داخل Gauge</Label>
+                <Input id="lm35-gauge-title" value={interpretation.gaugeTitle} maxLength={32}
+                  onChange={(event) => setInterpretation({ ...interpretation, gaugeTitle: event.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="lm35-gauge-unit" className="text-xs">واحد نمایش</Label>
+                <Input id="lm35-gauge-unit" value={interpretation.gaugeUnit} maxLength={10}
+                  onChange={(event) => setInterpretation({ ...interpretation, gaugeUnit: event.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="lm35-gauge-start" className="text-xs">زاویه شروع</Label>
+                <Input id="lm35-gauge-start" type="number" min={-360} max={360} dir="ltr"
+                  value={interpretation.gaugeStartAngle}
+                  onChange={(event) => { const value = Number(event.target.value); if (Number.isFinite(value)) setInterpretation({ ...interpretation, gaugeStartAngle: value }); }} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="lm35-gauge-end" className="text-xs">زاویه پایان</Label>
+                <Input id="lm35-gauge-end" type="number" min={-360} max={360} dir="ltr"
+                  value={interpretation.gaugeEndAngle}
+                  onChange={(event) => { const value = Number(event.target.value); if (Number.isFinite(value)) setInterpretation({ ...interpretation, gaugeEndAngle: value }); }} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="lm35-gauge-ticks" className="text-xs">تعداد درجه‌بندی</Label>
+                <Input id="lm35-gauge-ticks" type="number" min={0} max={120} dir="ltr"
+                  value={interpretation.gaugeTickCount}
+                  onChange={(event) => { const value = Number(event.target.value); if (Number.isFinite(value)) setInterpretation({ ...interpretation, gaugeTickCount: value }); }} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="lm35-gauge-decimals" className="text-xs">رقم اعشار</Label>
+                <Input id="lm35-gauge-decimals" type="number" min={0} max={2} dir="ltr"
+                  value={interpretation.gaugeDecimals}
+                  onChange={(event) => { const value = Number(event.target.value); if (Number.isFinite(value)) setInterpretation({ ...interpretation, gaugeDecimals: value }); }} />
+              </div>
+            </div>
+          </div>
+        )}
+
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-semibold text-text-primary">تنظیمات ADC</span>

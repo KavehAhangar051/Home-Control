@@ -7,6 +7,7 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import type { AnalogRangeRule, Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
@@ -270,6 +271,28 @@ export function AnalogRangeRuleCard({
         )}
 
         <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor={`analog-range-gauge-tone-${baseId}`} className="text-xs font-semibold">
+              رنگ Gauge هنگام فعال شدن این شرط
+            </Label>
+            <Select
+              id={`analog-range-gauge-tone-${baseId}`}
+              value={rule.gaugeTone ?? "success"}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (["accent", "success", "warning", "danger", "neutral"].includes(value)) {
+                  onUpdate({ gaugeTone: value as NonNullable<AnalogRangeRule["gaugeTone"]> });
+                }
+              }}
+              className="h-10 text-sm"
+            >
+              <option value="accent">رنگ اصلی</option>
+              <option value="success">سبز — عادی</option>
+              <option value="warning">زرد — هشدار</option>
+              <option value="danger">قرمز — خطر</option>
+              <option value="neutral">خنثی</option>
+            </Select>
+          </div>
           <AnalogRangeActionsEditor
             title="هنگام ورود به بازه"
             edge="enter"
