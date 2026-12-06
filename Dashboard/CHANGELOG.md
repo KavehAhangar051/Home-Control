@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.13] - 2026-12-06
+
+### Fixed
+
+- Coalesces concurrent permission-status refreshes across onboarding and Settings, and reads Android microphone/notification states through one native bridge call. Permission status remains live on each refresh; the onboarding UI and all existing motion are preserved.
+
 ## [1.12.12] - 2026-12-06
 
 ### Fixed

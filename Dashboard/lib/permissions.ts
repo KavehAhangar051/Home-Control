@@ -2,11 +2,12 @@
 
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import {
-  checkAndroidPermission,
+  checkAndroidPermissions,
   isAndroidNativeRuntime,
   openAndroidAppSettings,
   requestAndroidPermission,
   showAndroidNotification,
+  type AndroidPermissionStatus,
 } from "@/lib/capacitor/android-permissions";
 import {
   checkIosVoicePermissions,
@@ -292,15 +293,15 @@ function getIosVoicePermissionSnapshot(permissions: {
   };
 }
 
-async function probeMicrophonePermission(): Promise<DashboardPermissionSnapshot> {
+async function probeMicrophonePermission(
+  androidStatus: AndroidPermissionStatus = "unsupported",
+): Promise<DashboardPermissionSnapshot> {
   if (isAndroidNativeRuntime()) {
-    const nativeStatus = await checkAndroidPermission("microphone");
-
-    if (nativeStatus !== "unsupported") {
+    if (androidStatus !== "unsupported") {
       return {
         id: "microphone",
-        status: nativeStatus,
-        detail: nativeStatus === "granted" ? "مجوز میکروفون اندروید فعال است" : undefined,
+        status: androidStatus,
+        detail: androidStatus === "granted" ? "مجوز میکروفون اندروید فعال است" : undefined,
       };
     }
   }
@@ -370,15 +371,15 @@ function probeAudioPermission(): DashboardPermissionSnapshot {
   return { id: "audio", status: "prompt" };
 }
 
-async function probeNotificationsPermission(): Promise<DashboardPermissionSnapshot> {
+async function probeNotificationsPermission(
+  androidStatus: AndroidPermissionStatus = "unsupported",
+): Promise<DashboardPermissionSnapshot> {
   if (isAndroidNativeRuntime()) {
-    const nativeStatus = await checkAndroidPermission("notifications");
-
-    if (nativeStatus !== "unsupported") {
+    if (androidStatus !== "unsupported") {
       return {
         id: "notifications",
-        status: nativeStatus,
-        detail: nativeStatus === "granted" ? "اعلان‌های اندروید فعال هستند" : undefined,
+        status: androidStatus,
+        detail: androidStatus === "granted" ? "اعلان‌های اندروید فعال هستند" : undefined,
       };
     }
   }
@@ -413,22 +414,49 @@ function probeWakeLockPermission(): DashboardPermissionSnapshot {
 /**
  * Inspects real browser APIs for every permission/capability used by the dashboard.
  */
-export async function probeAllDashboardPermissions(): Promise<
+let permissionProbeInFlight: Promise<
+  Record<DashboardPermissionId, DashboardPermissionSnapshot>
+> | null = null;
+
+/**
+ * Reads current permission state without caching it; concurrent UI refreshes share one probe.
+ */
+export function probeAllDashboardPermissions(): Promise<
   Record<DashboardPermissionId, DashboardPermissionSnapshot>
 > {
-  const [storage, microphone, notifications] = await Promise.all([
-    probeStoragePermission(),
-    probeMicrophonePermission(),
-    probeNotificationsPermission(),
-  ]);
+  if (permissionProbeInFlight) return permissionProbeInFlight;
 
-  return {
-    storage,
-    microphone,
-    audio: probeAudioPermission(),
-    notifications,
-    wakeLock: probeWakeLockPermission(),
+  const probe = (async () => {
+    const androidPermissionsPromise = isAndroidNativeRuntime()
+      ? checkAndroidPermissions()
+      : Promise.resolve(null);
+
+    const [storage, androidPermissions] = await Promise.all([
+      probeStoragePermission(),
+      androidPermissionsPromise,
+    ]);
+
+    const [microphone, notifications] = await Promise.all([
+      probeMicrophonePermission(androidPermissions?.microphone),
+      probeNotificationsPermission(androidPermissions?.notifications),
+    ]);
+
+    return {
+      storage,
+      microphone,
+      audio: probeAudioPermission(),
+      notifications,
+      wakeLock: probeWakeLockPermission(),
+    };
+  })();
+
+  permissionProbeInFlight = probe;
+  const clearPendingProbe = () => {
+    if (permissionProbeInFlight === probe) permissionProbeInFlight = null;
   };
+  void probe.then(clearPendingProbe, clearPendingProbe);
+
+  return probe;
 }
 
 async function requestStoragePersistence(): Promise<boolean> {

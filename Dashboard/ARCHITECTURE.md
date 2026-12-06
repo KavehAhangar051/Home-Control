@@ -1296,3 +1296,10 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 - The active panel's `ResizeObserver` now supplies its first size measurement from the observer's border-box metrics instead of forcing synchronous `offsetWidth`/`offsetHeight` reads in the click's layout-effect path; the DOM-size fallback is retained for older engines. Motion's existing spring and panel entrance remain unchanged.
 - The panel content wrapper participates in nested Motion layout projection, counter-scaling its contents while the expanding shell and panel viewport animate. The original panel content, drag dismissal, RTL layout, reduced-motion behavior, and visual surface are preserved.
 - These are Dashboard-only presentation/runtime scheduling changes. No hardware state, MQTT/WebSocket payload, persistence, automation, or ESP32 behavior changes. FPS improvement remains unverified until a matched mobile browser/WebView trace is captured.
+
+
+## Permission status probe scheduling (6 December 2026)
+
+- Android microphone and notification status are read from one `AndroidRuntimePermissions.checkPermissions()` bridge call per probe instead of two independent native calls.
+- Dashboard permission status reads are single-flight: the onboarding modal and Settings stability card share an already-running probe, while later refreshes still query the live platform state. No time-based permission cache is introduced, so returning from system settings continues to refresh authoritative status.
+- Existing onboarding layout, backdrop, row entrance choreography, status labels, permission prompts, consent persistence, and reduced-motion behavior are unchanged. This is a Dashboard-only runtime optimization; native permission APIs and ESP32/MQTT/backend contracts are unchanged. Device-level frame-time impact remains unmeasured without a matched browser/Android WebView trace.

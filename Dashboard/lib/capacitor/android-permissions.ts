@@ -89,18 +89,37 @@ function normalizePermissionStatus(status?: string): AndroidPermissionStatus {
   return "unsupported";
 }
 
-export async function checkAndroidPermission(
-  alias: AndroidPermissionAlias,
-): Promise<AndroidPermissionStatus> {
-  if (!isAndroidNativeRuntime()) return "unsupported";
+const UNSUPPORTED_PERMISSION_STATUSES: Record<
+  AndroidPermissionAlias,
+  AndroidPermissionStatus
+> = {
+  notifications: "unsupported",
+  microphone: "unsupported",
+};
+
+export async function checkAndroidPermissions(): Promise<
+  Record<AndroidPermissionAlias, AndroidPermissionStatus>
+> {
+  if (!isAndroidNativeRuntime()) return UNSUPPORTED_PERMISSION_STATUSES;
 
   try {
     const statuses = await AndroidRuntimePermissions.checkPermissions();
 
-    return normalizePermissionStatus(statuses[alias]);
+    return {
+      notifications: normalizePermissionStatus(statuses.notifications),
+      microphone: normalizePermissionStatus(statuses.microphone),
+    };
   } catch {
-    return "unsupported";
+    return UNSUPPORTED_PERMISSION_STATUSES;
   }
+}
+
+export async function checkAndroidPermission(
+  alias: AndroidPermissionAlias,
+): Promise<AndroidPermissionStatus> {
+  const statuses = await checkAndroidPermissions();
+
+  return statuses[alias];
 }
 
 export async function requestAndroidPermission(
