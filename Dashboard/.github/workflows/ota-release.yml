@@ -44,7 +44,7 @@ jobs:
     if: startsWith(github.ref_name, 'dashboard-v')
     needs: validate-release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: write
       id-token: write
@@ -222,13 +222,77 @@ jobs:
           done < <(find .ota-delta-assets -maxdepth 1 -type f -print | sort)
 
           if (( ${#NEEDS_UPLOAD[@]} > 0 )); then
-            IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.draft')"
-            if [[ "$IS_DRAFT" != "true" ]]; then
-              echo "::error::Release is no longer a draft; refusing to upload stale or missing assets."
-              exit 1
-            fi
-            # Upload as one batch to minimize GitHub API calls and avoid secondary rate limits.
-            gh release upload "$RELEASE_TAG" "${NEEDS_UPLOAD[@]}" --repo "$GITHUB_REPOSITORY"
+            echo "Uploading ${#NEEDS_UPLOAD[@]} verified OTA delta assets with rate limiting."
+            UPLOAD_INDEX=0
+            for FILE in "${NEEDS_UPLOAD[@]}"; do
+              UPLOAD_INDEX=$((UPLOAD_INDEX + 1))
+              ASSET_NAME="${FILE##*/}"
+              EXPECTED_SIZE="$(stat -c '%s' "$FILE")"
+              EXPECTED_DIGEST="sha256:$(sha256sum "$FILE" | cut -d ' ' -f 1)"
+
+              # Recheck draft state periodically without creating an API request for every asset.
+              if (( UPLOAD_INDEX == 1 || (UPLOAD_INDEX - 1) % 25 == 0 )); then
+                IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.draft')"
+                if [[ "$IS_DRAFT" != "true" ]]; then
+                  echo "::error::Release is no longer a draft; refusing to upload $ASSET_NAME."
+                  exit 1
+                fi
+              fi
+
+              UPLOADED=false
+              for ATTEMPT in 1 2 3 4; do
+                ERROR_FILE="$(mktemp)"
+                if gh release upload "$RELEASE_TAG" "$FILE" --repo "$GITHUB_REPOSITORY" >"$ERROR_FILE" 2>&1; then
+                  cat "$ERROR_FILE"
+                  rm -f "$ERROR_FILE"
+                  UPLOADED=true
+                  break
+                else
+                  UPLOAD_STATUS=$?
+                fi
+
+                cat "$ERROR_FILE" >&2
+                if ! grep -Eqi 'secondary rate limit|rate limit exceeded|abuse detection|HTTP 429|HTTP 502|HTTP 503|HTTP 504|timed out|connection reset' "$ERROR_FILE"; then
+                  rm -f "$ERROR_FILE"
+                  exit "$UPLOAD_STATUS"
+                fi
+                rm -f "$ERROR_FILE"
+
+                # A timed-out upload may still have completed on GitHub; verify before retrying.
+                RELEASE_JSON="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
+                if [[ "$(jq -r '.draft' <<< "$RELEASE_JSON")" != "true" ]]; then
+                  echo "::error::Release was published during upload; stopping retries."
+                  exit 1
+                fi
+                EXISTING_ASSET="$(jq -c --arg name "$ASSET_NAME" '[.assets[] | select(.name == $name)] | first // empty' <<< "$RELEASE_JSON")"
+                if [[ -n "$EXISTING_ASSET" ]] &&
+                   [[ "$(jq -r '.size' <<< "$EXISTING_ASSET")" == "$EXPECTED_SIZE" ]] &&
+                   [[ "$(jq -r '.digest // empty' <<< "$EXISTING_ASSET")" == "$EXPECTED_DIGEST" ]]; then
+                  echo "Upload response was transient; GitHub already has the verified asset $ASSET_NAME."
+                  UPLOADED=true
+                  break
+                fi
+
+                if (( ATTEMPT == 4 )); then
+                  echo "::error::Could not upload $ASSET_NAME after four attempts."
+                  exit 1
+                fi
+
+                BACKOFF=$((60 * ATTEMPT))
+                echo "::warning::Transient GitHub upload limit for $ASSET_NAME; retrying in ${BACKOFF}s (attempt $((ATTEMPT + 1))/4)."
+                sleep "$BACKOFF"
+              done
+
+              if [[ "$UPLOADED" != "true" ]]; then
+                echo "::error::OTA delta asset upload did not complete: $ASSET_NAME"
+                exit 1
+              fi
+
+              # Keep the upload cadence below burst limits; the retry path uses longer backoff.
+              if (( UPLOAD_INDEX < ${#NEEDS_UPLOAD[@]} )); then
+                sleep 2
+              fi
+            done
           fi
 
       - name: Embed digest-pinned OTA manifest in release metadata

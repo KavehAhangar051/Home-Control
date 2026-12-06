@@ -19,6 +19,7 @@
 ## OTA release integrity invariants
 
 - Delta asset filenames are derived from normalized output paths, so the same name can exist with stale bytes from an earlier attempt. Before reusing a draft-release asset, compare its GitHub byte size and SHA-256 with the freshly packaged file. Replace a mismatched asset only while the release is a draft; never delete or overwrite assets in a published release.
+- Upload Delta assets one at a time with a two-second cadence rather than a large concurrent/bulk burst. Retry only recognized transient GitHub secondary-rate-limit or gateway/timeout failures, with bounded 60/120/180-second backoff. After an ambiguous upload failure, inspect Release asset metadata first and accept the upload only when both byte size and SHA-256 match. Fail closed on permission, validation, or non-transient errors.
 - The final release gate must validate the embedded manifest digest, manifest version/schema, safe target paths, asset URLs, every referenced asset's size and SHA-256, and the required Next.js entry files before publishing. The full OTA ZIP remains the verified fallback when delta packaging is unavailable.
 
 ## Voice command matching invariants
