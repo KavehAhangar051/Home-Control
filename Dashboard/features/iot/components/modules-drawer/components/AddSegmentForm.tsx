@@ -14,14 +14,13 @@ import { cn } from "@/lib/utils";
 import type { Segment } from "../core/types";
 import { type OnAddSegmentFn, useAddSegmentForm } from "../hooks/useAddSegmentForm";
 import AddSegmentFormActions from "./AddSegmentFormActions";
+import AddSegmentDetailsStep from "./AddSegmentDetailsStep";
 import AddSegmentTypeStep from "./AddSegmentTypeStep";
 import AddSegmentWizardStepFrame from "./AddSegmentWizardStepFrame";
 import { WIZARD_STEP_LABELS } from "./segmentWizardMeta";
 
 const loadHardwareStep = () => import("./AddSegmentHardwareStep");
-const loadDetailsStep = () => import("./AddSegmentDetailsStep");
 const LazyHardwareStep = lazy(loadHardwareStep);
-const LazyDetailsStep = lazy(loadDetailsStep);
 
 function StepLoadingFallback({ label }: { label: string }) {
   return (
@@ -148,12 +147,7 @@ export default function AddSegmentForm({
 
   const preloadNextStep = useCallback(() => {
     if (step === 0) void loadHardwareStep().catch(() => undefined);
-    else if (step === 1) void loadDetailsStep().catch(() => undefined);
   }, [step]);
-
-  useEffect(() => {
-    if (step === 1) preloadNextStep();
-  }, [preloadNextStep, step]);
 
   const slideOffset = stepDirection * -14;
 
@@ -301,27 +295,25 @@ export default function AddSegmentForm({
                       slideOffset={slideOffset}
                       reduceMotion={reduceMotion}
                     >
-                      <Suspense fallback={<StepLoadingFallback label="نام‌گذاری قطعه" />}>
-                        <LazyDetailsStep
-                          selectedType={selectedType}
-                          customTitle={customTitle}
-                          setCustomTitle={setCustomTitle}
-                          activeStateLabel={activeStateLabel}
-                          setActiveStateLabel={setActiveStateLabel}
-                          inactiveStateLabel={inactiveStateLabel}
-                          setInactiveStateLabel={setInactiveStateLabel}
-                          groupName={groupName}
-                          setGroupName={setGroupName}
-                          segmentIcon={segmentIcon}
-                          setSegmentIcon={setSegmentIcon}
-                          groupIcon={groupIcon}
-                          setGroupIcon={setGroupIcon}
-                          existingGroups={groupsOrder}
-                          lockedGroupName={
-                            sourceMode === "virtual" ? selectedAuxNode?.groupName : undefined
-                          }
-                        />
-                      </Suspense>
+                      <AddSegmentDetailsStep
+                        selectedType={selectedType}
+                        customTitle={customTitle}
+                        setCustomTitle={setCustomTitle}
+                        activeStateLabel={activeStateLabel}
+                        setActiveStateLabel={setActiveStateLabel}
+                        inactiveStateLabel={inactiveStateLabel}
+                        setInactiveStateLabel={setInactiveStateLabel}
+                        groupName={groupName}
+                        setGroupName={setGroupName}
+                        segmentIcon={segmentIcon}
+                        setSegmentIcon={setSegmentIcon}
+                        groupIcon={groupIcon}
+                        setGroupIcon={setGroupIcon}
+                        existingGroups={groupsOrder}
+                        lockedGroupName={
+                          sourceMode === "virtual" ? selectedAuxNode?.groupName : undefined
+                        }
+                      />
                     </AddSegmentWizardStepFrame>
                   )}
                 </AnimatePresence>
