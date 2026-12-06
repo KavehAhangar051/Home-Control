@@ -53,9 +53,13 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
           ...(configuredCommands ?? []).map((command) => command.phrase),
           ...configuredSegments.map((segment) => segment.title),
         ].flatMap((phrase) => {
-          const trimmedPhrase = phrase.trim();
+          const words = phrase.trim().split(/\\s+/).filter(Boolean);
 
-          return trimmedPhrase ? [trimmedPhrase] : [];
+          if (words.length === 0) return [];
+
+          if (words.length <= 2) return [words.join(" ")];
+
+          return words.slice(0, -1).map((word, index) => `${word} ${words[index + 1]}`);
         }),
       ),
     ).slice(0, 100);
