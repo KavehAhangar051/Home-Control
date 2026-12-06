@@ -26,17 +26,19 @@ export default function AddSegmentTypeStep({
   onOpenAuxNodeModal,
   animationsEnabled = true,
 }: AddSegmentTypeStepProps) {
+  const selectionTransition = animationsEnabled ? "transition-colors" : "transition-none";
+
   return (
-    <div className="space-y-5 sm:space-y-6 @container">
-      <fieldset aria-describedby="segment-type-hint" className="space-y-2.5 sm:space-y-3">
+    <div className="space-y-4 @container sm:space-y-5">
+      <fieldset aria-describedby="segment-type-hint" className="space-y-2">
         <legend className="text-base font-semibold leading-snug text-text-primary sm:text-lg">
           نوع قطعه
         </legend>
         <p id="segment-type-hint" className="text-xs leading-5 text-text-secondary">
-          عملکرد سخت‌افزاری موردنیاز را انتخاب کنید.
+          عملکرد موردنیاز را انتخاب کنید.
         </p>
 
-        <div className="grid grid-cols-1 gap-2.5 @min-[420px]:grid-cols-2 sm:gap-3">
+        <div className="grid grid-cols-1 gap-2 @min-[420px]:grid-cols-2 sm:gap-2.5">
           {SEGMENT_TYPE_OPTIONS.map((option) => {
             const Icon = option.icon;
             const isSelected = selectedType === option.value;
@@ -46,14 +48,12 @@ export default function AddSegmentTypeStep({
               <label
                 key={option.value}
                 className={cn(
-                  "group relative flex min-h-24 cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset sm:gap-3.5 sm:p-4",
-                  animationsEnabled
-                    ? "transition-[border-color,background-color]"
-                    : "transition-none",
+                  "group flex min-h-[76px] cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset",
+                  selectionTransition,
                   "motion-reduce:transition-none",
                   isSelected
-                    ? "border-accent3 bg-accent3/10 ring-1 ring-accent3/25"
-                    : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg",
+                    ? "border-accent3/45 bg-accent3/10"
+                    : "border-border-color/70 bg-bg-main hover:border-border-color hover:bg-card-hover-bg",
                 )}
               >
                 <input
@@ -67,42 +67,41 @@ export default function AddSegmentTypeStep({
                 />
                 <span
                   className={cn(
-                    "mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl border",
-                    animationsEnabled ? "transition-colors" : "transition-none",
+                    "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                    selectionTransition,
                     "motion-reduce:transition-none",
                     isSelected
-                      ? "border-accent3/30 bg-accent3 text-accent3-foreground"
-                      : "border-border-color bg-card-bg-solid text-text-secondary group-hover:text-text-primary",
+                      ? "bg-accent3/15 text-accent3"
+                      : "bg-card-bg-solid text-text-secondary group-hover:text-text-primary",
                   )}
                 >
-                  <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                  <Icon className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
                 </span>
 
                 <span className="min-w-0 flex-1 space-y-0.5">
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="whitespace-normal break-words font-sans text-sm font-semibold leading-5 text-text-primary sm:text-[15px] sm:leading-6">
-                      {option.label}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "flex size-5 shrink-0 items-center justify-center rounded-full border",
-                        animationsEnabled ? "transition-colors" : "transition-none",
-                        "motion-reduce:transition-none",
-                        isSelected
-                          ? "border-accent3 bg-accent3 text-accent3-foreground"
-                          : "border-border-color bg-transparent text-transparent",
-                      )}
-                    >
-                      <Check className="size-3" strokeWidth={2.5} />
-                    </span>
+                  <span className="block whitespace-normal break-words text-sm font-semibold leading-5 text-text-primary">
+                    {option.label}
                   </span>
                   <span
                     id={hintId}
-                    className="block text-xs leading-5 text-text-secondary sm:text-[13px]"
+                    className="block text-xs leading-[1.35rem] text-text-secondary"
                   >
                     {option.summary}
                   </span>
+                </span>
+
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "flex size-[18px] shrink-0 items-center justify-center rounded-full",
+                    selectionTransition,
+                    "motion-reduce:transition-none",
+                    isSelected
+                      ? "bg-accent3 text-accent3-foreground"
+                      : "border border-border-color/80 text-transparent",
+                  )}
+                >
+                  <Check className="size-3" strokeWidth={2.6} />
                 </span>
               </label>
             );
@@ -110,17 +109,17 @@ export default function AddSegmentTypeStep({
         </div>
       </fieldset>
 
-      <fieldset className="space-y-3">
+      <fieldset className="space-y-2">
         <legend className="text-sm font-semibold text-text-primary">برد متصل</legend>
-        <div className="grid grid-cols-1 gap-2.5 @min-[420px]:grid-cols-2 sm:gap-3">
+        <div className="grid grid-cols-2 gap-2">
           <label
             className={cn(
-              "flex min-h-20 cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset sm:gap-3.5 sm:p-4",
-              animationsEnabled ? "transition-[border-color,background-color]" : "transition-none",
+              "flex min-h-[62px] cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset",
+              selectionTransition,
               "motion-reduce:transition-none",
               sourceMode === "local"
-                ? "border-accent3 bg-accent3/10 ring-1 ring-accent3/25"
-                : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg",
+                ? "border-accent3/45 bg-accent3/10"
+                : "border-border-color/70 bg-bg-main hover:bg-card-hover-bg",
             )}
           >
             <input
@@ -131,49 +130,35 @@ export default function AddSegmentTypeStep({
               onChange={() => setSourceMode("local")}
               className="sr-only"
             />
-            <span
+            <Server
               className={cn(
-                "flex size-10 shrink-0 items-center justify-center rounded-xl border",
-                animationsEnabled ? "transition-colors" : "transition-none",
-                "motion-reduce:transition-none",
-                sourceMode === "local"
-                  ? "border-accent3/30 bg-accent3 text-accent3-foreground"
-                  : "border-border-color bg-card-bg-solid text-text-secondary",
+                "size-[18px] shrink-0",
+                sourceMode === "local" ? "text-accent3" : "text-text-secondary",
               )}
-            >
-              <Server className="size-5" strokeWidth={1.75} aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1 space-y-0.5">
-              <span className="block whitespace-normal break-words text-sm font-semibold text-text-primary sm:text-[15px]">
-                برد مرکزی (ESP32)
-              </span>
-              <span className="block text-xs leading-5 text-text-secondary sm:text-[13px]">
-                پایه‌های مستقیم هاب اصلی
-              </span>
-            </span>
-            <span
+              strokeWidth={1.8}
               aria-hidden="true"
-              className={cn(
-                "flex size-5 shrink-0 items-center justify-center rounded-full border",
-                animationsEnabled ? "transition-colors" : "transition-none",
-                "motion-reduce:transition-none",
-                sourceMode === "local"
-                  ? "border-accent3 bg-accent3 text-accent3-foreground"
-                  : "border-border-color bg-transparent text-transparent",
-              )}
-            >
-              <Check className="size-3" strokeWidth={2.5} />
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold leading-5 text-text-primary sm:text-sm">
+                برد مرکزی
+              </span>
+              <span className="block text-[11px] leading-4 text-text-secondary">
+                ESP32
+              </span>
             </span>
+            {sourceMode === "local" && (
+              <Check className="size-4 shrink-0 text-accent3" strokeWidth={2.5} aria-hidden="true" />
+            )}
           </label>
 
           <label
             className={cn(
-              "flex min-h-20 cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset sm:gap-3.5 sm:p-4",
-              animationsEnabled ? "transition-[border-color,background-color]" : "transition-none",
+              "flex min-h-[62px] cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset",
+              selectionTransition,
               "motion-reduce:transition-none",
               sourceMode === "virtual"
-                ? "border-accent3 bg-accent3/10 ring-1 ring-accent3/25"
-                : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg",
+                ? "border-accent3/45 bg-accent3/10"
+                : "border-border-color/70 bg-bg-main hover:bg-card-hover-bg",
             )}
           >
             <input
@@ -184,55 +169,41 @@ export default function AddSegmentTypeStep({
               onChange={() => setSourceMode("virtual")}
               className="sr-only"
             />
-            <span
+            <Cpu
               className={cn(
-                "flex size-10 shrink-0 items-center justify-center rounded-xl border",
-                animationsEnabled ? "transition-colors" : "transition-none",
-                "motion-reduce:transition-none",
-                sourceMode === "virtual"
-                  ? "border-accent3/30 bg-accent3 text-accent3-foreground"
-                  : "border-border-color bg-card-bg-solid text-text-secondary",
+                "size-[18px] shrink-0",
+                sourceMode === "virtual" ? "text-accent3" : "text-text-secondary",
               )}
-            >
-              <Cpu className="size-5" strokeWidth={1.75} aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1 space-y-0.5">
-              <span className="block whitespace-normal break-words text-sm font-semibold text-text-primary sm:text-[15px]">
-                برد کمکی بی‌سیم
-              </span>
-              <span className="block text-xs leading-5 text-text-secondary sm:text-[13px]">
-                {auxNodes.length > 0
-                  ? `${auxNodes.length} برد ثبت‌شده · متصل به هاب`
-                  : "ماژول جانبی ESP-NOW"}
-              </span>
-            </span>
-            <span
+              strokeWidth={1.8}
               aria-hidden="true"
-              className={cn(
-                "flex size-5 shrink-0 items-center justify-center rounded-full border",
-                animationsEnabled ? "transition-colors" : "transition-none",
-                "motion-reduce:transition-none",
-                sourceMode === "virtual"
-                  ? "border-accent3 bg-accent3 text-accent3-foreground"
-                  : "border-border-color bg-transparent text-transparent",
-              )}
-            >
-              <Check className="size-3" strokeWidth={2.5} />
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold leading-5 text-text-primary sm:text-sm">
+                برد کمکی
+              </span>
+              <span className="block text-[11px] leading-4 text-text-secondary">
+                {auxNodes.length > 0
+                  ? `${auxNodes.length} برد ثبت‌شده`
+                  : "بی‌سیم · ESP-NOW"}
+              </span>
             </span>
+            {sourceMode === "virtual" && (
+              <Check className="size-4 shrink-0 text-accent3" strokeWidth={2.5} aria-hidden="true" />
+            )}
           </label>
         </div>
 
         {sourceMode === "virtual" && auxNodes.length === 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border-color bg-bg-main px-4 py-3 text-xs text-text-secondary">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border-color/80 px-3 py-2.5 text-xs text-text-secondary">
             <p role="status">
-              هنوز برد کمکی ثبت نشده است؛ برای انتخاب پایه ابتدا برد را تعریف کنید.
+              هنوز برد کمکی ثبت نشده است؛ ابتدا آن را تعریف کنید.
             </p>
             <button
               type="button"
               onClick={onOpenAuxNodeModal}
               className={cn(
-                "inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-accent3/40 bg-accent3/10 px-3 text-xs font-semibold text-accent3 hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                animationsEnabled ? "transition-colors" : "transition-none",
+                "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold text-accent3 hover:bg-accent3/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                selectionTransition,
                 "motion-reduce:transition-none",
               )}
             >

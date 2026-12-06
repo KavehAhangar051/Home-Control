@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.15] - 2026-12-06
+
+### Changed
+
+- Simplifies the mobile add-segment wizard header and selection cards with a compact progress-bar treatment, lighter selection surfaces, and tighter board-source choices. Preserves all segment types, board selection, keyboard access, and the existing animation behavior.
+
 ## [1.12.14] - 2026-12-06
 
 ### Changed

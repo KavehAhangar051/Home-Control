@@ -182,16 +182,16 @@ export default function AddSegmentForm({
       >
         <div className="min-w-0 sm:bezel-shell">
           <Card className="bezel-core w-full min-w-0 !gap-4 !p-3.5 sm:!gap-6 sm:!p-6 lg:!p-7">
-            <header className="border-b border-border-color/80 pb-3.5 pt-0.5 sm:pb-5 sm:pt-1">
-              <div className="mb-3 flex items-center justify-between gap-3">
+            <header className="space-y-3 pb-1 pt-0.5 sm:space-y-3.5 sm:pb-1 sm:pt-1">
+              <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-text-primary">افزودن قطعه جدید</p>
+                  <p className="text-sm font-semibold text-text-primary">افزودن قطعه جدید</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => openAuxNodeModal()}
                   className={cn(
-                    "inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border-color bg-card-bg-solid px-3 text-xs font-semibold text-text-primary hover:border-accent3 hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                    "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                     animationsEnabled ? "transition-colors" : "transition-none",
                     "motion-reduce:transition-none",
                   )}
@@ -208,7 +208,8 @@ export default function AddSegmentForm({
               <ProgressSteps
                 steps={STEP_LABELS}
                 current={step}
-                size={isSmUp ? "lg" : "md"}
+                variant="bars"
+                size={isSmUp ? "md" : "sm"}
                 reducedMotion={reduceMotion}
                 ariaLabel="مراحل افزودن قطعه"
                 onStepPress={handleProgressStepPress}
