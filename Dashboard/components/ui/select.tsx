@@ -177,6 +177,12 @@ const TRIGGER_SIZE_CLASSES: Record<SelectSize, string> = {
   md: "h-10 rounded-xl px-3 text-sm gap-2",
 };
 
+const TRIGGER_HEIGHT: Record<SelectSize, number> = {
+  xs: 28,
+  sm: 32,
+  md: 40,
+};
+
 const ITEM_SIZE_CLASSES: Record<SelectSize, string> = {
   xs: "rounded-md px-2 py-1.5 text-[11px]",
   sm: "rounded-lg px-2.5 py-1.5 text-xs",
@@ -227,19 +233,9 @@ export function Select({
   const generatedId = React.useId();
   const selectId = id ?? generatedId;
   const errorId = `${selectId}-error`;
-  const [isFinePointer, setIsFinePointer] = React.useState(false);
   const [isOpen, setIsOpen] = React.useState(false);
   const reducedMotion = useDashboardReducedMotion();
   const morphTransition = reducedMotion ? { duration: 0 } : SPRING_MORPH;
-
-  React.useEffect(() => {
-    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const sync = () => setIsFinePointer(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-
-    return () => mq.removeEventListener("change", sync);
-  }, []);
 
   const { entries, optionMap } = React.useMemo(() => parseSelectChildren(children), [children]);
 
@@ -401,10 +397,10 @@ export function Select({
 
           <SelectPrimitive.Portal>
             <SelectPrimitive.Positioner
-              alignItemWithTrigger={isFinePointer}
+              alignItemWithTrigger={false}
               side="bottom"
               align="start"
-              sideOffset={isFinePointer ? 0 : 6}
+              sideOffset={-TRIGGER_HEIGHT[size]}
               className="isolate z-[120] outline-none"
             >
               <SelectPrimitive.Popup
