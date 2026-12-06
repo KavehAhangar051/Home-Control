@@ -32,8 +32,10 @@ All dashboard dropdown selectors use the shared Morph Select surface: the trigge
 ## Custom Buttons settings
 
 - Keep `Settings → دکمه‌های سفارشی` as an inline editor. Preserve the shared `DashboardIconPicker`, live title/icon preview, existing operation builder, validation and `MacroSidebar` quick-run behavior.
-- Show saved buttons as responsive, easy-to-scan rows. Keep custom titles readable, group operation counts as compact metadata, and place edit/remove controls in a separate action area.
-- Use shared `Button` variants for primary, secondary and selected actions. Keep touch controls at least 44px high on narrow layouts, with visible keyboard focus.
+- Give the saved-button list a distinct heading, a compact count, and one clear creation action. Keep saved buttons as responsive, easy-to-scan rows with readable titles, compact operation metadata, and a separate edit/remove action area.
+- Keep the editor as one primary surface. Present its operation builder as a spaced sequence with clear separators rather than nesting multiple bordered cards. The operation type selector, analog mode selector, and output-state choices remain visibly grouped and full-width where needed.
+- Use shared `Button` variants for primary, secondary and selected actions. Keep touch controls at least 44px high on narrow layouts, inputs at least 16px on mobile, and visible keyboard focus.
+- Keep technical HTTP values LTR and monospace while Persian labels remain RTL. Preserve accessible names for header fields and action controls.
 - Remove saved buttons through the shared `DeleteButton` confirmation. «خاموش» is an ordinary output state, not a destructive action.
 - When no digital/PWM output exists, state briefly that HTTP actions are still available.
 - UI refinements must not change macro records, GPIO/HTTP action payloads, MQTT or ESP32 execution behavior.

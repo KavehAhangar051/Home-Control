@@ -58,7 +58,7 @@ export function MacroActionCard({
   const badgeLabel = isHttpAction
     ? `درخواست ${action.httpRequest?.method ?? "GET"}`
     : isAnalogTarget
-      ? `خروجی آنالوگ PWM (${pwmResolution} بیت)`
+      ? "خروجی آنالوگ"
       : "خروجی دیجیتال";
 
   const handleActionKindChange = (nextKind: MacroActionKind) => {
@@ -140,9 +140,9 @@ export function MacroActionCard({
   };
 
   return (
-    <div className="space-y-4 rounded-xl border border-border-color bg-card-bg-solid p-3 sm:p-4">
+    <section className="space-y-4 border-t border-border-color/80 pt-4 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color/70 pb-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="rounded-lg border border-border-color bg-bg-primary px-2 py-0.5 text-xs font-bold text-text-primary">
             عملیات {index + 1}
           </span>
@@ -173,19 +173,19 @@ export function MacroActionCard({
         icons="selected"
         sound
       >
-        <TabsList aria-label={`نوع عملیات ${index + 1}`} className="grid w-full grid-cols-2 bg-bg-primary">
+        <TabsList aria-label={`نوع عملیات ${index + 1}`} className="grid w-full grid-cols-2 rounded-xl border border-border-color bg-bg-primary p-1">
           <TabsTrigger
             value="segment"
             disabled={!outputs.length}
             icon={<Cpu className="size-3.5 shrink-0" aria-hidden="true" />}
-            className="min-h-11 px-2.5 py-1 text-xs font-semibold sm:min-h-9"
+            className="min-h-11 px-2.5 py-1 text-xs font-semibold sm:min-h-10"
           >
             کنترل قطعه (GPIO)
           </TabsTrigger>
           <TabsTrigger
             value="http"
             icon={<Globe className="size-3.5 shrink-0" aria-hidden="true" />}
-            className="min-h-11 px-2.5 py-1 text-xs font-semibold sm:min-h-9"
+            className="min-h-11 px-2.5 py-1 text-xs font-semibold sm:min-h-10"
           >
             درخواست HTTP / HTTPS
           </TabsTrigger>
@@ -202,7 +202,7 @@ export function MacroActionCard({
         <>
           {/* Target Output Selection */}
           <div className="space-y-1.5 text-xs">
-            <Label htmlFor={targetPinId} className="text-sm font-semibold text-text-secondary">
+            <Label htmlFor={targetPinId} className="text-sm font-semibold text-text-primary">
               قطعه هدف
             </Label>
             <Select
@@ -230,10 +230,9 @@ export function MacroActionCard({
               onChange={onChange}
             />
           ) : (
-            <fieldset
-              aria-label={`وضعیت خروجی عملیات ${index + 1}`}
-              className="grid grid-cols-2 gap-2 rounded-xl border border-border-color bg-bg-primary p-1.5"
-            >
+            <fieldset className="space-y-2 rounded-xl border border-border-color bg-bg-primary p-2">
+              <legend className="px-1 text-xs font-semibold text-text-secondary">وضعیت خروجی</legend>
+              <div className="grid grid-cols-2 gap-2">
               <Button
                 type="button"
                 variant={action.actionOn ? "accent" : "outline"}
@@ -254,6 +253,7 @@ export function MacroActionCard({
               >
                 خاموش
               </Button>
+              </div>
             </fieldset>
           )}
         </>
@@ -273,6 +273,6 @@ export function MacroActionCard({
           })
         }
       />
-    </div>
+    </section>
   );
 }

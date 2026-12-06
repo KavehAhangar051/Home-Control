@@ -1,3 +1,7 @@
+## 1.13.3 — Refine custom-button editor UX
+
+- Clarifies the custom-button list and creation flow, removes nested operation-card framing, improves responsive operation selectors and analog presets, and aligns HTTP/analog input sizing for mobile. Preserves macro records, validation, GPIO/HTTP payloads, MQTT, ESP32 execution, and Native behavior.
+
 ## 1.13.2 — Refine analog condition and input UX
 
 - Clarifies analog range state and measurement bounds, separates live-value indication from configured range bands, and formats LM35 threshold values to the sensor's configured display precision. Improves responsive grouping and field hierarchy without changing ADC conversion, LM35 calibration, rule validation, MQTT commands, persistence or Native behavior.
