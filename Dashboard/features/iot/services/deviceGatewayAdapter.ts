@@ -297,10 +297,12 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     if (shouldPersist && this.deps.isCloudflareEnabled()) {
       cloudflareAttempted = true;
+
       const result = await this.persistToCloudflare(
         () => this.deps.updateAnalogPinOnCloudflare(pin, clampedValue),
         `Failed to sync analog pin ${pin} value to Cloudflare:`,
       );
+
       cloudflareSucceeded = result?.success === true;
     }
 

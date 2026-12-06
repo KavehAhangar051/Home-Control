@@ -531,7 +531,7 @@ export function usePinOperations() {
         endLoading,
       );
     },
-    [setPinsState, showToast, beginLoading, endLoading],
+    [setPinsState, beginLoading, endLoading],
   );
 
   const handleTogglePin = useCallback(
@@ -577,7 +577,7 @@ export function usePinOperations() {
     async (actions: Array<{ targetPin: string; actionOn: boolean }>) => {
       return executeBatchPinUpdate(actions, beginLoading, endLoading, defaultDeviceSyncGateway);
     },
-    [showToast, beginLoading, endLoading],
+    [beginLoading, endLoading],
   );
 
   const handleExecuteMacro = useCallback(
