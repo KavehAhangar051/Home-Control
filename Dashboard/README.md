@@ -37,8 +37,6 @@ A browser-based dashboard for monitoring, configuring, and controlling ESP32 hom
 - MQTT communication over WebSocket and direct local WebSocket transport.
 - Cloudflare Worker/KV configuration synchronisation.
 - Optimistic digital and analogue pin updates with rollback paths.
-- Browser-local activity history for device commands, sensor reads and custom-button execution, with hardware-confirmed outcomes distinguished from transport delivery.
-- Priority-aware, de-duplicated notifications that preserve retry actions and respect user notification preferences.
 - Responsive RTL interface with configurable appearance and motion.
 - Static GitHub Pages export, mobile PWA, and Capacitor Android app.
 - User-triggered web-asset OTA updates from verified GitHub Releases.

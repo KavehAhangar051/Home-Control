@@ -3,11 +3,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { Macro, UiToastAction, UiToastType } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import {
-  appendActivityEvent,
-  type ActivityCategory,
-  type ActivityOutcome,
-} from "@/features/iot/services/activityHistory";
 import { defaultDeviceSyncGateway } from "@/features/iot/services/deviceGatewayAdapter";
 import { onMqttStateChange } from "@/features/iot/services/mqtt/client";
 import type { AckResponse, IDeviceSyncPort } from "@/features/iot/services/ports";
@@ -92,21 +87,6 @@ function formatAnalogOutputNotification(
   const formattedPercent = new Intl.NumberFormat("fa-IR").format(percent);
 
   return `میزان خروجی «${title}» روی ${formattedPercent}٪ تنظیم شد.`;
-}
-
-function recordActivity(
-  segment: { title: string } | undefined,
-  outcome: ActivityOutcome,
-  description: string,
-  activityContext: string,
-  category: ActivityCategory,
-): void {
-  appendActivityEvent({
-    category,
-    outcome,
-    title: segment?.title.trim() || "دستگاه",
-    description: activityContext ? `${activityContext} · ${description}` : description,
-  });
 }
 
 export interface PinsStateMap {
@@ -246,8 +226,6 @@ export async function executeSinglePinUpdate(
   endLoading: () => void,
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
   retryAttempt = 0,
-  activityContext = "کنترل مستقیم",
-  activityCategory: ActivityCategory = "device",
 ): Promise<boolean> {
   if (!pin) return false;
 
@@ -296,9 +274,7 @@ export async function executeSinglePinUpdate(
       beginLoading,
       endLoading,
       syncGateway,
-      retryAttempt + 1,
-      activityContext,
-      activityCategory,
+      retryAttempt + 1
     );
   });
 
@@ -343,13 +319,6 @@ export async function executeSinglePinUpdate(
     if (preventMqtt) {
       if (!delivered) {
         rollback();
-        recordActivity(
-          segment,
-          "failed",
-          "ذخیره تنظیمات دستگاه ناموفق بود.",
-          activityContext,
-          activityCategory,
-        );
         showToast(
           "ذخیره تنظیمات «" +
             (segment?.title.trim() || "دستگاه") +
@@ -363,13 +332,6 @@ export async function executeSinglePinUpdate(
       }
 
       clearTimerOverrides([pin]);
-      recordActivity(
-        segment,
-        "saved",
-        "تنظیمات دستگاه ذخیره شد.",
-        activityContext,
-        activityCategory,
-      );
       showToast(`تنظیمات «${segment?.title.trim() || "دستگاه"}» ذخیره شد.`, "success");
 
       return true;
@@ -379,13 +341,6 @@ export async function executeSinglePinUpdate(
 
     if (!hardwareWasSent) {
       rollback();
-      recordActivity(
-        segment,
-        "failed",
-        "فرمان به دستگاه ارسال نشد.",
-        activityContext,
-        activityCategory,
-      );
 
       const cloudflareDetail =
         cloudflareResult?.success === true
@@ -414,21 +369,6 @@ export async function executeSinglePinUpdate(
           )
         : formatPinStateNotification(segment, pinState);
 
-    const historyDescription = successMessage;
-
-    const cloudflareHistoryWarning =
-      cloudflareResult !== undefined && cloudflareResult?.success !== true
-        ? ` ${getCloudflareFailureMessage(cloudflareResult)}`
-        : "";
-
-    recordActivity(
-      segment,
-      "sent",
-      historyDescription + cloudflareHistoryWarning,
-      activityContext,
-      activityCategory,
-    );
-
     if (cloudflareResult !== undefined && cloudflareResult?.success !== true) {
       showToast(
         `${successMessage} ${getCloudflareFailureMessage(cloudflareResult)}`,
@@ -442,13 +382,6 @@ export async function executeSinglePinUpdate(
     return true;
   } catch (error) {
     console.error("Failed to update pin value:", error);
-    recordActivity(
-      segment,
-      "failed",
-      "ارسال فرمان تغییر وضعیت با خطا مواجه شد.",
-      activityContext,
-      activityCategory,
-    );
     rollback();
 
     showToast(
@@ -467,8 +400,6 @@ export interface SetPinAnalogOptions {
   persistToCloud?: boolean;
   preventMqtt?: boolean;
   timer?: number;
-  activityContext?: string;
-  activityCategory?: ActivityCategory;
 }
 
 /**
@@ -498,8 +429,6 @@ async function executeAnalogPinUpdate(
   const clampedValue = clampAnalogValue(value, resolution);
   const nextBoolState = clampedValue > 0;
   const persistToCloud = options?.persistToCloud !== false;
-  const activityContext = options?.activityContext ?? "کنترل مستقیم";
-  const activityCategory = options?.activityCategory ?? "device";
   const prevState = store.pinsState[pin];
   const prevAnalogValue = store.pinsAnalogValue[pin];
   let hardwareSent: boolean | undefined;
@@ -578,13 +507,6 @@ async function executeAnalogPinUpdate(
 
     if (!hardwareWasSent) {
       rollback();
-      recordActivity(
-        segment,
-        "failed",
-        "فرمان تنظیم خروجی به دستگاه ارسال نشد.",
-        activityContext,
-        activityCategory,
-      );
 
       const cloudflareDetail =
         cloudflareResult?.success === true
@@ -610,21 +532,6 @@ async function executeAnalogPinUpdate(
       getAnalogMaxDuty(resolution),
     );
 
-    const historyDescription = successMessage;
-
-    const cloudflareHistoryWarning =
-      cloudflareResult !== undefined && cloudflareResult?.success !== true
-        ? ` ${getCloudflareFailureMessage(cloudflareResult)}`
-        : "";
-
-    recordActivity(
-      segment,
-      "sent",
-      historyDescription + cloudflareHistoryWarning,
-      activityContext,
-      activityCategory,
-    );
-
     if (cloudflareResult !== undefined && cloudflareResult?.success !== true) {
       showToast(
         `${successMessage} ${getCloudflareFailureMessage(cloudflareResult)}`,
@@ -638,16 +545,6 @@ async function executeAnalogPinUpdate(
     return true;
   } catch (error) {
     console.error("Failed to update analog pin value:", error);
-
-    if (persistToCloud) {
-      recordActivity(
-        segment,
-        "failed",
-        "ارسال فرمان تنظیم خروجی با خطا مواجه شد.",
-        activityContext,
-        activityCategory,
-      );
-    }
 
     rollback();
 
@@ -670,8 +567,6 @@ export async function executeBatchPinUpdate(
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
   showToast?: ShowToastFn,
   retryAttempt = 0,
-  activityContext = "کنترل گروهی",
-  activityCategory: ActivityCategory = "device",
 ): Promise<boolean> {
   if (actions.length === 0) return false;
 
@@ -703,9 +598,7 @@ export async function executeBatchPinUpdate(
             endLoading,
             syncGateway,
             showToast,
-            retryAttempt + 1,
-            activityContext,
-            activityCategory,
+            retryAttempt + 1
           );
         })
       : undefined;
@@ -877,24 +770,6 @@ export async function executeBatchPinUpdate(
 
     const cloudflareWarning = cloudflareFailures.join("؛ ");
 
-    for (const [pin] of finalActions) {
-      const segment = segmentByPin.get(pin);
-      const succeeded = !deliveryFailures.has(pin);
-
-      const description = succeeded
-        ? describeAction(pin)
-        : `ارسال فرمان به «${segment?.title.trim() || "دستگاه"}» ناموفق بود.`;
-
-      const cloudflareDetail = succeeded && cloudflareWarning ? ` ${cloudflareWarning}` : "";
-
-      recordActivity(
-        segment,
-        succeeded ? "sent" : "failed",
-        description + cloudflareDetail,
-        activityContext,
-        activityCategory,
-      );
-    }
 
     const formatList = (items: string[]) =>
       new Intl.ListFormat("fa-IR", { style: "long", type: "conjunction" }).format(items);
@@ -935,15 +810,6 @@ export async function executeBatchPinUpdate(
   } catch (error) {
     console.error("Failed to update batch pin values:", error);
 
-    for (const pin of finalActions.keys()) {
-      recordActivity(
-        segmentByPin.get(pin),
-        "failed",
-        "ارسال فرمان گروهی با خطا مواجه شد.",
-        activityContext,
-        activityCategory,
-      );
-    }
 
     useIoTStore
       .getState()
@@ -1052,7 +918,6 @@ async function executeMacroActions(
   });
 
   const dispatchPromises: Array<Promise<boolean>> = [];
-  const activityContext = `دکمه سفارشی «${macro.title}»`;
 
   if (plan.digitalActions.length > 0) {
     dispatchPromises.push(
@@ -1063,8 +928,6 @@ async function executeMacroActions(
         syncGateway,
         showToast,
         0,
-        activityContext,
-        "automation",
       ),
     );
   }
@@ -1082,8 +945,6 @@ async function executeMacroActions(
           act.targetValue,
           {
             persistToCloud: true,
-            activityContext,
-            activityCategory: "automation",
           },
           setPinsState,
           showToast,
@@ -1109,40 +970,16 @@ async function executeMacroActions(
     );
 
     if (uniqueMessages.length > 0) {
-      appendActivityEvent({
-        category: "automation",
-        outcome: "failed",
-        title: macro.title,
-        description: uniqueMessages.join(" • "),
-      });
       showToast(uniqueMessages.join(" • "), "error");
     }
   }
 
   if (dispatchPromises.length === 0) {
-    if (plan.blockedActions.length === 0) {
-      appendActivityEvent({
-        category: "automation",
-        outcome: "failed",
-        title: macro.title,
-        description: "هیچ عملیاتی برای اجرا آماده نبود.",
-      });
-    }
-
     return { plan, delivered: false };
   }
 
   const results = await Promise.all(dispatchPromises);
   const delivered = results.some(Boolean);
-
-  if (plan.digitalActions.length === 0 && plan.analogActions.length === 0) {
-    appendActivityEvent({
-      category: "automation",
-      outcome: delivered ? "sent" : "failed",
-      title: macro.title,
-      description: delivered ? "درخواست‌های HTTP ارسال شدند." : "ارسال درخواست‌های HTTP ناموفق بود.",
-    });
-  }
 
   return { plan, delivered };
 }
@@ -1309,13 +1146,6 @@ export function usePinOperations() {
         const delivered = defaultDeviceSyncGateway.readAnalogInput(pin);
 
         if (!delivered) {
-          recordActivity(
-            segment,
-            "failed",
-            "درخواست خواندن مقدار سنسور ارسال نشد.",
-            "خواندن سنسور",
-            "device",
-          );
           showToast(
             `درخواست خواندن مقدار «${title}» ارسال نشد. اتصال دستگاه را بررسی کنید.`,
             "error",
@@ -1327,13 +1157,6 @@ export function usePinOperations() {
           return false;
         }
 
-        recordActivity(
-          segment,
-          "sent",
-          "درخواست خواندن مقدار سنسور ارسال شد.",
-          "خواندن سنسور",
-          "device",
-        );
         showToast(`درخواست خواندن مقدار «${title}» ارسال شد.`, "success");
 
         return true;

@@ -21,12 +21,8 @@ This document is the primary technical guide for contributors and coding agents 
 
 ---
 
-## Activity history and notification queue (5 December 2026)
+## Personal preference synchronization (5 December 2026)
 
-- The Settings activity-history tab records device commands, analog-input reads, and custom-button execution outcomes in browser-local storage. It is capped at 200 entries and refreshes when another tab updates the same key.
-- History records only safe segment labels, category, timestamp, outcome, and a short description. It must never store GPIO identifiers, raw MQTT payloads, broker credentials, or other secrets. Storage failures are best-effort and must never block device control.
-- New activity entries record command dispatch, failed dispatch, sensor-read requests, and saved settings. Legacy feedback-related history entries are normalized to ordinary sent events when loaded.
-- Global toasts use a bounded priority queue, suppress repeated messages during a short cooldown, preserve retry actions, and respect the user's notification level. Errors outrank warnings, informational messages, and successes.
 - The personal-preferences bridge compares only the preference fields that changed before materializing a snapshot, avoiding per-update object allocation and shallow-entry scans on unrelated IoT state updates.
 
 ## Infinite Canvas viewport ownership (5 December 2026)
@@ -37,8 +33,8 @@ This document is the primary technical guide for contributors and coding agents 
 
 ## Segment card presentation and LM35 Gauge (5 December 2026)
 
-- The browser-local `showSegmentSettingsMenus` preference controls per-segment settings controls and suppresses GPIO pin-number badges in user-facing cards while enabled; GPIO assignments and persisted segment records remain unchanged.
-- Digital input cards render only «فعال»/«غیرفعال» from the existing live pin state. PWM output cards use «روشن»/«خاموش» and omit the redundant PWM suffix. Analog-input cards retain the interpreted value and its bar/gauge while hiding raw ADC, voltage, threshold-number and GPIO metadata; instant-read interaction and threshold-driven bar visualization remain available.
+- The browser-local `showSegmentSettingsMenus` preference reveals per-segment settings controls and secondary technical details when enabled. When disabled, GPIO and auto-off badges, threshold markers and redundant detail tooltips are hidden; GPIO assignments and persisted segment records remain unchanged.
+- Digital input cards retain the primary «فعال»/«غیرفعال» state. PWM output cards retain «روشن»/«خاموش», the percentage and slider without a redundant PWM suffix. Analog-input cards retain the interpreted sensor value and primary bar/gauge; ADC diagnostics, voltage/threshold details and secondary metadata are available only while segment settings menus are enabled. The instant-read action remains available.
 - LM35 Gauge presentation uses a fixed, per-segment display range with up to four ordered cutoffs. The range and cutoffs are stored in the existing dashboard-side `analogInterpretation` config; normalization clamps them to the supported 0–150 °C model range. Gauge display mode is honored, so selecting text mode no longer forces the dial. The SVG keeps its content aspect ratio inside a compact card body and uses neutral theme tokens only.
 - Gauge range settings are visual only. They do not modify LM35 conversion/calibration, ADC resolution or sampling settings, MQTT/WebSocket payloads, Cloudflare device configuration, ESP32 firmware contracts or backend behavior.
 - These are presentation-only changes. Segment state, ADC/PWM calculations, slider commands, MQTT payloads, persistence and ESP32 firmware contracts are unchanged.

@@ -5,7 +5,7 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { ToastProvider, useToast } from "./toast";
 
 function StoreToastBridge() {
-  const storeToast = useIoTStore((state) => state.toastQueue[0] ?? null);
+  const storeToast = useIoTStore((state) => state.toast);
   const clearToast = useIoTStore((state) => state.clearToast);
   const toast = useToast();
 

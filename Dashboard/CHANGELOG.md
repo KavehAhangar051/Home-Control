@@ -21,12 +21,17 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.11.5] - 2026-12-06
+
+### Changed
+
+- Keeps segment cards focused on primary device state and sensor readings when per-segment settings menus are hidden.
+
 ## [1.11.4] - 2026-12-05
 
 ### Changed
 
 - Removes the remaining per-pin feedback indicators, monitor bus, and post-command state/receipt listeners from Dashboard controls.
-- Simplifies activity history to dispatch, failure, save, and sensor-read events; legacy feedback outcomes are migrated to ordinary sent events. Incoming telemetry remains available for live device and sensor displays.
 
 ## [1.11.3] - 2026-12-05
 
@@ -49,7 +54,6 @@ This file is the single place where dashboard version entries are maintained. [V
 
 ### Added
 
-- A lazy-loaded, browser-local activity history for device commands, sensor-read requests, and custom-button execution, with bounded storage and transport-oriented outcomes.
 - Per-segment LM35 Gauge display ranges with editable minimum/maximum values and up to four temperature cutoffs. The thresholds are saved in the existing dashboard-side sensor interpretation settings.
 
 
@@ -63,7 +67,6 @@ This file is the single place where dashboard version entries are maintained. [V
 
 ### Changed
 
-- Global toast delivery uses a bounded, priority-aware queue with duplicate suppression while preserving retry actions and notification-level preferences.
 
 ### Changed
 
@@ -82,7 +85,6 @@ This file is the single place where dashboard version entries are maintained. [V
 ### Added
 
 - Device receipt and reported-state feedback for digital, PWM, grouped, and analog-input operations, with contextual results and safe one-click retry actions.
-- Browser-local notification levels so users can choose all notifications, important notifications, or errors only.
 
 
 ### Changed

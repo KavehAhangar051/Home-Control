@@ -170,6 +170,7 @@ function AnalogOutputBody({
   const autoOffValue = segment.auto_off || 0;
 
   const showAutoOffBadge =
+    showSegmentSettingsMenus &&
     !isUltraCompact && autoOffValue > 0 && (countdown === null || countdown === undefined);
 
   if (compactDisplay) {
@@ -260,7 +261,7 @@ function AnalogOutputBody({
                     ? "روشن"
                     : "خاموش"}
               </span>
-              {!showSegmentSettingsMenus && (
+              {showSegmentSettingsMenus && (
                 <span
                   className="rounded border border-accent4/30 bg-accent4-transparent px-1 py-0 font-mono text-[10px] font-medium tabular-nums text-accent4 shrink-0"
                   dir="ltr"

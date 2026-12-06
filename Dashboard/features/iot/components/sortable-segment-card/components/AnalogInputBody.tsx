@@ -5,6 +5,7 @@ import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useOptionalDashboard } from "@/features/dashboard/context/DashboardContext";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import {
   analogInputRawToDisplayValue,
   clampAdcResolution,
@@ -40,6 +41,7 @@ function AnalogInputBody({
 }: AnalogInputBodyProps) {
   const dashboard = useOptionalDashboard();
   const handleReadAnalogInput = dashboard?.handleReadAnalogInput;
+  const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
   const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);
   const liveResolution = useIoTStore((s) => s.pinsPwmResolution[segment.pin]);
 
@@ -256,7 +258,7 @@ function AnalogInputBody({
                       className={`h-full w-full origin-left transition-[transform,background-color] duration-200 ease-out ${isAlertHigh ? "bg-accent3" : "bg-accent3/75"}`}
                       style={{ transform: `scaleX(${displayPercent / 100})` }}
                     />
-                    {hasThreshold && highPct > lowPct && (
+                    {showSegmentSettingsMenus && hasThreshold && highPct > lowPct && (
                       <div
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-y-0 bg-warning/25 border-x border-warning/70"
@@ -266,9 +268,11 @@ function AnalogInputBody({
                   </div>
                 }
               />
-              <TooltipContent>
-                {`مقدار: ${displayText} ${displayRange.unit}`}
-              </TooltipContent>
+              {showSegmentSettingsMenus ? (
+                <TooltipContent>
+                  {`مقدار: ${displayText} ${displayRange.unit}`}
+                </TooltipContent>
+              ) : null}
             </Tooltip>
           )}
         </div>

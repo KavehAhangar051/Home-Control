@@ -1,5 +1,4 @@
 import {
-  Activity,
   CalendarPlus,
   Download,
   Gauge,
@@ -119,7 +118,6 @@ export type SettingsTabId =
   | "voice"
   | "macros"
   | "stability"
-  | "history"
   | "updates";
 
 export interface SettingsTabMeta {
@@ -147,7 +145,6 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
   { id: "voice", title: "دستورات صوتی", compactTitle: "دستورات صوتی", icon: Mic },
   { id: "macros", title: "دکمه‌های سفارشی", compactTitle: "دکمه‌های سفارشی", icon: Zap },
   { id: "stability", title: "پایداری و بهینه‌سازی", compactTitle: "پایداری", icon: Gauge },
-  { id: "history", title: "تاریخچه فعالیت‌ها", compactTitle: "تاریخچه", icon: Activity },
   { id: "updates", title: "به‌روزرسانی اپلیکیشن", compactTitle: "به‌روزرسانی", icon: Download },
 ] as const;
 

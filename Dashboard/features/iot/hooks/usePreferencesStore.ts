@@ -4,7 +4,7 @@ import type { LayoutDocument } from "@danfessler/trellis-react";
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist, subscribeWithSelector } from "zustand/middleware";
 import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
-import type { NotificationLevel, WorkspaceDisplayMode } from "./store/types";
+import type { WorkspaceDisplayMode } from "./store/types";
 import { readSavedDisplayMode } from "./store/slices/createUiSlice";
 import { DEFAULT_DASHBOARD_FONT, type DashboardFontId } from "@/lib/fonts";
 import {
@@ -33,7 +33,6 @@ export interface PreferencesStoreState {
   groupConfigs: Record<string, { maxCols: number; icon?: string }>;
   groupsCols: number;
   workspaceDisplayMode: WorkspaceDisplayMode;
-  notificationLevel: NotificationLevel;
   isDark: boolean;
   accent3: string;
   accent4: string;
@@ -100,7 +99,6 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           groupConfigs: {},
           groupsCols: 1,
           workspaceDisplayMode: readSavedDisplayMode(),
-          notificationLevel: "all",
           isDark: true,
           accent3: "#E5E7EB",
           accent4: "#3B82F6",
@@ -170,16 +168,22 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 5,
+          version: 6,
           migrate: (persistedState) => {
             // SAFETY: Zustand loads this versioned snapshot from the app-owned preferences key written by this store.
             const persisted = persistedState as Partial<PreferencesStoreState> & {
               animationsFps?: unknown;
+              notificationLevel?: unknown;
               themeTransitionVariant?: string;
             };
 
-            const { animationsFps: _legacyAnimationsFps, ...preferences } = persisted;
+            const {
+              animationsFps: _legacyAnimationsFps,
+              notificationLevel: _legacyNotificationLevel,
+              ...preferences
+            } = persisted;
             void _legacyAnimationsFps;
+            void _legacyNotificationLevel;
 
             const themeTransitionVariant =
               THEME_VARIANTS.find((variant) => variant === persisted.themeTransitionVariant) ??
@@ -192,18 +196,11 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               persisted.workspaceDisplayMode === "spatial"
                 ? persisted.workspaceDisplayMode
                 : readSavedDisplayMode();
-
-            const notificationLevel =
-              persisted.notificationLevel === "important" || persisted.notificationLevel === "errors"
-                ? persisted.notificationLevel
-                : "all";
-
             // SAFETY: Zustand's persist merge overlays this migrated snapshot on the live defaults, preserving fields absent in older versions.
             return {
               ...preferences,
               themeTransitionVariant,
               workspaceDisplayMode,
-              notificationLevel,
             } as PreferencesStoreState;
           },
           storage: createJSONStorage(() =>
@@ -215,7 +212,6 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             groupConfigs: state.groupConfigs,
             groupsCols: state.groupsCols,
             workspaceDisplayMode: state.workspaceDisplayMode,
-            notificationLevel: state.notificationLevel,
             isDark: state.isDark,
             accent3: state.accent3,
             accent4: state.accent4,

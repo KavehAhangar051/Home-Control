@@ -43,7 +43,6 @@ const selectPersonalDashboardPreferences = (state: IoTStoreState) => ({
   groupConfigs: state.groupConfigs,
   groupsCols: state.groupsCols,
   workspaceDisplayMode: state.workspaceDisplayMode,
-  notificationLevel: state.notificationLevel,
   isDark: state.isDark,
   accent3: state.accent3,
   accent4: state.accent4,
@@ -64,7 +63,6 @@ useIoTStore.setState({
   groupConfigs: savedPreferences.groupConfigs,
   groupsCols: savedPreferences.groupsCols,
   workspaceDisplayMode: savedPreferences.workspaceDisplayMode ?? readSavedDisplayMode(),
-  notificationLevel: savedPreferences.notificationLevel ?? "all",
   isDark: savedPreferences.isDark,
   accent3: savedPreferences.accent3,
   accent4: savedPreferences.accent4,
@@ -84,7 +82,6 @@ useIoTStore.subscribe((state, previousState) => {
     state.groupConfigs !== previousState.groupConfigs ||
     state.groupsCols !== previousState.groupsCols ||
     state.workspaceDisplayMode !== previousState.workspaceDisplayMode ||
-    state.notificationLevel !== previousState.notificationLevel ||
     state.isDark !== previousState.isDark ||
     state.accent3 !== previousState.accent3 ||
     state.accent4 !== previousState.accent4 ||

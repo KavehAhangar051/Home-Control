@@ -6,7 +6,6 @@ import { ChevronLeft } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { ACCORDION_CLIP } from "@/lib/presets";
 import AnimationsToggle from "./AnimationsToggle";
-import NotificationLevelControl from "./NotificationLevelControl";
 import Accent4CycleToggle from "./Accent4CycleToggle";
 import BackupRestoreSection from "./BackupRestoreSection";
 import CloudflareIntegration from "./CloudflareIntegration";
@@ -39,7 +38,6 @@ function StabilitySectionContent({
         animationsEnabled={animationsEnabled}
         isDark={isDark}
       />
-      <NotificationLevelControl />
       <HapticsToggle animationsEnabled={animationsEnabled} />
       <WakeLockToggle animationsEnabled={animationsEnabled} />
       <PermissionsStatusCard />
