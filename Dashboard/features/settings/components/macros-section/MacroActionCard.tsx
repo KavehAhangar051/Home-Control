@@ -170,7 +170,7 @@ export function MacroActionCard({
         value={isHttpAction ? "http" : "segment"}
         onValueChange={handleActionKindChange}
         variant="pill"
-        icons="always"
+        icons="selected"
         sound
       >
         <TabsList
