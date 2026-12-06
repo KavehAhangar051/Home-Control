@@ -21,6 +21,12 @@ This file is the single place where dashboard version entries are maintained. [V
 - README navigation, CI status badges, contribution guidance, Android download guidance, and project media guidance.
 - Android download page text now reflects persistent release signing and official checksum/provenance verification.
 
+## [1.12.1] - 2026-12-06
+
+### Changed
+
+- Added native speech vocabulary hints from configured commands and equipment names, improved iOS search-style recognition, and refined Android offline-service fallback.
+
 ## [1.12.0] - 2026-12-06
 
 ### Added
