@@ -75,17 +75,22 @@ export function createCanvasTransientNodeGeometryStore(): CanvasTransientNodeGeo
     },
 
     publishRect(nodeId, rect, nodes) {
-      const current = nodes[nodeId] ?? rect;
+      const hadRects = rects.size > 0;
+      const current = nodes[nodeId];
 
       rects.clear();
-      rects.set(nodeId, {
-        ...current,
-        x: rect.x,
-        y: rect.y,
-        width: rect.width,
-        height: rect.height,
-      });
-      notify();
+
+      if (current) {
+        rects.set(nodeId, {
+          ...current,
+          x: rect.x,
+          y: rect.y,
+          width: rect.width,
+          height: rect.height,
+        });
+      }
+
+      if (rects.size > 0 || hadRects) notify();
     },
 
     clear() {

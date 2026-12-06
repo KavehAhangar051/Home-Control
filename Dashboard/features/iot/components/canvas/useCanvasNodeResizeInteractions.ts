@@ -187,7 +187,9 @@ export function useCanvasNodeResizeInteractions({
         if (nextPresentationSignature !== presentationSignature) {
           presentationSignature = nextPresentationSignature;
           const prev = nodesRef.current;
-          const current = prev[nodeId] ?? startRect;
+          const current = prev[nodeId];
+
+          if (!current) return;
 
           const updated = {
             ...prev,
@@ -223,13 +225,14 @@ export function useCanvasNodeResizeInteractions({
         if (hasExceededThreshold) {
           if (didChangeRect) {
             const prev = nodesRef.current;
-            const current = prev[nodeId] ?? startRect;
+            const current = prev[nodeId];
 
             if (
-              current.x !== pendingRect.x ||
-              current.y !== pendingRect.y ||
-              current.width !== pendingRect.width ||
-              current.height !== pendingRect.height
+              current &&
+              (current.x !== pendingRect.x ||
+                current.y !== pendingRect.y ||
+                current.width !== pendingRect.width ||
+                current.height !== pendingRect.height)
             ) {
               const updated = {
                 ...prev,
