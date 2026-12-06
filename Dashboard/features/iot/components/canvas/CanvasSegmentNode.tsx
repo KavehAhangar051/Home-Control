@@ -22,6 +22,7 @@ import { SPRING_MOUSE, SPRING_PANEL } from "@/lib/ease";
 import CanvasResizeHandles from "./CanvasResizeHandles";
 import type { CanvasNodeRect, CanvasResizeDirection } from "./canvasTypes";
 import NodePerimeterSpark from "./NodePerimeterSpark";
+import { getCanvasNodeDomStyle } from "./canvasNodeDom";
 import { resolveCanvasNodeMotionState } from "./nodeMotion";
 
 interface CanvasSegmentNodeProps extends TrellisSegmentHandlers {
@@ -359,9 +360,7 @@ export default React.memo(function CanvasSegmentNode({
         if (e.button !== 2 && e.pointerType !== "touch") onSelect(nodeId);
       }}
       style={{
-        transform: `translate3d(${rect.x}px, ${rect.y}px, 0)`,
-        width: rect.width,
-        height: rect.height,
+        ...getCanvasNodeDomStyle(rect),
         zIndex,
         contain: "layout style",
         backfaceVisibility: "hidden",

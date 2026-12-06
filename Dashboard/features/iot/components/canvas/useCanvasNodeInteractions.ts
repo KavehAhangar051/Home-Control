@@ -9,6 +9,17 @@ import {
   snapCanvasCoordinate,
 } from "./canvasGeometry";
 import { replaceStoredCanvasNodes } from "./canvasStorage";
+import {
+  applyCanvasNodePositionToDom,
+  applyCanvasNodeRectToDom,
+  findCanvasNodeElement,
+} from "./canvasNodeDom";
+import {
+  commitCanvasNodePositionDraft,
+  createCanvasNodePositionDraft,
+  updateCanvasNodePositionDraft,
+} from "./canvasNodePositionDraft";
+import { createLatestFrameQueue } from "./canvasPointerFrame";
 import type {
   CanvasNodeRect,
   CanvasResizeDirection,
@@ -19,7 +30,6 @@ import type {
 import {
   clearNodeDragTiltCssVar,
   computeDragTiltDeg,
-  findNodeTiltElement,
   setNodeDragTiltCssVar,
 } from "./nodeMotion";
 
@@ -73,17 +83,20 @@ interface ComputeResizedNodeRectOptions {
   snapToGrid: boolean;
 }
 
-function computeResizedNodeRect({
-  startRect,
-  snappedRightEdge,
-  snappedBottomEdge,
-  kind,
-  activeSubMode,
-  direction,
-  dx,
-  dy,
-  snapToGrid,
-}: ComputeResizedNodeRectOptions): CanvasNodeRect {
+function updateResizedNodeRect(
+  targetRect: CanvasNodeRect,
+  {
+    startRect,
+    snappedRightEdge,
+    snappedBottomEdge,
+    kind,
+    activeSubMode,
+    direction,
+    dx,
+    dy,
+    snapToGrid,
+  }: ComputeResizedNodeRectOptions,
+): boolean {
   let rawWidth = startRect.width;
   let rawHeight = startRect.height;
   let rawX = startRect.x;
@@ -98,18 +111,30 @@ function computeResizedNodeRect({
   if (direction.includes("n")) rawHeight = startRect.height - dy;
 
   const clamped = clampCanvasNodeSize(kind, activeSubMode, rawWidth, rawHeight, snapToGrid);
+  const nextX = snapCanvasCoordinate(
+    direction.includes("w") ? snappedRightEdge - clamped.width : rawX,
+    snapToGrid,
+  );
+  const nextY = snapCanvasCoordinate(
+    direction.includes("n") ? snappedBottomEdge - clamped.height : rawY,
+    snapToGrid,
+  );
 
-  if (direction.includes("w")) rawX = snappedRightEdge - clamped.width;
+  if (
+    targetRect.x === nextX &&
+    targetRect.y === nextY &&
+    targetRect.width === clamped.width &&
+    targetRect.height === clamped.height
+  ) {
+    return false;
+  }
 
-  if (direction.includes("n")) rawY = snappedBottomEdge - clamped.height;
+  targetRect.x = nextX;
+  targetRect.y = nextY;
+  targetRect.width = clamped.width;
+  targetRect.height = clamped.height;
 
-  return {
-    ...startRect,
-    x: snapCanvasCoordinate(rawX, snapToGrid),
-    y: snapCanvasCoordinate(rawY, snapToGrid),
-    width: clamped.width,
-    height: clamped.height,
-  };
+  return true;
 }
 
 export interface UseCanvasNodeInteractionsOptions {
@@ -184,7 +209,10 @@ export function useCanvasNodeInteractions({
       let lastClientX = e.clientX;
       let hasExceededThreshold = false;
       const zoom = viewportRef.current.zoom;
-      const tiltEl = findNodeTiltElement(nodeId);
+      const nodeElement = findCanvasNodeElement(nodeId);
+      const tiltEl =
+        nodeElement?.querySelector<HTMLElement>('[data-canvas-node-motion="true"]') ??
+        nodeElement;
 
       if (!isTouch) {
         bringNodeToFront(nodeId, { skipPersist: true });
@@ -197,6 +225,16 @@ export function useCanvasNodeInteractions({
         segmentsByGroup,
         nodesRef.current,
       );
+      const positionDraft = createCanvasNodePositionDraft(
+        nodeId,
+        startRect,
+        childInitialRects,
+      );
+      const nodeElements: Array<HTMLElement | null> = [nodeElement];
+
+      for (let i = 0; i < childInitialRects.length; i++) {
+        nodeElements.push(findCanvasNodeElement(childInitialRects[i].id));
+      }
 
       const applyPointerMove = (moveEvent: PointerEvent) => {
         if (moveEvent.pointerId !== activePointerId) return;
@@ -215,10 +253,6 @@ export function useCanvasNodeInteractions({
 
         const dx = rawDx / zoom;
         const dy = rawDy / zoom;
-        const nextX = snapCanvasCoordinate(startRect.x + dx, snapToGrid);
-        const nextY = snapCanvasCoordinate(startRect.y + dy, snapToGrid);
-        const appliedDx = nextX - startRect.x;
-        const appliedDy = nextY - startRect.y;
 
         if (!isTouch) {
           setNodeDragTiltCssVar(tiltEl, computeDragTiltDeg(moveEvent.clientX - lastClientX));
@@ -226,61 +260,24 @@ export function useCanvasNodeInteractions({
 
         lastClientX = moveEvent.clientX;
 
-        const prev = nodesRef.current;
-        const current = prev[nodeId] ?? startRect;
+        if (!updateCanvasNodePositionDraft(positionDraft, dx, dy, snapToGrid)) return;
 
-        if (current.x === nextX && current.y === nextY) {
-          return;
+        const entries = positionDraft.entries;
+
+        for (let i = 0; i < entries.length; i++) {
+          const entry = entries[i];
+          applyCanvasNodePositionToDom(nodeElements[i], entry.x, entry.y);
         }
-
-        const updated = {
-          ...prev,
-          [nodeId]: { ...current, x: nextX, y: nextY },
-        };
-
-        for (let i = 0; i < childInitialRects.length; i++) {
-          const child = childInitialRects[i];
-          const childCurrent = prev[child.id] ?? child.rect;
-          updated[child.id] = {
-            ...childCurrent,
-            x: snapCanvasCoordinate(child.rect.x + appliedDx, snapToGrid),
-            y: snapCanvasCoordinate(child.rect.y + appliedDy, snapToGrid),
-          };
-        }
-
-        nodesRef.current = updated;
-        setNodes(updated);
       };
 
-      let pendingMove: PointerEvent | null = null;
-      let frameId: number | null = null;
-
-      const flushPointerMove = () => {
-        if (frameId !== null) cancelAnimationFrame(frameId);
-        frameId = null;
-
-        const latestMove = pendingMove;
-        pendingMove = null;
-
-        if (latestMove) applyPointerMove(latestMove);
-      };
+      const moveQueue = createLatestFrameQueue(applyPointerMove);
 
       const handlePointerMove = (moveEvent: PointerEvent) => {
-        if (moveEvent.pointerId !== activePointerId) return;
-        pendingMove = moveEvent;
-
-        if (frameId === null) {
-          frameId = requestAnimationFrame(() => {
-            frameId = null;
-            const latestMove = pendingMove;
-            pendingMove = null;
-
-            if (latestMove) applyPointerMove(latestMove);
-          });
-        }
+        if (moveEvent.pointerId === activePointerId) moveQueue.schedule(moveEvent);
       };
 
       const finishDrag = () => {
+        moveQueue.cancel();
         setDraggingNodeId(null);
         clearNodeDragTiltCssVar(tiltEl);
         window.removeEventListener("pointermove", handlePointerMove);
@@ -290,30 +287,32 @@ export function useCanvasNodeInteractions({
         window.removeEventListener("blur", handleAbort);
 
         if (hasExceededThreshold) {
+          const updated = commitCanvasNodePositionDraft(nodesRef.current, positionDraft);
+
+          if (updated !== nodesRef.current) {
+            nodesRef.current = updated;
+            setNodes(updated);
+          }
+
           replaceStoredCanvasNodes(activeSubMode, nodesRef.current);
         }
       };
 
       const handlePointerUp = (endEvent: PointerEvent) => {
         if (endEvent.pointerId !== activePointerId) return;
-        pendingMove = endEvent;
-        flushPointerMove();
+        moveQueue.schedule(endEvent);
+        moveQueue.flush();
         finishDrag();
       };
 
       const handlePointerCancel = (cancelEvent: PointerEvent) => {
         if (cancelEvent.pointerId !== activePointerId) return;
-
-        if (frameId !== null) cancelAnimationFrame(frameId);
-        frameId = null;
-        pendingMove = null;
+        moveQueue.cancel();
         finishDrag();
       };
 
       const handleAbort = () => {
-        if (frameId !== null) cancelAnimationFrame(frameId);
-        frameId = null;
-        pendingMove = null;
+        moveQueue.cancel();
         finishDrag();
       };
 
@@ -363,9 +362,12 @@ export function useCanvasNodeInteractions({
       const startClientX = e.clientX;
       const startClientY = e.clientY;
       let hasExceededThreshold = resizeThreshold === 0;
+      let didChangeRect = false;
       const zoom = viewportRef.current.zoom;
       const snappedRightEdge = snapCanvasCoordinate(startRect.x + startRect.width, snapToGrid);
       const snappedBottomEdge = snapCanvasCoordinate(startRect.y + startRect.height, snapToGrid);
+      const pendingRect: CanvasNodeRect = { ...startRect };
+      const nodeElement = findCanvasNodeElement(nodeId);
 
       if (!isTouch) {
         e.preventDefault();
@@ -386,70 +388,32 @@ export function useCanvasNodeInteractions({
           setDraggingNodeId(nodeId);
         }
 
-        const dx = rawDx / zoom;
-        const dy = rawDy / zoom;
-        const prev = nodesRef.current;
-        const current = prev[nodeId] ?? startRect;
-
-        const resized = computeResizedNodeRect({
+        const changed = updateResizedNodeRect(pendingRect, {
           startRect,
           snappedRightEdge,
           snappedBottomEdge,
           kind,
           activeSubMode,
           direction,
-          dx,
-          dy,
+          dx: rawDx / zoom,
+          dy: rawDy / zoom,
           snapToGrid,
         });
 
-        if (
-          current.x === resized.x &&
-          current.y === resized.y &&
-          current.width === resized.width &&
-          current.height === resized.height
-        ) {
-          return;
-        }
+        if (!changed) return;
 
-        const updated = {
-          ...prev,
-          [nodeId]: { ...resized, zIndex: current.zIndex },
-        };
-
-        nodesRef.current = updated;
-        setNodes(updated);
+        didChangeRect = true;
+        applyCanvasNodeRectToDom(nodeElement, pendingRect);
       };
 
-      let pendingMove: PointerEvent | null = null;
-      let frameId: number | null = null;
-
-      const flushPointerMove = () => {
-        if (frameId !== null) cancelAnimationFrame(frameId);
-        frameId = null;
-
-        const latestMove = pendingMove;
-        pendingMove = null;
-
-        if (latestMove) applyPointerMove(latestMove);
-      };
+      const moveQueue = createLatestFrameQueue(applyPointerMove);
 
       const handlePointerMove = (moveEvent: PointerEvent) => {
-        if (moveEvent.pointerId !== activePointerId) return;
-        pendingMove = moveEvent;
-
-        if (frameId === null) {
-          frameId = requestAnimationFrame(() => {
-            frameId = null;
-            const latestMove = pendingMove;
-            pendingMove = null;
-
-            if (latestMove) applyPointerMove(latestMove);
-          });
-        }
+        if (moveEvent.pointerId === activePointerId) moveQueue.schedule(moveEvent);
       };
 
       const finishResize = () => {
+        moveQueue.cancel();
         setDraggingNodeId(null);
         window.removeEventListener("pointermove", handlePointerMove);
         window.removeEventListener("pointerup", handlePointerUp);
@@ -458,30 +422,51 @@ export function useCanvasNodeInteractions({
         window.removeEventListener("blur", handleAbort);
 
         if (hasExceededThreshold) {
+          if (didChangeRect) {
+            const prev = nodesRef.current;
+            const current = prev[nodeId] ?? startRect;
+
+            if (
+              current.x !== pendingRect.x ||
+              current.y !== pendingRect.y ||
+              current.width !== pendingRect.width ||
+              current.height !== pendingRect.height
+            ) {
+              const updated = {
+                ...prev,
+                [nodeId]: {
+                  ...current,
+                  x: pendingRect.x,
+                  y: pendingRect.y,
+                  width: pendingRect.width,
+                  height: pendingRect.height,
+                },
+              };
+
+              nodesRef.current = updated;
+              setNodes(updated);
+            }
+          }
+
           replaceStoredCanvasNodes(activeSubMode, nodesRef.current);
         }
       };
 
       const handlePointerUp = (endEvent: PointerEvent) => {
         if (endEvent.pointerId !== activePointerId) return;
-        pendingMove = endEvent;
-        flushPointerMove();
+        moveQueue.schedule(endEvent);
+        moveQueue.flush();
         finishResize();
       };
 
       const handlePointerCancel = (cancelEvent: PointerEvent) => {
         if (cancelEvent.pointerId !== activePointerId) return;
-
-        if (frameId !== null) cancelAnimationFrame(frameId);
-        frameId = null;
-        pendingMove = null;
+        moveQueue.cancel();
         finishResize();
       };
 
       const handleAbort = () => {
-        if (frameId !== null) cancelAnimationFrame(frameId);
-        frameId = null;
-        pendingMove = null;
+        moveQueue.cancel();
         finishResize();
       };
 
