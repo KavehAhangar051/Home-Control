@@ -321,11 +321,11 @@ const Surface = ({
   })
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: The gauge surface captures pointer gestures for its accessible slider controls.
     <div
       ref={element}
-      role={range ? "group" : "slider"}
-      {...(range ? { role: "group", "aria-label": label } : slider(0))}
+      role="slider"
+      aria-hidden={range}
+      {...(range ? { "aria-label": label } : slider(0))}
       data-slot="gauge-control"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

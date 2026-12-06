@@ -31,7 +31,8 @@
       "exports"
     ],
     "components/gauge/**": [
-      "exports"
+      "exports",
+      "types"
     ]
   },
   "rules": {
