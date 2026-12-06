@@ -137,48 +137,67 @@ function drawParticlePhase(
 export default React.memo(function BatchedWireParticles({ geometries }: BatchedWireParticlesProps) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const tracks = React.useMemo(() => buildTracks(geometries), [geometries]);
-  const animationOriginRef = React.useRef<number | null>(null);
-  const pausedAtRef = React.useRef<number | null>(null);
+  const tracksRef = React.useRef<readonly WireParticleTrack[]>(tracks);
+  const metricsRef = React.useRef<CanvasMetrics | null>(null);
+  const accentColorRef = React.useRef("#22d3ee");
+
+  // Update only the data consumed by the existing frame loop. Changing active wires
+  // must not tear down/re-register visibility listeners or restart requestAnimationFrame.
+  React.useLayoutEffect(() => {
+    tracksRef.current = tracks;
+
+    const canvas = canvasRef.current;
+
+    if (!canvas) return;
+
+    const metrics = getCanvasMetrics(tracks);
+    metricsRef.current = metrics;
+
+    if (!metrics) return;
+
+    configureCanvas(canvas, metrics);
+    accentColorRef.current = readAccentColor(canvas);
+  }, [tracks]);
 
   React.useEffect(() => {
     const canvas = canvasRef.current;
 
-    if (!canvas || tracks.length === 0) return;
+    if (!canvas) return;
 
     const context = canvas.getContext("2d", { alpha: true });
-    const metrics = getCanvasMetrics(tracks);
 
-    if (!context || !metrics) return;
-
-    configureCanvas(canvas, metrics);
+    if (!context) return;
 
     let frameId = 0;
     let running = !isDashboardHidden();
-    const now = performance.now();
-
-    if (animationOriginRef.current === null) animationOriginRef.current = now;
-
-    if (running && pausedAtRef.current !== null) {
-      animationOriginRef.current =
-        (animationOriginRef.current ?? now) + now - pausedAtRef.current;
-      pausedAtRef.current = null;
-    } else if (!running && pausedAtRef.current === null) {
-      pausedAtRef.current = now;
-    }
-
-    let accentColor = readAccentColor(canvas);
+    let timeOrigin = performance.now();
+    let pausedAt = running ? 0 : timeOrigin;
 
     const render = (timestamp: number) => {
       if (!running) return;
 
+      const metrics = metricsRef.current;
+      const currentTracks = tracksRef.current;
+
+      if (!metrics || currentTracks.length === 0) {
+        frameId = requestAnimationFrame(render);
+
+        return;
+      }
+
       context.setTransform(metrics.dpr, 0, 0, metrics.dpr, 0, 0);
       context.clearRect(0, 0, metrics.width, metrics.height);
 
-      const baseProgress =
-        (timestamp - (animationOriginRef.current ?? timestamp)) / WIRE_PARTICLE_DURATION_MS;
+      const baseProgress = (timestamp - timeOrigin) / WIRE_PARTICLE_DURATION_MS;
 
       for (const phase of WIRE_PARTICLE_PHASE_OFFSETS) {
-        drawParticlePhase(context, tracks, baseProgress + phase, metrics, accentColor);
+        drawParticlePhase(
+          context,
+          currentTracks,
+          baseProgress + phase,
+          metrics,
+          accentColorRef.current,
+        );
       }
 
       context.globalAlpha = 1;
@@ -191,21 +210,15 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
       running = nextRunning;
 
       if (!running) {
-        pausedAtRef.current = performance.now();
+        pausedAt = performance.now();
         cancelAnimationFrame(frameId);
 
         return;
       }
 
       const resumedAt = performance.now();
-
-      if (pausedAtRef.current !== null) {
-        animationOriginRef.current =
-          (animationOriginRef.current ?? resumedAt) + resumedAt - pausedAtRef.current;
-        pausedAtRef.current = null;
-      }
-
-      accentColor = readAccentColor(canvas);
+      timeOrigin += resumedAt - pausedAt;
+      accentColorRef.current = readAccentColor(canvas);
       frameId = requestAnimationFrame(render);
     };
 
@@ -231,7 +244,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
       document.removeEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
       context.clearRect(0, 0, canvas.width, canvas.height);
     };
-  }, [tracks]);
+  }, []);
 
   if (tracks.length === 0) return null;
 
