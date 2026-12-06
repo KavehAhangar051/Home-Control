@@ -355,7 +355,7 @@ export function Select({
                 layoutDependency={isOpen}
                 transition={morphTransition}
                 animate={{ opacity: isOpen ? 0 : 1 }}
-                style={{ borderRadius: 20 }}
+                style={{ borderRadius: 12 }}
               />
             }
             id={selectId}
@@ -414,14 +414,14 @@ export function Select({
                     layoutId={`${selectId}-surface`}
                     layoutDependency={isOpen}
                     transition={morphTransition}
-                    style={{ borderRadius: 16 }}
+                    style={{ borderRadius: 12 }}
                   />
                 }
                 dir={dir ?? "rtl"}
                 onPointerDown={(e) => e.stopPropagation()}
                 data-slot="select-content"
                 className={cn(
-                  "z-[120] max-h-(--available-height) min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-1.5rem))] origin-(--transform-origin) overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid text-text-primary shadow-xl ring-1 ring-foreground/5 outline-none",
+                  "z-[120] max-h-(--available-height) min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-1.5rem))] origin-(--transform-origin) overflow-hidden rounded-xl border border-border-color bg-card-bg-solid text-text-primary shadow-xl ring-1 ring-foreground/5 outline-none",
                   contentClassName,
                 )}
               >

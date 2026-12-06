@@ -1,3 +1,9 @@
+## [1.12.19] - 2026-12-06
+
+### Changed
+
+- Reduces the Morph Select trigger and popup corner radius from 20/16px to 12px for a less rounded appearance. Keeps the existing option spacing, sizing, interaction, and motion unchanged.
+
 # Changelog
 
 ## [1.12.18] - 2026-12-06
