@@ -462,8 +462,10 @@ void test_websocket_parsers_analog_commands() {
 
   clientParser.parseMessage(websockets::WebsocketsMessage(
       "{\"type\":\"state_sync\",\"states\":{\"18\":true},\"values\":{\"18\":2222}}", false));
-  TEST_ASSERT_EQUAL_UINT(4, dispatcher.pinRequests.size());
-  TEST_ASSERT_EQUAL_INT16(2222, dispatcher.pinRequests[3].analogValue);
+  // The states entry is intentionally skipped when the same pin has an exact analog value.
+  // Only one event is dispatched for pin 18, from the values map.
+  TEST_ASSERT_EQUAL_UINT(3, dispatcher.pinRequests.size());
+  TEST_ASSERT_EQUAL_INT16(2222, dispatcher.pinRequests[2].analogValue);
 }
 
 int main(int, char**) {

@@ -795,7 +795,7 @@ void test_analog_step_and_power_toggle_binary_metadata() {
 
   int inputPin = -1;
   RuleConfig parsed;
-  TEST_ASSERT_TRUE(rule_codec::parseBinaryRuleUpdate(stepFrame.data(), stepFrame.size(), inputPin, parsed));
+  TEST_ASSERT_TRUE(uniuno::rule_codec::parseBinaryRuleUpdate(stepFrame.data(), stepFrame.size(), inputPin, parsed));
   TEST_ASSERT_EQUAL_INT(4, inputPin);
   TEST_ASSERT_EQUAL_UINT8(RULE_ANALOG_MODE_STEP, parsed.highActions[0].analogMode);
   TEST_ASSERT_EQUAL_INT16(-10, parsed.highActions[0].targetValue);
@@ -808,7 +808,7 @@ void test_analog_step_and_power_toggle_binary_metadata() {
   pushI32LE(toggleFrame, 0);
   pushI16LE(toggleFrame, RULE_ANALOG_VALUE_UNSET);
   toggleFrame.push_back(0);
-  TEST_ASSERT_TRUE(rule_codec::parseBinaryRuleUpdate(toggleFrame.data(), toggleFrame.size(), inputPin, parsed));
+  TEST_ASSERT_TRUE(uniuno::rule_codec::parseBinaryRuleUpdate(toggleFrame.data(), toggleFrame.size(), inputPin, parsed));
   TEST_ASSERT_EQUAL_UINT8(RULE_ANALOG_MODE_POWER, parsed.highActions[0].analogMode);
   TEST_ASSERT_TRUE(parsed.highActions[0].powerToggle);
   TEST_ASSERT_EQUAL_INT16(RULE_ANALOG_VALUE_UNSET, parsed.highActions[0].targetValue);
@@ -825,7 +825,7 @@ void test_analog_step_and_power_toggle_binary_metadata() {
   rangeFrame.push_back(static_cast<uint8_t>(1U | (RULE_ANALOG_MODE_STEP << 3)));
   rangeFrame.push_back(0);
   pushI16LE(rangeFrame, -5);
-  TEST_ASSERT_TRUE(rule_codec::parseBinaryAnalogRangeUpdate(rangeFrame.data(), rangeFrame.size(), inputPin, parsed));
+  TEST_ASSERT_TRUE(uniuno::rule_codec::parseBinaryAnalogRangeUpdate(rangeFrame.data(), rangeFrame.size(), inputPin, parsed));
   TEST_ASSERT_EQUAL_UINT8(RULE_ANALOG_MODE_STEP, parsed.analogRanges[0].onEnterActions[0].analogMode);
   TEST_ASSERT_EQUAL_INT16(-5, parsed.analogRanges[0].onEnterActions[0].targetValue);
 }
