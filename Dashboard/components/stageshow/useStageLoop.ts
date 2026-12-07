@@ -42,7 +42,7 @@ export function useStageLoop({ durations, posterBeat, sceneKey = "default" }: Us
         const visible = entries.some((entry) => entry.isIntersecting);
         setInView(visible);
       },
-      { threshold: 0.25 },
+      { threshold: 0.2 },
     );
 
     observer.observe(node);

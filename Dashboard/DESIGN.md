@@ -27,7 +27,7 @@ All dashboard dropdown selectors use the shared Morph Select surface: the trigge
 - Keep APK installation separate from OTA web-bundle updates: OTA only downloads `home-control-ota.zip`.
 - State the temporary-signing limitation before installation: each APK uses a fresh CI signing key, so installing a newer APK requires uninstalling the previous version and may erase app-local data.
 - Keep the download hub usable without device setup and provide a direct route back to the dashboard.
-- Pair the `/download/` action column with `AndroidAppStageshow` (pinned bottom-bleed phone frame + straddling ESP32 ACK satellite) and replace empty `IconStack` placeholders in `WelcomePortal` with the 3-scene stepped `WelcomeStageshow` showcase—both built strictly on semantic dashboard tokens, Persian RTL copy, zero faux `h1–h6` headings, visibility-paused choreography, and the authoritative `animationsEnabled` motion gate.
+- Pair the `/download/` action column with `AndroidAppStageshow` (right-pinned bottom-bleed phone frame + non-overlapping left-margin ESP32 ACK satellite), `WelcomePortal` with the 3-scene stepped `WelcomeStageshow` showcase, and `WorkflowEmptyState` with the collection-graph `WorkflowStageshow` preview—all powered by shared Stageshow motion primitives (`StageCount`, `StageCheck`, `StageConnector`, `StageRollText`, `StageDimmerBar`, `StageSwitch`), canonical HugeIcons, semantic dashboard tokens, Persian RTL copy, zero faux `h1–h6` headings, visibility-paused causal choreography, and the authoritative `animationsEnabled` motion gate (`components/stageshow/REHEARSAL.md`).
 
 ## Custom Buttons settings
 

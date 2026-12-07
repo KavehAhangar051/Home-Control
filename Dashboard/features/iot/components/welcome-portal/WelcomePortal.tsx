@@ -1,12 +1,12 @@
 "use client";
 
-import { Lightbulb, Network, Workflow } from "lucide-react";
 import { useState } from "react";
 // Source: https://microinteractions.dev/worm-dots/
 import { WormDots } from "@/components/microinteractions/worm-dots";
 import { ChromaticTextReveal } from "@/components/motion/chromatic-text-reveal";
 import WelcomeStageshow, { type WelcomeStageScene } from "@/components/stageshow/WelcomeStageshow";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Lightbulb, Network, Workflow } from "@/components/ui/hugeicons-groups/welcome";
 
 const OVERVIEW_SCENES = [
   {
