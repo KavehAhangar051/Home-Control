@@ -153,8 +153,8 @@ struct ConfigLoadedEvent {
   bool hasParsedConfig;
 
   ConfigLoadedEvent()
-      : pinCount(0), wifiCount(0), parsed(nullptr), header(nullptr), rawConfigPayload(nullptr),
-        hasParsedConfig(false) {}
+      : pinCount(0), wifiCount(0), parsed(nullptr), header(nullptr), rawConfigPayload(nullptr), hasParsedConfig(false) {
+  }
 
   bool isWifiProvided() const {
     return (header != nullptr && header->wifiProvided) || (parsed != nullptr && parsed->wifiProvided);
@@ -162,9 +162,7 @@ struct ConfigLoadedEvent {
   bool isApProvided() const {
     return (header != nullptr && header->apProvided) || (parsed != nullptr && parsed->apProvided);
   }
-  bool isApValid() const {
-    return header != nullptr ? header->apValid : (parsed != nullptr && parsed->apValid);
-  }
+  bool isApValid() const { return header != nullptr ? header->apValid : (parsed != nullptr && parsed->apValid); }
   const char* getApSsid() const { return header != nullptr ? header->apSsid : (parsed ? parsed->apSsid : ""); }
   const char* getApPassword() const {
     return header != nullptr ? header->apPassword : (parsed ? parsed->apPassword : "");

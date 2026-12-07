@@ -575,11 +575,11 @@ void setupEventBus() {
             char stateBuf[144];
             const int len =
                 (analogValue >= 0)
-                    ? std::snprintf(
-                          stateBuf, sizeof(stateBuf),
-                          "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"value\":%d,\"resolution\":%u,\"source\":\"automation\"}",
-                          pin, state ? "true" : "false", static_cast<int>(analogValue),
-                          static_cast<unsigned int>(resolution))
+                    ? std::snprintf(stateBuf, sizeof(stateBuf),
+                                    "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"value\":%d,\"resolution\":%u,"
+                                    "\"source\":\"automation\"}",
+                                    pin, state ? "true" : "false", static_cast<int>(analogValue),
+                                    static_cast<unsigned int>(resolution))
                     : std::snprintf(stateBuf, sizeof(stateBuf),
                                     "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"source\":\"automation\"}", pin,
                                     state ? "true" : "false");
@@ -589,15 +589,15 @@ void setupEventBus() {
           }
           return;
         }
-        PinStateChangedEvent changedEvt{pin, state, syncCloudflare, PinStateChangeOrigin::Automation, analogValue,
-                                      resolution};
+        PinStateChangedEvent changedEvt{pin,         state,     syncCloudflare, PinStateChangeOrigin::Automation,
+                                        analogValue, resolution};
         eventBus.dispatch(changedEvt);
       },
       [](int pin, bool active, LightingEffectType effectType) {
         char fxBuf[112];
-        const int len = std::snprintf(
-            fxBuf, sizeof(fxBuf), "{\"type\":\"lighting_effect\",\"pin\":%d,\"active\":%s,\"effect\":\"%s\"}", pin,
-            active ? "true" : "false", effectType == LIGHT_EFFECT_FADE ? "fade" : "blink");
+        const int len = std::snprintf(fxBuf, sizeof(fxBuf),
+                                      "{\"type\":\"lighting_effect\",\"pin\":%d,\"active\":%s,\"effect\":\"%s\"}", pin,
+                                      active ? "true" : "false", effectType == LIGHT_EFFECT_FADE ? "fade" : "blink");
         if (len > 0) {
           const size_t safeLen =
               static_cast<size_t>(len) < sizeof(fxBuf) ? static_cast<size_t>(len) : (sizeof(fxBuf) - 1U);

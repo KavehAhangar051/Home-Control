@@ -757,7 +757,8 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
     const bool isV8 = (version == STORAGE_VERSION_V8);
     const bool isV9 = (version == STORAGE_VERSION);
     const bool usesStructuredRange = (isV8 || isV9);
-    const size_t maxBlob = isV6 ? MAX_V6_BLOB_SIZE : (isV7 ? MAX_V7_BLOB_SIZE : (isV8 ? MAX_V8_BLOB_SIZE : MAX_V9_BLOB_SIZE));
+    const size_t maxBlob =
+        isV6 ? MAX_V6_BLOB_SIZE : (isV7 ? MAX_V7_BLOB_SIZE : (isV8 ? MAX_V8_BLOB_SIZE : MAX_V9_BLOB_SIZE));
     const size_t blobLen = prefs.getBytesLength(key);
     if (blobLen < sizeof(StoredSegmentHeaderV6) || blobLen > maxBlob) {
       Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid blob size %u for %s\n", bank,
@@ -931,7 +932,8 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
             return false;
           }
           if (isV9 && range.onEnterActions[range.enterActionCount].analogMode == RULE_ANALOG_MODE_EFFECT &&
-              !readEffectFromBlob(recordBuf.v8Buf, blobLen, offset, range.onEnterActions[range.enterActionCount].effect)) {
+              !readEffectFromBlob(recordBuf.v8Buf, blobLen, offset,
+                                  range.onEnterActions[range.enterActionCount].effect)) {
             return false;
           }
           ++range.enterActionCount;
@@ -948,7 +950,8 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
             return false;
           }
           if (isV9 && range.onExitActions[range.exitActionCount].analogMode == RULE_ANALOG_MODE_EFFECT &&
-              !readEffectFromBlob(recordBuf.v8Buf, blobLen, offset, range.onExitActions[range.exitActionCount].effect)) {
+              !readEffectFromBlob(recordBuf.v8Buf, blobLen, offset,
+                                  range.onExitActions[range.exitActionCount].effect)) {
             return false;
           }
           ++range.exitActionCount;

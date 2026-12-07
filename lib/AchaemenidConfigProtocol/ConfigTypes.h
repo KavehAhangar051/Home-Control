@@ -38,10 +38,10 @@ static constexpr uint16_t MAX_ANALOG_INPUT_VALUE = 4095;
 
 static constexpr int RULE_TRIGGER_DOUBLE_CLICK = -1;            // Double-click trigger condition on digital inputs
 static constexpr uint16_t DEFAULT_DOUBLE_CLICK_WINDOW_MS = 400; // Max inter-click gap for double-click detection
-static constexpr uint8_t MAX_ANALOG_RANGE_RULES = 6;         // Max independent value-range rules per analog_input pin
-static constexpr uint8_t MAX_RULE_ACTIONS_PER_SIDE = 12;     // Max actions per HIGH/LOW digital edge
+static constexpr uint8_t MAX_ANALOG_RANGE_RULES = 6;     // Max independent value-range rules per analog_input pin
+static constexpr uint8_t MAX_RULE_ACTIONS_PER_SIDE = 12; // Max actions per HIGH/LOW digital edge
 static constexpr uint8_t MAX_ANALOG_RANGE_ACTIONS_PER_EDGE = 6; // Max ordered actions per enter/exit edge
-static constexpr uint8_t MAX_RULE_CONDITIONS_PER_ACTION = 4; // Max guard conditions per action/range
+static constexpr uint8_t MAX_RULE_CONDITIONS_PER_ACTION = 4;    // Max guard conditions per action/range
 
 constexpr bool isLocalGpioPin(int pin) {
   return pin >= LOCAL_GPIO_MIN && pin <= LOCAL_GPIO_MAX;
@@ -205,9 +205,7 @@ struct RuleEffectConfig {
     flags = 0;
   }
 
-  LightingEffectType effectType() const {
-    return (flags & 0x01U) != 0U ? LIGHT_EFFECT_FADE : LIGHT_EFFECT_BLINK;
-  }
+  LightingEffectType effectType() const { return (flags & 0x01U) != 0U ? LIGHT_EFFECT_FADE : LIGHT_EFFECT_BLINK; }
 
   LightingEffectEndBehavior endBehavior() const {
     const uint8_t raw = static_cast<uint8_t>((flags >> 1) & 0x03U);

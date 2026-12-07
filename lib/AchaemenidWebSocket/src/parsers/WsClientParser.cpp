@@ -138,7 +138,8 @@ HOT_PATH void WsClientParser::parseMessage(const websockets::WebsocketsMessage& 
         if (!states.isNull()) {
           for (JsonPair kv : states) {
             const bool state = kv.value().as<bool>();
-            // For analog_output pins that are ON and present in "values", let the "values" pass apply the exact duty directly.
+            // For analog_output pins that are ON and present in "values", let the "values" pass apply the exact duty
+            // directly.
             if (state && !values.isNull() && values.containsKey(kv.key())) {
               continue;
             }
