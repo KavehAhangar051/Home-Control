@@ -52,8 +52,7 @@ HOT_PATH bool WsServerParser::parseMessage(const char* data, websockets::Websock
     std::snprintf(ackBuf, sizeof(ackBuf),
                   "{\"type\":\"transport_ack\",\"transport\":\"websocket\",\"ip\":\"%u.%u.%u.%u\",\"mode\":\"%s\"}",
                   static_cast<unsigned>(activeIp[0]), static_cast<unsigned>(activeIp[1]),
-                  static_cast<unsigned>(activeIp[2]), static_cast<unsigned>(activeIp[3]),
-                  staConnected ? "sta" : "ap");
+                  static_cast<unsigned>(activeIp[2]), static_cast<unsigned>(activeIp[3]), staConnected ? "sta" : "ap");
     client.send(ackBuf);
 #else
     client.send("{\"type\":\"transport_ack\",\"transport\":\"websocket\"}");

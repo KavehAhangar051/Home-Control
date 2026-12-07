@@ -83,9 +83,9 @@ static void parseTextEffectConfig(KeyValueParser& kvp, RuleEffectConfig& effect)
                              ? EFFECT_PEAK_CURRENT
                              : (rawMax < clampedMin ? clampedMin : (rawMax > 100 ? 100 : rawMax));
   const LightingEffectType fxType = (rawType == LIGHT_EFFECT_FADE) ? LIGHT_EFFECT_FADE : LIGHT_EFFECT_BLINK;
-  const LightingEffectEndBehavior fxEnd =
-      (rawEnd >= 0 && rawEnd <= LIGHT_EFFECT_END_ON) ? static_cast<LightingEffectEndBehavior>(rawEnd)
-                                                     : LIGHT_EFFECT_END_RESTORE;
+  const LightingEffectEndBehavior fxEnd = (rawEnd >= 0 && rawEnd <= LIGHT_EFFECT_END_ON)
+                                              ? static_cast<LightingEffectEndBehavior>(rawEnd)
+                                              : LIGHT_EFFECT_END_RESTORE;
   effect.intervalMs = static_cast<uint16_t>(clampedInterval);
   effect.repeatCount = static_cast<uint8_t>(
       rawRepeat < 0 ? 0 : (rawRepeat > MAX_EFFECT_REPEAT_COUNT ? MAX_EFFECT_REPEAT_COUNT : rawRepeat));
@@ -347,8 +347,8 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
             const int rawStep = kvp.getInt("sd", 10);
             const int rawUnit = kvp.getInt("su", RULE_ANALOG_STEP_PERCENT);
             const bool powerToggle = kvp.getInt("pt", 0) > 0;
-            const RuleAnalogMode analogMode = rawMode == RULE_ANALOG_MODE_EFFECT ? RULE_ANALOG_MODE_EFFECT
-                                              : rawMode == RULE_ANALOG_MODE_STEP ? RULE_ANALOG_MODE_STEP
+            const RuleAnalogMode analogMode = rawMode == RULE_ANALOG_MODE_EFFECT  ? RULE_ANALOG_MODE_EFFECT
+                                              : rawMode == RULE_ANALOG_MODE_STEP  ? RULE_ANALOG_MODE_STEP
                                               : rawMode == RULE_ANALOG_MODE_POWER ? RULE_ANALOG_MODE_POWER
                                                                                   : RULE_ANALOG_MODE_SET;
             const RuleAnalogStepUnit stepUnit =
@@ -477,8 +477,8 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
             const int rawStep = kvp.getInt("sd", 10);
             const int rawUnit = kvp.getInt("su", RULE_ANALOG_STEP_PERCENT);
             const bool powerToggle = kvp.getInt("pt", 0) > 0;
-            const RuleAnalogMode analogMode = rawMode == RULE_ANALOG_MODE_EFFECT ? RULE_ANALOG_MODE_EFFECT
-                                              : rawMode == RULE_ANALOG_MODE_STEP ? RULE_ANALOG_MODE_STEP
+            const RuleAnalogMode analogMode = rawMode == RULE_ANALOG_MODE_EFFECT  ? RULE_ANALOG_MODE_EFFECT
+                                              : rawMode == RULE_ANALOG_MODE_STEP  ? RULE_ANALOG_MODE_STEP
                                               : rawMode == RULE_ANALOG_MODE_POWER ? RULE_ANALOG_MODE_POWER
                                                                                   : RULE_ANALOG_MODE_SET;
             const RuleAnalogStepUnit stepUnit =
@@ -1116,8 +1116,9 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
       action.analogMode = static_cast<RuleAnalogMode>(analogMode);
       action.stepUnit = static_cast<RuleAnalogStepUnit>(stepUnit);
       action.powerToggle = powerToggle;
-      action.actionState =
-          (analogMode == RULE_ANALOG_MODE_SET && targetValue != RULE_ANALOG_VALUE_UNSET) ? targetValue > 0 : actionState;
+      action.actionState = (analogMode == RULE_ANALOG_MODE_SET && targetValue != RULE_ANALOG_VALUE_UNSET)
+                               ? targetValue > 0
+                               : actionState;
       range.exitActionCount = 1;
     } else {
       AnalogRangeAction& action = range.onEnterActions[0];
@@ -1128,8 +1129,9 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
       action.analogMode = static_cast<RuleAnalogMode>(analogMode);
       action.stepUnit = static_cast<RuleAnalogStepUnit>(stepUnit);
       action.powerToggle = powerToggle;
-      action.actionState =
-          (analogMode == RULE_ANALOG_MODE_SET && targetValue != RULE_ANALOG_VALUE_UNSET) ? targetValue > 0 : actionState;
+      action.actionState = (analogMode == RULE_ANALOG_MODE_SET && targetValue != RULE_ANALOG_VALUE_UNSET)
+                               ? targetValue > 0
+                               : actionState;
       range.enterActionCount = 1;
     }
     if (withConditions && !readConditions(payload, len, offset, conditionMeta, range.conditions, range.conditionCount,

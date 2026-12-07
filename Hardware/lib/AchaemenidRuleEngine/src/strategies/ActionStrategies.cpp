@@ -53,7 +53,7 @@ HOT_PATH static void applyState(int targetPin, bool stateToApply, int16_t analog
  * @brief Resolve a signed step against the current PWM duty of an analog output.
  */
 static int16_t resolveAnalogStepValue(PinManager* pinManager, int targetPin, int16_t stepDelta,
-                                        RuleAnalogStepUnit stepUnit, bool& stateToApply) {
+                                      RuleAnalogStepUnit stepUnit, bool& stateToApply) {
   if (pinManager == nullptr || !pinManager->isAnalogOutputPin(targetPin)) return RULE_ANALOG_VALUE_UNSET;
 
   const uint8_t resolution = pinManager->getPinPwmResolution(targetPin);
@@ -84,7 +84,7 @@ static int16_t resolveAnalogStepValue(PinManager* pinManager, int targetPin, int
 }
 
 static void dispatchLightingEffectTrigger(int targetPin, const RuleEffectConfig& effectCfg, uint16_t durationSec,
-                                        RuleContext& ctx) {
+                                          RuleContext& ctx) {
   if (ctx.pinManager == nullptr || ctx.eventBus == nullptr) return;
 
   uniuno::TimerHandle autoOff = ctx.pinManager->getTimerIdByPin(targetPin);
@@ -223,8 +223,9 @@ HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int source
           actDelay * 1000);
       ctx.pinManager->setRuleActionTimerIdByPin(tPin, delayedFx);
     } else {
-      const uint16_t durSec =
-          (act.actionType == ACTION_FOR_DURATION && actDelay > 0 && actDelay <= 60) ? static_cast<uint16_t>(actDelay) : 0;
+      const uint16_t durSec = (act.actionType == ACTION_FOR_DURATION && actDelay > 0 && actDelay <= 60)
+                                  ? static_cast<uint16_t>(actDelay)
+                                  : 0;
       dispatchLightingEffectTrigger(tPin, fxCfg, durSec, ctx);
     }
     return;

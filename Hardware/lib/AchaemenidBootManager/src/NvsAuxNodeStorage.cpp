@@ -84,8 +84,7 @@ bool loadAuxBank(Preferences& prefs, char bank, ParseResult& out) {
   return true;
 }
 
-template <typename NodeProvider>
-void writeAuxNodes(Preferences& prefs, NodeProvider getSlotNode) {
+template <typename NodeProvider> void writeAuxNodes(Preferences& prefs, NodeProvider getSlotNode) {
   const String currentBank = prefs.getString("active", "");
   const char targetBank = (currentBank == "a") ? 'b' : 'a';
   const char* bankName = (targetBank == 'a') ? "a" : "b";

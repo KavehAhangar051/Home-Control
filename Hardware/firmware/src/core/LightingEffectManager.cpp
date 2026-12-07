@@ -118,8 +118,8 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
     return false;
   }
   const bool isAnalogOut = (sType == SegmentType::AnalogOutput);
-  const LightingEffectType resolvedType = (type == LIGHT_EFFECT_FADE && isAnalogOut) ? LIGHT_EFFECT_FADE
-                                                                                     : LIGHT_EFFECT_BLINK;
+  const LightingEffectType resolvedType =
+      (type == LIGHT_EFFECT_FADE && isAnalogOut) ? LIGHT_EFFECT_FADE : LIGHT_EFFECT_BLINK;
 
   const int idx = allocateSlot(pin);
   if (idx < 0) {
@@ -132,9 +132,8 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
   const bool wasAlreadyActive = _slots[idx].active;
   const bool preservedOrigState = wasAlreadyActive ? _slots[idx].originalState : _pinManager->getPinState(pin);
   const int16_t currentAnalog = _pinManager->getPinAnalogValue(pin);
-  const uint16_t preservedOrigDuty = wasAlreadyActive
-                                         ? _slots[idx].originalDuty
-                                         : (currentAnalog > 0 ? static_cast<uint16_t>(currentAnalog) : 0U);
+  const uint16_t preservedOrigDuty =
+      wasAlreadyActive ? _slots[idx].originalDuty : (currentAnalog > 0 ? static_cast<uint16_t>(currentAnalog) : 0U);
 
   if (!wasAlreadyActive) {
     ++_activeCount;
@@ -158,8 +157,8 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
   const uint16_t clampedInterval = intervalMs < MIN_EFFECT_INTERVAL_MS
                                        ? MIN_EFFECT_INTERVAL_MS
                                        : (intervalMs > MAX_EFFECT_INTERVAL_MS ? MAX_EFFECT_INTERVAL_MS : intervalMs);
-  slot.intervalMs = (resolvedType == LIGHT_EFFECT_FADE && clampedInterval < MIN_FADE_CYCLE_MS) ? MIN_FADE_CYCLE_MS
-                                                                                               : clampedInterval;
+  slot.intervalMs =
+      (resolvedType == LIGHT_EFFECT_FADE && clampedInterval < MIN_FADE_CYCLE_MS) ? MIN_FADE_CYCLE_MS : clampedInterval;
   slot.durationMs = durationSec > 0 ? (static_cast<uint32_t>(durationSec) * 1000UL) : 0UL;
 
   const uint32_t now = millis();
@@ -172,8 +171,7 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
         (1UL << (res >= MIN_PWM_RESOLUTION && res <= MAX_PWM_RESOLUTION ? res : DEFAULT_PWM_RESOLUTION)) - 1UL);
     slot.minDuty = percentToScaleDuty(minPercent, maxScale);
     if (maxPercent == EFFECT_PEAK_CURRENT) {
-      slot.maxDuty =
-          (preservedOrigDuty > slot.minDuty) ? preservedOrigDuty : percentToScaleDuty(50U, maxScale);
+      slot.maxDuty = (preservedOrigDuty > slot.minDuty) ? preservedOrigDuty : percentToScaleDuty(50U, maxScale);
       if (slot.maxDuty <= slot.minDuty) slot.maxDuty = maxScale;
     } else {
       slot.maxDuty = percentToScaleDuty(maxPercent, maxScale);

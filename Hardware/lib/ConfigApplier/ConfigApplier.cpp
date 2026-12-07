@@ -14,14 +14,14 @@ bool applySegment(const SegmentConfig& seg, PinManager* pinManager, AuxNodeManag
 
   if (seg.isVirtual) {
     if (auxNodeManager != nullptr && !auxNodeManager->hasNodeId(seg.nodeId)) {
-      WARNINGF("[ConfigApplier] Skipping virtual segment '%s' (vpin=%d): aux node #%u not registered.", seg.id,
-               seg.pin, seg.nodeId);
+      WARNINGF("[ConfigApplier] Skipping virtual segment '%s' (vpin=%d): aux node #%u not registered.", seg.id, seg.pin,
+               seg.nodeId);
       return false;
     }
-    added = pinManager->addVirtualSegment(seg.id, sType, seg.pin, seg.nodeId, seg.remotePin, seg.autoOffDelay, seg.rule,
-                                          seg.pwmResolution, seg.pwmFrequency, seg.adcResolution,
-                                          seg.adcSampleIntervalMs, seg.adcDeltaThreshold, seg.adcHighThreshold,
-                                          seg.adcLowThreshold);
+    added =
+        pinManager->addVirtualSegment(seg.id, sType, seg.pin, seg.nodeId, seg.remotePin, seg.autoOffDelay, seg.rule,
+                                      seg.pwmResolution, seg.pwmFrequency, seg.adcResolution, seg.adcSampleIntervalMs,
+                                      seg.adcDeltaThreshold, seg.adcHighThreshold, seg.adcLowThreshold);
   } else {
     added = pinManager->addSegment(seg.id, sType, seg.pin, seg.autoOffDelay, seg.rule, seg.pwmResolution,
                                    seg.pwmFrequency, seg.adcResolution, seg.adcSampleIntervalMs, seg.adcDeltaThreshold,

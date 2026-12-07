@@ -29,11 +29,8 @@ public:
                      static_cast<unsigned int>(info.wifi_sta_disconnected.reason));
           },
           ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
-      WiFi.onEvent(
-          [](WiFiEvent_t, WiFiEventInfo_t) {
-            INFO("[WiFi] STA associated; waiting for DHCP IP...");
-          },
-          ARDUINO_EVENT_WIFI_STA_CONNECTED);
+      WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { INFO("[WiFi] STA associated; waiting for DHCP IP..."); },
+                   ARDUINO_EVENT_WIFI_STA_CONNECTED);
     }
   }
 
