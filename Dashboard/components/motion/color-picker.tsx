@@ -567,7 +567,7 @@ function Thumb({
                 rotate: tilt,
                 originX: 0.5,
                 originY: 1.3,
-                willChange: "transform, opacity",
+                willChange: "transform",
                 backfaceVisibility: "hidden",
               }}
               initial={{ opacity: 0, scale: 0.3, y: 16 }}
@@ -1368,7 +1368,7 @@ export function ColorPickerContent({
   return (
     <AnimatePresence>
       {open && (
-        <PresenceGate>
+        <PresenceGate key="color-picker-panel">
           {({ gate }) => {
             // Counted per render, for stagger delays only; keys come from Children.map.
             let row = 0;

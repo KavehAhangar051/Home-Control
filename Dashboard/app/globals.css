@@ -722,7 +722,6 @@
 }
 
 .header-title-marquee .header-title-marquee-track {
-  will-change: transform;
   animation: header-title-marquee 10s linear infinite;
 }
 
@@ -756,14 +755,12 @@ html[data-page-hidden="true"] .animate-spin {
 }
 
 /* Drop explicit compositor promotion hints while hidden; the browser may reclaim idle GPU layers. */
-html[data-page-hidden="true"] .header-title-marquee-track,
 html[data-page-hidden="true"] .will-change-transform {
   will-change: auto;
 }
 
 .header-title-marquee:hover .header-title-marquee-track {
   animation-play-state: paused;
-  will-change: auto;
 }
 
 @keyframes beui-text-shimmer {
@@ -773,10 +770,6 @@ html[data-page-hidden="true"] .will-change-transform {
   to {
     background-position: -200% 0;
   }
-}
-
-html[data-dashboard-motion="reduced"] .header-title-marquee-track {
-  will-change: auto;
 }
 
 html[data-dashboard-motion="reduced"],

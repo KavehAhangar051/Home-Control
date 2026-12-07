@@ -14,6 +14,7 @@ import {
   type PointerEvent,
   type ReactNode,
   useContext,
+  useId,
 } from "react";
 import { SPRING_LAYOUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
@@ -55,9 +56,10 @@ export function DockItem({
   ...rest
 }: DockItemProps) {
   const dock = useContext(DockContext);
+  const fallbackPillId = useId();
   const reduce = useDashboardReducedMotion();
   const size = dock?.size ?? 44;
-  const pillLayoutId = dock?.pillLayoutId ?? "dock-pill";
+  const pillLayoutId = dock?.pillLayoutId ?? `dock-pill-${fallbackPillId}`;
 
   const pill = active ? (
     <m.span

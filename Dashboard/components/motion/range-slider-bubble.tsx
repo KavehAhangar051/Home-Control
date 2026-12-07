@@ -213,7 +213,7 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
                           scaleX: squash,
                           scaleY: stretch,
                           originY: 1,
-                          willChange: "transform, opacity",
+                          willChange: "transform",
                           backfaceVisibility: "hidden",
                         }
                   }

@@ -53,7 +53,6 @@ function WorkflowEdgeCutBadge({
         initial={false}
         animate={animationsEnabled && isSelected ? { scale: 1.05 } : { scale: 1 }}
         transition={SPRING_BOUNCE}
-        style={{ willChange: isSelected ? "transform" : undefined }}
         className={`flex size-8 items-center justify-center transition-[transform,opacity] duration-150 ease-out ${visibilityClass}`}
       >
         <Tooltip>

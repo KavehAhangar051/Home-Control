@@ -221,14 +221,18 @@ export function InlineSlider({
   // same two-dot treatment across both the label and numeric readout.
   const split = useTransform(() => {
     const x = handleX.get();
+    const labelStart = TEXT_INSET;
+    const labelEnd = TEXT_INSET + geometry.labelWidth;
+    const readoutStart = geometry.width - TEXT_INSET - geometry.readoutWidth;
+    const readoutEnd = geometry.width - TEXT_INSET;
 
-    const overlap = (start: number, end: number) =>
-      Math.max(0, Math.min(1, (x + 4 - start) / 6, (end - x) / 6));
-
-    return Math.max(
-      overlap(TEXT_INSET, TEXT_INSET + geometry.labelWidth),
-      overlap(geometry.width - TEXT_INSET - geometry.readoutWidth, geometry.width - TEXT_INSET),
+    const labelOverlap = Math.max(0, Math.min(1, (x + 4 - labelStart) / 6, (labelEnd - x) / 6));
+    const readoutOverlap = Math.max(
+      0,
+      Math.min(1, (x + 4 - readoutStart) / 6, (readoutEnd - x) / 6),
     );
+
+    return Math.max(labelOverlap, readoutOverlap);
   });
 
   const stemOpacity = useTransform(split, [0, 1], [1, 0]);

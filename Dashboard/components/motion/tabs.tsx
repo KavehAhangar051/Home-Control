@@ -432,39 +432,44 @@ export function TabsList({
 
     let frames = 0;
     let stillFrames = 0;
-    let previous: { left: number; right: number } | undefined;
+    let hasPrevious = false;
+    let prevLeft = 0;
+    let prevRight = 0;
+    const clips = new Array<string>(labels.length);
 
     const syncClips = () => {
       const pill = (reduce ? target : indicator).getBoundingClientRect();
 
-      const clips = labels.map((label) => {
-        const bounds = label.getBoundingClientRect();
+      for (let i = 0; i < labels.length; i += 1) {
+        const bounds = labels[i].getBoundingClientRect();
         const left = Math.max(0, Math.min(bounds.width, pill.left - bounds.left));
         const right = Math.max(0, Math.min(bounds.width, bounds.right - pill.right));
 
-        return left + right >= bounds.width
-          ? "inset(0 100% 0 0)"
-          : `inset(0 ${right}px 0 ${left}px)`;
-      });
+        clips[i] =
+          left + right >= bounds.width ? "inset(0 100% 0 0)" : `inset(0 ${right}px 0 ${left}px)`;
+      }
 
-      labels.forEach((label, index) => {
-        const nextClip = clips[index];
+      for (let i = 0; i < labels.length; i += 1) {
+        const label = labels[i];
+        const nextClip = clips[i];
 
         if (nextClip && label.style.clipPath !== nextClip) {
           label.style.clipPath = nextClip;
         }
-      });
+      }
 
       frames += 1;
 
       stillFrames =
-        previous &&
-        Math.abs(pill.left - previous.left) < 0.01 &&
-        Math.abs(pill.right - previous.right) < 0.01
+        hasPrevious &&
+        Math.abs(pill.left - prevLeft) < 0.01 &&
+        Math.abs(pill.right - prevRight) < 0.01
           ? stillFrames + 1
           : 0;
 
-      previous = { left: pill.left, right: pill.right };
+      hasPrevious = true;
+      prevLeft = pill.left;
+      prevRight = pill.right;
 
       if (reduce || (frames > 4 && stillFrames >= 4)) {
         cancelFrame(syncClips);
@@ -476,7 +481,7 @@ export function TabsList({
     const resync = () => {
       frames = 0;
       stillFrames = 0;
-      previous = undefined;
+      hasPrevious = false;
       cancelFrame(syncClips);
       frame.postRender(syncClips, true);
     };

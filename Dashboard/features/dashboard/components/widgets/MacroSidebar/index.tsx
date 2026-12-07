@@ -290,6 +290,7 @@ export default function MacroSidebar({
       <AnimatePresence>
         {isOpen && (
           <m.div
+            key="macro-sidebar-menu"
             ref={menuRef}
             role="menu"
             aria-label="فهرست دکمه‌های سفارشی"

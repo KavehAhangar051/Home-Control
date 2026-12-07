@@ -101,9 +101,7 @@ export default function FlasherStudioPanel({
                 aria-hidden="true"
               />
               <h2 className="text-sm font-bold text-text-primary sm:text-base">
-                {isRunning
-                  ? `در حال اجرا: ${activeEffectMeta.title}`
-                  : "استودیو رقص نور و فلاشر"}
+                {isRunning ? `در حال اجرا: ${activeEffectMeta.title}` : "استودیو رقص نور و فلاشر"}
               </h2>
               {isRunning && remainingSec !== null && (
                 <span className="rounded-md border border-accent3/30 bg-accent3/10 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-accent3">
@@ -160,7 +158,11 @@ export default function FlasherStudioPanel({
                     ? 100
                     : 0;
 
-              const isLit = preview ? preview.on : isAnalog ? livePercent > 0 : Boolean(pinsState[seg.pin]);
+              const isLit = preview
+                ? preview.on
+                : isAnalog
+                  ? livePercent > 0
+                  : Boolean(pinsState[seg.pin]);
 
               return (
                 <div
@@ -173,7 +175,7 @@ export default function FlasherStudioPanel({
                   )}
                 >
                   <span
-                    className="size-2.5 shrink-0 rounded-full transition-all duration-100"
+                    className="size-2.5 shrink-0 rounded-full transition-[background-color,opacity,box-shadow] duration-100"
                     style={{
                       backgroundColor: isLit ? "var(--accent3)" : "var(--text-muted)",
                       opacity: isLit ? Math.max(0.35, livePercent / 100) : 0.3,
@@ -373,7 +375,10 @@ export default function FlasherStudioPanel({
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-text-primary">حداقل شدت نور (دیمر)</span>
-                <span dir="ltr" className="font-mono font-semibold tabular-nums text-text-secondary">
+                <span
+                  dir="ltr"
+                  className="font-mono font-semibold tabular-nums text-text-secondary"
+                >
                   {config.minPercent}%
                 </span>
               </div>
@@ -395,7 +400,10 @@ export default function FlasherStudioPanel({
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-text-primary">حداکثر شدت نور (دیمر)</span>
-                <span dir="ltr" className="font-mono font-semibold tabular-nums text-text-secondary">
+                <span
+                  dir="ltr"
+                  className="font-mono font-semibold tabular-nums text-text-secondary"
+                >
                   {config.maxPercent}%
                 </span>
               </div>
@@ -418,7 +426,10 @@ export default function FlasherStudioPanel({
 
         <div className="grid grid-cols-1 gap-4 border-t border-border-color/70 pt-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="flasher-duration-select" className="text-xs font-semibold text-text-primary">
+            <Label
+              htmlFor="flasher-duration-select"
+              className="text-xs font-semibold text-text-primary"
+            >
               مدت‌زمان اجرای خودکار
             </Label>
             <Select
@@ -438,7 +449,10 @@ export default function FlasherStudioPanel({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="flasher-stop-behavior" className="text-xs font-semibold text-text-primary">
+            <Label
+              htmlFor="flasher-stop-behavior"
+              className="text-xs font-semibold text-text-primary"
+            >
               وضعیت چراغ‌ها پس از توقف
             </Label>
             <Select
@@ -447,7 +461,9 @@ export default function FlasherStudioPanel({
               onChange={(event) => {
                 const value = event.target.value;
 
-                const stopBehavior = STOP_BEHAVIOR_OPTIONS.find((option) => option.value === value)?.value;
+                const stopBehavior = STOP_BEHAVIOR_OPTIONS.find(
+                  (option) => option.value === value,
+                )?.value;
 
                 if (stopBehavior) {
                   updateFlasherConfig({ stopBehavior });
@@ -469,4 +485,3 @@ export default function FlasherStudioPanel({
     </div>
   );
 }
-

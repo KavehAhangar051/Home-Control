@@ -132,6 +132,7 @@ export default function GroupActions({
         <AnimatePresence>
           {isSettingsOpen && (
             <GroupSettingsMenu
+              key="group-settings-menu"
               id={id}
               isCompact={isCompact}
               isMobile={isMobile}

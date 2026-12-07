@@ -290,7 +290,7 @@ function AnalogInputBody({
                 className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-accent3/60 hover:text-text-primary active:scale-[0.94] cursor-pointer ${isUltraCompact ? "size-6.5" : isCompact ? "size-7.5" : "size-8.5"}`}
               >
                 <RefreshCw
-                  className={`${isUltraCompact ? "size-3" : "size-3.5"} ${isRefreshing ? "animate-spin transform-gpu text-accent3" : ""}`}
+                  className={`${isUltraCompact ? "size-3" : "size-3.5"} ${isRefreshing ? "animate-spin text-accent3" : ""}`}
                   strokeWidth={2}
                 />
               </button>

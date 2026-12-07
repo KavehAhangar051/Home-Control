@@ -45,10 +45,6 @@ export function CursorSvg({ innerRef, ref }: CursorSvgProps) {
           viewBox="0 0 28 28"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          style={{
-            transform: "translate3d(0, 0, 0)",
-            backfaceVisibility: "hidden",
-          }}
           className={
             isDark
               ? "drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]"
