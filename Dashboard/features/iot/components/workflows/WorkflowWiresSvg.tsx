@@ -3,7 +3,7 @@
 import React from "react";
 import { CompositedBezierParticle } from "@/components/motion/composited-bezier-particle";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
-import type { ConnectingWireDraft } from "./useWorkflowStudio";
+import type { WorkflowTransientGeometryStore } from "./workflowTransientGeometry";
 import { WorkflowDraftWire, WorkflowEdgeItem } from "./WorkflowEdgeItem";
 import { buildWorkflowBezierPath, getNodeInputCount, getPortAnchor } from "./workflowEngine";
 import type { WorkflowEdge, WorkflowNode } from "./workflowTypes";
@@ -15,7 +15,7 @@ interface WorkflowWiresSvgProps {
   edges: WorkflowEdge[];
   activeEdgeIds: Set<string>;
   selectedEdgeId: string | null;
-  connectingDraft: ConnectingWireDraft | null;
+  transientGeometry: WorkflowTransientGeometryStore;
   animationsEnabled: boolean;
   onSelectEdge: (edgeId: string | null) => void;
   onDeleteEdge: (edgeId: string) => void;
@@ -106,15 +106,55 @@ const WorkflowSignalParticles = React.memo(function WorkflowSignalParticles({
 });
 
 /**
+ * Subscribes only to transient pointer wire draft updates so edge rails and node cards stay idle
+ * during 60-240Hz connection dragging.
+ */
+const WorkflowDraftWireLayer = React.memo(function WorkflowDraftWireLayer({
+  nodeMap,
+  transientGeometry,
+}: {
+  nodeMap: ReadonlyMap<string, WorkflowNode>;
+  transientGeometry: WorkflowTransientGeometryStore;
+}) {
+  const draftVersion = React.useSyncExternalStore(
+    transientGeometry.subscribeDraft,
+    transientGeometry.getDraftVersion,
+    transientGeometry.getServerVersion,
+  );
+
+  void draftVersion;
+  const connectingDraft = transientGeometry.getDraft();
+  const draftSource = connectingDraft ? nodeMap.get(connectingDraft.sourceId) : undefined;
+  const draftAnchor = draftSource ? getPortAnchor(draftSource, "out") : null;
+
+  if (!draftAnchor || !connectingDraft) return null;
+
+  const draftGeometry = buildWorkflowBezierPath(
+    draftAnchor.x,
+    draftAnchor.y,
+    connectingDraft.pointerWorldX,
+    connectingDraft.pointerWorldY,
+  );
+
+  return (
+    <WorkflowDraftWire
+      draftAnchor={draftAnchor}
+      connectingDraft={connectingDraft}
+      geometry={draftGeometry}
+    />
+  );
+});
+
+/**
  * Renders interactive workflow Bezier wires with compositor-friendly signal particle animations.
- * Stable edge and particle layers are isolated from the pointer-rate draft wire updates.
+ * Stable edge and particle layers are isolated from pointer-rate drag and draft wire updates.
  */
 export default React.memo(function WorkflowWiresSvg({
   nodes,
   edges,
   activeEdgeIds,
   selectedEdgeId,
-  connectingDraft,
+  transientGeometry,
   animationsEnabled,
   onSelectEdge,
   onDeleteEdge,
@@ -122,15 +162,24 @@ export default React.memo(function WorkflowWiresSvg({
   const isLiteTier = useIsLitePerformanceTier();
   const [hoveredEdgeId, setHoveredEdgeId] = React.useState<string | null>(null);
 
+  const transientNodesVersion = React.useSyncExternalStore(
+    transientGeometry.subscribeNodes,
+    transientGeometry.getNodesVersion,
+    transientGeometry.getServerVersion,
+  );
+
   const nodeMap = React.useMemo(() => {
+    void transientNodesVersion;
+    const transientRects = transientGeometry.getRects();
     const map = new Map<string, WorkflowNode>();
 
     for (const node of nodes) {
-      map.set(node.id, node);
+      const override = transientRects.get(node.id);
+      map.set(node.id, override ? { ...node, ...override } : node);
     }
 
     return map;
-  }, [nodes]);
+  }, [nodes, transientGeometry, transientNodesVersion]);
 
   const geometryByEdgeId = React.useMemo(() => {
     const countsByTarget = new Map<string, number>();
@@ -160,19 +209,7 @@ export default React.memo(function WorkflowWiresSvg({
     return geometryMap;
   }, [edges, nodeMap]);
 
-  const draftSource = connectingDraft ? nodeMap.get(connectingDraft.sourceId) : undefined;
-  const draftAnchor = draftSource ? getPortAnchor(draftSource, "out") : null;
   const showParticles = animationsEnabled && !isLiteTier;
-
-  const draftGeometry =
-    draftAnchor && connectingDraft
-      ? buildWorkflowBezierPath(
-          draftAnchor.x,
-          draftAnchor.y,
-          connectingDraft.pointerWorldX,
-          connectingDraft.pointerWorldY,
-        )
-      : null;
 
   return (
     <>
@@ -192,13 +229,7 @@ export default React.memo(function WorkflowWiresSvg({
           onHoverEdge={setHoveredEdgeId}
         />
 
-        {draftAnchor && connectingDraft && draftGeometry && (
-          <WorkflowDraftWire
-            draftAnchor={draftAnchor}
-            connectingDraft={connectingDraft}
-            geometry={draftGeometry}
-          />
-        )}
+        <WorkflowDraftWireLayer nodeMap={nodeMap} transientGeometry={transientGeometry} />
       </svg>
 
       {showParticles && (

@@ -258,11 +258,32 @@ function useViewportWidth(): number | null {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const update = () => setWidth(window.innerWidth);
-    update();
-    window.addEventListener("resize", update, { passive: true });
+    let rafId: number | null = null;
 
-    return () => window.removeEventListener("resize", update);
+    const commitWidth = () => {
+      const next = window.innerWidth;
+      setWidth((prev) => (prev === next ? prev : next));
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        commitWidth();
+      });
+    };
+
+    commitWidth();
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
+
+    return () => {
+      window.removeEventListener("resize", scheduleUpdate);
+
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
   }, []);
 
   return width;

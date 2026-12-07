@@ -1328,3 +1328,12 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 
 - The three wizard steps remain independently navigable after a step is unlocked. Moving from hardware setup to name/group details must not be blocked by incomplete or invalid GPIO, auxiliary-board pin, capacity, or output-category fields.
 - Hardware validation remains mandatory at final submission. If validation fails, the wizard returns to the hardware step, preserves entered values, focuses the affected field where applicable, and displays the existing field-level error. This changes only wizard navigation timing; GPIO rules, capacity limits, MQTT/WebSocket payloads, persistence, and ESP32 behavior are unchanged.
+
+
+## Main-thread & compositor frame-pacing hardening (7 December 2026)
+
+- `WorkflowStudio` (`features/iot/components/workflows/workflowTransientGeometry.ts`, `useWorkflowInteractions.ts`, `useWorkflowStudio.ts`, `WorkflowNodeCard.tsx`, `WorkflowWiresSvg.tsx`) now mirrors the infinite `Canvas` architecture: dragging or resizing workflow nodes mutates CSS custom properties via `canvasNodeDom.ts` and publishes node rectangles to a narrow `useSyncExternalStore` external geometry channel, while draft wire connections publish pointer coordinates to an isolated `<WorkflowDraftWireLayer />`. React only commits node arrays once when the pointer gesture ends.
+- `TabsList` (`components/motion/tabs.tsx`) keys its layout/clip synchronization effects on the typed `tabsKey` registered by `TabsTrigger` rather than unstable JSX `children` identity, caches RTL direction during layout/resize passes, coalesces passive scroll measurements to `requestAnimationFrame`, and relies on the scroll viewport's linear `maskImage` edge fade instead of per-frame edge `backdrop-blur` overlays.
+- `useHardwareCursorListeners` (`components/custom-cursor/hooks/use-cursor-listeners.ts`) tracks cached hardware cursor visibility state so 60-240Hz `pointermove` events do not rewrite `documentElement` and `body` class lists redundantly.
+- `ExpandableTabs` (`components/motion/expandable-tabs.tsx`) batches window `resize` viewport width reads via `requestAnimationFrame` with equality checks.
+- `FlasherStudioPanel` (`features/lighting/components/FlasherStudioPanel.tsx`) isolates live `pinsState` / `pinsAnalogValue` / `pinsPwmResolution` subscriptions into a memoized `LiveLampMonitor` sub-component and uses compositor-only opacity transitions on beat indicator dots. ESP32 firmware, MQTT/WebSocket payloads, and Native code remain unchanged.

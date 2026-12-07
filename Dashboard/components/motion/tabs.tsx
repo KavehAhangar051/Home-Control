@@ -55,6 +55,7 @@ interface TabsContextValue {
   placed: boolean;
   setPlaced: (placed: boolean) => void;
   tabStop: string | null;
+  tabsKey: string;
   registerTab: (value: string, disabled: boolean) => void;
   unregisterTab: (value: string) => void;
   tabId: (value: string) => string;
@@ -159,6 +160,11 @@ export function Tabs<T extends string = string>({
     tabStop = enabled.some(([tab]) => tab === current) ? current : (enabled[0]?.[0] ?? "");
   }
 
+  const tabsKey = useMemo(
+    () => Array.from(tabs, ([tab, disabled]) => `${tab}:${disabled ? "1" : "0"}`).join("|"),
+    [tabs],
+  );
+
   const tabId = useCallback(
     (tab: string) => `${baseId}-tab-${tab.replace(/[^\w-]/g, "_")}`,
     [baseId],
@@ -178,6 +184,7 @@ export function Tabs<T extends string = string>({
       placed,
       setPlaced,
       tabStop,
+      tabsKey,
       registerTab,
       unregisterTab,
       tabId,
@@ -195,6 +202,7 @@ export function Tabs<T extends string = string>({
       setValue,
       tabId,
       tabStop,
+      tabsKey,
       track,
       unregisterTab,
       variant,
@@ -228,16 +236,35 @@ export function TabsList({
 }: {
   wrapperClassName?: string;
 } & HTMLAttributes<HTMLDivElement>) {
-  const { variant, value, icons, track, placed, setPlaced, scrollLeftLabel, scrollRightLabel } =
-    useTabs();
+  const {
+    variant,
+    value,
+    icons,
+    track,
+    placed,
+    setPlaced,
+    tabsKey: tabsStructureKey,
+    scrollLeftLabel,
+    scrollRightLabel,
+  } = useTabs();
 
   const reduce = useDashboardReducedMotion();
   const tracked = icons === "selected" && variant !== "underline";
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const isRtlRef = useRef(false);
+  const scrollMeasureRafRef = useRef<number | null>(null);
   const viewportId = useId();
   const [edges, setEdges] = useState({ overflow: false, left: false, right: false });
+
+  const syncDirection = useCallback(() => {
+    const viewport = viewportRef.current;
+
+    if (viewport) {
+      isRtlRef.current = getComputedStyle(viewport).direction === "rtl";
+    }
+  }, []);
 
   const measure = useCallback(() => {
     const root = rootRef.current;
@@ -247,7 +274,7 @@ export function TabsList({
 
     const overflow = viewport.scrollWidth > root.clientWidth + 1;
     const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
-    const rtl = getComputedStyle(viewport).direction === "rtl";
+    const rtl = isRtlRef.current;
 
     const fromLeft = Math.max(
       0,
@@ -278,7 +305,7 @@ export function TabsList({
       const frameRect = viewport.getBoundingClientRect();
       const itemRect = tab.getBoundingClientRect();
       const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
-      const rtl = getComputedStyle(viewport).direction === "rtl";
+      const rtl = isRtlRef.current;
 
       const fromLeft = Math.max(
         0,
@@ -310,32 +337,48 @@ export function TabsList({
     if (!root || !viewport || !list) return;
 
     const update = () => {
+      syncDirection();
       measure();
       reveal(list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]'));
+    };
+
+    const scheduleMeasureOnScroll = () => {
+      if (scrollMeasureRafRef.current !== null) return;
+
+      scrollMeasureRafRef.current = window.requestAnimationFrame(() => {
+        scrollMeasureRafRef.current = null;
+        measure();
+      });
     };
 
     const observer = new ResizeObserver(update);
     observer.observe(root);
     observer.observe(viewport);
     observer.observe(list);
-    viewport.addEventListener("scroll", measure, { passive: true });
+    viewport.addEventListener("scroll", scheduleMeasureOnScroll, { passive: true });
     update();
 
     return () => {
       observer.disconnect();
-      viewport.removeEventListener("scroll", measure);
+      viewport.removeEventListener("scroll", scheduleMeasureOnScroll);
+
+      if (scrollMeasureRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollMeasureRafRef.current);
+        scrollMeasureRafRef.current = null;
+      }
     };
-  }, [measure, reveal]);
+  }, [measure, reveal, syncDirection]);
 
   useLayoutEffect(() => {
-    void children;
+    void tabsStructureKey;
     void value;
     void edges.overflow;
+    syncDirection();
     measure();
     reveal(
       listRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ?? null,
     );
-  }, [children, value, edges.overflow, measure, reveal]);
+  }, [tabsStructureKey, value, edges.overflow, measure, reveal, syncDirection]);
 
   useLayoutEffect(() => {
     if (!tracked) return;
@@ -344,7 +387,7 @@ export function TabsList({
 
     if (!list) return;
 
-    void children;
+    void tabsStructureKey;
 
     const place = () => {
       const tabs = Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]'));
@@ -406,7 +449,7 @@ export function TabsList({
     }
 
     return () => observer.disconnect();
-  }, [tracked, value, children, reduce, track, setPlaced]);
+  }, [tracked, value, tabsStructureKey, reduce, track, setPlaced]);
 
   useLayoutEffect(() => {
     if (variant === "underline") return;
@@ -415,7 +458,7 @@ export function TabsList({
 
     if (!list) return;
 
-    void children;
+    void tabsStructureKey;
     void placed;
 
     const labels = Array.from(list.querySelectorAll<HTMLElement>("[data-tabs-label]"));
@@ -435,7 +478,7 @@ export function TabsList({
     let hasPrevious = false;
     let prevLeft = 0;
     let prevRight = 0;
-    const clips = new Array<string>(labels.length);
+    const clips = Array.from<string>({ length: labels.length });
 
     const syncClips = () => {
       const pill = (reduce ? target : indicator).getBoundingClientRect();
@@ -493,7 +536,7 @@ export function TabsList({
       observer.disconnect();
       cancelFrame(syncClips);
     };
-  }, [value, children, variant, reduce, placed]);
+  }, [value, tabsStructureKey, variant, reduce, placed]);
 
   const onListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     onKeyDown?.(event);
@@ -605,13 +648,13 @@ export function TabsList({
       {edges.overflow && edges.left && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-9 rounded-l-[inherit] backdrop-blur-[2px] [mask-image:linear-gradient(to_right,black,transparent)]"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-9 rounded-l-[inherit] bg-gradient-to-r from-card-bg-solid/80 to-transparent"
         />
       )}
       {edges.overflow && edges.right && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-9 rounded-r-[inherit] backdrop-blur-[2px] [mask-image:linear-gradient(to_left,black,transparent)]"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-9 rounded-r-[inherit] bg-gradient-to-l from-card-bg-solid/80 to-transparent"
         />
       )}
       {edges.overflow && (

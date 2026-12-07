@@ -5,6 +5,7 @@ import { m } from "motion/react";
 import React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import NodePerimeterSpark from "@/features/iot/components/canvas/NodePerimeterSpark";
+import { getCanvasNodeDomStyle } from "@/features/iot/components/canvas/canvasNodeDom";
 import { resolveCanvasNodeMotionState } from "@/features/iot/components/canvas/nodeMotion";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
@@ -407,9 +408,13 @@ export default React.memo(function WorkflowNodeCard({
       onDragLeave={() => setIsDragOverGroup(false)}
       onDrop={handleGroupDrop}
       style={{
-        transform: `translate3d(${node.x}px, ${node.y}px, 0)`,
-        width: node.width,
-        height: node.height,
+        ...getCanvasNodeDomStyle({
+          x: node.x,
+          y: node.y,
+          width: node.width,
+          height: node.height,
+          zIndex: node.zIndex,
+        }),
         zIndex: isDragging ? 950 : isSelected ? 900 : node.zIndex,
         contain: "layout style",
         backfaceVisibility: "hidden",

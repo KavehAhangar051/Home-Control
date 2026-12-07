@@ -3,6 +3,11 @@
 import React from "react";
 import { snapCanvasCoordinate } from "@/features/iot/components/canvas/canvasGeometry";
 import {
+  applyCanvasNodePositionToDom,
+  applyCanvasNodeRectToDom,
+  findCanvasNodeElement,
+} from "@/features/iot/components/canvas/canvasNodeDom";
+import {
   clearNodeDragTiltCssVar,
   computeDragTiltDeg,
   findMagneticInputPort,
@@ -16,14 +21,15 @@ import {
   createWorkflowId,
 } from "./workflowEngine";
 import { expandGroupBoundsToFitChild, findContainingGroupNode } from "./workflowSubflowHelpers";
+import type {
+  ConnectingWireDraft,
+  WorkflowTransientGeometryStore,
+  WorkflowTransientPosition,
+  WorkflowTransientRect,
+} from "./workflowTransientGeometry";
 import type { WorkflowDefinition, WorkflowEdge, WorkflowNode } from "./workflowTypes";
 
-export interface ConnectingWireDraft {
-  sourceId: string;
-  pointerWorldX: number;
-  pointerWorldY: number;
-  magneticTargetId?: string | null;
-}
+export type { ConnectingWireDraft };
 
 export interface UseWorkflowInteractionsOptions {
   containerRef: React.RefObject<HTMLDivElement | null>;
@@ -35,9 +41,8 @@ export interface UseWorkflowInteractionsOptions {
     updater: (wf: WorkflowDefinition) => WorkflowDefinition,
     options?: { transient?: boolean },
   ) => void;
-  handleUpdateNodeTransient: (nodeId: string, patch: Partial<WorkflowNode>) => void;
+  transientGeometry: WorkflowTransientGeometryStore;
   onRecordUndoSnapshot?: () => void;
-  onCommitInteraction: () => void;
   setSelectedNodeId: React.Dispatch<React.SetStateAction<string | null>>;
   setSelectedEdgeId: React.Dispatch<React.SetStateAction<string | null>>;
   showToast?: (msg: string, type: "success" | "error") => void;
@@ -56,16 +61,15 @@ export function useWorkflowInteractions({
   isLocked,
   snapToGrid,
   updateActiveWorkflow,
-  handleUpdateNodeTransient,
+  transientGeometry,
   onRecordUndoSnapshot,
-  onCommitInteraction,
   setSelectedNodeId,
   setSelectedEdgeId,
   showToast,
 }: UseWorkflowInteractionsOptions) {
   const [draggingNodeId, setDraggingNodeId] = React.useState<string | null>(null);
   const [connectingFromId, setConnectingFromId] = React.useState<string | null>(null);
-  const [connectingDraft, setConnectingDraft] = React.useState<ConnectingWireDraft | null>(null);
+  const [magneticTargetId, setMagneticTargetId] = React.useState<string | null>(null);
 
   const bringNodeToFront = React.useCallback(
     (nodeId: string, options?: { transient?: boolean }) => {
@@ -131,14 +135,15 @@ export function useWorkflowInteractions({
 
       if (!startNode) return;
 
-      // Capture any sub-flow child nodes belonging to this group container at drag start
-      const childStartPositions = new Map<string, { x: number; y: number }>();
+      // Capture initial node rects + DOM elements once at gesture start for 0-rerender drag.
+      const childStartEntries: Array<{ id: string; x: number; y: number }> = [];
+      const nodesById = new Map<string, WorkflowTransientRect>();
 
-      if (startNode.kind === "group") {
-        for (const n of currentWorkflow.nodes) {
-          if (n.parentGroupId === nodeId) {
-            childStartPositions.set(n.id, { x: n.x, y: n.y });
-          }
+      for (const n of currentWorkflow.nodes) {
+        nodesById.set(n.id, { x: n.x, y: n.y, width: n.width, height: n.height });
+
+        if (startNode.kind === "group" && n.parentGroupId === nodeId) {
+          childStartEntries.push({ id: n.id, x: n.x, y: n.y });
         }
       }
 
@@ -152,6 +157,14 @@ export function useWorkflowInteractions({
       let lastAppliedY = startNode.y;
       let hasExceededThreshold = false;
       const zoom = currentWorkflow.viewport.zoom;
+      const nodeElement = findCanvasNodeElement(nodeId);
+      const childElements = childStartEntries.map((child) => findCanvasNodeElement(child.id));
+
+      const transientEntries: WorkflowTransientPosition[] = [
+        { id: nodeId, x: startNode.x, y: startNode.y },
+        ...childStartEntries.map((child) => ({ id: child.id, x: child.x, y: child.y })),
+      ];
+
       const tiltEl = findNodeTiltElement(nodeId);
 
       if (!isTouch) {
@@ -194,33 +207,20 @@ export function useWorkflowInteractions({
         lastAppliedX = nextX;
         lastAppliedY = nextY;
 
-        if (childStartPositions.size > 0) {
-          updateActiveWorkflow(
-            (wf) => ({
-              ...wf,
-              nodes: wf.nodes.map((n) => {
-                if (n.id === nodeId) {
-                  return { ...n, x: nextX, y: nextY };
-                }
+        transientEntries[0].x = nextX;
+        transientEntries[0].y = nextY;
+        applyCanvasNodePositionToDom(nodeElement, nextX, nextY);
 
-                const childStart = childStartPositions.get(n.id);
-
-                if (childStart) {
-                  return {
-                    ...n,
-                    x: snapCanvasCoordinate(childStart.x + snappedDx, snapToGrid),
-                    y: snapCanvasCoordinate(childStart.y + snappedDy, snapToGrid),
-                  };
-                }
-
-                return n;
-              }),
-            }),
-            { transient: true },
-          );
-        } else {
-          handleUpdateNodeTransient(nodeId, { x: nextX, y: nextY });
+        for (let i = 0; i < childStartEntries.length; i++) {
+          const childStart = childStartEntries[i];
+          const childX = snapCanvasCoordinate(childStart.x + snappedDx, snapToGrid);
+          const childY = snapCanvasCoordinate(childStart.y + snappedDy, snapToGrid);
+          transientEntries[i + 1].x = childX;
+          transientEntries[i + 1].y = childY;
+          applyCanvasNodePositionToDom(childElements[i], childX, childY);
         }
+
+        transientGeometry.publishPositions(transientEntries, nodesById);
       };
 
       let pendingMove: PointerEvent | null = null;
@@ -260,47 +260,64 @@ export function useWorkflowInteractions({
         window.removeEventListener("pointerdown", onMultiTouchAbort, true);
         window.removeEventListener("blur", onAbort);
 
-        if (!hasExceededThreshold) return;
+        if (!hasExceededThreshold) {
+          transientGeometry.clearNodes();
 
-        // Auto-parent non-group nodes dropped inside a sub-flow group container
-        if (startNode.kind !== "group") {
-          updateActiveWorkflow((wf) => {
-            const latestNode = wf.nodes.find((n) => n.id === nodeId);
-
-            if (!latestNode) return wf;
-
-            const containerGroup = findContainingGroupNode(latestNode, wf.nodes);
-
-            if (containerGroup && latestNode.parentGroupId !== containerGroup.id) {
-              const expandedGroup = expandGroupBoundsToFitChild(
-                containerGroup,
-                latestNode,
-                snapToGrid,
-              );
-
-              return {
-                ...wf,
-                nodes: wf.nodes.map((n) => {
-                  if (n.id === containerGroup.id) return expandedGroup;
-
-                  if (n.id === nodeId) {
-                    return {
-                      ...n,
-                      parentGroupId: containerGroup.id,
-                      zIndex: Math.max(n.zIndex, expandedGroup.zIndex + 1),
-                    };
-                  }
-
-                  return n;
-                }),
-              };
-            }
-
-            return wf;
-          });
+          return;
         }
 
-        onCommitInteraction();
+        if (lastAppliedX === startNode.x && lastAppliedY === startNode.y) {
+          transientGeometry.clearNodes();
+        }
+
+        const positionById = new Map<string, { x: number; y: number }>();
+
+        for (const entry of transientEntries) {
+          positionById.set(entry.id, { x: entry.x, y: entry.y });
+        }
+
+        updateActiveWorkflow((wf) => {
+          const movedNodes = wf.nodes.map((n) => {
+            const pos = positionById.get(n.id);
+
+            return pos ? { ...n, x: pos.x, y: pos.y } : n;
+          });
+
+          if (startNode.kind === "group") {
+            return { ...wf, nodes: movedNodes };
+          }
+
+          const latestNode = movedNodes.find((n) => n.id === nodeId);
+
+          if (!latestNode) {
+            return { ...wf, nodes: movedNodes };
+          }
+
+          const containerGroup = findContainingGroupNode(latestNode, movedNodes);
+
+          if (!containerGroup || latestNode.parentGroupId === containerGroup.id) {
+            return { ...wf, nodes: movedNodes };
+          }
+
+          const expandedGroup = expandGroupBoundsToFitChild(containerGroup, latestNode, snapToGrid);
+
+          return {
+            ...wf,
+            nodes: movedNodes.map((n) => {
+              if (n.id === containerGroup.id) return expandedGroup;
+
+              if (n.id === nodeId) {
+                return {
+                  ...n,
+                  parentGroupId: containerGroup.id,
+                  zIndex: Math.max(n.zIndex, expandedGroup.zIndex + 1),
+                };
+              }
+
+              return n;
+            }),
+          };
+        });
       };
 
       const onUp = (endEvent: PointerEvent) => {
@@ -341,11 +358,10 @@ export function useWorkflowInteractions({
     [
       activeWorkflowRef,
       bringNodeToFront,
-      handleUpdateNodeTransient,
       isLocked,
-      onCommitInteraction,
       onRecordUndoSnapshot,
       snapToGrid,
+      transientGeometry,
       updateActiveWorkflow,
     ],
   );
@@ -373,6 +389,7 @@ export function useWorkflowInteractions({
       let hasExceededThreshold = resizeThreshold === 0;
       const zoom = currentWorkflow.viewport.zoom;
       const snappedRightEdge = snapCanvasCoordinate(startNode.x + startNode.width, snapToGrid);
+      const nodeElement = findCanvasNodeElement(nodeId);
 
       if (!isTouch) {
         e.preventDefault();
@@ -419,8 +436,18 @@ export function useWorkflowInteractions({
         lastAppliedWidth = clamped.width;
         lastAppliedHeight = clamped.height;
 
-        handleUpdateNodeTransient(nodeId, {
+        const nextRect = {
           x: nextX,
+          y: startNode.y,
+          width: clamped.width,
+          height: clamped.height,
+          zIndex: startNode.zIndex,
+        };
+
+        applyCanvasNodeRectToDom(nodeElement, nextRect);
+        transientGeometry.publishRect(nodeId, {
+          x: nextX,
+          y: startNode.y,
           width: clamped.width,
           height: clamped.height,
         });
@@ -462,9 +489,25 @@ export function useWorkflowInteractions({
         window.removeEventListener("pointerdown", onMultiTouchAbort, true);
         window.removeEventListener("blur", onAbort);
 
-        if (hasExceededThreshold) {
-          onCommitInteraction();
+        if (
+          !hasExceededThreshold ||
+          (lastAppliedX === startNode.x &&
+            lastAppliedWidth === startNode.width &&
+            lastAppliedHeight === startNode.height)
+        ) {
+          transientGeometry.clearNodes();
+
+          return;
         }
+
+        updateActiveWorkflow((wf) => ({
+          ...wf,
+          nodes: wf.nodes.map((n) =>
+            n.id === nodeId
+              ? { ...n, x: lastAppliedX, width: lastAppliedWidth, height: lastAppliedHeight }
+              : n,
+          ),
+        }));
       };
 
       const onUp = (endEvent: PointerEvent) => {
@@ -505,11 +548,11 @@ export function useWorkflowInteractions({
     [
       activeWorkflowRef,
       bringNodeToFront,
-      handleUpdateNodeTransient,
       isLocked,
-      onCommitInteraction,
       onRecordUndoSnapshot,
       snapToGrid,
+      transientGeometry,
+      updateActiveWorkflow,
     ],
   );
 
@@ -598,12 +641,18 @@ export function useWorkflowInteractions({
           validateTarget,
         });
 
-        lastMagneticTargetId = magneticMatch?.targetId ?? null;
-        setConnectingDraft({
+        const nextMagneticId = magneticMatch?.targetId ?? null;
+
+        if (nextMagneticId !== lastMagneticTargetId) {
+          lastMagneticTargetId = nextMagneticId;
+          setMagneticTargetId(nextMagneticId);
+        }
+
+        transientGeometry.publishDraft({
           sourceId: sourceNodeId,
           pointerWorldX: magneticMatch ? magneticMatch.anchorX : rawWorldX,
           pointerWorldY: magneticMatch ? magneticMatch.anchorY : rawWorldY,
-          magneticTargetId: lastMagneticTargetId,
+          magneticTargetId: nextMagneticId,
         });
       };
 
@@ -635,7 +684,8 @@ export function useWorkflowInteractions({
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onUp);
-        setConnectingDraft(null);
+        transientGeometry.publishDraft(null);
+        setMagneticTargetId(null);
 
         if (Math.hypot(upEvent.clientX - startX, upEvent.clientY - startY) > 6) {
           hasDragged = true;
@@ -669,7 +719,7 @@ export function useWorkflowInteractions({
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onUp);
     },
-    [activeWorkflowRef, connectNodes, containerRef],
+    [activeWorkflowRef, connectNodes, containerRef, transientGeometry],
   );
 
   const handleCompletePortConnect = React.useCallback(
@@ -688,7 +738,7 @@ export function useWorkflowInteractions({
     draggingNodeId,
     connectingFromId,
     setConnectingFromId,
-    connectingDraft,
+    magneticTargetId,
     bringNodeToFront,
     startNodeDrag,
     startNodeResize,

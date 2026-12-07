@@ -99,7 +99,7 @@ export default function WorkflowNodePorts({
               if (e.button !== 2) e.stopPropagation();
             }}
             onClick={(e) => onCompletePortConnect(nodeId, e, slot.index)}
-            style={{ top: `${slot.offsetY}px` }}
+            style={{ top: inputPortSlots.length === 1 ? "50%" : `${slot.offsetY}px` }}
             className={`absolute -left-2.5 z-30 flex size-4.5 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-md border-2 transition-[transform,border-color,background-color] duration-150 ease-out hover:scale-115 active:scale-95 ${inputClass}`}
           >
             <span className="size-1.5 rounded-[2px] bg-current opacity-80" />

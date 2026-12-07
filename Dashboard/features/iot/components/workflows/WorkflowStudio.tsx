@@ -288,7 +288,7 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
                 edges={wf.edges}
                 activeEdgeIds={studio.evaluation.activeEdgeIds}
                 selectedEdgeId={studio.selectedEdgeId}
-                connectingDraft={studio.connectingDraft}
+                transientGeometry={studio.transientGeometry}
                 animationsEnabled={animationsEnabled}
                 onSelectEdge={studio.setSelectedEdgeId}
                 onDeleteEdge={studio.handleDeleteEdge}
@@ -315,7 +315,7 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
                     isLocked={studio.isLocked}
                     animationsEnabled={animationsEnabled}
                     isConnectingSource={studio.connectingFromId === node.id}
-                    isMagneticTarget={studio.connectingDraft?.magneticTargetId === node.id}
+                    isMagneticTarget={studio.magneticTargetId === node.id}
                     isConnectTargetHighlight={
                       Boolean(studio.connectingFromId) && studio.connectingFromId !== node.id
                     }

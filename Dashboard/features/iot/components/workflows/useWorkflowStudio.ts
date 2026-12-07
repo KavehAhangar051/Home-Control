@@ -20,6 +20,7 @@ import {
   writeStoredWorkflowState,
 } from "./workflowEngine";
 import { expandGroupBoundsToFitChild, findContainingGroupNode } from "./workflowSubflowHelpers";
+import { createWorkflowTransientGeometryStore } from "./workflowTransientGeometry";
 import type {
   WorkflowDefinition,
   WorkflowEdge,
@@ -306,6 +307,42 @@ export function useWorkflowStudio({
 
   const recordUndoRef = React.useRef<(wf: WorkflowDefinition | null) => void>(() => undefined);
 
+  const [transientGeometry] = React.useState(createWorkflowTransientGeometryStore);
+
+  React.useLayoutEffect(() => {
+    const transientRects = transientGeometry.getRects();
+
+    if (transientRects.size === 0 || !activeWorkflow) return;
+
+    const committedById = new Map<string, WorkflowNode>();
+
+    for (const node of activeWorkflow.nodes) {
+      committedById.set(node.id, node);
+    }
+
+    let geometryIsCommitted = true;
+
+    for (const [nodeId, rect] of transientRects) {
+      const committed = committedById.get(nodeId);
+
+      if (
+        !committed ||
+        committed.x !== rect.x ||
+        committed.y !== rect.y ||
+        committed.width !== rect.width ||
+        committed.height !== rect.height
+      ) {
+        geometryIsCommitted = false;
+
+        break;
+      }
+    }
+
+    if (geometryIsCommitted) {
+      transientGeometry.clearNodes();
+    }
+  }, [activeWorkflow, transientGeometry]);
+
   const handleUpdateNode = React.useCallback(
     (nodeId: string, patch: Partial<WorkflowNode>) => {
       recordUndoRef.current(activeWorkflowRef.current);
@@ -314,18 +351,11 @@ export function useWorkflowStudio({
     [patchNode],
   );
 
-  const handleUpdateNodeTransient = React.useCallback(
-    (nodeId: string, patch: Partial<WorkflowNode>) => {
-      patchNode(nodeId, patch, true);
-    },
-    [patchNode],
-  );
-
   const {
     draggingNodeId,
     connectingFromId,
     setConnectingFromId,
-    connectingDraft,
+    magneticTargetId,
     bringNodeToFront,
     startNodeDrag,
     startNodeResize,
@@ -338,9 +368,8 @@ export function useWorkflowStudio({
     isLocked,
     snapToGrid,
     updateActiveWorkflow,
-    handleUpdateNodeTransient,
+    transientGeometry,
     onRecordUndoSnapshot: () => recordUndoRef.current(activeWorkflowRef.current),
-    onCommitInteraction: commitWorkflowPersistence,
     setSelectedNodeId,
     setSelectedEdgeId,
     showToast,
@@ -608,7 +637,8 @@ export function useWorkflowStudio({
     draggingNodeId,
     connectingFromId,
     setConnectingFromId,
-    connectingDraft,
+    magneticTargetId,
+    transientGeometry,
     evaluation,
     timerCountdowns,
     pinsState: workflowPinsState,

@@ -215,7 +215,12 @@ export function useHardwareCursorListeners({
       cachedDpr = getDisplayDpr();
     };
 
+    let hardwareCursorHidden = false;
+
     const setHardwareCursorHidden = (hidden: boolean) => {
+      if (hardwareCursorHidden === hidden) return;
+
+      hardwareCursorHidden = hidden;
       document.documentElement.classList.toggle("dashboard-custom-cursor-active", hidden);
       document.body.classList.toggle("dashboard-custom-cursor-active", hidden);
     };

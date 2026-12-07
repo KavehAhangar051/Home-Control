@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { Play, Sparkles, Square } from "lucide-react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Button } from "@/components/ui/button";
@@ -46,14 +47,74 @@ function formatCountdown(seconds: number): string {
   return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
-export default function FlasherStudioPanel({
-  lightingSegments,
-  snapshot,
-}: FlasherStudioPanelProps) {
+const LiveLampMonitor = memo(function LiveLampMonitor({
+  selectedSegments,
+  livePreviewById,
+}: {
+  selectedSegments: Segment[];
+  livePreviewById: LightingEngineSnapshot["livePreviewById"];
+}) {
   const pinsState = useIoTStore((s) => s.pinsState);
   const pinsAnalogValue = useIoTStore((s) => s.pinsAnalogValue);
   const pinsPwmResolution = useIoTStore((s) => s.pinsPwmResolution);
 
+  if (selectedSegments.length === 0) return null;
+
+  return (
+    <div className="mt-4 flex flex-wrap gap-2 border-t border-border-color/70 pt-3.5">
+      {selectedSegments.map((seg) => {
+        const isAnalog = isAnalogOutputSegment(seg);
+        const preview = livePreviewById[seg.id];
+        const res = clampPwmResolution(pinsPwmResolution[seg.pin] ?? seg.pwmResolution);
+
+        const livePercent = preview
+          ? preview.percent
+          : isAnalog
+            ? analogDutyToPercent(pinsAnalogValue[seg.pin] ?? 0, res)
+            : pinsState[seg.pin]
+              ? 100
+              : 0;
+
+        const isLit = preview ? preview.on : isAnalog ? livePercent > 0 : Boolean(pinsState[seg.pin]);
+
+        return (
+          <div
+            key={seg.id}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs transition-colors duration-150",
+              isLit
+                ? "border-accent3/50 bg-accent3/12 text-text-primary"
+                : "border-border-color bg-bg-main/70 text-text-secondary",
+            )}
+          >
+            <span
+              className="size-2.5 shrink-0 rounded-full transition-opacity duration-75"
+              style={{
+                backgroundColor: isLit ? "var(--accent3)" : "var(--text-muted)",
+                opacity: isLit ? Math.max(0.35, livePercent / 100) : 0.3,
+              }}
+              aria-hidden="true"
+            />
+            <span className="max-w-36 truncate font-medium">{seg.title}</span>
+            {isAnalog && (
+              <span
+                dir="ltr"
+                className="font-mono text-[11px] font-semibold tabular-nums text-text-secondary"
+              >
+                {livePercent}%
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+});
+
+export default function FlasherStudioPanel({
+  lightingSegments,
+  snapshot,
+}: FlasherStudioPanelProps) {
   const { config, isRunning, remainingSec, livePreviewById, activeSegmentIds } = snapshot;
   const selectedSet = new Set(config.selectedSegmentIds);
   const selectedSegments = lightingSegments.filter((seg) => selectedSet.has(seg.id));
@@ -143,60 +204,10 @@ export default function FlasherStudioPanel({
         </div>
 
         {/* Live Lamp Visual Monitor */}
-        {selectedSegments.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2 border-t border-border-color/70 pt-3.5">
-            {selectedSegments.map((seg) => {
-              const isAnalog = isAnalogOutputSegment(seg);
-              const preview = livePreviewById[seg.id];
-              const res = clampPwmResolution(pinsPwmResolution[seg.pin] ?? seg.pwmResolution);
-
-              const livePercent = preview
-                ? preview.percent
-                : isAnalog
-                  ? analogDutyToPercent(pinsAnalogValue[seg.pin] ?? 0, res)
-                  : pinsState[seg.pin]
-                    ? 100
-                    : 0;
-
-              const isLit = preview
-                ? preview.on
-                : isAnalog
-                  ? livePercent > 0
-                  : Boolean(pinsState[seg.pin]);
-
-              return (
-                <div
-                  key={seg.id}
-                  className={cn(
-                    "inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs transition-colors duration-150",
-                    isLit
-                      ? "border-accent3/50 bg-accent3/12 text-text-primary"
-                      : "border-border-color bg-bg-main/70 text-text-secondary",
-                  )}
-                >
-                  <span
-                    className="size-2.5 shrink-0 rounded-full transition-[background-color,opacity,box-shadow] duration-100"
-                    style={{
-                      backgroundColor: isLit ? "var(--accent3)" : "var(--text-muted)",
-                      opacity: isLit ? Math.max(0.35, livePercent / 100) : 0.3,
-                      boxShadow: isLit ? "0 0 10px var(--accent3)" : "none",
-                    }}
-                    aria-hidden="true"
-                  />
-                  <span className="max-w-36 truncate font-medium">{seg.title}</span>
-                  {isAnalog && (
-                    <span
-                      dir="ltr"
-                      className="font-mono text-[11px] font-semibold tabular-nums text-text-secondary"
-                    >
-                      {livePercent}%
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <LiveLampMonitor
+          selectedSegments={selectedSegments}
+          livePreviewById={livePreviewById}
+        />
       </Card>
 
       {/* Step 1: Select Target Lighting Devices */}

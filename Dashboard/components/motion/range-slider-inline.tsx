@@ -227,6 +227,7 @@ export function InlineSlider({
     const readoutEnd = geometry.width - TEXT_INSET;
 
     const labelOverlap = Math.max(0, Math.min(1, (x + 4 - labelStart) / 6, (labelEnd - x) / 6));
+
     const readoutOverlap = Math.max(
       0,
       Math.min(1, (x + 4 - readoutStart) / 6, (readoutEnd - x) / 6),
