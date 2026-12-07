@@ -4,10 +4,7 @@ import React from "react";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { canvasSegmentNodeId } from "./canvasGeometry";
 import { replaceStoredCanvasNodes } from "./canvasStorage";
-import {
-  applyCanvasNodePositionToDom,
-  findCanvasNodeElement,
-} from "./canvasNodeDom";
+import { applyCanvasNodePositionToDom, findCanvasNodeElement } from "./canvasNodeDom";
 import {
   commitCanvasNodePositionDraft,
   createCanvasNodePositionDraft,
@@ -16,11 +13,7 @@ import {
 import { createLatestFrameQueue } from "./canvasPointerFrame";
 import type { CanvasTransientNodeGeometryStore } from "./canvasTransientNodeGeometry";
 import type { CanvasNodeRect, CanvasSubMode, CanvasViewport } from "./canvasTypes";
-import {
-  clearNodeDragTiltCssVar,
-  computeDragTiltDeg,
-  setNodeDragTiltCssVar,
-} from "./nodeMotion";
+import { clearNodeDragTiltCssVar, computeDragTiltDeg, setNodeDragTiltCssVar } from "./nodeMotion";
 
 const GROUP_NODE_PREFIX = "group:";
 
@@ -87,10 +80,15 @@ export function useCanvasNodeDragInteractions({
   bringNodeToFront,
   transientNodeGeometry,
 }: UseCanvasNodeDragInteractionsOptions) {
+  const activeCleanupRef = React.useRef<(() => void) | null>(null);
+
+  React.useEffect(() => () => activeCleanupRef.current?.(), []);
+
   const startNodeDrag = React.useCallback(
     (nodeId: string, e: React.PointerEvent<HTMLElement>) => {
       if (e.button !== 0 || isLocked) return;
 
+      activeCleanupRef.current?.();
       e.stopPropagation();
 
       const startRect = nodesRef.current[nodeId];
@@ -108,8 +106,7 @@ export function useCanvasNodeDragInteractions({
       const nodeElement = findCanvasNodeElement(nodeId);
 
       const tiltEl =
-        nodeElement?.querySelector<HTMLElement>('[data-canvas-node-motion="true"]') ??
-        nodeElement;
+        nodeElement?.querySelector<HTMLElement>('[data-canvas-node-motion="true"]') ?? nodeElement;
 
       if (!isTouch) {
         bringNodeToFront(nodeId, { skipPersist: true });
@@ -123,11 +120,7 @@ export function useCanvasNodeDragInteractions({
         nodesRef.current,
       );
 
-      const positionDraft = createCanvasNodePositionDraft(
-        nodeId,
-        startRect,
-        childInitialRects,
-      );
+      const positionDraft = createCanvasNodePositionDraft(nodeId, startRect, childInitialRects);
 
       const nodeElements: Array<HTMLElement | null> = [nodeElement];
 
@@ -177,15 +170,23 @@ export function useCanvasNodeDragInteractions({
         if (moveEvent.pointerId === activePointerId) moveQueue.schedule(moveEvent);
       };
 
-      const finishDrag = () => {
+      const cleanupListeners = () => {
         moveQueue.cancel();
-        setDraggingNodeId(null);
         clearNodeDragTiltCssVar(tiltEl);
         window.removeEventListener("pointermove", handlePointerMove);
         window.removeEventListener("pointerup", handlePointerUp);
         window.removeEventListener("pointercancel", handlePointerCancel);
         window.removeEventListener("pointerdown", handleMultiTouchAbort, true);
         window.removeEventListener("blur", handleAbort);
+
+        if (activeCleanupRef.current === cleanupListeners) {
+          activeCleanupRef.current = null;
+        }
+      };
+
+      const finishDrag = () => {
+        cleanupListeners();
+        setDraggingNodeId(null);
 
         if (hasExceededThreshold) {
           const updated = commitCanvasNodePositionDraft(nodesRef.current, positionDraft);
@@ -225,6 +226,7 @@ export function useCanvasNodeDragInteractions({
         }
       };
 
+      activeCleanupRef.current = cleanupListeners;
       window.addEventListener("pointermove", handlePointerMove);
       window.addEventListener("pointerup", handlePointerUp);
       window.addEventListener("pointercancel", handlePointerCancel);

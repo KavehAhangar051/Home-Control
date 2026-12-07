@@ -70,6 +70,9 @@ export function useWorkflowInteractions({
   const [draggingNodeId, setDraggingNodeId] = React.useState<string | null>(null);
   const [connectingFromId, setConnectingFromId] = React.useState<string | null>(null);
   const [magneticTargetId, setMagneticTargetId] = React.useState<string | null>(null);
+  const activeCleanupRef = React.useRef<(() => void) | null>(null);
+
+  React.useEffect(() => () => activeCleanupRef.current?.(), []);
 
   const bringNodeToFront = React.useCallback(
     (nodeId: string, options?: { transient?: boolean }) => {
@@ -251,14 +254,25 @@ export function useWorkflowInteractions({
         }
       };
 
-      const finishDrag = () => {
-        setDraggingNodeId(null);
+      const cleanupListeners = () => {
+        if (frameId !== null) cancelAnimationFrame(frameId);
+        frameId = null;
+        pendingMove = null;
         clearNodeDragTiltCssVar(tiltEl);
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onCancel);
         window.removeEventListener("pointerdown", onMultiTouchAbort, true);
         window.removeEventListener("blur", onAbort);
+
+        if (activeCleanupRef.current === cleanupListeners) {
+          activeCleanupRef.current = null;
+        }
+      };
+
+      const finishDrag = () => {
+        cleanupListeners();
+        setDraggingNodeId(null);
 
         if (!hasExceededThreshold) {
           transientGeometry.clearNodes();
@@ -349,6 +363,8 @@ export function useWorkflowInteractions({
         }
       };
 
+      activeCleanupRef.current?.();
+      activeCleanupRef.current = cleanupListeners;
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onCancel);
@@ -481,13 +497,24 @@ export function useWorkflowInteractions({
         }
       };
 
-      const finishResize = () => {
-        setDraggingNodeId(null);
+      const cleanupListeners = () => {
+        if (frameId !== null) cancelAnimationFrame(frameId);
+        frameId = null;
+        pendingMove = null;
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onCancel);
         window.removeEventListener("pointerdown", onMultiTouchAbort, true);
         window.removeEventListener("blur", onAbort);
+
+        if (activeCleanupRef.current === cleanupListeners) {
+          activeCleanupRef.current = null;
+        }
+      };
+
+      const finishResize = () => {
+        cleanupListeners();
+        setDraggingNodeId(null);
 
         if (
           !hasExceededThreshold ||
@@ -539,6 +566,8 @@ export function useWorkflowInteractions({
         }
       };
 
+      activeCleanupRef.current?.();
+      activeCleanupRef.current = cleanupListeners;
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onCancel);
@@ -677,14 +706,28 @@ export function useWorkflowInteractions({
         }
       };
 
-      const onUp = (upEvent: PointerEvent) => {
+      const cleanupListeners = () => {
         if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
         pendingMove = null;
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
+        window.removeEventListener("pointercancel", onAbort);
+        window.removeEventListener("blur", onAbort);
         transientGeometry.publishDraft(null);
+
+        if (activeCleanupRef.current === cleanupListeners) {
+          activeCleanupRef.current = null;
+        }
+      };
+
+      const onAbort = () => {
+        cleanupListeners();
+        setMagneticTargetId(null);
+      };
+
+      const onUp = (upEvent: PointerEvent) => {
+        cleanupListeners();
         setMagneticTargetId(null);
 
         if (Math.hypot(upEvent.clientX - startX, upEvent.clientY - startY) > 6) {
@@ -715,9 +758,12 @@ export function useWorkflowInteractions({
         }
       };
 
+      activeCleanupRef.current?.();
+      activeCleanupRef.current = cleanupListeners;
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
+      window.addEventListener("pointercancel", onAbort);
+      window.addEventListener("blur", onAbort);
     },
     [activeWorkflowRef, connectNodes, containerRef, transientGeometry],
   );

@@ -3,24 +3,22 @@
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import * as React from "react";
-import { LayoutGroup, m, type Variants } from "motion/react";
+import { LayoutGroup, m } from "motion/react";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { SPRING_MORPH } from "@/lib/ease";
+import { DURATION, EASE_OUT, getStaggerDelay, SPRING_MORPH } from "@/lib/ease";
 import { cn, disabled as disabledClass } from "@/lib/utils";
 
 const EMPTY_VALUE_SENTINEL = "__DASHBOARD_SELECT_EMPTY__";
 
-const MORPH_LIST_VARIANTS: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.035, delayChildren: 0.08 } },
-};
-
-const MORPH_ITEM_VARIANTS: Variants = {
-  hidden: { opacity: 0, y: -6, filter: "blur(3px)" },
-  show: { opacity: 1, y: 0, filter: "blur(0px)" },
-};
+const MORPH_ITEM_INITIAL = { opacity: 0, y: -6, filter: "blur(3px)" } as const;
+const MORPH_ITEM_ANIMATE = {
+  opacity: 1,
+  y: 0,
+  filter: "blur(0px)",
+  transitionEnd: { filter: "none" },
+} as const;
 
 interface ParsedSelectOption {
   kind: "option";
@@ -315,25 +313,43 @@ export function Select({
     selectedOption !== undefined &&
     (selectedOption.value === "" || Boolean(selectedOption.disabled));
 
-  const renderItem = (opt: ParsedSelectOption) => (
-    <SelectPrimitive.Item
-      key={opt.internalValue}
-      render={<m.div variants={MORPH_ITEM_VARIANTS} />}
-      value={opt.internalValue}
-      disabled={opt.disabled}
-      className={cn(
-        "group/select-item relative flex w-full cursor-pointer select-none items-center justify-between gap-2 text-start font-medium text-text-primary outline-none transition-colors duration-100 data-highlighted:bg-sidebar-hover data-selected:bg-accent3/12 data-selected:font-semibold data-selected:text-text-primary data-disabled:pointer-events-none data-disabled:opacity-45",
-        ITEM_SIZE_CLASSES[size],
-      )}
-    >
-      <SelectPrimitive.ItemText className="min-w-0 flex-1 truncate">
-        {opt.label}
-      </SelectPrimitive.ItemText>
-      <SelectPrimitive.ItemIndicator className="inline-flex shrink-0 items-center justify-center text-accent3">
-        <Check className="size-3.5" strokeWidth={2.2} aria-hidden="true" />
-      </SelectPrimitive.ItemIndicator>
-    </SelectPrimitive.Item>
-  );
+  let optionVisualIndex = 0;
+
+  const renderItem = (opt: ParsedSelectOption) => {
+    const itemDelay = reducedMotion ? 0 : 0.04 + getStaggerDelay(optionVisualIndex, 0.02, 0.2);
+
+    optionVisualIndex += 1;
+
+    return (
+      <SelectPrimitive.Item
+        key={opt.internalValue}
+        render={
+          <m.div
+            initial={reducedMotion ? false : MORPH_ITEM_INITIAL}
+            animate={reducedMotion ? undefined : MORPH_ITEM_ANIMATE}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { duration: DURATION.quick, ease: EASE_OUT, delay: itemDelay }
+            }
+          />
+        }
+        value={opt.internalValue}
+        disabled={opt.disabled}
+        className={cn(
+          "group/select-item relative flex w-full cursor-pointer select-none items-center justify-between gap-2 text-start font-medium text-text-primary outline-none transition-colors duration-100 data-highlighted:bg-sidebar-hover data-selected:bg-accent3/12 data-selected:font-semibold data-selected:text-text-primary data-disabled:pointer-events-none data-disabled:opacity-45",
+          ITEM_SIZE_CLASSES[size],
+        )}
+      >
+        <SelectPrimitive.ItemText className="min-w-0 flex-1 truncate">
+          {opt.label}
+        </SelectPrimitive.ItemText>
+        <SelectPrimitive.ItemIndicator className="inline-flex shrink-0 items-center justify-center text-accent3">
+          <Check className="size-3.5" strokeWidth={2.2} aria-hidden="true" />
+        </SelectPrimitive.ItemIndicator>
+      </SelectPrimitive.Item>
+    );
+  };
 
   return (
     <div className={cn("relative w-full", wrapperClassName)} dir={dir}>
@@ -450,16 +466,7 @@ export function Select({
                   </button>
                 </div>
                 <div className="h-px bg-border-color/70" />
-                <SelectPrimitive.List
-                  render={
-                    <m.div
-                      initial={reducedMotion ? false : "hidden"}
-                      animate={reducedMotion ? undefined : "show"}
-                      variants={reducedMotion ? undefined : MORPH_LIST_VARIANTS}
-                      className="custom-scrollbar max-h-64 overflow-y-auto p-2"
-                    />
-                  }
-                >
+                <SelectPrimitive.List className="custom-scrollbar max-h-64 overflow-y-auto p-2">
                   {entries.map((entry) =>
                     entry.kind === "group" ? (
                       <SelectPrimitive.Group key={`group-${entry.label}`} className="py-0.5">

@@ -159,7 +159,9 @@ export default function AndroidAppStageshow() {
           "pointer-events-none absolute bottom-5 left-3.5 z-30 flex items-center gap-2.5 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 shadow-[0_14px_30px_-8px_rgba(0,0,0,0.38)] dark:border-white/12 sm:bottom-7 sm:left-5",
           reducedMotion
             ? ""
-            : "transition-[transform,opacity] duration-500 [transition-timing-function:cubic-bezier(0.25,0.8,0.25,1)]",
+            : ackVisible
+              ? "transition-[transform,opacity] duration-260 [transition-timing-function:var(--ease-out)]"
+              : "transition-[transform,opacity] duration-180 [transition-timing-function:var(--ease-out)]",
           ackVisible ? "translate-y-0 opacity-100" : "translate-y-2.5 opacity-0",
         )}
       >

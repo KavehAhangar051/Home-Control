@@ -215,7 +215,7 @@ function ModulesScene({
                 "block size-full",
                 reducedMotion
                   ? "translate-x-full opacity-100"
-                  : "transition-[transform,opacity] duration-600 [transition-timing-function:cubic-bezier(0.45,0,0.1,1)]",
+                  : "transition-[transform,opacity] duration-450 [transition-timing-function:var(--ease-in-out)]",
                 !reducedMotion &&
                   (synced
                     ? "translate-x-full opacity-100"

@@ -159,7 +159,11 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
     accentColorRef.current = readAccentColor(canvas);
   }, [tracks]);
 
+  const hasTracks = tracks.length > 0;
+
   React.useEffect(() => {
+    if (!hasTracks) return;
+
     const canvas = canvasRef.current;
 
     if (!canvas) return;
@@ -180,8 +184,6 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
       const currentTracks = tracksRef.current;
 
       if (!metrics || currentTracks.length === 0) {
-        frameId = requestAnimationFrame(render);
-
         return;
       }
 
@@ -244,9 +246,9 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
       document.removeEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
       context.clearRect(0, 0, canvas.width, canvas.height);
     };
-  }, []);
+  }, [hasTracks]);
 
-  if (tracks.length === 0) return null;
+  if (!hasTracks) return null;
 
   return (
     <div aria-hidden="true" className="contents">

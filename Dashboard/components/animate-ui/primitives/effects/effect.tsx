@@ -4,7 +4,7 @@ import type { HTMLMotionProps, TargetAndTransition, Transition } from "motion/re
 import { m, useInView } from "motion/react";
 import * as React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { EASE_OUT } from "@/lib/ease";
+import { DURATION, EASE_OUT } from "@/lib/ease";
 import { isJsonNumber } from "@/lib/json";
 import { cn } from "@/lib/utils";
 
@@ -60,13 +60,32 @@ const DEFAULT_EFFECT_EXIT_TRANSITION: Transition = {
   ease: EASE_OUT,
 };
 
+function resolveEffectExitTransition(transition: Transition | undefined): Transition {
+  if (
+    transition &&
+    typeof transition === "object" &&
+    "duration" in transition &&
+    isJsonNumber(transition.duration)
+  ) {
+    const scaled = Number((transition.duration * DURATION.exitRatio).toFixed(3));
+
+    return {
+      duration: Math.min(0.18, Math.max(0.06, scaled)),
+      ease: EASE_OUT,
+    };
+  }
+
+  return DEFAULT_EFFECT_EXIT_TRANSITION;
+}
+
 function buildEffectTargets(params: {
   slide: EffectSlide;
   fade: EffectFade;
   zoom: EffectZoom;
   blur: EffectBlur;
+  transition?: Transition;
 }) {
-  const { slide, fade, zoom, blur } = params;
+  const { slide, fade, zoom, blur, transition } = params;
   const hidden: TargetAndTransition = {};
   const visible: TargetAndTransition = {};
   const exit: TargetAndTransition = {};
@@ -130,7 +149,7 @@ function buildEffectTargets(params: {
     exit.opacity = 0;
   }
 
-  exit.transition = DEFAULT_EFFECT_EXIT_TRANSITION;
+  exit.transition = resolveEffectExitTransition(transition);
 
   return {
     hidden,
@@ -189,6 +208,7 @@ function EffectInView({
     fade,
     zoom,
     blur,
+    transition,
   });
 
   return (
@@ -284,6 +304,7 @@ function Effect({
     fade,
     zoom,
     blur,
+    transition,
   });
 
   return (

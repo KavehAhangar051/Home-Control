@@ -87,7 +87,7 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
     data: { group: segment.group || "Test" },
     disabled: props.isOverlayItem || dissolving,
     transition: animationsEnabled
-      ? { duration: 350, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+      ? { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
       : null,
   });
 

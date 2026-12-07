@@ -161,6 +161,7 @@ export class SpatialSceneEngine {
   private transitionTargetLook: THREE.Vector3 | null = null;
 
   private pointerDownPos: { x: number; y: number } | null = null;
+  private cachedCanvasRect: DOMRect | null = null;
   private unsubscribeDpr: (() => void) | null = null;
   private resizeObserver: ResizeObserver | null = null;
 
@@ -341,6 +342,8 @@ export class SpatialSceneEngine {
     window.addEventListener("keydown", this.handleKeyDown);
     window.addEventListener("keyup", this.handleKeyUp);
     window.addEventListener("blur", this.handleWindowBlur);
+    window.addEventListener("resize", this.invalidateCanvasRect, { passive: true });
+    window.addEventListener("scroll", this.invalidateCanvasRect, { capture: true, passive: true });
 
     this.unsubscribeDpr = subscribeDisplayDpr((nextDpr) => {
       if (this.disposed) return;
@@ -352,6 +355,7 @@ export class SpatialSceneEngine {
       const entry = entries[0];
 
       if (!entry || this.disposed) return;
+      this.cachedCanvasRect = null;
       const w = Math.max(1, Math.round(entry.contentRect.width));
       const h = Math.max(1, Math.round(entry.contentRect.height));
 
@@ -365,6 +369,18 @@ export class SpatialSceneEngine {
       this.requestRender();
     });
     this.resizeObserver.observe(this.canvasMountEl);
+  }
+
+  private invalidateCanvasRect = (): void => {
+    this.cachedCanvasRect = null;
+  };
+
+  private getCanvasRect(): DOMRect {
+    if (!this.cachedCanvasRect) {
+      this.cachedCanvasRect = this.renderer.domElement.getBoundingClientRect();
+    }
+
+    return this.cachedCanvasRect;
   }
 
   private handleControlsStart = (): void => {
@@ -816,7 +832,7 @@ export class SpatialSceneEngine {
     clientY: number,
     elevationZ = 0,
   ): { x: number; y: number } | null {
-    const rect = this.renderer.domElement.getBoundingClientRect();
+    const rect = this.getCanvasRect();
 
     if (rect.width <= 0 || rect.height <= 0) return null;
 
@@ -841,7 +857,7 @@ export class SpatialSceneEngine {
     clientY: number,
     transform: SpatialNodeTransform,
   ): { z: number } | null {
-    const rect = this.renderer.domElement.getBoundingClientRect();
+    const rect = this.getCanvasRect();
 
     if (rect.width <= 0 || rect.height <= 0) return null;
 
@@ -873,7 +889,7 @@ export class SpatialSceneEngine {
   }
 
   private raycastNodeBody(clientX: number, clientY: number): string | null {
-    const rect = this.renderer.domElement.getBoundingClientRect();
+    const rect = this.getCanvasRect();
 
     if (rect.width <= 0 || rect.height <= 0 || this.raycastTargets.length === 0) return null;
 
@@ -1185,7 +1201,10 @@ export class SpatialSceneEngine {
     window.removeEventListener("keydown", this.handleKeyDown);
     window.removeEventListener("keyup", this.handleKeyUp);
     window.removeEventListener("blur", this.handleWindowBlur);
+    window.removeEventListener("resize", this.invalidateCanvasRect);
+    window.removeEventListener("scroll", this.invalidateCanvasRect, true);
 
+    this.cachedCanvasRect = null;
     this.unsubscribeDpr?.();
     this.resizeObserver?.disconnect();
 

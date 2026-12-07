@@ -731,9 +731,15 @@
   animation-timing-function: var(--ease-ambient);
 }
 
+.animate-ping {
+  animation-duration: 1.6s;
+  animation-timing-function: var(--ease-out);
+}
+
 .animate-pulse,
 .animate-ping,
-.animate-spin {
+.animate-spin,
+.beui-text-shimmer {
   contain: layout style;
 }
 
@@ -744,6 +750,7 @@
 
 /* Pause infinite decorative animations when the browser tab is hidden */
 html[data-page-hidden="true"] .header-title-marquee-track,
+html[data-page-hidden="true"] .beui-text-shimmer,
 html[data-page-hidden="true"] .animate-node-spark,
 html[data-page-hidden="true"] .animate-node-spark-fast,
 html[data-page-hidden="true"] .animate-port-wakeup,

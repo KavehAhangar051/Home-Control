@@ -4,7 +4,7 @@
 import { m, type Transition, useInView } from "motion/react";
 import { type ElementType, type ReactNode, useRef } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { EASE_OUT } from "@/lib/ease";
+import { EASE_OUT, getStaggerDelay } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
 type SplitMode = "word" | "char";
@@ -86,7 +86,7 @@ export function TextReveal({
         const unitCounts = new Map<string, number>();
 
         const renderUnit = (unit: string) => {
-          const d = delay + unitIndex * stagger;
+          const d = delay + getStaggerDelay(unitIndex, stagger, 0.4);
           unitIndex += 1;
           const unitCount = unitCounts.get(unit) ?? 0;
           unitCounts.set(unit, unitCount + 1);

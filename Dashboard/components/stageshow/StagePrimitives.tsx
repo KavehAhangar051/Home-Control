@@ -44,7 +44,9 @@ export function StageSwitch({
       dir="ltr"
       className={cn(
         "relative inline-flex h-5 w-9 shrink-0 items-center rounded-[6px] border p-[2px]",
-        reducedMotion ? "" : "transition-[background-color,border-color,transform] duration-300",
+        reducedMotion
+          ? ""
+          : "transition-[background-color,border-color,transform] duration-200 [transition-timing-function:var(--ease-out)]",
         checked
           ? "border-accent3 bg-accent3"
           : "border-border-color bg-bg-main/80 dark:bg-white/[0.06]",
@@ -56,7 +58,7 @@ export function StageSwitch({
           "block size-[14px] rounded-[3px] shadow-xs",
           reducedMotion
             ? ""
-            : "transition-[transform,background-color] duration-300 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+            : "transition-[transform,background-color] duration-200 [transition-timing-function:var(--ease-out)]",
           checked
             ? "translate-x-[16px] bg-accent3-foreground"
             : "translate-x-0 bg-text-secondary/80",
@@ -95,7 +97,7 @@ export function StageDimmerBar({
             "h-full w-full origin-left rounded-full bg-accent3",
             reducedMotion
               ? ""
-              : "transition-transform duration-700 [transition-timing-function:cubic-bezier(0.45,0,0.1,1)]",
+              : "transition-transform duration-450 [transition-timing-function:var(--ease-in-out)]",
           )}
           style={{ transform: `scaleX(${(clamped / 100).toFixed(4)})` }}
         />
@@ -131,7 +133,7 @@ export function StageRollLabel({
           "col-start-1 row-start-1 whitespace-nowrap",
           reducedMotion
             ? ""
-            : "transition-[transform,opacity] duration-300 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+            : "transition-[transform,opacity] duration-250 [transition-timing-function:var(--ease-out)]",
           active ? "-translate-y-full opacity-0" : "translate-y-0 opacity-100",
         )}
       >
@@ -142,7 +144,7 @@ export function StageRollLabel({
           "col-start-1 row-start-1 whitespace-nowrap",
           reducedMotion
             ? ""
-            : "transition-[transform,opacity] duration-300 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+            : "transition-[transform,opacity] duration-250 [transition-timing-function:var(--ease-out)]",
           active ? "translate-y-0 opacity-100" : "translate-y-full opacity-0",
         )}
       >
@@ -171,7 +173,7 @@ export function StageTouchIndicator({
   return (
     <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-20">
       <span
-        className="block size-full transition-transform duration-600 [transition-timing-function:cubic-bezier(0.45,0,0.1,1)]"
+        className="block size-full transition-transform duration-450 [transition-timing-function:var(--ease-in-out)]"
         style={{ transform: `translate3d(${xPercent}%, ${yPercent}%, 0)` }}
       >
         <span

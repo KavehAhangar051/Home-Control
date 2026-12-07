@@ -28,12 +28,12 @@ const CASCADE_ITEM_VARIANTS: Variants = {
 
 const CASCADE_CONTAINER_VARIANTS: Variants = {
   initial: {},
-  animate: {
-    transition: { staggerChildren: CASCADE_LETTER_STAGGER },
-  },
-  exit: {
-    transition: { staggerChildren: CASCADE_LETTER_STAGGER * 0.7 },
-  },
+  animate: (step: number) => ({
+    transition: { staggerChildren: step },
+  }),
+  exit: (step: number) => ({
+    transition: { staggerChildren: Number((step * 0.7).toFixed(4)) },
+  }),
 };
 
 /**
@@ -49,6 +49,10 @@ export function TextCascade({ text, className }: TextCascadeProps) {
   }
 
   const units = ARABIC_SCRIPT_PATTERN.test(text) ? [text] : Array.from(text);
+  const staggerStep =
+    units.length > 1
+      ? Math.min(CASCADE_LETTER_STAGGER, Number((0.2 / (units.length - 1)).toFixed(4)))
+      : 0;
   const unitCounts = new Map<string, number>();
 
   return (
@@ -58,6 +62,7 @@ export function TextCascade({ text, className }: TextCascadeProps) {
         <m.span
           key={text}
           aria-hidden="true"
+          custom={staggerStep}
           variants={CASCADE_CONTAINER_VARIANTS}
           initial="initial"
           animate="animate"

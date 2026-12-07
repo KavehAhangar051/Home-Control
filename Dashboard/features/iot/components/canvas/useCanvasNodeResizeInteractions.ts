@@ -41,8 +41,8 @@ function updateResizedNodeRect(
 ): boolean {
   let rawWidth = startRect.width;
   let rawHeight = startRect.height;
-  let rawX = startRect.x;
-  let rawY = startRect.y;
+  const rawX = startRect.x;
+  const rawY = startRect.y;
 
   if (direction.includes("e")) rawWidth = startRect.width + dx;
 
@@ -116,6 +116,10 @@ export function useCanvasNodeResizeInteractions({
   bringNodeToFront,
   transientNodeGeometry,
 }: UseCanvasNodeResizeInteractionsOptions) {
+  const activeCleanupRef = React.useRef<(() => void) | null>(null);
+
+  React.useEffect(() => () => activeCleanupRef.current?.(), []);
+
   const startNodeResize = React.useCallback(
     (
       nodeId: string,
@@ -125,6 +129,7 @@ export function useCanvasNodeResizeInteractions({
     ) => {
       if (e.button !== 0 || isLocked) return;
 
+      activeCleanupRef.current?.();
       e.stopPropagation();
 
       const startRect = nodesRef.current[nodeId];
@@ -213,14 +218,22 @@ export function useCanvasNodeResizeInteractions({
         if (moveEvent.pointerId === activePointerId) moveQueue.schedule(moveEvent);
       };
 
-      const finishResize = () => {
+      const cleanupListeners = () => {
         moveQueue.cancel();
-        setDraggingNodeId(null);
         window.removeEventListener("pointermove", handlePointerMove);
         window.removeEventListener("pointerup", handlePointerUp);
         window.removeEventListener("pointercancel", handlePointerCancel);
         window.removeEventListener("pointerdown", handleMultiTouchAbort, true);
         window.removeEventListener("blur", handleAbort);
+
+        if (activeCleanupRef.current === cleanupListeners) {
+          activeCleanupRef.current = null;
+        }
+      };
+
+      const finishResize = () => {
+        cleanupListeners();
+        setDraggingNodeId(null);
 
         if (hasExceededThreshold) {
           if (didChangeRect) {
@@ -282,6 +295,7 @@ export function useCanvasNodeResizeInteractions({
         }
       };
 
+      activeCleanupRef.current = cleanupListeners;
       window.addEventListener("pointermove", handlePointerMove);
       window.addEventListener("pointerup", handlePointerUp);
       window.addEventListener("pointercancel", handlePointerCancel);

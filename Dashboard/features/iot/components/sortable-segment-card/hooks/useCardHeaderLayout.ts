@@ -131,14 +131,27 @@ export function useCardHeaderLayout(segmentId: string) {
 
     updateMenuPosition();
 
-    const rafId = window.requestAnimationFrame(updateMenuPosition);
-    window.addEventListener("resize", updateMenuPosition);
-    window.addEventListener("scroll", updateMenuPosition, { capture: true, passive: true });
+    let rafId: number | null = window.requestAnimationFrame(() => {
+      rafId = null;
+      updateMenuPosition();
+    });
+
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        updateMenuPosition();
+      });
+    };
+
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
+    window.addEventListener("scroll", scheduleUpdate, { capture: true, passive: true });
 
     return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", updateMenuPosition);
-      window.removeEventListener("scroll", updateMenuPosition, true);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", scheduleUpdate);
+      window.removeEventListener("scroll", scheduleUpdate, true);
     };
   }, [isSettingsOpen, updateMenuPosition]);
 

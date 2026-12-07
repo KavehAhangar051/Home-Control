@@ -21,7 +21,7 @@ export function CursorSvg({ innerRef, ref }: CursorSvgProps) {
       className="fixed top-0 left-0 pointer-events-none z-[9999] block opacity-0 will-change-transform [backface-visibility:hidden]"
       style={{
         transform: "translate3d(-100px, -100px, 0)",
-        transition: "opacity 0.16s cubic-bezier(0.16, 1, 0.3, 1)",
+        transition: "opacity 0.15s var(--ease-out)",
         contain: "layout style",
         viewTransitionName: "custom-cursor",
       }}

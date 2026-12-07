@@ -4,7 +4,7 @@ import type { HTMLMotionProps, Transition } from "motion/react";
 import { m, useInView } from "motion/react";
 import * as React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { EASE_OUT } from "@/lib/ease";
+import { DURATION, EASE_OUT } from "@/lib/ease";
 import { isJsonNumber } from "@/lib/json";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +38,25 @@ const DEFAULT_BLUR_EXIT = {
   filter: "blur(6px)",
   transition: { duration: 0.18, ease: EASE_OUT },
 } as const;
+
+function resolveBlurExit(transition: Transition | undefined) {
+  if (
+    transition &&
+    typeof transition === "object" &&
+    "duration" in transition &&
+    isJsonNumber(transition.duration)
+  ) {
+    const scaled = Number((transition.duration * DURATION.exitRatio).toFixed(3));
+
+    return {
+      opacity: 0,
+      filter: "blur(6px)",
+      transition: { duration: Math.min(0.18, Math.max(0.06, scaled)), ease: EASE_OUT },
+    } as const;
+  }
+
+  return DEFAULT_BLUR_EXIT;
+}
 
 function hasNumericTransitionDelay(value: Transition): value is Transition & { delay: number } {
   return (
@@ -95,7 +114,7 @@ function BlurInView({
             }
           : undefined
       }
-      exit={exit ?? DEFAULT_BLUR_EXIT}
+      exit={exit ?? resolveBlurExit(transition)}
       transition={resolvedTransition}
       className={cn(className)}
       style={{
@@ -184,7 +203,7 @@ function Blur({
           willChange: "auto",
         },
       }}
-      exit={exit ?? DEFAULT_BLUR_EXIT}
+      exit={exit ?? resolveBlurExit(transition)}
       transition={resolvedTransition}
       className={cn(className)}
       style={

@@ -36,6 +36,7 @@ import {
   EASE_IN,
   EASE_OUT,
   EXIT_DURATION,
+  getStaggerDelay,
   SPRING_GLIDE,
   SPRING_LAYOUT,
   SPRING_PRESS,
@@ -1414,10 +1415,18 @@ export function ColorPickerContent({
                   <m.div
                     aria-hidden="true"
                     className="absolute inset-0 -z-10 rounded-2xl border border-border bg-background shadow-[0_12px_32px_-8px_rgb(0_0_0/0.25)]"
-                    initial={{ opacity: 0 }}
+                    initial={reduce ? false : { opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
-                    transition={{ duration: 0.16, ease: EASE_OUT, delay: PANEL_DELAY }}
+                    exit={
+                      reduce
+                        ? { opacity: 0, transition: { duration: 0 } }
+                        : { opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }
+                    }
+                    transition={
+                      reduce
+                        ? { duration: 0 }
+                        : { duration: 0.16, ease: EASE_OUT, delay: PANEL_DELAY }
+                    }
                   />
                   <MorphContext.Provider value>
                     {/* Children.map keys each wrapper from its child, stable across the exit render. */}
@@ -1429,13 +1438,19 @@ export function ColorPickerContent({
 
                       return (
                         <m.div
-                          initial={item.initial}
+                          initial={reduce ? false : item.initial}
                           animate={item.animate}
-                          exit={PANEL_ITEM_EXIT}
-                          transition={{
-                            ...SPRING_LAYOUT,
-                            delay: PANEL_DELAY + row * PANEL_STAGGER,
-                          }}
+                          exit={
+                            reduce ? { opacity: 0, transition: { duration: 0 } } : PANEL_ITEM_EXIT
+                          }
+                          transition={
+                            reduce
+                              ? { duration: 0 }
+                              : {
+                                  ...SPRING_LAYOUT,
+                                  delay: PANEL_DELAY + getStaggerDelay(row, PANEL_STAGGER, 0.2),
+                                }
+                          }
                         >
                           {child}
                         </m.div>
