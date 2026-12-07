@@ -1,27 +1,29 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { Select } from "@/components/ui/select";
 import { useOptionalDashboard } from "@/features/dashboard/context/DashboardContext";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
+  analogInputRawToDisplayValue,
   clampAdcDeltaThreshold,
   clampAdcResolution,
   clampAdcSampleInterval,
+  fitLm35Calibration,
   getAdcMaxValue,
   getDefaultAnalogInputInterpretation,
-  analogInputRawToDisplayValue,
-  fitLm35Calibration,
   getLm35CalibrationResiduals,
+  MAX_ADC_RESOLUTION,
+  MAX_ADC_SAMPLE_INTERVAL_MS,
+  MIN_ADC_DELTA_THRESHOLD,
+  MIN_ADC_RESOLUTION,
+  MIN_ADC_SAMPLE_INTERVAL_MS,
   normalizeAnalogInputConfig,
   normalizeAnalogInputInterpretation,
   rescaleAnalogInputInterpretation,
-  MAX_ADC_RESOLUTION,
-  MIN_ADC_RESOLUTION,
-  MIN_ADC_SAMPLE_INTERVAL_MS,
-  MAX_ADC_SAMPLE_INTERVAL_MS,
-  MIN_ADC_DELTA_THRESHOLD,
 } from "@/features/iot/utils/analogInput";
 import type { SegmentData } from "../core/types";
 
@@ -180,13 +182,13 @@ export default function AnalogInputConfigEditor({
   return (
     <div className="flex flex-col gap-3 text-right" dir="rtl">
       <div className="space-y-1.5">
-        <label
+        <Label
           htmlFor={`analog-source-${segment.id}`}
-          className="text-[11px] font-semibold text-text-secondary"
+          className="text-xs font-semibold text-text-secondary"
         >
           چه چیزی به این ورودی متصل است؟
-        </label>
-        <select
+        </Label>
+        <Select
           id={`analog-source-${segment.id}`}
           value={source}
           onChange={(event) => {
@@ -195,22 +197,26 @@ export default function AnalogInputConfigEditor({
             if (nextSource !== "sensor" && nextSource !== "resistor") return;
             handleSourceChange(nextSource);
           }}
-          className="h-8 w-full rounded-lg border border-border-color bg-secondary px-2 text-xs text-text-primary outline-none focus:border-accent3"
+          className="h-10 sm:h-9 w-full font-sans text-base sm:text-xs"
         >
-          <option value="sensor">سنسور آنالوگ</option>
-          <option value="resistor">مقاومت معمولی</option>
-        </select>
+          <option value="sensor" className="bg-card-bg-solid">
+            سنسور آنالوگ
+          </option>
+          <option value="resistor" className="bg-card-bg-solid">
+            مقاومت معمولی
+          </option>
+        </Select>
       </div>
 
       {source === "sensor" && (
         <div className="space-y-1.5">
-          <label
+          <Label
             htmlFor={`analog-model-${segment.id}`}
-            className="text-[11px] font-semibold text-text-secondary"
+            className="text-xs font-semibold text-text-secondary"
           >
             مدل سنسور
-          </label>
-          <select
+          </Label>
+          <Select
             id={`analog-model-${segment.id}`}
             value={interpretation.model}
             onChange={(event) => {
@@ -222,16 +228,20 @@ export default function AnalogInputConfigEditor({
               setInterpretation(nextInterpretation);
               persistConfig(source, nextInterpretation);
             }}
-            className="h-8 w-full rounded-lg border border-border-color bg-secondary px-2 text-xs text-text-primary outline-none focus:border-accent3"
+            className="h-10 sm:h-9 w-full font-sans text-base sm:text-xs"
           >
-            <option value="raw">سنسور عمومی (مقدار خام ADC)</option>
-            <option value="lm35">LM35 — دما</option>
-          </select>
+            <option value="raw" className="bg-card-bg-solid">
+              سنسور عمومی (مقدار خام ADC)
+            </option>
+            <option value="lm35" className="bg-card-bg-solid">
+              LM35 — دما
+            </option>
+          </Select>
         </div>
       )}
 
       <div className="space-y-1.5">
-        <span className="text-[11px] font-semibold text-text-secondary">نحوه نمایش مقدار</span>
+        <span className="text-xs font-semibold text-text-secondary">نحوه نمایش مقدار</span>
         <div className="grid grid-cols-2 gap-1 rounded-lg border border-border-color bg-secondary p-1">
           <button
             type="button"
@@ -241,7 +251,7 @@ export default function AnalogInputConfigEditor({
               setInterpretation(nextInterpretation);
               persistConfig(source, nextInterpretation);
             }}
-            className={`h-7 rounded-md text-[11px] font-semibold transition-colors ${interpretation.displayMode === "text" ? "bg-accent3 text-accent3-foreground" : "text-text-secondary"}`}
+            className={`min-h-9 sm:min-h-8 cursor-pointer rounded-md text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${interpretation.displayMode === "text" ? "bg-accent3 text-accent3-foreground" : "text-text-secondary hover:text-text-primary"}`}
           >
             متنی
           </button>
@@ -253,7 +263,7 @@ export default function AnalogInputConfigEditor({
               setInterpretation(nextInterpretation);
               persistConfig(source, nextInterpretation);
             }}
-            className={`h-7 rounded-md text-[11px] font-semibold transition-colors ${interpretation.displayMode === "gauge" ? "bg-accent3 text-accent3-foreground" : "text-text-secondary"}`}
+            className={`min-h-9 sm:min-h-8 cursor-pointer rounded-md text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${interpretation.displayMode === "gauge" ? "bg-accent3 text-accent3-foreground" : "text-text-secondary hover:text-text-primary"}`}
           >
             Gauge
           </button>
@@ -263,31 +273,61 @@ export default function AnalogInputConfigEditor({
       {source === "sensor" &&
         interpretation.model === "lm35" &&
         interpretation.displayMode === "gauge" && (
-          <div className="space-y-2 rounded-xl border border-border-color bg-secondary/50 p-2.5">
+          <div className="space-y-2.5 rounded-xl border border-border-color bg-secondary/50 p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-text-primary">
-                مقیاس و آستانه‌های دما
-              </span>
-              <span className="text-[9px] text-text-muted">نمایش و مقیاس</span>
+              <span className="text-xs font-semibold text-text-primary">مقیاس و آستانه‌های دما</span>
+              <span className="text-xs text-text-secondary">نمایش و مقیاس</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label htmlFor={`lm35-gauge-title-${segment.id}`} className="text-[10px] text-text-muted">عنوان داخل Gauge</Label>
-                <Input id={`lm35-gauge-title-${segment.id}`} value={interpretation.gaugeTitle} maxLength={32}
-                  onChange={(event) => setInterpretation((current) => ({ ...current, gaugeTitle: event.target.value }))}
-                  className="h-8 bg-card-bg-solid text-xs" />
+                <Label
+                  htmlFor={`lm35-gauge-title-${segment.id}`}
+                  className="text-xs text-text-secondary"
+                >
+                  عنوان داخل Gauge
+                </Label>
+                <Input
+                  id={`lm35-gauge-title-${segment.id}`}
+                  value={interpretation.gaugeTitle}
+                  maxLength={32}
+                  onChange={(event) =>
+                    setInterpretation((current) => ({ ...current, gaugeTitle: event.target.value }))
+                  }
+                  className="h-10 sm:h-8 bg-card-bg-solid text-base sm:text-xs"
+                />
               </div>
               <div className="space-y-1">
-                <Label htmlFor={`lm35-gauge-unit-${segment.id}`} className="text-[10px] text-text-muted">واحد نمایش</Label>
-                <Input id={`lm35-gauge-unit-${segment.id}`} value={interpretation.gaugeUnit} maxLength={10}
-                  onChange={(event) => setInterpretation((current) => ({ ...current, gaugeUnit: event.target.value }))}
-                  className="h-8 bg-card-bg-solid text-xs" />
+                <Label
+                  htmlFor={`lm35-gauge-unit-${segment.id}`}
+                  className="text-xs text-text-secondary"
+                >
+                  واحد نمایش
+                </Label>
+                <Input
+                  id={`lm35-gauge-unit-${segment.id}`}
+                  value={interpretation.gaugeUnit}
+                  maxLength={10}
+                  onChange={(event) =>
+                    setInterpretation((current) => ({ ...current, gaugeUnit: event.target.value }))
+                  }
+                  className="h-10 sm:h-8 bg-card-bg-solid text-base sm:text-xs"
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label htmlFor={`lm35-gauge-start-${segment.id}`} className="text-[10px] text-text-muted">زاویه شروع</Label>
-                <Input id={`lm35-gauge-start-${segment.id}`} type="number" min={-360} max={360} dir="ltr"
+                <Label
+                  htmlFor={`lm35-gauge-start-${segment.id}`}
+                  className="text-xs text-text-secondary"
+                >
+                  زاویه شروع
+                </Label>
+                <Input
+                  id={`lm35-gauge-start-${segment.id}`}
+                  type="number"
+                  min={-360}
+                  max={360}
+                  dir="ltr"
                   value={interpretation.gaugeStartAngle}
                   onChange={(event) => {
                     const value = Number(event.target.value);
@@ -296,11 +336,22 @@ export default function AnalogInputConfigEditor({
                       setInterpretation((current) => ({ ...current, gaugeStartAngle: value }));
                     }
                   }}
-                  className="h-8 bg-card-bg-solid font-mono text-xs" />
+                  className="h-10 sm:h-8 bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
+                />
               </div>
               <div className="space-y-1">
-                <Label htmlFor={`lm35-gauge-end-${segment.id}`} className="text-[10px] text-text-muted">زاویه پایان</Label>
-                <Input id={`lm35-gauge-end-${segment.id}`} type="number" min={-360} max={360} dir="ltr"
+                <Label
+                  htmlFor={`lm35-gauge-end-${segment.id}`}
+                  className="text-xs text-text-secondary"
+                >
+                  زاویه پایان
+                </Label>
+                <Input
+                  id={`lm35-gauge-end-${segment.id}`}
+                  type="number"
+                  min={-360}
+                  max={360}
+                  dir="ltr"
                   value={interpretation.gaugeEndAngle}
                   onChange={(event) => {
                     const value = Number(event.target.value);
@@ -309,13 +360,24 @@ export default function AnalogInputConfigEditor({
                       setInterpretation((current) => ({ ...current, gaugeEndAngle: value }));
                     }
                   }}
-                  className="h-8 bg-card-bg-solid font-mono text-xs" />
+                  className="h-10 sm:h-8 bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label htmlFor={`lm35-gauge-ticks-${segment.id}`} className="text-[10px] text-text-muted">تعداد درجه‌بندی</Label>
-                <Input id={`lm35-gauge-ticks-${segment.id}`} type="number" min={0} max={120} dir="ltr"
+                <Label
+                  htmlFor={`lm35-gauge-ticks-${segment.id}`}
+                  className="text-xs text-text-secondary"
+                >
+                  تعداد درجه‌بندی
+                </Label>
+                <Input
+                  id={`lm35-gauge-ticks-${segment.id}`}
+                  type="number"
+                  min={0}
+                  max={120}
+                  dir="ltr"
                   value={interpretation.gaugeTickCount}
                   onChange={(event) => {
                     const value = Number(event.target.value);
@@ -324,11 +386,22 @@ export default function AnalogInputConfigEditor({
                       setInterpretation((current) => ({ ...current, gaugeTickCount: value }));
                     }
                   }}
-                  className="h-8 bg-card-bg-solid font-mono text-xs" />
+                  className="h-10 sm:h-8 bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
+                />
               </div>
               <div className="space-y-1">
-                <Label htmlFor={`lm35-gauge-decimals-${segment.id}`} className="text-[10px] text-text-muted">رقم اعشار</Label>
-                <Input id={`lm35-gauge-decimals-${segment.id}`} type="number" min={0} max={2} dir="ltr"
+                <Label
+                  htmlFor={`lm35-gauge-decimals-${segment.id}`}
+                  className="text-xs text-text-secondary"
+                >
+                  رقم اعشار
+                </Label>
+                <Input
+                  id={`lm35-gauge-decimals-${segment.id}`}
+                  type="number"
+                  min={0}
+                  max={2}
+                  dir="ltr"
                   value={interpretation.gaugeDecimals}
                   onChange={(event) => {
                     const value = Number(event.target.value);
@@ -337,13 +410,20 @@ export default function AnalogInputConfigEditor({
                       setInterpretation((current) => ({ ...current, gaugeDecimals: value }));
                     }
                   }}
-                  className="h-8 bg-card-bg-solid font-mono text-xs" />
+                  className="h-10 sm:h-8 bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <label className="flex min-w-0 flex-col gap-1">
-                <span className="text-[10px] text-text-muted">حداقل مقیاس</span>
-                <input
+              <div className="flex min-w-0 flex-col gap-1">
+                <Label
+                  htmlFor={`lm35-gauge-min-${segment.id}`}
+                  className="text-xs text-text-secondary"
+                >
+                  حداقل مقیاس
+                </Label>
+                <Input
+                  id={`lm35-gauge-min-${segment.id}`}
                   type="number"
                   dir="ltr"
                   min={0}
@@ -360,12 +440,18 @@ export default function AnalogInputConfigEditor({
                       gaugeRange: { ...current.gaugeRange, min },
                     }));
                   }}
-                  className="h-8 w-full rounded-lg border border-border-color bg-card-bg-solid px-2 font-mono text-xs text-text-primary"
+                  className="h-10 sm:h-8 w-full bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
                 />
-              </label>
-              <label className="flex min-w-0 flex-col gap-1">
-                <span className="text-[10px] text-text-muted">حداکثر مقیاس</span>
-                <input
+              </div>
+              <div className="flex min-w-0 flex-col gap-1">
+                <Label
+                  htmlFor={`lm35-gauge-max-${segment.id}`}
+                  className="text-xs text-text-secondary"
+                >
+                  حداکثر مقیاس
+                </Label>
+                <Input
+                  id={`lm35-gauge-max-${segment.id}`}
                   type="number"
                   dir="ltr"
                   min={1}
@@ -382,16 +468,16 @@ export default function AnalogInputConfigEditor({
                       gaugeRange: { ...current.gaugeRange, max },
                     }));
                   }}
-                  className="h-8 w-full rounded-lg border border-border-color bg-card-bg-solid px-2 font-mono text-xs text-text-primary"
+                  className="h-10 sm:h-8 w-full bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
                 />
-              </label>
+              </div>
             </div>
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-medium text-text-secondary">
+                <span className="text-xs font-medium text-text-secondary">
                   مرز تقسیم‌بندی بازه‌ها
                 </span>
-                <span className="font-mono text-[9px] text-text-muted" dir="ltr">
+                <span className="font-mono text-xs tabular-nums text-text-secondary" dir="ltr">
                   {interpretation.gaugeRange.cutoffs.length}/4
                 </span>
               </div>
@@ -399,8 +485,10 @@ export default function AnalogInputConfigEditor({
                 <div className="grid grid-cols-2 gap-2">
                   {interpretation.gaugeRange.cutoffs.map((cutoff, index) => (
                     <label key={cutoff.id} className="flex min-w-0 items-center gap-1">
-                      <span className="shrink-0 text-[9px] text-text-muted">{index + 1}.</span>
-                      <input
+                      <span className="shrink-0 font-mono text-xs tabular-nums text-text-secondary">
+                        {index + 1}.
+                      </span>
+                      <Input
                         type="number"
                         dir="ltr"
                         min={interpretation.gaugeRange.min}
@@ -423,7 +511,7 @@ export default function AnalogInputConfigEditor({
                             },
                           }));
                         }}
-                        className="h-8 min-w-0 w-full rounded-lg border border-border-color bg-card-bg-solid px-2 font-mono text-xs text-text-primary"
+                        className="h-10 sm:h-8 min-w-0 w-full bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
                       />
                       <button
                         type="button"
@@ -439,15 +527,15 @@ export default function AnalogInputConfigEditor({
                             },
                           }))
                         }
-                        className="flex size-7 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-card-bg-solid hover:text-text-primary"
+                        className="flex size-9 sm:size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-secondary hover:bg-card-bg-solid hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                       >
-                        ×
+                        <X className="size-3.5" aria-hidden="true" />
                       </button>
                     </label>
                   ))}
                 </div>
               ) : (
-                <p className="text-[10px] text-text-muted">
+                <p className="text-xs text-text-secondary">
                   همه دماها در یک بازه نمایش داده می‌شوند.
                 </p>
               )}
@@ -476,36 +564,44 @@ export default function AnalogInputConfigEditor({
                     },
                   }));
                 }}
-                className="h-8 w-full rounded-lg border border-border-color text-[10px] font-semibold text-text-secondary transition-colors hover:bg-card-bg-solid disabled:opacity-40"
+                className="min-h-10 sm:min-h-8 w-full cursor-pointer rounded-lg border border-border-color text-xs font-semibold text-text-secondary transition-colors hover:bg-card-bg-solid hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 افزودن آستانه
               </button>
             </div>
-            <p className="text-[9px] leading-4 text-text-muted">
+            <p className="text-xs leading-5 text-text-secondary">
               این بازه‌ها فقط مقیاس و تقسیم‌بندی ظاهری Gauge را تغییر می‌دهند؛ کالیبراسیون و داده سنسور
               تغییر نمی‌کند.
             </p>
           </div>
         )}
       {source === "sensor" && interpretation.model === "lm35" && (
-        <div className="space-y-2.5 rounded-xl border border-border-color bg-bg-primary p-2.5">
+        <div className="space-y-2.5 rounded-xl border border-border-color bg-bg-primary p-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-[11px] font-semibold text-text-primary">
+            <div className="text-xs font-semibold text-text-primary">
               کالیبراسیون چندنقطه‌ای LM35
             </div>
-            <span className="text-[10px] text-text-muted">{calibration.points.length}/32 نقطه</span>
+            <span className="font-mono text-xs tabular-nums text-text-secondary">
+              {calibration.points.length}/32 نقطه
+            </span>
           </div>
 
-          <p className="text-[10px] leading-5 text-text-muted">
+          <p className="text-xs leading-5 text-text-secondary">
             دمای واقعی را با دماسنج مرجع اندازه بگیرید. پس از پایدار شدن دما، مقدار ADC فعلی را
             همراه دمای مرجع ثبت کنید. برای نتیجه بهتر، نقاط را در دماهای متفاوت و در محدوده کاری
             موردنیاز ثبت کنید.
           </p>
 
           <div className="grid grid-cols-[1fr_auto] items-end gap-2">
-            <label className="flex flex-col gap-1">
-              <span className="text-[10px] text-text-muted">دمای مرجع (°C)</span>
-              <input
+            <div className="flex flex-col gap-1">
+              <Label
+                htmlFor={`lm35-ref-temp-${segment.id}`}
+                className="text-xs text-text-secondary"
+              >
+                دمای مرجع (°C)
+              </Label>
+              <Input
+                id={`lm35-ref-temp-${segment.id}`}
                 type="number"
                 dir="ltr"
                 min={0}
@@ -514,9 +610,9 @@ export default function AnalogInputConfigEditor({
                 value={referenceTemperature}
                 onChange={(event) => setReferenceTemperature(event.target.value)}
                 placeholder="مثلاً 24.5"
-                className="h-8 w-full rounded-lg border border-border-color bg-secondary px-2 font-mono text-xs text-text-primary"
+                className="h-10 sm:h-8 w-full bg-secondary font-mono tabular-nums text-base sm:text-xs"
               />
-            </label>
+            </div>
             <button
               type="button"
               disabled={
@@ -528,29 +624,30 @@ export default function AnalogInputConfigEditor({
                 calibration.points.length >= 32
               }
               onClick={handleAddCalibrationPoint}
-              className="h-8 rounded-lg bg-accent3 px-3 text-[10px] font-semibold text-accent3-foreground disabled:opacity-40"
+              className="h-10 sm:h-8 cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-40"
             >
               ثبت ADC فعلی
             </button>
           </div>
 
           <div className="rounded-lg border border-border-color">
-            <div className="grid grid-cols-[1fr_1fr_auto] gap-2 border-b border-border-color px-2 py-1.5 text-[9px] font-semibold text-text-muted">
+            <div className="grid grid-cols-[1fr_1fr_auto] gap-2 border-b border-border-color px-2 py-1.5 text-xs font-semibold text-text-secondary">
               <span>دمای مرجع °C</span>
               <span>مقدار ADC</span>
               <span>حذف</span>
             </div>
             {calibration.points.length === 0 ? (
-              <p className="px-2 py-3 text-center text-[10px] text-text-muted">
+              <p className="px-2 py-3 text-center text-xs text-text-secondary">
                 هنوز نقطه‌ای ثبت نشده است.
               </p>
             ) : (
               <div className="max-h-36 space-y-1 overflow-y-auto p-1.5">
                 {calibration.points.map((point, index) => (
                   <div key={point.id} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
-                    <input
+                    <Input
                       aria-label={`دمای مرجع نقطه ${index + 1}`}
                       type="number"
+                      dir="ltr"
                       min={0}
                       max={150}
                       step="0.1"
@@ -570,11 +667,12 @@ export default function AnalogInputConfigEditor({
                         });
                       }}
                       onBlur={() => persistConfig(source, interpretation)}
-                      className="h-7 min-w-0 rounded-md border border-border-color bg-secondary px-1.5 font-mono text-[10px] text-text-primary"
+                      className="h-9 sm:h-7 min-w-0 bg-secondary px-1.5 font-mono tabular-nums text-base sm:text-xs"
                     />
-                    <input
+                    <Input
                       aria-label={`مقدار ADC نقطه ${index + 1}`}
                       type="number"
+                      dir="ltr"
                       min={0}
                       max={maxValue}
                       step={1}
@@ -594,7 +692,7 @@ export default function AnalogInputConfigEditor({
                         });
                       }}
                       onBlur={() => persistConfig(source, interpretation)}
-                      className="h-7 min-w-0 rounded-md border border-border-color bg-secondary px-1.5 font-mono text-[10px] text-text-primary"
+                      className="h-9 sm:h-7 min-w-0 bg-secondary px-1.5 font-mono tabular-nums text-base sm:text-xs"
                     />
                     <button
                       type="button"
@@ -607,13 +705,13 @@ export default function AnalogInputConfigEditor({
                           ),
                         })
                       }
-                      className="flex size-7 items-center justify-center rounded-md text-danger hover:bg-danger/10"
+                      className="flex size-9 sm:size-7 cursor-pointer items-center justify-center rounded-md text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                     >
-                      ×
+                      <X className="size-3.5" aria-hidden="true" />
                     </button>
                     {calibrationResiduals[index] && (
                       <span
-                        className={`col-span-2 text-[9px] ${calibrationResiduals[index].isOutlier ? "text-warning" : "text-text-muted"}`}
+                        className={`col-span-2 font-mono text-xs tabular-nums ${calibrationResiduals[index].isOutlier ? "text-warning" : "text-text-secondary"}`}
                         dir="ltr"
                       >
                         خطا: {calibrationResiduals[index].errorC > 0 ? "+" : ""}
@@ -628,55 +726,67 @@ export default function AnalogInputConfigEditor({
           </div>
 
           {calibrationPreview ? (
-            <div className="space-y-1.5 rounded-lg bg-secondary p-2">
+            <div className="space-y-1.5 rounded-lg bg-secondary p-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-semibold text-text-primary">
+                <span className="text-xs font-semibold text-text-primary">
                   پیش‌نمایش مدل رگرسیون خطی
                 </span>
-                <span className="text-[10px] text-text-muted">
+                <span className="font-mono text-xs tabular-nums text-text-secondary">
                   {calibrationPreview.pointCount} نقطه
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <div className="text-[9px] text-text-muted">دمای فعلی با مدل فعال</div>
-                  <div className="font-mono text-xs font-semibold text-text-primary" dir="ltr">
+                  <div className="text-xs text-text-secondary">دمای فعلی با مدل فعال</div>
+                  <div
+                    className="font-mono text-xs font-semibold tabular-nums text-text-primary"
+                    dir="ltr"
+                  >
                     {liveTemperatureBefore === null
                       ? "—"
                       : `${liveTemperatureBefore.toFixed(1)} °C`}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[9px] text-text-muted">دمای فعلی با مدل پیشنهادی</div>
-                  <div className="font-mono text-xs font-semibold text-text-primary" dir="ltr">
+                  <div className="text-xs text-text-secondary">دمای فعلی با مدل پیشنهادی</div>
+                  <div
+                    className="font-mono text-xs font-semibold tabular-nums text-text-primary"
+                    dir="ltr"
+                  >
                     {liveTemperatureAfter === null ? "—" : `${liveTemperatureAfter.toFixed(1)} °C`}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[9px] text-text-muted">میانگین خطا (RMSE)</div>
-                  <div className="font-mono text-xs font-semibold text-text-primary" dir="ltr">
+                  <div className="text-xs text-text-secondary">میانگین خطا (RMSE)</div>
+                  <div
+                    className="font-mono text-xs font-semibold tabular-nums text-text-primary"
+                    dir="ltr"
+                  >
                     {calibrationPreview.rmse.toFixed(2)} °C
                   </div>
                 </div>
                 <div>
-                  <div className="text-[9px] text-text-muted">ضریب تعیین (R²)</div>
-                  <div className="font-mono text-xs font-semibold text-text-primary" dir="ltr">
+                  <div className="text-xs text-text-secondary">ضریب تعیین (R²)</div>
+                  <div
+                    className="font-mono text-xs font-semibold tabular-nums text-text-primary"
+                    dir="ltr"
+                  >
                     {(calibrationPreview.rSquared * 100).toFixed(1)}%
                   </div>
                 </div>
               </div>
-              <div className="font-mono text-[9px] text-text-muted" dir="ltr">
+              <div className="font-mono text-xs tabular-nums text-text-secondary" dir="ltr">
                 T = {calibrationPreview.slope.toFixed(5)} × ADC{" "}
                 {calibrationPreview.offset < 0 ? "−" : "+"}{" "}
                 {Math.abs(calibrationPreview.offset).toFixed(3)}
               </div>
-              <div className="text-[9px] text-text-muted">
+              <div className="text-xs text-text-secondary">
                 {calibration.applied
                   ? "مدل فعال فعلی حفظ شده است؛ پیش‌نمایش هنوز اعمال نشده."
                   : "مدل کارخانه‌ای/پیش‌فرض همچنان فعال است."}
               </div>
               {calibrationResiduals.some((item) => item.isOutlier) && (
-                <p className="text-[9px] leading-4 text-warning">
+                <p className="text-xs leading-5 text-warning">
                   چند نقطه با مدل اختلاف زیادی دارند؛ دمای مرجع و پایداری اندازه‌گیری آن‌ها را بررسی
                   کنید.
                 </p>
@@ -684,19 +794,19 @@ export default function AnalogInputConfigEditor({
               <button
                 type="button"
                 onClick={handleApplyCalibration}
-                className="h-8 w-full rounded-lg bg-accent3 px-3 text-[10px] font-semibold text-accent3-foreground"
+                className="min-h-10 sm:min-h-8 w-full cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
                 اعمال مدل پیشنهادی
               </button>
             </div>
           ) : (
-            <p className="rounded-lg bg-secondary p-2 text-[10px] leading-4 text-text-muted">
+            <p className="rounded-lg bg-secondary p-2.5 text-xs leading-5 text-text-secondary">
               برای محاسبه مدل، حداقل دو نقطه با مقدارهای ADC متفاوت ثبت کنید.
             </p>
           )}
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] text-text-muted">
+            <span className="text-xs text-text-secondary">
               {calibration.applied
                 ? `مدل کالیبره‌شده با ${calibration.applied.pointCount} نقطه فعال است.`
                 : "مدل کالیبره‌شده‌ای اعمال نشده است."}
@@ -704,19 +814,19 @@ export default function AnalogInputConfigEditor({
             <button
               type="button"
               onClick={handleResetCalibration}
-              className="shrink-0 text-[10px] font-semibold text-warning"
+              className="shrink-0 cursor-pointer rounded px-1.5 py-1 text-xs font-semibold text-warning hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
               بازنشانی استاندارد
             </button>
           </div>
-          <p className="text-[9px] leading-4 text-text-muted">
+          <p className="text-xs leading-5 text-text-secondary">
             دمای مرجع باید با دماسنج معتبر و در کنار سنسور اندازه‌گیری شود. ثبت چند دما در یک بازه
             محدود، دقت مدل را فقط در همان محدوده بهبود می‌دهد.
           </p>
         </div>
       )}
       <div className="flex items-center justify-between gap-2 rounded-xl border border-border-color bg-secondary px-2.5 py-1.5">
-        <span className="text-[11px] text-text-secondary">دقت ADC</span>
+        <span className="text-xs font-medium text-text-secondary">دقت ADC</span>
         <div className="flex items-center gap-1" dir="ltr">
           {([8, 9, 10, 11, 12] as const).map((bits) => (
             <button
@@ -724,10 +834,10 @@ export default function AnalogInputConfigEditor({
               type="button"
               onClick={() => handleResolutionChange(bits)}
               aria-pressed={resolution === bits}
-              className={`h-6 min-w-7 rounded-md px-1.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer ${
+              className={`min-h-8 sm:min-h-7 min-w-8 sm:min-w-7 rounded-md px-1.5 font-mono text-xs tabular-nums font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                 resolution === bits
                   ? "bg-accent3 text-accent3-foreground"
-                  : "bg-card-bg-solid text-text-muted hover:text-text-primary"
+                  : "bg-card-bg-solid text-text-secondary hover:text-text-primary"
               }`}
             >
               {bits}b
@@ -737,9 +847,15 @@ export default function AnalogInputConfigEditor({
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <label className="flex flex-col gap-1">
-          <span className="text-[10px] text-text-muted">فاصله نمونه‌برداری (ms)</span>
-          <input
+        <div className="flex flex-col gap-1">
+          <Label
+            htmlFor={`analog-sample-interval-${segment.id}`}
+            className="text-xs text-text-secondary"
+          >
+            فاصله نمونه‌برداری (ms)
+          </Label>
+          <Input
+            id={`analog-sample-interval-${segment.id}`}
             type="number"
             dir="ltr"
             min={MIN_ADC_SAMPLE_INTERVAL_MS}
@@ -747,12 +863,18 @@ export default function AnalogInputConfigEditor({
             value={sampleIntervalMs}
             onChange={(event) => setSampleIntervalMs(Number(event.target.value))}
             onBlur={() => setSampleIntervalMs((value) => clampAdcSampleInterval(value))}
-            className="h-8 w-full rounded-lg border border-border-color bg-secondary px-2 font-mono text-xs tabular-nums text-text-primary"
+            className="h-10 sm:h-8 w-full bg-secondary font-mono tabular-nums text-base sm:text-xs"
           />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-[10px] text-text-muted">حداقل تغییر (Delta)</span>
-          <input
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label
+            htmlFor={`analog-delta-threshold-${segment.id}`}
+            className="text-xs text-text-secondary"
+          >
+            حداقل تغییر (Delta)
+          </Label>
+          <Input
+            id={`analog-delta-threshold-${segment.id}`}
             type="number"
             dir="ltr"
             min={MIN_ADC_DELTA_THRESHOLD}
@@ -760,12 +882,12 @@ export default function AnalogInputConfigEditor({
             value={deltaThreshold}
             onChange={(event) => setDeltaThreshold(Number(event.target.value))}
             onBlur={() => setDeltaThreshold((value) => clampAdcDeltaThreshold(value, resolution))}
-            className="h-8 w-full rounded-lg border border-border-color bg-secondary px-2 font-mono text-xs tabular-nums text-text-primary"
+            className="h-10 sm:h-8 w-full bg-secondary font-mono tabular-nums text-base sm:text-xs"
           />
-        </label>
+        </div>
       </div>
 
-      <p className="text-[10px] leading-4 text-text-muted">
+      <p className="text-xs leading-5 text-text-secondary">
         نوع سنسور، کالیبراسیون و نحوه نمایش فقط در داشبورد ذخیره می‌شوند؛ تنظیمات ADC روی ESP32 اعمال
         می‌شوند.
       </p>
@@ -774,7 +896,7 @@ export default function AnalogInputConfigEditor({
         type="button"
         disabled={resolution < MIN_ADC_RESOLUTION || resolution > MAX_ADC_RESOLUTION}
         onClick={handleSave}
-        className="h-8 w-full rounded-xl bg-accent3 px-3 text-xs font-semibold text-accent3-foreground transition-opacity hover:opacity-90 disabled:opacity-40 cursor-pointer"
+        className="min-h-11 sm:min-h-9 w-full rounded-xl bg-accent3 px-3 text-xs font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
       >
         ذخیره تنظیمات
       </button>

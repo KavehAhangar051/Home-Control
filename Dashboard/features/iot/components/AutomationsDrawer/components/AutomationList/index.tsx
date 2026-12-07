@@ -120,7 +120,7 @@ function AutomationCardItem({
             <>
               <span aria-hidden="true">·</span>
               <span>
-                {auto.segmentConditions.filter((c) => c.enabled !== false).length} شرط سگمنت
+                {auto.segmentConditions.filter((c) => c.enabled !== false).length} شرط قطعه
                 {auto.segmentConditions.filter((c) => c.enabled !== false).length > 1
                   ? ` (${auto.segmentConditionLogic === "or" ? "OR" : "AND"})`
                   : ""}

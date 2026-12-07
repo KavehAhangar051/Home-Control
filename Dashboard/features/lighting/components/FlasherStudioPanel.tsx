@@ -1,7 +1,7 @@
 "use client";
 
-import { memo } from "react";
 import { Play, Sparkles, Square } from "lucide-react";
+import { memo } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -9,7 +9,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { Segment } from "@/features/iot/hooks/store/types";
-import HardwareEffectPanel from "./HardwareEffectPanel";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   analogDutyToPercent,
@@ -32,6 +31,7 @@ import {
   SPEED_PRESETS,
   STOP_BEHAVIOR_OPTIONS,
 } from "../types";
+import HardwareEffectPanel from "./HardwareEffectPanel";
 
 interface FlasherStudioPanelProps {
   lightingSegments: Segment[];
@@ -75,7 +75,11 @@ const LiveLampMonitor = memo(function LiveLampMonitor({
               ? 100
               : 0;
 
-        const isLit = preview ? preview.on : isAnalog ? livePercent > 0 : Boolean(pinsState[seg.pin]);
+        const isLit = preview
+          ? preview.on
+          : isAnalog
+            ? livePercent > 0
+            : Boolean(pinsState[seg.pin]);
 
         return (
           <div
@@ -204,10 +208,7 @@ export default function FlasherStudioPanel({
         </div>
 
         {/* Live Lamp Visual Monitor */}
-        <LiveLampMonitor
-          selectedSegments={selectedSegments}
-          livePreviewById={livePreviewById}
-        />
+        <LiveLampMonitor selectedSegments={selectedSegments} livePreviewById={livePreviewById} />
       </Card>
 
       {/* Step 1: Select Target Lighting Devices */}
@@ -218,7 +219,7 @@ export default function FlasherStudioPanel({
               انتخاب تجهیزات روشنایی ({selectedSegments.length} از {lightingSegments.length})
             </h3>
             <p className="text-xs text-text-secondary">
-              فقط سگمنت‌هایی که با نوع «تجهیزات روشنایی» ثبت شده‌اند در این فهرست نمایش داده می‌شوند.
+              فقط قطعاتی که با نوع «تجهیزات روشنایی» ثبت شده‌اند در این فهرست نمایش داده می‌شوند.
             </p>
           </div>
 

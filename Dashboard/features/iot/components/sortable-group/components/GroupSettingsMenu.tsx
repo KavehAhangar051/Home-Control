@@ -45,7 +45,7 @@ export default function GroupSettingsMenu({
   return (
     <m.div
       ref={menuRef}
-      className="absolute top-[calc(100%+8px)] left-0 z-[100] origin-top-left"
+      className="absolute top-[calc(100%+8px)] end-0 z-[100] origin-top-left"
       onPointerDown={(e) => e.stopPropagation()}
       initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: -4 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -61,17 +61,17 @@ export default function GroupSettingsMenu({
           <div
             inert={gate.inert}
             style={gate.style}
-            className="relative w-56 sm:w-64 bg-card-bg-solid border border-border-color rounded-2xl shadow-xl p-3.5 flex flex-col gap-3 cursor-default text-right"
+            className="relative w-56 sm:w-64 bg-card-bg-solid border border-border-color rounded-2xl shadow-xl p-3.5 flex flex-col gap-3 cursor-default text-start"
           >
             <div className="flex items-center justify-between border-b border-border-color pb-2.5">
-              <span className="text-[11px] font-medium text-text-muted">تنظیمات گروه</span>
+              <span className="text-xs font-medium text-text-secondary">تنظیمات گروه</span>
               <span className="font-sans font-bold text-text-primary text-xs sm:text-sm truncate max-w-[140px]">
                 {id}
               </span>
             </div>
 
             <div className="flex flex-col gap-1.5 w-full">
-              <span className="text-[11px] font-semibold text-text-secondary">
+              <span className="text-xs font-semibold text-text-secondary">
                 چیدمان ستون‌های قطعات
               </span>
               <LayoutSelector
@@ -116,7 +116,7 @@ export default function GroupSettingsMenu({
 
               <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-secondary">
                 <span className="text-xs font-bold text-destructive truncate">
-                  {auxNode ? "حذف برد کمکی و سگمنت‌ها" : "حذف کامل این گروه"}
+                  {auxNode ? "حذف برد کمکی و قطعات" : "حذف کامل این گروه"}
                 </span>
                 <DeleteButton
                   size="sm"

@@ -40,7 +40,7 @@ export function VoiceCommandEditor({
           value={newCommandPhrase}
           onChange={(e) => setNewCommandPhrase(e.target.value)}
           placeholder="عبارتی که می‌گویید؛ مثلاً: رقص نور"
-          className="flex-1 bg-card-bg-solid border-border-color rounded-xl px-4 py-2.5 text-sm text-text-primary focus:border-accent3"
+          className="h-11 flex-1 bg-card-bg-solid border-border-color rounded-xl px-4 text-base sm:text-sm text-text-primary focus:border-accent3"
         />
         <Tooltip>
           <TooltipTrigger
@@ -48,10 +48,10 @@ export function VoiceCommandEditor({
               <button
                 type="button"
                 onClick={onSave}
-                className="p-2.5 bg-accent3 text-accent3-foreground rounded-xl hover:bg-accent3-dark transition-colors shadow-xs"
+                className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center bg-accent3 text-accent3-foreground rounded-xl hover:bg-accent3-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg"
                 aria-label="ذخیره فرمان صوتی"
               >
-                <Check className="size-4" />
+                <Check className="size-4" aria-hidden="true" />
               </button>
             }
           />
@@ -63,10 +63,10 @@ export function VoiceCommandEditor({
               <button
                 type="button"
                 onClick={onCancel}
-                className="p-2.5 border border-border-color text-text-secondary rounded-xl hover:border-text-muted hover:text-text-primary transition-colors bg-card-bg-solid"
+                className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center border border-border-color text-text-secondary rounded-xl hover:border-text-muted hover:text-text-primary transition-colors bg-card-bg-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg"
                 aria-label="لغو ویرایش فرمان صوتی"
               >
-                <X className="size-4" />
+                <X className="size-4" aria-hidden="true" />
               </button>
             }
           />
@@ -75,14 +75,19 @@ export function VoiceCommandEditor({
       </div>
 
       <div className="flex flex-col gap-2">
-        <label className="text-xs font-medium text-text-secondary" htmlFor="voice-command-matching-mode">
+        <label
+          className="text-xs font-medium text-text-secondary"
+          htmlFor="voice-command-matching-mode"
+        >
           روش تشخیص فرمان
         </label>
         <Select
           id="voice-command-matching-mode"
           dir="rtl"
           value={matchingMode}
-          onChange={(event) => setMatchingMode(event.target.value === "exact" ? "exact" : "semantic")}
+          onChange={(event) =>
+            setMatchingMode(event.target.value === "exact" ? "exact" : "semantic")
+          }
           className="w-full"
         >
           <option value="semantic">هوشمند؛ تشخیص عبارت‌های هم‌معنی و مشابه</option>

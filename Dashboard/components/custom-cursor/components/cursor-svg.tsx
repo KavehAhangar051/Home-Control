@@ -40,6 +40,7 @@ export function CursorSvg({ innerRef, ref }: CursorSvgProps) {
         }}
       >
         <svg
+          aria-hidden="true"
           width="32"
           height="32"
           viewBox="0 0 28 28"
@@ -51,7 +52,6 @@ export function CursorSvg({ innerRef, ref }: CursorSvgProps) {
               : "drop-shadow-[0_3px_8px_rgba(0,0,0,0.22)]"
           }
         >
-          <title>Custom Cursor</title>
           <path
             d="M4.093 2.502a1.08 1.08 0 0 1 1.405-1.405l20.407 8.163a1.08 1.08 0 0 1 .032 1.996l-8.547 4.274-4.274 8.547a1.08 1.08 0 0 1-1.996-.032L4.093 2.502Z"
             fill="url(#cursor-gradient)"

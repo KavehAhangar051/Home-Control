@@ -11,17 +11,17 @@ export default function TitleInput({ headerTitle, setHeaderTitle }: TitleInputPr
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor="dashboard-header-title" className="font-semibold text-sm text-text-primary">
+          عنوان هدر
+        </Label>
         <button
           type="button"
           onClick={handleResetTitle}
-          className="text-xs text-text-muted hover:text-text-primary transition-colors underline decoration-dotted cursor-pointer"
+          className="min-h-8 rounded-md px-1.5 text-xs text-text-secondary hover:text-text-primary transition-colors underline decoration-dotted cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
           بازنشانی عنوان
         </button>
-        <Label htmlFor="dashboard-header-title" className="font-medium text-xs text-text-secondary">
-          عنوان هدر
-        </Label>
       </div>
       <Input
         id="dashboard-header-title"
@@ -29,7 +29,7 @@ export default function TitleInput({ headerTitle, setHeaderTitle }: TitleInputPr
         value={headerTitle}
         onChange={(e) => setHeaderTitle(e.target.value)}
         maxLength={50}
-        className="w-full px-3 py-2.5 text-xs text-right bg-bg-main border-border-color text-text-primary rounded-lg focus:border-accent3"
+        className="h-11 w-full px-3 text-base sm:text-sm text-right bg-bg-main border-border-color text-text-primary rounded-xl focus:border-accent3"
         placeholder="مثال: کنترل‌گر هوشمند خانه"
       />
     </div>

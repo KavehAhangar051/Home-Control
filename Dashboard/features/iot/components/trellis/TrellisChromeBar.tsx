@@ -120,17 +120,8 @@ export default function TrellisChromeBar({
         ref={barRef}
         className="pointer-events-auto relative flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-border-color bg-card-bg-solid px-2.5 py-1.5 text-xs shadow-lg"
       >
-        <Tabs
-          value={preset}
-          onValueChange={onChangePreset}
-          variant="pill"
-          icons="selected"
-          sound
-        >
-          <TabsList
-            aria-label="سطح نمایش پنل‌های آزاد"
-            className="border-0 bg-secondary p-0.5"
-          >
+        <Tabs value={preset} onValueChange={onChangePreset} variant="pill" icons="selected" sound>
+          <TabsList aria-label="سطح نمایش پنل‌های آزاد" className="border-0 bg-secondary p-0.5">
             <TabsTrigger
               value="groups"
               icon={<Layers className="size-3.5 shrink-0" aria-hidden="true" />}
@@ -156,7 +147,7 @@ export default function TrellisChromeBar({
         </Tabs>
 
         {/* Saved Trellis Layout Presets Popover */}
-        <div className="relative border-r border-border-color pr-1.5">
+        <div className="relative border-s border-border-color ps-1.5">
           <Tooltip>
             <TooltipTrigger
               render={
@@ -168,7 +159,7 @@ export default function TrellisChromeBar({
                     setShowHiddenMenu(false);
                     setShowLayoutsMenu((prev) => !prev);
                   }}
-                  className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-colors ${
+                  className={`inline-flex h-8 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border px-2 text-xs sm:text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                     showLayoutsMenu || activeSavedLayoutId
                       ? "border-accent3 bg-accent3/15 text-text-primary"
                       : "border-border-color bg-secondary text-text-secondary hover:border-accent3/70 hover:text-text-primary"
@@ -206,21 +197,22 @@ export default function TrellisChromeBar({
                       }
                 }
                 transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
-                className={`absolute left-0 z-50 w-64 rounded-2xl border border-border-color bg-card-bg-solid p-2.5 text-right shadow-xl ${popoverAnchorClass}`}
+                className={`absolute end-0 z-50 w-64 rounded-2xl border border-border-color bg-card-bg-solid p-2.5 text-right shadow-xl ${popoverAnchorClass}`}
               >
                 <form onSubmit={handleSaveSubmit} className="flex items-center gap-1.5">
                   <input
                     type="text"
+                    aria-label="نام چیدمان فعلی"
                     value={layoutName}
                     onChange={(e) => setLayoutName(e.target.value)}
                     placeholder="نام چیدمان فعلی (مثلاً شبانه)"
                     maxLength={32}
-                    className="h-8 min-w-0 flex-1 rounded-lg border border-border-color bg-bg-main px-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent3 focus:outline-none"
+                    className="h-9 sm:h-8 min-w-0 flex-1 rounded-lg border border-border-color bg-bg-main px-2.5 text-base sm:text-xs text-text-primary placeholder:text-text-muted focus:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   />
                   <button
                     type="submit"
                     aria-label="ذخیره چیدمان فعلی"
-                    className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-accent3 px-2.5 text-[11px] font-semibold text-accent3-foreground transition-opacity hover:opacity-90"
+                    className="inline-flex h-9 sm:h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-accent3 px-2.5 text-xs sm:text-[11px] font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     <Save className="size-3.5" aria-hidden="true" />
                     <span>ذخیره</span>
@@ -291,14 +283,14 @@ export default function TrellisChromeBar({
         </div>
 
         {framed && (
-          <div className="flex items-center gap-1 border-r border-border-color pr-1.5">
+          <div className="flex items-center gap-1 border-s border-border-color ps-1.5">
             <Tooltip>
               <TooltipTrigger
                 render={
                   <button
                     type="button"
                     onClick={() => ws.navigation.stepOut()}
-                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3"
+                    className="inline-flex h-8 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2 text-xs sm:text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>یک سطح عقب</span>
@@ -314,7 +306,7 @@ export default function TrellisChromeBar({
                   <button
                     type="button"
                     onClick={() => ws.navigation.overview()}
-                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent3/30 bg-accent3-transparent px-2 text-[11px] font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground"
+                    className="inline-flex h-8 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent3/30 bg-accent3-transparent px-2 text-xs sm:text-[11px] font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     <ZoomOut className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>نمای کلی</span>
@@ -327,17 +319,17 @@ export default function TrellisChromeBar({
         )}
 
         {hiddenPanels.length > 0 && (
-          <div className="relative border-r border-border-color pr-1.5">
+          <div className="relative border-s border-border-color ps-1.5">
             <button
               type="button"
               onClick={() => {
                 setShowLayoutsMenu(false);
                 setShowHiddenMenu((prev) => !prev);
               }}
-              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2 text-[11px] font-semibold text-text-primary hover:border-accent3"
+              className="inline-flex h-8 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2 text-xs sm:text-[11px] font-semibold text-text-primary hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
               <Eye className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
-              <span>پنهان ({hiddenPanels.length})</span>
+              <span className="tabular-nums">پنهان ({hiddenPanels.length})</span>
             </button>
 
             <AnimatePresence>
@@ -357,9 +349,9 @@ export default function TrellisChromeBar({
                         }
                   }
                   transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
-                  className={`absolute left-0 min-w-[180px] rounded-xl border border-border-color bg-card-bg-solid p-1.5 shadow-xl ${popoverAnchorClass}`}
+                  className={`absolute end-0 min-w-[180px] rounded-xl border border-border-color bg-card-bg-solid p-1.5 shadow-xl ${popoverAnchorClass}`}
                 >
-                  <span className="block px-2 py-1 text-[10px] font-semibold text-text-muted">
+                  <span className="block px-2 py-1 text-xs font-semibold text-text-secondary">
                     بازگردانی پنل‌های پنهان
                   </span>
                   {hiddenPanels.map((entry) => {
@@ -373,10 +365,10 @@ export default function TrellisChromeBar({
                           ws.restore(entry.panelId);
                           setShowHiddenMenu(false);
                         }}
-                        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-right text-xs font-medium text-text-primary hover:bg-card-hover-bg"
+                        className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-right text-xs font-medium text-text-primary hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                       >
                         <span className="truncate">{firstTitle}</span>
-                        <span className="text-[10px] text-accent3">بازگردانی</span>
+                        <span className="text-xs text-accent3">بازگردانی</span>
                       </button>
                     );
                   })}
@@ -393,7 +385,7 @@ export default function TrellisChromeBar({
                 type="button"
                 onClick={onResetLayout}
                 aria-label="بازنشانی چیدمان پنجره‌ها"
-                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-transparent px-2 text-[11px] font-medium text-text-muted transition-colors hover:border-border-color hover:bg-secondary hover:text-text-primary"
+                className="inline-flex h-8 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-transparent px-2 text-xs sm:text-[11px] font-medium text-text-secondary transition-colors hover:border-border-color hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
                 <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">پیش‌فرض</span>

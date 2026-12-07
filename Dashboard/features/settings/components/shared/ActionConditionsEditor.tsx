@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
@@ -8,7 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { TimeInput } from "@/components/ui/time-input";
-import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type {
   ConditionLogic,
@@ -23,9 +23,9 @@ import {
   getAdcMaxValue,
   getAnalogInputDisplayRange,
   isAnalogInputSegment,
-  normalizeAnalogInputInterpretation,
   isDigitalInputSegment,
   MAX_RULE_CONDITIONS_PER_ACTION,
+  normalizeAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
 import {
   clampPwmResolution,
@@ -151,7 +151,7 @@ export function ActionConditionsEditor({
           onClick={handleAddCondition}
           disabled={!canAddMore}
           aria-label={`افزودن شرط به ${actionLabel}`}
-          className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-accent3/50 bg-accent3/10 px-2.5 py-1 text-[11px] font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex min-h-11 sm:min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-accent3/50 bg-accent3/10 px-2.5 py-1 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Plus className="size-3.5" aria-hidden="true" />
           افزودن شرط
@@ -160,7 +160,7 @@ export function ActionConditionsEditor({
 
       {conditions.length > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-color bg-card-bg-solid px-2.5 py-1.5">
-          <span className="text-[11px] font-medium text-text-secondary">
+          <span className="text-xs font-medium text-text-secondary">
             ترکیب منطقی شرط‌های {actionLabel}:
           </span>
           {animatedLogicSelector ? (
@@ -197,7 +197,7 @@ export function ActionConditionsEditor({
                 type="button"
                 aria-pressed={conditionLogic !== "or"}
                 onClick={() => onChange([...conditions], "and")}
-                className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                className={`min-h-11 sm:min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                   conditionLogic !== "or"
                     ? "bg-accent3 text-accent3-foreground"
                     : "text-text-secondary hover:text-text-primary"
@@ -209,7 +209,7 @@ export function ActionConditionsEditor({
                 type="button"
                 aria-pressed={conditionLogic === "or"}
                 onClick={() => onChange([...conditions], "or")}
-                className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                className={`min-h-11 sm:min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                   conditionLogic === "or"
                     ? "bg-accent3 text-accent3-foreground"
                     : "text-text-secondary hover:text-text-primary"
@@ -223,7 +223,7 @@ export function ActionConditionsEditor({
       )}
 
       {conditions.length === 0 ? (
-        <p className="text-[11px] leading-5 text-text-muted">
+        <p className="text-xs leading-5 text-text-secondary">
           شرطی تعریف نشده است؛ عملیات بدون محدودیت اجرا می‌شود.
         </p>
       ) : (
@@ -651,7 +651,7 @@ export function ActionConditionsEditor({
                                       : 0,
                                   });
                                 }}
-                                className="bg-bg-primary font-mono text-xs tabular-nums"
+                                className="h-11 bg-bg-primary font-mono text-base sm:text-sm tabular-nums"
                               />
                             </div>
 
@@ -684,7 +684,7 @@ export function ActionConditionsEditor({
                                         : 0,
                                     });
                                   }}
-                                  className="bg-bg-primary font-mono text-xs tabular-nums"
+                                  className="h-11 bg-bg-primary font-mono text-base sm:text-sm tabular-nums"
                                 />
                               </div>
                             )}
@@ -708,7 +708,7 @@ export function ActionConditionsEditor({
                         handleUpdateCondition(idx, { ...cond, failureMessage: e.target.value })
                       }
                       placeholder="مثال: در پارکینگ بسته است"
-                      className="bg-bg-primary text-xs"
+                      className="h-11 bg-bg-primary text-base sm:text-sm"
                     />
                   </div>
                 )}

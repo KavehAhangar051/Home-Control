@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { Activity, type ComponentProps, useDeferredValue, useEffect, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
+import { HoldConfirmButton } from "@/components/microinteractions/hold-confirm";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { TextReveal } from "@/components/motion/text-reveal";
 import { Alert } from "@/components/reui/alert";
@@ -14,9 +15,9 @@ import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
   AUTOMATIONS_TABS,
+  type AutomationsTabId,
   LIGHTING_TABS,
   MODULES_TABS,
-  type AutomationsTabId,
   type ModulesTabId,
   resolveSettingsTabId,
   SETTINGS_TABS,
@@ -335,12 +336,6 @@ function ModulesWorkspace() {
   const handleDevelopmentReset = async () => {
     if (!FEATURE_FLAGS.developerReset || isResettingDevelopmentData) return;
 
-    const confirmed = window.confirm(
-      "تمام سگمنت‌ها، گروه‌ها، بردهای کمکی، شرط‌ها، اتوماسیون‌ها، دکمه‌های سفارشی و فرمان‌های صوتی حذف می‌شوند. تنظیمات حیاتی مانند Wi-Fi و MQTT حفظ خواهند شد. ادامه می‌دهید؟",
-    );
-
-    if (!confirmed) return;
-
     setIsResettingDevelopmentData(true);
 
     try {
@@ -437,21 +432,30 @@ function ModulesWorkspace() {
       </div>
 
       {FEATURE_FLAGS.developerReset && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/35 bg-warning-soft p-3.5">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-text-primary">ابزار توسعه</p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-text-muted">
-              حذف داده‌های آزمایشی و شروع از پیکربندی خالی؛ تنظیمات اتصال و شبکه حفظ می‌شوند.
+            <p className="mt-1 text-xs leading-5 text-text-secondary">
+              پاک‌سازی قطعات، گروه‌ها، بردهای کمکی و اتوماسیون‌های آزمایشی؛ تنظیمات Wi-Fi و MQTT حفظ
+              می‌شوند.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleDevelopmentReset()}
+          <HoldConfirmButton
+            tone="destructive"
             disabled={isResettingDevelopmentData}
-            className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/20 disabled:cursor-wait disabled:opacity-60 dark:text-amber-300"
-          >
-            {isResettingDevelopmentData ? "در حال پاک‌سازی..." : "ریست داده‌های توسعه"}
-          </button>
+            label={isResettingDevelopmentData ? "در حال پاک‌سازی..." : "پاک‌سازی داده‌های توسعه"}
+            holdingLabel="نگه دارید برای پاک‌سازی…"
+            confirmedLabel="در حال پاک‌سازی…"
+            onConfirm={() => void handleDevelopmentReset()}
+            buttonClassName="min-w-44 px-4 text-xs"
+            dialog={{
+              label: "تأیید پاک‌سازی داده‌های توسعه",
+              question:
+                "تمام قطعات، گروه‌ها، بردهای کمکی، شرط‌ها، اتوماسیون‌ها، دکمه‌های سفارشی و فرمان‌های صوتی حذف می‌شوند. تنظیمات Wi-Fi و MQTT حفظ خواهند شد. ادامه می‌دهید؟",
+              cancel: "انصراف",
+              confirm: "پاک‌سازی کامل",
+            }}
+          />
         </div>
       )}
 
