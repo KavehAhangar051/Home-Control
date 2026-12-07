@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: one-time-cpp-format-repair
@@ -19,12 +20,12 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout main with repository write token
+      - name: Checkout main with workflow token
         uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 1
-          token: ${{ secrets.PARENT_SYNC_TOKEN }}
+          token: ${{ github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -40,17 +41,36 @@ jobs:
           set -euo pipefail
           find firmware include lib test -type d \( -path 'test/mocks' -o -path '*/test/mocks' -o -path '*/original' \) -prune -o -type f \( -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) -print | sort | xargs -r clang-format -i
 
-      - name: Remove this temporary workflow and commit formatting
+      - name: Commit formatting and remove temporary workflow
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PARENT_SYNC_TOKEN: ${{ secrets.PARENT_SYNC_TOKEN }}
         run: |
           set -euo pipefail
           rm .github/workflows/format-fix.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -u -- firmware include lib test .github/workflows/format-fix.yml
-          if git diff --cached --quiet; then
+          if ! git diff --cached --quiet; then
+            git commit -m "style(cpp): apply clang-format"
+            git push origin HEAD:main
+          else
             echo "No formatting changes were required."
-            exit 0
           fi
-          git commit -m "style(cpp): apply clang-format"
-          git push origin HEAD:main
+
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --url "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/dispatches" \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer ${GH_TOKEN}" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            --data '{"ref":"main"}'
+
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --url "https://api.github.com/repos/KavehAhangar051/Home-Control/actions/workflows/sync-modules.yml/dispatches" \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer ${PARENT_SYNC_TOKEN}" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            --data '{"ref":"main"}'
