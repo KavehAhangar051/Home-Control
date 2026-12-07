@@ -249,6 +249,7 @@ void test_mqtt_runtime_reconfigure_while_connected() {
   mqtt.begin("broker.emqx.io", 1883, "Home/Living/", 1, "alice", "secret1");
   mqtt.subscribe("Home/Living/Command");
   mqtt.connect();
+  TEST_ASSERT_TRUE(mqtt.isConnecting());
 
   TEST_ASSERT_EQUAL_STRING("broker.emqx.io", raw.mockServer.c_str());
   TEST_ASSERT_EQUAL_UINT16(1883, raw.mockPort);
@@ -261,6 +262,7 @@ void test_mqtt_runtime_reconfigure_while_connected() {
   // Simulate active MQTT connection
   raw.mockConnected = true;
   if (raw.onConnectCb) raw.onConnectCb(false);
+  TEST_ASSERT_FALSE(mqtt.isConnecting());
   TEST_ASSERT_EQUAL_STRING("Home/Living/Command", raw.mockLastSubscribedTopic.c_str());
   const int subCallsAfterConnect = raw.subscribeCallCount;
 
@@ -289,9 +291,11 @@ void test_mqtt_runtime_reconfigure_while_connected() {
 
   // Reconnect triggers subscription on new topic
   mqtt.connect();
+  TEST_ASSERT_TRUE(mqtt.isConnecting());
   TEST_ASSERT_EQUAL_INT(2, raw.connectCallCount);
   raw.mockConnected = true;
   if (raw.onConnectCb) raw.onConnectCb(false);
+  TEST_ASSERT_FALSE(mqtt.isConnecting());
   TEST_ASSERT_EQUAL_STRING("Office/Main/Command", raw.mockLastSubscribedTopic.c_str());
 }
 
