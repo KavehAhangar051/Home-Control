@@ -171,9 +171,14 @@ void AchaemenidMQTT::connect() {
                 static_cast<unsigned long>(ESP.getFreeHeap()));
 #endif
   _connecting = true;
+#ifdef UNIUNO_NATIVE_TEST
+  // AsyncMqttClient::connect() returns void; completion is reported by callbacks.
+  _mqttClient.connect();
+#else
   if (!_mqttClient.connect()) {
     _connecting = false;
   }
+#endif
 }
 
 void AchaemenidMQTT::disconnect(bool force) {
