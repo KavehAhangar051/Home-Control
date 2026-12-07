@@ -19,6 +19,7 @@ function useAchaemenidState() {
 
   const {
     isFullyReady,
+    isCheckingCloudConfig,
     setIsFullyReady,
     remoteSyncEpoch,
     handleBypassSync,
@@ -72,6 +73,7 @@ function useAchaemenidState() {
     mounted,
     refetchIot: handleRetrySync,
     isFullyReady,
+    isCheckingCloudConfig,
     setIsFullyReady,
     targetPlaceholderId,
     clearTargetPlaceholder,

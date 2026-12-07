@@ -1,6 +1,5 @@
 "use client";
 
-import { Capacitor } from "@capacitor/core";
 import { useEffect } from "react";
 import {
   DISPLAY_MODE_STORAGE_KEY,
@@ -12,6 +11,7 @@ import {
   PREFERENCES_STORAGE_KEY,
   usePreferencesStore,
 } from "@/features/iot/hooks/usePreferencesStore";
+import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import {
   applyDashboardFontToDocument,
   type DashboardFontId,
@@ -86,7 +86,7 @@ export function useCrossTabSync(): void {
 
     // Native WebViews have no sibling browser tabs on the same origin. Keep
     // persisted preference restoration, but skip browser-only cross-tab sync.
-    if (Capacitor.isNativePlatform()) return;
+    if (isCapacitorNativePlatform()) return;
 
     const tabId = globalThis.crypto?.randomUUID
       ? globalThis.crypto.randomUUID()

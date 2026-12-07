@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { PageTransition } from "@/components/animate-ui/primitives/effects/page-transition";
-import { MotionProvider } from "@/components/MotionProvider";
 import { DissolveProvider } from "@/components/dissolve/dust";
 import { GlobalToastProvider } from "@/components/dissolve/global-toast-provider";
+import { MotionProvider } from "@/components/MotionProvider";
 import RuntimeDiagnosticsBootstrap from "@/components/RuntimeDiagnosticsBootstrap";
 import CapacitorUpdaterBootstrap from "@/features/settings/components/ota-section/CapacitorUpdaterBootstrap";
 import "./globals.css"; // Global styles
@@ -46,12 +46,37 @@ export const viewport: Viewport = {
 };
 
 const BASE_PATH = process.env.GITHUB_PAGES === "true" ? "/Home-Control-Dashboard" : "";
+const SITE_URL =
+  process.env.GITHUB_PAGES === "true"
+    ? `https://kavehahangar051.github.io${BASE_PATH}/`
+    : "http://localhost:3000/";
+
+const APP_TITLE = "سامانه هوشمند اینترنت اشیاء | Smart IoT Dashboard";
+const APP_DESCRIPTION =
+  "داشبورد مدرن و هوشمند کنترل و پایش دستگاه‌های اینترنت اشیاء مبتنی بر میکروکنترلر ESP32";
+const SHARE_IMAGE_URL = `${BASE_PATH}/icons/pwa-512x512.png`;
+
+const STRUCTURED_DATA = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "Home Control Dashboard",
+  alternateName: "سامانه هوشمند اینترنت اشیاء",
+  description: APP_DESCRIPTION,
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Any",
+  inLanguage: "fa",
+  url: SITE_URL,
+  image: `${SITE_URL.replace(/\/$/, "")}/icons/pwa-512x512.png`,
+});
 
 export const metadata: Metadata = {
-  title: "سامانه هوشمند اینترنت اشیاء | Smart IoT Dashboard",
-  description:
-    "داشبورد مدرن و هوشمند کنترل و پایش دستگاه‌های اینترنت اشیاء مبتنی بر میکروکنترلر ESP32",
+  metadataBase: new URL(SITE_URL),
+  title: APP_TITLE,
+  description: APP_DESCRIPTION,
   applicationName: "Home Control Dashboard",
+  alternates: {
+    canonical: "./",
+  },
   keywords: ["ESP32", "IoT", "MQTT", "Smart Home", "اینترنت اشیاء", "خانه هوشمند"],
   appleWebApp: {
     capable: true,
@@ -61,7 +86,7 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: `${BASE_PATH}/icons/pwa-192x192.png`, sizes: "192x192", type: "image/png" },
-      { url: `${BASE_PATH}/icons/pwa-512x512.png`, sizes: "512x512", type: "image/png" },
+      { url: SHARE_IMAGE_URL, sizes: "512x512", type: "image/png" },
     ],
     apple: [
       { url: `${BASE_PATH}/icons/apple-touch-icon.png`, sizes: "180x180", type: "image/png" },
@@ -70,20 +95,28 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "fa_IR",
-    title: "سامانه هوشمند اینترنت اشیاء | Smart IoT Dashboard",
-    description:
-      "داشبورد مدرن و هوشمند کنترل و پایش دستگاه‌های اینترنت اشیاء مبتنی بر میکروکنترلر ESP32",
+    url: "./",
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
     siteName: "Home Control Dashboard",
+    images: [
+      {
+        url: SHARE_IMAGE_URL,
+        width: 512,
+        height: 512,
+        alt: "Home Control Dashboard",
+      },
+    ],
   },
   twitter: {
-    card: "summary",
-    title: "سامانه هوشمند اینترنت اشیاء | Smart IoT Dashboard",
-    description:
-      "داشبورد مدرن و هوشمند کنترل و پایش دستگاه‌های اینترنت اشیاء مبتنی بر میکروکنترلر ESP32",
+    card: "summary_large_image",
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+    images: [SHARE_IMAGE_URL],
   },
   robots: {
-    index: false,
-    follow: false,
+    index: true,
+    follow: true,
   },
 };
 
@@ -92,6 +125,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fa" dir="rtl" suppressHydrationWarning className={`${FONT_VARIABLES} dark`}>
       <head>
         <RuntimeDiagnosticsBootstrap />
+        <script type="application/ld+json">{STRUCTURED_DATA}</script>
       </head>
       <body
         suppressHydrationWarning

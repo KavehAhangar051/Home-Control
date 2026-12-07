@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { Capacitor } from "@capacitor/core";
+import { getCapacitorPlatform, isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 
 const CLEANUP_MARKER = "capacitor-sw-cleanup";
 const UPDATER_READY_TIMEOUT_MS = 15_000;
@@ -63,7 +63,7 @@ function reloadOnceAfterWorkerRemoval(wasControlled: boolean): void {
 
 export default function CapacitorUpdaterBootstrap() {
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
+    if (!isCapacitorNativePlatform()) return;
 
     let mounted = true;
     let timeoutId: number | undefined;
@@ -91,7 +91,7 @@ export default function CapacitorUpdaterBootstrap() {
         const { CapacitorUpdater } = await updaterModule;
         const pluginVersion = await CapacitorUpdater.getPluginVersion().catch(() => "unavailable");
         console.info("[HomeControl:OTA] Native updater acknowledged the active bundle.", {
-          platform: Capacitor.getPlatform(),
+          platform: getCapacitorPlatform(),
           pluginVersion,
         });
       })

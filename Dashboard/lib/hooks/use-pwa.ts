@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { Capacitor } from "@capacitor/core";
+import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import { debugLog } from "@/lib/debug";
 
 export interface BeforeInstallPromptEvent extends Event {
@@ -79,7 +79,7 @@ async function bypassDashboardServiceWorker(): Promise<boolean> {
  */
 export function useServiceWorkerRegistration(): void {
   useEffect(() => {
-    if (typeof window === "undefined" || Capacitor.isNativePlatform()) return;
+    if (typeof window === "undefined" || isCapacitorNativePlatform()) return;
 
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
@@ -164,22 +164,64 @@ export function useServiceWorkerRegistration(): void {
       };
     }
 
+    let cancelDeferredRegistration: (() => void) | null = null;
+
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       if (isMobileDevice) {
-        navigator.serviceWorker
-          .register("./sw.js", { scope: "./", updateViaCache: "none" })
-          .then((registration) => {
-            debugLog.info("PWA", "Mobile Service Worker registered.", {
-              scope: registration.scope,
-              waiting: Boolean(registration.waiting),
+        let registered = false;
+        let idleTimer: number | null = null;
+
+        const registerMobileWorker = () => {
+          if (registered) return;
+          registered = true;
+          cleanupTriggers();
+
+          navigator.serviceWorker
+            .register("./sw.js", { scope: "./", updateViaCache: "none" })
+            .then((registration) => {
+              debugLog.info("PWA", "Mobile Service Worker registered.", {
+                scope: registration.scope,
+                waiting: Boolean(registration.waiting),
+              });
+              void registration.update().catch((cause: unknown) => {
+                debugLog.warn("PWA", "Background update check failed.", cause);
+              });
+            })
+            .catch((error) => {
+              debugLog.warn("PWA", "Mobile Service Worker registration failed.", error);
             });
-            void registration.update().catch((cause: unknown) => {
-              debugLog.warn("PWA", "Background update check failed.", cause);
-            });
-          })
-          .catch((error) => {
-            debugLog.warn("PWA", "Mobile Service Worker registration failed.", error);
-          });
+        };
+
+        const onFirstInteraction = () => registerMobileWorker();
+
+        const scheduleAfterLoad = () => {
+          window.addEventListener("pointerdown", onFirstInteraction, { once: true, passive: true });
+          window.addEventListener("keydown", onFirstInteraction, { once: true, passive: true });
+          window.addEventListener("scroll", onFirstInteraction, { once: true, passive: true });
+          idleTimer = window.setTimeout(registerMobileWorker, 10_000);
+        };
+
+        const cleanupTriggers = () => {
+          window.removeEventListener("load", scheduleAfterLoad);
+          window.removeEventListener("pointerdown", onFirstInteraction);
+          window.removeEventListener("keydown", onFirstInteraction);
+          window.removeEventListener("scroll", onFirstInteraction);
+
+          if (idleTimer !== null) {
+            window.clearTimeout(idleTimer);
+            idleTimer = null;
+          }
+        };
+
+        // Never compete with Slow 4G critical resources during initial load;
+        // register on the first user interaction after load or after a quiet idle window.
+        if (document.readyState === "complete") {
+          scheduleAfterLoad();
+        } else {
+          window.addEventListener("load", scheduleAfterLoad, { once: true });
+        }
+
+        cancelDeferredRegistration = cleanupTriggers;
       } else {
         void navigator.serviceWorker
           .getRegistration("./")
@@ -196,6 +238,7 @@ export function useServiceWorkerRegistration(): void {
     }
 
     return () => {
+      cancelDeferredRegistration?.();
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
       window.removeEventListener("appinstalled", handleAppInstalled);
     };

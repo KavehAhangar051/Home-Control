@@ -66,7 +66,10 @@ export default function WelcomeStageshow({
       />
 
       {/* Corner-bleed dashboard window kept steady across all 3 scenes */}
-      <div className="absolute top-4 right-4 left-4 bottom-[-26px] flex flex-col overflow-hidden rounded-t-xl border border-border-color bg-card-bg-solid shadow-[0_18px_40px_-14px_rgba(0,0,0,0.35)] sm:right-5 sm:left-5">
+      <div
+        aria-hidden="true"
+        className="absolute top-4 right-4 left-4 bottom-[-26px] flex flex-col overflow-hidden rounded-t-xl border border-border-color bg-card-bg-solid shadow-[0_18px_40px_-14px_rgba(0,0,0,0.35)] sm:right-5 sm:left-5"
+      >
         {/* Quiet chrome bar (34px, zero browser fake chrome) */}
         <div className="flex h-9 shrink-0 items-center justify-between border-b border-border-color/80 px-3.5">
           <div className="flex items-center gap-2">

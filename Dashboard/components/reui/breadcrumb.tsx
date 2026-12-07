@@ -3,7 +3,7 @@ import { ChevronLeft } from "@/components/ui/hugeicons-groups/shell";
 import { cn } from "@/lib/utils";
 
 export function Breadcrumb({ ...props }: React.ComponentProps<"nav">) {
-  return <nav aria-label="breadcrumb" data-slot="breadcrumb" {...props} />;
+  return <nav aria-label="مسیر ناوبری" data-slot="breadcrumb" {...props} />;
 }
 
 export function BreadcrumbList({ className, ...props }: React.ComponentProps<"ol">) {
@@ -44,7 +44,6 @@ export function BreadcrumbPage({ className, ...props }: React.ComponentProps<"sp
     <span
       data-slot="breadcrumb-page"
       aria-current="page"
-      aria-disabled="true"
       className={cn("font-medium text-foreground", className)}
       {...props}
     />

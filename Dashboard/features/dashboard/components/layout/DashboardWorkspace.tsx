@@ -9,7 +9,7 @@ import {
   useDashboardActions,
   useDashboardStatus,
 } from "@/features/dashboard/context/DashboardContext";
-import IoTWorkspace from "@/features/iot/components/IoTWorkspace";
+import WelcomePortal from "@/features/iot/components/welcome-portal";
 import WorkspaceSkeleton from "@/features/iot/components/workspace/components/WorkspaceSkeleton";
 import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -18,7 +18,7 @@ import { WorkspaceSectionSkeleton } from "./WorkspaceSectionSkeletons";
 
 const WORKSPACE_VIEW_ORDER = ["home", "modules", "lighting", "automations", "settings"] as const;
 
-const WelcomePortal = dynamic(() => import("@/features/iot/components/welcome-portal"), {
+const IoTWorkspace = dynamic(() => import("@/features/iot/components/IoTWorkspace"), {
   ssr: false,
 });
 
@@ -45,7 +45,7 @@ function preloadWorkspaceEngine(mode: WorkspaceDisplayMode) {
 }
 
 interface HomeWorkspaceMainContentProps {
-  isFullyReady: boolean;
+  isCheckingCloudConfig: boolean;
   isTrellisMode: boolean;
   workspaceDisplayMode: WorkspaceDisplayMode;
   segmentsLength: number;
@@ -56,7 +56,7 @@ interface HomeWorkspaceMainContentProps {
 }
 
 const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
-  isFullyReady,
+  isCheckingCloudConfig,
   isTrellisMode,
   workspaceDisplayMode,
   segmentsLength,
@@ -82,7 +82,7 @@ const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
   const activeGroupId = useIoTStore((s) => s.activeGroupId);
   const groupConfigs = useIoTStore((s) => s.groupConfigs);
 
-  if (!isFullyReady) {
+  if (isCheckingCloudConfig && segmentsLength === 0) {
     return (
       <div className={`w-full flex flex-col gap-4 ${isTrellisMode ? "flex-1 min-h-0 h-full" : ""}`}>
         <WorkspaceSkeleton groupsCols={groupsCols} mode={workspaceDisplayMode} />
@@ -91,17 +91,7 @@ const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
   }
 
   if (segmentsLength === 0) {
-    return (
-      <React.Suspense
-        fallback={
-          <div className="w-full h-96 flex items-center justify-center">
-            <div className="size-12 rounded-full border-2 border-accent3 border-t-transparent animate-spin" />
-          </div>
-        }
-      >
-        <WelcomePortal />
-      </React.Suspense>
-    );
+    return <WelcomePortal />;
   }
 
   return (
@@ -141,7 +131,7 @@ const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
 });
 
 export default function DashboardWorkspace() {
-  const { isFullyReady } = useDashboardStatus();
+  const { isCheckingCloudConfig } = useDashboardStatus();
 
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
@@ -174,7 +164,7 @@ export default function DashboardWorkspace() {
     (displayedDisplayMode === "trellis" ||
       displayedDisplayMode === "canvas" ||
       displayedDisplayMode === "spatial") &&
-    (!isFullyReady || segmentsLength > 0);
+    (isCheckingCloudConfig || segmentsLength > 0);
 
   const isWorkflowCanvas =
     activeWorkspaceView === "automations" && activeAutomationsTab === "workflows";
@@ -206,7 +196,7 @@ export default function DashboardWorkspace() {
           >
             <h1 className="sr-only">نمای خانه و کنترل تجهیزات هوشمند</h1>
             <HomeWorkspaceMainContent
-              isFullyReady={isFullyReady}
+              isCheckingCloudConfig={isCheckingCloudConfig}
               isTrellisMode={isTrellisMode}
               workspaceDisplayMode={displayedDisplayMode}
               segmentsLength={segmentsLength}

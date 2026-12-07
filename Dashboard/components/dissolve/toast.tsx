@@ -510,7 +510,7 @@ export function ToastProvider({
                             variant="ghost"
                             size="icon-xs"
                             aria-label="بستن اعلان"
-                            className="size-7 text-text-secondary hover:text-text-primary"
+                            className="size-9 min-h-9 min-w-9 text-text-secondary hover:text-text-primary"
                             onClick={() => hide(toast.id)}
                           >
                             <X className="size-3.5" aria-hidden="true" />

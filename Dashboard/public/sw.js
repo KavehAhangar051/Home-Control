@@ -65,10 +65,11 @@ self.addEventListener("install", (event) => {
       const html = await shellResponse.clone().text();
       await cache.put(shellRequest, shellResponse);
 
-      // Stage referenced Next.js chunks and styles before activation. A failed
-      // download leaves the currently active worker and its cache untouched.
+      // Stage referenced Next.js chunks and styles before activation. Skip
+      // legacy `nomodule` polyfill scripts that modern browsers never execute.
       const referencedAssets = new Set();
-      for (const match of html.matchAll(/(?:src|href)=["']([^"']+)["']/gi)) {
+      const modernHtml = html.replace(/<script\b[^>]*\bnomodule\b[^>]*>[\s\S]*?<\/script>/gi, "");
+      for (const match of modernHtml.matchAll(/(?:src|href)=["']([^"']+)["']/gi)) {
         try {
           const assetUrl = new URL(match[1], self.registration.scope);
           if (
@@ -86,15 +87,9 @@ self.addEventListener("install", (event) => {
 
       await Promise.all(
         [...referencedAssets].map(async (url) => {
-          const assetUrl = new URL(url);
-          // Next.js static chunks are content-hashed and immutable. Reuse the
-          // browser HTTP cache during SW installation instead of downloading
-          // every already-loaded chunk a second time. Public fonts remain
-          // revalidated because their filenames are not content-addressed.
-          const cacheMode = assetUrl.pathname.includes("/_next/static/")
-            ? "default"
-            : "reload";
-          const request = new Request(url, { cache: cacheMode });
+          // Reuse the browser HTTP cache during SW installation instead of
+          // downloading already-loaded chunks and fonts a second time.
+          const request = new Request(url, { cache: "default" });
           const response = await fetch(request);
           if (!response.ok) throw new Error(`A required application asset failed: ${url}`);
           await cache.put(request, response);

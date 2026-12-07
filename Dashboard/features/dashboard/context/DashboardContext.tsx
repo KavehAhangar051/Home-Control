@@ -8,7 +8,12 @@ export type DashboardState = ReturnType<typeof useDashboardState>;
 export interface DashboardContextInterface {
   state: Pick<
     DashboardState,
-    "isLoadingIoT" | "mounted" | "isFullyReady" | "targetPlaceholderId" | "workerUrl"
+    | "isLoadingIoT"
+    | "mounted"
+    | "isFullyReady"
+    | "isCheckingCloudConfig"
+    | "targetPlaceholderId"
+    | "workerUrl"
   >;
   actions: Pick<
     DashboardState,
@@ -47,7 +52,7 @@ export type DashboardActions = DashboardContextInterface["actions"];
 
 export type DashboardContextValue = DashboardState & DashboardContextInterface;
 
-type DashboardStatus = Pick<DashboardState, "isFullyReady">;
+type DashboardStatus = Pick<DashboardState, "isFullyReady" | "isCheckingCloudConfig">;
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
 const DashboardActionsContext = createContext<DashboardActions | null>(null);
@@ -72,6 +77,7 @@ export function DashboardProvider({ children, value }: DashboardProviderProps) {
       isLoadingIoT: resolved.isLoadingIoT,
       mounted: resolved.mounted,
       isFullyReady: resolved.isFullyReady,
+      isCheckingCloudConfig: resolved.isCheckingCloudConfig,
       targetPlaceholderId: resolved.targetPlaceholderId,
       workerUrl: resolved.workerUrl,
     }),
@@ -79,6 +85,7 @@ export function DashboardProvider({ children, value }: DashboardProviderProps) {
       resolved.isLoadingIoT,
       resolved.mounted,
       resolved.isFullyReady,
+      resolved.isCheckingCloudConfig,
       resolved.targetPlaceholderId,
       resolved.workerUrl,
     ],
@@ -146,8 +153,11 @@ export function DashboardProvider({ children, value }: DashboardProviderProps) {
   );
 
   const status = useMemo<DashboardStatus>(
-    () => ({ isFullyReady: resolved.isFullyReady }),
-    [resolved.isFullyReady],
+    () => ({
+      isFullyReady: resolved.isFullyReady,
+      isCheckingCloudConfig: resolved.isCheckingCloudConfig,
+    }),
+    [resolved.isFullyReady, resolved.isCheckingCloudConfig],
   );
 
   const meta = useMemo(() => ({}), []);

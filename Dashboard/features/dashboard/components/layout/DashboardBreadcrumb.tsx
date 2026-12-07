@@ -1,22 +1,16 @@
 "use client";
 
+import { BellDot } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { BellDot } from "lucide-react";
-import versionMetadata from "@/version.json";
-import {
-  getCapacitorUpdater,
-  isCapacitorNativeRuntime,
-} from "@/features/settings/components/ota-section/capacitorUpdaterBridge";
-import { House } from "@/components/ui/hugeicons-groups/navigation";
 import {
   Breadcrumb,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/reui/breadcrumb";
+import { House } from "@/components/ui/hugeicons-groups/navigation";
 import {
   AUTOMATIONS_TABS,
   LIGHTING_TABS,
@@ -28,6 +22,8 @@ import {
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
+import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
+import versionMetadata from "@/version.json";
 
 const GroupFilterSelector = dynamic(() => import("@/components/MasterHeader/GroupFilterSelector"), {
   loading: () => null,
@@ -46,14 +42,23 @@ export default function DashboardBreadcrumb() {
   const [availableUpdate, setAvailableUpdate] = useState<string | null>(null);
 
   useEffect(() => {
+    // Web/GitHub Pages always serves the live deployment; automatic background OTA
+    // release polling is only needed inside Capacitor native bundles and avoids
+    // unauthenticated GitHub API rate-limit errors in web browsers.
+    if (!isCapacitorNativePlatform()) return;
+
     let mounted = true;
 
     const checkOnce = async () => {
-      const [{ fetchLatestOtaRelease, normalizeLegacyDashboardVersion }, { compareSemVer }] =
-        await Promise.all([
-          import("@/features/settings/components/ota-section/otaReleaseService"),
-          import("@/lib/versioning/semver"),
-        ]);
+      const [
+        { fetchLatestOtaRelease, normalizeLegacyDashboardVersion },
+        { compareSemVer },
+        { getCapacitorUpdater },
+      ] = await Promise.all([
+        import("@/features/settings/components/ota-section/otaReleaseService"),
+        import("@/lib/versioning/semver"),
+        import("@/features/settings/components/ota-section/capacitorUpdaterBridge"),
+      ]);
 
       if (!mounted) return;
 
@@ -63,26 +68,24 @@ export default function DashboardBreadcrumb() {
 
       let installedVersion = versionMetadata.dashboard;
 
-      if (isCapacitorNativeRuntime()) {
-        const updater = getCapacitorUpdater();
+      const updater = getCapacitorUpdater();
 
-        const current = await Promise.race([
-          updater.current(),
+      const current = await Promise.race([
+        updater.current(),
+        new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 6000)),
+      ]).catch(() => null);
+
+      const activeBundleVersion = current?.bundle?.version;
+
+      if (activeBundleVersion && activeBundleVersion !== "builtin") {
+        installedVersion = activeBundleVersion;
+      } else {
+        const builtin = await Promise.race([
+          updater.getBuiltinVersion(),
           new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 6000)),
         ]).catch(() => null);
 
-        const activeBundleVersion = current?.bundle?.version;
-
-        if (activeBundleVersion && activeBundleVersion !== "builtin") {
-          installedVersion = activeBundleVersion;
-        } else {
-          const builtin = await Promise.race([
-            updater.getBuiltinVersion(),
-            new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 6000)),
-          ]).catch(() => null);
-
-          installedVersion = builtin?.version || installedVersion;
-        }
+        installedVersion = builtin?.version || installedVersion;
       }
 
       const comparableInstalledVersion = normalizeLegacyDashboardVersion(installedVersion);
@@ -141,17 +144,14 @@ export default function DashboardBreadcrumb() {
       <Breadcrumb dir="rtl" className="relative z-10 min-w-0 shrink">
         <BreadcrumbList className="gap-1.5 text-sm text-sidebar-muted sm:gap-2">
           <BreadcrumbItem className="hidden sm:inline-flex">
-            <BreadcrumbLink
-              href="#"
-              onClick={(event) => {
-                event.preventDefault();
-                setActiveWorkspaceView("home");
-              }}
-              className="inline-flex items-center gap-2 rounded-md px-2 py-1.5 font-medium text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+            <button
+              type="button"
+              onClick={() => setActiveWorkspaceView("home")}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-medium text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
               <House className="size-4 shrink-0" aria-hidden="true" />
               <span>خانه</span>
-            </BreadcrumbLink>
+            </button>
           </BreadcrumbItem>
           <BreadcrumbSeparator className="hidden text-sidebar-muted opacity-60 sm:inline-flex" />
           <BreadcrumbItem className="min-w-0">
@@ -195,7 +195,7 @@ export default function DashboardBreadcrumb() {
             setActiveWorkspaceView("settings");
           }}
           aria-label={`نسخه جدید داشبورد ${availableUpdate} در دسترس است؛ مشاهده به‌روزرسانی‌ها`}
-          className="relative z-10 inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-accent3/40 bg-accent3/10 px-2.5 py-2 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:gap-2 sm:px-3"
+          className="relative z-10 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-accent3/40 bg-accent3/10 px-2.5 py-2 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:min-h-9 sm:gap-2 sm:px-3"
         >
           <BellDot className="size-4 shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline">نسخه جدید</span>

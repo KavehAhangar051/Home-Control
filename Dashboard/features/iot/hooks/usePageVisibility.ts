@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
-import { Capacitor } from "@capacitor/core";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { getMqttClient } from "@/features/iot/services/mqtt/client";
 import { publishPresence } from "@/features/iot/services/mqtt/systemPublishers";
+import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 
 const syncDocumentPageHidden = (isVisible: boolean) => {
   if (typeof document !== "undefined") {
@@ -99,7 +99,7 @@ export function usePageVisibility() {
       }
     };
 
-    if (Capacitor.isNativePlatform()) {
+    if (isCapacitorNativePlatform()) {
       void import("@capacitor/app")
         .then(({ App }) => {
           if (isDisposed) return;

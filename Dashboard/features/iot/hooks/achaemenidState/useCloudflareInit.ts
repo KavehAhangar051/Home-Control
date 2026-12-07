@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   CLOUDFLARE_WORKER_URL_STORAGE_KEY,
@@ -62,6 +69,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   const setSegments = useIoTStore((state) => state.setSegments);
   const setSyncStatus = useIoTStore((state) => state.setSyncStatus);
   const [isFullyReady, setIsFullyReady] = useState(false);
+  const [isCheckingCloudConfig, setIsCheckingCloudConfig] = useState(false);
   const [remoteSyncEpoch, setRemoteSyncEpoch] = useState(0);
 
   const workerUrl = useSyncExternalStore(
@@ -128,7 +136,14 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
 
   const markReady = useCallback(() => {
     setIsFullyReady(true);
+    setIsCheckingCloudConfig(false);
   }, []);
+
+  useLayoutEffect(() => {
+    if (!isFullyReady && isCloudflareEnabled()) {
+      setIsCheckingCloudConfig(true);
+    }
+  }, [isFullyReady]);
 
   const handleBypassSync = useCallback(() => {
     bypassedRef.current = true;
@@ -148,7 +163,10 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       onEmptyFallback: () => {
         useIoTStore
           .getState()
-          .showToast("تنظیمات از سرور یا حافظه محلی در دسترس نیست؛ داشبورد با وضعیت خالی باز شد.", "error");
+          .showToast(
+            "تنظیمات از سرور یا حافظه محلی در دسترس نیست؛ داشبورد با وضعیت خالی باز شد.",
+            "error",
+          );
       },
       warn: debugLog.warn,
     });
@@ -208,9 +226,14 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
               .showToast("تنظیمات از حافظه محلی بارگذاری شد؛ دریافت از سرور انجام نشد.", "error");
           },
           onEmptyFallback: () => {
+            if (!isCloudflareEnabled()) return;
+
             useIoTStore
               .getState()
-              .showToast("تنظیمات از سرور یا حافظه محلی در دسترس نیست؛ داشبورد با وضعیت خالی باز شد.", "error");
+              .showToast(
+                "تنظیمات از سرور یا حافظه محلی در دسترس نیست؛ داشبورد با وضعیت خالی باز شد.",
+                "error",
+              );
           },
           clearLocalCache,
           applyConfig: handleApplyEspConfig,
@@ -297,6 +320,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
 
   return {
     isFullyReady,
+    isCheckingCloudConfig,
     setIsFullyReady,
     remoteSyncEpoch,
     handleBypassSync,

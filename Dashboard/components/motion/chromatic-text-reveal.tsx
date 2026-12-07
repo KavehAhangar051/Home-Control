@@ -1,23 +1,11 @@
 "use client";
 // Adapted from https://beui.dev/components/motion/text-animation
 
-import { m, type TargetAndTransition, type UseInViewOptions, useInView } from "motion/react";
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { m, type UseInViewOptions, useInView } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { EASE_IN_OUT, EASE_OUT } from "@/lib/ease";
+import { EASE_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
-
-const CHROMATIC_PALETTE = [
-  "var(--accent3)",
-  "#22d3ee",
-  "var(--accent4)",
-  "#fb7185",
-  "#fbbf24",
-] as const;
-
-const TRAIL_HALF_WIDTH = 14;
-const REVEAL_START = `-${TRAIL_HALF_WIDTH}%`;
-const REVEAL_FINISH = `${100 + TRAIL_HALF_WIDTH}%`;
 
 interface ChromaticTextRevealProps {
   /** Sentence fragment that remains fixed while the final word changes. */
@@ -30,9 +18,9 @@ interface ChromaticTextRevealProps {
   foregroundColor?: string;
   /** Sweep direction; "rtl" sweeps right-to-left along Persian words. Default: "rtl" */
   sweepDirection?: "rtl" | "ltr";
-  /** Sweep duration in seconds. Default: 1.15 */
+  /** Transition duration in seconds. Default: 0.36 */
   duration?: number;
-  /** Delay before the first sweep, in seconds. Default: 0 */
+  /** Delay before the first transition, in seconds. Default: 0 */
   delay?: number;
   /** Rest after a word finishes revealing, in seconds. Default: 1.4 */
   pauseDuration?: number;
@@ -47,36 +35,11 @@ interface ChromaticTextRevealProps {
   className?: string;
 }
 
-function composeChromaticGradient(
-  colors: readonly string[],
-  foregroundColor: string,
-  sweepDirection: "rtl" | "ltr",
-): string {
-  const palette = colors.length > 0 ? colors : CHROMATIC_PALETTE;
-  const angle = sweepDirection === "rtl" ? "270deg" : "90deg";
-
-  const colorStops = palette.map((color, index) => {
-    const offset =
-      palette.length === 1
-        ? 0
-        : -TRAIL_HALF_WIDTH + (index / (palette.length - 1)) * TRAIL_HALF_WIDTH * 2;
-
-    const operator = offset < 0 ? "-" : "+";
-    const distance = Number(Math.abs(offset).toFixed(2));
-
-    return `${color} calc(var(--chromatic-sweep) ${operator} ${distance}%)`;
-  });
-
-  return `linear-gradient(${angle}, ${foregroundColor} 0%, ${foregroundColor} calc(var(--chromatic-sweep) - ${TRAIL_HALF_WIDTH}%), ${colorStops.join(", ")}, transparent calc(var(--chromatic-sweep) + ${TRAIL_HALF_WIDTH}%), transparent 100%)`;
-}
-
 export function ChromaticTextReveal({
   prefix,
   words,
-  colors = CHROMATIC_PALETTE,
   foregroundColor = "var(--text-primary)",
-  sweepDirection = "rtl",
-  duration = 1.15,
+  duration = 0.36,
   delay = 0,
   pauseDuration = 1.4,
   loop = true,
@@ -87,7 +50,7 @@ export function ChromaticTextReveal({
 }: ChromaticTextRevealProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const timerRef = useRef<number | null>(null);
-  const [wordIndex, setWordIndex] = useState(0);
+  const [cycleCount, setCycleCount] = useState(0);
   const reduceMotion = useDashboardReducedMotion();
 
   const isInView = useInView(ref, {
@@ -97,11 +60,11 @@ export function ChromaticTextReveal({
   });
 
   const shouldReveal = !startOnView || isInView || reduceMotion;
-  const backgroundImage = composeChromaticGradient(colors, foregroundColor, sweepDirection);
   const hasWords = words.length > 0;
-  const activeIndex = hasWords ? wordIndex % words.length : 0;
+  const activeIndex = hasWords ? cycleCount % words.length : 0;
   const activeWord = words[activeIndex] ?? "";
   const sizingWords = Array.from(new Set(words));
+  const isInitialWord = cycleCount === 0;
 
   const clearPendingWord = useCallback(() => {
     if (timerRef.current !== null) {
@@ -110,7 +73,7 @@ export function ChromaticTextReveal({
     }
   }, []);
 
-  const scheduleNextWord = useCallback(() => {
+  useEffect(() => {
     clearPendingWord();
 
     const isLastWord = activeIndex === words.length - 1;
@@ -119,39 +82,23 @@ export function ChromaticTextReveal({
       return;
     }
 
+    const waitMs = (isInitialWord ? pauseDuration + delay : pauseDuration) * 1000;
     timerRef.current = window.setTimeout(() => {
-      setWordIndex((index) => (index + 1) % words.length);
-    }, pauseDuration * 1000);
+      setCycleCount((count) => count + 1);
+    }, waitMs);
+
+    return clearPendingWord;
   }, [
     activeIndex,
     clearPendingWord,
+    delay,
+    isInitialWord,
     loop,
     pauseDuration,
     reduceMotion,
     shouldReveal,
     words.length,
   ]);
-
-  useEffect(() => clearPendingWord, [clearPendingWord]);
-
-  const initialStyle: CSSProperties & {
-    "--chromatic-sweep": string;
-    "--chromatic-gradient": string;
-  } = {
-    "--chromatic-sweep": reduceMotion ? REVEAL_FINISH : REVEAL_START,
-    "--chromatic-gradient": backgroundImage,
-    backgroundSize: "100% 100%",
-    backgroundRepeat: "no-repeat",
-  };
-
-  // SAFETY: Motion supports animating registered/custom CSS properties (`--chromatic-sweep`) in TargetAndTransition.
-  const animateTarget = {
-    "--chromatic-sweep": shouldReveal ? REVEAL_FINISH : REVEAL_START,
-    opacity: 1,
-    filter: "blur(0px)",
-    transform: "translateY(0px)",
-    transitionEnd: { filter: "none" },
-  } as TargetAndTransition;
 
   return (
     <span ref={ref} className={cn("inline-flex flex-wrap items-baseline", className)}>
@@ -171,29 +118,24 @@ export function ChromaticTextReveal({
             </span>
           ))}
           <m.span
-            key={`${activeWord}-${activeIndex}`}
+            key={`${activeWord}-${cycleCount}`}
             aria-hidden
             initial={
-              reduceMotion
+              reduceMotion || isInitialWord
                 ? false
                 : {
-                    opacity: 0.56,
-                    filter: "blur(5px)",
-                    transform: "translateY(5px)",
+                    opacity: 0,
+                    y: 6,
                   }
             }
-            animate={animateTarget}
-            transition={{
-              "--chromatic-sweep": reduceMotion
+            animate={{ opacity: 1, y: 0 }}
+            transition={
+              reduceMotion || isInitialWord
                 ? { duration: 0 }
-                : { duration, delay, ease: EASE_IN_OUT },
-              opacity: reduceMotion ? { duration: 0 } : { duration: 0.28, ease: EASE_OUT },
-              filter: reduceMotion ? { duration: 0 } : { duration: 0.34, ease: EASE_OUT },
-              transform: reduceMotion ? { duration: 0 } : { duration: 0.34, ease: EASE_OUT },
-            }}
-            onAnimationComplete={scheduleNextWord}
-            className="absolute start-0 top-0 whitespace-nowrap bg-clip-text text-transparent [background-image:var(--chromatic-gradient)] [contain:paint]"
-            style={initialStyle}
+                : { duration: Math.min(duration, 0.45), ease: EASE_OUT }
+            }
+            className="absolute start-0 top-0 whitespace-nowrap"
+            style={{ color: foregroundColor }}
           >
             {activeWord}
           </m.span>

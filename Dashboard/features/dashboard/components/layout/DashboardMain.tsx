@@ -2,13 +2,13 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
+import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import {
   useDashboardActions,
   useDashboardStatus,
 } from "@/features/dashboard/context/DashboardContext";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
-import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { setPortalTarget } from "@/lib/hooks/use-portal-target";
 import DashboardBreadcrumb from "./DashboardBreadcrumb";
 import DashboardWorkspace from "./DashboardWorkspace";
@@ -18,7 +18,7 @@ const LowDataModeBanner = dynamic(
   { loading: () => null },
 );
 
-const MOBILE_DOCK_PLACEHOLDER_ITEMS = [0, 1, 2] as const;
+const MOBILE_DOCK_PLACEHOLDER_ITEMS = [0, 1, 2, 3, 4] as const;
 
 function MobileDockNavPlaceholder() {
   return (
@@ -120,7 +120,7 @@ export default function DashboardMain() {
 
     return () => mediaQuery.removeEventListener("change", syncViewport);
   }, []);
-  const { isFullyReady } = useDashboardStatus();
+  const { isCheckingCloudConfig } = useDashboardStatus();
   const { refetchIot, triggerCloudflarePush } = useDashboardActions();
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
@@ -133,7 +133,7 @@ export default function DashboardMain() {
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
   const workspaceDisplayMode = useIoTStore((s) => s.workspaceDisplayMode);
 
-  const hasOrLoadingContent = !isFullyReady || hasSegments;
+  const hasOrLoadingContent = isCheckingCloudConfig || hasSegments;
 
   const scrollModeClass = resolveScrollContainerClass({
     activeWorkspaceView,

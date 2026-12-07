@@ -500,8 +500,8 @@ export function ExpandableTabs({
                   id={`${panelId}-${item.id}-trigger`}
                   disabled={item.disabled}
                   aria-disabled={item.disabled || undefined}
-                  aria-expanded={item.disabled ? undefined : isOpenTab}
-                  aria-controls={`${panelId}-panel`}
+                  aria-expanded={item.disabled || !item.content ? undefined : isOpenTab}
+                  aria-controls={item.disabled || !item.content ? undefined : `${panelId}-panel`}
                   aria-current={item.id === activeNavId ? "page" : undefined}
                   aria-label={item.ariaLabel ?? item.label}
                   onClick={() => {

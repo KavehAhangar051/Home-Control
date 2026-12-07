@@ -6,11 +6,7 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import { useScreenWakeLockObserver } from "@/lib/hooks/use-wake-lock";
 import { usePerfObserver } from "@/lib/perfObserver";
-import {
-  hasDashboardConsent,
-  notifyWhenBackgrounded,
-  subscribePermissionsModal,
-} from "@/lib/permissions";
+import { notifyWhenBackgrounded, subscribePermissionsModal } from "@/lib/permissions";
 
 const PermissionsOnboardingModal = dynamic(() => import("../modals/PermissionsOnboardingModal"), {
   ssr: false,
@@ -26,9 +22,7 @@ export default function DeferredPlatformRuntime() {
   useScreenWakeLockObserver();
   usePerfObserver();
 
-  const [shouldLoadPermissionsModal, setShouldLoadPermissionsModal] = useState(
-    () => !hasDashboardConsent(),
-  );
+  const [shouldLoadPermissionsModal, setShouldLoadPermissionsModal] = useState(false);
 
   useEffect(() => {
     return subscribePermissionsModal((open) => {
