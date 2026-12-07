@@ -1,7 +1,7 @@
 "use client";
 
 import { LazyMotion, MotionConfig } from "motion/react";
-import { useLayoutEffect, type ReactNode } from "react";
+import { type ReactNode, useLayoutEffect } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePerformanceTierObserver } from "@/lib/hooks/use-performance-tier";
 
@@ -9,7 +9,7 @@ interface MotionProviderProps {
   children: ReactNode;
 }
 
-const loadDomMax = () => import("motion/react").then((mod) => mod.domMax);
+const loadDomMax = () => import("@/lib/motion/domMaxFeature").then((mod) => mod.domMax);
 
 /** Keeps CSS, Motion and imperative animation engines on the same persisted dashboard preference. */
 export function MotionProvider({ children }: MotionProviderProps) {

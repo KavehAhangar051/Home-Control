@@ -4,23 +4,18 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isSegmentRuleActive } from "@/features/iot/services/cloudflare/mappers";
 import { defaultDeviceSyncGateway } from "@/features/iot/services/deviceGatewayAdapter";
 import {
-  publishUpdateAnalogRangeRulesCommand,
-  publishUpdateRuleCommand,
-} from "@/features/iot/services/mqtt/segmentPublishers";
-import {
   type AnalogInputSegmentOptions,
+  clampAdcResolution,
+  getDefaultAnalogInputInterpretation,
   isAnalogInputSegment,
   isReadOnlyInputSegment,
   isValidAdc1Pin,
   normalizeAnalogInputConfig,
-  clampAdcResolution,
-  getDefaultAnalogInputInterpretation,
   normalizeAnalogInputInterpretation,
   rescaleAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
 import { isValidManagedPin, isVirtualSegment } from "@/features/iot/utils/auxNodeUtils";
 import { isOutputSegmentType, type OutputDeviceCategory } from "@/features/iot/utils/outputDevice";
-import { isSegmentActiveInFlasher, stopFlasher } from "@/features/lighting/lightingEngine";
 import { validateAnalogRangeRuleList, validateRuleActionList } from "./core/segmentOperations";
 
 export function useSegmentUpdates() {
@@ -91,7 +86,13 @@ export function useSegmentUpdates() {
         };
 
         setSegments((prev) => prev.map((s) => (s.id === id ? { ...s, rule: nextRule } : s)));
-        publishUpdateAnalogRangeRulesCommand(inputPin, rule.analogRanges, store.segments);
+        const analogRanges = rule.analogRanges;
+        const segmentsSnapshot = store.segments;
+        void import("@/features/iot/services/mqtt/segmentPublishers").then(
+          ({ publishUpdateAnalogRangeRulesCommand }) => {
+            publishUpdateAnalogRangeRulesCommand(inputPin, analogRanges, segmentsSnapshot);
+          },
+        );
 
         return;
       }
@@ -112,11 +113,13 @@ export function useSegmentUpdates() {
       };
 
       setSegments((prev) => prev.map((s) => (s.id === id ? { ...s, rule: nextRule } : s)));
-      publishUpdateRuleCommand(
-        inputPin,
-        rule.highActions || [],
-        rule.lowActions || [],
-        store.segments,
+      const highActions = rule.highActions || [];
+      const lowActions = rule.lowActions || [];
+      const segmentsSnapshot = store.segments;
+      void import("@/features/iot/services/mqtt/segmentPublishers").then(
+        ({ publishUpdateRuleCommand }) => {
+          publishUpdateRuleCommand(inputPin, highActions, lowActions, segmentsSnapshot);
+        },
       );
     },
     [setSegments],
@@ -230,8 +233,14 @@ export function useSegmentUpdates() {
 
       if (targetSegment.outputCategory === outputCategory) return;
 
-      if (outputCategory === "other" && isSegmentActiveInFlasher(id)) {
-        stopFlasher("off");
+      if (outputCategory === "other") {
+        void import("@/features/lighting/lightingEngine").then(
+          ({ isSegmentActiveInFlasher, stopFlasher }) => {
+            if (isSegmentActiveInFlasher(id)) {
+              stopFlasher("off");
+            }
+          },
+        );
       }
 
       setSegments((prev) => prev.map((s) => (s.id === id ? { ...s, outputCategory } : s)));

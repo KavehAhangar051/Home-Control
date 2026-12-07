@@ -9,22 +9,26 @@
 
 import {
   Box,
+  Check,
   ChevronLeft,
+  Clock3,
+  Home as House,
+  Layers,
   LayoutGrid,
+  Lightbulb,
   type LucideIcon,
+  Mic,
   PanelsTopLeft,
+  Settings,
   Workflow,
+  Zap,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DockItem, DockSeparator } from "@/components/motion/dock";
 import { ExpandableTabs, type ExpandableTabsItem } from "@/components/motion/expandable-tabs";
 import { resolveMobileDockTabAction } from "@/components/motion/expandable-tabs-layout";
-import { Check } from "@/components/ui/hugeicons-groups/controls";
-import { Clock3, House, Layers, Mic, Settings, Zap } from "@/components/ui/hugeicons-groups/shell";
-import { Lightbulb } from "@/components/ui/hugeicons-groups/navigation";
 import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
-import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import { useMobileVoiceCommand } from "@/features/dashboard/hooks/useMobileVoiceCommand";
 import {
@@ -35,9 +39,10 @@ import {
   resolveSettingsTabId,
   SETTINGS_TABS,
   type SettingsTabId,
-} from "@/features/dashboard/navigation";
+} from "@/features/dashboard/navigation-tabs";
 import type { Macro, WorkspaceDisplayMode, WorkspaceView } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";

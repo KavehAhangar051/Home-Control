@@ -1,10 +1,8 @@
 "use client";
 // Adapted from https://beui.dev/components/motion/text-animation
 
-import { m, type UseInViewOptions, useInView } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { EASE_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
 interface ChromaticTextRevealProps {
@@ -31,7 +29,7 @@ interface ChromaticTextRevealProps {
   /** Only starts on the first viewport entry. Default: true */
   once?: boolean;
   /** IntersectionObserver root margin used by the viewport trigger. */
-  inViewMargin?: UseInViewOptions["margin"];
+  inViewMargin?: string;
   className?: string;
 }
 
@@ -51,13 +49,44 @@ export function ChromaticTextReveal({
   const ref = useRef<HTMLSpanElement>(null);
   const timerRef = useRef<number | null>(null);
   const [cycleCount, setCycleCount] = useState(0);
+  const [isInView, setIsInView] = useState(!startOnView);
+  const [isVisibleWord, setIsVisibleWord] = useState(true);
   const reduceMotion = useDashboardReducedMotion();
 
-  const isInView = useInView(ref, {
-    once,
-    margin: inViewMargin,
-    amount: 0.4,
-  });
+  useEffect(() => {
+    if (!startOnView) {
+      setIsInView(true);
+
+      return;
+    }
+
+    const node = ref.current;
+
+    if (!node || typeof IntersectionObserver === "undefined") {
+      setIsInView(true);
+
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const intersecting = entries.some((entry) => entry.isIntersecting);
+
+        if (intersecting) {
+          setIsInView(true);
+
+          if (once) observer.disconnect();
+        } else if (!once) {
+          setIsInView(false);
+        }
+      },
+      { threshold: 0.4, rootMargin: inViewMargin },
+    );
+
+    observer.observe(node);
+
+    return () => observer.disconnect();
+  }, [inViewMargin, once, startOnView]);
 
   const shouldReveal = !startOnView || isInView || reduceMotion;
   const hasWords = words.length > 0;
@@ -84,6 +113,7 @@ export function ChromaticTextReveal({
 
     const waitMs = (isInitialWord ? pauseDuration + delay : pauseDuration) * 1000;
     timerRef.current = window.setTimeout(() => {
+      setIsVisibleWord(false);
       setCycleCount((count) => count + 1);
     }, waitMs);
 
@@ -99,6 +129,22 @@ export function ChromaticTextReveal({
     shouldReveal,
     words.length,
   ]);
+
+  useEffect(() => {
+    if (cycleCount === 0 || reduceMotion) {
+      setIsVisibleWord(true);
+
+      return;
+    }
+
+    const frameId = window.requestAnimationFrame(() => {
+      setIsVisibleWord(true);
+    });
+
+    return () => window.cancelAnimationFrame(frameId);
+  }, [cycleCount, reduceMotion]);
+
+  const transitionMs = Math.round(Math.min(duration, 0.45) * 1000);
 
   return (
     <span ref={ref} className={cn("inline-flex flex-wrap items-baseline", className)}>
@@ -117,28 +163,22 @@ export function ChromaticTextReveal({
               {word}
             </span>
           ))}
-          <m.span
+          <span
             key={`${activeWord}-${cycleCount}`}
             aria-hidden
-            initial={
-              reduceMotion || isInitialWord
-                ? false
-                : {
-                    opacity: 0,
-                    y: 6,
-                  }
-            }
-            animate={{ opacity: 1, y: 0 }}
-            transition={
-              reduceMotion || isInitialWord
-                ? { duration: 0 }
-                : { duration: Math.min(duration, 0.45), ease: EASE_OUT }
-            }
             className="absolute start-0 top-0 whitespace-nowrap"
-            style={{ color: foregroundColor }}
+            style={{
+              color: foregroundColor,
+              opacity: isVisibleWord ? 1 : 0,
+              transform: isVisibleWord ? "translate3d(0, 0, 0)" : "translate3d(0, 6px, 0)",
+              transition:
+                reduceMotion || isInitialWord
+                  ? "none"
+                  : `opacity ${transitionMs}ms var(--ease-out), transform ${transitionMs}ms var(--ease-out)`,
+            }}
           >
             {activeWord}
-          </m.span>
+          </span>
           <span className="sr-only">{activeWord}</span>
         </span>
       ) : null}

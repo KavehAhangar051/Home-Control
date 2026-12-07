@@ -1,14 +1,13 @@
 "use client";
 
-import AudioInitializer from "@/components/AudioInitializer";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import AudioInitializer from "@/components/AudioInitializer";
 import DashboardStyles from "@/features/iot/components/DashboardStyles";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { usePageVisibility } from "@/features/iot/hooks/usePageVisibility";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { useCrossTabSync } from "@/lib/hooks/use-cross-tab-sync";
 import { useGpuDisplayObserver } from "@/lib/hooks/use-gpu-display";
@@ -100,7 +99,7 @@ export default function DashboardContainer() {
       cancelIdle = scheduleIdleTask(() => {
         setHasFinePointer(window.matchMedia("(pointer: fine)").matches);
         setIsPostPaintReady(true);
-      }, 300);
+      }, 2500);
     });
 
     return () => {
@@ -110,7 +109,7 @@ export default function DashboardContainer() {
   }, []);
 
   return (
-    <TooltipProvider>
+    <>
       <AudioInitializer />
       {isPostPaintReady && hasFinePointer && animationsEnabled && (
         <CustomCursor enabled={animationsEnabled} />
@@ -148,6 +147,6 @@ export default function DashboardContainer() {
           {isPostPaintReady && <DeferredPlatformRuntime />}
         </div>
       </div>
-    </TooltipProvider>
+    </>
   );
 }

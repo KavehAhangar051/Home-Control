@@ -2,9 +2,10 @@
 
 import dynamic from "next/dynamic";
 import React from "react";
-import { DASHBOARD_PRESENTATION_RESTORED_EVENT } from "@/features/iot/services/dashboardPresentationEvents";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { DASHBOARD_PRESENTATION_RESTORED_EVENT } from "@/features/iot/services/dashboardPresentationEvents";
 import { retryDynamicImport } from "@/lib/dynamicRetry";
 import type { IoTWorkspaceProps } from "./workspace";
 import WorkspaceSkeleton from "./workspace/components/WorkspaceSkeleton";
@@ -62,17 +63,17 @@ export default function IoTWorkspace({
       window.removeEventListener(DASHBOARD_PRESENTATION_RESTORED_EVENT, handlePresentationRestore);
   }, []);
 
+  let content: React.ReactNode;
+
   if (workspaceDisplayMode === "trellis") {
-    return <TrellisWorkspace key={presentationRevision} {...props} />;
+    content = <TrellisWorkspace key={presentationRevision} {...props} />;
+  } else if (workspaceDisplayMode === "canvas") {
+    content = <CanvasWorkspace key={presentationRevision} {...props} />;
+  } else if (workspaceDisplayMode === "spatial") {
+    content = <SpatialWorkspace key={presentationRevision} {...props} />;
+  } else {
+    content = <DndGridWorkspace key={presentationRevision} {...props} />;
   }
 
-  if (workspaceDisplayMode === "canvas") {
-    return <CanvasWorkspace key={presentationRevision} {...props} />;
-  }
-
-  if (workspaceDisplayMode === "spatial") {
-    return <SpatialWorkspace key={presentationRevision} {...props} />;
-  }
-
-  return <DndGridWorkspace key={presentationRevision} {...props} />;
+  return <TooltipProvider>{content}</TooltipProvider>;
 }

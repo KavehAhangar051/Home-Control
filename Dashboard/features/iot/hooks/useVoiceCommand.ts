@@ -1,18 +1,19 @@
-import { Capacitor } from "@capacitor/core";
 import { useCallback, useEffect, useRef } from "react";
+import { getCapacitorPlatform, isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import { useIoTStore } from "./useIoTStore";
-import { createAndroidVoiceRecognitionSession } from "./androidVoiceRecognitionHelpers";
-import { createIosVoiceRecognitionSession } from "./iosVoiceRecognitionHelpers";
 import {
   createVoiceRecognitionSession,
   resolveSpeechRecognitionConstructor,
   type VoiceRecognitionStartOptions,
 } from "./voiceRecognitionHelpers";
 
-type VoiceRecognitionSession =
-  | ReturnType<typeof createVoiceRecognitionSession>
-  | ReturnType<typeof createAndroidVoiceRecognitionSession>
-  | ReturnType<typeof createIosVoiceRecognitionSession>;
+interface VoiceRecognitionSession {
+  init: () => void;
+  start: (onComplete?: (text: string) => void, options?: VoiceRecognitionStartOptions) => void;
+  stop: () => void;
+  cancel: () => void;
+  dispose: () => void;
+}
 
 export const useVoiceCommand = () => {
   const isListening = useIoTStore((s) => s.isListening);
@@ -24,46 +25,65 @@ export const useVoiceCommand = () => {
   const sessionRef = useRef<VoiceRecognitionSession | null>(null);
 
   useEffect(() => {
-    const platform = Capacitor.isNativePlatform() ? Capacitor.getPlatform() : "web";
+    let disposed = false;
+    const platform = isCapacitorNativePlatform() ? getCapacitorPlatform() : "web";
 
-    const session =
-      platform === "ios"
-        ? createIosVoiceRecognitionSession({
+    const mountSession = (session: VoiceRecognitionSession) => {
+      if (disposed) {
+        session.dispose();
+
+        return;
+      }
+
+      session.init();
+      sessionRef.current = session;
+    };
+
+    if (platform === "ios") {
+      void import("./iosVoiceRecognitionHelpers").then(({ createIosVoiceRecognitionSession }) => {
+        mountSession(
+          createIosVoiceRecognitionSession({
             setIsListening,
             setTranscript,
             showToast,
-          })
-        : platform === "android"
-          ? createAndroidVoiceRecognitionSession({
+          }),
+        );
+      });
+    } else if (platform === "android") {
+      void import("./androidVoiceRecognitionHelpers").then(
+        ({ createAndroidVoiceRecognitionSession }) => {
+          mountSession(
+            createAndroidVoiceRecognitionSession({
               setIsListening,
               setTranscript,
               showToast,
-            })
-          : createVoiceRecognitionSession({
-              createRecognition: () => {
-                const SpeechRecognition = resolveSpeechRecognitionConstructor();
+            }),
+          );
+        },
+      );
+    } else {
+      mountSession(
+        createVoiceRecognitionSession({
+          createRecognition: () => {
+            const SpeechRecognition = resolveSpeechRecognitionConstructor();
 
-                if (!SpeechRecognition) {
-                  if (typeof window !== "undefined") {
-                    console.warn("Speech recognition is not supported in this browser.");
-                  }
+            if (!SpeechRecognition) {
+              return null;
+            }
 
-                  return null;
-                }
-
-                return new SpeechRecognition();
-              },
-              getIsListening: () => useIoTStore.getState().isListening,
-              setIsListening,
-              setTranscript,
-              showToast,
-            });
-
-    session.init();
-    sessionRef.current = session;
+            return new SpeechRecognition();
+          },
+          getIsListening: () => useIoTStore.getState().isListening,
+          setIsListening,
+          setTranscript,
+          showToast,
+        }),
+      );
+    }
 
     return () => {
-      session.dispose();
+      disposed = true;
+      sessionRef.current?.dispose();
       sessionRef.current = null;
     };
   }, [setIsListening, setTranscript, showToast]);

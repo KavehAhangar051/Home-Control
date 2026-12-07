@@ -1,6 +1,6 @@
 "use client";
 
-import { BellDot } from "lucide-react";
+import { BellDot, Home } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import {
@@ -10,20 +10,15 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/reui/breadcrumb";
-import { House } from "@/components/ui/hugeicons-groups/navigation";
-import {
-  AUTOMATIONS_TABS,
-  LIGHTING_TABS,
-  MODULES_TABS,
-  resolveSettingsTabId,
-  SETTINGS_TABS,
-  WORKSPACE_VIEW_META,
-} from "@/features/dashboard/navigation";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import versionMetadata from "@/version.json";
+
+const DashboardBreadcrumbTrail = dynamic(() => import("./DashboardBreadcrumbTrail"), {
+  loading: () => null,
+});
 
 const GroupFilterSelector = dynamic(() => import("@/components/MasterHeader/GroupFilterSelector"), {
   loading: () => null,
@@ -110,30 +105,12 @@ export default function DashboardBreadcrumb() {
       cancelIdle();
     };
   }, []);
-  const activeModulesTab = useIoTStore((s) => s.activeModulesTab);
-  const activeLightingTab = useIoTStore((s) => s.activeLightingTab);
-  const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
-  const rawSettingsTab = useIoTStore((s) => s.activeSettingsTab);
+
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
   const segmentsLength = useIoTStore((s) => s.segments.length);
   const selectedGroupFilter = useIoTStore((s) => s.selectedGroupFilter);
   const setSelectedGroupFilter = useIoTStore((s) => s.setSelectedGroupFilter);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const activeMeta = WORKSPACE_VIEW_META[activeView];
-  const ActiveIcon = activeMeta.navIcon;
-
-  const subSectionMeta =
-    activeView === "modules"
-      ? MODULES_TABS.find((t) => t.id === activeModulesTab)
-      : activeView === "lighting"
-        ? LIGHTING_TABS.find((t) => t.id === activeLightingTab)
-        : activeView === "automations"
-          ? AUTOMATIONS_TABS.find((t) => t.id === activeAutomationsTab)
-          : activeView === "settings"
-            ? SETTINGS_TABS.find((t) => t.id === resolveSettingsTabId(rawSettingsTab))
-            : null;
-
-  const SubSectionIcon = subSectionMeta?.icon;
 
   return (
     <header
@@ -149,40 +126,20 @@ export default function DashboardBreadcrumb() {
               onClick={() => setActiveWorkspaceView("home")}
               className="inline-flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-medium text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
-              <House className="size-4 shrink-0" aria-hidden="true" />
+              <Home className="size-4 shrink-0" aria-hidden="true" />
               <span>خانه</span>
             </button>
           </BreadcrumbItem>
           <BreadcrumbSeparator className="hidden text-sidebar-muted opacity-60 sm:inline-flex" />
-          <BreadcrumbItem className="min-w-0">
-            {subSectionMeta ? (
-              <span className="inline-flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1.5 font-medium text-sidebar-muted sm:px-2">
-                <ActiveIcon className="size-4 shrink-0 text-sidebar-muted" aria-hidden="true" />
-                <span className="truncate">{activeMeta.title}</span>
-              </span>
-            ) : (
+          {activeView === "home" ? (
+            <BreadcrumbItem className="min-w-0">
               <BreadcrumbPage className="inline-flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1.5 font-semibold text-sidebar-text sm:px-2">
-                <ActiveIcon className="size-4 shrink-0 text-accent3" aria-hidden="true" />
-                <span className="truncate">{activeMeta.title}</span>
+                <Home className="size-4 shrink-0 text-accent3" aria-hidden="true" />
+                <span className="truncate">داشبورد خانه</span>
               </BreadcrumbPage>
-            )}
-          </BreadcrumbItem>
-          {subSectionMeta && (
-            <>
-              <BreadcrumbSeparator className="inline-flex text-sidebar-muted opacity-60" />
-              <BreadcrumbItem className="inline-flex min-w-0">
-                <BreadcrumbPage className="inline-flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1.5 text-sm font-semibold text-sidebar-text sm:px-2">
-                  {SubSectionIcon && (
-                    <SubSectionIcon
-                      className="size-3.5 shrink-0 text-accent3"
-                      strokeWidth={1.9}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="truncate">{subSectionMeta.compactTitle}</span>
-                </BreadcrumbPage>
-              </BreadcrumbItem>
-            </>
+            </BreadcrumbItem>
+          ) : (
+            <DashboardBreadcrumbTrail activeView={activeView} />
           )}
         </BreadcrumbList>
       </Breadcrumb>

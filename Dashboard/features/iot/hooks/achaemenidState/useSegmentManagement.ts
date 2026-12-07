@@ -1,22 +1,9 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import type {
-  Segment,
-  SegmentStateLabels,
-  WorkspaceView,
-} from "@/features/iot/hooks/store/types";
-import { isLightingOutputSegment, type OutputDeviceCategory } from "@/features/iot/utils/outputDevice";
-import { syncSelectedLightingSegments } from "@/features/lighting/lightingEngine";
+import type { Segment, SegmentStateLabels, WorkspaceView } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
-import {
-  publishAddSegmentCommand,
-  publishAddVirtualSegmentCommand,
-  publishDeleteAuxNodeCommand,
-  publishDeleteSegmentCommand,
-  publishUpsertAuxNodeCommand,
-} from "@/features/iot/services/mqtt/segmentPublishers";
 import {
   type AnalogInputSegmentOptions,
   DEFAULT_ADC_RESOLUTION,
@@ -34,6 +21,10 @@ import {
   planRemoveSegmentWithAuxRestore,
   planUpdateAuxNode,
 } from "@/features/iot/utils/auxNodeUtils";
+import {
+  isLightingOutputSegment,
+  type OutputDeviceCategory,
+} from "@/features/iot/utils/outputDevice";
 
 import {
   createSegmentId,
@@ -157,7 +148,7 @@ export function useSegmentManagement({
           : undefined;
 
         if (created.isVirtual && created.nodeId !== undefined && created.remotePin !== undefined) {
-          publishAddVirtualSegmentCommand({
+          const virtualPayload = {
             virtualPin: Number(created.pin) | 0,
             nodeId: created.nodeId,
             remotePin: created.remotePin,
@@ -166,15 +157,24 @@ export function useSegmentManagement({
             initState: false,
             analogOptions: pwmMeta,
             analogInputOptions: adcMeta,
-          });
+          };
+          void import("@/features/iot/services/mqtt/segmentPublishers").then(
+            ({ publishAddVirtualSegmentCommand }) => {
+              publishAddVirtualSegmentCommand(virtualPayload);
+            },
+          );
         } else {
-          publishAddSegmentCommand(
-            created.id,
-            created.type,
-            Number(created.pin) | 0,
-            false,
-            pwmMeta,
-            adcMeta,
+          void import("@/features/iot/services/mqtt/segmentPublishers").then(
+            ({ publishAddSegmentCommand }) => {
+              publishAddSegmentCommand(
+                created.id,
+                created.type,
+                Number(created.pin) | 0,
+                false,
+                pwmMeta,
+                adcMeta,
+              );
+            },
           );
         }
       }
@@ -230,13 +230,18 @@ export function useSegmentManagement({
         return false;
       }
 
-      publishUpsertAuxNodeCommand({
+      const auxPayload = {
         nodeId: plan.node.nodeId,
         mac: plan.node.mac,
         pinCapacity: plan.node.pinCapacity,
         chipType: plan.node.chipType,
         name: plan.node.name,
-      });
+      };
+      void import("@/features/iot/services/mqtt/segmentPublishers").then(
+        ({ publishUpsertAuxNodeCommand }) => {
+          publishUpsertAuxNodeCommand(auxPayload);
+        },
+      );
 
       setAuxNodes(plan.nextAuxNodes);
       setGroupsOrder(plan.nextGroupsOrder);
@@ -273,13 +278,18 @@ export function useSegmentManagement({
         return false;
       }
 
-      publishUpsertAuxNodeCommand({
+      const updatedAuxPayload = {
         nodeId: plan.node.nodeId,
         mac: plan.node.mac,
         pinCapacity: plan.node.pinCapacity,
         chipType: plan.node.chipType,
         name: plan.node.name,
-      });
+      };
+      void import("@/features/iot/services/mqtt/segmentPublishers").then(
+        ({ publishUpsertAuxNodeCommand }) => {
+          publishUpsertAuxNodeCommand(updatedAuxPayload);
+        },
+      );
 
       setAuxNodes(plan.nextAuxNodes);
       setGroupsOrder(plan.nextGroupsOrder);
@@ -348,10 +358,17 @@ export function useSegmentManagement({
       });
 
       setSegments(nextSegments);
-      syncSelectedLightingSegments(nextSegments.filter(isLightingOutputSegment));
+      const nextLightingSegments = nextSegments.filter(isLightingOutputSegment);
+      void import("@/features/lighting/lightingEngine").then(({ syncSelectedLightingSegments }) => {
+        syncSelectedLightingSegments(nextLightingSegments);
+      });
 
       if (removed && removed.type !== "placeholder") {
-        publishDeleteSegmentCommand(removed.id, removed.pin);
+        void import("@/features/iot/services/mqtt/segmentPublishers").then(
+          ({ publishDeleteSegmentCommand }) => {
+            publishDeleteSegmentCommand(removed.id, removed.pin);
+          },
+        );
       }
     },
     [setSegments],
@@ -363,7 +380,11 @@ export function useSegmentManagement({
       const auxNode = findAuxNodeByGroup(store.auxNodes, groupId);
 
       if (auxNode) {
-        publishDeleteAuxNodeCommand(auxNode.nodeId, true, auxNode.mac);
+        void import("@/features/iot/services/mqtt/segmentPublishers").then(
+          ({ publishDeleteAuxNodeCommand }) => {
+            publishDeleteAuxNodeCommand(auxNode.nodeId, true, auxNode.mac);
+          },
+        );
         removeAuxNode(auxNode.nodeId);
         setGroupsOrder(
           (prev) => planRemoveGroup({ groupsOrder: prev, segments: [], groupId }).nextGroupsOrder,
@@ -375,7 +396,12 @@ export function useSegmentManagement({
               !(segment.isVirtual && segment.nodeId === auxNode.nodeId),
           );
 
-          syncSelectedLightingSegments(nextSegments.filter(isLightingOutputSegment));
+          const remainingLighting = nextSegments.filter(isLightingOutputSegment);
+          void import("@/features/lighting/lightingEngine").then(
+            ({ syncSelectedLightingSegments }) => {
+              syncSelectedLightingSegments(remainingLighting);
+            },
+          );
 
           return nextSegments;
         });
@@ -384,12 +410,19 @@ export function useSegmentManagement({
         return;
       }
 
-      const currentSegments = store.segments;
+      const segmentsToDelete = store.segments.filter(
+        (segment) =>
+          resolveSegmentGroup(segment.group) === groupId && segment.type !== "placeholder",
+      );
 
-      for (const segment of currentSegments) {
-        if (resolveSegmentGroup(segment.group) === groupId && segment.type !== "placeholder") {
-          publishDeleteSegmentCommand(segment.id, segment.pin);
-        }
+      if (segmentsToDelete.length > 0) {
+        void import("@/features/iot/services/mqtt/segmentPublishers").then(
+          ({ publishDeleteSegmentCommand }) => {
+            for (const segment of segmentsToDelete) {
+              publishDeleteSegmentCommand(segment.id, segment.pin);
+            }
+          },
+        );
       }
 
       setGroupsOrder(
@@ -402,7 +435,12 @@ export function useSegmentManagement({
           groupId,
         }).nextSegments;
 
-        syncSelectedLightingSegments(nextSegments.filter(isLightingOutputSegment));
+        const remainingLighting = nextSegments.filter(isLightingOutputSegment);
+        void import("@/features/lighting/lightingEngine").then(
+          ({ syncSelectedLightingSegments }) => {
+            syncSelectedLightingSegments(remainingLighting);
+          },
+        );
 
         return nextSegments;
       });
