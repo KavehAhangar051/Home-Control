@@ -38,10 +38,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          find firmware include lib test \\
-            -type d \\( -path 'test/mocks' -o -path '*/test/mocks' -o -path '*/original' \\) -prune -o \\
-            -type f \\( -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \\) -print \\
-            | sort | xargs -r clang-format -i
+          find firmware include lib test -type d \( -path 'test/mocks' -o -path '*/test/mocks' -o -path '*/original' \) -prune -o -type f \( -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) -print | sort | xargs -r clang-format -i
 
       - name: Remove this temporary workflow and commit formatting
         shell: bash
