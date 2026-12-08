@@ -133,6 +133,7 @@ dependency_rules:
 
 required_practices:
   - Keep each feature's behavior and private implementation inside its owning feature directory; expose only intentional public entry points such as `features/iot/index.ts` and `features/dashboard/index.ts`.
+  - Treat `tools/oxlint/anti-slop/legacy-feature-import-baseline.ts` as a temporary migration ledger only; never add new exceptions to avoid fixing a cross-feature dependency.
   - Add ports only for concrete external, volatile, or ownership boundaries; do not create interfaces solely for symmetry.
   - Keep MQTT, local WebSocket, Cloudflare Worker, browser, and Capacitor details in the adapter or platform layer that owns them.
   - Preserve the store bridge as the boundary between IoT services and React/Zustand hooks.

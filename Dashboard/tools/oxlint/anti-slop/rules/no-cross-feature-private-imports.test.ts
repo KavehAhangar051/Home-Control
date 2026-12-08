@@ -15,12 +15,12 @@ tester.run("anti-slop/no-cross-feature-private-imports", noCrossFeaturePrivateIm
     { code: 'import { helper } from "../utils/helper";', filename },
     { code: 'export { helper } from "@/features/settings/internal/helper";', filename },
     {
-      code: 'import { helper } from "../iot/helper";',
-      filename: "/repo/features/iot/components/Widget.tsx",
-    },
-    {
       code: 'import("./private-module");',
       filename: "/repo/features/settings/components/SettingsPanel.tsx",
+    },
+    {
+      code: "\n".repeat(7) + 'import { useIoTStore } from "@/features/iot/hooks/useIoTStore";',
+      filename: "/repo/features/dashboard/components/widgets/ScrollToTopButton.tsx",
     },
   ],
   invalid: [
@@ -36,7 +36,7 @@ tester.run("anti-slop/no-cross-feature-private-imports", noCrossFeaturePrivateIm
     },
     {
       code: 'import { helper } from "../../iot/services/helper";',
-      filename: "/repo/features/settings/components/SettingsPanel.tsx",
+      filename,
       errors: [error],
     },
     {

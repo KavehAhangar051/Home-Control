@@ -169,3 +169,11 @@ The existing context already separates action, readiness, and cloud-status subsc
 ### Verification limits
 
 The Oxlint rule has focused valid/invalid RuleTester cases. A full local checkout is unavailable in this session, so the RuleTester suite and whole-repository lint run have not been executed locally. GitHub Actions after the commit must be treated as the authoritative integration evidence; any existing legacy violations surfaced by the new rule must be resolved before claiming repository-wide enforcement is green.
+
+
+### Legacy baseline and migration status
+
+- Baseline captured from the first full repository Oxlint scan: **185 existing violations across 66 files**.
+- Distribution by source feature: **dashboard:** 60 · **settings:** 81 · **iot:** 13 · **lighting:** 31.
+- The baseline is exact-location based (`features/<feature>/...:<line>`) so it does not silently permit new import locations. Moving a legacy import changes its location and requires migration or an explicit reviewed baseline update.
+- This is a migration checkpoint, not whole-repository conformance. The rule is active for new imports; the 185 legacy edges remain follow-up debt.

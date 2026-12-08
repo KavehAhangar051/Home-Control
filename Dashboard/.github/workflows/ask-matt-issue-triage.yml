@@ -1,0 +1,121 @@
+name: Ask Matt issue triage
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/ask-matt-issue-triage.yml
+  workflow_dispatch:
+  issues:
+    types:
+      - opened
+      - reopened
+  issue_comment:
+    types:
+      - created
+
+permissions:
+  issues: write
+
+concurrency:
+  group: ask-matt-triage-${{ github.event.issue.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  triage-intake:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ensure canonical triage labels
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const definitions = [
+              { name: "needs-triage", color: "D4C5F9", description: "Awaiting initial review and categorization" },
+              { name: "needs-info", color: "FBCA04", description: "Waiting for requested information from the reporter" },
+              { name: "ready-for-agent", color: "0E8A16", description: "Specified and ready for agent implementation" },
+              { name: "ready-for-human", color: "1D76DB", description: "Requires human judgment, access, or implementation" },
+              { name: "wontfix", color: "6A737D", description: "Reviewed and intentionally not planned" }
+            ];
+
+            const { owner, repo } = context.repo;
+            const { data: existingLabels } = await github.rest.issues.listLabelsForRepo({
+              owner,
+              repo,
+              per_page: 100
+            });
+
+            for (const definition of definitions) {
+              const existing = existingLabels.find((label) => label.name === definition.name);
+              if (existing) {
+                await github.rest.issues.updateLabel({
+                  owner,
+                  repo,
+                  name: definition.name,
+                  color: definition.color,
+                  description: definition.description
+                });
+              } else {
+                await github.rest.issues.createLabel({
+                  owner,
+                  repo,
+                  ...definition
+                });
+              }
+            }
+
+      - name: Apply triage intake state
+        if: github.event_name == 'issues' || github.event_name == 'issue_comment'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const issue = context.payload.issue;
+            if (!issue || issue.pull_request) {
+              core.info("Pull requests are not part of this issue triage queue.");
+              return;
+            }
+
+            const stateLabels = [
+              "needs-triage",
+              "needs-info",
+              "ready-for-agent",
+              "ready-for-human",
+              "wontfix"
+            ];
+
+            let shouldReturnToTriage = false;
+            if (context.eventName === "issues") {
+              shouldReturnToTriage = ["opened", "reopened"].includes(context.payload.action);
+            } else if (context.eventName === "issue_comment") {
+              const isReporter = context.payload.comment.user.id === issue.user.id;
+              const isWaitingForInfo = issue.labels.some((label) => label.name === "needs-info");
+              shouldReturnToTriage = isReporter && isWaitingForInfo;
+            }
+
+            if (!shouldReturnToTriage) {
+              core.info("No triage state transition is required.");
+              return;
+            }
+
+            const currentStateLabels = issue.labels
+              .map((label) => label.name)
+              .filter((name) => stateLabels.includes(name) && name !== "needs-triage");
+
+            for (const name of currentStateLabels) {
+              await github.rest.issues.removeLabel({
+                owner,
+                repo,
+                issue_number: issue.number,
+                name
+              });
+            }
+
+            await github.rest.issues.addLabels({
+              owner,
+              repo,
+              issue_number: issue.number,
+              labels: ["needs-triage"]
+            });
+
+            core.info(`Issue #${issue.number} moved to needs-triage.`);
