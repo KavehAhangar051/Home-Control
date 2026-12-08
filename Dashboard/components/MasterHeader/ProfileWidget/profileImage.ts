@@ -19,17 +19,10 @@ function canvasToBlob(
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result;
-
-      if (result === null || result instanceof ArrayBuffer) {
-        reject(new Error("خواندن تصویر انجام نشد."));
-
-        return;
-      }
-
-      resolve(result);
-    };
+    reader.onload = () =>
+      typeof reader.result === "string"
+        ? resolve(reader.result)
+        : reject(new Error("خواندن تصویر انجام نشد."));
     reader.onerror = () => reject(new Error("خواندن تصویر انجام نشد."));
     reader.readAsDataURL(blob);
   });
@@ -59,13 +52,11 @@ export async function prepareProfileImage(file: File): Promise<string> {
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));
 
     const context = canvas.getContext("2d");
-
     if (!context) throw new Error("مرورگر امکان پردازش تصویر را فراهم نکرد.");
 
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
     let output = await canvasToBlob(canvas, "image/webp", 0.82);
-
     if (output.type !== "image/webp") {
       output = await canvasToBlob(canvas, "image/jpeg", 0.82);
     }

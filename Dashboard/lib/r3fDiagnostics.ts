@@ -92,6 +92,7 @@ export async function probeR3fRenderer(): Promise<R3fProbeSnapshot> {
         const unmaskedRenderer = String(
           rawContext.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) ?? "",
         ).trim();
+
         const unmaskedVendor = String(
           rawContext.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) ?? "",
         ).trim();

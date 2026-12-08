@@ -293,12 +293,9 @@ export default function MobileDockNav() {
         return;
       }
 
-      const currentMobileView = isMobileDockTabId(activeWorkspaceView)
-        ? activeWorkspaceView
-        : "home";
       const result = resolveMobileDockTabAction<MobileDockTabId>({
         clickedTabId: clicked,
-        activeWorkspaceView: currentMobileView,
+        activeWorkspaceView,
         openPanelId: openPanel,
         directNavigateViews: DIRECT_NAV_VIEWS,
       });
