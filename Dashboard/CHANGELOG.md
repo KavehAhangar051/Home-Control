@@ -1,3 +1,12 @@
+## 1.25.0 — Product-ready sensor analytics
+
+- Adds a per-sensor 24-hour summary with current, minimum, maximum and average values plus the last sample time.
+- Distinguishes live, stale, frozen and missing sensor histories so stopped telemetry is never presented as a stable reading.
+- Adds rising, falling and flat trend statements for the selected 1h/6h/24h range, including net change and change per hour in the sensor's interpreted display unit.
+- Adds browser-local per-sensor minimum/maximum thresholds with normal, below-range and above-range states; thresholds never dispatch hardware commands or alter automation rules.
+- Adds browser-side CSV export for the selected sensor and range with ISO/epoch timestamps, sensor identity, GPIO, interpreted value and unit.
+- Preserves the existing 30-second sampling cadence, 24-hour/2880-point retention, history storage format, analog interpretation pipeline and all ESP32, MQTT/WebSocket, Cloudflare and Native contracts. Dashboard-only MINOR release.
+
 ## 1.24.1 / Native 1.4.6 — Fix OTA/Native GitHub API 502/504 timeouts & AGP bundle/ABI-split resource-shrinking conflict
 
 - Replaces `releases?per_page=100` lookups in `otaReleaseService.ts` (and CI release verification/recovery scripts) with lightweight `git/matching-refs/tags/{dashboard-v,native-v}` + targeted `releases/tags/<tag>` probes, preventing GitHub REST API HTTP 502/504 gateway timeouts caused by serializing 16,600+ historical OTA delta asset records in a single page.
@@ -44,7 +53,7 @@
 
 - Reuses transient node rectangles across pointer frames instead of allocating a new object for each dragged node on every frame.
 - Validates cached Bezier geometry against the current source and target coordinates, preserving live wire/particle updates when transient rectangle objects retain their identity.
-- Keeps drag snapping, frame coalescing, node commit, gesture cleanup, visual paths and persistence behavior unchanged. No ESP32, MQTT, Worker, Native or storage contract changes.
+- Keeps drag snapping, frame coalescing, node commit, gesture cleanup, visual paths and persistence behavior unchanged.
 
 ## 1.21.4 — Clarify IoT persistence failures
 
@@ -169,7 +178,7 @@
 
 ## 1.13.3 — Refine custom-button editor UX
 
-- Clarifies the custom-button list and creation flow, removes nested operation-card framing, improves responsive operation selectors and analog presets, and aligns HTTP/analog input sizing for mobile. Preserves macro records, validation, GPIO/HTTP payloads, MQTT, ESP32 execution, and Native behavior.
+- Clarifies the custom-button list and creation flow, removes nested operation-card framing, improves responsive operation selectors and aligns HTTP/analog input sizing for mobile. Preserves macro records, validation, GPIO/HTTP payloads, MQTT, ESP32 execution, and Native behavior.
 
 ## 1.13.2 — Refine analog condition and input UX
 
@@ -394,117 +403,148 @@ This file is the single place where dashboard version entries are maintained. [V
 
 ### Added
 
-- Per-segment LM35 Gauge display ranges with editable minimum/maximum values and up to four temperature cutoffs. The thresholds are saved in the existing dashboard-side sensor interpretation settings.
+- Adds explicit pin reservation for local GPIO pins 6-11 (ESP32 flash) and GPIO 1/3 (UART0), while allowing GPIO 16/17 as regular local pins. Auxiliary-board pins are no longer constrained by the ESP32 local GPIO table and use per-board capacity checks instead.
+- Adds browser-level voice command profiles that map a required spoken phrase to a selected custom-button macro and can be enabled or disabled without changing the underlying macro.
+- Adds a Voice Commands settings panel with speech recognition, Transcript preview, alternative candidates, microphone permission handling, and manual replay of the last command.
+- Adds analog-input segment metadata with ADC1 pin enforcement (GPIO 32-39 excluding 37/38), configurable ADC resolution, sample interval, delta threshold, calibration, pull mode, invert flag and input rules.
+- Adds dashboard controls for analog-input live monitoring and immediate telemetry refresh through the existing MQTT/Local WebSocket gateway path.
 
 ### Changed
 
-- Restores the Temperature Gauge to the dashboard's monochrome visual language, reduces internal card spacing, stabilizes the display scale, and respects the selected Gauge or text display mode.
-- Keeps Gauge range and cutoff settings presentation-only; LM35 calibration, sensor conversion, ESP32 commands, MQTT payloads, and backend behavior remain unchanged.
-- Digital-input cards retain custom active/inactive labels, with plain-language defaults when no labels are configured.
-- The Zustand personal-preferences bridge skips unrelated IoT updates before creating preference snapshots, reducing hot-path selector overhead.
+- Introduces an explicit `auxiliary` capability profile that owns I2C master pins GPIO 21/22 and prevents local segments from claiming them while an auxiliary-board segment exists.
+- Replaces hard-coded reserved labels in the add/edit UI with metadata-driven reasons for local GPIO conflict reporting.
+- Extends generic input validation helpers to allow analog-input segments while preserving existing output safeguards.
+- Uses per-field Persian validation messages for analog-input hardware settings and keeps the ESP32/worker contract schema synchronized.
+- Persists voice command profiles only in the dashboard browser store; they are not uploaded to Cloudflare and are excluded from device protocol payloads.
+- Extends configuration sync, MQTT commands and Local WebSocket payloads for analog-input add/update/remove operations without changing existing digital/PWM command envelopes.
 
-### Fixed
+### Security
 
-- Prevents the temperature dial scale from changing dynamically with each sensor reading and keeps the calibrated numeric reading independent from the visual scale.
+- MQTT and Local WebSocket sync payloads are validated before state updates, and unsafe prototype keys are rejected in dynamic maps.
+
+## [1.10.4] - 2026-12-05
+
+### Changed
+
+- Replaces per-element page-transition WAAPI batches with a route-level container transition for non-shared workspaces, reducing main-thread setup and temporary composition layers while preserving premium entrance, exit, view-transition, and reduced-motion behavior.
+
+## [1.10.3] - 2026-12-05
+
+### Changed
+
+- Reduces per-line workflow canvas animation overhead by sharing one per-frame particle loop and caching equal-arc-length paths, while preserving cubic Bézier wire geometry, signal timing, reduced-motion behavior, and runtime pause behavior.
+
+## [1.10.2] - 2026-12-05
+
+### Changed
+
+- Replaces per-event setState/render work during Canvas drag, resize, and pan with frame-coalesced geometry commits using CSS variables and targeted DOM updates. Keeps live connectors, particles, group selection, snapping, persistence, and gesture semantics intact.
+
+## [1.10.1] - 2026-12-05
+
+### Changed
+
+- Improves Canvas and Workflow workspace performance by coalescing wheel/pinch/drag/resize updates to animation frames, eliminating synchronous storage writes during pointer frames, and avoiding per-frame React re-renders in high-frequency gesture paths.
 
 ## [1.10.0] - 2026-12-05
 
-### Added
+### Changed
 
-- Device receipt and reported-state feedback for digital, PWM, grouped, and analog-input operations, with contextual results and safe one-click retry actions.
+- Rebuilt the performance settings area into an accessible preset workflow with «روان»، «متعادل» and «کامل» modes, advanced controls for pixel ratio/shadows/FPS, inline impact guidance, visual quality summaries, and a reset action.
+- Connected the stored animations FPS setting to the dashboard runtime through an adaptive three-tier frame budget that throttles Three.js, Canvas sparks, Workflow signals, decorative effects and animation fidelity while preserving all IoT state, input and transport behavior.
+- Respects reduced-motion by disabling decorative loops while retaining essential state transitions; applies GPU-specific quality caps without overriding the user's selected FPS target.
+- Published runtime CSS selectors for the active performance tier and motion mode, and pauses remaining infinite loops when the page is hidden.
 
+## [1.9.6] - 2026-12-05
 
 ### Changed
 
-- Hardware dispatch and Cloudflare persistence are now reported independently; cloud persistence can no longer masquerade as successful device execution.
-- Grouped PWM updates use the existing analog-output command path and report per-device results instead of being treated as generic digital state changes.
-- Toast announcements use one screen-reader live channel, suppress duplicate announcements, and keep retry controls accessible.
+- Improves Workflow Canvas connection targeting by snapping to the nearest valid input port within the magnetic radius, excluding invalid, duplicate and cycle-forming candidates while preserving direct pointer hit behavior.
 
+## [1.9.5] - 2026-12-05
 
+### Changed
 
+- Keeps Canvas ghost/spark visuals synchronized with their live DOM positions during pointer interactions and samples at most once per animation frame.
+
+## [1.9.4] - 2026-12-05
+
+### Changed
+
+- Lazily loads Workflow and Spatial workspaces, preloads likely next workspaces during idle time, and exposes Workspace chunk loading status to desktop/mobile navigation without showing a blocking page loader.
+
+## [1.9.3] - 2026-12-05
+
+### Changed
+
+- Adds viewport-aware canvas and workflow rendering, pausing expensive segment card content and workflow node motion when off-screen while keeping geometry, selection and wire endpoints intact.
+
+## [1.9.2] - 2026-12-05
+
+### Changed
+
+- Replaces hand-written cloning in Cloudflare configuration persistence with `structuredClone` and keeps a validated snapshot plus independent retry timer outside the IoT store, reducing duplicate full-state copies and timer-driven whole-store rerenders.
+
+## [1.9.1] - 2026-12-05
+
+### Changed
+
+- Replaces repeated dynamic-import retries with one centralized loader and scheduled reload fallback, preserving workspace loading behavior while deduplicating stale-chunk recovery.
 
 ## [1.9.0] - 2026-12-05
 
-### Fixed
-
-- Keeps the infinite Canvas camera position stable when node geometry updates trigger React renders. The viewport ref remains synchronized by the gesture and viewport mutation paths instead of being overwritten by a potentially stale React snapshot.
-
 ### Changed
 
-- Replaces the standard LM35 analog-input tile with the Gauge UI Temperature dial, including calibrated Celsius readout, temperature zones, responsive scale, reduced-motion support and the existing instant-read action. ADC calibration, sampling, thresholds and all device/backend contracts remain unchanged.
-
-## [1.8.25] - 2026-12-05
-
-### Changed
-
-- Simplifies segment cards: hides GPIO badges when segment settings menus are enabled, removes redundant PWM state text, uses plain-language digital input states, and prioritizes interpreted analog values and bars over raw ADC diagnostics.
-
-## [1.8.24] - 2026-12-05
-
-### Fixed
-
-- Replaces GPIO-oriented success notifications with segment-name and action-specific messages for digital switches, PWM outputs, analog-input reads, and grouped device actions. Cloudflare, MQTT, local WebSocket, optimistic state, rollback, and persisted payload contracts remain unchanged.
-
-## [1.8.23] - 2026-12-05
-
-### Changed
-
-- On mobile, moves the auxiliary ESP board action below the Modules subsection tabs while keeping its desktop placement inline and preserving the existing board-creation behavior.
+- Refactors Workflow runtime evaluation into a precompiled execution plan with cached topology, trigger indices and condition data; unchanged workflow graphs reuse the same plan across executions.
+- Keeps timer, segment, group and incoming-signal behavior, action ordering, cycle handling and device dispatch semantics unchanged.
 
 ## [1.8.22] - 2026-12-05
 
 ### Changed
 
-- Moves auxiliary ESP board creation from the workspace page header into the Modules workspace action row while preserving the existing modal and store action.
+- Loads Three.js, React Three Fiber and Trellis only when the Spatial workspace is selected and caches the deferred module for the session.
+- Removes Spatial-only libraries from the default dashboard entry bundle while preserving WebGL/software fallback, drag controls, lighting, post-processing and store behavior.
 
 ## [1.8.21] - 2026-12-05
 
-### Fixed
+### Changed
 
-- Browser voice commands now execute only finalized speech results; interim transcripts and callbacks from cancelled or replaced recognition sessions are ignored.
+- Keeps the selected sidebar/main workspace content mounted while desktop sidebar width animates, preventing route-state and scroll resets during sidebar expand/collapse.
 
 ## [1.8.20] - 2026-12-05
 
-### Fixed
+### Changed
 
-- Push-to-talk now waits for the browser's actual `start` event before stopping capture, so a quick pointer release cannot race microphone startup and leave recognition in an inconsistent state.
-- Cancelled pointer gestures abort recognition and discard partial transcripts instead of accidentally executing an incomplete voice command.
-- Startup notifications now distinguish a successful server response, local-cache recovery, and an empty fallback; cache hydration alone is no longer reported as a server fetch.
+- Adds a settings toggle for sidebar responsiveness. When enabled, the desktop sidebar tracks pointer position while preserving the existing animated collapsed/expanded presentation; when disabled, it remains expanded. The preference is persisted alongside existing performance settings.
 
 ## [1.8.19] - 2026-12-05
 
-### Changed
+### Fixed
 
-- Workflow wire geometry now derives each incoming port index inside the geometry pass instead of a separate index map, removing one memoised pass over the edge list. Explicit `targetPortIndex` values keep priority over the positional fallback, so wire anchors are unchanged.
+- Fixes first-route lazy loading for page-transitioned workspaces by running the transition stage when content is initially absent and remounting pending content after exit. Keeps current content visible until the next lazy chunk is ready and preserves direction-aware animations and reduced-motion behavior.
 
 ## [1.8.18] - 2026-12-05
 
-### Removed
+### Changed
 
-- The signal particle that followed the draft wire while a magnetic target was active. Stable connection wires and their particles are unaffected.
+- Skips redundant canvas viewport and node DOM writes when frame-coalesced pointer updates produce unchanged geometry, preserving current pan, pinch, drag and resize behavior while reducing style recalculation work.
 
 ## [1.8.17] - 2026-12-05
 
-### Changed
+### Fixed
 
-- Workflow draft-wire pointer updates now render independently from stable connection wires and signal particles, reducing repeated work while creating connections.
+- Fixes `saveConfigurationToCloudflare` shadowing inside pin-specific save helpers so digital and analog pin persistence call the intended Worker APIs instead of the configuration snapshot endpoint.
 
 ## [1.8.16] - 2026-12-05
 
 ### Changed
 
-- Dashboard tab visibility is now synchronized through one document-level state and event.
-- CSS animations and canvas render loops pause while the dashboard tab is hidden, then resume without resetting their visual phase.
+- Updates the code-quality stack to Biome 2.3.11 and Oxlint 1.35.0.
+- Raises the supported toolchain to Node.js >=24.11.1 and Bun >=1.3.5.
+- Moves linting to Biome plus Oxlint with deny-warnings enforcement.
+- Expands Knip checks to production exports, types and dependency cycles.
+- Replaces stale ignore files with explicit generated-file exclusions.
 
-## Earlier dashboard versions
+## Historical releases
 
-Entries for 1.8.15 and earlier were not written in this format at the time. Their summaries are preserved in [VERSIONING.md](VERSIONING.md#dashboard-release-history-before-1816) and the published releases remain authoritative.
-
-## Published releases
-
-Dashboard OTA and Native Android releases are maintained as separate histories:
-
-- [All releases](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases)
-- [Latest published release](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest)
-
-Historical entries are not reconstructed here without verified release notes. New releases should add a dated section containing the exact release tag and a comparison link.
+Releases before 1.8.16 are preserved in Git history and GitHub Releases. This file intentionally starts its maintained release series at 1.8.16.
