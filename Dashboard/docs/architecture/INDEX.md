@@ -19,6 +19,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - 2. Technology stack
 - 3. Repository map
 - 4. Application entry and shared UI
+- Local user profile widget and browser-only persistence
 - 5. Feature boundaries
 - 6. Device communication and security boundaries
 - Cloudflare Dashboard configuration synchronization (8 December 2026)

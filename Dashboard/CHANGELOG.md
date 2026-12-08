@@ -1,3 +1,9 @@
+## 1.15.0 — Add browser-local user profile
+
+- Adds a desktop sidebar profile widget beside the existing clock, opening an accessible profile editor for first/last name, optional age/gender, and avatar.
+- Persists profile metadata and a resized, type-validated avatar only in the browser-local preferences store; no profile data is sent to Cloudflare, MQTT, WebSocket, or ESP devices.
+- Preserves the existing device configuration schema, hardware protocols, and Native application behavior.
+
 ## 1.14.0 — Optimize pin persistence and confirm database saves
 
 - Starts Cloudflare pin-state persistence independently from Local WebSocket/MQTT hardware dispatch, so a slow database response no longer delays the existing hardware dispatch path.

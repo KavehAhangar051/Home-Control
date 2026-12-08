@@ -18,6 +18,24 @@ import {
   type SliderStylePreference,
 } from "@/lib/sliderStyles";
 
+export type UserProfileGender = "" | "female" | "male" | "non-binary" | "prefer-not-to-say";
+
+export interface UserProfile {
+  firstName: string;
+  lastName: string;
+  age: number | null;
+  gender: UserProfileGender;
+  avatarDataUrl: string | null;
+}
+
+export const DEFAULT_USER_PROFILE: UserProfile = {
+  firstName: "",
+  lastName: "",
+  age: null,
+  gender: "",
+  avatarDataUrl: null,
+};
+
 export interface SavedTrellisLayout {
   id: string;
   name: string;
@@ -67,6 +85,9 @@ export interface PreferencesStoreState {
   resetSliderStyle: () => void;
   /** User-saved custom Trellis workspace arrangements stored locally in the browser. */
   savedTrellisLayouts: SavedTrellisLayout[];
+  /** Personal profile is local to this browser and never enters IoT/Cloudflare payloads. */
+  userProfile: UserProfile;
+  setUserProfile: (profile: UserProfile) => void;
   saveTrellisLayout: (input: {
     name: string;
     preset: TrellisLayoutPreset;
@@ -137,6 +158,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           resetSliderStyle: () => set({ sliderStyle: DEFAULT_SLIDER_STYLE }),
 
           savedTrellisLayouts: [],
+          userProfile: DEFAULT_USER_PROFILE,
+          setUserProfile: (userProfile) => set({ userProfile }),
           saveTrellisLayout: ({ name, preset, document }) => {
             const trimmed = name.trim() || "چیدمان سفارشی";
 
@@ -168,13 +191,14 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 6,
+          version: 7,
           migrate: (persistedState) => {
             // SAFETY: Zustand loads this versioned snapshot from the app-owned preferences key written by this store.
             const persisted = persistedState as Partial<PreferencesStoreState> & {
               animationsFps?: unknown;
               notificationLevel?: unknown;
               themeTransitionVariant?: string;
+              userProfile?: unknown;
             };
 
             const {
@@ -198,10 +222,17 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 : readSavedDisplayMode();
 
             // SAFETY: Zustand's persist merge overlays this migrated snapshot on the live defaults, preserving fields absent in older versions.
+            const rawProfile = persisted.userProfile;
+            const userProfile =
+              rawProfile && typeof rawProfile === "object"
+                ? { ...DEFAULT_USER_PROFILE, ...(rawProfile as Partial<UserProfile>) }
+                : DEFAULT_USER_PROFILE;
+
             return {
               ...preferences,
               themeTransitionVariant,
               workspaceDisplayMode,
+              userProfile,
             } as PreferencesStoreState;
           },
           storage: createJSONStorage(() =>
@@ -232,6 +263,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             wakeLockEnabled: state.wakeLockEnabled,
             sliderStyle: state.sliderStyle,
             savedTrellisLayouts: state.savedTrellisLayouts,
+            userProfile: state.userProfile,
           }),
         },
       ),
