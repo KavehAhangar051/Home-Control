@@ -1,0 +1,143 @@
+schema_version: 1.0.0
+revision: 1
+scope: Home-Control-Dashboard
+architecture_style: modular-monolith-with-selective-hexagonal-architecture
+
+quality_attributes:
+  - name: maintainability
+    priority: 1
+    rationale: Feature ownership and explicit dependency direction must remain understandable as the dashboard grows.
+    measurable_signal: New feature work remains inside its owning module and cross-feature imports target deliberate public entry points.
+  - name: integration-reliability
+    priority: 2
+    rationale: Hardware transport, Worker persistence, and native platform failures have different meanings and recovery paths.
+    measurable_signal: Dispatch, persistence acknowledgement, and observed hardware state are distinguishable in implementation and user feedback.
+  - name: deployment-simplicity
+    priority: 3
+    rationale: The dashboard is currently shipped as one frontend with separate external systems.
+    measurable_signal: Feature changes do not require new internal service deployments or server infrastructure without an accepted decision.
+  - name: offline-capability
+    priority: 4
+    rationale: Browser and Android operation must preserve their supported local and device communication paths.
+    measurable_signal: Feature code does not require an unavailable Next.js server runtime for its supported client-side operation.
+
+components:
+  - id: app-composition
+    responsibility: Own App Router entry points, global providers, and composition of feature areas; do not own IoT or settings policy.
+    owns_data: []
+    public_interfaces:
+      - application-routes
+      - provider-composition
+  - id: feature-modules
+    responsibility: Own cohesive product capabilities under features/<feature>/, including their UI, hooks, application behavior, and feature-specific services.
+    owns_data:
+      - feature-owned-transient-state
+      - feature-owned-domain-configuration
+    public_interfaces:
+      - deliberate-feature-entry-points
+  - id: iot-use-cases
+    responsibility: Coordinate IoT operations and expose device synchronization needs without requiring callers to know the selected transport.
+    owns_data:
+      - live-iot-ui-state
+    public_interfaces:
+      - IDeviceSyncPort
+  - id: device-sync-adapter
+    responsibility: Implement device synchronization and coordinate local WebSocket, MQTT, and Cloudflare persistence adapters.
+    owns_data: []
+    public_interfaces:
+      - LiveDeviceSyncAdapter
+  - id: iot-store-bridge
+    responsibility: Provide a narrow snapshot and notification seam between IoT services and the React/Zustand composition root.
+    owns_data: []
+    public_interfaces:
+      - registerIoTStoreBridge
+      - getIoTStoreSnapshot
+  - id: shared-ui
+    responsibility: Own feature-agnostic visual primitives, shared motion components, and design-system behavior.
+    owns_data: []
+    public_interfaces:
+      - shared-ui-components
+  - id: platform-services
+    responsibility: Own reusable browser and Capacitor platform wrappers outside individual feature policy.
+    owns_data:
+      - platform-local-metadata
+    public_interfaces:
+      - platform-capability-interfaces
+
+external_boundaries:
+  - id: esp32-devices
+    responsibility: Physical device firmware and hardware state reached through MQTT over WebSocket or local WebSocket.
+  - id: cloudflare-worker
+    responsibility: External API and durable shared configuration persistence; the frontend consumes its acknowledgement contract.
+  - id: browser-runtime
+    responsibility: Browser APIs and browser-local preference storage available to client-side code.
+  - id: capacitor-native-runtime
+    responsibility: Native Android capabilities exposed to the web application through Capacitor plugins and app-private storage.
+
+dependency_rules:
+  - source: app-composition
+    target: feature-modules
+    policy: allow
+    rationale: The application shell composes feature entry points and providers.
+  - source: feature-modules
+    target: shared-ui
+    policy: allow
+    rationale: Features may reuse feature-agnostic shared presentation primitives.
+  - source: iot-use-cases
+    target: device-sync-adapter
+    policy: allow-via-interface
+    via_interface: IDeviceSyncPort
+    rationale: IoT callers should depend on the synchronization contract where transport choice is not their responsibility.
+  - source: device-sync-adapter
+    target: esp32-devices
+    policy: allow
+    rationale: The device adapter owns concrete MQTT and local WebSocket dispatch.
+  - source: device-sync-adapter
+    target: cloudflare-worker
+    policy: allow
+    rationale: The adapter or its dedicated Cloudflare adapter owns durable configuration persistence and acknowledgement handling.
+  - source: device-sync-adapter
+    target: iot-store-bridge
+    policy: allow
+    rationale: Services use the narrow bridge instead of importing React store hooks.
+  - source: device-sync-adapter
+    target: react-zustand-hooks
+    policy: deny
+    rationale: Transport and persistence services must not depend directly on React components or Zustand hooks.
+  - source: feature-modules
+    target: other-feature-private-implementations
+    policy: deny
+    rationale: Cross-feature dependencies must not reach into another feature's private files.
+  - source: shared-ui
+    target: feature-modules
+    policy: deny
+    rationale: Shared visual primitives must not depend on product feature policy or implementation.
+
+required_practices:
+  - Keep each feature's behavior and private implementation inside its owning feature directory; expose only intentional public entry points.
+  - Add ports only for concrete external, volatile, or ownership boundaries; do not create interfaces solely for symmetry.
+  - Keep MQTT, local WebSocket, Cloudflare Worker, browser, and Capacitor details in the adapter or platform layer that owns them.
+  - Preserve the store bridge as the boundary between IoT services and React/Zustand hooks.
+  - Keep live IoT state, shared durable configuration, browser-local personal preferences, and Android app-private model metadata under separate ownership and persistence paths.
+  - Treat MQTT QoS 1 deliveries as potentially duplicated; consumers must not assume exactly-once delivery.
+  - Surface success only for the operation that has actually succeeded; a local send or persistence acknowledgement does not independently prove physical actuation.
+  - Keep GitHub Pages and Capacitor static-export paths free of dependencies on Next.js server-only features.
+  - Preserve existing protocol, Worker, and Native contracts unless a separate accepted decision authorizes a change.
+
+prohibited_practices:
+  - Importing another feature's private components, hooks, stores, or service implementation.
+  - Calling MQTT, WebSocket, or Cloudflare APIs directly from presentational components.
+  - Importing React components or Zustand hooks directly into transport and persistence services.
+  - Treating browser-local personal preferences as shared Worker configuration, or shared configuration as per-browser state.
+  - Treating a command dispatch or database acknowledgement as proof that the physical device applied the command.
+  - Introducing internal microservices, server-side persistence, or a broad domain-layer rewrite without a demonstrated requirement and a new ADR.
+
+decision_ids:
+  - ADR-001
+
+unresolved_questions:
+  - id: Q-001
+    question: Which future cross-feature interactions, if any, need a separately versioned public contract?
+    decision_impact: The answer may justify a more explicit feature API; current code does not establish a need for a general event bus or shared service layer.
+    critical: false
+    answer: Defer until a concrete cross-feature use case requires it.
