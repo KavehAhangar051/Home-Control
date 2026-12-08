@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Smartphone } from "lucide-react";
 // Sources: https://microinteractions.dev/plucked-underline/ , https://microinteractions.dev/chevron-morph/ , https://microinteractions.dev/faq-panel/
 import {
@@ -10,9 +11,35 @@ import {
 import AndroidAppStageshow from "@/components/stageshow/AndroidAppStageshow";
 import AndroidDownloadCard from "@/features/settings/components/ota-section/AndroidDownloadCard";
 
-export const metadata = {
-  title: "دانلود اپلیکیشن اندروید | Home Control",
-  description: "دانلود و بررسی آخرین فایل نصب رسمی Home Control برای اندروید.",
+const DOWNLOAD_TITLE = "دانلود اپلیکیشن اندروید | Home Control";
+const DOWNLOAD_DESCRIPTION = "دانلود و بررسی آخرین فایل نصب رسمی Home Control برای اندروید.";
+const SHARE_IMAGE = "/icons/pwa-512x512.png";
+
+export const metadata: Metadata = {
+  title: DOWNLOAD_TITLE,
+  description: DOWNLOAD_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    locale: "fa_IR",
+    url: "/download/",
+    title: DOWNLOAD_TITLE,
+    description: DOWNLOAD_DESCRIPTION,
+    siteName: "Home Control Dashboard",
+    images: [
+      {
+        url: SHARE_IMAGE,
+        width: 512,
+        height: 512,
+        alt: "دانلود اپلیکیشن Home Control",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: DOWNLOAD_TITLE,
+    description: DOWNLOAD_DESCRIPTION,
+    images: [SHARE_IMAGE],
+  },
 };
 
 const DOWNLOAD_FAQ_ITEMS: readonly FaqItem[] = [

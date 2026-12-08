@@ -1,3 +1,9 @@
+## 1.21.3 — Fix public SEO metadata and sitemap
+
+- Corrects the Open Graph and Twitter image URL so GitHub Pages' base path is applied exactly once, while preserving the PWA icon path.
+- Gives the Android download page its own Open Graph and Twitter title, description and share image metadata.
+- Publishes a sitemap for the dashboard and Android download page and advertises it in robots.txt.
+
 ## 1.21.2 — Unified Capacitor platform detection boundary
 
 - Centralizes Browser/Android/iOS detection and the legacy Capacitor `isNative` fallback in the zero-dependency platform runtime module.

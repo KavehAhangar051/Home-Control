@@ -57,7 +57,8 @@ const APP_TITLE = "سامانه هوشمند اینترنت اشیاء | Smart I
 const APP_DESCRIPTION =
   "داشبورد مدرن و هوشمند کنترل و پایش دستگاه‌های اینترنت اشیاء مبتنی بر میکروکنترلر ESP32";
 
-const SHARE_IMAGE_URL = `${BASE_PATH}/icons/pwa-512x512.png`;
+const PWA_ICON_URL = `${BASE_PATH}/icons/pwa-512x512.png`;
+const SHARE_IMAGE_URL = "/icons/pwa-512x512.png";
 
 const STRUCTURED_DATA = JSON.stringify({
   "@context": "https://schema.org",
@@ -89,7 +90,7 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: `${BASE_PATH}/icons/pwa-192x192.png`, sizes: "192x192", type: "image/png" },
-      { url: SHARE_IMAGE_URL, sizes: "512x512", type: "image/png" },
+      { url: PWA_ICON_URL, sizes: "512x512", type: "image/png" },
     ],
     apple: [
       { url: `${BASE_PATH}/icons/apple-touch-icon.png`, sizes: "180x180", type: "image/png" },
