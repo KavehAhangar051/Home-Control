@@ -30,6 +30,7 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 
       resolve(result);
     };
+
     reader.onerror = () => reject(new Error("خواندن تصویر انجام نشد."));
 
     reader.readAsDataURL(blob);

@@ -4,8 +4,6 @@ import { planAddSegment } from "../features/iot/hooks/achaemenidState/core/segme
 import {
   isDigitalSensorInput,
   normalizeDigitalInputConfig,
-  parseDigitalInputSource,
-  parseDigitalSensorModel,
 } from "../features/iot/utils/digitalInput.ts";
 
 describe("Digital input component metadata", () => {
@@ -44,10 +42,8 @@ describe("Digital input component metadata", () => {
     assert.equal(created.newSegment.digitalSensorModel, "pir");
   });
 
-  it("parses unknown stored values to safe digital defaults", () => {
-    assert.equal(parseDigitalInputSource("unknown"), "switch");
-    assert.equal(parseDigitalSensorModel("unknown"), "generic");
-    assert.deepEqual(normalizeDigitalInputConfig("sensor", "unknown"), {
+  it("defaults incomplete sensor metadata to a generic digital sensor", () => {
+    assert.deepEqual(normalizeDigitalInputConfig("sensor"), {
       source: "sensor",
       sensorModel: "generic",
     });

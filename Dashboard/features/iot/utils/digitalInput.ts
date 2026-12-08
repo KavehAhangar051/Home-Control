@@ -7,14 +7,6 @@ export interface DigitalInputSegmentOptions {
   sensorModel?: DigitalSensorModel;
 }
 
-export function parseDigitalInputSource(value: unknown): DigitalInputSource {
-  return value === "sensor" ? "sensor" : "switch";
-}
-
-export function parseDigitalSensorModel(value: unknown): DigitalSensorModel {
-  return value === "pir" ? "pir" : "generic";
-}
-
 export function normalizeDigitalInputConfig(
   source?: DigitalInputSource,
   sensorModel?: DigitalSensorModel,

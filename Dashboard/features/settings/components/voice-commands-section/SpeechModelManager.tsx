@@ -15,6 +15,7 @@ import {
 
 function formatModelSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "—";
+
   const units = ["بایت", "کیلوبایت", "مگابایت", "گیگابایت"];
   let size = bytes;
 
