@@ -60,6 +60,8 @@ function readEventPayload<T>(
 ): T {
   if (!(event instanceof CustomEvent)) return fallback();
 
+  if (!event.detail) return fallback();
+
   try {
     const serialized = JSON.stringify(event.detail);
 

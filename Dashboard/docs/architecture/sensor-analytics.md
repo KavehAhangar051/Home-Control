@@ -9,6 +9,7 @@ The Sensor Analytics workspace is a dashboard-only presentation feature for conf
 1. MQTT or the direct local WebSocket updates `pinsAnalogValue` through the existing device synchronization path.
 2. The analytics workspace reads the latest raw ADC value and converts it with `analogInputRawToDisplayValue`.
 3. While the dashboard is open and the document is visible, a lightweight 30-second sampler records converted values in browser-local storage, independently of the selected workspace. Sampling pauses when the existing local-WebSocket and MQTT connectivity flags are both offline.
+4. History and threshold update events are serialized and parsed as JSON at the workspace boundary. Invalid or unserializable event details fall back to the browser-local snapshot instead of entering workspace state unchecked.
 4. Samples are bounded to 2,880 points per sensor and expire after 24 hours. Storage is best-effort; unavailable or full browser storage does not block the dashboard.
 
 ## Boundaries
