@@ -184,7 +184,7 @@ void test_analog_multi_range_independent_zones_and_hysteresis() {
 
   PinManager pm;
   uniuno::EventDispatcher bus;
-  uniuno::Timer timer(uniuno::TimerFeatures(), millis, &bus);
+  uniuno::Timer timer(uniuno::TimerFeatures(), millis, nullptr);
   bool dashboardOnline = true;
 
   TEST_ASSERT_TRUE(pm.addSegment("fan_pwm", SegmentType::AnalogOutput, 18, 0, RuleConfig(), 8, 5000));
@@ -895,6 +895,18 @@ void test_worker_rule_events_are_emitted_only_for_delegated_transitions() {
 
   RuleContext ctx{nullptr, &timer, nullptr, &bus, &pm, &dashboardOnline};
   RuleEngine engine(ctx);
+
+  // Locally supported GPIO actions must never produce a Worker rule event.
+  RuleConfig localRule;
+  localRule.active = true;
+  localRule.highActionCount = 1;
+  localRule.highActions[0].targetPin = 3;
+  localRule.highActions[0].actionState = true;
+  TEST_ASSERT_TRUE(pm.addSegment("local-lamp", SegmentType::Output, 3));
+  TEST_ASSERT_TRUE(pm.addSegment("local-button", SegmentType::Input, 5, 0, localRule));
+  engine.handleInput(5, true, 0, localRule);
+  TEST_ASSERT_EQUAL_UINT32(0, bus.workerRuleEvents.size());
+  TEST_ASSERT_TRUE(pm.getPinState(3));
 
   engine.handleInput(4, true, 0, digitalRule);
   TEST_ASSERT_EQUAL_UINT32(1, bus.workerRuleEvents.size());
