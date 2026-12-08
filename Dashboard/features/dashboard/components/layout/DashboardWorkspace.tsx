@@ -16,18 +16,28 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";
 import { WorkspaceSectionSkeleton } from "./WorkspaceSectionSkeletons";
 
-const WORKSPACE_VIEW_ORDER = ["home", "modules", "lighting", "automations", "settings", "profile"] as const;
+const WORKSPACE_VIEW_ORDER = [
+  "home",
+  "modules",
+  "lighting",
+  "automations",
+  "settings",
+  "profile",
+] as const;
 
 const IoTWorkspace = dynamic(() => import("@/features/iot/components/IoTWorkspace"), {
   ssr: false,
 });
 
-const ProfileWorkspace = createRetryableLazy(() => import("@/components/MasterHeader/ProfileWidget/ProfileWorkspace"), {
-  clientOnly: true,
-  loading: <WorkspaceSectionSkeleton />,
-  fallbackTitle: "خطا در بارگذاری پروفایل",
-  fallbackDescription: "بارگذاری بخش پروفایل ناموفق بود. دوباره وارد این بخش شوید.",
-});
+const ProfileWorkspace = createRetryableLazy(
+  () => import("@/components/MasterHeader/ProfileWidget/ProfileWorkspace"),
+  {
+    clientOnly: true,
+    loading: <WorkspaceSectionSkeleton />,
+    fallbackTitle: "خطا در بارگذاری پروفایل",
+    fallbackDescription: "بارگذاری بخش پروفایل ناموفق بود. دوباره وارد این بخش شوید.",
+  },
+);
 
 const WorkspaceSection = createRetryableLazy(() => import("./WorkspaceSection"), {
   clientOnly: true,
