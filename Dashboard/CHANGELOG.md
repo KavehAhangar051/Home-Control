@@ -1,3 +1,9 @@
+## 1.21.9 — Stabilize Add Component wizard scrolling and focus
+
+- Gives the wizard a bounded, internally scrollable step region with contained overscroll while keeping progress and navigation actions visible.
+- Moves keyboard focus to each newly mounted step after its transition, resets the step viewport to its start, and directs hardware validation errors to the relevant field after the lazy-loaded step is ready.
+- Preserves wizard draft state, step order, GPIO validation timing, segment configuration, and all ESP32, MQTT/WebSocket, Cloudflare and Native contracts.
+
 ## 1.21.8 — Index Workflow magnetic target candidates
 
 - Builds an eligible input-port spatial grid once when a Workflow wire-connect gesture starts, then checks only grid cells intersecting the magnetic snap radius on each animation frame.

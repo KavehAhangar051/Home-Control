@@ -57,8 +57,9 @@ Better Design extracted the existing CSS tokens from `app/globals.css` (135 toke
 - Step changes preserve the same hook-owned state; the form already uses `AutoHeight`, Motion, RTL-aware layout and reduced-motion handling.
 
 **Priority for the next implementation pass**
-- Verify the complete drawer at narrow widths, 200% zoom, both themes, keyboard-only navigation and mobile virtual-keyboard conditions.
-- Verify that the step transition and lazy-loaded fallback never leave the action row clipped or temporarily unreachable.
+- Implemented a bounded internal scroll region for step content; progress and navigation remain outside the scrolling area.
+- Added focus transfer to the newly mounted step after its presence transition, scroll reset, and direct focus to the relevant hardware field when final validation returns the user to step 1.
+- Rendered checks at narrow widths, 200% zoom, both themes, keyboard-only navigation and mobile virtual-keyboard conditions remain not verified.
 - Review the form title in its actual drawer/dialog parent before changing heading semantics; an isolated component source check cannot establish whether the composed screen lacks a title.
 
 **Status:** Source structure reviewed; rendered behavior not verified.
@@ -166,3 +167,29 @@ The source review therefore records no confirmed HIGH finding from those checks.
 4. LM35: refine compact-card hierarchy and gauge configuration presentation.
 
 No product behavior, device contract or release metadata was changed by this audit.
+
+
+## Phase 3 implementation — Add Component wizard
+
+**Commit scope:** Dashboard UI only; no Native or device/backend contract changes.
+
+### Changes
+
+- The wizard card is now a bounded flex column sized against the dynamic viewport. Its progress/header and action footer stay visible while the active step content scrolls independently.
+- The step viewport uses vertical overflow with `overscroll-contain`, preventing scroll gestures at its boundaries from chaining to the surrounding page.
+- Every step frame exposes a named group and receives programmatic focus only after the keyed step has mounted (including the presence transition). The scroll region returns to its top when the step changes.
+- Hardware validation focus is resolved inside the mounted step frame, so a lazy-loaded hardware step does not race the parent effect. A field-specific error target receives focus; otherwise the step group does.
+- The existing hook-owned draft state, navigation unlock rules, lazy loading, hardware validation and final submission flow remain intact.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Source-level review of wizard, step frame, action footer and validation flow | Completed |
+| Better Design multi-step form/dialog principles | Consulted |
+| WCAG 2.2 reflow, focus visibility and pointer target criteria | Consulted |
+| Local lint/typecheck | Not run (remote GitHub-only editing session) |
+| Browser runtime, keyboard, screen-reader and virtual-keyboard walkthrough | Not verified |
+| 320px, 200% zoom and rendered desktop/mobile screenshots | Not verified |
+
+The text-only comprehension check counted actions across all three sequential steps as if they appeared simultaneously; that finding is not applicable to this wizard's step-by-step UI. This implementation addresses source-level scroll ownership and focus lifecycle gaps, but does not claim the reported browser freeze or step-three issue is runtime-verified as fixed.

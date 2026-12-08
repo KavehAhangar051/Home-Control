@@ -39,7 +39,7 @@ export default function AddSegmentFormActions({
   onNextIntent,
 }: AddSegmentFormActionsProps) {
   return (
-    <div className="space-y-4">
+    <div className="shrink-0 space-y-4">
       <AnimatePresence mode="wait">
         {errorText && errorField === "form" && (
           <m.div
