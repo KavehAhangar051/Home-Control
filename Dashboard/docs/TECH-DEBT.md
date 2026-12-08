@@ -55,7 +55,7 @@
   4. Never re-introduce direct `useIoTStore` hook imports inside `features/iot/services/*`.
 
 ## Adopted Conventions
-- Biome formatting (`indentWidth: 2`, `lineWidth: 100`, organized imports), strict TypeScript, Dependency Inversion via `ports.ts` & `storeBridge.ts`, single canonical config defaults in `features/iot/services/config/defaults.ts`, and verification via Bun (`bun run lint`, `bun run typecheck`); existing tests and build are reported separately and are not mandatory build gates.
+- Biome formatting (`indentWidth: 2`, `lineWidth: 100`, organized imports), strict TypeScript, Dependency Inversion via `ports.ts` & `storeBridge.ts`, single canonical config defaults in `features/iot/services/config/defaults.ts`, and verification via Bun. `bun run verify:ci` includes lint, Anti-Slop, Oxlint, TypeScript, formatting, domain/protocol tests, and Knip. The `main` Pages workflow additionally performs canonical version/history checks and a production static build; each step is blocking, so a failed test or build prevents deployment.
 
 
 ## Current modernization follow-ups — 3 December 2026
