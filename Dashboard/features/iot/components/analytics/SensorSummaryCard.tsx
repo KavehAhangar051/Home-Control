@@ -25,6 +25,7 @@ function formatValue(value: number, precision = 2): string {
 
 function freshnessLabel(freshness: SensorFreshness): string {
   if (freshness.state === "live") return "زنده";
+
   if (freshness.state === "stale") return "کند";
 
   if (freshness.state === "frozen") return "یخ‌زده";
@@ -34,6 +35,7 @@ function freshnessLabel(freshness: SensorFreshness): string {
 
 function trendLabel(trend: SensorTrend | null, unit: string): string {
   if (trend === null) return "برای تشخیص روند حداقل ۳ نمونه لازم است.";
+
   if (trend.direction === "flat") return "در این بازه تغییر معناداری دیده نشده است.";
 
   const direction = trend.direction === "rising" ? "افزایش" : "کاهش";
