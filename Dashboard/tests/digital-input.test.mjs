@@ -49,6 +49,13 @@ describe("Digital input component metadata", () => {
     });
   });
 
+  it("does not retain sensor models for key inputs", () => {
+    assert.deepEqual(normalizeDigitalInputConfig("switch", "pir"), {
+      source: "switch",
+      sensorModel: undefined,
+    });
+  });
+
   it("identifies only digital sensor input segments as sensor-driven", () => {
     assert.equal(isDigitalSensorInput("input", "sensor"), true);
     assert.equal(isDigitalSensorInput("input", "switch"), false);

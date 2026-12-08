@@ -20,6 +20,7 @@ function formatModelSize(bytes: number): string {
   let size = bytes;
 
   let unit = 0;
+
   while (size >= 1024 && unit < units.length - 1) {
     size /= 1024;
     unit += 1;
