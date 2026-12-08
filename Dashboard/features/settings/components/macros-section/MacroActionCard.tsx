@@ -1,6 +1,6 @@
 "use client";
 
-import { Cpu, Globe } from "lucide-react";
+import { ArrowDown, ArrowUp, Cpu, Globe } from "lucide-react";
 import { useId } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,10 @@ interface MacroActionCardProps {
   action: MacroAction;
   outputs: readonly Segment[];
   allSegments: readonly Segment[];
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
   onChange: (updates: Partial<MacroAction>) => void;
   onRemove: () => void;
 }
@@ -37,11 +41,16 @@ export function MacroActionCard({
   action,
   outputs,
   allSegments,
+  canMoveUp,
+  canMoveDown,
+  onMoveUp,
+  onMoveDown,
   onChange,
   onRemove,
 }: MacroActionCardProps) {
   const baseId = useId();
   const targetPinId = `${baseId}-target`;
+  const actionHeadingId = `${baseId}-heading`;
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
 
   const isHttpAction = action.actionKind === "http";
@@ -140,12 +149,18 @@ export function MacroActionCard({
   };
 
   return (
-    <section className="space-y-4 border-t border-border-color/80 pt-4 first:border-t-0 first:pt-0">
+    <section
+      aria-labelledby={actionHeadingId}
+      className="space-y-4 border-t border-border-color/80 pt-4 first:border-t-0 first:pt-0"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color/70 pb-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="rounded-lg border border-border-color bg-bg-primary px-2 py-0.5 text-xs font-bold text-text-primary">
+          <h5
+            id={actionHeadingId}
+            className="rounded-lg border border-border-color bg-bg-primary px-2 py-0.5 text-xs font-bold text-text-primary"
+          >
             عملیات {index + 1}
-          </span>
+          </h5>
           <span className="rounded-md border border-border-color bg-secondary px-2 py-0.5 text-xs font-medium text-text-secondary">
             {badgeLabel}
           </span>
@@ -156,13 +171,37 @@ export function MacroActionCard({
           )}
         </div>
 
-        <DeleteButton
-          size="sm"
-          resetAfter={0}
-          onConfirm={onRemove}
-          label={`حذف عملیات ${index + 1}`}
-          classNames={{ tile: "min-h-11 min-w-11 sm:min-h-8 sm:min-w-8" }}
-        />
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            disabled={!canMoveUp}
+            onClick={onMoveUp}
+            aria-label={`انتقال عملیات ${index + 1} به بالا`}
+            className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-9"
+          >
+            <ArrowUp className="size-4" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            disabled={!canMoveDown}
+            onClick={onMoveDown}
+            aria-label={`انتقال عملیات ${index + 1} به پایین`}
+            className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-9"
+          >
+            <ArrowDown className="size-4" aria-hidden="true" />
+          </Button>
+          <DeleteButton
+            size="sm"
+            resetAfter={0}
+            onConfirm={onRemove}
+            label={`حذف عملیات ${index + 1}`}
+            classNames={{ tile: "min-h-11 min-w-11 sm:min-h-8 sm:min-w-8" }}
+          />
+        </div>
       </div>
 
       {/* Action Kind Switcher: GPIO Segment vs HTTP/HTTPS Request */}

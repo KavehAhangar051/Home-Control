@@ -66,7 +66,7 @@ See [docs/BETTER-DESIGN-AUDIT.md](BETTER-DESIGN-AUDIT.md) for the source-reviewe
 - Keep the editor inline and centered on one primary editing surface.
 - Present actions as a readable sequence with clear separation; avoid stacking bordered cards inside bordered cards.
 - Keep GPIO actions and HTTP/HTTPS requests understandable as separate operation types. HTTP actions must remain available when no controllable output exists.
-- Keep condition logic, analog modes, target selection, action order, validation and saved macro behavior unchanged.
+- Keep condition logic, analog modes, target selection, validation and saved macro behavior unchanged. Represent the editor actions as an ordered list; offer explicit keyboard/touch move-up/down controls and preserve each action object while reordering. Do not imply serial hardware execution when the engine batches dispatches.
 
 ### Conditions and inputs
 

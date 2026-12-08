@@ -76,16 +76,18 @@ Better Design extracted the existing CSS tokens from `app/globals.css` (135 toke
 **Positive evidence**
 - The editor separates the button identity, action sequence, validation feedback and save/cancel actions (`MacrosSection.tsx:203-332)).
 - Actions have explicit sequence numbers and operation-type tabs for GPIO control versus HTTP/HTTPS (`MacroActionCard.tsx:142-196)).
+- The editor now exposes an ordered list with explicit move-up/down controls, 44px mobile targets, disabled boundary states, and a persistent polite announcement after reordering. The action object and draft identity remain stable while its position changes.
 - HTTP actions remain available when there are no output segments (`MacrosSection.tsx:182-189)).
 - The selected on/off state is distinguished through the selected button variant, rather than requiring color-only interpretation (`MacroActionCard.tsx:236-260)).
 - Empty states provide a clear next action.
 
-**Priority for the next implementation pass**
-- Inspect the full editor at phone width and desktop width with multiple actions, analog actions, HTTP actions and conditional actions present simultaneously.
-- Refine visual grouping so operation order, target, action type, condition and destructive controls can be scanned without making the sequence feel like unrelated nested cards.
-- Preserve the current action order, HTTP behavior, condition engine and saved macro shape.
+**Completed in phase 4**
+- Operation sequence is now a semantic ordered list. Users can move any action one position up or down with explicit buttons; boundary buttons are disabled, and the new position is announced to assistive technology.
+- Each action retains its existing draft object and ID during reordering. Save continues to serialize the reordered array through the existing macro record and Cloudflare mapping paths.
+- The sequence uses separators within the existing inline editor surface; no nested card system, drag-only gesture, new dependency or hardware behavior was introduced.
+- The saved-button quick-run menu now says «عملیات» rather than implying every command runs simultaneously.
 
-**Status:** Source structure reviewed; density and visual hierarchy need rendered inspection.
+**Status:** Source and text comprehension reviewed; rendered density, keyboard runtime and touch behavior need inspection.
 
 ### 3. Conditions and Inputs
 
@@ -193,3 +195,30 @@ No product behavior, device contract or release metadata was changed by this aud
 | 320px, 200% zoom and rendered desktop/mobile screenshots | Not verified |
 
 The text-only comprehension check counted actions across all three sequential steps as if they appeared simultaneously; that finding is not applicable to this wizard's step-by-step UI. This implementation addresses source-level scroll ownership and focus lifecycle gaps, but does not claim the reported browser freeze or step-three issue is runtime-verified as fixed.
+
+
+## Phase 4 implementation — Custom Buttons
+
+**Commit scope:** Dashboard UI and macro-editor interaction only. Native, ESP32, MQTT/WebSocket payloads, Cloudflare schema and macro evaluation semantics are unchanged.
+
+### Changes
+
+- Replaced the implicit, separator-only action sequence with a semantic ordered list.
+- Added explicit move-up and move-down controls to every action. Controls are keyboard-operable, expose Persian accessible names, use 44px mobile hit areas, and disable at list boundaries.
+- Kept the original action object and stable `draftId` while moving it, preserving HTTP headers/body, GPIO target, analog settings, conditions and in-progress field state.
+- Added a pre-mounted polite status region that announces the old and new positions after a move.
+- Clarified that list order is used during evaluation. The engine still batches digital/analog dispatch as before; the UI does not imply serial hardware execution.
+- Corrected the quick-run menu's «فرمان هم‌زمان» copy to the accurate «عملیات» label.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Macro engine order and duplicate-target resolution source review | Completed |
+| Better Design comprehension: saved list, editor and action sequence | Pass (3 scoped states) |
+| Better Design screen-structure review | Pass; generic Card intentionally not used to avoid nested card surfaces required to be absent by DESIGN.md |
+| Local lint/typecheck/version validation | Not run (remote GitHub-only editing session) |
+| Rendered 320px/desktop, 200% zoom, both themes and keyboard/touch walkthrough | Not verified |
+| Screen-reader announcement runtime | Not verified |
+
+No claim of visual or browser-runtime approval is made.

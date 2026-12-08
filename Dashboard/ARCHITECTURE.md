@@ -775,6 +775,7 @@ The Android shell uses Capacitor 8.6.3 and packages the existing static Next.js 
 - **Unified Execution & UI (`usePinOperations.ts`, `useAchaemenidState.ts`, `DashboardContext.tsx`, `MacroSidebar/index.tsx`, `MobileDockNav.tsx`, `features/settings/components/macros-section/{MacrosSection,MacroActionCard,MacroConditionEditor}.tsx`):**
   - `handleExecuteMacro` evaluates live store state, dispatches only passing commands to ESP32 (`executeBatchPinUpdate` + `executeAnalogPinUpdate`), and surfaces custom failure messages through the store-to-toast bridge (upgraded to wrap cleanly up to 2 lines).
   - `MacrosSection`, `MacroActionCard`, and `MacroConditionEditor` allow configuring digital ON/OFF or analog PWM (`<DashboardSlider>` + presets + raw duty input) actions alongside per-action live-preview conditions and custom failure messages.
+- **Ordered action editing:** The editor presents `Macro.actions` as an ordered list with explicit move-up/down controls. Reordering moves the existing draft action object without rebuilding its configuration; the stable draft ID keeps the row identity and focus. `evaluateMacroExecution` evaluates the array by index, so order is meaningful when multiple actions target the same output and when analog step operations accumulate. Digital/analog dispatch remains grouped by the existing engine; this UI does not promise serial hardware execution.
 
 ## 32. First-Run Cookie & Browser Permissions Coordinator (22 November 2026)
 

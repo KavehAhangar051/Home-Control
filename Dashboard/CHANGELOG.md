@@ -1,3 +1,9 @@
+## 1.22.0 — Reorder custom-button actions
+
+- Adds keyboard- and touch-accessible move-up/down controls to the custom-button action editor, with disabled list-boundary states and polite position announcements.
+- Presents actions as a semantic ordered list and preserves the existing action object, draft identity, conditions, analog settings and HTTP configuration while reordering.
+- Clarifies action-order evaluation and corrects quick-run copy without changing macro evaluation, digital/analog batching, ESP32 commands, MQTT/WebSocket payloads, Cloudflare records or Native behavior. Dashboard-only MINOR release.
+
 ## 1.21.9 — Stabilize Add Component wizard scrolling and focus
 
 - Gives the wizard a bounded, internally scrollable step region with contained overscroll while keeping progress and navigation actions visible.

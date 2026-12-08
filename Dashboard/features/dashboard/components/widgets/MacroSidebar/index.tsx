@@ -204,7 +204,7 @@ export default function MacroSidebar({
           }
         />
         <TooltipContent>
-          اجرای سریع «{singleMacro.title}» ({singleMacro.actions.length} فرمان)
+          اجرای سریع «{singleMacro.title}» ({singleMacro.actions.length} عملیات)
         </TooltipContent>
       </Tooltip>
     );
@@ -370,7 +370,7 @@ export default function MacroSidebar({
                                 {macro.title}
                               </span>
                               <span className="block text-[11px] tabular-nums text-text-muted">
-                                {macro.actions.length} فرمان هم‌زمان
+                                {macro.actions.length} عملیات
                               </span>
                             </span>
                           </span>

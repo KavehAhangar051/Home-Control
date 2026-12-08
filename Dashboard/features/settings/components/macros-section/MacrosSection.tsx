@@ -40,6 +40,7 @@ export default function MacrosSection() {
   const [title, setTitle] = useState("");
   const [icon, setIcon] = useState("");
   const [actions, setActions] = useState<DraftMacroAction[]>([]);
+  const [actionOrderAnnouncement, setActionOrderAnnouncement] = useState("");
 
   const resetEditor = () => {
     setEditingId(null);
@@ -47,6 +48,7 @@ export default function MacrosSection() {
     setTitle("");
     setIcon("");
     setActions([]);
+    setActionOrderAnnouncement("");
   };
 
   const startNewMacro = () => {
@@ -55,6 +57,7 @@ export default function MacrosSection() {
     setTitle("");
     setIcon("");
     setActions([]);
+    setActionOrderAnnouncement("");
   };
 
   const editMacro = (macro: Macro) => {
@@ -63,6 +66,7 @@ export default function MacrosSection() {
     setTitle(macro.title);
     setIcon(macro.icon ?? "");
     setActions(macro.actions.map((action) => ({ ...action, draftId: crypto.randomUUID() })));
+    setActionOrderAnnouncement("");
   };
 
   const addAction = () => {
@@ -119,6 +123,28 @@ export default function MacrosSection() {
 
   const removeAction = (index: number) => {
     setActions((current) => current.filter((_, i) => i !== index));
+  };
+
+  const moveAction = (draftId: string, direction: "up" | "down") => {
+    const currentIndex = actions.findIndex((action) => action.draftId === draftId);
+    const nextIndex = currentIndex + (direction === "up" ? -1 : 1);
+
+    if (currentIndex < 0 || nextIndex < 0 || nextIndex >= actions.length) return;
+
+    setActions((current) => {
+      const from = current.findIndex((action) => action.draftId === draftId);
+      const to = from + (direction === "up" ? -1 : 1);
+
+      if (from < 0 || to < 0 || to >= current.length) return current;
+
+      const next = [...current];
+      const [moved] = next.splice(from, 1);
+      if (!moved) return current;
+      next.splice(to, 0, moved);
+      return next;
+    });
+
+    setActionOrderAnnouncement(`عملیات ${currentIndex + 1} به جایگاه ${nextIndex + 1} منتقل شد.`);
   };
 
   const saveMacro = () => {
@@ -255,11 +281,16 @@ export default function MacrosSection() {
 
               <div className="space-y-4 border-t border-border-color/80 pt-4">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-sm font-semibold text-text-primary">عملیات</h4>
-                    <span className="rounded-md border border-border-color bg-bg-primary px-2 py-0.5 text-xs font-medium tabular-nums text-text-secondary">
-                      {actions.length}
-                    </span>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-sm font-semibold text-text-primary">عملیات</h4>
+                      <span className="rounded-md border border-border-color bg-bg-primary px-2 py-0.5 text-xs font-medium tabular-nums text-text-secondary">
+                        {actions.length}
+                      </span>
+                    </div>
+                    <p className="text-xs leading-5 text-text-secondary">
+                      ترتیب فهرست هنگام ارزیابی عملیات رعایت می‌شود.
+                    </p>
                   </div>
                   <Button
                     type="button"
@@ -284,20 +315,28 @@ export default function MacrosSection() {
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-0">
+                  <ol aria-label="ترتیب عملیات دکمه" className="space-y-0">
                     {actions.map((action, index) => (
-                      <MacroActionCard
-                        key={action.draftId}
-                        index={index}
-                        action={action}
-                        outputs={outputs}
-                        allSegments={segments}
-                        onChange={(updates) => updateAction(index, updates)}
-                        onRemove={() => removeAction(index)}
-                      />
+                      <li key={action.draftId} className="min-w-0">
+                        <MacroActionCard
+                          index={index}
+                          action={action}
+                          outputs={outputs}
+                          allSegments={segments}
+                          canMoveUp={index > 0}
+                          canMoveDown={index < actions.length - 1}
+                          onMoveUp={() => moveAction(action.draftId, "up")}
+                          onMoveDown={() => moveAction(action.draftId, "down")}
+                          onChange={(updates) => updateAction(index, updates)}
+                          onRemove={() => removeAction(index)}
+                        />
+                      </li>
                     ))}
-                  </div>
+                  </ol>
                 )}
+                <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+                  {actionOrderAnnouncement}
+                </div>
               </div>
 
               {formError && (
