@@ -51,9 +51,9 @@ const DOWNLOAD_FAQ_ITEMS: readonly FaqItem[] = [
   },
   {
     value: "cpu-variants",
-    question: "آیا باید نسخه مخصوص پردازنده را انتخاب کنم؟",
+    question: "چرا نسخه مخصوص پردازنده (ABI) پیشنهاد می‌شود و کدام را انتخاب کنم؟",
     answer:
-      "خیر. انتشار رسمی یک APK عمومی برای نصب مستقیم دارد. فایل AAB برای Google Play Console است و مستقیماً روی گوشی نصب نمی‌شود.",
+      "به‌خاطر کتابخانه‌های بومی تشخیص گفتار آفلاین (Vosk)، بسته عمومی (Universal) شامل کتابخانه‌های هر چهار معماری است و حجم بالاتری دارد. صفحه دانلود به‌صورت خودکار معماری پردازنده گوشی شما (مانند ARM64 برای اکثر گوشی‌های مدرن یا ARMv7 برای دستگاه‌های ۳۲ بیتی) را تشخیص می‌دهد تا فقط فایل کم‌حجم مخصوص همان گوشی دریافت شود. در صورت ابهام، نسخه عمومی روی تمام دستگاه‌ها نصب می‌شود. فایل AAB مخصوص Google Play است و مستقیماً نصب نمی‌شود.",
   },
   {
     value: "android-versions",
@@ -105,7 +105,7 @@ export default function DownloadPage() {
             </div>
           </header>
 
-          <AndroidDownloadCard />
+          <AndroidDownloadCard alwaysVisible />
 
           <FaqPanel items={DOWNLOAD_FAQ_ITEMS} defaultValue="install-upgrade" />
         </div>

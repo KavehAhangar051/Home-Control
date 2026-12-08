@@ -1,3 +1,9 @@
+## 1.24.0 / Native 1.4.5 — CPU-aware Android browser downloads & safe R8 resource shrinking
+
+- Resolves the latest verified `native-v*` release directly in `AndroidDownloadCard` instead of pointing to `releases/latest` (which can resolve to a `dashboard-v*` OTA tag without APK assets), and renders the download selector on both desktop and mobile browsers on `/download/`.
+- Detects client Android CPU architecture via User-Agent Client Hints (`navigator.userAgentData.getHighEntropyValues`) and User-Agent tokens to preselect the matching smaller ABI-specific APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`, or `x86`), with an accessible variant selector (including the universal fallback), package size savings, and verified SHA-256 display.
+- Enables safe Android Release resource shrinking (`shrinkResources true`) backed by `app/src/main/res/raw/keep.xml` (`tools:shrinkMode="safe"`) preserving Capacitor launcher icons, splash drawables, XML provider/config files, and string identifiers. Dashboard MINOR + Native PATCH release.
+
 ## 1.23.1 — Device-matched Native APK updates
 
 - Selects the first available ABI-specific Native APK matching Android's ordered Build.SUPPORTED_ABIS list instead of silently falling back to the Universal APK.

@@ -388,7 +388,10 @@ export async function fetchLatestNativeRelease(
   const abiDownloads: Partial<Record<NativeAbi, NativeApkDownload>> = {};
 
   for (const [abi, name] of abiAssets) {
-    const verified = validateApkAsset(release.assets.find((item) => item.name === name), name);
+    const verified = validateApkAsset(
+      release.assets.find((item) => item.name === name),
+      name,
+    );
 
     if (verified) abiDownloads[abi] = verified;
   }
@@ -410,6 +413,93 @@ export async function fetchLatestNativeRelease(
 }
 
 /**
+ * Maps browser CPU architecture hints and User-Agent tokens to an Android ABI.
+ * Returns null when the client architecture cannot be safely determined (for
+ * example desktop browsers on non-Android platforms or ambiguous mobile UAs).
+ */
+export function resolveBrowserAndroidAbi(
+  userAgent: string,
+  architectureHint?: string | null,
+  bitnessHint?: string | null,
+): NativeAbi | null {
+  const normalizedArch = (architectureHint ?? "").trim().toLowerCase();
+  const normalizedBits = (bitnessHint ?? "").trim();
+
+  if (normalizedArch === "arm") {
+    if (normalizedBits === "64") return "arm64-v8a";
+
+    if (normalizedBits === "32") return "armeabi-v7a";
+  }
+
+  if (normalizedArch === "x86") {
+    if (normalizedBits === "64") return "x86_64";
+
+    if (normalizedBits === "32") return "x86";
+  }
+
+  const ua = userAgent.toLowerCase();
+
+  if (!ua.includes("android")) return null;
+
+  if (/\b(?:arm64-v8a|aarch64|arm64|armv8[a-z0-9-]*)\b/.test(ua)) {
+    return "arm64-v8a";
+  }
+
+  if (/\b(?:x86_64|x64|amd64)\b/.test(ua)) {
+    return "x86_64";
+  }
+
+  if (/\b(?:armeabi-v7a|armeabi|armv7[a-z0-9-]*)\b/.test(ua)) {
+    return "armeabi-v7a";
+  }
+
+  if (/\b(?:x86|i686|i386)\b/.test(ua)) {
+    return "x86";
+  }
+
+  return null;
+}
+
+interface NavigatorUserAgentEntropy {
+  architecture?: string;
+  bitness?: string;
+}
+
+interface NavigatorWithUserAgentData extends Navigator {
+  userAgentData?: {
+    getHighEntropyValues?: (hints: readonly string[]) => Promise<NavigatorUserAgentEntropy>;
+  };
+}
+
+/**
+ * Probes User-Agent Client Hints first on Android browsers, falling back to
+ * User-Agent token matching when high-entropy hints are unavailable.
+ */
+export async function detectBrowserAndroidAbi(): Promise<NativeAbi | null> {
+  if (typeof navigator === "undefined") return null;
+
+  const userAgent = navigator.userAgent ?? "";
+
+  if (!/android/i.test(userAgent)) return null;
+
+  // SAFETY: User-Agent Client Hints are optional standard fields on Chromium Navigator instances.
+  const uaData = (navigator as NavigatorWithUserAgentData).userAgentData;
+
+  if (uaData?.getHighEntropyValues) {
+    try {
+      const entropy = await uaData.getHighEntropyValues(["architecture", "bitness"]);
+      const resolved = resolveBrowserAndroidAbi(userAgent, entropy.architecture, entropy.bitness);
+
+      if (resolved) return resolved;
+    } catch {
+      return resolveBrowserAndroidAbi(userAgent);
+    }
+  }
+
+  return resolveBrowserAndroidAbi(userAgent);
+}
+
+/**
  * Selects the first release APK matching Android's ordered device ABI list.
  * Never silently falls back to the universal APK: unknown or unpublished ABIs
  * must be reported so the updater cannot download a much larger wrong variant.
@@ -428,10 +518,7 @@ export function selectNativeReleaseDownload(
 
   const selectedAbi = candidates.find(
     (abi): abi is NativeAbi =>
-      (abi === "arm64-v8a" ||
-        abi === "armeabi-v7a" ||
-        abi === "x86" ||
-        abi === "x86_64") &&
+      (abi === "arm64-v8a" || abi === "armeabi-v7a" || abi === "x86" || abi === "x86_64") &&
       release.abiDownloads[abi] !== undefined,
   );
 

@@ -126,7 +126,7 @@ If deployment fails, inspect the linked Pages workflow badge, repository Actions
 
 ![Source-derived preview of the Android download page](docs/assets/readme/android-download.svg)
 
-The official universal installer is `Home-Control-Dashboard.apk`. `Home-Control-Dashboard.aab` is for Play Console and cannot be installed directly. The current baseline supports Android 7 / API 24 and newer.
+The [Android download page](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/) automatically selects the smaller CPU-specific installer (`Home-Control-Dashboard-arm64-v8a.apk`, `armeabi-v7a`, `x86_64`, or `x86`) from the latest `native-v*` release, while retaining `Home-Control-Dashboard.apk` as a universal compatibility fallback. `Home-Control-Dashboard.aab` is for Play Console and cannot be installed directly. The current baseline supports Android 7 / API 24 and newer.
 
 ```bash
 bun install --frozen-lockfile

@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const ANDROID_ROOT = path.resolve("android");
@@ -1731,6 +1731,18 @@ async function configureReleaseOptimization() {
     minifySetting[0],
     minifySetting[1] + "minifyEnabled true",
   );
+  const shrinkSetting = optimizedRelease.match(/^(\s*)shrinkResources\s+(true|false)\s*$/m);
+  if (shrinkSetting) {
+    optimizedRelease = optimizedRelease.replace(
+      shrinkSetting[0],
+      shrinkSetting[1] + "shrinkResources true",
+    );
+  } else {
+    optimizedRelease = optimizedRelease.replace(
+      /^(\s*)minifyEnabled\s+true\s*$/m,
+      "$1minifyEnabled true\n$1shrinkResources true",
+    );
+  }
   optimizedRelease = optimizedRelease.replace(
     proguardSetting[0],
     proguardSetting[1] + "proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
@@ -1739,9 +1751,33 @@ async function configureReleaseOptimization() {
   if (optimizedRelease !== releaseBlock[2]) {
     gradle = gradle.replace(releaseBlock[0], releaseBlock[1] + optimizedRelease + releaseBlock[3]);
     await writeFile(APP_GRADLE, gradle);
-    console.info("[Android] Enabled optimized R8 shrinking and obfuscation for Release builds.");
+    console.info("[Android] Enabled optimized R8 code and resource shrinking for Release builds.");
   } else {
-    console.info("[Android] Optimized R8 Release configuration is already current.");
+    console.info("[Android] Optimized R8 code and resource shrinking configuration is already current.");
+  }
+
+  // Explicit resource-shrinking keep policy so Capacitor launcher icons, splash
+  // drawables, adaptive-icon XML, file-provider paths and app config are never
+  // stripped when accessed via reflective getIdentifier() lookups.
+  const rawDir = path.join(ANDROID_ROOT, "app", "src", "main", "res", "raw");
+  await mkdir(rawDir, { recursive: true });
+  const keepXmlPath = path.join(rawDir, "keep.xml");
+  const keepXmlContent = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<resources xmlns:tools="http://schemas.android.com/tools"',
+    '    tools:shrinkMode="safe"',
+    '    tools:keep="@mipmap/ic_launcher*,@drawable/splash*,@drawable/ic_launcher*,@xml/*,@string/app_name,@string/title_activity_main,@string/package_name,@string/custom_url_scheme" />',
+    "",
+  ].join("\n");
+  let existingKeepXml = null;
+  try {
+    existingKeepXml = await readFile(keepXmlPath, "utf8");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  if (existingKeepXml !== keepXmlContent) {
+    await writeFile(keepXmlPath, keepXmlContent);
+    console.info("[Android] Wrote safe R8 resource-shrinking keep rules to res/raw/keep.xml.");
   }
 
   const rulesPath = path.join(ANDROID_ROOT, "app", "proguard-rules.pro");

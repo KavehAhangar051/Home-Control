@@ -7,6 +7,8 @@ import {
   fetchLatestOtaManifest,
   fetchLatestOtaRelease,
   normalizeLegacyDashboardVersion,
+  resolveBrowserAndroidAbi,
+  selectNativeReleaseDownload,
   summarizeReleaseNotes,
 } from "../features/settings/components/ota-section/otaReleaseService.ts";
 
@@ -281,3 +283,63 @@ test("rejects unsafe paths and untrusted delta asset URLs", async () => {
     /مسیر.*ناامن/,
   );
 });
+
+test("resolves Android browser CPU ABI from Client Hints and User-Agent tokens", () => {
+  const genericAndroidUa =
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+
+  assert.equal(resolveBrowserAndroidAbi(genericAndroidUa, "arm", "64"), "arm64-v8a");
+  assert.equal(resolveBrowserAndroidAbi(genericAndroidUa, "arm", "32"), "armeabi-v7a");
+  assert.equal(resolveBrowserAndroidAbi(genericAndroidUa, "x86", "64"), "x86_64");
+  assert.equal(resolveBrowserAndroidAbi(genericAndroidUa, "x86", "32"), "x86");
+  assert.equal(resolveBrowserAndroidAbi(genericAndroidUa), null);
+  assert.equal(
+    resolveBrowserAndroidAbi("Mozilla/5.0 (Linux; Android 13; aarch64) Gecko/130.0 Firefox/130.0"),
+    "arm64-v8a",
+  );
+  assert.equal(
+    resolveBrowserAndroidAbi("Mozilla/5.0 (Linux; Android 9; armv7l) AppleWebKit/537.36"),
+    "armeabi-v7a",
+  );
+  assert.equal(
+    resolveBrowserAndroidAbi("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36"),
+    null,
+  );
+});
+
+test("selects verified ABI-specific Native APKs in device preference order without universal fallback", async () => {
+  mockReleases([
+    makeNativeRelease("native-v1.4.3", "2026-12-08T03:45:10Z", {
+      assets: [
+        {
+          name: "Home-Control-Dashboard.apk",
+          browser_download_url:
+            "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/native-v1.4.3/Home-Control-Dashboard.apk",
+          digest: "sha256:" + digest,
+          size: 45185008,
+        },
+        {
+          name: "Home-Control-Dashboard-arm64-v8a.apk",
+          browser_download_url:
+            "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/native-v1.4.3/Home-Control-Dashboard-arm64-v8a.apk",
+          digest: "sha256:" + "b".repeat(64),
+          size: 14680064,
+        },
+      ],
+    }),
+  ]);
+
+  const release = await fetchLatestNativeRelease();
+  assert.ok(release);
+
+  const matched = selectNativeReleaseDownload(release, ["arm64-v8a", "armeabi-v7a"]);
+  assert.equal(matched?.selectedAbi, "arm64-v8a");
+  assert.equal(matched?.size, 14680064);
+  assert.equal(
+    matched?.downloadUrl.endsWith("/native-v1.4.3/Home-Control-Dashboard-arm64-v8a.apk"),
+    true,
+  );
+
+  assert.equal(selectNativeReleaseDownload(release, ["armeabi-v7a"]), null);
+});
+
