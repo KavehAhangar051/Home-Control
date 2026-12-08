@@ -1,4 +1,5 @@
 import type { RuleEffectConfig } from "./outputDevice";
+import type { MacroHttpRequestConfig } from "@/features/iot/services/config/types";
 
 export interface AnalogRangeActionLike {
   id?: string;
@@ -10,6 +11,8 @@ export interface AnalogRangeActionLike {
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
   effectConfig?: RuleEffectConfig;
+  actionKind?: "segment" | "http";
+  httpRequest?: MacroHttpRequestConfig;
   actionType?: number;
   delay?: number;
 }
@@ -62,6 +65,7 @@ export function getAnalogRangeActions(
       stepUnit: range.stepUnit,
       powerToggle: range.powerToggle,
       effectConfig: range.effectConfig,
+      actionKind: "segment",
       actionType: range.actionType ?? 0,
       delay: range.delay ?? 0,
     },
