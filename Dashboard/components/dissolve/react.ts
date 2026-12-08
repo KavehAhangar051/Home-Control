@@ -33,7 +33,10 @@ function propsEqual<P extends object>(prev: P, next: P): boolean {
 
     if (!Object.hasOwn(prev, key)) return false;
 
-    if (!Object.is(Reflect.get(prev, key), Reflect.get(next, key))) return false;
+    // SAFETY: key comes from Object.keys(next), and the matching own-key check above verifies prev before typed access.
+    const typedKey = key as keyof P;
+
+    if (!Object.is(prev[typedKey], next[typedKey])) return false;
   }
 
   return true;
