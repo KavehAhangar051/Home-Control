@@ -134,9 +134,12 @@ const OtaSection = createRetryableLazy(() => import("@/features/settings/public/
   loading: <FormPanelSkeleton />,
 });
 
-const LightingWorkspace = createRetryableLazy(() => import("@/features/lighting/public/LightingWorkspace"), {
-  loading: <FormPanelSkeleton />,
-});
+const LightingWorkspace = createRetryableLazy(
+  () => import("@/features/lighting/public/LightingWorkspace"),
+  {
+    loading: <FormPanelSkeleton />,
+  },
+);
 
 type WorkspaceSectionView = "modules" | "lighting" | "automations" | "settings";
 
