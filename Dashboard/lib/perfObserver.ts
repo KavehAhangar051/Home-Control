@@ -3,6 +3,20 @@
 import { useEffect } from "react";
 import { debugLog } from "@/lib/debug";
 import { FrameBudgetTracker, type FrameBudgetSnapshot } from "@/lib/frameBudget";
+import {
+  getPerfumeSnapshot,
+  type PerfumeSnapshot,
+  resetPerfumeSnapshot,
+  startPerfumeMonitor,
+} from "@/lib/perfumeMonitor";
+import {
+  getWebVitalsSnapshot,
+  resetWebVitalsSnapshot,
+  startWebVitalsMonitor,
+  type WebVitalsSnapshot,
+} from "@/lib/webVitalsMonitor";
+
+export const DIAGNOSTICS_STORAGE_KEY = "dashboard_perf_diagnostics";
 
 export interface DashboardPerfSnapshot {
   /** Largest Contentful Paint (ms) if reported by the browser. */
@@ -31,6 +45,10 @@ export interface DashboardPerfSnapshot {
   loafTotalBlockingMs: number;
   /** Rolling requestAnimationFrame cadence and missed-frame data. */
   frameBudget: FrameBudgetSnapshot;
+  /** Official Core Web Vitals and attribution snapshot from `web-vitals/attribution`. */
+  webVitals: WebVitalsSnapshot;
+  /** Real User Monitoring snapshot collected by `perfume.js`. */
+  perfume: PerfumeSnapshot;
   /** Supported PerformanceObserver entry types active in this session. */
   supportedTypes: string[];
   /** Timestamp (ms since epoch) of the most recent metric update. */
@@ -149,6 +167,8 @@ function createInitialSnapshot(supportedTypes: string[]): DashboardPerfSnapshot 
     loafWorstAttribution: null,
     loafTotalBlockingMs: 0,
     frameBudget: new FrameBudgetTracker().getSnapshot(),
+    webVitals: getWebVitalsSnapshot(),
+    perfume: getPerfumeSnapshot(),
     supportedTypes,
     updatedAt: Date.now(),
   };
@@ -216,13 +236,49 @@ function getLoafAttribution(entry: LongAnimationFrameEntry): DashboardLoafAttrib
   };
 }
 
+export function isDiagnosticsPersisted(): boolean {
+  if (typeof window === "undefined") return false;
+
+  try {
+    return window.localStorage.getItem(DIAGNOSTICS_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setDiagnosticsPersisted(enabled: boolean): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    if (enabled) {
+      window.localStorage.setItem(DIAGNOSTICS_STORAGE_KEY, "1");
+    } else {
+      window.localStorage.removeItem(DIAGNOSTICS_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage access failures in restricted environments.
+  }
+
+  if (enabled) {
+    startWebVitalsMonitor();
+    startPerfumeMonitor();
+    window.__dashboardPerf?.getReport();
+  }
+}
+
+export function getDashboardPerfReport(): DashboardPerfSnapshot | null {
+  if (typeof window === "undefined") return null;
+
+  return window.__dashboardPerf?.getReport() ?? null;
+}
+
 function shouldAutoEnablePerfObservers(): boolean {
   if (process.env.NODE_ENV !== "production") return true;
 
   try {
     if (window.location.search.includes("diagnostics=1")) return true;
 
-    if (window.localStorage.getItem("dashboard_perf_diagnostics") === "1") return true;
+    if (window.localStorage.getItem(DIAGNOSTICS_STORAGE_KEY) === "1") return true;
   } catch {
     // Ignore storage access failures in restricted environments.
   }
@@ -281,6 +337,8 @@ export function usePerfObserver(): void {
       if (started) return;
       started = true;
       frameId = requestAnimationFrame(sampleFrameBudget);
+      startWebVitalsMonitor();
+      startPerfumeMonitor();
 
       observeType(
         "largest-contentful-paint",
@@ -390,14 +448,10 @@ export function usePerfObserver(): void {
 
             const duration = roundDuration(entry.duration);
 
-            const blocking = roundDuration(
-              entry.blockingDuration ?? Math.max(0, duration - 50),
-            );
+            const blocking = roundDuration(entry.blockingDuration ?? Math.max(0, duration - 50));
 
             snapshot.loafCount += 1;
-            snapshot.loafTotalBlockingMs = roundDuration(
-              snapshot.loafTotalBlockingMs + blocking,
-            );
+            snapshot.loafTotalBlockingMs = roundDuration(snapshot.loafTotalBlockingMs + blocking);
 
             if (snapshot.loafWorstMs === null || duration > snapshot.loafWorstMs) {
               snapshot.loafWorstMs = duration;
@@ -425,10 +479,14 @@ export function usePerfObserver(): void {
       getReport: () => {
         startObservers();
         snapshot.frameBudget = frameBudget.getSnapshot();
+        snapshot.webVitals = getWebVitalsSnapshot();
+        snapshot.perfume = getPerfumeSnapshot();
 
         return {
           ...snapshot,
           frameBudget: { ...snapshot.frameBudget },
+          webVitals: snapshot.webVitals,
+          perfume: snapshot.perfume,
           supportedTypes: [...snapshot.supportedTypes],
         };
       },
@@ -438,6 +496,8 @@ export function usePerfObserver(): void {
         clsSessionValue = 0;
         interactionDurations.clear();
         frameBudget.reset();
+        resetWebVitalsSnapshot();
+        resetPerfumeSnapshot();
         lastFrameTimestamp = 0;
         snapshot = createInitialSnapshot([...activeTypes]);
       },
