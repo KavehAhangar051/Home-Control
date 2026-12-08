@@ -288,9 +288,9 @@ jobs:
                 exit 1
               fi
 
-              # Keep the upload cadence below burst limits; the retry path uses longer backoff.
+              # GitHub recommends at least one second between mutative requests; retry uses longer backoff.
               if (( UPLOAD_INDEX < ${#NEEDS_UPLOAD[@]} )); then
-                sleep 2
+                sleep 1
               fi
             done
           fi

@@ -18,7 +18,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { usePreferencesStore, type SegmentPersonalization } from "@/features/iot/hooks/usePreferencesStore";
+import {
+  usePreferencesStore,
+  type SegmentPersonalization,
+} from "@/features/iot/hooks/usePreferencesStore";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { isAnalogInputSegment } from "@/features/iot/utils/analogInput";
 import { isAnalogOutputSegment } from "@/features/iot/utils/analogOutput";
@@ -104,27 +107,45 @@ export default function SegmentPersonalizationSection() {
 
   if (!editableSegments.length) {
     return (
-      <section className="space-y-3 text-right" dir="rtl" aria-labelledby="segment-personalization-title">
+      <section
+        className="space-y-3 text-right"
+        dir="rtl"
+        aria-labelledby="segment-personalization-title"
+      >
         <div className="flex items-center gap-2">
           <Palette className="size-4 text-accent3" aria-hidden="true" />
-          <h2 id="segment-personalization-title" className="text-sm font-semibold text-text-primary">
+          <h2
+            id="segment-personalization-title"
+            className="text-sm font-semibold text-text-primary"
+          >
             شخصی‌سازی قطعات
           </h2>
         </div>
         <div className="rounded-xl border border-dashed border-border-color bg-bg-main/60 px-4 py-9 text-center">
-          <p className="text-sm font-semibold text-text-primary">هنوز قطعه‌ای برای شخصی‌سازی وجود ندارد</p>
-          <p className="mt-1 text-xs leading-5 text-text-secondary">ابتدا یک قطعه به داشبورد اضافه کنید.</p>
+          <p className="text-sm font-semibold text-text-primary">
+            هنوز قطعه‌ای برای شخصی‌سازی وجود ندارد
+          </p>
+          <p className="mt-1 text-xs leading-5 text-text-secondary">
+            ابتدا یک قطعه به داشبورد اضافه کنید.
+          </p>
         </div>
       </section>
     );
   }
 
   return (
-    <section className="space-y-5 text-right" dir="rtl" aria-labelledby="segment-personalization-title">
+    <section
+      className="space-y-5 text-right"
+      dir="rtl"
+      aria-labelledby="segment-personalization-title"
+    >
       <header className="space-y-1">
         <div className="flex items-center gap-2">
           <Palette className="size-4 text-accent3" aria-hidden="true" />
-          <h2 id="segment-personalization-title" className="text-sm font-semibold text-text-primary">
+          <h2
+            id="segment-personalization-title"
+            className="text-sm font-semibold text-text-primary"
+          >
             شخصی‌سازی قطعات
           </h2>
         </div>
@@ -134,7 +155,10 @@ export default function SegmentPersonalizationSection() {
       </header>
 
       <div className="space-y-1.5">
-        <label htmlFor="segment-personalization-target" className="block text-xs font-medium text-text-secondary">
+        <label
+          htmlFor="segment-personalization-target"
+          className="block text-xs font-medium text-text-secondary"
+        >
           انتخاب قطعه
         </label>
         <Select
@@ -165,26 +189,41 @@ export default function SegmentPersonalizationSection() {
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-text-primary">{selectedSegment.title}</p>
-                  <p className="mt-1 text-xs text-text-secondary">{getSegmentTypeLabel(selectedSegment)}</p>
+                  <p className="truncate text-sm font-semibold text-text-primary">
+                    {selectedSegment.title}
+                  </p>
+                  <p className="mt-1 text-xs text-text-secondary">
+                    {getSegmentTypeLabel(selectedSegment)}
+                  </p>
                 </div>
                 <span
                   className="size-9 shrink-0 rounded-lg border border-border-color/70 bg-card-bg-solid"
-                  style={draftPersonalization.accentColor ? { borderColor: draftPersonalization.accentColor } : undefined}
+                  style={
+                    draftPersonalization.accentColor
+                      ? { borderColor: draftPersonalization.accentColor }
+                      : undefined
+                  }
                   aria-hidden="true"
                 />
               </div>
               {isAnalogOutput && (
                 <div className="space-y-2 border-t border-border-color/70 pt-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-text-secondary">پیش‌نمایش اسلایدر</span>
-                    <span className="font-mono text-xs font-semibold tabular-nums text-text-primary" dir="ltr">
+                    <span className="text-xs font-medium text-text-secondary">
+                      پیش‌نمایش اسلایدر
+                    </span>
+                    <span
+                      className="font-mono text-xs font-semibold tabular-nums text-text-primary"
+                      dir="ltr"
+                    >
                       {previewValue}%
                     </span>
                   </div>
                   <DashboardSlider
                     defaultVariant="fluid"
-                    variantOverride={selectedSliderVariant === "auto" ? undefined : selectedSliderVariant}
+                    variantOverride={
+                      selectedSliderVariant === "auto" ? undefined : selectedSliderVariant
+                    }
                     min={0}
                     max={100}
                     step={1}
@@ -202,11 +241,15 @@ export default function SegmentPersonalizationSection() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 @md/workspace:grid-cols-2">
-            <div className={`relative space-y-2 rounded-xl border border-border-color bg-card-bg-solid p-3 ${openPicker === "background" ? "z-30" : "z-0"}`}>
+            <div
+              className={`relative space-y-2 rounded-xl border border-border-color bg-card-bg-solid p-3 ${openPicker === "background" ? "z-30" : "z-0"}`}
+            >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="text-xs font-semibold text-text-primary">رنگ پس‌زمینه</h3>
-                  <p className="mt-1 text-[11px] text-text-secondary">رنگ به‌صورت ملایم با سطح کارت ترکیب می‌شود.</p>
+                  <p className="mt-1 text-[11px] text-text-secondary">
+                    رنگ به‌صورت ملایم با سطح کارت ترکیب می‌شود.
+                  </p>
                 </div>
                 <ColorPicker
                   value={draftPersonalization.backgroundColor || "#26313F"}
@@ -228,7 +271,9 @@ export default function SegmentPersonalizationSection() {
                     </div>
                     <ColorPickerHexInput />
                     <ColorPickerPresets>
-                      {QUICK_SWATCHES.map((color) => <ColorPickerPreset key={color} value={color} />)}
+                      {QUICK_SWATCHES.map((color) => (
+                        <ColorPickerPreset key={color} value={color} />
+                      ))}
                     </ColorPickerPresets>
                   </ColorPickerContent>
                 </ColorPicker>
@@ -239,7 +284,10 @@ export default function SegmentPersonalizationSection() {
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    setDraftPersonalization((current) => ({ ...current, backgroundColor: undefined }));
+                    setDraftPersonalization((current) => ({
+                      ...current,
+                      backgroundColor: undefined,
+                    }));
                   }}
                   className="h-8 px-2 text-[11px]"
                 >
@@ -248,11 +296,15 @@ export default function SegmentPersonalizationSection() {
               )}
             </div>
 
-            <div className={`relative space-y-2 rounded-xl border border-border-color bg-card-bg-solid p-3 ${openPicker === "accent" ? "z-30" : "z-0"}`}>
+            <div
+              className={`relative space-y-2 rounded-xl border border-border-color bg-card-bg-solid p-3 ${openPicker === "accent" ? "z-30" : "z-0"}`}
+            >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="text-xs font-semibold text-text-primary">رنگ حاشیه و تأکید</h3>
-                  <p className="mt-1 text-[11px] text-text-secondary">برای پیدا کردن سریع‌تر قطعه در نگاه اول.</p>
+                  <p className="mt-1 text-[11px] text-text-secondary">
+                    برای پیدا کردن سریع‌تر قطعه در نگاه اول.
+                  </p>
                 </div>
                 <ColorPicker
                   value={draftPersonalization.accentColor || "#3B82F6"}
@@ -274,7 +326,9 @@ export default function SegmentPersonalizationSection() {
                     </div>
                     <ColorPickerHexInput />
                     <ColorPickerPresets>
-                      {QUICK_SWATCHES.map((color) => <ColorPickerPreset key={color} value={color} />)}
+                      {QUICK_SWATCHES.map((color) => (
+                        <ColorPickerPreset key={color} value={color} />
+                      ))}
                     </ColorPickerPresets>
                   </ColorPickerContent>
                 </ColorPicker>
@@ -310,14 +364,21 @@ export default function SegmentPersonalizationSection() {
                       key={option.id}
                       type="button"
                       onClick={() =>
-                        setDraftPersonalization((current) => ({ ...current, sliderVariant: option.id }))
+                        setDraftPersonalization((current) => ({
+                          ...current,
+                          sliderVariant: option.id,
+                        }))
                       }
                       aria-pressed={isSelected}
                       className={`flex min-h-11 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-right transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${isSelected ? "border-accent3 bg-card-hover-bg" : "border-border-color bg-card-bg-solid hover:bg-card-hover-bg/60"}`}
                     >
                       <span className="min-w-0">
-                        <span className="block text-xs font-semibold text-text-primary">{option.title}</span>
-                        <span className="mt-0.5 block text-[10px] text-text-muted" dir="ltr">{option.englishName}</span>
+                        <span className="block text-xs font-semibold text-text-primary">
+                          {option.title}
+                        </span>
+                        <span className="mt-0.5 block text-[10px] text-text-muted" dir="ltr">
+                          {option.englishName}
+                        </span>
                       </span>
                       <span
                         className={`size-4 shrink-0 rounded-full border ${isSelected ? "border-accent3 bg-accent3 shadow-[inset_0_0_0_3px_var(--card-bg-solid)]" : "border-border-color"}`}
