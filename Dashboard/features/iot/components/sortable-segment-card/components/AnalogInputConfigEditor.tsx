@@ -123,12 +123,15 @@ export default function AnalogInputConfigEditor({
       interpretation,
       resolution,
     );
+
     const nextInterpretation = { ...interpretation, lm35Calibration: nextCalibration };
+
     const nextDeltaThreshold = analogInputDisplayDeltaToRawValue(
       temperatureDelta,
       nextInterpretation,
       resolution,
     );
+
     setInterpretation(nextInterpretation);
     setDeltaThreshold(nextDeltaThreshold);
     persistConfig(source, nextInterpretation, nextDeltaThreshold);
@@ -173,16 +176,19 @@ export default function AnalogInputConfigEditor({
 
   const handleResolutionChange = (value: number) => {
     const nextResolution = clampAdcResolution(value);
+
     const temperatureDelta =
       source === "sensor" && interpretation.model === "lm35"
         ? analogInputRawDeltaToDisplayValue(deltaThreshold, interpretation, resolution)
         : null;
+
     const nextInterpretation = rescaleAnalogInputInterpretation(
       interpretation,
       source,
       resolution,
       nextResolution,
     );
+
     const nextDeltaThreshold =
       temperatureDelta === null
         ? clampAdcDeltaThreshold(deltaThreshold, nextResolution)
@@ -928,6 +934,7 @@ export default function AnalogInputConfigEditor({
               : deltaThreshold}
             onChange={(event) => {
               const value = Number(event.target.value);
+
               if (!Number.isFinite(value)) return;
               setDeltaThreshold(
                 interpretation.model === "lm35"

@@ -424,6 +424,7 @@ export function evaluateMacroCondition(
         : (segment?.analogValue ?? 0);
 
       const unit: MacroValueUnit = condition.unit ?? "percent";
+
       const interpretedRange = getAnalogInputDisplayRange(
         normalizeAnalogInputInterpretation(
           segment?.analogInterpretation,
@@ -784,6 +785,7 @@ function normalizeMacroActionCondition(
       raw.unit === "raw" || raw.unit === "interpreted" ? raw.unit : "percent";
 
     const val = isJsonNumber(raw.value) ? Math.max(0, raw.value) : 0;
+
     const unitMax =
       unit === "raw"
         ? MAX_ANALOG_OUTPUT_VALUE

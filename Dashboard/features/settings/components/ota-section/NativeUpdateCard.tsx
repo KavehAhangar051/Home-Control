@@ -103,6 +103,7 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
         latest,
         deviceResult.status === "fulfilled" ? deviceResult.value.processAbi : undefined,
       );
+
       setRelease(selectedRelease);
       setStatus("available");
     };

@@ -99,11 +99,13 @@ export function validateConditionEntry(
       ),
       sourceSeg.adcResolution,
     );
+
     if (cond.unit === "interpreted" && interpretedRange.unit === "ADC") {
       return `${labelPrefix}: برای استفاده از واحد تفسیرشده، ابتدا سنسور را کالیبره کنید.`;
     }
 
     const minLimit = cond.unit === "interpreted" ? interpretedRange.min : 0;
+
     const maxLimit =
       cond.unit === "raw"
         ? getAdcMaxValue(clampAdcResolution(sourceSeg.adcResolution))

@@ -283,10 +283,12 @@ export async function fetchLatestNativeRelease(
     if (response.status === 403) {
       throw new Error("محدودیت درخواست GitHub API اعمال شده است. کمی بعد دوباره تلاش کنید.");
     }
+
     throw new Error(`دریافت انتشارهای Native از GitHub ناموفق بود (HTTP ${response.status}).`);
   }
 
   const payload: unknown = await response.json();
+
   if (!Array.isArray(payload)) throw new Error("پاسخ GitHub برای انتشارهای Native معتبر نیست.");
 
   const releases = payload
@@ -307,21 +309,27 @@ export async function fetchLatestNativeRelease(
     );
 
   const release = releases[0];
+
   if (!release) return null;
 
   const expectedPrefix = `${RELEASE_DOWNLOAD_PREFIX}${encodeURIComponent(release.tag_name)}/`;
+
   const validateApkAsset = (
     asset: GitHubReleaseAsset | undefined,
     expectedName: string,
+    required = false,
   ): NativeApkDownload | null => {
     if (!asset || asset.name !== expectedName || asset.size <= 0) return null;
     const digestMatch = /^sha256:([a-f0-9]{64})$/i.exec(asset.digest ?? "");
+
     if (!digestMatch) return null;
 
     let url: URL;
+
     try {
       url = new URL(asset.browser_download_url);
     } catch {
+      if (required) throw new Error("آدرس فایل APK معتبر نیست.");
       return null;
     }
 
@@ -331,6 +339,7 @@ export async function fetchLatestNativeRelease(
       !url.href.startsWith(expectedPrefix) ||
       !url.pathname.endsWith(`/${expectedName}`)
     ) {
+      if (required) throw new Error("آدرس فایل APK با مسیر انتشار رسمی مطابقت ندارد.");
       return null;
     }
 
@@ -344,12 +353,15 @@ export async function fetchLatestNativeRelease(
   const universalAsset = validateApkAsset(
     release.assets.find((item) => item.name === "Home-Control-Dashboard.apk"),
     "Home-Control-Dashboard.apk",
+    true,
   );
+
   if (!universalAsset) {
     throw new Error("فایل APK عمومی یا هش SHA-256 معتبر آن در آخرین انتشار Native پیدا نشد.");
   }
 
   let releaseUrl: URL;
+
   try {
     releaseUrl = new URL(release.html_url);
   } catch {
@@ -369,10 +381,12 @@ export async function fetchLatestNativeRelease(
     ["armeabi-v7a", "Home-Control-Dashboard-armeabi-v7a.apk"],
     ["x86", "Home-Control-Dashboard-x86.apk"],
   ];
+
   const abiDownloads: Partial<Record<NativeAbi, NativeApkDownload>> = {};
 
   for (const [abi, name] of abiAssets) {
     const verified = validateApkAsset(release.assets.find((item) => item.name === name), name);
+
     if (verified) abiDownloads[abi] = verified;
   }
 
@@ -404,7 +418,9 @@ export function selectNativeReleaseDownload(
     processAbi === "arm64-v8a" || processAbi === "armeabi-v7a" || processAbi === "x86"
       ? processAbi
       : null;
+
   const selected = selectedAbi ? release.abiDownloads[selectedAbi] : undefined;
+
   if (!selected) return { ...release, selectedAbi: null };
 
   return {

@@ -30,25 +30,31 @@ export default function LdrCalibrationEditor({
   const preview = fitLdrCalibration(calibration.points, resolution);
   const appliedPoints = calibration.applied?.points ?? [];
   const draftPoints = [...calibration.points].sort((left, right) => left.rawAdc - right.rawAdc);
+
   const draftMatchesApplied =
     calibration.applied !== null &&
     draftPoints.length === appliedPoints.length &&
     draftPoints.every((point, index) => {
       const appliedPoint = appliedPoints[index];
+
       return (
         appliedPoint !== undefined &&
         point.rawAdc === appliedPoint.rawAdc &&
         point.lux === appliedPoint.lux
       );
     });
+
   const maxRawValue = (1 << resolution) - 1;
+
   const isLiveRawValueValid =
     liveRawValue !== undefined &&
     Number.isFinite(liveRawValue) &&
     liveRawValue >= 0 &&
     liveRawValue <= maxRawValue;
+
   const isPointLimitReached = calibration.points.length >= MAX_LDR_CALIBRATION_POINTS;
   const parsedReferenceLux = Number(referenceLux);
+
   const isReferenceLuxValid =
     referenceLux.trim().length > 0 &&
     Number.isFinite(parsedReferenceLux) &&
@@ -173,6 +179,7 @@ export default function LdrCalibrationEditor({
                   value={point.lux}
                   onChange={(event) => {
                     const lux = Number(event.target.value);
+
                     if (
                       !Number.isFinite(lux) ||
                       lux < 0 ||
@@ -201,6 +208,7 @@ export default function LdrCalibrationEditor({
                   value={point.rawAdc}
                   onChange={(event) => {
                     const rawAdc = Number(event.target.value);
+
                     if (
                       !Number.isInteger(rawAdc) ||
                       rawAdc < 0 ||

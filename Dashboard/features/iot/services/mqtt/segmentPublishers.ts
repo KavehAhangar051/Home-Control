@@ -609,6 +609,7 @@ function encodeConditionListForWire(
 
     const matchedSeg = segments?.find((s) => s.pin.trim() === String(parsedPin));
     const preserveInterpretedPrecision = c.parameter === "analog_input" && c.unit === "interpreted";
+
     const rawValInput = isJsonNumber(c.value)
       ? Math.max(0, preserveInterpretedPrecision ? c.value : Math.round(c.value))
       : 0;
@@ -624,6 +625,7 @@ function encodeConditionListForWire(
           matchedSeg?.analogInputSource ?? "sensor",
           matchedSeg?.adcResolution,
         );
+
         const displayRange = getAnalogInputDisplayRange(interpretation, matchedSeg?.adcResolution);
 
         return displayRange.unit === "ADC"

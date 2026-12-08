@@ -44,6 +44,7 @@ export function getConditionComponentFilter(
     if (segment.analogInputSource === "resistor") return "resistor";
 
     if (segment.analogInterpretation?.model === "lm35") return "lm35";
+
     if (segment.analogInterpretation?.model === "ldr") return "ldr";
 
     return "analog-sensor";

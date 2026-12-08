@@ -277,11 +277,13 @@ export function ActionConditionsEditor({
               selectedInterpretation,
               selectedSegment?.adcResolution,
             );
+
             const canUseInterpretedUnit =
               cond.parameter === "analog_input" && interpretedRange.unit !== "ADC";
 
             const numericMin =
               cond.unit === "interpreted" && canUseInterpretedUnit ? interpretedRange.min : 0;
+
             const numericMax =
               cond.unit === "raw"
                 ? rawMaxLimit

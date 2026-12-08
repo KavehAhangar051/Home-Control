@@ -40,9 +40,11 @@ export default function AnalogInputSettingsPanel({
 }: AnalogInputSettingsPanelProps) {
   const maxValue = getAdcMaxValue(adcResolution);
   const usesLm35 = analogInputSource === "sensor" && interpretation.model === "lm35";
+
   const deltaDisplayValue = usesLm35
     ? analogInputRawDeltaToDisplayValue(adcDeltaThreshold, interpretation, adcResolution)
     : adcDeltaThreshold;
+
   const deltaDisplayMax = usesLm35
     ? Math.min(150, analogInputRawDeltaToDisplayValue(maxValue, interpretation, adcResolution))
     : maxValue;
@@ -354,6 +356,7 @@ export default function AnalogInputSettingsPanel({
                 const value = usesLm35
                   ? Number.parseFloat(event.target.value)
                   : Number.parseInt(event.target.value, 10);
+
                 if (!Number.isFinite(value)) return;
                 setAdcDeltaThreshold(
                   usesLm35

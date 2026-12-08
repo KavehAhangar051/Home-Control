@@ -228,12 +228,14 @@ export function useAddSegmentForm(
 
   const handleAdcResolutionChange = (nextRes: number) => {
     const clampedRes = clampAdcResolution(nextRes);
+
     const nextInterpretation = rescaleAnalogInputInterpretation(
       analogInputInterpretation,
       analogInputSource,
       adcResolution,
       clampedRes,
     );
+
     const temperatureDelta =
       analogInputSource === "sensor" && analogInputInterpretation.model === "lm35"
         ? analogInputRawDeltaToDisplayValue(adcDeltaThreshold, analogInputInterpretation, adcResolution)
