@@ -5,7 +5,7 @@
 **Reviewed branch:** `main`  
 **Reviewed baseline commit:** `76280916aafdcadb967070dfe002e321602da246`  
 **Decision:** [ADR-001](../.ai-architect/decisions/ADR-001-modular-monolith.md)  
-**Contract:** [architecture-contract.yaml](../.ai-architect/architecture-contract.yaml), revision 5
+**Contract:** [architecture-contract.yaml](../.ai-architect/architecture-contract.yaml), revision 6
 
 ## Executive result
 
@@ -231,3 +231,22 @@ The reviewed code was checked against current-main Dashboard, Firmware, and Work
 ### Verification and limitations
 
 The M3/M4 findings are source-level ownership and dependency checks. No data migration, native plugin change, browser runtime change, Android/iOS build, or physical-device test was performed. The existing M2 runtime change is separately versioned as Dashboard 1.21.4; this follow-up changes architecture records only.
+
+
+## App Router composition boundary follow-up (8 December 2026)
+
+### F-010 — App Router imports now use feature-owned public facades
+
+**Classification:** Corrected  
+**Severity:** Medium if the boundary is bypassed  
+**Confidence:** High for the two inspected entry points and the rule implementation
+
+- `app/page.tsx` previously imported `DashboardClientEntry` from the Dashboard feature's private `components/layout` path. It now imports the explicit `features/dashboard/public/DashboardClientEntry` facade.
+- `app/layout.tsx` previously imported the OTA bootstrap from the Settings feature's private component path. It now imports `features/settings/public/CapacitorUpdaterBootstrap`.
+- The repository-owned `anti-slop/no-cross-feature-private-imports` rule now also checks App Router source files, in addition to cross-feature imports. App Router modules may target only a feature root API or a focused public facade.
+
+The facades re-export the existing client components; their implementation, initialization order, and platform guards are unchanged. No Dashboard or Native runtime behavior, ESP32 protocol, MQTT topic, Worker API, or persistence contract changed.
+
+**Deliberately not included:** `components/MasterHeader/GroupColsSelector.tsx` and `GroupFilterSelector/index.tsx` still reference feature implementation paths. They belong to a separate app-chrome ownership migration; this bounded change does not claim that all non-feature source roots are now feature-independent.
+
+**Verification limits:** The project rules prohibit adding tests outside explicitly approved critical domain/protocol work, so the existing RuleTester file was not expanded. The existing Anti-Slop suite remains part of the push-triggered Oxlint workflow; the new App Router-specific branch has not been directly exercised in this remote-only session. No local lint, typecheck, regression, Build, or `bun run verify:ci` was run or required.

@@ -3,7 +3,7 @@
 ## Accepted decisions
 
 - **ADR-001:** Modular Monolith with selectively applied Hexagonal Architecture.
-- **Architecture contract:** `.ai-architect/architecture-contract.yaml`, revision 5.
+- **Architecture contract:** `.ai-architect/architecture-contract.yaml`, revision 6.
 - This plan guides future implementation. Recording the architecture does not authorize an application-code rewrite.
 
 ## Milestones
@@ -94,3 +94,6 @@
 
 
 **Verification result (8 December 2026):** The former 30 dynamic-import exceptions have been migrated to explicit public facades and the exact-location baseline has been removed. The latest recorded workflow run for the architecture follow-up was not polled to completion. The M2 change was reviewed against current Dashboard, Firmware, and Worker source; local lint, typecheck, regression, and Build commands were unavailable in this remote-only session.
+
+
+**App Router boundary follow-up (8 December 2026):** A current-main audit found that `app/page.tsx` and `app/layout.tsx` imported Dashboard and Settings implementation files directly. Both now consume explicit feature-owned public facades. The existing Oxlint rule also checks App Router imports, so new route/layout imports cannot bypass a feature's public entry point. This is a bounded composition-root correction; it does not change runtime behavior or external contracts. Feature-aware imports still present in `components/MasterHeader/` are a separate app-chrome ownership task and are not represented as resolved here.

@@ -4,7 +4,7 @@
 **Branch:** main  
 **Recorded:** 2026-12-08  
 **Architecture decision:** ADR-001  
-**Contract revision:** 5
+**Contract revision:** 6
 
 ## Product and runtime
 
@@ -58,6 +58,7 @@ Use a **Modular Monolith with selectively applied Hexagonal Architecture**:
 4. Use ports around meaningful external or volatile boundaries, not around every function.
 5. Keep concrete network and platform integrations in adapters.
 6. Keep device, Worker, browser-local, and Native data ownership distinct.
+7. Keep App Router route and layout imports on feature root APIs or focused `features/<feature>/public/` facades.
 
 ## Repository constraints
 

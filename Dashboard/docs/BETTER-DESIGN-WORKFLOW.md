@@ -47,6 +47,10 @@ A generic recommendation must never override an explicit product requirement or 
    - checks that were unavailable or not performed.
 5. Update `DESIGN.md` and the relevant architecture documentation when behavior, layout contracts, or reusable patterns change.
 
+## Current baseline audit
+
+See [docs/BETTER-DESIGN-AUDIT.md](BETTER-DESIGN-AUDIT.md) for the source-reviewed baseline, extracted token inventory, scoped findings, verification gaps and implementation order. Treat component-only comprehension warnings as hypotheses until the complete parent-composed screen is checked.
+
 ## Current product surfaces
 
 ### Add Component wizard

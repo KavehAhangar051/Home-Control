@@ -1,5 +1,5 @@
 schema_version: 1.0.0
-revision: 5
+revision: 6
 scope: Home-Control-Dashboard
 architecture_style: modular-monolith-with-selective-hexagonal-architecture
 
@@ -93,6 +93,10 @@ dependency_rules:
     target: shared-ui
     policy: allow
     rationale: Features may reuse feature-agnostic shared presentation primitives.
+  - source: app-composition
+    target: feature-modules
+    policy: require-entry-point
+    rationale: App Router routes and layouts compose features only through root APIs or explicit public facade modules.
   - source: iot-use-cases
     target: device-sync-adapter
     policy: allow-via-interface
@@ -132,7 +136,8 @@ dependency_rules:
     rationale: Shared visual primitives must not depend on product feature policy or implementation.
 
 required_practices:
-  - Keep each feature's behavior and private implementation inside its owning feature directory; expose only intentional public entry points such as `features/iot/index.ts` and `features/dashboard/index.ts`.
+  - Keep each feature's behavior and private implementation inside its owning feature directory; expose only intentional public entry points such as `features/iot/index.ts`, `features/dashboard/index.ts`, or a focused `features/<feature>/public/` facade.
+  - Keep App Router route and layout imports on feature root APIs or explicit public facades; do not import feature implementation files directly from `app/`.
   - Treat `tools/oxlint/anti-slop/legacy-feature-import-baseline.ts` as a temporary migration ledger only; never add new exceptions to avoid fixing a cross-feature dependency.
   - Add ports only for concrete external, volatile, or ownership boundaries; do not create interfaces solely for symmetry.
   - Keep MQTT, local WebSocket, Cloudflare Worker, browser, and Capacitor details in the adapter or platform layer that owns them.
@@ -152,6 +157,7 @@ required_practices:
 
 prohibited_practices:
   - Importing another feature's private components, hooks, stores, or service implementation.
+  - Importing feature-private implementation files directly from App Router routes or layouts.
   - Calling MQTT, WebSocket, or Cloudflare APIs directly from presentational components.
   - Importing React components or Zustand hooks directly into transport and persistence services.
   - Treating browser-local personal preferences as shared Worker configuration, or shared configuration as per-browser state.

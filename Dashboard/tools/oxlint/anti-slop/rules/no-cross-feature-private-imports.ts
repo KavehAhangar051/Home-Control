@@ -33,30 +33,31 @@ function isFeaturePublicEntry(path: string): boolean {
   return /(?:^|\/)features\/[^/]+(?:\/index(?:\.[cm]?[jt]sx?)?|\/public\/[^/]+(?:\.[cm]?[jt]sx?)?)?$/.test(path);
 }
 
-/** Keep cross-feature dependencies on deliberate feature entry points. */
+/** Keep App Router and cross-feature dependencies on deliberate feature entry points. */
 export const noCrossFeaturePrivateImportsRule = defineRule({
   meta: {
     type: "problem",
     docs: {
-      description: "Require cross-feature imports to use the target feature's public entry point.",
+      description: "Require App Router and cross-feature imports to use the target feature's public entry point.",
     },
     messages: {
       privateImport:
-        "Cross-feature imports must use the target feature's public entry point, not a private implementation path.",
+        "App Router and cross-feature imports must use the target feature's public entry point, not a private implementation path.",
     },
     schema: [],
   },
   createOnce(context) {
     let sourceFeature: string | null = null;
+    let sourceIsAppComposition = false;
 
     function inspect(node: ModuleReference): void {
-      if (!sourceFeature || !("source" in node) || !node.source || node.source.type !== "Literal") return;
+      if ((!sourceFeature && !sourceIsAppComposition) || !("source" in node) || !node.source || node.source.type !== "Literal") return;
       if (typeof node.source.value !== "string") return;
 
       const targetPath = resolveTargetPath(context.getFilename(), node.source.value);
       if (!targetPath) return;
       const targetFeature = featureName(targetPath);
-      if (!targetFeature || targetFeature === sourceFeature) return;
+      if (!targetFeature || (sourceFeature && targetFeature === sourceFeature)) return;
       if (isFeaturePublicEntry(targetPath)) return;
 
       context.report({
@@ -70,6 +71,7 @@ export const noCrossFeaturePrivateImportsRule = defineRule({
       before() {
         const filename = context.getFilename().replace(/\\/g, "/");
         sourceFeature = featureName(filename);
+        sourceIsAppComposition = /(?:^|\/)app\/.*\.[cm]?[jt]sx?$/.test(filename);
       },
       ImportDeclaration: inspect,
       ExportNamedDeclaration: inspect,

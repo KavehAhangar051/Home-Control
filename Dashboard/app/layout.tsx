@@ -5,7 +5,7 @@ import { DissolveProvider } from "@/components/dissolve/dust";
 import { GlobalToastProvider } from "@/components/dissolve/global-toast-provider";
 import { MotionProvider } from "@/components/MotionProvider";
 import RuntimeDiagnosticsBootstrap from "@/components/RuntimeDiagnosticsBootstrap";
-import CapacitorUpdaterBootstrap from "@/features/settings/components/ota-section/CapacitorUpdaterBootstrap";
+import CapacitorUpdaterBootstrap from "@/features/settings/public/CapacitorUpdaterBootstrap";
 import "./globals.css"; // Global styles
 
 const dana = localFont({
