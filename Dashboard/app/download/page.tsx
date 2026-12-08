@@ -9,7 +9,7 @@ import {
   PluckedNextLink,
 } from "@/components/microinteractions";
 import AndroidAppStageshow from "@/components/stageshow/AndroidAppStageshow";
-import { AndroidDownloadCard } from "@/features/settings";
+import AndroidDownloadCard from "@/features/settings/public/AndroidDownloadCard";
 
 const DOWNLOAD_TITLE = "دانلود اپلیکیشن اندروید | Home Control";
 const DOWNLOAD_DESCRIPTION = "دانلود و بررسی آخرین فایل نصب رسمی Home Control برای اندروید.";
