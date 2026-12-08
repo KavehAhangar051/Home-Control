@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 
+export const dynamic = "force-static";
+
 const SITE_URL =
   process.env.GITHUB_PAGES === "true"
     ? "https://kavehahangar051.github.io/Home-Control-Dashboard/"
