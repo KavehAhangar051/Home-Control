@@ -112,7 +112,11 @@ function StatCard({
   );
 }
 
-export default function SensorAnalyticsWorkspace() {
+interface SensorAnalyticsWorkspaceProps {
+  readonly children?: never;
+}
+
+export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspaceProps = {}) {
   const segments = useIoTStore((state) => state.segments);
   const pinValues = useIoTStore((state) => state.pinsAnalogValue);
   const isLocalConnected = useIoTStore((state) => state.isLocalWebSocketConnected);
