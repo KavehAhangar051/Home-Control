@@ -133,16 +133,13 @@ export default function ConditionsSection() {
 
                   if (!isValidManagedPin(inputPin)) {
                     showToast("شماره پایه قطعه ورودی معتبر نیست.", "error");
-
                     return;
                   }
 
                   if (isAnalogInput) {
                     const nextRanges = rule.analogRanges || [];
-
                     const effectiveAdcResolution =
                       pinsPwmResolution[segment.pin] ?? segment.adcResolution;
-
                     const rangeError = validateAnalogRangeRuleList(
                       nextRanges,
                       segment.pin,
@@ -152,7 +149,6 @@ export default function ConditionsSection() {
 
                     if (rangeError !== null) {
                       showToast(rangeError, "error");
-
                       return;
                     }
 
@@ -168,44 +164,38 @@ export default function ConditionsSection() {
                     setLocalRules((prev) => {
                       const next = { ...prev };
                       delete next[segment.id];
-
                       return next;
                     });
 
                     const workerRequired = nextRanges.some((range) => {
-
                       if (range.enabled === false) return false;
 
-                      const hasTimeGuard = range.conditions?.some(
-                        (condition) => condition.enabled !== false && condition.parameter === "time_range",
-                      ) ?? false;
-
+                      const hasTimeGuard =
+                        range.conditions?.some(
+                          (condition) =>
+                            condition.enabled !== false && condition.parameter === "time_range",
+                        ) ?? false;
                       const hasHttpAction = [...(range.onEnterActions ?? []), ...(range.onExitActions ?? [])]
                         .some((action) => action.actionKind === "http");
 
                       return hasTimeGuard || hasHttpAction;
                     });
 
-
-
-                  if (workerRequired) {
-
-
-                    if (manualSaveMode) {
-                        showToast("قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کنید.", "success");
+                    if (workerRequired) {
+                      if (manualSaveMode) {
+                        showToast(
+                          "قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کنید.",
+                          "success",
+                        );
                       } else {
-
                         const { result } = await persistStoreConfigToCloudflare({
                           successToast: "قوانین ورودی آنالوگ ذخیره و برای ESP ارسال شدند.",
                           errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کنید.",
                         });
 
-  
-
-                      if (!result.success) return;
+                        if (!result.success) return;
                       }
                     } else {
-
                       const delivered = publishUpdateAnalogRangeRulesCommand(
                         inputPin,
                         nextRanges,
@@ -226,18 +216,15 @@ export default function ConditionsSection() {
                   const highActions = isDigitalSensor
                     ? (rule.highActions || []).map((action) => ({ ...action, reqHold: 0 }))
                     : rule.highActions || [];
-
                   const lowActions = isDigitalSensor
                     ? (rule.lowActions || []).map((action) => ({ ...action, reqHold: 0 }))
                     : rule.lowActions || [];
-
                   const digitalError =
                     validateRuleActionList(highActions, segments, segment.pin) ??
                     validateRuleActionList(lowActions, segments, segment.pin);
 
                   if (digitalError !== null) {
                     showToast(`خطا در پایه: ${digitalError}`, "error");
-
                     return;
                   }
 
@@ -252,22 +239,24 @@ export default function ConditionsSection() {
                   setLocalRules((prev) => {
                     const next = { ...prev };
                     delete next[segment.id];
-
                     return next;
                   });
 
                   const workerRequired = [...highActions, ...lowActions].some((action) =>
                     action.actionKind === "http" ||
                     action.conditions?.some(
-                      (condition) => condition.enabled !== false && condition.parameter === "time_range",
+                      (condition) =>
+                        condition.enabled !== false && condition.parameter === "time_range",
                     ),
                   );
 
                   if (workerRequired) {
                     if (manualSaveMode) {
-                      showToast("قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کنید.", "success");
+                      showToast(
+                        "قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کنید.",
+                        "success",
+                      );
                     } else {
-
                       const { result } = await persistStoreConfigToCloudflare({
                         successToast: "قوانین ورودی دیجیتال ذخیره و برای ESP ارسال شدند.",
                         errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کنید.",
@@ -276,7 +265,6 @@ export default function ConditionsSection() {
                       if (!result.success) return;
                     }
                   } else {
-
                     const delivered = publishUpdateRuleCommand(
                       inputPin,
                       highActions,
