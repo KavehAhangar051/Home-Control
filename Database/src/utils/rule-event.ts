@@ -271,7 +271,7 @@ export async function handleWorkerRuleEvent(
 	}
 	const segments = getConfigSegments(config);
 	const sourceSegment = segments.find((segment) => parseManagedPin(segment?.pin) === sourcePin);
-	if (!sourceSegment?.rule) return;
+	if (!sourceSegment?.rule || sourceSegment.rule.active === false) return;
 
 	// Keep the Worker-side state cache aligned with the latest physical input transition.
 	const sourceUpdate: { value: boolean; analogValue?: number; resolution?: number } = {

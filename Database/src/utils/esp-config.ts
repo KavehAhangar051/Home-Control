@@ -259,11 +259,13 @@ const buildSegmentLine = (seg: PinConfig, pinNum: number, pinState: PinState): s
 			if (!range || range.enabled === false || firmwareRangeIndex >= MAX_ANALOG_RANGE_RULES) return;
 			const index = firmwareRangeIndex++;
 			const rangeHasTimeGuard = hasTimeRangeCondition(range.conditions);
+			const enterActions = getRangeActions(range, "enter");
+			const exitActions = getRangeActions(range, "exit");
 			if (rangeHasTimeGuard) workerRangeGuardMask |= (1 << index);
-			if (rangeHasTimeGuard || getRangeActions(range, "enter").some((action) => action.actionKind === "http")) {
+			if (enterActions.length > 0 && (rangeHasTimeGuard || enterActions.some((action) => action.actionKind === "http"))) {
 				workerEnterMask |= (1 << index);
 			}
-			if (rangeHasTimeGuard || getRangeActions(range, "exit").some((action) => action.actionKind === "http")) {
+			if (exitActions.length > 0 && (rangeHasTimeGuard || exitActions.some((action) => action.actionKind === "http"))) {
 				workerExitMask |= (1 << index);
 			}
 		});
@@ -336,7 +338,9 @@ const buildDigitalRuleActionLine = (
 	}`;
 
 	const condSuffix = buildConditionSuffix(act.conditions, act.conditionLogic, segmentByPin);
-	const workerPart = workerOnly ? ` w=1 ix=${actionIndex}` : "";
+	const workerPart = workerOnly
+		? ` w=1 ix=${actionIndex}${hasTimeRangeCondition(act.conditions) ? " wt=1" : ""}`
+		: "";
 	return `${prefix} tgt=${targetPin} hld=${hld} ${statePart} atp=${atp} dly=${dly} ${modePart}${workerPart}${condSuffix}\n`;
 };
 
