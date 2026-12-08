@@ -109,7 +109,7 @@ jobs:
             exit 0
           fi
 
-          printf '%s\\n' "$RELEASE_JSON" > release.json
+          printf '%s\n' "$RELEASE_JSON" > release.json
           if TAG_COMMIT="$(gh_api_with_retry "repos/$GITHUB_REPOSITORY/commits/$TAG")"; then
             TAG_SHA="$(jq -r '.sha // empty' <<<"$TAG_COMMIT")"
           else
@@ -139,5 +139,5 @@ jobs:
           print("Verified OTA draft is bound to the existing immutable tag, with ZIP asset and SHA-256 digest.")
           PY
 
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
+          gh_api_with_retry --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
           echo "Published verified OTA release $TAG."
