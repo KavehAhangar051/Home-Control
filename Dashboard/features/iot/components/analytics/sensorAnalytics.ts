@@ -21,10 +21,14 @@ function isSensorHistoryPoint(point: unknown): point is SensorHistoryPoint {
   );
 }
 
+function isNonArrayObject(value: unknown): value is object {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /** Parses browser-persisted JSON at the storage boundary and drops malformed samples. */
 export function parseStoredSensorHistory(serialized: string) {
   const parsed: unknown = JSON.parse(serialized);
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+  if (!isNonArrayObject(parsed)) return {};
 
   const history: SensorHistory = {};
   for (const [sensorId, rawPoints] of Object.entries(parsed)) {
