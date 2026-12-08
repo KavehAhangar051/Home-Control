@@ -21,13 +21,13 @@ export interface AdaptiveTierInput {
 }
 
 /** Minimum samples before the measured ratio is allowed to change the tier. */
-export const PERFORMANCE_TIER_WARMUP_SAMPLES = 60;
+const PERFORMANCE_TIER_WARMUP_SAMPLES = 60;
 
 /** Ratio above which a `"full"` session is demoted to `"lite"`. */
-export const PERFORMANCE_TIER_DEMOTE_RATIO = 0.08;
+const PERFORMANCE_TIER_DEMOTE_RATIO = 0.08;
 
 /** Ratio below which a `"lite"` session is allowed back to `"full"`. */
-export const PERFORMANCE_TIER_PROMOTE_RATIO = 0.02;
+const PERFORMANCE_TIER_PROMOTE_RATIO = 0.02;
 
 /**
  * Pure selector used by both the runtime observer and unit tests. Isolates the

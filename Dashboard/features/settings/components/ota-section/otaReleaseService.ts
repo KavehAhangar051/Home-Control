@@ -206,12 +206,15 @@ async function resolveHighestStableTrackRelease(
     cache: "no-store",
     signal,
   });
+
   if (!refsResponse.ok) throwGitHubHttpError(refsResponse.status, failureLabel);
 
   const refsPayload: unknown = await refsResponse.json();
+
   if (!Array.isArray(refsPayload)) throw new Error(invalidPayloadMessage);
 
   const refPrefix = `refs/tags/${prefix}`;
+
   const candidateTags = refsPayload
     .filter(isGitTagRefEntry)
     .map((entry) => entry.ref)
@@ -219,6 +222,7 @@ async function resolveHighestStableTrackRelease(
     .map((ref) => ref.slice("refs/tags/".length))
     .filter((tag) => {
       const parsed = parseSemVer(tag.slice(prefix.length));
+
       return parsed !== null && parsed.prerelease.length === 0;
     })
     .sort(
@@ -227,26 +231,32 @@ async function resolveHighestStableTrackRelease(
     );
 
   const latestTag = candidateTags[0];
+
   if (!latestTag) return null;
 
   const tagResponse = await fetch(
     `${RELEASE_BY_TAG_API}${encodeURIComponent(latestTag)}`,
     { headers: GITHUB_API_HEADERS, cache: "no-store", signal },
   );
+
   if (tagResponse.status === 404) {
     throw new Error(
       `نسخه ${latestTag} در GitHub دارای Tag است اما Release رسمی آن هنوز منتشر نشده است؛ برای جلوگیری از ارائه نسخه قدیمی، به‌روزرسانی متوقف شد.`,
     );
   }
+
   if (!tagResponse.ok) throwGitHubHttpError(tagResponse.status, failureLabel);
 
   const tagPayload: unknown = await tagResponse.json();
+
   if (!isGitHubRelease(tagPayload)) throw new Error(invalidPayloadMessage);
+
   if (tagPayload.tag_name !== latestTag || tagPayload.draft || tagPayload.prerelease) {
     throw new Error(
       `انتشار رسمی ${latestTag} هنوز کامل و قابل دریافت نیست؛ نسخه قدیمی‌تر به‌عنوان آخرین نسخه معرفی نمی‌شود.`,
     );
   }
+
   return tagPayload;
 }
 
@@ -527,6 +537,7 @@ export function selectNativeReleaseDownload(
   const abiBridgeVersion = currentNativeVersion
     ? compareSemVer(currentNativeVersion, "1.4.7")
     : null;
+
   if (abiBridgeVersion === null || abiBridgeVersion < 0) {
     return { ...release, selectedAbi: null };
   }
@@ -537,6 +548,7 @@ export function selectNativeReleaseDownload(
       : legacyProcessAbi
         ? [legacyProcessAbi]
         : [];
+
   const selectedAbi = candidates.find(
     (abi): abi is NativeAbi =>
       (abi === "arm64-v8a" ||
@@ -545,9 +557,13 @@ export function selectNativeReleaseDownload(
         abi === "x86_64") &&
       release.abiDownloads[abi] !== undefined,
   );
+
   if (!selectedAbi) return null;
+
   const selected = release.abiDownloads[selectedAbi];
+
   if (!selected) return null;
+
   return {
     ...release,
     downloadUrl: selected.downloadUrl,
