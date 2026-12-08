@@ -1673,41 +1673,36 @@ async function prepareWebKitDependency() {
 
 
 
-async function removeRedundantAbiSplits() {
+async function configureAbiSplits() {
   let gradle = await readFile(APP_GRADLE, "utf8");
-  const marker = "// Home Control: device-optimized Android ABI packages.";
-  const markerIndex = gradle.indexOf(marker);
+  const marker = "// Home Control: Vosk-compatible ABI APK variants.";
 
-  if (markerIndex < 0) {
-    console.info("[Android] No project-owned ABI split configuration; keeping one universal APK.");
+  if (gradle.includes(marker)) {
+    const configured =
+      gradle.includes("include 'armeabi-v7a', 'arm64-v8a', 'x86'") &&
+      gradle.includes("universalApk true");
+    if (!configured) throw new Error("The project-owned Android ABI split configuration is incomplete or unsupported.");
+    console.info("[Android] Vosk ABI-specific APKs and the universal fallback are already configured.");
     return;
   }
 
-  const blockStart = gradle.indexOf("splits {", markerIndex);
-  const braceStart = gradle.indexOf("{", blockStart);
-  if (blockStart < 0 || braceStart < 0) {
-    throw new Error("The project-owned Android ABI split block is malformed.");
-  }
-
-  let depth = 0;
-  let blockEnd = -1;
-  for (let index = braceStart; index < gradle.length; index += 1) {
-    if (gradle[index] === "{") depth += 1;
-    if (gradle[index] === "}") depth -= 1;
-    if (depth === 0) {
-      blockEnd = index + 1;
-      break;
-    }
-  }
-
-  if (blockEnd < 0) {
-    throw new Error("The project-owned Android ABI split block is not closed.");
-  }
-
-  const lineStart = gradle.lastIndexOf("\n", markerIndex) + 1;
-  gradle = gradle.slice(0, lineStart) + gradle.slice(blockEnd).replace(/^\r?\n/, "");
+  gradle += [
+    "",
+    marker,
+    "android {",
+    "    splits {",
+    "        abi {",
+    "            enable true",
+    "            reset()",
+    "            include 'armeabi-v7a', 'arm64-v8a', 'x86'",
+    "            universalApk true",
+    "        }",
+    "    }",
+    "}",
+    "",
+  ].join("\n");
   await writeFile(APP_GRADLE, gradle);
-  console.info("[Android] Removed redundant ABI splits; the universal APK is the only sideload package.");
+  console.info("[Android] Configured ARMv7, ARM64 and x86 APKs plus the universal fallback.");
 }
 
 async function configureReleaseOptimization() {
@@ -1816,7 +1811,7 @@ async function main() {
   await prepareAndroidManifestPermissions();
   await prepareWebKitDependency();
   await configureVoskDependency();
-  await removeRedundantAbiSplits();
+  await configureAbiSplits();
   await configureReleaseOptimization();
   await configureTemporaryReleaseSigning();
   console.info("[Android] Native Capacitor optimizations are ready.");

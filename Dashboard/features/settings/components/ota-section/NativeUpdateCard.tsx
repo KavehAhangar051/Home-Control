@@ -14,6 +14,7 @@ import { AndroidRuntimePermissions } from "@/lib/capacitor/android-permissions";
 import { compareSemVer } from "@/lib/versioning/semver";
 import {
   fetchLatestNativeRelease,
+  selectNativeReleaseDownload,
   type NativeRelease,
   summarizeReleaseNotes,
 } from "./otaReleaseService";
@@ -98,7 +99,11 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
         return;
       }
 
-      setRelease(latest);
+      const selectedRelease = selectNativeReleaseDownload(
+        latest,
+        deviceResult.status === "fulfilled" ? deviceResult.value.processAbi : undefined,
+      );
+      setRelease(selectedRelease);
       setStatus("available");
     };
 
@@ -113,6 +118,15 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
       mounted = false;
     };
   }, [currentVersion]);
+
+  const packageVariantLabel =
+    release?.selectedAbi === "arm64-v8a"
+      ? "ARM64"
+      : release?.selectedAbi === "armeabi-v7a"
+        ? "ARMv7"
+        : release?.selectedAbi === "x86"
+          ? "x86"
+          : "عمومی";
 
   const openDownload = async () => {
     if (!release || isOpening) return;
@@ -199,12 +213,15 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
                 ) : (
                   <Download className="size-4" aria-hidden="true" />
                 )}
-                دریافت APK نسخه {release.version}
+                دریافت APK {packageVariantLabel} نسخه {release.version}
                 <ExternalLink className="size-3.5 opacity-70" aria-hidden="true" />
               </button>
               <p className="text-[11px] leading-5 text-text-muted">
-                فایل در مرورگر سیستم دریافت می‌شود. پس از دانلود، فایل APK را باز کن و نصب به‌روزرسانی
-                را در Android تأیید کن؛ برنامه را حذف نکن.
+                {release.selectedAbi
+                  ? "نسخه متناسب با معماری پردازنده انتخاب شده است."
+                  : "نسخه عمومی برای سازگاری با این دستگاه انتخاب شده است."}{" "}
+                فایل در مرورگر سیستم دریافت می‌شود؛ پس از دانلود، APK را باز کن و نصب را در Android
+                تأیید کن. برنامه را حذف نکن.
               </p>
               {opened && (
                 <p role="status" className="text-xs text-emerald-600">

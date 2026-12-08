@@ -58,7 +58,18 @@ export interface OtaRelease {
   deltaFileCount?: number;
 }
 
-export type NativeRelease = OtaRelease;
+export type NativeAbi = "arm64-v8a" | "armeabi-v7a" | "x86";
+
+export interface NativeApkDownload {
+  downloadUrl: string;
+  size: number;
+  sha256: string;
+}
+
+export interface NativeRelease extends OtaRelease {
+  abiDownloads: Partial<Record<NativeAbi, NativeApkDownload>>;
+  selectedAbi: NativeAbi | null;
+}
 
 function isNullableJsonString(value: unknown): value is string | null {
   return value === null || isJsonString(value);
@@ -253,8 +264,8 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
 }
 
 /**
- * Returns the newest stable Native release only when its universal APK asset,
- * GitHub download URL and SHA-256 metadata are all present and valid.
+ * Returns the newest stable Native release with a verified universal fallback
+ * and any verified Vosk-compatible ABI-specific APKs.
  */
 export async function fetchLatestNativeRelease(
   signal?: AbortSignal,
@@ -272,15 +283,11 @@ export async function fetchLatestNativeRelease(
     if (response.status === 403) {
       throw new Error("محدودیت درخواست GitHub API اعمال شده است. کمی بعد دوباره تلاش کنید.");
     }
-
     throw new Error(`دریافت انتشارهای Native از GitHub ناموفق بود (HTTP ${response.status}).`);
   }
 
   const payload: unknown = await response.json();
-
-  if (!Array.isArray(payload)) {
-    throw new Error("پاسخ GitHub برای انتشارهای Native معتبر نیست.");
-  }
+  if (!Array.isArray(payload)) throw new Error("پاسخ GitHub برای انتشارهای Native معتبر نیست.");
 
   const releases = payload
     .filter(isGitHubRelease)
@@ -300,34 +307,54 @@ export async function fetchLatestNativeRelease(
     );
 
   const release = releases[0];
-
   if (!release) return null;
 
-  const asset = release.assets.find((item) => item.name === "Home-Control-Dashboard.apk");
-
-  if (!asset) {
-    throw new Error("فایل APK عمومی در آخرین انتشار Native پیدا نشد.");
-  }
-
-  const digestMatch = /^sha256:([a-f0-9]{64})$/i.exec(asset.digest ?? "");
-
-  if (!digestMatch) {
-    throw new Error("هش SHA-256 فایل APK در اطلاعات GitHub موجود نیست؛ دریافت متوقف شد.");
-  }
-
-  const downloadUrl = new URL(asset.browser_download_url);
   const expectedPrefix = `${RELEASE_DOWNLOAD_PREFIX}${encodeURIComponent(release.tag_name)}/`;
+  const validateApkAsset = (
+    asset: GitHubReleaseAsset | undefined,
+    expectedName: string,
+  ): NativeApkDownload | null => {
+    if (!asset || asset.name !== expectedName || asset.size <= 0) return null;
+    const digestMatch = /^sha256:([a-f0-9]{64})$/i.exec(asset.digest ?? "");
+    if (!digestMatch) return null;
 
-  if (
-    downloadUrl.protocol !== "https:" ||
-    downloadUrl.hostname !== "github.com" ||
-    !downloadUrl.href.startsWith(expectedPrefix) ||
-    !downloadUrl.pathname.endsWith("/Home-Control-Dashboard.apk")
-  ) {
-    throw new Error("آدرس فایل APK با انتشار رسمی پروژه مطابقت ندارد.");
+    let url: URL;
+    try {
+      url = new URL(asset.browser_download_url);
+    } catch {
+      return null;
+    }
+
+    if (
+      url.protocol !== "https:" ||
+      url.hostname !== "github.com" ||
+      !url.href.startsWith(expectedPrefix) ||
+      !url.pathname.endsWith(`/${expectedName}`)
+    ) {
+      return null;
+    }
+
+    return {
+      downloadUrl: url.href,
+      size: asset.size,
+      sha256: digestMatch[1].toLowerCase(),
+    };
+  };
+
+  const universalAsset = validateApkAsset(
+    release.assets.find((item) => item.name === "Home-Control-Dashboard.apk"),
+    "Home-Control-Dashboard.apk",
+  );
+  if (!universalAsset) {
+    throw new Error("فایل APK عمومی یا هش SHA-256 معتبر آن در آخرین انتشار Native پیدا نشد.");
   }
 
-  const releaseUrl = new URL(release.html_url);
+  let releaseUrl: URL;
+  try {
+    releaseUrl = new URL(release.html_url);
+  } catch {
+    throw new Error("آدرس صفحه انتشار Native معتبر نیست.");
+  }
 
   if (
     releaseUrl.protocol !== "https:" ||
@@ -337,17 +364,55 @@ export async function fetchLatestNativeRelease(
     throw new Error("آدرس صفحه انتشار Native معتبر نیست.");
   }
 
+  const abiAssets: Array<[NativeAbi, string]> = [
+    ["arm64-v8a", "Home-Control-Dashboard-arm64-v8a.apk"],
+    ["armeabi-v7a", "Home-Control-Dashboard-armeabi-v7a.apk"],
+    ["x86", "Home-Control-Dashboard-x86.apk"],
+  ];
+  const abiDownloads: Partial<Record<NativeAbi, NativeApkDownload>> = {};
+
+  for (const [abi, name] of abiAssets) {
+    const verified = validateApkAsset(release.assets.find((item) => item.name === name), name);
+    if (verified) abiDownloads[abi] = verified;
+  }
+
   return {
     version: release.tag_name.slice("native-v".length),
     title: release.name || release.tag_name,
     notes: release.body ?? "",
     releaseUrl: releaseUrl.href,
-    downloadUrl: downloadUrl.href,
-    sha256: digestMatch[1].toLowerCase(),
-    size: asset.size,
+    downloadUrl: universalAsset.downloadUrl,
+    sha256: universalAsset.sha256,
+    size: universalAsset.size,
     publishedAt: release.published_at,
     manifestBase64: null,
     manifestSha256: null,
+    abiDownloads,
+    selectedAbi: null,
+  };
+}
+
+/**
+ * Selects only an exact process-ABI match; unknown or unsupported devices use
+ * the verified universal APK so updates remain installable.
+ */
+export function selectNativeReleaseDownload(
+  release: NativeRelease,
+  processAbi?: string,
+): NativeRelease {
+  const selectedAbi: NativeAbi | null =
+    processAbi === "arm64-v8a" || processAbi === "armeabi-v7a" || processAbi === "x86"
+      ? processAbi
+      : null;
+  const selected = selectedAbi ? release.abiDownloads[selectedAbi] : undefined;
+  if (!selected) return { ...release, selectedAbi: null };
+
+  return {
+    ...release,
+    downloadUrl: selected.downloadUrl,
+    size: selected.size,
+    sha256: selected.sha256,
+    selectedAbi,
   };
 }
 

@@ -7,7 +7,7 @@
 
 ## Executive decision
 
-Keep one universal APK for direct downloads and one Android App Bundle (AAB) for store distribution. Do not create separate Android 9, Android 10, ARM64, ARMv7 and x86_64 products unless a measured packaging or compatibility requirement justifies them.
+Keep one universal APK as a compatibility fallback and one Android App Bundle (AAB) for store distribution. The Native 1.4.2 release added Vosk 0.3.75 and JNA native libraries: the published universal APK is 45,185,008 bytes (about 43.1 MiB), while the AAB is 19,225,354 bytes (about 18.3 MiB). This new native payload is a measured reason to publish ABI-specific sideload APKs for the ABIs supported by Vosk, while retaining the universal fallback.
 
 The application currently supports Android API 24+ (Android 7+). Android 9 (API 28) and Android 10 (API 29) are compatibility test targets, not separate product lines. The release workflow builds assembleRelease and bundleRelease, then publishes Home-Control-Dashboard.apk and Home-Control-Dashboard.aab; it does not define API-level flavors or explicit ABI-specific APK outputs.
 
@@ -63,9 +63,9 @@ SystemBars is bundled with @capacitor/core; it is not a missing standalone depen
 
 | Distribution | Artifact | Device selection |
 |---|---|---|
-| Direct GitHub download | Universal APK | User downloads one file; Android loads the compatible native libraries for the device |
+| Direct GitHub download / in-app updater | ABI-specific APK (ARM64, ARMv7 or x86); universal APK remains the fallback | The updater selects the exact process ABI when a verified matching asset exists; otherwise it uses the universal APK |
 | Google Play / compatible store | AAB | Store generates optimized device-specific APKs, including ABI configuration splits where applicable |
-| Alternative store without AAB support | Universal APK initially | Consider ABI-specific APKs only after verifying native shared libraries, package-size savings, signing and monotonically increasing version codes |
+| Alternative store without AAB support | ABI-specific APK plus universal fallback | Each split is signed with the same pinned certificate and carries the same monotonically increasing Native versionCode |
 
 ### OS compatibility policy
 
@@ -76,10 +76,11 @@ SystemBars is bundled with @capacitor/core; it is not a missing standalone depen
 
 ### CPU compatibility policy
 
-- Keep the universal APK as the default sideload artifact.
-- Keep AAB as the store artifact; let the store perform device targeting.
-- Do not publish separately named APKs that contain identical payloads.
-- Before adding ABI splits, inspect packaged native libraries and compare APK sizes. If splits are justified, publish a clear ABI label and a monotonic versionCode strategy; retain the same permanent signing certificate for every artifact.
+- Keep the universal APK as a compatibility fallback and the AAB as the store artifact.
+- Vosk 0.3.75 documents Android native builds for ARM64, ARMv7 and x86; package those three ABIs separately and do not advertise x86_64 as a Vosk-specific split.
+- Publish each ABI APK with the same pinned signing certificate and Native versionCode; the in-app updater selects the APK matching the running process ABI.
+- Keep the universal APK for unsupported/unknown process ABIs and manual sideload compatibility.
+- Verify each split's contents, size, signature and SHA-256 from the next release artifact before claiming measured savings.
 - Build.SUPPORTED_ABIS describes device-supported ABIs; Process.is64Bit() describes the running app process; processAbi reports the first supported ABI matching that process bitness. Do not confuse these values with a guarantee that a separate APK is required.
 
 ## Hardware profiles and rendering policy
@@ -117,7 +118,7 @@ Do not change the minimum Android API as a side effect of a Capacitor major upgr
 
 ## Measured package and client-bundle evidence (4 December 2026)
 
-The previous Native workflow artifact was downloaded and inspected directly (workflow run `47282339918`, source commit `d0da389`):
+The pre-Vosk Native workflow artifact was downloaded and inspected directly (workflow run `47282339918`, source commit `d0da389`). Those measurements predate Vosk and do not describe the current Native package:
 
 | Artifact | Exact size | SHA-256 |
 |---|---:|---|
@@ -127,10 +128,10 @@ The previous Native workflow artifact was downloaded and inspected directly (wor
 | x86_64 APK | 3,752,653 bytes | Same |
 | AAB | 4,743,655 bytes | `a1746f1ecfa72f18d8d5bedcdb920d76821a773dd82196f238443d1e87410661` |
 
-- The three ABI-labelled APKs were byte-for-byte identical to the universal APK. None of the APKs or the AAB contained a `.so` shared library.
-- The APK's compressed ZIP payload is primarily WebView assets (about 2.09 MB), `classes.dex` (about 878 KB), and Android resources (about 288 KB). There is no ABI-specific native payload to remove from an APK.
-- The AAB also contains the R8 mapping metadata under `BUNDLE-METADATA`; this is bundle metadata, not an extra installable ABI variant.
-- This evidence confirms that separate CPU APKs provide no size or runtime benefit for this build. Keep one universal APK and the AAB.
+- The older ABI-labelled APKs were byte-for-byte identical to the universal APK because that dependency graph contained no native shared libraries.
+- Native 1.4.2 subsequently introduced `com.alphacephei:vosk-android:0.3.75@aar` and `net.java.dev.jna:jna:5.18.1@aar`. The Vosk AAR is 13,472,638 bytes before APK packaging; the published Native 1.4.2 universal APK is 45,185,008 bytes and its AAB is 19,225,354 bytes.
+- The Vosk Android build documentation lists ARM64, ARMv7 and x86 native builds. ABI-specific APKs are therefore introduced only after this dependency change, not as a blanket device-optimization policy.
+- Per-ABI installed/download sizes must be recorded from the first successful split release; they are not assumed from AAR size or AAB size.
 
 The current-main Turbopack analysis artifact (commit `a0b9e14`) reports a `/` route client-graph total of 2,363,751 compressed bytes. This is a static graph aggregate, not a measured initial network transfer or runtime performance metric. The Three.js modules account for about 138 KB compressed in an asynchronous chunk group triggered by `SpatialWorkspace`; this confirms the heavy spatial workspace is already split behind a dynamic boundary. MQTT remains part of the dashboard client graph because it supports the live device-control path. Do not defer or alter MQTT startup without runtime evidence and a protocol-preserving design.
 
@@ -142,7 +143,7 @@ The ABI question is closed for the current dependency graph. Further performance
 ## Dashboard and Native update discovery (4 December 2026)
 
 - On each Dashboard entry, the header performs one stable-release lookup for the Dashboard OTA track. It compares the release with the active Capgo bundle on Native or the Dashboard version embedded in the web build. If a newer OTA release exists, a header notice navigates to Settings > Updates. There is no timer, polling loop, or background recheck.
-- The Updates tab separately checks the latest stable `native-vX.Y.Z` release when the user opens that section. It validates the universal APK asset name, HTTPS GitHub release URL and SHA-256 digest metadata before presenting the download action.
+- The Updates tab separately checks the latest stable `native-vX.Y.Z` release when the user opens that section. It validates the universal APK and any available ABI APK asset names, HTTPS GitHub release URLs and SHA-256 digest metadata. The updater chooses an exact process-ABI match and falls back to the universal APK.
 - For direct/sideloaded Android installs, the custom Android bridge opens only the allow-listed official Native APK URL in the system browser. The user downloads the APK and confirms the update in Android's installer; the app does not silently install packages.
 - The bridge reports the Android installer package. When the app was installed by Google Play (`com.android.vending`), the direct GitHub APK action is withheld so the update remains on the store's signing and distribution path.
 - No `REQUEST_INSTALL_PACKAGES` permission is added. Google Play restricts this permission and disallows using it for self-updating; see [Google Play's package-install permission policy](https://support.google.com/googleplay/android-developer/answer/12085295?hl=en) and [Android PackageManager install-source API](https://developer.android.com/reference/android/content/pm/PackageManager#getInstallSourceInfo(java.lang.String)).

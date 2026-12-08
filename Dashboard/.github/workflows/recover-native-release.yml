@@ -136,7 +136,7 @@ jobs:
           set -euo pipefail
           VERSION="${RELEASE_TAG#native-v}"
           TITLE="Home Control Native ${VERSION}"
-          NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- APK: sideloadable Android installer.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$SOURCE_SHA")"
+          NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- Universal APK: compatibility fallback for direct installation.\n- ABI APKs: smaller ARM64, ARMv7 and x86 installers; the in-app updater selects the matching process ABI.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$SOURCE_SHA")"
 
           find_release_id() {
             gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
@@ -162,9 +162,10 @@ jobs:
           fi
 
           EXISTING_ASSETS="$(jq -r '.assets[].name' release-before.json)"
-          for PACKAGE in Home-Control-Dashboard.apk Home-Control-Dashboard.aab SHA256SUMS; do
-            if ! grep -Fxq "$PACKAGE" <<< "$EXISTING_ASSETS"; then
-              gh release upload "$RELEASE_TAG" "release-assets/$PACKAGE" --repo "$GITHUB_REPOSITORY"
+          for PACKAGE in release-assets/Home-Control-Dashboard*.apk release-assets/Home-Control-Dashboard.aab release-assets/SHA256SUMS; do
+            ASSET_NAME="${PACKAGE##*/}"
+            if ! grep -Fxq "$ASSET_NAME" <<< "$EXISTING_ASSETS"; then
+              gh release upload "$RELEASE_TAG" "$PACKAGE" --repo "$GITHUB_REPOSITORY"
             fi
           done
 
@@ -176,7 +177,14 @@ jobs:
 
           release = json.loads(Path("release.json").read_text())
           assets = {item.get("name"): item for item in release.get("assets", [])}
-          required = ["Home-Control-Dashboard.apk", "Home-Control-Dashboard.aab", "SHA256SUMS"]
+          required = [
+              "Home-Control-Dashboard.apk",
+              "Home-Control-Dashboard-arm64-v8a.apk",
+              "Home-Control-Dashboard-armeabi-v7a.apk",
+              "Home-Control-Dashboard-x86.apk",
+              "Home-Control-Dashboard.aab",
+              "SHA256SUMS",
+          ]
 
           for name in required:
               asset = assets.get(name)
@@ -187,7 +195,7 @@ jobs:
               if asset.get("size", 0) <= 0 or not asset.get("browser_download_url", "").startswith("https://github.com/"):
                   raise SystemExit(f"Native release asset metadata is invalid for {name}.")
 
-          print("Native APK, AAB, and checksum asset metadata verified.")
+          print("Universal and ABI-specific APKs, AAB, and checksum asset metadata verified.")
           PY
 
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null

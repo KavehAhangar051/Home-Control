@@ -553,8 +553,14 @@ jobs:
 
           test -s "$BUNDLE_SOURCE"
           cp "$BUNDLE_SOURCE" "Home-Control-Dashboard.aab"
-          test -s "$APK_DIR/app-release.apk"
-          cp "$APK_DIR/app-release.apk" "Home-Control-Dashboard.apk"
+          test -s "$APK_DIR/app-universal-release.apk"
+          cp "$APK_DIR/app-universal-release.apk" "Home-Control-Dashboard.apk"
+
+          for ABI in arm64-v8a armeabi-v7a x86; do
+            ABI_APK="$APK_DIR/app-$ABI-release.apk"
+            test -s "$ABI_APK"
+            cp "$ABI_APK" "Home-Control-Dashboard-$ABI.apk"
+          done
 
           for APK in Home-Control-Dashboard*.apk; do
             SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
@@ -566,6 +572,46 @@ jobs:
             fi
             "$ZIPALIGN" -c -v 4 "$APK"
           done
+
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          universal = Path("Home-Control-Dashboard.apk")
+          expected_abis = {"arm64-v8a", "armeabi-v7a", "x86"}
+
+          def packaged_abis(apk):
+              with ZipFile(apk) as archive:
+                  return {
+                      entry.split("/")[1]
+                      for entry in archive.namelist()
+                      if entry.startswith("lib/") and entry.endswith(".so") and len(entry.split("/")) > 2
+                  }
+
+          universal_abis = packaged_abis(universal)
+          if not expected_abis.issubset(universal_abis):
+              raise SystemExit(
+                  "Universal APK is missing Vosk native ABIs: "
+                  + ", ".join(sorted(expected_abis - universal_abis))
+              )
+
+          universal_size = universal.stat().st_size
+          for abi in sorted(expected_abis):
+              apk = Path(f"Home-Control-Dashboard-{abi}.apk")
+              packaged = packaged_abis(apk)
+              if packaged != {abi}:
+                  raise SystemExit(
+                      f"{apk.name} must contain only {abi} native libraries; found {sorted(packaged)}."
+                  )
+              size = apk.stat().st_size
+              if size >= universal_size:
+                  raise SystemExit(
+                      f"{apk.name} is not smaller than the universal APK ({size} >= {universal_size})."
+                  )
+              savings = (1 - size / universal_size) * 100
+              print(f"{abi}: {size:,} bytes; {savings:.1f}% smaller than universal.")
+          PY
+
           jarsigner -verify "Home-Control-Dashboard.aab" >/dev/null
           AAB_CERT_SHA256="$(keytool -printcert -jarfile Home-Control-Dashboard.aab | awk -F': ' '/SHA256:/{gsub(":", "", $2); print toupper($2); exit}')"
           if [[ "$AAB_CERT_SHA256" != "$ANDROID_SIGNING_CERT_SHA256" ]]; then
@@ -587,6 +633,21 @@ jobs:
         uses: actions/attest@v4
         with:
           subject-path: Home-Control-Dashboard.apk
+
+      - name: Attest ARM64 Android APK
+        uses: actions/attest@v4
+        with:
+          subject-path: Home-Control-Dashboard-arm64-v8a.apk
+
+      - name: Attest ARMv7 Android APK
+        uses: actions/attest@v4
+        with:
+          subject-path: Home-Control-Dashboard-armeabi-v7a.apk
+
+      - name: Attest x86 Android APK
+        uses: actions/attest@v4
+        with:
+          subject-path: Home-Control-Dashboard-x86.apk
 
       - name: Attest Android App Bundle
         uses: actions/attest@v4
@@ -648,7 +709,7 @@ jobs:
           set -euo pipefail
           VERSION="${RELEASE_TAG#native-v}"
           TITLE="Home Control Native ${VERSION}"
-          NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- APK: sideloadable Android installer.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$GITHUB_SHA")"
+          NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- Universal APK: compatibility fallback for direct installation.\n- ABI APKs: smaller ARM64, ARMv7 and x86 installers; the in-app updater selects the matching process ABI.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$GITHUB_SHA")"
           RELEASE_ARGS=(--draft)
           if [[ "$VERSION" == *-* ]]; then RELEASE_ARGS+=(--prerelease); fi
 
@@ -702,7 +763,14 @@ jobs:
 
           release = json.loads(Path("release.json").read_text())
           assets = {item.get("name"): item for item in release.get("assets", [])}
-          required = ["Home-Control-Dashboard.apk", "Home-Control-Dashboard.aab", "SHA256SUMS"]
+          required = [
+              "Home-Control-Dashboard.apk",
+              "Home-Control-Dashboard-arm64-v8a.apk",
+              "Home-Control-Dashboard-armeabi-v7a.apk",
+              "Home-Control-Dashboard-x86.apk",
+              "Home-Control-Dashboard.aab",
+              "SHA256SUMS",
+          ]
 
           for name in required:
               asset = assets.get(name)
@@ -713,7 +781,7 @@ jobs:
               if asset.get("size", 0) <= 0 or not asset.get("browser_download_url", "").startswith("https://github.com/"):
                   raise SystemExit(f"Native release asset metadata is invalid for {name}.")
 
-          print("Native APK, AAB, and checksum asset metadata verified.")
+          print("Universal and ABI-specific APKs, AAB, and checksum asset metadata verified.")
           PY
 
       - name: Publish verified Native release
