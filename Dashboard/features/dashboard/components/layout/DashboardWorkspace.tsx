@@ -18,6 +18,7 @@ import { WorkspaceSectionSkeleton } from "./WorkspaceSectionSkeletons";
 
 const WORKSPACE_VIEW_ORDER = [
   "home",
+  "analytics",
   "modules",
   "lighting",
   "automations",
@@ -28,6 +29,16 @@ const WORKSPACE_VIEW_ORDER = [
 const IoTWorkspace = dynamic(() => import("@/features/iot/public/IoTWorkspace"), {
   ssr: false,
 });
+
+const SensorAnalyticsWorkspace = createRetryableLazy(
+  () => import("@/features/iot/components/analytics/SensorAnalyticsWorkspace"),
+  {
+    clientOnly: true,
+    loading: <WorkspaceSectionSkeleton />,
+    fallbackTitle: "خطا در بارگذاری تحلیل سنسورها",
+    fallbackDescription: "بارگذاری بخش تحلیل سنسورها ناموفق بود. دوباره وارد این بخش شوید.",
+  },
+);
 
 const ProfileWorkspace = createRetryableLazy(
   () => import("@/components/MasterHeader/ProfileWidget/ProfileWorkspace"),
@@ -197,7 +208,9 @@ export default function DashboardWorkspace() {
       name="workspace-page"
       className={isFullHeightWorkspace ? "flex min-h-0 h-full w-full flex-1 flex-col" : "w-full"}
     >
-      {activeWorkspaceView === "profile" ? (
+      {activeWorkspaceView === "analytics" ? (
+        <SensorAnalyticsWorkspace key="analytics" />
+      ) : activeWorkspaceView === "profile" ? (
         <ProfileWorkspace key="profile" />
       ) : activeWorkspaceView !== "home" ? (
         <WorkspaceSection key={activeWorkspaceView} view={activeWorkspaceView} />

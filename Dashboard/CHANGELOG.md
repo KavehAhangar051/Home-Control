@@ -1,3 +1,9 @@
+## 1.23.0 — Sensor analytics workspace
+
+- Adds a dedicated responsive sensor-analytics workspace for analog-input segments, with sensor selection, 1h/6h/24h history, current/minimum/maximum/average readings, and accessible SVG trend charts.
+- Records bounded, browser-local samples while the analytics workspace is open and the page is visible; preserves the last 24 hours across reloads without sending telemetry to Cloudflare or changing MQTT/WebSocket/ESP32 payloads.
+- Reuses the existing analog interpretation and LM35/LDR calibration pipeline, shows transport connectivity separately from stored history, and adds desktop/mobile navigation. Dashboard-only MINOR release.
+
 ## 1.22.0 — Reorder custom-button actions
 
 - Adds keyboard- and touch-accessible move-up/down controls to the custom-button action editor, with disabled list-boundary states and polite position announcements.

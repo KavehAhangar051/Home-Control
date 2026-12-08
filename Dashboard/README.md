@@ -39,6 +39,7 @@ A browser-based dashboard for monitoring, configuring, and controlling ESP32 hom
 - Immediate optimistic digital and analogue pin updates with live ESP32 telemetry synchronization.
 - Rule-based automation with analog range conditions, multi-condition custom buttons, and hardware-condition action parity.
 - LM35 temperature presentation for supported analog-input segments.
+- Sensor analytics workspace with locally retained 24-hour trends, selectable time windows, and live sensor statistics.
 - Voice-command recognition and semantic matching for dashboard actions.
 - Responsive RTL interface with configurable appearance and motion.
 - Static GitHub Pages export, mobile PWA, and Capacitor Android app.

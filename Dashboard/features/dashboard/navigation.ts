@@ -1,4 +1,5 @@
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
+import { Activity } from "@/components/ui/hugeicons-groups/controls";
 import {
   Clock3,
   House,
@@ -39,6 +40,13 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
     description: "نمای کلی و کنترل مستقیم تجهیزات خانه",
     navIcon: House,
     sectionIcon: House,
+  },
+  analytics: {
+    id: "analytics",
+    title: "تحلیل سنسورها",
+    description: "بررسی زنده و تاریخچه داده‌های سنسورهای آنالوگ",
+    navIcon: Activity,
+    sectionIcon: Activity,
   },
   modules: {
     id: "modules",

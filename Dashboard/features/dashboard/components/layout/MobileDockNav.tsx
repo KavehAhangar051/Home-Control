@@ -8,6 +8,7 @@
  */
 
 import {
+  Activity,
   Box,
   Check,
   ChevronLeft,
@@ -53,6 +54,7 @@ type MobileDockTabId = Exclude<WorkspaceView, "profile"> | "macros";
 function isMobileDockTabId(value: string | null): value is MobileDockTabId {
   return (
     value === "home" ||
+    value === "analytics" ||
     value === "modules" ||
     value === "lighting" ||
     value === "automations" ||
@@ -72,7 +74,7 @@ const DISPLAY_MODE_OPTIONS: ReadonlyArray<{
   { id: "spatial", label: "سه‌بعدی", icon: Box },
 ];
 
-const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "lighting"];
+const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "analytics", "lighting"];
 const DOCK_PANEL_PRELOAD_DELAY_MS = 240;
 
 const preloadMobileDockMacrosPanelOnce = createRetryablePreloader(
@@ -395,6 +397,13 @@ export default function MobileDockNav() {
             )}
           </div>
         ),
+      },
+      {
+        id: "analytics",
+        label: "تحلیل",
+        ariaLabel: "تحلیل سنسورها",
+        icon: <Activity className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />,
+        content: null,
       },
       {
         id: "modules",

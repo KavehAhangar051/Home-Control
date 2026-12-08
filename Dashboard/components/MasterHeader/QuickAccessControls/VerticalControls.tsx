@@ -62,7 +62,7 @@ const SUBMENU_ITEM_VARIANTS: Variants = {
   },
 };
 
-const PRIMARY_NAV_VIEWS: readonly WorkspaceView[] = ["home", "modules", "lighting", "automations"];
+const PRIMARY_NAV_VIEWS: readonly WorkspaceView[] = ["home", "analytics", "modules", "lighting", "automations"];
 
 function getSubItemsForView(view: WorkspaceView): readonly SubMenuItem[] | null {
   switch (view) {
