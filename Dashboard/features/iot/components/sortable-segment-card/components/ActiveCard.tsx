@@ -57,6 +57,7 @@ function ActiveCard({
   const dashboardReduced = useDashboardReducedMotion();
   const shouldAnimate = animationsEnabled && !dashboardReduced;
   const mode = segment.mode || "switch";
+
   const personalization = usePreferencesStore(
     (state) => state.segmentPersonalizations[segment.id],
   );

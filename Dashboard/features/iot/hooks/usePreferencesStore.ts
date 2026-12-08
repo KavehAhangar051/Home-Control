@@ -161,8 +161,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             })),
           resetSegmentPersonalization: (segmentId) =>
             set((state) => {
-              const { [segmentId]: removed, ...remaining } = state.segmentPersonalizations;
-              void removed;
+              const remaining = { ...state.segmentPersonalizations };
+              delete remaining[segmentId];
+
               return { segmentPersonalizations: remaining };
             }),
           themeTransitionVariant: DEFAULT_THEME_VARIANT,
@@ -250,21 +251,16 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
 
             // SAFETY: Zustand's persist merge overlays this migrated snapshot on the live defaults, preserving fields absent in older versions.
             const rawProfile = persisted.userProfile;
-            const userProfile =
-              rawProfile && typeof rawProfile === "object"
-                ? { ...DEFAULT_USER_PROFILE, ...(rawProfile as Partial<UserProfile>) }
-                : DEFAULT_USER_PROFILE;
+            const userProfile = rawProfile
+              ? { ...DEFAULT_USER_PROFILE, ...rawProfile }
+              : DEFAULT_USER_PROFILE;
 
             return {
               ...preferences,
               themeTransitionVariant,
               workspaceDisplayMode,
               userProfile,
-              segmentPersonalizations:
-                persisted.segmentPersonalizations &&
-                typeof persisted.segmentPersonalizations === "object"
-                  ? persisted.segmentPersonalizations
-                  : {},
+              segmentPersonalizations: persisted.segmentPersonalizations ?? {},
             } as PreferencesStoreState;
           },
           storage: createJSONStorage(() =>

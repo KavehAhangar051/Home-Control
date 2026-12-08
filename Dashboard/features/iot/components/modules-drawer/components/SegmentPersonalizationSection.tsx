@@ -39,17 +39,22 @@ const EMPTY_PERSONALIZATION: SegmentPersonalization = {};
 
 function getSegmentTypeLabel(segment: Segment): string {
   if (isAnalogOutputSegment(segment)) return "خروجی آنالوگ";
+
   if (isAnalogInputSegment(segment)) return "ورودی آنالوگ";
+
   if (segment.type === "input") return "ورودی دیجیتال";
+
   return "خروجی دیجیتال";
 }
 
 export default function SegmentPersonalizationSection() {
   const segments = useIoTStore((state) => state.segments);
+
   const editableSegments = useMemo(
     () => segments.filter((segment) => segment.type !== "placeholder"),
     [segments],
   );
+
   const [selectedSegmentId, setSelectedSegmentId] = useState(() => editableSegments[0]?.id ?? "");
   const [previewValue, setPreviewValue] = useState(62);
   const [draftBackgroundColor, setDraftBackgroundColor] = useState("");
@@ -59,7 +64,9 @@ export default function SegmentPersonalizationSection() {
   const personalization = usePreferencesStore(
     (state) => state.segmentPersonalizations[selectedSegmentId] ?? EMPTY_PERSONALIZATION,
   );
+
   const setSegmentPersonalization = usePreferencesStore((state) => state.setSegmentPersonalization);
+
   const resetSegmentPersonalization = usePreferencesStore((state) => state.resetSegmentPersonalization);
 
   const selectedSegment = editableSegments.find((segment) => segment.id === selectedSegmentId);
@@ -69,6 +76,7 @@ export default function SegmentPersonalizationSection() {
   useEffect(() => {
     if (!editableSegments.length) {
       setSelectedSegmentId("");
+
       return;
     }
 
@@ -293,6 +301,7 @@ export default function SegmentPersonalizationSection() {
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {SLIDER_STYLE_OPTIONS.map((option) => {
                   const isSelected = selectedSliderVariant === option.id;
+
                   return (
                     <button
                       key={option.id}

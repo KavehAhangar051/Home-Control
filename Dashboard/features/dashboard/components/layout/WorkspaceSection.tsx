@@ -339,6 +339,7 @@ function ModulesWorkspace() {
 
   const shouldRenderAddForm = activeModulesTab === "add" || visitedModulesTabs.has("add");
   const shouldRenderSegmentList = activeModulesTab === "list" || visitedModulesTabs.has("list");
+
   const shouldRenderPersonalization =
     activeModulesTab === "customize" || visitedModulesTabs.has("customize");
 

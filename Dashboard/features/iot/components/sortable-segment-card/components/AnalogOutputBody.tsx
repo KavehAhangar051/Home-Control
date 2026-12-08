@@ -57,11 +57,14 @@ function AnalogOutputBody({
   const dashboard = useOptionalDashboard();
   const handleSetPinAnalogValue = dashboard?.handleSetPinAnalogValue;
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
+
   const segmentSliderVariant = usePreferencesStore(
     (state) => state.segmentPersonalizations[segment.id]?.sliderVariant,
   );
+
   const sliderVariantOverride =
     segmentSliderVariant && segmentSliderVariant !== "auto" ? segmentSliderVariant : undefined;
+
   const isFlashing = useIsSegmentFlashing(segment.id) && isLightingOutputSegment(segment);
 
   const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);

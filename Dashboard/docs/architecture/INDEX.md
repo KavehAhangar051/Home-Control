@@ -136,6 +136,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 ## Design system, color, copy and accessibility
 
 - Personal preference synchronization (5 December 2026)
+- Browser-local per-segment personalization (8 December 2026)
 - Dashboard Select morph interaction (6 December 2026)
 - Mobile auxiliary-board action placement (5 December 2026)
 - Mobile toast stacking (6 December 2026)
