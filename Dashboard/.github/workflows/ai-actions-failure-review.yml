@@ -2,6 +2,21 @@ name: AI GitHub Actions Failure Review
 
 on:
   workflow_run:
+    workflows:
+      - "Bundle analysis"
+      - "CodeQL"
+      - "CodSpeed"
+      - "Deploy to GitHub Pages"
+      - "iOS Native Validation"
+      - "Knip audit"
+      - "Publish OTA Bundle"
+      - "Oxlint compatibility verification"
+      - "Finalize verified OTA draft"
+      - "Recover unpublished Native release"
+      - "Recover unpublished OTA release"
+      - "GitHub Release Retention"
+      - "Request parent synchronization"
+      - "Version policy"
     branches:
       - main
     types:

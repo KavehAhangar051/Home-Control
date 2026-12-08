@@ -13,6 +13,8 @@ The **AI GitHub Actions Failure Review** workflow diagnoses failed CI runs witho
 
 It can also analyze an older failed run manually: open **Actions → AI GitHub Actions Failure Review → Run workflow**, select the `main` branch, enter the failed run ID, and start the workflow. The target must belong to this repository, be from `main`, and not be a pull-request run.
 
+The trigger uses an explicit list of the repository's workflow display names. When a workflow is added or renamed, update the `workflow_run.workflows` list in the analyzer so it remains covered.
+
 ## Authentication and billing
 
 The workflow uses the short-lived `GITHUB_TOKEN`; it does not require a long-lived PAT or a repository secret. Its only additional permission is `copilot-requests: write`. In a personally owned repository, Copilot CLI usage through `GITHUB_TOKEN` is billed to the repository owner's Copilot seat.
