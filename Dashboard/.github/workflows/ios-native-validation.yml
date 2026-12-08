@@ -7,13 +7,11 @@ on:
       - "native-v*"
     paths:
       - ".github/workflows/ios-native-validation.yml"
-      - "features/iot/hooks/**"
       - "lib/capacitor/ios-speech-recognition.ts"
       - "scripts/ios/**"
       - "scripts/prepare-ios.mjs"
-      - "package.json"
       - "capacitor.config.json"
-      - "ARCHITECTURE.md"
+      - "bun.lock"
   workflow_dispatch:
 
 permissions:
@@ -21,7 +19,7 @@ permissions:
 
 concurrency:
   group: ios-native-validation-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   build-ios-simulator:
@@ -37,15 +35,24 @@ jobs:
         with:
           bun-version: 1.4.4
 
+      - name: Cache Bun dependencies
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
       - name: Install locked dashboard dependencies
-        run: bun run r -- bun ci
+        run: bun ci
 
       - name: Prepare placeholder web assets for native compilation
         run: |
-          bun run r --raw sh -c 'mkdir -p out && printf "%s" "<!doctype html><html><body>Native iOS bridge validation</body></html>" > out/index.html'
+          mkdir -p out
+          printf "%s" "<!doctype html><html><body>Native iOS bridge validation</body></html>" > out/index.html
 
       - name: Generate and synchronize the iOS platform
-        run: bun run r -- bun run ios:prepare
+        run: bun run ios:prepare
 
       - name: Compile iOS Simulator application
-        run: bun run r -- bun run ios:build:simulator
+        run: bun run ios:build:simulator

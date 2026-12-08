@@ -1,12 +1,17 @@
 name: CodeQL
 
 on:
-  push:
-    branches:
-      - main
+  workflow_run:
+    workflows: ["Oxlint compatibility verification"]
+    types: [completed]
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".ai-architect/**"
+      - "design-system/**"
   schedule:
     - cron: "17 4 * * 1"
   workflow_dispatch:
@@ -16,9 +21,20 @@ permissions:
   actions: read
   security-events: write
 
+concurrency:
+  group: codeql-${{ github.event.workflow_run.head_branch || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main'
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -31,6 +47,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4

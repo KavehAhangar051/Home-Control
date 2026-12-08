@@ -1,23 +1,45 @@
 name: Knip audit
 
 on:
-  push:
-    branches: ["main"]
-  workflow_dispatch:
+  workflow_run:
+    workflows: ["Oxlint compatibility verification"]
+    types: [completed]
   pull_request:
     branches: ["main"]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".ai-architect/**"
+      - "design-system/**"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: knip-audit-${{ github.event.workflow_run.head_branch || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   knip:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main'
+      )
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
 
       - name: Cache Bun dependencies
         uses: actions/cache@v6.1.0
@@ -28,6 +50,14 @@ jobs:
             ${{ runner.os }}-bun-
       - name: Install dependencies
         run: bun ci
+      - name: Cache Knip analysis state
+        uses: actions/cache@v6.1.0
+        with:
+          path: node_modules/.cache/knip
+          key: ${{ runner.os }}-knip-${{ hashFiles('bun.lock', 'knip.json', 'tsconfig.json') }}-${{ github.event.workflow_run.head_sha || github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-knip-${{ hashFiles('bun.lock', 'knip.json', 'tsconfig.json') }}-
+            ${{ runner.os }}-knip-
       - name: Enforce full Knip audit
         run: bunx --bun knip@6.50.0 --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors
       - name: Enforce production dependency and file audit

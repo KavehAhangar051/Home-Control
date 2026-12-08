@@ -3,16 +3,31 @@ name: Oxlint compatibility verification
 on:
   push:
     branches: ["main", "chore/restore-anti-slop-plugin"]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".ai-architect/**"
+      - "design-system/**"
   pull_request:
     branches: ["main"]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".ai-architect/**"
+      - "design-system/**"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: quality-gates-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint-and-typecheck:
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     env:
       FORMAT_BASE_SHA: ${{ contains(github.event.head_commit.message || '', '[format-baseline]') && '26d291fccf845965664318efae7f00afb26c0e0d' || github.event.before || github.event.pull_request.base.sha }}
     steps:
@@ -20,21 +35,52 @@ jobs:
         uses: actions/checkout@v7
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
       - name: Setup Node.js for Oxlint RuleTester
         uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: Cache Bun dependencies
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
       - name: Install dependencies
         run: bun ci
-      - name: Biome lint
-        run: bun run lint
-      - name: Anti-Slop RuleTester suite
-        run: bun run r -- bun run test:anti-slop
-      - name: Oxlint lint gate
-        run: bun run lint:ox
-      - name: Typecheck
-        run: bun run typecheck
-      - name: Biome format verification (same local/CI gate)
-        run: bun run format:check
-      - name: Run domain and protocol regression tests
-        run: bun run test
+      - name: Run lint, Oxlint, format, typecheck, and regression tests in parallel
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG_DIR="$(mktemp -d)"
+          trap 'rm -rf "$LOG_DIR"' EXIT
+
+          bun run lint >"$LOG_DIR/biome-lint.log" 2>&1 & PID_BIOME=$!
+          bun run test:anti-slop >"$LOG_DIR/anti-slop.log" 2>&1 & PID_SLOP=$!
+          bun run lint:ox >"$LOG_DIR/oxlint.log" 2>&1 & PID_OX=$!
+          bun run typecheck >"$LOG_DIR/typecheck.log" 2>&1 & PID_TSC=$!
+          bun run format:check >"$LOG_DIR/format.log" 2>&1 & PID_FMT=$!
+          bun run test >"$LOG_DIR/test.log" 2>&1 & PID_TEST=$!
+
+          FAILED=0
+          for ENTRY in \
+            "biome-lint:$PID_BIOME" \
+            "anti-slop:$PID_SLOP" \
+            "oxlint:$PID_OX" \
+            "typecheck:$PID_TSC" \
+            "format:$PID_FMT" \
+            "test:$PID_TEST"; do
+            NAME="${ENTRY%%:*}"
+            PID="${ENTRY##*:}"
+            if ! wait "$PID"; then
+              echo "::error::Gate '$NAME' failed:"
+              cat "$LOG_DIR/$NAME.log"
+              FAILED=1
+            else
+              echo "=== $NAME passed ==="
+              tail -n 10 "$LOG_DIR/$NAME.log"
+            fi
+          done
+          exit "$FAILED"

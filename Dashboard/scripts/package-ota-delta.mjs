@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -27,24 +28,31 @@ function isSafeRelativePath(value) {
 
 async function collectFiles(root, current = root) {
   const entries = await readdir(current, { withFileTypes: true });
-  const files = [];
+  const nested = await Promise.all(
+    entries.map(async (entry) => {
+      if (entry.name.startsWith(".")) return [];
+      const absolutePath = path.join(current, entry.name);
 
-  for (const entry of entries) {
-    if (entry.name.startsWith(".")) continue;
-    const absolutePath = path.join(current, entry.name);
-
-    if (entry.isDirectory()) {
-      files.push(...(await collectFiles(root, absolutePath)));
-    } else if (entry.isFile()) {
-      const relativePath = path.relative(root, absolutePath).split(path.sep).join("/");
-      if (!isSafeRelativePath(relativePath)) {
-        throw new Error("Unsafe OTA output path: " + relativePath);
+      if (entry.isDirectory()) {
+        return collectFiles(root, absolutePath);
       }
-      files.push({ absolutePath, relativePath });
-    }
-  }
 
-  return files.sort((left, right) => left.relativePath.localeCompare(right.relativePath));
+      if (entry.isFile()) {
+        const relativePath = path.relative(root, absolutePath).split(path.sep).join("/");
+        if (!isSafeRelativePath(relativePath)) {
+          throw new Error("Unsafe OTA output path: " + relativePath);
+        }
+        const info = await stat(absolutePath);
+        return [{ absolutePath, relativePath, size: info.size }];
+      }
+
+      return [];
+    }),
+  );
+
+  return nested
+    .flat()
+    .sort((left, right) => left.relativePath.localeCompare(right.relativePath));
 }
 
 export async function createOtaDeltaPackage({
@@ -91,52 +99,66 @@ export async function createOtaDeltaPackage({
   const releaseVersion = tag.slice("dashboard-v".length);
   const releasePrefix =
     "https://github.com/" + repository + "/releases/download/" + encodeURIComponent(tag) + "/";
-  const manifestFiles = [];
+  const manifestFiles = new Array(files.length);
   let originalBytes = 0;
   let downloadBytes = 0;
   let brotliFiles = 0;
 
-  for (const file of files) {
-    const original = await readFile(file.absolutePath);
-    originalBytes += original.byteLength;
+  // Schedule largest files first across all CPU cores (LPTF) so large JS/CSS
+  // bundles do not stall a single worker at the tail, while writing results
+  // back into their deterministic sorted relativePath slots.
+  const workOrder = files
+    .map((file, index) => ({ file, index }))
+    .sort((left, right) => right.file.size - left.file.size);
+  const concurrency = Math.max(2, Math.min(8, os.cpus().length || 4));
+  let cursor = 0;
 
-    const extension = path.extname(file.relativePath).toLowerCase();
-    let payload = original;
-    let compressed = false;
+  async function worker() {
+    while (cursor < workOrder.length) {
+      const { file, index } = workOrder[cursor++];
+      const original = await readFile(file.absolutePath);
+      originalBytes += original.byteLength;
 
-    if (TEXT_EXTENSIONS.has(extension) && original.byteLength >= 512) {
-      const candidate = await brotliAsync(original, {
-        params: {
-          [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT,
-          [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY,
-          [constants.BROTLI_PARAM_SIZE_HINT]: original.byteLength,
-        },
-      });
+      const extension = path.extname(file.relativePath).toLowerCase();
+      let payload = original;
+      let compressed = false;
 
-      if (candidate.byteLength < original.byteLength) {
-        payload = candidate;
-        compressed = true;
-        brotliFiles += 1;
+      if (TEXT_EXTENSIONS.has(extension) && original.byteLength >= 512) {
+        const candidate = await brotliAsync(original, {
+          params: {
+            [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT,
+            [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY,
+            [constants.BROTLI_PARAM_SIZE_HINT]: original.byteLength,
+          },
+        });
+
+        if (candidate.byteLength < original.byteLength) {
+          payload = candidate;
+          compressed = true;
+          brotliFiles += 1;
+        }
       }
+
+      // Bind each immutable release asset to both its destination and exact payload bytes.
+      const assetIdentity = Buffer.concat([Buffer.from(file.relativePath + "\0", "utf8"), payload]);
+      const assetName =
+        "home-control-delta-" + sha256(assetIdentity) + (compressed ? ".br" : ".bin");
+      const fileName = file.relativePath + (compressed ? ".br" : "");
+      const downloadUrl = releasePrefix + assetName;
+
+      await writeFile(path.join(assetsDir, assetName), payload);
+      manifestFiles[index] = {
+        file_name: fileName,
+        file_hash: sha256(original),
+        asset_sha256: sha256(payload),
+        download_url: downloadUrl,
+        download_size: payload.byteLength,
+      };
+      downloadBytes += payload.byteLength;
     }
-
-    // Bind each immutable release asset to both its destination and exact payload bytes.
-    const assetIdentity = Buffer.concat([Buffer.from(file.relativePath + "\0", "utf8"), payload]);
-    const assetName =
-      "home-control-delta-" + sha256(assetIdentity) + (compressed ? ".br" : ".bin");
-    const fileName = file.relativePath + (compressed ? ".br" : "");
-    const downloadUrl = releasePrefix + assetName;
-
-    await writeFile(path.join(assetsDir, assetName), payload);
-    manifestFiles.push({
-      file_name: fileName,
-      file_hash: sha256(original),
-      asset_sha256: sha256(payload),
-      download_url: downloadUrl,
-      download_size: payload.byteLength,
-    });
-    downloadBytes += payload.byteLength;
   }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, workOrder.length || 1) }, () => worker()));
 
   const manifest = {
     schemaVersion: 1,

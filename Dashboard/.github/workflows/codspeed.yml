@@ -3,8 +3,22 @@ name: CodSpeed
 on:
   push:
     branches: ["main"]
+    paths:
+      - "benchmarks/**"
+      - "features/**"
+      - "lib/**"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/codspeed.yml"
   pull_request:
     branches: ["main"]
+    paths:
+      - "benchmarks/**"
+      - "features/**"
+      - "lib/**"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/codspeed.yml"
   # Lets CodSpeed trigger backtest runs to build the initial performance history.
   workflow_dispatch:
 
@@ -36,6 +50,13 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.4
+      - name: Cache Bun dependencies
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
       - name: Install dependencies
         run: bun ci
       - name: Run ${{ matrix.suite }} benchmarks

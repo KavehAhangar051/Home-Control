@@ -116,22 +116,44 @@ jobs:
         with:
           bun-version: 1.4.4
 
+      - name: Cache Bun dependencies
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
       - name: Validate release metadata and history
         env:
           RELEASE_TAG: ${{ needs.detect.outputs.release-tag }}
         run: |
           set -euo pipefail
+          bun scripts/validate-version.mjs "$RELEASE_TAG"
+          bun scripts/validate-release-history.mjs "$RELEASE_TAG"
           bun ci
-          bun run version:check "$RELEASE_TAG"
-          node --import ./tests/ts-loader.mjs scripts/validate-release-history.mjs "$RELEASE_TAG"
 
-      - name: Run required quality gates
+      - name: Restore Next.js build cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-nextjs-cap-${{ hashFiles('bun.lock') }}-${{ needs.detect.outputs.source-sha }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-cap-${{ hashFiles('bun.lock') }}-
+            ${{ runner.os }}-nextjs-${{ hashFiles('bun.lock') }}-
+
+      - name: Run required quality gates in parallel
+        shell: bash
         run: |
           set -euo pipefail
-          bun run lint
-          bun run typecheck
-          node --import ./tests/ts-loader.mjs --test tests/ota-release-service.test.mjs tests/capacitor-updater-bridge.test.mjs
-          python3 -m unittest discover -s tests -p 'test_ota_bundle.py'
+          bun run lint & PID_LINT=$!
+          bun run typecheck & PID_TSC=$!
+          node --import ./tests/ts-loader.mjs --test tests/ota-release-service.test.mjs tests/capacitor-updater-bridge.test.mjs & PID_TEST=$!
+          python3 -m unittest discover -s tests -p 'test_ota_bundle.py' & PID_PY=$!
+          wait "$PID_LINT"
+          wait "$PID_TSC"
+          wait "$PID_TEST"
+          wait "$PID_PY"
 
       - name: Build and package the OTA bundle
         env:

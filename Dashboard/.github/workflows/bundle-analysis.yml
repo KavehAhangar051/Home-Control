@@ -1,19 +1,9 @@
 name: Bundle analysis
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "app/**"
-      - "components/**"
-      - "features/**"
-      - "lib/**"
-      - "package.json"
-      - "bun.lock"
-      - "next.config.ts"
-      - "docs/performance/**"
-      - ".github/workflows/bundle-analysis.yml"
+  workflow_run:
+    workflows: ["Deploy to GitHub Pages"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       snapshot:
@@ -25,18 +15,28 @@ permissions:
   contents: read
 
 concurrency:
-  group: bundle-analysis-${{ github.ref }}
+  group: bundle-analysis-${{ github.event.workflow_run.head_branch || github.ref }}
   cancel-in-progress: true
 
 jobs:
   analyze:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main'
+      )
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
-      BUNDLE_SNAPSHOT: ${{ inputs.snapshot || (contains(github.event.head_commit.message || '', '[bundle-after]') && 'after') || 'before' }}
+      BUNDLE_SNAPSHOT: ${{ inputs.snapshot || (contains(github.event.workflow_run.head_commit.message || github.event.head_commit.message || '', '[bundle-after]') && 'after') || 'before' }}
+      TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TARGET_SHA }}
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -54,6 +54,15 @@ jobs:
       - name: Install dependencies
         run: bun ci
 
+      - name: Restore Next.js build cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-nextjs-analyze-${{ hashFiles('bun.lock') }}-${{ env.TARGET_SHA }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('bun.lock') }}-
+            ${{ runner.os }}-nextjs-analyze-${{ hashFiles('bun.lock') }}-
+
       - name: Capture named Turbopack bundle snapshot
         run: bun run analyze --snapshot "$BUNDLE_SNAPSHOT"
 
@@ -63,7 +72,7 @@ jobs:
       - name: Upload bundle analysis
         uses: actions/upload-artifact@v7
         with:
-          name: bundle-analysis-${{ env.BUNDLE_SNAPSHOT }}-${{ github.sha }}
+          name: bundle-analysis-${{ env.BUNDLE_SNAPSHOT }}-${{ env.TARGET_SHA }}
           path: |
             bundle-*.jsonl
             .next/diagnostics/analyze/
