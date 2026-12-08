@@ -14,7 +14,7 @@ import DashboardBreadcrumb from "./DashboardBreadcrumb";
 import DashboardWorkspace from "./DashboardWorkspace";
 
 const LowDataModeBanner = dynamic(
-  () => import("@/features/iot/components/notifications/LowDataModeBanner"),
+  () => import("@/features/iot/public/LowDataModeBanner"),
   { loading: () => null },
 );
 

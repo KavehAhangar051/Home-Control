@@ -38,125 +38,125 @@ import {
 } from "./WorkspaceSectionSkeletons";
 
 const AutomationForm = createRetryableLazy(
-  () => import("@/features/iot/components/AutomationsDrawer/components/AutomationForm"),
+  () => import("@/features/iot/public/AutomationForm"),
   {
     loading: <FormPanelSkeleton />,
   },
 );
 
 const AutomationList = createRetryableLazy(
-  () => import("@/features/iot/components/AutomationsDrawer/components/AutomationList"),
+  () => import("@/features/iot/public/AutomationList"),
   {
     loading: <ListPanelSkeleton />,
   },
 );
 
 type AutomationProviderProps = ComponentProps<
-  typeof import("@/features/iot/components/AutomationsDrawer/context/AutomationContext").AutomationProvider
+  typeof import("@/features/iot/public/AutomationContext").AutomationProvider
 >;
 
 const AutomationProvider = createRetryableLazy<AutomationProviderProps>(() =>
-  import("@/features/iot/components/AutomationsDrawer/context/AutomationContext").then((mod) => ({
+  import("@/features/iot/public/AutomationContext").then((mod) => ({
     default: mod.AutomationProvider,
   })),
 );
 
 const WorkflowStudio = createRetryableLazy(
-  () => import("@/features/iot/components/workflows/WorkflowStudio"),
+  () => import("@/features/iot/public/WorkflowStudio"),
   { loading: <WorkflowStudioSkeleton /> },
 );
 
 const AddSegmentForm = createRetryableLazy(
-  () => import("@/features/iot/components/modules-drawer/components/AddSegmentForm"),
+  () => import("@/features/iot/public/AddSegmentForm"),
   {
     loading: <FormPanelSkeleton />,
   },
 );
 
 const SegmentList = createRetryableLazy(
-  () => import("@/features/iot/components/modules-drawer/components/SegmentList"),
+  () => import("@/features/iot/public/SegmentList"),
   {
     loading: <ListPanelSkeleton />,
   },
 );
 
 const SegmentPersonalizationSection = createRetryableLazy(
-  () => import("@/features/iot/components/modules-drawer/components/SegmentPersonalizationWorkspace"),
+  () => import("@/features/iot/public/SegmentPersonalizationWorkspace"),
   {
     loading: <ListPanelSkeleton />,
   },
 );
 
 const AudioSection = createRetryableLazy(
-  () => import("@/features/settings/components/audio-section/AudioSection"),
+  () => import("@/features/settings/public/AudioSection"),
   {
     loading: <FormPanelSkeleton />,
   },
 );
 
 const ColorsSection = createRetryableLazy(
-  () => import("@/features/settings/components/colors-section/ColorsSection"),
+  () => import("@/features/settings/public/ColorsSection"),
   {
     loading: <FormPanelSkeleton />,
   },
 );
 
 const ConditionsSection = createRetryableLazy(
-  () => import("@/features/settings/components/conditions-section/ConditionsSection"),
+  () => import("@/features/settings/public/ConditionsSection"),
   {
     loading: <FormPanelSkeleton />,
   },
 );
 
 const LayoutSection = createRetryableLazy(
-  () => import("@/features/settings/components/layout-section/LayoutSection"),
+  () => import("@/features/settings/public/LayoutSection"),
   {
     loading: <FormPanelSkeleton />,
   },
 );
 
 const MacrosSection = createRetryableLazy(
-  () => import("@/features/settings/components/macros-section/MacrosSection"),
+  () => import("@/features/settings/public/MacrosSection"),
   {
     loading: <FormPanelSkeleton />,
   },
 );
 
 const MqttSection = createRetryableLazy(
-  () => import("@/features/settings/components/mqtt-section/MqttSection"),
+  () => import("@/features/settings/public/MqttSection"),
   {
     loading: <FormPanelSkeleton />,
   },
 );
 
 type InlineStabilitySectionProps = ComponentProps<
-  typeof import("@/features/settings/components/StabilitySection").InlineStabilitySection
+  typeof import("@/features/settings/public/StabilitySection").InlineStabilitySection
 >;
 
 const InlineStabilitySection = createRetryableLazy<InlineStabilitySectionProps>(
   () =>
-    import("@/features/settings/components/StabilitySection").then((mod) => ({
+    import("@/features/settings/public/StabilitySection").then((mod) => ({
       default: mod.InlineStabilitySection,
     })),
   { loading: <FormPanelSkeleton /> },
 );
 
 const VoiceCommandsSection = createRetryableLazy(
-  () => import("@/features/settings/components/voice-commands-section/VoiceCommandsSection"),
+  () => import("@/features/settings/public/VoiceCommandsSection"),
   {
     loading: <FormPanelSkeleton />,
   },
 );
 
 const WifiSection = createRetryableLazy(
-  () => import("@/features/settings/components/wifi-section/WifiSection"),
+  () => import("@/features/settings/public/WifiSection"),
   {
     loading: <FormPanelSkeleton />,
   },
 );
 
 const OtaSection = createRetryableLazy(
-  () => import("@/features/settings/components/ota-section/OtaSection"),
+  () => import("@/features/settings/public/OtaSection"),
   { loading: <FormPanelSkeleton /> },
 );
 

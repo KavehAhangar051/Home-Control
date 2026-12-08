@@ -1,8 +1,6 @@
 import type { ESTree } from "@oxlint/plugins";
 import { defineRule } from "@oxlint/plugins";
 
-import { legacyFeatureImportLocations } from "../legacy-feature-import-baseline.ts";
-
 type ModuleReference =
   | ESTree.ImportDeclaration
   | ESTree.ExportNamedDeclaration
@@ -32,7 +30,7 @@ function featureName(path: string): string | null {
 }
 
 function isFeaturePublicEntry(path: string): boolean {
-  return new RegExp("(?:^|/)features/[^/]+(?:/index(?:\\.(?:[cm]?[jt]sx?))?)?$").test(path);
+  return /(?:^|\/)features\/[^/]+(?:\/index(?:\.[cm]?[jt]sx?)?|\/public\/[^/]+(?:\.[cm]?[jt]sx?)?)?$/.test(path);
 }
 
 /** Keep cross-feature dependencies on deliberate feature entry points. */
@@ -50,10 +48,9 @@ export const noCrossFeaturePrivateImportsRule = defineRule({
   },
   createOnce(context) {
     let sourceFeature: string | null = null;
-    let relativeFilename: string | null = null;
 
     function inspect(node: ModuleReference): void {
-      if (!sourceFeature || !relativeFilename || !("source" in node) || !node.source || node.source.type !== "Literal") return;
+      if (!sourceFeature || !("source" in node) || !node.source || node.source.type !== "Literal") return;
       if (typeof node.source.value !== "string") return;
 
       const targetPath = resolveTargetPath(context.getFilename(), node.source.value);
@@ -61,9 +58,6 @@ export const noCrossFeaturePrivateImportsRule = defineRule({
       const targetFeature = featureName(targetPath);
       if (!targetFeature || targetFeature === sourceFeature) return;
       if (isFeaturePublicEntry(targetPath)) return;
-
-      const location = node.loc ? relativeFilename + ":" + node.loc.start.line : null;
-      if (location && legacyFeatureImportLocations.has(location)) return;
 
       context.report({
         node,
@@ -76,7 +70,6 @@ export const noCrossFeaturePrivateImportsRule = defineRule({
       before() {
         const filename = context.getFilename().replace(/\\/g, "/");
         sourceFeature = featureName(filename);
-        relativeFilename = new RegExp("(?:^|/)(features/.*)$").exec(filename)?.[1] ?? null;
       },
       ImportDeclaration: inspect,
       ExportNamedDeclaration: inspect,

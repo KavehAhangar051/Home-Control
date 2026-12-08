@@ -17,6 +17,9 @@ This repository uses a single-context documentation layout.
 
 ## Feature public APIs
 
-- Each feature exposes cross-feature dependencies through `features/<feature>/index.ts`; consumers must not import private implementation paths from another feature.
+- Each feature exposes its stable, synchronous cross-feature API through `features/<feature>/index.ts`. Consumers must not import private implementation paths from another feature.
+- Demand-loaded modules use one-module facades under `features/<feature>/public/<Module>.tsx` (or `.ts` for non-UI modules). Each facade re-exports exactly one implementation module, giving callers an explicit public path without merging unrelated lazy chunks into a feature-wide barrel.
+- Keep `next/dynamic` and `React.lazy` imports as explicit string literals at module scope; do not replace them with computed paths or a shared lazy barrel. The public facade is the contract; its implementation target remains private to the owning feature.
+- Add a public facade only when a real cross-feature consumer needs it. Do not turn the `public/` directory into a second catch-all barrel.
 - These entry points are intentional public contracts, so Knip excludes their export/type surface from unused-export reporting. Internal implementation files remain subject to the normal Knip audit.
-- The Oxlint cross-feature boundary rule remains enabled. Its exact-location legacy baseline is temporary debt, not permission to add new private imports; remove entries as consumers migrate.
+- The Oxlint cross-feature boundary rule remains enabled with no legacy location exceptions.

@@ -25,7 +25,7 @@ const WORKSPACE_VIEW_ORDER = [
   "profile",
 ] as const;
 
-const IoTWorkspace = dynamic(() => import("@/features/iot/components/IoTWorkspace"), {
+const IoTWorkspace = dynamic(() => import("@/features/iot/public/IoTWorkspace"), {
   ssr: false,
 });
 
@@ -49,13 +49,13 @@ const WorkspaceSection = createRetryableLazy(() => import("./WorkspaceSection"),
 
 function preloadWorkspaceEngine(mode: WorkspaceDisplayMode) {
   if (mode === "trellis") {
-    void import("@/features/iot/components/trellis/TrellisWorkspace").catch(() => undefined);
+    void import("@/features/iot/public/TrellisWorkspace").catch(() => undefined);
   } else if (mode === "canvas") {
-    void import("@/features/iot/components/canvas/CanvasWorkspace").catch(() => undefined);
+    void import("@/features/iot/public/CanvasWorkspace").catch(() => undefined);
   } else if (mode === "spatial") {
-    void import("@/features/iot/components/spatial/SpatialWorkspace").catch(() => undefined);
+    void import("@/features/iot/public/SpatialWorkspace").catch(() => undefined);
   } else {
-    void import("@/features/iot/components/workspace/components/DndGridWorkspace").catch(
+    void import("@/features/iot/public/DndGridWorkspace").catch(
       () => undefined,
     );
   }

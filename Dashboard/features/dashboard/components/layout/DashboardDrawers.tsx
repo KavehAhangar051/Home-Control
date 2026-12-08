@@ -5,12 +5,12 @@ import React from "react";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { useIoTStore } from "@/features/iot";
 
-const AutomationsDrawer = dynamic(() => import("@/features/iot/components/AutomationsDrawer"), {
+const AutomationsDrawer = dynamic(() => import("@/features/iot/public/AutomationsDrawer"), {
   ssr: false,
 });
 
 const AuxNodeModal = dynamic(
-  () => import("@/features/iot/components/modules-drawer/components/AuxNodeModal"),
+  () => import("@/features/iot/public/AuxNodeModal"),
   { ssr: false },
 );
 

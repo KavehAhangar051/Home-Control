@@ -50,9 +50,9 @@ export default function DashboardBreadcrumb() {
         { compareSemVer },
         { getCapacitorUpdater },
       ] = await Promise.all([
-        import("@/features/settings/components/ota-section/otaReleaseService"),
+        import("@/features/settings/public/OtaReleaseService"),
         import("@/lib/versioning/semver"),
-        import("@/features/settings/components/ota-section/capacitorUpdaterBridge"),
+        import("@/features/settings/public/CapacitorUpdaterBridge"),
       ]);
 
       if (!mounted) return;
