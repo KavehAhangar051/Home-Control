@@ -133,13 +133,16 @@ export default function ConditionsSection() {
 
                   if (!isValidManagedPin(inputPin)) {
                     showToast("شماره پایه قطعه ورودی معتبر نیست.", "error");
+
                     return;
                   }
 
                   if (isAnalogInput) {
                     const nextRanges = rule.analogRanges || [];
+
                     const effectiveAdcResolution =
                       pinsPwmResolution[segment.pin] ?? segment.adcResolution;
+
                     const rangeError = validateAnalogRangeRuleList(
                       nextRanges,
                       segment.pin,
@@ -149,6 +152,7 @@ export default function ConditionsSection() {
 
                     if (rangeError !== null) {
                       showToast(rangeError, "error");
+
                       return;
                     }
 
@@ -164,6 +168,7 @@ export default function ConditionsSection() {
                     setLocalRules((prev) => {
                       const next = { ...prev };
                       delete next[segment.id];
+
                       return next;
                     });
 
@@ -175,6 +180,7 @@ export default function ConditionsSection() {
                           (condition) =>
                             condition.enabled !== false && condition.parameter === "time_range",
                         ) ?? false;
+
                       const hasHttpAction = [...(range.onEnterActions ?? []), ...(range.onExitActions ?? [])]
                         .some((action) => action.actionKind === "http");
 
@@ -216,15 +222,18 @@ export default function ConditionsSection() {
                   const highActions = isDigitalSensor
                     ? (rule.highActions || []).map((action) => ({ ...action, reqHold: 0 }))
                     : rule.highActions || [];
+
                   const lowActions = isDigitalSensor
                     ? (rule.lowActions || []).map((action) => ({ ...action, reqHold: 0 }))
                     : rule.lowActions || [];
+
                   const digitalError =
                     validateRuleActionList(highActions, segments, segment.pin) ??
                     validateRuleActionList(lowActions, segments, segment.pin);
 
                   if (digitalError !== null) {
                     showToast(`خطا در پایه: ${digitalError}`, "error");
+
                     return;
                   }
 
@@ -239,6 +248,7 @@ export default function ConditionsSection() {
                   setLocalRules((prev) => {
                     const next = { ...prev };
                     delete next[segment.id];
+
                     return next;
                   });
 
