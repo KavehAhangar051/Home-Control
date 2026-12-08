@@ -285,6 +285,8 @@ struct RuleAction {
   RuleAnalogStepUnit stepUnit;
   bool actionState : 1;
   bool powerToggle : 1;
+  bool workerOnly : 1;
+  uint8_t actionIndex;
   RuleEffectConfig effect;
   RuleCondition conditions[MAX_RULE_CONDITIONS_PER_ACTION];
 
@@ -300,6 +302,8 @@ struct RuleAction {
     stepUnit = RULE_ANALOG_STEP_PERCENT;
     actionState = false;
     powerToggle = false;
+    workerOnly = false;
+    actionIndex = 0;
     effect.reset();
     for (uint8_t i = 0; i < MAX_RULE_CONDITIONS_PER_ACTION; ++i) {
       conditions[i].reset();
@@ -392,8 +396,13 @@ struct RuleConfig {
   int highActionCount;
   int lowActionCount;
   uint8_t analogRangeCount;
+  uint8_t workerRangeEnterMask;
+  uint8_t workerRangeExitMask;
+  uint8_t workerRangeGuardMask;
 
   bool active : 1;
+  bool workerHigh : 1;
+  bool workerLow : 1;
 
   void reset() {
     for (uint8_t i = 0; i < MAX_RULE_ACTIONS_PER_SIDE; ++i) {
@@ -406,7 +415,12 @@ struct RuleConfig {
     highActionCount = 0;
     lowActionCount = 0;
     analogRangeCount = 0;
+    workerRangeEnterMask = 0;
+    workerRangeExitMask = 0;
+    workerRangeGuardMask = 0;
     active = false;
+    workerHigh = false;
+    workerLow = false;
   }
 
   bool hasAnyRule() const { return active || highActionCount > 0 || lowActionCount > 0 || analogRangeCount > 0; }

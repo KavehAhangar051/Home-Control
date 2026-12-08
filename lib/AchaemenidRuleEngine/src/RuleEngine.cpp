@@ -4,6 +4,7 @@
 #include "evaluators/HoldTimeEvaluator.h"
 #include "evaluators/DoubleClickEvaluator.h"
 #include "evaluators/AnalogRangeEvaluator.h"
+#include "evaluators/ConditionEvaluator.h"
 #include "strategies/ActionStrategies.h"
 #include <Optimization/CompilerTraits.h>
 
@@ -19,39 +20,6 @@ void RuleEngine::executeAction(const RuleAction& act, int sourcePin) {
 // All timer expirations are handled via inline setTimeout lambdas in
 // handleInput() and ActionExecutor::execute(). Dead code — removed.
 
-HOT_PATH void RuleEngine::scheduleCloudSync(int sourcePin) {
-  if (_ctx.appTimer == nullptr || _ctx.pinManager == nullptr) return;
-
-  uniuno::TimerHandle existingTimer = _ctx.pinManager->getCloudSyncTimerIdByPin(sourcePin);
-  if (existingTimer.isActive()) {
-    existingTimer.cancel();
-    _ctx.pinManager->setCloudSyncTimerIdByPin(sourcePin, uniuno::TimerHandle());
-  }
-
-  uniuno::TimerHandle newTimer = _ctx.appTimer->setTimeout(
-      [this, sourcePin] {
-        if (_ctx.pinManager != nullptr) {
-          _ctx.pinManager->setCloudSyncTimerIdByPin(sourcePin, uniuno::TimerHandle());
-          const bool finalState = _ctx.pinManager->getPinState(sourcePin);
-          const int16_t finalAnalog = _ctx.pinManager->getPinAnalogValue(sourcePin);
-          const uint8_t finalRes = _ctx.pinManager->getPinAnalogResolution(sourcePin);
-          if (_ctx.eventBus != nullptr) {
-            CloudSyncRequestEvent syncEvt{sourcePin, finalState, finalAnalog, finalRes};
-            _ctx.eventBus->dispatch(syncEvt);
-          }
-          if (finalAnalog >= 0) {
-            INFOF("[Input] Synced debounced analog state of Pin %d (state=%s, val=%d, %u-bit)", sourcePin,
-                  finalState ? "HIGH" : "LOW", static_cast<int>(finalAnalog), static_cast<unsigned int>(finalRes));
-          } else {
-            INFOF("[Input] Synced debounced state of Pin %d to %s", sourcePin, finalState ? "HIGH" : "LOW");
-          }
-        }
-      },
-      1000);
-
-  _ctx.pinManager->setCloudSyncTimerIdByPin(sourcePin, newTimer);
-}
-
 /**
  * @brief Handle input pin state transitions (digital or legacy analog threshold crossings)
  * and evaluate configured single-click, double-click, and hold-time rules.
@@ -59,13 +27,25 @@ HOT_PATH void RuleEngine::scheduleCloudSync(int sourcePin) {
 HOT_PATH void RuleEngine::handleInput(int sourcePin, bool newState, unsigned long durationSec, const RuleConfig& rule) {
   INFOF("[Input] Pin %d state changed to %s (duration: %lus)", sourcePin, newState ? "HIGH" : "LOW", durationSec);
 
-  // Input state publication is centralized through PinStateChangedEvent so
-  // MQTT, local WebSocket, and Cloudflare observers receive the same event.
+  // Only route the selected state branch to Cloudflare when it contains worker-only actions.
+  const RuleAction* workerActions = newState ? rule.highActions : rule.lowActions;
+  const int workerActionCount = newState ? rule.highActionCount : rule.lowActionCount;
+  if (_ctx.eventBus != nullptr && _ctx.pinManager != nullptr) {
+    CloudRuleEventRequestEvent workerEvent{sourcePin, newState};
+    const int safeCount = workerActionCount < 0 ? 0 : (workerActionCount > MAX_RULE_ACTIONS_PER_SIDE ? MAX_RULE_ACTIONS_PER_SIDE : workerActionCount);
+    for (int i = 0; i < safeCount && workerEvent.workerActionCount < MAX_RULE_ACTIONS_PER_SIDE; ++i) {
+      const RuleAction& action = workerActions[i];
+      if (!action.workerOnly) continue;
+      CloudRuleActionResult& result = workerEvent.workerActions[workerEvent.workerActionCount++];
+      result.index = action.actionIndex;
+      result.hasLocalConditions = action.conditionCount > 0;
+      result.conditionsPassed = ConditionEvaluator::evaluateAll(action.conditions, action.conditionCount,
+                                                                  action.conditionLogic, _ctx.pinManager);
+    }
+    if (workerEvent.workerActionCount > 0) _ctx.eventBus->dispatch(workerEvent);
+  }
 
-  // 2. Debounce cloud sync (1000ms delay to prevent event flooding)
-  scheduleCloudSync(sourcePin);
-
-  // 3. Evaluate configured rules
+  // Evaluate local actions independently; ActionExecutor excludes worker-only entries.
   if (rule.active && _ctx.pinManager != nullptr) {
     uniuno::rules::HoldTimeEvaluator holdEval(_ctx);
     uniuno::rules::DoubleClickEvaluator dcEval(_ctx);
@@ -169,8 +149,6 @@ HOT_PATH void RuleEngine::handleInput(int sourcePin, bool newState, unsigned lon
  * @brief Handle analog_input value readings and evaluate all independent multi-range rules [min..max].
  */
 HOT_PATH void RuleEngine::handleAnalogInput(const AnalogInputChange& change, const RuleConfig& rule) {
-  scheduleCloudSync(change.pin);
-
   if (rule.active && rule.analogRangeCount > 0 && _ctx.pinManager != nullptr) {
     uniuno::rules::AnalogRangeEvaluator rangeEval(_ctx);
     rangeEval.evaluate(change.pin, change.value, change.resolution, rule);

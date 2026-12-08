@@ -82,6 +82,49 @@ void AchaemenidWebSocketClient::syncPinState(int pin, bool state, int16_t analog
   }
 }
 
+void AchaemenidWebSocketClient::reportRuleEvent(const CloudRuleEventRequestEvent& event) {
+  if (!isNetworkAvailable()) return;
+  char payload[1024];
+  int written = 0;
+
+  if (event.isAnalogRange) {
+    written = std::snprintf(payload, sizeof(payload),
+                            "{\"type\":\"rule_event\",\"trigger\":\"analog_range\",\"pin\":%d,"
+                            "\"state\":%s,\"value\":%d,\"resolution\":%u,\"rangeId\":%u,"
+                            "\"edge\":\"%s\",\"hasLocalConditions\":%s,\"conditionsPassed\":%s}",
+                            event.pin, event.state ? "true" : "false", static_cast<int>(event.analogValue),
+                            static_cast<unsigned int>(event.resolution), static_cast<unsigned int>(event.rangeId),
+                            event.entering ? "enter" : "exit", event.hasLocalConditions ? "true" : "false",
+                            event.conditionsPassed ? "true" : "false");
+  } else {
+    written = std::snprintf(payload, sizeof(payload),
+                            "{\"type\":\"rule_event\",\"trigger\":\"digital\",\"pin\":%d,"
+                            "\"state\":%s,\"workerActions\":[",
+                            event.pin, event.state ? "true" : "false");
+    if (written <= 0 || static_cast<size_t>(written) >= sizeof(payload)) return;
+    size_t offset = static_cast<size_t>(written);
+    const uint8_t count = event.workerActionCount > MAX_RULE_ACTIONS_PER_SIDE
+                              ? MAX_RULE_ACTIONS_PER_SIDE : event.workerActionCount;
+    for (uint8_t i = 0; i < count; ++i) {
+      const CloudRuleActionResult& action = event.workerActions[i];
+      const int appended = std::snprintf(payload + offset, sizeof(payload) - offset,
+          "%s{\"index\":%u,\"conditionsPassed\":%s,\"hasLocalConditions\":%s}",
+          i == 0 ? "" : ",", static_cast<unsigned int>(action.index),
+          action.conditionsPassed ? "true" : "false", action.hasLocalConditions ? "true" : "false");
+      if (appended <= 0 || static_cast<size_t>(appended) >= sizeof(payload) - offset) return;
+      offset += static_cast<size_t>(appended);
+    }
+    const int closing = std::snprintf(payload + offset, sizeof(payload) - offset, "]}");
+    if (closing <= 0 || static_cast<size_t>(closing) >= sizeof(payload) - offset) return;
+    offset += static_cast<size_t>(closing);
+    written = static_cast<int>(offset);
+  }
+
+  if (written > 0 && static_cast<size_t>(written) < sizeof(payload)) {
+    sendText(payload, static_cast<size_t>(written));
+  }
+}
+
 void AchaemenidWebSocketClient::begin(const String& serverUrl) {
   if (UNLIKELY(flags_ & FLAG_RUNNING)) return;
   config_.serverUrl = serverUrl.c_str();

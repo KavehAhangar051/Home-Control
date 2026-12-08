@@ -527,6 +527,11 @@ auto onCloudSyncRequest = [](CloudSyncRequestEvent* evt) {
   }
 };
 
+auto onCloudRuleEvent = [](CloudRuleEventRequestEvent* evt) {
+  if (evt == nullptr || wsClient == nullptr) return;
+  wsClient->reportRuleEvent(*evt);
+};
+
 /**
  * @brief Listener: Handles network status changes
  */
@@ -628,5 +633,6 @@ void setupEventBus() {
   eventBus.on<StateSyncRequestEvent>(onStateSyncRequest);
   eventBus.on<NetworkStatusEvent>(onNetworkStatus);
   eventBus.on<CloudSyncRequestEvent>(onCloudSyncRequest);
+  eventBus.on<CloudRuleEventRequestEvent>(onCloudRuleEvent);
   eventBus.on<LightingEffectCommandEvent>(onLightingEffectCommand);
 }
