@@ -47,7 +47,11 @@ import {
   normalizeOutputDeviceCategory,
   normalizeRuleEffectConfig,
 } from "@/features/iot/utils/outputDevice";
-import { normalizeDigitalInputConfig } from "@/features/iot/utils/digitalInput";
+import {
+  normalizeDigitalInputConfig,
+  parseDigitalInputSource,
+  parseDigitalSensorModel,
+} from "@/features/iot/utils/digitalInput";
 import { CANONICAL_CONFIG_VERSION, createDefaultDeviceInfo } from "../config/defaults";
 import { getCloudflareWorkerUrl } from "./config";
 
@@ -466,9 +470,10 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
 
   if (segment.type === "input") {
     const digitalConfig = normalizeDigitalInputConfig(
-      segment.digitalInputSource,
-      segment.digitalSensorModel,
+      parseDigitalInputSource(segment.digitalInputSource),
+      parseDigitalSensorModel(segment.digitalSensorModel),
     );
+
     normalized.digitalInputSource = digitalConfig.source;
 
     if (digitalConfig.sensorModel) normalized.digitalSensorModel = digitalConfig.sensorModel;
