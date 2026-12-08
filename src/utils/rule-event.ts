@@ -58,10 +58,14 @@ function evaluateTimeCondition(condition: NonNullable<RuleAction["conditions"]>[
 		const days = Array.isArray(condition.days)
 			? condition.days.filter((value) => Number.isInteger(value) && value >= 0 && value <= 6)
 			: [];
-		const dayMatches = days.length === 0 || days.includes(day);
-		const inWindow = start <= end
-			? currentMinute >= start && currentMinute <= end
-			: currentMinute >= start || currentMinute <= end;
+		const overnight = start > end;
+		// For an overnight window, minutes after midnight belong to the previous
+		// calendar day's configured window (e.g. Monday 22:00 -> Tuesday 04:00).
+		const effectiveDay = overnight && currentMinute <= end ? (day + 6) % 7 : day;
+		const dayMatches = days.length === 0 || days.includes(effectiveDay);
+		const inWindow = overnight
+			? currentMinute >= start || currentMinute <= end
+			: currentMinute >= start && currentMinute <= end;
 		const inside = dayMatches && inWindow;
 		return condition.timeMode === "outside" ? !inside : inside;
 	} catch {
@@ -214,7 +218,7 @@ async function readPinState(
 async function writePinState(
 	env: Env,
 	pin: number,
-	state: { value: boolean; analogValue?: number; lastNonZeroValue?: number },
+	state: { value: boolean; analogValue?: number; lastNonZeroValue?: number; resolution?: number },
 ): Promise<void> {
 	try {
 		const stub = env.MY_DURABLE_OBJECT.get(env.MY_DURABLE_OBJECT.idFromName("pin_" + pin));
@@ -268,6 +272,19 @@ export async function handleWorkerRuleEvent(
 	const segments = getConfigSegments(config);
 	const sourceSegment = segments.find((segment) => parseManagedPin(segment?.pin) === sourcePin);
 	if (!sourceSegment?.rule) return;
+
+	// Keep the Worker-side state cache aligned with the latest physical input transition.
+	const sourceUpdate: { value: boolean; analogValue?: number; resolution?: number } = {
+		value: event.state === true,
+	};
+	if (event.trigger === "analog_range" && typeof event.value === "number" && Number.isFinite(event.value)) {
+		sourceUpdate.analogValue = Math.max(0, Math.min(MAX_ANALOG_VALUE, Math.round(event.value)));
+		if (typeof event.resolution === "number" && Number.isFinite(event.resolution)) {
+			sourceUpdate.resolution = Math.round(event.resolution);
+		}
+	}
+	await writePinState(env, sourcePin, sourceUpdate);
+
 	const segmentsByPin = new Map<number, PinConfig>();
 	for (const segment of segments) {
 		const pin = parseManagedPin(segment?.pin);
@@ -277,7 +294,11 @@ export async function handleWorkerRuleEvent(
 	if (event.trigger === "analog_range") {
 		const rangeIndex = Number(event.rangeId);
 		if (!Number.isInteger(rangeIndex) || rangeIndex < 0 || rangeIndex >= 6) return;
-		const range = (sourceSegment.rule.analogRanges ?? [])[rangeIndex];
+		// Firmware numbers only enabled ranges contiguously in its parsed rule table.
+		const activeRanges = (sourceSegment.rule.analogRanges ?? [])
+			.filter((candidate) => candidate && candidate.enabled !== false)
+			.slice(0, 6);
+		const range = activeRanges[rangeIndex];
 		if (!range || range.enabled === false || (event.edge !== "enter" && event.edge !== "exit")) return;
 		const conditions = Array.isArray(range.conditions) ? range.conditions : [];
 		const hasTime = conditions.some((condition: any) => condition?.enabled !== false && condition?.parameter === "time_range");
