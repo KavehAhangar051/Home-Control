@@ -384,7 +384,7 @@ A browser-delivered static app cannot keep secrets confidential. Never put priva
 
 ## 9. Static export and deployment
 
-`next.config.ts` sets `output: "export"` unless `DISABLE_HMR=true` is set. When `GITHUB_PAGES=true`, it configures the repository path as `basePath` and `assetPrefix`, and enables trailing slashes for GitHub Pages deployment.
+`next.config.ts` selects `output: "export"` when `GITHUB_PAGES=true` or `CAPACITOR_BUILD=true`; otherwise production uses `standalone`, and the development server does not set an output mode. `DISABLE_HMR=true` only disables development file watching; it does not select the production output mode. When `GITHUB_PAGES=true`, the config sets the repository path as `basePath` and `assetPrefix`, and enables trailing slashes for GitHub Pages deployment.
 
 Implications:
 

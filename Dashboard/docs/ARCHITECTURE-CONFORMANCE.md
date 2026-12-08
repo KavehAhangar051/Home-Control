@@ -3,9 +3,9 @@
 **Date:** 8 December 2026  
 **Repository:** `KavehAhangar051/Home-Control-Dashboard`  
 **Reviewed branch:** `main`  
-**Reviewed baseline commit:** `8767aaf3ae49bb7753856d79695cda1eb0f3a337`  
+**Reviewed baseline commit:** `76280916aafdcadb967070dfe002e321602da246`  
 **Decision:** [ADR-001](../.ai-architect/decisions/ADR-001-modular-monolith.md)  
-**Contract:** [architecture-contract.yaml](../.ai-architect/architecture-contract.yaml), revision 4
+**Contract:** [architecture-contract.yaml](../.ai-architect/architecture-contract.yaml), revision 5
 
 ## Executive result
 
@@ -112,7 +112,7 @@ A successful command dispatch, a persistence acknowledgement, and an observed ph
 - The full repository-wide dependency graph was not deterministically checked. Dynamic imports, generated sources, reflection, and omitted files may change effective dependencies.
 - The Graphify index was stale relative to the reviewed commit and was used only to discover candidate files. The cited source paths were read directly from current `main`.
 - No lint, typecheck, regression suite, production build, Android build, live MQTT/Worker session, browser session, or physical-device test was run.
-- Firmware and Cloudflare Worker source were reviewed read-only for the M2 command and persistence contracts. Android implementation remains outside this follow-up.
+- Firmware and Cloudflare Worker source were reviewed read-only for the M2 command and persistence contracts. Android plugin generation and platform wrappers were inspected for M4; physical-device behavior remains unverified.
 
 Accordingly, this report is **not a certification** of the whole system. It records the current evidence and the limits of the review.
 
@@ -202,3 +202,32 @@ The former 30 dynamic-import exceptions have now been migrated to public facade 
 ### Verification and limitations
 
 The reviewed code was checked against current-main Dashboard, Firmware, and Worker files. Existing repository tests cover adapter routing and Worker acknowledgement handling, but no new tests were added because the repository requires explicit owner approval for new domain/protocol tests. No local lint, format, typecheck, test, Build, live broker, Worker, or physical-device run was performed in this remote-only session. The source change preserves ESP32 payloads, MQTT topics, Worker endpoints, and response schemas.
+
+
+## State ownership and platform-boundary follow-up (8 December 2026)
+
+### F-008 — State owners and persistence paths are distinct
+
+**Classification:** Confirmed conformance  
+**Severity:** Informational  
+**Confidence:** High for inspected Dashboard and Native preparation source
+
+- `useIoTStore` is an in-memory Zustand store without persistence middleware. `createConfigSlice.applyEspConfig` hydrates shared segment/configuration data from Worker configuration and seeds a pin from the stored config only when live ESP32 state has not populated that pin. Live device state therefore remains distinct from the durable configuration snapshot.
+- `usePreferencesStore` persists browser-local preferences under its own versioned localStorage key. Workflow graph state uses a separate localStorage module. The Cloudflare Worker URL is also a browser-local connection setting; it is not the Worker-owned shared configuration itself.
+- The Android preparation script generates the Native plugin. Vosk model files are written under `getFilesDir()/speech-models`, and the active model identifier is stored in app-private SharedPreferences. Model archives are user-imported and are not bundled or uploaded.
+- These owners are documented separately; no new storage layer or data migration was necessary.
+
+### F-009 — Capacitor capabilities remain behind platform adapters
+
+**Classification:** Confirmed conformance  
+**Severity:** Informational  
+**Confidence:** High for source boundaries
+
+- `lib/capacitor/runtime.ts` performs zero-dependency Browser/Android/iOS detection by reading the injected Capacitor bridge; it does not import `@capacitor/core`.
+- Android plugin registration and model/permission operations are contained in `lib/capacitor/android-permissions.ts`, which guards calls using the shared runtime detector. `SpeechModelManager` is rendered only on Android.
+- `scripts/prepare-android.mjs` generates and registers the Android plugin during Native preparation. Generated Android source does not become a dependency of shared IoT policy.
+- `next.config.ts` uses static export for GitHub Pages and Capacitor. No Next.js server-only dependency was introduced.
+
+### Verification and limitations
+
+The M3/M4 findings are source-level ownership and dependency checks. No data migration, native plugin change, browser runtime change, Android/iOS build, or physical-device test was performed. The existing M2 runtime change is separately versioned as Dashboard 1.21.4; this follow-up changes architecture records only.

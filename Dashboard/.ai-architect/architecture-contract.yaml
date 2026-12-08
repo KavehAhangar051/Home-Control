@@ -1,5 +1,5 @@
 schema_version: 1.0.0
-revision: 4
+revision: 5
 scope: Home-Control-Dashboard
 architecture_style: modular-monolith-with-selective-hexagonal-architecture
 
@@ -137,7 +137,11 @@ required_practices:
   - Add ports only for concrete external, volatile, or ownership boundaries; do not create interfaces solely for symmetry.
   - Keep MQTT, local WebSocket, Cloudflare Worker, browser, and Capacitor details in the adapter or platform layer that owns them.
   - Preserve the store bridge as the boundary between IoT services and React/Zustand hooks.
-  - Keep live IoT state, shared durable configuration, browser-local personal preferences, and Android app-private model metadata under separate ownership and persistence paths.
+  - Keep live IoT state, shared durable configuration, browser-local personal preferences, browser-local workflow/workspace state, and Android app-private model metadata under separate ownership and persistence paths.
+  - Treat `useIoTStore` as in-memory runtime state; hydrate shared configuration from the Worker without overwriting a pin whose live ESP32 state is already known.
+  - Keep personal preferences in the versioned browser-local `usePreferencesStore` record and workflow graph state in its dedicated browser-local storage module; neither belongs in ESP32 or Worker configuration payloads.
+  - Keep user-imported Vosk model files in Android app-private files storage and the active model identifier in app-private preferences; do not bundle model archives into the APK or upload them to the Worker.
+  - Route platform detection through the zero-dependency `lib/capacitor/runtime.ts` boundary and native plugin calls through platform adapters; preserve GitHub Pages and Capacitor static export.
   - Treat MQTT QoS 1 deliveries as potentially duplicated; consumers must not assume exactly-once delivery.
   - Document the boolean contract of IDeviceSyncPort: ordinary results mean local transport acceptance, while preventMqtt results mean Worker persistence acknowledgement; neither means physical actuation.
   - Surface Worker persistence failures separately from hardware dispatch failures when the caller opts into persistence feedback.

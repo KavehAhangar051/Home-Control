@@ -4,7 +4,7 @@
 **Branch:** main  
 **Recorded:** 2026-12-08  
 **Architecture decision:** ADR-001  
-**Contract revision:** 4
+**Contract revision:** 5
 
 ## Product and runtime
 
@@ -39,10 +39,11 @@ These are current codebase seams to preserve and refine, not a mandate to add a 
 
 | Data category | Owner | Architectural rule |
 |---|---|---|
-| Live device readings, online state, and transient UI state | IoT runtime/store and incoming device events | Keep transient state separate from durable configuration. |
+| Live device readings, online state, and transient UI state | In-memory `useIoTStore` and incoming ESP32 events | The store is not persisted; Worker config seeds a pin only when live ESP32 state has not populated it. |
 | Shared device/dashboard configuration | Cloudflare Worker persistence boundary | Treat a positive Worker acknowledgement as evidence of persistence only. |
-| Personal layout, colors, and browser preferences | Browser-local user preference storage | Do not merge per-browser personalization into shared configuration by default. |
-| Android Vosk models and model metadata | Android app-private storage through Capacitor Native code | Keep model files out of the web bundle and APK unless an explicit packaging decision changes this. |
+| Personal layout, colors, profile, and browser preferences | Versioned `usePreferencesStore` localStorage record | Do not merge per-browser personalization into shared configuration by default. |
+| Android Vosk model files and metadata | App-private `filesDir/speech-models` plus SharedPreferences for active model ID | User-imported model archives are not bundled into the APK or uploaded to the Worker. |
+| Workflow graph and workspace drafts | Dedicated browser-local workflow/workspace storage modules | Keep graph geometry and presentation drafts outside Worker device configuration. |
 | Actual physical device state | ESP32 firmware and hardware | A browser-side optimistic update or transport send is not confirmation of physical actuation. |
 
 A successful MQTT/WebSocket dispatch, a successful Cloudflare persistence acknowledgement, and an observed hardware state are different outcomes. MQTT.js publish acceptance is not PUBACK; Local WebSocket send acceptance is not an ESP32 acknowledgement. Worker batch persistence fans out across per-pin Durable Objects and is not globally atomic. UI feedback and recovery behavior must preserve those distinctions.
@@ -78,6 +79,9 @@ Repository evidence:
 - `features/iot/services/deviceGatewayAdapter.ts`
 - `features/iot/services/storeBridge.ts`
 - `docs/ANDROID-VOSK-SPEECH-MODELS.md`
+- `scripts/prepare-android.mjs`
+- `features/iot/hooks/usePreferencesStore.ts`
+- `features/iot/components/workflows/workflowStorage.ts`
 - `VERSIONING.md`
 
 External guidance:
