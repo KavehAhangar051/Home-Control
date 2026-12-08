@@ -13,6 +13,7 @@ export function useSegmentPersonalizationStyle(segmentId: string): CSSProperties
   const backgroundColor = usePreferencesStore(
     (state) => state.segmentPersonalizations[segmentId]?.backgroundColor,
   );
+
   const accentColor = usePreferencesStore(
     (state) => state.segmentPersonalizations[segmentId]?.accentColor,
   );

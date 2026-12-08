@@ -164,6 +164,8 @@ OTA and Android artifacts are created as draft releases and become public only a
 
 OTA delta assets are uploaded serially with a minimum one-second interval to respect GitHub content-creation and secondary-rate limits. Transient upload failures use bounded backoff; do not parallelize release-asset uploads.
 
+The OTA client discovers only published, non-prerelease `dashboard-v*` releases from GitHub's public Releases API. A tag or draft release is not discoverable by the client; the release must be published with `home-control-ota.zip` and its SHA-256 digest present. The client bypasses the HTTP cache for release discovery and verifies the ZIP digest before download.
+
 ### GitHub Release API and workflow permission constraint
 
 - The immutable SemVer tag is created first by the parent synchronization workflow. A release workflow must create the Release against that existing tag using `gh release create <tag> --verify-tag`.
