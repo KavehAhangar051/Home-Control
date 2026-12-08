@@ -330,6 +330,7 @@ export async function fetchLatestNativeRelease(
       url = new URL(asset.browser_download_url);
     } catch {
       if (required) throw new Error("آدرس فایل APK معتبر نیست.");
+
       return null;
     }
 
@@ -340,6 +341,7 @@ export async function fetchLatestNativeRelease(
       !url.pathname.endsWith(`/${expectedName}`)
     ) {
       if (required) throw new Error("آدرس فایل APK با مسیر انتشار رسمی مطابقت ندارد.");
+
       return null;
     }
 
