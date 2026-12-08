@@ -26,7 +26,7 @@ export const MIN_ADC_DELTA_THRESHOLD = 1;
 export const DEFAULT_ADC_DELTA_THRESHOLD = 40;
 export const MAX_INTERPRETED_ANALOG_VALUE = 200000;
 export const MIN_LDR_CALIBRATION_LUX = 0;
-export const MAX_LDR_CALIBRATION_LUX = MAX_INTERPRETED_ANALOG_VALUE;
+const MAX_LDR_CALIBRATION_LUX = MAX_INTERPRETED_ANALOG_VALUE;
 export const MAX_LDR_CALIBRATION_POINTS = 32;
 
 const DEFAULT_ADC_HIGH_THRESHOLD = 0;
@@ -585,7 +585,10 @@ export function analogInputDisplayToRawValue(
     const applied = config.ldrCalibration?.applied;
 
     return applied && Number.isFinite(displayValue)
-      ? clampAdcValue(interpolateLdrCalibration(displayValue, applied.points, "lux", "rawAdc"), resolution)
+      ? clampAdcValue(
+          interpolateLdrCalibration(displayValue, applied.points, "lux", "rawAdc"),
+          resolution,
+        )
       : clampAdcValue(displayValue, resolution);
   }
 
@@ -630,7 +633,8 @@ export function analogInputRawDeltaToDisplayValue(
 
   if (config.model !== "lm35") return delta;
 
-  const degreesPerCount = config.lm35Calibration.applied?.slope ??
+  const degreesPerCount =
+    config.lm35Calibration.applied?.slope ??
     100 / Math.max(1, config.lm35Calibration.rawAt100C - config.lm35Calibration.rawAt0C);
 
   return delta * degreesPerCount;

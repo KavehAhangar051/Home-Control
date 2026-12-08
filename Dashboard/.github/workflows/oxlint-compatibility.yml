@@ -61,7 +61,10 @@ jobs:
             exit 0
           fi
 
-          bunx biome format --write "${format_files[@]}"
-          git diff --exit-code -- "${format_files[@]}"
+          bunx biome ci \
+            --formatter-enabled=true \
+            --linter-enabled=false \
+            --assist-enabled=false \
+            "${format_files[@]}"
       - name: Run domain and protocol regression tests
         run: bun run test
