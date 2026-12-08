@@ -10,7 +10,7 @@ DoubleClickEvaluator::DoubleClickEvaluator(RuleContext& ctx) : _ctx(ctx) {}
 bool DoubleClickEvaluator::hasDoubleClickAction(const RuleAction* actions, int count) {
   if (actions == nullptr || count <= 0) return false;
   for (int i = 0; i < count; ++i) {
-    if (actions[i].requiredHoldTime == RULE_TRIGGER_DOUBLE_CLICK) {
+    if (!actions[i].workerOnly && actions[i].requiredHoldTime == RULE_TRIGGER_DOUBLE_CLICK) {
       return true;
     }
   }
