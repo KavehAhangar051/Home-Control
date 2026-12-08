@@ -3,6 +3,9 @@ name: Recover unpublished Native release
 on:
   push:
     branches: [main]
+  workflow_run:
+    workflows: ["Publish OTA Bundle"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +19,7 @@ concurrency:
 jobs:
   detect:
     name: Find the latest unpublished Native artifact
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'native-v'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

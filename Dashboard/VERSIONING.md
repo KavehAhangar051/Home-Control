@@ -166,6 +166,8 @@ OTA delta assets are uploaded serially with a minimum one-second interval to res
 
 The OTA client discovers only published, non-prerelease `dashboard-v*` releases from GitHub's public Releases API. A tag or draft release is not discoverable by the client; the release must be published with `home-control-ota.zip` and its SHA-256 digest present. The client bypasses the HTTP cache for release discovery and verifies the ZIP digest before download.
 
+Native Android APK/AAB publication is finalized by `.github/workflows/recover-native-release.yml` after a successful `Publish OTA Bundle` run for a `native-v*` tag. The recovery workflow verifies the original artifact checksums and GitHub attestation before publishing; creating a Native tag alone does not make an APK downloadable.
+
 ### GitHub Release API and workflow permission constraint
 
 - The immutable SemVer tag is created first by the parent synchronization workflow. A release workflow must create the Release against that existing tag using `gh release create <tag> --verify-tag`.
