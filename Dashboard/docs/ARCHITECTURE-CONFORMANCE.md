@@ -144,10 +144,10 @@ The new entry points expose selected capabilities while keeping implementation p
 
 ### Remaining boundary work
 
-- The full set of cross-feature imports has not been inventoried deterministically. Other existing private imports may remain.
-- No automated dependency-boundary rule was added: the available remote GitHub inspection did not provide a trustworthy complete baseline, and introducing a rule before establishing that baseline could break existing code without a safe migration plan.
+- The initial exact-location baseline of 185 private imports across 66 files has been retired. Its 30 remaining dynamic imports were migrated to explicit feature-owned public facades; the baseline source file is removed.
+- The AST-based `anti-slop/no-cross-feature-private-imports` rule remains enabled and rejects new static imports, re-exports, and dynamic imports that cross into private feature paths.
 - `useDashboard()` remains a compatibility API. New consumers should prefer `useDashboardActions()`, `useDashboardReadiness()`, or `useDashboardStatus()` as appropriate; removing the broad hook is not part of this change.
-- Full local lint, typecheck, regression, format, Knip, and Build commands were not run. Their absence does not block the requested commits under the updated repository policy.
+- Full local lint, typecheck, regression, format, Knip, and Build commands were not run in this remote-only session. Their absence does not block the requested commits under the updated repository policy.
 
 
 ## Architecture boundary enforcement follow-up (8 December 2026)
@@ -177,3 +177,8 @@ The full local checkout is unavailable in this session, so verification was perf
 - Static cross-feature imports, domain helpers, types, services, and shared rule-editing components now route through owning feature entry points.
 - The baseline is exact-location based (`features/<feature>/...:<line>`); new or relocated imports fail the rule. Remove entries when explicit public lazy entry points replace the remaining dynamic imports.
 - This is not a blanket exception: the only remaining grandfathered edges are the 30 enumerated dynamic imports.
+
+
+## Final boundary migration update (8 December 2026)
+
+The former 30 dynamic-import exceptions have now been migrated to public facade modules: IoT composition imports from `features/iot/public/`, Settings composition imports from `features/settings/public/`, and the Lighting workspace imports from `features/lighting/public/`. The exact-location baseline file has been deleted, leaving the AST-based rule with no grandfathered private-import exceptions. These imports remain lazy by design; converting them to static imports would change chunk loading and is not part of this migration. The formatting correction was committed as `8aabb7c6890fc004c40afa4511ce36c51f622a6a`; its workflow results were still in progress when this note was prepared.
