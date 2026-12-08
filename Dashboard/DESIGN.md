@@ -120,7 +120,9 @@ All dashboard dropdown selectors use the shared Morph Select surface: the trigge
 
 ## Input conditions and rule editing
 
-- Settings input conditions use one clearly named card per input. The title, input type and GPIO identity remain visible together; analog-only ADC resolution metadata stays secondary.
+- Settings input conditions use one clearly named card per input. The title, input type, component model and GPIO identity remain visible together; analog-only ADC resolution metadata stays secondary.
+- Keep a compact discovery toolbar above the cards: Persian-normalized search across segment name, GPIO and component model; quick filters for all/digital/analog inputs; and a component selector for keys, PIR, generic digital sensors, LM35, generic analog sensors and resistive inputs. Filters combine with AND, show result counts, and provide a clear-all action plus a recoverable filtered-empty state.
+- Component filter choices and counts are derived from the registered input segments; do not persist filter state into segment configuration or send it through MQTT.
 - Digital active/inactive rules sit side-by-side only when the available width supports it and return to one column on narrow screens. Analog input cards keep the live interpreted reading prominent, with ADC raw value and voltage available as secondary diagnostics.
 - Rule actions, analog range fields, effect settings and ordering controls share the existing dashboard field anatomy: 44px minimum interactive targets, 16px form text on mobile / 14px on desktop, visible keyboard focus, LTR tabular numeric values and semantic project tokens.
 - Disabled analog ranges remain clearly identified but their settings remain readable and editable. Inverted min/max values are linked to an inline instruction on both fields; existing domain validation remains authoritative.

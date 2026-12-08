@@ -1,3 +1,10 @@
+## 1.18.0 — Condition segment discovery and filtering
+
+- Adds instant search across input segment names, GPIO pins and component metadata, with Persian/Arabic character and numeral normalization.
+- Adds combined digital/analog input filters and a component-model selector for keys, PIR, generic digital sensors, LM35, generic analog sensors and resistive inputs.
+- Shows filtered result counts, a clear-all action and a recoverable no-match state; condition cards now expose their component model more clearly.
+- Dashboard-only UI enhancement. Segment records, rule drafts, validation, persistence, MQTT commands, ESP32 payloads and Native behavior remain unchanged.
+
 ## Native 1.4.1 — Fix generated Android speech plugin escaping
 
 - Preserves Java backslashes in the generated Capacitor plugin source so Vosk model identifiers, ZIP path normalization, and `.zip` filename matching compile correctly. No speech-recognition routing, model validation, storage, or ESP32/backend behavior changes.

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Effect } from "@/components/animate-ui/primitives/effects";
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
+import { Button } from "@/components/ui/button";
 import {
   validateAnalogRangeRuleList,
   validateRuleActionList,
@@ -19,6 +20,12 @@ import { isDigitalSensorInput } from "@/features/iot/utils/digitalInput";
 import { isValidManagedPin } from "@/features/iot/utils/auxNodeUtils";
 import type { ConditionAction } from "./ConditionActionItem";
 import { ConditionSegment } from "./ConditionSegment";
+import { ConditionSegmentFilters } from "./ConditionSegmentFilters";
+import {
+  matchesConditionSegment,
+  type ConditionComponentFilter,
+  type ConditionSegmentKindFilter,
+} from "./conditionSegmentFilters";
 
 export default function ConditionsSection() {
   const segments = useIoTStore((state) => state.segments);
@@ -27,8 +34,28 @@ export default function ConditionsSection() {
   const showToast = useIoTStore((state) => state.showToast);
 
   const [localRules, setLocalRules] = useState<Record<string, SegmentRule>>({});
+  const [searchQuery, setSearchQuery] = useState("");
+  const [kindFilter, setKindFilter] = useState<ConditionSegmentKindFilter>("all");
+  const [componentFilter, setComponentFilter] = useState<ConditionComponentFilter>("all");
 
-  const inputSegments = segments.filter((s) => isReadOnlyInputSegment(s));
+  const inputSegments = useMemo(
+    () => segments.filter((segment) => isReadOnlyInputSegment(segment)),
+    [segments],
+  );
+
+  const filteredSegments = useMemo(
+    () =>
+      inputSegments.filter((segment) =>
+        matchesConditionSegment(segment, kindFilter, componentFilter, searchQuery),
+      ),
+    [componentFilter, inputSegments, kindFilter, searchQuery],
+  );
+
+  const clearFilters = () => {
+    setSearchQuery("");
+    setKindFilter("all");
+    setComponentFilter("all");
+  };
 
   return (
     <div className="space-y-5">
@@ -47,162 +74,199 @@ export default function ConditionsSection() {
           </p>
         </Effect>
       ) : (
-        <div className="grid gap-6">
-          {inputSegments.map((segment) => {
-            const originalRule = segment.rule || {
-              highActions: [],
-              lowActions: [],
-              analogRanges: [],
-            };
+        <div className="space-y-4">
+          <ConditionSegmentFilters
+            segments={inputSegments}
+            searchQuery={searchQuery}
+            kindFilter={kindFilter}
+            componentFilter={componentFilter}
+            filteredCount={filteredSegments.length}
+            onSearchQueryChange={setSearchQuery}
+            onKindFilterChange={setKindFilter}
+            onComponentFilterChange={setComponentFilter}
+            onClearFilters={clearFilters}
+          />
 
-            const rule: SegmentRule = localRules[segment.id] || {
-              highActions: originalRule.highActions || [],
-              lowActions: originalRule.lowActions || [],
-              analogRanges: originalRule.analogRanges || [],
-            };
-
-            const isAnalogInput = isAnalogInputSegment(segment);
-            const isDigitalSensor = isDigitalSensorInput(segment.type, segment.digitalInputSource);
-
-            const handleSave = () => {
-              const inputPin = Number(segment.pin);
-
-              if (!isValidManagedPin(inputPin)) {
-                showToast("شماره پایه قطعه ورودی معتبر نیست.", "error");
-
-                return;
-              }
-
-              if (isAnalogInput) {
-                const nextRanges = rule.analogRanges || [];
-
-                const effectiveAdcResolution =
-                  pinsPwmResolution[segment.pin] ?? segment.adcResolution;
-
-                const rangeError = validateAnalogRangeRuleList(
-                  nextRanges,
-                  segment.pin,
-                  effectiveAdcResolution,
-                  segments,
-                );
-
-                if (rangeError !== null) {
-                  showToast(rangeError, "error");
-
-                  return;
-                }
-
-                const nextRule: SegmentRule = {
-                  ...rule,
-                  highActions: rule.highActions || [],
-                  lowActions: rule.lowActions || [],
-                  analogRanges: nextRanges,
-                  active: isSegmentRuleActive({ ...rule, analogRanges: nextRanges }),
+          {filteredSegments.length === 0 ? (
+            <div
+              role="status"
+              className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border-color bg-bg-primary/60 px-4 py-8 text-center"
+            >
+              <p className="text-sm font-semibold text-text-primary">
+                ورودی‌ای با این جست‌وجو یا فیلتر پیدا نشد
+              </p>
+              <p className="text-xs text-text-secondary">
+                عبارت جست‌وجو یا نوع قطعه را تغییر بده.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                onClick={clearFilters}
+                className="mt-1 min-h-11 text-xs font-semibold"
+              >
+                پاک‌کردن فیلترها
+              </Button>
+            </div>
+          ) : (
+            <div className="grid gap-6">
+              {filteredSegments.map((segment) => {
+                const originalRule = segment.rule || {
+                  highActions: [],
+                  lowActions: [],
+                  analogRanges: [],
                 };
 
-                updateSegmentRule(segment.id, nextRule);
-                setLocalRules((prev) => {
-                  const next = { ...prev };
-                  delete next[segment.id];
+                const rule: SegmentRule = localRules[segment.id] || {
+                  highActions: originalRule.highActions || [],
+                  lowActions: originalRule.lowActions || [],
+                  analogRanges: originalRule.analogRanges || [],
+                };
 
-                  return next;
-                });
+                const isAnalogInput = isAnalogInputSegment(segment);
+                const isDigitalSensor = isDigitalSensorInput(segment.type, segment.digitalInputSource);
 
-                const delivered = publishUpdateAnalogRangeRulesCommand(
-                  inputPin,
-                  nextRanges,
-                  segments,
+                const handleSave = () => {
+                  const inputPin = Number(segment.pin);
+
+                  if (!isValidManagedPin(inputPin)) {
+                    showToast("شماره پایه قطعه ورودی معتبر نیست.", "error");
+
+                    return;
+                  }
+
+                  if (isAnalogInput) {
+                    const nextRanges = rule.analogRanges || [];
+
+                    const effectiveAdcResolution =
+                      pinsPwmResolution[segment.pin] ?? segment.adcResolution;
+
+                    const rangeError = validateAnalogRangeRuleList(
+                      nextRanges,
+                      segment.pin,
+                      effectiveAdcResolution,
+                      segments,
+                    );
+
+                    if (rangeError !== null) {
+                      showToast(rangeError, "error");
+
+                      return;
+                    }
+
+                    const nextRule: SegmentRule = {
+                      ...rule,
+                      highActions: rule.highActions || [],
+                      lowActions: rule.lowActions || [],
+                      analogRanges: nextRanges,
+                      active: isSegmentRuleActive({ ...rule, analogRanges: nextRanges }),
+                    };
+
+                    updateSegmentRule(segment.id, nextRule);
+                    setLocalRules((prev) => {
+                      const next = { ...prev };
+                      delete next[segment.id];
+
+                      return next;
+                    });
+
+                    const delivered = publishUpdateAnalogRangeRulesCommand(
+                      inputPin,
+                      nextRanges,
+                      segments,
+                    );
+
+                    showToast(
+                      delivered
+                        ? "قوانین چندبازه‌ای آنالوگ ثبت و به دستگاه ارسال شدند."
+                        : "قوانین چندبازه‌ای ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
+                      "success",
+                    );
+
+                    return;
+                  }
+
+                  const highActions = isDigitalSensor
+                    ? (rule.highActions || []).map((action) => ({ ...action, reqHold: 0 }))
+                    : rule.highActions || [];
+
+                  const lowActions = isDigitalSensor
+                    ? (rule.lowActions || []).map((action) => ({ ...action, reqHold: 0 }))
+                    : rule.lowActions || [];
+
+                  const digitalError =
+                    validateRuleActionList(highActions, segments, segment.pin) ??
+                    validateRuleActionList(lowActions, segments, segment.pin);
+
+                  if (digitalError !== null) {
+                    showToast(`خطا در پایه: ${digitalError}`, "error");
+
+                    return;
+                  }
+
+                  const nextRule: SegmentRule = {
+                    ...rule,
+                    highActions,
+                    lowActions,
+                    active: isSegmentRuleActive({ ...rule, highActions, lowActions }),
+                  };
+
+                  updateSegmentRule(segment.id, nextRule);
+                  setLocalRules((prev) => {
+                    const next = { ...prev };
+                    delete next[segment.id];
+
+                    return next;
+                  });
+
+                  const delivered = publishUpdateRuleCommand(
+                    inputPin,
+                    highActions,
+                    lowActions,
+                    segments,
+                  );
+
+                  showToast(
+                    delivered
+                      ? "شرط‌ها با موفقیت ثبت و به دستگاه ارسال شدند."
+                      : "شرط‌ها ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
+                    "success",
+                  );
+                };
+
+                const updateLocalRule = (type: "high" | "low", newActions: ConditionAction[]) => {
+                  setLocalRules((prev) => ({
+                    ...prev,
+                    [segment.id]: {
+                      ...rule,
+                      [type === "high" ? "highActions" : "lowActions"]: newActions,
+                    },
+                  }));
+                };
+
+                const updateAnalogRanges = (newRanges: AnalogRangeRule[]) => {
+                  setLocalRules((prev) => ({
+                    ...prev,
+                    [segment.id]: {
+                      ...rule,
+                      analogRanges: newRanges,
+                    },
+                  }));
+                };
+
+                return (
+                  <ConditionSegment
+                    key={segment.id}
+                    segment={segment}
+                    rule={rule}
+                    updateLocalRule={updateLocalRule}
+                    updateAnalogRanges={updateAnalogRanges}
+                    onSave={handleSave}
+                  />
                 );
-
-                showToast(
-                  delivered
-                    ? "قوانین چندبازه‌ای آنالوگ ثبت و به دستگاه ارسال شدند."
-                    : "قوانین چندبازه‌ای ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
-                  "success",
-                );
-
-                return;
-              }
-
-              const highActions = isDigitalSensor
-                ? (rule.highActions || []).map((action) => ({ ...action, reqHold: 0 }))
-                : rule.highActions || [];
-
-              const lowActions = isDigitalSensor
-                ? (rule.lowActions || []).map((action) => ({ ...action, reqHold: 0 }))
-                : rule.lowActions || [];
-
-              const digitalError =
-                validateRuleActionList(highActions, segments, segment.pin) ??
-                validateRuleActionList(lowActions, segments, segment.pin);
-
-              if (digitalError !== null) {
-                showToast(`خطا در پایه: ${digitalError}`, "error");
-
-                return;
-              }
-
-              const nextRule: SegmentRule = {
-                ...rule,
-                highActions,
-                lowActions,
-                active: isSegmentRuleActive({ ...rule, highActions, lowActions }),
-              };
-
-              updateSegmentRule(segment.id, nextRule);
-              setLocalRules((prev) => {
-                const next = { ...prev };
-                delete next[segment.id];
-
-                return next;
-              });
-
-              const delivered = publishUpdateRuleCommand(
-                inputPin,
-                highActions,
-                lowActions,
-                segments,
-              );
-
-              showToast(
-                delivered
-                  ? "شرط‌ها با موفقیت ثبت و به دستگاه ارسال شدند."
-                  : "شرط‌ها ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
-                "success",
-              );
-            };
-
-            const updateLocalRule = (type: "high" | "low", newActions: ConditionAction[]) => {
-              setLocalRules((prev) => ({
-                ...prev,
-                [segment.id]: {
-                  ...rule,
-                  [type === "high" ? "highActions" : "lowActions"]: newActions,
-                },
-              }));
-            };
-
-            const updateAnalogRanges = (newRanges: AnalogRangeRule[]) => {
-              setLocalRules((prev) => ({
-                ...prev,
-                [segment.id]: {
-                  ...rule,
-                  analogRanges: newRanges,
-                },
-              }));
-            };
-
-            return (
-              <ConditionSegment
-                key={segment.id}
-                segment={segment}
-                rule={rule}
-                updateLocalRule={updateLocalRule}
-                updateAnalogRanges={updateAnalogRanges}
-                onSave={handleSave}
-              />
-            );
-          })}
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
+import { Button } from "@/components/ui/button";
 import type { AnalogRangeRule, Segment, SegmentRule } from "@/features/iot/hooks/store/types";
 import {
   clampAdcResolution,
@@ -11,6 +12,7 @@ import { isDigitalSensorInput } from "@/features/iot/utils/digitalInput";
 import { AnalogRangeRuleEditor } from "./AnalogRangeRuleEditor";
 import type { ConditionAction } from "./ConditionActionItem";
 import { ConditionActionsList } from "./ConditionActionsList";
+import { getConditionComponentLabel } from "./conditionSegmentFilters";
 
 interface Props {
   segment: Segment;
@@ -31,12 +33,7 @@ export function ConditionSegment({
 
   const isDigitalSensor = isDigitalSensorInput(segment.type, segment.digitalInputSource);
 
-  const digitalInputLabel =
-    isDigitalSensor && segment.digitalSensorModel === "pir"
-      ? "سنسور حرکتی · PIR"
-      : isDigitalSensor
-        ? "سنسور دیجیتال"
-        : "کلید یا شستی";
+  const componentLabel = getConditionComponentLabel(segment);
 
   const resolution = isAnalogInput ? clampAdcResolution(segment.adcResolution) : 12;
   const maxAdcValue = isAnalogInput ? getAdcMaxValue(resolution) : 4095;
@@ -58,8 +55,9 @@ export function ConditionSegment({
             </h3>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               <span className="font-semibold text-accent3">
-                {isAnalogInput ? "ورودی آنالوگ" : digitalInputLabel}
+                {isAnalogInput ? "ورودی آنالوگ" : "ورودی دیجیتال"}
               </span>
+              <span className="text-text-secondary">{componentLabel}</span>
               <span dir="ltr" className="font-mono tabular-nums text-text-muted">
                 GPIO {segment.pin}
               </span>
@@ -103,13 +101,15 @@ export function ConditionSegment({
       )}
 
       <div className="flex justify-end pt-1">
-        <button
+        <Button
           type="button"
+          variant="accent"
+          size="lg"
           onClick={onSave}
-          className="min-h-11 w-full cursor-pointer rounded-xl bg-accent3 px-5 py-2.5 text-sm font-bold text-accent3-foreground transition-colors hover:bg-accent3-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 sm:w-auto sm:min-w-40"
+          className="min-h-11 w-full rounded-xl px-5 py-2.5 text-sm font-bold sm:w-auto sm:min-w-40"
         >
           ثبت و ارسال
-        </button>
+        </Button>
       </div>
     </section>
   );
