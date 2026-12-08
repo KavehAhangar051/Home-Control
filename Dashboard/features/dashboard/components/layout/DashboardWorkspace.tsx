@@ -30,13 +30,11 @@ const IoTWorkspace = dynamic(() => import("@/features/iot/public/IoTWorkspace"),
   ssr: false,
 });
 
-const SensorAnalyticsWorkspace = createRetryableLazy(
-  () => import("@/features/iot/public/SensorAnalytics"),
+const SensorAnalyticsWorkspace = dynamic(
+  () => import("@/features/iot").then((module) => module.SensorAnalyticsWorkspace),
   {
-    clientOnly: true,
-    loading: <WorkspaceSectionSkeleton />,
-    fallbackTitle: "خطا در بارگذاری تحلیل سنسورها",
-    fallbackDescription: "بارگذاری بخش تحلیل سنسورها ناموفق بود. دوباره وارد این بخش شوید.",
+    ssr: false,
+    loading: () => <WorkspaceSectionSkeleton />,
   },
 );
 
@@ -207,7 +205,13 @@ export default function DashboardWorkspace() {
       className={isFullHeightWorkspace ? "flex min-h-0 h-full w-full flex-1 flex-col" : "w-full"}
     >
       {activeWorkspaceView === "analytics" ? (
-        <SensorAnalyticsWorkspace key="analytics" />
+        <ErrorBoundary
+          fallbackTitle="خطا در بارگذاری تحلیل سنسورها"
+          fallbackDescription="بارگذاری بخش تحلیل سنسورها ناموفق بود. دوباره تلاش کنید."
+          resetKeys={[activeWorkspaceView]}
+        >
+          <SensorAnalyticsWorkspace key="analytics" />
+        </ErrorBoundary>
       ) : activeWorkspaceView === "profile" ? (
         <ProfileWorkspace key="profile" />
       ) : activeWorkspaceView !== "home" ? (

@@ -60,3 +60,7 @@ export { default as WorkspaceSkeleton } from "./components/workspace/components/
 export { ActionConditionsEditor, RuleGuardConditionsEditor } from "./components/conditions/ActionConditionsEditor";
 
 export { RuleEffectActionFields } from "./components/conditions/RuleEffectActionFields";
+
+export { default as SensorAnalyticsRecorder } from "./components/analytics/SensorAnalyticsRecorder";
+
+export { default as SensorAnalyticsWorkspace } from "./components/analytics/SensorAnalyticsWorkspace";

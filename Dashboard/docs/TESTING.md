@@ -299,4 +299,4 @@ For browser/device results, capture Chrome DevTools Performance and Layers trace
 
 - Analytics remains a full workspace view but is intentionally not a Mobile Dock tab. When resolving dock actions, normalize the non-dock `analytics` view to `home`, matching the existing profile fallback; this keeps tab-action typing exhaustive without adding an unintended dock item.
 
-- The public Sensor Analytics entry point is a Client Component because its exported recorder/workspace components use React hooks; keep the directive when adding exports.
+- Sensor Analytics components are exported through the IoT feature's public `features/iot/index.ts` entry point and dynamically loaded by client dashboard components; keep cross-feature imports on that public boundary.
