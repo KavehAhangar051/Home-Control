@@ -27,6 +27,7 @@ public:
   std::vector<SegmentUpdateRuleRequestEvent> ruleUpdates;
   std::vector<PinStateChangedEvent> pinChanges;
   std::vector<CloudSyncRequestEvent> cloudSyncs;
+  std::vector<CloudRuleEventRequestEvent> workerRuleEvents;
 
   void dispatchByHash(void* event, uint32_t event_hash) override {
     if (event_hash == uniuno::kEventHash<SegmentUpdateRuleRequestEvent>) {
@@ -35,6 +36,8 @@ public:
       pinChanges.push_back(*static_cast<PinStateChangedEvent*>(event));
     } else if (event_hash == uniuno::kEventHash<CloudSyncRequestEvent>) {
       cloudSyncs.push_back(*static_cast<CloudSyncRequestEvent*>(event));
+    } else if (event_hash == uniuno::kEventHash<CloudRuleEventRequestEvent>) {
+      workerRuleEvents.push_back(*static_cast<CloudRuleEventRequestEvent*>(event));
     }
   }
 
@@ -869,6 +872,79 @@ void test_analog_step_and_power_toggle_action_execution() {
 
 } // namespace
 
+// ============================================================================
+// Worker routing: only explicitly delegated input/range transitions are reported.
+// ============================================================================
+void test_worker_rule_events_are_emitted_only_for_delegated_transitions() {
+  mockHw().analogValues[34] = 1000;
+
+  PinManager pm;
+  RecordingEventDispatcher bus;
+  uniuno::Timer timer(uniuno::TimerFeatures(), millis, nullptr);
+  bool dashboardOnline = true;
+
+  TEST_ASSERT_TRUE(pm.addSegment("lamp", SegmentType::Output, 2));
+
+  RuleConfig digitalRule;
+  digitalRule.active = true;
+  digitalRule.highActionCount = 1;
+  digitalRule.highActions[0].workerOnly = true;
+  digitalRule.highActions[0].actionIndex = 2;
+  digitalRule.highActions[0].targetPin = -1;
+  TEST_ASSERT_TRUE(pm.addSegment("button", SegmentType::Input, 4, 0, digitalRule));
+
+  RuleContext ctx{nullptr, &timer, nullptr, &bus, &pm, &dashboardOnline};
+  RuleEngine engine(ctx);
+
+  engine.handleInput(4, true, 0, digitalRule);
+  TEST_ASSERT_EQUAL_UINT32(1, bus.workerRuleEvents.size());
+  TEST_ASSERT_EQUAL_INT(4, bus.workerRuleEvents[0].pin);
+  TEST_ASSERT_TRUE(bus.workerRuleEvents[0].state);
+  TEST_ASSERT_EQUAL_UINT8(1, bus.workerRuleEvents[0].workerActionCount);
+  TEST_ASSERT_EQUAL_UINT8(2, bus.workerRuleEvents[0].workerActions[0].index);
+  TEST_ASSERT_FALSE(pm.getPinState(2));
+
+  RuleConfig analogRule;
+  analogRule.active = true;
+  analogRule.analogRangeCount = 1;
+  analogRule.workerRangeEnterMask = 0x01;
+  analogRule.workerRangeExitMask = 0x01;
+  analogRule.analogRanges[0].minValue = 1500;
+  analogRule.analogRanges[0].maxValue = 2500;
+  analogRule.analogRanges[0].hysteresis = 0;
+  analogRule.analogRanges[0].enabled = true;
+  TEST_ASSERT_TRUE(pm.addSegment("sensor", SegmentType::AnalogInput, 34, 0, analogRule,
+                                 DEFAULT_PWM_RESOLUTION, DEFAULT_PWM_FREQUENCY, 12, 100, 20, 0, 0));
+
+  auto onAnalog = [&](const AnalogInputChange& change, const RuleConfig& rule) {
+    if (change.rangeMaskChanged) engine.handleAnalogInput(change, rule);
+  };
+
+  auto sample = [&](uint16_t value) {
+    mockHw().analogValues[34] = value;
+    for (int i = 0; i < 4; ++i) {
+      mockHw().fakeMillis += 100;
+      pm.processAnalogInputs(onAnalog);
+    }
+  };
+
+  sample(1800);
+  TEST_ASSERT_EQUAL_UINT32(2, bus.workerRuleEvents.size());
+  TEST_ASSERT_TRUE(bus.workerRuleEvents[1].isAnalogRange);
+  TEST_ASSERT_EQUAL_UINT8(0, bus.workerRuleEvents[1].rangeId);
+  TEST_ASSERT_TRUE(bus.workerRuleEvents[1].entering);
+  TEST_ASSERT_EQUAL_INT16(1800, bus.workerRuleEvents[1].analogValue);
+
+  // Changing ADC within the same range must not produce another Worker event.
+  sample(1900);
+  TEST_ASSERT_EQUAL_UINT32(2, bus.workerRuleEvents.size());
+
+  // Exiting a delegated range is a genuine transition and must be reported once.
+  sample(3000);
+  TEST_ASSERT_EQUAL_UINT32(3, bus.workerRuleEvents.size());
+  TEST_ASSERT_FALSE(bus.workerRuleEvents[2].entering);
+}
+
 void setUp() {
   mockHw().reset();
   Preferences::resetAll();
@@ -884,6 +960,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_acp_parses_multi_range_rr_and_double_click);
   RUN_TEST(test_analog_multi_range_independent_zones_and_hysteresis);
   RUN_TEST(test_analog_range_overlapping_and_on_exit_trigger);
+  RUN_TEST(test_worker_rule_events_are_emitted_only_for_delegated_transitions);
   RUN_TEST(test_digital_double_click_standalone_and_timeout);
   RUN_TEST(test_digital_double_click_coexists_with_single_click);
   RUN_TEST(test_digital_double_click_coexists_with_hold_time_and_zero_latency_single);
