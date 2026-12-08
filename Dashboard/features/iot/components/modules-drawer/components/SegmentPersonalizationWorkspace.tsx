@@ -13,9 +13,8 @@ export default function SegmentPersonalizationWorkspace() {
 
   return (
     <div className="space-y-5">
-      <fieldset className="m-0 min-w-0 border-0 p-0">
+      <fieldset className="m-0 grid grid-cols-2 gap-2 border-0 p-0">
         <legend className="sr-only">نوع شخصی‌سازی</legend>
-        <div className="grid grid-cols-2 gap-2">
         <Button
           type="button"
           variant={mode === "segment" ? "default" : "outline"}
@@ -36,7 +35,6 @@ export default function SegmentPersonalizationWorkspace() {
           <Layers3 className="size-3.5" aria-hidden="true" />
           شخصی‌سازی گروه
         </Button>
-        </div>
       </fieldset>
 
       <Activity mode={mode === "segment" ? "visible" : "hidden"}>
