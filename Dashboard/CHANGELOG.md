@@ -1,3 +1,8 @@
+## 1.21.5 — Pause hidden-tab performance sampling
+
+- Pauses opt-in frame-cadence diagnostics while the document is hidden and resumes with a fresh timestamp when visible, preventing background suspension gaps from being counted as dropped frames.
+- Cleans up the visibility listener and any pending animation frame when the observer unmounts. No device, MQTT, Worker, persistence, or Native contracts change.
+
 ## 1.21.4 — Clarify IoT persistence failures
 
 - Separates hardware-command dispatch results from Cloudflare persistence outcomes in the device synchronization contract.

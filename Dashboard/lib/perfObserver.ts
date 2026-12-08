@@ -283,9 +283,41 @@ export function usePerfObserver(): void {
     let lastFrameTimestamp = 0;
 
     const sampleFrameBudget = (timestamp: number) => {
+      frameId = 0;
+
+      if (document.visibilityState === "hidden") {
+        lastFrameTimestamp = 0;
+        return;
+      }
+
       if (lastFrameTimestamp > 0) frameBudget.addFrameDuration(timestamp - lastFrameTimestamp);
       lastFrameTimestamp = timestamp;
       frameId = requestAnimationFrame(sampleFrameBudget);
+    };
+
+    const startFrameSampling = () => {
+      if (frameId !== 0 || document.visibilityState === "hidden") return;
+
+      lastFrameTimestamp = 0;
+      frameId = requestAnimationFrame(sampleFrameBudget);
+    };
+
+    const stopFrameSampling = () => {
+      if (frameId !== 0) {
+        cancelAnimationFrame(frameId);
+        frameId = 0;
+      }
+
+      // Do not count the time spent in a background tab as a dropped frame.
+      lastFrameTimestamp = 0;
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        stopFrameSampling();
+      } else if (started) {
+        startFrameSampling();
+      }
     };
 
     const observeType = (
@@ -308,7 +340,7 @@ export function usePerfObserver(): void {
     const startObservers = () => {
       if (started) return;
       started = true;
-      frameId = requestAnimationFrame(sampleFrameBudget);
+      startFrameSampling();
       startWebVitalsMonitor();
       startPerfumeMonitor();
 
@@ -445,6 +477,8 @@ export function usePerfObserver(): void {
       snapshot.supportedTypes = [...activeTypes];
     };
 
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     if (shouldAutoEnablePerfObservers()) startObservers();
 
     window.__dashboardPerf = {
@@ -493,7 +527,8 @@ export function usePerfObserver(): void {
     };
 
     return () => {
-      cancelAnimationFrame(frameId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      stopFrameSampling();
 
       for (const observer of observers) {
         try {
