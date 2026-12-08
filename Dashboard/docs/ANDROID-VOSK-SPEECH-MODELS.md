@@ -23,6 +23,8 @@
 
 ## تولید کد Native
 
+- callback انتخاب ZIP از `@ActivityCallback` استفاده می‌کند و نوع نتیجه باید از `androidx.activity.result.ActivityResult` وارد شود؛ این همان API رسمی Capacitor است.
+
 - فایل `AndroidRuntimePermissionsPlugin.java` هنگام آماده‌سازی پروژه Capacitor از `scripts/prepare-android.mjs` تولید می‌شود؛ template با `String.raw` نگهداری می‌شود تا escapeهای Java (مانند بک‌اسلش مسیرها و regex پسوند ZIP) بدون تغییر به کامپایلر برسند.
 - گیت انتشار Android باید کامپایل Java تولیدشده را پیش از بسته‌بندی APK/AAB با موفقیت بگذراند.
 

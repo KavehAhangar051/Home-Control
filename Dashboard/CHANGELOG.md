@@ -1,3 +1,8 @@
+## Native 1.4.2 — Fix Capacitor Android activity-result import
+
+- Imports `ActivityResult` from the AndroidX Activity Result API used by Capacitor's `@ActivityCallback`, allowing the native ZIP picker plugin to compile against the supported Capacitor API.
+- Keeps the ZIP import flow, Vosk recognition lifecycle, and ESP32/backend behavior unchanged.
+
 ## 1.18.1 — Fix local speech model metadata display
 
 - Render the installed Vosk model language and extracted size as actual values in the Android speech-model manager, including a clear fallback for unknown language metadata.

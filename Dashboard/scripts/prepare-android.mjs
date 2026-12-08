@@ -160,7 +160,7 @@ import android.app.ActivityManager;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.provider.OpenableColumns;
-import com.getcapacitor.ActivityResult;
+import androidx.activity.result.ActivityResult;
 import com.getcapacitor.annotation.ActivityCallback;
 import org.json.JSONObject;
 import org.vosk.Model;
