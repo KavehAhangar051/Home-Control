@@ -45,9 +45,24 @@ function normalizeStoredConfigPreferences(configData: Record<string, any>): bool
 	if (!configData || typeof configData !== "object") return false;
 	let changed = false;
 
-	if (configData.preferences && typeof configData.preferences === "object") {
-		configData.preferences = normalizePreferencesObject(configData.preferences);
+	const normalizeIfChanged = (target: Record<string, any>) => {
+		const normalized = normalizePreferencesObject(target);
+		if (
+			target.theme_mode === normalized.theme_mode &&
+			target.accent_color_3 === normalized.accent_color_3 &&
+			target.accent_color_4 === normalized.accent_color_4 &&
+			target.dark_blackness === normalized.dark_blackness &&
+			target.light_whiteness === normalized.light_whiteness
+		) {
+			return;
+		}
+
+		Object.assign(target, normalized);
 		changed = true;
+	};
+
+	if (configData.preferences && typeof configData.preferences === "object") {
+		normalizeIfChanged(configData.preferences);
 	}
 
 	if (
@@ -56,8 +71,7 @@ function normalizeStoredConfigPreferences(configData: Record<string, any>): bool
 		configData.payload.preferences &&
 		typeof configData.payload.preferences === "object"
 	) {
-		configData.payload.preferences = normalizePreferencesObject(configData.payload.preferences);
-		changed = true;
+		normalizeIfChanged(configData.payload.preferences);
 	}
 
 	return changed;
@@ -82,19 +96,38 @@ async function hydrateOutputStates(
 
 	if (!Array.isArray(segments)) return false;
 
-	const outputSegments = segments.filter(
-		(segment) =>
-			segment &&
-			typeof segment === "object" &&
-			(segment.type === "gpio_toggle" || isAnalogOutputType(String(segment.type ?? ""))) &&
-			parseManagedPin(segment.pin) !== null
-	);
+	const segmentsByPin = new Map<
+		number,
+		Array<{ segment: Record<string, any>; isAnalogOutput: boolean }>
+	>();
+
+	for (const segment of segments) {
+		if (
+			!segment ||
+			typeof segment !== "object" ||
+			(segment.type !== "gpio_toggle" && !isAnalogOutputType(String(segment.type ?? "")))
+		) {
+			continue;
+		}
+
+		const pin = parseManagedPin(segment.pin);
+		if (pin === null) continue;
+
+		let pinSegments = segmentsByPin.get(pin);
+		if (!pinSegments) {
+			pinSegments = [];
+			segmentsByPin.set(pin, pinSegments);
+		}
+		pinSegments.push({
+			segment,
+			isAnalogOutput: isAnalogOutputType(String(segment.type ?? "")),
+		});
+	}
+
+	if (segmentsByPin.size === 0) return false;
 
 	const resolvedStates = await Promise.all(
-		outputSegments.map(async (segment) => {
-			const pin = parseManagedPin(segment.pin);
-			if (pin === null) return null;
-
+		Array.from(segmentsByPin, async ([pin, pinSegments]) => {
 			try {
 				const stub = env.MY_DURABLE_OBJECT.get(
 					env.MY_DURABLE_OBJECT.idFromName("pin_" + pin)
@@ -104,10 +137,9 @@ async function hydrateOutputStates(
 					analogValue?: unknown;
 					lastNonZeroValue?: unknown;
 				};
-
-				return { segment, state };
+				return { pinSegments, state };
 			} catch (error) {
-				console.warn(`Failed to hydrate analog output state for pin ${pin}:`, error);
+				console.warn(`Failed to hydrate output state for pin ${pin}:`, error);
 				return null;
 			}
 		})
@@ -117,21 +149,31 @@ async function hydrateOutputStates(
 
 	for (const resolved of resolvedStates) {
 		if (!resolved) continue;
-		const { segment, state } = resolved;
+		const { pinSegments, state } = resolved;
 
-		if (typeof state.value === "boolean") {
-			segment.state = state.value;
-			changed = true;
-		}
-
-		if (isAnalogOutputType(String(segment.type ?? ""))) {
-			if (typeof state.analogValue === "number" && Number.isFinite(state.analogValue)) {
-				segment.analogValue = state.analogValue;
+		for (const { segment, isAnalogOutput } of pinSegments) {
+			if (typeof state.value === "boolean" && segment.state !== state.value) {
+				segment.state = state.value;
 				changed = true;
 			}
-			if (typeof state.lastNonZeroValue === "number" && Number.isFinite(state.lastNonZeroValue)) {
-				segment.lastNonZeroValue = state.lastNonZeroValue;
-				changed = true;
+
+			if (isAnalogOutput) {
+				if (
+					typeof state.analogValue === "number" &&
+					Number.isFinite(state.analogValue) &&
+					segment.analogValue !== state.analogValue
+				) {
+					segment.analogValue = state.analogValue;
+					changed = true;
+				}
+				if (
+					typeof state.lastNonZeroValue === "number" &&
+					Number.isFinite(state.lastNonZeroValue) &&
+					segment.lastNonZeroValue !== state.lastNonZeroValue
+				) {
+					segment.lastNonZeroValue = state.lastNonZeroValue;
+					changed = true;
+				}
 			}
 		}
 	}

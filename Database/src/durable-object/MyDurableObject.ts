@@ -15,6 +15,33 @@ import type { Automation, Macro, PinConfig, PinState } from "../types";
 
 const MAX_ANALOG_VALUE = 4095;
 
+function areJsonValuesEqual(left: unknown, right: unknown): boolean {
+	if (Object.is(left, right)) return true;
+	if (typeof left !== "object" || left === null || typeof right !== "object" || right === null) {
+		return false;
+	}
+	if (Array.isArray(left) !== Array.isArray(right)) return false;
+	if (Array.isArray(left) && Array.isArray(right) && left.length !== right.length) return false;
+
+	const leftKeys = Object.keys(left);
+	const rightKeys = Object.keys(right);
+	if (leftKeys.length !== rightKeys.length) return false;
+
+	for (const key of leftKeys) {
+		if (
+			!Object.prototype.hasOwnProperty.call(right, key) ||
+			!areJsonValuesEqual(
+				(left as Record<string, unknown>)[key],
+				(right as Record<string, unknown>)[key]
+			)
+		) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
 export class MyDurableObject extends DurableObject {
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
@@ -214,12 +241,28 @@ export class MyDurableObject extends DurableObject {
 		});
 	}
 
-	/** ذخیره اتوماسیون‌ها، زمانبندی آلارم بعدی در Worker و ارسال تاییدیه به ESP32 */
+	/** Persist changed automation data and reschedule alarms only when automation definitions change. */
 	async updateAutomations(automations: Automation[], macros: Macro[] = []): Promise<void> {
-		await Promise.all([
-			this.ctx.storage.put("automations", automations),
-			this.ctx.storage.put("macros", macros),
-		]);
+		const automationsChanged = await this.ctx.storage.transaction(async (transaction) => {
+			const [storedAutomations, storedMacros] = await Promise.all([
+				transaction.get<Automation[]>("automations"),
+				transaction.get<Macro[]>("macros"),
+			]);
+			const hasAutomationChanges =
+				storedAutomations === undefined || !areJsonValuesEqual(storedAutomations, automations);
+			const macrosChanged = !areJsonValuesEqual(storedMacros ?? [], macros);
+
+			if (hasAutomationChanges) {
+				await transaction.put("automations", automations);
+			}
+			if (macrosChanged) {
+				await transaction.put("macros", macros);
+			}
+
+			return hasAutomationChanges;
+		});
+
+		if (!automationsChanged) return;
 
 		const summary = await scheduleNextAlarm(this.ctx.storage);
 		const confirmMsg =
