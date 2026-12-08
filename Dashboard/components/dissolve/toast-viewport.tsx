@@ -5,7 +5,7 @@ import { AnimatePresence, m } from "motion/react";
 import type { CSSProperties, FocusEvent, KeyboardEvent, MouseEvent } from "react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
-import { EASE_OUT, EXIT_DURATION } from "@/lib/ease";
+import { EASE_OUT } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
 import { cn } from "@/lib/utils";
 import type { ToastOptions, ToastPosition, ToastTone } from "./toast";
@@ -28,8 +28,8 @@ const TONE_PRESENTATION: Record<ToastTone, { Icon: LucideIcon; alertVariant: Ale
   error: { Icon: XCircle, alertVariant: "destructive" },
 };
 
-const TOAST_ENTER_TRANSITION = { duration: 0.24, ease: EASE_OUT } as const;
-const TOAST_EXIT_TRANSITION = { duration: EXIT_DURATION.standard, ease: EASE_OUT } as const;
+const TOAST_ENTER_TRANSITION = { duration: 0.2, ease: EASE_OUT } as const;
+const TOAST_EXIT_TRANSITION = { duration: 0.14, ease: EASE_OUT } as const;
 
 const TOAST_STACK_STYLES = `
 .hc-toast-stack {
@@ -170,11 +170,7 @@ export default function ToastStackViewport({
                 data-toast-stack-depth={stackDepth}
                 layout={!reducedMotion ? "position" : false}
                 layoutDependency={toastLayoutDependency}
-                initial={
-                  reducedMotion
-                    ? false
-                    : { opacity: 0, y: edgeOffsetY, scale: 0.97, filter: "blur(4px)" }
-                }
+                initial={reducedMotion ? false : { opacity: 0, y: edgeOffsetY, scale: 0.97 }}
                 animate={
                   reducedMotion
                     ? { opacity: 1 }
@@ -182,8 +178,6 @@ export default function ToastStackViewport({
                         opacity: 1,
                         y: 0,
                         scale: 1,
-                        filter: "blur(0px)",
-                        transitionEnd: { filter: "none" },
                       }
                 }
                 exit={
@@ -193,12 +187,12 @@ export default function ToastStackViewport({
                         opacity: 0,
                         y: edgeOffsetY,
                         scale: 0.97,
-                        filter: "blur(4px)",
                         transition: TOAST_EXIT_TRANSITION,
                       }
                 }
                 transition={reducedMotion ? { duration: 0 } : TOAST_ENTER_TRANSITION}
-                className="rounded-xl bg-card-bg-solid/95 shadow-[0_12px_32px_rgb(0_0_0/0.22)] backdrop-blur-md"
+                style={{ backfaceVisibility: "hidden" }}
+                className="rounded-xl bg-card-bg-solid shadow-[0_12px_32px_rgb(0_0_0/0.22)] md:bg-card-bg-solid/95 md:backdrop-blur-md"
                 onMouseEnter={pause}
                 onMouseLeave={resume}
                 onFocusCapture={pause}

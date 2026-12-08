@@ -23,7 +23,7 @@ export function applyViewportToDom(
   cachedReadouts?: HTMLElement[] | null,
 ): void {
   if (worldPlane) {
-    const transform = `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`;
+    const transform = `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale(${viewport.zoom})`;
 
     if (worldPlane.style.transform !== transform) {
       worldPlane.style.transform = transform;

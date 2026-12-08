@@ -14,16 +14,16 @@ import {
   useCardHeaderLayout,
 } from "@/features/iot/components/sortable-segment-card/hooks/useCardHeaderLayout";
 import { useOptimisticPinState } from "@/features/iot/components/sortable-segment-card/hooks/useOptimisticPinState";
-import { useSegmentPersonalizationStyle } from "@/features/iot/components/sortable-segment-card/hooks/useSegmentPersonalizationStyle";
 import useSegmentButtonProps from "@/features/iot/components/sortable-segment-card/hooks/useSegmentButtonProps";
+import { useSegmentPersonalizationStyle } from "@/features/iot/components/sortable-segment-card/hooks/useSegmentPersonalizationStyle";
 import type { TrellisSegmentHandlers } from "@/features/iot/components/trellis/TrellisSegmentTile";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { SPRING_MOUSE, SPRING_PANEL } from "@/lib/ease";
 import CanvasResizeHandles from "./CanvasResizeHandles";
+import { getCanvasNodeDomStyle } from "./canvasNodeDom";
 import type { CanvasNodeRect, CanvasResizeDirection } from "./canvasTypes";
 import NodePerimeterSpark from "./NodePerimeterSpark";
-import { getCanvasNodeDomStyle } from "./canvasNodeDom";
 import { resolveCanvasNodeMotionState } from "./nodeMotion";
 
 interface CanvasSegmentNodeProps extends TrellisSegmentHandlers {
@@ -199,7 +199,7 @@ function CanvasSegmentHeader({
       }}
       className={
         compactView
-          ? `absolute inset-x-1 top-1 z-30 flex h-7 items-center justify-between gap-2 rounded-lg border border-border-color/70 bg-card-bg-solid/90 px-1 text-[11px] backdrop-blur-sm transition-opacity ${
+          ? `absolute inset-x-1 top-1 z-30 flex h-7 items-center justify-between gap-2 rounded-lg border border-border-color/70 bg-card-bg-solid/95 px-1 text-[11px] md:backdrop-blur-sm transition-opacity ${
               isSelected
                 ? "opacity-100"
                 : "pointer-events-none opacity-0 group-hover/canvas-segment-node:pointer-events-auto group-hover/canvas-segment-node:opacity-100 group-focus-within/canvas-segment-node:pointer-events-auto group-focus-within/canvas-segment-node:opacity-100"
@@ -300,7 +300,10 @@ export default React.memo(function CanvasSegmentNode({
   onSetupPlaceholder,
 }: CanvasSegmentNodeProps) {
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
-  const personalizationStyle = useSegmentPersonalizationStyle(segment.id, segment.group?.trim() || "Test");
+  const personalizationStyle = useSegmentPersonalizationStyle(
+    segment.id,
+    segment.group?.trim() || "Test",
+  );
 
   const { effectivePinOn, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
     useOptimisticPinState({

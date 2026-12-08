@@ -1,3 +1,13 @@
+## 1.20.1 — Mobile WebView Canvas Sheet, Dock & notification frame-pacing
+
+- Eliminates per-frame GPU backdrop-blur passes on Android mobile safe mode (`html[data-mobile-safe-mode="true"]`) and scopes backdrop blur on Mobile Dock, Toast stack, and compact Canvas segment headers to desktop viewports (`md:`).
+- Rebuilds `ExpandableTabs` (`MobileDockNav`) to keep the bottom Dock bar stable while animating the contextual panel above it strictly with GPU compositor `transform` and `opacity` (removing nested Motion `layout` FLIP measurements and `ResizeObserver` double-jumps on tap).
+- Removes per-frame CSS `filter: blur(...)` animation from `ToastStackViewport` and warms the viewport chunk on browser idle time so notifications animate smoothly from the first toast.
+- Optimizes `CanvasWorkspace` / `useSheetViewportGestures` touch pan/pinch by skipping mid-gesture React `isPanning` re-renders for touch pointers, scoping `will-change: transform` strictly to active gestures, and using 3D transforms.
+- Reduces Dissolve `GrainToggleEffect` re-render and theme-sync overhead (`useDissolveCore` shallow prop comparison, `rgbOf` color cache, root theme signature filtering in `onThemeChange`, and resolved color caching in `createToggle`).
+- Defers `usePreferencesStore` `localStorage` persistence through `scheduleIdleStorageWrite` (with automatic `pagehide`/`freeze`/`visibilitychange` flush) to avoid synchronous storage stalls on UI frames.
+- Keeps ESP32 firmware, MQTT/WebSocket payloads, backend services and Native Android code unchanged.
+
 ## 1.20.0 — Calibrated LDR light sensing and LM35 thresholds
 
 - Adds an LDR analog sensor model with editable reference lux-meter calibration points, validation for monotonic ADC/Lux curves, and explicit Apply/Reset behavior. Lux is displayed and available to interpreted conditions only after calibration is valid and applied; otherwise the segment remains in raw ADC mode.

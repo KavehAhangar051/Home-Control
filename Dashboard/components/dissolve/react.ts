@@ -22,6 +22,23 @@ export interface UseDissolveCoreOptions {
   portal?: boolean;
 }
 
+function propsEqual<P extends object>(prev: P, next: P): boolean {
+  const prevKeys = Object.keys(prev);
+  const nextKeys = Object.keys(next);
+
+  if (prevKeys.length !== nextKeys.length) return false;
+
+  for (let i = 0; i < nextKeys.length; i++) {
+    const key = nextKeys[i];
+
+    if (!Object.hasOwn(prev, key)) return false;
+
+    if (!Object.is(Reflect.get(prev, key), Reflect.get(next, key))) return false;
+  }
+
+  return true;
+}
+
 /**
  * Creates the core on mount, passes changed props on subsequent renders (props removed since the
  * last render go back to their default), and destroys it on unmount.
@@ -69,6 +86,10 @@ export function useDissolveCore<P extends object, I extends DissolveInstance<P>>
       didMount.current = true;
       last.current = props;
 
+      return;
+    }
+
+    if (propsEqual(last.current, props)) {
       return;
     }
 

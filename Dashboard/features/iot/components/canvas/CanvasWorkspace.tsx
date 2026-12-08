@@ -88,6 +88,11 @@ export default function CanvasWorkspace({
     [settings.isLocked, updateSettings],
   );
 
+  const handleToggleCompactView = React.useCallback(
+    () => updateSettings({ compactView: !settings.compactView }),
+    [settings.compactView, updateSettings],
+  );
+
   return (
     <section
       ref={containerRef}
@@ -112,11 +117,11 @@ export default function CanvasWorkspace({
         isPanning ? "cursor-grabbing" : "cursor-default"
       }`}
     >
-      {/* Transform-based dot grid layer; compositor promotion is browser-managed */}
+      {/* Transform-based dot grid layer; compositor promotion is scoped to active gestures */}
       <div
         ref={gridLayerRef}
         aria-hidden="true"
-        className="pointer-events-none absolute z-0 will-change-transform [backface-visibility:hidden]"
+        className="pointer-events-none absolute z-0 [backface-visibility:hidden]"
         style={initialGridStyle}
       />
 
@@ -124,8 +129,9 @@ export default function CanvasWorkspace({
       <div
         ref={worldPlaneRef}
         style={{
-          transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
+          transform: `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale(${viewport.zoom})`,
           transformOrigin: "0 0",
+          backfaceVisibility: "hidden",
         }}
         className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
       >
@@ -220,7 +226,7 @@ export default function CanvasWorkspace({
         isLocked={settings.isLocked}
         compactView={settings.compactView}
         onChangeSubMode={handleChangeSubMode}
-        onToggleCompactView={() => updateSettings({ compactView: !settings.compactView })}
+        onToggleCompactView={handleToggleCompactView}
         onZoomIn={handleZoomIn}
         onZoomOut={handleZoomOut}
         onFitView={handleFitView}

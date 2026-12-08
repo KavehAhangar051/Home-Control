@@ -73,7 +73,7 @@ const DISPLAY_MODE_OPTIONS: ReadonlyArray<{
 ];
 
 const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "lighting"];
-const DOCK_PANEL_PRELOAD_DELAY_MS = 460;
+const DOCK_PANEL_PRELOAD_DELAY_MS = 240;
 
 const preloadMobileDockMacrosPanelOnce = createRetryablePreloader(
   () => import("./MobileDockMacrosPanel"),
@@ -118,7 +118,7 @@ function DockSubRow({ label, icon: Icon, isActive, onClick }: DockSubRowProps) {
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+        "flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
         isActive
           ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
           : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
@@ -337,7 +337,7 @@ export default function MobileDockNav() {
                       aria-pressed={isActive}
                       onClick={() => handleSelectDisplayMode(option.id)}
                       className={cn(
-                        "flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                        "flex min-h-11 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                         isActive
                           ? "bg-accent3 text-accent3-foreground shadow-2xs"
                           : "text-text-secondary hover:text-text-primary",
@@ -459,7 +459,7 @@ export default function MobileDockNav() {
                   onClick={() => handleSelectSettingsTab(tab.id)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex min-h-11 w-full cursor-pointer items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-right text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                    "flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-right text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                     isActive
                       ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                       : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",

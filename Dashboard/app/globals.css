@@ -714,7 +714,7 @@
 
 @utility cv-auto {
   content-visibility: auto;
-  contain-intrinsic-size: auto 240px;
+  contain-intrinsic-size: auto 360px;
 }
 
 @utility gpu-layer {
@@ -1016,6 +1016,14 @@ html[data-perf-tier="lite"] [class*="backdrop-blur"] {
   html[data-mobile-safe-mode="true"] canvas.dissolve-overlay-webgl {
     display: none !important;
     visibility: hidden !important;
+  }
+
+  /* Avoid per-frame GPU Gaussian backdrop-blur passes over scrolling/panned layers on Android WebView. */
+  html[data-mobile-safe-mode="true"] [class*="backdrop-blur"] {
+    /* biome-ignore lint/complexity/noImportantStyles: Eliminates mobile WebView compositor blur stalls */
+    backdrop-filter: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: WebKit vendor fallback for mobile safe mode */
+    -webkit-backdrop-filter: none !important;
   }
 
   /* Keep page/workspace snapshots disabled, but allow the explicitly scoped beUI theme reveal. */

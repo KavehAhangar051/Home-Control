@@ -85,9 +85,34 @@ const themeListeners = new Set<() => void>();
 let themeObserver: MutationObserver | null = null;
 let themeMedia: MediaQueryList | null = null;
 let themeRaf = 0;
+let lastThemeSignature = "";
+
+function readRootThemeSignature(): string {
+  if (typeof document === "undefined") return "";
+
+  const root = document.documentElement;
+  const s = root.style;
+
+  return [
+    root.className,
+    root.dataset.theme ?? "",
+    s.getPropertyValue("--accent3"),
+    s.getPropertyValue("--accent4"),
+    s.getPropertyValue("--bg-main"),
+    s.getPropertyValue("--card-bg-solid"),
+    s.getPropertyValue("--input"),
+    s.getPropertyValue("--text-primary"),
+    s.getPropertyValue("--border-color"),
+  ].join("|");
+}
 
 function flushThemeListeners() {
   themeRaf = 0;
+
+  const nextSignature = readRootThemeSignature();
+
+  if (nextSignature === lastThemeSignature) return;
+  lastThemeSignature = nextSignature;
 
   for (const listener of themeListeners) {
     listener();
@@ -125,6 +150,7 @@ export function onThemeChange(sc: Scope, fn: () => void) {
   themeListeners.add(guarded);
 
   if (!themeObserver) {
+    lastThemeSignature = readRootThemeSignature();
     themeObserver = new MutationObserver(scheduleThemeFlush);
     themeObserver.observe(document.documentElement, {
       attributes: true,
@@ -153,9 +179,15 @@ export function onDisplayChange(sc: Scope, fn: (dpr: number) => void) {
 }
 
 let probe: CanvasRenderingContext2D | null = null;
+const rgbCache = new Map<string, [number, number, number, number]>();
+const RGB_CACHE_LIMIT = 256;
 
 /** Any CSS color (hex, rgb(), hsl(), oklch()...) as [r, g, b, a], 0..255 and 0..1. */
 export function rgbOf(color: string): [number, number, number, number] {
+  const cached = rgbCache.get(color);
+
+  if (cached) return cached;
+
   probe ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext(
     "2d",
     { willReadFrequently: true },
@@ -165,8 +197,17 @@ export function rgbOf(color: string): [number, number, number, number] {
   probe.fillStyle = color;
   probe.fillRect(0, 0, 1, 1);
   const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
+  const tuple: [number, number, number, number] = [r, g, b, a / 255];
 
-  return [r, g, b, a / 255];
+  if (rgbCache.size >= RGB_CACHE_LIMIT) {
+    const oldestKey = rgbCache.keys().next().value;
+
+    if (oldestKey !== undefined) rgbCache.delete(oldestKey);
+  }
+
+  rgbCache.set(color, tuple);
+
+  return tuple;
 }
 
 /* ---------- props ---------- */

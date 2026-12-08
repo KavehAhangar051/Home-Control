@@ -3,20 +3,21 @@
 import type { LayoutDocument } from "@danfessler/trellis-react";
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist, subscribeWithSelector } from "zustand/middleware";
-import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
-import type { WorkspaceDisplayMode } from "./store/types";
-import { readSavedDisplayMode } from "./store/slices/createUiSlice";
-import { DEFAULT_DASHBOARD_FONT, type DashboardFontId } from "@/lib/fonts";
 import {
   DEFAULT_THEME_VARIANT,
   THEME_VARIANTS,
   type ThemeVariant,
 } from "@/components/motion/theme-toggle-config";
+import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
+import { cancelIdleStorageWrite, scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
+import { type DashboardFontId, DEFAULT_DASHBOARD_FONT } from "@/lib/fonts";
 import {
   DEFAULT_SLIDER_STYLE,
   resolveSliderStyle,
   type SliderStylePreference,
 } from "@/lib/sliderStyles";
+import { readSavedDisplayMode } from "./store/slices/createUiSlice";
+import type { WorkspaceDisplayMode } from "./store/types";
 
 export type UserProfileGender = "" | "female" | "male" | "non-binary" | "prefer-not-to-say";
 
@@ -121,10 +122,34 @@ export interface PreferencesStoreState {
 export const PREFERENCES_STORAGE_KEY = "home-control-preferences-v1";
 const MAX_SAVED_TRELLIS_LAYOUTS = 12;
 
-const noopStorage = {
-  getItem: () => null,
-  setItem: () => {},
-  removeItem: () => {},
+const pendingPreferenceWrites = new Map<string, string>();
+
+const idlePreferenceStorage = {
+  getItem: (name: string) => {
+    const pending = pendingPreferenceWrites.get(name);
+
+    if (pending !== undefined) return pending;
+
+    return typeof window !== "undefined" ? window.localStorage.getItem(name) : null;
+  },
+  setItem: (name: string, value: string) => {
+    if (typeof window === "undefined") return;
+
+    pendingPreferenceWrites.set(name, value);
+    scheduleIdleStorageWrite(name, () => {
+      pendingPreferenceWrites.delete(name);
+
+      return value;
+    });
+  },
+  removeItem: (name: string) => {
+    pendingPreferenceWrites.delete(name);
+    cancelIdleStorageWrite(name);
+
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(name);
+    }
+  },
 };
 
 /**
@@ -296,9 +321,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               groupPersonalizations: persisted.groupPersonalizations ?? {},
             } as PreferencesStoreState;
           },
-          storage: createJSONStorage(() =>
-            typeof window !== "undefined" ? window.localStorage : noopStorage,
-          ),
+          storage: createJSONStorage(() => idlePreferenceStorage),
           partialize: (state) => ({
             groupsOrder: state.groupsOrder,
             segmentOrderByGroup: state.segmentOrderByGroup,

@@ -16,6 +16,7 @@ import {
   bezier,
   CALM,
   clamp,
+  reducedMotion as dashboardMotionReduced,
   el,
   hash,
   injectStyle,
@@ -23,7 +24,6 @@ import {
   onDisplayChange,
   onThemeChange,
   propsOf,
-  reducedMotion as dashboardMotionReduced,
   resolveCssColor,
   rgbOf,
   scope,
@@ -133,7 +133,7 @@ function grainGrid(d: number, thumbRadius: number) {
   const r = d / 2;
   const cr = Math.min(thumbRadius, r);
 
-  for (;;) {
+  for (; ;) {
     const cols = Math.max(4, Math.min(7, Math.round(d / pitch)));
     const p = d / cols;
     const innerCr = Math.max(0, cr - p * 0.25);
@@ -350,6 +350,9 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
   // Live theme-aware thumb colors
   let onThumbCss = "#ffffff";
   let offThumbCss = "#ededed";
+  let lastResolvedOnColor = "";
+  let lastResolvedOnThumb = "";
+  let lastResolvedOffThumb = "";
   let onThumbRgb: RGBA = [255, 255, 255, 1];
   let offThumbRgb: RGBA = [237, 237, 237, 1];
   const flightFromRgb: RGBA = [237, 237, 237, 1];
@@ -371,15 +374,30 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     const onColorCss =
       o.onColor ?? (token(host, "primary", "") ? "var(--dissolve-primary)" : "var(--accent3)");
 
-    ditherTrack.setColor(resolveCssColor(host, onColorCss, "#ededed"));
+    const resolvedOnColor = resolveCssColor(host, onColorCss, "#ededed");
+
+    if (resolvedOnColor !== lastResolvedOnColor) {
+      lastResolvedOnColor = resolvedOnColor;
+      ditherTrack.setColor(resolvedOnColor);
+    }
 
     onThumbCss =
       o.thumbColor ?? "var(--dissolve-primary-foreground, var(--accent3-foreground, #ffffff))";
     offThumbCss =
       o.offThumbColor ?? o.thumbColor ?? "var(--dissolve-foreground, var(--text-primary, #ededed))";
 
-    onThumbRgb = rgbOf(resolveCssColor(host, onThumbCss, "#ffffff"));
-    offThumbRgb = rgbOf(resolveCssColor(host, offThumbCss, "#ededed"));
+    const resolvedOnThumb = resolveCssColor(host, onThumbCss, "#ffffff");
+    const resolvedOffThumb = resolveCssColor(host, offThumbCss, "#ededed");
+
+    if (resolvedOnThumb !== lastResolvedOnThumb) {
+      lastResolvedOnThumb = resolvedOnThumb;
+      onThumbRgb = rgbOf(resolvedOnThumb);
+    }
+
+    if (resolvedOffThumb !== lastResolvedOffThumb) {
+      lastResolvedOffThumb = resolvedOffThumb;
+      offThumbRgb = rgbOf(resolvedOffThumb);
+    }
 
     thumb.style.background = target === 1 ? onThumbCss : offThumbCss;
     ghost.style.background = target === 1 ? offThumbCss : onThumbCss;
@@ -699,7 +717,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
 
     try {
       host.setPointerCapture(e.pointerId);
-    } catch {}
+    } catch { }
   };
 
   const onEnd = (e: PointerEvent) => {

@@ -86,6 +86,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - Spatial renderer shader preparation (5 December 2026)
 - Decorative animation layer allocation (5 December 2026)
 - Mobile Dock first-open scheduling and panel scale correction (6 December 2026)
+- Mobile WebView Canvas Sheet, Dock & notification frame-pacing (8 December 2026)
 
 ## Canvas, Spatial, Trellis and Workflows
 

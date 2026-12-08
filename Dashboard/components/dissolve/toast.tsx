@@ -13,6 +13,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import type { DissolvePreset } from "./engine";
 import type { ToastAnnouncement, ToastEntry } from "./toast-viewport";
 
@@ -131,6 +132,13 @@ export function ToastProvider({
     },
     [],
   );
+
+  // Warm the toast viewport chunk while idle so the first notification animates immediately.
+  useEffect(() => {
+    return scheduleIdleTask(() => {
+      void import("./toast-viewport").catch(() => undefined);
+    }, 2000);
+  }, []);
 
   const clearTimer = useCallback((id: number) => {
     const entry = timersRef.current.get(id);

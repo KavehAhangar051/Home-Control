@@ -190,12 +190,30 @@ export function useSheetViewportGestures({
     );
   }, []);
 
+  const setGestureCompositorHints = React.useCallback(
+    (active: boolean) => {
+      const plane = worldPlaneRef.current;
+      const grid = gridLayerRef.current;
+      const nextHint = active ? "transform" : "";
+
+      if (plane && plane.style.willChange !== nextHint) {
+        plane.style.willChange = nextHint;
+      }
+
+      if (grid && grid.style.willChange !== nextHint) {
+        grid.style.willChange = nextHint;
+      }
+    },
+    [gridLayerRef, worldPlaneRef],
+  );
+
   const applyFastTransientViewport = React.useCallback(
     (next: CanvasViewport) => {
       viewportRef.current = next;
       const plane = worldPlaneRef.current;
 
       if (plane) {
+        setGestureCompositorHints(true);
         applyViewportToDom(
           containerRef.current,
           plane,
@@ -208,7 +226,7 @@ export function useSheetViewportGestures({
         setViewportTransientRef.current(next);
       }
     },
-    [containerRef, gridLayerRef, viewportRef, worldPlaneRef],
+    [containerRef, gridLayerRef, setGestureCompositorHints, viewportRef, worldPlaneRef],
   );
 
   const commitFinalViewport = React.useCallback(
@@ -220,6 +238,7 @@ export function useSheetViewportGestures({
       };
 
       viewportRef.current = normalized;
+      setGestureCompositorHints(false);
 
       if (worldPlaneRef.current) {
         applyViewportToDom(
@@ -235,7 +254,7 @@ export function useSheetViewportGestures({
       setViewportRef.current(normalized);
       onPanEndRef.current?.(normalized);
     },
-    [containerRef, gridLayerRef, viewportRef, worldPlaneRef],
+    [containerRef, gridLayerRef, setGestureCompositorHints, viewportRef, worldPlaneRef],
   );
 
   const syncViewportToDom = React.useCallback(
@@ -555,12 +574,15 @@ export function useSheetViewportGestures({
         dx = 0;
         dy = 0;
         primeReadoutCache();
-        setIsPanning(true);
 
         if (gesture.pointerType === "touch") {
           installOneShotClickSuppressor(el);
-        } else if (!gesture.isRightOrMiddle && !gesture.startedOnNode) {
-          onBackgroundClickRef.current?.();
+        } else {
+          setIsPanning(true);
+
+          if (!gesture.isRightOrMiddle && !gesture.startedOnNode) {
+            onBackgroundClickRef.current?.();
+          }
         }
       }
 
@@ -927,6 +949,7 @@ export function useSheetViewportGestures({
     return () => {
       cancelFrame();
       cancelScrollChildFrame();
+      setGestureCompositorHints(false);
       el.removeEventListener("pointerdown", onCapturePointerDown, { capture: true });
       el.removeEventListener("wheel", onWheel);
       el.removeEventListener("touchend", onTouchEndSafety);
@@ -943,6 +966,7 @@ export function useSheetViewportGestures({
     containerRef,
     isAttached,
     primeReadoutCache,
+    setGestureCompositorHints,
     viewportRef,
   ]);
 
