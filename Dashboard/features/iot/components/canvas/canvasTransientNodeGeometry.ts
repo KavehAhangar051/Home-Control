@@ -24,12 +24,13 @@ export interface CanvasTransientNodeGeometryStore {
 }
 
 /**
- * A narrow external store for transient wire endpoints. It lets the SVG/particle
- * layer follow moving nodes without rerendering the complete Canvas workspace.
+ * A narrow external store for transient wire endpoints. Rectangles are reused
+ * for the lifetime of a gesture so pointer frames avoid per-node object churn.
  */
 export function createCanvasTransientNodeGeometryStore(): CanvasTransientNodeGeometryStore {
   const listeners = new Set<() => void>();
   const rects = new Map<string, CanvasNodeRect>();
+  const activeIds = new Set<string>();
   let version = 0;
 
   const notify = () => {
@@ -38,6 +39,53 @@ export function createCanvasTransientNodeGeometryStore(): CanvasTransientNodeGeo
     for (const listener of listeners) {
       listener();
     }
+  };
+
+  const syncRect = (
+    nodeId: string,
+    current: CanvasNodeRect,
+    x: number,
+    y: number,
+  ): boolean => {
+    const existing = rects.get(nodeId);
+
+    if (!existing) {
+      rects.set(nodeId, {
+        ...current,
+        x,
+        y,
+      });
+
+      return true;
+    }
+
+    const changed =
+      existing.x !== x ||
+      existing.y !== y ||
+      existing.width !== current.width ||
+      existing.height !== current.height ||
+      existing.zIndex !== current.zIndex;
+
+    existing.x = x;
+    existing.y = y;
+    existing.width = current.width;
+    existing.height = current.height;
+    existing.zIndex = current.zIndex;
+
+    return changed;
+  };
+
+  const removeInactiveRects = (): boolean => {
+    let removed = false;
+
+    for (const nodeId of rects.keys()) {
+      if (activeIds.has(nodeId)) continue;
+
+      rects.delete(nodeId);
+      removed = true;
+    }
+
+    return removed;
   };
 
   return {
@@ -54,9 +102,8 @@ export function createCanvasTransientNodeGeometryStore(): CanvasTransientNodeGeo
     getRects: () => rects,
 
     publishPositions(entries, nodes) {
-      const hadRects = rects.size > 0;
-
-      rects.clear();
+      activeIds.clear();
+      let changed = false;
 
       for (let i = 0; i < entries.length; i++) {
         const entry = entries[i];
@@ -64,39 +111,45 @@ export function createCanvasTransientNodeGeometryStore(): CanvasTransientNodeGeo
 
         if (!current) continue;
 
-        rects.set(entry.id, {
-          ...current,
-          x: entry.x,
-          y: entry.y,
-        });
+        activeIds.add(entry.id);
+        changed = syncRect(entry.id, current, entry.x, entry.y) || changed;
       }
 
-      if (rects.size > 0 || hadRects) notify();
+      changed = removeInactiveRects() || changed;
+
+      if (changed) notify();
     },
 
     publishRect(nodeId, rect, nodes) {
-      const hadRects = rects.size > 0;
+      activeIds.clear();
       const current = nodes[nodeId];
-
-      rects.clear();
+      let changed = false;
 
       if (current) {
-        rects.set(nodeId, {
-          ...current,
-          x: rect.x,
-          y: rect.y,
-          width: rect.width,
-          height: rect.height,
-        });
+        activeIds.add(nodeId);
+        changed = syncRect(nodeId, current, rect.x, rect.y);
+        const transient = rects.get(nodeId);
+
+        if (transient) {
+          if (transient.width !== rect.width || transient.height !== rect.height) {
+            changed = true;
+          }
+
+          transient.width = rect.width;
+          transient.height = rect.height;
+        }
       }
 
-      if (rects.size > 0 || hadRects) notify();
+      changed = removeInactiveRects() || changed;
+
+      if (changed) notify();
     },
 
     clear() {
       if (rects.size === 0) return;
 
       rects.clear();
+      activeIds.clear();
       notify();
     },
   };

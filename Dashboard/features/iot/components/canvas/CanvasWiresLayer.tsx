@@ -29,9 +29,21 @@ interface CanvasActiveWireParticlesProps {
   nodes: Record<string, CanvasNodeRect>;
 }
 
+interface CachedWireGeometry {
+  sourceX: number;
+  sourceY: number;
+  sourceWidth: number;
+  sourceHeight: number;
+  targetX: number;
+  targetY: number;
+  targetWidth: number;
+  targetHeight: number;
+  geometry: BezierWireGeometry;
+}
+
 const wireGeometryCache = new WeakMap<
   CanvasNodeRect,
-  WeakMap<CanvasNodeRect, BezierWireGeometry>
+  WeakMap<CanvasNodeRect, CachedWireGeometry>
 >();
 
 function getCachedWireGeometry(
@@ -41,16 +53,51 @@ function getCachedWireGeometry(
   let byTarget = wireGeometryCache.get(sourceRect);
 
   if (!byTarget) {
-    byTarget = new WeakMap<CanvasNodeRect, BezierWireGeometry>();
+    byTarget = new WeakMap<CanvasNodeRect, CachedWireGeometry>();
     wireGeometryCache.set(sourceRect, byTarget);
   }
 
   const cached = byTarget.get(targetRect);
 
-  if (cached) return cached;
+  if (
+    cached &&
+    cached.sourceX === sourceRect.x &&
+    cached.sourceY === sourceRect.y &&
+    cached.sourceWidth === sourceRect.width &&
+    cached.sourceHeight === sourceRect.height &&
+    cached.targetX === targetRect.x &&
+    cached.targetY === targetRect.y &&
+    cached.targetWidth === targetRect.width &&
+    cached.targetHeight === targetRect.height
+  ) {
+    return cached.geometry;
+  }
 
   const geometry = buildBezierWireGeometry(sourceRect, targetRect);
-  byTarget.set(targetRect, geometry);
+
+  if (cached) {
+    cached.sourceX = sourceRect.x;
+    cached.sourceY = sourceRect.y;
+    cached.sourceWidth = sourceRect.width;
+    cached.sourceHeight = sourceRect.height;
+    cached.targetX = targetRect.x;
+    cached.targetY = targetRect.y;
+    cached.targetWidth = targetRect.width;
+    cached.targetHeight = targetRect.height;
+    cached.geometry = geometry;
+  } else {
+    byTarget.set(targetRect, {
+      sourceX: sourceRect.x,
+      sourceY: sourceRect.y,
+      sourceWidth: sourceRect.width,
+      sourceHeight: sourceRect.height,
+      targetX: targetRect.x,
+      targetY: targetRect.y,
+      targetWidth: targetRect.width,
+      targetHeight: targetRect.height,
+      geometry,
+    });
+  }
 
   return geometry;
 }
