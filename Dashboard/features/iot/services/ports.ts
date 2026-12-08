@@ -62,6 +62,8 @@ export interface SinglePinSyncOptions {
   autoOff?: number;
   isPushMode?: boolean;
   notifyOnCloudflareSave?: boolean;
+  /** Show a separate error toast when the Worker rejects or cannot complete persistence. */
+  notifyOnCloudflareFailure?: boolean;
 }
 
 export interface AnalogPinSyncOptions {
@@ -70,18 +72,23 @@ export interface AnalogPinSyncOptions {
   /** When false (e.g. during live slider drag), skips Cloudflare HTTP write until commit. */
   persistToCloud?: boolean;
   notifyOnCloudflareSave?: boolean;
+  /** Show a separate error toast when the Worker rejects or cannot complete persistence. */
+  notifyOnCloudflareFailure?: boolean;
 }
 
 export interface BatchPinSyncOptions {
   segments?: Array<{ pin: string; auto_off?: number; mode?: string }>;
   isCfEnabled?: boolean;
   notifyOnCloudflareSave?: boolean;
+  /** Show a separate error toast when the Worker rejects or cannot complete persistence. */
+  notifyOnCloudflareFailure?: boolean;
 }
 
 /**
- * Output Port: Deep multi-transport device synchronization engine.
- * Decouples callers from transport selection (Local WS vs MQTT) and
- * Cloudflare persistence orchestration.
+ * Output Port: coordinates hardware-command dispatch and optional Worker persistence.
+ * For normal sync calls, true means a transport accepted the send operation; it does not
+ * mean MQTT PUBACK was received or the physical device applied the command. With
+ * preventMqtt, true means the requested Worker persistence was acknowledged.
  */
 export interface IDeviceSyncPort {
   syncSinglePin(pin: string, state: boolean, options?: SinglePinSyncOptions): Promise<boolean>;
@@ -90,6 +97,8 @@ export interface IDeviceSyncPort {
     actions: Array<{ targetPin: string; actionOn: boolean }>,
     options?: BatchPinSyncOptions,
   ): Promise<boolean>;
+  /** Returns transport-send acceptance, not a device-side acknowledgement. */
   readAnalogInput(pin: string): boolean;
+  /** Returns transport-send acceptance, not proof that the ESP32 applied the config. */
   updateAnalogInputConfig(pin: string, config: AnalogInputSegmentOptions): boolean;
 }

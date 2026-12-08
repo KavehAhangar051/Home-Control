@@ -6,6 +6,13 @@
 - A successful web-assets build or version-policy check is not sufficient evidence of a valid Native release; APK/AAB packaging must pass after generated Java compilation.
 
 
+## IoT dispatch and persistence outcome contracts
+
+- Existing `safety-net.test.mjs` coverage verifies Local WebSocket-before-MQTT routing, push-mode Cloudflare exclusion, and command-dispatch failure behavior. Cloudflare API tests verify Worker ACK parsing and failure results.
+- A normal `IDeviceSyncPort` boolean result means local transport acceptance only; it is not MQTT PUBACK or proof of physical actuation. `preventMqtt` is persistence-only and succeeds only when an applicable Worker write is acknowledged.
+- Worker persistence runs independently of normal hardware dispatch. When enabled, UI callers can request a separate Worker-failure notification. Batch failure is not proof that no pin was saved: Worker writes fan out across independent per-pin Durable Objects.
+- Do not add tests for UI toast appearance. New domain/protocol tests remain subject to the explicit owner-approval rule below.
+
 ## Policy: High-Signal Domain/Protocol Tests Only (No UI or Throwaway Tests)
 
 - **What belongs in `tests/`:** Only deterministic, high-signal tests covering hardware/wire protocols (ESP32 GPIO validation, MQTT binary/JSON frames, Local WS controller), Cloudflare sync & mappers, Zustand optimistic-state invariants, workflow graph evaluation, automation scheduling/validation, and voice command matching.

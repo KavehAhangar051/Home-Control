@@ -3,7 +3,7 @@
 ## Accepted decisions
 
 - **ADR-001:** Modular Monolith with selectively applied Hexagonal Architecture.
-- **Architecture contract:** `.ai-architect/architecture-contract.yaml`, revision 1.
+- **Architecture contract:** `.ai-architect/architecture-contract.yaml`, revision 4.
 - This plan guides future implementation. Recording the architecture does not authorize an application-code rewrite.
 
 ## Milestones
@@ -29,6 +29,8 @@
 **Constraints:** Preserve the existing ESP32 protocol and Worker contract. Keep React/Zustand hooks out of transport services. Do not add a generic transport framework.
 
 **Verification:** Confirm that callers use the synchronization contract where appropriate; review MQTT, local WebSocket, and Worker failure paths independently. Distinguish transport dispatch, Worker acknowledgement, and observed hardware state.
+
+**Implementation update (8 December 2026):** The existing `IDeviceSyncPort` and `LiveDeviceSyncAdapter` remain the only device-command boundary; no parallel transport abstraction was added. A normal sync result means the Local WebSocket send or MQTT.js publish call was accepted locally, not that MQTT PUBACK or physical actuation was confirmed. `preventMqtt` is persistence-only and now returns false when no Worker persistence target exists, preventing a false “saved” result when Cloudflare is disabled or the segment is push-mode. Worker persistence remains independent of command dispatch; opted-in UI callers now receive a separate error toast when single-pin, analog, or batch persistence fails. Batch Worker writes fan out to per-pin Durable Objects and are not a single cross-object transaction, so the failure message explicitly allows for partial persistence. Firmware `command_ack` is distinct from `pin_update`; Dashboard continues to ignore command acknowledgements for state mutation and uses live telemetry/state sync for observed state. No ESP32 payload, MQTT topic, or Worker request/response contract changed.
 
 ### M3 — Preserve state and persistence ownership
 
@@ -86,4 +88,4 @@
 - **Q-001:** Define a separately versioned cross-feature contract only when a concrete feature-to-feature integration requires it. This does not block current implementation.
 
 
-**Verification result (8 December 2026):** The former 30 dynamic-import exceptions have been migrated to explicit public facades and the exact-location baseline has been removed. On the formatting-fix commit `8aabb7c6890fc004c40afa4511ce36c51f622a6a`, the Oxlint compatibility, Knip audit, Version policy, CodeQL, deployment, bundle analysis, and CodSpeed workflows were observed starting; their final results are not yet verified. The immediately preceding CI attempt passed Biome lint, Anti-Slop RuleTester, Oxlint lint, and TypeScript typecheck, then failed formatting on the `LightingWorkspace` lazy-import wrapping, which the latest commit corrected.
+**Verification result (8 December 2026):** The former 30 dynamic-import exceptions have been migrated to explicit public facades and the exact-location baseline has been removed. The latest recorded workflow run for the architecture follow-up was not polled to completion. The M2 change was reviewed against current Dashboard, Firmware, and Worker source; local lint, typecheck, regression, and Build commands were unavailable in this remote-only session.

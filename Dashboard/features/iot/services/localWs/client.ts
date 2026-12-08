@@ -22,7 +22,8 @@ export const setLocalWs = (ws: MinimalLocalSocket | null) => {
 
 /**
  * Sends a binary protocol frame over the active Local WebSocket when connected.
- * Returns true if transmitted locally, false when callers should fall back to MQTT.
+ * Returns true if the browser send call completed without throwing, not when the ESP32
+ * acknowledges or applies the command; false tells callers to fall back to MQTT.
  */
 export const sendLocalWsBinaryFrame = (frame: Uint8Array): boolean => {
   const snapshot = getIoTStoreSnapshot();

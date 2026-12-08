@@ -138,6 +138,9 @@ export interface PublishMqttCommandDeps {
  * Deep module command publisher:
  * Encapsulates client readiness check, lazy initialization, topic resolution,
  * binary buffer transmission, and diagnostic logging in one place.
+ *
+ * A true result means MQTT.js accepted the publish call locally. This function does not
+ * await its publish callback/PUBACK and does not confirm ESP32 receipt or actuation.
  */
 export const publishMqttCommand = (
   buf: Uint8Array,

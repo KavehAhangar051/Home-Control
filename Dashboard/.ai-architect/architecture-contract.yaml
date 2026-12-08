@@ -1,5 +1,5 @@
 schema_version: 1.0.0
-revision: 3
+revision: 4
 scope: Home-Control-Dashboard
 architecture_style: modular-monolith-with-selective-hexagonal-architecture
 
@@ -139,6 +139,9 @@ required_practices:
   - Preserve the store bridge as the boundary between IoT services and React/Zustand hooks.
   - Keep live IoT state, shared durable configuration, browser-local personal preferences, and Android app-private model metadata under separate ownership and persistence paths.
   - Treat MQTT QoS 1 deliveries as potentially duplicated; consumers must not assume exactly-once delivery.
+  - Document the boolean contract of IDeviceSyncPort: ordinary results mean local transport acceptance, while preventMqtt results mean Worker persistence acknowledgement; neither means physical actuation.
+  - Surface Worker persistence failures separately from hardware dispatch failures when the caller opts into persistence feedback.
+  - Document that Worker batch pin writes fan out across independent Durable Objects and are not globally atomic; partial persistence is possible when a batch request fails.
   - Surface success only for the operation that has actually succeeded; a local send or persistence acknowledgement does not independently prove physical actuation.
   - Keep GitHub Pages and Capacitor static-export paths free of dependencies on Next.js server-only features.
   - Preserve existing protocol, Worker, and Native contracts unless a separate accepted decision authorizes a change.

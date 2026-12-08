@@ -164,6 +164,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 ## Decisions, platform upgrades and misc
 
 - Optimistic device command dispatch (6 December 2026)
+- IoT transport acknowledgement and Worker persistence boundaries (8 December 2026)
 - 13. Current engineering decisions and lessons (November 2026)
 - 14. Modernization findings and current direction (18 November 2026)
 - 18. Platform capability upgrades (19 November 2026)

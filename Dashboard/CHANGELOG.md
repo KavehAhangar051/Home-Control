@@ -1,3 +1,9 @@
+## 1.21.4 — Clarify IoT persistence failures
+
+- Separates hardware-command dispatch results from Cloudflare persistence outcomes in the device synchronization contract.
+- Shows an independent error notification when opted-in single-pin, analog, or batch Worker persistence fails; batch errors warn that partial persistence may have occurred.
+- Prevents persistence-only requests from reporting success when Cloudflare is disabled or no persistence path applies. ESP32 payloads, MQTT topics, Worker API contracts, and Native behavior remain unchanged.
+
 ## 1.21.3 — Fix public SEO metadata and sitemap
 
 - Corrects the Open Graph and Twitter image URL so GitHub Pages' base path is applied exactly once, while preserving the PWA icon path.

@@ -4,7 +4,7 @@
 **Branch:** main  
 **Recorded:** 2026-12-08  
 **Architecture decision:** ADR-001  
-**Contract revision:** 1
+**Contract revision:** 4
 
 ## Product and runtime
 
@@ -27,7 +27,7 @@ This is a modular frontend application, not a collection of independently deploy
 ## Existing architectural seams
 
 - `features/iot/services/ports.ts` defines `IDeviceSyncPort`, which separates synchronization callers from concrete transport selection.
-- `features/iot/services/deviceGatewayAdapter.ts` implements `LiveDeviceSyncAdapter` and coordinates local WebSocket dispatch, MQTT publishing, and Cloudflare persistence. Its dependency object allows concrete integrations to be supplied at the adapter boundary.
+- `features/iot/services/deviceGatewayAdapter.ts` implements `LiveDeviceSyncAdapter` and coordinates local WebSocket dispatch, MQTT publishing, and independent Cloudflare persistence. Normal boolean results describe local transport acceptance; persistence acknowledgements and observed hardware state are separate outcomes. Its dependency object allows concrete integrations to be supplied at the adapter boundary.
 - `features/iot/services/storeBridge.ts` exposes `registerIoTStoreBridge` and `getIoTStoreSnapshot`, avoiding direct service imports of React/Zustand hooks.
 - MQTT responsibilities are split among client, initialization, parser, protocol, and publisher modules.
 - `lib/capacitor/runtime.ts` owns zero-dependency Browser/Android/iOS detection; platform plugin adapters and feature-facing platform integrations delegate runtime identification to that shared seam.
@@ -45,7 +45,7 @@ These are current codebase seams to preserve and refine, not a mandate to add a 
 | Android Vosk models and model metadata | Android app-private storage through Capacitor Native code | Keep model files out of the web bundle and APK unless an explicit packaging decision changes this. |
 | Actual physical device state | ESP32 firmware and hardware | A browser-side optimistic update or transport send is not confirmation of physical actuation. |
 
-A successful MQTT/WebSocket dispatch, a successful Cloudflare persistence acknowledgement, and an observed hardware state are different outcomes. UI feedback and recovery behavior must preserve that distinction.
+A successful MQTT/WebSocket dispatch, a successful Cloudflare persistence acknowledgement, and an observed hardware state are different outcomes. MQTT.js publish acceptance is not PUBACK; Local WebSocket send acceptance is not an ESP32 acknowledgement. Worker batch persistence fans out across per-pin Durable Objects and is not globally atomic. UI feedback and recovery behavior must preserve those distinctions.
 
 ## Architecture direction
 
@@ -65,7 +65,7 @@ Use a **Modular Monolith with selectively applied Hexagonal Architecture**:
 - Documentation-only changes do not require Dashboard or Native version increments or release tags.
 - Do not use `git pull`, force-push, or rewrite history.
 - Read `AGENTS.md`, `docs/architecture/INDEX.md`, and only the relevant sections of `ARCHITECTURE.md` before architecture-affecting implementation.
-- Do not modify application code as part of this architecture-recording package.
+- Keep architecture-driven application changes surgical and tied to a concrete boundary or failure-path finding; do not perform a broad rewrite.
 
 ## Evidence and external guidance
 

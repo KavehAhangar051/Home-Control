@@ -3,9 +3,9 @@
 **Date:** 8 December 2026  
 **Repository:** `KavehAhangar051/Home-Control-Dashboard`  
 **Reviewed branch:** `main`  
-**Reviewed commit:** `e0bc78533a530293367d1cb15f63b8a007c7e823`  
+**Reviewed baseline commit:** `8767aaf3ae49bb7753856d79695cda1eb0f3a337`  
 **Decision:** [ADR-001](../.ai-architect/decisions/ADR-001-modular-monolith.md)  
-**Contract:** [architecture-contract.yaml](../.ai-architect/architecture-contract.yaml), revision 1
+**Contract:** [architecture-contract.yaml](../.ai-architect/architecture-contract.yaml), revision 4
 
 ## Executive result
 
@@ -112,7 +112,7 @@ A successful command dispatch, a persistence acknowledgement, and an observed ph
 - The full repository-wide dependency graph was not deterministically checked. Dynamic imports, generated sources, reflection, and omitted files may change effective dependencies.
 - The Graphify index was stale relative to the reviewed commit and was used only to discover candidate files. The cited source paths were read directly from current `main`.
 - No lint, typecheck, regression suite, production build, Android build, live MQTT/Worker session, browser session, or physical-device test was run.
-- Firmware, Cloudflare Worker source, and Android implementation code were not audited here.
+- Firmware and Cloudflare Worker source were reviewed read-only for the M2 command and persistence contracts. Android implementation remains outside this follow-up.
 
 Accordingly, this report is **not a certification** of the whole system. It records the current evidence and the limits of the review.
 
@@ -171,14 +171,34 @@ The context separates action, readiness, and cloud-status subscriptions from the
 The full local checkout is unavailable in this session, so verification was performed by GitHub Actions. On commit `c51fbc17415d6c4353983c55f30c0f7d8181441a`, `Oxlint compatibility verification` run `48016598038` passed all steps: Biome lint, Anti-Slop RuleTester, Oxlint lint gate, TypeScript typecheck, Biome format verification, and domain/protocol regression tests. `Knip audit` run `48016598173` and `Version policy` run `48016598026` also passed. Deployment, CodeQL, Bundle analysis, and CodSpeed were still running when this record was prepared.
 
 
-### Legacy baseline and migration status
-
-- Baseline after public-API migration: **30 dynamic imports across 5 dashboard composition files** remain. They are retained for independent lazy chunk loading and listed by exact file/line in `tools/oxlint/anti-slop/legacy-feature-import-baseline.ts`.
-- Static cross-feature imports, domain helpers, types, services, and shared rule-editing components now route through owning feature entry points.
-- The baseline is exact-location based (`features/<feature>/...:<line>`); new or relocated imports fail the rule. Remove entries when explicit public lazy entry points replace the remaining dynamic imports.
-- This is not a blanket exception: the only remaining grandfathered edges are the 30 enumerated dynamic imports.
-
-
 ## Final boundary migration update (8 December 2026)
 
 The former 30 dynamic-import exceptions have now been migrated to public facade modules: IoT composition imports from `features/iot/public/`, Settings composition imports from `features/settings/public/`, and the Lighting workspace imports from `features/lighting/public/`. The exact-location baseline file has been deleted, leaving the AST-based rule with no grandfathered private-import exceptions. These imports remain lazy by design; converting them to static imports would change chunk loading and is not part of this migration. The formatting correction was committed as `8aabb7c6890fc004c40afa4511ce36c51f622a6a`; its workflow results were still in progress when this note was prepared.
+
+
+## IoT integration boundary follow-up (8 December 2026)
+
+### F-006 — Transport acceptance is not physical actuation
+
+**Classification:** Confirmed contract; documentation and API feedback corrected  
+**Severity:** Medium if misrepresented  
+**Confidence:** High for inspected Dashboard and Firmware paths
+
+- `sendLocalWsBinaryFrame` and `LiveDeviceSyncAdapter` return true when the browser WebSocket send call completes without throwing. This does not wait for an ESP32 response.
+- `publishMqttCommand` returns true when MQTT.js `publish()` is invoked on a connected client. The Dashboard does not pass a publish callback, so it does not wait for QoS completion/PUBACK. MQTT.js documents the callback on `client.publish`; QoS 1 is at-least-once and can duplicate delivery. [MQTT.js](https://github.com/mqttjs/MQTT.js/)
+- Firmware emits `command_ack` after its pin-change handler observes a changed hardware state. The Dashboard parser intentionally does not feed `command_ack` into pin-state mutation; live `pin_update` and `state_sync` remain the state-reconciliation inputs. No protocol change was made.
+
+### F-007 — Worker persistence is an independent outcome
+
+**Classification:** Confirmed contract; failure visibility improved  
+**Severity:** Medium  
+**Confidence:** High for inspected Dashboard and Worker paths
+
+- Dashboard persistence calls the Worker separately from Local WebSocket/MQTT dispatch. A Worker `ack: true` is returned after the route awaits the Durable Object update; each pin object persists its state in a storage transaction. Cloudflare documents Durable Object storage as strongly consistent and transactional. [Cloudflare Durable Objects storage](https://developers.cloudflare.com/durable-objects/best-practices/access-durable-objects-storage/)
+- Worker batch routes fan out to multiple per-pin Durable Objects with `Promise.all`. This is not a distributed transaction across those objects; a failure can occur after another pin has already persisted. The Dashboard's batch failure notification now states that partial persistence may have occurred.
+- Normal command-dispatch results remain independent of Worker persistence. Callers that opt in now receive a separate error notification for failed single, analog, and batch persistence.
+- The legacy `preventMqtt` path is persistence-only. It now returns false when Cloudflare persistence is disabled or not applicable, instead of treating a skipped persistence operation as a successful save.
+
+### Verification and limitations
+
+The reviewed code was checked against current-main Dashboard, Firmware, and Worker files. Existing repository tests cover adapter routing and Worker acknowledgement handling, but no new tests were added because the repository requires explicit owner approval for new domain/protocol tests. No local lint, format, typecheck, test, Build, live broker, Worker, or physical-device run was performed in this remote-only session. The source change preserves ESP32 payloads, MQTT topics, Worker endpoints, and response schemas.

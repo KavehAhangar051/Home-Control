@@ -100,7 +100,7 @@ const WS_OPEN_READY_STATE = 1;
 
 /**
  * Deep multi-transport production adapter:
- * Coordinates local WebSocket, MQTT binary transmission, and Cloudflare Durable Object persistence.
+ * Coordinates local WebSocket/MQTT command dispatch and Cloudflare Worker persistence.
  */
 export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
   private readonly deps: Required<LiveDeviceSyncDependencies>;
@@ -198,6 +198,15 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     return this.deps.getSegments().find((segment) => segment.pin === pin)?.title?.trim() || `پین ${pin}`;
   }
 
+  private notifyCloudflarePersistenceFailed(message?: string, isBatch = false): void {
+    const summary = isBatch
+      ? "ذخیره کامل وضعیت گروهی در فضای ابری تأیید نشد؛ ممکن است بخشی از تغییرات ثبت شده باشد."
+      : "ذخیره وضعیت در فضای ابری تأیید نشد.";
+    const detail = message?.trim();
+
+    getIoTStoreSnapshot().showToast(detail ? `${summary} ${detail}` : summary, "error");
+  }
+
   private notifyDigitalPinSaved(pin: string, state: boolean): void {
     getIoTStoreSnapshot().showToast(
       `وضعیت «${this.getSegmentTitle(pin)}» روی «${state ? "روشن" : "خاموش"}» در پایگاه داده ذخیره شد.`,
@@ -292,12 +301,14 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
         this.notifyDigitalPinSaved(pin, state);
       }
 
-      return !shouldPersist || result?.success === true;
+      return shouldPersist && result?.success === true;
     }
 
     void persistence.then((result) => {
       if (result?.success && options?.notifyOnCloudflareSave) {
         this.notifyDigitalPinSaved(pin, state);
+      } else if (shouldPersist && options?.notifyOnCloudflareFailure) {
+        this.notifyCloudflarePersistenceFailed(result?.message);
       }
     });
 
@@ -341,12 +352,14 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
         this.notifyAnalogPinSaved(pin);
       }
 
-      return !shouldPersistToCloudflare || result?.success === true;
+      return shouldPersistToCloudflare && result?.success === true;
     }
 
     void persistence.then((result) => {
       if (result?.success && options?.notifyOnCloudflareSave) {
         this.notifyAnalogPinSaved(pin);
+      } else if (shouldPersistToCloudflare && options?.notifyOnCloudflareFailure) {
+        this.notifyCloudflarePersistenceFailed(result?.message);
       }
     });
 
@@ -372,17 +385,19 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       cfEnabled,
     );
 
-    const persistence =
-      cfActions.length > 0
-        ? this.persistToCloudflare(
-            () => this.deps.updateBatchPinsOnCloudflare(cfActions),
-            "Failed to batch sync pins to Cloudflare:",
-          )
-        : Promise.resolve(null);
+    const shouldPersist = cfActions.length > 0;
+    const persistence = shouldPersist
+      ? this.persistToCloudflare(
+          () => this.deps.updateBatchPinsOnCloudflare(cfActions),
+          "Failed to batch sync pins to Cloudflare:",
+        )
+      : Promise.resolve(null);
 
     void persistence.then((result) => {
       if (result?.success && options?.notifyOnCloudflareSave) {
         this.notifyBatchPinsSaved(cfActions);
+      } else if (shouldPersist && options?.notifyOnCloudflareFailure) {
+        this.notifyCloudflarePersistenceFailed(result?.message, true);
       }
     });
 
