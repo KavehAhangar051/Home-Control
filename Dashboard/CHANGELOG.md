@@ -1,3 +1,9 @@
+## 1.24.1 / Native 1.4.6 — Fix OTA/Native GitHub API 502/504 timeouts & AGP bundle/ABI-split resource-shrinking conflict
+
+- Replaces `releases?per_page=100` lookups in `otaReleaseService.ts` (and CI release verification/recovery scripts) with lightweight `git/matching-refs/tags/{dashboard-v,native-v}` + targeted `releases/tags/<tag>` probes, preventing GitHub REST API HTTP 502/504 gateway timeouts caused by serializing 16,600+ historical OTA delta asset records in a single page.
+- Lowers `scripts/cleanup-github-releases.mjs` pagination size to `per_page=20` so automated release retention also stays well below GitHub's response timeout ceiling.
+- Disables Gradle `splits.abi` automatically when `bundle*` tasks run (`!gradle.startParameter.taskNames.any { it.toLowerCase().contains('bundle') }`) and invokes `./gradlew assembleRelease` and `./gradlew bundleRelease` sequentially in `.github/workflows/ota-release.yml`, fixing the AGP `buildReleasePreBundle` failure (`Multiple shrunk-resources files found`, Google IssueTracker 402800800) while keeping `shrinkResources true`, per-ABI APKs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`), the universal APK, and the Play Store AAB intact. Dashboard PATCH + Native PATCH release.
+
 ## 1.24.0 / Native 1.4.5 — CPU-aware Android browser downloads & safe R8 resource shrinking
 
 - Resolves the latest verified `native-v*` release directly in `AndroidDownloadCard` instead of pointing to `releases/latest` (which can resolve to a `dashboard-v*` OTA tag without APK assets), and renders the download selector on both desktop and mobile browsers on `/download/`.

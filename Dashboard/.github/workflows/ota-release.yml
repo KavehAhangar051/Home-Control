@@ -540,7 +540,11 @@ jobs:
           bun run android:sync
           node scripts/configure-android-signing.mjs
           cd android
-          ./gradlew --no-daemon --stacktrace assembleRelease bundleRelease
+          # Run assembleRelease and bundleRelease as separate Gradle invocations so
+          # ABI splits stay active for per-ABI/universal APKs and automatically turn
+          # off for the AAB bundle (avoiding AGP issuetracker 402800800 with shrinkResources).
+          ./gradlew --no-daemon --stacktrace assembleRelease
+          ./gradlew --no-daemon --stacktrace bundleRelease
 
       - name: Verify and stage Android APK
         run: |
@@ -758,7 +762,7 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          RELEASE_ID="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .id" | head -n 1)"
+          RELEASE_ID="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId')"
           test -n "$RELEASE_ID"
           gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
           python3 - <<'PY'
@@ -796,7 +800,7 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          RELEASE_ID="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .id" | head -n 1)"
+          RELEASE_ID="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId')"
           test -n "$RELEASE_ID"
           IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.draft')"
           if [[ "$IS_DRAFT" == "true" ]]; then

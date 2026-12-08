@@ -2,7 +2,7 @@ const API = "https://api.github.com";
 const REPOSITORY = process.env.GITHUB_REPOSITORY || "KavehAhangar051/Home-Control-Dashboard";
 const TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
 const KEEP_OTA_RELEASES = 5;
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 20;
 const MAX_RETRIES = 4;
 
 if (!TOKEN) {

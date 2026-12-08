@@ -343,3 +343,80 @@ test("selects verified ABI-specific Native APKs in device preference order witho
   assert.equal(selectNativeReleaseDownload(release, ["armeabi-v7a"]), null);
 });
 
+test("resolves OTA and Native releases via matching-refs + tag endpoints without calling /releases?per_page=100", async () => {
+  const requestedUrls = [];
+
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    requestedUrls.push(url);
+
+    if (url.endsWith("/git/matching-refs/tags/dashboard-v")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => [
+          { ref: "refs/tags/dashboard-v1.23.1" },
+          { ref: "refs/tags/dashboard-v1.24.0" },
+          { ref: "refs/tags/dashboard-v1.25.0-rc.1" },
+        ],
+      };
+    }
+
+    if (url.endsWith("/releases/tags/dashboard-v1.24.0")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => makeRelease("dashboard-v1.24.0", "2026-12-08T20:09:40Z"),
+      };
+    }
+
+    if (url.endsWith("/git/matching-refs/tags/native-v")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => [
+          { ref: "refs/tags/native-v1.4.3" },
+          { ref: "refs/tags/native-v1.4.4" },
+          { ref: "refs/tags/native-v1.4.5" },
+        ],
+      };
+    }
+
+    if (
+      url.endsWith("/releases/tags/native-v1.4.5") ||
+      url.endsWith("/releases/tags/native-v1.4.4")
+    ) {
+      return {
+        ok: false,
+        status: 404,
+        json: async () => ({ message: "Not Found" }),
+      };
+    }
+
+    if (url.endsWith("/releases/tags/native-v1.4.3")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => makeNativeRelease("native-v1.4.3", "2026-12-08T03:45:10Z"),
+      };
+    }
+
+    return {
+      ok: false,
+      status: 504,
+      json: async () => ({ message: "Gateway Timeout" }),
+    };
+  };
+
+  const ota = await fetchLatestOtaRelease();
+  assert.equal(ota?.version, "1.24.0");
+
+  const native = await fetchLatestNativeRelease();
+  assert.equal(native?.version, "1.4.3");
+
+  assert.equal(
+    requestedUrls.some((url) => url.includes("/releases?per_page=100")),
+    false,
+  );
+});
+

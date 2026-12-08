@@ -50,9 +50,8 @@ jobs:
             exit 0
           fi
 
-          RELEASE_JSON="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$RELEASE_TAG\")" | head -n 1)"
-          if [[ -n "$RELEASE_JSON" ]]; then
-            DRAFT="$(jq -r '.draft' <<< "$RELEASE_JSON")"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            DRAFT="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')"
             if [[ "$DRAFT" != "true" ]]; then
               echo "Native release $RELEASE_TAG is already published."
               echo "should-publish=false" >> "$GITHUB_OUTPUT"
@@ -134,11 +133,10 @@ jobs:
           set -euo pipefail
           VERSION="${RELEASE_TAG#native-v}"
           TITLE="Home Control Native ${VERSION}"
-          NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- Universal APK: compatibility fallback for direct installation.\n- ABI APKs: smaller ARM64, ARMv7 and x86 installers; the in-app updater selects the matching process ABI.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$SOURCE_SHA")"
+          NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- Universal APK: compatibility fallback for direct installation.\n- ABI APKs: smaller ARM64, ARMv7, x86 and x86_64 installers; the in-app updater selects the first published APK matching the device'\''s supported ABI list. The universal APK is retained only for manual installation/recovery.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$SOURCE_SHA")"
 
           find_release_id() {
-            gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-              --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .id" | head -n 1
+            gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId' 2>/dev/null || true
           }
 
           RELEASE_ID="$(find_release_id)"
@@ -180,6 +178,7 @@ jobs:
               "Home-Control-Dashboard-arm64-v8a.apk",
               "Home-Control-Dashboard-armeabi-v7a.apk",
               "Home-Control-Dashboard-x86.apk",
+              "Home-Control-Dashboard-x86_64.apk",
               "Home-Control-Dashboard.aab",
               "SHA256SUMS",
           ]

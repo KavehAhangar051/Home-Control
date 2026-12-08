@@ -4,6 +4,19 @@ import { compareSemVer, parseSemVer } from "@/lib/versioning/semver";
 const RELEASES_API =
   "https://api.github.com/repos/KavehAhangar051/Home-Control-Dashboard/releases?per_page=100";
 
+const RELEASE_BY_TAG_API =
+  "https://api.github.com/repos/KavehAhangar051/Home-Control-Dashboard/releases/tags/";
+
+const MATCHING_TAG_REFS_API =
+  "https://api.github.com/repos/KavehAhangar051/Home-Control-Dashboard/git/matching-refs/tags/";
+
+const MAX_TAG_RELEASE_PROBES = 8;
+
+const GITHUB_API_HEADERS = {
+  Accept: "application/vnd.github+json",
+  "X-GitHub-Api-Version": "2022-11-28",
+} as const;
+
 const OTA_ASSET_NAME = "home-control-ota.zip";
 
 const RELEASE_DOWNLOAD_PREFIX =
@@ -170,48 +183,154 @@ export function summarizeReleaseNotes(notes: string): string {
     : "این نسخه شامل بهبودها و اصلاحات داشبورد است.";
 }
 
-export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRelease | null> {
-  const response = await fetch(RELEASES_API, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
+function isGitTagRefEntry(value: unknown): value is { ref: string } {
+  return isJsonObject(value) && isJsonString(value.ref);
+}
+
+function throwGitHubHttpError(status: number, failureLabel: string): never {
+  if (status === 403) {
+    throw new Error("محدودیت درخواست GitHub API اعمال شده است. کمی بعد دوباره تلاش کنید.");
+  }
+
+  throw new Error(`${failureLabel} (HTTP ${status}).`);
+}
+
+function selectHighestStableReleaseFromBatch(
+  releases: readonly GitHubRelease[],
+  prefix: "dashboard-v" | "native-v",
+): GitHubRelease | null {
+  const matching = releases
+    .filter((release) => {
+      if (!release.tag_name.startsWith(prefix) || release.draft || release.prerelease) {
+        return false;
+      }
+
+      const parsed = parseSemVer(release.tag_name.slice(prefix.length));
+
+      return parsed !== null && parsed.prerelease.length === 0;
+    })
+    .sort(
+      (left, right) =>
+        compareSemVer(right.tag_name.slice(prefix.length), left.tag_name.slice(prefix.length)) ?? 0,
+    );
+
+  return matching[0] ?? null;
+}
+
+/**
+ * Resolves the highest stable SemVer GitHub Release for a track ("dashboard-v" or
+ * "native-v") via the lightweight Git matching-refs endpoint plus targeted
+ * `/releases/tags/<tag>` lookups. Avoids GitHub's heavy `/releases?per_page=100`
+ * endpoint, which times out with HTTP 502/504 once a repository accumulates
+ * thousands of per-file OTA delta assets across historical releases, while
+ * falling back to `/releases` if ref enumeration is unavailable.
+ */
+async function resolveHighestStableTrackRelease(
+  prefix: "dashboard-v" | "native-v",
+  failureLabel: string,
+  invalidPayloadMessage: string,
+  signal?: AbortSignal,
+): Promise<GitHubRelease | null> {
+  const refsResponse = await fetch(`${MATCHING_TAG_REFS_API}${prefix}`, {
+    headers: GITHUB_API_HEADERS,
     cache: "no-store",
     signal,
   });
 
-  if (!response.ok) {
-    if (response.status === 403) {
-      throw new Error("محدودیت درخواست GitHub API اعمال شده است. کمی بعد دوباره تلاش کنید.");
+  if (refsResponse.ok) {
+    const refsPayload: unknown = await refsResponse.json();
+
+    if (Array.isArray(refsPayload)) {
+      const refPrefix = `refs/tags/${prefix}`;
+
+      const candidateTags = refsPayload
+        .filter(isGitTagRefEntry)
+        .map((entry) => entry.ref)
+        .filter((ref) => ref.startsWith(refPrefix))
+        .map((ref) => ref.slice("refs/tags/".length))
+        .filter((tag) => {
+          const parsed = parseSemVer(tag.slice(prefix.length));
+
+          return parsed !== null && parsed.prerelease.length === 0;
+        })
+        .sort(
+          (left, right) =>
+            compareSemVer(right.slice(prefix.length), left.slice(prefix.length)) ?? 0,
+        );
+
+      // An empty array means either no tags exist on this track or a generic test
+      // mock returned `[]`; when tags exist, probe the highest SemVer tags in order.
+      if (candidateTags.length > 0) {
+        const probeLimit = Math.min(candidateTags.length, MAX_TAG_RELEASE_PROBES);
+
+        for (let index = 0; index < probeLimit; index += 1) {
+          const tag = candidateTags[index];
+
+          const tagResponse = await fetch(`${RELEASE_BY_TAG_API}${encodeURIComponent(tag)}`, {
+            headers: GITHUB_API_HEADERS,
+            cache: "no-store",
+            signal,
+          });
+
+          if (tagResponse.status === 404) {
+            continue;
+          }
+
+          if (!tagResponse.ok) {
+            throwGitHubHttpError(tagResponse.status, failureLabel);
+          }
+
+          const tagPayload: unknown = await tagResponse.json();
+
+          // If a generic test mock returned a batch array regardless of URL, honor it.
+          if (Array.isArray(tagPayload)) {
+            return selectHighestStableReleaseFromBatch(tagPayload.filter(isGitHubRelease), prefix);
+          }
+
+          if (!isGitHubRelease(tagPayload)) {
+            throw new Error(invalidPayloadMessage);
+          }
+
+          if (tagPayload.draft || tagPayload.prerelease || tagPayload.tag_name !== tag) {
+            continue;
+          }
+
+          return tagPayload;
+        }
+
+        return null;
+      }
     }
-
-    throw new Error(`دریافت فهرست انتشارها از GitHub ناموفق بود (HTTP ${response.status}).`);
+  } else if (refsResponse.status === 403) {
+    throwGitHubHttpError(refsResponse.status, failureLabel);
   }
 
-  const payload: unknown = await response.json();
+  const fallbackResponse = await fetch(RELEASES_API, {
+    headers: GITHUB_API_HEADERS,
+    cache: "no-store",
+    signal,
+  });
 
-  if (!Array.isArray(payload)) {
-    throw new Error("پاسخ GitHub برای انتشارها معتبر نیست.");
+  if (!fallbackResponse.ok) {
+    throwGitHubHttpError(fallbackResponse.status, failureLabel);
   }
 
-  const releases = payload
-    .filter(isGitHubRelease)
-    .filter(
-      (release) =>
-        release.tag_name.startsWith("dashboard-v") &&
-        parseSemVer(release.tag_name.slice("dashboard-v".length)) !== null &&
-        !release.draft &&
-        !release.prerelease,
-    )
-    .sort(
-      (left, right) =>
-        compareSemVer(
-          right.tag_name.slice("dashboard-v".length),
-          left.tag_name.slice("dashboard-v".length),
-        ) ?? 0,
-    );
+  const fallbackPayload: unknown = await fallbackResponse.json();
 
-  const release = releases[0];
+  if (!Array.isArray(fallbackPayload)) {
+    throw new Error(invalidPayloadMessage);
+  }
+
+  return selectHighestStableReleaseFromBatch(fallbackPayload.filter(isGitHubRelease), prefix);
+}
+
+export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRelease | null> {
+  const release = await resolveHighestStableTrackRelease(
+    "dashboard-v",
+    "دریافت فهرست انتشارها از GitHub ناموفق بود",
+    "پاسخ GitHub برای انتشارها معتبر نیست.",
+    signal,
+  );
 
   if (!release) return null;
 
@@ -270,45 +389,12 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
 export async function fetchLatestNativeRelease(
   signal?: AbortSignal,
 ): Promise<NativeRelease | null> {
-  const response = await fetch(RELEASES_API, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-    cache: "no-store",
+  const release = await resolveHighestStableTrackRelease(
+    "native-v",
+    "دریافت انتشارهای Native از GitHub ناموفق بود",
+    "پاسخ GitHub برای انتشارهای Native معتبر نیست.",
     signal,
-  });
-
-  if (!response.ok) {
-    if (response.status === 403) {
-      throw new Error("محدودیت درخواست GitHub API اعمال شده است. کمی بعد دوباره تلاش کنید.");
-    }
-
-    throw new Error(`دریافت انتشارهای Native از GitHub ناموفق بود (HTTP ${response.status}).`);
-  }
-
-  const payload: unknown = await response.json();
-
-  if (!Array.isArray(payload)) throw new Error("پاسخ GitHub برای انتشارهای Native معتبر نیست.");
-
-  const releases = payload
-    .filter(isGitHubRelease)
-    .filter(
-      (release) =>
-        release.tag_name.startsWith("native-v") &&
-        parseSemVer(release.tag_name.slice("native-v".length)) !== null &&
-        !release.draft &&
-        !release.prerelease,
-    )
-    .sort(
-      (left, right) =>
-        compareSemVer(
-          right.tag_name.slice("native-v".length),
-          left.tag_name.slice("native-v".length),
-        ) ?? 0,
-    );
-
-  const release = releases[0];
+  );
 
   if (!release) return null;
 

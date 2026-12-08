@@ -1678,15 +1678,25 @@ async function configureAbiSplits() {
   const marker = "// Home Control: Vosk-compatible ABI APK variants.";
   const previousAbis = "include 'armeabi-v7a', 'arm64-v8a', 'x86'";
   const supportedAbis = "include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'";
+  const unconditionalEnable = "            enable true";
+  // AGP fails buildReleasePreBundle ("Multiple shrunk-resources files found") when
+  // ABI splits and shrinkResources run during a bundle* task (issuetracker 402800800).
+  // Google Play splits AABs by ABI automatically, so disable APK ABI splits whenever
+  // a bundle task is requested and build assembleRelease + bundleRelease separately.
+  const bundleSafeEnable =
+    "            enable !gradle.startParameter.taskNames.any { it.toLowerCase().contains('bundle') }";
 
   if (gradle.includes(marker)) {
-    const upgradedGradle = gradle.replace(previousAbis, supportedAbis);
+    const upgradedGradle = gradle
+      .replace(previousAbis, supportedAbis)
+      .replace(unconditionalEnable, bundleSafeEnable);
     const configured =
       upgradedGradle.includes(supportedAbis) &&
+      upgradedGradle.includes(bundleSafeEnable) &&
       upgradedGradle.includes("universalApk true");
     if (!configured) throw new Error("The project-owned Android ABI split configuration is incomplete or unsupported.");
     if (upgradedGradle !== gradle) await writeFile(APP_GRADLE, upgradedGradle);
-    console.info("[Android] Vosk ABI-specific APKs (including x86_64) and the universal manual-install fallback are configured.");
+    console.info("[Android] Vosk ABI-specific APKs (including x86_64), bundle-safe split gating, and the universal manual-install fallback are configured.");
     return;
   }
 
@@ -1696,7 +1706,7 @@ async function configureAbiSplits() {
     "android {",
     "    splits {",
     "        abi {",
-    "            enable true",
+    bundleSafeEnable,
     "            reset()",
     "            include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'",
     "            universalApk true",
@@ -1706,7 +1716,7 @@ async function configureAbiSplits() {
     "",
   ].join("\n");
   await writeFile(APP_GRADLE, gradle);
-  console.info("[Android] Configured ARMv7, ARM64, x86 and x86_64 APKs plus the universal manual-install fallback.");
+  console.info("[Android] Configured ARMv7, ARM64, x86 and x86_64 APKs plus bundle-safe split gating and the universal manual-install fallback.");
 }
 
 async function configureReleaseOptimization() {
