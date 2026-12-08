@@ -1,3 +1,7 @@
+## Native 1.4.1 — Fix generated Android speech plugin escaping
+
+- Preserves Java backslashes in the generated Capacitor plugin source so Vosk model identifiers, ZIP path normalization, and `.zip` filename matching compile correctly. No speech-recognition routing, model validation, storage, or ESP32/backend behavior changes.
+
 ## 1.17.0 — Component-aware input segments
 
 - Adds dashboard-only digital input classification for keys/buttons and digital sensors, including PIR and generic sensor models. Condition editors expose only immediate state-change triggers for digital sensors while preserving click/hold options for keys.

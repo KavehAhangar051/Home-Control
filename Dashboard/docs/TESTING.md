@@ -1,5 +1,11 @@
 # Testing
 
+## Android Native generated-source gate
+
+- The Capacitor preparation step generates `AndroidRuntimePermissionsPlugin.java` from `scripts/prepare-android.mjs`. Preserve Java escape sequences in the generator template (`String.raw`) and verify the generated source through the Android release workflow's `compileReleaseJavaWithJavac` step.
+- A successful web-assets build or version-policy check is not sufficient evidence of a valid Native release; APK/AAB packaging must pass after generated Java compilation.
+
+
 ## Policy: High-Signal Domain/Protocol Tests Only (No UI or Throwaway Tests)
 
 - **What belongs in `tests/`:** Only deterministic, high-signal tests covering hardware/wire protocols (ESP32 GPIO validation, MQTT binary/JSON frames, Local WS controller), Cloudflare sync & mappers, Zustand optimistic-state invariants, workflow graph evaluation, automation scheduling/validation, and voice command matching.

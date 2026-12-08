@@ -152,7 +152,7 @@ async function prepareMainActivity() {
 
 async function prepareNativePermissionsPlugin(sourceDirectory, packageName) {
   const pluginPath = path.join(sourceDirectory, NATIVE_PLUGIN_CLASS + ".java");
-  const pluginSource = `package ${packageName};
+  const pluginSource = String.raw`package ${packageName};
 
 import android.Manifest;
 import android.app.Activity;
