@@ -390,7 +390,11 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
                 act.reset();
                 act.workerOnly = kvp.getInt("w", 0) > 0;
                 const int rawActionIndex = kvp.getInt("ix", c);
-                act.actionIndex = static_cast<uint8_t>(rawActionIndex < 0 ? 0 : (rawActionIndex >= MAX_RULE_ACTIONS_PER_SIDE ? MAX_RULE_ACTIONS_PER_SIDE - 1 : rawActionIndex));
+                act.actionIndex = static_cast<uint8_t>(
+                    rawActionIndex < 0
+                        ? 0
+                        : (rawActionIndex >= MAX_RULE_ACTIONS_PER_SIDE ? MAX_RULE_ACTIONS_PER_SIDE - 1
+                                                                       : rawActionIndex));
                 act.targetPin = targetPin;
                 act.requiredHoldTime = holdTime;
                 act.targetValue = targetVal;

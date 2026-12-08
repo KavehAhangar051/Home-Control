@@ -411,7 +411,7 @@ auto onPinChanged = [](PinStateChangedEvent* evt) {
   publishLocalOrMqttState(stateBuf, safeStateLen, true, evt->pin, source);
   // Local ESP rule actions already report their final state here. Cloudflare-originated
   // commands are acknowledged once after the hardware applies them (sync_pin never replays commands).
-  const confirmCloudflareCommand = evt->origin == PinStateChangeOrigin::Cloudflare;
+  const bool confirmCloudflareCommand = evt->origin == PinStateChangeOrigin::Cloudflare;
   if ((evt->syncCloudflare || confirmCloudflareCommand) && wsClient) {
     wsClient->syncPinState(evt->pin, evt->state, evt->analogValue, evt->resolution);
   }
