@@ -26,6 +26,7 @@ void RuleEngine::executeAction(const RuleAction& act, int sourcePin) {
  */
 HOT_PATH void RuleEngine::handleInput(int sourcePin, bool newState, unsigned long durationSec, const RuleConfig& rule) {
   INFOF("[Input] Pin %d state changed to %s (duration: %lus)", sourcePin, newState ? "HIGH" : "LOW", durationSec);
+  if (!rule.active) return;
 
   // Only route the selected state branch to Cloudflare when it contains worker-only actions.
   const RuleAction* workerActions = newState ? rule.highActions : rule.lowActions;
