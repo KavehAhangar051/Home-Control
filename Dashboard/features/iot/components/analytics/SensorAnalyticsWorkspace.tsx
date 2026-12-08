@@ -55,7 +55,9 @@ function getSensorUnit(segment: Segment): string {
     segment.adcResolution,
   );
   if (interpretation.model === "lm35") return interpretation.gaugeUnit || "°C";
-  if (interpretation.model === "ldr") return interpretation.gaugeUnit || "lx";
+  if (interpretation.model === "ldr" && interpretation.ldrCalibration?.applied) {
+    return interpretation.gaugeUnit && interpretation.gaugeUnit !== "°C" ? interpretation.gaugeUnit : "lx";
+  }
   return "ADC";
 }
 
@@ -173,10 +175,13 @@ export default function SensorAnalyticsWorkspace() {
     const values = chartPoints.map((point) => point.value);
     const min = Math.min(...values);
     const max = Math.max(...values);
-    const span = Math.max(max - min, Math.abs(max) * 0.02, 1);
+    const range = max - min;
+    const padding = range > 0 ? range * 0.08 : Math.max(Math.abs(max) * 0.02, 1);
+    const domainMin = min - padding;
+    const domainMax = max + padding;
     const points = chartPoints.map((point, index) => {
       const x = 24 + (index / (chartPoints.length - 1)) * 712;
-      const y = 196 - ((point.value - min) / span) * 164;
+      const y = 196 - ((point.value - domainMin) / (domainMax - domainMin)) * 164;
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     });
     return points.join(" ");
@@ -235,7 +240,7 @@ export default function SensorAnalyticsWorkspace() {
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-xs font-semibold ${connectionOnline ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600" : "border-amber-500/30 bg-amber-500/10 text-amber-600"}`}>
             {connectionOnline ? <Wifi className="size-3.5" aria-hidden="true" /> : <WifiOff className="size-3.5" aria-hidden="true" />}
-            {connectionOnline ? "ارتباط سخت‌افزار برقرار است" : "ارتباط زنده تأیید نشده"}
+            {connectionOnline ? "ارتباط سخت‌افزار برقرار است" : chartPoints.length > 0 ? "نمایش تاریخچه ذخیره‌شده" : "ارتباط زنده تأیید نشده"}
           </span>
           <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border-color px-3 text-xs text-text-secondary">
             <Clock3 className="size-3.5" aria-hidden="true" />
@@ -271,7 +276,7 @@ export default function SensorAnalyticsWorkspace() {
       {selectedSensor && (
         <>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-            <StatCard label="مقدار فعلی" value={latestValue === null ? "—" : formatValue(latestValue)} unit={unit} icon={Activity} />
+            <StatCard label={connectionOnline ? "مقدار فعلی" : "آخرین مقدار ثبت‌شده"} value={latestValue === null ? "—" : formatValue(latestValue)} unit={unit} icon={Activity} />
             <StatCard label="میانگین بازه" value={statistics ? formatValue(statistics.average) : "—"} unit={unit} icon={Activity} />
             <StatCard label="کمترین مقدار" value={statistics ? formatValue(statistics.min) : "—"} unit={unit} icon={Thermometer} />
             <StatCard label="بیشترین مقدار" value={statistics ? formatValue(statistics.max) : "—"} unit={unit} icon={Thermometer} />

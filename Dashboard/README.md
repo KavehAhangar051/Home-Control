@@ -18,6 +18,7 @@ A browser-based dashboard for monitoring, configuring, and controlling ESP32 hom
 - **Android download:** [Download the official APK](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/)
 - **Releases:** [GitHub Releases](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases)
 - **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
+- **Sensor analytics design:** [docs/architecture/sensor-analytics.md](docs/architecture/sensor-analytics.md)
 - **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md)
 - **Security:** [SECURITY.md](SECURITY.md)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
