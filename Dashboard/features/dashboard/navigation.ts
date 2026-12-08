@@ -7,7 +7,7 @@ import {
   Settings,
   Settings2,
 } from "@/components/ui/hugeicons-groups/navigation";
-import type { WorkspaceView } from "@/features/iot/hooks/store/types";
+import type { WorkspaceView } from "@/features/iot";
 
 export {
   AUTOMATIONS_TABS,

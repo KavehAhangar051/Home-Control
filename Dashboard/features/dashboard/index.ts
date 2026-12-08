@@ -5,3 +5,19 @@
 
 export { MacroGlyph } from "./components/widgets/MacroSidebar";
 
+
+export {
+  useDashboard,
+  useDashboardActions,
+  useDashboardReadiness,
+  useDashboardStatus,
+  useOptionalDashboard,
+} from "./context/DashboardContext";
+
+export type {
+  DashboardActions,
+  DashboardContextValue,
+  DashboardState,
+} from "./context/DashboardContext";
+
+export * from "./navigation";
