@@ -2,10 +2,25 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   appendSensorHistory,
+  getRangeSummary,
+  getSensorFreshness,
   getSensorStatistics,
+  getSensorTrend,
   normalizeSensorHistory,
   SENSOR_HISTORY_MAX_POINTS,
 } from "../features/iot/components/analytics/sensorAnalytics.ts";
+import {
+  getThresholdState,
+  normalizeSensorThreshold,
+  normalizeSensorThresholdMap,
+  parseStoredSensorThresholds,
+  upsertSensorThreshold,
+} from "../features/iot/components/analytics/sensorThresholds.ts";
+import {
+  createSensorCsv,
+  createSensorCsvRows,
+  escapeCsvCell,
+} from "../features/iot/components/analytics/sensorCsv.ts";
 
 describe("Sensor analytics history", () => {
   it("drops malformed, expired and future samples while sorting valid history", () => {
@@ -53,5 +68,140 @@ describe("Sensor analytics history", () => {
       { at: 3, value: 30 },
     ]), { count: 3, min: 10, max: 30, average: 20, latest: 30 });
     assert.equal(getSensorStatistics([]), null);
+  });
+});
+
+describe("Sensor freshness", () => {
+  const now = 100_000_000;
+
+  it("reports empty when there is no valid sample", () => {
+    assert.deepEqual(getSensorFreshness([], now), { state: "empty", ageMs: null, lastAt: null });
+    assert.equal(getSensorFreshness([{ at: now, value: Number.NaN }], now).state, "empty");
+  });
+
+  it("classifies live, stale and frozen by the age of the newest sample", () => {
+    assert.equal(getSensorFreshness([{ at: now - 60_000, value: 1 }], now).state, "live");
+    assert.equal(getSensorFreshness([{ at: now - 4 * 60_000, value: 1 }], now).state, "stale");
+    assert.equal(getSensorFreshness([{ at: now - 30 * 60_000, value: 1 }], now).state, "frozen");
+  });
+
+  it("uses the newest timestamp even when samples are unordered", () => {
+    const freshness = getSensorFreshness([
+      { at: now - 30 * 60_000, value: 1 },
+      { at: now - 10_000, value: 2 },
+    ], now);
+    assert.equal(freshness.state, "live");
+    assert.equal(freshness.lastAt, now - 10_000);
+    assert.equal(freshness.ageMs, 10_000);
+  });
+});
+
+describe("Sensor trend", () => {
+  it("needs at least three samples across a positive time span", () => {
+    assert.equal(getSensorTrend([{ at: 1, value: 1 }, { at: 2, value: 2 }]), null);
+    assert.equal(getSensorTrend([{ at: 5, value: 1 }, { at: 5, value: 2 }, { at: 5, value: 3 }]), null);
+  });
+
+  it("reports a rising trend with signed delta and hourly rate", () => {
+    const trend = getSensorTrend([
+      { at: 0, value: 20 },
+      { at: 1_800_000, value: 21 },
+      { at: 3_600_000, value: 23 },
+    ]);
+    assert.equal(trend.direction, "rising");
+    assert.equal(trend.delta, 3);
+    assert.equal(trend.perHour, 3);
+    assert.equal(trend.firstValue, 20);
+    assert.equal(trend.lastValue, 23);
+  });
+
+  it("reports a falling trend", () => {
+    const trend = getSensorTrend([
+      { at: 0, value: 30 },
+      { at: 1000, value: 28 },
+      { at: 7_200_000, value: 26 },
+    ]);
+    assert.equal(trend.direction, "falling");
+    assert.equal(trend.delta, -4);
+    assert.equal(trend.perHour, -2);
+  });
+
+  it("treats a return to the starting value as flat with zero rate", () => {
+    const trend = getSensorTrend([
+      { at: 0, value: 20 },
+      { at: 1000, value: 30 },
+      { at: 2000, value: 20 },
+    ]);
+    assert.equal(trend.direction, "flat");
+    assert.equal(trend.perHour, 0);
+  });
+
+  it("bundles statistics, freshness and trend in one range summary", () => {
+    const now = 3_600_000;
+    const summary = getRangeSummary([
+      { at: 0, value: 1 },
+      { at: 1_800_000, value: 2 },
+      { at: now, value: 3 },
+    ], now);
+    assert.equal(summary.statistics.count, 3);
+    assert.equal(summary.freshness.state, "live");
+    assert.equal(summary.trend.direction, "rising");
+  });
+});
+
+describe("Sensor thresholds", () => {
+  it("normalizes malformed values to null and swaps inverted bounds", () => {
+    assert.deepEqual(normalizeSensorThreshold(null), { min: null, max: null });
+    assert.deepEqual(normalizeSensorThreshold({ min: "5", max: Number.NaN }), { min: null, max: null });
+    assert.deepEqual(normalizeSensorThreshold({ min: 30, max: 18 }), { min: 18, max: 30 });
+  });
+
+  it("drops empty or unnamed entries from stored maps", () => {
+    assert.deepEqual(normalizeSensorThresholdMap({
+      a: { min: 1, max: null },
+      b: { min: null, max: null },
+      " ": { min: 1, max: 2 },
+    }), { a: { min: 1, max: null } });
+    assert.deepEqual(parseStoredSensorThresholds("[1,2]"), {});
+  });
+
+  it("removes a sensor entry when both bounds are cleared", () => {
+    const withThreshold = upsertSensorThreshold({}, "a", { min: 1, max: 5 });
+    assert.deepEqual(withThreshold, { a: { min: 1, max: 5 } });
+    assert.deepEqual(upsertSensorThreshold(withThreshold, "a", { min: null, max: null }), {});
+  });
+
+  it("evaluates below, above, normal and unset states", () => {
+    const threshold = { min: 18, max: 30 };
+    assert.equal(getThresholdState(10, threshold), "below");
+    assert.equal(getThresholdState(35, threshold), "above");
+    assert.equal(getThresholdState(18, threshold), "normal");
+    assert.equal(getThresholdState(30, threshold), "normal");
+    assert.equal(getThresholdState(null, threshold), "unset");
+    assert.equal(getThresholdState(20, undefined), "unset");
+    assert.equal(getThresholdState(100, { min: 18, max: null }), "normal");
+  });
+});
+
+describe("Sensor CSV export", () => {
+  it("escapes commas, quotes and line breaks", () => {
+    assert.equal(escapeCsvCell("plain"), "plain");
+    assert.equal(escapeCsvCell("a,b"), '"a,b"');
+    assert.equal(escapeCsvCell('say "hi"'), '"say ""hi"""');
+    assert.equal(escapeCsvCell("line\nbreak"), '"line\nbreak"');
+  });
+
+  it("serializes a header and one row per finite sample", () => {
+    const rows = createSensorCsvRows({
+      points: [{ at: 0, value: 21.5 }, { at: 1000, value: Number.NaN }],
+      unit: "°C",
+      sensorId: "s1",
+      sensorName: "Living, room",
+      gpio: 34,
+    });
+    assert.equal(rows.length, 1);
+    const csv = createSensorCsv(rows).split("\n");
+    assert.equal(csv[0], "timestamp_iso,timestamp_ms,sensor_id,sensor_name,gpio,value,unit");
+    assert.equal(csv[1], '1970-01-01T00:00:00.000Z,0,s1,"Living, room",34,21.5,°C');
   });
 });

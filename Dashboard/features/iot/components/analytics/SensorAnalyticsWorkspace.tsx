@@ -13,8 +13,9 @@ import {
 import { createSensorCsv, createSensorCsvRows, downloadCsv } from "./sensorCsv";
 import { SensorSummaryCard } from "./SensorSummaryCard";
 import {
-  getRangeSummary,
+  getSensorFreshness,
   getSensorStatistics,
+  getSensorTrend,
   normalizeSensorHistory,
   parseStoredSensorHistory,
   SENSOR_HISTORY_STORAGE_KEY,
@@ -28,36 +29,40 @@ import {
   parseStoredSensorThresholds,
   SENSOR_THRESHOLDS_STORAGE_KEY,
   SENSOR_THRESHOLDS_UPDATED_EVENT,
+  type SensorThreshold,
   type SensorThresholdMap,
   upsertSensorThreshold,
 } from "./sensorThresholds";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const EMPTY_THRESHOLD: SensorThreshold = { min: null, max: null };
+
 const RANGE_OPTIONS = [
   { id: "1h", label: "۱ ساعت", duration: 60 * 60 * 1000 },
   { id: "6h", label: "۶ ساعت", duration: 6 * 60 * 60 * 1000 },
-  { id: "24h", label: "۲۴ ساعت", duration: 24 * 60 * 60 * 1000 },
+  { id: "24h", label: "۲۴ ساعت", duration: DAY_MS },
 ] as const;
 
 type RangeId = (typeof RANGE_OPTIONS)[number]["id"];
 
-function readStoredHistory(): SensorHistory {
+function readStoredJson<T>(key: string, parse: (serialized: string) => T, fallback: T): T {
   try {
-    const stored = window.localStorage.getItem(SENSOR_HISTORY_STORAGE_KEY);
+    const stored = window.localStorage.getItem(key);
 
-    return stored ? parseStoredSensorHistory(stored) : {};
+    return stored ? parse(stored) : fallback;
   } catch {
-    return {};
+    return fallback;
   }
 }
 
-function readStoredThresholds(): SensorThresholdMap {
+function persistAndBroadcast(storageKey: string, eventName: string, value: unknown) {
   try {
-    const stored = window.localStorage.getItem(SENSOR_THRESHOLDS_STORAGE_KEY);
-
-    return stored ? parseStoredSensorThresholds(stored) : {};
+    window.localStorage.setItem(storageKey, JSON.stringify(value));
   } catch {
-    return {};
+    // Keep the in-memory view usable even if storage is blocked.
   }
+
+  window.dispatchEvent(new CustomEvent(eventName, { detail: value }));
 }
 
 function readSensorValue(segment: Segment, pinValues: Record<string, number>): number | null {
@@ -99,38 +104,25 @@ function formatValue(value: number, precision = 2): string {
 }
 
 function formatSampleTime(timestamp: number): string {
-  return new Intl.DateTimeFormat("fa-IR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(timestamp);
+  return new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" }).format(timestamp);
 }
 
 function sensorLabel(sensor: Segment): string {
   return sensor.title || `سنسور ${sensor.pin}`;
 }
 
-function StatCard({
-  label,
-  value,
-  unit,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  unit: string;
-  icon: typeof Activity;
-}) {
+function StatCard({ label, value, unit, icon: Icon }: { label: string; value: string; unit: string; icon: typeof Activity }) {
   return (
     <Card className="min-w-0 border-border-color bg-card-bg">
-      <CardContent className="flex min-h-24 items-center justify-between gap-3 p-3 sm:p-4">
+      <CardContent className="flex min-h-20 items-center justify-between gap-3 p-3">
         <div className="min-w-0 space-y-1 text-right">
           <p className="text-xs font-medium text-text-secondary">{label}</p>
-          <p className="truncate text-xl font-bold tabular-nums text-text-primary sm:text-2xl" dir="auto">
+          <p className="truncate text-lg font-bold tabular-nums text-text-primary sm:text-xl" dir="auto">
             {value}
             <span className="ms-1 text-xs font-semibold text-text-secondary">{unit}</span>
           </p>
         </div>
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent3/10 text-accent3">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent3/10 text-accent3">
           <Icon className="size-4" aria-hidden="true" />
         </span>
       </CardContent>
@@ -165,7 +157,9 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   useEffect(() => {
     const syncHistory = (event?: Event) => {
       const detail = event instanceof CustomEvent ? event.detail : undefined;
-      const next = detail ? normalizeSensorHistory(detail) : readStoredHistory();
+      const next = detail
+        ? normalizeSensorHistory(detail)
+        : readStoredJson(SENSOR_HISTORY_STORAGE_KEY, parseStoredSensorHistory, {});
       historyRef.current = next;
       setHistory(next);
     };
@@ -181,7 +175,11 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   useEffect(() => {
     const syncThresholds = (event?: Event) => {
       const detail = event instanceof CustomEvent ? event.detail : undefined;
-      setThresholds(detail ? normalizeSensorThresholdMap(detail) : readStoredThresholds());
+      setThresholds(
+        detail
+          ? normalizeSensorThresholdMap(detail)
+          : readStoredJson(SENSOR_THRESHOLDS_STORAGE_KEY, parseStoredSensorThresholds, {}),
+      );
     };
 
     const handleThresholdUpdate = (event: Event) => syncThresholds(event);
@@ -195,15 +193,15 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const selectedRange = RANGE_OPTIONS.find((option) => option.id === rangeId) ?? RANGE_OPTIONS[0];
   const allPoints = selectedSensor ? history[selectedSensor.id] ?? [] : [];
   const now = Date.now();
-  const cutoff = now - selectedRange.duration;
-  const chartPoints = allPoints.filter((point) => point.at >= cutoff);
-  const rangeSummary = getRangeSummary(chartPoints, now);
-  const statistics = rangeSummary.statistics;
-  const statistics24h = getSensorStatistics(allPoints.filter((point) => point.at >= now - 24 * 60 * 60 * 1000));
+  const chartPoints = allPoints.filter((point) => point.at >= now - selectedRange.duration);
+  const statistics = getSensorStatistics(chartPoints);
+  const statistics24h = getSensorStatistics(allPoints.filter((point) => point.at >= now - DAY_MS));
+  const freshness = getSensorFreshness(allPoints, now);
+  const trend = getSensorTrend(chartPoints);
   const connectionOnline = isLocalConnected || isMqttOnline;
-  const latestValue = connectionOnline ? currentValue ?? statistics?.latest ?? null : statistics?.latest ?? null;
-  const selectedThreshold = selectedSensor ? thresholds[selectedSensor.id] ?? { min: null, max: null } : { min: null, max: null };
-  const thresholdState = getThresholdState(latestValue, selectedSensor ? thresholds[selectedSensor.id] : undefined);
+  const latestValue = connectionOnline ? currentValue ?? statistics24h?.latest ?? null : statistics24h?.latest ?? null;
+  const selectedThreshold = selectedSensor ? thresholds[selectedSensor.id] : undefined;
+  const thresholdState = getThresholdState(latestValue, selectedThreshold);
 
   const chartGeometry = useMemo(() => {
     if (chartPoints.length < 2) return null;
@@ -215,33 +213,25 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     const domainMin = min - padding;
     const domainMax = max + padding;
 
-    const points = chartPoints.map((point, index) => {
-      const x = 24 + (index / (chartPoints.length - 1)) * 712;
-      const y = 196 - ((point.value - domainMin) / (domainMax - domainMin)) * 164;
+    return chartPoints
+      .map((point, index) => {
+        const x = 24 + (index / (chartPoints.length - 1)) * 712;
+        const y = 196 - ((point.value - domainMin) / (domainMax - domainMin)) * 164;
 
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    });
-
-    return points.join(" ");
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
   }, [chartPoints]);
 
-  const saveThreshold = (nextThreshold: { min: number | null; max: number | null }) => {
+  const saveThreshold = (nextThreshold: SensorThreshold) => {
     if (!selectedSensor) return;
     const next = upsertSensorThreshold(thresholds, selectedSensor.id, nextThreshold);
     setThresholds(next);
-
-    try {
-      window.localStorage.setItem(SENSOR_THRESHOLDS_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Keep the in-memory threshold until the page is reloaded.
-    }
-
-    window.dispatchEvent(new CustomEvent(SENSOR_THRESHOLDS_UPDATED_EVENT, { detail: next }));
+    persistAndBroadcast(SENSOR_THRESHOLDS_STORAGE_KEY, SENSOR_THRESHOLDS_UPDATED_EVENT, next);
   };
 
   const exportCsv = () => {
     if (!selectedSensor || chartPoints.length === 0) return;
-
     const rows = createSensorCsvRows({
       points: chartPoints,
       unit,
@@ -249,9 +239,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
       sensorName: sensorLabel(selectedSensor),
       gpio: selectedSensor.pin,
     });
-    const csv = createSensorCsv(rows);
-    const filename = `sensor-${selectedSensor.pin}-${rangeId}-${new Date().toISOString().slice(0, 10)}.csv`;
-    downloadCsv(filename, csv);
+    downloadCsv(`sensor-gpio${selectedSensor.pin}-${rangeId}-${new Date(now).toISOString().slice(0, 10)}.csv`, createSensorCsv(rows));
   };
 
   const clearSelectedHistory = () => {
@@ -260,14 +248,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     delete next[selectedSensor.id];
     historyRef.current = next;
     setHistory(next);
-
-    try {
-      window.localStorage.setItem(SENSOR_HISTORY_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Keep the in-memory view usable even if storage is blocked.
-    }
-
-    window.dispatchEvent(new CustomEvent(SENSOR_HISTORY_UPDATED_EVENT, { detail: next }));
+    persistAndBroadcast(SENSOR_HISTORY_STORAGE_KEY, SENSOR_HISTORY_UPDATED_EVENT, next);
   };
 
   if (sensors.length === 0) {
@@ -303,12 +284,12 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             <span className="text-xs font-semibold tracking-wide">SENSOR ANALYTICS</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">تحلیل سنسورها</h1>
-          <p className="text-sm text-text-secondary">روند اندازه‌گیری‌ها، وضعیت ارتباط و آمار هر سنسور</p>
+          <p className="text-sm text-text-secondary">روند اندازه‌گیری‌ها، تازگی داده و آستانه هشدار هر سنسور</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-xs font-semibold ${connectionOnline ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600" : "border-amber-500/30 bg-amber-500/10 text-amber-600"}`}>
             {connectionOnline ? <Wifi className="size-3.5" aria-hidden="true" /> : <WifiOff className="size-3.5" aria-hidden="true" />}
-            {connectionOnline ? "ارتباط سخت‌افزار برقرار است" : chartPoints.length > 0 ? "نمایش تاریخچه ذخیره‌شده" : "ارتباط زنده تأیید نشده"}
+            {connectionOnline ? "ارتباط سخت‌افزار برقرار است" : allPoints.length > 0 ? "نمایش تاریخچه ذخیره‌شده" : "ارتباط زنده تأیید نشده"}
           </span>
           <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border-color px-3 text-xs text-text-secondary">
             <Clock3 className="size-3.5" aria-hidden="true" />
@@ -347,82 +328,99 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
         <>
           <SensorSummaryCard
             currentValue={latestValue}
-            freshness={rangeSummary.freshness}
+            freshness={freshness}
             statistics24h={statistics24h}
             thresholdState={thresholdState}
-            trend={rangeSummary.trend}
+            trend={trend}
             unit={unit}
           />
 
-          <div className="grid gap-3 lg:grid-cols-[1fr_22rem]">
-            <Card className="border-border-color bg-card-bg">
-              <CardHeader className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div>
-                  <CardTitle className="text-base text-text-primary">نمودار بازه انتخابی</CardTitle>
-                  <p className="mt-1 text-xs text-text-secondary">{sensorLabel(selectedSensor)} · GPIO {selectedSensor.pin}</p>
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <Card className="min-w-0 border-border-color bg-card-bg">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 p-4 pb-2">
+                <div className="space-y-1">
+                  <CardTitle className="text-sm font-bold text-text-primary">نمودار تغییرات</CardTitle>
+                  <p className="text-xs text-text-secondary">
+                    {sensorLabel(selectedSensor)} · {statistics ? `${formatValue(statistics.count, 0)} نمونه` : "هنوز نمونه‌ای ثبت نشده"}
+                  </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <fieldset className="flex flex-wrap items-center gap-1.5">
+                  <legend className="sr-only">بازه زمانی نمودار</legend>
                   {RANGE_OPTIONS.map((option) => (
                     <Button
                       key={option.id}
-                      type="button"
                       size="sm"
                       variant={rangeId === option.id ? "default" : "outline"}
+                      aria-pressed={rangeId === option.id}
                       onClick={() => setRangeId(option.id)}
+                      className="min-h-9 px-3 text-xs"
                     >
                       {option.label}
                     </Button>
                   ))}
-                </div>
+                </fieldset>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-                  <StatCard label={connectionOnline ? "مقدار فعلی" : "آخرین مقدار ثبت‌شده"} value={latestValue === null ? "—" : formatValue(latestValue)} unit={unit} icon={Activity} />
+              <CardContent className="space-y-3 p-3 pt-1 sm:p-4">
+                <div className="grid grid-cols-3 gap-2">
                   <StatCard label="میانگین بازه" value={statistics ? formatValue(statistics.average) : "—"} unit={unit} icon={Activity} />
-                  <StatCard label="کمترین مقدار" value={statistics ? formatValue(statistics.min) : "—"} unit={unit} icon={Thermometer} />
-                  <StatCard label="بیشترین مقدار" value={statistics ? formatValue(statistics.max) : "—"} unit={unit} icon={Thermometer} />
+                  <StatCard label="کمترین بازه" value={statistics ? formatValue(statistics.min) : "—"} unit={unit} icon={Thermometer} />
+                  <StatCard label="بیشترین بازه" value={statistics ? formatValue(statistics.max) : "—"} unit={unit} icon={Thermometer} />
                 </div>
 
-                <div className="overflow-hidden rounded-2xl border border-border-color bg-bg-main/40 p-3">
-                  <svg viewBox="0 0 760 220" role="img" aria-label="نمودار روند سنسور" className="h-64 w-full">
-                    <line x1="24" y1="196" x2="736" y2="196" className="stroke-border-color" strokeWidth="1" />
-                    <line x1="24" y1="32" x2="24" y2="196" className="stroke-border-color" strokeWidth="1" />
-                    {chartGeometry ? (
-                      <>
-                        <polyline points={chartGeometry} fill="none" className="stroke-accent3" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-                        {chartPoints.slice(-1).map((point, index) => (
-                          <circle key={`${point.at}-${index}`} cx="736" cy="32" r="0" className="fill-accent3" />
-                        ))}
-                      </>
-                    ) : (
-                      <text x="380" y="112" textAnchor="middle" className="fill-text-secondary text-sm">
-                        برای رسم نمودار حداقل دو نمونه لازم است
-                      </text>
-                    )}
-                  </svg>
-                </div>
+                {chartGeometry ? (
+                  <div className="w-full">
+                    <svg
+                      viewBox="0 0 760 220"
+                      role="img"
+                      aria-label={`نمودار ${sensorLabel(selectedSensor)} در بازه ${selectedRange.label}`}
+                      className="h-52 w-full overflow-visible text-accent3 sm:h-64"
+                      preserveAspectRatio="none"
+                    >
+                      {[32, 86, 140, 196].map((y) => (
+                        <line key={y} x1="24" x2="736" y1={y} y2={y} stroke="currentColor" strokeOpacity="0.12" strokeDasharray="4 5" />
+                      ))}
+                      <polyline
+                        points={chartGeometry}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    </svg>
+                    <div className="flex items-center justify-between px-1 text-[10px] tabular-nums text-text-muted" dir="ltr">
+                      <span>{formatSampleTime(chartPoints[0].at)}</span>
+                      <span>{formatSampleTime(chartPoints[chartPoints.length - 1].at)}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex min-h-52 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-color bg-bg-main/50 px-4 text-center">
+                    <Activity className="size-7 text-text-muted" aria-hidden="true" />
+                    <p className="text-sm font-semibold text-text-primary">داده کافی برای رسم نمودار وجود ندارد</p>
+                    <p className="max-w-sm text-xs leading-5 text-text-secondary">
+                      نمونه‌برداری هر ۳۰ ثانیه هنگام باز بودن داشبورد، فعال بودن صفحه و برقرار بودن ارتباط سخت‌افزار انجام می‌شود.
+                    </p>
+                  </div>
+                )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-text-secondary">
-                  <span>
-                    {chartPoints.length > 0
-                      ? `آخرین نمونه: ${formatSampleTime(chartPoints[chartPoints.length - 1].at)} · ${formatValue(chartPoints.length, 0)} نقطه`
-                      : "هنوز نمونه‌ای در این بازه ذخیره نشده است"}
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" variant="outline" onClick={exportCsv} disabled={chartPoints.length === 0}>
-                      <Download className="me-1 size-4" aria-hidden="true" />
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-color pt-3 text-xs text-text-secondary">
+                  <span>آخرین نمونه: {chartPoints.length ? formatSampleTime(chartPoints[chartPoints.length - 1].at) : "—"}</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button size="sm" variant="outline" onClick={exportCsv} disabled={chartPoints.length === 0} className="min-h-9 gap-1.5 text-xs">
+                      <Download className="size-3.5" aria-hidden="true" />
                       خروجی CSV
                     </Button>
-                    <Button type="button" size="sm" variant="outline" onClick={clearSelectedHistory} disabled={allPoints.length === 0}>
-                      <RefreshCw className="me-1 size-4" aria-hidden="true" />
-                      پاک‌کردن تاریخچه سنسور
+                    <Button size="sm" variant="ghost" onClick={clearSelectedHistory} disabled={allPoints.length === 0} className="min-h-9 gap-1.5 text-xs">
+                      <RefreshCw className="size-3.5" aria-hidden="true" />
+                      پاک کردن تاریخچه این سنسور
                     </Button>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            <SensorThresholdEditor threshold={selectedThreshold} unit={unit} onChange={saveThreshold} />
+            <SensorThresholdEditor threshold={selectedThreshold ?? EMPTY_THRESHOLD} unit={unit} onChange={saveThreshold} />
           </div>
         </>
       )}
