@@ -204,7 +204,10 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       : "ذخیره وضعیت در فضای ابری تأیید نشد.";
     const detail = message?.trim();
 
-    getIoTStoreSnapshot().showToast(detail ? `${summary} ${detail}` : summary, "error");
+    getIoTStoreSnapshot().showToast(
+      detail ? `${summary} ${detail}` : summary,
+      "error",
+    );
   }
 
   private notifyDigitalPinSaved(pin: string, state: boolean): void {

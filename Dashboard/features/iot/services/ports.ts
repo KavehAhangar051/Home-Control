@@ -58,6 +58,7 @@ export interface AckResponse {
 }
 
 export interface SinglePinSyncOptions {
+  /** Skip device dispatch and use Worker persistence only; false when no Worker write applies. */
   preventMqtt?: boolean;
   autoOff?: number;
   isPushMode?: boolean;

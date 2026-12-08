@@ -118,7 +118,7 @@ export async function executeSinglePinUpdate(
 
     const effectiveTimer = timer !== undefined ? timer : segment?.auto_off;
 
-    const dispatched =
+    const operationSucceeded =
       isAnalog && nextAnalogDuty !== undefined
         ? await syncGateway.syncAnalogPin(pin, nextAnalogDuty, {
             preventMqtt,
@@ -126,17 +126,17 @@ export async function executeSinglePinUpdate(
             persistToCloud: true,
             notifyOnCloudflareSave: !preventMqtt,
             notifyOnCloudflareFailure: !preventMqtt,
-            notifyOnCloudflareFailure: !preventMqtt,
           })
         : await syncGateway.syncSinglePin(pin, pinState, {
             preventMqtt,
             autoOff: effectiveTimer,
             isPushMode: segment?.mode === "push",
             notifyOnCloudflareSave: !preventMqtt,
+            notifyOnCloudflareFailure: !preventMqtt,
           });
 
     if (preventMqtt) {
-      if (!dispatched) {
+      if (!operationSucceeded) {
         store.showToast(`ذخیره تنظیمات «${segment?.title.trim() || "دستگاه"}» انجام نشد.`, "error");
 
         return false;
@@ -148,9 +148,9 @@ export async function executeSinglePinUpdate(
       return true;
     }
 
-    if (dispatched) clearTimerOverrides([pin]);
+    if (operationSucceeded) clearTimerOverrides([pin]);
 
-    return dispatched;
+    return operationSucceeded;
   } catch (error) {
     console.error("Failed to update pin value:", error);
 
@@ -216,7 +216,7 @@ async function executeAnalogPinUpdate(
     const effectiveTimer =
       options?.timer !== undefined ? options.timer : nextBoolState ? segment?.auto_off : 0;
 
-    const dispatched = await syncGateway.syncAnalogPin(pin, clampedValue, {
+    const operationSucceeded = await syncGateway.syncAnalogPin(pin, clampedValue, {
       preventMqtt: options?.preventMqtt,
       autoOff: effectiveTimer,
       persistToCloud,
@@ -225,7 +225,7 @@ async function executeAnalogPinUpdate(
     });
 
     if (options?.preventMqtt) {
-      if (!dispatched) {
+      if (!operationSucceeded) {
         store.showToast(`ذخیره تنظیمات «${segment?.title.trim() || "خروجی"}» انجام نشد.`, "error");
 
         return false;
@@ -237,9 +237,9 @@ async function executeAnalogPinUpdate(
       return true;
     }
 
-    if (dispatched) clearTimerOverrides([pin]);
+    if (operationSucceeded) clearTimerOverrides([pin]);
 
-    return dispatched;
+    return operationSucceeded;
   } catch (error) {
     console.error("Failed to update analog pin value:", error);
 
@@ -301,7 +301,10 @@ export async function executeBatchPinUpdate(
 
     if (digitalActions.length > 0) {
       dispatches.push(
-        syncGateway.syncBatchPins(digitalActions, { notifyOnCloudflareSave: true, notifyOnCloudflareFailure: true }),
+        syncGateway.syncBatchPins(digitalActions, {
+          notifyOnCloudflareSave: true,
+          notifyOnCloudflareFailure: true,
+        }),
       );
     }
 
