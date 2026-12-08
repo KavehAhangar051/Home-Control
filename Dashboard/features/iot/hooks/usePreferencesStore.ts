@@ -28,7 +28,7 @@ export interface UserProfile {
   avatarDataUrl: string | null;
 }
 
-export const DEFAULT_USER_PROFILE: UserProfile = {
+const DEFAULT_USER_PROFILE: UserProfile = {
   firstName: "",
   lastName: "",
   age: null,
@@ -251,10 +251,12 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
 
             // SAFETY: Zustand's persist merge overlays this migrated snapshot on the live defaults, preserving fields absent in older versions.
             const rawProfile = persisted.userProfile;
+
             const userProfile = rawProfile
               ? { ...DEFAULT_USER_PROFILE, ...rawProfile }
               : DEFAULT_USER_PROFILE;
 
+            // SAFETY: Zustand persist supplies the stored partial snapshot here; merging it over current defaults reconstructs every required PreferencesStoreState field.
             return {
               ...preferences,
               themeTransitionVariant,

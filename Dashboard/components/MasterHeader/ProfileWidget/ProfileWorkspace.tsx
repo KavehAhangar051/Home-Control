@@ -34,6 +34,16 @@ function toFormState(profile: UserProfile): ProfileFormState {
   };
 }
 
+function isUserProfileGender(value: string): value is UserProfileGender {
+  return (
+    value === "" ||
+    value === "female" ||
+    value === "male" ||
+    value === "non-binary" ||
+    value === "prefer-not-to-say"
+  );
+}
+
 export default function ProfileWorkspace() {
   const profile = usePreferencesStore((state) => state.userProfile);
   const setUserProfile = usePreferencesStore((state) => state.setUserProfile);
@@ -82,11 +92,13 @@ export default function ProfileWorkspace() {
 
     if (!firstName || !lastName) {
       setFormError("نام و نام خانوادگی را وارد کنید.");
+
       return;
     }
 
     if (age !== null && (!Number.isInteger(age) || age < 1 || age > 120)) {
       setFormError("سن باید عددی بین ۱ تا ۱۲۰ باشد.");
+
       return;
     }
 
@@ -254,12 +266,16 @@ export default function ProfileWorkspace() {
               <Select
                 id={genderId}
                 value={form.gender}
-                onChange={(event) =>
+                onChange={(event) => {
+                  const gender = event.target.value;
+
+                  if (!isUserProfileGender(gender)) return;
+
                   setForm((current) => ({
                     ...current,
-                    gender: event.target.value as UserProfileGender,
-                  }))
-                }
+                    gender,
+                  }));
+                }}
                 size="md"
                 dir="rtl"
               >

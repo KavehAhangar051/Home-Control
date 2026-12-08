@@ -65,8 +65,37 @@ function roundValue(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+interface PerfumeStorageEstimateData extends IPerfumeNavigationTiming {
+  usage?: number;
+  quota?: number;
+}
+
+function isNavigationTimingData(
+  data: IAnalyticsTrackerOptions["data"],
+): data is IPerfumeNavigationTiming {
+  return (
+    data instanceof Object &&
+    ("timeToFirstByte" in data || "fetchTime" in data || "totalTime" in data)
+  );
+}
+
+function isNetworkInformationData(
+  data: IAnalyticsTrackerOptions["data"],
+): data is IPerfumeNetworkInformation {
+  return (
+    data instanceof Object &&
+    ("effectiveType" in data || "downlink" in data || "rtt" in data || "saveData" in data)
+  );
+}
+
+function isStorageEstimateData(
+  data: IAnalyticsTrackerOptions["data"],
+): data is PerfumeStorageEstimateData {
+  return data instanceof Object && "usage" in data && "quota" in data;
+}
+
+function isFiniteMetricData(data: IAnalyticsTrackerOptions["data"]): data is number {
+  return !(data instanceof Object) && Number.isFinite(data);
 }
 
 function cloneSnapshot(): PerfumeSnapshot {
@@ -85,37 +114,44 @@ function cloneSnapshot(): PerfumeSnapshot {
 function handleAnalytics(options: IAnalyticsTrackerOptions): void {
   const { metricName, data, rating, navigatorInformation, navigationType } = options;
   const now = Date.now();
+
   const nextNavigatorInfo = navigatorInformation
     ? { ...navigatorInformation }
     : snapshot.navigatorInfo;
 
-  if (metricName === "navigationTiming" && isObjectRecord(data)) {
+  if (metricName === "navigationTiming" && isNavigationTimingData(data)) {
     snapshot = {
       ...snapshot,
       active: true,
       navigatorInfo: nextNavigatorInfo,
-      navigationTiming: data as IPerfumeNavigationTiming,
+      navigationTiming: data,
       updatedAt: now,
     };
 
     return;
   }
 
-  if (metricName === "networkInformation" && isObjectRecord(data)) {
+  if (metricName === "networkInformation" && isNetworkInformationData(data)) {
     snapshot = {
       ...snapshot,
       active: true,
       navigatorInfo: nextNavigatorInfo,
-      networkInfo: data as IPerfumeNetworkInformation,
+      networkInfo: data,
       updatedAt: now,
     };
 
     return;
   }
 
-  if (metricName === "storageEstimate" && isObjectRecord(data)) {
-    const usage = typeof data.usage === "number" ? roundValue(data.usage / (1024 * 1024)) : null;
-    const quota = typeof data.quota === "number" ? roundValue(data.quota / (1024 * 1024)) : null;
+  if (metricName === "storageEstimate" && isStorageEstimateData(data)) {
+    const usage =
+      data.usage !== undefined && Number.isFinite(data.usage)
+        ? roundValue(data.usage / (1024 * 1024))
+        : null;
+    const quota =
+      data.quota !== undefined && Number.isFinite(data.quota)
+        ? roundValue(data.quota / (1024 * 1024))
+        : null;
 
     snapshot = {
       ...snapshot,
@@ -128,7 +164,7 @@ function handleAnalytics(options: IAnalyticsTrackerOptions): void {
     return;
   }
 
-  if (typeof data === "number" && Number.isFinite(data)) {
+  if (isFiniteMetricData(data)) {
     const value = roundValue(data);
     const isCustomMark = metricName.startsWith("dashboard_");
 
@@ -155,6 +191,7 @@ function handleAnalytics(options: IAnalyticsTrackerOptions): void {
     }
 
     const filtered = snapshot.metrics.filter((item) => item.name !== metricName);
+
     const nextMetrics = [
       {
         name: metricName,
@@ -258,6 +295,7 @@ export function runPerfumeSelfProbe(): Promise<void> {
             } catch {
               // Ignore measure failures on backgrounded tabs.
             }
+
             resolve();
           });
         });

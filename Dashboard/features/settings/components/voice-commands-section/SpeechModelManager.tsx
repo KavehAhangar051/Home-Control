@@ -18,7 +18,11 @@ function formatModelSize(bytes: number): string {
   const units = ["بایت", "کیلوبایت", "مگابایت", "گیگابایت"];
   let size = bytes;
   let unit = 0;
-  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit += 1; }
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit += 1;
+  }
+
   return `${size.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
 }
 
@@ -37,9 +41,16 @@ export function SpeechModelManager() {
     let active = true;
     void getAndroidSpeechModels()
       .then((result) => { if (active) setState(result); })
-      .catch(() => { if (active) showToast("دریافت فهرست مدل‌های گفتار ناموفق بود.", "error"); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+      .catch(() => {
+        if (active) showToast("دریافت فهرست مدل‌های گفتار ناموفق بود.", "error");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [isAndroid, showToast]);
 
   if (!isAndroid) return null;
@@ -47,9 +58,14 @@ export function SpeechModelManager() {
   const handleImport = async () => {
     if (busy || isListening) return;
     setBusy(true);
+
     try {
       const result = await pickAndroidSpeechModel();
-      if (!result.cancelled) { await refresh(); showToast("مدل تشخیص گفتار به‌صورت محلی نصب شد.", "success"); }
+
+      if (!result.cancelled) {
+        await refresh();
+        showToast("مدل تشخیص گفتار به‌صورت محلی نصب شد.", "success");
+      }
     } catch (error) {
       showToast(error instanceof Error ? error.message : "نصب مدل گفتار ناموفق بود.", "error");
     } finally { setBusy(false); }
@@ -58,6 +74,7 @@ export function SpeechModelManager() {
   const handleActivate = async (model: AndroidSpeechModel | null) => {
     if (busy || isListening) return;
     setBusy(true);
+
     try {
       await setAndroidActiveSpeechModel(model?.id ?? null);
       await refresh();
@@ -70,9 +87,15 @@ export function SpeechModelManager() {
   const handleDelete = async (model: AndroidSpeechModel) => {
     if (busy || isListening) return;
     setBusy(true);
-    try { setState(await deleteAndroidSpeechModel(model.id)); showToast("مدل از حافظه برنامه حذف شد.", "success"); }
-    catch (error) { showToast(error instanceof Error ? error.message : "حذف مدل ناموفق بود.", "error"); }
-    finally { setBusy(false); }
+
+    try {
+      setState(await deleteAndroidSpeechModel(model.id));
+      showToast("مدل از حافظه برنامه حذف شد.", "success");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "حذف مدل ناموفق بود.", "error");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -106,6 +129,7 @@ export function SpeechModelManager() {
         <div className="space-y-2">
           {state.models.map((model) => {
             const active = model.id === state.activeModelId;
+
             return (
               <div key={model.id} className="flex items-center gap-2 rounded-xl border border-border-color px-3 py-2.5">
                 <div className="min-w-0 flex-1">
