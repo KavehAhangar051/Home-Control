@@ -14,8 +14,8 @@ import { AndroidRuntimePermissions } from "@/lib/capacitor/android-permissions";
 import { compareSemVer } from "@/lib/versioning/semver";
 import {
   fetchLatestNativeRelease,
-  selectNativeReleaseDownload,
   type NativeRelease,
+  selectNativeReleaseDownload,
   summarizeReleaseNotes,
 } from "./otaReleaseService";
 
@@ -34,6 +34,7 @@ function formatBytes(bytes: number): string {
 export default function NativeUpdateCard({ currentVersion }: { currentVersion: string }) {
   const [status, setStatus] = useState<NativeUpdateStatus>("checking");
   const [release, setRelease] = useState<NativeRelease | null>(null);
+  const [pendingVersion, setPendingVersion] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPlayStoreInstall, setIsPlayStoreInstall] = useState(false);
   const [canDownloadDirectly, setCanDownloadDirectly] = useState(false);
@@ -84,6 +85,8 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
         return;
       }
 
+      setPendingVersion(latest.pendingReleaseVersion ?? null);
+
       const order = compareSemVer(currentVersion, latest.version);
 
       if (order === null) {
@@ -100,7 +103,9 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
       }
 
       if (deviceResult.status !== "fulfilled") {
-        setError("امکان تشخیص معماری پردازنده دستگاه وجود ندارد؛ برای جلوگیری از دانلود APK نامتناسب، دریافت متوقف شد.");
+        setError(
+          "امکان تشخیص معماری پردازنده دستگاه وجود ندارد؛ برای جلوگیری از دانلود APK نامتناسب، دریافت متوقف شد.",
+        );
         setStatus("error");
 
         return;
@@ -194,6 +199,18 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
+        </div>
+      )}
+      {pendingVersion && status !== "error" && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6 text-amber-600"
+        >
+          نسخه جدید Native (
+          <span className="font-semibold" dir="ltr">
+            {pendingVersion}
+          </span>
+          ) در حال ساخت و انتشار رسمی است و پس از تکمیل قابل دریافت خواهد بود.
         </div>
       )}
       {status === "up-to-date" && (

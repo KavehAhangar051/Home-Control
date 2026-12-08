@@ -374,7 +374,7 @@ test("keeps legacy Native bridges on the universal APK and enables ABI APKs from
 });
 
 
-test("does not fall back to an older Native release when the newest stable tag has no Release", async () => {
+test("resolves the highest published stable release when a newer tag has no published Release yet", async () => {
   const requestedUrls = [];
 
   globalThis.fetch = async (input) => {
@@ -382,7 +382,17 @@ test("does not fall back to an older Native release when the newest stable tag h
     requestedUrls.push(url);
 
     if (url.endsWith("/git/matching-refs/tags/dashboard-v")) {
-      return { ok: true, status: 200, json: async () => [{ ref: "refs/tags/dashboard-v1.24.1" }] };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => [
+          { ref: "refs/tags/dashboard-v1.24.1" },
+          { ref: "refs/tags/dashboard-v1.26.0" },
+        ],
+      };
+    }
+    if (url.endsWith("/releases/tags/dashboard-v1.26.0")) {
+      return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) };
     }
     if (url.endsWith("/releases/tags/dashboard-v1.24.1")) {
       return { ok: true, status: 200, json: async () => makeRelease("dashboard-v1.24.1", "2026-12-08T21:11:14Z") };
@@ -408,19 +418,44 @@ test("does not fall back to an older Native release when the newest stable tag h
 
   const ota = await fetchLatestOtaRelease();
   assert.equal(ota?.version, "1.24.1");
+  assert.equal(ota?.pendingReleaseVersion, "1.26.0");
 
-  await assert.rejects(
-    fetchLatestNativeRelease(),
-    /Release رسمی آن هنوز منتشر نشده است/,
-  );
-  assert.equal(
-    requestedUrls.some((url) => url.endsWith("/releases/tags/native-v1.4.3")),
-    false,
-    "older releases must never be probed after the newest stable tag is missing its Release",
-  );
+  const nativeRelease = await fetchLatestNativeRelease();
+  assert.equal(nativeRelease?.version, "1.4.3");
+  assert.equal(nativeRelease?.pendingReleaseVersion, "1.4.6");
+
   assert.equal(
     requestedUrls.some((url) => url.includes("/releases?per_page=100")),
     false,
     "release discovery must not request the expensive all-releases endpoint",
   );
+});
+
+test("returns null cleanly after bounded tag probes when no stable tag has a published Release", async () => {
+  let probeCount = 0;
+
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+
+    if (url.endsWith("/git/matching-refs/tags/dashboard-v")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () =>
+          Array.from({ length: 12 }, (_, index) => ({
+            ref: `refs/tags/dashboard-v1.${index + 1}.0`,
+          })),
+      };
+    }
+
+    if (url.includes("/releases/tags/dashboard-v")) {
+      probeCount += 1;
+      return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) };
+    }
+
+    return { ok: false, status: 500, json: async () => ({ message: "Unexpected URL" }) };
+  };
+
+  assert.equal(await fetchLatestOtaRelease(), null);
+  assert.equal(probeCount, 8);
 });

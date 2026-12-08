@@ -64,6 +64,7 @@ export interface OtaRelease {
   manifest?: OtaDeltaManifest;
   deltaDownloadSize?: number;
   deltaFileCount?: number;
+  pendingReleaseVersion?: string;
 }
 
 export type NativeAbi = "arm64-v8a" | "armeabi-v7a" | "x86" | "x86_64";
@@ -190,17 +191,27 @@ function throwGitHubHttpError(status: number, failureLabel: string): never {
   throw new Error(`${failureLabel} (HTTP ${status}).`);
 }
 
+const MAX_PUBLISHED_TAG_PROBES = 8;
+
+interface ResolvedTrackRelease {
+  release: GitHubRelease;
+  pendingReleaseVersion?: string;
+}
+
 /**
- * Resolves the highest stable SemVer tag for a release track.
- * The highest stable tag is authoritative: missing or draft Releases are errors,
- * never a reason to silently advertise an older build.
+ * Resolves the highest published, non-draft, non-prerelease GitHub Release for a
+ * track using lightweight matching-refs and exact-tag lookups (never the heavy
+ * all-releases endpoint). If the newest SemVer tag is still building in CI or
+ * remains an unpublished draft (404 on /releases/tags/{tag}), probing continues
+ * down recent stable tags so updates never break during builds, while recording
+ * the newer tag in `pendingReleaseVersion`.
  */
 async function resolveHighestStableTrackRelease(
   prefix: "dashboard-v" | "native-v",
   failureLabel: string,
   invalidPayloadMessage: string,
   signal?: AbortSignal,
-): Promise<GitHubRelease | null> {
+): Promise<ResolvedTrackRelease | null> {
   const refsResponse = await fetch(`${MATCHING_TAG_REFS_API}${prefix}`, {
     headers: GITHUB_API_HEADERS,
     cache: "no-store",
@@ -226,49 +237,56 @@ async function resolveHighestStableTrackRelease(
       return parsed !== null && parsed.prerelease.length === 0;
     })
     .sort(
-      (left, right) =>
-        compareSemVer(right.slice(prefix.length), left.slice(prefix.length)) ?? 0,
+      (left, right) => compareSemVer(right.slice(prefix.length), left.slice(prefix.length)) ?? 0,
     );
 
-  const latestTag = candidateTags[0];
+  if (candidateTags.length === 0) return null;
 
-  if (!latestTag) return null;
+  let pendingReleaseVersion: string | undefined;
 
-  const tagResponse = await fetch(
-    `${RELEASE_BY_TAG_API}${encodeURIComponent(latestTag)}`,
-    { headers: GITHUB_API_HEADERS, cache: "no-store", signal },
-  );
+  for (const candidateTag of candidateTags.slice(0, MAX_PUBLISHED_TAG_PROBES)) {
+    const tagResponse = await fetch(`${RELEASE_BY_TAG_API}${encodeURIComponent(candidateTag)}`, {
+      headers: GITHUB_API_HEADERS,
+      cache: "no-store",
+      signal,
+    });
 
-  if (tagResponse.status === 404) {
-    throw new Error(
-      `نسخه ${latestTag} در GitHub دارای Tag است اما Release رسمی آن هنوز منتشر نشده است؛ برای جلوگیری از ارائه نسخه قدیمی، به‌روزرسانی متوقف شد.`,
-    );
+    if (tagResponse.status === 404) {
+      pendingReleaseVersion ??= candidateTag.slice(prefix.length);
+      continue;
+    }
+
+    if (!tagResponse.ok) throwGitHubHttpError(tagResponse.status, failureLabel);
+
+    const tagPayload: unknown = await tagResponse.json();
+
+    if (!isGitHubRelease(tagPayload)) throw new Error(invalidPayloadMessage);
+
+    if (tagPayload.tag_name !== candidateTag || tagPayload.draft || tagPayload.prerelease) {
+      pendingReleaseVersion ??= candidateTag.slice(prefix.length);
+      continue;
+    }
+
+    return {
+      release: tagPayload,
+      pendingReleaseVersion,
+    };
   }
 
-  if (!tagResponse.ok) throwGitHubHttpError(tagResponse.status, failureLabel);
-
-  const tagPayload: unknown = await tagResponse.json();
-
-  if (!isGitHubRelease(tagPayload)) throw new Error(invalidPayloadMessage);
-
-  if (tagPayload.tag_name !== latestTag || tagPayload.draft || tagPayload.prerelease) {
-    throw new Error(
-      `انتشار رسمی ${latestTag} هنوز کامل و قابل دریافت نیست؛ نسخه قدیمی‌تر به‌عنوان آخرین نسخه معرفی نمی‌شود.`,
-    );
-  }
-
-  return tagPayload;
+  return null;
 }
 
 export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRelease | null> {
-  const release = await resolveHighestStableTrackRelease(
+  const resolved = await resolveHighestStableTrackRelease(
     "dashboard-v",
     "دریافت فهرست انتشارها از GitHub ناموفق بود",
     "پاسخ GitHub برای انتشارها معتبر نیست.",
     signal,
   );
 
-  if (!release) return null;
+  if (!resolved) return null;
+
+  const { release, pendingReleaseVersion } = resolved;
 
   const asset = release.assets.find((item) => item.name === OTA_ASSET_NAME);
 
@@ -304,7 +322,7 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
   const manifestBase64 = manifestMatch?.[2] ?? null;
   const manifestSha256 = manifestMatch?.[1]?.toLowerCase() ?? null;
 
-  return {
+  const otaRelease: OtaRelease = {
     version: release.tag_name.slice("dashboard-v".length),
     title: release.name || release.tag_name,
     notes: release.body ?? "",
@@ -316,6 +334,12 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
     manifestBase64,
     manifestSha256,
   };
+
+  if (pendingReleaseVersion) {
+    otaRelease.pendingReleaseVersion = pendingReleaseVersion;
+  }
+
+  return otaRelease;
 }
 
 /**
@@ -325,14 +349,16 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
 export async function fetchLatestNativeRelease(
   signal?: AbortSignal,
 ): Promise<NativeRelease | null> {
-  const release = await resolveHighestStableTrackRelease(
+  const resolved = await resolveHighestStableTrackRelease(
     "native-v",
     "دریافت انتشارهای Native از GitHub ناموفق بود",
     "پاسخ GitHub برای انتشارهای Native معتبر نیست.",
     signal,
   );
 
-  if (!release) return null;
+  if (!resolved) return null;
+
+  const { release, pendingReleaseVersion } = resolved;
 
   const expectedPrefix = `${RELEASE_DOWNLOAD_PREFIX}${encodeURIComponent(release.tag_name)}/`;
 
@@ -418,7 +444,7 @@ export async function fetchLatestNativeRelease(
     if (verified) abiDownloads[abi] = verified;
   }
 
-  return {
+  const nativeRelease: NativeRelease = {
     version: release.tag_name.slice("native-v".length),
     title: release.name || release.tag_name,
     notes: release.body ?? "",
@@ -432,6 +458,12 @@ export async function fetchLatestNativeRelease(
     abiDownloads,
     selectedAbi: null,
   };
+
+  if (pendingReleaseVersion) {
+    nativeRelease.pendingReleaseVersion = pendingReleaseVersion;
+  }
+
+  return nativeRelease;
 }
 
 /**
@@ -551,10 +583,7 @@ export function selectNativeReleaseDownload(
 
   const selectedAbi = candidates.find(
     (abi): abi is NativeAbi =>
-      (abi === "arm64-v8a" ||
-        abi === "armeabi-v7a" ||
-        abi === "x86" ||
-        abi === "x86_64") &&
+      (abi === "arm64-v8a" || abi === "armeabi-v7a" || abi === "x86" || abi === "x86_64") &&
       release.abiDownloads[abi] !== undefined,
   );
 

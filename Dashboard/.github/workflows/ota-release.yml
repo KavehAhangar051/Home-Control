@@ -146,7 +146,7 @@ jobs:
               break
             fi
             if (( ATTEMPT == 4 )); then
-              echo "::error::Could not fetch Native release metadata for $RELEASE_TAG after four attempts."
+              echo "::error::Could not fetch Dashboard release metadata for $RELEASE_TAG after four attempts."
               exit 1
             fi
             sleep "$((ATTEMPT * 3))"
@@ -182,6 +182,7 @@ jobs:
           fi
 
       - name: Reconcile verified OTA delta assets
+        id: delta
         if: steps.release.outputs.is-draft == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -191,6 +192,7 @@ jobs:
           set -euo pipefail
           if [[ ! -s home-control-ota-manifest.json || ! -d .ota-delta-assets ]]; then
             echo "No delta manifest was generated; verified full ZIP remains available."
+            echo "complete=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -263,7 +265,9 @@ jobs:
                 cat "$ERROR_FILE" >&2
                 if ! grep -Eqi 'secondary rate limit|rate limit exceeded|abuse detection|HTTP 429|HTTP 502|HTTP 503|HTTP 504|timed out|connection reset' "$ERROR_FILE"; then
                   rm -f "$ERROR_FILE"
-                  exit "$UPLOAD_STATUS"
+                  echo "::warning::Optional OTA delta upload failed for $ASSET_NAME; continuing with verified full OTA ZIP fallback."
+                  echo "complete=false" >> "$GITHUB_OUTPUT"
+                  exit 0
                 fi
                 rm -f "$ERROR_FILE"
 
@@ -274,17 +278,19 @@ jobs:
                   exit 1
                 fi
                 EXISTING_ASSET="$(jq -c --arg name "$ASSET_NAME" '[.assets[] | select(.name == $name)] | first // empty' <<< "$RELEASE_JSON")"
+                EXISTING_DIGEST="$(jq -r '.digest // empty' <<< "$EXISTING_ASSET")"
                 if [[ -n "$EXISTING_ASSET" ]] &&
                    [[ "$(jq -r '.size' <<< "$EXISTING_ASSET")" == "$EXPECTED_SIZE" ]] &&
-                   [[ "$(jq -r '.digest // empty' <<< "$EXISTING_ASSET")" == "$EXPECTED_DIGEST" ]]; then
+                   [[ "${EXISTING_DIGEST,,}" == "$EXPECTED_DIGEST" ]]; then
                   echo "Upload response was transient; GitHub already has the verified asset $ASSET_NAME."
                   UPLOADED=true
                   break
                 fi
 
                 if (( ATTEMPT == 4 )); then
-                  echo "::error::Could not upload $ASSET_NAME after four attempts."
-                  exit 1
+                  echo "::warning::Could not upload optional delta asset $ASSET_NAME after four attempts; publishing verified full OTA ZIP fallback."
+                  echo "complete=false" >> "$GITHUB_OUTPUT"
+                  exit 0
                 fi
 
                 BACKOFF=$((60 * ATTEMPT))
@@ -293,8 +299,9 @@ jobs:
               done
 
               if [[ "$UPLOADED" != "true" ]]; then
-                echo "::error::OTA delta asset upload did not complete: $ASSET_NAME"
-                exit 1
+                echo "::warning::Optional OTA delta asset upload did not complete for $ASSET_NAME; publishing verified full OTA ZIP fallback."
+                echo "complete=false" >> "$GITHUB_OUTPUT"
+                exit 0
               fi
 
               # GitHub recommends at least one second between mutative requests; retry uses longer backoff.
@@ -303,9 +310,10 @@ jobs:
               fi
             done
           fi
+          echo "complete=true" >> "$GITHUB_OUTPUT"
 
       - name: Embed digest-pinned OTA manifest in release metadata
-        if: steps.release.outputs.is-draft == 'true' && hashFiles('home-control-ota-manifest.json.gz') != ''
+        if: steps.release.outputs.is-draft == 'true' && steps.delta.outputs.complete == 'true' && hashFiles('home-control-ota-manifest.json.gz') != ''
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
@@ -353,7 +361,7 @@ jobs:
               break
             fi
             if (( ATTEMPT == 4 )); then
-              echo "::error::Could not fetch Native release metadata for $RELEASE_TAG after four attempts."
+              echo "::error::Could not fetch Dashboard release metadata for $RELEASE_TAG after four attempts."
               exit 1
             fi
             sleep "$((ATTEMPT * 3))"

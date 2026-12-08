@@ -1,3 +1,10 @@
+## 1.26.1 — Resilient published-release discovery & reliable OTA publication
+
+- Updates `otaReleaseService.ts` to probe up to 8 descending stable SemVer tags via the lightweight `git/matching-refs` and `releases/tags/<tag>` endpoints (never falling back to `/releases?per_page=100`), returning the newest actually published Release instead of failing with a blocking error whenever a newly pushed tag is still building or stuck in draft.
+- Surfaces a calm, non-blocking status notice (`pendingReleaseVersion`) in `OtaSection` and `NativeUpdateCard` when a newer tag is still building/publishing in CI, while still allowing installation of the latest verified published release.
+- Fixes `.github/workflows/publish-ota-draft.yml` to resolve draft releases by database ID via `gh release view` instead of `repos/.../releases/tags/$TAG` (which GitHub REST API always answers with HTTP 404 for drafts).
+- Hardens `.github/workflows/ota-release.yml` so optional per-file OTA delta upload failures or GitHub secondary rate limits gracefully skip the delta manifest and still verify and publish the already-uploaded, attested full `home-control-ota.zip` instead of leaving the release permanently stuck in draft. Dashboard-only PATCH release.
+
 ## 1.26.0 / Native 1.5.0 — Fix Vosk dynamic-graph model validation & add mobile folder import
 
 - Fixes Android Vosk model validation in `AndroidRuntimePermissionsPlugin` so modern dynamic-graph Vosk models without `graph/words.txt` (including `vosk-model-small-fa-0.42.zip` using `graph/HCLr.fst`, `graph/Gr.fst`, and `graph/disambig_tid.int`) as well as static-graph (`HCLG.fst`) V2 and V1 layouts are accepted, including nested archives and `./`-prefixed ZIP entries.

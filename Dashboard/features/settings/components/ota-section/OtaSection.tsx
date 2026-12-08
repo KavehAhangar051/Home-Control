@@ -99,6 +99,7 @@ export default function OtaSection() {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [versionWarning, setVersionWarning] = useState<string | null>(null);
+  const [pendingVersion, setPendingVersion] = useState<string | null>(null);
   const [downloadedBundleId, setDownloadedBundleId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -181,6 +182,7 @@ export default function OtaSection() {
     setStatus("checking");
     setError(null);
     setVersionWarning(null);
+    setPendingVersion(null);
     setRelease(null);
     setDownloadedBundleId(null);
     setProgress(0);
@@ -192,6 +194,10 @@ export default function OtaSection() {
         setStatus("up-to-date");
 
         return;
+      }
+
+      if (latest.pendingReleaseVersion) {
+        setPendingVersion(latest.pendingReleaseVersion);
       }
 
       // This is a synchronous Proxy accessor, not an asynchronous plugin load.
@@ -451,9 +457,10 @@ export default function OtaSection() {
       )}
 
       <AutoHeight
-        deps={[status, Boolean(error), Boolean(release)]}
+        deps={[status, Boolean(error), Boolean(release), Boolean(pendingVersion)]}
         className={
           error ||
+          pendingVersion ||
           (status === "available" && release) ||
           status === "downloading" ||
           status === "ready" ||
@@ -463,6 +470,19 @@ export default function OtaSection() {
         }
       >
         <div className="space-y-4">
+          {pendingVersion && !error && (
+            <div
+              role="status"
+              className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6 text-amber-600"
+            >
+              نسخه جدید{" "}
+              <span className="font-semibold" dir="ltr">
+                {pendingVersion}
+              </span>{" "}
+              در حال ساخت و انتشار رسمی است و پس از تکمیل به‌صورت خودکار در دسترس قرار می‌گیرد.
+            </div>
+          )}
+
           {versionWarning && !error && (
             <div
               role="status"

@@ -87,23 +87,14 @@ jobs:
             return 1
           }
 
-          if RELEASE_JSON="$(gh_api_with_retry "repos/$GITHUB_REPOSITORY/releases/tags/$TAG")"; then
-            :
-          else
-            API_STATUS=$?
-            if [[ "$API_STATUS" -eq 4 ]]; then
-              echo "No release exists for $TAG; nothing to finalize."
-              exit 0
-            fi
-            exit "$API_STATUS"
+          RELEASE_ID="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId' 2>/dev/null || true)"
+          if [[ -z "$RELEASE_ID" ]]; then
+            echo "No release exists for $TAG; nothing to finalize."
+            exit 0
           fi
 
-          RELEASE_ID="$(jq -r '.id // empty' <<<"$RELEASE_JSON")"
+          RELEASE_JSON="$(gh_api_with_retry "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
           IS_DRAFT="$(jq -r '.draft // false' <<<"$RELEASE_JSON")"
-          if [[ -z "$RELEASE_ID" ]]; then
-            echo "::error::GitHub returned a release without an ID for $TAG."
-            exit 1
-          fi
           if [[ "$IS_DRAFT" != "true" ]]; then
             echo "Release $TAG is already published; nothing to finalize."
             exit 0
