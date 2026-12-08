@@ -81,10 +81,10 @@ The 2026-12-04 bundle baseline shows a 32.2% reduction in root dashboard render-
 
 The Settings workspace now uses the same first-visit activation pattern as Modules and Automations. The initial active panel is mounted immediately; other settings panels are not mounted until selected. Visited panels remain under React `Activity` to preserve drafts. React's documentation confirms hidden Activity children still render at lower priority and their Effects are cleaned up, so the child gate is necessary to defer first-time module loading. Verify actual client chunk requests on Android WebView before assigning a measured performance gain.
 
-## Dashboard Optimization Tools (`web-vitals`, `perfume.js`, `@react-three/fiber`)
+## Headless Developer Optimization Tooling (`web-vitals`, `perfume.js`, `@react-three/fiber`)
 
-The Settings → Stability & Optimization section (`features/settings/components/stability-section/OptimizationToolsCard.tsx`) now integrates three on-demand diagnostic and optimization modules while preserving zero first-paint overhead for normal sessions:
-- **`web-vitals/attribution`** (`lib/webVitalsMonitor.ts`): Lazy-loaded official Core Web Vitals (`LCP`, `INP`, `CLS`, `FCP`, `TTFB`) with ratings and element/subpart attribution, wired into `window.__dashboardPerf`.
-- **`perfume.js`** (`lib/perfumeMonitor.ts`): Lazy-loaded RUM telemetry for Navigation Timing, network/device capability classification, storage estimates, and interactive User Timing probes (`start`/`end`/`markNTBT`).
-- **`@react-three/fiber`** (`features/settings/components/stability-section/SpatialR3fDiagnosticsCanvas.tsx` + `features/iot/components/spatial/spatialWebglProbe.ts`): Dynamically imported (`ssr: false`) only when explicitly launched; probes WebGL2/software-rasterizer status, mounts a theme-synchronized `RoomEnvironment` PBR hardware rig, and reports live `gl.info` draw calls, triangles, geometry/texture memory, DPR, and frame cadence.
+All three packages are integrated strictly as headless, lazy-loaded developer optimization hooks under `window.__dashboardPerf` (zero user-facing UI and zero initial-bundle overhead in normal production sessions; auto-active in development, `?diagnostics=1`, or `localStorage.dashboard_perf_diagnostics="1"`):
+- **`web-vitals/attribution`** (`lib/webVitalsMonitor.ts`): Official Core Web Vitals (`LCP`, `INP`, `CLS`, `FCP`, `TTFB`) with ratings and element/subpart attribution via `window.__dashboardPerf.getReport().webVitals`.
+- **`perfume.js`** (`lib/perfumeMonitor.ts`): RUM Navigation Timing, network/device capability classification, storage estimates, and User Timing marks (`window.__dashboardPerf.startMark`, `endMark`, `runPerfumeProbe`, plus automatic `dashboard_spatial_init` timing in `SpatialWorkspace.tsx`).
+- **`@react-three/fiber`** (`lib/r3fDiagnostics.ts`): Dynamically loaded only when `await window.__dashboardPerf.probeR3f()` is invoked; runs an offscreen single-frame R3F reconciler/WebGL capability probe (`gl.info`, GPU renderer, software-GL detection) and immediately disposes the root and GL context.
 

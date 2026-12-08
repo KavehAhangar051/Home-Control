@@ -14,6 +14,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { IoTWorkspaceProps } from "@/features/iot/components/workspace/core/types";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { endPerfumeMark, startPerfumeMark } from "@/lib/perfumeMonitor";
 import SpatialChromeBar from "./SpatialChromeBar";
 import { SpatialGroupHtmlCard, SpatialSegmentHtmlCard } from "./SpatialNodeHtml";
 import SpatialWebGLFallback, { type SpatialWebGLFailureReason } from "./SpatialWebGLFallback";
@@ -171,6 +172,8 @@ export default function SpatialWorkspace({
 
     let engine: SpatialSceneEngine;
 
+    startPerfumeMark("dashboard_spatial_init");
+
     try {
       engine = new SpatialSceneEngine({
         canvasMountEl,
@@ -190,6 +193,7 @@ export default function SpatialWorkspace({
         },
       });
     } catch {
+      endPerfumeMark("dashboard_spatial_init");
       setWebglFailure("init-error");
 
       return;
@@ -208,6 +212,7 @@ export default function SpatialWorkspace({
     }
 
     engine.syncNodes(ctx.nodes, ctx.visibleNodeIds);
+    endPerfumeMark("dashboard_spatial_init");
 
     return () => {
       engineRef.current = null;

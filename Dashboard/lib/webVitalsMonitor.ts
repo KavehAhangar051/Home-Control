@@ -28,8 +28,6 @@ export interface WebVitalsSnapshot {
   updatedAt: number;
 }
 
-type WebVitalsListener = (snapshot: WebVitalsSnapshot) => void;
-
 const EMPTY_METRICS: Record<WebVitalName, WebVitalRecord | null> = {
   LCP: null,
   INP: null,
@@ -45,8 +43,6 @@ let snapshot: WebVitalsSnapshot = {
   metrics: { ...EMPTY_METRICS },
   updatedAt: 0,
 };
-
-const listeners = new Set<WebVitalsListener>();
 
 function roundMetric(name: WebVitalName, value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -86,14 +82,6 @@ function cloneSnapshot(): WebVitalsSnapshot {
   };
 }
 
-function emit(): void {
-  const current = cloneSnapshot();
-
-  for (const listener of listeners) {
-    listener(current);
-  }
-}
-
 function recordMetric(record: WebVitalRecord): void {
   snapshot = {
     active: true,
@@ -103,7 +91,6 @@ function recordMetric(record: WebVitalRecord): void {
     },
     updatedAt: record.updatedAt,
   };
-  emit();
 }
 
 function handleLCP(metric: LCPMetricWithAttribution): void {
@@ -226,7 +213,6 @@ export function startWebVitalsMonitor(): void {
         active: true,
         updatedAt: Date.now(),
       };
-      emit();
 
       onLCP(handleLCP, { reportAllChanges: true });
       onINP(handleINP, { reportAllChanges: true });
@@ -248,14 +234,5 @@ export function resetWebVitalsSnapshot(): void {
     active: isStarted,
     metrics: { ...EMPTY_METRICS },
     updatedAt: Date.now(),
-  };
-  emit();
-}
-
-export function subscribeWebVitals(listener: WebVitalsListener): () => void {
-  listeners.add(listener);
-
-  return () => {
-    listeners.delete(listener);
   };
 }

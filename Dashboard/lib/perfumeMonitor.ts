@@ -39,7 +39,6 @@ export interface PerfumeSnapshot {
   updatedAt: number;
 }
 
-type PerfumeListener = (snapshot: PerfumeSnapshot) => void;
 type PerfumeModule = typeof import("perfume.js");
 
 const MAX_METRIC_ENTRIES = 16;
@@ -59,8 +58,6 @@ let snapshot: PerfumeSnapshot = {
   customMeasures: [],
   updatedAt: 0,
 };
-
-const listeners = new Set<PerfumeListener>();
 
 function roundValue(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -85,14 +82,6 @@ function cloneSnapshot(): PerfumeSnapshot {
   };
 }
 
-function emit(): void {
-  const current = cloneSnapshot();
-
-  for (const listener of listeners) {
-    listener(current);
-  }
-}
-
 function handleAnalytics(options: IAnalyticsTrackerOptions): void {
   const { metricName, data, rating, navigatorInformation, navigationType } = options;
   const now = Date.now();
@@ -108,7 +97,6 @@ function handleAnalytics(options: IAnalyticsTrackerOptions): void {
       navigationTiming: data as IPerfumeNavigationTiming,
       updatedAt: now,
     };
-    emit();
 
     return;
   }
@@ -121,7 +109,6 @@ function handleAnalytics(options: IAnalyticsTrackerOptions): void {
       networkInfo: data as IPerfumeNetworkInformation,
       updatedAt: now,
     };
-    emit();
 
     return;
   }
@@ -137,7 +124,6 @@ function handleAnalytics(options: IAnalyticsTrackerOptions): void {
       storageEstimate: { usageMb: usage, quotaMb: quota },
       updatedAt: now,
     };
-    emit();
 
     return;
   }
@@ -164,7 +150,6 @@ function handleAnalytics(options: IAnalyticsTrackerOptions): void {
         customMeasures: nextCustom,
         updatedAt: now,
       };
-      emit();
 
       return;
     }
@@ -188,7 +173,6 @@ function handleAnalytics(options: IAnalyticsTrackerOptions): void {
       metrics: nextMetrics,
       updatedAt: now,
     };
-    emit();
   }
 }
 
@@ -217,7 +201,6 @@ export function startPerfumeMonitor(): void {
         active: true,
         updatedAt: Date.now(),
       };
-      emit();
     })
     .catch(() => {
       isStarting = false;
@@ -246,7 +229,7 @@ export function endPerfumeMark(markName: string): void {
 
 /**
  * Executes a real animation-frame roundtrip measured through Perfume.js start/end marks
- * and triggers Perfume.js NTBT tracking for interactive verification.
+ * and triggers Perfume.js NTBT tracking for developer profiling.
  */
 export function runPerfumeSelfProbe(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
@@ -305,14 +288,5 @@ export function resetPerfumeSnapshot(): void {
     metrics: [],
     customMeasures: [],
     updatedAt: Date.now(),
-  };
-  emit();
-}
-
-export function subscribePerfume(listener: PerfumeListener): () => void {
-  listeners.add(listener);
-
-  return () => {
-    listeners.delete(listener);
   };
 }

@@ -4,11 +4,15 @@ import { useEffect } from "react";
 import { debugLog } from "@/lib/debug";
 import { FrameBudgetTracker, type FrameBudgetSnapshot } from "@/lib/frameBudget";
 import {
+  endPerfumeMark,
   getPerfumeSnapshot,
   type PerfumeSnapshot,
   resetPerfumeSnapshot,
+  runPerfumeSelfProbe,
+  startPerfumeMark,
   startPerfumeMonitor,
 } from "@/lib/perfumeMonitor";
+import type { R3fProbeSnapshot } from "@/lib/r3fDiagnostics";
 import {
   getWebVitalsSnapshot,
   resetWebVitalsSnapshot,
@@ -16,7 +20,7 @@ import {
   type WebVitalsSnapshot,
 } from "@/lib/webVitalsMonitor";
 
-export const DIAGNOSTICS_STORAGE_KEY = "dashboard_perf_diagnostics";
+const DIAGNOSTICS_STORAGE_KEY = "dashboard_perf_diagnostics";
 
 export interface DashboardPerfSnapshot {
   /** Largest Contentful Paint (ms) if reported by the browser. */
@@ -86,6 +90,10 @@ export interface DashboardLoafAttribution {
 export interface DashboardPerfHandle {
   getReport: () => DashboardPerfSnapshot;
   reset: () => void;
+  startMark: (name: string) => void;
+  endMark: (name: string) => void;
+  runPerfumeProbe: () => Promise<void>;
+  probeR3f: () => Promise<R3fProbeSnapshot>;
 }
 
 declare global {
@@ -234,42 +242,6 @@ function getLoafAttribution(entry: LongAnimationFrameEntry): DashboardLoafAttrib
       firstUIEventTimestamp > 0 ? roundDuration(firstUIEventTimestamp) : null,
     scripts,
   };
-}
-
-export function isDiagnosticsPersisted(): boolean {
-  if (typeof window === "undefined") return false;
-
-  try {
-    return window.localStorage.getItem(DIAGNOSTICS_STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function setDiagnosticsPersisted(enabled: boolean): void {
-  if (typeof window === "undefined") return;
-
-  try {
-    if (enabled) {
-      window.localStorage.setItem(DIAGNOSTICS_STORAGE_KEY, "1");
-    } else {
-      window.localStorage.removeItem(DIAGNOSTICS_STORAGE_KEY);
-    }
-  } catch {
-    // Ignore storage access failures in restricted environments.
-  }
-
-  if (enabled) {
-    startWebVitalsMonitor();
-    startPerfumeMonitor();
-    window.__dashboardPerf?.getReport();
-  }
-}
-
-export function getDashboardPerfReport(): DashboardPerfSnapshot | null {
-  if (typeof window === "undefined") return null;
-
-  return window.__dashboardPerf?.getReport() ?? null;
 }
 
 function shouldAutoEnablePerfObservers(): boolean {
@@ -500,6 +472,23 @@ export function usePerfObserver(): void {
         resetPerfumeSnapshot();
         lastFrameTimestamp = 0;
         snapshot = createInitialSnapshot([...activeTypes]);
+      },
+      startMark: (name: string) => {
+        startObservers();
+        startPerfumeMark(name);
+      },
+      endMark: (name: string) => {
+        endPerfumeMark(name);
+      },
+      runPerfumeProbe: () => {
+        startObservers();
+
+        return runPerfumeSelfProbe();
+      },
+      probeR3f: async () => {
+        const { probeR3fRenderer } = await import("@/lib/r3fDiagnostics");
+
+        return probeR3fRenderer();
       },
     };
 
