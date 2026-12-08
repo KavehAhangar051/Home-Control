@@ -1,3 +1,10 @@
+## 1.20.0 — Calibrated LDR light sensing and LM35 thresholds
+
+- Adds an LDR analog sensor model with editable reference lux-meter calibration points, validation for monotonic ADC/Lux curves, and explicit Apply/Reset behavior. Lux is displayed and available to interpreted conditions only after calibration is valid and applied; otherwise the segment remains in raw ADC mode.
+- Adds calibrated Lux display and macro-condition support, including inverse conversion and analog range editing for either voltage-divider direction while preserving raw ADC rule storage and device contracts.
+- Changes LM35 minimum-send-change controls to accept °C and convert the requested physical delta to the integer ADC threshold expected by the existing ESP32 firmware. Temperature deltas are preserved across ADC resolution and calibration updates.
+- Keeps ESP32 firmware, MQTT/WebSocket payloads, backend services and Native code unchanged.
+
 ## 1.19.0 — Group-level segment personalization
 
 - Adds a dedicated group-personalization mode to the existing Modules personalization workspace, allowing one background tint, accent border and decorative CSS pattern to be applied across every segment in a selected group.

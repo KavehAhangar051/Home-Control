@@ -12,6 +12,8 @@ import {
   type AnalogInputSegmentOptions,
   analogInputDisplayToRawValue,
   clampAdcResolution,
+  getAnalogInputDisplayRange,
+  normalizeAnalogInputInterpretation,
   isAnalogInputType,
   normalizeAnalogInputConfig,
   percentToAdcValue,
@@ -606,23 +608,27 @@ function encodeConditionListForWire(
     }
 
     const matchedSeg = segments?.find((s) => s.pin.trim() === String(parsedPin));
-    const rawValInput = isJsonNumber(c.value) ? Math.max(0, Math.round(c.value)) : 0;
+    const preserveInterpretedPrecision = c.parameter === "analog_input" && c.unit === "interpreted";
+    const rawValInput = isJsonNumber(c.value)
+      ? Math.max(0, preserveInterpretedPrecision ? c.value : Math.round(c.value))
+      : 0;
 
     const rawMaxInput = isJsonNumber(c.maxValue)
-      ? Math.max(0, Math.round(c.maxValue))
+      ? Math.max(0, preserveInterpretedPrecision ? c.maxValue : Math.round(c.maxValue))
       : rawValInput;
 
     const resolveVal = (v: number): number => {
-      if (
-        c.parameter === "analog_input" &&
-        c.unit === "interpreted" &&
-        matchedSeg?.analogInterpretation?.model === "lm35"
-      ) {
-        return analogInputDisplayToRawValue(
-          v,
-          matchedSeg.analogInterpretation,
-          matchedSeg.adcResolution,
+      if (c.parameter === "analog_input" && c.unit === "interpreted") {
+        const interpretation = normalizeAnalogInputInterpretation(
+          matchedSeg?.analogInterpretation,
+          matchedSeg?.analogInputSource ?? "sensor",
+          matchedSeg?.adcResolution,
         );
+        const displayRange = getAnalogInputDisplayRange(interpretation, matchedSeg?.adcResolution);
+
+        return displayRange.unit === "ADC"
+          ? 0
+          : analogInputDisplayToRawValue(v, interpretation, matchedSeg?.adcResolution);
       }
 
       if (c.unit !== "raw") {

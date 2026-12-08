@@ -16,6 +16,9 @@ import {
   adcValueToPercent,
   analogInputRawToDisplayValue,
   clampAdcResolution,
+  getAnalogInputDisplayRange,
+  normalizeAnalogInputInterpretation,
+  MAX_INTERPRETED_ANALOG_VALUE,
   isAnalogInputSegment,
   isDigitalInputSegment,
   isReadOnlyInputSegment,
@@ -421,12 +424,27 @@ export function evaluateMacroCondition(
         : (segment?.analogValue ?? 0);
 
       const unit: MacroValueUnit = condition.unit ?? "percent";
+      const interpretedRange = getAnalogInputDisplayRange(
+        normalizeAnalogInputInterpretation(
+          segment?.analogInterpretation,
+          segment?.analogInputSource ?? "sensor",
+          segment?.adcResolution,
+        ),
+        segment?.adcResolution,
+      );
+
+      if (unit === "interpreted" && interpretedRange.unit === "ADC") {
+        return {
+          passed: false,
+          fallbackReason: "برای شرط شدت نور یا دما، ابتدا سنسور آنالوگ را کالیبره کنید.",
+        };
+      }
 
       const currentVal =
         unit === "raw"
           ? rawValue
-          : unit === "interpreted" && segment?.analogInterpretation?.model === "lm35"
-            ? analogInputRawToDisplayValue(rawValue, segment.analogInterpretation, resolution)
+          : unit === "interpreted"
+            ? analogInputRawToDisplayValue(rawValue, segment?.analogInterpretation, resolution)
             : adcValueToPercent(rawValue, resolution);
 
       const op: MacroNumericOperator = isMacroNumericOperator(condition.operator)
@@ -766,7 +784,12 @@ function normalizeMacroActionCondition(
       raw.unit === "raw" || raw.unit === "interpreted" ? raw.unit : "percent";
 
     const val = isJsonNumber(raw.value) ? Math.max(0, raw.value) : 0;
-    const unitMax = unit === "raw" ? MAX_ANALOG_OUTPUT_VALUE : unit === "interpreted" ? 150 : 100;
+    const unitMax =
+      unit === "raw"
+        ? MAX_ANALOG_OUTPUT_VALUE
+        : unit === "interpreted"
+          ? MAX_INTERPRETED_ANALOG_VALUE
+          : 100;
 
     normalized.operator = op;
     normalized.unit = unit;

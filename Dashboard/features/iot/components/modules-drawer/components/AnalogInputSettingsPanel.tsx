@@ -5,6 +5,8 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
 import {
+  analogInputDisplayDeltaToRawValue,
+  analogInputRawDeltaToDisplayValue,
   getAdcMaxValue,
   MAX_ADC_SAMPLE_INTERVAL_MS,
   MIN_ADC_DELTA_THRESHOLD,
@@ -37,6 +39,13 @@ export default function AnalogInputSettingsPanel({
   setInterpretation,
 }: AnalogInputSettingsPanelProps) {
   const maxValue = getAdcMaxValue(adcResolution);
+  const usesLm35 = analogInputSource === "sensor" && interpretation.model === "lm35";
+  const deltaDisplayValue = usesLm35
+    ? analogInputRawDeltaToDisplayValue(adcDeltaThreshold, interpretation, adcResolution)
+    : adcDeltaThreshold;
+  const deltaDisplayMax = usesLm35
+    ? Math.min(150, analogInputRawDeltaToDisplayValue(maxValue, interpretation, adcResolution))
+    : maxValue;
 
   return (
     <section className="space-y-4">
@@ -88,7 +97,12 @@ export default function AnalogInputSettingsPanel({
               onChange={(event) =>
                 setInterpretation({
                   ...interpretation,
-                  model: event.target.value === "lm35" ? "lm35" : "raw",
+                  model:
+                    event.target.value === "lm35"
+                      ? "lm35"
+                      : event.target.value === "ldr"
+                        ? "ldr"
+                        : "raw",
                 })
               }
               className="h-11 font-sans text-base sm:text-sm"
@@ -98,6 +112,9 @@ export default function AnalogInputSettingsPanel({
               </option>
               <option value="lm35" className="bg-card-bg-solid">
                 LM35 — دما
+              </option>
+              <option value="ldr" className="bg-card-bg-solid">
+                LDR — شدت نور
               </option>
             </Select>
           </div>
@@ -265,6 +282,12 @@ export default function AnalogInputSettingsPanel({
           </div>
         )}
 
+      {analogInputSource === "sensor" && interpretation.model === "ldr" && (
+        <p className="rounded-lg border border-border-color bg-bg-primary px-3 py-2 text-xs leading-5 text-text-secondary">
+          لوکس فقط پس از کالیبراسیون با لوکس‌متر نمایش داده می‌شود؛ پیش از آن واحد ADC است.
+        </p>
+      )}
+
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-semibold text-text-primary">تنظیمات ADC</span>
@@ -317,19 +340,26 @@ export default function AnalogInputSettingsPanel({
           </div>
           <div className="space-y-2 @min-[480px]:col-span-2">
             <Label htmlFor="adc-delta-input" className="text-sm font-semibold text-text-primary">
-              حداقل تغییر برای ارسال مقدار
+              {usesLm35 ? "حداقل تغییر دما برای ارسال (°C)" : "حداقل تغییر برای ارسال مقدار (ADC)"}
             </Label>
             <Input
               id="adc-delta-input"
               name="segment-adc-delta-threshold"
               type="number"
-              min={MIN_ADC_DELTA_THRESHOLD}
-              max={maxValue}
-              value={adcDeltaThreshold}
+              min={usesLm35 ? 0.1 : MIN_ADC_DELTA_THRESHOLD}
+              max={usesLm35 ? deltaDisplayMax : maxValue}
+              step={usesLm35 ? 0.1 : 1}
+              value={usesLm35 ? deltaDisplayValue.toFixed(1) : adcDeltaThreshold}
               onChange={(event) => {
-                const value = Number.parseInt(event.target.value, 10);
-
-                if (Number.isFinite(value)) setAdcDeltaThreshold(value);
+                const value = usesLm35
+                  ? Number.parseFloat(event.target.value)
+                  : Number.parseInt(event.target.value, 10);
+                if (!Number.isFinite(value)) return;
+                setAdcDeltaThreshold(
+                  usesLm35
+                    ? analogInputDisplayDeltaToRawValue(value, interpretation, adcResolution)
+                    : value,
+                );
               }}
               className="h-11 font-mono text-base tabular-nums sm:text-sm"
               dir="ltr"
@@ -337,7 +367,14 @@ export default function AnalogInputSettingsPanel({
           </div>
         </div>
         <p className="text-xs leading-5 text-text-secondary">
-          تنظیمات نمونه‌برداری و حداقل تغییر، فقط نحوه خواندن و ارسال مقدار خام را کنترل می‌کنند.
+          {usesLm35
+            ? `مقدار برحسب درجه وارد می‌شود؛ ضریب فعلی حدود ${Math.max(
+                1,
+                Math.round(
+                  1 / analogInputRawDeltaToDisplayValue(1, interpretation, adcResolution),
+                ),
+              )} واحد ADC برای ESP32 است. کالیبراسیون، تبدیل را دقیق‌تر می‌کند.`
+            : "تنظیمات نمونه‌برداری و حداقل تغییر، فقط نحوه خواندن و ارسال مقدار خام ADC را کنترل می‌کنند."}
         </p>
       </div>
     </section>

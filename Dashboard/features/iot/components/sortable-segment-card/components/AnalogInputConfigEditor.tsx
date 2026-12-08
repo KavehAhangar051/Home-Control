@@ -8,6 +8,8 @@ import { Select } from "@/components/ui/select";
 import { useOptionalDashboard } from "@/features/dashboard/context/DashboardContext";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
+  analogInputDisplayDeltaToRawValue,
+  analogInputRawDeltaToDisplayValue,
   analogInputRawToDisplayValue,
   clampAdcDeltaThreshold,
   clampAdcResolution,
@@ -25,6 +27,7 @@ import {
   normalizeAnalogInputInterpretation,
   rescaleAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
+import LdrCalibrationEditor from "./LdrCalibrationEditor";
 import type { SegmentData } from "../core/types";
 
 interface AnalogInputConfigEditorProps {
@@ -69,13 +72,14 @@ export default function AnalogInputConfigEditor({
   const persistConfig = (
     nextSource: "sensor" | "resistor",
     nextInterpretation: typeof interpretation,
+    nextDeltaThreshold = deltaThreshold,
   ) => {
     if (!dashboard?.handleUpdateAnalogInputConfig) return false;
 
     const normalized = normalizeAnalogInputConfig({
       adcResolution: resolution,
       adcSampleIntervalMs: clampAdcSampleInterval(sampleIntervalMs),
-      adcDeltaThreshold: clampAdcDeltaThreshold(deltaThreshold, resolution),
+      adcDeltaThreshold: clampAdcDeltaThreshold(nextDeltaThreshold, resolution),
       adcHighThreshold: segment.adcHighThreshold,
       adcLowThreshold: segment.adcLowThreshold,
     });
@@ -114,9 +118,20 @@ export default function AnalogInputConfigEditor({
         );
 
   const updateCalibration = (nextCalibration: typeof calibration) => {
+    const temperatureDelta = analogInputRawDeltaToDisplayValue(
+      deltaThreshold,
+      interpretation,
+      resolution,
+    );
     const nextInterpretation = { ...interpretation, lm35Calibration: nextCalibration };
+    const nextDeltaThreshold = analogInputDisplayDeltaToRawValue(
+      temperatureDelta,
+      nextInterpretation,
+      resolution,
+    );
     setInterpretation(nextInterpretation);
-    persistConfig(source, nextInterpretation);
+    setDeltaThreshold(nextDeltaThreshold);
+    persistConfig(source, nextInterpretation, nextDeltaThreshold);
   };
 
   const handleAddCalibrationPoint = () => {
@@ -158,11 +173,32 @@ export default function AnalogInputConfigEditor({
 
   const handleResolutionChange = (value: number) => {
     const nextResolution = clampAdcResolution(value);
-    setInterpretation((current) =>
-      rescaleAnalogInputInterpretation(current, source, resolution, nextResolution),
+    const temperatureDelta =
+      source === "sensor" && interpretation.model === "lm35"
+        ? analogInputRawDeltaToDisplayValue(deltaThreshold, interpretation, resolution)
+        : null;
+    const nextInterpretation = rescaleAnalogInputInterpretation(
+      interpretation,
+      source,
+      resolution,
+      nextResolution,
     );
+    const nextDeltaThreshold =
+      temperatureDelta === null
+        ? clampAdcDeltaThreshold(deltaThreshold, nextResolution)
+        : analogInputDisplayDeltaToRawValue(temperatureDelta, nextInterpretation, nextResolution);
+
+    setInterpretation(nextInterpretation);
     setResolution(nextResolution);
-    setDeltaThreshold((current) => clampAdcDeltaThreshold(current, nextResolution));
+    setDeltaThreshold(nextDeltaThreshold);
+  };
+
+  const handleLdrCalibrationChange = (nextCalibration: NonNullable<typeof interpretation.ldrCalibration>) => {
+    setInterpretation((current) => ({ ...current, ldrCalibration: nextCalibration }));
+  };
+
+  const handleLdrCalibrationCommit = (nextCalibration: NonNullable<typeof interpretation.ldrCalibration>) => {
+    persistConfig(source, { ...interpretation, ldrCalibration: nextCalibration });
   };
 
   const handleSourceChange = (nextSource: "sensor" | "resistor") => {
@@ -222,7 +258,12 @@ export default function AnalogInputConfigEditor({
             onChange={(event) => {
               const nextInterpretation = {
                 ...interpretation,
-                model: event.target.value === "lm35" ? ("lm35" as const) : ("raw" as const),
+                model:
+                  event.target.value === "lm35"
+                    ? ("lm35" as const)
+                    : event.target.value === "ldr"
+                      ? ("ldr" as const)
+                      : ("raw" as const),
               };
 
               setInterpretation(nextInterpretation);
@@ -235,6 +276,9 @@ export default function AnalogInputConfigEditor({
             </option>
             <option value="lm35" className="bg-card-bg-solid">
               LM35 — دما
+            </option>
+            <option value="ldr" className="bg-card-bg-solid">
+              LDR — شدت نور
             </option>
           </Select>
         </div>
@@ -867,29 +911,49 @@ export default function AnalogInputConfigEditor({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <Label
-            htmlFor={`analog-delta-threshold-${segment.id}`}
-            className="text-xs text-text-secondary"
-          >
-            حداقل تغییر (Delta)
+          <Label htmlFor={`analog-delta-threshold-${segment.id}`} className="text-xs text-text-secondary">
+            {interpretation.model === "lm35" ? "حداقل تغییر دما (°C)" : "حداقل تغییر (ADC)"}
           </Label>
           <Input
             id={`analog-delta-threshold-${segment.id}`}
             type="number"
             dir="ltr"
-            min={MIN_ADC_DELTA_THRESHOLD}
-            max={maxValue}
-            value={deltaThreshold}
-            onChange={(event) => setDeltaThreshold(Number(event.target.value))}
+            min={interpretation.model === "lm35" ? 0.1 : MIN_ADC_DELTA_THRESHOLD}
+            max={interpretation.model === "lm35"
+              ? Math.min(150, analogInputRawDeltaToDisplayValue(maxValue, interpretation, resolution))
+              : maxValue}
+            step={interpretation.model === "lm35" ? 0.1 : 1}
+            value={interpretation.model === "lm35"
+              ? analogInputRawDeltaToDisplayValue(deltaThreshold, interpretation, resolution).toFixed(1)
+              : deltaThreshold}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              if (!Number.isFinite(value)) return;
+              setDeltaThreshold(
+                interpretation.model === "lm35"
+                  ? analogInputDisplayDeltaToRawValue(value, interpretation, resolution)
+                  : value,
+              );
+            }}
             onBlur={() => setDeltaThreshold((value) => clampAdcDeltaThreshold(value, resolution))}
             className="h-10 sm:h-8 w-full bg-secondary font-mono tabular-nums text-base sm:text-xs"
           />
         </div>
       </div>
 
+      {source === "sensor" && interpretation.model === "ldr" && (
+        <LdrCalibrationEditor
+          calibration={interpretation.ldrCalibration ?? { points: [], applied: null }}
+          liveRawValue={liveRawValue}
+          resolution={resolution}
+          onChange={handleLdrCalibrationChange}
+          onCommit={handleLdrCalibrationCommit}
+        />
+      )}
+
       <p className="text-xs leading-5 text-text-secondary">
         نوع سنسور، کالیبراسیون و نحوه نمایش فقط در داشبورد ذخیره می‌شوند؛ تنظیمات ADC روی ESP32 اعمال
-        می‌شوند.
+        می‌شوند. تا پیش از اعمال کالیبراسیون LDR، مقدار آن با واحد ADC باقی می‌ماند.
       </p>
 
       <button

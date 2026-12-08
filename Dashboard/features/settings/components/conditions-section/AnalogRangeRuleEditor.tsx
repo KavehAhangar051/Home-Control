@@ -72,14 +72,33 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   const toRaw = (display: number) =>
     analogInputDisplayToRawValue(display, interpretation, resolution);
 
+  const displayDirection = toDisplay(maxAdcValue) >= toDisplay(0) ? 1 : -1;
+  const ldrCalibrationPoints =
+    interpretation.model === "ldr" ? (interpretation.ldrCalibration?.applied?.points ?? []) : [];
+  const ldrRawMin = ldrCalibrationPoints.length > 0
+    ? Math.min(...ldrCalibrationPoints.map((point) => point.rawAdc))
+    : 0;
+  const ldrRawMax = ldrCalibrationPoints.length > 0
+    ? Math.max(...ldrCalibrationPoints.map((point) => point.rawAdc))
+    : maxAdcValue;
+  const rawCalibrationOrigin = displayDirection > 0 ? 0 : maxAdcValue;
+  const ldrCalibrationOrigin = displayDirection > 0 ? ldrRawMin : ldrRawMax;
   const calibrationOrigin =
-    interpretation.model === "lm35" ? interpretation.lm35Calibration.rawAt0C : 0;
-
-  const maxRawHysteresis = getMaxAnalogHysteresis(resolution);
-
-  const maxHysteresisDisplay = Math.max(
-    0,
-    toDisplay(Math.min(maxAdcValue, calibrationOrigin + maxRawHysteresis)) -
+    interpretation.model === "lm35"
+      ? interpretation.lm35Calibration.rawAt0C
+      : interpretation.model === "ldr" && ldrCalibrationPoints.length > 1
+        ? ldrCalibrationOrigin
+        : rawCalibrationOrigin;
+  const calibrationRawSpan =
+    interpretation.model === "ldr" && ldrCalibrationPoints.length > 1
+      ? Math.max(1, ldrRawMax - ldrRawMin)
+      : maxAdcValue;
+  const maxRawHysteresis = Math.min(
+    getMaxAnalogHysteresis(resolution),
+    calibrationRawSpan,
+  );
+  const maxHysteresisDisplay = Math.abs(
+    toDisplay(clampAdcValue(calibrationOrigin + displayDirection * maxRawHysteresis, resolution)) -
       toDisplay(calibrationOrigin),
   );
 
@@ -94,12 +113,14 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   );
 
   const displayRanges = normalizedRanges.map((range) => {
-    const displayMin = toDisplay(range.minValue);
-    const displayMax = toDisplay(range.maxValue);
-
-    const displayHysteresis = Math.max(
-      0,
-      toDisplay(Math.min(maxAdcValue, range.minValue + range.hysteresis)) - displayMin,
+    const rawStartDisplay = toDisplay(range.minValue);
+    const rawEndDisplay = toDisplay(range.maxValue);
+    const displayMin = Math.min(rawStartDisplay, rawEndDisplay);
+    const displayMax = Math.max(rawStartDisplay, rawEndDisplay);
+    const rawAtDisplayMin = rawStartDisplay <= rawEndDisplay ? range.minValue : range.maxValue;
+    const displayHysteresis = Math.abs(
+      toDisplay(clampAdcValue(rawAtDisplayMin + displayDirection * range.hysteresis, resolution)) -
+        displayMin,
     );
 
     return { ...range, minValue: displayMin, maxValue: displayMax, hysteresis: displayHysteresis };
@@ -160,21 +181,23 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
     const suggestedMax =
       suggestedMin > displayRange.min ? displayRange.max : Math.round(displayRange.max * 0.5);
 
-    const rawSuggestedHysteresis = getSuggestedAnalogHysteresis(resolution);
-
-    const displayHysteresis = Math.max(
-      0,
-      toDisplay(Math.min(maxAdcValue, calibrationOrigin + rawSuggestedHysteresis)) -
-        toDisplay(calibrationOrigin),
+    const rawSuggestedHysteresis = Math.min(
+      getSuggestedAnalogHysteresis(resolution),
+      maxRawHysteresis,
     );
-
-    const rawMin = toRaw(suggestedMin);
-    const rawMax = toRaw(suggestedMax);
+    const suggestedRawStart = toRaw(suggestedMin);
+    const displayHysteresis = Math.abs(
+      toDisplay(clampAdcValue(suggestedRawStart + displayDirection * rawSuggestedHysteresis, resolution)) -
+        suggestedMin,
+    );
+    const suggestedRawEnd = toRaw(suggestedMax);
+    const rawMin = Math.min(suggestedRawStart, suggestedRawEnd);
+    const rawMax = Math.max(suggestedRawStart, suggestedRawEnd);
 
     const newRange: AnalogRangeRule = {
       minValue: rawMin,
       maxValue: rawMax,
-      hysteresis: Math.max(0, toRaw(suggestedMin + displayHysteresis) - rawMin),
+      hysteresis: Math.abs(toRaw(suggestedMin + displayHysteresis) - suggestedRawStart),
       onEnterActions: defaultAction ? [defaultAction] : [],
       onExitActions: [],
       enabled: true,
@@ -191,9 +214,11 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
     const next = normalizedRanges.map((range, i) => {
       if (i !== index) return range;
       const merged = { ...displayRanges[i], ...updates };
-      const rawMin = toRaw(merged.minValue);
-      const rawMax = toRaw(merged.maxValue);
-      const rawHysteresis = Math.max(0, toRaw(merged.minValue + merged.hysteresis) - rawMin);
+      const convertedMin = toRaw(merged.minValue);
+      const convertedMax = toRaw(merged.maxValue);
+      const rawMin = Math.min(convertedMin, convertedMax);
+      const rawMax = Math.max(convertedMin, convertedMax);
+      const rawHysteresis = Math.abs(toRaw(merged.minValue + merged.hysteresis) - convertedMin);
 
       return {
         ...range,

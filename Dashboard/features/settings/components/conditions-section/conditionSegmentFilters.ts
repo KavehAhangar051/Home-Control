@@ -10,6 +10,7 @@ export type ConditionComponentFilter =
   | "pir"
   | "digital-generic"
   | "lm35"
+  | "ldr"
   | "analog-sensor"
   | "resistor";
 
@@ -21,6 +22,7 @@ export const CONDITION_COMPONENT_FILTERS: Array<{
   { value: "pir", label: "سنسور حرکتی · PIR" },
   { value: "digital-generic", label: "سنسور دیجیتال عمومی" },
   { value: "lm35", label: "سنسور دما · LM35" },
+  { value: "ldr", label: "سنسور نوری · LDR" },
   { value: "analog-sensor", label: "سنسور آنالوگ" },
   { value: "resistor", label: "ورودی مقاومتی" },
 ];
@@ -42,6 +44,7 @@ export function getConditionComponentFilter(
     if (segment.analogInputSource === "resistor") return "resistor";
 
     if (segment.analogInterpretation?.model === "lm35") return "lm35";
+    if (segment.analogInterpretation?.model === "ldr") return "ldr";
 
     return "analog-sensor";
   }

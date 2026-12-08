@@ -2,42 +2,54 @@
 
 ## Scope
 
-The dashboard owns interpretation and presentation metadata for `analog_input` segments. ESP32 continues to sample and publish the same filtered raw ADC integer; no sensor model, display mode, or calibration value is sent to the firmware.
+The dashboard owns sensor interpretation, calibration and presentation metadata for `analog_input` segments. ESP32 continues to sample and publish the same filtered raw ADC integer. Sensor models, calibration points and display preferences are not sent to firmware.
 
-The first supported physical sensor is LM35. The architecture keeps the model registry extensible so later sensor models can provide their own forward and inverse conversion functions.
+Supported models:
+
+- `raw`: generic analog sensors and resistor inputs; display and conditions use ADC counts.
+- `lm35`: temperature sensor; calibrated values use degrees Celsius.
+- `ldr`: photoresistor; Lux is available only after a valid reference-meter calibration has been applied.
+
+## LM35 temperature and send threshold
+
+LM35 nominal transfer slope is 10mV/°C. The dashboard's initial ADC scale is an estimate based on the ESP32 ADC range, not a board-specific calibration. The user can calibrate on the actual board using reference temperatures.
+
+The physical threshold shown in segment setup and settings is entered in °C. It is converted to raw ADC delta using the active LM35 calibration slope. Resolution changes and calibration updates preserve the configured physical delta as closely as the integer ADC threshold permits. The stored `adcDeltaThreshold` and the value sent to ESP32 remain integer ADC counts, so the firmware contract is unchanged.
+
+## LDR calibration
+
+An LDR does not measure Lux directly. Its resistance changes with illumination; the ESP32 reads the resulting voltage-divider ADC value. A reference lux meter is therefore required to assign physical Lux values.
+
+The dashboard stores draft calibration points as pairs of `rawAdc` and `lux`. LDR response is nonlinear and varies between individual parts, so the curve is calibrated empirically rather than inferred from one generic resistor formula. At least two points are required. A calibration is valid only when ADC values are unique and Lux values follow one strictly monotonic direction across the points. Both voltage-divider orientations are supported. Up to 32 points may be recorded.
+
+The applied curve uses piecewise-linear interpolation between the measured points. Values outside the calibrated ADC range are clamped to the nearest calibrated endpoint; the UI identifies that behavior. Editing draft points does not change live readings until the user applies a valid curve. Resetting calibration returns the segment to raw ADC display.
+
+Before a valid curve is applied, the card and condition editors expose only raw ADC. After application, the display unit is `lx` and interpreted conditions can use the calibrated Lux range. The dashboard does not claim Lux accuracy beyond the reference meter, calibration quality or the measured range.
 
 ## Segment metadata
 
 - `analogInputSource`: `sensor` or `resistor`.
-- `analogInterpretation.model`: `raw` or `lm35`.
+- `analogInterpretation.model`: `raw`, `lm35` or `ldr`.
 - `analogInterpretation.displayMode`: `text` or `gauge`.
-- `analogInterpretation.lm35Calibration.rawAt0C`: measured ADC count at 0°C.
-- `analogInterpretation.lm35Calibration.rawAt100C`: measured ADC count at 100°C.
+- `analogInterpretation.lm35Calibration`: legacy two-point and optional fitted linear calibration.
+- `analogInterpretation.ldrCalibration.points`: editable ADC/Lux reference pairs.
+- `analogInterpretation.ldrCalibration.applied`: validated active interpolation curve, kept separate from draft points.
 
-The initial calibration is an estimate, not a factory calibration. It derives the 100°C raw count from the original ESP32 ADC_11db approximate 3100mV upper range and LM35's 10mV/°C transfer slope. The user should calibrate both points on the actual board. The first dashboard implementation presents the 0..150°C single-supply range; negative temperature output requires a suitable negative supply and is not represented by this model.
-
-## Conversion contract
-
-For calibrated LM35 readings:
-
-`temperatureC = (raw - rawAt0C) * 100 / (rawAt100C - rawAt0C)`
-
-The result is clamped to 0..150°C. The inverse function uses the exact same calibration points to convert user-entered temperature boundaries back to raw ADC counts.
-
-ADC resolution changes rescale both calibration raw points proportionally. Interpretation metadata is normalized at the Cloudflare serialization boundary and remains dashboard-only.
+ADC resolution changes rescale all stored raw calibration points and applied models. Legacy segments without LDR metadata remain raw and are normalized without migration.
 
 ## Conditions and automations
 
 - Analog range rules remain stored in raw ADC units to preserve the existing device and Cloudflare contract.
-- The conditions editor converts those raw boundaries to the configured display unit for editing and converts them back through the same inverse function before validation and MQTT publication.
-- Hysteresis is displayed in the selected interpretation unit and converted to raw ADC delta before saving.
-- Macro guard conditions support an `interpreted` unit for LM35 inputs. Dashboard-side macro evaluation compares Celsius values. Device-side guard-condition frames convert Celsius boundaries back to raw ADC using the selected segment's calibration.
+- The editor maps raw range boundaries to the configured physical unit and maps edited values back to ordered raw ADC boundaries. Both increasing and decreasing sensor transfer curves are supported.
+- Hysteresis remains an ADC delta in storage and is converted to the displayed unit for editing.
+- Macro conditions can use an interpreted unit only when the selected sensor has a valid interpretation model: °C for LM35 and lx for calibrated LDR. Uncalibrated LDR inputs remain ADC-only.
+- Runtime macro evaluation uses the same forward conversion as the segment card. Validation uses the active model's actual min/max range.
 - Existing `raw` and `percent` condition units retain their behavior.
 
 ## Presentation
 
-The analog input card renders the interpreted value as either text or a compact gauge. The raw ADC count and resolution remain available in secondary telemetry for diagnostics. Generic sensors and resistor inputs continue to use raw ADC interpretation until a dedicated model is selected.
+The analog input card renders the interpreted value as text or a compact gauge. Raw ADC count and resolution remain available as secondary telemetry. LDR cards show ADC until calibration is applied; no placeholder or assumed Lux conversion is used.
 
 ## Hardware compatibility
 
-No Hardware or Database Worker protocol changes are required. Existing ADC sampling, filtering, MQTT telemetry, and binary rule frames remain unchanged; only the dashboard maps physical thresholds into the raw values the existing firmware already evaluates.
+No Hardware or Database Worker protocol changes are required. ADC sampling, filtering, MQTT telemetry, delta-threshold fields and binary rule frames remain unchanged. LM35 Celsius thresholds are converted to raw ADC counts in the dashboard; LDR calibration is dashboard-only.

@@ -5,6 +5,8 @@ import {
   type AnalogInputInterpretationConfig,
   type AnalogInputSegmentOptions,
   clampAdcDeltaThreshold,
+  analogInputDisplayDeltaToRawValue,
+  analogInputRawDeltaToDisplayValue,
   clampAdcResolution,
   DEFAULT_ADC_DELTA_THRESHOLD,
   DEFAULT_ADC_RESOLUTION,
@@ -226,11 +228,24 @@ export function useAddSegmentForm(
 
   const handleAdcResolutionChange = (nextRes: number) => {
     const clampedRes = clampAdcResolution(nextRes);
-    setAnalogInputInterpretation((current) =>
-      rescaleAnalogInputInterpretation(current, analogInputSource, adcResolution, clampedRes),
+    const nextInterpretation = rescaleAnalogInputInterpretation(
+      analogInputInterpretation,
+      analogInputSource,
+      adcResolution,
+      clampedRes,
     );
+    const temperatureDelta =
+      analogInputSource === "sensor" && analogInputInterpretation.model === "lm35"
+        ? analogInputRawDeltaToDisplayValue(adcDeltaThreshold, analogInputInterpretation, adcResolution)
+        : null;
+
+    setAnalogInputInterpretation(nextInterpretation);
     setAdcResolution(clampedRes);
-    setAdcDeltaThreshold((prev) => clampAdcDeltaThreshold(prev, clampedRes));
+    setAdcDeltaThreshold(
+      temperatureDelta === null
+        ? clampAdcDeltaThreshold(adcDeltaThreshold, clampedRes)
+        : analogInputDisplayDeltaToRawValue(temperatureDelta, nextInterpretation, clampedRes),
+    );
   };
 
   /**

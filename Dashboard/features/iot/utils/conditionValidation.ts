@@ -7,6 +7,8 @@ import {
   type AnalogInputInterpretationConfig,
   clampAdcResolution,
   getAdcMaxValue,
+  getAnalogInputDisplayRange,
+  normalizeAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
 import { clampPwmResolution, getAnalogMaxDuty } from "@/features/iot/utils/analogOutput";
 
@@ -89,25 +91,36 @@ export function validateConditionEntry(
   }
 
   if (cond.parameter === "analog_input") {
+    const interpretedRange = getAnalogInputDisplayRange(
+      normalizeAnalogInputInterpretation(
+        sourceSeg.analogInterpretation,
+        sourceSeg.analogInputSource ?? "sensor",
+        sourceSeg.adcResolution,
+      ),
+      sourceSeg.adcResolution,
+    );
+    if (cond.unit === "interpreted" && interpretedRange.unit === "ADC") {
+      return `${labelPrefix}: برای استفاده از واحد تفسیرشده، ابتدا سنسور را کالیبره کنید.`;
+    }
+
+    const minLimit = cond.unit === "interpreted" ? interpretedRange.min : 0;
     const maxLimit =
       cond.unit === "raw"
         ? getAdcMaxValue(clampAdcResolution(sourceSeg.adcResolution))
-        : cond.unit === "interpreted" && sourceSeg.analogInterpretation?.model === "lm35"
-          ? 150
-          : cond.unit === "interpreted"
-            ? -1
-            : 100;
+        : cond.unit === "interpreted"
+          ? interpretedRange.max
+          : 100;
 
     const val = cond.value ?? -1;
 
-    if (!Number.isFinite(val) || val < 0 || val > maxLimit) {
-      return `${labelPrefix}: مقدار شرط سنسور آنالوگ باید بین ۰ تا ${maxLimit} باشد.`;
+    if (!Number.isFinite(val) || val < minLimit || val > maxLimit) {
+      return `${labelPrefix}: مقدار شرط سنسور آنالوگ باید بین ${minLimit} تا ${maxLimit} باشد.`;
     }
 
     if (isRangeOperator(cond.operator)) {
       const maxV = cond.maxValue ?? -1;
 
-      if (!Number.isFinite(maxV) || maxV < 0 || maxV > maxLimit || val > maxV) {
+      if (!Number.isFinite(maxV) || maxV < minLimit || maxV > maxLimit || val > maxV) {
         return `${labelPrefix}: بازه شرط سنسور آنالوگ معتبر نیست (حداقل نباید از حداکثر بیشتر باشد).`;
       }
     }

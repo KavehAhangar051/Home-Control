@@ -1395,3 +1395,11 @@ Operational notes: users should import a model archive obtained from a trusted V
 - The Modules personalization workspace offers separate segment and group editors. Group edits remain local drafts until the explicit Save action and support background tint, accent border and CSS-generated patterns (dots, grid, diagonal, stripes and crosshatch).
 - `buildSegmentPersonalizationStyle` is the shared presentation resolver used by all segment-card renderers. Explicit per-segment background/border values override matching group defaults; group patterns remain inherited. Group and segment appearance stay outside the hardware segment schema, Cloudflare configuration, MQTT/WebSocket messages and ESP32 payloads.
 - CSS gradients are used instead of image assets. The pattern overlay is low-contrast and uses the dashboard's semantic text color token; preserve text contrast in both themes.
+
+
+## LDR calibration and physical ADC delta settings (8 December 2026)
+
+- Extends analog sensor interpretation with an LDR model backed by reference lux-meter points. Lux remains unavailable until a valid monotonic calibration curve is applied; the active curve supports either voltage-divider direction and is interpolated between measured points.
+- Extends interpreted analog conditions and range editing to calibrated Lux while keeping persisted and transmitted device thresholds in raw ADC units. Reverse-direction LDR curves retain ordered ADC boundaries and positive hysteresis.
+- Makes LM35 minimum-send-change controls accept Celsius and converts the requested temperature delta to the raw ADC count expected by the existing ESP32 configuration. The same physical threshold is preserved when ADC resolution or LM35 calibration changes.
+- No ESP32 firmware, MQTT/WebSocket payload or backend protocol changes.

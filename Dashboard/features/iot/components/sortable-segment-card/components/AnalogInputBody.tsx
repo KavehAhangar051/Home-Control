@@ -69,7 +69,9 @@ function AnalogInputBody({
   );
 
   const displayText =
-    interpretation.model === "lm35" ? displayValue.toFixed(1) : String(Math.round(displayValue));
+    displayRange.precision > 0
+      ? displayValue.toFixed(displayRange.precision)
+      : String(Math.round(displayValue));
 
   const { adcHighThreshold, adcLowThreshold } = normalizeAdcThresholds(
     segment.adcHighThreshold,

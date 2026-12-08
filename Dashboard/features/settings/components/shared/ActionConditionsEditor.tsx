@@ -273,14 +273,15 @@ export function ActionConditionsEditor({
               selectedSegment?.adcResolution,
             );
 
-            const canUseInterpretedUnit =
-              cond.parameter === "analog_input" && selectedInterpretation.model === "lm35";
-
             const interpretedRange = getAnalogInputDisplayRange(
               selectedInterpretation,
               selectedSegment?.adcResolution,
             );
+            const canUseInterpretedUnit =
+              cond.parameter === "analog_input" && interpretedRange.unit !== "ADC";
 
+            const numericMin =
+              cond.unit === "interpreted" && canUseInterpretedUnit ? interpretedRange.min : 0;
             const numericMax =
               cond.unit === "raw"
                 ? rawMaxLimit
@@ -601,11 +602,19 @@ export function ActionConditionsEditor({
                                     ...cond,
                                     unit: nextUnit,
                                     value:
-                                      nextUnit === "interpreted" ? 25 : Math.round(unitMax * 0.5),
+                                      nextUnit === "interpreted"
+                                        ? selectedInterpretation.model === "lm35"
+                                          ? 25
+                                          : Math.round((interpretedRange.min + interpretedRange.max) / 2)
+                                        : Math.round(unitMax * 0.5),
                                   };
 
                                   if (isRangeOperator(cond.operator))
-                                    nextCondition.maxValue = Math.round(unitMax * 0.8);
+                                    nextCondition.maxValue = Math.round(
+                                      nextUnit === "interpreted"
+                                        ? interpretedRange.min + (interpretedRange.max - interpretedRange.min) * 0.8
+                                        : unitMax * 0.8,
+                                    );
                                   handleUpdateCondition(idx, nextCondition);
                                 }}
                                 className="bg-bg-primary text-xs"
@@ -613,7 +622,11 @@ export function ActionConditionsEditor({
                                 <option value="percent">درصد (۰ تا ۱۰۰٪)</option>
                                 <option value="raw">مقدار خام (۰ تا {rawMaxLimit})</option>
                                 {canUseInterpretedUnit && (
-                                  <option value="interpreted">دمای تفسیرشده (۰ تا ۱۵۰°C)</option>
+                                  <option value="interpreted">
+                                    {selectedInterpretation.model === "lm35"
+                                      ? "دمای تفسیرشده"
+                                      : "شدت نور"} ({interpretedRange.unit})
+                                  </option>
                                 )}
                               </Select>
                             </div>
@@ -634,9 +647,9 @@ export function ActionConditionsEditor({
                                 id={valId}
                                 type="number"
                                 dir="ltr"
-                                min={0}
+                                min={numericMin}
                                 max={numericMax}
-                                step={cond.unit === "interpreted" ? 0.1 : 1}
+                                step={cond.unit === "interpreted" && interpretedRange.precision > 0 ? 0.1 : 1}
                                 value={cond.value ?? 0}
                                 onChange={(e) => {
                                   const parsed =
@@ -667,9 +680,9 @@ export function ActionConditionsEditor({
                                   id={maxValId}
                                   type="number"
                                   dir="ltr"
-                                  min={0}
+                                  min={numericMin}
                                   max={numericMax}
-                                  step={cond.unit === "interpreted" ? 0.1 : 1}
+                                  step={cond.unit === "interpreted" && interpretedRange.precision > 0 ? 0.1 : 1}
                                   value={cond.maxValue ?? numericMax}
                                   onChange={(e) => {
                                     const parsed =
