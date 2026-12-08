@@ -216,6 +216,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     const labels = actions.slice(0, 3).map(
       (action) => `«${this.getSegmentTitle(action.pin)}» ${action.state ? "روشن" : "خاموش"}`,
     );
+
     const summary =
       actions.length > 3
         ? `وضعیت ${actions.length} سگمنت`
@@ -276,6 +277,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     const isPushMode = this.resolveIsPushMode(pin, options);
     const shouldPersist = this.deps.isCloudflareEnabled() && !isPushMode;
+
     const persistence = shouldPersist
       ? this.persistToCloudflare(
           () => this.deps.updatePinOnCloudflare(pin, state),
@@ -324,6 +326,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     const shouldPersist = options?.persistToCloud !== false;
 
     const shouldPersistToCloudflare = shouldPersist && this.deps.isCloudflareEnabled();
+
     const persistence = shouldPersistToCloudflare
       ? this.persistToCloudflare(
           () => this.deps.updateAnalogPinOnCloudflare(pin, clampedValue),
