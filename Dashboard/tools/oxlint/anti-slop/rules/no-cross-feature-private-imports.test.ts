@@ -11,6 +11,7 @@ tester.run("anti-slop/no-cross-feature-private-imports", noCrossFeaturePrivateIm
     { code: 'import { useState } from "react";', filename },
     { code: 'import { useIoTStore } from "@/features/iot";', filename },
     { code: 'import type { Segment } from "@/features/iot/index";', filename },
+    { code: 'import { useIoTStore } from "../../iot/index";', filename },
     { code: 'import { helper } from "../utils/helper";', filename },
     { code: 'export { helper } from "@/features/settings/internal/helper";', filename },
     {

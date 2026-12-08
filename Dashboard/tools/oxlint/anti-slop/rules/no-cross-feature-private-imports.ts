@@ -30,7 +30,7 @@ function featureName(path: string): string | null {
 }
 
 function isFeaturePublicEntry(path: string): boolean {
-  return new RegExp("(?:^|/)features/[^/]+(?:/index\\.(?:[cm]?[jt]sx?))?$").test(path);
+  return new RegExp("(?:^|/)features/[^/]+(?:/index(?:\\.(?:[cm]?[jt]sx?))?)?$").test(path);
 }
 
 /** Keep cross-feature dependencies on deliberate feature entry points. */
@@ -47,15 +47,13 @@ export const noCrossFeaturePrivateImportsRule = defineRule({
     schema: [],
   },
   createOnce(context) {
-    const filename = context.getFilename().replace(/\\/g, "/");
-    const sourceFeature = featureName(filename);
-    if (!sourceFeature) return {};
+    let sourceFeature: string | null = null;
 
     function inspect(node: ModuleReference): void {
-      if (!("source" in node) || !node.source || node.source.type !== "Literal") return;
+      if (!sourceFeature || !("source" in node) || !node.source || node.source.type !== "Literal") return;
       if (typeof node.source.value !== "string") return;
 
-      const targetPath = resolveTargetPath(filename, node.source.value);
+      const targetPath = resolveTargetPath(context.getFilename(), node.source.value);
       if (!targetPath) return;
       const targetFeature = featureName(targetPath);
       if (!targetFeature || targetFeature === sourceFeature) return;
@@ -69,6 +67,9 @@ export const noCrossFeaturePrivateImportsRule = defineRule({
     }
 
     return {
+      before() {
+        sourceFeature = featureName(context.getFilename().replace(/\\/g, "/"));
+      },
       ImportDeclaration: inspect,
       ExportNamedDeclaration: inspect,
       ExportAllDeclaration: inspect,
