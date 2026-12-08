@@ -103,8 +103,8 @@ void AchaemenidWebSocketClient::reportRuleEvent(const CloudRuleEventRequestEvent
                             event.pin, event.state ? "true" : "false");
     if (written <= 0 || static_cast<size_t>(written) >= sizeof(payload)) return;
     size_t offset = static_cast<size_t>(written);
-    const uint8_t count = event.workerActionCount > MAX_RULE_ACTIONS_PER_SIDE
-                              ? MAX_RULE_ACTIONS_PER_SIDE : event.workerActionCount;
+    const uint8_t count =
+        event.workerActionCount > MAX_RULE_ACTIONS_PER_SIDE ? MAX_RULE_ACTIONS_PER_SIDE : event.workerActionCount;
     for (uint8_t i = 0; i < count; ++i) {
       const CloudRuleActionResult& action = event.workerActions[i];
       const int appended = std::snprintf(payload + offset, sizeof(payload) - offset,

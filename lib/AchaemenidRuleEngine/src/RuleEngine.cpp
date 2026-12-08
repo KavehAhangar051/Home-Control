@@ -32,15 +32,19 @@ HOT_PATH void RuleEngine::handleInput(int sourcePin, bool newState, unsigned lon
   const int workerActionCount = newState ? rule.highActionCount : rule.lowActionCount;
   if (_ctx.eventBus != nullptr && _ctx.pinManager != nullptr) {
     CloudRuleEventRequestEvent workerEvent{sourcePin, newState};
-    const int safeCount = workerActionCount < 0 ? 0 : (workerActionCount > MAX_RULE_ACTIONS_PER_SIDE ? MAX_RULE_ACTIONS_PER_SIDE : workerActionCount);
+    const int safeCount =
+        workerActionCount < 0
+            ? 0
+            : (workerActionCount > MAX_RULE_ACTIONS_PER_SIDE ? MAX_RULE_ACTIONS_PER_SIDE : workerActionCount);
     for (int i = 0; i < safeCount && workerEvent.workerActionCount < MAX_RULE_ACTIONS_PER_SIDE; ++i) {
       const RuleAction& action = workerActions[i];
       if (!action.workerOnly) continue;
       CloudRuleActionResult& result = workerEvent.workerActions[workerEvent.workerActionCount++];
       result.index = action.actionIndex;
       result.hasLocalConditions = action.conditionCount > 0;
-      result.conditionsPassed = ConditionEvaluator::evaluateAll(action.conditions, action.conditionCount,
-                                                                  action.conditionLogic, _ctx.pinManager);
+      result.conditionsPassed =
+          ConditionEvaluator::evaluateAll(action.conditions, action.conditionCount, action.conditionLogic,
+                                          _ctx.pinManager);
     }
     if (workerEvent.workerActionCount > 0) _ctx.eventBus->dispatch(workerEvent);
   }
