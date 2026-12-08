@@ -212,7 +212,8 @@ All dashboard dropdown selectors use the shared Morph Select surface: the trigge
 ## Per-segment personalization
 
 - The Modules workspace includes a dedicated «شخصی‌سازی قطعات» tab. It edits one selected segment at a time and shows a live preview before the change is applied to its card.
+- Every appearance and slider adjustment remains a local draft until the user presses «ذخیره تغییرات». Switching segments reloads that segment's saved values; «بازنشانی پیش‌نویس» stages defaults without changing the saved appearance until Save is pressed.
 - Segment appearance overrides are keyed by stable segment ID in the browser-local preferences store. They never enter IoT configuration, Cloudflare requests, MQTT/WebSocket messages, or ESP32 payloads.
-- Background color is a restrained tint mixed with the semantic card surface; the optional accent color highlights the card border. Keep the effect minimal and legible in both themes.
+- Background color is a visible but restrained tint mixed with the semantic card surface; the optional accent color is applied directly to the card border. Keep the effect minimal and legible in both themes.
 - Analog-output segments may select an individual slider style from the existing DashboardSlider registry. The «هوشمند» option inherits the dashboard's global slider preference.
 - Reset is scoped to the selected segment. Removing a segment naturally leaves its local appearance record unused; no hardware or backend cleanup is required.
