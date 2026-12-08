@@ -112,6 +112,7 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
         latest,
         supportedAbis,
         deviceResult.value.processAbi,
+        currentVersion,
       );
 
       if (!selectedRelease) {
@@ -148,7 +149,7 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
           ? "x86"
           : release?.selectedAbi === "x86_64"
             ? "x86_64"
-            : "نامشخص";
+            : "عمومی";
 
   const openDownload = async () => {
     if (!release || isOpening) return;
@@ -239,7 +240,9 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
                 <ExternalLink className="size-3.5 opacity-70" aria-hidden="true" />
               </button>
               <p className="text-[11px] leading-5 text-text-muted">
-                نسخه اختصاصی معماری {release.selectedAbi} انتخاب شده است.{" "}
+                {release.selectedAbi
+                  ? `نسخه اختصاصی معماری ${release.selectedAbi} انتخاب شده است.`
+                  : "نسخه عمومی برای سازگاری با Native نصب‌شده انتخاب شده است."}{" "}
                 فایل در مرورگر سیستم دریافت می‌شود؛ پس از دانلود، APK را باز کن و نصب را در Android
                 تأیید کن. برنامه را حذف نکن.
               </p>

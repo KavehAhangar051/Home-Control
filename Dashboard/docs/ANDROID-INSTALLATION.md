@@ -66,7 +66,8 @@ Provenance confirms which repository workflow produced the package. It does not 
 
 ## APK updates and OTA updates
 
-- Install a newer official APK when native Android code, permissions, plugins, Gradle configuration, or native dependencies change. The in-app Native updater automatically selects the published APK matching the device's supported ABI list.
+- Install a newer official APK when native Android code, permissions, plugins, Gradle configuration, or native dependencies change.
+- Native versions older than 1.4.7 use the universal APK in the in-app updater because their installed bridge accepts only the universal asset URL. From 1.4.7 onward, the updater selects the first published ABI-specific APK matching the device's supported ABI list.
 - Use the in-app OTA flow for HTML, CSS, JavaScript, and static web assets published as a Dashboard release.
 - OTA updates cannot replace native Android components.
 

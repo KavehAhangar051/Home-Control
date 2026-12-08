@@ -1,16 +1,11 @@
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
 import { compareSemVer, parseSemVer } from "@/lib/versioning/semver";
 
-const RELEASES_API =
-  "https://api.github.com/repos/KavehAhangar051/Home-Control-Dashboard/releases?per_page=100";
-
 const RELEASE_BY_TAG_API =
   "https://api.github.com/repos/KavehAhangar051/Home-Control-Dashboard/releases/tags/";
 
 const MATCHING_TAG_REFS_API =
   "https://api.github.com/repos/KavehAhangar051/Home-Control-Dashboard/git/matching-refs/tags/";
-
-const MAX_TAG_RELEASE_PROBES = 8;
 
 const GITHUB_API_HEADERS = {
   Accept: "application/vnd.github+json",
@@ -195,35 +190,10 @@ function throwGitHubHttpError(status: number, failureLabel: string): never {
   throw new Error(`${failureLabel} (HTTP ${status}).`);
 }
 
-function selectHighestStableReleaseFromBatch(
-  releases: readonly GitHubRelease[],
-  prefix: "dashboard-v" | "native-v",
-): GitHubRelease | null {
-  const matching = releases
-    .filter((release) => {
-      if (!release.tag_name.startsWith(prefix) || release.draft || release.prerelease) {
-        return false;
-      }
-
-      const parsed = parseSemVer(release.tag_name.slice(prefix.length));
-
-      return parsed !== null && parsed.prerelease.length === 0;
-    })
-    .sort(
-      (left, right) =>
-        compareSemVer(right.tag_name.slice(prefix.length), left.tag_name.slice(prefix.length)) ?? 0,
-    );
-
-  return matching[0] ?? null;
-}
-
 /**
- * Resolves the highest stable SemVer GitHub Release for a track ("dashboard-v" or
- * "native-v") via the lightweight Git matching-refs endpoint plus targeted
- * `/releases/tags/<tag>` lookups. Avoids GitHub's heavy `/releases?per_page=100`
- * endpoint, which times out with HTTP 502/504 once a repository accumulates
- * thousands of per-file OTA delta assets across historical releases, while
- * falling back to `/releases` if ref enumeration is unavailable.
+ * Resolves the highest stable SemVer tag for a release track.
+ * The highest stable tag is authoritative: missing or draft Releases are errors,
+ * never a reason to silently advertise an older build.
  */
 async function resolveHighestStableTrackRelease(
   prefix: "dashboard-v" | "native-v",
@@ -236,92 +206,48 @@ async function resolveHighestStableTrackRelease(
     cache: "no-store",
     signal,
   });
+  if (!refsResponse.ok) throwGitHubHttpError(refsResponse.status, failureLabel);
 
-  if (refsResponse.ok) {
-    const refsPayload: unknown = await refsResponse.json();
+  const refsPayload: unknown = await refsResponse.json();
+  if (!Array.isArray(refsPayload)) throw new Error(invalidPayloadMessage);
 
-    if (Array.isArray(refsPayload)) {
-      const refPrefix = `refs/tags/${prefix}`;
+  const refPrefix = `refs/tags/${prefix}`;
+  const candidateTags = refsPayload
+    .filter(isGitTagRefEntry)
+    .map((entry) => entry.ref)
+    .filter((ref) => ref.startsWith(refPrefix))
+    .map((ref) => ref.slice("refs/tags/".length))
+    .filter((tag) => {
+      const parsed = parseSemVer(tag.slice(prefix.length));
+      return parsed !== null && parsed.prerelease.length === 0;
+    })
+    .sort(
+      (left, right) =>
+        compareSemVer(right.slice(prefix.length), left.slice(prefix.length)) ?? 0,
+    );
 
-      const candidateTags = refsPayload
-        .filter(isGitTagRefEntry)
-        .map((entry) => entry.ref)
-        .filter((ref) => ref.startsWith(refPrefix))
-        .map((ref) => ref.slice("refs/tags/".length))
-        .filter((tag) => {
-          const parsed = parseSemVer(tag.slice(prefix.length));
+  const latestTag = candidateTags[0];
+  if (!latestTag) return null;
 
-          return parsed !== null && parsed.prerelease.length === 0;
-        })
-        .sort(
-          (left, right) =>
-            compareSemVer(right.slice(prefix.length), left.slice(prefix.length)) ?? 0,
-        );
-
-      // An empty array means either no tags exist on this track or a generic test
-      // mock returned `[]`; when tags exist, probe the highest SemVer tags in order.
-      if (candidateTags.length > 0) {
-        const probeLimit = Math.min(candidateTags.length, MAX_TAG_RELEASE_PROBES);
-
-        for (let index = 0; index < probeLimit; index += 1) {
-          const tag = candidateTags[index];
-
-          const tagResponse = await fetch(`${RELEASE_BY_TAG_API}${encodeURIComponent(tag)}`, {
-            headers: GITHUB_API_HEADERS,
-            cache: "no-store",
-            signal,
-          });
-
-          if (tagResponse.status === 404) {
-            continue;
-          }
-
-          if (!tagResponse.ok) {
-            throwGitHubHttpError(tagResponse.status, failureLabel);
-          }
-
-          const tagPayload: unknown = await tagResponse.json();
-
-          // If a generic test mock returned a batch array regardless of URL, honor it.
-          if (Array.isArray(tagPayload)) {
-            return selectHighestStableReleaseFromBatch(tagPayload.filter(isGitHubRelease), prefix);
-          }
-
-          if (!isGitHubRelease(tagPayload)) {
-            throw new Error(invalidPayloadMessage);
-          }
-
-          if (tagPayload.draft || tagPayload.prerelease || tagPayload.tag_name !== tag) {
-            continue;
-          }
-
-          return tagPayload;
-        }
-
-        return null;
-      }
-    }
-  } else if (refsResponse.status === 403) {
-    throwGitHubHttpError(refsResponse.status, failureLabel);
+  const tagResponse = await fetch(
+    `${RELEASE_BY_TAG_API}${encodeURIComponent(latestTag)}`,
+    { headers: GITHUB_API_HEADERS, cache: "no-store", signal },
+  );
+  if (tagResponse.status === 404) {
+    throw new Error(
+      `نسخه ${latestTag} در GitHub دارای Tag است اما Release رسمی آن هنوز منتشر نشده است؛ برای جلوگیری از ارائه نسخه قدیمی، به‌روزرسانی متوقف شد.`,
+    );
   }
+  if (!tagResponse.ok) throwGitHubHttpError(tagResponse.status, failureLabel);
 
-  const fallbackResponse = await fetch(RELEASES_API, {
-    headers: GITHUB_API_HEADERS,
-    cache: "no-store",
-    signal,
-  });
-
-  if (!fallbackResponse.ok) {
-    throwGitHubHttpError(fallbackResponse.status, failureLabel);
+  const tagPayload: unknown = await tagResponse.json();
+  if (!isGitHubRelease(tagPayload)) throw new Error(invalidPayloadMessage);
+  if (tagPayload.tag_name !== latestTag || tagPayload.draft || tagPayload.prerelease) {
+    throw new Error(
+      `انتشار رسمی ${latestTag} هنوز کامل و قابل دریافت نیست؛ نسخه قدیمی‌تر به‌عنوان آخرین نسخه معرفی نمی‌شود.`,
+    );
   }
-
-  const fallbackPayload: unknown = await fallbackResponse.json();
-
-  if (!Array.isArray(fallbackPayload)) {
-    throw new Error(invalidPayloadMessage);
-  }
-
-  return selectHighestStableReleaseFromBatch(fallbackPayload.filter(isGitHubRelease), prefix);
+  return tagPayload;
 }
 
 export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRelease | null> {
@@ -594,26 +520,34 @@ export function selectNativeReleaseDownload(
   release: NativeRelease,
   supportedAbis?: readonly string[],
   legacyProcessAbi?: string,
+  currentNativeVersion?: string,
 ): NativeRelease | null {
+  // Older bridges only allow the universal APK URL. Use ABI assets only after
+  // the Native 1.4.7 bridge explicitly supports all official ABI filenames.
+  const abiBridgeVersion = currentNativeVersion
+    ? compareSemVer(currentNativeVersion, "1.4.7")
+    : null;
+  if (abiBridgeVersion === null || abiBridgeVersion < 0) {
+    return { ...release, selectedAbi: null };
+  }
+
   const candidates =
     supportedAbis && supportedAbis.length > 0
       ? supportedAbis
       : legacyProcessAbi
         ? [legacyProcessAbi]
         : [];
-
   const selectedAbi = candidates.find(
     (abi): abi is NativeAbi =>
-      (abi === "arm64-v8a" || abi === "armeabi-v7a" || abi === "x86" || abi === "x86_64") &&
+      (abi === "arm64-v8a" ||
+        abi === "armeabi-v7a" ||
+        abi === "x86" ||
+        abi === "x86_64") &&
       release.abiDownloads[abi] !== undefined,
   );
-
   if (!selectedAbi) return null;
-
   const selected = release.abiDownloads[selectedAbi];
-
   if (!selected) return null;
-
   return {
     ...release,
     downloadUrl: selected.downloadUrl,

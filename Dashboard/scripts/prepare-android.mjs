@@ -1426,12 +1426,21 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
 
         Uri uri = Uri.parse(rawUrl);
         String path = uri.getPath();
+        String assetName = path == null ? "" : path.substring(path.lastIndexOf('/') + 1);
+        boolean supportedApkName =
+            "Home-Control-Dashboard.apk".equals(assetName) ||
+            "Home-Control-Dashboard-arm64-v8a.apk".equals(assetName) ||
+            "Home-Control-Dashboard-armeabi-v7a.apk".equals(assetName) ||
+            "Home-Control-Dashboard-x86.apk".equals(assetName) ||
+            "Home-Control-Dashboard-x86_64.apk".equals(assetName);
+        boolean validReleasePath =
+            path != null &&
+            path.matches("^/KavehAhangar051/Home-Control-Dashboard/releases/download/native-v[^/]+/[^/]+$");
         boolean trustedNativeAsset =
             "https".equalsIgnoreCase(uri.getScheme()) &&
             "github.com".equalsIgnoreCase(uri.getHost()) &&
-            path != null &&
-            path.startsWith("/KavehAhangar051/Home-Control-Dashboard/releases/download/native-v") &&
-            path.endsWith("/Home-Control-Dashboard.apk");
+            validReleasePath &&
+            supportedApkName;
 
         if (!trustedNativeAsset) {
             call.reject("Only the official Home Control Native APK release can be opened.");
@@ -1679,10 +1688,10 @@ async function configureAbiSplits() {
   const previousAbis = "include 'armeabi-v7a', 'arm64-v8a', 'x86'";
   const supportedAbis = "include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'";
   const unconditionalEnable = "            enable true";
-  // AGP fails buildReleasePreBundle ("Multiple shrunk-resources files found") when
-  // ABI splits and shrinkResources run during a bundle* task (issuetracker 402800800).
-  // Google Play splits AABs by ABI automatically, so disable APK ABI splits whenever
-  // a bundle task is requested and build assembleRelease + bundleRelease separately.
+  // AGP can emit duplicate shrunk-resources outputs when ABI APK splits and
+  // resource shrinking are active in the same variant (issuetracker 402800800).
+  // Keep ABI splits for assembleRelease but disable resource shrinking there;
+  // bundleRelease disables APK splits and retains resource shrinking for the AAB.
   const bundleSafeEnable =
     "            enable !gradle.startParameter.taskNames.any { it.toLowerCase().contains('bundle') }";
 
@@ -1742,15 +1751,17 @@ async function configureReleaseOptimization() {
     minifySetting[1] + "minifyEnabled true",
   );
   const shrinkSetting = optimizedRelease.match(/^(\s*)shrinkResources\s+(true|false)\s*$/m);
+  const shrinkResourcesForBundle =
+    "!gradle.startParameter.taskNames.any { it.toLowerCase().contains('assemble') }";
   if (shrinkSetting) {
     optimizedRelease = optimizedRelease.replace(
       shrinkSetting[0],
-      shrinkSetting[1] + "shrinkResources true",
+      shrinkSetting[1] + "shrinkResources " + shrinkResourcesForBundle,
     );
   } else {
     optimizedRelease = optimizedRelease.replace(
       /^(\s*)minifyEnabled\s+true\s*$/m,
-      "$1minifyEnabled true\n$1shrinkResources true",
+      "$1minifyEnabled true\n$1shrinkResources " + shrinkResourcesForBundle,
     );
   }
   optimizedRelease = optimizedRelease.replace(
@@ -1761,9 +1772,9 @@ async function configureReleaseOptimization() {
   if (optimizedRelease !== releaseBlock[2]) {
     gradle = gradle.replace(releaseBlock[0], releaseBlock[1] + optimizedRelease + releaseBlock[3]);
     await writeFile(APP_GRADLE, gradle);
-    console.info("[Android] Enabled optimized R8 code and resource shrinking for Release builds.");
+    console.info("[Android] Enabled R8 minification; resource shrinking is task-aware for ABI APK and AAB builds.");
   } else {
-    console.info("[Android] Optimized R8 code and resource shrinking configuration is already current.");
+    console.info("[Android] R8 minification and task-aware resource shrinking configuration are already current.");
   }
 
   // Explicit resource-shrinking keep policy so Capacitor launcher icons, splash

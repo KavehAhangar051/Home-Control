@@ -222,12 +222,11 @@ A Dashboard-only release must not increment the Native version or Android versio
 1. Classify actual code impact before editing and inspect current version.json, package.json, published tags, and release history.
 2. Choose PATCH/MINOR/MAJOR based on compatibility and behavior impact. Never lower, reuse, or overwrite a version.
 3. Update only affected version fields. For Dashboard, keep package.json.version equal to version.json.dashboard. For Native, increase androidVersionCode above every previously published value.
-4. Run documented checks, including bun run version:check, bun run check where available, and bun run version:history -- <tag> for the intended tag. Resolve failures before release.
-5. Commit the complete change and version metadata to main with a meaningful Conventional Commit.
-6. Wait for the parent Home-Control synchronization workflow to complete successfully. Verify the parent subtree and this child repository contain the intended final content and commit before tagging.
-7. After successful synchronization and release validation, the parent Home-Control workflow automatically creates matching tag(s) in Home-Control-Dashboard. Do not create duplicate tags manually. ota-release.yml is tag-triggered; a normal push to main without a product version increase does not build OTA/APK artifacts.
-8. Verify the tag-triggered workflow completed successfully, the GitHub Release is published, and expected assets exist. Do not report an artifact as built or published until confirmed.
-9. If synchronization, ruleset permissions, validation, workflow execution, or artifact upload fails, stop and report the precise failure. Never bypass protection, force-push, delete/reuse a tag, or claim success without evidence.
+4. Run relevant, practical checks such as bun run version:check and focused tests. Full verification and Build commands are optional and are not commit prerequisites; record their actual status.
+5. Commit the complete change and version metadata to main with a meaningful Conventional Commit, then push directly to main.
+6. Do not wait for parent synchronization, GitHub Pages, tag-triggered workflows, builds, or artifact publication before reporting the successful push. The parent synchronization workflow creates matching release tags for newer product versions; do not create duplicate tags manually.
+7. Report the exact commit, version bumps, expected tags, and artifacts. Mark synchronization, tag creation, workflow results, and artifacts as unverified unless they are already visible; a successful push is not proof of publication.
+8. If a push is rejected or a protection rule blocks it, report the exact failure. Never bypass rulesets, force-push, delete/reuse tags, or rewrite history.
 
 All Git changes remain on main. Never run git pull, force-push, or rewrite history.
 
@@ -238,3 +237,16 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 - Uses the active local Vosk model for Android microphone recognition while retaining the existing Android SpeechRecognizer fallback and event contract.
 - Adds Vosk Android 0.3.75 and JNA 5.18.1 dependencies. Android versionCode: 79217.
 - Dashboard companion version: 1.16.0, required for the Android-only model management interface.
+
+## Dashboard 1.24.2
+
+- Makes the highest stable Dashboard tag authoritative during OTA discovery. A missing or draft GitHub Release is surfaced as an incomplete publication instead of silently presenting an older release.
+- Keeps release discovery on the lightweight matching-refs and exact-tag APIs; it no longer falls back to the expensive all-releases endpoint.
+- Uses the universal Native APK for installed bridges older than 1.4.7 so the first Native upgrade remains compatible with their universal-only URL allowlist.
+
+## Native 1.4.7
+
+- Allows the native URL bridge to open only the official universal APK or one of the four exact ABI-specific APK assets.
+- Keeps the universal APK as the upgrade path for older installed bridges; newer bridges can use smaller ABI-specific APKs.
+- Makes Android resource shrinking task-aware: ABI-split APK builds retain R8 code minification without resource shrinking, while AAB builds disable APK splits and retain resource shrinking. This avoids AGP duplicate shrunk-resource outputs.
+- Android versionCode: 79224. Dashboard companion version: 1.24.2.

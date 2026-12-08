@@ -141,7 +141,16 @@ jobs:
 
           RELEASE_ID="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId')"
           test -n "$RELEASE_ID"
-          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
+          for ATTEMPT in 1 2 3 4; do
+            if gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json; then
+              break
+            fi
+            if (( ATTEMPT == 4 )); then
+              echo "::error::Could not fetch Native release metadata for $RELEASE_TAG after four attempts."
+              exit 1
+            fi
+            sleep "$((ATTEMPT * 3))"
+          done
           python3 - <<'PY'
           import json
           import os
@@ -339,7 +348,16 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$RELEASE_ID"
-          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
+          for ATTEMPT in 1 2 3 4; do
+            if gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json; then
+              break
+            fi
+            if (( ATTEMPT == 4 )); then
+              echo "::error::Could not fetch Native release metadata for $RELEASE_TAG after four attempts."
+              exit 1
+            fi
+            sleep "$((ATTEMPT * 3))"
+          done
           python3 - <<'PY'
           import base64
           import gzip
@@ -718,7 +736,17 @@ jobs:
           set -euo pipefail
           VERSION="${RELEASE_TAG#native-v}"
           TITLE="Home Control Native ${VERSION}"
-          NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- Universal APK: compatibility fallback for direct installation.\n- ABI APKs: smaller ARM64, ARMv7, x86 and x86_64 installers; the in-app updater selects the first published APK matching the device's supported ABI list. The universal APK is retained only for manual installation/recovery.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$GITHUB_SHA")"
+          NOTES="$(cat <<EOF
+          Home Control Native release.
+
+          - SemVer version: $VERSION
+          - Source commit: $GITHUB_SHA
+          - Android versionCode: defined in version.json.
+          - Universal APK: compatibility fallback for direct installation.
+          - ABI APKs: smaller ARM64, ARMv7, x86 and x86_64 installers; the in-app updater selects the first published APK matching the device's supported ABI list. The universal APK is retained for legacy bridge compatibility and manual recovery.
+          - AAB: Android App Bundle for Play Console.
+          EOF
+          )"
           RELEASE_ARGS=(--draft)
           if [[ "$VERSION" == *-* ]]; then RELEASE_ARGS+=(--prerelease); fi
 
@@ -764,7 +792,16 @@ jobs:
           set -euo pipefail
           RELEASE_ID="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId')"
           test -n "$RELEASE_ID"
-          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
+          for ATTEMPT in 1 2 3 4; do
+            if gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json; then
+              break
+            fi
+            if (( ATTEMPT == 4 )); then
+              echo "::error::Could not fetch Native release metadata for $RELEASE_TAG after four attempts."
+              exit 1
+            fi
+            sleep "$((ATTEMPT * 3))"
+          done
           python3 - <<'PY'
           import json
           import re

@@ -40,7 +40,36 @@ function makeNativeRelease(tag, publishedAt, overrides = {}) {
   });
 }
 function mockReleases(releases, status = 200) {
-  globalThis.fetch = async () => ({ ok: status >= 200 && status < 300, status, json: async () => releases });
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+
+    if (url.includes("/git/matching-refs/tags/")) {
+      if (status !== 200) {
+        return { ok: false, status, json: async () => ({ message: "GitHub API error" }) };
+      }
+      const prefix = url.split("/git/matching-refs/tags/")[1];
+      return {
+        ok: true,
+        status: 200,
+        json: async () =>
+          releases
+            .filter((release) => release.tag_name.startsWith(prefix))
+            .map((release) => ({ ref: "refs/tags/" + release.tag_name })),
+      };
+    }
+
+    const tag = decodeURIComponent(url.split("/releases/tags/")[1] ?? "");
+    const release = releases.find((item) => item.tag_name === tag);
+    if (!release) {
+      return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) };
+    }
+
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => release,
+    };
+  };
 }
 afterEach(() => { globalThis.fetch = originalFetch; });
 
@@ -80,9 +109,8 @@ test("rejects an OTA download URL outside the official release path", async () =
   await assert.rejects(fetchLatestOtaRelease(), /آدرس فایل OTA/);
 });
 
-test("returns null when no stable SemVer dashboard release exists", async () => {
+test("returns null when no stable SemVer dashboard tag exists", async () => {
   mockReleases([
-    makeRelease("dashboard-v1.0.22", "2026-12-04T10:00:00Z", { draft: true }),
     makeRelease("dashboard-v1.0.23-beta.1", "2026-12-04T11:00:00Z", { prerelease: true }),
     makeRelease("ota-792-1", "2026-12-04T12:00:00Z"),
   ]);
@@ -153,13 +181,11 @@ test("rejects a Native APK URL outside the official release asset path", async (
   await assert.rejects(fetchLatestNativeRelease(), /آدرس فایل APK/);
 });
 
-test("returns null when no stable SemVer Native release exists", async () => {
+test("returns null when no stable SemVer Native tag exists", async () => {
   mockReleases([
-    makeNativeRelease("native-v1.1.8", "2026-12-04T10:00:00Z", { draft: true }),
     makeNativeRelease("native-v1.1.9-beta.1", "2026-12-04T11:00:00Z", { prerelease: true }),
     makeRelease("dashboard-v1.2.0", "2026-12-04T12:00:00Z"),
   ]);
-
   assert.equal(await fetchLatestNativeRelease(), null);
 });
 
@@ -307,21 +333,21 @@ test("resolves Android browser CPU ABI from Client Hints and User-Agent tokens",
   );
 });
 
-test("selects verified ABI-specific Native APKs in device preference order without universal fallback", async () => {
+test("keeps legacy Native bridges on the universal APK and enables ABI APKs from 1.4.7", async () => {
   mockReleases([
-    makeNativeRelease("native-v1.4.3", "2026-12-08T03:45:10Z", {
+    makeNativeRelease("native-v1.4.7", "2026-12-09T00:00:00Z", {
       assets: [
         {
           name: "Home-Control-Dashboard.apk",
           browser_download_url:
-            "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/native-v1.4.3/Home-Control-Dashboard.apk",
+            "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/native-v1.4.7/Home-Control-Dashboard.apk",
           digest: "sha256:" + digest,
           size: 45185008,
         },
         {
           name: "Home-Control-Dashboard-arm64-v8a.apk",
           browser_download_url:
-            "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/native-v1.4.3/Home-Control-Dashboard-arm64-v8a.apk",
+            "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/native-v1.4.7/Home-Control-Dashboard-arm64-v8a.apk",
           digest: "sha256:" + "b".repeat(64),
           size: 14680064,
         },
@@ -332,18 +358,23 @@ test("selects verified ABI-specific Native APKs in device preference order witho
   const release = await fetchLatestNativeRelease();
   assert.ok(release);
 
-  const matched = selectNativeReleaseDownload(release, ["arm64-v8a", "armeabi-v7a"]);
-  assert.equal(matched?.selectedAbi, "arm64-v8a");
-  assert.equal(matched?.size, 14680064);
-  assert.equal(
-    matched?.downloadUrl.endsWith("/native-v1.4.3/Home-Control-Dashboard-arm64-v8a.apk"),
-    true,
-  );
+  const legacy = selectNativeReleaseDownload(release, ["arm64-v8a", "armeabi-v7a"], undefined, "1.4.2");
+  assert.equal(legacy?.selectedAbi, null);
+  assert.equal(legacy?.downloadUrl.endsWith("/Home-Control-Dashboard.apk"), true);
 
-  assert.equal(selectNativeReleaseDownload(release, ["armeabi-v7a"]), null);
+  const current = selectNativeReleaseDownload(release, ["arm64-v8a", "armeabi-v7a"], undefined, "1.4.7");
+  assert.equal(current?.selectedAbi, "arm64-v8a");
+  assert.equal(current?.size, 14680064);
+  assert.equal(current?.downloadUrl.endsWith("/Home-Control-Dashboard-arm64-v8a.apk"), true);
+
+  assert.equal(
+    selectNativeReleaseDownload(release, ["armeabi-v7a"], undefined, "1.4.7"),
+    null,
+  );
 });
 
-test("resolves OTA and Native releases via matching-refs + tag endpoints without calling /releases?per_page=100", async () => {
+
+test("does not fall back to an older Native release when the newest stable tag has no Release", async () => {
   const requestedUrls = [];
 
   globalThis.fetch = async (input) => {
@@ -351,72 +382,45 @@ test("resolves OTA and Native releases via matching-refs + tag endpoints without
     requestedUrls.push(url);
 
     if (url.endsWith("/git/matching-refs/tags/dashboard-v")) {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => [
-          { ref: "refs/tags/dashboard-v1.23.1" },
-          { ref: "refs/tags/dashboard-v1.24.0" },
-          { ref: "refs/tags/dashboard-v1.25.0-rc.1" },
-        ],
-      };
+      return { ok: true, status: 200, json: async () => [{ ref: "refs/tags/dashboard-v1.24.1" }] };
     }
-
-    if (url.endsWith("/releases/tags/dashboard-v1.24.0")) {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => makeRelease("dashboard-v1.24.0", "2026-12-08T20:09:40Z"),
-      };
+    if (url.endsWith("/releases/tags/dashboard-v1.24.1")) {
+      return { ok: true, status: 200, json: async () => makeRelease("dashboard-v1.24.1", "2026-12-08T21:11:14Z") };
     }
-
     if (url.endsWith("/git/matching-refs/tags/native-v")) {
       return {
         ok: true,
         status: 200,
         json: async () => [
           { ref: "refs/tags/native-v1.4.3" },
-          { ref: "refs/tags/native-v1.4.4" },
-          { ref: "refs/tags/native-v1.4.5" },
+          { ref: "refs/tags/native-v1.4.6" },
         ],
       };
     }
-
-    if (
-      url.endsWith("/releases/tags/native-v1.4.5") ||
-      url.endsWith("/releases/tags/native-v1.4.4")
-    ) {
-      return {
-        ok: false,
-        status: 404,
-        json: async () => ({ message: "Not Found" }),
-      };
+    if (url.endsWith("/releases/tags/native-v1.4.6")) {
+      return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) };
     }
-
     if (url.endsWith("/releases/tags/native-v1.4.3")) {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => makeNativeRelease("native-v1.4.3", "2026-12-08T03:45:10Z"),
-      };
+      return { ok: true, status: 200, json: async () => makeNativeRelease("native-v1.4.3", "2026-12-08T03:45:10Z") };
     }
-
-    return {
-      ok: false,
-      status: 504,
-      json: async () => ({ message: "Gateway Timeout" }),
-    };
+    return { ok: false, status: 504, json: async () => ({ message: "Gateway Timeout" }) };
   };
 
   const ota = await fetchLatestOtaRelease();
-  assert.equal(ota?.version, "1.24.0");
+  assert.equal(ota?.version, "1.24.1");
 
-  const native = await fetchLatestNativeRelease();
-  assert.equal(native?.version, "1.4.3");
-
+  await assert.rejects(
+    fetchLatestNativeRelease(),
+    /Release رسمی آن هنوز منتشر نشده است/,
+  );
+  assert.equal(
+    requestedUrls.some((url) => url.endsWith("/releases/tags/native-v1.4.3")),
+    false,
+    "older releases must never be probed after the newest stable tag is missing its Release",
+  );
   assert.equal(
     requestedUrls.some((url) => url.includes("/releases?per_page=100")),
     false,
+    "release discovery must not request the expensive all-releases endpoint",
   );
 });
-
