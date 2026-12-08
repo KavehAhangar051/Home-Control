@@ -158,6 +158,7 @@ export function useSegmentManagement({
             analogOptions: pwmMeta,
             analogInputOptions: adcMeta,
           };
+
           void import("@/features/iot/services/mqtt/segmentPublishers").then(
             ({ publishAddVirtualSegmentCommand }) => {
               publishAddVirtualSegmentCommand(virtualPayload);
@@ -237,6 +238,7 @@ export function useSegmentManagement({
         chipType: plan.node.chipType,
         name: plan.node.name,
       };
+
       void import("@/features/iot/services/mqtt/segmentPublishers").then(
         ({ publishUpsertAuxNodeCommand }) => {
           publishUpsertAuxNodeCommand(auxPayload);
@@ -285,6 +287,7 @@ export function useSegmentManagement({
         chipType: plan.node.chipType,
         name: plan.node.name,
       };
+
       void import("@/features/iot/services/mqtt/segmentPublishers").then(
         ({ publishUpsertAuxNodeCommand }) => {
           publishUpsertAuxNodeCommand(updatedAuxPayload);

@@ -39,14 +39,28 @@ const DEFAULT_BLUR_EXIT = {
   transition: { duration: 0.18, ease: EASE_OUT },
 } as const;
 
+interface TransitionTiming {
+  duration?: number;
+  delay?: number;
+}
+
+function parseTransitionTiming(value: Transition | undefined): TransitionTiming {
+  if (value == null) return {};
+
+  const duration = Object.getOwnPropertyDescriptor(value, "duration")?.value;
+  const delay = Object.getOwnPropertyDescriptor(value, "delay")?.value;
+
+  return {
+    duration: isJsonNumber(duration) ? duration : undefined,
+    delay: isJsonNumber(delay) ? delay : undefined,
+  };
+}
+
 function resolveBlurExit(transition: Transition | undefined) {
-  if (
-    transition &&
-    typeof transition === "object" &&
-    "duration" in transition &&
-    isJsonNumber(transition.duration)
-  ) {
-    const scaled = Number((transition.duration * DURATION.exitRatio).toFixed(3));
+  const { duration } = parseTransitionTiming(transition);
+
+  if (duration !== undefined) {
+    const scaled = Number((duration * DURATION.exitRatio).toFixed(3));
 
     return {
       opacity: 0,
@@ -58,10 +72,8 @@ function resolveBlurExit(transition: Transition | undefined) {
   return DEFAULT_BLUR_EXIT;
 }
 
-function hasNumericTransitionDelay(value: Transition): value is Transition & { delay: number } {
-  return (
-    typeof value === "object" && value !== null && "delay" in value && isJsonNumber(value.delay)
-  );
+function getNumericTransitionDelay(value: Transition): number {
+  return parseTransitionTiming(value).delay ?? 0;
 }
 
 function buildBlurTransition(transition: Transition | undefined, delayMs: number): Transition {
@@ -70,7 +82,7 @@ function buildBlurTransition(transition: Transition | undefined, delayMs: number
 
   if (extraDelay === 0) return base;
 
-  const baseDelay = hasNumericTransitionDelay(base) ? base.delay : 0;
+  const baseDelay = getNumericTransitionDelay(base);
 
   return { ...base, delay: baseDelay + extraDelay };
 }

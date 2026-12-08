@@ -32,7 +32,7 @@ const ArrowUpIcon: ComponentType<IconProps<never>> = (props) => (
   <ArrowDown01 {...props} className={`${props.className ?? ""} rotate-180`} />
 );
 
-export { Clock3, House, Layers, Settings, Settings2 };
+export { Clock3, Layers, Settings, Settings2 };
 
 export const HousePlug = /*#__PURE__*/ createHugeIcon(PlugZap, "HousePlug");
 export const Clock = /*#__PURE__*/ createHugeIcon(Clock01, "Clock");

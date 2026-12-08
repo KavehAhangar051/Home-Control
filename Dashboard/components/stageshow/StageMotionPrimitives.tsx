@@ -32,7 +32,9 @@ export function StageCount({
   const formatted = padDigits
     ? String(Math.round(value)).padStart(padDigits, "0")
     : String(Math.round(value));
+
   const chars = formatted.split("");
+
   const totalCols = chars.length;
 
   return (
@@ -100,11 +102,13 @@ export function StageRollText({
   readonly className?: string;
 }) {
   const prevTextRef = useRef(text);
+
   const [slot, setSlot] = useState<{ current: string; prev: string | null; tick: number }>({
     current: text,
     prev: null,
     tick: 0,
   });
+
   const timerRef = useRef<number | null>(null);
 
   useLayoutEffect(() => {

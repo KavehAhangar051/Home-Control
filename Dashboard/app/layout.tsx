@@ -46,14 +46,17 @@ export const viewport: Viewport = {
 };
 
 const BASE_PATH = process.env.GITHUB_PAGES === "true" ? "/Home-Control-Dashboard" : "";
+
 const SITE_URL =
   process.env.GITHUB_PAGES === "true"
     ? `https://kavehahangar051.github.io${BASE_PATH}/`
     : "http://localhost:3000/";
 
 const APP_TITLE = "سامانه هوشمند اینترنت اشیاء | Smart IoT Dashboard";
+
 const APP_DESCRIPTION =
   "داشبورد مدرن و هوشمند کنترل و پایش دستگاه‌های اینترنت اشیاء مبتنی بر میکروکنترلر ESP32";
+
 const SHARE_IMAGE_URL = `${BASE_PATH}/icons/pwa-512x512.png`;
 
 const STRUCTURED_DATA = JSON.stringify({

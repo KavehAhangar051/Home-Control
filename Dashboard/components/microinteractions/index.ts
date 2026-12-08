@@ -16,4 +16,4 @@ export {
   TextSwapLabel,
 } from "./text-swap";
 
-export { WormDots } from "./worm-dots";
+

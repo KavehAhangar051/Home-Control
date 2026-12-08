@@ -130,57 +130,6 @@ export function StageDimmerBar({
 }
 
 /**
- * Fixed-footprint binary vertical rolling label with local soft vertical mask
- * so status transitions move cleanly in place without pushing neighbors.
- */
-export function StageRollLabel({
-  active,
-  idleText,
-  activeText,
-  reducedMotion = false,
-  className,
-}: {
-  readonly active: boolean;
-  readonly idleText: string;
-  readonly activeText: string;
-  readonly reducedMotion?: boolean;
-  readonly className?: string;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "relative inline-grid overflow-hidden align-middle leading-[1.35] [mask-image:linear-gradient(to_bottom,transparent_0%,#000_14%,#000_86%,transparent_100%)]",
-        className,
-      )}
-    >
-      <span
-        className={cn(
-          "col-start-1 row-start-1 whitespace-nowrap",
-          reducedMotion
-            ? ""
-            : "transition-[transform,opacity] duration-260 [transition-timing-function:var(--ease-out)]",
-          active ? "-translate-y-full opacity-0" : "translate-y-0 opacity-100",
-        )}
-      >
-        {idleText}
-      </span>
-      <span
-        className={cn(
-          "col-start-1 row-start-1 whitespace-nowrap",
-          reducedMotion
-            ? ""
-            : "transition-[transform,opacity] duration-260 [transition-timing-function:var(--ease-out)]",
-          active ? "translate-y-0 opacity-100" : "translate-y-full opacity-0",
-        )}
-      >
-        {activeText}
-      </span>
-    </span>
-  );
-}
-
-/**
  * Frosted touch pointer for phone and workspace touch stages.
  * Uses compositor-only transform + opacity on Stageshow's travel curve (`cubic-bezier(0.45, 0, 0.1, 1)`).
  */

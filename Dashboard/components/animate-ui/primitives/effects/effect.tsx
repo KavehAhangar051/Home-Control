@@ -39,16 +39,9 @@ export interface EffectProps extends HTMLMotionProps<"div"> {
   inViewOnce?: boolean;
 }
 
-export interface EffectsProps extends Omit<EffectProps, "children"> {
-  children: React.ReactNode;
-  /** Stagger step in milliseconds between siblings. Default: `0`. */
-  holdDelay?: number;
-}
-
 const DEFAULT_SLIDE_OFFSET = 18;
 const DEFAULT_BLUR_PX = 8;
 const MAX_BLUR_PX = 16;
-const MAX_STAGGER_BUDGET_MS = 480;
 
 const DEFAULT_EFFECT_TRANSITION: Transition = {
   duration: 0.32,
@@ -60,14 +53,28 @@ const DEFAULT_EFFECT_EXIT_TRANSITION: Transition = {
   ease: EASE_OUT,
 };
 
+interface TransitionTiming {
+  duration?: number;
+  delay?: number;
+}
+
+function parseTransitionTiming(value: Transition | undefined): TransitionTiming {
+  if (value == null) return {};
+
+  const duration = Object.getOwnPropertyDescriptor(value, "duration")?.value;
+  const delay = Object.getOwnPropertyDescriptor(value, "delay")?.value;
+
+  return {
+    duration: isJsonNumber(duration) ? duration : undefined,
+    delay: isJsonNumber(delay) ? delay : undefined,
+  };
+}
+
 function resolveEffectExitTransition(transition: Transition | undefined): Transition {
-  if (
-    transition &&
-    typeof transition === "object" &&
-    "duration" in transition &&
-    isJsonNumber(transition.duration)
-  ) {
-    const scaled = Number((transition.duration * DURATION.exitRatio).toFixed(3));
+  const { duration } = parseTransitionTiming(transition);
+
+  if (duration !== undefined) {
+    const scaled = Number((duration * DURATION.exitRatio).toFixed(3));
 
     return {
       duration: Math.min(0.18, Math.max(0.06, scaled)),
@@ -159,10 +166,8 @@ function buildEffectTargets(params: {
   };
 }
 
-function hasNumericTransitionDelay(value: Transition): value is Transition & { delay: number } {
-  return (
-    typeof value === "object" && value !== null && "delay" in value && isJsonNumber(value.delay)
-  );
+function getNumericTransitionDelay(value: Transition): number {
+  return parseTransitionTiming(value).delay ?? 0;
 }
 
 function buildEffectTransition(transition: Transition | undefined, delayMs: number): Transition {
@@ -171,7 +176,7 @@ function buildEffectTransition(transition: Transition | undefined, delayMs: numb
 
   if (extraDelay === 0) return base;
 
-  const baseDelay = hasNumericTransitionDelay(base) ? base.delay : 0;
+  const baseDelay = getNumericTransitionDelay(base);
 
   return { ...base, delay: baseDelay + extraDelay };
 }
@@ -330,30 +335,4 @@ function Effect({
   );
 }
 
-/**
- * Staggered `Effects` container with crisp sibling choreography (capped under 480ms).
- */
-function Effects({ children, delay = 0, holdDelay = 0, ...props }: EffectsProps) {
-  const items = React.Children.toArray(children);
-
-  const cappedHold =
-    items.length > 1 && holdDelay > 0
-      ? Math.min(holdDelay, Math.floor(MAX_STAGGER_BUDGET_MS / (items.length - 1)))
-      : holdDelay;
-
-  return (
-    <>
-      {items.map((child, index) => (
-        <Effect
-          key={React.isValidElement(child) && child.key != null ? child.key : index}
-          delay={delay + index * cappedHold}
-          {...props}
-        >
-          {child}
-        </Effect>
-      ))}
-    </>
-  );
-}
-
-export { Effect, Effects };
+export { Effect };

@@ -12,17 +12,12 @@ import type { WorkspaceView } from "@/features/iot/hooks/store/types";
 export {
   AUTOMATIONS_TABS,
   type AutomationsTabId,
-  type AutomationsTabMeta,
   LIGHTING_TABS,
-  type LightingTabId,
-  type LightingTabMeta,
   MODULES_TABS,
   type ModulesTabId,
-  type ModulesTabMeta,
   resolveSettingsTabId,
   SETTINGS_TABS,
   type SettingsTabId,
-  type SettingsTabMeta,
 } from "./navigation-tabs";
 
 export interface WorkspaceViewMeta {

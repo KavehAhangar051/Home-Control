@@ -49,10 +49,12 @@ export function TextCascade({ text, className }: TextCascadeProps) {
   }
 
   const units = ARABIC_SCRIPT_PATTERN.test(text) ? [text] : Array.from(text);
+
   const staggerStep =
     units.length > 1
       ? Math.min(CASCADE_LETTER_STAGGER, Number((0.2 / (units.length - 1)).toFixed(4)))
       : 0;
+
   const unitCounts = new Map<string, number>();
 
   return (
