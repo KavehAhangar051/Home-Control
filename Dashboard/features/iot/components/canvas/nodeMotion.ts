@@ -1,8 +1,5 @@
-import {
-  createWorkflowConnectionValidator,
-  isTriggerWorkflowNodeKind,
-} from "@/features/iot/components/workflows/workflowEngine";
-import type { WorkflowEdge, WorkflowNode } from "@/features/iot/components/workflows/workflowTypes";
+import { isTriggerWorkflowNodeKind } from "@/features/iot/components/workflows/workflowEngine";
+import type { WorkflowNode } from "@/features/iot/components/workflows/workflowTypes";
 
 /**
  * Pure state returned when a dragged wire enters the magnetic capture radius

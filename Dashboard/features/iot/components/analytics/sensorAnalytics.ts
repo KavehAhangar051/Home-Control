@@ -12,7 +12,9 @@ export const SENSOR_HISTORY_MAX_POINTS = 2880;
 
 function isSensorHistoryPoint(point: unknown): point is SensorHistoryPoint {
   if (typeof point !== "object" || point === null || Array.isArray(point)) return false;
+
   if (!("at" in point) || !("value" in point)) return false;
+
   return (
     typeof point.at === "number" &&
     Number.isFinite(point.at) &&
@@ -28,9 +30,11 @@ function isNonArrayObject(value: unknown): value is object {
 /** Parses browser-persisted JSON at the storage boundary and drops malformed samples. */
 export function parseStoredSensorHistory(serialized: string) {
   const parsed: unknown = JSON.parse(serialized);
+
   if (!isNonArrayObject(parsed)) return {};
 
   const history: SensorHistory = {};
+
   for (const [sensorId, rawPoints] of Object.entries(parsed)) {
     if (!sensorId.trim() || !Array.isArray(rawPoints)) continue;
     history[sensorId] = rawPoints.filter(isSensorHistoryPoint);
@@ -46,6 +50,7 @@ export function normalizeSensorHistory(input: SensorHistory, now = Date.now()) {
 
   for (const [sensorId, rawPoints] of Object.entries(input)) {
     if (!sensorId.trim()) continue;
+
     const points = rawPoints
       .filter(
         (point) =>
@@ -58,6 +63,7 @@ export function normalizeSensorHistory(input: SensorHistory, now = Date.now()) {
 
     if (points.length > 0) normalized[sensorId] = points.slice(-SENSOR_HISTORY_MAX_POINTS);
   }
+
   return normalized;
 }
 
