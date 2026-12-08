@@ -139,8 +139,10 @@ export default function MacrosSection() {
 
       const next = [...current];
       const [moved] = next.splice(from, 1);
+
       if (!moved) return current;
       next.splice(to, 0, moved);
+
       return next;
     });
 

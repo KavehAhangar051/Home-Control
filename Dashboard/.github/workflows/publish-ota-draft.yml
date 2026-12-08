@@ -44,14 +44,78 @@ jobs:
             exit 1
           fi
 
-          RELEASE_ID="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\" and .draft == true) | .id" | head -n 1 || true)"
+          gh_api_with_retry() {
+            local attempt=1
+            local response_file error_file status
+            response_file="$(mktemp)"
+            error_file="$(mktemp)"
+
+            while (( attempt <= 4 )); do
+              if gh api "$@" >"$response_file" 2>"$error_file"; then
+                cat "$response_file"
+                rm -f "$response_file" "$error_file"
+                return 0
+              else
+                status=$?
+              fi
+
+              if grep -Eqi 'HTTP 404|Not Found' "$error_file"; then
+                cat "$error_file" >&2
+                rm -f "$response_file" "$error_file"
+                return 4
+              fi
+
+              if ! grep -Eqi 'HTTP 429|HTTP 502|HTTP 503|HTTP 504|Server Error|secondary rate limit|timed out|connection reset' "$error_file"; then
+                cat "$error_file" >&2
+                rm -f "$response_file" "$error_file"
+                return "$status"
+              fi
+
+              if (( attempt == 4 )); then
+                cat "$error_file" >&2
+                rm -f "$response_file" "$error_file"
+                return "$status"
+              fi
+
+              BACKOFF=$((15 * attempt))
+              echo "::warning::Transient GitHub API failure; retrying in ${BACKOFF}s (attempt $((attempt + 1))/4)." >&2
+              sleep "$BACKOFF"
+              attempt=$((attempt + 1))
+            done
+
+            rm -f "$response_file" "$error_file"
+            return 1
+          }
+
+          if RELEASE_JSON="$(gh_api_with_retry "repos/$GITHUB_REPOSITORY/releases/tags/$TAG")"; then
+            :
+          else
+            API_STATUS=$?
+            if [[ "$API_STATUS" -eq 4 ]]; then
+              echo "No release exists for $TAG; nothing to finalize."
+              exit 0
+            fi
+            exit "$API_STATUS"
+          fi
+
+          RELEASE_ID="$(jq -r '.id // empty' <<<"$RELEASE_JSON")"
+          IS_DRAFT="$(jq -r '.draft // false' <<<"$RELEASE_JSON")"
           if [[ -z "$RELEASE_ID" ]]; then
-            echo "No draft release exists for $TAG; nothing to finalize."
+            echo "::error::GitHub returned a release without an ID for $TAG."
+            exit 1
+          fi
+          if [[ "$IS_DRAFT" != "true" ]]; then
+            echo "Release $TAG is already published; nothing to finalize."
             exit 0
           fi
 
-          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
-          TAG_SHA="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
+          printf '%s\\n' "$RELEASE_JSON" > release.json
+          if TAG_COMMIT="$(gh_api_with_retry "repos/$GITHUB_REPOSITORY/commits/$TAG")"; then
+            TAG_SHA="$(jq -r '.sha // empty' <<<"$TAG_COMMIT")"
+          else
+            echo "::error::Could not resolve the immutable Git tag $TAG."
+            exit 1
+          fi
 
           python3 - "$TAG" "$TAG_SHA" <<'PY'
           import json

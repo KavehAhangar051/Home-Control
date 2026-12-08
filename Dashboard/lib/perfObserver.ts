@@ -287,6 +287,7 @@ export function usePerfObserver(): void {
 
       if (document.visibilityState === "hidden") {
         lastFrameTimestamp = 0;
+
         return;
       }
 

@@ -11,7 +11,6 @@ import {
   normalizeAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
 import {
-  appendSensorHistory,
   getSensorStatistics,
   normalizeSensorHistory,
   SENSOR_HISTORY_STORAGE_KEY,
@@ -19,7 +18,7 @@ import {
   type SensorHistory,
 } from "./sensorAnalytics";
 
-const SAMPLE_INTERVAL_MS = 30_000;
+
 const RANGE_OPTIONS = [
   { id: "1h", label: "۱ ساعت", duration: 60 * 60 * 1000 },
   { id: "6h", label: "۶ ساعت", duration: 6 * 60 * 60 * 1000 },
@@ -31,6 +30,7 @@ type RangeId = (typeof RANGE_OPTIONS)[number]["id"];
 function readStoredHistory(): SensorHistory {
   try {
     const stored = window.localStorage.getItem(SENSOR_HISTORY_STORAGE_KEY);
+
     return stored ? normalizeSensorHistory(JSON.parse(stored)) : {};
   } catch {
     return {};
@@ -39,13 +39,17 @@ function readStoredHistory(): SensorHistory {
 
 function readSensorValue(segment: Segment, pinValues: Record<string, number>): number | null {
   const rawValue = pinValues[segment.pin] ?? segment.analogValue;
-  if (typeof rawValue !== "number" || !Number.isFinite(rawValue)) return null;
+
+  if (!Number.isFinite(rawValue)) return null;
+
   const interpretation = normalizeAnalogInputInterpretation(
     segment.analogInterpretation,
     segment.analogInputSource ?? "sensor",
     segment.adcResolution,
   );
+
   const value = analogInputRawToDisplayValue(rawValue, interpretation, segment.adcResolution);
+
   return Number.isFinite(value) ? value : null;
 }
 
@@ -55,10 +59,13 @@ function getSensorUnit(segment: Segment): string {
     segment.analogInputSource ?? "sensor",
     segment.adcResolution,
   );
+
   if (interpretation.model === "lm35") return interpretation.gaugeUnit || "°C";
+
   if (interpretation.model === "ldr" && interpretation.ldrCalibration?.applied) {
     return interpretation.gaugeUnit && interpretation.gaugeUnit !== "°C" ? interpretation.gaugeUnit : "lx";
   }
+
   return "ADC";
 }
 
@@ -118,21 +125,24 @@ export default function SensorAnalyticsWorkspace() {
     () => segments.filter((segment) => segment.type === "analog_input" && !segment.isVirtual),
     [segments],
   );
+
   const selectedSensor = sensors.find((sensor) => sensor.id === selectedSensorId) ?? sensors[0];
   const currentValue = selectedSensor ? readSensorValue(selectedSensor, pinValues) : null;
   const unit = selectedSensor ? getSensorUnit(selectedSensor) : "";
 
   useEffect(() => {
     const syncHistory = (event?: Event) => {
-      const detail = (event as CustomEvent<SensorHistory> | undefined)?.detail;
+      const detail = event instanceof CustomEvent ? event.detail : undefined;
       const next = detail ? normalizeSensorHistory(detail) : readStoredHistory();
       historyRef.current = next;
       setHistory(next);
     };
+
     const handleHistoryUpdate = (event: Event) => syncHistory(event);
 
     syncHistory();
     window.addEventListener(SENSOR_HISTORY_UPDATED_EVENT, handleHistoryUpdate);
+
     return () => window.removeEventListener(SENSOR_HISTORY_UPDATED_EVENT, handleHistoryUpdate);
   }, []);
 
@@ -153,11 +163,14 @@ export default function SensorAnalyticsWorkspace() {
     const padding = range > 0 ? range * 0.08 : Math.max(Math.abs(max) * 0.02, 1);
     const domainMin = min - padding;
     const domainMax = max + padding;
+
     const points = chartPoints.map((point, index) => {
       const x = 24 + (index / (chartPoints.length - 1)) * 712;
       const y = 196 - ((point.value - domainMin) / (domainMax - domainMin)) * 164;
+
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     });
+
     return points.join(" ");
   }, [chartPoints]);
 
@@ -167,11 +180,13 @@ export default function SensorAnalyticsWorkspace() {
     delete next[selectedSensor.id];
     historyRef.current = next;
     setHistory(next);
+
     try {
       window.localStorage.setItem(SENSOR_HISTORY_STORAGE_KEY, JSON.stringify(next));
     } catch {
       // Keep the in-memory view usable even if storage is blocked.
     }
+
     window.dispatchEvent(new CustomEvent(SENSOR_HISTORY_UPDATED_EVENT, { detail: next }));
   };
 
@@ -227,9 +242,11 @@ export default function SensorAnalyticsWorkspace() {
           <h2 className="text-sm font-semibold text-text-primary">انتخاب سنسور</h2>
           <span className="text-xs text-text-secondary">{formatValue(sensors.length, 0)} سنسور</span>
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-2" role="group" aria-label="انتخاب سنسور برای تحلیل">
+        <fieldset className="flex gap-2 overflow-x-auto pb-2">
+          <legend className="sr-only">انتخاب سنسور برای تحلیل</legend>
           {sensors.map((sensor) => {
             const active = selectedSensor?.id === sensor.id;
+
             return (
               <button
                 key={sensor.id}
@@ -243,7 +260,7 @@ export default function SensorAnalyticsWorkspace() {
               </button>
             );
           })}
-        </div>
+        </fieldset>
       </div>
 
       {selectedSensor && (
@@ -263,7 +280,8 @@ export default function SensorAnalyticsWorkspace() {
                   {selectedSensor.title || `GPIO ${selectedSensor.pin}`} · {statistics ? `${formatValue(statistics.count, 0)} نمونه` : "هنوز نمونه‌ای ثبت نشده"}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="بازه زمانی نمودار">
+              <fieldset className="flex flex-wrap items-center gap-1.5">
+                <legend className="sr-only">بازه زمانی نمودار</legend>
                 {RANGE_OPTIONS.map((option) => (
                   <Button
                     key={option.id}
@@ -276,7 +294,7 @@ export default function SensorAnalyticsWorkspace() {
                     {option.label}
                   </Button>
                 ))}
-              </div>
+              </fieldset>
             </CardHeader>
             <CardContent className="space-y-3 p-3 pt-1 sm:p-4">
               {chartGeometry ? (

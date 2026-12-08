@@ -438,6 +438,7 @@ export function selectNativeReleaseDownload(
   if (!selectedAbi) return null;
 
   const selected = release.abiDownloads[selectedAbi];
+
   if (!selected) return null;
 
   return {

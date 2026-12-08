@@ -15,16 +15,6 @@ export interface MagneticPortMatch {
   distance: number;
 }
 
-export interface FindMagneticPortOptions {
-  nodes: WorkflowNode[];
-  edges: WorkflowEdge[];
-  sourceId: string;
-  pointerWorldX: number;
-  pointerWorldY: number;
-  snapRadius?: number;
-  validateTarget?: (targetId: string) => boolean;
-}
-
 export type CanvasNodeMotionState = {
   opacity: number;
   scale: number;
@@ -258,6 +248,7 @@ export function createMagneticInputPortFinder(
       const distSq = dx * dx + dy * dy;
 
       if (distSq > maxDistSq || (bestMatch !== null && distSq >= maxDistSq)) continue;
+
       if (!validateTarget(candidate.node.id)) continue;
 
       maxDistSq = distSq;
@@ -271,58 +262,4 @@ export function createMagneticInputPortFinder(
 
     return bestMatch;
   };
-}
-
-/**
- * Finds the closest eligible workflow target input port within `snapRadius` world pixels
- * of the pointer during wire drafting, enforcing cycle/self-loop validation.
- */
-export function findMagneticInputPort({
-  nodes,
-  edges,
-  sourceId,
-  pointerWorldX,
-  pointerWorldY,
-  snapRadius = 42,
-  validateTarget,
-}: FindMagneticPortOptions): MagneticPortMatch | null {
-  let bestMatch: MagneticPortMatch | null = null;
-  let maxDistSq = snapRadius * snapRadius;
-  let canConnect: ((targetId: string) => boolean) | null = validateTarget ?? null;
-
-  for (let i = 0; i < nodes.length; i++) {
-    const candidate = nodes[i];
-
-    if (candidate.id === sourceId || isTriggerWorkflowNodeKind(candidate.kind)) {
-      continue;
-    }
-
-    const anchorX = candidate.x;
-    const anchorY = Math.round(candidate.y + candidate.height / 2);
-    const dx = pointerWorldX - anchorX;
-    const dy = pointerWorldY - anchorY;
-    const distSq = dx * dx + dy * dy;
-
-    // Reject distant candidates before building graph indexes or running cycle validation.
-    if (distSq > maxDistSq || (bestMatch !== null && distSq >= maxDistSq)) {
-      continue;
-    }
-
-    canConnect ??= createWorkflowConnectionValidator(edges, nodes, sourceId);
-
-    if (!canConnect(candidate.id)) {
-      continue;
-    }
-
-    const distance = Math.sqrt(distSq);
-    maxDistSq = distSq;
-    bestMatch = {
-      targetId: candidate.id,
-      anchorX,
-      anchorY,
-      distance,
-    };
-  }
-
-  return bestMatch;
 }

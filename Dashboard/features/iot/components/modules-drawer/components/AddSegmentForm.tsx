@@ -156,6 +156,7 @@ export default function AddSegmentForm({
   }, [step]);
 
   const slideOffset = stepDirection * -14;
+
   const focusTargetId =
     errorText && errorField !== "form"
       ? ({

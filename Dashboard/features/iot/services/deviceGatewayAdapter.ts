@@ -202,6 +202,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     const summary = isBatch
       ? "ذخیره کامل وضعیت گروهی در فضای ابری تأیید نشد؛ ممکن است بخشی از تغییرات ثبت شده باشد."
       : "ذخیره وضعیت در فضای ابری تأیید نشد.";
+
     const detail = message?.trim();
 
     getIoTStoreSnapshot().showToast(
@@ -389,6 +390,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     );
 
     const shouldPersist = cfActions.length > 0;
+
     const persistence = shouldPersist
       ? this.persistToCloudflare(
           () => this.deps.updateBatchPinsOnCloudflare(cfActions),

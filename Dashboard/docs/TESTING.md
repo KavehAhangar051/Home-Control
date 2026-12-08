@@ -288,3 +288,9 @@ For browser/device results, capture Chrome DevTools Performance and Layers trace
 - A legacy bridge exposing `isNative` without `isNativePlatform()` must retain native detection; a throwing or missing bridge must fail closed to the web state.
 - Confirm the IoT Local WebSocket controller still honors its injected `isNativeRuntime` override, and the OTA bootstrap still sends one readiness acknowledgement only in a native runtime.
 - These checks are platform integration checks, not UI-detail tests. Existing CI typecheck/lint/build gates are the automated verification; physical Android/iOS behavior must be reported separately when no device run is available.
+
+## CI remediation (8 December 2026)
+
+- The 8 December CI failures were traced to strict Oxlint spacing/type-safety rules, two non-semantic `role="group"` wrappers rejected by Biome, two unused exports reported by Knip, and a private cross-feature download-card import.
+- Sensor analytics now narrows browser event data at the event boundary without unsafe assertions, uses semantic fieldsets for its grouped controls, and keeps the history-retention constant module-private. The obsolete magnetic-port finder was removed after confirming it had no consumers; the gesture-scoped indexed finder remains.
+- OTA draft finalization now queries the exact Dashboard release tag and retries transient GitHub API errors instead of consuming a partial paginated response. No ESP32, GPIO, MQTT, WebSocket, or Cloudflare protocol behavior changed.

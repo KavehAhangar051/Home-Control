@@ -102,10 +102,12 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
       if (deviceResult.status !== "fulfilled") {
         setError("امکان تشخیص معماری پردازنده دستگاه وجود ندارد؛ برای جلوگیری از دانلود APK نامتناسب، دریافت متوقف شد.");
         setStatus("error");
+
         return;
       }
 
       const supportedAbis = deviceResult.value.supportedAbis ?? [];
+
       const selectedRelease = selectNativeReleaseDownload(
         latest,
         supportedAbis,
@@ -117,6 +119,7 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
           `برای معماری‌های این دستگاه (${supportedAbis.join(", ") || "نامشخص"}) فایل APK اختصاصی در این انتشار وجود ندارد. نسخه عمومی به‌صورت خودکار دانلود نمی‌شود.`,
         );
         setStatus("error");
+
         return;
       }
 

@@ -19,3 +19,5 @@ export { default as VoiceCommandsSection } from "./components/voice-commands-sec
 export { default as WifiSection } from "./components/wifi-section/WifiSection";
 
 export { default as OtaSection } from "./components/ota-section/OtaSection";
+
+export { default as AndroidDownloadCard } from "./components/ota-section/AndroidDownloadCard";

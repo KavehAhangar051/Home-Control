@@ -25,11 +25,13 @@ export default function AddSegmentWizardStepFrame({
 
   useEffect(() => {
     const frame = frameRef.current;
+
     if (!frame) return;
 
     frame.closest<HTMLElement>("[data-wizard-scroll]")?.scrollTo({ top: 0, behavior: "auto" });
     const targetId = focusTargetRef.current;
     const focusTarget = targetId ? document.getElementById(targetId) : null;
+
     if (focusTarget instanceof HTMLElement) {
       focusTarget.focus({ preventScroll: true });
     } else {

@@ -496,8 +496,10 @@ export function sampleEqualArcCubicBezierInto(
     }
 
     const segmentStart = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor];
+
     const segmentLength =
       BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1] - segmentStart;
+
     const alpha = segmentLength > 0 ? (targetDistance - segmentStart) / segmentLength : 0;
     const offset = index * 2;
 
