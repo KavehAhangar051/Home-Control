@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { createLatestFrameQueue } from "../features/iot/components/canvas/canvasPointerFrame.ts";
 import { FrameBudgetTracker } from "../lib/frameBudget.ts";
 
 describe("FrameBudgetTracker", () => {
@@ -38,5 +39,92 @@ describe("FrameBudgetTracker", () => {
     assert.equal(snapshot.droppedFrameCount, 2);
     assert.ok(snapshot.droppedFrameRatio > 0);
     assert.equal(snapshot.worstFrameMs, 50);
+  });
+});
+
+describe("createLatestFrameQueue", () => {
+  it("keeps only the latest scheduled value for each animation frame", () => {
+    const originalRequestAnimationFrame = globalThis.requestAnimationFrame;
+    const originalCancelAnimationFrame = globalThis.cancelAnimationFrame;
+    let nextFrameId = 1;
+    let pendingFrame = null;
+    const applied = [];
+
+    globalThis.requestAnimationFrame = (callback) => {
+      const frame = { id: nextFrameId, callback };
+      nextFrameId += 1;
+      pendingFrame = frame;
+
+      return frame.id;
+    };
+
+    globalThis.cancelAnimationFrame = (frameId) => {
+      if (pendingFrame?.id === frameId) {
+        pendingFrame = null;
+      }
+    };
+
+    try {
+      const queue = createLatestFrameQueue((value) => {
+        applied.push(value);
+      });
+
+      queue.schedule("first");
+      queue.schedule("second");
+      queue.schedule("third");
+
+      assert.deepEqual(applied, []);
+      assert.ok(pendingFrame);
+
+      const frame = pendingFrame;
+      pendingFrame = null;
+      frame.callback(16.7);
+
+      assert.deepEqual(applied, ["third"]);
+
+      queue.schedule("fourth");
+      queue.cancel();
+
+      assert.equal(pendingFrame, null);
+      assert.deepEqual(applied, ["third"]);
+    } finally {
+      globalThis.requestAnimationFrame = originalRequestAnimationFrame;
+      globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
+    }
+  });
+
+  it("flushes the latest pending value synchronously before a final commit", () => {
+    const originalRequestAnimationFrame = globalThis.requestAnimationFrame;
+    const originalCancelAnimationFrame = globalThis.cancelAnimationFrame;
+    let pendingFrame = null;
+    const applied = [];
+
+    globalThis.requestAnimationFrame = (callback) => {
+      pendingFrame = { id: 1, callback };
+
+      return 1;
+    };
+
+    globalThis.cancelAnimationFrame = (frameId) => {
+      if (pendingFrame?.id === frameId) {
+        pendingFrame = null;
+      }
+    };
+
+    try {
+      const queue = createLatestFrameQueue((value) => {
+        applied.push(value);
+      });
+
+      queue.schedule({ x: 1, y: 1 });
+      queue.schedule({ x: 8, y: 13 });
+      queue.flush();
+
+      assert.equal(pendingFrame, null);
+      assert.deepEqual(applied, [{ x: 8, y: 13 }]);
+    } finally {
+      globalThis.requestAnimationFrame = originalRequestAnimationFrame;
+      globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
+    }
   });
 });
