@@ -272,6 +272,7 @@ export default function ConditionsSection() {
                         successToast: "قوانین ورودی دیجیتال ذخیره و برای ESP ارسال شدند.",
                         errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کنید.",
                       });
+
                       if (!result.success) return;
                     }
                   } else {
