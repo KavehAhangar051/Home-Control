@@ -19,8 +19,8 @@ tester.run("anti-slop/no-cross-feature-private-imports", noCrossFeaturePrivateIm
       filename: "/repo/features/settings/components/SettingsPanel.tsx",
     },
     {
-      code: "\n".repeat(7) + 'import { useIoTStore } from "@/features/iot/hooks/useIoTStore";',
-      filename: "/repo/features/dashboard/components/widgets/ScrollToTopButton.tsx",
+      code: "\n".repeat(52) + 'const load = () => import("@/features/settings/components/ota-section/otaReleaseService");',
+      filename: "/repo/features/dashboard/components/layout/DashboardBreadcrumb.tsx",
     },
   ],
   invalid: [

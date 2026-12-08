@@ -173,7 +173,7 @@ The Oxlint rule has focused valid/invalid RuleTester cases. A full local checkou
 
 ### Legacy baseline and migration status
 
-- Baseline captured from the first full repository Oxlint scan: **185 existing violations across 66 files**.
-- Distribution by source feature: **dashboard:** 60 · **settings:** 81 · **iot:** 13 · **lighting:** 31.
-- The baseline is exact-location based (`features/<feature>/...:<line>`) so it does not silently permit new import locations. Moving a legacy import changes its location and requires migration or an explicit reviewed baseline update.
-- This is a migration checkpoint, not whole-repository conformance. The rule is active for new imports; the 185 legacy edges remain follow-up debt.
+- Baseline after public-API migration: **30 dynamic imports across 5 dashboard composition files** remain. They are retained for independent lazy chunk loading and listed by exact file/line in `tools/oxlint/anti-slop/legacy-feature-import-baseline.ts`.
+- Static cross-feature imports, domain helpers, types, services, and shared rule-editing components now route through owning feature entry points.
+- The baseline is exact-location based (`features/<feature>/...:<line>`); new or relocated imports fail the rule. Remove entries when explicit public lazy entry points replace the remaining dynamic imports.
+- This is not a blanket exception: the only remaining grandfathered edges are the 30 enumerated dynamic imports.
