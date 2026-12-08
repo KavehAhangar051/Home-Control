@@ -148,3 +148,24 @@ The new entry points expose selected capabilities while keeping implementation p
 - No automated dependency-boundary rule was added: the available remote GitHub inspection did not provide a trustworthy complete baseline, and introducing a rule before establishing that baseline could break existing code without a safe migration plan.
 - `useDashboard()` remains a compatibility API. New consumers should prefer `useDashboardActions()`, `useDashboardReadiness()`, or `useDashboardStatus()` as appropriate; removing the broad hook is not part of this change.
 - Full local lint, typecheck, regression, format, Knip, and Build commands were not run. Their absence does not block the requested commits under the updated repository policy.
+
+
+## Architecture boundary enforcement follow-up (8 December 2026)
+
+### Automated cross-feature import policy
+
+Added the repository-owned Oxlint rule `anti-slop/no-cross-feature-private-imports` and enabled it as an error in `.oxlintrc.json`. The rule checks ES module imports, re-exports, and dynamic imports originating inside a feature. Same-feature imports remain unrestricted; cross-feature references must resolve to the target feature root entry point or its `index` module.
+
+The rule is registered in the existing Anti-Slop plugin and its focused RuleTester cases are included in `bun run test:anti-slop`. The existing `bun run lint:ox` command therefore applies the policy to the repository's `app/`, `components/`, `features/`, and `lib/` source roots.
+
+### Dashboard-to-IoT public API correction
+
+The dashboard provider previously imported `useDashboardState` from the private path `features/iot/hooks/useDashboardState`. The hook is now intentionally re-exported from `features/iot/index.ts`, and `DashboardContext.tsx` consumes `@/features/iot`.
+
+### State and context decision
+
+The existing context already separates action, readiness, and cloud-status subscriptions from the combined compatibility context. The combined `useDashboard()` and `useOptionalDashboard()` APIs are retained to avoid breaking existing consumers. New code should prefer `useDashboardActions()`, `useDashboardReadiness()`, and `useDashboardStatus()` where applicable. No consumer-wide migration is claimed without a complete caller inventory and evidence that each replacement preserves behavior.
+
+### Verification limits
+
+The Oxlint rule has focused valid/invalid RuleTester cases. A full local checkout is unavailable in this session, so the RuleTester suite and whole-repository lint run have not been executed locally. GitHub Actions after the commit must be treated as the authoritative integration evidence; any existing legacy violations surfaced by the new rule must be resolved before claiming repository-wide enforcement is green.

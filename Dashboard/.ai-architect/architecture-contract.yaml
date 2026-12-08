@@ -1,5 +1,5 @@
 schema_version: 1.0.0
-revision: 2
+revision: 3
 scope: Home-Control-Dashboard
 architecture_style: modular-monolith-with-selective-hexagonal-architecture
 
@@ -122,6 +122,10 @@ dependency_rules:
     target: other-feature-private-implementations
     policy: deny
     rationale: Cross-feature dependencies must not reach into another feature's private files.
+  - source: feature-modules
+    target: other-feature-public-apis
+    policy: require-entry-point
+    rationale: Oxlint rejects cross-feature imports that bypass the owning feature entry point.
   - source: shared-ui
     target: feature-modules
     policy: deny

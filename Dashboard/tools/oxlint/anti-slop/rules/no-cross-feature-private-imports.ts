@@ -1,0 +1,78 @@
+import type { ESTree } from "@oxlint/plugins";
+import { defineRule } from "@oxlint/plugins";
+
+type ModuleReference =
+  | ESTree.ImportDeclaration
+  | ESTree.ExportNamedDeclaration
+  | ESTree.ExportAllDeclaration
+  | ESTree.ImportExpression;
+
+function normalizePath(path: string): string {
+  const parts: string[] = [];
+  for (const part of path.replace(/\\/g, "/").split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") parts.pop();
+    else parts.push(part);
+  }
+  return "/" + parts.join("/");
+}
+
+function resolveTargetPath(filename: string, source: string): string | null {
+  if (source.startsWith("@/")) return normalizePath(source.slice(1));
+  if (source.startsWith("features/")) return normalizePath(source);
+  if (!source.startsWith(".")) return null;
+  const directory = filename.replace(/\\/g, "/").split("/").slice(0, -1).join("/");
+  return normalizePath(directory + "/" + source);
+}
+
+function featureName(path: string): string | null {
+  return new RegExp("(?:^|/)features/([^/]+)(?:/|$)").exec(path)?.[1] ?? null;
+}
+
+function isFeaturePublicEntry(path: string): boolean {
+  return new RegExp("(?:^|/)features/[^/]+(?:/index\\.(?:[cm]?[jt]sx?))?$").test(path);
+}
+
+/** Keep cross-feature dependencies on deliberate feature entry points. */
+export const noCrossFeaturePrivateImportsRule = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Require cross-feature imports to use the target feature's public entry point.",
+    },
+    messages: {
+      privateImport:
+        "Cross-feature imports must use the target feature's public entry point, not a private implementation path.",
+    },
+    schema: [],
+  },
+  createOnce(context) {
+    const filename = context.getFilename().replace(/\\/g, "/");
+    const sourceFeature = featureName(filename);
+    if (!sourceFeature) return {};
+
+    function inspect(node: ModuleReference): void {
+      if (!("source" in node) || !node.source || node.source.type !== "Literal") return;
+      if (typeof node.source.value !== "string") return;
+
+      const targetPath = resolveTargetPath(filename, node.source.value);
+      if (!targetPath) return;
+      const targetFeature = featureName(targetPath);
+      if (!targetFeature || targetFeature === sourceFeature) return;
+      if (isFeaturePublicEntry(targetPath)) return;
+
+      context.report({
+        node,
+        messageId: "privateImport",
+        data: { feature: targetFeature },
+      });
+    }
+
+    return {
+      ImportDeclaration: inspect,
+      ExportNamedDeclaration: inspect,
+      ExportAllDeclaration: inspect,
+      ImportExpression: inspect,
+    };
+  },
+});

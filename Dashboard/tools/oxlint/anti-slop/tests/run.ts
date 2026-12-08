@@ -1,4 +1,5 @@
 // Execute the upstream generic Anti-Slop RuleTester suites against the repository-owned rules.
+import "../rules/no-cross-feature-private-imports.test.ts";
 import "../rules/no-array-filter-map.test.ts";
 import "../rules/no-chained-type-assertions.test.ts";
 import "../rules/no-conditional-empty-object-spread.test.ts";

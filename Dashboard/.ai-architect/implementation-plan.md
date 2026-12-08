@@ -18,7 +18,7 @@
 
 **Verification:** Review changed imports and ownership against the architecture contract. Local CI verification is informative, not a prerequisite for committing.
 
-**Implementation update (8 December 2026):** Added `features/iot/index.ts` and `features/dashboard/index.ts` as deliberate cross-feature entry points. Updated the analog-range editor, backup/restore settings, and macro settings to consume those entry points instead of importing feature-private hooks, services, types, utilities, or widget files. Broader repository-wide import inventory and automated enforcement remain follow-up work; no unverified whole-repository compliance claim is made.
+**Implementation update (8 December 2026):** Added `features/iot/index.ts` and `features/dashboard/index.ts` as deliberate cross-feature entry points. Updated the analog-range editor, backup/restore settings, and macro settings to consume those entry points instead of importing feature-private hooks, services, types, utilities, or widget files. A repository-wide AST-based Oxlint boundary rule now checks static imports, re-exports, and dynamic imports. Cross-feature consumers must use the target feature's root entry point or its index module; private implementation paths are rejected. `useDashboardState` is now exported through the IoT API and DashboardContext consumes that public API. Existing broad dashboard hooks remain compatible; new consumers should use narrow subscriptions.
 
 ### M2 — Keep IoT integrations behind explicit boundaries
 

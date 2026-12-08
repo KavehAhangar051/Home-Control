@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, type ReactNode, use, useMemo } from "react";
-import { useDashboardState } from "@/features/iot/hooks/useDashboardState";
+import { useDashboardState } from "@/features/iot";
 
 export type DashboardState = ReturnType<typeof useDashboardState>;
 
