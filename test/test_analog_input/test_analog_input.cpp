@@ -455,7 +455,7 @@ void test_nvs_storage_v4_roundtrip_and_v3_migration() {
 }
 
 // ============================================================================
-// 6. PinManager::processAnalogInputs + RuleEngine End-to-End Automation
+// 6. Local Analog Automation Without Unnecessary Cloudflare Reports
 // ============================================================================
 void test_analog_input_polling_and_rule_engine_automation() {
   mockHw().analogValues[34] = 1000;
@@ -463,9 +463,14 @@ void test_analog_input_polling_and_rule_engine_automation() {
   PinManager pm;
   uniuno::EventDispatcher realBus;
   static std::vector<CloudSyncRequestEvent> recordedCloudSyncs;
+  static std::vector<CloudRuleEventRequestEvent> recordedWorkerEvents;
   recordedCloudSyncs.clear();
+  recordedWorkerEvents.clear();
   realBus.on<CloudSyncRequestEvent>([](CloudSyncRequestEvent* e) {
     if (e) recordedCloudSyncs.push_back(*e);
+  });
+  realBus.on<CloudRuleEventRequestEvent>([](CloudRuleEventRequestEvent* e) {
+    if (e) recordedWorkerEvents.push_back(*e);
   });
   uniuno::Timer timer(uniuno::TimerFeatures(), millis, &realBus);
   bool dashboardOnline = true;
@@ -501,8 +506,6 @@ void test_analog_input_polling_and_rule_engine_automation() {
     callbackCount++;
     if (ch.thresholdChanged) {
       engine.handleInput(ch.pin, ch.thresholdState, ch.durationSec, r);
-    } else if (ch.valueChanged) {
-      engine.scheduleCloudSync(ch.pin);
     }
   };
 
@@ -513,14 +516,11 @@ void test_analog_input_polling_and_rule_engine_automation() {
   TEST_ASSERT_EQUAL_INT(1, callbackCount);
   TEST_ASSERT_EQUAL_INT16(0, pm.getPinAnalogValue(18)); // PWM still OFF
 
-  // Advance 1000ms -> debounced cloudSync fires with analog value & resolution
+  // ADC deltas without a delegated rule are local sampling details, not Worker events.
   mockHw().fakeMillis += 1000;
   timer.tick();
-  TEST_ASSERT_EQUAL_UINT32(1, recordedCloudSyncs.size());
-  TEST_ASSERT_EQUAL_INT(34, recordedCloudSyncs[0].pin);
-  TEST_ASSERT_FALSE(recordedCloudSyncs[0].state);
-  TEST_ASSERT_EQUAL_INT16(pm.getPinAnalogValue(34), recordedCloudSyncs[0].analogValue);
-  TEST_ASSERT_EQUAL_UINT8(12, recordedCloudSyncs[0].resolution);
+  TEST_ASSERT_EQUAL_UINT32(0, recordedCloudSyncs.size());
+  TEST_ASSERT_EQUAL_UINT32(0, recordedWorkerEvents.size());
 
   // 2. Value surges to 3600 -> crosses ath=2800 -> RuleEngine sets PWM pin 18 to 210!
   mockHw().analogValues[34] = 3600;
@@ -541,6 +541,8 @@ void test_analog_input_polling_and_rule_engine_automation() {
   TEST_ASSERT_FALSE(pm.getPinState(34));
   TEST_ASSERT_EQUAL_INT16(0, pm.getPinAnalogValue(18));
   TEST_ASSERT_FALSE(pm.getPinState(18));
+  TEST_ASSERT_EQUAL_UINT32(0, recordedCloudSyncs.size());
+  TEST_ASSERT_EQUAL_UINT32(0, recordedWorkerEvents.size());
 }
 
 // ============================================================================
