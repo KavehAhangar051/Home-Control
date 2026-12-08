@@ -206,10 +206,12 @@ export class MyDurableObject extends DurableObject {
 
 	/** به‌روزرسانی جزئی یا کلی وضعیت در storage */
 	async setState(newData: Record<string, unknown>): Promise<Record<string, unknown>> {
-		const current = await this.getState();
-		const updated = { ...current, ...newData };
-		await this.ctx.storage.put("data", updated);
-		return updated;
+		return this.ctx.storage.transaction(async () => {
+			const current = await this.getState();
+			const updated = { ...current, ...newData };
+			await this.ctx.storage.put("data", updated);
+			return updated;
+		});
 	}
 
 	/** ذخیره اتوماسیون‌ها، زمانبندی آلارم بعدی در Worker و ارسال تاییدیه به ESP32 */
