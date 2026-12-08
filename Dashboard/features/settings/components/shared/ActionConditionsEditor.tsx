@@ -239,6 +239,7 @@ export function ActionConditionsEditor({
             const startId = `${condId}-start`;
             const endId = `${condId}-end`;
             const timeModeId = `${condId}-timemode`;
+            const timeZoneId = `${condId}-timezone`;
             const msgId = `${condId}-msg`;
 
             const matchingSegments = eligibleSegments.filter((seg) => {
@@ -415,6 +416,22 @@ export function ActionConditionsEditor({
                           <option value="outside">خارج از بازه زمانی</option>
                         </Select>
                       </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor={timeZoneId} className="font-semibold text-text-secondary">
+                        منطقه زمانی (IANA)
+                      </Label>
+                      <Input
+                        id={timeZoneId}
+                        dir="ltr"
+                        spellCheck={false}
+                        value={cond.timeZone ?? "Asia/Tehran"}
+                        onChange={(event) => handleUpdateCondition(idx, { ...cond, timeZone: event.target.value })}
+                        placeholder="Asia/Tehran"
+                        className="bg-bg-primary font-mono text-xs"
+                        aria-label="منطقه زمانی شرط"
+                      />
                     </div>
 
                     <div className="space-y-1">
@@ -767,19 +784,22 @@ export function RuleGuardConditionsEditor({
       conditions={mapped}
       conditionLogic={conditionLogic}
       segments={segments}
-      allowTimeRange={false}
+      allowTimeRange={true}
       allowFailureMessage={false}
       maxConditions={MAX_RULE_CONDITIONS_PER_ACTION}
       excludeSourcePin={excludeSourcePin}
       onChange={(nextList, nextLogic) => {
-        const cleaned: RuleGuardCondition[] = nextList
-          .filter((c) => c.parameter !== "time_range")
-          .map(({ failureMessage: _ignored, parameter, sourcePin, ...rest }) => ({
+        const cleaned: RuleGuardCondition[] = nextList.map((condition) => {
+          const { failureMessage: _ignored, sourcePin, ...rest } = condition;
+          if (condition.parameter === "time_range") {
+            return { ...rest, parameter: "time_range" };
+          }
+          return {
             ...rest,
-            // SAFETY: time_range is filtered out immediately above; all remaining values are hardware segment parameters.
-            parameter: parameter as SegmentConditionParameter,
+            parameter: condition.parameter as SegmentConditionParameter,
             sourcePin: sourcePin ?? "",
-          }));
+          };
+        });
 
         onChange(
           cleaned.length > 0 ? cleaned : undefined,

@@ -60,6 +60,8 @@ export interface RuleAction {
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
   effectConfig?: RuleEffectConfig;
+  actionKind?: "segment" | "http";
+  httpRequest?: import("@/features/iot/services/config/types").MacroHttpRequestConfig;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
 }
@@ -74,6 +76,8 @@ export interface AnalogRangeAction {
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
   effectConfig?: RuleEffectConfig;
+  actionKind?: "segment" | "http";
+  httpRequest?: import("@/features/iot/services/config/types").MacroHttpRequestConfig;
   actionType?: RuleActionType;
   delay?: number;
 }

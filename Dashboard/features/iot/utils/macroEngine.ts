@@ -760,6 +760,7 @@ function normalizeMacroActionCondition(
     normalized.endTime =
       parseClockTimeMinutes(raw.endTime) !== null ? raw.endTime!.trim() : "06:00";
     normalized.timeMode = raw.timeMode === "outside" ? "outside" : "inside";
+    normalized.timeZone = raw.timeZone?.trim() || "Asia/Tehran";
 
     if (Array.isArray(raw.days) && raw.days.length > 0) {
       normalized.days = Array.from(
@@ -854,9 +855,12 @@ export function normalizeRuleGuardCondition(
 ): RuleGuardCondition | undefined {
   if (!isJsonObject(raw)) return undefined;
 
-  const parameter: SegmentConditionParameter = isSegmentConditionParameter(raw.parameter)
-    ? raw.parameter
-    : "digital_input";
+  const parameter: MacroConditionParameter =
+    raw.parameter === "time_range"
+      ? "time_range"
+      : isSegmentConditionParameter(raw.parameter)
+        ? raw.parameter
+        : "digital_input";
 
   const normalized = normalizeMacroActionCondition({
     enabled: raw.enabled,
@@ -867,13 +871,22 @@ export function normalizeRuleGuardCondition(
     unit: raw.unit,
     value: raw.value,
     maxValue: raw.maxValue,
+    startTime: raw.startTime,
+    endTime: raw.endTime,
+    timeMode: raw.timeMode,
+    days: raw.days,
+    timeZone: raw.timeZone,
     failureMessage: "",
   });
 
   if (!normalized) return undefined;
   const { failureMessage: _ignored, sourcePin, ...rest } = normalized;
 
-  const normalizedParameter = isSegmentConditionParameter(normalized.parameter)
+  if (normalized.parameter === "time_range") {
+    return { ...rest, parameter: "time_range" };
+  }
+
+  const normalizedParameter: SegmentConditionParameter = isSegmentConditionParameter(normalized.parameter)
     ? normalized.parameter
     : "digital_input";
 

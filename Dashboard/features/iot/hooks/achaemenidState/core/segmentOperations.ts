@@ -60,6 +60,7 @@ import {
   type RuleEffectConfig,
 } from "@/features/iot/utils/outputDevice";
 import { getAnalogRangeActions } from "@/features/iot/utils/analogRangeActions";
+import { normalizeMacroHttpRequest } from "@/features/iot/utils/macroActionHelpers";
 
 export interface AddSegmentInput {
   type: string;
@@ -457,6 +458,8 @@ export function validateRuleActionList(
     stepUnit?: "percent" | "raw";
     powerToggle?: boolean;
     effectConfig?: RuleEffectConfig;
+    actionKind?: "segment" | "http";
+    httpRequest?: import("@/features/iot/services/config/types").MacroHttpRequestConfig;
     conditions?: RuleGuardCondition[];
   }>,
   segments?: readonly Segment[],
@@ -470,9 +473,41 @@ export function validateRuleActionList(
 
   for (let i = 0; i < actions.length; i++) {
     const action = actions[i];
+    const needsWorker = action.actionKind === "http" ||
+      action.conditions?.some((condition) => condition.enabled !== false && condition.parameter === "time_range") === true;
+
+    if (action.actionKind === "http") {
+      const request = normalizeMacroHttpRequest(action.httpRequest);
+      let validUrl = false;
+      try {
+        const parsed = new URL(request?.url ?? "");
+        validUrl = (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname.length > 0;
+      } catch {
+        validUrl = false;
+      }
+      if (!request || !validUrl) return `عملیات ${i + 1}: نشانی HTTP/HTTPS معتبر وارد کنید.`;
+      if ((action.reqHold ?? 0) !== 0 || (action.actionType ?? 0) !== 0) {
+        return `عملیات ${i + 1}: درخواست HTTP روی Worker فقط به‌صورت فوری اجرا می‌شود.`;
+      }
+      if ((action.conditions?.length ?? 0) > MAX_RULE_CONDITIONS_PER_ACTION) {
+        return `عملیات ${i + 1}: تعداد شرط‌ها بیش از حد مجاز است.`;
+      }
+      if (segments) {
+        for (const condition of action.conditions ?? []) {
+          if (condition.enabled === false || condition.parameter === "time_range") continue;
+          const error = validateConditionEntry(condition, `عملیات ${i + 1}`, segments, inputPin);
+          if (error) return error;
+        }
+      }
+      continue;
+    }
+
     const targetPin = action.targetPin.trim();
 
     if (!targetPin) return "برای هر عملیات باید پایه خروجی مقصد انتخاب شود.";
+    if (needsWorker && ((action.reqHold ?? 0) !== 0 || (action.actionType ?? 0) !== 0 || action.analogMode === "effect")) {
+      return `عملیات ${i + 1}: اجرای ابری فقط از عملیات فوری GPIO/PWM پشتیبانی می‌کند؛ تأخیر، مدت‌دار و افکت مستقل را حذف کنید.`;
+    }
 
     const matchedSeg = segments?.find(
       (s) => s.type !== "placeholder" && s.pin.trim() === targetPin,
@@ -646,9 +681,31 @@ export function validateAnalogRangeRuleList(
         return `بازه ${indexLabel}، هنگام ${label}: حداکثر ${MAX_ANALOG_RANGE_ACTIONS_PER_EDGE} عملیات مجاز است.`;
       }
 
+      const hasTimeGuard = range.conditions?.some(
+        (condition) => condition.enabled !== false && condition.parameter === "time_range",
+      ) ?? false;
+
       for (let actionIndex = 0; actionIndex < actions.length; actionIndex++) {
         const action = actions[actionIndex];
         const actionLabel = `بازه ${indexLabel}، عملیات ${actionIndex + 1} هنگام ${label}`;
+
+        if (action.actionKind === "http") {
+          const request = normalizeMacroHttpRequest(action.httpRequest);
+          let validUrl = false;
+          try {
+            const parsed = new URL(request?.url ?? "");
+            validUrl = (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname.length > 0;
+          } catch {
+            validUrl = false;
+          }
+          if (!request || !validUrl) return `${actionLabel}: نشانی HTTP/HTTPS معتبر وارد کنید.`;
+          if ((action.actionType ?? 0) !== 0) return `${actionLabel}: درخواست HTTP در قوانین ورودی فقط فوری اجرا می‌شود.`;
+          continue;
+        }
+
+        if (hasTimeGuard && ((action.actionType ?? 0) !== 0 || action.analogMode === "effect")) {
+          return `${actionLabel}: در شرط زمانی ابری فقط عملیات فوری GPIO/PWM پشتیبانی می‌شود؛ تأخیر و افکت مستقل مجاز نیست.`;
+        }
 
         const targetPin = String(action.targetPin ?? "").trim();
 

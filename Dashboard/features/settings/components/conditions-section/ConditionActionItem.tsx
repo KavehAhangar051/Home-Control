@@ -4,7 +4,7 @@ import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import type { ConditionLogic, RuleGuardCondition } from "@/features/iot/hooks/store/types";
+import type { ConditionLogic, MacroHttpRequestConfig, RuleGuardCondition } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 import {
@@ -20,6 +20,7 @@ import {
   type RuleEffectConfig,
 } from "@/features/iot/utils/outputDevice";
 import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
+import { MacroHttpActionFields } from "@/features/settings/components/macros-section/MacroHttpActionFields";
 import { RuleEffectActionFields } from "./RuleEffectActionFields";
 import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
 
@@ -36,6 +37,8 @@ export interface ConditionAction {
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
   effectConfig?: RuleEffectConfig;
+  actionKind?: "segment" | "http";
+  httpRequest?: MacroHttpRequestConfig;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
 }
@@ -73,6 +76,7 @@ export function ConditionActionItem({
 
   const normalizedInputPin = inputPin.trim();
   const normalizedPin = action.targetPin.trim();
+  const isHttpAction = action.actionKind === "http";
 
   const outputSegments = segments.filter(
     (s) =>
@@ -161,6 +165,52 @@ export function ConditionActionItem({
       </div>
       <div className="flex flex-col gap-3 text-xs">
         <div>
+          <Label htmlFor={`${baseId}-action-kind`} className="block font-semibold mb-1.5">
+            نوع عملیات
+          </Label>
+          <Select
+            id={`${baseId}-action-kind`}
+            value={isHttpAction ? "http" : "segment"}
+            onChange={(event) => {
+              if (event.target.value === "http") {
+                onUpdate({
+                  actionKind: "http",
+                  targetPin: "",
+                  reqHold: 0,
+                  actionOn: false,
+                  actionType: 0,
+                  delay: 0,
+                  analogMode: undefined,
+                  targetValue: undefined,
+                  effectConfig: undefined,
+                  powerToggle: undefined,
+                  stepDelta: undefined,
+                  stepUnit: undefined,
+                });
+              } else {
+                onUpdate({
+                  actionKind: "segment",
+                  targetPin: outputSegments[0]?.pin.trim() ?? "",
+                  actionOn: true,
+                });
+              }
+            }}
+            className="h-11 bg-bg-primary p-2.5 rounded-lg text-base sm:text-sm"
+          >
+            <option value="segment">کنترل قطعه (محلی روی ESP)</option>
+            <option value="http">درخواست HTTP/HTTPS (روی Worker)</option>
+          </Select>
+        </div>
+
+        {isHttpAction && (
+          <MacroHttpActionFields
+            index={idx + 1}
+            request={action.httpRequest}
+            onChange={(httpRequest) => onUpdate({ httpRequest })}
+          />
+        )}
+
+        <div hidden={isHttpAction}>
           <Label htmlFor={holdId} className="block font-semibold mb-1.5">
             الگوی فشردن کلید
           </Label>
@@ -187,7 +237,7 @@ export function ConditionActionItem({
             )}
           </Select>
         </div>
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col sm:flex-row gap-3" hidden={isHttpAction}>
           <div className="flex-1">
             <Label htmlFor={pinId} className="block font-semibold mb-1.5">
               خروجی هدف
@@ -264,7 +314,7 @@ export function ConditionActionItem({
           )}
         </div>
 
-        {!isAnalogTarget && isLightingTarget && action.analogMode === "effect" && (
+        {!isHttpAction && !isAnalogTarget && isLightingTarget && action.analogMode === "effect" && (
           <RuleEffectActionFields
             index={idx + 1}
             isAnalog={false}
@@ -280,7 +330,7 @@ export function ConditionActionItem({
           />
         )}
 
-        {isAnalogTarget && (
+        {!isHttpAction && isAnalogTarget && (
           <MacroAnalogActionFields
             index={idx}
             action={{
@@ -323,7 +373,7 @@ export function ConditionActionItem({
           />
         )}
 
-        <div>
+        <div hidden={isHttpAction}>
           <Label htmlFor={typeId} className="block font-semibold mb-1.5">
             زمان‌بندی عملیات
           </Label>
@@ -376,7 +426,16 @@ export function ConditionActionItem({
             conditionLogic={action.conditionLogic}
             segments={segments}
             excludeSourcePin={inputPin}
-            onChange={(conditions, conditionLogic) => onUpdate({ conditions, conditionLogic })}
+            onChange={(conditions, conditionLogic) => {
+              const needsWorker = conditions?.some(
+                (condition) => condition.enabled !== false && condition.parameter === "time_range",
+              ) ?? false;
+              onUpdate({
+                conditions,
+                conditionLogic,
+                ...(needsWorker ? { reqHold: 0, actionType: 0, delay: 0 } : {}),
+              });
+            }}
           />
         </div>
       </div>

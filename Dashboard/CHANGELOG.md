@@ -1,3 +1,10 @@
+## 1.21.0 — Cloud-evaluated segment rules and selective ESP reporting
+
+- Routes only input-rule transitions with Worker-owned time guards or HTTP actions to Cloudflare; keeps GPIO/PWM-only rules and ordinary input/ADC changes on the ESP32.
+- Adds Worker-backed time-range guards (overnight windows, weekdays and IANA time zones) and HTTP/HTTPS actions to digital and analog input segment rules.
+- Adds explicit Worker execution for remote GPIO/PWM actions, prevents duplicate local execution, persists input/output state and broadcasts updated rule configuration to connected ESP devices.
+- Preserves local rule behavior and rejects Worker-only action combinations the Worker cannot execute (deferred/duration actions and independent lighting effects).
+
 ## 1.20.1 — Mobile WebView Canvas Sheet, Dock & notification frame-pacing
 
 - Eliminates per-frame GPU backdrop-blur passes on Android mobile safe mode (`html[data-mobile-safe-mode="true"]`) and scopes backdrop blur on Mobile Dock, Toast stack, and compact Canvas segment headers to desktop viewports (`md:`).

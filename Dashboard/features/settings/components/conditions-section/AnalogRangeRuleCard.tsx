@@ -52,6 +52,9 @@ export function AnalogRangeRuleCard({
   const segments = useIoTStore((state) => state.segments);
 
   const isEnabled = rule.enabled !== false;
+  const workerGuard = rule.conditions?.some(
+    (condition) => condition.enabled !== false && condition.parameter === "time_range",
+  ) ?? false;
 
   const maxHysteresis =
     maxHysteresisOverride ?? (valuePrecision > 0 ? maxAdcValue / 2 : Math.floor(maxAdcValue / 2));
@@ -333,6 +336,7 @@ export function AnalogRangeRuleCard({
             inputPin={inputPin}
             actions={rule.onEnterActions ?? []}
             outputSegments={outputSegments}
+            workerGuard={workerGuard}
             onChange={(onEnterActions) => onUpdate({ onEnterActions })}
           />
           <AnalogRangeActionsEditor
@@ -341,6 +345,7 @@ export function AnalogRangeRuleCard({
             inputPin={inputPin}
             actions={rule.onExitActions ?? []}
             outputSegments={outputSegments}
+            workerGuard={workerGuard}
             onChange={(onExitActions) => onUpdate({ onExitActions })}
           />
         </div>
@@ -351,7 +356,29 @@ export function AnalogRangeRuleCard({
           conditionLogic={rule.conditionLogic}
           segments={segments}
           excludeSourcePin={inputPin}
-          onChange={(conditions, conditionLogic) => onUpdate({ conditions, conditionLogic })}
+          onChange={(conditions, conditionLogic) => {
+            const hasWorkerTimeGuard = conditions?.some(
+              (condition) => condition.enabled !== false && condition.parameter === "time_range",
+            ) ?? false;
+            onUpdate({
+              conditions,
+              conditionLogic,
+              ...(hasWorkerTimeGuard
+                ? {
+                    onEnterActions: (rule.onEnterActions ?? []).map((action) => ({
+                      ...action,
+                      actionType: 0 as const,
+                      delay: 0,
+                    })),
+                    onExitActions: (rule.onExitActions ?? []).map((action) => ({
+                      ...action,
+                      actionType: 0 as const,
+                      delay: 0,
+                    })),
+                  }
+                : {}),
+            });
+          }}
         />
       </div>
     </div>

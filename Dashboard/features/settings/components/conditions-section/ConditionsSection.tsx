@@ -10,6 +10,7 @@ import {
 } from "@/features/iot/hooks/achaemenidState/core/segmentOperations";
 import type { AnalogRangeRule, SegmentRule } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { persistStoreConfigToCloudflare } from "@/features/iot/hooks/achaemenidState/core/buildEspConfig";
 import { isSegmentRuleActive } from "@/features/iot/services/cloudflare/mappers";
 import {
   publishUpdateAnalogRangeRulesCommand,
@@ -32,6 +33,7 @@ export default function ConditionsSection() {
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
   const updateSegmentRule = useIoTStore((state) => state.updateSegmentRule);
   const showToast = useIoTStore((state) => state.showToast);
+  const manualSaveMode = useIoTStore((state) => state.manualSaveMode);
 
   const [localRules, setLocalRules] = useState<Record<string, SegmentRule>>({});
   const [searchQuery, setSearchQuery] = useState("");
@@ -126,7 +128,7 @@ export default function ConditionsSection() {
                 const isAnalogInput = isAnalogInputSegment(segment);
                 const isDigitalSensor = isDigitalSensorInput(segment.type, segment.digitalInputSource);
 
-                const handleSave = () => {
+                const handleSave = async () => {
                   const inputPin = Number(segment.pin);
 
                   if (!isValidManagedPin(inputPin)) {
@@ -170,18 +172,39 @@ export default function ConditionsSection() {
                       return next;
                     });
 
-                    const delivered = publishUpdateAnalogRangeRulesCommand(
-                      inputPin,
-                      nextRanges,
-                      segments,
-                    );
+                    const workerRequired = nextRanges.some((range) => {
+                      if (range.enabled === false) return false;
+                      const hasTimeGuard = range.conditions?.some(
+                        (condition) => condition.enabled !== false && condition.parameter === "time_range",
+                      ) ?? false;
+                      const hasHttpAction = [...(range.onEnterActions ?? []), ...(range.onExitActions ?? [])]
+                        .some((action) => action.actionKind === "http");
+                      return hasTimeGuard || hasHttpAction;
+                    });
 
-                    showToast(
-                      delivered
-                        ? "قوانین چندبازه‌ای آنالوگ ثبت و به دستگاه ارسال شدند."
-                        : "قوانین چندبازه‌ای ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
-                      "success",
-                    );
+                    if (workerRequired) {
+                      if (manualSaveMode) {
+                        showToast("قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کنید.", "success");
+                      } else {
+                        const { result } = await persistStoreConfigToCloudflare({
+                          successToast: "قوانین ورودی آنالوگ ذخیره و برای ESP ارسال شدند.",
+                          errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کنید.",
+                        });
+                        if (!result.success) return;
+                      }
+                    } else {
+                      const delivered = publishUpdateAnalogRangeRulesCommand(
+                        inputPin,
+                        nextRanges,
+                        segments,
+                      );
+                      showToast(
+                        delivered
+                          ? "قوانین چندبازه‌ای آنالوگ ثبت و به دستگاه ارسال شدند."
+                          : "قوانین چندبازه‌ای ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
+                        "success",
+                      );
+                    }
 
                     return;
                   }
@@ -219,19 +242,37 @@ export default function ConditionsSection() {
                     return next;
                   });
 
-                  const delivered = publishUpdateRuleCommand(
-                    inputPin,
-                    highActions,
-                    lowActions,
-                    segments,
+                  const workerRequired = [...highActions, ...lowActions].some((action) =>
+                    action.actionKind === "http" ||
+                    action.conditions?.some(
+                      (condition) => condition.enabled !== false && condition.parameter === "time_range",
+                    ),
                   );
 
-                  showToast(
-                    delivered
-                      ? "شرط‌ها با موفقیت ثبت و به دستگاه ارسال شدند."
-                      : "شرط‌ها ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
-                    "success",
-                  );
+                  if (workerRequired) {
+                    if (manualSaveMode) {
+                      showToast("قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کنید.", "success");
+                    } else {
+                      const { result } = await persistStoreConfigToCloudflare({
+                        successToast: "قوانین ورودی دیجیتال ذخیره و برای ESP ارسال شدند.",
+                        errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کنید.",
+                      });
+                      if (!result.success) return;
+                    }
+                  } else {
+                    const delivered = publishUpdateRuleCommand(
+                      inputPin,
+                      highActions,
+                      lowActions,
+                      segments,
+                    );
+                    showToast(
+                      delivered
+                        ? "شرط‌ها با موفقیت ثبت و به دستگاه ارسال شدند."
+                        : "شرط‌ها ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
+                      "success",
+                    );
+                  }
                 };
 
                 const updateLocalRule = (type: "high" | "low", newActions: ConditionAction[]) => {

@@ -42,6 +42,7 @@ import {
   normalizeMacroRecord,
   normalizeRuleGuardCondition,
 } from "@/features/iot/utils/macroEngine";
+import { normalizeMacroHttpRequest } from "@/features/iot/utils/macroActionHelpers";
 import {
   isOutputSegmentType,
   normalizeOutputDeviceCategory,
@@ -192,6 +193,12 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction): AnalogRangeAc
       : 0,
     ...normalizeAnalogActionMetadata(action, action.effectConfig?.effectType === "fade"),
   };
+
+  if (action.actionKind === "http") {
+    normalized.actionKind = "http";
+    const httpRequest = normalizeMacroHttpRequest(action.httpRequest);
+    if (httpRequest) normalized.httpRequest = httpRequest;
+  }
 
   if (action.id !== undefined) {
     normalized.id = action.id;
@@ -377,6 +384,12 @@ export function normalizeSegmentRule(
       actionOn: Boolean(action.actionOn ?? action.actionState),
       ...normalizeAnalogActionMetadata(action, action.effectConfig?.effectType === "fade"),
     };
+
+    if (action.actionKind === "http") {
+      normalizedAction.actionKind = "http";
+      const httpRequest = normalizeMacroHttpRequest(action.httpRequest);
+      if (httpRequest) normalizedAction.httpRequest = httpRequest;
+    }
 
     if (action.actionType !== undefined) normalizedAction.actionType = action.actionType;
 

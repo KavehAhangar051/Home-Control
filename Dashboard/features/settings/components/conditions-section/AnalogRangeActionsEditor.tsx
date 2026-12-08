@@ -10,6 +10,7 @@ import type { AnalogRangeAction, RuleActionType, Segment } from "@/features/iot/
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { MAX_ANALOG_RANGE_ACTIONS_PER_EDGE } from "@/features/iot/utils/analogInput";
 import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
+import { MacroHttpActionFields } from "@/features/settings/components/macros-section/MacroHttpActionFields";
 import {
   isLightingOutputSegment,
   normalizeRuleEffectConfig,
@@ -29,6 +30,7 @@ interface AnalogRangeActionsEditorProps {
   inputPin: string;
   actions: AnalogRangeAction[];
   outputSegments: Segment[];
+  workerGuard?: boolean;
   onChange: (actions: AnalogRangeAction[]) => void;
 }
 
@@ -47,6 +49,7 @@ function AnalogRangeActionCard({
   index,
   inputPin,
   outputSegments,
+  workerGuard = false,
   onUpdate,
   onRemove,
   onMove,
@@ -60,6 +63,7 @@ function AnalogRangeActionCard({
   const delayId = `${baseId}-delay`;
   const pwmResolutions = useIoTStore((state) => state.pinsPwmResolution);
   const targetPin = String(action.targetPin ?? "").trim();
+  const isHttpAction = action.actionKind === "http";
   const matchedTarget = outputSegments.find((segment) => segment.pin.trim() === targetPin);
   const hasOrphanTarget = Boolean(targetPin) && !matchedTarget;
 
@@ -143,7 +147,52 @@ function AnalogRangeActionCard({
           />
         </div>
       </div>
-      <div>
+      <div className="space-y-1">
+        <Label htmlFor={`${baseId}-action-kind`} className="block font-semibold mb-1.5">
+          نوع عملیات
+        </Label>
+        <Select
+          id={`${baseId}-action-kind`}
+          value={isHttpAction ? "http" : "segment"}
+          onChange={(event) => {
+            if (event.target.value === "http") {
+              onUpdate({
+                actionKind: "http",
+                targetPin: "",
+                actionState: false,
+                actionType: 0,
+                delay: 0,
+                analogMode: undefined,
+                targetValue: null,
+                effectConfig: undefined,
+                powerToggle: undefined,
+                stepDelta: undefined,
+                stepUnit: undefined,
+              });
+            } else {
+              onUpdate({
+                actionKind: "segment",
+                targetPin: outputSegments[0]?.pin.trim() ?? "",
+                actionState: true,
+              });
+            }
+          }}
+          className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-base sm:text-sm"
+        >
+          <option value="segment">کنترل قطعه (محلی روی ESP)</option>
+          <option value="http">درخواست HTTP/HTTPS (روی Worker)</option>
+        </Select>
+      </div>
+
+      {isHttpAction && (
+        <MacroHttpActionFields
+          index={index + 1}
+          request={action.httpRequest}
+          onChange={(httpRequest) => onUpdate({ httpRequest })}
+        />
+      )}
+
+      <div hidden={isHttpAction}>
         <Label htmlFor={targetId} className="block font-semibold mb-1.5">
           خروجی هدف
         </Label>
@@ -270,7 +319,7 @@ function AnalogRangeActionCard({
           )}
         </div>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" hidden={isHttpAction}>
         <div>
           <Label htmlFor={typeId} className="block font-semibold mb-1.5">
             نوع عملیات
@@ -278,6 +327,7 @@ function AnalogRangeActionCard({
           <Select
             id={typeId}
             value={String(action.actionType ?? 0)}
+            disabled={workerGuard || isHttpAction}
             onChange={(event) => {
               const parsedType = Number.parseInt(event.target.value, 10);
 

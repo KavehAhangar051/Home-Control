@@ -20,9 +20,16 @@ export type MacroValueUnit = "raw" | "percent" | "interpreted";
 
 export interface RuleGuardCondition {
   enabled: boolean;
-  parameter: SegmentConditionParameter;
-  /** Source segment GPIO pin (`0..127`, local or virtual). */
-  sourcePin: string;
+  parameter: MacroConditionParameter;
+  /** Source segment GPIO pin (`0..127`, local or virtual); not used by time-range conditions. */
+  sourcePin?: string;
+  /** Start time (`HH:MM`) for a Worker-evaluated time range. */
+  startTime?: string;
+  /** End time (`HH:MM`), including overnight windows. */
+  endTime?: string;
+  timeMode?: "inside" | "outside";
+  days?: number[];
+  timeZone?: string;
   /** Expected boolean state for `digital_input` / `digital_output`. */
   expectedState?: boolean;
   /** Comparison operator for `analog_input` / `analog_output`. */
@@ -48,6 +55,8 @@ export interface MacroActionCondition {
   timeMode?: "inside" | "outside";
   /** Optional JS weekday numbers (0=Sun..6=Sat); empty or omitted matches every day. */
   days?: number[];
+  /** IANA timezone used by the Worker (defaults to Asia/Tehran). */
+  timeZone?: string;
   /** Source segment GPIO pin for segment-based condition parameters. */
   sourcePin?: string;
   /** Expected boolean state for `digital_input` / `digital_output`. */
@@ -252,6 +261,8 @@ export interface EspConfig {
         stepUnit?: "percent" | "raw";
         powerToggle?: boolean;
         effectConfig?: RuleEffectConfig;
+        actionKind?: MacroActionKind;
+        httpRequest?: MacroHttpRequestConfig;
         conditions?: RuleGuardCondition[];
         conditionLogic?: ConditionLogic;
       }>;
@@ -268,6 +279,8 @@ export interface EspConfig {
         stepUnit?: "percent" | "raw";
         powerToggle?: boolean;
         effectConfig?: RuleEffectConfig;
+        actionKind?: MacroActionKind;
+        httpRequest?: MacroHttpRequestConfig;
         conditions?: RuleGuardCondition[];
         conditionLogic?: ConditionLogic;
       }>;
@@ -296,6 +309,8 @@ export interface EspConfig {
           stepUnit?: "percent" | "raw";
           powerToggle?: boolean;
           effectConfig?: RuleEffectConfig;
+          actionKind?: MacroActionKind;
+          httpRequest?: MacroHttpRequestConfig;
           actionType?: 0 | 1 | 2;
           delay?: number;
         }>;
@@ -309,6 +324,8 @@ export interface EspConfig {
           stepUnit?: "percent" | "raw";
           powerToggle?: boolean;
           effectConfig?: RuleEffectConfig;
+          actionKind?: MacroActionKind;
+          httpRequest?: MacroHttpRequestConfig;
           actionType?: 0 | 1 | 2;
           delay?: number;
         }>;
