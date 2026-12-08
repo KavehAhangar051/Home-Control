@@ -3,7 +3,7 @@
 
 #include <AchaemenidMQTT.h>
 #include <Timer/Timer.h>
-#include <Events/EventDispatcher.h>
+#include <Events/IEventDispatcher.h>
 #include <Core/Async/Executor.h>
 #include <PinManager.h>
 #include <Optimization/CompilerTraits.h>
@@ -12,7 +12,7 @@ struct RuleContext {
   uniuno::AchaemenidMQTT* mqttClient;
   uniuno::Timer* appTimer;
   uniuno::Executor* executor;
-  uniuno::EventDispatcher* eventBus;
+  uniuno::IEventDispatcher* eventBus;
   PinManager* pinManager;
   bool* isDashboardOnline;
 };
