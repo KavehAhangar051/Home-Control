@@ -23,6 +23,7 @@ import { useAutoOffTimer } from "@/features/iot/components/sortable-segment-card
 import { useCardHeaderLayout } from "@/features/iot/components/sortable-segment-card/hooks/useCardHeaderLayout";
 import { useOptimisticPinState } from "@/features/iot/components/sortable-segment-card/hooks/useOptimisticPinState";
 import useSegmentButtonProps from "@/features/iot/components/sortable-segment-card/hooks/useSegmentButtonProps";
+import { useSegmentPersonalizationStyle } from "@/features/iot/components/sortable-segment-card/hooks/useSegmentPersonalizationStyle";
 import type { TrellisSegmentHandlers } from "@/features/iot/components/trellis/TrellisSegmentTile";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -184,6 +185,7 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
   onSetupPlaceholder,
 }: SpatialSegmentHtmlCardProps) {
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
+  const personalizationStyle = useSegmentPersonalizationStyle(segment.id);
 
   const { effectivePinOn, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
     useOptimisticPinState({
@@ -296,8 +298,8 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
       className="pointer-events-auto select-none"
     >
       <Card
-        className={`@container/segment relative flex size-full flex-col justify-between !gap-0 !overflow-visible !rounded-[14px] !bg-card-bg-solid !p-0 !ring-0 border transition-colors duration-150 ${borderClass}`}
-        style={CARD_SPACING_STYLE}
+        className={`@container/segment relative flex size-full flex-col justify-between !gap-0 !overflow-visible !rounded-[14px] bg-card-bg-solid !p-0 !ring-0 border transition-colors duration-150 ${borderClass}`}
+        style={{ ...CARD_SPACING_STYLE, ...personalizationStyle }}
       >
         {isResizing && <SpatialDimensionBadge transform={transform} />}
 

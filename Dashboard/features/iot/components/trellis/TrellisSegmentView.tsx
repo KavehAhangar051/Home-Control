@@ -11,6 +11,7 @@ import { useAutoOffTimer } from "@/features/iot/components/sortable-segment-card
 import { useCardHeaderLayout } from "@/features/iot/components/sortable-segment-card/hooks/useCardHeaderLayout";
 import { useOptimisticPinState } from "@/features/iot/components/sortable-segment-card/hooks/useOptimisticPinState";
 import useSegmentButtonProps from "@/features/iot/components/sortable-segment-card/hooks/useSegmentButtonProps";
+import { useSegmentPersonalizationStyle } from "@/features/iot/components/sortable-segment-card/hooks/useSegmentPersonalizationStyle";
 import { createSegmentByIdSelector } from "@/features/iot/hooks/store/segmentSelectors";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import type { TrellisSegmentHandlers } from "./TrellisSegmentTile";
@@ -94,6 +95,7 @@ export default function TrellisSegmentView({
 }: TrellisSegmentViewProps) {
   const view = useView<TrellisSegmentViewParams>();
   const segmentId = view.params.segmentId;
+  const personalizationStyle = useSegmentPersonalizationStyle(segmentId);
 
   const segmentSelector = React.useMemo(() => createSegmentByIdSelector(segmentId), [segmentId]);
 
@@ -181,7 +183,7 @@ export default function TrellisSegmentView({
     <div dir="rtl" className="relative flex size-full flex-col p-2">
       <Card
         className={`@container/segment relative flex size-full flex-col justify-between !gap-0 !overflow-visible !p-0 !ring-0 border transition-[border-color,background-color] duration-200 ${activeSurfaceClass}`}
-        style={CARD_SPACING_STYLE}
+        style={{ ...CARD_SPACING_STYLE, ...personalizationStyle }}
       >
         <div
           className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1"

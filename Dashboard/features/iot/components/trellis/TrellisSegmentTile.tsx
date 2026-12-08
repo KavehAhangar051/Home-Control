@@ -12,6 +12,7 @@ import { useAutoOffTimer } from "@/features/iot/components/sortable-segment-card
 import { useCardHeaderLayout } from "@/features/iot/components/sortable-segment-card/hooks/useCardHeaderLayout";
 import { useOptimisticPinState } from "@/features/iot/components/sortable-segment-card/hooks/useOptimisticPinState";
 import useSegmentButtonProps from "@/features/iot/components/sortable-segment-card/hooks/useSegmentButtonProps";
+import { useSegmentPersonalizationStyle } from "@/features/iot/components/sortable-segment-card/hooks/useSegmentPersonalizationStyle";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 
@@ -49,6 +50,7 @@ export default React.memo(function TrellisSegmentTile({
   onPopOutSegment,
 }: TrellisSegmentTileProps) {
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
+  const personalizationStyle = useSegmentPersonalizationStyle(segment.id);
 
   const {
     isSettingsOpen,
@@ -138,7 +140,7 @@ export default React.memo(function TrellisSegmentTile({
     <div className={`relative h-full ${isSettingsOpen ? "z-40" : ""}`}>
       <Card
         className={`@container/segment group relative flex h-full flex-col justify-between !gap-0 !overflow-visible !rounded-xl !p-0 !ring-0 border transition-[border-color,background-color] duration-200 ${activeSurfaceClass}`}
-        style={CARD_SPACING_STYLE}
+        style={{ ...CARD_SPACING_STYLE, ...personalizationStyle }}
       >
         <div
           className="absolute top-2 left-2 z-20 flex items-center gap-1"

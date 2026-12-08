@@ -1379,3 +1379,11 @@ The Android Capacitor bridge supports user-imported Vosk speech models without c
 - This implementation targets Android only. iOS continues to use its existing Apple Speech Framework plugin and is not changed by this feature.
 
 Operational notes: users should import a model archive obtained from a trusted Vosk model source. Model language is inferred from the archive name for display only; successful installation validates the model directory layout, while actual recognition quality and device memory headroom still require physical-device testing.
+
+
+## Per-segment appearance propagation across workspace renderers (8 December 2026)
+
+- Browser-local segment appearance is resolved by `useSegmentPersonalizationStyle` in `features/iot/components/sortable-segment-card/hooks/`. It selects only the selected segment's saved background and border colors from `usePreferencesStore` and returns a memoized presentation-only `CSSProperties` object.
+- The shared hook is consumed by the Grid `ActiveCard`, Canvas `CanvasSegmentNode`, Trellis `TrellisSegmentTile` and `TrellisSegmentView`, and Spatial `SpatialSegmentHtmlCard`. This keeps visual overrides consistent regardless of the selected workspace renderer and allows Zustand's selector subscription to update mounted cards when a saved preference changes.
+- Canvas and Spatial segment-card surfaces use ordinary semantic background utilities rather than important background utilities, so the inline tint can participate in the CSS cascade. The user-selected border color is applied on the same outer card surface as the background tint.
+- The Modules preview remains a local draft and does not write to the saved preference store until the explicit Save action. Applying saved appearance changes only updates the browser-local preferences store; it does not alter segment records, IoT store state, MQTT/WebSocket messages, Cloudflare payloads, or ESP32 behavior.

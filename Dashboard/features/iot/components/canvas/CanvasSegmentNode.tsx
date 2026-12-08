@@ -14,6 +14,7 @@ import {
   useCardHeaderLayout,
 } from "@/features/iot/components/sortable-segment-card/hooks/useCardHeaderLayout";
 import { useOptimisticPinState } from "@/features/iot/components/sortable-segment-card/hooks/useOptimisticPinState";
+import { useSegmentPersonalizationStyle } from "@/features/iot/components/sortable-segment-card/hooks/useSegmentPersonalizationStyle";
 import useSegmentButtonProps from "@/features/iot/components/sortable-segment-card/hooks/useSegmentButtonProps";
 import type { TrellisSegmentHandlers } from "@/features/iot/components/trellis/TrellisSegmentTile";
 import type { Segment } from "@/features/iot/hooks/store/types";
@@ -299,6 +300,7 @@ export default React.memo(function CanvasSegmentNode({
   onSetupPlaceholder,
 }: CanvasSegmentNodeProps) {
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
+  const personalizationStyle = useSegmentPersonalizationStyle(segment.id);
 
   const { effectivePinOn, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
     useOptimisticPinState({
@@ -381,8 +383,8 @@ export default React.memo(function CanvasSegmentNode({
         )}
 
         <Card
-          className={`@container/segment relative flex size-full flex-col justify-between !gap-0 !overflow-visible !rounded-2xl !bg-card-bg-solid !p-0 !ring-0 border transition-colors duration-150 ${surfaceBorderClass}`}
-          style={CARD_SPACING_STYLE}
+          className={`@container/segment relative flex size-full flex-col justify-between !gap-0 !overflow-visible !rounded-2xl bg-card-bg-solid !p-0 !ring-0 border transition-colors duration-150 ${surfaceBorderClass}`}
+          style={{ ...CARD_SPACING_STYLE, ...personalizationStyle }}
         >
           <CanvasSegmentHeader
             nodeId={nodeId}
