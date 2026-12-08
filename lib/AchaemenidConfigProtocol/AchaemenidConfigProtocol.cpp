@@ -389,6 +389,7 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
                 RuleAction& act = activeSegPtr->rule.highActions[c];
                 act.reset();
                 act.workerOnly = kvp.getInt("w", 0) > 0;
+                act.workerHasTimeCondition = kvp.getInt("wt", 0) > 0;
                 const int rawActionIndex = kvp.getInt("ix", c);
                 int boundedActionIndex = rawActionIndex;
                 if (boundedActionIndex < 0) {
@@ -419,6 +420,7 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
                 RuleAction& act = activeSegPtr->rule.lowActions[c];
                 act.reset();
                 act.workerOnly = kvp.getInt("w", 0) > 0;
+                act.workerHasTimeCondition = kvp.getInt("wt", 0) > 0;
                 const int rawActionIndex = kvp.getInt("ix", c);
                 int boundedActionIndex = rawActionIndex;
                 if (boundedActionIndex < 0) {
