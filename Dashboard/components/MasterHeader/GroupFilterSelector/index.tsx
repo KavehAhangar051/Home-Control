@@ -2,7 +2,7 @@
 
 import { Folder, Layers } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
-import { useDashboard } from "@/features/dashboard/context/DashboardContext";
+import { useDashboardReadiness } from "@/features/dashboard/context/DashboardContext";
 import SkeletonLoader from "./SkeletonLoader";
 import type { GroupFilterSelectorProps } from "./types";
 
@@ -12,7 +12,7 @@ export default function GroupFilterSelector({
   setSelectedGroupFilter,
   isCompact = false,
 }: GroupFilterSelectorProps) {
-  const { isFullyReady } = useDashboard();
+  const isFullyReady = useDashboardReadiness();
 
   if (!isFullyReady) {
     return <SkeletonLoader isCompact={isCompact} />;

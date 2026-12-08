@@ -1,3 +1,7 @@
+## 1.21.1 — Isolated dashboard readiness subscriptions
+
+- Separates the scalar dashboard-readiness signal from cloud-configuration loading status so group filtering, the main shell and the workspace subscribe only to the status each one uses. Existing filtering, loading behavior, actions, animations, hardware commands and device contracts remain unchanged.
+
 ## 1.21.0 — Cloud-evaluated segment rules and selective ESP reporting
 
 - Routes only input-rule transitions with Worker-owned time guards or HTTP actions to Cloudflare; keeps GPIO/PWM-only rules and ordinary input/ADC changes on the ESP32.

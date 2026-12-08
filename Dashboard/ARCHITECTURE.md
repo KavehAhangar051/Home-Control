@@ -968,8 +968,9 @@ Hard-won invariants established while eliminating all remaining native browser t
 
 ## Dashboard Context Subscription Boundaries (1 December 2026)
 
-- Added a readiness-only `useDashboardStatus` context alongside the existing action-only context. `DashboardMain` now subscribes only to `isFullyReady` and the two actions it needs, rather than the combined dashboard context that also changes with mount, placeholder, and worker URL state.
-- The shared voice-command pointer handler now reads pin-dispatch actions through `useDashboardActions`; voice recognition, pointer capture, command matching, and execution semantics are unchanged.
+- Dashboard readiness uses the scalar `DashboardReadinessContext` / `useDashboardReadiness`; cloud-configuration loading remains in `DashboardStatusContext` / `useDashboardStatus`. `GroupFilterSelector` subscribes only to `isFullyReady`, while `DashboardMain` and `DashboardWorkspace` subscribe only to `isCheckingCloudConfig`, so changes to the other status signal do not invalidate those consumers.
+- `ModulesWorkspace` remains on the combined compatibility context because it consumes `targetPlaceholderId` alongside multiple workspace actions; no additional one-off context is introduced.
+- The shared voice-command pointer handler reads pin-dispatch actions through `useDashboardActions`; voice recognition, pointer capture, command matching, and execution semantics are unchanged.
 - The desktop macro launcher is mounted only when the UI-free macro filter finds at least one visible macro. Empty macro configurations no longer trigger its dynamic chunk download.
 
 ## Responsive Desktop Sidebar Boundary (1 December 2026)

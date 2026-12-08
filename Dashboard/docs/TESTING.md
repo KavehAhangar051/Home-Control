@@ -82,6 +82,8 @@ Canvas node drag and resize use a frame-coalesced, gesture-scoped geometry draft
 
 ## Architecture seam coverage
 
+Dashboard context subscriptions are scoped by the signal each consumer reads: `GroupFilterSelector` consumes the scalar readiness value, while `DashboardMain` and `DashboardWorkspace` consume cloud-configuration loading status. This is a render-scope optimization only; domain state, hardware commands, device protocols and persistence are unchanged, so no UI-specific test is added under the repository's test-authoring policy.
+
 Workflow magnetic-port validation reuses a lazily created connection validator for the lifetime of one pointer gesture. Its graph indexes are invalidated when the immutable node or edge array identity changes, and the final pointer-up operation still revalidates against the latest workflow before an edge is committed. Existing domain coverage for workflow graph evaluation and connection validity remains authoritative; this rendering-path optimization adds no UI or gesture-timing tests.
 
 `ports.ts` owns application-level device command contracts; MQTT frame encoders consume those types without making the port depend on MQTT implementation types. Existing MQTT frame and adapter-routing suites remain the regression surface for this type-only dependency-direction refactor. MQTT settings storage remains optional and must retain the documented defaults when browser storage is unavailable or throws.

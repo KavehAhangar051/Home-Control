@@ -52,10 +52,11 @@ export type DashboardActions = DashboardContextInterface["actions"];
 
 export type DashboardContextValue = DashboardState & DashboardContextInterface;
 
-type DashboardStatus = Pick<DashboardState, "isFullyReady" | "isCheckingCloudConfig">;
+type DashboardStatus = Pick<DashboardState, "isCheckingCloudConfig">;
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
 const DashboardActionsContext = createContext<DashboardActions | null>(null);
+const DashboardReadinessContext = createContext<boolean | null>(null);
 const DashboardStatusContext = createContext<DashboardStatus | null>(null);
 
 interface DashboardProviderProps {
@@ -153,11 +154,8 @@ export function DashboardProvider({ children, value }: DashboardProviderProps) {
   );
 
   const status = useMemo<DashboardStatus>(
-    () => ({
-      isFullyReady: resolved.isFullyReady,
-      isCheckingCloudConfig: resolved.isCheckingCloudConfig,
-    }),
-    [resolved.isFullyReady, resolved.isCheckingCloudConfig],
+    () => ({ isCheckingCloudConfig: resolved.isCheckingCloudConfig }),
+    [resolved.isCheckingCloudConfig],
   );
 
   const meta = useMemo(() => ({}), []);
@@ -175,11 +173,13 @@ export function DashboardProvider({ children, value }: DashboardProviderProps) {
   );
 
   return (
-    <DashboardStatusContext value={status}>
-      <DashboardActionsContext value={actions}>
-        <DashboardContext value={contextValue}>{children}</DashboardContext>
-      </DashboardActionsContext>
-    </DashboardStatusContext>
+    <DashboardReadinessContext value={resolved.isFullyReady}>
+      <DashboardStatusContext value={status}>
+        <DashboardActionsContext value={actions}>
+          <DashboardContext value={contextValue}>{children}</DashboardContext>
+        </DashboardActionsContext>
+      </DashboardStatusContext>
+    </DashboardReadinessContext>
   );
 }
 
@@ -207,7 +207,18 @@ export function useDashboardActions(): DashboardActions {
   return actions;
 }
 
-/** Subscribes only to dashboard readiness, avoiding updates from unrelated provider state. */
+/** Subscribes only to the dashboard's fully-ready flag. */
+export function useDashboardReadiness(): boolean {
+  const isFullyReady = use(DashboardReadinessContext);
+
+  if (isFullyReady === null) {
+    throw new Error("useDashboardReadiness must be used within a DashboardProvider");
+  }
+
+  return isFullyReady;
+}
+
+/** Subscribes only to cloud-configuration loading status. */
 export function useDashboardStatus(): DashboardStatus {
   const status = use(DashboardStatusContext);
 
