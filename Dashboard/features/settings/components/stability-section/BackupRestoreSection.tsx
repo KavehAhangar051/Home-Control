@@ -5,11 +5,7 @@ import { TEXT_SWAP_HOST_CLASSES, TextSwapLabel } from "@/components/microinterac
 import { Download, Share } from "@/components/ui/hugeicons-groups/media";
 import { CloudUpload } from "@/components/ui/hugeicons-groups/shell";
 import { cn } from "@/lib/utils";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import {
-  buildDashboardBackupBundle,
-  restoreDashboardBackup,
-} from "@/features/iot/services/configBackupService";
+import { useIoTStore, buildDashboardBackupBundle, restoreDashboardBackup } from "@/features/iot";
 import {
   openJsonWithFilePicker,
   saveJsonWithFilePicker,

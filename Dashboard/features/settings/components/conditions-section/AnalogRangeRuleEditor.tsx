@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { Plus, RefreshCw } from "@/components/ui/hugeicons-groups/shell";
-import type { AnalogRangeAction, AnalogRangeRule, Segment } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { defaultDeviceSyncGateway } from "@/features/iot/services/deviceGatewayAdapter";
 import {
+  type AnalogRangeAction,
+  type AnalogRangeRule,
+  type Segment,
+  useIoTStore,
+  defaultDeviceSyncGateway,
   adcValueToPercent,
   adcValueToVoltage,
   analogInputDisplayToRawValue,
@@ -19,13 +21,11 @@ import {
   normalizeAnalogInputInterpretation,
   isReadOnlyInputSegment,
   MAX_ANALOG_RANGE_RULES,
-} from "@/features/iot/utils/analogInput";
-import { normalizeAnalogRangeRuleActions } from "@/features/iot/utils/analogRangeActions";
-import {
+  normalizeAnalogRangeRuleActions,
   clampPwmResolution,
   isAnalogOutputSegment,
   percentToAnalogDuty,
-} from "@/features/iot/utils/analogOutput";
+} from "@/features/iot";
 import { AnalogRangeRuleCard } from "./AnalogRangeRuleCard";
 
 interface AnalogRangeRuleEditorProps {

@@ -8,21 +8,20 @@ import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
-import { MacroGlyph } from "@/features/dashboard/components/widgets/MacroSidebar";
-import type { Macro, MacroAction } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { MacroGlyph } from "@/features/dashboard";
 import {
+  type Macro,
+  type MacroAction,
+  useIoTStore,
   clampPwmResolution,
   hasExplicitAnalogTargetValue,
   isAnalogOutputSegment,
   percentToAnalogDuty,
-} from "@/features/iot/utils/analogOutput";
-import {
   getMacroActionConditions,
   isControllableMacroOutput,
   normalizeMacroRecord,
   validateMacroDraft,
-} from "@/features/iot/utils/macroEngine";
+} from "@/features/iot";
 import { MacroActionCard } from "./MacroActionCard";
 
 type DraftMacroAction = MacroAction & { draftId: string };
