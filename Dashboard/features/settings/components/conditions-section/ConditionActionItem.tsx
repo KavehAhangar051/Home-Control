@@ -77,6 +77,7 @@ export function ConditionActionItem({
   const normalizedInputPin = inputPin.trim();
   const normalizedPin = action.targetPin.trim();
   const isHttpAction = action.actionKind === "http";
+
   const needsWorker = isHttpAction || (action.conditions?.some(
     (condition) => condition.enabled !== false && condition.parameter === "time_range",
   ) ?? false);
@@ -434,11 +435,16 @@ export function ConditionActionItem({
               const needsWorker = conditions?.some(
                 (condition) => condition.enabled !== false && condition.parameter === "time_range",
               ) ?? false;
-              onUpdate({
-                conditions,
-                conditionLogic,
-                ...(needsWorker ? { reqHold: 0, actionType: 0, delay: 0 } : {}),
-              });
+
+              const updates: Partial<ConditionAction> = { conditions, conditionLogic };
+
+              if (needsWorker) {
+                updates.reqHold = 0;
+                updates.actionType = 0;
+                updates.delay = 0;
+              }
+
+              onUpdate(updates);
             }}
           />
         </div>

@@ -173,6 +173,7 @@ export default function ConditionsSection() {
                     });
 
                     const workerRequired = nextRanges.some((range) => {
+
                       if (range.enabled === false) return false;
                       const hasTimeGuard = range.conditions?.some(
                         (condition) => condition.enabled !== false && condition.parameter === "time_range",
@@ -182,17 +183,24 @@ export default function ConditionsSection() {
                       return hasTimeGuard || hasHttpAction;
                     });
 
-                    if (workerRequired) {
-                      if (manualSaveMode) {
+
+  
+                  if (workerRequired) {
+
+  
+                    if (manualSaveMode) {
                         showToast("قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کنید.", "success");
                       } else {
+
                         const { result } = await persistStoreConfigToCloudflare({
                           successToast: "قوانین ورودی آنالوگ ذخیره و برای ESP ارسال شدند.",
                           errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کنید.",
                         });
+
                         if (!result.success) return;
                       }
                     } else {
+
                       const delivered = publishUpdateAnalogRangeRulesCommand(
                         inputPin,
                         nextRanges,
@@ -253,6 +261,7 @@ export default function ConditionsSection() {
                     if (manualSaveMode) {
                       showToast("قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کنید.", "success");
                     } else {
+
                       const { result } = await persistStoreConfigToCloudflare({
                         successToast: "قوانین ورودی دیجیتال ذخیره و برای ESP ارسال شدند.",
                         errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کنید.",
@@ -260,6 +269,7 @@ export default function ConditionsSection() {
                       if (!result.success) return;
                     }
                   } else {
+
                     const delivered = publishUpdateRuleCommand(
                       inputPin,
                       highActions,

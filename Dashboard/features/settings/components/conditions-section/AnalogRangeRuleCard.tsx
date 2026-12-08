@@ -52,6 +52,7 @@ export function AnalogRangeRuleCard({
   const segments = useIoTStore((state) => state.segments);
 
   const isEnabled = rule.enabled !== false;
+
   const workerGuard = rule.conditions?.some(
     (condition) => condition.enabled !== false && condition.parameter === "time_range",
   ) ?? false;
@@ -360,24 +361,23 @@ export function AnalogRangeRuleCard({
             const hasWorkerTimeGuard = conditions?.some(
               (condition) => condition.enabled !== false && condition.parameter === "time_range",
             ) ?? false;
-            onUpdate({
-              conditions,
-              conditionLogic,
-              ...(hasWorkerTimeGuard
-                ? {
-                    onEnterActions: (rule.onEnterActions ?? []).map((action) => ({
-                      ...action,
-                      actionType: 0 as const,
-                      delay: 0,
-                    })),
-                    onExitActions: (rule.onExitActions ?? []).map((action) => ({
-                      ...action,
-                      actionType: 0 as const,
-                      delay: 0,
-                    })),
-                  }
-                : {}),
-            });
+
+            const updates: Partial<typeof rule> = { conditions, conditionLogic };
+
+            if (hasWorkerTimeGuard) {
+              updates.onEnterActions = (rule.onEnterActions ?? []).map((action) => ({
+                ...action,
+                actionType: 0 as const,
+                delay: 0,
+              }));
+              updates.onExitActions = (rule.onExitActions ?? []).map((action) => ({
+                ...action,
+                actionType: 0 as const,
+                delay: 0,
+              }));
+            }
+
+            onUpdate(updates);
           }}
         />
       </div>

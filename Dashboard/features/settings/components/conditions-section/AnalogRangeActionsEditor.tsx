@@ -284,6 +284,7 @@ function AnalogRangeActionCard({
                     targetValue: null,
                     effectConfig: normalizeRuleEffectConfig(action.effectConfig, false),
                   });
+
                   return;
                 }
 

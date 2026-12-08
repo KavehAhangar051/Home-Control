@@ -16,7 +16,6 @@ import type {
   MacroConditionParameter,
   RuleGuardCondition,
   Segment,
-  SegmentConditionParameter,
 } from "@/features/iot/hooks/store/types";
 import {
   clampAdcResolution,
