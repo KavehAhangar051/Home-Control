@@ -9,8 +9,8 @@ import {
   SETTINGS_TABS,
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
-import type { WorkspaceView } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import type { WorkspaceView } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
 
 interface DashboardBreadcrumbTrailProps {
   activeView: Exclude<WorkspaceView, "home">;

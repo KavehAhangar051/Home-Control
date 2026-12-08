@@ -24,12 +24,12 @@ import {
   type SettingsTabId,
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
-import { persistStoreConfigToCloudflare } from "@/features/iot/hooks/achaemenidState/core/buildEspConfig";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { persistStoreConfigToCloudflare } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
 import {
   publishDeleteAuxNodeCommand,
   publishDeleteSegmentCommand,
-} from "@/features/iot/services/mqtt/segmentPublishers";
+} from "@/features/iot";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import {
   FormPanelSkeleton,

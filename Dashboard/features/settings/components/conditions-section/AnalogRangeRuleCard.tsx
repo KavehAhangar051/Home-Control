@@ -8,8 +8,8 @@ import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import type { AnalogRangeRule, Segment } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import type { AnalogRangeRule, Segment } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
 import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
 import { AnalogRangeActionsEditor } from "./AnalogRangeActionsEditor";
 

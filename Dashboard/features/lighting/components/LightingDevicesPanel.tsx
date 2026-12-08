@@ -6,17 +6,17 @@ import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Toggle } from "@/components/ui/toggle";
-import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
-import type { Segment } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useDashboardActions } from "@/features/dashboard";
+import type { Segment } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
 import {
   analogDutyToPercent,
   clampPwmResolution,
   isAnalogOutputSegment,
   percentToAnalogDuty,
-} from "@/features/iot/utils/analogOutput";
-import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
-import { getSegmentIcon } from "@/features/iot/utils/icons";
+} from "@/features/iot";
+import { formatSegmentPinLabel } from "@/features/iot";
+import { getSegmentIcon } from "@/features/iot";
 import { cn } from "@/lib/utils";
 import {
   type LightingEngineSnapshot,

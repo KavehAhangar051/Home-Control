@@ -3,11 +3,11 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import AudioInitializer from "@/components/AudioInitializer";
-import DashboardStyles from "@/features/iot/components/DashboardStyles";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
-import { usePageVisibility } from "@/features/iot/hooks/usePageVisibility";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import DashboardStyles from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
+import { useMediaQuery } from "@/features/iot";
+import { usePageVisibility } from "@/features/iot";
+import { usePreferencesStore } from "@/features/iot";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { useCrossTabSync } from "@/lib/hooks/use-cross-tab-sync";
 import { useGpuDisplayObserver } from "@/lib/hooks/use-gpu-display";

@@ -4,10 +4,10 @@ import { useEffect, useMemo } from "react";
 import { Lightbulb, Sparkles, Square } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
-import { LIGHTING_TABS } from "@/features/dashboard/navigation";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { isAnalogOutputSegment } from "@/features/iot/utils/analogOutput";
-import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
+import { LIGHTING_TABS } from "@/features/dashboard";
+import { useIoTStore } from "@/features/iot";
+import { isAnalogOutputSegment } from "@/features/iot";
+import { isLightingOutputSegment } from "@/features/iot";
 import {
   stopFlasher,
   syncSelectedLightingSegments,

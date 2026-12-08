@@ -15,7 +15,7 @@ import { Check, Info, ShieldCheck } from "@/components/ui/hugeicons-groups/contr
 import { HardDrive, Monitor, Volume2 } from "@/components/ui/hugeicons-groups/media";
 import { Bell, Lock, Mic, X } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useIoTStore } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
 import {
   EASE_IN_OUT,

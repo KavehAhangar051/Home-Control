@@ -18,8 +18,8 @@ import { THEME_VARIANTS, type ThemeVariant } from "@/components/motion/theme-tog
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { useIoTStore } from "@/features/iot";
+import { usePreferencesStore } from "@/features/iot";
 import { triggerHaptic } from "@/lib/haptics";
 import SliderStyleSection from "./SliderStyleSection";
 

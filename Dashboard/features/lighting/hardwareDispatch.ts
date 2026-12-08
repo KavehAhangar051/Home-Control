@@ -1,21 +1,21 @@
-import type { Segment } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import type { Segment } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
 import {
   isCloudflareEnabled,
   updateAnalogPinOnCloudflare,
   updateBatchPinsOnCloudflare,
-} from "@/features/iot/services/cloudflareService";
-import { getLocalWs } from "@/features/iot/services/localWs/client";
+} from "@/features/iot";
+import { getLocalWs } from "@/features/iot";
 import {
   publishAnalogOutputCommand,
   publishBatchPinCommand,
-} from "@/features/iot/services/mqtt/pinPublishers";
+} from "@/features/iot";
 import {
   clampAnalogValue,
   clampPwmResolution,
   isAnalogOutputSegment,
   percentToAnalogDuty,
-} from "@/features/iot/utils/analogOutput";
+} from "@/features/iot";
 
 export interface LightingFrameEntry {
   segment: Segment;

@@ -365,7 +365,7 @@ export function useSegmentManagement({
 
       setSegments(nextSegments);
       const nextLightingSegments = nextSegments.filter(isLightingOutputSegment);
-      void import("@/features/lighting/lightingEngine").then(({ syncSelectedLightingSegments }) => {
+      void import("@/features/lighting").then(({ syncSelectedLightingSegments }) => {
         syncSelectedLightingSegments(nextLightingSegments);
       });
 
@@ -403,7 +403,7 @@ export function useSegmentManagement({
           );
 
           const remainingLighting = nextSegments.filter(isLightingOutputSegment);
-          void import("@/features/lighting/lightingEngine").then(
+          void import("@/features/lighting").then(
             ({ syncSelectedLightingSegments }) => {
               syncSelectedLightingSegments(remainingLighting);
             },
@@ -442,7 +442,7 @@ export function useSegmentManagement({
         }).nextSegments;
 
         const remainingLighting = nextSegments.filter(isLightingOutputSegment);
-        void import("@/features/lighting/lightingEngine").then(
+        void import("@/features/lighting").then(
           ({ syncSelectedLightingSegments }) => {
             syncSelectedLightingSegments(remainingLighting);
           },

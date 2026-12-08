@@ -8,14 +8,14 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import type { Segment } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import type { Segment } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
 import {
   analogDutyToPercent,
   clampPwmResolution,
   isAnalogOutputSegment,
-} from "@/features/iot/utils/analogOutput";
-import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
+} from "@/features/iot";
+import { formatSegmentPinLabel } from "@/features/iot";
 import { cn } from "@/lib/utils";
 import {
   type LightingEngineSnapshot,

@@ -7,8 +7,8 @@ import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronDown, Play, Settings2, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
-import type { Macro } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import type { Macro } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
 import {
   DURATION,
   EASE_OUT,

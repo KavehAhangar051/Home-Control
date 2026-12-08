@@ -11,19 +11,19 @@ import type {
   MacroAction,
   MacroAnalogMode,
   MacroAnalogStepUnit,
-} from "@/features/iot/hooks/store/types";
+} from "@/features/iot";
 import {
   analogDutyToPercent,
   clampAnalogValue,
   getAnalogMaxDuty,
   hasExplicitAnalogTargetValue,
   percentToAnalogDuty,
-} from "@/features/iot/utils/analogOutput";
+} from "@/features/iot";
 import {
   normalizeRuleEffectConfig,
   type RuleEffectConfig,
-} from "@/features/iot/utils/outputDevice";
-import { RuleEffectActionFields } from "@/features/settings/components/conditions-section/RuleEffectActionFields";
+} from "@/features/iot";
+import { RuleEffectActionFields } from "@/features/iot";
 import { isJsonNumber } from "@/lib/json";
 
 type AnalogTabMode = MacroAnalogMode | "effect";

@@ -2,13 +2,13 @@
 
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Button } from "@/components/ui/button";
-import type { AnalogRangeRule, Segment, SegmentRule } from "@/features/iot/hooks/store/types";
+import type { AnalogRangeRule, Segment, SegmentRule } from "@/features/iot";
 import {
   clampAdcResolution,
   getAdcMaxValue,
   isAnalogInputSegment,
-} from "@/features/iot/utils/analogInput";
-import { isDigitalSensorInput } from "@/features/iot/utils/digitalInput";
+} from "@/features/iot";
+import { isDigitalSensorInput } from "@/features/iot";
 import { AnalogRangeRuleEditor } from "./AnalogRangeRuleEditor";
 import type { ConditionAction } from "./ConditionActionItem";
 import { ConditionActionsList } from "./ConditionActionsList";

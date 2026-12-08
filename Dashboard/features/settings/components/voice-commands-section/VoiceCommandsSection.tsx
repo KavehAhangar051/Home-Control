@@ -2,7 +2,7 @@ import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 import { Effect } from "@/components/animate-ui/primitives/effects";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useIoTStore } from "@/features/iot";
 import { VoiceCommandEditCard, VoiceCommandViewCard } from "./VoiceCommandCard";
 import { VoiceTranscriptOverlay } from "./VoiceTranscriptOverlay";
 import { SpeechModelManager } from "./SpeechModelManager";

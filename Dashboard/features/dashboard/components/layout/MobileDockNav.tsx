@@ -40,9 +40,9 @@ import {
   SETTINGS_TABS,
   type SettingsTabId,
 } from "@/features/dashboard/navigation-tabs";
-import type { Macro, WorkspaceDisplayMode, WorkspaceView } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
+import type { Macro, WorkspaceDisplayMode, WorkspaceView } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
+import { isLightingOutputSegment } from "@/features/iot";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";

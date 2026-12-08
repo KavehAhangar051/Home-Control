@@ -1,4 +1,4 @@
-import type { Macro } from "@/features/iot/hooks/store/types";
+import type { Macro } from "@/features/iot";
 
 const BIDI_CHARS_REGEX = /[\u200c\u200f\u202a-\u202e]/g;
 const MULTI_SPACE_REGEX = /\s+/g;

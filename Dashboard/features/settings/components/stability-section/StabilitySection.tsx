@@ -3,7 +3,7 @@
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { Activity } from "@/components/ui/hugeicons-groups/media";
 import { ChevronLeft } from "@/components/ui/hugeicons-groups/shell";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useIoTStore } from "@/features/iot";
 import { ACCORDION_CLIP } from "@/lib/presets";
 import AnimationsToggle from "./AnimationsToggle";
 import Accent4CycleToggle from "./Accent4CycleToggle";

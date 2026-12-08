@@ -13,7 +13,7 @@ import {
   MIN_EFFECT_INTERVAL_MS,
   normalizeRuleEffectConfig,
   type RuleEffectConfig,
-} from "@/features/iot/utils/outputDevice";
+} from "../../utils/outputDevice";
 
 interface RuleEffectActionFieldsProps {
   index: number;

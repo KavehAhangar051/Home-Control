@@ -6,7 +6,7 @@ import {
   isMultiCharTextIcon,
   MacroGlyph,
 } from "@/features/dashboard/components/widgets/MacroSidebar/macro-utils";
-import type { Macro } from "@/features/iot/hooks/store/types";
+import type { Macro } from "@/features/iot";
 import { cn } from "@/lib/utils";
 
 interface MobileDockMacrosPanelProps {

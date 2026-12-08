@@ -4,8 +4,8 @@ import type {
   ConditionLogic,
   MacroActionCondition,
   Segment,
-} from "@/features/iot/hooks/store/types";
-import { ActionConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
+} from "@/features/iot";
+import { ActionConditionsEditor } from "@/features/iot";
 
 interface MacroConditionEditorProps {
   index: number;

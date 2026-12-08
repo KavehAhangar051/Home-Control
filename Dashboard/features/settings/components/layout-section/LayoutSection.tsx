@@ -4,8 +4,8 @@ import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { Toggle } from "@/components/ui/toggle";
 import GroupColsSelector from "@/components/MasterHeader/GroupColsSelector";
 import WorkspaceViewModeSelector from "@/components/MasterHeader/WorkspaceViewModeSelector";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { useIoTStore } from "@/features/iot";
+import { usePreferencesStore } from "@/features/iot";
 import HeaderSettingsContent from "../header-settings/HeaderSettingsContent";
 
 interface LayoutSectionProps {

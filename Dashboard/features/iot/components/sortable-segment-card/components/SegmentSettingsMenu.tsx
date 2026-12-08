@@ -6,7 +6,7 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Select } from "@/components/ui/select";
-import { useOptionalDashboard } from "@/features/dashboard/context/DashboardContext";
+import { useOptionalDashboard } from "@/features/dashboard";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   isLightingOutputSegment,
@@ -16,7 +16,7 @@ import {
 import {
   toggleSingleSegmentFlasher,
   useIsSegmentFlashing,
-} from "@/features/lighting/lightingEngine";
+} from "@/features/lighting";
 import {
   adcValueToPercent,
   adcValueToVoltage,

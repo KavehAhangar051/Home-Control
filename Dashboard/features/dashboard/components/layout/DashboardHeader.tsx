@@ -2,7 +2,7 @@
 
 import MasterHeader from "@/components/MasterHeader";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useIoTStore } from "@/features/iot";
 
 export default function DashboardHeader() {
   const setIsMenuOpen = useIoTStore((s) => s.setIsMenuOpen);

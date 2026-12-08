@@ -4,25 +4,25 @@ import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import type { ConditionLogic, MacroHttpRequestConfig, RuleGuardCondition } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
+import type { ConditionLogic, MacroHttpRequestConfig, RuleGuardCondition } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
+import { isReadOnlyInputSegment } from "@/features/iot";
 import {
   clampAnalogValue,
   clampPwmResolution,
   hasExplicitAnalogTargetValue,
   isAnalogOutputSegment,
   percentToAnalogDuty,
-} from "@/features/iot/utils/analogOutput";
+} from "@/features/iot";
 import {
   isLightingOutputSegment,
   normalizeRuleEffectConfig,
   type RuleEffectConfig,
-} from "@/features/iot/utils/outputDevice";
+} from "@/features/iot";
 import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
 import { MacroHttpActionFields } from "@/features/settings/components/macros-section/MacroHttpActionFields";
 import { RuleEffectActionFields } from "./RuleEffectActionFields";
-import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
+import { RuleGuardConditionsEditor } from "@/features/iot";
 
 export interface ConditionAction {
   reqHold: number;

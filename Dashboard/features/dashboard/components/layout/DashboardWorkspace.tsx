@@ -9,10 +9,10 @@ import {
   useDashboardActions,
   useDashboardStatus,
 } from "@/features/dashboard/context/DashboardContext";
-import WelcomePortal from "@/features/iot/components/welcome-portal";
-import WorkspaceSkeleton from "@/features/iot/components/workspace/components/WorkspaceSkeleton";
-import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import WelcomePortal from "@/features/iot";
+import WorkspaceSkeleton from "@/features/iot";
+import type { WorkspaceDisplayMode } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";
 import { WorkspaceSectionSkeleton } from "./WorkspaceSectionSkeletons";
 

@@ -1,7 +1,5 @@
 /** Public feature API for lighting consumers and dashboard composition. */
 
-export { default as LightingWorkspace } from "./components/LightingWorkspace";
-
 export {
   useLightingEngineSnapshot,
   useIsSegmentFlashing,

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Power } from "@/components/ui/hugeicons-groups/controls";
-import { useOptionalDashboard } from "@/features/dashboard/context/DashboardContext";
+import { useOptionalDashboard } from "@/features/dashboard";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   analogDutyToPercent,
@@ -16,7 +16,7 @@ import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
-import { useIsSegmentFlashing } from "@/features/lighting/lightingEngine";
+import { useIsSegmentFlashing } from "@/features/lighting";
 import { getSegmentTileDensity } from "../core/segmentTileDensity";
 import type { SegmentData } from "../core/types";
 

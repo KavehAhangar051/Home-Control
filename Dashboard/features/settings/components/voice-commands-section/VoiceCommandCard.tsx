@@ -11,7 +11,7 @@ import type {
   Macro,
   Segment,
   VoiceCommand,
-} from "@/features/iot/hooks/store/types";
+} from "@/features/iot";
 import { TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
 import { VoiceCommandEditor } from "./VoiceCommandEditor";
 

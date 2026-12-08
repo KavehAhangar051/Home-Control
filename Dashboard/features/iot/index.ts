@@ -17,8 +17,6 @@ export type * from "./hooks/store/types";
 
 export type * from "./services/config/types";
 
-export type * from "./utils/digitalInput";
-
 export { defaultDeviceSyncGateway } from "./services/deviceGatewayAdapter";
 
 export { buildDashboardBackupBundle, restoreDashboardBackup } from "./services/configBackupService";
@@ -50,8 +48,6 @@ export * from "./services/cloudflareService";
 export * from "./services/mqttService";
 
 export { getLocalWs } from "./services/localWs/client";
-
-export { isSegmentRuleActive, resolveSegmentGroup } from "./services/cloudflare/mappers";
 
 export { default as DashboardStyles } from "./components/DashboardStyles";
 

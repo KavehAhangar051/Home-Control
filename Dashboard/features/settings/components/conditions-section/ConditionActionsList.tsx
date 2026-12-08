@@ -1,17 +1,17 @@
 import { useId, useRef, useState } from "react";
 import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useIoTStore } from "@/features/iot";
 import {
   isReadOnlyInputSegment,
   MAX_RULE_ACTIONS_PER_SIDE,
   RULE_TRIGGER_DOUBLE_CLICK,
-} from "@/features/iot/utils/analogInput";
+} from "@/features/iot";
 import {
   clampPwmResolution,
   isAnalogOutputSegment,
   percentToAnalogDuty,
-} from "@/features/iot/utils/analogOutput";
+} from "@/features/iot";
 import { type ConditionAction, ConditionActionItem } from "./ConditionActionItem";
 
 const TRIGGER_QUICK_ADD_OPTIONS: ReadonlyArray<{ hold: number; label: string }> = [

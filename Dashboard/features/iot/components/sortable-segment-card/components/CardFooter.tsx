@@ -3,7 +3,7 @@ import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
-import { useIsSegmentFlashing } from "@/features/lighting/lightingEngine";
+import { useIsSegmentFlashing } from "@/features/lighting";
 import type { SegmentData } from "../core/types";
 
 interface CardFooterProps {

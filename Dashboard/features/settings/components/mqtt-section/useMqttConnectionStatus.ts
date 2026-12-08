@@ -2,7 +2,7 @@
 
 import type { MqttClient } from "mqtt";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getMqttClient, reconnectMqtt } from "@/features/iot/services/mqttService";
+import { getMqttClient, reconnectMqtt } from "@/features/iot";
 
 export type MqttBrokerConnectionStatus =
   | "connecting"

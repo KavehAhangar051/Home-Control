@@ -8,10 +8,10 @@ import { Edit2, Save } from "@/components/ui/hugeicons-groups/controls";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { persistStoreConfigToCloudflare } from "@/features/iot/hooks/achaemenidState/core/buildEspConfig";
-import type { WifiAccessPointConfig } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { isCloudflareEnabled } from "@/features/iot/services/cloudflareService";
+import { persistStoreConfigToCloudflare } from "@/features/iot";
+import type { WifiAccessPointConfig } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
+import { isCloudflareEnabled } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
 import { WifiPasswordInput } from "./WifiPasswordInput";
 import {

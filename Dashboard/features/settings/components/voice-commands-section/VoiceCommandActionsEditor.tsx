@@ -1,7 +1,7 @@
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Select } from "@/components/ui/select";
-import type { AutomationAction, Macro, Segment } from "@/features/iot/hooks/store/types";
-import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
+import type { AutomationAction, Macro, Segment } from "@/features/iot";
+import { isReadOnlyInputSegment } from "@/features/iot";
 
 interface Props {
   tempActions: AutomationAction[];

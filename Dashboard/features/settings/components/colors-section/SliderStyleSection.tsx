@@ -6,7 +6,7 @@ import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Grid } from "@/components/ui/grid";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { RefreshCw, Sliders } from "@/components/ui/hugeicons-groups/shell";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { usePreferencesStore } from "@/features/iot";
 import { DEFAULT_SLIDER_STYLE, SLIDER_STYLE_OPTIONS, type SliderVariant } from "@/lib/sliderStyles";
 
 const AUTO_CONTEXT_BADGES = [

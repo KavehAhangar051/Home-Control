@@ -3,7 +3,7 @@
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { Monitor } from "@/components/ui/hugeicons-groups/media";
 import { Toggle } from "@/components/ui/toggle";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { usePreferencesStore } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
 import { triggerHaptic } from "@/lib/haptics";
 import { isWakeLockSupported } from "@/lib/hooks/use-wake-lock";

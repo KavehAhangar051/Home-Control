@@ -16,7 +16,7 @@ import type {
   MacroConditionParameter,
   RuleGuardCondition,
   Segment,
-} from "@/features/iot/hooks/store/types";
+} from "../../hooks/store/types";
 import {
   clampAdcResolution,
   getAdcMaxValue,
@@ -25,12 +25,12 @@ import {
   isDigitalInputSegment,
   MAX_RULE_CONDITIONS_PER_ACTION,
   normalizeAnalogInputInterpretation,
-} from "@/features/iot/utils/analogInput";
+} from "../../utils/analogInput";
 import {
   clampPwmResolution,
   getAnalogMaxDuty,
   isAnalogOutputSegment,
-} from "@/features/iot/utils/analogOutput";
+} from "../../utils/analogOutput";
 import {
   createDefaultMacroCondition,
   isDigitalMacroOutput,
@@ -39,7 +39,7 @@ import {
   MACRO_CONDITION_PARAMETER_META,
   MACRO_NUMERIC_OPERATOR_LABELS,
   MACRO_WEEKDAY_OPTIONS,
-} from "@/features/iot/utils/macroEngine";
+} from "../../utils/macroEngine";
 
 interface ActionConditionsEditorProps {
   actionLabel: string;

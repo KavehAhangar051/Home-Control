@@ -6,23 +6,23 @@ import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import type { AnalogRangeAction, RuleActionType, Segment } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { MAX_ANALOG_RANGE_ACTIONS_PER_EDGE } from "@/features/iot/utils/analogInput";
+import type { AnalogRangeAction, RuleActionType, Segment } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
+import { MAX_ANALOG_RANGE_ACTIONS_PER_EDGE } from "@/features/iot";
 import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
 import { MacroHttpActionFields } from "@/features/settings/components/macros-section/MacroHttpActionFields";
 import {
   isLightingOutputSegment,
   normalizeRuleEffectConfig,
-} from "@/features/iot/utils/outputDevice";
-import { RuleEffectActionFields } from "./RuleEffectActionFields";
+} from "@/features/iot";
+import { RuleEffectActionFields } from "@/features/iot";
 import {
   clampAnalogValue,
   clampPwmResolution,
   hasExplicitAnalogTargetValue,
   isAnalogOutputSegment,
   percentToAnalogDuty,
-} from "@/features/iot/utils/analogOutput";
+} from "@/features/iot";
 
 interface AnalogRangeActionsEditorProps {
   title: string;

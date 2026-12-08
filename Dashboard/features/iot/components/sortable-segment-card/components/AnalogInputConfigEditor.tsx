@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { useOptionalDashboard } from "@/features/dashboard/context/DashboardContext";
+import { useOptionalDashboard } from "@/features/dashboard";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   analogInputDisplayDeltaToRawValue,

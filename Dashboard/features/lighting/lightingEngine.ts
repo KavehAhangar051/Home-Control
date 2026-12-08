@@ -1,12 +1,12 @@
 import { useCallback, useSyncExternalStore } from "react";
-import type { Segment } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import type { Segment } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
 import {
   analogDutyToPercent,
   clampPwmResolution,
   isAnalogOutputSegment,
-} from "@/features/iot/utils/analogOutput";
-import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
+} from "@/features/iot";
+import { isLightingOutputSegment } from "@/features/iot";
 import {
   dispatchLightingFrame,
   type LightingFrameEntry,

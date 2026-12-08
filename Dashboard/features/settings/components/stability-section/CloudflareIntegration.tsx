@@ -8,8 +8,8 @@ import { CloudLightning, Server } from "@/components/ui/hugeicons-groups/control
 import { Globe } from "@/components/ui/hugeicons-groups/media";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { REFRESH_CLOUDFLARE_CONFIG_EVENT } from "@/features/iot/hooks/achaemenidState/useCloudflareInit";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { REFRESH_CLOUDFLARE_CONFIG_EVENT } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
 import {
   buildCloudflareConfigUrl,
   getCloudflareWorkerUrl,
@@ -17,7 +17,7 @@ import {
   normalizeCloudflareWorkerUrl,
   setCloudflareWorkerUrl,
   subscribeCloudflareWorkerUrl,
-} from "@/features/iot/services/cloudflareService";
+} from "@/features/iot";
 import { triggerHaptic } from "@/lib/haptics";
 
 interface CloudflareIntegrationProps {

@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import React from "react";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useIoTStore } from "@/features/iot";
 
 const AutomationsDrawer = dynamic(() => import("@/features/iot/components/AutomationsDrawer"), {
   ssr: false,

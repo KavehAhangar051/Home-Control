@@ -2,7 +2,7 @@
 
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { Toggle } from "@/components/ui/toggle";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { usePreferencesStore } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
 import { triggerHaptic } from "@/lib/haptics";
 

@@ -5,7 +5,7 @@ import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { ShieldCheck } from "@/components/ui/hugeicons-groups/controls";
 import { HardDrive, Monitor, Volume2 } from "@/components/ui/hugeicons-groups/media";
 import { Bell, CheckCircle, Mic, RefreshCw } from "@/components/ui/hugeicons-groups/shell";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useIoTStore } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
 import { triggerHaptic } from "@/lib/haptics";
 import {

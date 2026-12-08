@@ -2,7 +2,7 @@
 
 import { createElement } from "react";
 import { Zap } from "@/components/ui/hugeicons-groups/shell";
-import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
+import { getSegmentIcon, hasIcon } from "@/features/iot";
 import { cn } from "@/lib/utils";
 
 export function isMultiCharTextIcon(icon?: string): boolean {

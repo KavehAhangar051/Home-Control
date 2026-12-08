@@ -10,8 +10,8 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/reui/breadcrumb";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
+import { useIoTStore } from "@/features/iot";
+import { useMediaQuery } from "@/features/iot";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import versionMetadata from "@/version.json";

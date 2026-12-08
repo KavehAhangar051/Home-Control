@@ -1,4 +1,4 @@
-import type { WifiNetwork } from "@/features/iot/hooks/store/types";
+import type { WifiNetwork } from "@/features/iot";
 
 export const MAX_WIFI_NETWORKS = 5;
 const MAX_SSID_BYTES = 32;

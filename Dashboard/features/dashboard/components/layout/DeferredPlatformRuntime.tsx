@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useIoTStore } from "@/features/iot";
 import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import { useScreenWakeLockObserver } from "@/lib/hooks/use-wake-lock";
 import { usePerfObserver } from "@/lib/perfObserver";

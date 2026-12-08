@@ -234,7 +234,7 @@ export function useSegmentUpdates() {
       if (targetSegment.outputCategory === outputCategory) return;
 
       if (outputCategory === "other") {
-        void import("@/features/lighting/lightingEngine").then(
+        void import("@/features/lighting").then(
           ({ isSegmentActiveInFlasher, stopFlasher }) => {
             if (isSegmentActiveInFlasher(id)) {
               stopFlasher("off");

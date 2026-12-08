@@ -3,7 +3,7 @@ import { X } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { AutomationAction, Macro, Segment } from "@/features/iot/hooks/store/types";
+import type { AutomationAction, Macro, Segment } from "@/features/iot";
 import { VoiceCommandActionsEditor } from "./VoiceCommandActionsEditor";
 
 interface Props {

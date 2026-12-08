@@ -3,7 +3,7 @@ import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Edit2 } from "@/components/ui/hugeicons-groups/controls";
-import type { WifiNetwork } from "@/features/iot/hooks/store/types";
+import type { WifiNetwork } from "@/features/iot";
 import type { WifiCredentialErrors } from "./wifiValidation";
 import { WifiNetworkEditor } from "./WifiNetworkEditor";
 

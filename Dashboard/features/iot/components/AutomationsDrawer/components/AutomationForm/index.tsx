@@ -21,7 +21,7 @@ import type {
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { validateConditionEntry } from "@/features/iot/utils/macroEngine";
-import { ActionConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
+import { ActionConditionsEditor } from "@/features/iot";
 import {
   DURATION,
   EASE_IN_OUT,

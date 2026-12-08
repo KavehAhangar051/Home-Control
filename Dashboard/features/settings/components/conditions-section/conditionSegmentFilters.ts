@@ -1,6 +1,6 @@
-import type { Segment } from "@/features/iot/hooks/store/types";
-import { isAnalogInputSegment } from "@/features/iot/utils/analogInput";
-import { isDigitalSensorInput } from "@/features/iot/utils/digitalInput";
+import type { Segment } from "@/features/iot";
+import { isAnalogInputSegment } from "@/features/iot";
+import { isDigitalSensorInput } from "@/features/iot";
 
 export type ConditionSegmentKindFilter = "all" | "digital" | "analog";
 

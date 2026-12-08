@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Download, Mic, Trash2 } from "lucide-react";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useIoTStore } from "@/features/iot";
 import {
   deleteAndroidSpeechModel,
   getAndroidSpeechModels,

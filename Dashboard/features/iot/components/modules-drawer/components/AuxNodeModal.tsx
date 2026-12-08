@@ -11,7 +11,7 @@ import { X } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
+import { useDashboardActions } from "@/features/dashboard";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import type { AuxChipType } from "@/features/iot/services/config/types";
 import {

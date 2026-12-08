@@ -7,18 +7,18 @@ import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import type { MacroAction, MacroActionKind, Segment } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import type { MacroAction, MacroActionKind, Segment } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
 import {
   clampPwmResolution,
   hasExplicitAnalogTargetValue,
   isAnalogOutputSegment,
   percentToAnalogDuty,
-} from "@/features/iot/utils/analogOutput";
+} from "@/features/iot";
 import {
   DEFAULT_MACRO_HTTP_TIMEOUT_MS,
   getMacroActionConditions,
-} from "@/features/iot/utils/macroEngine";
+} from "@/features/iot";
 import { MacroAnalogActionFields } from "./MacroAnalogActionFields";
 import { MacroConditionEditor } from "./MacroConditionEditor";
 import { MacroHttpActionFields } from "./MacroHttpActionFields";
