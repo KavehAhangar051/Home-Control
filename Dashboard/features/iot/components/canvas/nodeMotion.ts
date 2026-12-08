@@ -160,6 +160,119 @@ export function areSheetAnimationsAllowed(): boolean {
   return document.documentElement.dataset.dashboardMotion !== "reduced";
 }
 
+interface MagneticInputCandidate {
+  node: WorkflowNode;
+  order: number;
+  anchorX: number;
+  anchorY: number;
+}
+
+/**
+ * Builds a gesture-scoped spatial index for eligible input ports. Candidate
+ * ordering is retained so equal-distance matches keep the original first-node rule.
+ */
+export function createMagneticInputPortFinder(
+  nodes: WorkflowNode[],
+  sourceId: string,
+  snapRadius = 42,
+): (
+  pointerWorldX: number,
+  pointerWorldY: number,
+  validateTarget: (targetId: string) => boolean,
+) => MagneticPortMatch | null {
+  const cellSize = Math.max(1, snapRadius * 2);
+  const buckets = new Map<number, Map<number, MagneticInputCandidate[]>>();
+
+  for (let order = 0; order < nodes.length; order++) {
+    const node = nodes[order];
+
+    if (node.id === sourceId || isTriggerWorkflowNodeKind(node.kind)) continue;
+
+    const anchorX = node.x;
+    const anchorY = Math.round(node.y + node.height / 2);
+    const cellX = Math.floor(anchorX / cellSize);
+    const cellY = Math.floor(anchorY / cellSize);
+    let column = buckets.get(cellX);
+
+    if (!column) {
+      column = new Map<number, MagneticInputCandidate[]>();
+      buckets.set(cellX, column);
+    }
+
+    let bucket = column.get(cellY);
+
+    if (!bucket) {
+      bucket = [];
+      column.set(cellY, bucket);
+    }
+
+    bucket.push({ node, order, anchorX, anchorY });
+  }
+
+  const nearbyCandidates: MagneticInputCandidate[] = [];
+
+  return (pointerWorldX, pointerWorldY, validateTarget) => {
+    nearbyCandidates.length = 0;
+
+    const minCellX = Math.floor((pointerWorldX - snapRadius) / cellSize);
+    const maxCellX = Math.floor((pointerWorldX + snapRadius) / cellSize);
+    const minCellY = Math.floor((pointerWorldY - snapRadius) / cellSize);
+    const maxCellY = Math.floor((pointerWorldY + snapRadius) / cellSize);
+
+    for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
+      const column = buckets.get(cellX);
+
+      if (!column) continue;
+
+      for (let cellY = minCellY; cellY <= maxCellY; cellY++) {
+        const bucket = column.get(cellY);
+
+        if (!bucket) continue;
+
+        for (let i = 0; i < bucket.length; i++) {
+          nearbyCandidates.push(bucket[i]);
+        }
+      }
+    }
+
+    // Restore source node order to preserve deterministic equal-distance selection.
+    for (let i = 1; i < nearbyCandidates.length; i++) {
+      const candidate = nearbyCandidates[i];
+      let j = i - 1;
+
+      while (j >= 0 && nearbyCandidates[j].order > candidate.order) {
+        nearbyCandidates[j + 1] = nearbyCandidates[j];
+        j--;
+      }
+
+      nearbyCandidates[j + 1] = candidate;
+    }
+
+    let bestMatch: MagneticPortMatch | null = null;
+    let maxDistSq = snapRadius * snapRadius;
+
+    for (let i = 0; i < nearbyCandidates.length; i++) {
+      const candidate = nearbyCandidates[i];
+      const dx = pointerWorldX - candidate.anchorX;
+      const dy = pointerWorldY - candidate.anchorY;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq > maxDistSq || (bestMatch !== null && distSq >= maxDistSq)) continue;
+      if (!validateTarget(candidate.node.id)) continue;
+
+      maxDistSq = distSq;
+      bestMatch = {
+        targetId: candidate.node.id,
+        anchorX: candidate.anchorX,
+        anchorY: candidate.anchorY,
+        distance: Math.sqrt(distSq),
+      };
+    }
+
+    return bestMatch;
+  };
+}
+
 /**
  * Finds the closest eligible workflow target input port within `snapRadius` world pixels
  * of the pointer during wire drafting, enforcing cycle/self-loop validation.

@@ -14,7 +14,7 @@ import {
 import { createCanvasTransientNodeGeometryStore } from "../features/iot/components/canvas/canvasTransientNodeGeometry.ts";
 import {
   computeDragTiltDeg,
-  findMagneticInputPort,
+  createMagneticInputPortFinder,
   resolveCanvasNodeMotionState,
 } from "../features/iot/components/canvas/nodeMotion.ts";
 import { createWorkflowConnectionValidator } from "../features/iot/components/workflows/workflowGraphEvaluator.ts";
@@ -77,6 +77,10 @@ function buildMagneticGraph(nodeCount = 96) {
 
 const magneticGraph = buildMagneticGraph();
 const magneticTarget = magneticGraph.nodes[90];
+const findMagneticMatch = createMagneticInputPortFinder(
+  magneticGraph.nodes,
+  magneticGraph.nodes[0].id,
+);
 let validatorNodes = null;
 let validatorEdges = null;
 let cachedConnectionValidator = null;
@@ -142,14 +146,11 @@ export function registerCanvasInteractionBenchmarks(bench) {
       getCanvasGridTransform(483.25, -226.75, 0.92),
     )
     .add("canvas: find magnetic target per frame with gesture-cached validator", () =>
-      findMagneticInputPort({
-        nodes: magneticGraph.nodes,
-        edges: magneticGraph.edges,
-        sourceId: magneticGraph.nodes[0].id,
-        pointerWorldX: magneticTarget.x,
-        pointerWorldY: magneticTarget.y + magneticTarget.height / 2,
-        validateTarget: validateMagneticTarget,
-      }),
+      findMagneticMatch(
+        magneticTarget.x,
+        magneticTarget.y + magneticTarget.height / 2,
+        validateMagneticTarget,
+      ),
     )
     .add("motion: compute drag tilt for 128 active nodes", () => {
       let totalTilt = 0;

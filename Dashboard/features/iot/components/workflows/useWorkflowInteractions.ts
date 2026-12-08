@@ -10,7 +10,7 @@ import {
 import {
   clearNodeDragTiltCssVar,
   computeDragTiltDeg,
-  findMagneticInputPort,
+  createMagneticInputPortFinder,
   findNodeTiltElement,
   setNodeDragTiltCssVar,
 } from "@/features/iot/components/canvas/nodeMotion";
@@ -636,6 +636,8 @@ export function useWorkflowInteractions({
       let validatorNodes: WorkflowNode[] | null = null;
       let validatorEdges: WorkflowEdge[] | null = null;
       let cachedConnectionValidator: ((targetId: string) => boolean) | null = null;
+      let indexedNodes = currentWorkflow.nodes;
+      let findMagneticMatch = createMagneticInputPortFinder(indexedNodes, sourceNodeId);
 
       const validateTarget = (targetId: string): boolean => {
         const latestWorkflow = activeWorkflowRef.current ?? currentWorkflow;
@@ -661,14 +663,12 @@ export function useWorkflowInteractions({
         const rawWorldY = (moveEvent.clientY - rect.top - vp.y) / vp.zoom;
         const currentWf = activeWorkflowRef.current ?? currentWorkflow;
 
-        const magneticMatch = findMagneticInputPort({
-          nodes: currentWf.nodes,
-          edges: currentWf.edges,
-          sourceId: sourceNodeId,
-          pointerWorldX: rawWorldX,
-          pointerWorldY: rawWorldY,
-          validateTarget,
-        });
+        if (currentWf.nodes !== indexedNodes) {
+          indexedNodes = currentWf.nodes;
+          findMagneticMatch = createMagneticInputPortFinder(indexedNodes, sourceNodeId);
+        }
+
+        const magneticMatch = findMagneticMatch(rawWorldX, rawWorldY, validateTarget);
 
         const nextMagneticId = magneticMatch?.targetId ?? null;
 

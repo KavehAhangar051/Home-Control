@@ -1299,6 +1299,7 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 - The cache is keyed by the immutable nodes and edges array identities. If either graph snapshot changes during a gesture, the next in-radius candidate rebuilds the validator before it is checked. Distant candidates still avoid graph-index construction entirely.
 - Pointer-up continues through connectNodes, which validates against the latest workflow state before committing the edge. Self-loop, duplicate-edge, trigger-node and directed-cycle rules remain unchanged.
 - This reduces repeated O(V + E) index construction across pointer frames to one construction per unchanged graph snapshot per gesture. BFS candidate checks remain unchanged; browser/WebView frame-time impact is not yet measured.
+- The gesture also builds a spatial grid of eligible input-port anchors once per immutable node-array snapshot. Each pointer frame checks only cells intersecting the snap radius, reuses one candidate buffer, and restores original node order before validation so equal-distance selection and nearest-valid-target behavior remain unchanged. The pre-change CodSpeed baseline for the 96-node magnetic-target frame benchmark is 162 µs; the updated benchmark now exercises this indexed finder, and the post-change result remains pending the next completed run.
 
 
 ## Mobile Dock layout-motion rendering (5 December 2026)

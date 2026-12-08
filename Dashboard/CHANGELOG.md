@@ -1,3 +1,9 @@
+## 1.21.8 — Index Workflow magnetic target candidates
+
+- Builds an eligible input-port spatial grid once when a Workflow wire-connect gesture starts, then checks only grid cells intersecting the magnetic snap radius on each animation frame.
+- Reuses a gesture-scoped candidate buffer and restores original node order before graph validation, preserving nearest-valid-target selection and equal-distance tie behavior.
+- Rebuilds the spatial index only when the immutable workflow node array changes; the existing cycle, duplicate-edge, trigger-node and pointer-up validation contracts remain unchanged.
+
 ## 1.21.7 — Reuse transient Canvas drag geometry
 
 - Reuses transient node rectangles across pointer frames instead of allocating a new object for each dragged node on every frame.
