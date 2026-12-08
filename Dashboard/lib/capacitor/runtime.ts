@@ -1,6 +1,9 @@
+type CapacitorPlatform = "android" | "ios" | "web";
+
 type WindowWithCapacitor = Window & {
   Capacitor?: {
     isNativePlatform?: () => boolean;
+    isNative?: boolean;
     getPlatform?: () => string;
   };
 };
@@ -13,9 +16,24 @@ function readCapacitorBridge(): WindowWithCapacitor["Capacitor"] | undefined {
 }
 
 /**
- * Lightweight, zero-dependency Capacitor native platform detector.
- * Reads the bridge injected synchronously by Capacitor's Android/iOS WebView
- * so web/PWA entry routes never pull `@capacitor/core` into the initial JS graph.
+ * Returns the normalized Capacitor platform without importing @capacitor/core.
+ * Unknown values and server/browser contexts resolve to "web".
+ */
+export function getCapacitorPlatform(): CapacitorPlatform {
+  try {
+    const platform = readCapacitorBridge()?.getPlatform?.();
+
+    if (platform === "android" || platform === "ios") return platform;
+  } catch {
+    return "web";
+  }
+
+  return "web";
+}
+
+/**
+ * Lightweight, zero-dependency native detector.
+ * The older boolean bridge remains a fallback when isNativePlatform() is absent.
  */
 export function isCapacitorNativePlatform(): boolean {
   const capacitor = readCapacitorBridge();
@@ -23,26 +41,19 @@ export function isCapacitorNativePlatform(): boolean {
   try {
     const nativeResult = capacitor?.isNativePlatform?.();
 
-    if (nativeResult === true) return true;
-
-    if (nativeResult === false) return false;
+    if (typeof nativeResult === "boolean") return nativeResult;
+    if (typeof capacitor?.isNative === "boolean") return capacitor.isNative;
   } catch {
     return false;
   }
 
-  const platform = getCapacitorPlatform();
-
-  return platform === "android" || platform === "ios";
+  return getCapacitorPlatform() !== "web";
 }
 
-export function getCapacitorPlatform(): string {
-  const capacitor = readCapacitorBridge();
+export function isAndroidNativePlatform(): boolean {
+  return isCapacitorNativePlatform() && getCapacitorPlatform() === "android";
+}
 
-  try {
-    const platform = capacitor?.getPlatform?.();
-
-    return platform ?? "web";
-  } catch {
-    return "web";
-  }
+export function isIosNativePlatform(): boolean {
+  return isCapacitorNativePlatform() && getCapacitorPlatform() === "ios";
 }

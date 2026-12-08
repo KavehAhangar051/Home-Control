@@ -30,6 +30,7 @@ This is a modular frontend application, not a collection of independently deploy
 - `features/iot/services/deviceGatewayAdapter.ts` implements `LiveDeviceSyncAdapter` and coordinates local WebSocket dispatch, MQTT publishing, and Cloudflare persistence. Its dependency object allows concrete integrations to be supplied at the adapter boundary.
 - `features/iot/services/storeBridge.ts` exposes `registerIoTStoreBridge` and `getIoTStoreSnapshot`, avoiding direct service imports of React/Zustand hooks.
 - MQTT responsibilities are split among client, initialization, parser, protocol, and publisher modules.
+- `lib/capacitor/runtime.ts` owns zero-dependency Browser/Android/iOS detection; platform plugin adapters and feature-facing platform integrations delegate runtime identification to that shared seam.
 - Cloudflare integration is separated into its own service area for API/configuration mapping.
 
 These are current codebase seams to preserve and refine, not a mandate to add a parallel abstraction layer.

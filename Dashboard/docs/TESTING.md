@@ -272,3 +272,12 @@ For browser/device results, capture Chrome DevTools Performance and Layers trace
 - From the final step, submit with each invalid hardware condition. The wizard must return to the hardware step, retain the name/group inputs and hardware settings, and expose the existing field-specific validation message/focus.
 - Repeat with a valid local GPIO and with a valid auxiliary-board pin. The final step must remain reachable, and a valid submission must preserve the existing segment creation behavior.
 - Verify the step transition at desktop and mobile widths, including 200% zoom. Keep existing animations and reduced-motion behavior intact. These are manual interaction checks; do not add UI-detail tests.
+
+
+## Capacitor platform runtime boundary
+
+- Browser and installed-PWA runs without an injected Capacitor bridge must resolve to `web` and must not load Android/iOS plugin code.
+- Android WebView must resolve to `android`; Android permission, device-info, local-network, and Vosk plugin calls must remain gated by the Android adapter. iOS must resolve to `ios` and use only the iOS speech plugin adapter.
+- A legacy bridge exposing `isNative` without `isNativePlatform()` must retain native detection; a throwing or missing bridge must fail closed to the web state.
+- Confirm the IoT Local WebSocket controller still honors its injected `isNativeRuntime` override, and the OTA bootstrap still sends one readiness acknowledgement only in a native runtime.
+- These checks are platform integration checks, not UI-detail tests. Existing CI typecheck/lint/build gates are the automated verification; physical Android/iOS behavior must be reported separately when no device run is available.

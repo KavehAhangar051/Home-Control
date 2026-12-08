@@ -51,6 +51,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - Native page visibility for compositor-driven animation loops (3 December 2026)
 - Capacitor System Bars and Android safe areas (4 December 2026)
 - Capacitor and Android capability audit (4 December 2026)
+- Capacitor platform runtime boundary (8 December 2026)
 - Android process ABI diagnostics
 - Android installer guidance
 - OTA Delta delivery (4 December 2026)

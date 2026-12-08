@@ -1,4 +1,4 @@
-import { Capacitor } from "@capacitor/core";
+import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import { CapacitorUpdater } from "@capgo/capacitor-updater";
 
 /**
@@ -7,7 +7,7 @@ import { CapacitorUpdater } from "@capgo/capacitor-updater";
  * must not depend on a separately fetched Next.js dynamic-import chunk.
  */
 export function isCapacitorNativeRuntime(): boolean {
-  return Capacitor.isNativePlatform();
+  return isCapacitorNativePlatform();
 }
 
 /**
@@ -19,7 +19,7 @@ export function isCapacitorNativeRuntime(): boolean {
  * synthetic "then" method, dispatching an unsupported native call and hanging.
  */
 export function getCapacitorUpdater() {
-  if (!Capacitor.isNativePlatform()) {
+  if (!isCapacitorNativeRuntime()) {
     throw new Error("پلاگین به‌روزرسانی فقط در نسخه Native اپلیکیشن در دسترس است.");
   }
 

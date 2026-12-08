@@ -15,6 +15,7 @@ import {
   getAndroidLocalNetworkInfo,
   subscribeAndroidNetworkChanges,
 } from "@/lib/capacitor/local-network-discovery";
+import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import { debugLog } from "@/lib/debug";
 import { computeFullJitterDelayMs } from "@/lib/resilience";
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@/lib/json";
@@ -182,44 +183,6 @@ export function resolveLocalWebSocketCandidates(
   return candidates;
 }
 
-interface CapacitorRuntime {
-  isNativePlatform?: () => boolean;
-  isNative?: boolean;
-  getPlatform?: () => string;
-}
-
-function isCapacitorRuntime(value: unknown): value is CapacitorRuntime {
-  if (value === null || typeof value !== "object") return false;
-
-  return (
-    (!("isNativePlatform" in value) || typeof value.isNativePlatform === "function") &&
-    (!("isNative" in value) || typeof value.isNative === "boolean") &&
-    (!("getPlatform" in value) || typeof value.getPlatform === "function")
-  );
-}
-
-function getCapacitorRuntime(): CapacitorRuntime | undefined {
-  const browserWindow = globalThis.window;
-
-  if (!browserWindow || !("Capacitor" in browserWindow)) return undefined;
-
-  const capacitor: unknown = browserWindow.Capacitor;
-
-  return isCapacitorRuntime(capacitor) ? capacitor : undefined;
-}
-
-function isCapacitorNativeRuntime(): boolean {
-  const capacitor = getCapacitorRuntime();
-
-  if (!capacitor) return false;
-
-  if (capacitor.isNativePlatform) return capacitor.isNativePlatform();
-
-  if (capacitor.isNative !== undefined) return capacitor.isNative;
-
-  return capacitor.getPlatform ? capacitor.getPlatform() !== "web" : false;
-}
-
 /**
  * Accept only the dashboard's unified managed-pin identifiers (GPIO 0..39,
  * virtual pins 40..127). WebSocket payload keys are untrusted and must never
@@ -328,7 +291,7 @@ export interface LocalWebSocketControllerDeps {
  * automatic MQTT handoff & fallback, keepalive pings, and bounded exponential backoff + jitter reconnects.
  */
 export function createLocalWebSocketController(deps: LocalWebSocketControllerDeps): () => void {
-  const isNativeRuntime = deps.isNativeRuntime ?? isCapacitorNativeRuntime;
+  const isNativeRuntime = deps.isNativeRuntime ?? isCapacitorNativePlatform;
 
   // SAFETY: Native browser WebSocket implements LocalWebSocketLike handler slots and send/close
   const createWebSocket =

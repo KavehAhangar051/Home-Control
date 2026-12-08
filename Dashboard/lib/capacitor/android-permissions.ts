@@ -1,4 +1,5 @@
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { registerPlugin } from "@capacitor/core";
+import { isAndroidNativePlatform } from "./runtime";
 
 export type AndroidPermissionAlias = "notifications" | "microphone";
 
@@ -91,7 +92,7 @@ export const AndroidRuntimePermissions = registerPlugin<AndroidRuntimePermission
 );
 
 export function isAndroidNativeRuntime(): boolean {
-  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+  return isAndroidNativePlatform();
 }
 
 function normalizePermissionStatus(status?: string): AndroidPermissionStatus {

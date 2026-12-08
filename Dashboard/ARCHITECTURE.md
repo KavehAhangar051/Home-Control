@@ -1118,6 +1118,16 @@ The dashboard owns sensor interpretation metadata for `analog_input` segments. T
 
 The detailed current API inventory, adoption decisions, Android API/ABI distribution matrix and staged implementation policy are maintained in [docs/CAPACITOR-ANDROID-CAPABILITY-AUDIT.md](docs/CAPACITOR-ANDROID-CAPABILITY-AUDIT.md). Keep that audit synchronized with package.json, capacitor.config.json, lib/capacitor/, features/iot/hooks/usePageVisibility.ts, scripts/prepare-android.mjs and .github/workflows/ota-release.yml. Do not introduce a plugin merely because Capacitor offers it; preserve the existing MQTT, native-permission and OTA contracts, and profile before adopting performance changes.
 
+## Capacitor platform runtime boundary (8 December 2026)
+
+- `lib/capacitor/runtime.ts` is the single zero-dependency owner of browser/Native detection. It reads the injected bridge only at runtime, normalizes the supported `web` / `android` / `ios` platform values, and preserves the legacy `isNative` boolean fallback when `isNativePlatform()` is absent.
+- Shared feature logic and feature-level adapters use `isCapacitorNativePlatform()`, `isAndroidNativePlatform()`, and `isIosNativePlatform()` rather than re-reading `window.Capacitor` or importing the core runtime solely to identify a platform. Android/iOS plugin registration and native method calls remain inside their platform integration modules.
+- The IoT Local WebSocket controller keeps its dependency-injected native-runtime override; its default now delegates to the shared detector. Android local-network discovery remains behind `lib/capacitor/local-network-discovery.ts` and is not moved into browser or iOS code.
+- `CapacitorUpdaterBootstrap` remains mounted once and dynamically imports the Capgo updater only after the shared native guard succeeds. The readiness acknowledgement, timeout, rollback, legacy Service Worker cleanup and OTA download behavior are unchanged.
+- Browser APIs remain runtime-only: client components are prerendered during static export, so access to `window`, `navigator` and browser storage must stay behind runtime guards/effects. GitHub Pages and Capacitor continue to use the same static-export output.
+
+Official references: [Capacitor v8 platform utilities](https://capacitorjs.com/docs/v8/basics/utilities) and [Next.js static exports](https://nextjs.org/docs/app/guides/static-exports).
+
 ## Android process ABI diagnostics
 
 The generated AndroidRuntimePermissions bridge reports the process bitness and an optional processAbi value selected from the matching Build.SUPPORTED_64_BIT_ABIS or Build.SUPPORTED_32_BIT_ABIS list. The field is optional so web/older native runtimes remain compatible. This is diagnostic metadata only; it does not select a different APK or change runtime rendering policy.

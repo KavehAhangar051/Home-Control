@@ -48,6 +48,8 @@
 
 **Verification:** Inspect web and Native dependency boundaries; for shipped runtime changes, use the relevant repository checks and release policy.
 
+**Implementation update (8 December 2026):** The runtime detector is centralized in `lib/capacitor/runtime.ts`, including a normalized platform type and the legacy `isNative` fallback. Shared IoT connection logic, Android/iOS plugin adapters, and the OTA feature adapter delegate platform detection to this module. The OTA bootstrap's guarded dynamic import and the Android local-network adapter remain in place. GitHub Actions and physical-device verification are tracked separately from this source change.
+
 ### M5 — Apply architecture incrementally
 
 **Outcome:** Future changes improve boundaries only when a concrete use case demonstrates value.

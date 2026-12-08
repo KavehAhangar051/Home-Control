@@ -1,4 +1,5 @@
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { registerPlugin } from "@capacitor/core";
+import { isIosNativePlatform } from "./runtime";
 
 export type IosVoicePermissionStatus = "granted" | "prompt" | "denied" | "unsupported";
 
@@ -33,7 +34,7 @@ export const IosSpeechRecognition =
   registerPlugin<IosSpeechRecognitionPlugin>("IOSSpeechRecognition");
 
 export function isIosNativeRuntime(): boolean {
-  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios";
+  return isIosNativePlatform();
 }
 
 export async function checkIosVoicePermissions(): Promise<IosVoicePermissionSnapshot | null> {

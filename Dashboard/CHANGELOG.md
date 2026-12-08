@@ -1,3 +1,8 @@
+## 1.21.2 — Unified Capacitor platform detection boundary
+
+- Centralizes Browser/Android/iOS detection and the legacy Capacitor `isNative` fallback in the zero-dependency platform runtime module.
+- Routes shared IoT connection logic, Android/iOS plugin adapters, and the OTA feature adapter through the same platform guard without changing plugin payloads, permissions, Vosk recognition, local discovery, OTA readiness or release behavior.
+
 ## 1.21.1 — Isolated dashboard readiness subscriptions
 
 - Separates the scalar dashboard-readiness signal from cloud-configuration loading status so group filtering, the main shell and the workspace subscribe only to the status each one uses. Existing filtering, loading behavior, actions, animations, hardware commands and device contracts remain unchanged.
