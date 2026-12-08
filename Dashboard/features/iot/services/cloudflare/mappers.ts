@@ -198,6 +198,7 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction): AnalogRangeAc
 
     normalized.actionKind = "http";
     const httpRequest = normalizeMacroHttpRequest(action.httpRequest);
+
     if (httpRequest) normalized.httpRequest = httpRequest;
   }
 
@@ -390,6 +391,7 @@ export function normalizeSegmentRule(
 
       normalizedAction.actionKind = "http";
       const httpRequest = normalizeMacroHttpRequest(action.httpRequest);
+
       if (httpRequest) normalizedAction.httpRequest = httpRequest;
     }
 

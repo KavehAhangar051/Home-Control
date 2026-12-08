@@ -790,12 +790,14 @@ export function RuleGuardConditionsEditor({
       onChange={(nextList, nextLogic) => {
         const cleaned: RuleGuardCondition[] = nextList.map((condition) => {
           const { failureMessage: _ignored, sourcePin, ...rest } = condition;
+
           if (condition.parameter === "time_range") {
             return { ...rest, parameter: "time_range" };
           }
+
           return {
             ...rest,
-            parameter: condition.parameter as SegmentConditionParameter,
+            parameter: condition.parameter,
             sourcePin: sourcePin ?? "",
           };
         });

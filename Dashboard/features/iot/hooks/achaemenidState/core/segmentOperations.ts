@@ -717,7 +717,9 @@ export function validateAnalogRangeRuleList(
           } catch {
             validUrl = false;
           }
+
           if (!request || !validUrl) return `${actionLabel}: نشانی HTTP/HTTPS معتبر وارد کنید.`;
+
           if ((action.actionType ?? 0) !== 0) return `${actionLabel}: درخواست HTTP در قوانین ورودی فقط فوری اجرا می‌شود.`;
           continue;
         }

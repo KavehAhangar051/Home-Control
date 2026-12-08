@@ -175,19 +175,22 @@ export default function ConditionsSection() {
                     const workerRequired = nextRanges.some((range) => {
 
                       if (range.enabled === false) return false;
+
                       const hasTimeGuard = range.conditions?.some(
                         (condition) => condition.enabled !== false && condition.parameter === "time_range",
                       ) ?? false;
+
                       const hasHttpAction = [...(range.onEnterActions ?? []), ...(range.onExitActions ?? [])]
                         .some((action) => action.actionKind === "http");
+
                       return hasTimeGuard || hasHttpAction;
                     });
 
 
-  
+
                   if (workerRequired) {
 
-  
+
                     if (manualSaveMode) {
                         showToast("قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کنید.", "success");
                       } else {
@@ -197,7 +200,8 @@ export default function ConditionsSection() {
                           errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کنید.",
                         });
 
-                        if (!result.success) return;
+  
+                      if (!result.success) return;
                       }
                     } else {
 
@@ -206,6 +210,7 @@ export default function ConditionsSection() {
                         nextRanges,
                         segments,
                       );
+
                       showToast(
                         delivered
                           ? "قوانین چندبازه‌ای آنالوگ ثبت و به دستگاه ارسال شدند."
@@ -276,6 +281,7 @@ export default function ConditionsSection() {
                       lowActions,
                       segments,
                     );
+
                     showToast(
                       delivered
                         ? "شرط‌ها با موفقیت ثبت و به دستگاه ارسال شدند."
