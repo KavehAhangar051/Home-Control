@@ -20,7 +20,8 @@
     "public/sw.js!",
     "tests/**/*.test.mjs",
     "tools/oxlint/anti-slop/index.ts",
-    "components/gauge/index.ts"
+    "components/gauge/index.ts",
+    "features/*/index.ts"
   ],
   "ignoreBinaries": [
     "cap"

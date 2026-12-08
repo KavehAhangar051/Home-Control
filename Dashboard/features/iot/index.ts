@@ -2,7 +2,9 @@
  * Public feature API for cross-feature consumers.
  * Keep implementation details behind this entry point.
  */
+
 export { useIoTStore } from "./hooks/useIoTStore";
+
 export type {
   AnalogRangeAction,
   AnalogRangeRule,
@@ -10,11 +12,14 @@ export type {
   MacroAction,
   Segment,
 } from "./hooks/store/types";
+
 export { defaultDeviceSyncGateway } from "./services/deviceGatewayAdapter";
+
 export {
   buildDashboardBackupBundle,
   restoreDashboardBackup,
 } from "./services/configBackupService";
+
 export {
   adcValueToPercent,
   adcValueToVoltage,
@@ -30,13 +35,16 @@ export {
   isReadOnlyInputSegment,
   MAX_ANALOG_RANGE_RULES,
 } from "./utils/analogInput";
+
 export {
   clampPwmResolution,
   hasExplicitAnalogTargetValue,
   isAnalogOutputSegment,
   percentToAnalogDuty,
 } from "./utils/analogOutput";
+
 export { normalizeAnalogRangeRuleActions } from "./utils/analogRangeActions";
+
 export {
   getMacroActionConditions,
   isControllableMacroOutput,
