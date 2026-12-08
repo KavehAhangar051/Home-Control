@@ -66,9 +66,7 @@ function preloadWorkspaceEngine(mode: WorkspaceDisplayMode) {
   } else if (mode === "spatial") {
     void import("@/features/iot/public/SpatialWorkspace").catch(() => undefined);
   } else {
-    void import("@/features/iot/public/DndGridWorkspace").catch(
-      () => undefined,
-    );
+    void import("@/features/iot/public/DndGridWorkspace").catch(() => undefined);
   }
 }
 
