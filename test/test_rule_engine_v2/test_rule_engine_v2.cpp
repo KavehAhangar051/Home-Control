@@ -297,7 +297,7 @@ void test_analog_range_overlapping_and_on_exit_trigger() {
 
   PinManager pm;
   uniuno::EventDispatcher bus;
-  uniuno::Timer timer(uniuno::TimerFeatures(), millis, &bus);
+  uniuno::Timer timer(uniuno::TimerFeatures(), millis, nullptr);
   bool dashboardOnline = true;
 
   TEST_ASSERT_TRUE(pm.addSegment("led_a", SegmentType::Output, 2));
