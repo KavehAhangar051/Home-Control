@@ -651,7 +651,8 @@ export function analogInputDisplayDeltaToRawValue(
 
   if (config.model !== "lm35") return clampAdcDeltaThreshold(displayDelta, resolution);
 
-  const degreesPerCount = config.lm35Calibration.applied?.slope ??
+  const degreesPerCount =
+    config.lm35Calibration.applied?.slope ??
     100 / Math.max(1, config.lm35Calibration.rawAt100C - config.lm35Calibration.rawAt0C);
 
   return clampAdcDeltaThreshold(displayDelta / degreesPerCount, resolution);
