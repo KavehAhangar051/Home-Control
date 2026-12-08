@@ -913,9 +913,8 @@ void test_worker_rule_events_are_emitted_only_for_delegated_transitions() {
   analogRule.analogRanges[0].maxValue = 2500;
   analogRule.analogRanges[0].hysteresis = 0;
   analogRule.analogRanges[0].enabled = true;
-  TEST_ASSERT_TRUE(pm.addSegment(
-      "sensor", SegmentType::AnalogInput, 34, 0, analogRule, DEFAULT_PWM_RESOLUTION, DEFAULT_PWM_FREQUENCY, 12, 100,
-      20, 0, 0));
+  TEST_ASSERT_TRUE(pm.addSegment("sensor", SegmentType::AnalogInput, 34, 0, analogRule, DEFAULT_PWM_RESOLUTION,
+                                 DEFAULT_PWM_FREQUENCY, 12, 100, 20, 0, 0));
 
   auto onAnalog = [&](const AnalogInputChange& change, const RuleConfig& rule) {
     if (change.rangeMaskChanged) engine.handleAnalogInput(change, rule);
