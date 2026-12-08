@@ -41,14 +41,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_TAG: ${{ inputs.tag || '' }}
-          WORKFLOW_RUN_TAG: ${{ github.event.workflow_run.head_branch || '' }}
         shell: bash
         run: |
           set -euo pipefail
-          TAG="$WORKFLOW_RUN_TAG"
-          if [[ -z "$TAG" ]]; then
-            TAG="$REQUESTED_TAG"
-          fi
+          # Never take the tag from workflow_run event data (branch/tag names are
+          # externally controlled). The workflow_run trigger is only a signal; the tag
+          # comes from the manual input or from this repository's own tag history.
+          TAG="$REQUESTED_TAG"
           if [[ -z "$TAG" ]]; then
             TAG="$(git tag --list 'dashboard-v*' --sort=-version:refname | head -n 1)"
           fi
@@ -59,7 +58,7 @@ jobs:
             exit 0
           fi
 
-          SOURCE_SHA="$(git rev-parse "$TAG^{commit}")"
+          SOURCE_SHA="$(git rev-parse "refs/tags/$TAG^{commit}")"
           if [[ -z "$SOURCE_SHA" ]]; then
             echo "::error::The selected Dashboard tag does not resolve to a commit."
             exit 1
