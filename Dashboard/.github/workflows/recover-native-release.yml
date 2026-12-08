@@ -95,11 +95,9 @@ jobs:
       actions: read
       attestations: read
     steps:
-      - name: Checkout exact Native release commit
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.detect.outputs.source-sha }}
-
+      # No checkout on purpose: this privileged job only downloads and verifies the
+      # already-built artifact and talks to the GitHub API with explicit --repo, so
+      # it never has to place repository code in the workspace.
       - name: Download the original verified Android artifact
         uses: actions/download-artifact@v8
         with:
