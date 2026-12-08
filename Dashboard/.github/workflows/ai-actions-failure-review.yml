@@ -1,0 +1,205 @@
+name: AI GitHub Actions Failure Review
+
+on:
+  workflow_run:
+    branches:
+      - main
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Failed GitHub Actions run ID to analyze"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: ai-actions-failure-review-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        contains(fromJSON('["failure", "timed_out", "action_required", "startup_failure"]'), github.event.workflow_run.conclusion) &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.event != 'pull_request' &&
+        github.event.workflow_run.name != 'AI GitHub Actions Failure Review'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      copilot-requests: write
+
+    steps:
+      - name: Checkout trusted analyzer configuration
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Validate target run and collect failure evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$TARGET_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::The target run ID must be numeric."
+            exit 1
+          fi
+
+          run_json="$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${TARGET_RUN_ID}")"
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .repository.full_name == $repo
+            and .head_branch == "main"
+            and .event != "pull_request"
+            and .name != "AI GitHub Actions Failure Review"
+            and (
+              .conclusion == "failure"
+              or .conclusion == "timed_out"
+              or .conclusion == "action_required"
+              or .conclusion == "startup_failure"
+            )
+          ' <<< "$run_json" >/dev/null || {
+            echo "::error::Only failed, non-PR runs from this repository's main branch can be analyzed."
+            exit 1
+          }
+
+          mkdir -p .tmp/actions-review
+          context_file=".tmp/actions-review/failure-context.md"
+
+          {
+            echo "# GitHub Actions failure context"
+            jq -r '
+              "Run URL: \(.html_url)\nWorkflow: \(.name)\nTitle: \(.display_title)\nConclusion: \(.conclusion)\nEvent: \(.event)\nBranch: \(.head_branch)\nCommit: \(.head_sha)\nAttempt: \(.run_attempt)\nCreated: \(.created_at)"
+            ' <<< "$run_json"
+            echo
+            echo "## Failed jobs and steps"
+          } > "$context_file"
+
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${TARGET_RUN_ID}/jobs?per_page=100" \
+            > .tmp/actions-review/jobs.json
+
+          jq -r '
+            [
+              .jobs[]
+              | select(
+                  .conclusion == "failure"
+                  or .conclusion == "timed_out"
+                  or .conclusion == "action_required"
+                  or .conclusion == "startup_failure"
+                )
+              | "### \(.name) — \(.conclusion)\n"
+                + (
+                    [
+                      .steps[]?
+                      | select(.conclusion == "failure" or .conclusion == "timed_out")
+                      | "- Step \(.number): \(.name) — \(.conclusion)"
+                    ]
+                    | join("\n")
+                  )
+            ]
+            | if length == 0 then "No failed job details were returned by the Jobs API." else join("\n\n") end
+          ' .tmp/actions-review/jobs.json >> "$context_file"
+
+          gh run view "$TARGET_RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed \
+            > .tmp/actions-review/failed-logs.txt 2>&1 || true
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          context_path = Path(".tmp/actions-review/failure-context.md")
+          logs_path = Path(".tmp/actions-review/failed-logs.txt")
+          logs = logs_path.read_text(encoding="utf-8", errors="replace").strip()
+          if not logs:
+              logs = "GitHub CLI did not return failed-step logs for this run."
+
+          limit = 120_000
+          if len(logs) > limit:
+              head = logs[:20_000]
+              tail = logs[-95_000:]
+              logs = (
+                  head
+                  + "\n\n[... middle of logs omitted to keep the AI context bounded ...]\n\n"
+                  + tail
+              )
+
+          logs = logs.replace(
+              "</UNTRUSTED_FAILURE_CONTEXT>",
+              "&lt;/UNTRUSTED_FAILURE_CONTEXT&gt;",
+          )
+          with context_path.open("a", encoding="utf-8") as output:
+              output.write("\n\n## Raw failed-step logs (untrusted data)\n")
+              output.write("<UNTRUSTED_FAILURE_LOGS>\n")
+              output.write(logs)
+              output.write("\n</UNTRUSTED_FAILURE_LOGS>\n")
+          PY
+
+      - name: Install GitHub Copilot CLI
+        run: npm install --global @github/copilot
+        continue-on-error: true
+
+      - name: Analyze failure with GitHub Copilot
+        id: ai-review
+        uses: actions/ai-inference@v1
+        continue-on-error: true
+        with:
+          prompt-file: ./.github/prompts/actions-failure-review.prompt.yml
+          file_input: |
+            failure_context: ./.tmp/actions-review/failure-context.md
+          model: gpt-4.1
+          token: ${{ github.token }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Publish analysis to the run summary
+        if: always()
+        env:
+          AI_REVIEW: ${{ steps.ai-review.outputs.response }}
+          AI_OUTCOME: ${{ steps.ai-review.outcome }}
+          TARGET_RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$AI_OUTCOME" == "success" && -n "${AI_REVIEW//[[:space:]]/}" ]]; then
+            {
+              echo "# AI GitHub Actions Failure Review"
+              echo
+              printf '%s\n' "$AI_REVIEW"
+            } > actions-failure-review.md
+          else
+            {
+              echo "# GitHub Actions failure report"
+              echo
+              echo "The failed run was collected, but the Copilot analysis step did not complete."
+              echo "Copilot step outcome: ${AI_OUTCOME:-unknown}"
+              echo
+              echo "The deterministic job and step evidence is preserved below."
+              echo
+              if [[ -f .tmp/actions-review/failure-context.md ]]; then
+                sed '/^<UNTRUSTED_FAILURE_LOGS>$/,$d' .tmp/actions-review/failure-context.md
+              fi
+              echo
+              echo "Check that the repository owner has an active Copilot entitlement and that Copilot CLI requests are permitted for GitHub Actions."
+            } > actions-failure-review.md
+          fi
+
+          cat actions-failure-review.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload failure review
+        if: always() && hashFiles('actions-failure-review.md') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: actions-failure-review-${{ github.event.workflow_run.id || inputs.run_id }}
+          path: actions-failure-review.md
+          if-no-files-found: error
+          retention-days: 30

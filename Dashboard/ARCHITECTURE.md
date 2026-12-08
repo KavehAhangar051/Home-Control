@@ -994,6 +994,13 @@ The Bundle Analysis comparison between `26d291f` and `57d2ea1` confirms that the
 - The workflow has a 20-minute job timeout to bound runner consumption. Oxlint remains diagnostic-only with `continue-on-error`, while Biome, typecheck, formatting, and existing tests are blocking gates.
 - No new UI-detail tests were added. Existing MQTT ordering/resilience, state-sync, SWR, voice/domain-contract, virtual-segment, and legacy-seam tests are now executed on every main push and pull request.
 
+## AI-assisted GitHub Actions Failure Review (8 December 2026)
+
+- `.github/workflows/ai-actions-failure-review.yml` listens for completed Actions runs on `main` and analyzes failed, timed-out, action-required, or startup-failure conclusions. Pull-request runs and the analyzer's own runs are excluded. A manual `workflow_dispatch` input accepts a prior run ID for historical diagnosis, with repository, branch, event, workflow, and conclusion validation.
+- The workflow reads run metadata, failed job/step summaries, and failed-step logs through the GitHub CLI/API. It never checks out the failed run's commit; it checks out only trusted `main` for the prompt. Logs are bounded to 120,000 characters and passed as untrusted text.
+- GitHub Copilot CLI is invoked through `actions/ai-inference` with the short-lived `GITHUB_TOKEN` and `copilot-requests: write`. The AI step has no allowed tools and is analysis-only. The report is written to the analyzer run summary and uploaded as a 30-day artifact; no issue, PR, commit, retry, deployment, or application mutation is performed.
+- Copilot installation/inference failures do not hide the original failure: a fallback report retains run metadata and failed job/step evidence. The report remains advisory and requires maintainer verification before code changes.
+
 ## Mobile Dock First-Paint Continuity (1 December 2026)
 
 - The viewport-gated mobile dock now has a lightweight, non-interactive placeholder matching the real dock's fixed position, rounded shell, border, surface, spacing, and safe-area offset. It is rendered in the initial mobile HTML and remains visible while the interactive dock chunk loads.

@@ -44,6 +44,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - 32. First-Run Cookie & Browser Permissions Coordinator (22 November 2026)
 - Service Worker Cache Boundaries & Mobile Macro Imports (1 December 2026)
 - GitHub Automation, Provenance & Static Export (1 December 2026)
+- AI-assisted GitHub Actions Failure Review (8 December 2026)
 - Permissions Onboarding Mobile Layout (2 December 2026)
 - Mobile PWA updates
 - Android Chrome compatibility rendering mode (2 December 2026)
