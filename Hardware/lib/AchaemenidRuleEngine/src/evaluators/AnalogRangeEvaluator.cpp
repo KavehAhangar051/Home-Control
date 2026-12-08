@@ -60,8 +60,8 @@ HOT_PATH uint8_t AnalogRangeEvaluator::evaluate(int sourcePin, uint16_t value, u
     }
 
     const bool entered = ((nextMask >> i) & 1U) != 0U;
-    const bool localConditionsPassed = ConditionEvaluator::evaluateAll(
-        range.conditions, range.conditionCount, range.conditionLogic, _ctx.pinManager);
+    const bool localConditionsPassed =
+        ConditionEvaluator::evaluateAll(range.conditions, range.conditionCount, range.conditionLogic, _ctx.pinManager);
     if (localConditionsPassed) {
       fireMask |= static_cast<uint8_t>(1U << i);
     }
@@ -72,8 +72,9 @@ HOT_PATH uint8_t AnalogRangeEvaluator::evaluate(int sourcePin, uint16_t value, u
     const bool workerEdge = entered ? workerEnterEdge : workerExitEdge;
     const bool workerOwnsGuard = (rule.workerRangeGuardMask & rangeBit) != 0U;
     if (workerEdge && (localConditionsPassed || workerOwnsGuard) && _ctx.eventBus != nullptr) {
-      CloudRuleEventRequestEvent workerEvent{
-          sourcePin, _ctx.pinManager->getPinState(sourcePin), static_cast<int16_t>(value), safeRes};
+      const bool sourceState = _ctx.pinManager->getPinState(sourcePin);
+      const int16_t rawValue = static_cast<int16_t>(value);
+      CloudRuleEventRequestEvent workerEvent(sourcePin, sourceState, rawValue, safeRes);
       workerEvent.isAnalogRange = true;
       workerEvent.rangeId = i;
       workerEvent.entering = entered;

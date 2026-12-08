@@ -44,8 +44,9 @@ HOT_PATH void RuleEngine::handleInput(int sourcePin, bool newState, unsigned lon
       CloudRuleActionResult& result = workerEvent.workerActions[workerEvent.workerActionCount++];
       result.index = action.actionIndex;
       result.hasLocalConditions = action.conditionCount > 0;
-      result.conditionsPassed = uniuno::rules::ConditionEvaluator::evaluateAll(
+      const bool conditionsPassed = uniuno::rules::ConditionEvaluator::evaluateAll(
           action.conditions, action.conditionCount, action.conditionLogic, _ctx.pinManager);
+      result.conditionsPassed = conditionsPassed;
     }
     if (workerEvent.workerActionCount > 0) _ctx.eventBus->dispatch(workerEvent);
   }
