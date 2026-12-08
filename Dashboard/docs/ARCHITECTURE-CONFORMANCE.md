@@ -168,7 +168,7 @@ The context separates action, readiness, and cloud-status subscriptions from the
 
 ### Verification limits
 
-The Oxlint rule has focused valid/invalid RuleTester cases. A full local checkout is unavailable in this session, so the RuleTester suite and whole-repository lint run have not been executed locally. GitHub Actions after the commit must be treated as the authoritative integration evidence; any existing legacy violations surfaced by the new rule must be resolved before claiming repository-wide enforcement is green.
+The full local checkout is unavailable in this session, so verification was performed by GitHub Actions. On commit `c51fbc17415d6c4353983c55f30c0f7d8181441a`, `Oxlint compatibility verification` run `48016598038` passed all steps: Biome lint, Anti-Slop RuleTester, Oxlint lint gate, TypeScript typecheck, Biome format verification, and domain/protocol regression tests. `Knip audit` run `48016598173` and `Version policy` run `48016598026` also passed. Deployment, CodeQL, Bundle analysis, and CodSpeed were still running when this record was prepared.
 
 
 ### Legacy baseline and migration status

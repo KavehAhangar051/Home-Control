@@ -84,3 +84,6 @@
 ## Unresolved questions
 
 - **Q-001:** Define a separately versioned cross-feature contract only when a concrete feature-to-feature integration requires it. This does not block current implementation.
+
+
+**Verification result (8 December 2026):** GitHub Actions on `c51fbc17415d6c4353983c55f30c0f7d8181441a` passed the complete Oxlint compatibility job, including RuleTester, lint, typecheck, formatting, and domain/protocol regression tests. Knip audit and Version policy also passed. The remaining 30 dashboard dynamic-import exceptions are explicitly tracked and do not permit new private imports.
