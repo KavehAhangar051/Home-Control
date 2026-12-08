@@ -1,5 +1,5 @@
 schema_version: 1.0.0
-revision: 1
+revision: 2
 scope: Home-Control-Dashboard
 architecture_style: modular-monolith-with-selective-hexagonal-architecture
 
@@ -35,6 +35,16 @@ components:
       - feature-owned-domain-configuration
     public_interfaces:
       - deliberate-feature-entry-points
+  - id: iot-feature-api
+    responsibility: Expose intentional cross-feature IoT capabilities while keeping hooks, adapters, and domain utilities private behind one feature entry point.
+    owns_data: []
+    public_interfaces:
+      - features/iot/index.ts
+  - id: dashboard-feature-api
+    responsibility: Expose intentional dashboard capabilities reused by other features without leaking widget implementation paths.
+    owns_data: []
+    public_interfaces:
+      - features/dashboard/index.ts
   - id: iot-use-cases
     responsibility: Coordinate IoT operations and expose device synchronization needs without requiring callers to know the selected transport.
     owns_data:
@@ -105,6 +115,10 @@ dependency_rules:
     policy: deny
     rationale: Transport and persistence services must not depend directly on React components or Zustand hooks.
   - source: feature-modules
+    target: other-feature-public-apis
+    policy: allow
+    rationale: Cross-feature consumers may depend only on the owning feature's explicit public entry point.
+  - source: feature-modules
     target: other-feature-private-implementations
     policy: deny
     rationale: Cross-feature dependencies must not reach into another feature's private files.
@@ -114,7 +128,7 @@ dependency_rules:
     rationale: Shared visual primitives must not depend on product feature policy or implementation.
 
 required_practices:
-  - Keep each feature's behavior and private implementation inside its owning feature directory; expose only intentional public entry points.
+  - Keep each feature's behavior and private implementation inside its owning feature directory; expose only intentional public entry points such as `features/iot/index.ts` and `features/dashboard/index.ts`.
   - Add ports only for concrete external, volatile, or ownership boundaries; do not create interfaces solely for symmetry.
   - Keep MQTT, local WebSocket, Cloudflare Worker, browser, and Capacitor details in the adapter or platform layer that owns them.
   - Preserve the store bridge as the boundary between IoT services and React/Zustand hooks.

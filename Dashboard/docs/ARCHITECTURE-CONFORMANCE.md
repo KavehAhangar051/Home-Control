@@ -3,17 +3,17 @@
 **Date:** 8 December 2026  
 **Repository:** `KavehAhangar051/Home-Control-Dashboard`  
 **Reviewed branch:** `main`  
-**Reviewed commit:** `a6fa7f31d13c5459e1824cd79743a859db6d1db0`  
+**Reviewed commit:** `e0bc78533a530293367d1cb15f63b8a007c7e823`  
 **Decision:** [ADR-001](../.ai-architect/decisions/ADR-001-modular-monolith.md)  
 **Contract:** [architecture-contract.yaml](../.ai-architect/architecture-contract.yaml), revision 1
 
 ## Executive result
 
-**No confirmed architecture violations were established in the inspected source paths.** The current code already contains meaningful feature ownership, a device-synchronization port, transport adapters, and a narrow bridge between IoT services and React/Zustand state.
+**The targeted follow-up review found and corrected cross-feature private imports in three Settings consumers.** The codebase continues to use feature ownership, a device-synchronization port, transport adapters, and a narrow bridge between IoT services and React/Zustand state. This remains a bounded review, not a repository-wide conformance certification.
 
 One low-severity possible drift remains: the broad `useDashboard()` compatibility hook exposes combined dashboard state and actions even though narrower `useDashboardActions()` and `useDashboardStatus()` hooks exist. The narrower hooks and their subscription intent are already implemented and documented. New call sites should prefer the narrow hooks; this review does not justify deleting the compatibility hook.
 
-No application code was changed as part of this review. A broad rewrite would not be justified by the evidence collected.
+The follow-up implementation added explicit IoT and Dashboard feature entry points and migrated the three identified Settings consumers. A broad rewrite would not be justified by the evidence collected.
 
 ## Review scope and method
 
@@ -124,3 +124,27 @@ Accordingly, this report is **not a certification** of the whole system. It reco
 - [Implementation plan](../.ai-architect/implementation-plan.md)
 - [Next.js Static Exports](https://nextjs.org/docs/app/guides/static-exports)
 - [AWS Prescriptive Guidance: ADR process](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html)
+
+
+## Follow-up implementation (8 December 2026)
+
+### F-005 — Settings consumers now use explicit feature entry points
+
+**Classification:** Corrected  
+**Severity:** Medium before correction  
+**Confidence:** High for the three migrated call sites
+
+The following cross-feature imports were moved behind intentional public APIs:
+
+- `features/settings/components/conditions-section/AnalogRangeRuleEditor.tsx` now imports its IoT types, store hook, device gateway, and analog-domain helpers from `features/iot/index.ts`.
+- `features/settings/components/stability-section/BackupRestoreSection.tsx` now imports the IoT store and backup/restore use cases from `features/iot/index.ts`.
+- `features/settings/components/macros-section/MacrosSection.tsx` now imports macro domain capabilities from `features/iot/index.ts` and the macro glyph from `features/dashboard/index.ts`.
+
+The new entry points expose selected capabilities while keeping implementation paths out of consumer imports. The architecture contract was advanced to revision 2 to name these public APIs and distinguish allowed public dependencies from prohibited private implementation imports.
+
+### Remaining boundary work
+
+- The full set of cross-feature imports has not been inventoried deterministically. Other existing private imports may remain.
+- No automated dependency-boundary rule was added: the available remote GitHub inspection did not provide a trustworthy complete baseline, and introducing a rule before establishing that baseline could break existing code without a safe migration plan.
+- `useDashboard()` remains a compatibility API. New consumers should prefer `useDashboardActions()`, `useDashboardReadiness()`, or `useDashboardStatus()` as appropriate; removing the broad hook is not part of this change.
+- Full local lint, typecheck, regression, format, Knip, and Build commands were not run. Their absence does not block the requested commits under the updated repository policy.

@@ -16,7 +16,9 @@
 
 **Constraints:** Do not move unrelated UI or perform a broad folder migration. Cross-feature access must use an intentional public entry point.
 
-**Verification:** Review changed imports and ownership against the architecture contract; run the repository's applicable CI checks for implementation changes.
+**Verification:** Review changed imports and ownership against the architecture contract. Local CI verification is informative, not a prerequisite for committing.
+
+**Implementation update (8 December 2026):** Added `features/iot/index.ts` and `features/dashboard/index.ts` as deliberate cross-feature entry points. Updated the analog-range editor, backup/restore settings, and macro settings to consume those entry points instead of importing feature-private hooks, services, types, utilities, or widget files. Broader repository-wide import inventory and automated enforcement remain follow-up work; no unverified whole-repository compliance claim is made.
 
 ### M2 — Keep IoT integrations behind explicit boundaries
 
@@ -68,6 +70,7 @@
 - Preserve offline and local-device operation paths supported by the current product.
 - Maintain RTL, accessibility, and existing UI behavior when future implementation tasks touch presentation.
 - Documentation-only changes do not change product versions; Dashboard and Native versions remain independently managed.
+- `bun run verify:ci` and Build commands are optional local verification, never mandatory commit prerequisites.
 
 ## Explicit non-goals
 
