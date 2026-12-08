@@ -169,3 +169,6 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - Responsive Desktop Sidebar Boundary (1 December 2026)
 - Lookup-table assessment for the animated fourth accent (4 December 2026)
 - Stable group-filter tab identity (5 December 2026)
+
+- Modular Monolith and Selective Hexagonal Architecture (8 December 2026)
+- Architecture Conformance Baseline (8 December 2026)

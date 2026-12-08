@@ -1410,3 +1410,32 @@ Operational notes: users should import a model archive obtained from a trusted V
 - Extends interpreted analog conditions and range editing to calibrated Lux while keeping persisted and transmitted device thresholds in raw ADC units. Reverse-direction LDR curves retain ordered ADC boundaries and positive hysteresis.
 - Makes LM35 minimum-send-change controls accept Celsius and converts the requested temperature delta to the raw ADC count expected by the existing ESP32 configuration. The same physical threshold is preserved when ADC resolution or LM35 calibration changes.
 - No ESP32 firmware, MQTT/WebSocket payload or backend protocol changes.
+
+
+## Modular Monolith and Selective Hexagonal Architecture (8 December 2026)
+
+The accepted architecture decision is **Modular Monolith with selectively applied Hexagonal Architecture**. It formalizes the existing feature-oriented dashboard structure and the small set of ports already used at volatile external integrations; it does not authorize a blanket layered rewrite or a microservice split.
+
+The canonical decision package is maintained separately:
+
+- `.ai-architect/decisions/ADR-001-modular-monolith.md` — accepted decision, alternatives, trade-offs, and observable criteria.
+- `.ai-architect/architecture-contract.yaml` — module responsibilities, dependency policies, data ownership, required practices, and prohibited practices.
+- `.ai-architect/project-context.md` — current product, module, runtime, and persistence context.
+- `.ai-architect/implementation-plan.md` — incremental milestones and constraints for future implementation.
+
+Key implementation direction:
+
+- Keep product behavior inside its owning `features/<feature>/` module; `app/` remains the composition root.
+- Keep shared, feature-agnostic UI primitives in `components/` and platform-wide utilities in `lib/`.
+- Use ports only for concrete external, volatile, or ownership seams. The existing `IDeviceSyncPort` is the reference example, not a template to apply to every function.
+- Keep MQTT, local WebSocket, Cloudflare Worker, browser-local preferences, and Capacitor Native details in the modules that own those integrations.
+- Keep live device state, durable shared configuration, personal browser preferences, and Android app-private model data under distinct owners.
+- Preserve the GitHub Pages and Capacitor static-export deployment paths; do not introduce dependencies on a Next.js server runtime into those builds.
+
+The decision is append-only. A material change to this direction requires a new ADR that supersedes ADR-001 rather than silently rewriting its accepted rationale.
+
+## Architecture Conformance Baseline (8 December 2026)
+
+The initial source-level conformance review is recorded in [`docs/ARCHITECTURE-CONFORMANCE.md`](docs/ARCHITECTURE-CONFORMANCE.md). It found no confirmed violation in the inspected paths. It records one low-severity possible drift around use of the broad compatibility dashboard context and identifies the inspected modules that are deliberate, cohesive orchestration points.
+
+The review is a bounded source inspection, not proof of whole-repository or runtime conformance. Firmware, Cloudflare Worker implementation, Native runtime behavior, and a complete dependency graph require their own reviews.
