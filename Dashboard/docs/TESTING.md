@@ -16,6 +16,11 @@
 - **Command:** `bun run test` (`node --import ./tests/ts-loader.mjs --test tests/*.test.mjs`).
 - **Verification reporting:** Report `bun run lint`, `bun run typecheck`, `bun run test`, browser verification, and `bun run build` separately. Tests remain a diagnostic/regression suite rather than a mandatory production-build gate.
 
+## iOS native validation workflow
+
+- The iOS preparation script generates and synchronizes the standard Capacitor project and maintains the app's microphone/speech usage descriptions. It must not inject the removed custom `IOSSpeechRecognitionPlugin` or replace Capacitor's generated `SceneDelegate`; that Swift bridge was intentionally removed on 6 December 2026.
+- The simulator validation workflow is a native build-tooling check. Dashboard-only source changes are still validated and published through the GitHub Pages workflow independently.
+
 ## Security remediation verification (6 December 2026)
 
 - Existing Local WebSocket protocol suites remain the regression surface. Incoming pin keys are normalized before use, state maps are built from safe entry tuples, and log records no longer contain raw remote state payloads. No UI-detail or temporary tests were added.

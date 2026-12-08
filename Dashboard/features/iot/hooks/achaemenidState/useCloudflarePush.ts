@@ -42,6 +42,7 @@ const CONFIG_SEGMENT_FIELDS = [
 
 function areSegmentsConfigEqual(previous: Segment[], next: Segment[]): boolean {
   if (previous === next) return true;
+
   if (previous.length !== next.length) return false;
 
   for (let index = 0; index < previous.length; index++) {
@@ -167,6 +168,7 @@ export function useCloudflarePush(isFullyReady: boolean, remoteSyncEpoch = 0) {
       // Coalesce synchronous Zustand updates without adding a user-visible timer delay.
       queueMicrotask(() => {
         evaluationQueued = false;
+
         if (disposed) return;
 
         ensureBaselineSignature();
@@ -184,12 +186,14 @@ export function useCloudflarePush(isFullyReady: boolean, remoteSyncEpoch = 0) {
         if (decision === "reset") {
           lastSyncedSignatureRef.current = null;
           lastRemoteEpochRef.current = remoteSyncEpoch;
+
           return;
         }
 
         if (decision === "baseline") {
           lastRemoteEpochRef.current = remoteSyncEpoch;
           lastSyncedSignatureRef.current = configSignature;
+
           return;
         }
 

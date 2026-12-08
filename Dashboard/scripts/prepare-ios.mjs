@@ -7,7 +7,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const IOS_ROOT = path.join(ROOT, "ios");
 const SCENE_DELEGATE_PATH = path.join(IOS_ROOT, "App", "App", "SceneDelegate.swift");
 const INFO_PLIST_PATH = path.join(IOS_ROOT, "App", "App", "Info.plist");
-const SPEECH_PLUGIN_PATH = path.join(ROOT, "scripts", "ios", "IOSSpeechRecognitionPlugin.swift");
 
 function runBun(args) {
   const result = spawnSync("bun", args, {
@@ -97,50 +96,6 @@ async function prepareIosProject() {
     throw new Error("Generated Capacitor iOS project is missing SceneDelegate.swift or Info.plist.");
   }
 
-  let sceneSource = await readFile(SCENE_DELEGATE_PATH, "utf8");
-  const pluginSource = (await readFile(SPEECH_PLUGIN_PATH, "utf8"))
-    .replace(/^import (?:AVFoundation|Capacitor|Speech)\r?\n/gm, "")
-    .trim();
-  const marker = "// HOME_CONTROL_IOS_SPEECH_PLUGIN_BEGIN";
-  const markerEnd = "// HOME_CONTROL_IOS_SPEECH_PLUGIN_END";
-
-  if (!sceneSource.includes("import AVFoundation")) {
-    sceneSource = sceneSource.replace("import Capacitor", "import Capacitor\nimport AVFoundation");
-  }
-  if (!sceneSource.includes("import Speech")) {
-    sceneSource = sceneSource.replace("import AVFoundation", "import AVFoundation\nimport Speech");
-  }
-
-  sceneSource = sceneSource.replace(
-    "window?.rootViewController = CAPBridgeViewController()",
-    "window?.rootViewController = HomeControlBridgeViewController()",
-  );
-
-  if (!sceneSource.includes("HomeControlBridgeViewController()")) {
-    throw new Error("Generated SceneDelegate does not match the expected Capacitor SPM template.");
-  }
-
-  const pluginBlock = [
-    marker,
-    "class HomeControlBridgeViewController: CAPBridgeViewController {",
-    "    override open func capacitorDidLoad() {",
-    "        bridge?.registerPluginInstance(IOSSpeechRecognitionPlugin())",
-    "    }",
-    "}",
-    "",
-    pluginSource,
-    markerEnd,
-  ].join("\n");
-
-  const existingPluginStart = sceneSource.indexOf(marker);
-  if (existingPluginStart >= 0) {
-    sceneSource = sceneSource.slice(0, existingPluginStart) + pluginBlock + "\n";
-  } else {
-    sceneSource = sceneSource.trimEnd() + "\n\n" + pluginBlock + "\n";
-  }
-
-  await writeFile(SCENE_DELEGATE_PATH, sceneSource);
-
   let infoPlist = await readFile(INFO_PLIST_PATH, "utf8");
   infoPlist = upsertPlistString(
     infoPlist,
@@ -154,7 +109,7 @@ async function prepareIosProject() {
   );
   await writeFile(INFO_PLIST_PATH, infoPlist);
 
-  console.info("[iOS] Registering the native Persian speech recognition bridge.");
+  console.info("[iOS] Syncing the generated Capacitor iOS project.");
   runBun(["x", "cap", "sync", "ios"]);
 }
 
