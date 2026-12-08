@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createLatestFrameQueue } from "../features/iot/components/canvas/canvasPointerFrame.ts";
 import { FrameBudgetTracker } from "../lib/frameBudget.ts";
+import { resolveAdaptivePerformanceTier } from "../lib/performanceTier.ts";
 
 describe("FrameBudgetTracker", () => {
   it("recognizes a stable 60Hz stream without false dropped frames", () => {
@@ -126,5 +127,63 @@ describe("createLatestFrameQueue", () => {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     }
+  });
+});
+
+describe("resolveAdaptivePerformanceTier", () => {
+  it("keeps the user-requested lite tier when animations are disabled", () => {
+    assert.equal(
+      resolveAdaptivePerformanceTier({
+        animationsEnabled: false,
+        droppedFrameRatio: 0,
+        sampleCount: 180,
+        previousTier: "full",
+      }),
+      "lite",
+    );
+  });
+
+  it("ignores cadence samples until the warm-up window is populated", () => {
+    assert.equal(
+      resolveAdaptivePerformanceTier({
+        animationsEnabled: true,
+        droppedFrameRatio: 0.5,
+        sampleCount: 12,
+        previousTier: "full",
+      }),
+      "full",
+    );
+  });
+
+  it("demotes quickly on sustained dropped frames and promotes only after a clean window", () => {
+    assert.equal(
+      resolveAdaptivePerformanceTier({
+        animationsEnabled: true,
+        droppedFrameRatio: 0.09,
+        sampleCount: 180,
+        previousTier: "full",
+      }),
+      "lite",
+    );
+
+    assert.equal(
+      resolveAdaptivePerformanceTier({
+        animationsEnabled: true,
+        droppedFrameRatio: 0.05,
+        sampleCount: 180,
+        previousTier: "lite",
+      }),
+      "lite",
+    );
+
+    assert.equal(
+      resolveAdaptivePerformanceTier({
+        animationsEnabled: true,
+        droppedFrameRatio: 0.01,
+        sampleCount: 180,
+        previousTier: "lite",
+      }),
+      "full",
+    );
   });
 });
