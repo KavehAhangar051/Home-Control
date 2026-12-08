@@ -321,7 +321,7 @@ export interface UiSlice {
 
 export type WorkspaceView = "home" | "modules" | "lighting" | "automations" | "settings" | "profile";
 
-export type ModulesSubTab = "add" | "list";
+export type ModulesSubTab = "add" | "list" | "customize";
 
 export type LightingSubTab = "flasher" | "devices";
 

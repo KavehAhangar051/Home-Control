@@ -207,3 +207,12 @@ All dashboard dropdown selectors use the shared Morph Select surface: the trigge
 - A surface that is bottom-aligned on mobile must retain directional sheet motion and safe-area/touch behavior. If a responsive blocking dialog is centered only on desktop, apply Center Morph only to that centered desktop variant; do not morph the mobile sheet from its own center.
 - Side drawers (including automation management), popovers, menus, tooltips, inline confirmations and transient overlays keep their purpose-built motion. Do not convert an overlay into a modal merely to reuse the effect.
 - Respect the dashboard's explicit `animationsEnabled` preference and reduced-motion behavior. Under reduced motion, use the existing instant/opacity fallback without clip-path travel.
+
+
+## Per-segment personalization
+
+- The Modules workspace includes a dedicated «شخصی‌سازی قطعات» tab. It edits one selected segment at a time and shows a live preview before the change is applied to its card.
+- Segment appearance overrides are keyed by stable segment ID in the browser-local preferences store. They never enter IoT configuration, Cloudflare requests, MQTT/WebSocket messages, or ESP32 payloads.
+- Background color is a restrained tint mixed with the semantic card surface; the optional accent color highlights the card border. Keep the effect minimal and legible in both themes.
+- Analog-output segments may select an individual slider style from the existing DashboardSlider registry. The «هوشمند» option inherits the dashboard's global slider preference.
+- Reset is scoped to the selected segment. Removing a segment naturally leaves its local appearance record unused; no hardware or backend cleanup is required.

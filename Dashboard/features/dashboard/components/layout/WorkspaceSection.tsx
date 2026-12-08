@@ -80,6 +80,13 @@ const SegmentList = createRetryableLazy(
   },
 );
 
+const SegmentPersonalizationSection = createRetryableLazy(
+  () => import("@/features/iot/components/modules-drawer/components/SegmentPersonalizationSection"),
+  {
+    loading: <ListPanelSkeleton />,
+  },
+);
+
 const AudioSection = createRetryableLazy(
   () => import("@/features/settings/components/audio-section/AudioSection"),
   {
@@ -332,6 +339,8 @@ function ModulesWorkspace() {
 
   const shouldRenderAddForm = activeModulesTab === "add" || visitedModulesTabs.has("add");
   const shouldRenderSegmentList = activeModulesTab === "list" || visitedModulesTabs.has("list");
+  const shouldRenderPersonalization =
+    activeModulesTab === "customize" || visitedModulesTabs.has("customize");
 
   const handleDevelopmentReset = async () => {
     if (!FEATURE_FLAGS.developerReset || isResettingDevelopmentData) return;
@@ -517,6 +526,16 @@ function ModulesWorkspace() {
                 onRemoveSegment={handleRemoveSegment}
                 onRequestAdd={() => setActiveModulesTab("add")}
               />
+            </div>
+          </div>
+        )}
+      </Activity>
+
+      <Activity mode={activeModulesTab === "customize" ? "visible" : "hidden"}>
+        {shouldRenderPersonalization && (
+          <div className="min-w-0 sm:bezel-shell">
+            <div className="bezel-core min-w-0 p-3 sm:p-4 @md/workspace:p-5">
+              <SegmentPersonalizationSection />
             </div>
           </div>
         )}

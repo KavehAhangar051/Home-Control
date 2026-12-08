@@ -44,6 +44,12 @@ export interface SavedTrellisLayout {
   updatedAt: number;
 }
 
+export interface SegmentPersonalization {
+  backgroundColor?: string;
+  accentColor?: string;
+  sliderVariant?: SliderStylePreference;
+}
+
 export interface PreferencesStoreState {
   /** Browser-local dashboard layout and appearance; never synchronized to the ESP/Cloudflare config. */
   groupsOrder: string[];
@@ -65,6 +71,10 @@ export interface PreferencesStoreState {
   /** Browser-local visibility preference for per-segment settings menus. */
   showSegmentSettingsMenus: boolean;
   setShowSegmentSettingsMenus: (enabled: boolean) => void;
+  /** Browser-local appearance overrides keyed by stable segment id; never sent to Cloudflare or ESP32. */
+  segmentPersonalizations: Record<string, SegmentPersonalization>;
+  setSegmentPersonalization: (segmentId: string, updates: Partial<SegmentPersonalization>) => void;
+  resetSegmentPersonalization: (segmentId: string) => void;
   themeTransitionVariant: ThemeVariant;
   setThemeTransitionVariant: (variant: ThemeVariant) => void;
   resetThemeTransitionVariant: () => void;
@@ -138,6 +148,23 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           showSegmentSettingsMenus: true,
           setShowSegmentSettingsMenus: (showSegmentSettingsMenus) =>
             set({ showSegmentSettingsMenus }),
+          segmentPersonalizations: {},
+          setSegmentPersonalization: (segmentId, updates) =>
+            set((state) => ({
+              segmentPersonalizations: {
+                ...state.segmentPersonalizations,
+                [segmentId]: {
+                  ...state.segmentPersonalizations[segmentId],
+                  ...updates,
+                },
+              },
+            })),
+          resetSegmentPersonalization: (segmentId) =>
+            set((state) => {
+              const { [segmentId]: removed, ...remaining } = state.segmentPersonalizations;
+              void removed;
+              return { segmentPersonalizations: remaining };
+            }),
           themeTransitionVariant: DEFAULT_THEME_VARIANT,
           setThemeTransitionVariant: (themeTransitionVariant) => set({ themeTransitionVariant }),
           resetThemeTransitionVariant: () => set({ themeTransitionVariant: DEFAULT_THEME_VARIANT }),
@@ -191,7 +218,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 7,
+          version: 8,
           migrate: (persistedState) => {
             // SAFETY: Zustand loads this versioned snapshot from the app-owned preferences key written by this store.
             const persisted = persistedState as Partial<PreferencesStoreState> & {
@@ -233,6 +260,11 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               themeTransitionVariant,
               workspaceDisplayMode,
               userProfile,
+              segmentPersonalizations:
+                persisted.segmentPersonalizations &&
+                typeof persisted.segmentPersonalizations === "object"
+                  ? persisted.segmentPersonalizations
+                  : {},
             } as PreferencesStoreState;
           },
           storage: createJSONStorage(() =>
@@ -253,6 +285,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             lightWhiteness: state.lightWhiteness,
             animationsEnabled: state.animationsEnabled,
             showSegmentSettingsMenus: state.showSegmentSettingsMenus,
+            segmentPersonalizations: state.segmentPersonalizations,
             themeTransitionVariant: state.themeTransitionVariant,
             headerTitle: state.headerTitle,
             selectedFont: state.selectedFont,

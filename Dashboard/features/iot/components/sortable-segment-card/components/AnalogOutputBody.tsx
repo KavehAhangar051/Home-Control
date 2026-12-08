@@ -57,6 +57,11 @@ function AnalogOutputBody({
   const dashboard = useOptionalDashboard();
   const handleSetPinAnalogValue = dashboard?.handleSetPinAnalogValue;
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
+  const segmentSliderVariant = usePreferencesStore(
+    (state) => state.segmentPersonalizations[segment.id]?.sliderVariant,
+  );
+  const sliderVariantOverride =
+    segmentSliderVariant && segmentSliderVariant !== "auto" ? segmentSliderVariant : undefined;
   const isFlashing = useIsSegmentFlashing(segment.id) && isLightingOutputSegment(segment);
 
   const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);
@@ -175,6 +180,8 @@ function AnalogOutputBody({
       <div className="flex size-full items-center px-3 pb-2 pt-5" data-canvas-slider="true">
         <DashboardSlider
           defaultVariant="fluid"
+
+          variantOverride={sliderVariantOverride}
           size="compact"
           min={0}
           max={maxDuty}
@@ -297,6 +304,8 @@ function AnalogOutputBody({
         >
           <DashboardSlider
             defaultVariant="fluid"
+
+            variantOverride={sliderVariantOverride}
             size={isUltraCompact ? "ultra" : "compact"}
             min={0}
             max={maxDuty}

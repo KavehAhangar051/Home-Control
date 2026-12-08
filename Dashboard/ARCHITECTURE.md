@@ -35,6 +35,13 @@ This document is the primary technical guide for contributors and coding agents 
 
 - The personal-preferences bridge compares only the preference fields that changed before materializing a snapshot, avoiding per-update object allocation and shallow-entry scans on unrelated IoT state updates.
 
+## Browser-local per-segment personalization (8 December 2026)
+
+- The Modules workspace exposes a third tab, «شخصی‌سازی قطعات», mounted lazily after first selection and kept under React Activity when hidden.
+- Each override is stored in `usePreferencesStore.segmentPersonalizations`, keyed by the stable segment id. The preferences persist through the existing browser-local localStorage adapter and are excluded from the IoT store, Cloudflare config, MQTT/WebSocket messages, and ESP32 payloads.
+- Every active segment card can receive a subtle mixed background tint and an optional accent border. Analog-output cards can override their slider with one of the existing DashboardSlider variants; `auto` inherits the global slider preference. The compact Canvas slider and regular card slider use the same per-segment choice.
+- The editor previews style changes without dispatching hardware commands. Reset removes only the selected segment's override. The hardware segment model, GPIO/ADC/PWM settings, device state, and backend contracts remain unchanged.
+
 ## Infinite Canvas viewport ownership (5 December 2026)
 
 - `useCanvasController` treats `viewportRef` as the synchronous source of truth for camera gestures. Pan, zoom, animation and submode-switch paths update the ref directly before React state commits.

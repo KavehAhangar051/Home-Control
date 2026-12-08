@@ -10,6 +10,7 @@ import {
   Lightbulb as LucideLightbulb,
   Mic,
   PackagePlus,
+  Paintbrush,
   Palette,
   Radio,
   Sparkles,
@@ -19,7 +20,7 @@ import {
   Zap,
 } from "lucide-react";
 
-export type ModulesTabId = "add" | "list";
+export type ModulesTabId = "add" | "list" | "customize";
 
 export interface ModulesTabMeta {
   id: ModulesTabId;
@@ -31,6 +32,7 @@ export interface ModulesTabMeta {
 export const MODULES_TABS: readonly ModulesTabMeta[] = [
   { id: "add", title: "افزودن قطعه جدید", compactTitle: "افزودن قطعه", icon: PackagePlus },
   { id: "list", title: "مدیریت و لیست قطعات", compactTitle: "لیست قطعات", icon: LayoutList },
+  { id: "customize", title: "شخصی‌سازی قطعات", compactTitle: "شخصی‌سازی", icon: Paintbrush },
 ] as const;
 
 export type LightingTabId = "flasher" | "devices";
