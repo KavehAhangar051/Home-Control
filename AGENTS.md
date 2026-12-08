@@ -8,7 +8,6 @@ This repository is the parent workspace. The following folders are synchronized 
 - `Hardware/` ↔ `KavehAhangar051/Home-Control-Hardwar-Codes`
 - `Database/` ↔ `KavehAhangar051/Home-Control-DB`
 
-In addition, `Dashboard/` has a third synchronized mirror at `KavehAhangar051/Home-Control-Mobile-Expo-React-Native/Dashboard/`. Only that Dashboard subtree is synchronized. The mobile repository's `apps/mobile/` application source is independent and must never be copied into this repository's `Dashboard/` or into the `Home-Control-Dashboard` repository.
 
 Read `SYNC_ARCHITECTURE.md` before changing synchronization, repository structure, or module ownership. Read the relevant child repository's `AGENTS.md` before editing that module.
 
