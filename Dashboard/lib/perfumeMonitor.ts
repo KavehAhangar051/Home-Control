@@ -148,6 +148,7 @@ function handleAnalytics(options: IAnalyticsTrackerOptions): void {
       data.usage !== undefined && Number.isFinite(data.usage)
         ? roundValue(data.usage / (1024 * 1024))
         : null;
+
     const quota =
       data.quota !== undefined && Number.isFinite(data.quota)
         ? roundValue(data.quota / (1024 * 1024))
