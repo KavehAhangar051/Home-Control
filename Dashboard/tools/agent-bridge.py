@@ -37,6 +37,10 @@ NON_RTK_SCRIPTS = frozenset(
         "rtk:setup",
         "r",
         "tools:check",
+        "check",
+        "verify:ci",
+        "format:check",
+        "knip:check",
         "fast-anything",
         "fast-anything:doctor",
     }
@@ -155,16 +159,8 @@ def _resolve_single_command(toks: list[str]) -> tuple[list[str], dict[str, str]]
             return [rtk, "test", "node", "--import", "./tests/ts-loader.mjs", "--test", *tfiles], {}
         if script == "build":
             return [rtk, "next", "build", "--turbopack", *rest], {"NODE_ENV": "production"}
-        if script == "check":
-            lint_cmd = " ".join(
-                shlex.quote(t)
-                for t in [rtk, "err", "bunx", "biome", "lint", "--max-diagnostics=1000", "app", "components", "features", "lib"]
-            )
-            tsc_cmd = f"{shlex.quote(rtk)} tsc --noEmit"
-            test_cmd = " ".join(
-                shlex.quote(t) for t in [rtk, "test", "node", "--import", "./tests/ts-loader.mjs", "--test", *_test_files()]
-            )
-            return ["bash", "-lc", f"{lint_cmd} && {tsc_cmd} && {test_cmd}"], {}
+        # Composite quality scripts stay authoritative in package.json.
+        # Hard-coding "check" here previously skipped format, Oxlint, Anti-Slop and Knip.
         if script in NON_RTK_SCRIPTS:
             return toks, {}
 

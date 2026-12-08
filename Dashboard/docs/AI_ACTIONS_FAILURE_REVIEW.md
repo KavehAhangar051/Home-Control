@@ -11,7 +11,7 @@ The **AI GitHub Actions Failure Review** workflow diagnoses failed CI runs witho
 - Uses GitHub Copilot CLI through `actions/ai-inference` to produce a Persian diagnosis.
 - Publishes the report in the analyzer run's job summary and as a downloadable `actions-failure-review-<run-id>` artifact.
 
-It can also analyze an older failed run manually: open **Actions → AI GitHub Actions Failure Review → Run workflow**, enter the failed run ID, and start the workflow. The target must belong to this repository, be from `main`, and not be a pull-request run.
+It can also analyze an older failed run manually: open **Actions → AI GitHub Actions Failure Review → Run workflow**, select the `main` branch, enter the failed run ID, and start the workflow. The target must belong to this repository, be from `main`, and not be a pull-request run.
 
 ## Authentication and billing
 

@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import ./tests/ts-loader.mjs --test tests/*.test.mjs",
     "bench": "bun run bench:sync && bun run bench:async",
-    "check": "npm run version:check && npm run lint && npm run typecheck && npm run test",
+    "check": "bun run version:check && bun run verify:ci",
     "clean": "node -e \"['.next', 'out', 'tsconfig.tsbuildinfo'].forEach(p => require('fs').rmSync(p, { recursive: true, force: true }))\"",
     "lint:ox": "oxlint --deny-warnings app components features lib",
     "analyze:export": "next analyze export",
@@ -37,7 +37,10 @@
     "ios:prepare": "node scripts/prepare-ios.mjs",
     "ios:sync": "cap sync ios",
     "ios:build:simulator": "xcodebuild -project ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build",
-    "ios:build:assets": "CAPACITOR_BUILD=true bun run build"
+    "ios:build:assets": "CAPACITOR_BUILD=true bun run build",
+    "format:check": "node scripts/check-format.mjs",
+    "knip:check": "bunx --bun knip@6.50.0 --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors && bunx --bun knip@6.50.0 --production --exclude exports,types --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors && bunx --bun knip@6.50.0 --cycles --reporter cycles --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors",
+    "verify:ci": "bun run lint && bun run test:anti-slop && bun run lint:ox && bun run typecheck && bun run format:check && bun run test && bun run knip:check"
   },
   "dependencies": {
     "@animate-ui/react": "^2.4.3",

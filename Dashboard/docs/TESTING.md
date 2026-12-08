@@ -19,8 +19,11 @@
 ## Tooling & Verification Policy
 
 - **Runner:** Node built-in `node:test` + `node:assert/strict` with custom TypeScript path-alias loader (`tests/ts-loader.mjs`, using `@typescript/typescript6` for legacy `transpileModule` compatibility while the app compiles with TypeScript 7).
-- **Command:** `bun run test` (`node --import ./tests/ts-loader.mjs --test tests/*.test.mjs`).
-- **Verification reporting:** Report `bun run lint`, `bun run typecheck`, `bun run test`, browser verification, and `bun run build` separately. Tests remain a diagnostic/regression suite rather than a mandatory production-build gate.
+- **Focused test command:** `bun run test` (`node --import ./tests/ts-loader.mjs --test tests/*.test.mjs`).
+- **Single local/CI quality gate:** `bun run r -- bun run verify:ci`. It runs Biome lint, Anti-Slop RuleTester, Oxlint, TypeScript typecheck, changed-source Biome formatting, domain/protocol regression tests, and the same three Knip audits used by GitHub Actions. `bun run r -- bun run check` additionally validates version metadata.
+- **Formatting:** `bun run format` mutates files and is only for applying formatting. Never use it as verification. `bun run format:check` is read-only, checks staged/unstaged/untracked source changes locally, and uses the exact same `scripts/check-format.mjs` entrypoint in CI against the commit diff.
+- **Bridge contract:** `tools/agent-bridge.py` must pass composite package scripts (`check`, `verify:ci`, `format:check`, `knip:check`) through unchanged; it must not replace them with a partial hard-coded list.
+- **Verification reporting:** Report the composite gate result and separately identify build, browser/device, and platform-specific verification. Tests remain a diagnostic/regression suite rather than a mandatory production-build gate. A skipped/unavailable command is unverified, never passing.
 
 ## iOS native validation workflow
 

@@ -34,37 +34,7 @@ jobs:
         run: bun run lint:ox
       - name: Typecheck
         run: bun run typecheck
-      - name: Biome format verification (changed source files)
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if [[ -z "${FORMAT_BASE_SHA:-}" || "$FORMAT_BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then
-            echo "::error::Unable to resolve the base commit for the formatting diff."
-            exit 1
-          fi
-
-          git fetch --no-tags --depth=1 origin "$FORMAT_BASE_SHA"
-          mapfile -d '' changed_files < <(
-            git diff --diff-filter=ACMRT --name-only -z "$FORMAT_BASE_SHA" "$GITHUB_SHA" -- app components features lib
-          )
-
-          format_files=()
-          for file in "${changed_files[@]}"; do
-            case "$file" in
-              *.ts|*.tsx|*.js|*.jsx|*.json|*.css) format_files+=("$file") ;;
-            esac
-          done
-
-          if (("${#format_files[@]}" == 0)); then
-            echo "No changed application source files require formatting."
-            exit 0
-          fi
-
-          bunx biome ci \
-            --formatter-enabled=true \
-            --linter-enabled=false \
-            --assist-enabled=false \
-            "${format_files[@]}"
+      - name: Biome format verification (same local/CI gate)
+        run: bun run format:check
       - name: Run domain and protocol regression tests
         run: bun run test

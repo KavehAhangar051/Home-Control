@@ -29,7 +29,9 @@
 
 ## بعد از هر تغییر و معیار کیفیت
 - **بیلد یک‌باره در پایان کار:** حین ویرایش فایل‌ها هیچ بیلد یا رندر میانی برای Preview اجرا نکن؛ فقط **یک بار در انتهای تمام تغییرات** بیلد نهایی را بگیر تا ترافیک اینترنت مصرف نشود.
-- **Verification:** پیش از تحویل، `lint` (`biome`)، `format` و `typecheck` را اجرا کن و خروجی واقعی را بررسی کن (فقط به exit code بسنده نکن؛ هر بخش غیرقابل تست را صریحاً اعلام کن).
+- **Verification — گیت واحد و اجباری پیش از هر commit:** ابتدا `bun run r -- bun run verify:ci` را اجرا کن؛ این فرمان باید گیت‌های کد CI را پوشش دهد: Biome lint، Anti-Slop، Oxlint، TypeScript، Biome format روی فایل‌های تغییرکرده، regression suite و سه audit مربوط به Knip. برای تغییرات صرفاً مستندات/ابزار/CI نیز حداقل گیت‌های مرتبط را اجرا کن و دامنهٔ حذف‌شده را گزارش بده.
+- **Format safety:** `bun run format` فقط فرمان اصلاح‌کننده و تغییردهندهٔ فایل‌هاست؛ هرگز آن را بررسی نهایی تلقی نکن. بررسی فقط با `bun run format:check` انجام می‌شود که read-only است و همان اسکریپت در CI هم اجرا می‌شود. پس از هر اجرای formatter، دوباره `format:check` اجرا کن.
+- **No silent shortcuts:** `bun run r -- bun run check` و `bun run r -- bun run verify:ci` باید اسکریپت‌های کامل package.json را اجرا کنند؛ ابزار bridge نباید این اسکریپت‌ها را به فهرست ناقص تبدیل کند. هیچ commitی پیش از موفقیت گیت‌های مربوطه انجام نشود؛ اگر ابزاری در دسترس نیست، آن را unverified گزارش کن، نه pass.
 - **مستندسازی:** پس از تغییرات معنادار در کد، ساختار یا رفتار، مستندات مرتبط (`ARCHITECTURE.md`، `README.md`، `DESIGN.md`، `docs/*`) را همان‌جا بروزرسانی کن.
 - **ممنوعیت‌ها:** هیچ تست موقت، تزئینی یا تست UI (کلاس Tailwind، پیکسل، انیمیشن، چیدمان) ننویس؛ تست جدید فقط با درخواست صریح کاربر برای منطق حیاتی دامنه/پروتکل. استفاده از `playwright` / `playwright-cli` مطلقاً ممنوع است. فایل‌ها و اسکرین‌شات‌های موقت بررسی را پاک کن.
 
@@ -61,7 +63,7 @@
 - For Native releases, update version.json.native and increment androidVersionCode above every previously published value. Never change Android versionCode for a Dashboard-only release.
 - For changes affecting both shipped tracks, update both tracks and create both tags on the same verified commit.
 ### Required commit, synchronization, and tag order
-1. Complete implementation, tests, lint/typecheck, and required build checks.
+1. Complete implementation, then run `bun run r -- bun run verify:ci` and inspect the full output. Run the required build only for changes affecting a shipped build/runtime artifact. Do not commit while any applicable local gate fails or remains unverified.
 2. Update release metadata only for affected track(s), and run the version/history validation commands in VERSIONING.md.
 3. Commit all completed changes to main using a meaningful Conventional Commit. Do not tag an incomplete or failing implementation.
 4. Push to `main`. **Do not wait** for the parent Home-Control synchronization workflow, GitHub Pages, build, tag-triggered, or artifact workflows; the owner does not want blocking on them. Never poll or loop on workflow status.

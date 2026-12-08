@@ -119,3 +119,11 @@
 - `finishing-a-development-branch` — adapted to the repository's main-only commit policy; CI completion is reported truthfully.
 
 Skills that require a Sleek API key, install/update a vendored Oxlint plugin, create new animation primitives, or implement React's native View Transition API were reviewed for scope and not invoked because they do not apply to this existing wizard refinement.
+
+
+## گیت اجباری قبل از Commit
+
+- پیش از هر commit کد، `bun run r -- bun run verify:ci` را اجرا کن؛ برای بررسی نسخه نیز `bun run r -- bun run check`.
+- `bun run format` فایل‌ها را تغییر می‌دهد و به‌معنی پاس‌شدن formatting نیست؛ پس از اصلاح، `bun run format:check` را اجرا کن.
+- اگر اجرای یک بخش ممکن نیست، آن بخش را صریحاً unverified بنویس و سبز فرض نکن.
+- فرمان‌های composite در `package.json` مرجع‌اند؛ `tools/agent-bridge.py` نباید آن‌ها را به فهرست کوتاه‌تر تبدیل کند.
