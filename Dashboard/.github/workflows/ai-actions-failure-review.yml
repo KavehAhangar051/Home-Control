@@ -50,7 +50,6 @@ jobs:
     permissions:
       actions: read
       contents: read
-      copilot-requests: write
 
     steps:
       - name: Checkout trusted analyzer configuration
@@ -173,9 +172,9 @@ jobs:
           file_input: |
             failure_context: ./.tmp/actions-review/failure-context.md
           model: gpt-4.1
-          token: ${{ github.token }}
+          token: ${{ secrets.COPILOT_GITHUB_TOKEN }}
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
 
       - name: Publish analysis to the run summary
         if: always()

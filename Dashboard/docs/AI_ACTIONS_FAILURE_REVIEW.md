@@ -17,9 +17,9 @@ The trigger uses an explicit list of the repository's workflow display names. Wh
 
 ## Authentication and billing
 
-The workflow uses the short-lived `GITHUB_TOKEN`; it does not require a long-lived PAT or a repository secret. Its only additional permission is `copilot-requests: write`. In a personally owned repository, Copilot CLI usage through `GITHUB_TOKEN` is billed to the repository owner's Copilot seat.
+The workflow uses the short-lived `GITHUB_TOKEN` only for read-only Actions API access. Because this is a personally owned repository, Copilot inference uses a fine-grained personal access token stored as the repository Actions secret `COPILOT_GITHUB_TOKEN`; GitHub documents this token path for personal repositories.
 
-The repository owner must have Copilot access that permits Copilot CLI requests in Actions. If the Copilot request cannot run, the workflow still publishes a deterministic report containing the failed job/step evidence and the source run link.
+Create a fine-grained PAT restricted to this repository with **Copilot Requests: Read** permission, then add it under **Settings → Secrets and variables → Actions → New repository secret** with the exact name `COPILOT_GITHUB_TOKEN`. Do not paste the token into chat or commit it. The token is passed only to the AI inference step. If the secret is absent or Copilot access is unavailable, the workflow still publishes a deterministic report containing failed job/step evidence and the source run link, but no AI diagnosis.
 
 References:
 - [Copilot CLI in GitHub Actions](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/copilot-cli-in-github-actions)
