@@ -75,7 +75,7 @@ function evaluateTimeCondition(condition: NonNullable<RuleAction["conditions"]>[
 }
 
 function evaluateTimeConditions(
-	conditions: Array<{ parameter?: string; enabled?: boolean; [key: string]: unknown }> | undefined,
+	conditions: Array<{ parameter?: string; enabled?: boolean }> | undefined,
 	logic: "and" | "or" | undefined,
 ): { hasTimeConditions: boolean; passed: boolean } {
 	const activeTime = (conditions ?? []).filter(
@@ -90,7 +90,7 @@ function evaluateTimeConditions(
 }
 
 function combineConditionResults(
-	conditions: Array<{ parameter?: string; enabled?: boolean; [key: string]: unknown }> | undefined,
+	conditions: Array<{ parameter?: string; enabled?: boolean }> | undefined,
 	logic: "and" | "or" | undefined,
 	localPassed: boolean,
 	hasLocalConditions: boolean,
