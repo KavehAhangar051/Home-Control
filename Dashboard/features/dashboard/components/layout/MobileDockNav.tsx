@@ -296,7 +296,10 @@ export default function MobileDockNav() {
 
       const result = resolveMobileDockTabAction<MobileDockTabId>({
         clickedTabId: clicked,
-        activeWorkspaceView: activeWorkspaceView === "profile" ? "home" : activeWorkspaceView,
+        activeWorkspaceView:
+          activeWorkspaceView === "profile" || activeWorkspaceView === "analytics"
+            ? "home"
+            : activeWorkspaceView,
         openPanelId: openPanel,
         directNavigateViews: DIRECT_NAV_VIEWS,
       });
