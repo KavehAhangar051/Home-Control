@@ -13,6 +13,14 @@ import {
   type AndroidSpeechModelsState,
 } from "@/lib/capacitor/android-permissions";
 
+function formatModelLanguage(language: string): string {
+  if (language === "fa-IR") return "فارسی";
+
+  if (language === "und") return "نامشخص";
+
+  return language;
+}
+
 function formatModelSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "—";
 
@@ -173,8 +181,7 @@ export function SpeechModelManager() {
                     )}
                   </div>
                   <p className="mt-1 text-[10px] text-text-muted" dir="ltr">
-                    `${model.language === "fa-IR" ? "فارسی" : model.language} · $
-                    {formatModelSize(model.sizeBytes)}`
+                    {formatModelLanguage(model.language)} · {formatModelSize(model.sizeBytes)}
                   </p>
                 </div>
                 <button

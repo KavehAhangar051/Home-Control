@@ -1,3 +1,7 @@
+## 1.18.1 — Fix local speech model metadata display
+
+- Render the installed Vosk model language and extracted size as actual values in the Android speech-model manager, including a clear fallback for unknown language metadata.
+
 ## 1.18.0 — Condition segment discovery and filtering
 
 - Adds instant search across input segment names, GPIO pins and component metadata, with Persian/Arabic character and numeral normalization.
