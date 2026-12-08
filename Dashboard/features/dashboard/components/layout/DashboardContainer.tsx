@@ -67,7 +67,10 @@ const CustomCursor = dynamic(
 );
 
 const SensorAnalyticsRecorder = dynamic(
-  () => import("@/features/iot/components/analytics/SensorAnalyticsRecorder"),
+  () =>
+    import("@/features/iot/public/SensorAnalytics").then(
+      (module) => module.SensorAnalyticsRecorder,
+    ),
   { ssr: false, loading: () => null },
 );
 

@@ -10,35 +10,50 @@ export const SENSOR_HISTORY_UPDATED_EVENT = "home-control:sensor-analytics:updat
 const SENSOR_HISTORY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const SENSOR_HISTORY_MAX_POINTS = 2880;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function isSensorHistoryPoint(point: unknown): point is SensorHistoryPoint {
+  if (typeof point !== "object" || point === null || Array.isArray(point)) return false;
+  if (!("at" in point) || !("value" in point)) return false;
+  return (
+    typeof point.at === "number" &&
+    Number.isFinite(point.at) &&
+    typeof point.value === "number" &&
+    Number.isFinite(point.value)
+  );
 }
 
-/** Validates, sorts, expires and bounds browser-persisted sensor samples. */
-export function normalizeSensorHistory(input: unknown, now = Date.now()): SensorHistory {
-  if (!isRecord(input)) return {};
+/** Parses browser-persisted JSON at the storage boundary and drops malformed samples. */
+export function parseStoredSensorHistory(serialized: string) {
+  const parsed: unknown = JSON.parse(serialized);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+
+  const history: SensorHistory = {};
+  for (const [sensorId, rawPoints] of Object.entries(parsed)) {
+    if (!sensorId.trim() || !Array.isArray(rawPoints)) continue;
+    history[sensorId] = rawPoints.filter(isSensorHistoryPoint);
+  }
+
+  return normalizeSensorHistory(history);
+}
+
+/** Validates, sorts, expires and bounds already-parsed sensor samples. */
+export function normalizeSensorHistory(input: SensorHistory, now = Date.now()) {
   const normalized: SensorHistory = {};
   const oldestAllowed = now - SENSOR_HISTORY_MAX_AGE_MS;
 
   for (const [sensorId, rawPoints] of Object.entries(input)) {
-    if (!sensorId.trim() || !Array.isArray(rawPoints)) continue;
-
+    if (!sensorId.trim()) continue;
     const points = rawPoints
       .filter(
-        (point): point is SensorHistoryPoint =>
-          isRecord(point) &&
-          typeof point.at === "number" &&
+        (point) =>
           Number.isFinite(point.at) &&
           point.at >= oldestAllowed &&
           point.at <= now + 60_000 &&
-          typeof point.value === "number" &&
           Number.isFinite(point.value),
       )
       .sort((left, right) => left.at - right.at);
 
     if (points.length > 0) normalized[sensorId] = points.slice(-SENSOR_HISTORY_MAX_POINTS);
   }
-
   return normalized;
 }
 
@@ -48,7 +63,7 @@ export function appendSensorHistory(
   sensorId: string,
   value: number,
   at = Date.now(),
-): SensorHistory {
+) {
   if (!sensorId.trim() || !Number.isFinite(value) || !Number.isFinite(at)) return history;
   const current = history[sensorId] ?? [];
 

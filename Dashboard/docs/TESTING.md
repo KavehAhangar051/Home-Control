@@ -292,5 +292,5 @@ For browser/device results, capture Chrome DevTools Performance and Layers trace
 ## CI remediation (8 December 2026)
 
 - The 8 December CI failures were traced to strict Oxlint spacing/type-safety rules, two non-semantic `role="group"` wrappers rejected by Biome, two unused exports reported by Knip, and a private cross-feature download-card import.
-- Sensor analytics now narrows browser event data at the event boundary without unsafe assertions, uses semantic fieldsets for its grouped controls, and keeps the history-retention constant module-private. The obsolete magnetic-port finder was removed after confirming it had no consumers; the gesture-scoped indexed finder remains.
+- Sensor analytics now parses local-storage JSON at its I/O boundary, narrows event data without unsafe assertions, uses semantic fieldsets, and keeps the history-retention constant module-private. Dashboard consumers load analytics through the IoT feature's public entry point. The obsolete magnetic-port finder was removed after confirming it had no consumers; the gesture-scoped indexed finder remains.
 - OTA draft finalization now queries the exact Dashboard release tag and retries transient GitHub API errors for lookup, tag verification, and publication instead of consuming a partial paginated response. No ESP32, GPIO, MQTT, WebSocket, or Cloudflare protocol behavior changed.

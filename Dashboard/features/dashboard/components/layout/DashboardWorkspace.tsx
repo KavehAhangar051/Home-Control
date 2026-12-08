@@ -31,7 +31,10 @@ const IoTWorkspace = dynamic(() => import("@/features/iot/public/IoTWorkspace"),
 });
 
 const SensorAnalyticsWorkspace = createRetryableLazy(
-  () => import("@/features/iot/components/analytics/SensorAnalyticsWorkspace"),
+  () =>
+    import("@/features/iot/public/SensorAnalytics").then(
+      (module) => module.SensorAnalyticsWorkspace,
+    ),
   {
     clientOnly: true,
     loading: <WorkspaceSectionSkeleton />,

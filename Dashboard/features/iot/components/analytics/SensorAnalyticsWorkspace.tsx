@@ -13,6 +13,7 @@ import {
 import {
   getSensorStatistics,
   normalizeSensorHistory,
+  parseStoredSensorHistory,
   SENSOR_HISTORY_STORAGE_KEY,
   SENSOR_HISTORY_UPDATED_EVENT,
   type SensorHistory,
@@ -31,7 +32,7 @@ function readStoredHistory(): SensorHistory {
   try {
     const stored = window.localStorage.getItem(SENSOR_HISTORY_STORAGE_KEY);
 
-    return stored ? normalizeSensorHistory(JSON.parse(stored)) : {};
+    return stored ? parseStoredSensorHistory(stored) : {};
   } catch {
     return {};
   }
