@@ -16,8 +16,27 @@ if (base && head) {
     console.error("Invalid FORMAT_BASE_SHA or GITHUB_SHA; refusing to skip formatting verification.");
     process.exit(1);
   }
-  run("git", ["cat-file", "-e", `${base}^{commit}`]);
-  run("git", ["cat-file", "-e", `${head}^{commit}`]);
+  const hasCommit = (sha) => {
+    const result = spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`], {
+      encoding: "utf8",
+      maxBuffer: 1024 * 1024,
+    });
+    return result.status === 0;
+  };
+
+  if (!hasCommit(base)) {
+    console.log(`Fetching missing format baseline ${base} from origin (shallow checkout).`);
+    run("git", ["fetch", "--no-tags", "--depth=1", "origin", base]);
+  }
+  if (!hasCommit(base)) {
+    console.error(`Format baseline ${base} is unavailable after fetch; refusing to skip verification.`);
+    process.exit(1);
+  }
+  if (!hasCommit(head)) {
+    console.error(`Checked-out head ${head} is unavailable; refusing to skip verification.`);
+    process.exit(1);
+  }
+
   changed = gitFiles(["diff", "--diff-filter=ACMRT", "--name-only", "-z", base, head, "--", "app", "components", "features", "lib"]);
 } else {
   changed = [
