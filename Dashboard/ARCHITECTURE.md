@@ -1387,3 +1387,11 @@ Operational notes: users should import a model archive obtained from a trusted V
 - The shared hook is consumed by the Grid `ActiveCard`, Canvas `CanvasSegmentNode`, Trellis `TrellisSegmentTile` and `TrellisSegmentView`, and Spatial `SpatialSegmentHtmlCard`. This keeps visual overrides consistent regardless of the selected workspace renderer and allows Zustand's selector subscription to update mounted cards when a saved preference changes.
 - Canvas and Spatial segment-card surfaces use ordinary semantic background utilities rather than important background utilities, so the inline tint can participate in the CSS cascade. The user-selected border color is applied on the same outer card surface as the background tint.
 - The Modules preview remains a local draft and does not write to the saved preference store until the explicit Save action. Applying saved appearance changes only updates the browser-local preferences store; it does not alter segment records, IoT store state, MQTT/WebSocket messages, Cloudflare payloads, or ESP32 behavior.
+
+
+## Group-level segment personalization (8 December 2026)
+
+- `usePreferencesStore.groupPersonalizations` stores browser-local group appearance by the existing group name key. Preference schema version 9 migrates version 8 data by preserving all prior segment preferences and defaulting the new group map to an empty object.
+- The Modules personalization workspace offers separate segment and group editors. Group edits remain local drafts until the explicit Save action and support background tint, accent border and CSS-generated patterns (dots, grid, diagonal, stripes and crosshatch).
+- `buildSegmentPersonalizationStyle` is the shared presentation resolver used by all segment-card renderers. Explicit per-segment background/border values override matching group defaults; group patterns remain inherited. Group and segment appearance stay outside the hardware segment schema, Cloudflare configuration, MQTT/WebSocket messages and ESP32 payloads.
+- CSS gradients are used instead of image assets. The pattern overlay is low-contrast and uses the dashboard's semantic text color token; preserve text contrast in both themes.

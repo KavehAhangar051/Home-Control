@@ -50,6 +50,14 @@ export interface SegmentPersonalization {
   sliderVariant?: SliderStylePreference;
 }
 
+export type GroupBackgroundPattern = "dots" | "grid" | "diagonal" | "stripes" | "crosshatch";
+
+export interface GroupPersonalization {
+  backgroundColor?: string;
+  accentColor?: string;
+  backgroundPattern?: GroupBackgroundPattern;
+}
+
 export interface PreferencesStoreState {
   /** Browser-local dashboard layout and appearance; never synchronized to the ESP/Cloudflare config. */
   groupsOrder: string[];
@@ -75,6 +83,10 @@ export interface PreferencesStoreState {
   segmentPersonalizations: Record<string, SegmentPersonalization>;
   setSegmentPersonalization: (segmentId: string, updates: Partial<SegmentPersonalization>) => void;
   resetSegmentPersonalization: (segmentId: string) => void;
+  /** Browser-local group appearance defaults; per-segment values override matching fields. */
+  groupPersonalizations: Record<string, GroupPersonalization>;
+  setGroupPersonalization: (groupName: string, updates: Partial<GroupPersonalization>) => void;
+  resetGroupPersonalization: (groupName: string) => void;
   themeTransitionVariant: ThemeVariant;
   setThemeTransitionVariant: (variant: ThemeVariant) => void;
   resetThemeTransitionVariant: () => void;
@@ -166,6 +178,24 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
 
               return { segmentPersonalizations: remaining };
             }),
+          groupPersonalizations: {},
+          setGroupPersonalization: (groupName, updates) =>
+            set((state) => ({
+              groupPersonalizations: {
+                ...state.groupPersonalizations,
+                [groupName]: {
+                  ...state.groupPersonalizations[groupName],
+                  ...updates,
+                },
+              },
+            })),
+          resetGroupPersonalization: (groupName) =>
+            set((state) => {
+              const remaining = { ...state.groupPersonalizations };
+              delete remaining[groupName];
+
+              return { groupPersonalizations: remaining };
+            }),
           themeTransitionVariant: DEFAULT_THEME_VARIANT,
           setThemeTransitionVariant: (themeTransitionVariant) => set({ themeTransitionVariant }),
           resetThemeTransitionVariant: () => set({ themeTransitionVariant: DEFAULT_THEME_VARIANT }),
@@ -219,7 +249,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 8,
+          version: 9,
           migrate: (persistedState) => {
             // SAFETY: Zustand loads this versioned snapshot from the app-owned preferences key written by this store.
             const persisted = persistedState as Partial<PreferencesStoreState> & {
@@ -263,6 +293,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               workspaceDisplayMode,
               userProfile,
               segmentPersonalizations: persisted.segmentPersonalizations ?? {},
+              groupPersonalizations: persisted.groupPersonalizations ?? {},
             } as PreferencesStoreState;
           },
           storage: createJSONStorage(() =>
@@ -284,6 +315,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             animationsEnabled: state.animationsEnabled,
             showSegmentSettingsMenus: state.showSegmentSettingsMenus,
             segmentPersonalizations: state.segmentPersonalizations,
+            groupPersonalizations: state.groupPersonalizations,
             themeTransitionVariant: state.themeTransitionVariant,
             headerTitle: state.headerTitle,
             selectedFont: state.selectedFont,

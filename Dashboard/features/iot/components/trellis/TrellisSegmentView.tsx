@@ -95,11 +95,12 @@ export default function TrellisSegmentView({
 }: TrellisSegmentViewProps) {
   const view = useView<TrellisSegmentViewParams>();
   const segmentId = view.params.segmentId;
-  const personalizationStyle = useSegmentPersonalizationStyle(segmentId);
-
   const segmentSelector = React.useMemo(() => createSegmentByIdSelector(segmentId), [segmentId]);
-
   const segment = useIoTStore(segmentSelector);
+  const personalizationStyle = useSegmentPersonalizationStyle(
+    segmentId,
+    segment?.group?.trim() || "Test",
+  );
 
   const isPinOn = useIoTStore((s) => (segment ? Boolean(s.pinsState[segment.pin]) : false));
 

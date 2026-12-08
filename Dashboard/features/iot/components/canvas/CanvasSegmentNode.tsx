@@ -300,7 +300,7 @@ export default React.memo(function CanvasSegmentNode({
   onSetupPlaceholder,
 }: CanvasSegmentNodeProps) {
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
-  const personalizationStyle = useSegmentPersonalizationStyle(segment.id);
+  const personalizationStyle = useSegmentPersonalizationStyle(segment.id, segment.group?.trim() || "Test");
 
   const { effectivePinOn, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
     useOptimisticPinState({

@@ -81,7 +81,7 @@ const SegmentList = createRetryableLazy(
 );
 
 const SegmentPersonalizationSection = createRetryableLazy(
-  () => import("@/features/iot/components/modules-drawer/components/SegmentPersonalizationSection"),
+  () => import("@/features/iot/components/modules-drawer/components/SegmentPersonalizationWorkspace"),
   {
     loading: <ListPanelSkeleton />,
   },

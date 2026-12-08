@@ -1,3 +1,10 @@
+## 1.19.0 — Group-level segment personalization
+
+- Adds a dedicated group-personalization mode to the existing Modules personalization workspace, allowing one background tint, accent border and decorative CSS pattern to be applied across every segment in a selected group.
+- Adds subtle dot, grid, diagonal, stripe and crosshatch patterns using CSS gradients, with a live preview and explicit Save/Reset draft flow.
+- Keeps explicit per-segment background and border colors as higher-priority overrides while inheriting the group's decorative pattern.
+- Stores group appearance in browser-local preferences only. No IoT segment schema, Cloudflare configuration, MQTT/WebSocket payload, ESP32 firmware or Native behavior changes.
+
 ## Native 1.4.2 — Fix Capacitor Android activity-result import
 
 - Imports `ActivityResult` from the AndroidX Activity Result API used by Capacitor's `@ActivityCallback`, allowing the native ZIP picker plugin to compile against the supported Capacitor API.

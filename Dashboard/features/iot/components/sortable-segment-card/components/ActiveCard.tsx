@@ -58,7 +58,7 @@ function ActiveCard({
   const shouldAnimate = animationsEnabled && !dashboardReduced;
   const mode = segment.mode || "switch";
 
-  const personalizationStyle = useSegmentPersonalizationStyle(segment.id);
+  const personalizationStyle = useSegmentPersonalizationStyle(segment.id, segment.group?.trim() || "Test");
 
   const { effectivePinOn, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
     useOptimisticPinState({

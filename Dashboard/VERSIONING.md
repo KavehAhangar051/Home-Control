@@ -164,6 +164,8 @@ OTA and Android artifacts are created as draft releases and become public only a
 
 OTA delta assets are uploaded serially with a minimum one-second interval to respect GitHub content-creation and secondary-rate limits. Transient upload failures use bounded backoff; do not parallelize release-asset uploads.
 
+If a Dashboard OTA workflow fails after uploading the full ZIP, recovery runs only after that tag workflow has completed unsuccessfully. It downloads the existing draft ZIP, verifies GitHub's SHA-256 digest and the original workflow attestation, validates the bundle, removes any incomplete optional delta manifest, and publishes the full-ZIP fallback. Recovery never replaces an existing release asset.
+
 The OTA client discovers only published, non-prerelease `dashboard-v*` releases from GitHub's public Releases API. A tag or draft release is not discoverable by the client; the release must be published with `home-control-ota.zip` and its SHA-256 digest present. The client bypasses the HTTP cache for release discovery and verifies the ZIP digest before download.
 
 Native Android APK/AAB publication is finalized by `.github/workflows/recover-native-release.yml` after a successful `Publish OTA Bundle` run for a `native-v*` tag. The recovery workflow verifies the original artifact checksums and GitHub attestation before publishing; creating a Native tag alone does not make an APK downloadable.

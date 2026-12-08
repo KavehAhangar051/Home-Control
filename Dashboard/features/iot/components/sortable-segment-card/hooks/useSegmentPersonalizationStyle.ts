@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { CSSProperties } from "react";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { buildSegmentPersonalizationStyle } from "./segmentPersonalizationStyle";
 
 const EMPTY_PERSONALIZATION_STYLE: CSSProperties = {};
 
@@ -9,23 +10,20 @@ const EMPTY_PERSONALIZATION_STYLE: CSSProperties = {};
  * Keeping this at the presentation boundary prevents workspace modes from
  * drifting while leaving IoT state and device payloads untouched.
  */
-export function useSegmentPersonalizationStyle(segmentId: string): CSSProperties {
-  const backgroundColor = usePreferencesStore(
-    (state) => state.segmentPersonalizations[segmentId]?.backgroundColor,
+export function useSegmentPersonalizationStyle(
+  segmentId: string,
+  groupName: string,
+): CSSProperties {
+  const segmentPersonalization = usePreferencesStore(
+    (state) => state.segmentPersonalizations[segmentId],
   );
-
-  const accentColor = usePreferencesStore(
-    (state) => state.segmentPersonalizations[segmentId]?.accentColor,
+  const groupPersonalization = usePreferencesStore(
+    (state) => state.groupPersonalizations[groupName],
   );
 
   return useMemo(() => {
-    if (!backgroundColor && !accentColor) return EMPTY_PERSONALIZATION_STYLE;
+    if (!segmentPersonalization && !groupPersonalization) return EMPTY_PERSONALIZATION_STYLE;
 
-    return {
-      backgroundColor: backgroundColor
-        ? `color-mix(in srgb, ${backgroundColor} 24%, var(--card-bg))`
-        : undefined,
-      borderColor: accentColor || undefined,
-    };
-  }, [backgroundColor, accentColor]);
+    return buildSegmentPersonalizationStyle(segmentPersonalization, groupPersonalization);
+  }, [segmentPersonalization, groupPersonalization]);
 }

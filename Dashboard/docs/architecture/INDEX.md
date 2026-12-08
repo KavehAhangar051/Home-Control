@@ -137,6 +137,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 ## Design system, color, copy and accessibility
 
 - Personal preference synchronization (5 December 2026)
+- Group-level segment personalization (8 December 2026)
 - Per-segment appearance propagation across Grid, Canvas, Trellis and Spatial renderers (8 December 2026)
 - Browser-local per-segment personalization (8 December 2026)
 - Dashboard Select morph interaction (6 December 2026)

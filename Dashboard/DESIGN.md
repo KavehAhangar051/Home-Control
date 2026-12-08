@@ -220,3 +220,11 @@ All dashboard dropdown selectors use the shared Morph Select surface: the trigge
 - Every real segment-card renderer (Grid, Canvas, Trellis group tiles/detail views, and Spatial CSS3D cards) consumes the shared `useSegmentPersonalizationStyle` hook. Workspace-specific surface classes must not use important background utilities that suppress the inline personalization style.
 - Analog-output segments may select an individual slider style from the existing DashboardSlider registry. The «هوشمند» option inherits the dashboard's global slider preference.
 - Reset is scoped to the selected segment. Removing a segment naturally leaves its local appearance record unused; no hardware or backend cleanup is required.
+
+
+## Group-level segment personalization
+
+- The existing «شخصی‌سازی قطعات» workspace provides a second mode, «شخصی‌سازی گروه», to apply a shared background tint, accent border and decorative CSS pattern to every real segment in a selected group.
+- Group appearance is browser-local and saved explicitly. Available patterns are plain, dots, grid, diagonal lines, stripes and crosshatch; they are generated with CSS gradients and require no remote images or extra assets.
+- Group appearance is the fallback for each segment. A segment's explicit background or border color takes precedence over the corresponding group value; the group pattern remains inherited. This lets users keep a coordinated group while making individual exceptions.
+- Both editors keep changes in a local draft until Save. The preferences are not added to segment records, IoT configuration, Cloudflare requests, MQTT/WebSocket messages or ESP32 payloads.

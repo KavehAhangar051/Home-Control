@@ -1,14 +1,9 @@
 name: Recover unpublished OTA release
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/ota-release.yml"
-      - ".github/workflows/recover-unpublished-ota-release.yml"
-      - "version.json"
-      - "package.json"
-      - "scripts/validate-release-history.mjs"
+  workflow_run:
+    workflows: ["Publish OTA Bundle"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       tag:
@@ -27,6 +22,7 @@ concurrency:
 jobs:
   detect:
     name: Find an existing unpublished Dashboard tag
+    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success' && startsWith(github.event.workflow_run.head_branch, 'dashboard-v')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -45,10 +41,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_TAG: ${{ inputs.tag || '' }}
+          WORKFLOW_RUN_TAG: ${{ github.event.workflow_run.head_branch || '' }}
         shell: bash
         run: |
           set -euo pipefail
-          TAG="$REQUESTED_TAG"
+          TAG="$WORKFLOW_RUN_TAG"
+          if [[ -z "$TAG" ]]; then
+            TAG="$REQUESTED_TAG"
+          fi
           if [[ -z "$TAG" ]]; then
             TAG="$(git tag --list 'dashboard-v*' --sort=-version:refname | head -n 1)"
           fi
@@ -63,6 +63,13 @@ jobs:
           if [[ -z "$SOURCE_SHA" ]]; then
             echo "::error::The selected Dashboard tag does not resolve to a commit."
             exit 1
+          fi
+
+          ACTIVE_RUN_ID="$(gh run list --workflow .github/workflows/ota-release.yml --branch "$TAG" --status in_progress --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          if [[ -n "$ACTIVE_RUN_ID" ]]; then
+            echo "Normal OTA release run $ACTIVE_RUN_ID is still active for $TAG; recovery is deferred."
+            echo "should-publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
           # Never fall back to an older tag: release history is strictly monotonic.
@@ -158,17 +165,18 @@ jobs:
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/recover-unpublished-ota-release.yml" \
             --source-ref "$GITHUB_REF"
 
-      - name: Reuse or create draft for the existing tag
+      - name: Verify the original OTA asset and publish a safe full-bundle fallback
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.detect.outputs.release-tag }}
           SOURCE_SHA: ${{ needs.detect.outputs.source-sha }}
+        shell: bash
         run: |
           set -euo pipefail
           VERSION="${RELEASE_TAG#dashboard-v}"
           TITLE="Home Control Dashboard ${VERSION}"
-          NOTES="$(printf 'Recovered Home Control Dashboard OTA release.\n\n- SemVer version: %s\n- Immutable source tag commit: %s\n- Bundle: rebuilt and verified from the existing tag.\n- Native code and Android packaging are released independently.' "$VERSION" "$SOURCE_SHA")"
+          NOTES="$(printf 'Recovered Home Control Dashboard OTA release.\n\n- SemVer version: %s\n- Immutable source tag commit: %s\n- Bundle: verified full OTA ZIP.\n- Delta metadata is omitted in recovery; the client uses the full ZIP fallback.' "$VERSION" "$SOURCE_SHA")"
 
           if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # The tag already exists. Never pass --target: GITHUB_TOKEN cannot receive Workflows: write.
@@ -189,17 +197,44 @@ jobs:
             exit 0
           fi
 
-          EXISTING_ASSET="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name == "home-control-ota.zip") | .name')"
-          if [[ -z "$EXISTING_ASSET" ]]; then
-            gh release upload "$RELEASE_TAG" home-control-ota.zip --repo "$GITHUB_REPOSITORY"
+          EXISTING_ASSET="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.assets[] | select(.name == "home-control-ota.zip") | .name' || true)"
+          if [[ -n "$EXISTING_ASSET" ]]; then
+            TEMP_DIR="$(mktemp -d)"
+            gh release download "$RELEASE_TAG" --pattern home-control-ota.zip --dir "$TEMP_DIR" --repo "$GITHUB_REPOSITORY"
+            mv "$TEMP_DIR/home-control-ota.zip" home-control-ota.zip
+            rmdir "$TEMP_DIR"
+
+            EXPECTED_DIGEST="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.assets[] | select(.name == "home-control-ota.zip") | .digest')"
+            ACTUAL_DIGEST="sha256:$(sha256sum home-control-ota.zip | cut -d ' ' -f 1)"
+            if [[ "$ACTUAL_DIGEST" != "$EXPECTED_DIGEST" ]]; then
+              echo "::error::Downloaded draft OTA asset does not match GitHub's SHA-256 digest."
+              exit 1
+            fi
+
+            if ! gh attestation verify home-control-ota.zip \
+              --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
+              --source-ref "refs/tags/$RELEASE_TAG"; then
+              gh attestation verify home-control-ota.zip \
+                --repo "$GITHUB_REPOSITORY" \
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/recover-unpublished-ota-release.yml" \
+                --source-ref "$GITHUB_REF"
+            fi
+
+            echo "Reusing the original attested OTA ZIP from the immutable draft release."
           else
+            gh release upload "$RELEASE_TAG" home-control-ota.zip --repo "$GITHUB_REPOSITORY"
             EXPECTED_DIGEST="sha256:$(sha256sum home-control-ota.zip | cut -d ' ' -f 1)"
             ACTUAL_DIGEST="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.assets[] | select(.name == "home-control-ota.zip") | .digest')"
             if [[ "$ACTUAL_DIGEST" != "$EXPECTED_DIGEST" ]]; then
-              echo "::error::Existing draft OTA asset digest differs from the verified rebuild; refusing to replace it."
+              echo "::error::Newly uploaded OTA asset does not match its verified SHA-256 digest."
               exit 1
             fi
+            echo "Uploaded the rebuilt and attested full OTA ZIP."
           fi
+
+          unzip -t home-control-ota.zip
+          python3 scripts/verify-ota-bundle.py home-control-ota.zip
 
           gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
           python3 - <<'PY'
@@ -217,8 +252,18 @@ jobs:
               raise SystemExit("GitHub did not publish a valid SHA-256 digest for the OTA asset.")
           if asset.get("size", 0) <= 0 or not asset.get("browser_download_url", "").startswith("https://github.com/"):
               raise SystemExit("The OTA asset metadata is invalid.")
-          print("Verified the draft OTA release asset and GitHub SHA-256 digest.")
+
+          # Delta assets may be incomplete when this recovery runs. Strip the optional
+          # digest-pinned manifest so clients deliberately use the verified full ZIP.
+          body = re.sub(r"\n?<!-- HOME_CONTROL_OTA_DELTA_V1[\s\S]*?-->\n?", "", release.get("body") or "").strip()
+          recovery_note = "Recovered using the verified full OTA bundle; optional delta metadata was omitted."
+          if recovery_note not in body:
+              body = (body + "\n\n" + recovery_note).strip()
+          Path("release-notes.md").write_text(body + "\n", encoding="utf-8")
+          print("Verified the draft OTA ZIP and prepared full-bundle fallback release notes.")
           PY
 
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            -F "body=$(cat release-notes.md)" \
+            -F draft=false >/dev/null
           echo "Published recovered Dashboard release $RELEASE_TAG."
