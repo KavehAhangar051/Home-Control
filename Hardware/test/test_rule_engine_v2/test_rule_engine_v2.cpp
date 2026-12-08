@@ -880,7 +880,7 @@ void test_worker_rule_events_are_emitted_only_for_delegated_transitions() {
 
   PinManager pm;
   RecordingEventDispatcher bus;
-  uniuno::Timer timer(uniuno::TimerFeatures(), millis, nullptr);
+  uniuno::Timer timer(uniuno::TimerFeatures(), millis, &bus);
   bool dashboardOnline = true;
 
   TEST_ASSERT_TRUE(pm.addSegment("lamp", SegmentType::Output, 2));
@@ -890,7 +890,7 @@ void test_worker_rule_events_are_emitted_only_for_delegated_transitions() {
   digitalRule.highActionCount = 1;
   digitalRule.highActions[0].workerOnly = true;
   digitalRule.highActions[0].actionIndex = 2;
-  digitalRule.highActions[0].targetPin = -1;
+  digitalRule.highActions[0].targetPin = 2;
   TEST_ASSERT_TRUE(pm.addSegment("button", SegmentType::Input, 4, 0, digitalRule));
 
   RuleContext ctx{nullptr, &timer, nullptr, &bus, &pm, &dashboardOnline};
@@ -913,8 +913,9 @@ void test_worker_rule_events_are_emitted_only_for_delegated_transitions() {
   analogRule.analogRanges[0].maxValue = 2500;
   analogRule.analogRanges[0].hysteresis = 0;
   analogRule.analogRanges[0].enabled = true;
-  TEST_ASSERT_TRUE(pm.addSegment("sensor", SegmentType::AnalogInput, 34, 0, analogRule,
-                                 DEFAULT_PWM_RESOLUTION, DEFAULT_PWM_FREQUENCY, 12, 100, 20, 0, 0));
+  TEST_ASSERT_TRUE(pm.addSegment(
+      "sensor", SegmentType::AnalogInput, 34, 0, analogRule, DEFAULT_PWM_RESOLUTION, DEFAULT_PWM_FREQUENCY, 12, 100,
+      20, 0, 0));
 
   auto onAnalog = [&](const AnalogInputChange& change, const RuleConfig& rule) {
     if (change.rangeMaskChanged) engine.handleAnalogInput(change, rule);
