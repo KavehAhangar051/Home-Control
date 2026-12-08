@@ -169,7 +169,7 @@ export default function SegmentPersonalizationSection() {
                 </div>
                 <span
                   className="size-9 shrink-0 rounded-lg border border-border-color/70 bg-card-bg-solid"
-                  style={draftAccentColor ? { borderColor: draftAccentColor } : undefined}
+                  style={draftPersonalization.accentColor ? { borderColor: draftPersonalization.accentColor } : undefined}
                   aria-hidden="true"
                 />
               </div>
@@ -208,7 +208,7 @@ export default function SegmentPersonalizationSection() {
                   <p className="mt-1 text-[11px] text-text-secondary">رنگ به‌صورت ملایم با سطح کارت ترکیب می‌شود.</p>
                 </div>
                 <ColorPicker
-                  value={draftBackgroundColor || "#26313F"}
+                  value={draftPersonalization.backgroundColor || "#26313F"}
                   onValueChange={(color) =>
                     setDraftPersonalization((current) => ({ ...current, backgroundColor: color }))
                   }
@@ -254,7 +254,7 @@ export default function SegmentPersonalizationSection() {
                   <p className="mt-1 text-[11px] text-text-secondary">برای پیدا کردن سریع‌تر قطعه در نگاه اول.</p>
                 </div>
                 <ColorPicker
-                  value={draftAccentColor || "#3B82F6"}
+                  value={draftPersonalization.accentColor || "#3B82F6"}
                   onValueChange={(color) =>
                     setDraftPersonalization((current) => ({ ...current, accentColor: color }))
                   }
