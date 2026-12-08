@@ -11,6 +11,7 @@ export {
   useDashboardReadiness,
   useDashboardStatus,
   useOptionalDashboard,
+  useOptionalDashboardActions,
 } from "./context/DashboardContext";
 
 export type {

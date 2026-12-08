@@ -164,7 +164,7 @@ The dashboard provider previously imported `useDashboardState` from the private 
 
 ### State and context decision
 
-The existing context already separates action, readiness, and cloud-status subscriptions from the combined compatibility context. The combined `useDashboard()` and `useOptionalDashboard()` APIs are retained to avoid breaking existing consumers. New code should prefer `useDashboardActions()`, `useDashboardReadiness()`, and `useDashboardStatus()` where applicable. No consumer-wide migration is claimed without a complete caller inventory and evidence that each replacement preserves behavior.
+The context separates action, readiness, and cloud-status subscriptions from the combined compatibility context. The combined `useDashboard()` and `useOptionalDashboard()` APIs remain for consumers that genuinely need combined state/actions. Added `useOptionalDashboardActions()` for optional-provider action-only consumers; `AnalogInputBody`, `AnalogOutputBody`, and `SegmentSettingsMenu` now use it to avoid subscribing to unrelated dashboard state. New code should prefer the narrow hooks where applicable.
 
 ### Verification limits
 

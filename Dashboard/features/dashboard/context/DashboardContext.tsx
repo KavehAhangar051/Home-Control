@@ -232,3 +232,8 @@ export function useDashboardStatus(): DashboardStatus {
 export function useOptionalDashboard(): DashboardContextValue | null {
   return use(DashboardContext);
 }
+
+/** Optional action-only subscription for widgets rendered outside the dashboard provider. */
+export function useOptionalDashboardActions(): DashboardActions | null {
+  return use(DashboardActionsContext);
+}

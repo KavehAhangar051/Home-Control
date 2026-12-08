@@ -6,7 +6,7 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Select } from "@/components/ui/select";
-import { useOptionalDashboard } from "@/features/dashboard";
+import { useOptionalDashboardActions } from "@/features/dashboard";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   isLightingOutputSegment,
@@ -83,7 +83,7 @@ export default function SegmentSettingsMenu({
   countdown,
   autoOffMenuProps,
 }: SegmentSettingsMenuProps) {
-  const dashboard = useOptionalDashboard();
+  const dashboard = useOptionalDashboardActions();
   const handleUpdateOutputCategory = dashboard?.handleUpdateOutputCategory;
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const setActiveLightingTab = useIoTStore((s) => s.setActiveLightingTab);

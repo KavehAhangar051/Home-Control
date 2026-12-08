@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useOptionalDashboard } from "@/features/dashboard";
+import { useOptionalDashboardActions } from "@/features/dashboard";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import {
@@ -42,7 +42,7 @@ function AnalogInputBody({
   compactDisplay = false,
   animationsEnabled = true,
 }: AnalogInputBodyProps) {
-  const dashboard = useOptionalDashboard();
+  const dashboard = useOptionalDashboardActions();
   const dashboardReduced = useDashboardReducedMotion();
   const shouldAnimate = animationsEnabled && !dashboardReduced;
   const handleReadAnalogInput = dashboard?.handleReadAnalogInput;

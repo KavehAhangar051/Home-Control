@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Power } from "@/components/ui/hugeicons-groups/controls";
-import { useOptionalDashboard } from "@/features/dashboard";
+import { useOptionalDashboardActions } from "@/features/dashboard";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   analogDutyToPercent,
@@ -54,7 +54,7 @@ function AnalogOutputBody({
   onPowerPointerDown,
   compactDisplay = false,
 }: AnalogOutputBodyProps) {
-  const dashboard = useOptionalDashboard();
+  const dashboard = useOptionalDashboardActions();
   const handleSetPinAnalogValue = dashboard?.handleSetPinAnalogValue;
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
 
