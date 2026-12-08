@@ -1,3 +1,9 @@
+## 1.23.1 — Device-matched Native APK updates
+
+- Selects the first available ABI-specific Native APK matching Android's ordered Build.SUPPORTED_ABIS list instead of silently falling back to the Universal APK.
+- Adds x86_64 release packaging and asset verification alongside ARM64, ARMv7 and x86; the Universal APK remains available for manual installation and recovery only.
+- Stops safely with an explicit message when device ABI detection or a matching verified package is unavailable. Dashboard + Native PATCH release.
+
 ## 1.23.0 — Sensor analytics workspace
 
 - Adds a dedicated responsive sensor-analytics workspace for analog-input segments, with sensor selection, 1h/6h/24h history, current/minimum/maximum/average readings, and accessible SVG trend charts.

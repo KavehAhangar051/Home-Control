@@ -556,7 +556,7 @@ jobs:
           test -s "$APK_DIR/app-universal-release.apk"
           cp "$APK_DIR/app-universal-release.apk" "Home-Control-Dashboard.apk"
 
-          for ABI in arm64-v8a armeabi-v7a x86; do
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
             ABI_APK="$APK_DIR/app-$ABI-release.apk"
             test -s "$ABI_APK"
             cp "$ABI_APK" "Home-Control-Dashboard-$ABI.apk"
@@ -578,7 +578,7 @@ jobs:
           from zipfile import ZipFile
 
           universal = Path("Home-Control-Dashboard.apk")
-          expected_abis = {"arm64-v8a", "armeabi-v7a", "x86"}
+          expected_abis = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
 
           def packaged_abis(apk):
               with ZipFile(apk) as archive:
@@ -649,6 +649,11 @@ jobs:
         with:
           subject-path: Home-Control-Dashboard-x86.apk
 
+      - name: Attest x86_64 Android APK
+        uses: actions/attest@v4
+        with:
+          subject-path: Home-Control-Dashboard-x86_64.apk
+
       - name: Attest Android App Bundle
         uses: actions/attest@v4
         with:
@@ -709,7 +714,7 @@ jobs:
           set -euo pipefail
           VERSION="${RELEASE_TAG#native-v}"
           TITLE="Home Control Native ${VERSION}"
-          NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- Universal APK: compatibility fallback for direct installation.\n- ABI APKs: smaller ARM64, ARMv7 and x86 installers; the in-app updater selects the matching process ABI.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$GITHUB_SHA")"
+          NOTES="$(printf 'Home Control Native release.\n\n- SemVer version: %s\n- Source commit: %s\n- Android versionCode: defined in version.json.\n- Universal APK: compatibility fallback for direct installation.\n- ABI APKs: smaller ARM64, ARMv7, x86 and x86_64 installers; the in-app updater selects the first published APK matching the device's supported ABI list. The universal APK is retained only for manual installation/recovery.\n- AAB: Android App Bundle for Play Console.' "$VERSION" "$GITHUB_SHA")"
           RELEASE_ARGS=(--draft)
           if [[ "$VERSION" == *-* ]]; then RELEASE_ARGS+=(--prerelease); fi
 
@@ -768,6 +773,7 @@ jobs:
               "Home-Control-Dashboard-arm64-v8a.apk",
               "Home-Control-Dashboard-armeabi-v7a.apk",
               "Home-Control-Dashboard-x86.apk",
+              "Home-Control-Dashboard-x86_64.apk",
               "Home-Control-Dashboard.aab",
               "SHA256SUMS",
           ]

@@ -1676,13 +1676,17 @@ async function prepareWebKitDependency() {
 async function configureAbiSplits() {
   let gradle = await readFile(APP_GRADLE, "utf8");
   const marker = "// Home Control: Vosk-compatible ABI APK variants.";
+  const previousAbis = "include 'armeabi-v7a', 'arm64-v8a', 'x86'";
+  const supportedAbis = "include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'";
 
   if (gradle.includes(marker)) {
+    const upgradedGradle = gradle.replace(previousAbis, supportedAbis);
     const configured =
-      gradle.includes("include 'armeabi-v7a', 'arm64-v8a', 'x86'") &&
-      gradle.includes("universalApk true");
+      upgradedGradle.includes(supportedAbis) &&
+      upgradedGradle.includes("universalApk true");
     if (!configured) throw new Error("The project-owned Android ABI split configuration is incomplete or unsupported.");
-    console.info("[Android] Vosk ABI-specific APKs and the universal fallback are already configured.");
+    if (upgradedGradle !== gradle) await writeFile(APP_GRADLE, upgradedGradle);
+    console.info("[Android] Vosk ABI-specific APKs (including x86_64) and the universal manual-install fallback are configured.");
     return;
   }
 
@@ -1694,7 +1698,7 @@ async function configureAbiSplits() {
     "        abi {",
     "            enable true",
     "            reset()",
-    "            include 'armeabi-v7a', 'arm64-v8a', 'x86'",
+    "            include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'",
     "            universalApk true",
     "        }",
     "    }",
@@ -1702,7 +1706,7 @@ async function configureAbiSplits() {
     "",
   ].join("\n");
   await writeFile(APP_GRADLE, gradle);
-  console.info("[Android] Configured ARMv7, ARM64 and x86 APKs plus the universal fallback.");
+  console.info("[Android] Configured ARMv7, ARM64, x86 and x86_64 APKs plus the universal manual-install fallback.");
 }
 
 async function configureReleaseOptimization() {

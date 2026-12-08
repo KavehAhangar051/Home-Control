@@ -1140,9 +1140,9 @@ The detailed current API inventory, adoption decisions, Android API/ABI distribu
 
 Official references: [Capacitor v8 platform utilities](https://capacitorjs.com/docs/v8/basics/utilities) and [Next.js static exports](https://nextjs.org/docs/app/guides/static-exports).
 
-## Android process ABI diagnostics
+## Android process ABI diagnostics and Native OTA selection
 
-The generated AndroidRuntimePermissions bridge reports the process bitness and an optional processAbi value selected from the matching Build.SUPPORTED_64_BIT_ABIS or Build.SUPPORTED_32_BIT_ABIS list. The field is optional so web/older native runtimes remain compatible. This is diagnostic metadata only; it does not select a different APK or change runtime rendering policy.
+The generated AndroidRuntimePermissions bridge reports the ordered device ABI list from Build.SUPPORTED_ABIS, plus the current process bitness and processAbi for compatibility with older bridges. Native in-app updates select the first ABI in the device list for which the current Native release publishes a verified ABI-specific APK. ARM64, ARMv7, x86 and x86_64 variants are supported. The universal APK is reserved for manual installation/recovery and is never an automatic OTA fallback; if no matching asset or ABI metadata is available, the updater stops with a clear error instead of downloading the universal package.
 
 ## Android installer guidance
 

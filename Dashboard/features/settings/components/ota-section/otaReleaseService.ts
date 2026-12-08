@@ -58,7 +58,7 @@ export interface OtaRelease {
   deltaFileCount?: number;
 }
 
-export type NativeAbi = "arm64-v8a" | "armeabi-v7a" | "x86";
+export type NativeAbi = "arm64-v8a" | "armeabi-v7a" | "x86" | "x86_64";
 
 export interface NativeApkDownload {
   downloadUrl: string;
@@ -382,6 +382,7 @@ export async function fetchLatestNativeRelease(
     ["arm64-v8a", "Home-Control-Dashboard-arm64-v8a.apk"],
     ["armeabi-v7a", "Home-Control-Dashboard-armeabi-v7a.apk"],
     ["x86", "Home-Control-Dashboard-x86.apk"],
+    ["x86_64", "Home-Control-Dashboard-x86_64.apk"],
   ];
 
   const abiDownloads: Partial<Record<NativeAbi, NativeApkDownload>> = {};
@@ -409,21 +410,35 @@ export async function fetchLatestNativeRelease(
 }
 
 /**
- * Selects only an exact process-ABI match; unknown or unsupported devices use
- * the verified universal APK so updates remain installable.
+ * Selects the first release APK matching Android's ordered device ABI list.
+ * Never silently falls back to the universal APK: unknown or unpublished ABIs
+ * must be reported so the updater cannot download a much larger wrong variant.
  */
 export function selectNativeReleaseDownload(
   release: NativeRelease,
-  processAbi?: string,
-): NativeRelease {
-  const selectedAbi: NativeAbi | null =
-    processAbi === "arm64-v8a" || processAbi === "armeabi-v7a" || processAbi === "x86"
-      ? processAbi
-      : null;
+  supportedAbis?: readonly string[],
+  legacyProcessAbi?: string,
+): NativeRelease | null {
+  const candidates =
+    supportedAbis && supportedAbis.length > 0
+      ? supportedAbis
+      : legacyProcessAbi
+        ? [legacyProcessAbi]
+        : [];
 
-  const selected = selectedAbi ? release.abiDownloads[selectedAbi] : undefined;
+  const selectedAbi = candidates.find(
+    (abi): abi is NativeAbi =>
+      (abi === "arm64-v8a" ||
+        abi === "armeabi-v7a" ||
+        abi === "x86" ||
+        abi === "x86_64") &&
+      release.abiDownloads[abi] !== undefined,
+  );
 
-  if (!selected) return { ...release, selectedAbi: null };
+  if (!selectedAbi) return null;
+
+  const selected = release.abiDownloads[selectedAbi];
+  if (!selected) return null;
 
   return {
     ...release,

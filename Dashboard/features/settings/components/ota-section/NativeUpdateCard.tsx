@@ -99,10 +99,26 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
         return;
       }
 
+      if (deviceResult.status !== "fulfilled") {
+        setError("امکان تشخیص معماری پردازنده دستگاه وجود ندارد؛ برای جلوگیری از دانلود APK نامتناسب، دریافت متوقف شد.");
+        setStatus("error");
+        return;
+      }
+
+      const supportedAbis = deviceResult.value.supportedAbis ?? [];
       const selectedRelease = selectNativeReleaseDownload(
         latest,
-        deviceResult.status === "fulfilled" ? deviceResult.value.processAbi : undefined,
+        supportedAbis,
+        deviceResult.value.processAbi,
       );
+
+      if (!selectedRelease) {
+        setError(
+          `برای معماری‌های این دستگاه (${supportedAbis.join(", ") || "نامشخص"}) فایل APK اختصاصی در این انتشار وجود ندارد. نسخه عمومی به‌صورت خودکار دانلود نمی‌شود.`,
+        );
+        setStatus("error");
+        return;
+      }
 
       setRelease(selectedRelease);
       setStatus("available");
@@ -127,7 +143,9 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
         ? "ARMv7"
         : release?.selectedAbi === "x86"
           ? "x86"
-          : "عمومی";
+          : release?.selectedAbi === "x86_64"
+            ? "x86_64"
+            : "نامشخص";
 
   const openDownload = async () => {
     if (!release || isOpening) return;
@@ -218,9 +236,7 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
                 <ExternalLink className="size-3.5 opacity-70" aria-hidden="true" />
               </button>
               <p className="text-[11px] leading-5 text-text-muted">
-                {release.selectedAbi
-                  ? "نسخه متناسب با معماری پردازنده انتخاب شده است."
-                  : "نسخه عمومی برای سازگاری با این دستگاه انتخاب شده است."}{" "}
+                نسخه اختصاصی معماری {release.selectedAbi} انتخاب شده است.{" "}
                 فایل در مرورگر سیستم دریافت می‌شود؛ پس از دانلود، APK را باز کن و نصب را در Android
                 تأیید کن. برنامه را حذف نکن.
               </p>
