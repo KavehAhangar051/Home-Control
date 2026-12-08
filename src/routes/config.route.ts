@@ -63,11 +63,11 @@ function normalizeStoredConfigPreferences(configData: Record<string, any>): bool
 }
 
 /**
- * Dashboard config lives in KV, while live output values are owned by each pin Durable Object.
- * Merge the strongly consistent PWM state into the config response so a reload cannot restore
- * the older analogValue snapshot from KV.
+ * Dashboard config lives in KV, while live output states are owned by each pin Durable Object.
+ * Merge the strongly consistent digital/PWM state into the config response so a reload cannot
+ * restore an older output state snapshot from KV.
  */
-async function hydrateAnalogOutputStates(
+async function hydrateOutputStates(
 	env: Env,
 	configData: Record<string, any>
 ): Promise<boolean> {
@@ -81,16 +81,16 @@ async function hydrateAnalogOutputStates(
 
 	if (!Array.isArray(segments)) return false;
 
-	const analogSegments = segments.filter(
+	const outputSegments = segments.filter(
 		(segment) =>
 			segment &&
 			typeof segment === "object" &&
-			isAnalogOutputType(String(segment.type ?? "")) &&
+			(segment.type === "gpio_toggle" || isAnalogOutputType(String(segment.type ?? ""))) &&
 			parseManagedPin(segment.pin) !== null
 	);
 
 	const resolvedStates = await Promise.all(
-		analogSegments.map(async (segment) => {
+		outputSegments.map(async (segment) => {
 			const pin = parseManagedPin(segment.pin);
 			if (pin === null) return null;
 
@@ -118,17 +118,20 @@ async function hydrateAnalogOutputStates(
 		if (!resolved) continue;
 		const { segment, state } = resolved;
 
-		if (typeof state.analogValue === "number" && Number.isFinite(state.analogValue)) {
-			segment.analogValue = state.analogValue;
-			changed = true;
-		}
 		if (typeof state.value === "boolean") {
 			segment.state = state.value;
 			changed = true;
 		}
-		if (typeof state.lastNonZeroValue === "number" && Number.isFinite(state.lastNonZeroValue)) {
-			segment.lastNonZeroValue = state.lastNonZeroValue;
-			changed = true;
+
+		if (isAnalogOutputType(String(segment.type ?? ""))) {
+			if (typeof state.analogValue === "number" && Number.isFinite(state.analogValue)) {
+				segment.analogValue = state.analogValue;
+				changed = true;
+			}
+			if (typeof state.lastNonZeroValue === "number" && Number.isFinite(state.lastNonZeroValue)) {
+				segment.lastNonZeroValue = state.lastNonZeroValue;
+				changed = true;
+			}
 		}
 	}
 
@@ -173,9 +176,9 @@ export async function handleConfig(
 		try {
 			const parsed = JSON.parse(value) as Record<string, any>;
 			const preferencesNormalized = normalizeStoredConfigPreferences(parsed);
-			const analogStatesHydrated = await hydrateAnalogOutputStates(env, parsed);
+			const outputStatesHydrated = await hydrateOutputStates(env, parsed);
 
-			if (preferencesNormalized || analogStatesHydrated) {
+			if (preferencesNormalized || outputStatesHydrated) {
 				return new Response(JSON.stringify(parsed), {
 					headers: {
 						"Content-Type": "application/json",
