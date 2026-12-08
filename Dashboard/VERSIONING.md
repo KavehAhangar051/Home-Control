@@ -250,3 +250,9 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 - Keeps the universal APK as the upgrade path for older installed bridges; newer bridges can use smaller ABI-specific APKs.
 - Makes Android resource shrinking task-aware: ABI-split APK builds retain R8 code minification without resource shrinking, while AAB builds disable APK splits and retain resource shrinking. This avoids AGP duplicate shrunk-resource outputs.
 - Android versionCode: 79224. Dashboard companion version: 1.24.2.
+
+## Native 1.5.0
+
+- Fixes Vosk model validation in `AndroidRuntimePermissionsPlugin` to match `vosk-api` V2 and V1 layouts, accepting both static (`HCLG.fst`) and dynamic (`HCLr.fst` + `Gr.fst` + `disambig_tid.int`) graphs without requiring `graph/words.txt` (fixing `vosk-model-small-fa-0.42.zip` import).
+- Relaxes SAF ZIP selection MIME filtering, adds `pickSpeechModelFolder` for importing extracted Vosk model folders via `DocumentsContract`, supports nested archives up to depth 3, and preserves main-thread safety on stop/activation.
+- Android versionCode: 79225. Dashboard companion version: 1.26.0.

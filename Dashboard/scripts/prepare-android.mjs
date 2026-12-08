@@ -159,6 +159,7 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.SharedPreferences;
 import android.database.Cursor;
+import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.annotation.ActivityCallback;
@@ -986,7 +987,13 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             if (pendingSpeechStopCall != null) { call.reject("A speech recognition stop request is already pending."); return; }
             pendingSpeechStopCall = call;
             SpeechService service = voskSpeechService;
-            voskExecutor.execute(() -> { if (!service.stop()) resolvePendingSpeechStopCall(lastFinalSpeechTranscript); });
+            voskExecutor.execute(() -> {
+                if (!service.stop()) {
+                    Activity activity = getActivity();
+                    if (activity != null) activity.runOnUiThread(() -> resolvePendingSpeechStopCall(lastFinalSpeechTranscript));
+                    else resolvePendingSpeechStopCall(lastFinalSpeechTranscript);
+                }
+            });
             return;
         }
         if (speechRecognizer == null) {
@@ -1152,10 +1159,32 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private SharedPreferences speechModelPreferences() {
         return getContext().getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
     }
+    private boolean hasValidVoskGraphFiles(File graphRoot) {
+        if (graphRoot == null || !graphRoot.isDirectory()) return false;
+        boolean hasStaticGraph = new File(graphRoot, "HCLG.fst").isFile();
+        boolean hasDynamicGraph =
+            new File(graphRoot, "HCLr.fst").isFile() &&
+            new File(graphRoot, "Gr.fst").isFile() &&
+            new File(graphRoot, "disambig_tid.int").isFile();
+        return hasStaticGraph || hasDynamicGraph;
+    }
+    private boolean containsValidVoskV2Files(File directory) {
+        if (directory == null || !directory.isDirectory()) return false;
+        boolean hasAcoustic = new File(directory, "am/final.mdl").isFile();
+        boolean hasModelConf = new File(directory, "conf/model.conf").isFile();
+        boolean hasFeatureConf =
+            new File(directory, "conf/mfcc.conf").isFile() ||
+            new File(directory, "conf/fbank.conf").isFile();
+        return hasAcoustic && hasModelConf && hasFeatureConf && hasValidVoskGraphFiles(new File(directory, "graph"));
+    }
+    private boolean containsValidVoskV1Files(File directory) {
+        if (directory == null || !directory.isDirectory()) return false;
+        return new File(directory, "final.mdl").isFile() &&
+            new File(directory, "mfcc.conf").isFile() &&
+            hasValidVoskGraphFiles(directory);
+    }
     private boolean containsValidVoskModelFiles(File directory) {
-        return directory != null && new File(directory, "am/final.mdl").isFile() &&
-            (new File(directory, "conf/model.conf").isFile() || new File(directory, "conf/mfcc.conf").isFile()) &&
-            new File(directory, "graph/words.txt").isFile();
+        return containsValidVoskV2Files(directory) || containsValidVoskV1Files(directory);
     }
     private File getActiveSpeechModelDirectory() {
         try {
@@ -1205,13 +1234,12 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     }
     @PluginMethod public void getSpeechModels(PluginCall call) {
         try { call.resolve(buildSpeechModelsState()); }
-        catch (Exception error) { call.reject("Could not read installed speech models.", null, error); }
+        catch (Exception error) { call.reject("خواندن فهرست مدل‌های تشخیص گفتار ناموفق بود.", null, error); }
     }
     @PluginMethod public void pickSpeechModel(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("application/zip");
-        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+        intent.setType("*/*");
         startActivityForResult(call, intent, "speechModelFilePicked");
     }
     @ActivityCallback private void speechModelFilePicked(PluginCall call, ActivityResult result) {
@@ -1220,9 +1248,27 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             JSObject cancelled = new JSObject(); cancelled.put("cancelled", true); call.resolve(cancelled); return;
         }
         Uri selectedUri = result.getData().getData();
+        boolean activate = Boolean.TRUE.equals(call.getBoolean("activate", false));
         speechModelExecutor.execute(() -> {
-            try { JSObject imported = importSpeechModel(selectedUri); imported.put("cancelled", false); call.resolve(imported); }
-            catch (Exception error) { call.reject(error.getMessage() == null ? "Could not import this Vosk model ZIP." : error.getMessage(), null, error); }
+            try { JSObject imported = importSpeechModel(selectedUri, activate); imported.put("cancelled", false); call.resolve(imported); }
+            catch (Exception error) { call.reject(error.getMessage() == null ? "واردکردن فایل ZIP مدل Vosk ناموفق بود." : error.getMessage(), null, error); }
+        });
+    }
+    @PluginMethod public void pickSpeechModelFolder(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(call, intent, "speechModelFolderPicked");
+    }
+    @ActivityCallback private void speechModelFolderPicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            JSObject cancelled = new JSObject(); cancelled.put("cancelled", true); call.resolve(cancelled); return;
+        }
+        Uri treeUri = result.getData().getData();
+        boolean activate = Boolean.TRUE.equals(call.getBoolean("activate", false));
+        speechModelExecutor.execute(() -> {
+            try { JSObject imported = importSpeechModelFolder(treeUri, activate); imported.put("cancelled", false); call.resolve(imported); }
+            catch (Exception error) { call.reject(error.getMessage() == null ? "واردکردن پوشه مدل Vosk ناموفق بود." : error.getMessage(), null, error); }
         });
     }
     private String getDocumentDisplayName(Uri uri) {
@@ -1235,15 +1281,44 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         String segment = uri.getLastPathSegment();
         return segment == null ? "vosk-model" : segment;
     }
+    private String getDocumentTreeDisplayName(Uri treeUri, String rootDocumentId) {
+        try {
+            Uri rootDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocumentId);
+            String name = getDocumentDisplayName(rootDocUri);
+            if (name != null && !name.trim().isEmpty()) return name.trim();
+        } catch (RuntimeException ignored) {}
+        if (rootDocumentId != null) {
+            int cut = Math.max(rootDocumentId.lastIndexOf('/'), rootDocumentId.lastIndexOf(':'));
+            String tail = cut >= 0 ? rootDocumentId.substring(cut + 1) : rootDocumentId;
+            if (!tail.trim().isEmpty()) return tail.trim();
+        }
+        return "vosk-model";
+    }
     private String safeModelId(String name) {
         String base = name == null ? "" : name.replaceFirst("(?i)\\.zip$", "").toLowerCase(Locale.ROOT)
             .replaceAll("[^a-z0-9_-]+", "-").replaceAll("^-+|-+$", "");
         return base.isEmpty() ? "vosk-model-" + System.currentTimeMillis() : base;
     }
-    private File findVoskModelRoot(File staging) {
-        if (containsValidVoskModelFiles(staging)) return staging;
-        File[] children = staging.listFiles();
-        if (children != null) for (File child : children) if (child.isDirectory() && containsValidVoskModelFiles(child)) return child;
+    private String inferSpeechModelLanguage(String name) {
+        if (name == null || name.isEmpty()) return "und";
+        String padded = " " + name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ") + " ";
+        if (padded.contains(" fa ") || padded.contains(" fa ir ") || padded.contains(" farsi ") || padded.contains(" persian ")) return "fa-IR";
+        if (padded.contains(" en ") || padded.contains(" en us ") || padded.contains(" en gb ") || padded.contains(" english ")) return "en-US";
+        return "und";
+    }
+    private File findVoskModelRoot(File directory, int maxDepth) {
+        if (directory == null || !directory.isDirectory()) return null;
+        if (containsValidVoskModelFiles(directory)) return directory;
+        if (maxDepth <= 0) return null;
+        File[] children = directory.listFiles();
+        if (children == null) return null;
+        for (File child : children) {
+            if (!child.isDirectory()) continue;
+            String name = child.getName();
+            if ("__MACOSX".equals(name) || name.startsWith(".")) continue;
+            File found = findVoskModelRoot(child, maxDepth - 1);
+            if (found != null) return found;
+        }
         return null;
     }
     private long directorySize(File directory) {
@@ -1252,34 +1327,70 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         if (children != null) for (File child : children) size += child.isDirectory() ? directorySize(child) : child.length();
         return size;
     }
-    private JSObject importSpeechModel(Uri uri) throws Exception {
+    private void cancelSpeechRecognitionOnMainThread() {
+        Activity activity = getActivity();
+        if (activity != null) activity.runOnUiThread(this::cancelActiveSpeechRecognition);
+        else cancelActiveSpeechRecognition();
+    }
+    private JSObject finalizeImportedSpeechModel(File modelsRoot, File staging, String fallbackName, boolean activate) throws Exception {
+        File modelRoot = findVoskModelRoot(staging, 3);
+        if (modelRoot == null) {
+            throw new IOException("این فایل یا پوشه یک مدل معتبر Vosk نیست. فایل‌های مدل آکوستیک (final.mdl)، پیکربندی (conf) و گراف تشخیص گفتار (graph) پیدا نشدند.");
+        }
+        String displayName = modelRoot == staging ? fallbackName : modelRoot.getName();
+        String cleanName = displayName == null ? "vosk-model" : displayName.replaceFirst("(?i)\\.zip$", "").trim();
+        if (cleanName.isEmpty()) cleanName = "vosk-model";
+        String id = safeModelId(cleanName);
+        File destination = new File(modelsRoot, id); int suffix = 2;
+        while (destination.exists()) destination = new File(modelsRoot, id + "-" + suffix++);
+        if (!modelRoot.renameTo(destination)) throw new IOException("انتقال مدل به حافظه خصوصی برنامه ناموفق بود.");
+        deleteRecursively(staging);
+        JSONObject metadata = new JSONObject();
+        metadata.put("id", destination.getName());
+        metadata.put("name", cleanName);
+        metadata.put("language", inferSpeechModelLanguage(cleanName));
+        metadata.put("sizeBytes", directorySize(destination));
+        metadata.put("installedAt", System.currentTimeMillis());
+        try (FileOutputStream output = new FileOutputStream(new File(destination, "model.json"))) {
+            output.write(metadata.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        if (activate) {
+            speechModelPreferences().edit().putString(ACTIVE_SPEECH_MODEL_ID, destination.getName()).apply();
+            cancelSpeechRecognitionOnMainThread();
+            voskExecutor.execute(this::releaseLoadedVoskModel);
+        }
+        return speechModelInfo(destination);
+    }
+    private JSObject importSpeechModel(Uri uri, boolean activate) throws Exception {
         File modelsRoot = getSpeechModelsRoot();
         File staging = new File(modelsRoot, ".import-" + UUID.randomUUID().toString());
-        if (!staging.mkdirs()) throw new IOException("Could not prepare temporary model storage.");
+        if (!staging.mkdirs()) throw new IOException("آماده‌سازی فضای موقت مدل ناموفق بود.");
         long expandedBytes = 0;
         int entryCount = 0;
         try (InputStream source = getContext().getContentResolver().openInputStream(uri)) {
-            if (source == null) throw new IOException("The selected ZIP file could not be opened.");
+            if (source == null) throw new IOException("باز کردن فایل انتخاب‌شده ناموفق بود.");
             try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(source))) {
                 ZipEntry entry; byte[] buffer = new byte[16384];
+                String stagingPath = staging.getCanonicalPath() + File.separator;
                 while ((entry = zip.getNextEntry()) != null) {
-                    if (++entryCount > MAX_MODEL_ZIP_ENTRIES) throw new IOException("The ZIP contains too many files.");
+                    if (++entryCount > MAX_MODEL_ZIP_ENTRIES) throw new IOException("تعداد فایل‌های داخل ZIP بیش از حد مجاز است.");
                     String entryName = entry.getName() == null ? "" : entry.getName().replace('\\', '/');
-                    if (entryName.isEmpty() || entryName.startsWith("/") || entryName.matches("^[A-Za-z]:.*")) throw new IOException("The ZIP contains an unsafe file path.");
-                    for (String part : entryName.split("/")) if ("..".equals(part)) throw new IOException("The ZIP contains an unsafe file path.");
+                    while (entryName.startsWith("./")) entryName = entryName.substring(2);
+                    if (entryName.isEmpty() || ".".equals(entryName)) { zip.closeEntry(); continue; }
+                    if (entryName.startsWith("/") || entryName.matches("^[A-Za-z]:.*")) throw new IOException("فایل ZIP شامل مسیر ناامن است.");
+                    for (String part : entryName.split("/")) if ("..".equals(part)) throw new IOException("فایل ZIP شامل مسیر ناامن است.");
                     File target = new File(staging, entryName);
-                    String stagingPath = staging.getCanonicalPath() + File.separator;
-                    if (!target.getCanonicalPath().startsWith(stagingPath)) throw new IOException("The ZIP contains a path outside the model directory.");
+                    if (!target.getCanonicalPath().startsWith(stagingPath)) throw new IOException("فایل ZIP شامل مسیر خارج از پوشه مدل است.");
                     if (entry.isDirectory()) {
-                        if (!target.isDirectory() && !target.mkdirs()) throw new IOException("Could not create a model directory.");
+                        if (!target.isDirectory() && !target.mkdirs()) throw new IOException("ساخت پوشه موقت برای مدل ناموفق بود.");
                     } else {
                         File parent = target.getParentFile();
-                        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) throw new IOException("Could not create a model directory.");
+                        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) throw new IOException("ساخت پوشه موقت برای مدل ناموفق بود.");
                         try (FileOutputStream output = new FileOutputStream(target)) {
                             int count;
                             while ((count = zip.read(buffer)) != -1) {
                                 expandedBytes += count;
-                                if (expandedBytes > MAX_MODEL_EXPANDED_BYTES) throw new IOException("The extracted model exceeds the 1.5 GB safety limit.");
+                                if (expandedBytes > MAX_MODEL_EXPANDED_BYTES) throw new IOException("حجم مدل استخراج‌شده از سقف مجاز ۱.۵ گیگابایت بیشتر است.");
                                 output.write(buffer, 0, count);
                             }
                         }
@@ -1287,24 +1398,65 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     zip.closeEntry();
                 }
             }
-            File modelRoot = findVoskModelRoot(staging);
-            if (modelRoot == null) throw new IOException("This ZIP is not a valid Vosk model. Required acoustic, configuration and graph files were not found.");
-            String displayName = modelRoot == staging ? getDocumentDisplayName(uri) : modelRoot.getName();
-            String id = safeModelId(displayName);
-            File destination = new File(modelsRoot, id); int suffix = 2;
-            while (destination.exists()) destination = new File(modelsRoot, id + "-" + suffix++);
-            if (!modelRoot.renameTo(destination)) throw new IOException("Could not move the imported model into app storage.");
-            deleteRecursively(staging);
-            JSONObject metadata = new JSONObject();
-            metadata.put("id", destination.getName());
-            metadata.put("name", displayName.replaceFirst("(?i)\\.zip$", ""));
-            metadata.put("language", displayName.toLowerCase(Locale.ROOT).contains("fa") ? "fa-IR" : "und");
-            metadata.put("sizeBytes", directorySize(destination));
-            metadata.put("installedAt", System.currentTimeMillis());
-            try (FileOutputStream output = new FileOutputStream(new File(destination, "model.json"))) {
-                output.write(metadata.toString().getBytes(StandardCharsets.UTF_8));
+            if (entryCount == 0) throw new IOException("فایل انتخاب‌شده یک آرشیو ZIP معتبر نیست یا خالی است.");
+            return finalizeImportedSpeechModel(modelsRoot, staging, getDocumentDisplayName(uri), activate);
+        } catch (Exception error) { deleteRecursively(staging); throw error; }
+    }
+    private void copyDocumentTree(Uri treeUri, String documentId, File targetDirectory, String stagingPath, int[] counters, long[] copiedBytes) throws IOException {
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId);
+        String[] projection = new String[] {
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE
+        };
+        try (Cursor cursor = getContext().getContentResolver().query(childrenUri, projection, null, null, null)) {
+            if (cursor == null) return;
+            int idIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+            int nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+            int mimeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE);
+            byte[] buffer = new byte[16384];
+            while (cursor.moveToNext()) {
+                if (++counters[0] > MAX_MODEL_ZIP_ENTRIES) throw new IOException("تعداد فایل‌های داخل پوشه مدل بیش از حد مجاز است.");
+                String childId = idIndex >= 0 ? cursor.getString(idIndex) : null;
+                String childName = nameIndex >= 0 ? cursor.getString(nameIndex) : null;
+                String mimeType = mimeIndex >= 0 ? cursor.getString(mimeIndex) : "";
+                if (childId == null || childName == null || childName.isEmpty() || ".".equals(childName) || "..".equals(childName) || childName.contains("/") || childName.contains("\\") || "__MACOSX".equals(childName)) continue;
+                File target = new File(targetDirectory, childName);
+                if (!target.getCanonicalPath().startsWith(stagingPath)) throw new IOException("پوشه انتخاب‌شده شامل مسیر نامعتبر است.");
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mimeType)) {
+                    if (!target.isDirectory() && !target.mkdirs()) throw new IOException("ساخت پوشه موقت برای مدل ناموفق بود.");
+                    copyDocumentTree(treeUri, childId, target, stagingPath, counters, copiedBytes);
+                } else {
+                    Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId);
+                    try (InputStream input = getContext().getContentResolver().openInputStream(fileUri)) {
+                        if (input == null) continue;
+                        try (FileOutputStream output = new FileOutputStream(target)) {
+                            int count;
+                            while ((count = input.read(buffer)) != -1) {
+                                copiedBytes[0] += count;
+                                if (copiedBytes[0] > MAX_MODEL_EXPANDED_BYTES) throw new IOException("حجم مدل از سقف مجاز ۱.۵ گیگابایت بیشتر است.");
+                                output.write(buffer, 0, count);
+                            }
+                        }
+                    }
+                }
             }
-            return speechModelInfo(destination);
+        }
+    }
+    private JSObject importSpeechModelFolder(Uri treeUri, boolean activate) throws Exception {
+        String rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri);
+        if (rootDocumentId == null || rootDocumentId.isEmpty()) throw new IOException("پوشه انتخاب‌شده قابل خواندن نیست.");
+        File modelsRoot = getSpeechModelsRoot();
+        File staging = new File(modelsRoot, ".import-" + UUID.randomUUID().toString());
+        if (!staging.mkdirs()) throw new IOException("آماده‌سازی فضای موقت مدل ناموفق بود.");
+        try {
+            String stagingPath = staging.getCanonicalPath() + File.separator;
+            int[] counters = new int[] { 0 };
+            long[] copiedBytes = new long[] { 0L };
+            copyDocumentTree(treeUri, rootDocumentId, staging, stagingPath, counters, copiedBytes);
+            if (counters[0] == 0) throw new IOException("پوشه انتخاب‌شده خالی است.");
+            String fallbackName = getDocumentTreeDisplayName(treeUri, rootDocumentId);
+            return finalizeImportedSpeechModel(modelsRoot, staging, fallbackName, activate);
         } catch (Exception error) { deleteRecursively(staging); throw error; }
     }
     private void deleteRecursively(File file) {
@@ -1317,26 +1469,26 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         String modelId = call.getString("modelId", "");
         if (modelId == null) modelId = "";
         if (!modelId.isEmpty()) {
-            if (modelId.contains("/") || modelId.contains("\\") || modelId.startsWith(".")) { call.reject("Invalid speech model identifier."); return; }
+            if (modelId.contains("/") || modelId.contains("\\") || modelId.startsWith(".")) { call.reject("شناسه مدل گفتار نامعتبر است."); return; }
             try {
                 File directory = new File(getSpeechModelsRoot(), modelId);
-                if (!containsValidVoskModelFiles(directory) || !new File(directory, "model.json").isFile()) { call.reject("The selected speech model is not installed or is invalid."); return; }
-            } catch (IOException error) { call.reject("Could not access speech model storage.", null, error); return; }
+                if (!containsValidVoskModelFiles(directory) || !new File(directory, "model.json").isFile()) { call.reject("مدل انتخاب‌شده نصب نیست یا فایل‌های آن ناقص است."); return; }
+            } catch (IOException error) { call.reject("دسترسی به حافظه مدل‌های گفتار ناموفق بود.", null, error); return; }
             speechModelPreferences().edit().putString(ACTIVE_SPEECH_MODEL_ID, modelId).apply();
         } else speechModelPreferences().edit().remove(ACTIVE_SPEECH_MODEL_ID).apply();
-        cancelActiveSpeechRecognition();
+        cancelSpeechRecognitionOnMainThread();
         voskExecutor.execute(this::releaseLoadedVoskModel);
         JSObject result = new JSObject(); result.put("activeModelId", modelId); call.resolve(result);
     }
     @PluginMethod public void deleteSpeechModel(PluginCall call) {
         String modelId = call.getString("modelId");
-        if (modelId == null || modelId.isEmpty() || modelId.contains("/") || modelId.contains("\\") || modelId.startsWith(".")) { call.reject("Invalid speech model identifier."); return; }
+        if (modelId == null || modelId.isEmpty() || modelId.contains("/") || modelId.contains("\\") || modelId.startsWith(".")) { call.reject("شناسه مدل گفتار نامعتبر است."); return; }
         if (modelId.equals(getActiveSpeechModelId())) speechModelPreferences().edit().remove(ACTIVE_SPEECH_MODEL_ID).apply();
-        cancelActiveSpeechRecognition();
+        cancelSpeechRecognitionOnMainThread();
         voskExecutor.execute(() -> {
             releaseLoadedVoskModel();
             try { deleteRecursively(new File(getSpeechModelsRoot(), modelId)); call.resolve(buildSpeechModelsState()); }
-            catch (Exception error) { call.reject("Could not delete the speech model.", null, error); }
+            catch (Exception error) { call.reject("حذف مدل گفتار ناموفق بود.", null, error); }
         });
     }
     private String parseVoskTranscript(String payload, String field) {
@@ -1356,16 +1508,21 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 boolean started = service.startListening(new org.vosk.android.RecognitionListener() {
                     @Override public void onPartialResult(String hypothesis) {
                         if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) return;
-                        String transcript = parseVoskTranscript(hypothesis, "partial");
-                        if (!transcript.isEmpty()) {
-                            JSObject event = new JSObject(); event.put("transcript", transcript); event.put("sessionId", clientSessionId);
+                        String partial = parseVoskTranscript(hypothesis, "partial");
+                        String combined = (lastFinalSpeechTranscript + " " + partial).trim();
+                        if (!combined.isEmpty()) {
+                            JSObject event = new JSObject(); event.put("transcript", combined); event.put("sessionId", clientSessionId);
                             notifyListeners("speechRecognitionPartialResult", event);
                         }
                     }
                     @Override public void onResult(String hypothesis) {
                         if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) return;
                         String transcript = parseVoskTranscript(hypothesis, "text");
-                        if (!transcript.isEmpty()) lastFinalSpeechTranscript = (lastFinalSpeechTranscript + " " + transcript).trim();
+                        if (!transcript.isEmpty()) {
+                            lastFinalSpeechTranscript = (lastFinalSpeechTranscript + " " + transcript).trim();
+                            JSObject event = new JSObject(); event.put("transcript", lastFinalSpeechTranscript); event.put("sessionId", clientSessionId);
+                            notifyListeners("speechRecognitionPartialResult", event);
+                        }
                     }
                     @Override public void onFinalResult(String hypothesis) {
                         if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) return;

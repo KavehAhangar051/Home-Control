@@ -36,6 +36,15 @@ export interface AndroidSpeechModelsState {
   activeModelId: string;
 }
 
+export interface AndroidSpeechModelImportResult {
+  cancelled: boolean;
+  id?: string;
+  name?: string;
+  language?: string;
+  sizeBytes?: number;
+  installedAt?: number;
+}
+
 export interface AndroidLocalNetworkInfo {
   isWifi: boolean;
   hasInternet: boolean;
@@ -72,7 +81,8 @@ interface AndroidRuntimePermissionsPlugin {
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
   isSpeechRecognitionAvailable(): Promise<{ available: boolean }>;
   getSpeechModels(): Promise<AndroidSpeechModelsState>;
-  pickSpeechModel(): Promise<{ cancelled: boolean }>;
+  pickSpeechModel(options?: { activate?: boolean }): Promise<AndroidSpeechModelImportResult>;
+  pickSpeechModelFolder(options?: { activate?: boolean }): Promise<AndroidSpeechModelImportResult>;
   setActiveSpeechModel(options: { modelId: string }): Promise<{ activeModelId: string }>;
   deleteSpeechModel(options: { modelId: string }): Promise<AndroidSpeechModelsState>;
   startSpeechRecognition(options: {
@@ -161,17 +171,30 @@ export async function openAndroidAppSettings(): Promise<boolean> {
   }
 }
 
-
 export async function getAndroidSpeechModels(): Promise<AndroidSpeechModelsState> {
   if (!isAndroidNativeRuntime()) return { models: [], activeModelId: "" };
 
   return AndroidRuntimePermissions.getSpeechModels();
 }
 
-export async function pickAndroidSpeechModel(): Promise<{ cancelled: boolean }> {
-  if (!isAndroidNativeRuntime()) throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
+export async function pickAndroidSpeechModel(options?: {
+  activate?: boolean;
+}): Promise<AndroidSpeechModelImportResult> {
+  if (!isAndroidNativeRuntime()) {
+    throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
+  }
 
-  return AndroidRuntimePermissions.pickSpeechModel();
+  return AndroidRuntimePermissions.pickSpeechModel(options);
+}
+
+export async function pickAndroidSpeechModelFolder(options?: {
+  activate?: boolean;
+}): Promise<AndroidSpeechModelImportResult> {
+  if (!isAndroidNativeRuntime()) {
+    throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
+  }
+
+  return AndroidRuntimePermissions.pickSpeechModelFolder(options);
 }
 
 export async function setAndroidActiveSpeechModel(modelId: string | null): Promise<void> {
@@ -180,7 +203,8 @@ export async function setAndroidActiveSpeechModel(modelId: string | null): Promi
 }
 
 export async function deleteAndroidSpeechModel(modelId: string): Promise<AndroidSpeechModelsState> {
-  if (!isAndroidNativeRuntime()) throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
+  if (!isAndroidNativeRuntime())
+    throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
 
   return AndroidRuntimePermissions.deleteSpeechModel({ modelId });
 }

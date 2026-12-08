@@ -1,3 +1,10 @@
+## 1.26.0 / Native 1.5.0 — Fix Vosk dynamic-graph model validation & add mobile folder import
+
+- Fixes Android Vosk model validation in `AndroidRuntimePermissionsPlugin` so modern dynamic-graph Vosk models without `graph/words.txt` (including `vosk-model-small-fa-0.42.zip` using `graph/HCLr.fst`, `graph/Gr.fst`, and `graph/disambig_tid.int`) as well as static-graph (`HCLG.fst`) V2 and V1 layouts are accepted, including nested archives and `./`-prefixed ZIP entries.
+- Relaxes the Android SAF file picker MIME type to `*/*` so `.zip` archives transferred via USB, messengers, or browsers are always selectable, and adds `pickSpeechModelFolder` (`ACTION_OPEN_DOCUMENT_TREE` + `DocumentsContract`) to import already-extracted Vosk model directories into app-private storage with identical path-safety and 1.5 GB limits.
+- Improves live Vosk partial/final transcript continuity and main-thread safety when stopping or switching speech models.
+- Upgrades the Android-only `SpeechModelManager` UI to clearly display the active speech AI engine, support both ZIP and folder import, auto-activate the first introduced model, provide an explicit model assignment button, and surface clear Persian guidance when an older APK needs updating. Dashboard MINOR + Native MINOR release (Android `versionCode`: 79225).
+
 ## 1.25.0 — Product-ready sensor analytics
 
 - Adds a per-sensor 24-hour summary with current, minimum, maximum and average values plus the last sample time.
