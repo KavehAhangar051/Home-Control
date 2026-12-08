@@ -1,4 +1,4 @@
-import { sampleEqualArcCubicBezier } from "@/lib/gpuLut";
+import { sampleEqualArcCubicBezierInto } from "@/lib/gpuLut";
 import type { BezierWireGeometry } from "./canvasGeometry";
 
 export const WIRE_PARTICLE_DURATION_MS = 1300;
@@ -27,16 +27,8 @@ export function buildWireParticleTrack(geometry: BezierWireGeometry): WirePartic
 
   if (cached) return cached;
 
-  const samples = sampleEqualArcCubicBezier(geometry, WIRE_PARTICLE_SAMPLE_STEPS);
-  const points = new Float32Array(samples.length * 2);
-
-  for (let index = 0; index < samples.length; index += 1) {
-    const sample = samples[index];
-    const offset = index * 2;
-
-    points[offset] = sample?.x ?? 0;
-    points[offset + 1] = sample?.y ?? 0;
-  }
+  const points = new Float32Array((WIRE_PARTICLE_SAMPLE_STEPS + 1) * 2);
+  sampleEqualArcCubicBezierInto(geometry, WIRE_PARTICLE_SAMPLE_STEPS, points);
 
   const track = { points };
   wireParticleTrackCache.set(geometry, track);

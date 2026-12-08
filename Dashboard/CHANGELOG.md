@@ -1,6 +1,7 @@
-## 1.21.5 — Pause hidden-tab performance sampling
+## 1.21.6 — Reduce Canvas wire particle setup allocations
 
 - Pauses opt-in frame-cadence diagnostics while the document is hidden and resumes with a fresh timestamp when visible, preventing background suspension gaps from being counted as dropped frames.
+- Samples Bezier particle paths directly into packed track buffers and reuses bounded scratch arrays, eliminating per-wire temporary typed arrays and per-point object allocations while preserving the existing sample count, rounding and animation behavior.
 - Cleans up the visibility listener and any pending animation frame when the observer unmounts. No device, MQTT, Worker, persistence, or Native contracts change.
 
 ## 1.21.4 — Clarify IoT persistence failures

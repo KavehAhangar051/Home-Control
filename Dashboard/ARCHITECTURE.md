@@ -882,6 +882,12 @@ The Android shell uses Capacitor 8.6.3 and packages the existing static Next.js 
 - **Behavior contract:** Node rectangle updates must remain immutable (replace the changed rectangle object). This matches the Canvas state update model; in-place mutation would invalidate reference-based caching and is not supported by the cache.
 - **Measurement status:** Reduces repeated Bezier construction and stabilizes memoized child props for unaffected edges at source level; confirm with a node-drag trace on a dense canvas.
 
+## 53. Allocation-Free Canvas Wire Particle Track Sampling (8 December 2026)
+
+- `lib/gpuLut.ts` adds a caller-owned packed-buffer Bezier sampler that reuses bounded module scratch arrays instead of allocating three temporary typed arrays, a point array, and per-sample objects for every wire.
+- `wireParticleGeometry.ts` writes directly into each immutable track's `Float32Array`; sample count, equal-arc interpolation, two-decimal coordinate rounding, particle timing, and rendering output remain unchanged.
+- CodSpeed baseline on `main` (commit `7628091`): cold construction of 96 tracks costs 22.9 ms simulated CPU, with `sampleEqualArcCubicBezier` accounting for 91.2%. Re-measure the same benchmark after this change; no improvement percentage is claimed before a comparable run.
+
 ## 44. Skip Pin-State Subscriptions for Unbound Canvas Wires (29 November 2026)
 
 - **`features/iot/components/canvas/CanvasWiresLayer.tsx`:** Separate the static SVG wire renderer from the pin-aware subscription wrapper. Connections without a `pin` now render with `isActive=false` and do not subscribe to the global IoT store. Signal-particle components are also mounted only for pin-bound connections. This removes inert Zustand subscriptions (and unused particle component instances) from non-device workflow/structural wires while preserving active-state rendering for bound wires.

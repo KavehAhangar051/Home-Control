@@ -341,6 +341,10 @@ export function lookupCursorLerpAlpha(dtMs: number): number {
 const BEZIER_FINE_SAMPLES = 48;
 
 /** Packed `[B0, B1, B2, B3]` Bernstein polynomial weights for `t = i / 48`. */
+const BEZIER_SAMPLE_XS = new Float32Array(BEZIER_FINE_SAMPLES + 1);
+const BEZIER_SAMPLE_YS = new Float32Array(BEZIER_FINE_SAMPLES + 1);
+const BEZIER_SAMPLE_ARC_LENGTHS = new Float32Array(BEZIER_FINE_SAMPLES + 1);
+
 const BEZIER_BASIS_LUT: Float32Array = (() => {
   const table = new Float32Array((BEZIER_FINE_SAMPLES + 1) * 4);
 
@@ -425,6 +429,91 @@ export function sampleEqualArcCubicBezier(
   }
 
   return points;
+}
+
+/**
+ * Samples a cubic Bezier curve into a caller-owned packed x/y buffer.
+ * Shared scratch arrays avoid allocating three temporary LUTs and per-point objects
+ * for each active wire. The function is synchronous and never retains the output.
+ */
+export function sampleEqualArcCubicBezierInto(
+  curve: CubicBezierCurve,
+  outputSteps: number,
+  output: Float32Array,
+): void {
+  const count = Math.max(2, outputSteps);
+  const requiredLength = (count + 1) * 2;
+
+  if (output.length < requiredLength) {
+    throw new RangeError(`Bezier output buffer requires at least ${requiredLength} values.`);
+  }
+
+  for (let i = 0; i <= BEZIER_FINE_SAMPLES; i++) {
+    const offset = i * 4;
+    const b0 = BEZIER_BASIS_LUT[offset];
+    const b1 = BEZIER_BASIS_LUT[offset + 1];
+    const b2 = BEZIER_BASIS_LUT[offset + 2];
+    const b3 = BEZIER_BASIS_LUT[offset + 3];
+
+    const px = b0 * curve.startX + b1 * curve.control1X + b2 * curve.control2X + b3 * curve.endX;
+    const py = b0 * curve.startY + b1 * curve.control1Y + b2 * curve.control2Y + b3 * curve.endY;
+
+    BEZIER_SAMPLE_XS[i] = px;
+    BEZIER_SAMPLE_YS[i] = py;
+
+    if (i > 0) {
+      const dx = px - BEZIER_SAMPLE_XS[i - 1];
+      const dy = py - BEZIER_SAMPLE_YS[i - 1];
+      BEZIER_SAMPLE_ARC_LENGTHS[i] =
+        BEZIER_SAMPLE_ARC_LENGTHS[i - 1] + Math.hypot(dx, dy);
+    } else {
+      BEZIER_SAMPLE_ARC_LENGTHS[i] = 0;
+    }
+  }
+
+  const totalLength = BEZIER_SAMPLE_ARC_LENGTHS[BEZIER_FINE_SAMPLES];
+
+  if (totalLength <= 0.001) {
+    for (let index = 0; index <= count; index++) {
+      const offset = index * 2;
+      output[offset] = curve.startX;
+      output[offset + 1] = curve.startY;
+    }
+
+    return;
+  }
+
+  let fineCursor = 0;
+
+  for (let index = 0; index <= count; index++) {
+    const targetDistance = (index / count) * totalLength;
+
+    while (
+      fineCursor < BEZIER_FINE_SAMPLES - 1 &&
+      BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1] < targetDistance
+    ) {
+      fineCursor += 1;
+    }
+
+    const segmentStart = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor];
+    const segmentLength =
+      BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1] - segmentStart;
+    const alpha = segmentLength > 0 ? (targetDistance - segmentStart) / segmentLength : 0;
+    const offset = index * 2;
+
+    output[offset] =
+      Math.round(
+        (BEZIER_SAMPLE_XS[fineCursor] +
+          (BEZIER_SAMPLE_XS[fineCursor + 1] - BEZIER_SAMPLE_XS[fineCursor]) * alpha) *
+          100,
+      ) / 100;
+    output[offset + 1] =
+      Math.round(
+        (BEZIER_SAMPLE_YS[fineCursor] +
+          (BEZIER_SAMPLE_YS[fineCursor + 1] - BEZIER_SAMPLE_YS[fineCursor]) * alpha) *
+          100,
+      ) / 100;
+  }
 }
 
 // ---------------------------------------------------------------------------
