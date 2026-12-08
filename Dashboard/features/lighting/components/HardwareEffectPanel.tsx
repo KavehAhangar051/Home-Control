@@ -7,16 +7,16 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { Segment } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import type { Segment } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
 import {
   publishStartLightingEffect,
   publishStopLightingEffect,
-} from "@/features/iot/services/mqtt/segmentPublishers";
-import { isAnalogOutputSegment } from "@/features/iot/utils/analogOutput";
-import { formatSegmentPinLabel, isValidManagedPin } from "@/features/iot/utils/auxNodeUtils";
-import { normalizeRuleEffectConfig, type RuleEffectConfig } from "@/features/iot/utils/outputDevice";
-import { RuleEffectActionFields } from "@/features/settings/components/conditions-section/RuleEffectActionFields";
+} from "@/features/iot";
+import { isAnalogOutputSegment } from "@/features/iot";
+import { formatSegmentPinLabel, isValidManagedPin } from "@/features/iot";
+import { normalizeRuleEffectConfig, type RuleEffectConfig } from "@/features/iot";
+import { RuleEffectActionFields } from "@/features/iot";
 import { stopFlasher } from "../lightingEngine";
 
 interface HardwareEffectPanelProps {

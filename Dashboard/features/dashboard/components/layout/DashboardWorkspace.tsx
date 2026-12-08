@@ -9,8 +9,8 @@ import {
   useDashboardActions,
   useDashboardStatus,
 } from "@/features/dashboard/context/DashboardContext";
-import WelcomePortal from "@/features/iot";
-import WorkspaceSkeleton from "@/features/iot";
+import { WelcomePortal } from "@/features/iot";
+import { WorkspaceSkeleton } from "@/features/iot";
 import type { WorkspaceDisplayMode } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";

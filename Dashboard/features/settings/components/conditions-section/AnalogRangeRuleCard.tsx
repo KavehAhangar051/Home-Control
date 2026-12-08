@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { AnalogRangeRule, Segment } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
-import { RuleGuardConditionsEditor } from "@/features/settings/components/shared/ActionConditionsEditor";
+import { RuleGuardConditionsEditor } from "@/features/iot";
 import { AnalogRangeActionsEditor } from "./AnalogRangeActionsEditor";
 
 const GAUGE_TONES = ["accent", "success", "warning", "danger", "neutral"] as const;

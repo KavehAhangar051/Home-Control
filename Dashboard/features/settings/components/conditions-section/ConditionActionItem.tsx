@@ -21,7 +21,7 @@ import {
 } from "@/features/iot";
 import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
 import { MacroHttpActionFields } from "@/features/settings/components/macros-section/MacroHttpActionFields";
-import { RuleEffectActionFields } from "./RuleEffectActionFields";
+import { RuleEffectActionFields } from "@/features/iot";
 import { RuleGuardConditionsEditor } from "@/features/iot";
 
 export interface ConditionAction {

@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import AudioInitializer from "@/components/AudioInitializer";
-import DashboardStyles from "@/features/iot";
+import { DashboardStyles } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
 import { useMediaQuery } from "@/features/iot";
 import { usePageVisibility } from "@/features/iot";
