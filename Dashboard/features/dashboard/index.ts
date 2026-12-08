@@ -5,4 +5,3 @@
 
 export { MacroGlyph } from "./components/widgets/MacroSidebar";
 
-export { default as MacroSidebar } from "./components/widgets/MacroSidebar";

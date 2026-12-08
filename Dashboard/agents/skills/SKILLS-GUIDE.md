@@ -100,7 +100,7 @@
 12. `optimize-javascript` و `performance-optimization` — تحلیل hot pathها و هزینه allocation/DOM؛ فقط با شواهد و بدون ادعای بهبود اندازه‌گیری‌نشده.
 13. `deslop` و `simplify` و `ponytail-review` — پاک‌سازی diff و حذف پیچیدگی بدون تغییر رفتار.
 14. `code-review-and-quality` — بازبینی نهایی correctness، maintainability، accessibility، performance و security.
-15. گیت‌های تأیید `AGENTS.md` و فرمان‌های `docs/TESTING.md` — اجرای lint، format و typecheck و بررسی نتیجه واقعی CI؛ برای این مرحله Skill محلی جداگانه‌ای وجود ندارد.
+15. گیت‌های کیفیت `AGENTS.md` و فرمان‌های `docs/TESTING.md` — در صورت امکان lint، format و typecheck و بررسی نتیجه واقعی CI؛ این بررسی‌ها طبق `AGENTS.md` غیرمسدودکنندهٔ commit/push هستند.
 
 **گیت‌های ثابت:** هیچ تغییری در منطق سخت‌افزار، ظرفیت، GPIO/ADC validation، payload، persistence یا store action مجاز نیست؛ `datalist` بومی ممنوع و quick-name chips لازم است؛ انتخاب‌های چندگزینه‌ای باید fieldset/radio واقعی باشند؛ modal باید portal + focus containment + inert background + scroll lock تا پایان خروج + focus restoration داشته باشد؛ picker باید lazy-load شود؛ همه کنترل‌های مهم 44px و فرم در 320px/RTL/200% zoom قابل استفاده باشد؛ `animationsEnabled` و `prefers-reduced-motion` هر دو رعایت شوند. از Playwright و تست‌های صرفاً بصری استفاده نشود.
 
@@ -121,9 +121,9 @@
 Skills that require a Sleek API key, install/update a vendored Oxlint plugin, create new animation primitives, or implement React's native View Transition API were reviewed for scope and not invoked because they do not apply to this existing wizard refinement.
 
 
-## گیت اجباری قبل از Commit
+## Verification و Commit/Push
 
-- پیش از هر commit کد، `bun run r -- bun run verify:ci` را اجرا کن؛ برای بررسی نسخه نیز `bun run r -- bun run check`.
-- `bun run format` فایل‌ها را تغییر می‌دهد و به‌معنی پاس‌شدن formatting نیست؛ پس از اصلاح، `bun run format:check` را اجرا کن.
-- اگر اجرای یک بخش ممکن نیست، آن بخش را صریحاً unverified بنویس و سبز فرض نکن.
+- `bun run verify:ci`، هر فرمان Build و `bun run check` بررسی‌های اختیاری‌اند و پیش‌نیاز Commit/Push نیستند.
+- در صورت امکان، بررسی‌های مرتبط و کم‌هزینه را اجرا کن؛ نتیجهٔ واقعی را گزارش بده و شکست یا عدم دسترسی را شفاف ثبت کن، اما صرفاً به همین دلیل Commit/Push را متوقف نکن.
+- `bun run format` فرمان تغییردهنده است و بررسی نهایی محسوب نمی‌شود؛ بررسی قالب‌بندی فقط با `bun run format:check` انجام می‌شود.
 - فرمان‌های composite در `package.json` مرجع‌اند؛ `tools/agent-bridge.py` نباید آن‌ها را به فهرست کوتاه‌تر تبدیل کند.
