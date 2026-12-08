@@ -66,6 +66,11 @@ const CustomCursor = dynamic(
   { ssr: false },
 );
 
+const SensorAnalyticsRecorder = dynamic(
+  () => import("@/features/iot/components/analytics/SensorAnalyticsRecorder"),
+  { ssr: false, loading: () => null },
+);
+
 const ScrollToTopButton = dynamic(() => import("../widgets/ScrollToTopButton"), {
   ssr: false,
 });
@@ -112,6 +117,7 @@ export default function DashboardContainer() {
   return (
     <>
       <AudioInitializer />
+      <SensorAnalyticsRecorder />
       {isPostPaintReady && hasFinePointer && animationsEnabled && (
         <CustomCursor enabled={animationsEnabled} />
       )}

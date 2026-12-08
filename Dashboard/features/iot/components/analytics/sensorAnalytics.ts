@@ -6,6 +6,7 @@ export interface SensorHistoryPoint {
 export type SensorHistory = Record<string, SensorHistoryPoint[]>;
 
 export const SENSOR_HISTORY_STORAGE_KEY = "home-control:sensor-analytics:v1";
+export const SENSOR_HISTORY_UPDATED_EVENT = "home-control:sensor-analytics:updated";
 export const SENSOR_HISTORY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const SENSOR_HISTORY_MAX_POINTS = 2880;
 

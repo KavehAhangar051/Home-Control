@@ -49,12 +49,11 @@ import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { createRetryablePreloader, preloadWorkspaceSection } from "./preloadWorkspaceSection";
 
-type MobileDockTabId = Exclude<WorkspaceView, "profile"> | "macros";
+type MobileDockTabId = Exclude<WorkspaceView, "profile" | "analytics"> | "macros";
 
 function isMobileDockTabId(value: string | null): value is MobileDockTabId {
   return (
     value === "home" ||
-    value === "analytics" ||
     value === "modules" ||
     value === "lighting" ||
     value === "automations" ||
@@ -74,7 +73,7 @@ const DISPLAY_MODE_OPTIONS: ReadonlyArray<{
   { id: "spatial", label: "سه‌بعدی", icon: Box },
 ];
 
-const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "analytics", "lighting"];
+const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "lighting"];
 const DOCK_PANEL_PRELOAD_DELAY_MS = 240;
 
 const preloadMobileDockMacrosPanelOnce = createRetryablePreloader(
@@ -395,15 +394,24 @@ export default function MobileDockNav() {
                 </div>
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic("tap");
+                setActiveWorkspaceView("analytics");
+                setOpenPanel(null);
+              }}
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3 text-right text-xs font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+            >
+              <span className="flex items-center gap-2">
+                <Activity className="size-4 text-accent3" aria-hidden="true" />
+                تحلیل سنسورها
+              </span>
+              <ChevronLeft className="size-3.5 text-text-muted" aria-hidden="true" />
+            </button>
           </div>
         ),
-      },
-      {
-        id: "analytics",
-        label: "تحلیل",
-        ariaLabel: "تحلیل سنسورها",
-        icon: <Activity className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />,
-        content: null,
       },
       {
         id: "modules",
@@ -529,6 +537,7 @@ export default function MobileDockNav() {
     hasLightingSegments,
     recentMacroId,
     selectedGroupFilter,
+    setActiveWorkspaceView,
     visibleMacros,
     workspaceDisplayMode,
   ]);
