@@ -41,8 +41,9 @@ export function isCapacitorNativePlatform(): boolean {
   try {
     const nativeResult = capacitor?.isNativePlatform?.();
 
-    if (typeof nativeResult === "boolean") return nativeResult;
-    if (typeof capacitor?.isNative === "boolean") return capacitor.isNative;
+    if (nativeResult === true || nativeResult === false) return nativeResult;
+
+    if (capacitor?.isNative === true || capacitor?.isNative === false) return capacitor.isNative;
   } catch {
     return false;
   }
