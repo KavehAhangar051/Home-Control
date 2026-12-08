@@ -6,6 +6,7 @@
 #include <ArduinoWebsockets.h>
 #include <Events/IEventDispatcher.h>
 #include <Optimization/CompilerTraits.h>
+#include <AppEvents.h>
 #include "WebSocketConfig.h"
 #include "../parsers/WsClientParser.h"
 
@@ -34,6 +35,7 @@ public:
   void sendText(const String& payload);
   void requestConfig();
   void syncPinState(int pin, bool state, int16_t analogValue = -1, uint8_t resolution = 0);
+  void reportRuleEvent(const CloudRuleEventRequestEvent& event);
   void setExternalTlsBusyCheck(TlsBusyCheck fn) { externalTlsBusy_ = fn; }
   bool isConnecting() const { return (flags_ & FLAG_CONNECTING) != 0; }
 

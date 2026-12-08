@@ -274,6 +274,11 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
 
         SegmentConfig& seg = *activeSegPtr;
         seg.reset();
+        seg.rule.workerHigh = kvp.getInt("wh", 0) > 0;
+        seg.rule.workerLow = kvp.getInt("wl", 0) > 0;
+        seg.rule.workerRangeEnterMask = static_cast<uint8_t>(kvp.getInt("we", 0) & 0x3F);
+        seg.rule.workerRangeExitMask = static_cast<uint8_t>(kvp.getInt("wx", 0) & 0x3F);
+        seg.rule.workerRangeGuardMask = static_cast<uint8_t>(kvp.getInt("wrg", 0) & 0x3F);
         strncpy(seg.id, idBuf, sizeof(seg.id) - 1);
         strncpy(seg.type, typeBuf, sizeof(seg.type) - 1);
 
@@ -383,6 +388,9 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
               if (c < static_cast<int>(MAX_RULE_ACTIONS_PER_SIDE)) {
                 RuleAction& act = activeSegPtr->rule.highActions[c];
                 act.reset();
+                act.workerOnly = kvp.getInt("w", 0) > 0;
+                const int rawActionIndex = kvp.getInt("ix", c);
+                act.actionIndex = static_cast<uint8_t>(rawActionIndex < 0 ? 0 : (rawActionIndex >= MAX_RULE_ACTIONS_PER_SIDE ? MAX_RULE_ACTIONS_PER_SIDE - 1 : rawActionIndex));
                 act.targetPin = targetPin;
                 act.requiredHoldTime = holdTime;
                 act.targetValue = targetVal;

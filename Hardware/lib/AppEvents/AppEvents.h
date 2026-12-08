@@ -222,6 +222,35 @@ struct CloudSyncRequestEvent {
       : pin(p), state(s), analogValue(analogVal), resolution(res) {}
 };
 
+struct CloudRuleActionResult {
+  uint8_t index;
+  bool conditionsPassed;
+  bool hasLocalConditions;
+};
+
+/** Emitted only for input transitions with at least one Worker-owned rule branch. */
+struct CloudRuleEventRequestEvent {
+  static constexpr const char* Name = "cloud.rule_event";
+  int pin;
+  bool state;
+  int16_t analogValue;
+  uint8_t resolution;
+  bool isAnalogRange;
+  uint8_t rangeId;
+  bool entering;
+  bool conditionsPassed;
+  bool hasLocalConditions;
+  uint8_t workerActionCount;
+  CloudRuleActionResult workerActions[MAX_RULE_ACTIONS_PER_SIDE];
+
+  CloudRuleEventRequestEvent(int sourcePin, bool inputState, int16_t rawValue = RULE_ANALOG_VALUE_UNSET,
+                             uint8_t res = 0)
+      : pin(sourcePin), state(inputState), analogValue(rawValue), resolution(res), isAnalogRange(false),
+        rangeId(0), entering(false), conditionsPassed(true), hasLocalConditions(false), workerActionCount(0) {
+    for (uint8_t i = 0; i < MAX_RULE_ACTIONS_PER_SIDE; ++i) workerActions[i] = {0, true, false};
+  }
+};
+
 /**
  * @struct AuxNodeUpsertRequestEvent
  * @brief Request to register or update an auxiliary ESP node (MAC address, capacity, chip type, name).

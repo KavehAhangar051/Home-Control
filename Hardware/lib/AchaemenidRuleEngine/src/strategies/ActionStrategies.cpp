@@ -137,7 +137,7 @@ static void scheduleDeferredRuleAction(RuleContext& ctx, int targetPin, bool sta
  * @param ctx System context providing timers, event bus, and pin manager.
  */
 HOT_PATH void ActionExecutor::execute(const RuleAction& act, int sourcePin, RuleContext& ctx) {
-  if (UNLIKELY(act.targetPin < 0 || ctx.pinManager == nullptr)) return;
+  if (UNLIKELY(act.workerOnly || act.targetPin < 0 || ctx.pinManager == nullptr)) return;
   if (!ConditionEvaluator::evaluateAll(act.conditions, act.conditionCount, act.conditionLogic, ctx.pinManager)) {
     return;
   }
@@ -154,7 +154,7 @@ HOT_PATH bool ActionExecutor::executeMatchingHold(const RuleAction* actions, int
   // Phase 1: Evaluate all matching actions against the pre-execution pin snapshot
   // so earlier actions in the batch cannot alter conditions seen by sibling actions.
   for (int i = 0; i < safeCount; ++i) {
-    if (actions[i].requiredHoldTime == matchHoldTime &&
+    if (!actions[i].workerOnly && actions[i].requiredHoldTime == matchHoldTime &&
         ConditionEvaluator::evaluateAll(actions[i].conditions, actions[i].conditionCount, actions[i].conditionLogic,
                                         ctx.pinManager)) {
       passMask |= static_cast<uint16_t>(1U << i);

@@ -64,8 +64,6 @@ static void onAnalogChanged_cached(const AnalogInputChange& ch, const RuleConfig
   }
   if (ch.thresholdChanged) {
     if (ruleEngine) ruleEngine->handleInput(ch.pin, ch.thresholdState, ch.durationSec, r);
-  } else if (ch.valueChanged && !ch.rangeMaskChanged && ruleEngine) {
-    ruleEngine->scheduleCloudSync(ch.pin);
   }
 }
 
