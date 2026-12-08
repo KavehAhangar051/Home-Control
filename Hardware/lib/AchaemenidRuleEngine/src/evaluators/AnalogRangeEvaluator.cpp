@@ -1,6 +1,7 @@
 #include "AnalogRangeEvaluator.h"
 #include "../strategies/ActionStrategies.h"
 #include "ConditionEvaluator.h"
+#include <AppEvents.h>
 #include <Optimization/XtensaAnalogAsm.h>
 #include <Utilities/logging.h>
 
@@ -66,8 +67,9 @@ HOT_PATH uint8_t AnalogRangeEvaluator::evaluate(int sourcePin, uint16_t value, u
     }
 
     const uint8_t rangeBit = static_cast<uint8_t>(1U << i);
-    const bool workerEdge =
-        entered ? ((rule.workerRangeEnterMask & rangeBit) != 0U) : ((rule.workerRangeExitMask & rangeBit) != 0U);
+    const bool workerEnterEdge = (rule.workerRangeEnterMask & rangeBit) != 0U;
+    const bool workerExitEdge = (rule.workerRangeExitMask & rangeBit) != 0U;
+    const bool workerEdge = entered ? workerEnterEdge : workerExitEdge;
     const bool workerOwnsGuard = (rule.workerRangeGuardMask & rangeBit) != 0U;
     if (workerEdge && (localConditionsPassed || workerOwnsGuard) && _ctx.eventBus != nullptr) {
       CloudRuleEventRequestEvent workerEvent{

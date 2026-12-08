@@ -245,8 +245,16 @@ struct CloudRuleEventRequestEvent {
 
   CloudRuleEventRequestEvent(int sourcePin, bool inputState, int16_t rawValue = RULE_ANALOG_VALUE_UNSET,
                              uint8_t res = 0)
-      : pin(sourcePin), state(inputState), analogValue(rawValue), resolution(res), isAnalogRange(false),
-        rangeId(0), entering(false), conditionsPassed(true), hasLocalConditions(false), workerActionCount(0) {
+      : pin(sourcePin),
+        state(inputState),
+        analogValue(rawValue),
+        resolution(res),
+        isAnalogRange(false),
+        rangeId(0),
+        entering(false),
+        conditionsPassed(true),
+        hasLocalConditions(false),
+        workerActionCount(0) {
     for (uint8_t i = 0; i < MAX_RULE_ACTIONS_PER_SIDE; ++i) {
       workerActions[i] = {0, true, false};
     }

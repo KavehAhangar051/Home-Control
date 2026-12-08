@@ -107,10 +107,11 @@ void AchaemenidWebSocketClient::reportRuleEvent(const CloudRuleEventRequestEvent
         event.workerActionCount > MAX_RULE_ACTIONS_PER_SIDE ? MAX_RULE_ACTIONS_PER_SIDE : event.workerActionCount;
     for (uint8_t i = 0; i < count; ++i) {
       const CloudRuleActionResult& action = event.workerActions[i];
-      const int appended = std::snprintf(payload + offset, sizeof(payload) - offset,
-          "%s{\"index\":%u,\"conditionsPassed\":%s,\"hasLocalConditions\":%s}",
-          i == 0 ? "" : ",", static_cast<unsigned int>(action.index),
-          action.conditionsPassed ? "true" : "false", action.hasLocalConditions ? "true" : "false");
+      const int appended =
+          std::snprintf(payload + offset, sizeof(payload) - offset,
+                        "%s{\\\"index\\\":%u,\\\"conditionsPassed\\\":%s,\\\"hasLocalConditions\\\":%s}",
+                        i == 0 ? "" : ",", static_cast<unsigned int>(action.index),
+                        action.conditionsPassed ? "true" : "false", action.hasLocalConditions ? "true" : "false");
       if (appended <= 0 || static_cast<size_t>(appended) >= sizeof(payload) - offset) return;
       offset += static_cast<size_t>(appended);
     }
