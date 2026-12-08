@@ -1,3 +1,9 @@
+## 1.13.6 — Optimize Cloudflare configuration synchronization
+
+- Prevents live digital/PWM output changes from triggering full configuration uploads; pin state continues through the existing pin-specific Worker endpoints.
+- Removes the fixed 1200ms debounce and additional 800ms idle wait for durable configuration changes, coalescing synchronous store updates before persistence.
+- Preserves full configuration writes for durable settings, manual-save behavior, Worker API contracts, MQTT/Local WebSocket hardware dispatch, ESP32 behavior and Native code.
+
 ## 1.13.5 — Harden local transport and development tooling
 
 - Builds Local WebSocket state maps only from validated managed-pin entries, avoids dynamic property writes from remote values, and removes raw device payloads from state-sync logs.

@@ -21,6 +21,13 @@ This document is the primary technical guide for contributors and coding agents 
 
 ---
 
+## Cloudflare Dashboard configuration synchronization (8 December 2026)
+
+- `useCloudflarePush.ts` watches durable configuration fields rather than every mutable segment object. Live output fields (`state`, `analogValue`, and `lastNonZeroValue`) are excluded from the full-configuration change comparison.
+- Digital and PWM output state continues through the existing pin-specific `POST /pins/{pin}` and batch `POST /pins/batch` operations in `deviceGatewayAdapter.ts`. A live pin update must not trigger a full `POST /config` snapshot.
+- Durable configuration edits are coalesced within the current microtask and persisted immediately after that synchronous update batch. The former fixed 1200ms debounce plus 800ms idle wait is removed. Idle scheduling remains only for the initial signature baseline and browser-local cache writes.
+- Full `/config` writes remain appropriate for structural configuration changes (segments, rules, automations, macros, Wi-Fi and MQTT settings). The existing HTTP endpoints are sufficient for request/response writes; a new Dashboard WebSocket is not introduced because it would not reduce payload size or solve KV consistency. Add a real-time channel only when server-pushed multi-client synchronization becomes a product requirement.
+
 ## Personal preference synchronization (5 December 2026)
 
 - The personal-preferences bridge compares only the preference fields that changed before materializing a snapshot, avoiding per-update object allocation and shallow-entry scans on unrelated IoT state updates.
@@ -607,7 +614,7 @@ When uncertain, prefer inspecting existing patterns and protocol documents over 
 - **Reusable Idle Scheduler & Safe Storage Coalescer (`lib/asyncScheduler.ts`):**
   - `scheduleIdleTask` wraps `requestIdleCallback` (with bounded `setTimeout` fallback) and `scheduleIdleStorageWrite` / `cancelIdleStorageWrite` / `flushIdleStorageWrites` coalesce per-key `JSON.stringify` + `localStorage.setItem` writes into browser idle slices with automatic `pagehide` and `visibilitychange` (`hidden`) flush guarantees so zero user state is lost on tab close.
 - **Idle-deferred Cloudflare & Web Storage serialization (`useCloudflarePush.ts`, `buildEspConfig.ts`, `useCloudflareInit.ts`, `canvasStorage.ts`, `workflowStorage.ts`, `useTrellisWorkspaceController.ts`):**
-  - `useCloudflarePush` no longer executes synchronous `JSON.stringify(buildEspConfig(state))` on every 60 Hz slider/color change; it resets the `1200ms` debounce immediately and runs serialization/diffing inside `scheduleIdleTask` only after interaction settles (and establishes initial baselines on idle).
+  - `useCloudflarePush` compares durable segment configuration fields while ignoring live output values (`state`, `analogValue`, `lastNonZeroValue`), so pin updates use the existing pin-specific Cloudflare endpoints instead of causing full `/config` writes. Durable edits are coalesced in one microtask with no fixed debounce/idle wait; only the initial signature baseline remains idle-deferred.
   - `cached_esp_config`, Canvas settings/nodes/viewport, Workflow Studio state, and Trellis preset writes update in-memory caches synchronously and defer `JSON.stringify` + `localStorage.setItem` to `scheduleIdleStorageWrite` (preserving synchronous writes when injected custom `storage` mocks are supplied).
 - **Consolidated Workflow Runtime & Non-Pin Node Isolation (`useWorkflowRuntime.ts`, `WorkflowStudio.tsx`):**
   - All active workflow countdown timers share **one single 1-second `setInterval`** committing one batched state update per second instead of N independent timers.

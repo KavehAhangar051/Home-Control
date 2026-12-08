@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useRef } from "react";
-import { shallow } from "zustand/shallow";
 import type { IoTStoreState } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isCloudflareEnabled } from "@/features/iot/services/cloudflareService";
@@ -10,10 +9,55 @@ import { buildEspConfig, persistStoreConfigToCloudflare } from "./core/buildEspC
 import { evaluateCloudflarePushTransition } from "./core/cloudflareSyncCoordinator";
 
 /**
- * Projects only the ESP32/Cloudflare-persisted fields from `useIoTStore`.
- * Combined with Zustand 5 `subscribeWithSelector` + `shallow`, transient UI/pin updates
- * never wake the Cloudflare config serializer.
+ * Runtime output values have their own pin-specific Cloudflare endpoints. They must not
+ * invalidate the durable configuration snapshot or trigger a full `/config` write.
  */
+type Segment = IoTStoreState["segments"][number];
+
+const CONFIG_SEGMENT_FIELDS = [
+  "id",
+  "type",
+  "pin",
+  "title",
+  "group",
+  "icon",
+  "stateLabels",
+  "mode",
+  "auto_off",
+  "pwmResolution",
+  "pwmFrequency",
+  "adcResolution",
+  "analogInputSource",
+  "analogInterpretation",
+  "adcSampleIntervalMs",
+  "adcDeltaThreshold",
+  "adcHighThreshold",
+  "adcLowThreshold",
+  "isVirtual",
+  "nodeId",
+  "remotePin",
+  "outputCategory",
+  "rule",
+] as const satisfies ReadonlyArray<keyof Segment>;
+
+function areSegmentsConfigEqual(previous: Segment[], next: Segment[]): boolean {
+  if (previous === next) return true;
+  if (previous.length !== next.length) return false;
+
+  for (let index = 0; index < previous.length; index++) {
+    const previousSegment = previous[index];
+    const nextSegment = next[index];
+
+    if (previousSegment === nextSegment) continue;
+
+    for (const field of CONFIG_SEGMENT_FIELDS) {
+      if (!Object.is(previousSegment[field], nextSegment[field])) return false;
+    }
+  }
+
+  return true;
+}
+
 function selectWatchedConfigSlice(state: IoTStoreState) {
   return {
     segments: state.segments,
@@ -26,6 +70,23 @@ function selectWatchedConfigSlice(state: IoTStoreState) {
     wifiApConfig: state.wifiApConfig,
     mqttConfig: state.mqttConfig,
   };
+}
+
+function areWatchedConfigSlicesEqual(
+  previous: ReturnType<typeof selectWatchedConfigSlice>,
+  next: ReturnType<typeof selectWatchedConfigSlice>,
+): boolean {
+  return (
+    areSegmentsConfigEqual(previous.segments, next.segments) &&
+    previous.automations === next.automations &&
+    previous.macros === next.macros &&
+    previous.voiceCommands === next.voiceCommands &&
+    previous.auxNodes === next.auxNodes &&
+    previous.wifiNetworks === next.wifiNetworks &&
+    previous.wifiNetworksConfigured === next.wifiNetworksConfigured &&
+    previous.wifiApConfig === next.wifiApConfig &&
+    previous.mqttConfig === next.mqttConfig
+  );
 }
 
 export function useCloudflarePush(isFullyReady: boolean, remoteSyncEpoch = 0) {
@@ -42,7 +103,7 @@ export function useCloudflarePush(isFullyReady: boolean, remoteSyncEpoch = 0) {
     }
   }, [isFullyReady]);
 
-  const onFlushDebouncedPush = useEffectEvent((configSignature: string) => {
+  const onFlushConfigPush = useEffectEvent((configSignature: string) => {
     const latestState = useIoTStore.getState();
 
     if (latestState.manualSaveMode) {
@@ -61,8 +122,8 @@ export function useCloudflarePush(isFullyReady: boolean, remoteSyncEpoch = 0) {
       return;
     }
 
-    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-    let cancelIdleEvaluation: (() => void) | null = null;
+    let evaluationQueued = false;
+    let disposed = false;
 
     // Capture a lightweight config snapshot for baseline establishment without blocking
     // the boot/epoch commit frame with synchronous JSON.stringify.
@@ -98,71 +159,56 @@ export function useCloudflarePush(isFullyReady: boolean, remoteSyncEpoch = 0) {
       ? scheduleIdleTask(ensureBaselineSignature, 1000)
       : null;
 
-    const scheduleDebouncedEvaluation = () => {
-      if (debounceTimer) {
-        clearTimeout(debounceTimer);
-      }
+    const scheduleConfigEvaluation = () => {
+      if (evaluationQueued) return;
 
-      if (cancelIdleEvaluation) {
-        cancelIdleEvaluation();
-        cancelIdleEvaluation = null;
-      }
+      evaluationQueued = true;
 
-      debounceTimer = setTimeout(() => {
-        debounceTimer = null;
+      // Coalesce synchronous Zustand updates without adding a user-visible timer delay.
+      queueMicrotask(() => {
+        evaluationQueued = false;
+        if (disposed) return;
 
-        cancelIdleEvaluation = scheduleIdleTask(() => {
-          cancelIdleEvaluation = null;
-          ensureBaselineSignature();
+        ensureBaselineSignature();
 
-          const configSignature = JSON.stringify(buildEspConfig(useIoTStore.getState()));
+        const configSignature = JSON.stringify(buildEspConfig(useIoTStore.getState()));
 
-          const decision = evaluateCloudflarePushTransition({
-            isFullyReady,
-            remoteSyncEpoch,
-            lastRemoteEpoch: lastRemoteEpochRef.current,
-            lastSyncedSignature: lastSyncedSignatureRef.current,
-            configSignature,
-          });
+        const decision = evaluateCloudflarePushTransition({
+          isFullyReady,
+          remoteSyncEpoch,
+          lastRemoteEpoch: lastRemoteEpochRef.current,
+          lastSyncedSignature: lastSyncedSignatureRef.current,
+          configSignature,
+        });
 
-          if (decision === "reset") {
-            lastSyncedSignatureRef.current = null;
-            lastRemoteEpochRef.current = remoteSyncEpoch;
+        if (decision === "reset") {
+          lastSyncedSignatureRef.current = null;
+          lastRemoteEpochRef.current = remoteSyncEpoch;
+          return;
+        }
 
-            return;
-          }
+        if (decision === "baseline") {
+          lastRemoteEpochRef.current = remoteSyncEpoch;
+          lastSyncedSignatureRef.current = configSignature;
+          return;
+        }
 
-          if (decision === "baseline") {
-            lastRemoteEpochRef.current = remoteSyncEpoch;
-            lastSyncedSignatureRef.current = configSignature;
-
-            return;
-          }
-
-          if (decision === "schedule") {
-            onFlushDebouncedPush(configSignature);
-          }
-        }, 800);
-      }, 1200);
+        if (decision === "schedule") {
+          onFlushConfigPush(configSignature);
+        }
+      });
     };
 
     const unsubscribe = useIoTStore.subscribe(
       selectWatchedConfigSlice,
-      scheduleDebouncedEvaluation,
-      { equalityFn: shallow },
+      scheduleConfigEvaluation,
+      { equalityFn: areWatchedConfigSlicesEqual },
     );
 
     return () => {
+      disposed = true;
       unsubscribe();
       cancelBaselineIdle?.();
-
-      if (debounceTimer) {
-        clearTimeout(debounceTimer);
-      }
-
-      if (cancelIdleEvaluation) {
-        cancelIdleEvaluation();
-      }
     };
   }, [isFullyReady, remoteSyncEpoch]);
 

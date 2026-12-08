@@ -21,6 +21,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - 4. Application entry and shared UI
 - 5. Feature boundaries
 - 6. Device communication and security boundaries
+- Cloudflare Dashboard configuration synchronization (8 December 2026)
 - 7. State, data flow, and UI behavior
 - 8. Styling and design-system conventions
 - 9. Static export and deployment
