@@ -26,6 +26,7 @@ void RuleEngine::executeAction(const RuleAction& act, int sourcePin) {
  */
 HOT_PATH void RuleEngine::handleInput(int sourcePin, bool newState, unsigned long durationSec, const RuleConfig& rule) {
   INFOF("[Input] Pin %d state changed to %s (duration: %lus)", sourcePin, newState ? "HIGH" : "LOW", durationSec);
+  if (!rule.active) return;
 
   // Only route the selected state branch to Cloudflare when it contains worker-only actions.
   const RuleAction* workerActions = newState ? rule.highActions : rule.lowActions;
@@ -46,6 +47,13 @@ HOT_PATH void RuleEngine::handleInput(int sourcePin, bool newState, unsigned lon
       result.hasLocalConditions = action.conditionCount > 0;
       const bool conditionsPassed = uniuno::rules::ConditionEvaluator::evaluateAll(
           action.conditions, action.conditionCount, action.conditionLogic, _ctx.pinManager);
+      // For AND guards, a failed local condition makes the whole rule impossible;
+      // for OR guards, the Worker may still satisfy the remote time condition.
+      if (!conditionsPassed &&
+          !(action.workerHasTimeCondition && action.conditionLogic == COND_LOGIC_OR)) {
+        --workerEvent.workerActionCount;
+        continue;
+      }
       result.conditionsPassed = conditionsPassed;
     }
     if (workerEvent.workerActionCount > 0) _ctx.eventBus->dispatch(workerEvent);
