@@ -67,21 +67,27 @@ self.addEventListener("install", (event) => {
 
       // Stage referenced Next.js chunks and styles before activation. Skip
       // legacy `nomodule` polyfill scripts that modern browsers never execute.
+      // Tags are inspected one at a time; the HTML is never rewritten, so no
+      // multi-character replacement can leave markup behind.
       const referencedAssets = new Set();
-      const modernHtml = html.replace(/<script\b[^>]*\bnomodule\b[^>]*>[\s\S]*?<\/script>/gi, "");
-      for (const match of modernHtml.matchAll(/(?:src|href)=["']([^"']+)["']/gi)) {
-        try {
-          const assetUrl = new URL(match[1], self.registration.scope);
-          if (
-            assetUrl.origin === self.location.origin &&
-            assetUrl.pathname.startsWith(new URL(self.registration.scope).pathname) &&
-            (assetUrl.pathname.includes("/_next/static/") ||
-              assetUrl.pathname.includes("/Fonts/"))
-          ) {
-            referencedAssets.add(assetUrl.href);
+      for (const tag of html.matchAll(/<[a-z][^>]*>/gi)) {
+        const tagText = tag[0];
+        if (/^<script\b/i.test(tagText) && /\bnomodule\b/i.test(tagText)) continue;
+
+        for (const match of tagText.matchAll(/(?:src|href)=["']([^"']+)["']/gi)) {
+          try {
+            const assetUrl = new URL(match[1], self.registration.scope);
+            if (
+              assetUrl.origin === self.location.origin &&
+              assetUrl.pathname.startsWith(new URL(self.registration.scope).pathname) &&
+              (assetUrl.pathname.includes("/_next/static/") ||
+                assetUrl.pathname.includes("/Fonts/"))
+            ) {
+              referencedAssets.add(assetUrl.href);
+            }
+          } catch {
+            // Ignore malformed and external references.
           }
-        } catch {
-          // Ignore malformed and external references.
         }
       }
 
