@@ -254,8 +254,10 @@ const buildSegmentLine = (seg: PinConfig, pinNum: number, pinState: PinState): s
 		let workerEnterMask = 0;
 		let workerExitMask = 0;
 		let workerRangeGuardMask = 0;
-		(seg.rule.analogRanges ?? []).slice(0, MAX_ANALOG_RANGE_RULES).forEach((range, index) => {
-			if (!range || range.enabled === false) return;
+		let firmwareRangeIndex = 0;
+		(seg.rule.analogRanges ?? []).forEach((range) => {
+			if (!range || range.enabled === false || firmwareRangeIndex >= MAX_ANALOG_RANGE_RULES) return;
+			const index = firmwareRangeIndex++;
 			const rangeHasTimeGuard = hasTimeRangeCondition(range.conditions);
 			if (rangeHasTimeGuard) workerRangeGuardMask |= (1 << index);
 			if (rangeHasTimeGuard || getRangeActions(range, "enter").some((action) => action.actionKind === "http")) {
@@ -378,7 +380,9 @@ const buildAnalogRangeRuleLines = (
 	const maxVal = Math.max(rawMin, rawMax);
 	const hyst = clampInt(range.hysteresis, 0, Math.floor(maxAdcScale / 2), 0);
 	const workerRangeGuard = hasTimeRangeCondition(range.conditions);
-	const condSuffix = workerRangeGuard ? "" : buildConditionSuffix(range.conditions, range.conditionLogic, segmentByPin);
+	// buildConditionSuffix already omits time_range entries (they have no GPIO source pin),
+	// while preserving every locally evaluable guard beside the Worker-owned time guard.
+	const condSuffix = buildConditionSuffix(range.conditions, range.conditionLogic, segmentByPin);
 	let lines = `RG rid=${rangeId} min=${minVal} max=${maxVal} hyst=${hyst}${condSuffix}\n`;
 
 	for (const edge of ["enter", "exit"] as const) {

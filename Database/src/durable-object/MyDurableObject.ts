@@ -198,7 +198,11 @@ export class MyDurableObject extends DurableObject {
 
 			if (data.type === "rule_event") {
 				const { handleWorkerRuleEvent } = await import("../utils/rule-event");
-				await handleWorkerRuleEvent(data, this.env, this.ctx.getWebSockets());
+				await handleWorkerRuleEvent(
+					data as unknown as Parameters<typeof handleWorkerRuleEvent>[0],
+					this.env,
+					this.ctx.getWebSockets()
+				);
 				return;
 			}
 
