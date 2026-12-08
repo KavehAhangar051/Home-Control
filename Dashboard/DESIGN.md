@@ -136,6 +136,10 @@ All dashboard dropdown selectors use the shared Morph Select surface: the trigge
 - Use the established `bezel-shell` / `bezel-core` surfaces, semantic theme tokens, Persian RTL copy, responsive field layouts, visible focus, and at least 44px primary navigation targets. Step transitions use the existing Motion/AutoHeight patterns and respect the dashboard animation preference.
 - This is a presentation-layer workflow only. `useAutomationForm`, `AutomationContext`, automation timing, weather evaluation, condition normalization, persistence, Cloudflare synchronization, and action payload contracts remain authoritative and unchanged.
 
+## Better Design review workflow
+
+Use [the Better Design workflow](docs/BETTER-DESIGN-WORKFLOW.md) when designing or reviewing a screen or interaction flow. Better Design principles and review rules complement this document; this file remains the product-specific source of truth. Preserve the existing Dashboard component system and domain contracts, and distinguish source-level review from verification of a rendered interface.
+
 ## Implementation boundaries
 
 - Root layout and global font loading: `app/layout.tsx` and `app/globals.css`.
