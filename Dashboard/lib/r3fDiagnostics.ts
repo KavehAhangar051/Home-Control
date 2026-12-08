@@ -76,26 +76,32 @@ export async function probeR3fRenderer(): Promise<R3fProbeSnapshot> {
     gl.render(scene, camera);
 
     const rawContext = gl.getContext();
+
     const isWebgl2 =
       typeof WebGL2RenderingContext !== "undefined" && rawContext instanceof WebGL2RenderingContext;
+
     let renderer = String(rawContext.getParameter(rawContext.RENDERER) ?? "unknown");
     let vendor = String(rawContext.getParameter(rawContext.VENDOR) ?? "unknown");
     const maxTexRaw = rawContext.getParameter(rawContext.MAX_TEXTURE_SIZE);
-    const maxTextureSize = typeof maxTexRaw === "number" ? maxTexRaw : null;
+    const maxTextureSize = Number.isFinite(maxTexRaw) ? Number(maxTexRaw) : null;
 
     try {
       const debugInfo = rawContext.getExtension("WEBGL_debug_renderer_info");
 
       if (debugInfo) {
-        const unmaskedRenderer = rawContext.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL);
-        const unmaskedVendor = rawContext.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL);
+        const unmaskedRenderer = String(
+          rawContext.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) ?? "",
+        ).trim();
+        const unmaskedVendor = String(
+          rawContext.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) ?? "",
+        ).trim();
 
-        if (typeof unmaskedRenderer === "string" && unmaskedRenderer.trim()) {
-          renderer = unmaskedRenderer.trim();
+        if (unmaskedRenderer) {
+          renderer = unmaskedRenderer;
         }
 
-        if (typeof unmaskedVendor === "string" && unmaskedVendor.trim()) {
-          vendor = unmaskedVendor.trim();
+        if (unmaskedVendor) {
+          vendor = unmaskedVendor;
         }
       }
     } catch {

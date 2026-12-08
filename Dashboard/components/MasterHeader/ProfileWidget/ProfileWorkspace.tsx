@@ -16,6 +16,14 @@ import {
 } from "@/features/iot/hooks/usePreferencesStore";
 import { prepareProfileImage } from "./profileImage";
 
+const USER_PROFILE_GENDERS: readonly UserProfileGender[] = [
+  "",
+  "female",
+  "male",
+  "non-binary",
+  "prefer-not-to-say",
+];
+
 interface ProfileFormState {
   firstName: string;
   lastName: string;
@@ -82,11 +90,13 @@ export default function ProfileWorkspace() {
 
     if (!firstName || !lastName) {
       setFormError("نام و نام خانوادگی را وارد کنید.");
+
       return;
     }
 
     if (age !== null && (!Number.isInteger(age) || age < 1 || age > 120)) {
       setFormError("سن باید عددی بین ۱ تا ۱۲۰ باشد.");
+
       return;
     }
 
@@ -254,12 +264,12 @@ export default function ProfileWorkspace() {
               <Select
                 id={genderId}
                 value={form.gender}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    gender: event.target.value as UserProfileGender,
-                  }))
-                }
+                onChange={(event) => {
+                  const gender =
+                    USER_PROFILE_GENDERS.find((option) => option === event.target.value) ?? "";
+
+                  setForm((current) => ({ ...current, gender }));
+                }}
                 size="md"
                 dir="rtl"
               >

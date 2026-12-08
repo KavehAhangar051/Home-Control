@@ -9,6 +9,7 @@ import type {
 } from "web-vitals/attribution";
 
 export type WebVitalName = "LCP" | "INP" | "CLS" | "FCP" | "TTFB";
+
 export type WebVitalRating = "good" | "needs-improvement" | "poor";
 
 export interface WebVitalRecord {
@@ -38,6 +39,7 @@ const EMPTY_METRICS: Record<WebVitalName, WebVitalRecord | null> = {
 
 let isStarted = false;
 let isStarting = false;
+
 let snapshot: WebVitalsSnapshot = {
   active: false,
   metrics: { ...EMPTY_METRICS },
@@ -53,7 +55,7 @@ function roundMetric(name: WebVitalName, value: number): number {
 }
 
 function formatMs(value: number | undefined): string | null {
-  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  if (!Number.isFinite(value)) return null;
 
   return `${Math.round(value)}ms`;
 }
@@ -95,6 +97,7 @@ function recordMetric(record: WebVitalRecord): void {
 
 function handleLCP(metric: LCPMetricWithAttribution): void {
   const { attribution } = metric;
+
   const parts = [
     attribution.timeToFirstByte > 0 ? `TTFB ${formatMs(attribution.timeToFirstByte)}` : null,
     attribution.resourceLoadDuration > 0
@@ -119,6 +122,7 @@ function handleLCP(metric: LCPMetricWithAttribution): void {
 
 function handleINP(metric: INPMetricWithAttribution): void {
   const { attribution } = metric;
+
   const parts = [
     `Input ${formatMs(attribution.inputDelay) ?? "0ms"}`,
     `Work ${formatMs(attribution.processingDuration) ?? "0ms"}`,
@@ -139,9 +143,11 @@ function handleINP(metric: INPMetricWithAttribution): void {
 
 function handleCLS(metric: CLSMetricWithAttribution): void {
   const { attribution } = metric;
+
+  const largestShiftValue = attribution.largestShiftValue ?? 0;
   const detail =
-    typeof attribution.largestShiftValue === "number" && attribution.largestShiftValue > 0
-      ? `Max shift ${roundMetric("CLS", attribution.largestShiftValue)}`
+    largestShiftValue > 0
+      ? `Max shift ${roundMetric("CLS", largestShiftValue)}`
       : (attribution.loadState ?? null);
 
   recordMetric({
@@ -158,6 +164,7 @@ function handleCLS(metric: CLSMetricWithAttribution): void {
 
 function handleFCP(metric: FCPMetricWithAttribution): void {
   const { attribution } = metric;
+
   const parts = [
     `TTFB ${formatMs(attribution.timeToFirstByte) ?? "0ms"}`,
     `Paint ${formatMs(attribution.firstByteToFCP) ?? "0ms"}`,
@@ -177,6 +184,7 @@ function handleFCP(metric: FCPMetricWithAttribution): void {
 
 function handleTTFB(metric: TTFBMetricWithAttribution): void {
   const { attribution } = metric;
+
   const parts = [
     attribution.dnsDuration > 0 ? `DNS ${formatMs(attribution.dnsDuration)}` : null,
     attribution.connectionDuration > 0 ? `Conn ${formatMs(attribution.connectionDuration)}` : null,

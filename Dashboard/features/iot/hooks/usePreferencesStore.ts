@@ -28,7 +28,7 @@ export interface UserProfile {
   avatarDataUrl: string | null;
 }
 
-export const DEFAULT_USER_PROFILE: UserProfile = {
+const DEFAULT_USER_PROFILE: UserProfile = {
   firstName: "",
   lastName: "",
   age: null,
@@ -221,13 +221,16 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 ? persisted.workspaceDisplayMode
                 : readSavedDisplayMode();
 
-            // SAFETY: Zustand's persist merge overlays this migrated snapshot on the live defaults, preserving fields absent in older versions.
             const rawProfile = persisted.userProfile;
-            const userProfile =
-              rawProfile && typeof rawProfile === "object"
-                ? { ...DEFAULT_USER_PROFILE, ...(rawProfile as Partial<UserProfile>) }
-                : DEFAULT_USER_PROFILE;
 
+            // SAFETY: This versioned object comes from the app-owned preferences key; merging it preserves older profile fields.
+            const storedProfile =
+              rawProfile instanceof Object ? (rawProfile as Partial<UserProfile>) : null;
+            const userProfile = storedProfile
+              ? { ...DEFAULT_USER_PROFILE, ...storedProfile }
+              : DEFAULT_USER_PROFILE;
+
+            // SAFETY: Zustand's persist merge overlays this migrated snapshot on live defaults for fields absent in older versions.
             return {
               ...preferences,
               themeTransitionVariant,
