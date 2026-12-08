@@ -71,7 +71,10 @@ HOT_PATH uint8_t AnalogRangeEvaluator::evaluate(int sourcePin, uint16_t value, u
     const bool workerExitEdge = (rule.workerRangeExitMask & rangeBit) != 0U;
     const bool workerEdge = entered ? workerEnterEdge : workerExitEdge;
     const bool workerOwnsGuard = (rule.workerRangeGuardMask & rangeBit) != 0U;
-    if (workerEdge && (localConditionsPassed || workerOwnsGuard) && _ctx.eventBus != nullptr) {
+    // AND guards are already conclusively false when a local condition fails.
+    // OR guards still need Worker evaluation because a remote time condition may pass.
+    const bool workerMayStillPass = workerOwnsGuard && range.conditionLogic == COND_LOGIC_OR;
+    if (workerEdge && (localConditionsPassed || workerMayStillPass) && _ctx.eventBus != nullptr) {
       const bool sourceState = _ctx.pinManager->getPinState(sourcePin);
       const int16_t rawValue = static_cast<int16_t>(value);
       CloudRuleEventRequestEvent workerEvent(sourcePin, sourceState, rawValue, safeRes);
