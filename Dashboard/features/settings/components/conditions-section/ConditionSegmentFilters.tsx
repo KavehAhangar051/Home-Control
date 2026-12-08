@@ -71,7 +71,8 @@ export function ConditionSegmentFilters({
   const visibleComponentFilters = useMemo(
     () =>
       CONDITION_COMPONENT_FILTERS.filter(
-        (option) => (componentCounts.get(option.value) ?? 0) > 0 || option.value === componentFilter,
+        (option) =>
+          (componentCounts.get(option.value) ?? 0) > 0 || option.value === componentFilter,
       ),
     [componentCounts, componentFilter],
   );
@@ -119,7 +120,9 @@ export function ConditionSegmentFilters({
             aria-labelledby={componentLabelId}
             dir="rtl"
             value={componentFilter}
-            onChange={(event) => onComponentFilterChange(parseConditionComponentFilter(event.target.value))}
+            onChange={(event) =>
+              onComponentFilterChange(parseConditionComponentFilter(event.target.value))
+            }
             className="h-11 w-full"
           >
             <option value="all">همه قطعات ({formatCount(segments.length)})</option>
