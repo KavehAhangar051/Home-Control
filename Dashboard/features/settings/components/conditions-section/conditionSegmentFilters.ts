@@ -25,6 +25,12 @@ export const CONDITION_COMPONENT_FILTERS: Array<{
   { value: "resistor", label: "ورودی مقاومتی" },
 ];
 
+export function parseConditionComponentFilter(value: string): ConditionComponentFilter {
+  if (value === "all") return value;
+
+  return CONDITION_COMPONENT_FILTERS.find((option) => option.value === value)?.value ?? "all";
+}
+
 export function getConditionSegmentKind(segment: Segment): "digital" | "analog" {
   return isAnalogInputSegment(segment) ? "analog" : "digital";
 }
@@ -34,6 +40,7 @@ export function getConditionComponentFilter(
 ): Exclude<ConditionComponentFilter, "all"> {
   if (isAnalogInputSegment(segment)) {
     if (segment.analogInputSource === "resistor") return "resistor";
+
     if (segment.analogInterpretation?.model === "lm35") return "lm35";
 
     return "analog-sensor";
@@ -50,7 +57,7 @@ export function getConditionComponentLabel(segment: Segment): string {
   return CONDITION_COMPONENT_FILTERS.find((option) => option.value === filter)?.label ?? "قطعه";
 }
 
-export function normalizeConditionSearchText(value: string): string {
+function normalizeConditionSearchText(value: string): string {
   return value
     .normalize("NFKC")
     .replace(/[يى]/g, "ی")

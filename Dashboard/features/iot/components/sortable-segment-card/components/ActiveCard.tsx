@@ -2,7 +2,7 @@ import { m } from "motion/react";
 import React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Card } from "@/components/ui/card";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { useSegmentPersonalizationStyle } from "../hooks/useSegmentPersonalizationStyle";
 import { SPRING_LAYOUT, TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
 import type { SortableSegmentCardProps } from "../core/types";
 import { useAutoOffTimer } from "../hooks/useAutoOffTimer";
@@ -58,9 +58,7 @@ function ActiveCard({
   const shouldAnimate = animationsEnabled && !dashboardReduced;
   const mode = segment.mode || "switch";
 
-  const personalization = usePreferencesStore(
-    (state) => state.segmentPersonalizations[segment.id],
-  );
+  const personalizationStyle = useSegmentPersonalizationStyle(segment.id);
 
   const { effectivePinOn, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
     useOptimisticPinState({
@@ -100,13 +98,7 @@ function ActiveCard({
     >
       <Card
         className={`@container/segment group relative flex h-full flex-col justify-between !overflow-visible !gap-0 !rounded-xl !p-0 !ring-0 border transition-[border-color,background-color] duration-200 ease-[var(--ease-out)] ${activeSurfaceClass}`}
-        style={{
-          ...CARD_SPACING_STYLE,
-          backgroundColor: personalization?.backgroundColor
-            ? `color-mix(in srgb, ${personalization.backgroundColor} 24%, var(--card-bg))`
-            : undefined,
-          borderColor: personalization?.accentColor ?? undefined,
-        }}
+        style={{ ...CARD_SPACING_STYLE, ...personalizationStyle }}
       >
         <CardHeader
           segment={segment}

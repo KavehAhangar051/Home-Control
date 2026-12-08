@@ -10,6 +10,7 @@ import {
   CONDITION_COMPONENT_FILTERS,
   getConditionComponentFilter,
   getConditionSegmentKind,
+  parseConditionComponentFilter,
   type ConditionComponentFilter,
   type ConditionSegmentKindFilter,
 } from "./conditionSegmentFilters";
@@ -118,9 +119,7 @@ export function ConditionSegmentFilters({
             aria-labelledby={componentLabelId}
             dir="rtl"
             value={componentFilter}
-            onChange={(event) =>
-              onComponentFilterChange(event.target.value as ConditionComponentFilter)
-            }
+            onChange={(event) => onComponentFilterChange(parseConditionComponentFilter(event.target.value))}
             className="h-11 w-full"
           >
             <option value="all">همه قطعات ({formatCount(segments.length)})</option>
@@ -134,8 +133,8 @@ export function ConditionSegmentFilters({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="نوع ورودی">
-          <span className="me-1 text-xs font-medium text-text-secondary">نوع ورودی</span>
+        <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
+          <legend className="me-1 text-xs font-medium text-text-secondary">نوع ورودی</legend>
           {kindOptions.map((option) => {
             const isActive = kindFilter === option.value;
 
@@ -160,7 +159,7 @@ export function ConditionSegmentFilters({
               </Button>
             );
           })}
-        </div>
+        </fieldset>
 
         <div className="flex flex-wrap items-center gap-2">
           <span

@@ -69,6 +69,7 @@ export default function SegmentPersonalizationSection() {
   const selectedSegment = editableSegments.find((segment) => segment.id === selectedSegmentId);
   const isAnalogOutput = selectedSegment ? isAnalogOutputSegment(selectedSegment) : false;
   const selectedSliderVariant = draftPersonalization.sliderVariant ?? "auto";
+
   const hasUnsavedChanges =
     (draftPersonalization.backgroundColor ?? "") !== (personalization.backgroundColor ?? "") ||
     (draftPersonalization.accentColor ?? "") !== (personalization.accentColor ?? "") ||
@@ -92,7 +93,7 @@ export default function SegmentPersonalizationSection() {
       accentColor: personalization.accentColor,
       sliderVariant: personalization.sliderVariant,
     });
-  }, [selectedSegmentId, personalization.backgroundColor, personalization.accentColor]);
+  }, [personalization.backgroundColor, personalization.accentColor, personalization.sliderVariant]);
 
   const previewStyle: React.CSSProperties = {
     backgroundColor: draftPersonalization.backgroundColor
