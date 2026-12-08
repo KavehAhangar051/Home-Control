@@ -14,7 +14,7 @@ export const SENSOR_HISTORY_MAX_POINTS = 2880;
  * Recorder samples every 30s; a reading is considered live for a small grace
  * multiple of that cadence, stale for a few minutes, and frozen beyond that.
  */
-export const SENSOR_SAMPLE_INTERVAL_MS = 30_000;
+const SENSOR_SAMPLE_INTERVAL_MS = 30_000;
 const SENSOR_FRESHNESS_LIVE_MS = SENSOR_SAMPLE_INTERVAL_MS * 3;
 const SENSOR_FRESHNESS_STALE_MS = 5 * 60 * 1000;
 
@@ -148,12 +148,14 @@ export function getSensorFreshness(
 
   for (const point of points) {
     if (!Number.isFinite(point.at) || !Number.isFinite(point.value)) continue;
+
     if (newest === null || point.at > newest.at) newest = point;
   }
 
   if (newest === null) return { state: "empty", ageMs: null, lastAt: null };
 
   const ageMs = Math.max(0, now - newest.at);
+
   const state: SensorFreshnessState =
     ageMs <= SENSOR_FRESHNESS_LIVE_MS
       ? "live"
@@ -206,10 +208,11 @@ export function getSensorTrend(points: readonly SensorHistoryPoint[]): SensorTre
 
   const valueSpan = max - min;
   const epsilon = Math.max(valueSpan * SENSOR_TREND_EPSILON_RATIO, Number.EPSILON);
+
   const direction: SensorTrendDirection =
     Math.abs(delta) < epsilon ? "flat" : delta > 0 ? "rising" : "falling";
 
-  const perHour = direction === "flat" ? 0 : (delta / spanMs) * 3_600_000;
+  const perHour = direction === "flat" ? 0 : delta * (3_600_000 / spanMs);
 
   return {
     direction,

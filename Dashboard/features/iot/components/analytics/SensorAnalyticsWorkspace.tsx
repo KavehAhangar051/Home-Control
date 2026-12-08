@@ -16,7 +16,6 @@ import {
   getSensorFreshness,
   getSensorStatistics,
   getSensorTrend,
-  normalizeSensorHistory,
   parseStoredSensorHistory,
   SENSOR_HISTORY_STORAGE_KEY,
   SENSOR_HISTORY_UPDATED_EVENT,
@@ -25,7 +24,6 @@ import {
 import { SensorThresholdEditor } from "./SensorThresholdEditor";
 import {
   getThresholdState,
-  normalizeSensorThresholdMap,
   parseStoredSensorThresholds,
   SENSOR_THRESHOLDS_STORAGE_KEY,
   SENSOR_THRESHOLDS_UPDATED_EVENT,
@@ -55,7 +53,29 @@ function readStoredJson<T>(key: string, parse: (serialized: string) => T, fallba
   }
 }
 
-function persistAndBroadcast(storageKey: string, eventName: string, value: unknown) {
+function readEventPayload<T>(
+  event: Event | undefined,
+  parse: (serialized: string) => T,
+  fallback: () => T,
+): T {
+  if (!(event instanceof CustomEvent)) return fallback();
+
+  try {
+    const serialized = JSON.stringify(event.detail);
+
+    if (typeof serialized !== "string") return fallback();
+
+    return parse(serialized);
+  } catch {
+    return fallback();
+  }
+}
+
+function persistAndBroadcast(
+  storageKey: string,
+  eventName: string,
+  value: SensorHistory | SensorThresholdMap,
+) {
   try {
     window.localStorage.setItem(storageKey, JSON.stringify(value));
   } catch {
@@ -156,11 +176,12 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
 
   useEffect(() => {
     const syncHistory = (event?: Event) => {
-      const detail = event instanceof CustomEvent ? event.detail : undefined;
-      const next = detail
-        ? normalizeSensorHistory(detail)
-        : readStoredJson(SENSOR_HISTORY_STORAGE_KEY, parseStoredSensorHistory, {});
+      const next = readEventPayload(event, parseStoredSensorHistory, () =>
+        readStoredJson(SENSOR_HISTORY_STORAGE_KEY, parseStoredSensorHistory, {}),
+      );
+
       historyRef.current = next;
+
       setHistory(next);
     };
 
@@ -174,12 +195,11 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
 
   useEffect(() => {
     const syncThresholds = (event?: Event) => {
-      const detail = event instanceof CustomEvent ? event.detail : undefined;
-      setThresholds(
-        detail
-          ? normalizeSensorThresholdMap(detail)
-          : readStoredJson(SENSOR_THRESHOLDS_STORAGE_KEY, parseStoredSensorThresholds, {}),
+      const next = readEventPayload(event, parseStoredSensorThresholds, () =>
+        readStoredJson(SENSOR_THRESHOLDS_STORAGE_KEY, parseStoredSensorThresholds, {}),
       );
+
+      setThresholds(next);
     };
 
     const handleThresholdUpdate = (event: Event) => syncThresholds(event);
@@ -232,6 +252,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
 
   const exportCsv = () => {
     if (!selectedSensor || chartPoints.length === 0) return;
+
     const rows = createSensorCsvRows({
       points: chartPoints,
       unit,
@@ -239,6 +260,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
       sensorName: sensorLabel(selectedSensor),
       gpio: selectedSensor.pin,
     });
+
     downloadCsv(`sensor-gpio${selectedSensor.pin}-${rangeId}-${new Date(now).toISOString().slice(0, 10)}.csv`, createSensorCsv(rows));
   };
 

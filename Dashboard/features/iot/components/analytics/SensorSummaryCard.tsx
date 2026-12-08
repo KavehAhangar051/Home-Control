@@ -9,6 +9,7 @@ function formatAge(ageMs: number | null): string {
   const minutes = Math.max(0, Math.round(ageMs / 60_000));
 
   if (minutes < 1) return "همین الان";
+
   if (minutes < 60) return `${minutes.toLocaleString("fa-IR")} دقیقه قبل`;
 
   const hours = Math.round(minutes / 60);
@@ -25,6 +26,7 @@ function formatValue(value: number, precision = 2): string {
 function freshnessLabel(freshness: SensorFreshness): string {
   if (freshness.state === "live") return "زنده";
   if (freshness.state === "stale") return "کند";
+
   if (freshness.state === "frozen") return "یخ‌زده";
 
   return "بدون داده";
@@ -43,7 +45,9 @@ function trendLabel(trend: SensorTrend | null, unit: string): string {
 
 function thresholdLabel(state: SensorThresholdState): string {
   if (state === "below") return "کمتر از حد مجاز";
+
   if (state === "above") return "بیشتر از حد مجاز";
+
   if (state === "normal") return "در محدوده مجاز";
 
   return "آستانه تنظیم نشده";
