@@ -65,7 +65,7 @@ function readEventPayload<T>(
   try {
     const serialized = JSON.stringify(event.detail);
 
-    if (typeof serialized !== "string") return fallback();
+    if (serialized === undefined) return fallback();
 
     return parse(serialized);
   } catch {
