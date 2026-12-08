@@ -97,15 +97,15 @@ export default function WorkflowHeaderBar({
                 }
               }}
               aria-label="نام گردش کار"
-              className="h-8 w-36 rounded-lg border border-accent3 bg-bg-main px-2 text-xs font-bold text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent3/35 sm:w-44"
+              className="h-10 sm:h-8 w-36 rounded-lg border border-accent3 bg-bg-main px-2 text-base sm:text-xs font-bold text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent3/40 sm:w-44"
             />
             <button
               type="button"
               onClick={commitRename}
               aria-label="ثبت نام گردش کار"
-              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg bg-accent3 text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              className="inline-flex size-10 sm:size-8 cursor-pointer items-center justify-center rounded-lg bg-accent3 text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
-              <Check className="size-3.5" />
+              <Check className="size-3.5" aria-hidden="true" />
             </button>
           </div>
         ) : (
@@ -132,9 +132,9 @@ export default function WorkflowHeaderBar({
                 setEditingWorkflowId(activeWorkflow.id);
               }}
               aria-label="تغییر نام گردش کار"
-              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-transparent text-text-muted transition-colors hover:border-border-color hover:bg-secondary hover:text-text-primary"
+              className="inline-flex size-10 sm:size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-transparent text-text-muted transition-colors hover:border-border-color hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
-              <Edit3 className="size-3.5" />
+              <Edit3 className="size-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -143,7 +143,7 @@ export default function WorkflowHeaderBar({
           type="button"
           onClick={onCreateWorkflow}
           aria-label="گردش کار جدید"
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2 text-xs font-semibold text-text-primary transition-colors hover:border-accent3"
+          className="inline-flex h-10 sm:h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 sm:px-2 text-xs font-semibold text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
           <Plus className="size-3.5" aria-hidden="true" />
           <span className="hidden md:inline">جدید</span>
@@ -153,9 +153,9 @@ export default function WorkflowHeaderBar({
           type="button"
           onClick={() => onDeleteWorkflow(activeWorkflow.id)}
           aria-label={`حذف ${activeWorkflow.name}`}
-          className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-transparent text-text-muted transition-colors hover:border-destructive/35 hover:bg-destructive-soft hover:text-destructive"
+          className="inline-flex size-10 sm:size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-transparent text-text-muted transition-colors hover:border-destructive/35 hover:bg-destructive-soft hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive"
         >
-          <Trash2 className="size-3.5" />
+          <Trash2 className="size-3.5" aria-hidden="true" />
         </button>
 
         <div className="flex items-center gap-1 border-r border-border-color pr-1.5">
@@ -166,7 +166,7 @@ export default function WorkflowHeaderBar({
                   type="button"
                   onClick={onExportWorkflow}
                   aria-label="خروجی JSON گردش کار"
-                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-semibold text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary"
+                  className="inline-flex h-10 sm:h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   <Download className="size-3.5 shrink-0" aria-hidden="true" />
                   <span className="hidden xl:inline">خروجی JSON</span>
@@ -183,7 +183,7 @@ export default function WorkflowHeaderBar({
                   type="button"
                   onClick={onShareWorkflow}
                   aria-label="اشتراک‌گذاری گردش کار"
-                  className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary"
+                  className="inline-flex size-10 sm:size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   <Share2 className="size-3.5" aria-hidden="true" />
                 </button>
@@ -199,7 +199,7 @@ export default function WorkflowHeaderBar({
                   type="button"
                   onClick={onImportWorkflow}
                   aria-label="ورود JSON گردش کار"
-                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-semibold text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary"
+                  className="inline-flex h-10 sm:h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   <FolderOpen className="size-3.5 shrink-0" aria-hidden="true" />
                   <span className="hidden xl:inline">ورود JSON</span>
@@ -230,9 +230,9 @@ export default function WorkflowHeaderBar({
             <button
               type="button"
               onClick={onCancelConnect}
-              className="inline-flex cursor-pointer items-center gap-0.5 rounded px-1 text-[10px] hover:bg-accent3 hover:text-accent3-foreground"
+              className="inline-flex cursor-pointer items-center gap-0.5 rounded px-1.5 py-0.5 text-xs hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
-              <X className="size-3" />
+              <X className="size-3" aria-hidden="true" />
               لغو
             </button>
           </m.div>
@@ -244,7 +244,8 @@ export default function WorkflowHeaderBar({
         <button
           type="button"
           onClick={onRunTest}
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-success px-2.5 text-xs font-bold text-success-foreground transition-[background-color,transform] duration-150 ease-out hover:bg-success/90 active:scale-[0.96]"
+          aria-label="تست مدار گردش کار"
+          className="inline-flex h-10 sm:h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-success px-3 sm:px-2.5 text-xs font-bold text-success-foreground transition-[background-color,transform] duration-150 ease-out hover:bg-success/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success active:scale-[0.96]"
         >
           <Play className="size-3.5" aria-hidden="true" />
           <span className="hidden sm:inline">تست مدار</span>
@@ -255,8 +256,9 @@ export default function WorkflowHeaderBar({
           type="button"
           role="switch"
           aria-checked={activeWorkflow.enabled}
+          aria-label={activeWorkflow.enabled ? "گردش کار فعال است" : "گردش کار در حالت پیش‌نویس است"}
           onClick={() => onToggleEnabled(activeWorkflow.id, !activeWorkflow.enabled)}
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3"
+          className="inline-flex h-10 sm:h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border-color bg-bg-main px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
           <GrainToggleEffect
             value={activeWorkflow.enabled}
@@ -273,7 +275,7 @@ export default function WorkflowHeaderBar({
           type="button"
           aria-pressed={isPaletteOpen}
           onClick={onTogglePalette}
-          className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-colors ${
+          className={`inline-flex h-10 sm:h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
             isPaletteOpen
               ? "border-accent3 bg-accent3-transparent text-accent3"
               : "border-border-color bg-secondary text-text-primary hover:border-accent3"

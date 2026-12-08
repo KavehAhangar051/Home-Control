@@ -133,7 +133,7 @@ export default function TrellisWorkspace({
               <button
                 type="button"
                 onClick={handleResetLayout}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-accent3 px-4 text-xs font-bold text-accent3-foreground"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-accent3 px-4 text-xs font-bold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main"
               >
                 بازگردانی پنل‌ها
               </button>
@@ -143,7 +143,7 @@ export default function TrellisWorkspace({
                   setActiveModulesTab("add");
                   setActiveWorkspaceView("modules");
                 }}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-border-color bg-card-bg px-4 text-xs font-semibold text-text-primary"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-border-color bg-card-bg px-4 text-xs font-semibold text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main"
               >
                 <Plus className="size-4" aria-hidden="true" />
                 افزودن قطعه
