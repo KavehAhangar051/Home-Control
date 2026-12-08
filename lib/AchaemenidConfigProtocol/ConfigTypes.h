@@ -286,6 +286,7 @@ struct RuleAction {
   bool actionState : 1;
   bool powerToggle : 1;
   bool workerOnly : 1;
+  bool workerHasTimeCondition : 1;
   uint8_t actionIndex;
   RuleEffectConfig effect;
   RuleCondition conditions[MAX_RULE_CONDITIONS_PER_ACTION];
@@ -303,6 +304,7 @@ struct RuleAction {
     actionState = false;
     powerToggle = false;
     workerOnly = false;
+    workerHasTimeCondition = false;
     actionIndex = 0;
     effect.reset();
     for (uint8_t i = 0; i < MAX_RULE_CONDITIONS_PER_ACTION; ++i) {
