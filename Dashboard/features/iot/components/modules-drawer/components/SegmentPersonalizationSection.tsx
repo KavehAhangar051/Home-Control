@@ -57,8 +57,7 @@ export default function SegmentPersonalizationSection() {
 
   const [selectedSegmentId, setSelectedSegmentId] = useState(() => editableSegments[0]?.id ?? "");
   const [previewValue, setPreviewValue] = useState(62);
-  const [draftBackgroundColor, setDraftBackgroundColor] = useState("");
-  const [draftAccentColor, setDraftAccentColor] = useState("");
+  const [draftPersonalization, setDraftPersonalization] = useState<SegmentPersonalization>({});
   const [openPicker, setOpenPicker] = useState<"background" | "accent" | null>(null);
 
   const personalization = usePreferencesStore(
@@ -67,11 +66,13 @@ export default function SegmentPersonalizationSection() {
 
   const setSegmentPersonalization = usePreferencesStore((state) => state.setSegmentPersonalization);
 
-  const resetSegmentPersonalization = usePreferencesStore((state) => state.resetSegmentPersonalization);
-
   const selectedSegment = editableSegments.find((segment) => segment.id === selectedSegmentId);
   const isAnalogOutput = selectedSegment ? isAnalogOutputSegment(selectedSegment) : false;
-  const selectedSliderVariant = personalization.sliderVariant ?? "auto";
+  const selectedSliderVariant = draftPersonalization.sliderVariant ?? "auto";
+  const hasUnsavedChanges =
+    (draftPersonalization.backgroundColor ?? "") !== (personalization.backgroundColor ?? "") ||
+    (draftPersonalization.accentColor ?? "") !== (personalization.accentColor ?? "") ||
+    (draftPersonalization.sliderVariant ?? "auto") !== (personalization.sliderVariant ?? "auto");
 
   useEffect(() => {
     if (!editableSegments.length) {
@@ -86,17 +87,18 @@ export default function SegmentPersonalizationSection() {
   }, [editableSegments, selectedSegmentId]);
 
   useEffect(() => {
-    setDraftBackgroundColor(personalization.backgroundColor ?? "");
-    setDraftAccentColor(personalization.accentColor ?? "");
+    setDraftPersonalization({
+      backgroundColor: personalization.backgroundColor,
+      accentColor: personalization.accentColor,
+      sliderVariant: personalization.sliderVariant,
+    });
   }, [selectedSegmentId, personalization.backgroundColor, personalization.accentColor]);
 
   const previewStyle: React.CSSProperties = {
-    backgroundColor: draftBackgroundColor
-      ? `color-mix(in srgb, ${draftBackgroundColor} 13%, var(--card-bg))`
+    backgroundColor: draftPersonalization.backgroundColor
+      ? `color-mix(in srgb, ${draftPersonalization.backgroundColor} 24%, var(--card-bg))`
       : undefined,
-    borderColor: draftAccentColor
-      ? `color-mix(in srgb, ${draftAccentColor} 70%, var(--border-color))`
-      : undefined,
+    borderColor: draftPersonalization.accentColor ?? undefined,
   };
 
   if (!editableSegments.length) {
@@ -207,8 +209,9 @@ export default function SegmentPersonalizationSection() {
                 </div>
                 <ColorPicker
                   value={draftBackgroundColor || "#26313F"}
-                  onValueChange={setDraftBackgroundColor}
-                  onValueCommit={(color) => setSegmentPersonalization(selectedSegmentId, { backgroundColor: color })}
+                  onValueChange={(color) =>
+                    setDraftPersonalization((current) => ({ ...current, backgroundColor: color }))
+                  }
                   alpha={false}
                   open={openPicker === "background"}
                   onOpenChange={(open) => setOpenPicker(open ? "background" : null)}
@@ -229,14 +232,13 @@ export default function SegmentPersonalizationSection() {
                   </ColorPickerContent>
                 </ColorPicker>
               </div>
-              {draftBackgroundColor && (
+              {draftPersonalization.backgroundColor && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    setDraftBackgroundColor("");
-                    setSegmentPersonalization(selectedSegmentId, { backgroundColor: undefined });
+                    setDraftPersonalization((current) => ({ ...current, backgroundColor: undefined }));
                   }}
                   className="h-8 px-2 text-[11px]"
                 >
@@ -253,8 +255,9 @@ export default function SegmentPersonalizationSection() {
                 </div>
                 <ColorPicker
                   value={draftAccentColor || "#3B82F6"}
-                  onValueChange={setDraftAccentColor}
-                  onValueCommit={(color) => setSegmentPersonalization(selectedSegmentId, { accentColor: color })}
+                  onValueChange={(color) =>
+                    setDraftPersonalization((current) => ({ ...current, accentColor: color }))
+                  }
                   alpha={false}
                   open={openPicker === "accent"}
                   onOpenChange={(open) => setOpenPicker(open ? "accent" : null)}
@@ -275,14 +278,13 @@ export default function SegmentPersonalizationSection() {
                   </ColorPickerContent>
                 </ColorPicker>
               </div>
-              {draftAccentColor && (
+              {draftPersonalization.accentColor && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    setDraftAccentColor("");
-                    setSegmentPersonalization(selectedSegmentId, { accentColor: undefined });
+                    setDraftPersonalization((current) => ({ ...current, accentColor: undefined }));
                   }}
                   className="h-8 px-2 text-[11px]"
                 >
@@ -306,7 +308,9 @@ export default function SegmentPersonalizationSection() {
                     <button
                       key={option.id}
                       type="button"
-                      onClick={() => setSegmentPersonalization(selectedSegmentId, { sliderVariant: option.id })}
+                      onClick={() =>
+                        setDraftPersonalization((current) => ({ ...current, sliderVariant: option.id }))
+                      }
                       aria-pressed={isSelected}
                       className={`flex min-h-11 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-right transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${isSelected ? "border-accent3 bg-card-hover-bg" : "border-border-color bg-card-bg-solid hover:bg-card-hover-bg/60"}`}
                     >
@@ -325,21 +329,37 @@ export default function SegmentPersonalizationSection() {
             </div>
           )}
 
-          <div className="flex justify-end border-t border-border-color pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-color pt-3">
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={() => {
+                setSegmentPersonalization(selectedSegmentId, {
+                  backgroundColor: draftPersonalization.backgroundColor,
+                  accentColor: draftPersonalization.accentColor,
+                  sliderVariant: draftPersonalization.sliderVariant,
+                });
+              }}
+              disabled={!hasUnsavedChanges}
+              className="min-h-10 gap-2 text-xs"
+            >
+              ذخیره تغییرات
+            </Button>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => {
-                resetSegmentPersonalization(selectedSegmentId);
-                setDraftBackgroundColor("");
-                setDraftAccentColor("");
-              }}
-              disabled={!personalization.backgroundColor && !personalization.accentColor && !personalization.sliderVariant}
+              onClick={() => setDraftPersonalization({})}
+              disabled={
+                !draftPersonalization.backgroundColor &&
+                !draftPersonalization.accentColor &&
+                !draftPersonalization.sliderVariant
+              }
               className="min-h-10 gap-2 text-xs"
             >
               <RefreshCw className="size-3.5" aria-hidden="true" />
-              بازنشانی شخصی‌سازی این قطعه
+              بازنشانی پیش‌نویس
             </Button>
           </div>
         </>

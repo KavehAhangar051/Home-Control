@@ -103,11 +103,9 @@ function ActiveCard({
         style={{
           ...CARD_SPACING_STYLE,
           backgroundColor: personalization?.backgroundColor
-            ? `color-mix(in srgb, ${personalization.backgroundColor} 13%, var(--card-bg))`
+            ? `color-mix(in srgb, ${personalization.backgroundColor} 24%, var(--card-bg))`
             : undefined,
-          borderColor: personalization?.accentColor
-            ? `color-mix(in srgb, ${personalization.accentColor} 70%, var(--border-color))`
-            : undefined,
+          borderColor: personalization?.accentColor ?? undefined,
         }}
       >
         <CardHeader
