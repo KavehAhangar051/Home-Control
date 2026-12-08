@@ -157,6 +157,17 @@ jobs:
               output.write("<UNTRUSTED_FAILURE_LOGS>\n")
               output.write(logs)
               output.write("\n</UNTRUSTED_FAILURE_LOGS>\n")
+
+          # Keep arbitrary run metadata and log lines inside the YAML block scalar
+          # when actions/ai-inference substitutes this file into the .prompt.yml.
+          context_lines = context_path.read_text(encoding="utf-8").splitlines()
+          prompt_context_path = Path(".tmp/actions-review/failure-context-prompt.txt")
+          if context_lines:
+              prompt_context = context_lines[0] + "\n"
+              prompt_context += "".join(f"      {line}\n" for line in context_lines[1:])
+          else:
+              prompt_context = "      No failure context was collected.\n"
+          prompt_context_path.write_text(prompt_context, encoding="utf-8")
           PY
 
       - name: Install GitHub Copilot CLI
@@ -165,16 +176,16 @@ jobs:
 
       - name: Analyze failure with GitHub Copilot
         id: ai-review
-        uses: actions/ai-inference@v1
+        uses: actions/ai-inference@v3
         continue-on-error: true
         with:
           prompt-file: ./.github/prompts/actions-failure-review.prompt.yml
           file_input: |
-            failure_context: ./.tmp/actions-review/failure-context.md
-          model: gpt-4.1
-          token: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+            failure_context: ./.tmp/actions-review/failure-context-prompt.txt
+          model: ""
+          provider: copilot
         env:
-          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.ADMIN_GITHUB_TOKEN }}
 
       - name: Publish analysis to the run summary
         if: always()

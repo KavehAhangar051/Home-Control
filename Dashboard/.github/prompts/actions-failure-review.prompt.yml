@@ -35,4 +35,3 @@ messages:
       <UNTRUSTED_FAILURE_CONTEXT>
       {{failure_context}}
       </UNTRUSTED_FAILURE_CONTEXT>
-model: gpt-4.1
