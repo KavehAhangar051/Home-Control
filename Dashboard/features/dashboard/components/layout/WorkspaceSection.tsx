@@ -26,10 +26,7 @@ import {
 } from "@/features/dashboard/navigation";
 import { persistStoreConfigToCloudflare } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
-import {
-  publishDeleteAuxNodeCommand,
-  publishDeleteSegmentCommand,
-} from "@/features/iot";
+import { publishDeleteAuxNodeCommand, publishDeleteSegmentCommand } from "@/features/iot";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import {
   FormPanelSkeleton,
@@ -37,19 +34,13 @@ import {
   WorkflowStudioSkeleton,
 } from "./WorkspaceSectionSkeletons";
 
-const AutomationForm = createRetryableLazy(
-  () => import("@/features/iot/public/AutomationForm"),
-  {
-    loading: <FormPanelSkeleton />,
-  },
-);
+const AutomationForm = createRetryableLazy(() => import("@/features/iot/public/AutomationForm"), {
+  loading: <FormPanelSkeleton />,
+});
 
-const AutomationList = createRetryableLazy(
-  () => import("@/features/iot/public/AutomationList"),
-  {
-    loading: <ListPanelSkeleton />,
-  },
-);
+const AutomationList = createRetryableLazy(() => import("@/features/iot/public/AutomationList"), {
+  loading: <ListPanelSkeleton />,
+});
 
 type AutomationProviderProps = ComponentProps<
   typeof import("@/features/iot/public/AutomationContext").AutomationProvider
@@ -61,24 +52,17 @@ const AutomationProvider = createRetryableLazy<AutomationProviderProps>(() =>
   })),
 );
 
-const WorkflowStudio = createRetryableLazy(
-  () => import("@/features/iot/public/WorkflowStudio"),
-  { loading: <WorkflowStudioSkeleton /> },
-);
+const WorkflowStudio = createRetryableLazy(() => import("@/features/iot/public/WorkflowStudio"), {
+  loading: <WorkflowStudioSkeleton />,
+});
 
-const AddSegmentForm = createRetryableLazy(
-  () => import("@/features/iot/public/AddSegmentForm"),
-  {
-    loading: <FormPanelSkeleton />,
-  },
-);
+const AddSegmentForm = createRetryableLazy(() => import("@/features/iot/public/AddSegmentForm"), {
+  loading: <FormPanelSkeleton />,
+});
 
-const SegmentList = createRetryableLazy(
-  () => import("@/features/iot/public/SegmentList"),
-  {
-    loading: <ListPanelSkeleton />,
-  },
-);
+const SegmentList = createRetryableLazy(() => import("@/features/iot/public/SegmentList"), {
+  loading: <ListPanelSkeleton />,
+});
 
 const SegmentPersonalizationSection = createRetryableLazy(
   () => import("@/features/iot/public/SegmentPersonalizationWorkspace"),
@@ -87,12 +71,9 @@ const SegmentPersonalizationSection = createRetryableLazy(
   },
 );
 
-const AudioSection = createRetryableLazy(
-  () => import("@/features/settings/public/AudioSection"),
-  {
-    loading: <FormPanelSkeleton />,
-  },
-);
+const AudioSection = createRetryableLazy(() => import("@/features/settings/public/AudioSection"), {
+  loading: <FormPanelSkeleton />,
+});
 
 const ColorsSection = createRetryableLazy(
   () => import("@/features/settings/public/ColorsSection"),
@@ -122,12 +103,9 @@ const MacrosSection = createRetryableLazy(
   },
 );
 
-const MqttSection = createRetryableLazy(
-  () => import("@/features/settings/public/MqttSection"),
-  {
-    loading: <FormPanelSkeleton />,
-  },
-);
+const MqttSection = createRetryableLazy(() => import("@/features/settings/public/MqttSection"), {
+  loading: <FormPanelSkeleton />,
+});
 
 type InlineStabilitySectionProps = ComponentProps<
   typeof import("@/features/settings/public/StabilitySection").InlineStabilitySection
@@ -148,22 +126,17 @@ const VoiceCommandsSection = createRetryableLazy(
   },
 );
 
-const WifiSection = createRetryableLazy(
-  () => import("@/features/settings/public/WifiSection"),
-  {
-    loading: <FormPanelSkeleton />,
-  },
-);
+const WifiSection = createRetryableLazy(() => import("@/features/settings/public/WifiSection"), {
+  loading: <FormPanelSkeleton />,
+});
 
-const OtaSection = createRetryableLazy(
-  () => import("@/features/settings/public/OtaSection"),
-  { loading: <FormPanelSkeleton /> },
-);
+const OtaSection = createRetryableLazy(() => import("@/features/settings/public/OtaSection"), {
+  loading: <FormPanelSkeleton />,
+});
 
-const LightingWorkspace = createRetryableLazy(
-  () => import("@/features/lighting/public/LightingWorkspace"),
-  { loading: <FormPanelSkeleton /> },
-);
+const LightingWorkspace = createRetryableLazy(() => import("@/features/lighting/public/LightingWorkspace"), {
+  loading: <FormPanelSkeleton />,
+});
 
 type WorkspaceSectionView = "modules" | "lighting" | "automations" | "settings";
 
