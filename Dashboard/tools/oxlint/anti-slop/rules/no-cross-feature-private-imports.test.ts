@@ -19,7 +19,7 @@ tester.run("anti-slop/no-cross-feature-private-imports", noCrossFeaturePrivateIm
       filename: "/repo/features/settings/components/SettingsPanel.tsx",
     },
     {
-      code: "\n".repeat(52) + 'const load = () => import("@/features/settings/components/ota-section/otaReleaseService");',
+      code: 'const load = () => import("@/features/settings/public/OtaReleaseService");',
       filename: "/repo/features/dashboard/components/layout/DashboardBreadcrumb.tsx",
     },
   ],

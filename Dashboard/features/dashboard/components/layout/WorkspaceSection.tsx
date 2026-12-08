@@ -161,7 +161,7 @@ const OtaSection = createRetryableLazy(
 );
 
 const LightingWorkspace = createRetryableLazy(
-  () => import("@/features/lighting/components/LightingWorkspace"),
+  () => import("@/features/lighting/public/LightingWorkspace"),
   { loading: <FormPanelSkeleton /> },
 );
 
