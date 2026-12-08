@@ -175,7 +175,7 @@ HOT_PATH bool ActionExecutor::executeMatchingHold(const RuleAction* actions, int
 
 HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int sourcePin, RuleContext& ctx) {
   (void)sourcePin;
-  if (UNLIKELY(act.targetPin < 0 || ctx.pinManager == nullptr)) return;
+  if (UNLIKELY(act.workerOnly || act.targetPin < 0 || ctx.pinManager == nullptr)) return;
 
   const int tPin = act.targetPin;
   bool aState = act.actionState;
