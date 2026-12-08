@@ -77,6 +77,9 @@ export function ConditionActionItem({
   const normalizedInputPin = inputPin.trim();
   const normalizedPin = action.targetPin.trim();
   const isHttpAction = action.actionKind === "http";
+  const needsWorker = isHttpAction || (action.conditions?.some(
+    (condition) => condition.enabled !== false && condition.parameter === "time_range",
+  ) ?? false);
 
   const outputSegments = segments.filter(
     (s) =>
@@ -216,6 +219,7 @@ export function ConditionActionItem({
           </Label>
           <Select
             id={holdId}
+            disabled={needsWorker}
             aria-label={digitalSensor ? "الگوی تحریک سنسور" : "الگوی فشردن کلید"}
             value={digitalSensor ? 0 : action.reqHold}
             onChange={(e) => {
@@ -308,13 +312,13 @@ export function ConditionActionItem({
               >
                 <option value="1">روشن</option>
                 <option value="0">خاموش</option>
-                {isLightingTarget && <option value="effect">افکت چشمک‌زن (مستقل روی میکرو)</option>}
+                {isLightingTarget && !needsWorker && <option value="effect">افکت چشمک‌زن (مستقل روی میکرو)</option>}
               </Select>
             </div>
           )}
         </div>
 
-        {!isHttpAction && !isAnalogTarget && isLightingTarget && action.analogMode === "effect" && (
+        {!needsWorker && !isAnalogTarget && isLightingTarget && action.analogMode === "effect" && (
           <RuleEffectActionFields
             index={idx + 1}
             isAnalog={false}
@@ -346,7 +350,7 @@ export function ConditionActionItem({
               effectConfig: action.effectConfig,
             }}
             pwmResolution={resolution}
-            allowLightingEffect={isLightingTarget}
+            allowLightingEffect={isLightingTarget && !needsWorker}
             onSelectEffect={(nextEffect) =>
               onUpdate({
                 analogMode: "effect",
@@ -373,7 +377,7 @@ export function ConditionActionItem({
           />
         )}
 
-        <div hidden={isHttpAction}>
+        <div hidden={needsWorker}>
           <Label htmlFor={typeId} className="block font-semibold mb-1.5">
             زمان‌بندی عملیات
           </Label>
@@ -395,7 +399,7 @@ export function ConditionActionItem({
             <option value={2}>اجرا برای مدت مشخص</option>
           </Select>
         </div>
-        {(action.actionType || 0) > 0 && (
+        {!needsWorker && (action.actionType || 0) > 0 && (
           <div>
             <Label htmlFor={delayId} className="block font-semibold mb-1.5">
               {action.actionType === 1 ? "مدت تأخیر (ثانیه)" : "مدت اجرا (ثانیه)"}

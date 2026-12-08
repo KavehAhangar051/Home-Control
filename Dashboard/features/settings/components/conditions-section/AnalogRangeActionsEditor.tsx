@@ -219,7 +219,7 @@ function AnalogRangeActionCard({
           <p className="mt-1 text-xs text-destructive">خروجی هدف نمی‌تواند همان پایه ورودی باشد.</p>
         )}
       </div>
-      {isAnalogTarget ? (
+      {!isHttpAction && isAnalogTarget && (
         <MacroAnalogActionFields
           index={index + 1}
           action={{
@@ -235,7 +235,7 @@ function AnalogRangeActionCard({
             effectConfig: action.effectConfig,
           }}
           pwmResolution={resolution}
-          allowLightingEffect={isLightingTarget}
+          allowLightingEffect={isLightingTarget && !workerGuard}
           onSelectEffect={(nextEffect) =>
             onUpdate({
               analogMode: "effect",
@@ -258,7 +258,8 @@ function AnalogRangeActionCard({
             }
           }}
         />
-      ) : (
+      )}
+      {!isHttpAction && !isAnalogTarget && (
         <div className="space-y-3">
           <div>
             <Label htmlFor={stateId} className="block font-semibold mb-1.5">
@@ -276,14 +277,13 @@ function AnalogRangeActionCard({
               onChange={(event) => {
                 const val = event.target.value;
 
-                if (val === "effect" && isLightingTarget) {
+                if (val === "effect" && isLightingTarget && !workerGuard) {
                   onUpdate({
                     actionState: true,
                     analogMode: "effect",
                     targetValue: null,
                     effectConfig: normalizeRuleEffectConfig(action.effectConfig, false),
                   });
-
                   return;
                 }
 
@@ -298,11 +298,13 @@ function AnalogRangeActionCard({
             >
               <option value="1">روشن</option>
               <option value="0">خاموش</option>
-              {isLightingTarget && <option value="effect">افکت چشمک‌زن (مستقل روی میکرو)</option>}
+              {isLightingTarget && !workerGuard && (
+                <option value="effect">افکت چشمک‌زن (مستقل روی میکرو)</option>
+              )}
             </Select>
           </div>
 
-          {isLightingTarget && action.analogMode === "effect" && (
+          {!workerGuard && isLightingTarget && action.analogMode === "effect" && (
             <RuleEffectActionFields
               index={index + 1}
               isAnalog={false}
@@ -382,6 +384,7 @@ export function AnalogRangeActionsEditor({
   inputPin,
   actions,
   outputSegments,
+  workerGuard = false,
   onChange,
 }: AnalogRangeActionsEditorProps) {
   const actionIdPrefix = useId();
@@ -451,6 +454,7 @@ export function AnalogRangeActionsEditor({
               inputPin={inputPin}
               actions={actions}
               outputSegments={outputSegments}
+              workerGuard={workerGuard}
               onChange={onChange}
               action={action}
               index={index}
