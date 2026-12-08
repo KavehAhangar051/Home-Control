@@ -5,6 +5,7 @@ import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { VoiceCommandEditCard, VoiceCommandViewCard } from "./VoiceCommandCard";
 import { VoiceTranscriptOverlay } from "./VoiceTranscriptOverlay";
+import { SpeechModelManager } from "./SpeechModelManager";
 
 export default function VoiceCommandsSection() {
   const voiceCommands = useIoTStore((s) => s.voiceCommands);
@@ -82,6 +83,8 @@ export default function VoiceCommandsSection() {
           <span>دستور جدید</span>
         </button>
       </div>
+
+      <SpeechModelManager />
 
       <VoiceTranscriptOverlay isListening={isListening} voiceTranscript={voiceTranscript} />
 

@@ -22,6 +22,19 @@ export interface AndroidDeviceInfo {
   lowRamDevice: boolean;
 }
 
+export interface AndroidSpeechModel {
+  id: string;
+  name: string;
+  language: string;
+  sizeBytes: number;
+  installedAt: number;
+}
+
+export interface AndroidSpeechModelsState {
+  models: AndroidSpeechModel[];
+  activeModelId: string;
+}
+
 export interface AndroidLocalNetworkInfo {
   isWifi: boolean;
   hasInternet: boolean;
@@ -57,6 +70,10 @@ interface AndroidRuntimePermissionsPlugin {
   checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
   isSpeechRecognitionAvailable(): Promise<{ available: boolean }>;
+  getSpeechModels(): Promise<AndroidSpeechModelsState>;
+  pickSpeechModel(): Promise<{ cancelled: boolean }>;
+  setActiveSpeechModel(options: { modelId: string }): Promise<{ activeModelId: string }>;
+  deleteSpeechModel(options: { modelId: string }): Promise<AndroidSpeechModelsState>;
   startSpeechRecognition(options: {
     language: string;
     sessionId: number;
@@ -141,4 +158,25 @@ export async function openAndroidAppSettings(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+
+export async function getAndroidSpeechModels(): Promise<AndroidSpeechModelsState> {
+  if (!isAndroidNativeRuntime()) return { models: [], activeModelId: "" };
+  return AndroidRuntimePermissions.getSpeechModels();
+}
+
+export async function pickAndroidSpeechModel(): Promise<{ cancelled: boolean }> {
+  if (!isAndroidNativeRuntime()) throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
+  return AndroidRuntimePermissions.pickSpeechModel();
+}
+
+export async function setAndroidActiveSpeechModel(modelId: string | null): Promise<void> {
+  if (!isAndroidNativeRuntime()) return;
+  await AndroidRuntimePermissions.setActiveSpeechModel({ modelId: modelId ?? "" });
+}
+
+export async function deleteAndroidSpeechModel(modelId: string): Promise<AndroidSpeechModelsState> {
+  if (!isAndroidNativeRuntime()) throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
+  return AndroidRuntimePermissions.deleteSpeechModel({ modelId });
 }

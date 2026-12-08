@@ -222,3 +222,11 @@ A Dashboard-only release must not increment the Native version or Android versio
 9. If synchronization, ruleset permissions, validation, workflow execution, or artifact upload fails, stop and report the precise failure. Never bypass protection, force-push, delete/reuse a tag, or claim success without evidence.
 
 All Git changes remain on main. Never run git pull, force-push, or rewrite history.
+
+
+## Native 1.4.0
+
+- Adds user-managed, app-private Vosk speech model ZIP import, validation, activation and removal on Android.
+- Uses the active local Vosk model for Android microphone recognition while retaining the existing Android SpeechRecognizer fallback and event contract.
+- Adds Vosk Android 0.3.75 and JNA 5.18.1 dependencies. Android versionCode: 79217.
+- Dashboard companion version: 1.16.0, required for the Android-only model management interface.

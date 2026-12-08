@@ -53,6 +53,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - Android process ABI diagnostics
 - Android installer guidance
 - OTA Delta delivery (4 December 2026)
+- Android local Vosk speech model management and recognition (8 December 2026)
 - Native microphone permission lifecycle (6 December 2026)
 - Permission status probe scheduling (6 December 2026)
 

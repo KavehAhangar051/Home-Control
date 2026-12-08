@@ -1348,3 +1348,18 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 - `useHardwareCursorListeners` (`components/custom-cursor/hooks/use-cursor-listeners.ts`) tracks cached hardware cursor visibility state so 60-240Hz `pointermove` events do not rewrite `documentElement` and `body` class lists redundantly.
 - `ExpandableTabs` (`components/motion/expandable-tabs.tsx`) batches window `resize` viewport width reads via `requestAnimationFrame` with equality checks.
 - `FlasherStudioPanel` (`features/lighting/components/FlasherStudioPanel.tsx`) isolates live `pinsState` / `pinsAnalogValue` / `pinsPwmResolution` subscriptions into a memoized `LiveLampMonitor` sub-component and uses compositor-only opacity transitions on beat indicator dots. ESP32 firmware, MQTT/WebSocket payloads, and Native code remain unchanged.
+
+
+## Android local Vosk speech models (8 December 2026)
+
+The Android Capacitor bridge supports user-imported Vosk speech models without changing the shared voice-command domain logic.
+
+- The Voice Commands settings section exposes model import and selection only when the runtime is Capacitor Android. The Android Storage Access Framework opens a ZIP picker; the app copies and extracts the selected archive into its private files directory.
+- ZIP extraction rejects absolute paths, parent traversal, paths escaping the staging directory, excessive entry counts, and expanded archives above 1.5 GB. A model is accepted only when the Vosk acoustic model, configuration and graph files are present. Model archives are not bundled with the APK and are not uploaded.
+- The active model ID is stored in Android SharedPreferences. Model files and metadata remain in app-private storage and are removed when the user deletes the model or uninstalls the app.
+- Android voice sessions use the active Vosk model through Vosk Android SpeechService and emit the existing speech partial/result/error events. When no Vosk model is active, the existing Android SpeechRecognizer path remains the fallback.
+- The TypeScript voice-session adapter, transcript events, command matching, semantic/exact matching, macro execution, segment actions, ESP32 commands and MQTT/WebSocket contracts remain unchanged.
+- Vosk 0.3.75 and JNA 5.18.1 are included by the Android preparation script. R8 keep rules preserve Vosk/JNA reflection and native loading.
+- This implementation targets Android only. iOS continues to use its existing Apple Speech Framework plugin and is not changed by this feature.
+
+Operational notes: users should import a model archive obtained from a trusted Vosk model source. Model language is inferred from the archive name for display only; successful installation validates the model directory layout, while actual recognition quality and device memory headroom still require physical-device testing.

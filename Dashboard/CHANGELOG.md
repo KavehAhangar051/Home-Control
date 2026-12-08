@@ -1,3 +1,10 @@
+## 1.16.0 — Local Android speech models
+
+- Adds an Android-only Vosk model manager to Voice Commands. Users can import a Vosk model ZIP from device storage, review installed models, activate one for speech recognition, switch back to Android's existing recognition service, or remove a model.
+- Extracts models into app-private storage with ZIP path validation, bounded extraction size and model-layout validation. Imported models are not uploaded or bundled with the app.
+- Routes Android voice sessions through the active local Vosk model when selected; keeps the existing Android SpeechRecognizer fallback and leaves command matching, macros, ESP32 dispatch, MQTT and WebSocket contracts unchanged.
+- Adds the Vosk Android 0.3.75 and JNA 5.18.1 native dependencies. iOS and browser behavior remain unchanged.
+
 ## 1.15.1 — Render user profile inside the dashboard workspace
 
 - Replaces the full-screen profile modal/portal with a first-class in-dashboard workspace view selected through the existing workspace state.
