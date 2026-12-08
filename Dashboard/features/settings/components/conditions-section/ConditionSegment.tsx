@@ -28,13 +28,16 @@ export function ConditionSegment({
   onSave,
 }: Props) {
   const isAnalogInput = isAnalogInputSegment(segment);
+
   const isDigitalSensor = isDigitalSensorInput(segment.type, segment.digitalInputSource);
+
   const digitalInputLabel =
     isDigitalSensor && segment.digitalSensorModel === "pir"
       ? "سنسور حرکتی · PIR"
       : isDigitalSensor
         ? "سنسور دیجیتال"
         : "کلید یا شستی";
+
   const resolution = isAnalogInput ? clampAdcResolution(segment.adcResolution) : 12;
   const maxAdcValue = isAnalogInput ? getAdcMaxValue(resolution) : 4095;
   const titleId = `condition-segment-title-${segment.id}`;

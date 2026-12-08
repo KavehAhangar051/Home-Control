@@ -470,6 +470,7 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
       segment.digitalSensorModel,
     );
     normalized.digitalInputSource = digitalConfig.source;
+
     if (digitalConfig.sensorModel) normalized.digitalSensorModel = digitalConfig.sensorModel;
     else delete normalized.digitalSensorModel;
   } else {

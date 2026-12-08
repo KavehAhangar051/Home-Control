@@ -127,6 +127,7 @@ export default function ConditionsSection() {
               const highActions = isDigitalSensor
                 ? (rule.highActions || []).map((action) => ({ ...action, reqHold: 0 }))
                 : rule.highActions || [];
+
               const lowActions = isDigitalSensor
                 ? (rule.lowActions || []).map((action) => ({ ...action, reqHold: 0 }))
                 : rule.lowActions || [];

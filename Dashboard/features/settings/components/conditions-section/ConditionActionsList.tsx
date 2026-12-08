@@ -56,6 +56,7 @@ export function ConditionActionsList({
   const quickAddOptions = isDigitalSensor
     ? [{ hold: 0, label: "تغییر وضعیت" }]
     : TRIGGER_QUICK_ADD_OPTIONS;
+
   const hasSingleClick = actions.some((action) => action.reqHold === 0);
   const hasDoubleClick = actions.some((action) => action.reqHold === RULE_TRIGGER_DOUBLE_CLICK);
   const hasClickCoexistence = !isDigitalSensor && hasSingleClick && hasDoubleClick;

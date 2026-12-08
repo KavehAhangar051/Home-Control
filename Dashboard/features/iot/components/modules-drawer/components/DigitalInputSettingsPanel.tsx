@@ -28,15 +28,21 @@ export default function DigitalInputSettingsPanel({
           name="digital-input-source"
           value={source}
           onChange={(event) => {
-          const next = event.target.value;
-          if (next === "switch" || next === "sensor") onSourceChange(next);
+            const next = event.target.value;
+
+            if (next === "switch" || next === "sensor") onSourceChange(next);
           }}
           className="h-11 font-sans text-base sm:text-sm"
         >
-          <option value="switch" className="bg-card-bg-solid">کلید یا شستی</option>
-          <option value="sensor" className="bg-card-bg-solid">سنسور دیجیتال</option>
+          <option value="switch" className="bg-card-bg-solid">
+            کلید یا شستی
+          </option>
+          <option value="sensor" className="bg-card-bg-solid">
+            سنسور دیجیتال
+          </option>
         </Select>
       </div>
+
       {source === "sensor" && (
         <div className="space-y-2">
           <Label htmlFor="digital-sensor-model" className="text-sm font-semibold text-text-primary">
@@ -47,11 +53,18 @@ export default function DigitalInputSettingsPanel({
             name="digital-sensor-model"
             value={sensorModel}
             onChange={(event) => {
-            const next = event.target.value;
-            if (next === "pir" || next === "generic") onSensorModelChange(next);
-          }} className="h-11 font-sans text-base sm:text-sm">
-            <option value="pir" className="bg-card-bg-solid">سنسور حرکتی PIR</option>
-            <option value="generic" className="bg-card-bg-solid">سنسور دیجیتال عمومی</option>
+              const next = event.target.value;
+
+              if (next === "pir" || next === "generic") onSensorModelChange(next);
+            }}
+            className="h-11 font-sans text-base sm:text-sm"
+          >
+            <option value="pir" className="bg-card-bg-solid">
+              سنسور حرکتی PIR
+            </option>
+            <option value="generic" className="bg-card-bg-solid">
+              سنسور دیجیتال عمومی
+            </option>
           </Select>
           <p className="text-xs leading-5 text-text-secondary">
             برای سنسورها فقط شرط تغییر وضعیت ورودی در دسترس است؛ حالت‌های دابل‌کلیک و نگه‌داشتن مخصوص کلیدها هستند.

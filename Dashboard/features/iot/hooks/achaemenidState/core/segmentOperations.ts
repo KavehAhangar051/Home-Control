@@ -319,6 +319,7 @@ export function planAddSegment(params: {
       input.digitalInputConfig?.sensorModel,
     );
     newSegment.digitalInputSource = digitalConfig.source;
+
     if (digitalConfig.sensorModel) newSegment.digitalSensorModel = digitalConfig.sensorModel;
   }
 

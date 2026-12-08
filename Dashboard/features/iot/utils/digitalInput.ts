@@ -1,4 +1,5 @@
 export type DigitalInputSource = "switch" | "sensor";
+
 export type DigitalSensorModel = "pir" | "generic";
 
 export interface DigitalInputSegmentOptions {
@@ -7,10 +8,10 @@ export interface DigitalInputSegmentOptions {
 }
 
 export function normalizeDigitalInputConfig(
-  source?: unknown,
-  sensorModel?: unknown,
+  source?: DigitalInputSource,
+  sensorModel?: DigitalSensorModel,
 ): DigitalInputSegmentOptions {
-  const normalizedSource: DigitalInputSource = source === "sensor" ? "sensor" : "switch";
+  const normalizedSource = source ?? "switch";
 
   return {
     source: normalizedSource,
