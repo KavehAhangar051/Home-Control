@@ -8,7 +8,7 @@
  */
 
 import { jsonResponse } from "../utils/response";
-import { buildEspConfigText } from "../utils/esp-config";
+import { buildEspConfigText, isAnalogOutputType, parseManagedPin } from "../utils/esp-config";
 import type { DashboardPreferences } from "../types";
 
 export { buildEspConfigText };
@@ -63,6 +63,79 @@ function normalizeStoredConfigPreferences(configData: Record<string, any>): bool
 }
 
 /**
+ * Dashboard config lives in KV, while live output values are owned by each pin Durable Object.
+ * Merge the strongly consistent PWM state into the config response so a reload cannot restore
+ * the older analogValue snapshot from KV.
+ */
+async function hydrateAnalogOutputStates(
+	env: Env,
+	configData: Record<string, any>
+): Promise<boolean> {
+	const storedConfig =
+		configData.payload && typeof configData.payload === "object"
+			? configData.payload as Record<string, any>
+			: configData;
+	const segments = Array.isArray(storedConfig.segments_definition)
+		? storedConfig.segments_definition
+		: storedConfig.segments;
+
+	if (!Array.isArray(segments)) return false;
+
+	const analogSegments = segments.filter(
+		(segment) =>
+			segment &&
+			typeof segment === "object" &&
+			isAnalogOutputType(String(segment.type ?? "")) &&
+			parseManagedPin(segment.pin) !== null
+	);
+
+	const resolvedStates = await Promise.all(
+		analogSegments.map(async (segment) => {
+			const pin = parseManagedPin(segment.pin);
+			if (pin === null) return null;
+
+			try {
+				const stub = env.MY_DURABLE_OBJECT.get(
+					env.MY_DURABLE_OBJECT.idFromName("pin_" + pin)
+				);
+				const state = (await (stub as any).getState()) as {
+					value?: unknown;
+					analogValue?: unknown;
+					lastNonZeroValue?: unknown;
+				};
+
+				return { segment, state };
+			} catch (error) {
+				console.warn(`Failed to hydrate analog output state for pin ${pin}:`, error);
+				return null;
+			}
+		})
+	);
+
+	let changed = false;
+
+	for (const resolved of resolvedStates) {
+		if (!resolved) continue;
+		const { segment, state } = resolved;
+
+		if (typeof state.analogValue === "number" && Number.isFinite(state.analogValue)) {
+			segment.analogValue = state.analogValue;
+			changed = true;
+		}
+		if (typeof state.value === "boolean") {
+			segment.state = state.value;
+			changed = true;
+		}
+		if (typeof state.lastNonZeroValue === "number" && Number.isFinite(state.lastNonZeroValue)) {
+			segment.lastNonZeroValue = state.lastNonZeroValue;
+			changed = true;
+		}
+	}
+
+	return changed;
+}
+
+/**
  * Handler اصلی برای /config
  */
 export async function handleConfig(
@@ -99,7 +172,10 @@ export async function handleConfig(
 
 		try {
 			const parsed = JSON.parse(value) as Record<string, any>;
-			if (normalizeStoredConfigPreferences(parsed)) {
+			const preferencesNormalized = normalizeStoredConfigPreferences(parsed);
+			const analogStatesHydrated = await hydrateAnalogOutputStates(env, parsed);
+
+			if (preferencesNormalized || analogStatesHydrated) {
 				return new Response(JSON.stringify(parsed), {
 					headers: {
 						"Content-Type": "application/json",
