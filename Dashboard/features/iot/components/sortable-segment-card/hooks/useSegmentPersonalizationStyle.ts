@@ -17,6 +17,7 @@ export function useSegmentPersonalizationStyle(
   const segmentPersonalization = usePreferencesStore(
     (state) => state.segmentPersonalizations[segmentId],
   );
+
   const groupPersonalization = usePreferencesStore(
     (state) => state.groupPersonalizations[groupName],
   );

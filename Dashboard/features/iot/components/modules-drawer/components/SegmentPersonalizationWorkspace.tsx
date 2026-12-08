@@ -13,7 +13,7 @@ export default function SegmentPersonalizationWorkspace() {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-2" aria-label="نوع شخصی‌سازی">
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="نوع شخصی‌سازی">
         <Button
           type="button"
           variant={mode === "segment" ? "default" : "outline"}

@@ -52,6 +52,7 @@ const GROUP_PATTERN_OPTIONS: ReadonlyArray<{
 
 export default function GroupPersonalizationSection() {
   const segments = useIoTStore((state) => state.segments);
+
   const groupNames = useMemo(
     () =>
       Array.from(
@@ -65,13 +66,16 @@ export default function GroupPersonalizationSection() {
   );
 
   const [selectedGroupName, setSelectedGroupName] = useState(() => groupNames[0] ?? "");
+
   const [draftPersonalization, setDraftPersonalization] =
     useState<GroupPersonalization>(EMPTY_GROUP_PERSONALIZATION);
+
   const [openPicker, setOpenPicker] = useState<"background" | "accent" | null>(null);
 
   const personalization = usePreferencesStore(
     (state) => state.groupPersonalizations[selectedGroupName] ?? EMPTY_GROUP_PERSONALIZATION,
   );
+
   const setGroupPersonalization = usePreferencesStore((state) => state.setGroupPersonalization);
   const resetGroupPersonalization = usePreferencesStore((state) => state.resetGroupPersonalization);
 
@@ -94,6 +98,7 @@ export default function GroupPersonalizationSection() {
   useEffect(() => {
     if (!groupNames.length) {
       setSelectedGroupName("");
+
       return;
     }
 
@@ -342,6 +347,7 @@ export default function GroupPersonalizationSection() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {GROUP_PATTERN_OPTIONS.map((option) => {
             const isSelected = selectedPattern === option.value;
+
             const patternStyle = buildSegmentPersonalizationStyle(undefined, {
               ...draftPersonalization,
               backgroundPattern: option.value === "none" ? undefined : option.value,
@@ -389,6 +395,7 @@ export default function GroupPersonalizationSection() {
               Boolean(draftPersonalization.backgroundColor) ||
               Boolean(draftPersonalization.accentColor) ||
               Boolean(draftPersonalization.backgroundPattern);
+
             if (hasAnyValue) setGroupPersonalization(selectedGroupName, draftPersonalization);
             else resetGroupPersonalization(selectedGroupName);
           }}

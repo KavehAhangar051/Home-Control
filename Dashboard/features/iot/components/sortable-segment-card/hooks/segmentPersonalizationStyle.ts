@@ -42,6 +42,7 @@ export function buildSegmentPersonalizationStyle(
 ): CSSProperties {
   const backgroundColor = segment?.backgroundColor ?? group?.backgroundColor;
   const accentColor = segment?.accentColor ?? group?.accentColor;
+
   const patternStyle = group?.backgroundPattern
     ? GROUP_PATTERN_STYLES[group.backgroundPattern]
     : undefined;
