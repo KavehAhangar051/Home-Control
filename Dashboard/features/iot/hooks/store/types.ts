@@ -319,7 +319,7 @@ export interface UiSlice {
   setHasReceivedMqttStatus: (received: boolean) => void;
 }
 
-export type WorkspaceView = "home" | "modules" | "lighting" | "automations" | "settings";
+export type WorkspaceView = "home" | "modules" | "lighting" | "automations" | "settings" | "profile";
 
 export type ModulesSubTab = "add" | "list";
 

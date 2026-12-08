@@ -68,4 +68,11 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
     navIcon: Settings,
     sectionIcon: Settings2,
   },
+  profile: {
+    id: "profile",
+    title: "پروفایل کاربر",
+    description: "مشاهده و ویرایش اطلاعات شخصی کاربر",
+    navIcon: Settings2,
+    sectionIcon: Settings2,
+  },
 };

@@ -1,3 +1,9 @@
+## 1.15.1 — Render user profile inside the dashboard workspace
+
+- Replaces the full-screen profile modal/portal with a first-class in-dashboard workspace view selected through the existing workspace state.
+- Keeps the dashboard shell, sidebar, breadcrumb, and client-side workspace transition in place; profile editing no longer opens a separate route or body-level overlay.
+- Preserves browser-local profile fields, avatar validation/compression, and the existing separation from IoT and Cloudflare payloads.
+
 ## 1.15.0 — Add browser-local user profile
 
 - Adds a desktop sidebar profile widget beside the existing clock, opening an accessible profile editor for first/last name, optional age/gender, and avatar.

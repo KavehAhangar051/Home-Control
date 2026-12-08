@@ -48,7 +48,7 @@ import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { createRetryablePreloader, preloadWorkspaceSection } from "./preloadWorkspaceSection";
 
-type MobileDockTabId = WorkspaceView | "macros";
+type MobileDockTabId = Exclude<WorkspaceView, "profile"> | "macros";
 
 function isMobileDockTabId(value: string | null): value is MobileDockTabId {
   return (
