@@ -1,3 +1,10 @@
+## 1.14.0 — Optimize pin persistence and confirm database saves
+
+- Starts Cloudflare pin-state persistence independently from Local WebSocket/MQTT hardware dispatch, so a slow database response no longer delays the existing hardware dispatch path.
+- Adds database-saved notifications for user-initiated digital, PWM and grouped output changes, displayed only after a positive Worker ACK; push-mode, unpersisted slider-drag and failed writes never show success.
+- Makes Durable Object pin-state read-merge-write atomic, caches CORS preflight responses, and marks JSON API responses as non-cacheable.
+- Preserves optimistic UI updates, device command routing, ESP32/MQTT/WebSocket payloads, configuration snapshots and Native behavior.
+
 ## 1.13.6 — Optimize Cloudflare configuration synchronization
 
 - Prevents live digital/PWM output changes from triggering full configuration uploads; pin state continues through the existing pin-specific Worker endpoints.

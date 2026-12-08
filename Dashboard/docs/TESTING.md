@@ -41,13 +41,13 @@
 
 ## Device command dispatch invariant
 
-Digital, PWM, and batch controls update local optimistic state immediately and dispatch through the existing Local WebSocket/MQTT routes. They do not show command-in-flight indicators, revert requested state after transport failure, or display command-specific success/error/retry notifications. MQTT connection readiness is handled separately from the UI state update. Incoming ESP32 telemetry continues to update the store. No firmware or backend contract changes are part of this behavior.
+Digital, PWM, and batch controls update local optimistic state immediately and dispatch through the existing Local WebSocket/MQTT routes. Cloudflare persistence starts independently and does not block the hardware dispatch path. A database-saved success notification is permitted only after a positive Worker ACK for a user-initiated persisted output change; it must never be interpreted as ESP32 execution or acknowledgement. No per-card pending indicators, rollback, or retry controls are introduced. MQTT connection readiness remains separate from the UI state update.
 
 ## Cloudflare configuration push invariant (8 December 2026)
 
 - Runtime segment output fields (`state`, `analogValue`, and `lastNonZeroValue`) do not invalidate the durable configuration signature or trigger a full `/config` write. Dashboard pin actions retain the existing `/pins/{pin}` and `/pins/batch` persistence paths.
 - Durable configuration changes are coalesced in the current microtask; the fixed 1200ms debounce and additional 800ms idle wait are removed. Initial signature baselining and browser-local cache persistence may still use idle scheduling.
-- Existing Cloudflare sync coverage remains in `tests/legacy-seams.test.mjs` and `tests/safety-net.test.mjs`. No new tests were added under the repository's explicit test-authoring policy.
+- Existing Cloudflare sync coverage remains in `tests/legacy-seams.test.mjs` and `tests/safety-net.test.mjs`. The Worker uses transactional read-merge-write for pin state, no-store JSON responses, and cached CORS preflight. No new tests were added under the repository's explicit test-authoring policy.
 
 ## Local transport fallback invariant
 

@@ -124,11 +124,13 @@ export async function executeSinglePinUpdate(
             preventMqtt,
             autoOff: effectiveTimer,
             persistToCloud: true,
+            notifyOnCloudflareSave: !preventMqtt,
           })
         : await syncGateway.syncSinglePin(pin, pinState, {
             preventMqtt,
             autoOff: effectiveTimer,
             isPushMode: segment?.mode === "push",
+            notifyOnCloudflareSave: !preventMqtt,
           });
 
     if (preventMqtt) {
@@ -216,6 +218,7 @@ async function executeAnalogPinUpdate(
       preventMqtt: options?.preventMqtt,
       autoOff: effectiveTimer,
       persistToCloud,
+      notifyOnCloudflareSave: persistToCloud && !options?.preventMqtt,
     });
 
     if (options?.preventMqtt) {
@@ -294,7 +297,9 @@ export async function executeBatchPinUpdate(
     const dispatches: Promise<boolean>[] = [];
 
     if (digitalActions.length > 0) {
-      dispatches.push(syncGateway.syncBatchPins(digitalActions));
+      dispatches.push(
+        syncGateway.syncBatchPins(digitalActions, { notifyOnCloudflareSave: true }),
+      );
     }
 
     for (const action of analogActions) {
@@ -304,6 +309,7 @@ export async function executeBatchPinUpdate(
         syncGateway.syncAnalogPin(action.targetPin, analogUpdates[action.targetPin] ?? 0, {
           autoOff: action.actionOn ? segment?.auto_off : 0,
           persistToCloud: true,
+          notifyOnCloudflareSave: true,
         }),
       );
     }

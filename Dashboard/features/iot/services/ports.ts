@@ -61,6 +61,7 @@ export interface SinglePinSyncOptions {
   preventMqtt?: boolean;
   autoOff?: number;
   isPushMode?: boolean;
+  notifyOnCloudflareSave?: boolean;
 }
 
 export interface AnalogPinSyncOptions {
@@ -68,11 +69,13 @@ export interface AnalogPinSyncOptions {
   autoOff?: number;
   /** When false (e.g. during live slider drag), skips Cloudflare HTTP write until commit. */
   persistToCloud?: boolean;
+  notifyOnCloudflareSave?: boolean;
 }
 
 export interface BatchPinSyncOptions {
   segments?: Array<{ pin: string; auto_off?: number; mode?: string }>;
   isCfEnabled?: boolean;
+  notifyOnCloudflareSave?: boolean;
 }
 
 /**

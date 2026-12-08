@@ -24,9 +24,12 @@ This document is the primary technical guide for contributors and coding agents 
 ## Cloudflare Dashboard configuration synchronization (8 December 2026)
 
 - `useCloudflarePush.ts` watches durable configuration fields rather than every mutable segment object. Live output fields (`state`, `analogValue`, and `lastNonZeroValue`) are excluded from the full-configuration change comparison.
-- Digital and PWM output state continues through the existing pin-specific `POST /pins/{pin}` and batch `POST /pins/batch` operations in `deviceGatewayAdapter.ts`. A live pin update must not trigger a full `POST /config` snapshot.
+- Digital and PWM output state continues through the existing pin-specific `POST /pins/{pin}` and batch `POST /pins/batch` operations. A live pin update never triggers a full `POST /config` snapshot.
+- Hardware dispatch and pin-state persistence start independently. Dashboard interactions do not wait for the Cloudflare write before completing the existing hardware dispatch path; the persistence promise remains observed and reports success only after the Worker ACK.
+- Successful user-initiated digital, PWM, and grouped pin writes display a database-saved toast only after a positive Worker ACK. Push-mode outputs, non-persisted slider-drag updates, disabled Cloudflare connections, and failed writes do not display a success toast.
+- Worker pin state uses an atomic Durable Object storage transaction for read-merge-write. API JSON responses are `no-store`, and CORS preflight responses advertise a bounded browser cache lifetime to avoid repeating OPTIONS for every JSON POST.
 - Durable configuration edits are coalesced within the current microtask and persisted immediately after that synchronous update batch. The former fixed 1200ms debounce plus 800ms idle wait is removed. Idle scheduling remains only for the initial signature baseline and browser-local cache writes.
-- Full `/config` writes remain appropriate for structural configuration changes (segments, rules, automations, macros, Wi-Fi and MQTT settings). The existing HTTP endpoints are sufficient for request/response writes; a new Dashboard WebSocket is not introduced because it would not reduce payload size or solve KV consistency. Add a real-time channel only when server-pushed multi-client synchronization becomes a product requirement.
+- Full `/config` writes remain appropriate for structural configuration changes (segments, rules, automations, macros, Wi-Fi and MQTT settings). HTTP remains the request/response transport; a new Dashboard WebSocket is not introduced because it would not reduce payload size or solve KV consistency. Add a real-time channel only when server-pushed multi-client synchronization becomes a product requirement.
 
 ## Personal preference synchronization (5 December 2026)
 
@@ -62,10 +65,10 @@ This document is the primary technical guide for contributors and coding agents 
 ## Optimistic device command dispatch (6 December 2026)
 
 - Digital, PWM, grouped, and sensor-read actions update Dashboard state immediately and dispatch through the existing Local WebSocket JSON or MQTT binary routes.
-- Device controls do not use per-card pending indicators, rollback, manual retry actions, or command-specific success/error notifications.
-- MQTT connection readiness remains a transport-startup concern; the UI action itself is not gated on device feedback.
-- Cloudflare persistence remains independent of hardware dispatch.
-- Incoming pin_update and state_sync telemetry continues to update device state, PWM values, timers, and sensor displays.
+- Cloudflare pin persistence starts independently from hardware dispatch. The UI does not wait for the database write to complete before the existing hardware dispatch path returns.
+- A database-saved success notification is shown only after the Worker confirms persistence for a user-initiated output change. It does not imply ESP32 execution or device acknowledgement.
+- No per-card pending indicators, rollback, manual retry actions, or hardware-success notifications are introduced. MQTT connection readiness remains a transport concern.
+- Incoming `pin_update` and `state_sync` telemetry continues to update device state, PWM values, timers, and sensor displays.
 - MQTT/WebSocket payloads, Cloudflare schemas, GPIO validation, ESP32 firmware, and Native behavior are unchanged.
 
 ## Dashboard Select morph interaction (6 December 2026)

@@ -221,6 +221,7 @@ async function sendWorkerPostOnce(
 
     const fetchInit: RequestInit & { priority?: "high" | "low" | "auto" } = {
       method: "POST",
+      cache: "no-store",
       headers: {
         "Content-Type": "application/json",
       },

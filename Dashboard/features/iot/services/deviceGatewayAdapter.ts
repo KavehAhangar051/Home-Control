@@ -78,7 +78,7 @@ export interface LocalWsSocketLike {
 export interface LiveDeviceSyncDependencies {
   getIsLocal?: () => boolean;
   getIsLocalWebSocketConnected?: () => boolean;
-  getSegments?: () => Array<{ pin: string; auto_off?: number; mode?: string }>;
+  getSegments?: () => Array<{ pin: string; title?: string; auto_off?: number; mode?: string }>;
   getLocalWs?: () => LocalWsSocketLike | null;
   publishPinCommand?: (pinId: string, value: boolean, timer?: number) => boolean;
   publishAnalogOutputCommand?: (pinId: string, value: number, timer?: number) => boolean;
@@ -194,6 +194,39 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     }
   }
 
+  private getSegmentTitle(pin: string): string {
+    return this.deps.getSegments().find((segment) => segment.pin === pin)?.title?.trim() || `پین ${pin}`;
+  }
+
+  private notifyDigitalPinSaved(pin: string, state: boolean): void {
+    getIoTStoreSnapshot().showToast(
+      `وضعیت «${this.getSegmentTitle(pin)}» روی «${state ? "روشن" : "خاموش"}» در پایگاه داده ذخیره شد.`,
+      "success",
+    );
+  }
+
+  private notifyAnalogPinSaved(pin: string): void {
+    getIoTStoreSnapshot().showToast(
+      `مقدار جدید «${this.getSegmentTitle(pin)}» با موفقیت در پایگاه داده ذخیره شد.`,
+      "success",
+    );
+  }
+
+  private notifyBatchPinsSaved(actions: Array<{ pin: string; state: boolean }>): void {
+    const labels = actions.slice(0, 3).map(
+      (action) => `«${this.getSegmentTitle(action.pin)}» ${action.state ? "روشن" : "خاموش"}`,
+    );
+    const summary =
+      actions.length > 3
+        ? `وضعیت ${actions.length} سگمنت`
+        : `وضعیت ${labels.join("، ")}`;
+
+    getIoTStoreSnapshot().showToast(
+      `${summary} با موفقیت در پایگاه داده ذخیره شد.`,
+      "success",
+    );
+  }
+
   private resolveIsPushMode(pin: string, options?: SinglePinSyncOptions): boolean {
     if (options?.isPushMode !== undefined) {
       return options.isPushMode;
@@ -241,30 +274,36 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       timer: options?.autoOff,
     };
 
-    const hardwareSent = await this.dispatchHardwareCommandWhenReady(
-      wsPayload,
-      () => !options?.preventMqtt && this.deps.publishPinCommand(pin, state, options?.autoOff),
-      !options?.preventMqtt && this.canWaitForMqtt.pin,
-    );
-
     const isPushMode = this.resolveIsPushMode(pin, options);
-    let cloudflareSucceeded = false;
-    let cloudflareAttempted = false;
+    const shouldPersist = this.deps.isCloudflareEnabled() && !isPushMode;
+    const persistence = shouldPersist
+      ? this.persistToCloudflare(
+          () => this.deps.updatePinOnCloudflare(pin, state),
+          `Failed to sync pin ${pin} value to Cloudflare:`,
+        )
+      : Promise.resolve(null);
 
-    if (this.deps.isCloudflareEnabled() && !isPushMode) {
-      cloudflareAttempted = true;
+    if (options?.preventMqtt) {
+      const result = await persistence;
 
-      const result = await this.persistToCloudflare(
-        () => this.deps.updatePinOnCloudflare(pin, state),
-        `Failed to sync pin ${pin} value to Cloudflare:`,
-      );
+      if (result?.success && options.notifyOnCloudflareSave) {
+        this.notifyDigitalPinSaved(pin, state);
+      }
 
-      cloudflareSucceeded = result?.success === true;
+      return !shouldPersist || result?.success === true;
     }
 
-    if (options?.preventMqtt) return !cloudflareAttempted || cloudflareSucceeded;
+    void persistence.then((result) => {
+      if (result?.success && options?.notifyOnCloudflareSave) {
+        this.notifyDigitalPinSaved(pin, state);
+      }
+    });
 
-    return hardwareSent;
+    return this.dispatchHardwareCommandWhenReady(
+      wsPayload,
+      () => this.deps.publishPinCommand(pin, state, options?.autoOff),
+      this.canWaitForMqtt.pin,
+    );
   }
 
   async syncAnalogPin(
@@ -284,31 +323,35 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     const shouldPersist = options?.persistToCloud !== false;
 
-    const hardwareSent = await this.dispatchHardwareCommandWhenReady(
-      wsPayload,
-      () =>
-        !options?.preventMqtt &&
-        this.deps.publishAnalogOutputCommand(pin, clampedValue, options?.autoOff),
-      shouldPersist && !options?.preventMqtt && this.canWaitForMqtt.analog,
-    );
+    const shouldPersistToCloudflare = shouldPersist && this.deps.isCloudflareEnabled();
+    const persistence = shouldPersistToCloudflare
+      ? this.persistToCloudflare(
+          () => this.deps.updateAnalogPinOnCloudflare(pin, clampedValue),
+          `Failed to sync analog pin ${pin} value to Cloudflare:`,
+        )
+      : Promise.resolve(null);
 
-    let cloudflareSucceeded = false;
-    let cloudflareAttempted = false;
+    if (options?.preventMqtt) {
+      const result = await persistence;
 
-    if (shouldPersist && this.deps.isCloudflareEnabled()) {
-      cloudflareAttempted = true;
+      if (result?.success && options.notifyOnCloudflareSave) {
+        this.notifyAnalogPinSaved(pin);
+      }
 
-      const result = await this.persistToCloudflare(
-        () => this.deps.updateAnalogPinOnCloudflare(pin, clampedValue),
-        `Failed to sync analog pin ${pin} value to Cloudflare:`,
-      );
-
-      cloudflareSucceeded = result?.success === true;
+      return !shouldPersistToCloudflare || result?.success === true;
     }
 
-    if (options?.preventMqtt) return !cloudflareAttempted || cloudflareSucceeded;
+    void persistence.then((result) => {
+      if (result?.success && options?.notifyOnCloudflareSave) {
+        this.notifyAnalogPinSaved(pin);
+      }
+    });
 
-    return hardwareSent;
+    return this.dispatchHardwareCommandWhenReady(
+      wsPayload,
+      () => this.deps.publishAnalogOutputCommand(pin, clampedValue, options?.autoOff),
+      shouldPersist && this.canWaitForMqtt.analog,
+    );
   }
 
   async syncBatchPins(
@@ -326,20 +369,25 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       cfEnabled,
     );
 
-    const hardwareSent = await this.dispatchHardwareCommandWhenReady(
+    const persistence =
+      cfActions.length > 0
+        ? this.persistToCloudflare(
+            () => this.deps.updateBatchPinsOnCloudflare(cfActions),
+            "Failed to batch sync pins to Cloudflare:",
+          )
+        : Promise.resolve(null);
+
+    void persistence.then((result) => {
+      if (result?.success && options?.notifyOnCloudflareSave) {
+        this.notifyBatchPinsSaved(cfActions);
+      }
+    });
+
+    return this.dispatchHardwareCommandWhenReady(
       { command: "batch_state", actions: mqttActions },
       () => this.deps.publishBatchPinCommand(mqttActions),
       this.canWaitForMqtt.batch,
     );
-
-    if (cfActions.length > 0) {
-      await this.persistToCloudflare(
-        () => this.deps.updateBatchPinsOnCloudflare(cfActions),
-        "Failed to batch sync pins to Cloudflare:",
-      );
-    }
-
-    return hardwareSent;
   }
 
   readAnalogInput(pin: string): boolean {
