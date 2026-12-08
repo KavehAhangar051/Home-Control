@@ -38,7 +38,11 @@ import {
 } from "@/features/iot/utils/outputDevice";
 import type { Segment } from "../core/types";
 import type { SegmentStateLabels } from "@/features/iot/hooks/store/types";
-import type { DigitalInputSegmentOptions, DigitalInputSource, DigitalSensorModel } from "@/features/iot/utils/digitalInput";
+import type {
+  DigitalInputSegmentOptions,
+  DigitalInputSource,
+  DigitalSensorModel,
+} from "@/features/iot/utils/digitalInput";
 
 export type SegmentSourceMode = "local" | "virtual";
 
@@ -456,7 +460,10 @@ export function useAddSegmentForm(
 
     const digitalInputConfig: DigitalInputSegmentOptions | undefined =
       selectedType === "input"
-        ? { source: digitalInputSource, sensorModel: digitalInputSource === "sensor" ? digitalSensorModel : undefined }
+        ? {
+            source: digitalInputSource,
+            sensorModel: digitalInputSource === "sensor" ? digitalSensorModel : undefined,
+          }
         : undefined;
 
     const stateLabels: SegmentStateLabels | undefined =

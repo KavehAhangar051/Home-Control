@@ -465,7 +465,10 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
   }
 
   if (segment.type === "input") {
-    const digitalConfig = normalizeDigitalInputConfig(segment.digitalInputSource, segment.digitalSensorModel);
+    const digitalConfig = normalizeDigitalInputConfig(
+      segment.digitalInputSource,
+      segment.digitalSensorModel,
+    );
     normalized.digitalInputSource = digitalConfig.source;
     if (digitalConfig.sensorModel) normalized.digitalSensorModel = digitalConfig.sensorModel;
     else delete normalized.digitalSensorModel;

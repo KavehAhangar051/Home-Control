@@ -30,7 +30,13 @@ interface Props {
   onUpdate: (actions: ConditionAction[]) => void;
 }
 
-export function ConditionActionsList({ type, inputPin, actions, isDigitalSensor = false, onUpdate }: Props) {
+export function ConditionActionsList({
+  type,
+  inputPin,
+  actions,
+  isDigitalSensor = false,
+  onUpdate,
+}: Props) {
   const keyCounterRef = useRef(actions.length);
 
   const [rowKeys, setRowKeys] = useState<string[]>(() => actions.map((_, pos) => `act-${pos}`));
@@ -47,7 +53,9 @@ export function ConditionActionsList({ type, inputPin, actions, isDigitalSensor 
 
   const containerBg = isHigh ? "bg-accent3-transparent" : "bg-bg-primary/40";
 
-  const quickAddOptions = isDigitalSensor ? [{ hold: 0, label: "تغییر وضعیت" }] : TRIGGER_QUICK_ADD_OPTIONS;
+  const quickAddOptions = isDigitalSensor
+    ? [{ hold: 0, label: "تغییر وضعیت" }]
+    : TRIGGER_QUICK_ADD_OPTIONS;
   const hasSingleClick = actions.some((action) => action.reqHold === 0);
   const hasDoubleClick = actions.some((action) => action.reqHold === RULE_TRIGGER_DOUBLE_CLICK);
   const hasClickCoexistence = !isDigitalSensor && hasSingleClick && hasDoubleClick;
@@ -60,7 +68,9 @@ export function ConditionActionsList({ type, inputPin, actions, isDigitalSensor 
       return;
     }
 
-    const defaultHold = isDigitalSensor ? 0 : preferredHold !== undefined
+    const defaultHold = isDigitalSensor
+      ? 0
+      : preferredHold !== undefined
         ? preferredHold
         : actions.length > 0
           ? actions[actions.length - 1].reqHold

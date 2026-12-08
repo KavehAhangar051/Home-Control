@@ -22,7 +22,10 @@ import {
   normalizeAnalogInputInterpretation,
   RULE_TRIGGER_DOUBLE_CLICK,
 } from "@/features/iot/utils/analogInput";
-import { normalizeDigitalInputConfig, type DigitalInputSegmentOptions } from "@/features/iot/utils/digitalInput";
+import {
+  normalizeDigitalInputConfig,
+  type DigitalInputSegmentOptions,
+} from "@/features/iot/utils/digitalInput";
 import {
   ANALOG_OUTPUT_TYPE,
   type AnalogSegmentOptions,
@@ -311,7 +314,10 @@ export function planAddSegment(params: {
   }
 
   if (input.type === "input") {
-    const digitalConfig = normalizeDigitalInputConfig(input.digitalInputConfig?.source, input.digitalInputConfig?.sensorModel);
+    const digitalConfig = normalizeDigitalInputConfig(
+      input.digitalInputConfig?.source,
+      input.digitalInputConfig?.sensorModel,
+    );
     newSegment.digitalInputSource = digitalConfig.source;
     if (digitalConfig.sensorModel) newSegment.digitalSensorModel = digitalConfig.sensorModel;
   }

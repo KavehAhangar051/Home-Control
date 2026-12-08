@@ -7,8 +7,8 @@ import {
   getAdcMaxValue,
   isAnalogInputSegment,
 } from "@/features/iot/utils/analogInput";
-import { AnalogRangeRuleEditor } from "./AnalogRangeRuleEditor";
 import { isDigitalSensorInput } from "@/features/iot/utils/digitalInput";
+import { AnalogRangeRuleEditor } from "./AnalogRangeRuleEditor";
 import type { ConditionAction } from "./ConditionActionItem";
 import { ConditionActionsList } from "./ConditionActionsList";
 
@@ -29,7 +29,12 @@ export function ConditionSegment({
 }: Props) {
   const isAnalogInput = isAnalogInputSegment(segment);
   const isDigitalSensor = isDigitalSensorInput(segment.type, segment.digitalInputSource);
-  const digitalInputLabel = isDigitalSensor && segment.digitalSensorModel === "pir" ? "سنسور حرکتی · PIR" : isDigitalSensor ? "سنسور دیجیتال" : "کلید یا شستی";
+  const digitalInputLabel =
+    isDigitalSensor && segment.digitalSensorModel === "pir"
+      ? "سنسور حرکتی · PIR"
+      : isDigitalSensor
+        ? "سنسور دیجیتال"
+        : "کلید یا شستی";
   const resolution = isAnalogInput ? clampAdcResolution(segment.adcResolution) : 12;
   const maxAdcValue = isAnalogInput ? getAdcMaxValue(resolution) : 4095;
   const titleId = `condition-segment-title-${segment.id}`;

@@ -124,8 +124,12 @@ export default function ConditionsSection() {
                 return;
               }
 
-              const highActions = isDigitalSensor ? (rule.highActions || []).map((action) => ({ ...action, reqHold: 0 })) : rule.highActions || [];
-              const lowActions = isDigitalSensor ? (rule.lowActions || []).map((action) => ({ ...action, reqHold: 0 })) : rule.lowActions || [];
+              const highActions = isDigitalSensor
+                ? (rule.highActions || []).map((action) => ({ ...action, reqHold: 0 }))
+                : rule.highActions || [];
+              const lowActions = isDigitalSensor
+                ? (rule.lowActions || []).map((action) => ({ ...action, reqHold: 0 }))
+                : rule.lowActions || [];
 
               const digitalError =
                 validateRuleActionList(highActions, segments, segment.pin) ??

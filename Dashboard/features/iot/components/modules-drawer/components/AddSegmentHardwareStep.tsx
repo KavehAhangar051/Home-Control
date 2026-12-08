@@ -174,7 +174,12 @@ export default function AddSegmentHardwareStep({
       )}
 
       {selectedType === "input" && (
-        <DigitalInputSettingsPanel source={digitalInputSource} onSourceChange={setDigitalInputSource} sensorModel={digitalSensorModel} onSensorModelChange={setDigitalSensorModel} />
+        <DigitalInputSettingsPanel
+          source={digitalInputSource}
+          onSourceChange={setDigitalInputSource}
+          sensorModel={digitalSensorModel}
+          onSensorModelChange={setDigitalSensorModel}
+        />
       )}
 
       {selectedType === "gpio_toggle" && (

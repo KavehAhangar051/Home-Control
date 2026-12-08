@@ -166,7 +166,7 @@ export function ConditionActionItem({
           </Label>
           <Select
             id={holdId}
-            aria-label="الگوی فشردن کلید"
+            aria-label={digitalSensor ? "الگوی تحریک سنسور" : "الگوی فشردن کلید"}
             value={digitalSensor ? 0 : action.reqHold}
             onChange={(e) => {
               const val = Number.parseInt(e.target.value, 10);
@@ -174,13 +174,17 @@ export function ConditionActionItem({
             }}
             className="h-11 bg-bg-primary p-2.5 rounded-lg text-base sm:text-sm"
           >
-            {digitalSensor ? <option value={0}>تغییر وضعیت (فوری)</option> : <>
-              <option value={0}>یک‌بار فشردن (لحظه‌ای)</option>
-              <option value={-1}>دو بار فشردن سریع</option>
-              <option value={3}>نگه‌داشتن به‌مدت ۳ ثانیه</option>
-              <option value={5}>نگه‌داشتن به‌مدت ۵ ثانیه</option>
-              <option value={10}>نگه‌داشتن به‌مدت ۱۰ ثانیه</option>
-            </>}
+            {digitalSensor ? (
+              <option value={0}>تغییر وضعیت (فوری)</option>
+            ) : (
+              <>
+                <option value={0}>یک‌بار فشردن (لحظه‌ای)</option>
+                <option value={-1}>دو بار فشردن سریع</option>
+                <option value={3}>نگه‌داشتن به‌مدت ۳ ثانیه</option>
+                <option value={5}>نگه‌داشتن به‌مدت ۵ ثانیه</option>
+                <option value={10}>نگه‌داشتن به‌مدت ۱۰ ثانیه</option>
+              </>
+            )}
           </Select>
         </div>
         <div className="flex flex-col sm:flex-row gap-3">
