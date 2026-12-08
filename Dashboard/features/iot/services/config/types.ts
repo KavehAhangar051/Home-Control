@@ -217,6 +217,9 @@ export interface EspConfig {
     };
     state?: boolean;
     mode?: "switch" | "push";
+    /** Dashboard-only digital input classification; never included in ESP32 frames. */
+    digitalInputSource?: "switch" | "sensor";
+    digitalSensorModel?: "pir" | "generic";
     auto_off?: number;
     analogValue?: number;
     lastNonZeroValue?: number;

@@ -92,6 +92,10 @@ export default function AddSegmentForm({
     errorField,
     buttonMode,
     setButtonMode,
+    digitalInputSource,
+    setDigitalInputSource,
+    digitalSensorModel,
+    setDigitalSensorModel,
     outputCategory,
     setOutputCategory,
     pwmResolution,
@@ -264,6 +268,10 @@ export default function AddSegmentForm({
                           onOpenAuxNodeModal={openAuxNodeModal}
                           buttonMode={buttonMode}
                           setButtonMode={setButtonMode}
+                          digitalInputSource={digitalInputSource}
+                          setDigitalInputSource={setDigitalInputSource}
+                          digitalSensorModel={digitalSensorModel}
+                          setDigitalSensorModel={setDigitalSensorModel}
                           outputCategory={outputCategory}
                           setOutputCategory={setOutputCategory}
                           pwmResolution={pwmResolution}

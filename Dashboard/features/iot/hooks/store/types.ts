@@ -125,6 +125,9 @@ export interface Segment {
   stateLabels?: SegmentStateLabels;
   state?: boolean;
   mode?: "switch" | "push";
+  /** Dashboard-only classification for digital input behavior. */
+  digitalInputSource?: "switch" | "sensor";
+  digitalSensorModel?: "pir" | "generic";
   auto_off?: number;
   analogValue?: number;
   lastNonZeroValue?: number;

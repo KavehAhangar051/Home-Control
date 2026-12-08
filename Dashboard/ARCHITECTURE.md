@@ -1150,6 +1150,14 @@ The APK download link exposes its Android API compatibility note through aria-de
 - The cycle runs only while the global UI-animation preference is enabled, the browser exposes CSS.registerProperty (needed for typed color interpolation), and the operating system does not request reduced motion. Older browsers retain the primary accent without a discrete color jump. Turning the feature off removes the animation rule and restores the primary accent. The secondary color remains browser-local and is shown in Personalization only while the feature is enabled.
 - Color interpolation still causes style updates and repaints for affected accent consumers; CSS.registerProperty and `color-mix()` do not make color interpolation compositor-only or guarantee GPU execution. The shorter transition windows and single animated token reduce the amount of work requested, but do not eliminate per-frame paint during each fade. The root animation pauses when the dashboard is backgrounded. Keep the feature opt-in and disable it when reduced motion is requested. Use Chrome Performance, Paint Flashing and matched hardware traces before claiming an FPS gain.
 
+
+## Digital input component-aware behavior (8 December 2026)
+
+- New digital input segments store dashboard-only digitalInputSource (switch / sensor) and, for sensors, digitalSensorModel (pir / generic). Older records without these fields retain the legacy key/switch behavior.
+- The Add Segment hardware step asks whether an input segment is connected to a key/button or a digital sensor. Sensor models are selected separately; PIR and generic digital sensors expose immediate state-change rules only, while keys retain single-click, double-click and hold triggers.
+- Digital classification is normalized and persisted as dashboard configuration metadata. It is not included in ESP32/auxiliary-node add commands, MQTT frames, firmware settings, GPIO validation or backend rule encoding. When a sensor rule is saved, its trigger is normalized to immediate (reqHold = 0) so hidden key-only trigger modes cannot be dispatched.
+- Analog inputs continue to use the existing analogInputSource / analogInterpretation engine: LM35 conditions are edited in Celsius and converted back to raw ADC counts at the device boundary; generic analog sensors and resistors remain raw ADC values. No parallel analog interpretation system is introduced.
+
 ## Custom digital segment state labels (4 December 2026)
 
 - Digital output (`gpio_toggle`) and digital input (`input`) segments may store optional user-facing `stateLabels.active` and `stateLabels.inactive` strings. They are dashboard metadata persisted with the segment record through the existing Cloudflare configuration mapper; older records without these fields keep the existing default labels.

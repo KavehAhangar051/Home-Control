@@ -38,6 +38,7 @@ import {
 } from "@/features/iot/utils/outputDevice";
 import type { Segment } from "../core/types";
 import type { SegmentStateLabels } from "@/features/iot/hooks/store/types";
+import type { DigitalInputSegmentOptions, DigitalInputSource, DigitalSensorModel } from "@/features/iot/utils/digitalInput";
 
 export type SegmentSourceMode = "local" | "virtual";
 
@@ -59,6 +60,7 @@ export type OnAddSegmentFn = (
   virtualOptions?: VirtualSegmentAddOptions,
   stateLabels?: SegmentStateLabels,
   outputCategory?: OutputDeviceCategory,
+  digitalInputConfig?: DigitalInputSegmentOptions,
 ) => void;
 
 export function useAddSegmentForm(
@@ -118,6 +120,8 @@ export function useAddSegmentForm(
   };
 
   const [buttonMode, setButtonMode] = useState<"switch" | "push">("switch");
+  const [digitalInputSource, setDigitalInputSource] = useState<DigitalInputSource>("switch");
+  const [digitalSensorModel, setDigitalSensorModel] = useState<DigitalSensorModel>("generic");
   const [outputCategory, setOutputCategoryState] = useState<OutputDeviceCategoryDraft>("");
   const [pwmResolution, setPwmResolution] = useState<number>(DEFAULT_PWM_RESOLUTION);
   const [pwmFrequency, setPwmFrequency] = useState<number>(DEFAULT_PWM_FREQUENCY);
@@ -450,6 +454,11 @@ export function useAddSegmentForm(
         }
       : undefined;
 
+    const digitalInputConfig: DigitalInputSegmentOptions | undefined =
+      selectedType === "input"
+        ? { source: digitalInputSource, sensorModel: digitalInputSource === "sensor" ? digitalSensorModel : undefined }
+        : undefined;
+
     const stateLabels: SegmentStateLabels | undefined =
       (selectedType === "gpio_toggle" || selectedType === "input") &&
       (activeStateLabel.trim() || inactiveStateLabel.trim())
@@ -495,6 +504,7 @@ export function useAddSegmentForm(
         },
         stateLabels,
         resolvedOutputCategory,
+        digitalInputConfig,
       );
     } else {
       const finalPin = targetPin.trim();
@@ -522,6 +532,7 @@ export function useAddSegmentForm(
         undefined,
         stateLabels,
         resolvedOutputCategory,
+        digitalInputConfig,
       );
     }
 
@@ -535,6 +546,8 @@ export function useAddSegmentForm(
     setSegmentIcon("");
     setGroupIcon("");
     setButtonMode("switch");
+    setDigitalInputSource("switch");
+    setDigitalSensorModel("generic");
     setPwmResolution(DEFAULT_PWM_RESOLUTION);
     setPwmFrequency(DEFAULT_PWM_FREQUENCY);
     setInitialPercent(0);
@@ -583,6 +596,10 @@ export function useAddSegmentForm(
     errorField,
     buttonMode,
     setButtonMode,
+    digitalInputSource,
+    setDigitalInputSource,
+    digitalSensorModel,
+    setDigitalSensorModel,
     outputCategory,
     setOutputCategory,
     pwmResolution,

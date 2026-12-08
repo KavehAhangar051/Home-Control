@@ -1,3 +1,9 @@
+## 1.17.0 — Component-aware input segments
+
+- Adds dashboard-only digital input classification for keys/buttons and digital sensors, including PIR and generic sensor models. Condition editors expose only immediate state-change triggers for digital sensors while preserving click/hold options for keys.
+- Persists digital component metadata through the existing dashboard configuration mapper without adding it to ESP32 or auxiliary-node MQTT commands, binary frames, firmware settings, or hardware validation.
+- Reuses the existing analog interpretation engine for LM35 temperature conditions and raw ADC conditions for generic sensors/resistors.
+
 ## 1.16.0 — Local Android speech models
 
 - Adds an Android-only Vosk model manager to Voice Commands. Users can import a Vosk model ZIP from device storage, review installed models, activate one for speech recognition, switch back to Android's existing recognition service, or remove a model.

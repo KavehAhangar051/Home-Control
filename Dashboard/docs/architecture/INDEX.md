@@ -126,6 +126,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - 51. Add Segment Wizard Composition and Demand-Loaded Icon Picker (2 December 2026)
 - Analog input segment setup (3 December 2026)
 - Analog input interpretation engine (3 December 2026)
+- Digital input component-aware behavior (8 December 2026)
 - Custom digital segment state labels (4 December 2026)
 - Analog input range action batches
 - LM35 Temperature Gauge presentation

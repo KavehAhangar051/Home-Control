@@ -25,6 +25,7 @@ import {
   isLightingOutputSegment,
   type OutputDeviceCategory,
 } from "@/features/iot/utils/outputDevice";
+import type { DigitalInputSegmentOptions } from "@/features/iot/utils/digitalInput";
 
 import {
   createSegmentId,
@@ -82,6 +83,7 @@ export function useSegmentManagement({
       virtualOptions?: VirtualSegmentAddOptions,
       stateLabels?: SegmentStateLabels,
       outputCategory?: OutputDeviceCategory,
+      digitalInputConfig?: DigitalInputSegmentOptions,
     ) => {
       const storeBefore = useIoTStore.getState();
 
@@ -99,6 +101,7 @@ export function useSegmentManagement({
           analogInputConfig,
           stateLabels,
           outputCategory,
+          digitalInputConfig,
           isVirtual: virtualOptions?.isVirtual,
           nodeId: virtualOptions?.nodeId,
           remotePin: virtualOptions?.remotePin,

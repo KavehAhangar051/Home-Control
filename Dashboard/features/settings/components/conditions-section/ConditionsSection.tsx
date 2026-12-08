@@ -15,6 +15,7 @@ import {
   publishUpdateRuleCommand,
 } from "@/features/iot/services/mqttService";
 import { isAnalogInputSegment, isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
+import { isDigitalSensorInput } from "@/features/iot/utils/digitalInput";
 import { isValidManagedPin } from "@/features/iot/utils/auxNodeUtils";
 import type { ConditionAction } from "./ConditionActionItem";
 import { ConditionSegment } from "./ConditionSegment";
@@ -61,6 +62,7 @@ export default function ConditionsSection() {
             };
 
             const isAnalogInput = isAnalogInputSegment(segment);
+            const isDigitalSensor = isDigitalSensorInput(segment.type, segment.digitalInputSource);
 
             const handleSave = () => {
               const inputPin = Number(segment.pin);
@@ -122,9 +124,12 @@ export default function ConditionsSection() {
                 return;
               }
 
+              const highActions = isDigitalSensor ? (rule.highActions || []).map((action) => ({ ...action, reqHold: 0 })) : rule.highActions || [];
+              const lowActions = isDigitalSensor ? (rule.lowActions || []).map((action) => ({ ...action, reqHold: 0 })) : rule.lowActions || [];
+
               const digitalError =
-                validateRuleActionList(rule.highActions, segments, segment.pin) ??
-                validateRuleActionList(rule.lowActions, segments, segment.pin);
+                validateRuleActionList(highActions, segments, segment.pin) ??
+                validateRuleActionList(lowActions, segments, segment.pin);
 
               if (digitalError !== null) {
                 showToast(`خطا در پایه: ${digitalError}`, "error");
@@ -134,9 +139,9 @@ export default function ConditionsSection() {
 
               const nextRule: SegmentRule = {
                 ...rule,
-                highActions: rule.highActions || [],
-                lowActions: rule.lowActions || [],
-                active: isSegmentRuleActive(rule),
+                highActions,
+                lowActions,
+                active: isSegmentRuleActive({ ...rule, highActions, lowActions }),
               };
 
               updateSegmentRule(segment.id, nextRule);
@@ -149,8 +154,8 @@ export default function ConditionsSection() {
 
               const delivered = publishUpdateRuleCommand(
                 inputPin,
-                nextRule.highActions,
-                nextRule.lowActions,
+                highActions,
+                lowActions,
                 segments,
               );
 

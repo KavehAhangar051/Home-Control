@@ -8,6 +8,7 @@ import {
   isAnalogInputSegment,
 } from "@/features/iot/utils/analogInput";
 import { AnalogRangeRuleEditor } from "./AnalogRangeRuleEditor";
+import { isDigitalSensorInput } from "@/features/iot/utils/digitalInput";
 import type { ConditionAction } from "./ConditionActionItem";
 import { ConditionActionsList } from "./ConditionActionsList";
 
@@ -27,6 +28,8 @@ export function ConditionSegment({
   onSave,
 }: Props) {
   const isAnalogInput = isAnalogInputSegment(segment);
+  const isDigitalSensor = isDigitalSensorInput(segment.type, segment.digitalInputSource);
+  const digitalInputLabel = isDigitalSensor && segment.digitalSensorModel === "pir" ? "سنسور حرکتی · PIR" : isDigitalSensor ? "سنسور دیجیتال" : "کلید یا شستی";
   const resolution = isAnalogInput ? clampAdcResolution(segment.adcResolution) : 12;
   const maxAdcValue = isAnalogInput ? getAdcMaxValue(resolution) : 4095;
   const titleId = `condition-segment-title-${segment.id}`;
@@ -47,7 +50,7 @@ export function ConditionSegment({
             </h3>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               <span className="font-semibold text-accent3">
-                {isAnalogInput ? "ورودی آنالوگ" : "ورودی دیجیتال"}
+                {isAnalogInput ? "ورودی آنالوگ" : digitalInputLabel}
               </span>
               <span dir="ltr" className="font-mono tabular-nums text-text-muted">
                 GPIO {segment.pin}
@@ -77,12 +80,14 @@ export function ConditionSegment({
           <ConditionActionsList
             type="high"
             inputPin={segment.pin}
+            isDigitalSensor={isDigitalSensor}
             actions={rule.highActions || []}
             onUpdate={(newActions) => updateLocalRule("high", newActions)}
           />
           <ConditionActionsList
             type="low"
             inputPin={segment.pin}
+            isDigitalSensor={isDigitalSensor}
             actions={rule.lowActions || []}
             onUpdate={(newActions) => updateLocalRule("low", newActions)}
           />

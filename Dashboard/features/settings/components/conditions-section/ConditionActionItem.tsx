@@ -44,6 +44,7 @@ interface Props {
   action: ConditionAction;
   idx: number;
   inputPin: string;
+  digitalSensor?: boolean;
   canAddSameTrigger?: boolean;
   onAddSameTrigger?: () => void;
   onRemove: () => void;
@@ -54,6 +55,7 @@ export function ConditionActionItem({
   action,
   idx,
   inputPin,
+  digitalSensor = false,
   canAddSameTrigger = false,
   onAddSameTrigger,
   onRemove,
@@ -165,18 +167,20 @@ export function ConditionActionItem({
           <Select
             id={holdId}
             aria-label="الگوی فشردن کلید"
-            value={action.reqHold}
+            value={digitalSensor ? 0 : action.reqHold}
             onChange={(e) => {
               const val = Number.parseInt(e.target.value, 10);
               onUpdate({ reqHold: val });
             }}
             className="h-11 bg-bg-primary p-2.5 rounded-lg text-base sm:text-sm"
           >
-            <option value={0}>یک‌بار فشردن (لحظه‌ای)</option>
-            <option value={-1}>دو بار فشردن سریع</option>
-            <option value={3}>نگه‌داشتن به‌مدت ۳ ثانیه</option>
-            <option value={5}>نگه‌داشتن به‌مدت ۵ ثانیه</option>
-            <option value={10}>نگه‌داشتن به‌مدت ۱۰ ثانیه</option>
+            {digitalSensor ? <option value={0}>تغییر وضعیت (فوری)</option> : <>
+              <option value={0}>یک‌بار فشردن (لحظه‌ای)</option>
+              <option value={-1}>دو بار فشردن سریع</option>
+              <option value={3}>نگه‌داشتن به‌مدت ۳ ثانیه</option>
+              <option value={5}>نگه‌داشتن به‌مدت ۵ ثانیه</option>
+              <option value={10}>نگه‌داشتن به‌مدت ۱۰ ثانیه</option>
+            </>}
           </Select>
         </div>
         <div className="flex flex-col sm:flex-row gap-3">

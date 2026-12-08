@@ -6,6 +6,9 @@ export interface Segment {
   group?: string;
   icon?: string;
   mode?: "switch" | "push";
+  /** Dashboard-only classification for digital input behavior. */
+  digitalInputSource?: "switch" | "sensor";
+  digitalSensorModel?: "pir" | "generic";
   auto_off?: number;
   analogValue?: number;
   lastNonZeroValue?: number;

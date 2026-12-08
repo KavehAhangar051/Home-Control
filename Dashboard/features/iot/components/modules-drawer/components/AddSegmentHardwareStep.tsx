@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
 import { isAnalogInputType } from "@/features/iot/utils/analogInput";
+import type { DigitalInputSource, DigitalSensorModel } from "@/features/iot/utils/digitalInput";
 import {
   isOutputSegmentType,
   type OutputDeviceCategoryDraft,
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
 import type { Segment } from "../core/types";
 import type { AddSegmentErrorField, SegmentSourceMode } from "../hooks/useAddSegmentForm";
 import AnalogInputSettingsPanel from "./AnalogInputSettingsPanel";
+import DigitalInputSettingsPanel from "./DigitalInputSettingsPanel";
 import ButtonModeSelector from "./ButtonModeSelector";
 import OutputDeviceSettingsPanel from "./OutputDeviceSettingsPanel";
 import PinSelector from "./PinSelector";
@@ -46,6 +48,10 @@ interface AddSegmentHardwareStepProps {
   segments: Segment[];
   onOpenAuxNodeModal: () => void;
   buttonMode: "switch" | "push";
+  digitalInputSource: DigitalInputSource;
+  setDigitalInputSource: (value: DigitalInputSource) => void;
+  digitalSensorModel: DigitalSensorModel;
+  setDigitalSensorModel: (value: DigitalSensorModel) => void;
   setButtonMode: (mode: "switch" | "push") => void;
   outputCategory: OutputDeviceCategoryDraft;
   setOutputCategory: (val: OutputDeviceCategoryDraft) => void;
@@ -90,6 +96,10 @@ export default function AddSegmentHardwareStep({
   onOpenAuxNodeModal,
   buttonMode,
   setButtonMode,
+  digitalInputSource,
+  setDigitalInputSource,
+  digitalSensorModel,
+  setDigitalSensorModel,
   outputCategory,
   setOutputCategory,
   pwmResolution,
@@ -161,6 +171,10 @@ export default function AddSegmentHardwareStep({
           setOutputCategory={setOutputCategory}
           hasValidationError={errorField === "output-category"}
         />
+      )}
+
+      {selectedType === "input" && (
+        <DigitalInputSettingsPanel source={digitalInputSource} onSourceChange={setDigitalInputSource} sensorModel={digitalSensorModel} onSensorModelChange={setDigitalSensorModel} />
       )}
 
       {selectedType === "gpio_toggle" && (

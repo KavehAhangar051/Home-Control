@@ -26,10 +26,11 @@ interface Props {
   type: "high" | "low";
   inputPin: string;
   actions: ConditionAction[];
+  isDigitalSensor?: boolean;
   onUpdate: (actions: ConditionAction[]) => void;
 }
 
-export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Props) {
+export function ConditionActionsList({ type, inputPin, actions, isDigitalSensor = false, onUpdate }: Props) {
   const keyCounterRef = useRef(actions.length);
 
   const [rowKeys, setRowKeys] = useState<string[]>(() => actions.map((_, pos) => `act-${pos}`));
@@ -46,9 +47,10 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
 
   const containerBg = isHigh ? "bg-accent3-transparent" : "bg-bg-primary/40";
 
+  const quickAddOptions = isDigitalSensor ? [{ hold: 0, label: "تغییر وضعیت" }] : TRIGGER_QUICK_ADD_OPTIONS;
   const hasSingleClick = actions.some((action) => action.reqHold === 0);
   const hasDoubleClick = actions.some((action) => action.reqHold === RULE_TRIGGER_DOUBLE_CLICK);
-  const hasClickCoexistence = hasSingleClick && hasDoubleClick;
+  const hasClickCoexistence = !isDigitalSensor && hasSingleClick && hasDoubleClick;
   const canAddMore = actions.length < MAX_RULE_ACTIONS_PER_SIDE;
 
   const addAction = (preferredHold?: number) => {
@@ -58,8 +60,7 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
       return;
     }
 
-    const defaultHold =
-      preferredHold !== undefined
+    const defaultHold = isDigitalSensor ? 0 : preferredHold !== undefined
         ? preferredHold
         : actions.length > 0
           ? actions[actions.length - 1].reqHold
@@ -148,7 +149,7 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
 
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
         <span className="text-xs font-medium text-text-muted">افزودن سریع برای حالت:</span>
-        {TRIGGER_QUICK_ADD_OPTIONS.map((opt) => {
+        {quickAddOptions.map((opt) => {
           const count = actions.filter((a) => a.reqHold === opt.hold).length;
 
           return (
@@ -199,8 +200,9 @@ export function ConditionActionsList({ type, inputPin, actions, onUpdate }: Prop
               action={action}
               idx={idx}
               inputPin={inputPin}
+              digitalSensor={isDigitalSensor}
               canAddSameTrigger={canAddMore}
-              onAddSameTrigger={() => addAction(action.reqHold)}
+              onAddSameTrigger={() => addAction(isDigitalSensor ? 0 : action.reqHold)}
               onRemove={() => removeAction(idx)}
               onUpdate={(updates) => updateAction(idx, updates)}
             />
