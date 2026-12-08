@@ -34,6 +34,10 @@
     "components/gauge/**": [
       "exports",
       "types"
+    ],
+    "features/*/index.ts": [
+      "exports",
+      "types"
     ]
   },
   "rules": {
