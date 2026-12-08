@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { ArrowUp } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useIoTStore } from "@/features/iot";
 import { DURATION, EASE_OUT, EXIT_DURATION, SPRING_PRESS } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
 
