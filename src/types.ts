@@ -13,8 +13,13 @@ export type MacroAnalogOutputOperator = "is_on" | "is_off" | MacroNumericOperato
 
 export interface RuleGuardCondition {
 	enabled?: boolean;
-	parameter: "digital_input" | "analog_input" | "digital_output" | "analog_output";
-	sourcePin: string | number;
+	parameter: "time_range" | "digital_input" | "analog_input" | "digital_output" | "analog_output";
+	sourcePin?: string | number;
+	startTime?: string;
+	endTime?: string;
+	timeMode?: "inside" | "outside";
+	days?: number[];
+	timeZone?: string;
 	expectedState?: boolean;
 	operator?: MacroAnalogOutputOperator;
 	unit?: "raw" | "percent";
@@ -37,6 +42,8 @@ export interface RuleEffectConfig {
 /** یک اکشن قابل اجرا بر روی پین هدف (پشتیبانی از حالت دیجیتال، دابل‌کلیک، PWM و افکت روشنایی) */
 export interface RuleAction {
 	targetPin: string | number;
+	actionKind?: "segment" | "http";
+	httpRequest?: MacroHttpRequestConfig;
 	analogMode?: "set" | "step" | "power" | "effect";
 	stepDelta?: number;
 	stepUnit?: "percent" | "raw";
@@ -57,6 +64,8 @@ export interface RuleAction {
 /** An ordered action executed on one edge of an analog input range. */
 export interface AnalogRangeAction {
 	targetPin: string | number;
+	actionKind?: "segment" | "http";
+	httpRequest?: MacroHttpRequestConfig;
 	analogMode?: "set" | "step" | "power" | "effect";
 	stepDelta?: number;
 	stepUnit?: "percent" | "raw";

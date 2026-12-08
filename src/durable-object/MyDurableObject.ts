@@ -90,6 +90,12 @@ export class MyDurableObject extends DurableObject {
 				states?: Record<string, unknown>;
 				values?: Record<string, unknown>;
 				resolutions?: Record<string, unknown>;
+				trigger?: string;
+				rangeId?: number;
+				edge?: "enter" | "exit";
+				conditionsPassed?: boolean;
+				hasLocalConditions?: boolean;
+				workerActions?: Array<{ index: number; conditionsPassed: boolean; hasLocalConditions: boolean }>;
 			};
 
 			if (data.type === "get_config") {
@@ -190,6 +196,12 @@ export class MyDurableObject extends DurableObject {
 				return;
 			}
 
+			if (data.type === "rule_event") {
+				const { handleWorkerRuleEvent } = await import("../utils/rule-event");
+				await handleWorkerRuleEvent(data, this.env, this.ctx.getWebSockets());
+				return;
+			}
+
 			if (data.type !== "sync_pin" || data.pin === undefined) return;
 
 			const update: Record<string, unknown> = { value: data.state === true };
@@ -220,6 +232,17 @@ export class MyDurableObject extends DurableObject {
 		for (const ws of this.ctx.getWebSockets()) {
 			try {
 				ws.send(payload);
+			} catch {
+				// اتصال قطع شده — نادیده گرفته می‌شود
+			}
+		}
+	}
+
+	/** ارسال snapshot کانفیگ جدید به ESPهای متصل بدون نیاز به اتصال مجدد */ 
+	async broadcastConfig(configText: string): Promise<void> {
+		for (const ws of this.ctx.getWebSockets()) {
+			try {
+				ws.send(configText);
 			} catch {
 				// اتصال قطع شده — نادیده گرفته می‌شود
 			}

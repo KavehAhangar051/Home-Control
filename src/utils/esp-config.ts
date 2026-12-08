@@ -33,6 +33,22 @@ const MAX_RULE_CONDITIONS_PER_ACTION = 4;
 const MAX_ANALOG_VALUE = 4095;
 const VALID_HOLD_TIMES = new Set([-1, 0, 3, 5, 10]);
 
+const hasTimeRangeCondition = (conditions: RuleGuardCondition[] | undefined): boolean =>
+	Array.isArray(conditions) && conditions.some((condition) =>
+		condition?.enabled !== false && condition?.parameter === "time_range"
+	);
+
+const isWorkerRuleAction = (action: { actionKind?: string; conditions?: RuleGuardCondition[] }): boolean =>
+	action.actionKind === "http" || hasTimeRangeCondition(action.conditions);
+
+const getRangeActions = (range: AnalogRangeRule, edge: "enter" | "exit") => {
+	const hasEdgeArrays = Array.isArray(range.onEnterActions) || Array.isArray(range.onExitActions);
+	if (hasEdgeArrays) return edge === "enter" ? (range.onEnterActions ?? []) : (range.onExitActions ?? []);
+	const legacyEdge = range.triggerMode === 1 || range.triggerMode === "exit" ? "exit" : "enter";
+	if (legacyEdge !== edge || range.targetPin === undefined || range.targetPin === null) return [];
+	return [{ actionKind: "segment" as const, targetPin: range.targetPin }];
+};
+
 const RULE_CONDITION_OP_CODE: Readonly<Record<MacroAnalogOutputOperator, number>> = {
 	is_on: 0,
 	is_off: 1,
@@ -229,6 +245,31 @@ const buildSegmentLine = (seg: PinConfig, pinNum: number, pinState: PinState): s
 		line = `S id=${seg.id} type=${seg.type} pin=${pinNum} val=${val} ao=${ao}`;
 	}
 
+	if (seg.rule) {
+		const highNeedsWorker = (seg.rule.highActions ?? []).some(isWorkerRuleAction);
+		const lowNeedsWorker = (seg.rule.lowActions ?? []).some(isWorkerRuleAction);
+		if (highNeedsWorker) line += " wh=1";
+		if (lowNeedsWorker) line += " wl=1";
+
+		let workerEnterMask = 0;
+		let workerExitMask = 0;
+		let workerRangeGuardMask = 0;
+		(seg.rule.analogRanges ?? []).slice(0, MAX_ANALOG_RANGE_RULES).forEach((range, index) => {
+			if (!range || range.enabled === false) return;
+			const rangeHasTimeGuard = hasTimeRangeCondition(range.conditions);
+			if (rangeHasTimeGuard) workerRangeGuardMask |= (1 << index);
+			if (rangeHasTimeGuard || getRangeActions(range, "enter").some((action) => action.actionKind === "http")) {
+				workerEnterMask |= (1 << index);
+			}
+			if (rangeHasTimeGuard || getRangeActions(range, "exit").some((action) => action.actionKind === "http")) {
+				workerExitMask |= (1 << index);
+			}
+		});
+		if (workerEnterMask) line += ` we=${workerEnterMask}`;
+		if (workerExitMask) line += ` wx=${workerExitMask}`;
+		if (workerRangeGuardMask) line += ` wrg=${workerRangeGuardMask}`;
+	}
+
 	const isVirtual = seg.isVirtual === true || pinNum >= VIRTUAL_PIN_MIN;
 	const nodeId = clampInt(seg.nodeId, 0, MAX_AUX_NODES, 0);
 	const remotePin = parseManagedPin(seg.remotePin);
@@ -256,9 +297,12 @@ const buildEffectSuffix = (effect: RuleEffectConfig | undefined, isAnalogTarget:
 const buildDigitalRuleActionLine = (
 	prefix: "RH" | "RL",
 	act: RuleAction,
-	segmentByPin: Map<number, PinConfig>
+	segmentByPin: Map<number, PinConfig>,
+	sourcePin: number,
+	actionIndex: number
 ): string => {
-	const targetPin = parseManagedPin(act.targetPin);
+	const workerOnly = isWorkerRuleAction(act);
+	const targetPin = parseManagedPin(act.targetPin) ?? (workerOnly ? sourcePin : null);
 	if (targetPin === null) return "";
 
 	const rawHold = Number(act.reqHold ?? act.requiredHoldTime ?? 0);
@@ -290,7 +334,8 @@ const buildDigitalRuleActionLine = (
 	}`;
 
 	const condSuffix = buildConditionSuffix(act.conditions, act.conditionLogic, segmentByPin);
-	return `${prefix} tgt=${targetPin} hld=${hld} ${statePart} atp=${atp} dly=${dly} ${modePart}${condSuffix}\n`;
+	const workerPart = workerOnly ? ` w=1 ix=${actionIndex}` : "";
+	return `${prefix} tgt=${targetPin} hld=${hld} ${statePart} atp=${atp} dly=${dly} ${modePart}${workerPart}${condSuffix}\n`;
 };
 
 const getAnalogRangeActions = (
@@ -332,12 +377,15 @@ const buildAnalogRangeRuleLines = (
 	const minVal = Math.min(rawMin, rawMax);
 	const maxVal = Math.max(rawMin, rawMax);
 	const hyst = clampInt(range.hysteresis, 0, Math.floor(maxAdcScale / 2), 0);
-	const condSuffix = buildConditionSuffix(range.conditions, range.conditionLogic, segmentByPin);
+	const workerRangeGuard = hasTimeRangeCondition(range.conditions);
+	const condSuffix = workerRangeGuard ? "" : buildConditionSuffix(range.conditions, range.conditionLogic, segmentByPin);
 	let lines = `RG rid=${rangeId} min=${minVal} max=${maxVal} hyst=${hyst}${condSuffix}\n`;
 
 	for (const edge of ["enter", "exit"] as const) {
+		if (workerRangeGuard) continue;
 		const actions = getAnalogRangeActions(range, edge).slice(0, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE);
 		for (const action of actions) {
+			if (action.actionKind === "http") continue;
 			const targetPin = parseManagedPin(action.targetPin);
 			if (targetPin === null) continue;
 
@@ -382,11 +430,12 @@ const buildRuleLines = (seg: PinConfig, segmentByPin: Map<number, PinConfig>): s
 	if (!seg.rule) return "";
 	let lines = "";
 
-	for (const act of (seg.rule.highActions ?? []).slice(0, MAX_RULE_ACTIONS_PER_SIDE)) {
-		lines += buildDigitalRuleActionLine("RH", act, segmentByPin);
+	const sourcePin = parseManagedPin(seg.pin) ?? 0;
+	for (const [index, act] of (seg.rule.highActions ?? []).slice(0, MAX_RULE_ACTIONS_PER_SIDE).entries()) {
+		lines += buildDigitalRuleActionLine("RH", act, segmentByPin, sourcePin, index);
 	}
-	for (const act of (seg.rule.lowActions ?? []).slice(0, MAX_RULE_ACTIONS_PER_SIDE)) {
-		lines += buildDigitalRuleActionLine("RL", act, segmentByPin);
+	for (const [index, act] of (seg.rule.lowActions ?? []).slice(0, MAX_RULE_ACTIONS_PER_SIDE).entries()) {
+		lines += buildDigitalRuleActionLine("RL", act, segmentByPin, sourcePin, index);
 	}
 
 	if (isAnalogInputType(seg.type) && Array.isArray(seg.rule.analogRanges)) {

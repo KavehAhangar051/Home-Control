@@ -262,10 +262,14 @@ export async function handleConfig(
 			);
 
 			// KV write و DO update به‌صورت موازی
+			const espConfigText = await buildEspConfigText(env, bodyText);
 			await Promise.all([
 				env.DASH_KV.put(CONFIG_KEY, bodyText),
 				(stub as any).updateAutomations(automations, macros).catch((err: unknown) => {
 					console.error("Failed to update DO alarms", err);
+				}),
+				(stub as any).broadcastConfig(espConfigText).catch((err: unknown) => {
+					console.error("Failed to broadcast updated ESP config", err);
 				}),
 			]);
 
