@@ -23,6 +23,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-26.04
+    outputs:
+      pages_enabled: ${{ vars.ENABLE_GITHUB_PAGES == 'true' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -39,7 +41,17 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-bun-
       - name: Setup Pages
+        if: vars.ENABLE_GITHUB_PAGES == 'true'
         uses: actions/configure-pages@v6.0.0
+
+      - name: Explain skipped Pages deployment
+        if: vars.ENABLE_GITHUB_PAGES != 'true'
+        run: |
+          echo "::notice::GitHub Pages deployment is disabled; the static export will still be built and validated."
+          {
+            echo "### GitHub Pages deployment skipped"
+            echo "The static export is still built and validated. To publish it, first enable GitHub Pages with **GitHub Actions** as the source, then set the repository Actions variable `ENABLE_GITHUB_PAGES` to `true`."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Install dependencies
         run: bun ci
       - name: Verify canonical version metadata
@@ -68,11 +80,13 @@ jobs:
           # All ordinary pushes and industrial builds keep the destructive reset disabled.
           NEXT_PUBLIC_ENABLE_DEV_RESET: ${{ (github.event_name == 'workflow_dispatch' && inputs.enable_developer_reset || github.event_name == 'push' && contains(github.event.head_commit.message, '[enable-dev-reset]')) && 'true' || 'false' }}
       - name: Upload artifact
+        if: vars.ENABLE_GITHUB_PAGES == 'true'
         uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: ./out
 
   deploy:
+    if: needs.build.outputs.pages_enabled == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

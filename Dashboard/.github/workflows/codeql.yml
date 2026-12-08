@@ -42,3 +42,15 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
+          # This repository is private and Code Scanning upload is not enabled.
+          # Keep the full SARIF output as a downloadable Actions artifact instead.
+          output: codeql-results/${{ matrix.language }}
+          upload: never
+
+      - name: Preserve CodeQL SARIF report
+        uses: actions/upload-artifact@v6
+        with:
+          name: codeql-sarif-${{ matrix.language }}
+          path: codeql-results/${{ matrix.language }}/
+          if-no-files-found: error
+          retention-days: 14
