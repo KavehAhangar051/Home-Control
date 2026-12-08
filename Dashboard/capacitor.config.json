@@ -3,9 +3,11 @@
   "appName": "Home Control",
   "webDir": "out",
   "android": {
+    "_cleartext_rationale": "Required for unencrypted ws:// and http:// connections to local ESP32 devices on private RFC-1918 LAN addresses (e.g. 192.168.x.x). Must not be shipped in any internet-facing or industrial build.",
     "allowMixedContent": true
   },
   "server": {
+    "_cleartext_rationale": "Same as android.allowMixedContent: permits ws:// WebSocket and http:// traffic to local-only LAN device endpoints. If the deployment is internet-facing, disable this flag and require wss:// / https://.",
     "cleartext": true
   },
   "plugins": {
