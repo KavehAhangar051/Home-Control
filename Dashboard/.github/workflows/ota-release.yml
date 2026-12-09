@@ -256,7 +256,7 @@ jobs:
           upload_host = None
 
           def api_request(method: str, path: str) -> tuple[int, dict | None, str]:
-              nonlocal api_conn
+              global api_conn
               for attempt in range(1, 5):
                   try:
                       api_conn.request(method, path, headers=api_headers)
@@ -283,7 +283,7 @@ jobs:
               return data
 
           def upload_asset(upload_base_path: str, asset_name: str, payload: bytes) -> tuple[int, dict[str, str], str]:
-              nonlocal upload_conn
+              global upload_conn
               assert upload_host is not None
               headers = {
                   "Authorization": f"Bearer {token}",

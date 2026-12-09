@@ -146,14 +146,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bun run lint & PID_LINT=$!
-          bun run typecheck & PID_TSC=$!
-          node --import ./tests/ts-loader.mjs --test tests/ota-release-service.test.mjs tests/capacitor-updater-bridge.test.mjs & PID_TEST=$!
-          python3 -m unittest discover -s tests -p 'test_ota_bundle.py' & PID_PY=$!
-          wait "$PID_LINT"
-          wait "$PID_TSC"
-          wait "$PID_TEST"
-          wait "$PID_PY"
+          LOG_DIR="$(mktemp -d)"
+          trap 'rm -rf "$LOG_DIR"' EXIT
+
+          bun run lint >"$LOG_DIR/lint.log" 2>&1 & PID_LINT=$!
+          bun run typecheck >"$LOG_DIR/typecheck.log" 2>&1 & PID_TSC=$!
+          node --import ./tests/ts-loader.mjs --test tests/ota-release-service.test.mjs tests/capacitor-updater-bridge.test.mjs >"$LOG_DIR/test.log" 2>&1 & PID_TEST=$!
+          python3 -m unittest discover -s tests -p 'test_ota_bundle.py' >"$LOG_DIR/py.log" 2>&1 & PID_PY=$!
+
+          FAILED=0
+          for ENTRY in "lint:$PID_LINT" "typecheck:$PID_TSC" "test:$PID_TEST" "py:$PID_PY"; do
+            NAME="${ENTRY%%:*}"
+            PID="${ENTRY##*:}"
+            if ! wait "$PID"; then
+              echo "::error::Check '$NAME' failed:"
+              cat "$LOG_DIR/$NAME.log"
+              FAILED=1
+            else
+              echo "=== $NAME passed ==="
+              tail -n 15 "$LOG_DIR/$NAME.log"
+            fi
+          done
+          exit "$FAILED"
 
       - name: Build and package the OTA bundle
         env:

@@ -1,6 +1,9 @@
 name: Finalize verified OTA draft
 
 on:
+  workflow_run:
+    workflows: ["Publish OTA Bundle"]
+    types: [completed]
   push:
     branches: [main]
     paths:
@@ -23,6 +26,7 @@ concurrency:
 jobs:
   finalize:
     name: Verify and publish an existing OTA draft
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'failure' && startsWith(github.event.workflow_run.head_branch, 'dashboard-v'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

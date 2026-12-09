@@ -31,6 +31,7 @@
     "test:anti-slop": "node tools/oxlint/anti-slop/tests/run.ts",
     "version:check": "node scripts/validate-version.mjs",
     "version:history": "node --import ./tests/ts-loader.mjs scripts/validate-release-history.mjs",
+    "version:tracks": "node --import ./tests/ts-loader.mjs scripts/check-track-version-bump.mjs",
     "android:version": "node scripts/stamp-android-version.mjs",
     "bench:sync": "node --import ./tests/ts-loader.mjs benchmarks/index.bench.mjs sync",
     "bench:async": "node --import ./tests/ts-loader.mjs benchmarks/index.bench.mjs async",

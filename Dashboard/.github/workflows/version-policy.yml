@@ -8,6 +8,11 @@ on:
       - "components/**"
       - "features/**"
       - "lib/**"
+      - "public/**"
+      - "styles/**"
+      - "next.config.*"
+      - "android/**"
+      - "capacitor.config.*"
       - "version.json"
       - "package.json"
       - "VERSIONING.md"
@@ -15,6 +20,7 @@ on:
       - "scripts/validate-version.mjs"
       - "scripts/validate-release-history.mjs"
       - "scripts/stamp-android-version.mjs"
+      - "scripts/check-track-version-bump.mjs"
       - "tests/**"
       - "features/settings/components/ota-section/**"
       - ".github/workflows/ota-release.yml"
@@ -27,6 +33,11 @@ on:
       - "components/**"
       - "features/**"
       - "lib/**"
+      - "public/**"
+      - "styles/**"
+      - "next.config.*"
+      - "android/**"
+      - "capacitor.config.*"
       - "version.json"
       - "package.json"
       - "VERSIONING.md"
@@ -34,6 +45,7 @@ on:
       - "scripts/validate-version.mjs"
       - "scripts/validate-release-history.mjs"
       - "scripts/stamp-android-version.mjs"
+      - "scripts/check-track-version-bump.mjs"
       - "tests/**"
       - "features/settings/components/ota-section/**"
       - ".github/workflows/ota-release.yml"
@@ -68,6 +80,8 @@ jobs:
           node --check scripts/validate-version.mjs
           node --check scripts/validate-release-history.mjs
           bun scripts/validate-release-history.mjs --current
+          node --check scripts/check-track-version-bump.mjs
+          bun scripts/check-track-version-bump.mjs
       - name: Cache Bun dependencies
         uses: actions/cache@v6.1.0
         with:
