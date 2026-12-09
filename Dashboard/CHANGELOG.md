@@ -1,3 +1,9 @@
+## 1.29.1 — Restore appearance controls and stabilize Color Picker loading
+
+- Restores the previous theme-transition effects, slider-style editor and live preview, accent color pickers, optional fourth-accent cycle color, dark/light intensity sliders and full appearance reset alongside the new presets and independent background color pickers.
+- Keeps presets additive and preserves browser-local preference storage. Editing legacy accent or intensity controls remains functional while a built-in preset is selected.
+- Moves Color Picker popover motion primitives to Motion's synchronous React entry point inside the already lazy-loaded settings feature, removing the popover's dependency on a second asynchronous LazyMotion feature-chunk load.
+
 ## 1.29.0 — Coordinated dashboard theme presets and focused appearance customization
 
 - Adds paired light/dark dashboard palettes (Classic, Absolutely, Midnight, Ocean, Forest and Sunset) that coordinate backgrounds, cards, borders and accent colors.

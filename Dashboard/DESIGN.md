@@ -7,11 +7,11 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 
 ## Dashboard appearance personalization
 
-- `Settings → شخصی‌سازی ظاهر داشبورد` offers paired light/dark presets. A preset controls the page background, card surfaces, borders, primary accent and secondary accent as one coordinated visual system; switching light/dark keeps the selected preset identity.
-- Keep the first level focused on preset selection. The advanced disclosure exposes only four high-impact overrides: primary accent, secondary accent, dark background and light background. Derive card, hover, sidebar and border surfaces from a custom background instead of exposing separate low-value color controls.
-- Choose readable foreground colors by comparing black and white contrast against the selected surface. Preserve the semantic meaning and established colors of success, warning, information and destructive states; they are not part of user theme overrides.
-- Apply the active palette live through the existing semantic CSS variables. Browser theme-color metadata follows the selected background. Store preset selection and overrides in browser-local preferences only; never add them to ESP32, MQTT or Cloudflare configuration payloads.
-- Choosing a preset clears its prior overrides; «بازگشت به پیش‌فرض» restores Classic. Keep advanced color controls collapsed initially and do not mix font, slider styling, theme-transition effects or unrelated layout controls into this flow.
+- `Settings → شخصی‌سازی ظاهر داشبورد` retains the full existing appearance editor and adds paired light/dark presets (Classic, Absolutely, Midnight, Ocean, Forest and Sunset). Presets coordinate the page background, derived card surfaces, borders and accents; they do not replace existing controls.
+- Preset selection is the quick path. Two additional opaque background color pickers let users independently set dark and light backgrounds. Card, hover, sidebar and border surfaces continue to derive from the selected background rather than exposing many low-value surface controls.
+- Keep the existing accent color pickers (including the optional fourth-accent cycle color), dark/light intensity sliders, slider-style preview and selection, theme-transition effects and full appearance reset in the same tab.
+- Foreground colors must remain readable against the active surfaces. Success, warning, information and destructive colors preserve their semantic meanings and are not customized by theme overrides.
+- Apply palettes through the existing semantic CSS variables and update browser theme-color metadata with the active background. Presets and overrides remain browser-local; they never enter ESP32, MQTT or Cloudflare configuration payloads.
 
 ## Select controls
 

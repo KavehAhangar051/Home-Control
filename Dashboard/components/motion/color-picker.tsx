@@ -7,13 +7,13 @@ import {
   arc,
   LayoutGroup,
   type MotionValue,
-  m,
+  motion,
   type Transition,
   useAnimate,
   useSpring,
   useTransform,
   useVelocity,
-} from "motion/react";
+} from "motion/react-sync";
 import {
   Children,
   type ComponentPropsWithRef,
@@ -640,7 +640,7 @@ function Thumb({
   const lifted = dragging && !reduce;
 
   return (
-    <m.div
+    <motion.div
       className="pointer-events-none absolute inset-0"
       style={{
         x,
@@ -658,7 +658,7 @@ function Thumb({
           className,
         )}
       >
-        <m.span
+        <motion.span
           aria-hidden="true"
           animate={lifted ? THUMB_SCALE_LIFTED : THUMB_SCALE_IDLE}
           transition={SPRING_PRESS}
@@ -667,7 +667,7 @@ function Thumb({
         />
         <AnimatePresence>
           {lifted && (
-            <m.span
+            <motion.span
               key="color-picker-loupe"
               aria-hidden="true"
               className="pointer-events-none absolute bottom-[calc(100%+12px)] left-1/2 z-10 -ml-5 block size-10"
@@ -687,11 +687,11 @@ function Thumb({
               >
                 <span className="absolute inset-0" style={{ background: color }} />
               </span>
-            </m.span>
+            </motion.span>
           )}
         </AnimatePresence>
       </div>
-    </m.div>
+    </motion.div>
   );
 }
 
@@ -746,7 +746,7 @@ export function ColorPickerArea({ label, className, style, ...props }: ColorPick
   } = props;
 
   return (
-    <m.div
+    <motion.div
       {...motionProps}
       {...handlers}
       ref={railRef}
@@ -770,7 +770,7 @@ export function ColorPickerArea({ label, className, style, ...props }: ColorPick
     >
       {/* Arriving from the chip, the solid color dissolves to reveal the spectrum behind it. */}
       {morphing && (
-        <m.div
+        <motion.div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-[inherit]"
           style={{ backgroundColor: hex }}
@@ -783,7 +783,7 @@ export function ColorPickerArea({ label, className, style, ...props }: ColorPick
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-black/10 ring-inset"
       />
-      <m.div
+      <motion.div
         className="absolute inset-0"
         initial={morphing ? { opacity: 0 } : false}
         animate={{ opacity: 1 }}
@@ -819,8 +819,8 @@ export function ColorPickerArea({ label, className, style, ...props }: ColorPick
             commit();
           }}
         />
-      </m.div>
-    </m.div>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -1105,7 +1105,7 @@ export function ColorPickerEyeDropper({
   } = props;
 
   return (
-    <m.button
+    <motion.button
       {...motionProps}
       type="button"
       disabled={disabled}
@@ -1134,7 +1134,7 @@ export function ColorPickerEyeDropper({
       )}
     >
       {children ?? <Pipette aria-hidden="true" className="size-4" />}
-    </m.button>
+    </motion.button>
   );
 }
 
@@ -1198,7 +1198,7 @@ export function ColorPickerPreset({
   } = props;
 
   return (
-    <m.button
+    <motion.button
       {...motionProps}
       type="button"
       disabled={disabled}
@@ -1219,7 +1219,7 @@ export function ColorPickerPreset({
       )}
     >
       {selected && (
-        <m.span
+        <motion.span
           aria-hidden="true"
           layoutId={reduce ? undefined : `${id}-preset`}
           initial={false}
@@ -1237,7 +1237,7 @@ export function ColorPickerPreset({
           style={{ backgroundColor: normalized }}
         />
       </span>
-    </m.button>
+    </motion.button>
   );
 }
 
@@ -1257,7 +1257,7 @@ function TriggerLabel({ hex }: { hex: string }) {
   const alpha = hex.slice(7);
 
   return (
-    <m.span
+    <motion.span
       layout={!reduce}
       // Only alpha presence changes this label's width; color drag frames keep it stable.
       layoutDependency={Boolean(alpha)}
@@ -1271,7 +1271,7 @@ function TriggerLabel({ hex }: { hex: string }) {
         {hex.slice(0, 7)}
         <AnimatePresence mode="popLayout" initial={false}>
           {alpha && (
-            <m.span
+            <motion.span
               key="alpha"
               className="text-muted-foreground"
               initial={{ opacity: 0, x: reduce ? 0 : -4 }}
@@ -1284,11 +1284,11 @@ function TriggerLabel({ hex }: { hex: string }) {
               transition={SPRING_LAYOUT}
             >
               {alpha}
-            </m.span>
+            </motion.span>
           )}
         </AnimatePresence>
       </span>
-    </m.span>
+    </motion.span>
   );
 }
 
@@ -1326,7 +1326,7 @@ export function ColorPickerTrigger({
         {/* The chip's empty socket while it is out being the area. */}
         <span className="absolute inset-0 rounded-md border border-dashed border-foreground/20" />
         {!open && (
-          <m.span
+          <motion.span
             layoutId={reduce ? undefined : `${id}-chip`}
             transition={MORPH}
             className="absolute inset-0 overflow-hidden"
@@ -1336,7 +1336,7 @@ export function ColorPickerTrigger({
               className="absolute inset-0 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.1)]"
               style={{ backgroundColor: hex, borderRadius: CHIP_RADIUS }}
             />
-          </m.span>
+          </motion.span>
         )}
       </span>
       {children ?? <TriggerLabel hex={hex} />}
@@ -1519,7 +1519,7 @@ export function ColorPickerContent({
                       : "left-1/2 -translate-x-1/2",
                 )}
               >
-                <m.div
+                <motion.div
                   {...motionProps}
                   style={props.style}
                   id={`${id}-content`}
@@ -1528,7 +1528,7 @@ export function ColorPickerContent({
                   className={cn("relative flex w-72 flex-col gap-3 p-3 text-left", className)}
                 >
                   {/* The surface fades on its own layer so the morphing area is never faded with it. */}
-                  <m.div
+                  <motion.div
                     aria-hidden="true"
                     className="absolute inset-0 -z-10 rounded-2xl border border-border bg-background shadow-[0_12px_32px_-8px_rgb(0_0_0/0.25)]"
                     initial={reduce ? false : SURFACE_INITIAL}
@@ -1545,7 +1545,7 @@ export function ColorPickerContent({
                       const item = reduce ? PANEL_ITEM_REDUCED : PANEL_ITEM;
 
                       return (
-                        <m.div
+                        <motion.div
                           initial={reduce ? false : item.initial}
                           animate={item.animate}
                           exit={reduce ? PANEL_ITEM_EXIT_REDUCED : PANEL_ITEM_EXIT}
@@ -1559,11 +1559,11 @@ export function ColorPickerContent({
                           }
                         >
                           {child}
-                        </m.div>
+                        </motion.div>
                       );
                     })}
                   </MorphContext.Provider>
-                </m.div>
+                </motion.div>
               </div>
             );
           }}

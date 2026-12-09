@@ -1184,6 +1184,13 @@ The APK download link exposes its Android API compatibility note through aria-de
 - Color interpolation still causes style updates and repaints for affected accent consumers; CSS.registerProperty and `color-mix()` do not make color interpolation compositor-only or guarantee GPU execution. The shorter transition windows and single animated token reduce the amount of work requested, but do not eliminate per-frame paint during each fade. The root animation pauses when the dashboard is backgrounded. Keep the feature opt-in and disable it when reduced motion is requested. Use Chrome Performance, Paint Flashing and matched hardware traces before claiming an FPS gain.
 
 
+## Dashboard presets with preserved personalization controls (9 December 2026)
+
+- Appearance presets are an additive shortcut in `ColorsSection`; the theme-transition selector, slider-style editor, accent controls and optional cycle color, dark/light intensity sliders and full reset remain available.
+- The two additional background pickers update browser-local `themeOverrides.darkBackground` and `themeOverrides.lightBackground`. Derived card, hover, sidebar and border surfaces continue to follow the selected background; the legacy intensity sliders also remain functional and update their corresponding background override.
+- The shared Color Picker uses Motion's synchronous React entry point for its popover motion primitives. The settings panel remains demand-loaded, but opening a picker no longer relies on a second asynchronous LazyMotion feature load.
+- These are presentation and browser-local preference changes only; ESP32, MQTT/WebSocket, Cloudflare and Native contracts are unchanged.
+
 ## Digital input component-aware behavior (8 December 2026)
 
 - New digital input segments store dashboard-only digitalInputSource (switch / sensor) and, for sensors, digitalSensorModel (pir / generic). Older records without these fields retain the legacy key/switch behavior.
