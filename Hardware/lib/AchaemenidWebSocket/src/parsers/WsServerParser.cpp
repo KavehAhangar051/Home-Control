@@ -13,6 +13,15 @@
 
 namespace uniuno {
 
+namespace {
+
+void sendParserResponse(websockets::WebsocketsClient* client, String* response, const char* payload) {
+  if (client != nullptr) client->send(payload);
+  if (response != nullptr) *response = payload;
+}
+
+} // namespace
+
 WsServerParser::WsServerParser(IEventDispatcher* dispatcher, StateProvider stateProvider)
     : _dispatcher(dispatcher), _stateProvider(std::move(stateProvider)) {}
 
@@ -21,6 +30,16 @@ WsServerParser::WsServerParser(IEventDispatcher* dispatcher, StateProvider state
  * @return true if a recognized local WebSocket command was parsed.
  */
 HOT_PATH bool WsServerParser::parseMessage(const char* data, websockets::WebsocketsClient& client) {
+  return parseMessageInternal(data, &client, nullptr);
+}
+
+HOT_PATH bool WsServerParser::parseMessage(const char* data, String* response) {
+  return parseMessageInternal(data, nullptr, response);
+}
+
+HOT_PATH bool WsServerParser::parseMessageInternal(const char* data, websockets::WebsocketsClient* client,
+                                                    String* response) {
+  if (response != nullptr) response->clear();
   if (data == nullptr || *data == '\0') return false;
 
   // Single scan for command tag instead of multi-pass String indexOf calls
@@ -53,21 +72,22 @@ HOT_PATH bool WsServerParser::parseMessage(const char* data, websockets::Websock
                   "{\"type\":\"transport_ack\",\"transport\":\"websocket\",\"ip\":\"%u.%u.%u.%u\",\"mode\":\"%s\"}",
                   static_cast<unsigned>(activeIp[0]), static_cast<unsigned>(activeIp[1]),
                   static_cast<unsigned>(activeIp[2]), static_cast<unsigned>(activeIp[3]), staConnected ? "sta" : "ap");
-    client.send(ackBuf);
+    sendParserResponse(client, response, ackBuf);
 #else
-    client.send("{\"type\":\"transport_ack\",\"transport\":\"websocket\"}");
+    sendParserResponse(client, response, "{\"type\":\"transport_ack\",\"transport\":\"websocket\"}");
 #endif
     return true;
   }
 
   case HASH_PING: {
-    client.send("{\"type\":\"pong\"}");
+    sendParserResponse(client, response, "{\"type\":\"pong\"}");
     return true;
   }
 
   case HASH_GET_STATE: {
     const String stateJson = _stateProvider ? _stateProvider() : "{}";
-    client.send(stateJson);
+    if (client != nullptr) client->send(stateJson);
+    if (response != nullptr) *response = stateJson;
     return true;
   }
 

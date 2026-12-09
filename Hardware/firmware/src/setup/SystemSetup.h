@@ -10,6 +10,7 @@ void setupNetworkAndTime();
 void setupTimer();
 void setupMqtt();
 void setupWebSocket();
+void setupBle();
 void setupRuleEngine();
 
 #endif // SYSTEM_SETUP_H

@@ -19,6 +19,7 @@ uniuno::EventDispatcher eventBus;
 uniuno::Executor executor;
 uniuno::AchaemenidWebSocketClient* wsClient = nullptr;
 uniuno::AchaemenidWebSocketServer* wsServer = nullptr;
+uniuno::AchaemenidBLE* bleServer = nullptr;
 uniuno::MqttCommandDispatcher* mqttDispatcher = nullptr;
 RuleEngine* ruleEngine = nullptr;
 BootManager* bootManager = nullptr;

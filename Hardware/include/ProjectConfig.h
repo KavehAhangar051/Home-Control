@@ -20,6 +20,37 @@
 #define ACHAEMENID_ENABLE_ESP_NOW 0
 #endif
 
+/// Enable experimental BLE GATT transport alongside the existing Wi-Fi/WebSocket transport.
+#ifndef ACHAEMENID_ENABLE_BLE
+#define ACHAEMENID_ENABLE_BLE 1
+#endif
+
+/// Lock-free BLE callback -> main-loop command queue (power of two, bytes).
+#ifndef ACHAEMENID_BLE_RX_RING_BYTES
+#define ACHAEMENID_BLE_RX_RING_BYTES 1024
+#endif
+
+/// Maximum single GATT Write payload (247-byte ATT MTU minus 3-byte ATT header).
+#ifndef ACHAEMENID_BLE_MAX_COMMAND_BYTES
+#define ACHAEMENID_BLE_MAX_COMMAND_BYTES 244
+#endif
+
+/// BLE advertising interval in 0.625ms units (800..1600 = 500ms..1000ms).
+#ifndef ACHAEMENID_BLE_ADV_MIN_INTERVAL
+#define ACHAEMENID_BLE_ADV_MIN_INTERVAL 800
+#endif
+#ifndef ACHAEMENID_BLE_ADV_MAX_INTERVAL
+#define ACHAEMENID_BLE_ADV_MAX_INTERVAL 1600
+#endif
+
+/// Connected BLE interval in 1.25ms units (12..24 = 15..30ms).
+#ifndef ACHAEMENID_BLE_CONN_MIN_INTERVAL
+#define ACHAEMENID_BLE_CONN_MIN_INTERVAL 12
+#endif
+#ifndef ACHAEMENID_BLE_CONN_MAX_INTERVAL
+#define ACHAEMENID_BLE_CONN_MAX_INTERVAL 24
+#endif
+
 /// Use hardware-accelerated mbedtls_sha1 for WebSocket handshake on ESP32
 #ifndef ACHAEMENID_ENABLE_HW_SHA1
 #define ACHAEMENID_ENABLE_HW_SHA1 1

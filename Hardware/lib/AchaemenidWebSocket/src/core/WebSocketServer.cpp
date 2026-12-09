@@ -14,6 +14,10 @@ void AchaemenidWebSocketServer::setBinaryHandler(BinaryMessageHandler handler) {
   binaryHandler_ = std::move(handler);
 }
 
+bool AchaemenidWebSocketServer::handleExternalMessage(const char* data, String* response) {
+  return parser_.parseMessage(data, response);
+}
+
 bool AchaemenidWebSocketServer::hasActiveDashboardClients() const {
   if (!_isStarted || clientCount == 0) return false;
   for (uint8_t i = 0; i < clientCount; ++i) {
