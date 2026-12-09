@@ -5,12 +5,13 @@
 
 import http from "node:http";
 import { WebSocketServer } from "ws";
-import worker, { MyDurableObject } from "./index";
+import worker, { AuthDurableObject, MyDurableObject } from "./index";
 import {
 	createInMemoryDurableObjectNamespace,
 	createInMemoryKvNamespace,
 } from "./cloudflare-shim";
 import { withCors } from "./utils/cors";
+import { constantTimeEqualStrings } from "./utils/auth-crypto";
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = "0.0.0.0";
@@ -21,6 +22,12 @@ env.MY_DURABLE_OBJECT = createInMemoryDurableObjectNamespace(
 	MyDurableObject,
 	() => env
 );
+env.AUTH_DURABLE_OBJECT = createInMemoryDurableObjectNamespace(
+	AuthDurableObject,
+	() => env
+);
+env.ADMIN_SETUP_KEY = process.env.ADMIN_SETUP_KEY || undefined;
+env.ESP_DEVICE_KEY = process.env.ESP_DEVICE_KEY || undefined;
 
 function readRequestBody(req: http.IncomingMessage): Promise<Buffer> {
 	return new Promise((resolve, reject) => {
@@ -110,6 +117,26 @@ server.on("upgrade", (req, socket, head) => {
 		const path = url.pathname.split("/").filter(Boolean);
 
 		if (path[0] === "ws") {
+			const expectedEspKey = env.ESP_DEVICE_KEY?.trim();
+			if (expectedEspKey) {
+				const headerToken =
+					typeof req.headers["x-device-token"] === "string"
+						? req.headers["x-device-token"].trim()
+						: "";
+				const authHeader =
+					typeof req.headers.authorization === "string"
+						? req.headers.authorization.trim()
+						: "";
+				const deviceAuthMatch = /^Device\s+(.+)$/i.exec(authHeader)?.[1]?.trim() ?? "";
+				const queryToken = url.searchParams.get("device_token")?.trim() ?? "";
+				const provided = headerToken || deviceAuthMatch || queryToken;
+				if (!provided || !constantTimeEqualStrings(provided, expectedEspKey)) {
+					socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+					socket.destroy();
+					return;
+				}
+			}
+
 			wss.handleUpgrade(req, socket, head, (ws) => {
 				const stub = env.MY_DURABLE_OBJECT.get(
 					env.MY_DURABLE_OBJECT.idFromName("automations_controller")

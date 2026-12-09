@@ -4,6 +4,7 @@
  */
 
 import { jsonResponse } from "../utils/response";
+import { requireAuthenticatedUser } from "./auth.route";
 
 /**
  * Handler برای GET/POST /dashboard
@@ -13,6 +14,9 @@ export async function handleDashboard(
 	env: Env,
 	method: string
 ): Promise<Response> {
+	const auth = await requireAuthenticatedUser(request, env);
+	if ("errorResponse" in auth) return auth.errorResponse;
+
 	const stub = env.MY_DURABLE_OBJECT.getByName("dashboard_state");
 
 	if (method === "GET") {

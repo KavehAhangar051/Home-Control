@@ -245,3 +245,126 @@ export interface Macro {
 		httpRequest?: MacroHttpRequestConfig;
 	}>;
 }
+
+export type CompositeDeviceKind =
+	| "thermostat"
+	| "smart_door"
+	| "rgb_controller"
+	| "custom_bundle";
+
+export interface CompositeDevice {
+	id: string;
+	kind?: CompositeDeviceKind;
+	group?: string;
+	memberSegmentIds?: string[];
+	thermostat?: {
+		sensorSegmentId: string;
+		outputs: Array<{ segmentId: string }>;
+	};
+	smartDoor?: {
+		sensorSegmentId: string;
+		controlSegmentId: string;
+		lockSegmentId?: string;
+	};
+	rgbController?: {
+		redSegmentId: string;
+		greenSegmentId: string;
+		blueSegmentId: string;
+		whiteSegmentId?: string;
+	};
+	customBundle?: {
+		memberSegmentIds: string[];
+	};
+	[key: string]: unknown;
+}
+
+export type UserRole = "owner" | "manager" | "member";
+export type UserAccountStatus = "active" | "suspended";
+
+export type WorkspaceAccessView =
+	| "home"
+	| "analytics"
+	| "modules"
+	| "lighting"
+	| "automations"
+	| "settings";
+
+export type DeviceAccessMode = "all" | "allowlist" | "denylist";
+
+export interface DeviceAccessPolicy {
+	mode: DeviceAccessMode;
+	groups: string[];
+	segmentIds: string[];
+	compositeDeviceIds: string[];
+}
+
+export interface UserPermissions {
+	allowedViews: WorkspaceAccessView[];
+	deviceAccess: DeviceAccessPolicy;
+	canControlOutputs: boolean;
+	canExecuteMacros: boolean;
+	canUseVoiceCommands: boolean;
+	canEditHardwareConfig: boolean;
+}
+
+export type UserProfileGender =
+	| ""
+	| "female"
+	| "male"
+	| "non-binary"
+	| "prefer-not-to-say";
+
+export interface UserAccountProfile {
+	firstName: string;
+	lastName: string;
+	displayName: string;
+	age: number | null;
+	gender: UserProfileGender;
+	avatarDataUrl: string | null;
+}
+
+export interface AuthUser {
+	id: string;
+	username: string;
+	role: UserRole;
+	status: UserAccountStatus;
+	profile: UserAccountProfile;
+	permissions: UserPermissions;
+	createdAt: number;
+	updatedAt: number;
+	lastLoginAt: number | null;
+}
+
+export type AuditEventAction =
+	| "auth.bootstrap"
+	| "auth.login_success"
+	| "auth.login_failed"
+	| "auth.logout"
+	| "auth.password_changed"
+	| "user.created"
+	| "user.updated"
+	| "user.deleted"
+	| "user.password_reset"
+	| "device.pin_updated"
+	| "device.macro_executed"
+	| "access.denied";
+
+export interface AuditLogEntry {
+	id: string;
+	timestamp: number;
+	actorUserId: string | null;
+	actorUsername: string;
+	actorDisplayName: string;
+	actorRole: UserRole | "anonymous";
+	action: AuditEventAction;
+	target: string;
+	allowed: boolean;
+	detail: string;
+}
+
+export interface UserPreferencesSnapshot {
+	version: 1;
+	updatedAt?: number;
+	[key: string]: unknown;
+}
+
