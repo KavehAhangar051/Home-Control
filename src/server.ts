@@ -3,6 +3,7 @@
  * Listens on 0.0.0.0:3000 (or process.env.PORT).
  */
 
+import "./register-cloudflare-shim";
 import http from "node:http";
 import { WebSocketServer } from "ws";
 import worker, { AuthDurableObject, MyDurableObject } from "./index";

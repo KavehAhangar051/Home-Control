@@ -450,7 +450,9 @@ class InMemoryDurableObjectState {
 	}
 }
 
-export function createInMemoryDurableObjectNamespace<T extends DurableObject & DurableObjectHooks>(
+export function createInMemoryDurableObjectNamespace<
+	T extends Rpc.DurableObjectBranded & DurableObjectHooks,
+>(
 	DoClass: new (ctx: DurableObjectState, env: Env) => T,
 	getEnv: () => Env
 ): DurableObjectNamespace<T> {
