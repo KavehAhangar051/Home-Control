@@ -180,7 +180,10 @@ function ThemePresetCard({
         onClick={onClick}
         className="group flex min-h-[104px] w-full min-w-0 flex-col items-stretch gap-3 p-3 text-right transition-colors hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent3"
       >
-        <span className="flex h-7 w-full overflow-hidden rounded-lg border border-border-color/70" aria-hidden="true">
+        <span
+          className="flex h-7 w-full overflow-hidden rounded-lg border border-border-color/70"
+          aria-hidden="true"
+        >
           {roles.map((role, index) => {
             const color = swatches[index];
 
@@ -251,18 +254,12 @@ export default function ColorsSection() {
   const primaryAccent = themeOverrides.primaryAccent ?? selectedPreset?.accent3 ?? accent3;
   const secondaryAccent = themeOverrides.secondaryAccent ?? selectedPreset?.accent4 ?? accent4;
 
-  const darkBackground =
-    themeOverrides.darkBackground ?? selectedPreset?.dark.bg ?? darkPalette.bg;
+  const darkBackground = themeOverrides.darkBackground ?? selectedPreset?.dark.bg ?? darkPalette.bg;
 
   const lightBackground =
     themeOverrides.lightBackground ?? selectedPreset?.light.bg ?? lightPalette.bg;
 
-  const customSwatches = [
-    darkBackground,
-    darkPalette.cardSolid,
-    primaryAccent,
-    secondaryAccent,
-  ];
+  const customSwatches = [darkBackground, darkPalette.cardSolid, primaryAccent, secondaryAccent];
 
   const selectPreset = (preset: DashboardThemePresetId) => {
     setThemePreset(preset);
