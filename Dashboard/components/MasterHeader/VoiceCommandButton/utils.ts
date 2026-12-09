@@ -1,9 +1,11 @@
 import {
   extractConversationalStateClauses,
+  extractOrderedSemanticTokens,
   extractVoiceStateIntent,
   isReadOnlyInputType,
   normalizeSemanticVoicePhrase,
   normalizeStrictVoicePhrase,
+  shouldIgnoreConversationalSpeech,
   validateEsp32Pin,
 } from "@/features/iot";
 import {
@@ -334,6 +336,11 @@ export interface VoiceCommandExecutionOptions {
   mode?: "direct" | "conversational";
   /** Suppresses error toasts when no command matches (used for background conversation). */
   silentNoMatch?: boolean;
+  /**
+   * Blocks past-tense stories, conditionals, questions, and negations in conversational mode.
+   * Emotional/human-addressed speech is always rejected regardless of this flag.
+   */
+  strictConversationGuard?: boolean;
 }
 
 export interface VoiceCommandExecutionResult {
@@ -439,6 +446,7 @@ function findBestCustomVoiceCommand(
   let secondHighestSimilarity = 0;
   let rejectedStrictMatch = false;
   let strictTranscript: string | null = null;
+  let semanticTranscriptTokens: string[] | null = null;
 
   for (let i = 0; i < voiceCommands.length; i++) {
     const command = voiceCommands[i];
@@ -458,6 +466,10 @@ function findBestCustomVoiceCommand(
       if (normalizedPhrase === strictTranscript) {
         similarity = 1;
       } else if (!conversationalMode && !rejectedStrictMatch) {
+        if (semanticTranscriptTokens === null) {
+          semanticTranscriptTokens = extractOrderedSemanticTokens(transcript);
+        }
+
         const semanticScore = scoreSemanticCustomCommand(
           command.phrase,
           transcript,
@@ -465,6 +477,7 @@ function findBestCustomVoiceCommand(
           false,
           normalizePhonetics,
           computeSimilarity,
+          semanticTranscriptTokens,
         );
 
         if (semanticScore >= VOICE_SIMILARITY_THRESHOLD) {
@@ -476,6 +489,10 @@ function findBestCustomVoiceCommand(
 
       if (!normalizedPhrase) continue;
 
+      if (semanticTranscriptTokens === null) {
+        semanticTranscriptTokens = extractOrderedSemanticTokens(transcript);
+      }
+
       const threshold =
         normalizedPhrase.length <= 4 ? SHORT_NAME_SIMILARITY_THRESHOLD : VOICE_SIMILARITY_THRESHOLD;
 
@@ -486,6 +503,7 @@ function findBestCustomVoiceCommand(
         conversationalMode,
         normalizePhonetics,
         computeSimilarity,
+        semanticTranscriptTokens,
       );
     }
 
@@ -728,11 +746,19 @@ export function executeVoiceCommand(
   context: VoiceCommandExecutionContext,
   options: VoiceCommandExecutionOptions = {},
 ): VoiceCommandExecutionResult {
-  const cleanTranscript = stripTrailingPunctuation(finalTranscript.trim());
+  const cleanTranscript = stripTrailingPunctuation(finalTranscript.replaceAll("[unk]", " ").trim());
   const conversationalMode = options.mode === "conversational";
   const silentNoMatch = options.silentNoMatch ?? conversationalMode;
+  const strictConversationGuard = options.strictConversationGuard ?? conversationalMode;
 
   if (!cleanTranscript) {
+    return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
+  }
+
+  // Always ignore emotional/human-addressed speech (e.g. "عزیزم لامپ آشپزخونه رو روشن کن")
+  // and, when strictConversationGuard is active, reject past-tense stories, conditionals,
+  // negations, and status questions before scanning any devices or custom commands.
+  if (shouldIgnoreConversationalSpeech(cleanTranscript, { strictConversationGuard })) {
     return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
   }
 

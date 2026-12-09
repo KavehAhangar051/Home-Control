@@ -56,11 +56,14 @@ export {
   extractConversationalStateClauses,
   extractOrderedSemanticTokens,
   extractVoiceStateIntent,
+  isHumanAddressedSpeech,
+  isNonActionableNarrativeSpeech,
   isVoicePhraseNegated,
   isVoiceStatusQuestion,
   normalizeSemanticVoicePhrase,
   normalizeSemanticWord,
   normalizeStrictVoicePhrase,
+  shouldIgnoreConversationalSpeech,
   type VoskGrammarHintInput,
 } from "./utils/voiceIntentMatching";
 

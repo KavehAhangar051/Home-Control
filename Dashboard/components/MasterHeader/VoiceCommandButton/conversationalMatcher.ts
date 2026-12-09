@@ -1,5 +1,6 @@
 import {
   extractOrderedSemanticTokens,
+  isHumanAddressedSpeech,
   isVoicePhraseNegated,
   isVoiceStatusQuestion,
   normalizeStrictVoicePhrase,
@@ -76,9 +77,12 @@ export function scoreSemanticCustomCommand(
   conversationalMode: boolean,
   normalizePhonetics: PhoneticNormalizer,
   computeSimilarity: SimilarityScorer,
+  precomputedTranscriptTokens?: ReadonlyArray<string>,
 ): number {
+  if (isHumanAddressedSpeech(transcript)) return 0;
+
   const cmdTokens = extractOrderedSemanticTokens(commandPhrase);
-  const transcriptTokens = extractOrderedSemanticTokens(transcript);
+  const transcriptTokens = precomputedTranscriptTokens ?? extractOrderedSemanticTokens(transcript);
 
   if (cmdTokens.length === 0 || transcriptTokens.length === 0) return 0;
 

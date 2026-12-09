@@ -71,13 +71,20 @@ export interface AndroidDiscoveredEspHost {
 
 export type AndroidAlwaysOnVoiceSensitivity = "quiet" | "balanced" | "noisy";
 
-export type AndroidAlwaysOnVoiceStatus = "stopped" | "starting" | "listening" | "paused" | "error";
+export type AndroidAlwaysOnVoiceStatus =
+  | "stopped"
+  | "starting"
+  | "listening"
+  | "paused"
+  | "battery_paused"
+  | "error";
 
 export interface AndroidAlwaysOnVoiceConfig {
   grammarBiasEnabled?: boolean;
   grammarPhrases?: string[];
   sensitivity?: AndroidAlwaysOnVoiceSensitivity;
   wakeWordLabel?: string;
+  lowBatteryGuardEnabled?: boolean;
 }
 
 export interface AndroidAlwaysOnVoiceState {
@@ -85,6 +92,8 @@ export interface AndroidAlwaysOnVoiceState {
   status: AndroidAlwaysOnVoiceStatus;
   hasActiveModel: boolean;
   batteryOptimizationIgnored: boolean;
+  manufacturer?: string;
+  oemOptimizationRecommended?: boolean;
 }
 
 export interface AndroidAlwaysOnTranscriptEvent {
@@ -160,6 +169,7 @@ interface AndroidRuntimePermissionsPlugin {
   drainPendingAlwaysOnTranscripts(): Promise<{ events: AndroidAlwaysOnTranscriptEvent[] }>;
   isIgnoringBatteryOptimizations(): Promise<{ ignored: boolean }>;
   requestBatteryOptimizationExemption(): Promise<{ opened: boolean; ignored: boolean }>;
+  openOemBackgroundSettings(): Promise<{ opened: boolean }>;
   showNotification(options: { title: string; body: string }): Promise<void>;
   openExternalUrl(options: { url: string }): Promise<void>;
   openAppSettings(): Promise<{ opened: boolean }>;
@@ -359,4 +369,16 @@ export async function requestAndroidBatteryOptimizationExemption(): Promise<{
   if (!isAndroidNativeRuntime()) return { opened: false, ignored: true };
 
   return AndroidRuntimePermissions.requestBatteryOptimizationExemption();
+}
+
+export async function openAndroidOemBackgroundSettings(): Promise<boolean> {
+  if (!isAndroidNativeRuntime()) return false;
+
+  try {
+    const result = await AndroidRuntimePermissions.openOemBackgroundSettings();
+
+    return result.opened;
+  } catch {
+    return openAndroidAppSettings();
+  }
 }

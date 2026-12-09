@@ -274,3 +274,9 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 - Adds `AlwaysOnVoiceService` (`foregroundServiceType="microphone"`, `PARTIAL_WAKE_LOCK`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `WAKE_LOCK`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) for offline background and screen-off Vosk listening with hardware DSP (`NoiseSuppressor`, `AutomaticGainControl`, `AcousticEchoCanceler`), adaptive energy VAD, 320 ms pre-roll ring buffer, phone-call/push-to-talk auto-pause, and a one-tap Stop notification action.
 - Upgrades `AndroidRuntimePermissionsPlugin` with dynamic Vosk grammar biasing, top-3 N-best alternatives (`setMaxAlternatives(3)`), live always-on config sync (`startAlwaysOnVoice`, `stopAlwaysOnVoice`, `getAlwaysOnVoiceState`, `updateAlwaysOnVoiceConfig`, `drainPendingAlwaysOnTranscripts`), and battery optimization exemption helpers (`isIgnoringBatteryOptimizations`, `requestBatteryOptimizationExemption`).
 - Android versionCode: 79228. Dashboard companion version: 1.27.0.
+
+## Native 1.7.0
+
+- Upgrades `AlwaysOnVoiceService` with single-pass RMS+ZCR speech-band VAD + 64 ms onset debounce, grammar-signature caching, Java-side `[unk]` noise filtering, low-battery (`<=15%` unplugged) / Android Power-Saver auto-pause (`battery_paused`) with WakeLock release when paused, and `START_STICKY` persisted model-path recovery.
+- Adds `openOemBackgroundSettings` and manufacturer detection (`manufacturer`, `oemOptimizationRecommended`) to `AndroidRuntimePermissionsPlugin` for Xiaomi/Redmi/POCO, Samsung, Huawei/Honor, Oppo/Realme, OnePlus, and Vivo.
+- Android versionCode: 79229. Dashboard companion version: 1.28.0.

@@ -39,14 +39,7 @@ const FILLER_WORDS = new Set([
   "بدید",
   "گردد",
   "گرد",
-  // Natural colloquial / affectionate fillers common in Persian home speech
-  "عزیزم",
-  "عزیز",
-  "عزیزیم",
-  "جان",
-  "جانم",
-  "قربونت",
-  "فدات",
+  // Neutral spoken connectors/politeness fillers in Persian home commands
   "بیزحمت",
   "زحمت",
   "یه",
@@ -72,11 +65,6 @@ const FILLER_WORDS = new Set([
   "ممنونم",
   "باشه",
   "اوکی",
-  "داداش",
-  "مامان",
-  "بابا",
-  "خانم",
-  "اقا",
   "سلام",
   "هی",
   "ببخشید",
@@ -95,6 +83,88 @@ const FILLER_WORDS = new Set([
   "و",
 ]);
 
+/**
+ * Affectionate, emotional, or interpersonal address terms indicating human-to-human speech
+ * rather than a smart-home command (e.g. "عزیزم لامپ آشپزخونه رو روشن کن").
+ */
+const HUMAN_ADDRESSED_WORDS = new Set([
+  "عزیزم",
+  "عزیز",
+  "عزیزیم",
+  "عزیزجان",
+  "عشقم",
+  "نفسم",
+  "گلم",
+  "جونم",
+  "جانم",
+  "فدات",
+  "قربونت",
+  "دورت",
+  "جیگرم",
+  "خوشگلم",
+  "مامان",
+  "مادر",
+  "بابا",
+  "پدر",
+  "داداش",
+  "ابجی",
+  "خواهر",
+  "برادر",
+  "همسر",
+  "خانم",
+  "اقا",
+  "رفیق",
+  "داش",
+  "پسر",
+  "دختر",
+]);
+
+/**
+ * Past-tense, storytelling, conditional, and uncertainty markers that appear in casual
+ * home conversation ("دیروز لامپ رو روشن کردم", "یادمه روشن بود", "اگه روشن شه خوبه")
+ * rather than direct imperative home commands.
+ */
+const NON_ACTIONABLE_NARRATIVE_WORDS = new Set([
+  "کردم",
+  "کردی",
+  "کرد",
+  "کردیم",
+  "کردن",
+  "کردند",
+  "شدم",
+  "شدی",
+  "شد",
+  "شدیم",
+  "شدند",
+  "بود",
+  "بودم",
+  "بودی",
+  "بودیم",
+  "بودند",
+  "مونده",
+  "موند",
+  "گذاشتم",
+  "گذاشتی",
+  "زدم",
+  "زدی",
+  "میخواستم",
+  "گفتم",
+  "گفتی",
+  "گفت",
+  "گفتیم",
+  "دیروز",
+  "پریروز",
+  "دیشب",
+  "پارسال",
+  "قبلا",
+  "یادمه",
+  "اگه",
+  "اگر",
+  "شاید",
+  "احتمالا",
+  "فکر",
+]);
+
 const NEGATION_WORDS = new Set([
   "نکن",
   "نکنی",
@@ -111,6 +181,9 @@ const NEGATION_WORDS = new Set([
   "نبندید",
   "نمیخوام",
   "نمیخواهم",
+  "نباشه",
+  "نباشد",
+  "لازم",
 ]);
 
 const QUESTION_WORDS = new Set(["چرا", "مگه", "مگر", "ایا", "کی", "چطور", "کدوم", "کدام"]);
@@ -175,7 +248,6 @@ const BASE_VOSK_GRAMMAR_WORDS = [
   "رو",
   "را",
   "لطفا",
-  "عزیزم",
   "یه",
   "لحظه",
   "دیگه",
@@ -557,6 +629,92 @@ export function extractVoiceStateIntent(value: string): ExtractedVoiceStateInten
 
 export function isVoiceStatusQuestion(value: string): boolean {
   return Boolean(extractVoiceStateIntent(value).isStatusQuestion);
+}
+
+/**
+ * Returns true when an utterance contains affectionate, emotional, or family/interpersonal
+ * address words indicating the speaker is talking to another person rather than the home.
+ */
+export function isHumanAddressedSpeech(value: string): boolean {
+  const strict = normalizeStrictVoicePhrase(value);
+
+  if (!strict) return false;
+
+  const words = strict.split(" ");
+
+  for (let i = 0; i < words.length; i++) {
+    if (HUMAN_ADDRESSED_WORDS.has(words[i])) return true;
+  }
+
+  return false;
+}
+
+/**
+ * Returns true when an utterance contains past-tense, storytelling, or conditional markers
+ * typical of casual conversation ("دیروز لامپ رو روشن کردم", "اگه روشن شه خوبه").
+ */
+export function isNonActionableNarrativeSpeech(value: string): boolean {
+  const strict = normalizeStrictVoicePhrase(value);
+
+  if (!strict) return false;
+
+  const words = strict.split(" ");
+
+  for (let i = 0; i < words.length; i++) {
+    if (NON_ACTIONABLE_NARRATIVE_WORDS.has(words[i])) return true;
+  }
+
+  return false;
+}
+
+/**
+ * Single-pass fast pre-filter for rejecting non-command speech before scanning custom
+ * commands or segments: always rejects emotional/human-addressed speech and, when
+ * `strictConversationGuard` is enabled, also rejects past-tense stories, conditionals,
+ * negations, and status questions.
+ */
+export function shouldIgnoreConversationalSpeech(
+  value: string,
+  options?: { strictConversationGuard?: boolean },
+): boolean {
+  const strict = normalizeStrictVoicePhrase(value);
+
+  if (!strict) return true;
+
+  const words = strict.split(" ");
+  const strictGuard = options?.strictConversationGuard ?? true;
+  let hasQuestion = false;
+  let hasStative = false;
+  let hasActionable = false;
+
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+
+    if (!word) continue;
+
+    if (HUMAN_ADDRESSED_WORDS.has(word)) return true;
+
+    if (!strictGuard) continue;
+
+    if (NEGATION_WORDS.has(word) || NON_ACTIONABLE_NARRATIVE_WORDS.has(word)) {
+      return true;
+    }
+
+    if (QUESTION_WORDS.has(word)) {
+      hasQuestion = true;
+      continue;
+    }
+
+    if (STATE_ALIASES.has(word)) {
+      if (STATIVE_ONLY_STATE_WORDS.has(word)) {
+        hasStative = true;
+      } else {
+        hasActionable = true;
+      }
+    }
+  }
+
+  return strictGuard && hasQuestion && hasStative && !hasActionable;
 }
 
 export interface ConversationalStateClause {

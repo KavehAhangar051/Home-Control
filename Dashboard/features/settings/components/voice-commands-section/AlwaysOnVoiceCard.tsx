@@ -1,6 +1,16 @@
 "use client";
 
-import { BatteryCharging, Radio, ShieldCheck, Sparkles, Volume2 } from "lucide-react";
+import {
+  BatteryCharging,
+  ChevronDown,
+  HelpCircle,
+  MessageSquareOff,
+  Radio,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Volume2,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
@@ -14,12 +24,15 @@ import {
   type AndroidAlwaysOnVoiceStatus,
   AndroidRuntimePermissions,
   getAndroidAlwaysOnVoiceState,
+  openAndroidOemBackgroundSettings,
   requestAndroidBatteryOptimizationExemption,
   startAndroidAlwaysOnVoice,
   stopAndroidAlwaysOnVoice,
   updateAndroidAlwaysOnVoiceConfig,
 } from "@/lib/capacitor/android-permissions";
 import { triggerHaptic } from "@/lib/haptics";
+
+const DEFAULT_WAKE_WORD = "هی خانه";
 
 interface AlwaysOnVoiceCardProps {
   hasActiveModel: boolean;
@@ -28,6 +41,8 @@ interface AlwaysOnVoiceCardProps {
 function formatServiceStatus(running: boolean, status: AndroidAlwaysOnVoiceStatus): string {
   if (!running) return "خاموش · میکروفون فقط هنگام فشردن دکمه فعال می‌شود";
   if (status === "starting") return "در حال آماده‌سازی سرویس میکروفون…";
+  if (status === "battery_paused")
+    return "موقتاً متوقف برای صرفه‌جویی باتری (زیر ۱۵٪) · پس از شارژ ادامه می‌یابد";
   if (status === "paused") return "موقتاً متوقف (تماس تلفنی یا ضبط دستی)";
   if (status === "error") return "متوقف‌شده به‌دلیل خطا";
 
@@ -42,7 +57,7 @@ function formatAlwaysOnError(error: unknown): string {
   const lower = message.toLowerCase();
 
   if (lower.includes("not implemented") || lower.includes("unimplemented")) {
-    return "گوش دادن همیشگی نیازمند نصب نسخه جدید اپ اندروید (APK) است.";
+    return "این قابلیت نیازمند نصب نسخه جدید اپ اندروید (APK) است.";
   }
 
   return message;
@@ -65,10 +80,25 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
   const setAlwaysOnFeedbackNotification = usePreferencesStore(
     (s) => s.setAlwaysOnFeedbackNotification,
   );
+  const alwaysOnConversationGuardEnabled = usePreferencesStore(
+    (s) => s.alwaysOnConversationGuardEnabled,
+  );
+  const setAlwaysOnConversationGuardEnabled = usePreferencesStore(
+    (s) => s.setAlwaysOnConversationGuardEnabled,
+  );
+  const alwaysOnLowBatteryGuardEnabled = usePreferencesStore(
+    (s) => s.alwaysOnLowBatteryGuardEnabled,
+  );
+  const setAlwaysOnLowBatteryGuardEnabled = usePreferencesStore(
+    (s) => s.setAlwaysOnLowBatteryGuardEnabled,
+  );
 
   const [serviceRunning, setServiceRunning] = useState(false);
   const [serviceStatus, setServiceStatus] = useState<AndroidAlwaysOnVoiceStatus>("stopped");
   const [batteryExempt, setBatteryExempt] = useState(true);
+  const [manufacturer, setManufacturer] = useState("");
+  const [oemRecommended, setOemRecommended] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [toggling, setToggling] = useState(false);
 
   const refreshState = useCallback(async () => {
@@ -76,6 +106,8 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
     setServiceRunning(nativeState.running);
     setServiceStatus(nativeState.status);
     setBatteryExempt(nativeState.batteryOptimizationIgnored);
+    setManufacturer(nativeState.manufacturer ?? "");
+    setOemRecommended(Boolean(nativeState.oemOptimizationRecommended));
   }, []);
 
   useEffect(() => {
@@ -127,22 +159,31 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
       grammarBiasEnabled?: boolean;
       sensitivity?: AndroidAlwaysOnVoiceSensitivity;
       wakeWordLabel?: string;
+      lowBatteryGuardEnabled?: boolean;
     }) => {
       const { segments, voiceCommands } = useIoTStore.getState();
       const grammarEnabled = overrides?.grammarBiasEnabled ?? voskGrammarBiasEnabled;
-      const wakeLabel =
-        overrides?.wakeWordLabel ?? (alwaysOnWakeWordEnabled ? alwaysOnWakeWord.trim() : "");
+      const resolvedWake =
+        overrides?.wakeWordLabel ??
+        (alwaysOnWakeWordEnabled ? alwaysOnWakeWord.trim() || DEFAULT_WAKE_WORD : "");
 
       return {
         grammarBiasEnabled: grammarEnabled,
         grammarPhrases: grammarEnabled
-          ? buildVoskGrammarHints({ segments, voiceCommands, wakeWord: wakeLabel })
+          ? buildVoskGrammarHints({ segments, voiceCommands, wakeWord: resolvedWake })
           : [],
         sensitivity: overrides?.sensitivity ?? alwaysOnSensitivity,
-        wakeWordLabel: wakeLabel,
+        wakeWordLabel: resolvedWake,
+        lowBatteryGuardEnabled: overrides?.lowBatteryGuardEnabled ?? alwaysOnLowBatteryGuardEnabled,
       };
     },
-    [alwaysOnSensitivity, alwaysOnWakeWord, alwaysOnWakeWordEnabled, voskGrammarBiasEnabled],
+    [
+      alwaysOnLowBatteryGuardEnabled,
+      alwaysOnSensitivity,
+      alwaysOnWakeWord,
+      alwaysOnWakeWordEnabled,
+      voskGrammarBiasEnabled,
+    ],
   );
 
   const handleToggleAlwaysOn = async () => {
@@ -198,11 +239,24 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
 
   const handleToggleWakeWord = () => {
     const next = !alwaysOnWakeWordEnabled;
+    const effectiveWake = alwaysOnWakeWord.trim() || DEFAULT_WAKE_WORD;
+
+    if (next && !alwaysOnWakeWord.trim()) {
+      setAlwaysOnWakeWord(DEFAULT_WAKE_WORD);
+    }
+
     setAlwaysOnWakeWordEnabled(next);
     triggerHaptic(next ? "toggleOn" : "toggleOff");
     void updateAndroidAlwaysOnVoiceConfig(
-      buildPayload({ wakeWordLabel: next ? alwaysOnWakeWord.trim() : "" }),
+      buildPayload({ wakeWordLabel: next ? effectiveWake : "" }),
     );
+  };
+
+  const handleToggleLowBatteryGuard = () => {
+    const next = !alwaysOnLowBatteryGuardEnabled;
+    setAlwaysOnLowBatteryGuardEnabled(next);
+    triggerHaptic(next ? "toggleOn" : "toggleOff");
+    void updateAndroidAlwaysOnVoiceConfig(buildPayload({ lowBatteryGuardEnabled: next }));
   };
 
   const handleRequestBatteryExemption = async () => {
@@ -218,7 +272,16 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
     }
   };
 
+  const handleOpenOemSettings = async () => {
+    const opened = await openAndroidOemBackgroundSettings();
+
+    if (!opened) {
+      showToast("باز کردن تنظیمات پس‌زمینه دستگاه ناموفق بود.", "error");
+    }
+  };
+
   const isEnabled = serviceRunning || alwaysOnVoiceEnabled;
+  const activeWakeDisplay = alwaysOnWakeWord.trim() || DEFAULT_WAKE_WORD;
 
   return (
     <div className="space-y-2.5 border-t border-border-color pt-3.5 text-right">
@@ -243,7 +306,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
             تقویت دقت و سرعت Vosk (گرامر هوشمند)
           </span>
           <span className="block text-[11px] leading-5 text-text-muted">
-            تمرکز مدل روی نام تجهیزات و فرمان‌های تعریف‌شده؛ کاهش خطا در گفتار محاوره‌ای
+            تمرکز مدل روی نام تجهیزات و فرمان‌های شما؛ حذف کلمات نامربوط با پردازش سریع‌تر
           </span>
         </div>
         <GrainToggleEffect
@@ -297,7 +360,9 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
         />
       </Toggle>
 
-      <AutoHeight deps={[isEnabled, alwaysOnWakeWordEnabled, batteryExempt]}>
+      <AutoHeight
+        deps={[isEnabled, alwaysOnWakeWordEnabled, batteryExempt, oemRecommended, guideOpen]}
+      >
         {hasActiveModel && (
           <div className="space-y-2.5 rounded-xl border border-border-color bg-card-bg p-3">
             <div className="space-y-1.5">
@@ -313,9 +378,9 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 value={alwaysOnSensitivity}
                 onChange={(e) => handleSensitivityChange(e.target.value)}
               >
-                <option value="quiet">محیط آرام · حساسیت بالا برای فاصله بیشتر</option>
+                <option value="quiet">محیط آرام · تشخیص صدا از فاصله بیشتر</option>
                 <option value="balanced">متعادل · پیشنهادی برای استفاده روزمره در خانه</option>
-                <option value="noisy">محیط شلوغ · فیلتر قوی صدای تلویزیون و رفت‌وآمد</option>
+                <option value="noisy">محیط شلوغ · رد صدای پنکه، یخچال و تلویزیون</option>
               </Select>
             </div>
 
@@ -325,8 +390,8 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
               onPressedChange={handleToggleWakeWord}
               aria-label={
                 alwaysOnWakeWordEnabled
-                  ? "نیاز به کلمه بیدارباش · روشن"
-                  : "نیاز به کلمه بیدارباش · خاموش"
+                  ? `کلمه بیدارباش اختیاری (${activeWakeDisplay}) · روشن`
+                  : `کلمه بیدارباش اختیاری (${activeWakeDisplay}) · خاموش`
               }
               className="switch-toggle h-auto min-h-12 flex w-full items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right"
             >
@@ -336,12 +401,12 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                     className="size-3.5 shrink-0 text-text-secondary"
                     aria-hidden="true"
                   />
-                  کلمه بیدارباش اختیاری
+                  کلمه بیدارباش اختیاری («{activeWakeDisplay}»)
                 </span>
                 <span className="block text-[11px] leading-5 text-text-muted">
                   {alwaysOnWakeWordEnabled
-                    ? "فرمان فقط پس از گفتن عبارت بیدارباش اجرا می‌شود"
-                    : "خاموش · استخراج مستقیم فرمان از گفتار طبیعی روزمره"}
+                    ? `روشن · فرمان فقط پس از گفتن «${activeWakeDisplay}» اجرا می‌شود`
+                    : "خاموش · اجرای مستقیم فرمان‌ها بدون نیاز به گفتن کلمه بیدارباش"}
                 </span>
               </div>
               <GrainToggleEffect
@@ -355,22 +420,99 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
             </Toggle>
 
             {alwaysOnWakeWordEnabled && (
-              <div className="space-y-1">
-                <label
-                  htmlFor="always-on-wake-word"
-                  className="block text-[11px] font-medium text-text-secondary"
-                >
-                  عبارت بیدارباش
-                </label>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="always-on-wake-word"
+                    className="block text-[11px] font-medium text-text-secondary"
+                  >
+                    عبارت بیدارباش
+                  </label>
+                  {alwaysOnWakeWord.trim() !== DEFAULT_WAKE_WORD && (
+                    <button
+                      type="button"
+                      onClick={() => setAlwaysOnWakeWord(DEFAULT_WAKE_WORD)}
+                      className="min-h-8 cursor-pointer px-1.5 text-[11px] font-medium text-accent3 hover:underline"
+                    >
+                      بازگردانی به «{DEFAULT_WAKE_WORD}»
+                    </button>
+                  )}
+                </div>
                 <Input
                   id="always-on-wake-word"
                   value={alwaysOnWakeWord}
                   onChange={(e) => setAlwaysOnWakeWord(e.target.value)}
-                  placeholder="مثلاً: هی خانه"
+                  placeholder={DEFAULT_WAKE_WORD}
                   maxLength={32}
                 />
               </div>
             )}
+
+            <Toggle
+              variant="outline"
+              pressed={alwaysOnConversationGuardEnabled}
+              onPressedChange={() => {
+                const next = !alwaysOnConversationGuardEnabled;
+                setAlwaysOnConversationGuardEnabled(next);
+                triggerHaptic(next ? "toggleOn" : "toggleOff");
+              }}
+              aria-label={
+                alwaysOnConversationGuardEnabled
+                  ? "محافظ مکالمه عادی خانه · روشن"
+                  : "محافظ مکالمه عادی خانه · خاموش"
+              }
+              className="switch-toggle h-auto min-h-14 flex w-full items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right"
+            >
+              <div className="min-w-0 flex-1 space-y-0.5 text-right">
+                <span className="flex items-center gap-1.5 text-xs font-medium text-text-primary">
+                  <MessageSquareOff
+                    className="size-3.5 shrink-0 text-text-secondary"
+                    aria-hidden="true"
+                  />
+                  محافظ مکالمه عادی خانه
+                </span>
+                <span className="block text-[11px] leading-5 text-text-muted">
+                  نادیده‌گرفتن جملات احساسی/خطاب به افراد، خاطرات گذشته، جملات شرطی، منفی و پرسشی
+                </span>
+              </div>
+              <GrainToggleEffect
+                value={alwaysOnConversationGuardEnabled}
+                size="sm"
+                onColor="var(--accent3)"
+                offColor="var(--bg-main)"
+                reducedMotion={!animationsEnabled}
+                className="shrink-0"
+              />
+            </Toggle>
+
+            <Toggle
+              variant="outline"
+              pressed={alwaysOnLowBatteryGuardEnabled}
+              onPressedChange={handleToggleLowBatteryGuard}
+              aria-label={
+                alwaysOnLowBatteryGuardEnabled
+                  ? "صرفه‌جویی خودکار باتری · روشن"
+                  : "صرفه‌جویی خودکار باتری · خاموش"
+              }
+              className="switch-toggle h-auto min-h-12 flex w-full items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right"
+            >
+              <div className="min-w-0 flex-1 space-y-0.5 text-right">
+                <span className="block text-xs font-medium text-text-primary">
+                  صرفه‌جویی خودکار باتری (توقف زیر ۱۵٪)
+                </span>
+                <span className="block text-[11px] leading-5 text-text-muted">
+                  توقف موقت سرویس هنگام شارژ کم یا حالت ذخیره باتری و ادامه خودکار با شارژ مجدد
+                </span>
+              </div>
+              <GrainToggleEffect
+                value={alwaysOnLowBatteryGuardEnabled}
+                size="sm"
+                onColor="var(--accent3)"
+                offColor="var(--bg-main)"
+                reducedMotion={!animationsEnabled}
+                className="shrink-0"
+              />
+            </Toggle>
 
             <Toggle
               variant="outline"
@@ -414,6 +556,64 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 </span>
               </button>
             )}
+
+            {oemRecommended && (
+              <button
+                type="button"
+                onClick={() => void handleOpenOemSettings()}
+                className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right text-xs font-medium text-text-primary transition-colors hover:bg-card-hover-bg"
+              >
+                <span className="flex items-center gap-2">
+                  <Smartphone className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
+                  تنظیمات اجرای پس‌زمینه {manufacturer ? `(${manufacturer})` : "سازنده گوشی"}
+                </span>
+              </button>
+            )}
+
+            <div className="border-t border-border-color pt-2">
+              <button
+                type="button"
+                onClick={() => setGuideOpen((prev) => !prev)}
+                aria-expanded={guideOpen}
+                className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2 py-2 text-right text-xs font-medium text-text-secondary transition-colors hover:bg-card-hover-bg hover:text-text-primary"
+              >
+                <span className="flex items-center gap-1.5">
+                  <HelpCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                  راهنمای سریع کار با هوش مصنوعی صوتی
+                </span>
+                <ChevronDown
+                  className={`size-4 shrink-0 transition-transform duration-150 ${
+                    guideOpen ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {guideOpen && (
+                <div className="mt-1.5 space-y-2 rounded-xl bg-card-bg-solid p-3 text-[11px] leading-5 text-text-muted">
+                  <p>
+                    <span className="font-semibold text-text-primary">فیلتر سکوت تطبیقی:</span> تا
+                    وقتی صدای گفتار انسان در محیط نباشد، موتور هوش مصنوعی خاموش می‌ماند؛ صدای پنکه،
+                    یخچال و ضربه‌های کوتاه نادیده گرفته می‌شوند تا باتری حفظ شود.
+                  </p>
+                  <p>
+                    <span className="font-semibold text-text-primary">
+                      چه فرمان‌هایی اجرا می‌شوند:
+                    </span>{" "}
+                    جملات دستوری مستقیم یا محاوره‌ای مانند «لامپ آشپزخونه رو روشن کن»، «لامپ آشپزخونه
+                    روشن بشه» یا «کولر پذیرایی خاموش شود».
+                  </p>
+                  <p>
+                    <span className="font-semibold text-text-primary">
+                      چه جملاتی نادیده گرفته می‌شوند:
+                    </span>{" "}
+                    جملات خطاب به افراد یا احساسی («عزیزم/مامان لامپ رو روشن کن»)، نقل خاطره («دیروز
+                    روشن کردم»)، شرطی («اگه روشن شه»)، منفی («روشن نکن») و پرسشی («چرا لامپ
+                    روشنه؟»).
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </AutoHeight>

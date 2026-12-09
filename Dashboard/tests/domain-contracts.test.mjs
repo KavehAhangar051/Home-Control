@@ -321,9 +321,9 @@ describe("Persian Voice Command Engine Contracts", () => {
     const colloquialCustomVariants = [
       "لامپ آشپزخونه رو روشن کن",
       "لامپ اشپرخانه روشن شود",
-      "لامپ آشپزخونه رو روشن عزیزم",
       "لامپ آشپزخونه روشن بشه",
-      "سلام عزیزم قبل از شام لامپ آشپزخونه رو روشن کن مرسی",
+      "قبل از شام لامپ آشپزخونه رو روشن کن مرسی",
+      "یه لحظه لامپ آشپزخونه رو روشن کن",
     ];
 
     for (const utterance of colloquialCustomVariants) {
@@ -336,14 +336,14 @@ describe("Persian Voice Command Engine Contracts", () => {
     assert.equal(batchCalls.length, colloquialCustomVariants.length);
 
     // Opposite polarity on custom command must NOT trigger the "on" custom command; instead it turns off the segment
-    const offRes = executeVoiceCommand("یه لحظه عزیزم لامپ اشپز خونه رو خاموشش کن", context, {
+    const offRes = executeVoiceCommand("یه لحظه لامپ اشپز خونه رو خاموشش کن", context, {
       mode: "conversational",
     });
     assert.equal(offRes.matched, true);
     assert.equal(offRes.kind, "segment");
     assert.deepEqual(singleCalls[0], { pin: "16", state: false });
 
-    // Embedded segment command inside casual sentence
+    // Embedded segment command inside neutral casual sentence
     const acRes = executeVoiceCommand(
       "بیا دیگه خیلی گرمه کولر پذیرایی رو روشن میکنی مرسی",
       context,
@@ -354,7 +354,7 @@ describe("Persian Voice Command Engine Contracts", () => {
     assert.deepEqual(singleCalls[1], { pin: "18", state: true });
   });
 
-  it("blocks false positives from casual chat, negations, and status questions in Always-On mode", () => {
+  it("blocks false positives from emotional/human-addressed speech, past-tense stories, conditionals, negations, and status questions", () => {
     let triggered = 0;
     const toasts = [];
     const context = {
@@ -379,6 +379,18 @@ describe("Persian Voice Command Engine Contracts", () => {
     };
 
     const nonCommands = [
+      // Emotional / affectionate / human-addressed speech must always be ignored
+      "عزیزم لامپ آشپزخونه رو روشن کن",
+      "لامپ آشپزخونه رو روشن عزیزیم",
+      "سلام عزیزم قبل از شام لامپ آشپزخونه رو روشن کن",
+      "مامان لامپ آشپزخونه رو روشن کن",
+      "داداش لامپ آشپزخونه رو خاموش کن",
+      // Past-tense storytelling & conditionals
+      "دیروز لامپ آشپزخونه رو روشن کردم",
+      "یادمه لامپ آشپزخونه روشن بود",
+      "اگه لامپ آشپزخونه روشن شه خوبه",
+      "میخواستم لامپ آشپزخونه رو روشن کنم",
+      // Negations, status questions, and casual chat
       "لامپ آشپزخونه سوخته باید عوضش کنیم",
       "لامپ آشپزخونه رو روشن نکن",
       "چرا لامپ آشپزخونه روشنه",
@@ -389,6 +401,12 @@ describe("Persian Voice Command Engine Contracts", () => {
       const res = executeVoiceCommand(sentence, context, { mode: "conversational" });
       assert.equal(res.matched, false, `Expected non-command rejection for: ${sentence}`);
     }
+
+    // Emotional speech must also be ignored in direct Push-to-Talk mode
+    const directEmotional = executeVoiceCommand("عزیزم لامپ آشپزخونه رو روشن کن", context, {
+      mode: "direct",
+    });
+    assert.equal(directEmotional.matched, false);
 
     assert.equal(triggered, 0);
     assert.equal(toasts.length, 0);

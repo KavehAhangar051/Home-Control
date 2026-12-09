@@ -24,8 +24,13 @@ const COMMAND_COOLDOWN_MS = 2500;
 
 function buildCurrentAlwaysOnConfig() {
   const { segments, voiceCommands } = useIoTStore.getState();
-  const { voskGrammarBiasEnabled, alwaysOnSensitivity, alwaysOnWakeWordEnabled, alwaysOnWakeWord } =
-    usePreferencesStore.getState();
+  const {
+    voskGrammarBiasEnabled,
+    alwaysOnSensitivity,
+    alwaysOnWakeWordEnabled,
+    alwaysOnWakeWord,
+    alwaysOnLowBatteryGuardEnabled,
+  } = usePreferencesStore.getState();
 
   const wakeWordLabel = alwaysOnWakeWordEnabled ? alwaysOnWakeWord.trim() : "";
 
@@ -42,6 +47,7 @@ function buildCurrentAlwaysOnConfig() {
     grammarPhrases,
     sensitivity: alwaysOnSensitivity,
     wakeWordLabel,
+    lowBatteryGuardEnabled: alwaysOnLowBatteryGuardEnabled,
   };
 }
 
@@ -93,8 +99,12 @@ export function useAlwaysOnVoiceBridge(): void {
 
       if (rawCandidates.length === 0) return;
 
-      const { alwaysOnWakeWordEnabled, alwaysOnWakeWord, alwaysOnFeedbackNotification } =
-        usePreferencesStore.getState();
+      const {
+        alwaysOnWakeWordEnabled,
+        alwaysOnWakeWord,
+        alwaysOnFeedbackNotification,
+        alwaysOnConversationGuardEnabled,
+      } = usePreferencesStore.getState();
 
       let candidatesToMatch = rawCandidates;
 
@@ -152,6 +162,7 @@ export function useAlwaysOnVoiceBridge(): void {
         {
           mode: "conversational",
           silentNoMatch: true,
+          strictConversationGuard: alwaysOnConversationGuardEnabled,
         },
       );
 
@@ -258,7 +269,7 @@ export function useAlwaysOnVoiceBridge(): void {
     const unsubCommands = useIoTStore.subscribe((s) => s.voiceCommands, scheduleConfigSync);
     const unsubPrefs = usePreferencesStore.subscribe(
       (s) =>
-        `${s.voskGrammarBiasEnabled}|${s.alwaysOnSensitivity}|${s.alwaysOnWakeWordEnabled}|${s.alwaysOnWakeWord}`,
+        `${s.voskGrammarBiasEnabled}|${s.alwaysOnSensitivity}|${s.alwaysOnWakeWordEnabled}|${s.alwaysOnWakeWord}|${s.alwaysOnLowBatteryGuardEnabled}`,
       scheduleConfigSync,
     );
 

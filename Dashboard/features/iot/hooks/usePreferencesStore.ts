@@ -119,6 +119,10 @@ export interface PreferencesStoreState {
   setAlwaysOnSensitivity: (sensitivity: "quiet" | "balanced" | "noisy") => void;
   alwaysOnFeedbackNotification: boolean;
   setAlwaysOnFeedbackNotification: (enabled: boolean) => void;
+  alwaysOnConversationGuardEnabled: boolean;
+  setAlwaysOnConversationGuardEnabled: (enabled: boolean) => void;
+  alwaysOnLowBatteryGuardEnabled: boolean;
+  setAlwaysOnLowBatteryGuardEnabled: (enabled: boolean) => void;
   /** User-saved custom Trellis workspace arrangements stored locally in the browser. */
   savedTrellisLayouts: SavedTrellisLayout[];
   /** Personal profile is local to this browser and never enters IoT/Cloudflare payloads. */
@@ -266,6 +270,12 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           alwaysOnFeedbackNotification: true,
           setAlwaysOnFeedbackNotification: (alwaysOnFeedbackNotification) =>
             set({ alwaysOnFeedbackNotification }),
+          alwaysOnConversationGuardEnabled: true,
+          setAlwaysOnConversationGuardEnabled: (alwaysOnConversationGuardEnabled) =>
+            set({ alwaysOnConversationGuardEnabled }),
+          alwaysOnLowBatteryGuardEnabled: true,
+          setAlwaysOnLowBatteryGuardEnabled: (alwaysOnLowBatteryGuardEnabled) =>
+            set({ alwaysOnLowBatteryGuardEnabled }),
 
           savedTrellisLayouts: [],
           userProfile: DEFAULT_USER_PROFILE,
@@ -301,7 +311,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 10,
+          version: 11,
           migrate: (persistedState) => {
             // SAFETY: Zustand loads this versioned snapshot from the app-owned preferences key written by this store.
             const persisted = persistedState as Partial<PreferencesStoreState> & {
@@ -357,6 +367,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               alwaysOnWakeWord: persisted.alwaysOnWakeWord ?? "هی خانه",
               alwaysOnSensitivity,
               alwaysOnFeedbackNotification: persisted.alwaysOnFeedbackNotification ?? true,
+              alwaysOnConversationGuardEnabled: persisted.alwaysOnConversationGuardEnabled ?? true,
+              alwaysOnLowBatteryGuardEnabled: persisted.alwaysOnLowBatteryGuardEnabled ?? true,
               segmentPersonalizations: persisted.segmentPersonalizations ?? {},
               groupPersonalizations: persisted.groupPersonalizations ?? {},
             } as PreferencesStoreState;
@@ -394,6 +406,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             alwaysOnWakeWord: state.alwaysOnWakeWord,
             alwaysOnSensitivity: state.alwaysOnSensitivity,
             alwaysOnFeedbackNotification: state.alwaysOnFeedbackNotification,
+            alwaysOnConversationGuardEnabled: state.alwaysOnConversationGuardEnabled,
+            alwaysOnLowBatteryGuardEnabled: state.alwaysOnLowBatteryGuardEnabled,
             savedTrellisLayouts: state.savedTrellisLayouts,
             userProfile: state.userProfile,
           }),
