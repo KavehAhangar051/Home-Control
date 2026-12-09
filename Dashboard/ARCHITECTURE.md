@@ -1188,7 +1188,7 @@ The APK download link exposes its Android API compatibility note through aria-de
 
 - Appearance presets are an additive shortcut in `ColorsSection`; the theme-transition selector, slider-style editor, accent controls and optional cycle color, dark/light intensity sliders and full reset remain available.
 - The two additional background pickers update browser-local `themeOverrides.darkBackground` and `themeOverrides.lightBackground`. Derived card, hover, sidebar and border surfaces continue to follow the selected background; the legacy intensity sliders also remain functional and update their corresponding background override.
-- The shared Color Picker uses Motion's synchronous React entry point for its popover motion primitives. The settings panel remains demand-loaded, but opening a picker no longer relies on a second asynchronous LazyMotion feature load.
+- The shared Color Picker retains the lightweight `m.*` primitives but wraps its own subtree in `LazyMotion features={domMax}`. The `domMax` feature bundle is statically imported inside the already lazy-loaded settings chunk, so opening a color popover no longer triggers a second asynchronous LazyMotion feature-chunk request. The global MotionProvider remains demand-loaded for other dashboard regions.
 - These are presentation and browser-local preference changes only; ESP32, MQTT/WebSocket, Cloudflare and Native contracts are unchanged.
 
 ## Digital input component-aware behavior (8 December 2026)

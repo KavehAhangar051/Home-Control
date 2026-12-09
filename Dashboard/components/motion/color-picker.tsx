@@ -5,15 +5,17 @@ import { Pipette } from "lucide-react";
 import {
   AnimatePresence,
   arc,
+  domMax,
   LayoutGroup,
+  LazyMotion,
   type MotionValue,
-  motion,
+  m,
   type Transition,
   useAnimate,
   useSpring,
   useTransform,
   useVelocity,
-} from "motion/react-sync";
+} from "motion/react";
 import {
   Children,
   type ComponentPropsWithRef,
@@ -351,7 +353,8 @@ export function ColorPicker({
 
   return (
     <ColorPickerContext.Provider value={contextValue}>
-      <fieldset
+      <LazyMotion features={domMax}>
+        <fieldset
         {...props}
         disabled={disabled}
         form={form}
@@ -366,7 +369,8 @@ export function ColorPicker({
       >
         {children}
         {name && <input type="hidden" name={name} value={hex} form={form} />}
-      </fieldset>
+        </fieldset>
+      </LazyMotion>
     </ColorPickerContext.Provider>
   );
 }
@@ -640,7 +644,7 @@ function Thumb({
   const lifted = dragging && !reduce;
 
   return (
-    <motion.div
+    <m.div
       className="pointer-events-none absolute inset-0"
       style={{
         x,
@@ -658,7 +662,7 @@ function Thumb({
           className,
         )}
       >
-        <motion.span
+        <m.span
           aria-hidden="true"
           animate={lifted ? THUMB_SCALE_LIFTED : THUMB_SCALE_IDLE}
           transition={SPRING_PRESS}
@@ -667,7 +671,7 @@ function Thumb({
         />
         <AnimatePresence>
           {lifted && (
-            <motion.span
+            <m.span
               key="color-picker-loupe"
               aria-hidden="true"
               className="pointer-events-none absolute bottom-[calc(100%+12px)] left-1/2 z-10 -ml-5 block size-10"
@@ -687,11 +691,11 @@ function Thumb({
               >
                 <span className="absolute inset-0" style={{ background: color }} />
               </span>
-            </motion.span>
+            </m.span>
           )}
         </AnimatePresence>
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -746,7 +750,7 @@ export function ColorPickerArea({ label, className, style, ...props }: ColorPick
   } = props;
 
   return (
-    <motion.div
+    <m.div
       {...motionProps}
       {...handlers}
       ref={railRef}
@@ -770,7 +774,7 @@ export function ColorPickerArea({ label, className, style, ...props }: ColorPick
     >
       {/* Arriving from the chip, the solid color dissolves to reveal the spectrum behind it. */}
       {morphing && (
-        <motion.div
+        <m.div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-[inherit]"
           style={{ backgroundColor: hex }}
@@ -783,7 +787,7 @@ export function ColorPickerArea({ label, className, style, ...props }: ColorPick
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-black/10 ring-inset"
       />
-      <motion.div
+      <m.div
         className="absolute inset-0"
         initial={morphing ? { opacity: 0 } : false}
         animate={{ opacity: 1 }}
@@ -819,8 +823,8 @@ export function ColorPickerArea({ label, className, style, ...props }: ColorPick
             commit();
           }}
         />
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }
 
@@ -964,7 +968,7 @@ export function ColorPickerAlpha({ label, ...props }: ColorPickerAlphaProps) {
 const FIELD_CLASS =
   "h-9 w-full min-w-0 rounded-lg border border-border bg-background text-sm text-foreground tabular-nums outline-none transition-colors focus-visible:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed";
 
-/** A horizontal shake for rejected input; dropped under reduced motion. */
+/** A horizontal shake for rejected input; dropped under reduced m. */
 function useRejectShake() {
   const [scope, animate] = useAnimate<HTMLDivElement>();
   const reduce = useDashboardReducedMotion();
@@ -1105,7 +1109,7 @@ export function ColorPickerEyeDropper({
   } = props;
 
   return (
-    <motion.button
+    <m.button
       {...motionProps}
       type="button"
       disabled={disabled}
@@ -1134,7 +1138,7 @@ export function ColorPickerEyeDropper({
       )}
     >
       {children ?? <Pipette aria-hidden="true" className="size-4" />}
-    </motion.button>
+    </m.button>
   );
 }
 
@@ -1198,7 +1202,7 @@ export function ColorPickerPreset({
   } = props;
 
   return (
-    <motion.button
+    <m.button
       {...motionProps}
       type="button"
       disabled={disabled}
@@ -1219,7 +1223,7 @@ export function ColorPickerPreset({
       )}
     >
       {selected && (
-        <motion.span
+        <m.span
           aria-hidden="true"
           layoutId={reduce ? undefined : `${id}-preset`}
           initial={false}
@@ -1237,7 +1241,7 @@ export function ColorPickerPreset({
           style={{ backgroundColor: normalized }}
         />
       </span>
-    </motion.button>
+    </m.button>
   );
 }
 
@@ -1257,7 +1261,7 @@ function TriggerLabel({ hex }: { hex: string }) {
   const alpha = hex.slice(7);
 
   return (
-    <motion.span
+    <m.span
       layout={!reduce}
       // Only alpha presence changes this label's width; color drag frames keep it stable.
       layoutDependency={Boolean(alpha)}
@@ -1271,7 +1275,7 @@ function TriggerLabel({ hex }: { hex: string }) {
         {hex.slice(0, 7)}
         <AnimatePresence mode="popLayout" initial={false}>
           {alpha && (
-            <motion.span
+            <m.span
               key="alpha"
               className="text-muted-foreground"
               initial={{ opacity: 0, x: reduce ? 0 : -4 }}
@@ -1284,11 +1288,11 @@ function TriggerLabel({ hex }: { hex: string }) {
               transition={SPRING_LAYOUT}
             >
               {alpha}
-            </motion.span>
+            </m.span>
           )}
         </AnimatePresence>
       </span>
-    </motion.span>
+    </m.span>
   );
 }
 
@@ -1326,7 +1330,7 @@ export function ColorPickerTrigger({
         {/* The chip's empty socket while it is out being the area. */}
         <span className="absolute inset-0 rounded-md border border-dashed border-foreground/20" />
         {!open && (
-          <motion.span
+          <m.span
             layoutId={reduce ? undefined : `${id}-chip`}
             transition={MORPH}
             className="absolute inset-0 overflow-hidden"
@@ -1336,7 +1340,7 @@ export function ColorPickerTrigger({
               className="absolute inset-0 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.1)]"
               style={{ backgroundColor: hex, borderRadius: CHIP_RADIUS }}
             />
-          </motion.span>
+          </m.span>
         )}
       </span>
       {children ?? <TriggerLabel hex={hex} />}
@@ -1519,7 +1523,7 @@ export function ColorPickerContent({
                       : "left-1/2 -translate-x-1/2",
                 )}
               >
-                <motion.div
+                <m.div
                   {...motionProps}
                   style={props.style}
                   id={`${id}-content`}
@@ -1528,7 +1532,7 @@ export function ColorPickerContent({
                   className={cn("relative flex w-72 flex-col gap-3 p-3 text-left", className)}
                 >
                   {/* The surface fades on its own layer so the morphing area is never faded with it. */}
-                  <motion.div
+                  <m.div
                     aria-hidden="true"
                     className="absolute inset-0 -z-10 rounded-2xl border border-border bg-background shadow-[0_12px_32px_-8px_rgb(0_0_0/0.25)]"
                     initial={reduce ? false : SURFACE_INITIAL}
@@ -1545,7 +1549,7 @@ export function ColorPickerContent({
                       const item = reduce ? PANEL_ITEM_REDUCED : PANEL_ITEM;
 
                       return (
-                        <motion.div
+                        <m.div
                           initial={reduce ? false : item.initial}
                           animate={item.animate}
                           exit={reduce ? PANEL_ITEM_EXIT_REDUCED : PANEL_ITEM_EXIT}
@@ -1559,11 +1563,11 @@ export function ColorPickerContent({
                           }
                         >
                           {child}
-                        </motion.div>
+                        </m.div>
                       );
                     })}
                   </MorphContext.Provider>
-                </motion.div>
+                </m.div>
               </div>
             );
           }}
