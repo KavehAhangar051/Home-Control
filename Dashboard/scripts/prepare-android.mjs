@@ -157,17 +157,22 @@ async function prepareNativePermissionsPlugin(sourceDirectory, packageName) {
 import android.Manifest;
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.content.ComponentCallbacks2;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.annotation.ActivityCallback;
 import org.json.JSONObject;
+import org.vosk.LibVosk;
+import org.vosk.LogLevel;
 import org.vosk.Model;
 import org.vosk.Recognizer;
 import org.vosk.android.SpeechService;
 import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -195,6 +200,10 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Process;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
@@ -250,12 +259,48 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private static final String ACTIVE_SPEECH_MODEL_ID = "active_model_id";
     private static final long MAX_MODEL_EXPANDED_BYTES = 1500000000L;
     private static final int MAX_MODEL_ZIP_ENTRIES = 30000;
+    private static final int MODEL_IO_BUFFER_BYTES = 65536;
+    private static final long VOSK_BACKGROUND_RELEASE_DELAY_MS = 45000L;
+    private static final long VOSK_MIN_WARMUP_AVAILABLE_BYTES = 256L * 1024L * 1024L;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean voskLogConfigured = new AtomicBoolean(false);
     private final ExecutorService speechModelExecutor = Executors.newSingleThreadExecutor(task -> new Thread(task, "HomeControl-SpeechModel"));
     private final ExecutorService voskExecutor = Executors.newSingleThreadExecutor(task -> new Thread(task, "HomeControl-Vosk"));
     private volatile Model voskModel;
     private volatile Recognizer voskRecognizer;
     private volatile SpeechService voskSpeechService;
     private volatile String loadedVoskModelPath = "";
+    private volatile String voskEngineState = "unloaded";
+    private volatile long lastVoskLoadDurationMs = 0L;
+    private volatile boolean activeSpeechModelCacheValid = false;
+    private volatile String cachedActiveModelId = "";
+    private volatile File cachedActiveModelDir = null;
+    private volatile String lastEmittedPartialTranscript = "";
+    private ComponentCallbacks2 memoryCallbacks;
+    private final Runnable backgroundReleaseRunnable = () -> {
+        if (voskSpeechService == null && speechClientSessionId == 0) {
+            submitVoskTask(this::releaseLoadedVoskModel);
+        }
+    };
+    private final Runnable delayedWarmupRunnable = () -> {
+        if (voskSpeechService != null || speechClientSessionId != 0) {
+            return;
+        }
+        File activeModelDirectory = getActiveSpeechModelDirectory();
+        if (activeModelDirectory == null || isDeviceUnderMemoryPressure()) {
+            return;
+        }
+        submitVoskTask(() -> {
+            if (voskSpeechService != null || speechClientSessionId != 0) {
+                return;
+            }
+            try {
+                ensureVoskModelAndRecognizerLoaded(activeModelDirectory, false);
+            } catch (Exception ignored) {
+                // Warmup is best-effort; errors are surfaced when recognition explicitly starts.
+            }
+        });
+    };
     private boolean speechPermissionRequestPending = false;
     private boolean cancelPendingSpeechPermissionRequest = false;
     private boolean speechRecognizerReady = false;
@@ -265,19 +310,109 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     public void load() {
         super.load();
         registerWifiNetworkCallback();
+        registerMemoryCallbacks();
+        scheduleSpeechModelWarmup(false, 1200L);
+    }
+
+    @Override
+    protected void handleOnStart() {
+        super.handleOnStart();
+        mainHandler.removeCallbacks(backgroundReleaseRunnable);
+        if (voskModel == null && getActiveSpeechModelDirectory() != null) {
+            scheduleSpeechModelWarmup(false, 900L);
+        }
+    }
+
+    @Override
+    protected void handleOnStop() {
+        mainHandler.removeCallbacks(delayedWarmupRunnable);
+        mainHandler.removeCallbacks(backgroundReleaseRunnable);
+        if (voskModel != null) {
+            mainHandler.postDelayed(backgroundReleaseRunnable, VOSK_BACKGROUND_RELEASE_DELAY_MS);
+        }
+        super.handleOnStop();
     }
 
     @Override
     protected void handleOnDestroy() {
+        mainHandler.removeCallbacks(delayedWarmupRunnable);
+        mainHandler.removeCallbacks(backgroundReleaseRunnable);
+        unregisterMemoryCallbacks();
         unregisterWifiNetworkCallback();
         if (speechPermissionRequestPending) {
             cancelPendingSpeechPermissionRequest = true;
         }
         cancelActiveSpeechRecognition();
-        voskExecutor.execute(this::releaseLoadedVoskModel);
+        submitVoskTask(this::releaseLoadedVoskModel);
         voskExecutor.shutdown();
         speechModelExecutor.shutdownNow();
         super.handleOnDestroy();
+    }
+
+    private void submitVoskTask(Runnable task) {
+        if (voskExecutor.isShutdown()) {
+            return;
+        }
+        try {
+            voskExecutor.execute(task);
+        } catch (RuntimeException ignored) {
+            // Executor is shutting down.
+        }
+    }
+
+    private void registerMemoryCallbacks() {
+        if (memoryCallbacks != null || getContext() == null) {
+            return;
+        }
+        Context appContext = getContext().getApplicationContext();
+        if (appContext == null) {
+            return;
+        }
+        memoryCallbacks = new ComponentCallbacks2() {
+            @Override
+            public void onTrimMemory(int level) {
+                boolean underMemoryPressure =
+                    level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+                    level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                    level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND;
+                if (underMemoryPressure && voskSpeechService == null && speechClientSessionId == 0) {
+                    mainHandler.removeCallbacks(delayedWarmupRunnable);
+                    submitVoskTask(AndroidRuntimePermissionsPlugin.this::releaseLoadedVoskModel);
+                }
+            }
+
+            @Override
+            public void onConfigurationChanged(Configuration newConfig) {}
+
+            @Override
+            public void onLowMemory() {
+                if (voskSpeechService == null && speechClientSessionId == 0) {
+                    mainHandler.removeCallbacks(delayedWarmupRunnable);
+                    submitVoskTask(AndroidRuntimePermissionsPlugin.this::releaseLoadedVoskModel);
+                }
+            }
+        };
+        try {
+            appContext.registerComponentCallbacks(memoryCallbacks);
+        } catch (RuntimeException ignored) {
+            memoryCallbacks = null;
+        }
+    }
+
+    private void unregisterMemoryCallbacks() {
+        if (memoryCallbacks == null || getContext() == null) {
+            return;
+        }
+        try {
+            Context appContext = getContext().getApplicationContext();
+            if (appContext != null) {
+                appContext.unregisterComponentCallbacks(memoryCallbacks);
+            }
+        } catch (RuntimeException ignored) {
+            // Ignore cleanup failure when context is already torn down.
+        } finally {
+            memoryCallbacks = null;
+        }
     }
 
     private void registerWifiNetworkCallback() {
@@ -844,6 +979,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         speechClientSessionId = clientSessionId;
         lastPartialSpeechTranscript = "";
         lastFinalSpeechTranscript = "";
+        lastEmittedPartialTranscript = "";
         final int sessionId = ++speechSessionGeneration;
         if (activeModelDirectory != null) {
             startVoskSpeechRecognition(call, clientSessionId, sessionId, activeModelDirectory);
@@ -987,7 +1123,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             if (pendingSpeechStopCall != null) { call.reject("A speech recognition stop request is already pending."); return; }
             pendingSpeechStopCall = call;
             SpeechService service = voskSpeechService;
-            voskExecutor.execute(() -> {
+            submitVoskTask(() -> {
                 if (!service.stop()) {
                     Activity activity = getActivity();
                     if (activity != null) activity.runOnUiThread(() -> resolvePendingSpeechStopCall(lastFinalSpeechTranscript));
@@ -1070,16 +1206,15 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         speechClientSessionId = 0;
         rejectPendingSpeechStopCall("Speech recognition was cancelled.");
         SpeechService activeVoskService = voskSpeechService;
-        Recognizer activeVoskRecognizer = voskRecognizer;
         voskSpeechService = null;
-        voskRecognizer = null;
-        if (activeVoskService != null || activeVoskRecognizer != null) {
-            voskExecutor.execute(() -> {
-                if (activeVoskService != null) {
-                    try { activeVoskService.cancel(); } catch (RuntimeException ignored) {}
-                    try { activeVoskService.shutdown(); } catch (RuntimeException ignored) {}
+        if (activeVoskService != null) {
+            submitVoskTask(() -> {
+                try { activeVoskService.cancel(); } catch (RuntimeException ignored) {}
+                try { activeVoskService.shutdown(); } catch (RuntimeException ignored) {}
+                Recognizer warmRecognizer = voskRecognizer;
+                if (warmRecognizer != null && voskSpeechService == null) {
+                    try { warmRecognizer.reset(); } catch (RuntimeException ignored) {}
                 }
-                if (activeVoskRecognizer != null) try { activeVoskRecognizer.close(); } catch (RuntimeException ignored) {}
             });
         }
 
@@ -1094,6 +1229,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
 
         lastPartialSpeechTranscript = "";
         lastFinalSpeechTranscript = "";
+        lastEmittedPartialTranscript = "";
     }
 
     private void destroySpeechRecognizer() {
@@ -1186,17 +1322,65 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private boolean containsValidVoskModelFiles(File directory) {
         return containsValidVoskV2Files(directory) || containsValidVoskV1Files(directory);
     }
+    private void invalidateActiveSpeechModelCache() {
+        activeSpeechModelCacheValid = false;
+        cachedActiveModelId = "";
+        cachedActiveModelDir = null;
+    }
     private File getActiveSpeechModelDirectory() {
+        String id = getActiveSpeechModelId();
+        if (id.isEmpty() || id.contains("/") || id.contains("\\")) {
+            cachedActiveModelId = "";
+            cachedActiveModelDir = null;
+            activeSpeechModelCacheValid = true;
+            return null;
+        }
+        if (activeSpeechModelCacheValid && id.equals(cachedActiveModelId)) {
+            File cached = cachedActiveModelDir;
+            if (cached == null || cached.isDirectory()) return cached;
+        }
         try {
-            String id = speechModelPreferences().getString(ACTIVE_SPEECH_MODEL_ID, "");
-            if (id == null || id.isEmpty() || id.contains("/") || id.contains("\\")) return null;
             File directory = new File(getSpeechModelsRoot(), id);
-            return containsValidVoskModelFiles(directory) && new File(directory, "model.json").isFile() ? directory : null;
+            File resolved = containsValidVoskModelFiles(directory) && new File(directory, "model.json").isFile()
+                ? directory
+                : null;
+            cachedActiveModelId = id;
+            cachedActiveModelDir = resolved;
+            activeSpeechModelCacheValid = true;
+            return resolved;
         } catch (IOException error) { return null; }
     }
     private String getActiveSpeechModelId() {
         String id = speechModelPreferences().getString(ACTIVE_SPEECH_MODEL_ID, "");
         return id == null ? "" : id;
+    }
+    private boolean isDeviceUnderMemoryPressure() {
+        Context context = getContext();
+        if (context == null) return false;
+        ActivityManager activityManager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        if (activityManager == null) return false;
+        ActivityManager.MemoryInfo memoryInfo = new ActivityManager.MemoryInfo();
+        activityManager.getMemoryInfo(memoryInfo);
+        return activityManager.isLowRamDevice() || memoryInfo.lowMemory || memoryInfo.availMem < VOSK_MIN_WARMUP_AVAILABLE_BYTES;
+    }
+    private void configureVoskLoggingOnce() {
+        if (voskLogConfigured.compareAndSet(false, true)) {
+            try { LibVosk.setLogLevel(LogLevel.WARNINGS); } catch (Throwable ignored) {}
+        }
+    }
+    private void emitSpeechModelState(String status, String activeModelId, long loadDurationMs) {
+        JSObject event = new JSObject();
+        event.put("status", status);
+        event.put("activeModelId", activeModelId == null ? "" : activeModelId);
+        event.put("loadDurationMs", loadDurationMs);
+        notifyListeners("speechModelStateChanged", event);
+    }
+    private void scheduleSpeechModelWarmup(boolean force, long delayMs) {
+        mainHandler.removeCallbacks(delayedWarmupRunnable);
+        if (getActiveSpeechModelDirectory() == null) return;
+        if (!force && isDeviceUnderMemoryPressure()) return;
+        if (delayMs <= 0L) mainHandler.post(delayedWarmupRunnable);
+        else mainHandler.postDelayed(delayedWarmupRunnable, delayMs);
     }
     private byte[] readAllBytes(InputStream input) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -1228,13 +1412,55 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             if (!directory.isDirectory() || !containsValidVoskModelFiles(directory) || !new File(directory, "model.json").isFile()) continue;
             try { models.put(speechModelInfo(directory)); } catch (Exception ignored) {}
         }
+        String activeId = getActiveSpeechModelId();
         result.put("models", models);
-        result.put("activeModelId", getActiveSpeechModelId());
+        result.put("activeModelId", activeId);
+        result.put("engineStatus", activeId.isEmpty() ? "unloaded" : voskEngineState);
+        result.put("loadDurationMs", lastVoskLoadDurationMs);
         return result;
     }
     @PluginMethod public void getSpeechModels(PluginCall call) {
         try { call.resolve(buildSpeechModelsState()); }
         catch (Exception error) { call.reject("خواندن فهرست مدل‌های تشخیص گفتار ناموفق بود.", null, error); }
+    }
+    @PluginMethod public void warmupSpeechModel(PluginCall call) {
+        boolean force = Boolean.TRUE.equals(call.getBoolean("force", false));
+        File activeModelDirectory = getActiveSpeechModelDirectory();
+        String activeId = getActiveSpeechModelId();
+        if (activeModelDirectory == null || activeId.isEmpty()) {
+            JSObject result = new JSObject();
+            result.put("status", "unloaded");
+            result.put("activeModelId", "");
+            result.put("loadDurationMs", 0L);
+            call.resolve(result);
+            return;
+        }
+        if (!force && voskModel == null && isDeviceUnderMemoryPressure()) {
+            JSObject result = new JSObject();
+            result.put("status", voskEngineState);
+            result.put("activeModelId", activeId);
+            result.put("loadDurationMs", lastVoskLoadDurationMs);
+            call.resolve(result);
+            return;
+        }
+        mainHandler.removeCallbacks(backgroundReleaseRunnable);
+        mainHandler.removeCallbacks(delayedWarmupRunnable);
+        submitVoskTask(() -> {
+            try {
+                ensureVoskModelAndRecognizerLoaded(activeModelDirectory, false);
+                JSObject result = new JSObject();
+                result.put("status", voskEngineState);
+                result.put("activeModelId", activeId);
+                result.put("loadDurationMs", lastVoskLoadDurationMs);
+                call.resolve(result);
+            } catch (Exception error) {
+                JSObject result = new JSObject();
+                result.put("status", "unloaded");
+                result.put("activeModelId", activeId);
+                result.put("loadDurationMs", 0L);
+                call.resolve(result);
+            }
+        });
     }
     @PluginMethod public void pickSpeechModel(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -1356,8 +1582,12 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         }
         if (activate) {
             speechModelPreferences().edit().putString(ACTIVE_SPEECH_MODEL_ID, destination.getName()).apply();
+            invalidateActiveSpeechModelCache();
             cancelSpeechRecognitionOnMainThread();
-            voskExecutor.execute(this::releaseLoadedVoskModel);
+            submitVoskTask(this::releaseLoadedVoskModel);
+            scheduleSpeechModelWarmup(false, 250L);
+        } else {
+            invalidateActiveSpeechModelCache();
         }
         return speechModelInfo(destination);
     }
@@ -1369,8 +1599,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         int entryCount = 0;
         try (InputStream source = getContext().getContentResolver().openInputStream(uri)) {
             if (source == null) throw new IOException("باز کردن فایل انتخاب‌شده ناموفق بود.");
-            try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(source))) {
-                ZipEntry entry; byte[] buffer = new byte[16384];
+            try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(source, MODEL_IO_BUFFER_BYTES))) {
+                ZipEntry entry; byte[] buffer = new byte[MODEL_IO_BUFFER_BYTES];
                 String stagingPath = staging.getCanonicalPath() + File.separator;
                 while ((entry = zip.getNextEntry()) != null) {
                     if (++entryCount > MAX_MODEL_ZIP_ENTRIES) throw new IOException("تعداد فایل‌های داخل ZIP بیش از حد مجاز است.");
@@ -1386,7 +1616,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     } else {
                         File parent = target.getParentFile();
                         if (parent != null && !parent.isDirectory() && !parent.mkdirs()) throw new IOException("ساخت پوشه موقت برای مدل ناموفق بود.");
-                        try (FileOutputStream output = new FileOutputStream(target)) {
+                        try (BufferedOutputStream output = new BufferedOutputStream(new FileOutputStream(target), MODEL_IO_BUFFER_BYTES)) {
                             int count;
                             while ((count = zip.read(buffer)) != -1) {
                                 expandedBytes += count;
@@ -1414,7 +1644,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             int idIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
             int nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
             int mimeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE);
-            byte[] buffer = new byte[16384];
+            byte[] buffer = new byte[MODEL_IO_BUFFER_BYTES];
             while (cursor.moveToNext()) {
                 if (++counters[0] > MAX_MODEL_ZIP_ENTRIES) throw new IOException("تعداد فایل‌های داخل پوشه مدل بیش از حد مجاز است.");
                 String childId = idIndex >= 0 ? cursor.getString(idIndex) : null;
@@ -1428,9 +1658,12 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     copyDocumentTree(treeUri, childId, target, stagingPath, counters, copiedBytes);
                 } else {
                     Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId);
-                    try (InputStream input = getContext().getContentResolver().openInputStream(fileUri)) {
-                        if (input == null) continue;
-                        try (FileOutputStream output = new FileOutputStream(target)) {
+                    try (InputStream rawInput = getContext().getContentResolver().openInputStream(fileUri)) {
+                        if (rawInput == null) continue;
+                        try (
+                            BufferedInputStream input = new BufferedInputStream(rawInput, MODEL_IO_BUFFER_BYTES);
+                            BufferedOutputStream output = new BufferedOutputStream(new FileOutputStream(target), MODEL_IO_BUFFER_BYTES)
+                        ) {
                             int count;
                             while ((count = input.read(buffer)) != -1) {
                                 copiedBytes[0] += count;
@@ -1476,17 +1709,25 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             } catch (IOException error) { call.reject("دسترسی به حافظه مدل‌های گفتار ناموفق بود.", null, error); return; }
             speechModelPreferences().edit().putString(ACTIVE_SPEECH_MODEL_ID, modelId).apply();
         } else speechModelPreferences().edit().remove(ACTIVE_SPEECH_MODEL_ID).apply();
+        invalidateActiveSpeechModelCache();
         cancelSpeechRecognitionOnMainThread();
-        voskExecutor.execute(this::releaseLoadedVoskModel);
+        submitVoskTask(this::releaseLoadedVoskModel);
+        if (!modelId.isEmpty()) {
+            scheduleSpeechModelWarmup(false, 250L);
+        }
         JSObject result = new JSObject(); result.put("activeModelId", modelId); call.resolve(result);
     }
     @PluginMethod public void deleteSpeechModel(PluginCall call) {
         String modelId = call.getString("modelId");
         if (modelId == null || modelId.isEmpty() || modelId.contains("/") || modelId.contains("\\") || modelId.startsWith(".")) { call.reject("شناسه مدل گفتار نامعتبر است."); return; }
-        if (modelId.equals(getActiveSpeechModelId())) speechModelPreferences().edit().remove(ACTIVE_SPEECH_MODEL_ID).apply();
+        boolean wasActive = modelId.equals(getActiveSpeechModelId());
+        if (wasActive) speechModelPreferences().edit().remove(ACTIVE_SPEECH_MODEL_ID).apply();
+        invalidateActiveSpeechModelCache();
         cancelSpeechRecognitionOnMainThread();
-        voskExecutor.execute(() -> {
-            releaseLoadedVoskModel();
+        submitVoskTask(() -> {
+            if (wasActive || loadedVoskModelPath.endsWith(File.separator + modelId)) {
+                releaseLoadedVoskModel();
+            }
             try { deleteRecursively(new File(getSpeechModelsRoot(), modelId)); call.resolve(buildSpeechModelsState()); }
             catch (Exception error) { call.reject("حذف مدل گفتار ناموفق بود.", null, error); }
         });
@@ -1495,22 +1736,76 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         try { return new JSONObject(payload == null ? "{}" : payload).optString(field, "").trim(); }
         catch (Exception ignored) { return ""; }
     }
+    private void ensureVoskModelAndRecognizerLoaded(File modelDirectory, boolean forActiveRecognition) throws IOException {
+        try {
+            Process.setThreadPriority(forActiveRecognition ? Process.THREAD_PRIORITY_AUDIO : Process.THREAD_PRIORITY_BACKGROUND);
+        } catch (RuntimeException ignored) {}
+        configureVoskLoggingOnce();
+        String modelPath = modelDirectory.getCanonicalPath();
+        String activeId = getActiveSpeechModelId();
+        if (voskModel != null && voskRecognizer != null && modelPath.equals(loadedVoskModelPath)) {
+            if (forActiveRecognition) {
+                voskRecognizer.reset();
+            }
+            if (!"ready".equals(voskEngineState)) {
+                voskEngineState = "ready";
+                emitSpeechModelState("ready", activeId, lastVoskLoadDurationMs);
+            }
+            return;
+        }
+        releaseLoadedVoskModelInternal(false);
+        voskEngineState = "loading";
+        emitSpeechModelState("loading", activeId, 0L);
+        long startedAt = SystemClock.elapsedRealtime();
+        Model loadedModel = null;
+        Recognizer loadedRecognizer = null;
+        try {
+            loadedModel = new Model(modelPath);
+            loadedRecognizer = new Recognizer(loadedModel, 16000.0f);
+            loadedRecognizer.setWords(false);
+            loadedRecognizer.setPartialWords(false);
+            loadedRecognizer.setMaxAlternatives(0);
+            voskModel = loadedModel;
+            voskRecognizer = loadedRecognizer;
+            loadedVoskModelPath = modelPath;
+            lastVoskLoadDurationMs = Math.max(1L, SystemClock.elapsedRealtime() - startedAt);
+            voskEngineState = "ready";
+            emitSpeechModelState("ready", activeId, lastVoskLoadDurationMs);
+        } catch (Exception error) {
+            if (loadedRecognizer != null) try { loadedRecognizer.close(); } catch (RuntimeException ignored) {}
+            if (loadedModel != null) try { loadedModel.close(); } catch (RuntimeException ignored) {}
+            voskRecognizer = null;
+            voskModel = null;
+            loadedVoskModelPath = "";
+            lastVoskLoadDurationMs = 0L;
+            voskEngineState = "unloaded";
+            emitSpeechModelState("unloaded", activeId, 0L);
+            if (error instanceof IOException) throw (IOException) error;
+            throw new IOException("Could not initialize Vosk speech model.", error);
+        }
+    }
     private void startVoskSpeechRecognition(PluginCall call, int clientSessionId, int sessionId, File modelDirectory) {
-        voskExecutor.execute(() -> {
+        mainHandler.removeCallbacks(backgroundReleaseRunnable);
+        mainHandler.removeCallbacks(delayedWarmupRunnable);
+        submitVoskTask(() -> {
+            SpeechService service = null;
             try {
-                String modelPath = modelDirectory.getCanonicalPath();
-                if (voskModel == null || !modelPath.equals(loadedVoskModelPath)) {
-                    releaseLoadedVoskModel(); voskModel = new Model(modelPath); loadedVoskModelPath = modelPath;
+                ensureVoskModelAndRecognizerLoaded(modelDirectory, true);
+                if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) {
+                    call.reject("Speech recognition start was cancelled.");
+                    return;
                 }
-                Recognizer recognizer = new Recognizer(voskModel, 16000.0f);
-                SpeechService service = new SpeechService(recognizer, 16000.0f);
-                voskRecognizer = recognizer; voskSpeechService = service;
+                Recognizer recognizer = voskRecognizer;
+                if (recognizer == null) throw new IOException("Vosk recognizer is unavailable.");
+                service = new SpeechService(recognizer, 16000.0f);
+                voskSpeechService = service;
                 boolean started = service.startListening(new org.vosk.android.RecognitionListener() {
                     @Override public void onPartialResult(String hypothesis) {
                         if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) return;
                         String partial = parseVoskTranscript(hypothesis, "partial");
                         String combined = (lastFinalSpeechTranscript + " " + partial).trim();
-                        if (!combined.isEmpty()) {
+                        if (!combined.isEmpty() && !combined.equals(lastEmittedPartialTranscript)) {
+                            lastEmittedPartialTranscript = combined;
                             JSObject event = new JSObject(); event.put("transcript", combined); event.put("sessionId", clientSessionId);
                             notifyListeners("speechRecognitionPartialResult", event);
                         }
@@ -1520,8 +1815,11 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                         String transcript = parseVoskTranscript(hypothesis, "text");
                         if (!transcript.isEmpty()) {
                             lastFinalSpeechTranscript = (lastFinalSpeechTranscript + " " + transcript).trim();
-                            JSObject event = new JSObject(); event.put("transcript", lastFinalSpeechTranscript); event.put("sessionId", clientSessionId);
-                            notifyListeners("speechRecognitionPartialResult", event);
+                            if (!lastFinalSpeechTranscript.equals(lastEmittedPartialTranscript)) {
+                                lastEmittedPartialTranscript = lastFinalSpeechTranscript;
+                                JSObject event = new JSObject(); event.put("transcript", lastFinalSpeechTranscript); event.put("sessionId", clientSessionId);
+                                notifyListeners("speechRecognitionPartialResult", event);
+                            }
                         }
                     }
                     @Override public void onFinalResult(String hypothesis) {
@@ -1533,7 +1831,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                             notifyListeners("speechRecognitionResult", event);
                         }
                         resolvePendingSpeechStopCall(lastFinalSpeechTranscript);
-                        speechSessionGeneration++; speechClientSessionId = 0; releaseVoskSpeechSession();
+                        speechSessionGeneration++; speechClientSessionId = 0; scheduleVoskSessionRelease();
                     }
                     @Override public void onError(Exception error) {
                         if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) return;
@@ -1541,36 +1839,71 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                         event.put("error", "تشخیص گفتار با مدل محلی ناموفق بود. مدل را بررسی و دوباره تلاش کنید.");
                         event.put("sessionId", clientSessionId); notifyListeners("speechRecognitionError", event);
                         rejectPendingSpeechStopCall("تشخیص گفتار با مدل محلی ناموفق بود.");
-                        speechSessionGeneration++; speechClientSessionId = 0; releaseVoskSpeechSession();
+                        speechSessionGeneration++; speechClientSessionId = 0; scheduleVoskSessionRelease();
                     }
                     @Override public void onTimeout() {
                         if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) return;
                         resolvePendingSpeechStopCall(lastFinalSpeechTranscript);
-                        speechSessionGeneration++; speechClientSessionId = 0; releaseVoskSpeechSession();
+                        speechSessionGeneration++; speechClientSessionId = 0; scheduleVoskSessionRelease();
                     }
                 });
                 if (!started) throw new IOException("Vosk speech service could not start.");
                 if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) {
-                    service.cancel(); service.shutdown(); recognizer.close(); return;
+                    voskSpeechService = null;
+                    try { service.cancel(); } catch (RuntimeException ignored) {}
+                    try { service.shutdown(); } catch (RuntimeException ignored) {}
+                    try { recognizer.reset(); } catch (RuntimeException ignored) {}
+                    call.reject("Speech recognition start was cancelled.");
+                    return;
                 }
                 JSObject result = new JSObject(); result.put("started", true); result.put("sessionId", clientSessionId); call.resolve(result);
             } catch (Exception error) {
+                if (service != null) {
+                    if (voskSpeechService == service) voskSpeechService = null;
+                    try { service.cancel(); } catch (RuntimeException ignored) {}
+                    try { service.shutdown(); } catch (RuntimeException ignored) {}
+                }
                 if (sessionId == speechSessionGeneration && clientSessionId == speechClientSessionId) {
-                    speechSessionGeneration++; speechClientSessionId = 0; releaseVoskSpeechSession();
+                    speechSessionGeneration++; speechClientSessionId = 0;
                 }
                 call.reject("Could not start the local Vosk speech engine. Check the installed model and microphone permission.", null, error);
             }
         });
     }
-    private void releaseVoskSpeechSession() {
-        SpeechService service = voskSpeechService; Recognizer recognizer = voskRecognizer;
-        voskSpeechService = null; voskRecognizer = null;
-        if (service != null) try { service.shutdown(); } catch (RuntimeException ignored) {}
-        if (recognizer != null) try { recognizer.close(); } catch (RuntimeException ignored) {}
+    private void scheduleVoskSessionRelease() {
+        SpeechService service = voskSpeechService;
+        voskSpeechService = null;
+        submitVoskTask(() -> {
+            if (service != null) try { service.shutdown(); } catch (RuntimeException ignored) {}
+            Recognizer warmRecognizer = voskRecognizer;
+            if (warmRecognizer != null && voskSpeechService == null) {
+                try { warmRecognizer.reset(); } catch (RuntimeException ignored) {}
+            }
+        });
     }
     private void releaseLoadedVoskModel() {
-        releaseVoskSpeechSession(); Model model = voskModel; voskModel = null; loadedVoskModelPath = "";
+        releaseLoadedVoskModelInternal(true);
+    }
+    private void releaseLoadedVoskModelInternal(boolean emitEvent) {
+        SpeechService service = voskSpeechService;
+        voskSpeechService = null;
+        if (service != null) {
+            try { service.cancel(); } catch (RuntimeException ignored) {}
+            try { service.shutdown(); } catch (RuntimeException ignored) {}
+        }
+        Recognizer recognizer = voskRecognizer;
+        voskRecognizer = null;
+        if (recognizer != null) try { recognizer.close(); } catch (RuntimeException ignored) {}
+        Model model = voskModel;
+        voskModel = null;
+        loadedVoskModelPath = "";
+        lastVoskLoadDurationMs = 0L;
         if (model != null) try { model.close(); } catch (RuntimeException ignored) {}
+        boolean stateChanged = !"unloaded".equals(voskEngineState);
+        voskEngineState = "unloaded";
+        if (emitEvent && stateChanged) {
+            emitSpeechModelState("unloaded", getActiveSpeechModelId(), 0L);
+        }
     }
 
     @PluginMethod

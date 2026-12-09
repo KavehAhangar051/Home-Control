@@ -4,6 +4,8 @@ import { Check, Download, FolderOpen, Mic, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useIoTStore } from "@/features/iot";
 import {
+  AndroidRuntimePermissions,
+  type AndroidSpeechEngineStatus,
   type AndroidSpeechModel,
   type AndroidSpeechModelsState,
   deleteAndroidSpeechModel,
@@ -12,6 +14,7 @@ import {
   pickAndroidSpeechModel,
   pickAndroidSpeechModelFolder,
   setAndroidActiveSpeechModel,
+  warmupAndroidSpeechModel,
 } from "@/lib/capacitor/android-permissions";
 
 function formatModelLanguage(language: string): string {
@@ -22,6 +25,16 @@ function formatModelLanguage(language: string): string {
   if (language === "und") return "نامشخص";
 
   return language;
+}
+
+function formatActiveEngineBadge(language: string, status?: AndroidSpeechEngineStatus): string {
+  const base = `آفلاین · ${formatModelLanguage(language)}`;
+
+  if (status === "ready") return `${base} · آماده`;
+
+  if (status === "loading") return `${base} · در حال آماده‌سازی…`;
+
+  return base;
 }
 
 function formatModelSize(bytes: number): string {
@@ -78,9 +91,43 @@ export function SpeechModelManager() {
   useEffect(() => {
     if (!isAndroid) return;
     let active = true;
+    let removeStateListener: (() => Promise<void>) | null = null;
+
+    void AndroidRuntimePermissions.addListener("speechModelStateChanged", (event) => {
+      if (!active) return;
+
+      setState((prev) => {
+        if (event.activeModelId && event.activeModelId !== prev.activeModelId) {
+          return prev;
+        }
+
+        return {
+          ...prev,
+          engineStatus: event.status,
+          loadDurationMs: event.loadDurationMs,
+        };
+      });
+    })
+      .then((handle) => {
+        if (!active) {
+          void handle.remove();
+
+          return;
+        }
+
+        removeStateListener = handle.remove;
+      })
+      .catch(() => undefined);
+
     void getAndroidSpeechModels()
       .then((result) => {
-        if (active) setState(result);
+        if (!active) return;
+
+        setState(result);
+
+        if (result.activeModelId && result.engineStatus === "unloaded") {
+          void warmupAndroidSpeechModel();
+        }
       })
       .catch(() => {
         if (active) showToast("دریافت فهرست مدل‌های هوش مصنوعی شنیداری ناموفق بود.", "error");
@@ -91,6 +138,10 @@ export function SpeechModelManager() {
 
     return () => {
       active = false;
+
+      if (removeStateListener) {
+        void removeStateListener();
+      }
     };
   }, [isAndroid, showToast]);
 
@@ -252,7 +303,9 @@ export function SpeechModelManager() {
               : "shrink-0 rounded-md border border-border-color px-2 py-0.5 text-[10px] text-text-muted"
           }
         >
-          {activeModel ? `آفلاین · ${formatModelLanguage(activeModel.language)}` : "سیستمی"}
+          {activeModel
+            ? formatActiveEngineBadge(activeModel.language, state.engineStatus)
+            : "سیستمی"}
         </span>
       </div>
 

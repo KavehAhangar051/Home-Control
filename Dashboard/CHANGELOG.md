@@ -1,3 +1,10 @@
+## 1.26.2 / Native 1.5.1 — Fast low-latency Vosk speech engine & smart mobile memory lifecycle
+
+- Pre-warms the active Vosk model and `Recognizer` in the background (`warmupSpeechModel`, `load()`, `handleOnStart()`, and model activation) at `THREAD_PRIORITY_BACKGROUND` when the device is not under memory pressure (non-low-RAM and >= 256 MB available memory), eliminating the 1.5–3.5 s cold-load delay on push-to-talk.
+- Reuses the warm `Recognizer` across sessions via sub-millisecond `reset()` with lightweight decoding options (`setWords(false)`, `setPartialWords(false)`, `setMaxAlternatives(0)`), silences Kaldi `LOG(INFO)` noise via `LibVosk.setLogLevel(LogLevel.WARNINGS)`, elevates `voskExecutor` to `THREAD_PRIORITY_AUDIO` while listening, and moves `SpeechService.shutdown()` off the Android UI thread.
+- Automatically releases native Vosk RAM after 45 s in the background (`handleOnStop`) or under OS memory pressure (`ComponentCallbacks2`), and re-warms on foreground resume.
+- Deduplicates unchanged Vosk partial transcripts before crossing the Capacitor bridge, caches the active model directory in memory, removes the redundant `isSpeechRecognitionAvailable` pre-check roundtrip in `androidVoiceRecognitionHelpers.ts`, upgrades ZIP/folder model import to 64 KB buffered streams, and surfaces concise readiness state in `SpeechModelManager`. Dashboard PATCH + Native PATCH release (Android `versionCode`: 79226).
+
 ## 1.26.1 — Resilient published-release discovery & reliable OTA publication
 
 - Updates `otaReleaseService.ts` to probe up to 8 descending stable SemVer tags via the lightweight `git/matching-refs` and `releases/tags/<tag>` endpoints (never falling back to `/releases?per_page=100`), returning the newest actually published Release instead of failing with a blocking error whenever a newly pushed tag is still building or stuck in draft.

@@ -23,6 +23,8 @@ export interface AndroidDeviceInfo {
   lowRamDevice: boolean;
 }
 
+export type AndroidSpeechEngineStatus = "unloaded" | "loading" | "ready";
+
 export interface AndroidSpeechModel {
   id: string;
   name: string;
@@ -31,9 +33,17 @@ export interface AndroidSpeechModel {
   installedAt: number;
 }
 
+export interface AndroidSpeechModelStateEvent {
+  status: AndroidSpeechEngineStatus;
+  activeModelId: string;
+  loadDurationMs: number;
+}
+
 export interface AndroidSpeechModelsState {
   models: AndroidSpeechModel[];
   activeModelId: string;
+  engineStatus?: AndroidSpeechEngineStatus;
+  loadDurationMs?: number;
 }
 
 export interface AndroidSpeechModelImportResult {
@@ -77,10 +87,15 @@ interface AndroidRuntimePermissionsPlugin {
     eventName: "speechRecognitionError",
     listenerFunc: (event: { code: number; error: string; sessionId: number }) => void,
   ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    eventName: "speechModelStateChanged",
+    listenerFunc: (event: AndroidSpeechModelStateEvent) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
   checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
   isSpeechRecognitionAvailable(): Promise<{ available: boolean }>;
   getSpeechModels(): Promise<AndroidSpeechModelsState>;
+  warmupSpeechModel(options?: { force?: boolean }): Promise<AndroidSpeechModelStateEvent>;
   pickSpeechModel(options?: { activate?: boolean }): Promise<AndroidSpeechModelImportResult>;
   pickSpeechModelFolder(options?: { activate?: boolean }): Promise<AndroidSpeechModelImportResult>;
   setActiveSpeechModel(options: { modelId: string }): Promise<{ activeModelId: string }>;
@@ -200,6 +215,18 @@ export async function pickAndroidSpeechModelFolder(options?: {
 export async function setAndroidActiveSpeechModel(modelId: string | null): Promise<void> {
   if (!isAndroidNativeRuntime()) return;
   await AndroidRuntimePermissions.setActiveSpeechModel({ modelId: modelId ?? "" });
+}
+
+export async function warmupAndroidSpeechModel(options?: {
+  force?: boolean;
+}): Promise<AndroidSpeechModelStateEvent | null> {
+  if (!isAndroidNativeRuntime()) return null;
+
+  try {
+    return await AndroidRuntimePermissions.warmupSpeechModel(options);
+  } catch {
+    return null;
+  }
 }
 
 export async function deleteAndroidSpeechModel(modelId: string): Promise<AndroidSpeechModelsState> {

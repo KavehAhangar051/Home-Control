@@ -1,4 +1,7 @@
-import { AndroidRuntimePermissions } from "@/lib/capacitor/android-permissions";
+import {
+  AndroidRuntimePermissions,
+  warmupAndroidSpeechModel,
+} from "@/lib/capacitor/android-permissions";
 import { debugLog } from "@/lib/debug";
 import type { VoiceRecognitionStartOptions } from "./voiceRecognitionHelpers";
 
@@ -83,6 +86,8 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
         throw error;
       });
 
+    void warmupAndroidSpeechModel();
+
     return true;
   };
 
@@ -102,14 +107,6 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
     startPromise = (async () => {
       await waitForCleanup;
       await listenersPromise;
-
-      if (!isActive(nextSessionId)) return;
-
-      const availability = await AndroidRuntimePermissions.isSpeechRecognitionAvailable();
-
-      if (!availability.available) {
-        throw new Error("Android speech recognition service is unavailable.");
-      }
 
       if (!isActive(nextSessionId)) return;
 

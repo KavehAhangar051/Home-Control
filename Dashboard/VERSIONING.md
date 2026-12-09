@@ -256,3 +256,9 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 - Fixes Vosk model validation in `AndroidRuntimePermissionsPlugin` to match `vosk-api` V2 and V1 layouts, accepting both static (`HCLG.fst`) and dynamic (`HCLr.fst` + `Gr.fst` + `disambig_tid.int`) graphs without requiring `graph/words.txt` (fixing `vosk-model-small-fa-0.42.zip` import).
 - Relaxes SAF ZIP selection MIME filtering, adds `pickSpeechModelFolder` for importing extracted Vosk model folders via `DocumentsContract`, supports nested archives up to depth 3, and preserves main-thread safety on stop/activation.
 - Android versionCode: 79225. Dashboard companion version: 1.26.0.
+
+## Native 1.5.1
+
+- Adds background pre-warming (`warmupSpeechModel` + lifecycle warmup), warm `Recognizer` reuse with `reset()`, lightweight decoding flags (`setWords(false)`, `setPartialWords(false)`, `setMaxAlternatives(0)`), `LibVosk.setLogLevel(LogLevel.WARNINGS)`, `THREAD_PRIORITY_AUDIO` / `THREAD_PRIORITY_BACKGROUND` thread tuning, and off-UI-thread `SpeechService.shutdown()`.
+- Adds automatic native memory release after 45 seconds in background (`handleOnStop`) and under Android memory pressure (`ComponentCallbacks2`), partial transcript deduplication, active model directory caching, `speechModelStateChanged` events, and 64 KB buffered ZIP/folder model import I/O.
+- Android versionCode: 79226. Dashboard companion version: 1.26.2.
