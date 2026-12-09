@@ -5,7 +5,7 @@ import {
   executeVoiceCommandFromCandidates,
   matchWakeWord,
 } from "@/components/MasterHeader/VoiceCommandButton/utils";
-import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
+import { useDashboardActions } from "@/features/dashboard";
 import { buildVoskGrammarHints, useIoTStore, usePreferencesStore } from "@/features/iot";
 import {
   type AndroidAlwaysOnTranscriptEvent,
@@ -24,6 +24,7 @@ const COMMAND_COOLDOWN_MS = 2500;
 
 function buildCurrentAlwaysOnConfig() {
   const { segments, voiceCommands } = useIoTStore.getState();
+
   const {
     voskGrammarBiasEnabled,
     alwaysOnSensitivity,
@@ -92,6 +93,7 @@ export function useAlwaysOnVoiceBridge(): void {
       if (!active) return;
 
       const primary = event.transcript?.trim() ?? "";
+
       const rawCandidates = [
         primary,
         ...(Array.isArray(event.alternatives) ? event.alternatives : []),
@@ -267,6 +269,7 @@ export function useAlwaysOnVoiceBridge(): void {
 
     const unsubSegments = useIoTStore.subscribe((s) => s.segments, scheduleConfigSync);
     const unsubCommands = useIoTStore.subscribe((s) => s.voiceCommands, scheduleConfigSync);
+
     const unsubPrefs = usePreferencesStore.subscribe(
       (s) =>
         `${s.voskGrammarBiasEnabled}|${s.alwaysOnSensitivity}|${s.alwaysOnWakeWordEnabled}|${s.alwaysOnWakeWord}|${s.alwaysOnLowBatteryGuardEnabled}`,

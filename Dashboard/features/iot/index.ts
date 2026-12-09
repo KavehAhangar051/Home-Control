@@ -13,6 +13,8 @@ export { usePageVisibility } from "./hooks/usePageVisibility";
 
 export { usePreferencesStore } from "./hooks/usePreferencesStore";
 
+export { useAlwaysOnVoiceBridge } from "./hooks/useAlwaysOnVoiceBridge";
+
 export type * from "./hooks/store/types";
 
 export type * from "./services/config/types";
@@ -57,11 +59,9 @@ export {
   extractOrderedSemanticTokens,
   extractVoiceStateIntent,
   isHumanAddressedSpeech,
-  isNonActionableNarrativeSpeech,
   isVoicePhraseNegated,
   isVoiceStatusQuestion,
   normalizeSemanticVoicePhrase,
-  normalizeSemanticWord,
   normalizeStrictVoicePhrase,
   shouldIgnoreConversationalSpeech,
   type VoskGrammarHintInput,

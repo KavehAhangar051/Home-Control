@@ -161,11 +161,13 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
       if (!isActive(currentSessionId)) return;
 
       const transcript = result.transcript?.trim() || finalTranscript;
+
       const resultAlts = Array.isArray(result.alternatives)
         ? result.alternatives.filter(
             (item): item is string => typeof item === "string" && item.trim().length > 0,
           )
         : [];
+
       const candidates = resultAlts.length > 0 ? resultAlts : finalAlternatives;
       const callback = onCommandComplete;
       const shouldComplete = Boolean(transcript);

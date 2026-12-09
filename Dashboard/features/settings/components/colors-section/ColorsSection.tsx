@@ -21,8 +21,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { useIoTStore, usePreferencesStore } from "@/features/iot";
 import { lookupDarkPalette, lookupLightPalette } from "@/lib/gpuLut";
 import { triggerHaptic } from "@/lib/haptics";
 
@@ -37,7 +36,10 @@ const COLOR_SWATCHES = [
   "#F0A35E",
 ] as const;
 
+const SWATCH_ROLES = ["bg", "surface", "primary", "secondary"] as const;
+
 type ThemeColorKey = keyof DashboardThemeOverrides;
+
 type OpenPicker = ThemeColorKey | null;
 
 interface ThemeColorControlProps {
@@ -127,32 +129,38 @@ function ThemePresetCard({
         onClick={onClick}
         className="group relative flex min-h-[104px] w-full min-w-0 flex-col items-stretch gap-3 rounded-xl p-3 text-right focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-accent3"
       >
-      <span
-        className="flex h-7 w-full overflow-hidden rounded-lg border border-border-color/70"
-        aria-hidden="true"
-      >
-        {swatches.map((color, index) => (
-          <span
-            key={id + "-" + index}
-            className="min-w-0 flex-1"
-            style={{ backgroundColor: color }}
-          />
-        ))}
-      </span>
-      <span className="flex min-w-0 items-start justify-between gap-2">
-        <span className="flex min-w-0 flex-col gap-1">
-          <span className="text-xs font-semibold text-text-primary">{title}</span>
-          <span className="text-xs leading-5 text-text-secondary">{description}</span>
-          {selected && modified && (
-            <span className="text-[11px] font-medium text-accent3">با تغییرات شما</span>
+        <span
+          className="flex h-7 w-full overflow-hidden rounded-lg border border-border-color/70"
+          aria-hidden="true"
+        >
+          {SWATCH_ROLES.map((role, index) => {
+            const color = swatches[index];
+
+            if (!color) return null;
+
+            return (
+              <span
+                key={`${id}-${role}`}
+                className="min-w-0 flex-1"
+                style={{ backgroundColor: color }}
+              />
+            );
+          })}
+        </span>
+        <span className="flex min-w-0 items-start justify-between gap-2">
+          <span className="flex min-w-0 flex-col gap-1">
+            <span className="text-xs font-semibold text-text-primary">{title}</span>
+            <span className="text-xs leading-5 text-text-secondary">{description}</span>
+            {selected && modified && (
+              <span className="text-[11px] font-medium text-accent3">با تغییرات شما</span>
+            )}
+          </span>
+          {selected && (
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-accent3 text-accent3-foreground">
+              <Check className="size-3.5" aria-hidden="true" />
+            </span>
           )}
         </span>
-        {selected && (
-          <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-accent3 text-accent3-foreground">
-            <Check className="size-3.5" aria-hidden="true" />
-          </span>
-        )}
-      </span>
       </button>
     </Card>
   );
@@ -180,8 +188,10 @@ export default function ColorsSection() {
   const primaryAccent = themeOverrides.primaryAccent ?? selectedPreset?.accent3 ?? accent3;
   const secondaryAccent = themeOverrides.secondaryAccent ?? selectedPreset?.accent4 ?? accent4;
   const darkBackground = themeOverrides.darkBackground ?? selectedPreset?.dark.bg ?? darkPalette.bg;
+
   const lightBackground =
     themeOverrides.lightBackground ?? selectedPreset?.light.bg ?? lightPalette.bg;
+
   const customSwatches = [darkPalette.bg, darkPalette.cardSolid, accent3, accent4];
 
   const selectPreset = (preset: DashboardThemePresetId) => {
@@ -249,55 +259,55 @@ export default function ColorsSection() {
           <AutoHeight deps={[advancedOpen]} className="overflow-hidden">
             {advancedOpen && (
               <div className="space-y-3 pt-3">
-              <div className="space-y-1">
-                <h4 className="text-xs font-semibold text-text-secondary">رنگ‌های تأکیدی</h4>
-                <p className="text-xs leading-5 text-text-muted">
-                  رنگ کارت‌ها و سطوح خودکار هماهنگ می‌شود.
-                </p>
-              </div>
-              <ThemeColorControl
-                id="primaryAccent"
-                label="رنگ تأکیدی اصلی"
-                description="رنگ بخش‌های اصلی"
-                value={primaryAccent}
-                openPicker={openPicker}
-                onOpenChange={setOpenPicker}
-                onValueChange={(value) => setThemeOverride("primaryAccent", value)}
-              />
-              <ThemeColorControl
-                id="secondaryAccent"
-                label="رنگ تأکیدی دوم"
-                description="رنگ تأکیدی مکمل"
-                value={secondaryAccent}
-                openPicker={openPicker}
-                onOpenChange={setOpenPicker}
-                onValueChange={(value) => setThemeOverride("secondaryAccent", value)}
-              />
+                <div className="space-y-1">
+                  <h4 className="text-xs font-semibold text-text-secondary">رنگ‌های تأکیدی</h4>
+                  <p className="text-xs leading-5 text-text-muted">
+                    رنگ کارت‌ها و سطوح خودکار هماهنگ می‌شود.
+                  </p>
+                </div>
+                <ThemeColorControl
+                  id="primaryAccent"
+                  label="رنگ تأکیدی اصلی"
+                  description="رنگ بخش‌های اصلی"
+                  value={primaryAccent}
+                  openPicker={openPicker}
+                  onOpenChange={setOpenPicker}
+                  onValueChange={(value) => setThemeOverride("primaryAccent", value)}
+                />
+                <ThemeColorControl
+                  id="secondaryAccent"
+                  label="رنگ تأکیدی دوم"
+                  description="رنگ تأکیدی مکمل"
+                  value={secondaryAccent}
+                  openPicker={openPicker}
+                  onOpenChange={setOpenPicker}
+                  onValueChange={(value) => setThemeOverride("secondaryAccent", value)}
+                />
 
-              <div className="space-y-1 pt-2">
-                <h4 className="text-xs font-semibold text-text-secondary">پس‌زمینه‌ها</h4>
-                <p className="text-xs leading-5 text-text-muted">
-                  برای حالت تاریک و روشن، پس‌زمینه جداگانه تنظیم می‌شود.
-                </p>
-              </div>
-              <ThemeColorControl
-                id="darkBackground"
-                label="پس‌زمینه حالت تاریک"
-                description="برای نمایش شب"
-                value={darkBackground}
-                openPicker={openPicker}
-                onOpenChange={setOpenPicker}
-                onValueChange={(value) => setThemeOverride("darkBackground", value)}
-              />
-              <ThemeColorControl
-                id="lightBackground"
-                label="پس‌زمینه حالت روشن"
-                description="برای نمایش روز"
-                value={lightBackground}
-                openPicker={openPicker}
-                onOpenChange={setOpenPicker}
-                onValueChange={(value) => setThemeOverride("lightBackground", value)}
-              />
+                <div className="space-y-1 pt-2">
+                  <h4 className="text-xs font-semibold text-text-secondary">پس‌زمینه‌ها</h4>
+                  <p className="text-xs leading-5 text-text-muted">
+                    برای حالت تاریک و روشن، پس‌زمینه جداگانه تنظیم می‌شود.
+                  </p>
+                </div>
+                <ThemeColorControl
+                  id="darkBackground"
+                  label="پس‌زمینه حالت تاریک"
+                  description="برای نمایش شب"
+                  value={darkBackground}
+                  openPicker={openPicker}
+                  onOpenChange={setOpenPicker}
+                  onValueChange={(value) => setThemeOverride("darkBackground", value)}
+                />
+                <ThemeColorControl
+                  id="lightBackground"
+                  label="پس‌زمینه حالت روشن"
+                  description="برای نمایش روز"
+                  value={lightBackground}
+                  openPicker={openPicker}
+                  onOpenChange={setOpenPicker}
+                  onValueChange={(value) => setThemeOverride("lightBackground", value)}
+                />
               </div>
             )}
           </AutoHeight>

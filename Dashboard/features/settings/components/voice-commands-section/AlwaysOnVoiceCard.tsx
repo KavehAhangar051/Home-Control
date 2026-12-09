@@ -40,17 +40,22 @@ interface AlwaysOnVoiceCardProps {
 
 function formatServiceStatus(running: boolean, status: AndroidAlwaysOnVoiceStatus): string {
   if (!running) return "خاموش · میکروفون فقط هنگام فشردن دکمه فعال می‌شود";
+
   if (status === "starting") return "در حال آماده‌سازی سرویس میکروفون…";
-  if (status === "battery_paused")
+
+  if (status === "battery_paused") {
     return "موقتاً متوقف برای صرفه‌جویی باتری (زیر ۱۵٪) · پس از شارژ ادامه می‌یابد";
+  }
+
   if (status === "paused") return "موقتاً متوقف (تماس تلفنی یا ضبط دستی)";
+
   if (status === "error") return "متوقف‌شده به‌دلیل خطا";
 
   return "روشن · گوش دادن آفلاین در پس‌زمینه و حالت صفحه خاموش";
 }
 
-function formatAlwaysOnError(error: unknown): string {
-  const message = error instanceof Error ? error.message.trim() : "";
+function formatAlwaysOnError(rawMessage: string): string {
+  const message = rawMessage.trim();
 
   if (!message) return "تغییر وضعیت گوش دادن همیشگی ناموفق بود.";
 
@@ -77,18 +82,23 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
   const alwaysOnSensitivity = usePreferencesStore((s) => s.alwaysOnSensitivity);
   const setAlwaysOnSensitivity = usePreferencesStore((s) => s.setAlwaysOnSensitivity);
   const alwaysOnFeedbackNotification = usePreferencesStore((s) => s.alwaysOnFeedbackNotification);
+
   const setAlwaysOnFeedbackNotification = usePreferencesStore(
     (s) => s.setAlwaysOnFeedbackNotification,
   );
+
   const alwaysOnConversationGuardEnabled = usePreferencesStore(
     (s) => s.alwaysOnConversationGuardEnabled,
   );
+
   const setAlwaysOnConversationGuardEnabled = usePreferencesStore(
     (s) => s.setAlwaysOnConversationGuardEnabled,
   );
+
   const alwaysOnLowBatteryGuardEnabled = usePreferencesStore(
     (s) => s.alwaysOnLowBatteryGuardEnabled,
   );
+
   const setAlwaysOnLowBatteryGuardEnabled = usePreferencesStore(
     (s) => s.setAlwaysOnLowBatteryGuardEnabled,
   );
@@ -163,6 +173,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
     }) => {
       const { segments, voiceCommands } = useIoTStore.getState();
       const grammarEnabled = overrides?.grammarBiasEnabled ?? voskGrammarBiasEnabled;
+
       const resolvedWake =
         overrides?.wakeWordLabel ??
         (alwaysOnWakeWordEnabled ? alwaysOnWakeWord.trim() || DEFAULT_WAKE_WORD : "");
@@ -217,7 +228,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
       }
     } catch (error) {
       setAlwaysOnVoiceEnabled(false);
-      showToast(formatAlwaysOnError(error), "error");
+      showToast(formatAlwaysOnError(error instanceof Error ? error.message : ""), "error");
     } finally {
       setToggling(false);
     }
@@ -268,7 +279,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
         showToast("معافیت باتری از قبل فعال است.", "success");
       }
     } catch (error) {
-      showToast(formatAlwaysOnError(error), "error");
+      showToast(formatAlwaysOnError(error instanceof Error ? error.message : ""), "error");
     }
   };
 

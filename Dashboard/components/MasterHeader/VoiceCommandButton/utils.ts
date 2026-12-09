@@ -621,8 +621,10 @@ function findBestMatchingOutputSegment(
 
     const titleLen = normalizedTitle.length;
     const minLen = titleLen < nameLen ? titleLen : nameLen;
+
     const baseThreshold =
       minLen <= 4 ? SHORT_NAME_SIMILARITY_THRESHOLD : VOICE_SIMILARITY_THRESHOLD;
+
     const threshold = conversationalMode ? Math.max(baseThreshold, 0.8) : baseThreshold;
 
     const similarity = computePersianPhoneticSimilarity(

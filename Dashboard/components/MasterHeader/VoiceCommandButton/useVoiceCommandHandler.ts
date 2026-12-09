@@ -37,6 +37,7 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
 
     const { voiceCommands: configuredCommands, segments: configuredSegments } =
       useIoTStore.getState();
+
     const { voskGrammarBiasEnabled, alwaysOnWakeWord } = usePreferencesStore.getState();
 
     const contextualPhrases = Array.from(
@@ -67,6 +68,7 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
     startListening(
       (finalTranscript, alternatives) => {
         const { voiceCommands, macros, segments } = useIoTStore.getState();
+
         const candidates =
           alternatives && alternatives.length > 0
             ? [finalTranscript, ...alternatives]

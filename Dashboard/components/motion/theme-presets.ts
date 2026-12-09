@@ -181,7 +181,7 @@ export const DASHBOARD_THEME_PRESETS: readonly DashboardThemePreset[] = [
   },
 ];
 
-export function resolveDashboardThemePresetId(value: unknown): DashboardThemePresetId {
+export function resolveDashboardThemePresetId(value: string | undefined): DashboardThemePresetId {
   if (value === "custom") return "custom";
 
   return (

@@ -12,6 +12,7 @@ export interface WakeWordMatchResult {
 }
 
 export type SimilarityScorer = (a: string, b: string, minThreshold: number) => number;
+
 export type PhoneticNormalizer = (text: string) => string;
 
 function extractStatePolarity(tokens: ReadonlyArray<string>): "on" | "off" | "mixed" | null {
@@ -24,7 +25,9 @@ function extractStatePolarity(tokens: ReadonlyArray<string>): "on" | "off" | "mi
   }
 
   if (hasOn && hasOff) return "mixed";
+
   if (hasOn) return "on";
+
   if (hasOff) return "off";
 
   return null;
@@ -103,6 +106,7 @@ export function scoreSemanticCustomCommand(
   }
 
   const sortedCmd = cmdTokens.length > 1 ? [...cmdTokens].sort().join(" ") : cmdTokens[0];
+
   const sortedFull =
     transcriptTokens.length > 1 ? [...transcriptTokens].sort().join(" ") : transcriptTokens[0];
 
@@ -137,6 +141,7 @@ export function scoreSemanticCustomCommand(
         }
 
         const sortedWindow = slice.length > 1 ? slice.sort().join(" ") : slice[0];
+
         const score = computePersianPhoneticSimilarity(
           sortedCmd,
           sortedWindow,

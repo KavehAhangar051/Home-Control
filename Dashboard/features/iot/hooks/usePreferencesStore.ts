@@ -353,17 +353,16 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               DEFAULT_THEME_VARIANT;
 
             const hasLegacyCustomTheme =
-              (typeof persisted.accent3 === "string" && persisted.accent3.toUpperCase() !== "#E5E7EB") ||
-              (typeof persisted.accent4 === "string" && persisted.accent4.toUpperCase() !== "#3B82F6") ||
+              (Boolean(persisted.accent3) && persisted.accent3?.toUpperCase() !== "#E5E7EB") ||
+              (Boolean(persisted.accent4) && persisted.accent4?.toUpperCase() !== "#3B82F6") ||
               (persisted.darkBlackness !== undefined && persisted.darkBlackness !== 70) ||
               (persisted.lightWhiteness !== undefined && persisted.lightWhiteness !== 70);
+
             const themePreset = resolveDashboardThemePresetId(
               persisted.themePreset ?? (hasLegacyCustomTheme ? "custom" : DEFAULT_THEME_PRESET_ID),
             );
-            const themeOverrides =
-              persisted.themeOverrides && typeof persisted.themeOverrides === "object"
-                ? persisted.themeOverrides
-                : {};
+
+            const themeOverrides = persisted.themeOverrides ?? {};
 
             const workspaceDisplayMode =
               persisted.workspaceDisplayMode === "grid" ||

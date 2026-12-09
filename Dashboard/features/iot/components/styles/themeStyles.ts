@@ -1,4 +1,8 @@
-import { getDashboardThemePreset, type DashboardThemeOverrides, type DashboardThemePresetId } from "@/components/motion/theme-presets";
+import {
+  getDashboardThemePreset,
+  type DashboardThemeOverrides,
+  type DashboardThemePresetId,
+} from "@/components/motion/theme-presets";
 import { type DashboardFontId, getDashboardFontFamilyCss } from "@/lib/fonts";
 import {
   byteToHex,
@@ -24,7 +28,7 @@ const HEX_6_OR_8_REGEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
 const HEX_3_OR_4_REGEX = /^#([0-9a-f]{3})([0-9a-f])?$/i;
 
 function toSixDigitHex(color: string, fallback: string): string {
-  if (typeof color !== "string") return fallback;
+  if (!color) return fallback;
 
   const trimmed = color.trim();
 
@@ -77,8 +81,17 @@ function getContrastingForeground(hexColor: string, fallback: string): string {
 
 function createTintedSurfacePalette(background: string): ThemeSurfacePalette {
   const isDarkSurface = getContrastingForeground(background, "#ffffff") === "#ffffff";
+
   const mix = (backgroundWeight: number, opposite: string, oppositeWeight: number) =>
-    "color-mix(in srgb, " + background + " " + backgroundWeight + "%, " + opposite + " " + oppositeWeight + "%)";
+    "color-mix(in srgb, " +
+    background +
+    " " +
+    backgroundWeight +
+    "%, " +
+    opposite +
+    " " +
+    oppositeWeight +
+    "%)";
 
   if (isDarkSurface) {
     return {
@@ -191,24 +204,39 @@ export function computeThemeCssVariables({
   themeOverrides = {},
 }: ThemeStylesParams) {
   const selectedFontFamily = getDashboardFontFamilyCss(selectedFont);
-  const legacyPalette = isDark ? lookupDarkPalette(darkBlackness) : lookupLightPalette(lightWhiteness);
+
+  const legacyPalette = isDark
+    ? lookupDarkPalette(darkBlackness)
+    : lookupLightPalette(lightWhiteness);
+
   const preset = getDashboardThemePreset(themePreset);
-  const presetPalette = themePreset === "custom" ? legacyPalette : preset[isDark ? "dark" : "light"];
-  const backgroundOverride = isDark ? themeOverrides.darkBackground : themeOverrides.lightBackground;
+
+  const presetPalette =
+    themePreset === "custom" ? legacyPalette : preset[isDark ? "dark" : "light"];
+
+  const backgroundOverride = isDark
+    ? themeOverrides.darkBackground
+    : themeOverrides.lightBackground;
+
   const normalizedBackground = backgroundOverride
     ? toSixDigitHex(backgroundOverride, presetPalette.bg)
     : null;
+
   const palette = normalizedBackground
     ? createTintedSurfacePalette(normalizedBackground)
     : presetPalette;
+
   const paletteIsDark =
-    getContrastingForeground(toSixDigitHex(palette.bg, isDark ? "#141415" : "#f4f4f6"), "#ffffff") ===
-    "#ffffff";
+    getContrastingForeground(
+      toSixDigitHex(palette.bg, isDark ? "#141415" : "#f4f4f6"),
+      "#ffffff",
+    ) === "#ffffff";
 
   const baseAccent3 = themePreset === "custom" ? accent3 : preset.accent3;
   const baseAccent4 = themePreset === "custom" ? accent4 : preset.accent4;
   const primaryAccent = themeOverrides.primaryAccent ?? baseAccent3;
   const secondaryAccent = themeOverrides.secondaryAccent ?? baseAccent4;
+
   const isDefaultAccent3 =
     !themeOverrides.primaryAccent &&
     (baseAccent3.toUpperCase() === "#E5E7EB" || baseAccent3.toUpperCase() === "#EDEDED");
@@ -216,6 +244,7 @@ export function computeThemeCssVariables({
   const resolvedAccent3 = !paletteIsDark && isDefaultAccent3 ? "#171717" : primaryAccent;
   const opaqueAccent3 = toSixDigitHex(resolvedAccent3, paletteIsDark ? "#ededed" : "#171717");
   const opaqueAccent4 = toSixDigitHex(secondaryAccent, "#3b82f6");
+
   const opaqueAccent4Secondary =
     themePreset === "custom" && !themeOverrides.secondaryAccent
       ? toSixDigitHex(accent4Secondary, "#f59e0b")

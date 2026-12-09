@@ -433,7 +433,7 @@ export function normalizeStrictVoicePhrase(value: string): string {
  * Folds colloquial Persian spoken stems into canonical written roots
  * (e.g. "آشپزخونه" -> "اشپزخانه", "خونه" -> "خانه", "پمپ/بمب" -> "بمب").
  */
-export function normalizeSemanticWord(word: string): string {
+function normalizeSemanticWord(word: string): string {
   let normalized = word;
 
   if (normalized === "خونه" || normalized === "خون") {
@@ -650,24 +650,6 @@ export function isHumanAddressedSpeech(value: string): boolean {
 }
 
 /**
- * Returns true when an utterance contains past-tense, storytelling, or conditional markers
- * typical of casual conversation ("دیروز لامپ رو روشن کردم", "اگه روشن شه خوبه").
- */
-export function isNonActionableNarrativeSpeech(value: string): boolean {
-  const strict = normalizeStrictVoicePhrase(value);
-
-  if (!strict) return false;
-
-  const words = strict.split(" ");
-
-  for (let i = 0; i < words.length; i++) {
-    if (NON_ACTIONABLE_NARRATIVE_WORDS.has(words[i])) return true;
-  }
-
-  return false;
-}
-
-/**
  * Single-pass fast pre-filter for rejecting non-command speech before scanning custom
  * commands or segments: always rejects emotional/human-addressed speech and, when
  * `strictConversationGuard` is enabled, also rejects past-tense stories, conditionals,
@@ -831,20 +813,24 @@ export function extractConversationalStateClauses(value: string): Conversational
     const beforeTokens: string[] = [];
 
     for (let j = i - 1; j >= 0 && beforeTokens.length < 5; j--) {
-      if (stream[j].kind === "state") break;
+      const item = stream[j];
 
-      if (stream[j].kind === "word") {
-        beforeTokens.unshift((stream[j] as { kind: "word"; token: string }).token);
+      if (item.kind === "state") break;
+
+      if (item.kind === "word") {
+        beforeTokens.unshift(item.token);
       }
     }
 
     const afterTokens: string[] = [];
 
     for (let j = i + 1; j < stream.length && afterTokens.length < 4; j++) {
-      if (stream[j].kind === "state") break;
+      const item = stream[j];
 
-      if (stream[j].kind === "word") {
-        afterTokens.push((stream[j] as { kind: "word"; token: string }).token);
+      if (item.kind === "state") break;
+
+      if (item.kind === "word") {
+        afterTokens.push(item.token);
       }
     }
 
