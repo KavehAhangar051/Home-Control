@@ -450,6 +450,74 @@ describe("Persian Voice Command Engine Contracts", () => {
     assert.ok(grammar.includes("حالت شب"));
     assert.ok(!grammar.includes("سنسور دما"));
   });
+
+  it("preserves Persian آ lexicon spellings and guard anchors in Vosk grammar, merges راه رو, and promotes higher-confidence N-best matches", () => {
+    const grammar = buildVoskGrammarHints({
+      segments: [
+        { title: "لامپ آشپزخانه", type: "relay" },
+        { title: "پمپ آب", type: "relay" },
+      ],
+      voiceCommands: [{ phrase: "حالت آفتابی" }],
+      wakeWord: "هی خانه",
+    });
+
+    assert.ok(grammar.includes("لامپ آشپزخانه"));
+    assert.ok(grammar.includes("آشپزخانه"));
+    assert.ok(grammar.includes("پمپ آب"));
+    assert.ok(grammar.includes("لامپ آشپزخانه روشن"));
+    assert.ok(grammar.includes("عزیزم"));
+    assert.ok(grammar.includes("دیروز"));
+    assert.ok(!grammar.includes("پارکینگ"));
+
+    const calls = [];
+    const ctx = {
+      voiceCommands: [],
+      macros: [],
+      segments: [
+        { pin: "12", title: "چراغ راهرو", type: "relay" },
+        { pin: "13", title: "پمپ آب", type: "relay" },
+        { pin: "14", title: "لامپ حال", type: "relay" },
+        { pin: "15", title: "لامپ خال", type: "relay" },
+      ],
+      handleSetPinState: (pin, state) => {
+        calls.push({ pin, state });
+      },
+      handleBatchPinState: () => {},
+      showToast: () => {},
+    };
+
+    const splitCorridor = executeVoiceCommand("چراغ راه رو رو روشن کنین", ctx, {
+      mode: "conversational",
+    });
+    assert.equal(splitCorridor.matched, true);
+    assert.deepEqual(calls.at(-1), { pin: "12", state: true });
+
+    const suffixed = executeVoiceCommand("پمپ آب روشنشو", ctx, { mode: "conversational" });
+    assert.equal(suffixed.matched, true);
+    assert.deepEqual(calls.at(-1), { pin: "13", state: true });
+
+    const pastNarrative = executeVoiceCommand("پریشب پمپ آب روشن بود", ctx, {
+      mode: "conversational",
+    });
+    assert.equal(pastNarrative.matched, false);
+
+    // N-best confidence promotion: #1 is fuzzy ("لامپ بال" ~0.875 vs "لامپ حال"), #2 is exact ("پمپ آب")
+    const beforeLen = calls.length;
+    const promoted = executeVoiceCommandFromCandidates(
+      ["لامپ گال روشن کن", "پمپ آب روشن کن"],
+      {
+        ...ctx,
+        segments: [
+          { pin: "14", title: "لامپ سالن", type: "relay" },
+          { pin: "13", title: "پمپ آب", type: "relay" },
+        ],
+      },
+      { mode: "conversational" },
+    );
+    assert.equal(promoted.matched, true);
+    assert.equal(calls.length, beforeLen + 1);
+    assert.deepEqual(calls.at(-1), { pin: "13", state: true });
+  });
 });
 
 describe("Cloudflare & ESP32 Config Boundary Serialization Contracts", () => {

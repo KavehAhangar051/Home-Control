@@ -170,6 +170,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
       sensitivity?: AndroidAlwaysOnVoiceSensitivity;
       wakeWordLabel?: string;
       lowBatteryGuardEnabled?: boolean;
+      conversationGuardEnabled?: boolean;
     }) => {
       const { segments, voiceCommands } = useIoTStore.getState();
       const grammarEnabled = overrides?.grammarBiasEnabled ?? voskGrammarBiasEnabled;
@@ -186,9 +187,12 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
         sensitivity: overrides?.sensitivity ?? alwaysOnSensitivity,
         wakeWordLabel: resolvedWake,
         lowBatteryGuardEnabled: overrides?.lowBatteryGuardEnabled ?? alwaysOnLowBatteryGuardEnabled,
+        conversationGuardEnabled:
+          overrides?.conversationGuardEnabled ?? alwaysOnConversationGuardEnabled,
       };
     },
     [
+      alwaysOnConversationGuardEnabled,
       alwaysOnLowBatteryGuardEnabled,
       alwaysOnSensitivity,
       alwaysOnWakeWord,
@@ -466,6 +470,9 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 const next = !alwaysOnConversationGuardEnabled;
                 setAlwaysOnConversationGuardEnabled(next);
                 triggerHaptic(next ? "toggleOn" : "toggleOff");
+                void updateAndroidAlwaysOnVoiceConfig(
+                  buildPayload({ conversationGuardEnabled: next }),
+                );
               }}
               aria-label={
                 alwaysOnConversationGuardEnabled

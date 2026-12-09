@@ -17,14 +17,17 @@ const FILLER_WORDS = new Set([
   "کن",
   "کنی",
   "کنید",
+  "کنین",
   "کنیم",
   "کردن",
   "بکن",
   "بکنی",
   "بکنید",
+  "بکنین",
   "بکنیم",
   "میکنی",
   "میکنید",
+  "میکنین",
   "بشه",
   "بشود",
   "شود",
@@ -34,9 +37,11 @@ const FILLER_WORDS = new Set([
   "بزن",
   "بزنی",
   "بزنید",
+  "بزنین",
   "بده",
   "بدی",
   "بدید",
+  "بدین",
   "گردد",
   "گرد",
   // Neutral spoken connectors/politeness fillers in Persian home commands
@@ -52,6 +57,7 @@ const FILLER_WORDS = new Set([
   "بریم",
   "میتونی",
   "میتونید",
+  "میتونین",
   "میگم",
   "بگو",
   "حالا",
@@ -155,14 +161,24 @@ const NON_ACTIONABLE_NARRATIVE_WORDS = new Set([
   "دیروز",
   "پریروز",
   "دیشب",
+  "پریشب",
   "پارسال",
   "قبلا",
   "یادمه",
+  "میشد",
+  "نشد",
+  "نشده",
+  "نکردم",
+  "نکردی",
+  "نکرد",
+  "نبود",
   "اگه",
   "اگر",
   "شاید",
   "احتمالا",
   "فکر",
+  "کاش",
+  "کاشکی",
 ]);
 
 const NEGATION_WORDS = new Set([
@@ -195,33 +211,53 @@ const STATE_ALIASES = new Map<string, boolean>([
   ["روشنه", true],
   ["روشنش", true],
   ["روشنشه", true],
+  ["روشنشو", true],
+  ["روشنشون", true],
   ["فعال", true],
   ["فعاله", true],
   ["فعالش", true],
+  ["فعالشه", true],
   ["وصل", true],
   ["وصلش", true],
+  ["وصلشو", true],
   ["متصل", true],
   ["باز", true],
   ["بازش", true],
+  ["بازشو", true],
+  ["بازشون", true],
   ["خاموش", false],
   ["خاموشه", false],
   ["خاموشش", false],
   ["خاموششه", false],
+  ["خاموششو", false],
+  ["خاموششون", false],
   ["غیرفعال", false],
+  ["غیرفعالش", false],
+  ["غیرفعالشه", false],
   ["قطع", false],
   ["قطعش", false],
+  ["قطعشو", false],
   ["بسته", false],
   ["ببند", false],
   ["ببندش", false],
+  ["ببندشو", false],
+  ["ببندشون", false],
   ["بستش", false],
 ]);
 
+/**
+ * Compact core Persian command verbs, states, and polite connectors for Vosk dynamic grammar.
+ * Generic room/device nouns are intentionally omitted so the FST stays focused on the user's
+ * actual segments and commands (faster decoding and fewer false triggers).
+ */
 const BASE_VOSK_GRAMMAR_WORDS = [
   "روشن",
   "روشنش",
+  "روشنشو",
   "روشنه",
   "خاموش",
   "خاموشش",
+  "خاموششو",
   "خاموشه",
   "فعال",
   "غیرفعال",
@@ -234,6 +270,7 @@ const BASE_VOSK_GRAMMAR_WORDS = [
   "کن",
   "کنی",
   "کنید",
+  "کنین",
   "بکن",
   "میکنی",
   "بشه",
@@ -253,24 +290,30 @@ const BASE_VOSK_GRAMMAR_WORDS = [
   "دیگه",
   "بیا",
   "همه",
-  "لامپ",
-  "چراغ",
-  "کولر",
-  "پرده",
-  "پمپ",
-  "فن",
-  "بخاری",
-  "پریز",
-  "تلویزیون",
-  "اتاق",
-  "آشپزخانه",
-  "آشپزخونه",
-  "پذیرایی",
-  "سالن",
-  "حال",
-  "حیاط",
-  "راهرو",
-  "پارکینگ",
+];
+
+/**
+ * High-signal Persian conversation-guard anchor words kept in Vosk grammar so human-addressed
+ * or past-tense/negated room chatter is transcribed truthfully instead of collapsing to `[unk]`
+ * and bypassing the conversation guard.
+ */
+const CONVERSATION_GUARD_GRAMMAR_ANCHORS = [
+  "عزیزم",
+  "مامان",
+  "بابا",
+  "داداش",
+  "دیروز",
+  "دیشب",
+  "بود",
+  "کردم",
+  "شد",
+  "اگه",
+  "اگر",
+  "شاید",
+  "چرا",
+  "مگه",
+  "نزن",
+  "نبند",
 ];
 
 const VOICE_PHRASE_CACHE_LIMIT = 256;
@@ -482,6 +525,20 @@ export function extractOrderedSemanticTokens(value: string): string[] {
       continue;
     }
 
+    // Merge frequent Vosk split "راه رو" -> "راهرو" when followed by filler/state/end
+    if (
+      word === "راه" &&
+      words[i + 1] === "رو" &&
+      (i + 2 >= words.length ||
+        FILLER_WORDS.has(words[i + 2]) ||
+        STATE_ALIASES.has(words[i + 2]) ||
+        words[i + 2] === "غیر")
+    ) {
+      tokens.push("راهرو");
+      i++;
+      continue;
+    }
+
     // Merge "اتاق خواب" stays two words, while "بی زحمت" is stripped as filler
     if (word === "بی" && words[i + 1] === "زحمت") {
       i++;
@@ -591,6 +648,19 @@ export function extractVoiceStateIntent(value: string): ExtractedVoiceStateInten
 
     if (word === "اشپز" && (words[i + 1] === "خانه" || words[i + 1] === "خونه")) {
       subjectWords.push("اشپزخانه");
+      i++;
+      continue;
+    }
+
+    if (
+      word === "راه" &&
+      words[i + 1] === "رو" &&
+      (i + 2 >= words.length ||
+        FILLER_WORDS.has(words[i + 2]) ||
+        STATE_ALIASES.has(words[i + 2]) ||
+        words[i + 2] === "غیر")
+    ) {
+      subjectWords.push("راهرو");
       i++;
       continue;
     }
@@ -761,6 +831,19 @@ export function extractConversationalStateClauses(value: string): Conversational
       continue;
     }
 
+    if (
+      word === "راه" &&
+      rawWords[i + 1] === "رو" &&
+      (i + 2 >= rawWords.length ||
+        FILLER_WORDS.has(rawWords[i + 2]) ||
+        STATE_ALIASES.has(rawWords[i + 2]) ||
+        rawWords[i + 2] === "غیر")
+    ) {
+      stream.push({ kind: "word", token: "راهرو" });
+      i++;
+      continue;
+    }
+
     const state = STATE_ALIASES.get(word);
 
     if (state !== undefined) {
@@ -855,40 +938,164 @@ export function extractConversationalStateClauses(value: string): Conversational
   return clauses;
 }
 
-function addColloquialGrammarVariants(target: Set<string>, rawPhrase: string): void {
-  const strict = normalizeStrictVoicePhrase(rawPhrase);
+/**
+ * Cleans Persian text for Vosk's lexicon while preserving Persian `آ` (`0x0622`), because
+ * `vosk-model-small-fa-0.42` stores words such as `آشپزخانه`, `آب`, and `آینه` with `آ`.
+ */
+function cleanVoskLexiconPhrase(raw: string): string {
+  const len = raw.length;
 
-  if (!strict) return;
+  if (len === 0) return "";
 
-  target.add(strict);
+  let out = "";
+  let prevSpace = true;
 
-  const words = strict.split(" ").filter(Boolean);
+  for (let i = 0; i < len; i++) {
+    const code = raw.charCodeAt(i);
+
+    if (code < 0x80) {
+      if ((code >= 97 && code <= 122) || (code >= 48 && code <= 57)) {
+        out += raw[i];
+        prevSpace = false;
+      } else if (code >= 65 && code <= 90) {
+        out += String.fromCharCode(code + 32);
+        prevSpace = false;
+      } else if (!prevSpace) {
+        out += " ";
+        prevSpace = true;
+      }
+
+      continue;
+    }
+
+    if (
+      code === 0x200c ||
+      code === 0x200d ||
+      code === 0x060c ||
+      code === 0x061b ||
+      code === 0x061f
+    ) {
+      if (!prevSpace) {
+        out += " ";
+        prevSpace = true;
+      }
+
+      continue;
+    }
+
+    if ((code >= 0x064b && code <= 0x065f) || code === 0x0670) {
+      continue;
+    }
+
+    if (code >= 0x06f0 && code <= 0x06f9) {
+      out += String.fromCharCode(code - 0x06f0 + 48);
+      prevSpace = false;
+      continue;
+    }
+
+    if (code >= 0x0660 && code <= 0x0669) {
+      out += String.fromCharCode(code - 0x0660 + 48);
+      prevSpace = false;
+      continue;
+    }
+
+    if (code === 0x064a || code === 0x0649) {
+      out += "ی";
+      prevSpace = false;
+      continue;
+    }
+
+    if (code === 0x0643) {
+      out += "ک";
+      prevSpace = false;
+      continue;
+    }
+
+    if (code === 0x0629 || code === 0x06c0) {
+      out += "ه";
+      prevSpace = false;
+      continue;
+    }
+
+    if (code === 0x0623 || code === 0x0625) {
+      out += "ا";
+      prevSpace = false;
+      continue;
+    }
+
+    if (
+      code === 0x0622 ||
+      (code >= 0x0621 && code <= 0x063a) ||
+      (code >= 0x0641 && code <= 0x0648) ||
+      code === 0x067e ||
+      code === 0x0686 ||
+      code === 0x0698 ||
+      code === 0x06a9 ||
+      code === 0x06af ||
+      code === 0x06cc
+    ) {
+      out += raw[i];
+      prevSpace = false;
+      continue;
+    }
+
+    if (!prevSpace) {
+      out += " ";
+      prevSpace = true;
+    }
+  }
+
+  return prevSpace && out.length > 0 ? out.slice(0, -1) : out;
+}
+
+function addSingleFormGrammarVariants(target: Set<string>, cleaned: string): void {
+  if (!cleaned) return;
+
+  target.add(cleaned);
+
+  const words = cleaned.split(" ");
 
   for (let i = 0; i < words.length; i++) {
     const word = words[i];
+
+    if (!word) continue;
+
     target.add(word);
 
     if (word.endsWith("خانه")) {
-      const colloquial = `${word.slice(0, -4)}خونه`;
-      target.add(colloquial);
+      target.add(`${word.slice(0, -4)}خونه`);
 
       if (word.length > 4) {
-        const prefix = word.slice(0, -4);
-        target.add(prefix);
+        target.add(word.slice(0, -4));
         target.add("خانه");
         target.add("خونه");
       }
     } else if (word.endsWith("خونه")) {
-      const formal = `${word.slice(0, -4)}خانه`;
-      target.add(formal);
+      target.add(`${word.slice(0, -4)}خانه`);
     }
   }
 
-  if (strict.includes("خانه")) {
-    target.add(strict.replaceAll("خانه", "خونه"));
-  } else if (strict.includes("خونه")) {
-    target.add(strict.replaceAll("خونه", "خانه"));
+  if (cleaned.includes("خانه")) {
+    target.add(cleaned.replaceAll("خانه", "خونه"));
+  } else if (cleaned.includes("خونه")) {
+    target.add(cleaned.replaceAll("خونه", "خانه"));
   }
+}
+
+function addColloquialGrammarVariants(target: Set<string>, rawPhrase: string): string {
+  const lexiconForm = cleanVoskLexiconPhrase(rawPhrase);
+
+  if (!lexiconForm) return "";
+
+  addSingleFormGrammarVariants(target, lexiconForm);
+
+  const strict = normalizeStrictVoicePhrase(rawPhrase);
+
+  if (strict && strict !== lexiconForm) {
+    addSingleFormGrammarVariants(target, strict);
+  }
+
+  return lexiconForm;
 }
 
 export interface VoskGrammarHintInput {
@@ -898,42 +1105,106 @@ export interface VoskGrammarHintInput {
   maxEntries?: number;
 }
 
+interface VoskGrammarMemoEntry {
+  segmentsRef: ReadonlyArray<{ title: string; type?: string }> | undefined;
+  segmentsCount: number;
+  commandsRef: ReadonlyArray<{ phrase: string }> | undefined;
+  commandsCount: number;
+  wakeWord: string;
+  maxEntries: number;
+  result: string[];
+}
+
+let lastVoskGrammarMemo: VoskGrammarMemoEntry | null = null;
+
 /**
  * Generates a compact, deduplicated Persian phrase/word list for Vosk's dynamic grammar
- * mode, always ending with `"[unk]"` so out-of-vocabulary home chatter is safely absorbed.
+ * mode, preserving Persian `آ` lexicon spellings, injecting high-value command bigrams and
+ * conversation-guard anchors, and always ending with `"[unk]"` so out-of-vocabulary home
+ * chatter is safely absorbed.
  */
 export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
   const maxEntries = Math.max(32, Math.min(300, input.maxEntries ?? 220));
+  const wakeWord = input.wakeWord?.trim() ?? "";
+  const segments = input.segments;
+  const voiceCommands = input.voiceCommands;
+  const segmentsCount = segments?.length ?? 0;
+  const commandsCount = voiceCommands?.length ?? 0;
+
+  if (
+    lastVoskGrammarMemo &&
+    lastVoskGrammarMemo.segmentsRef === segments &&
+    lastVoskGrammarMemo.segmentsCount === segmentsCount &&
+    lastVoskGrammarMemo.commandsRef === voiceCommands &&
+    lastVoskGrammarMemo.commandsCount === commandsCount &&
+    lastVoskGrammarMemo.wakeWord === wakeWord &&
+    lastVoskGrammarMemo.maxEntries === maxEntries
+  ) {
+    return lastVoskGrammarMemo.result.slice();
+  }
+
   const phrases = new Set<string>();
+  const controllableSegmentTitles: string[] = [];
 
-  if (input.wakeWord?.trim()) {
-    addColloquialGrammarVariants(phrases, input.wakeWord);
+  if (wakeWord) {
+    addColloquialGrammarVariants(phrases, wakeWord);
   }
 
-  const voiceCommands = input.voiceCommands ?? [];
-
-  for (let i = 0; i < voiceCommands.length; i++) {
-    addColloquialGrammarVariants(phrases, voiceCommands[i].phrase);
-  }
-
-  const segments = input.segments ?? [];
-
-  for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i];
-
-    if (seg.type === "placeholder" || seg.type === "input" || seg.type === "analog_input") {
-      continue;
+  if (voiceCommands) {
+    for (let i = 0; i < voiceCommands.length; i++) {
+      addColloquialGrammarVariants(phrases, voiceCommands[i].phrase);
     }
+  }
 
-    addColloquialGrammarVariants(phrases, seg.title);
+  if (segments) {
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
+
+      if (seg.type === "placeholder" || seg.type === "input" || seg.type === "analog_input") {
+        continue;
+      }
+
+      const lexiconTitle = addColloquialGrammarVariants(phrases, seg.title);
+
+      if (lexiconTitle) {
+        controllableSegmentTitles.push(lexiconTitle);
+      }
+    }
   }
 
   for (let i = 0; i < BASE_VOSK_GRAMMAR_WORDS.length; i++) {
     phrases.add(BASE_VOSK_GRAMMAR_WORDS[i]);
   }
 
-  const list = Array.from(phrases).slice(0, maxEntries - 1);
+  for (let i = 0; i < CONVERSATION_GUARD_GRAMMAR_ANCHORS.length; i++) {
+    phrases.add(CONVERSATION_GUARD_GRAMMAR_ANCHORS[i]);
+  }
+
+  // Add compact "<segment> روشن" / "<segment> خاموش" command bigrams while headroom remains
+  // to boost Vosk's acoustic-language accuracy on real home control commands.
+  const limitWithoutUnk = maxEntries - 1;
+
+  for (let i = 0; i < controllableSegmentTitles.length && phrases.size < limitWithoutUnk; i++) {
+    const title = controllableSegmentTitles[i];
+    phrases.add(`${title} روشن`);
+
+    if (phrases.size < limitWithoutUnk) {
+      phrases.add(`${title} خاموش`);
+    }
+  }
+
+  const list = Array.from(phrases).slice(0, limitWithoutUnk);
   list.push("[unk]");
 
-  return list;
+  lastVoskGrammarMemo = {
+    segmentsRef: segments,
+    segmentsCount,
+    commandsRef: voiceCommands,
+    commandsCount,
+    wakeWord,
+    maxEntries,
+    result: list,
+  };
+
+  return list.slice();
 }

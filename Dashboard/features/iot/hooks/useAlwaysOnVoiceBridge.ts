@@ -31,6 +31,7 @@ function buildCurrentAlwaysOnConfig() {
     alwaysOnWakeWordEnabled,
     alwaysOnWakeWord,
     alwaysOnLowBatteryGuardEnabled,
+    alwaysOnConversationGuardEnabled,
   } = usePreferencesStore.getState();
 
   const wakeWordLabel = alwaysOnWakeWordEnabled ? alwaysOnWakeWord.trim() : "";
@@ -49,7 +50,16 @@ function buildCurrentAlwaysOnConfig() {
     sensitivity: alwaysOnSensitivity,
     wakeWordLabel,
     lowBatteryGuardEnabled: alwaysOnLowBatteryGuardEnabled,
+    conversationGuardEnabled: alwaysOnConversationGuardEnabled,
   };
+}
+
+function computeAlwaysOnConfigSignature(
+  config: ReturnType<typeof buildCurrentAlwaysOnConfig>,
+): string {
+  return `${config.grammarBiasEnabled ? 1 : 0}|${config.sensitivity}|${config.wakeWordLabel}|${
+    config.lowBatteryGuardEnabled ? 1 : 0
+  }|${config.conversationGuardEnabled ? 1 : 0}|${config.grammarPhrases.join("\u001f")}`;
 }
 
 /**
@@ -66,6 +76,7 @@ export function useAlwaysOnVoiceBridge(): void {
     let active = true;
     const recentDispatchTimestamps = new Map<string, number>();
     let syncTimer: ReturnType<typeof setTimeout> | null = null;
+    let lastSyncedSignature = "";
     const listenerRemovers: Array<() => Promise<void>> = [];
 
     const isWithinCooldown = (signature: string): boolean => {
@@ -182,6 +193,15 @@ export function useAlwaysOnVoiceBridge(): void {
       }
     };
 
+    const syncConfigIfChanged = async (config = buildCurrentAlwaysOnConfig()) => {
+      const signature = computeAlwaysOnConfigSignature(config);
+
+      if (signature === lastSyncedSignature) return;
+
+      lastSyncedSignature = signature;
+      await updateAndroidAlwaysOnVoiceConfig(config);
+    };
+
     const scheduleConfigSync = () => {
       if (syncTimer) clearTimeout(syncTimer);
 
@@ -190,7 +210,7 @@ export function useAlwaysOnVoiceBridge(): void {
 
         if (!active) return;
 
-        void updateAndroidAlwaysOnVoiceConfig(buildCurrentAlwaysOnConfig());
+        void syncConfigIfChanged();
       }, 450);
     };
 
@@ -239,7 +259,7 @@ export function useAlwaysOnVoiceBridge(): void {
         if (!active) return;
 
         const config = buildCurrentAlwaysOnConfig();
-        await updateAndroidAlwaysOnVoiceConfig(config);
+        await syncConfigIfChanged(config);
 
         const wantAlwaysOn = usePreferencesStore.getState().alwaysOnVoiceEnabled;
 
@@ -272,7 +292,7 @@ export function useAlwaysOnVoiceBridge(): void {
 
     const unsubPrefs = usePreferencesStore.subscribe(
       (s) =>
-        `${s.voskGrammarBiasEnabled}|${s.alwaysOnSensitivity}|${s.alwaysOnWakeWordEnabled}|${s.alwaysOnWakeWord}|${s.alwaysOnLowBatteryGuardEnabled}`,
+        `${s.voskGrammarBiasEnabled}|${s.alwaysOnSensitivity}|${s.alwaysOnWakeWordEnabled}|${s.alwaysOnWakeWord}|${s.alwaysOnLowBatteryGuardEnabled}|${s.alwaysOnConversationGuardEnabled}`,
       scheduleConfigSync,
     );
 

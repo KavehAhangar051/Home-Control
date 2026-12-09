@@ -85,6 +85,7 @@ export interface AndroidAlwaysOnVoiceConfig {
   sensitivity?: AndroidAlwaysOnVoiceSensitivity;
   wakeWordLabel?: string;
   lowBatteryGuardEnabled?: boolean;
+  conversationGuardEnabled?: boolean;
 }
 
 export interface AndroidAlwaysOnVoiceState {

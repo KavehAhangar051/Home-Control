@@ -1,11 +1,73 @@
 import type { KeyboardEvent, PointerEvent } from "react";
-import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
-import { buildVoskGrammarHints, usePreferencesStore } from "@/features/iot";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { useVoiceCommand } from "@/features/iot/hooks/useVoiceCommand";
+import { useDashboardActions } from "@/features/dashboard";
+import {
+  buildVoskGrammarHints,
+  useIoTStore,
+  usePreferencesStore,
+  useVoiceCommand,
+} from "@/features/iot";
 import { debugLog } from "@/lib/debug";
 import { triggerHaptic } from "@/lib/haptics";
 import { executeVoiceCommandFromCandidates } from "./utils";
+
+interface ContextualPhrasesCacheEntry {
+  commandsRef: unknown;
+  segmentsRef: unknown;
+  phrases: string[];
+}
+
+let cachedContextualPhrases: ContextualPhrasesCacheEntry | null = null;
+
+function getContextualPhrases(
+  configuredCommands: ReadonlyArray<{ phrase: string }> | undefined,
+  configuredSegments: ReadonlyArray<{ title: string }>,
+): string[] {
+  if (
+    cachedContextualPhrases &&
+    cachedContextualPhrases.commandsRef === configuredCommands &&
+    cachedContextualPhrases.segmentsRef === configuredSegments
+  ) {
+    return cachedContextualPhrases.phrases;
+  }
+
+  const phrases = new Set<string>();
+
+  const addPhraseBigrams = (raw: string) => {
+    const words = raw.trim().split(/\s+/).filter(Boolean);
+
+    if (words.length === 0) return;
+
+    if (words.length <= 2) {
+      phrases.add(words.join(" "));
+
+      return;
+    }
+
+    for (let i = 0; i < words.length - 1; i++) {
+      phrases.add(`${words[i]} ${words[i + 1]}`);
+    }
+  };
+
+  if (configuredCommands) {
+    for (let i = 0; i < configuredCommands.length; i++) {
+      addPhraseBigrams(configuredCommands[i].phrase);
+    }
+  }
+
+  for (let i = 0; i < configuredSegments.length; i++) {
+    addPhraseBigrams(configuredSegments[i].title);
+  }
+
+  const result = Array.from(phrases).slice(0, 100);
+
+  cachedContextualPhrases = {
+    commandsRef: configuredCommands,
+    segmentsRef: configuredSegments,
+    phrases: result,
+  };
+
+  return result;
+}
 
 export interface UseVoiceCommandHandlerOptions {
   openSettingsOnStart?: boolean;
@@ -39,23 +101,7 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
       useIoTStore.getState();
 
     const { voskGrammarBiasEnabled, alwaysOnWakeWord } = usePreferencesStore.getState();
-
-    const contextualPhrases = Array.from(
-      new Set(
-        [
-          ...(configuredCommands ?? []).map((command) => command.phrase),
-          ...configuredSegments.map((segment) => segment.title),
-        ].flatMap((phrase) => {
-          const words = phrase.trim().split(/\s+/).filter(Boolean);
-
-          if (words.length === 0) return [];
-
-          if (words.length <= 2) return [words.join(" ")];
-
-          return words.slice(0, -1).map((word, index) => `${word} ${words[index + 1]}`);
-        }),
-      ),
-    ).slice(0, 100);
+    const contextualPhrases = getContextualPhrases(configuredCommands, configuredSegments);
 
     const grammarPhrases = voskGrammarBiasEnabled
       ? buildVoskGrammarHints({

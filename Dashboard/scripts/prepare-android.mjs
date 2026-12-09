@@ -351,7 +351,9 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         registerWifiNetworkCallback();
         registerMemoryCallbacks();
         registerAlwaysOnVoiceListener();
-        scheduleSpeechModelWarmup(false, 1200L);
+        if (!AlwaysOnVoiceService.isRunning()) {
+            scheduleSpeechModelWarmup(false, 1200L);
+        }
     }
 
     @Override
@@ -1531,6 +1533,15 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             call.resolve(result);
             return;
         }
+        if (AlwaysOnVoiceService.isRunning() && AlwaysOnVoiceService.hasSharedModelForPath(activeModelDirectory)) {
+            voskEngineState = "ready";
+            JSObject result = new JSObject();
+            result.put("status", "ready");
+            result.put("activeModelId", activeId);
+            result.put("loadDurationMs", lastVoskLoadDurationMs);
+            call.resolve(result);
+            return;
+        }
         if (!force && voskModel == null && isDeviceUnderMemoryPressure()) {
             JSObject result = new JSObject();
             result.put("status", voskEngineState);
@@ -1966,7 +1977,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         Model loadedModel = null;
         Recognizer loadedRecognizer = null;
         try {
-            loadedModel = new Model(modelPath);
+            loadedModel = AlwaysOnVoiceService.acquireSharedModel(modelPath);
             loadedRecognizer = createConfiguredVoskRecognizer(loadedModel, desiredGrammar);
             voskModel = loadedModel;
             voskRecognizer = loadedRecognizer;
@@ -1977,7 +1988,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             emitSpeechModelState("ready", activeId, lastVoskLoadDurationMs);
         } catch (Exception error) {
             if (loadedRecognizer != null) try { loadedRecognizer.close(); } catch (RuntimeException ignored) {}
-            if (loadedModel != null) try { loadedModel.close(); } catch (RuntimeException ignored) {}
+            if (loadedModel != null) AlwaysOnVoiceService.releaseSharedModel(loadedModel);
             voskRecognizer = null;
             voskModel = null;
             loadedVoskModelPath = "";
@@ -2138,7 +2149,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         loadedVoskModelPath = "";
         loadedVoskGrammarKey = "";
         lastVoskLoadDurationMs = 0L;
-        if (model != null) try { model.close(); } catch (RuntimeException ignored) {}
+        if (model != null) AlwaysOnVoiceService.releaseSharedModel(model);
         boolean stateChanged = !"unloaded".equals(voskEngineState);
         voskEngineState = "unloaded";
         if (emitEvent && stateChanged) {
@@ -2306,6 +2317,9 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         }
         if (call.hasOption("lowBatteryGuardEnabled")) {
             editor.putBoolean(AlwaysOnVoiceService.PREF_LOW_BATTERY_GUARD, Boolean.TRUE.equals(call.getBoolean("lowBatteryGuardEnabled", true)));
+        }
+        if (call.hasOption("conversationGuardEnabled")) {
+            editor.putBoolean(AlwaysOnVoiceService.PREF_CONVERSATION_GUARD, Boolean.TRUE.equals(call.getBoolean("conversationGuardEnabled", true)));
         }
         if (call.hasOption("grammarPhrases")) {
             String grammarJson = buildVoskGrammarJson(call.getArray("grammarPhrases"));
@@ -2553,6 +2567,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -2581,18 +2596,25 @@ import org.vosk.LibVosk;
 import org.vosk.LogLevel;
 import org.vosk.Model;
 import org.vosk.Recognizer;
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Android Foreground Service (microphone type) providing low-power, offline,
- * always-on and screen-off Vosk speech recognition with hardware DSP noise suppression,
- * speech-aware adaptive RMS+ZCR VAD, 320ms pre-roll buffering, grammar-hash caching,
- * low-battery/power-saver auto-pause, and dynamic phrase grammar biasing.
+ * Android Foreground Service (microphone type) providing ultra-low-power, offline,
+ * always-on and screen-off Vosk speech recognition with:
+ * - Shared reference-counted Vosk Model pool (zero duplicate native RAM with push-to-talk)
+ * - Tri-cadence adaptive AudioRecord DMA batching (32ms active / 128ms idle / 192ms deep-idle)
+ * - Dynamic EAS thread priority scaling (BACKGROUND on LITTLE cores when idle, AUDIO during speech)
+ * - Integer-only single-pass RMS + ZCR + lag-1 spectral ratio VAD with 320ms pre-roll ring buffer
+ * - Event-driven battery, power-saver, and screen-state BroadcastReceiver (zero polling IPCs)
+ * - Dynamic AcousticEchoCanceler gating (enabled only while device speaker output is active)
+ * - Adaptive fast endpointing, early pure-[unk] noise abort, and native Java wake-word/chatter filtering
  */
 public class AlwaysOnVoiceService extends Service {
     public static final String ACTION_START = "com.homecontrol.dashboard.action.START_ALWAYS_ON_VOICE";
@@ -2606,28 +2628,74 @@ public class AlwaysOnVoiceService extends Service {
     public static final String PREF_SENSITIVITY = "always_on_sensitivity";
     public static final String PREF_WAKE_LABEL = "always_on_wake_label";
     public static final String PREF_LOW_BATTERY_GUARD = "always_on_low_battery_guard";
+    public static final String PREF_CONVERSATION_GUARD = "always_on_conversation_guard";
     private static final String PREF_LAST_MODEL_PATH = "always_on_last_model_path";
     private static final String PREF_PENDING_TRANSCRIPTS = "always_on_pending_transcripts";
 
     private static final String CHANNEL_ID = "home-control-always-on-voice";
     private static final int NOTIFICATION_ID = 4109;
     private static final int SAMPLE_RATE = 16000;
-    private static final int FRAME_SAMPLES = 512; // 32ms per frame at 16 kHz
+    private static final int FRAME_SAMPLES = 512; // 32ms per sub-frame at 16 kHz
+    private static final int IDLE_BATCH_FRAMES = 4; // 128ms read batch during short idle (7.8 Hz wakeups)
+    private static final int DEEP_IDLE_BATCH_FRAMES = 6; // 192ms read batch during deep silence (5.2 Hz wakeups)
+    private static final long DEEP_IDLE_DELAY_SCREEN_OFF_MS = 4000L;
+    private static final long DEEP_IDLE_DELAY_SCREEN_ON_MS = 10000L;
     private static final int PRE_ROLL_FRAMES = 10; // 320ms ring buffer so first syllable is never clipped
     private static final int SPEECH_ONSET_FRAMES = 2; // 64ms consecutive speech-like frames to reject clicks/knocks
-    private static final double MIN_SPEECH_ZCR = 0.014;
+    private static final double MIN_SPEECH_ZCR = 0.012;
     private static final double MAX_SPEECH_ZCR = 0.48;
-    private static final long SILENCE_END_MS = 720L;
-    private static final long MAX_UTTERANCE_MS = 7500L;
+    private static final double MIN_SPEECH_HF_RATIO = 0.025; // Rejects low-frequency fan/AC/fridge hum
+    private static final double MAX_SPEECH_HF_RATIO = 1.55; // Rejects high-frequency hiss/clatter
+    private static final long SILENCE_END_FAST_MS = 380L; // Fast finalize when partial already forms a command
+    private static final long SILENCE_END_STANDARD_MS = 560L; // Standard silence finalize
+    private static final long SILENCE_END_WAKE_ONLY_MS = 640L; // Allows natural pause after wake word
+    private static final long SILENCE_END_POST_ENDPOINT_MS = 160L; // Fast exit after Kaldi acoustic endpoint
+    private static final long EARLY_UNK_ABORT_MS = 4200L; // Abort continuous non-command TV/music noise early
+    private static final long MAX_UTTERANCE_MS = 7000L;
+    private static final long PARTIAL_PROBE_INTERVAL_MS = 240L;
+    private static final long WAKE_ARMED_WINDOW_MS = 5000L; // Supports natural two-breath wake word + command
     private static final long PENDING_FRESHNESS_MS = 8000L;
-    private static final long BATTERY_CHECK_INTERVAL_MS = 15000L;
+    private static final long AUDIO_MODE_CHECK_INTERVAL_MS = 1200L;
+    private static final long WAKE_LOCK_TIMEOUT_MS = 10L * 60L * 1000L;
+    private static final long WAKE_LOCK_RENEW_INTERVAL_MS = 5L * 60L * 1000L;
     private static final int LOW_BATTERY_PAUSE_PCT = 15;
     private static final int LOW_BATTERY_RESUME_PCT = 18;
+
+    private static final Set<String> HUMAN_ADDRESSED_WORDS = new HashSet<>(Arrays.asList(
+        "عزیزم", "عزیز", "عزیزیم", "عزیزجان", "عشقم", "نفسم", "گلم",
+        "جونم", "جانم", "فدات", "قربونت", "دورت", "جیگرم", "خوشگلم",
+        "مامان", "مادر", "بابا", "پدر", "داداش", "ابجی", "خواهر", "برادر",
+        "همسر", "خانم", "اقا", "رفیق", "داش", "پسر", "دختر"
+    ));
+
+    private static final Set<String> CONVERSATION_GUARD_BLOCK_WORDS = new HashSet<>(Arrays.asList(
+        "نکن", "نکنی", "نکنید", "نکنیم", "نشه", "نشو", "نشود", "نمیشه", "نمیشود",
+        "نزن", "نزنید", "نبند", "نبندید", "نمیخوام", "نمیخواهم", "نباشه", "نباشد",
+        "دیروز", "پریروز", "دیشب", "پریشب", "پارسال", "قبلا", "یادمه",
+        "کردم", "کردی", "کرد", "کردیم", "کردند", "شدم", "شدی", "شد", "شدیم", "شدند",
+        "بود", "بودم", "بودی", "بودیم", "بودند", "میشد", "نشد", "نشده",
+        "نکردم", "نکردی", "نکرد", "نبود", "گفتم", "گفتی", "گفت", "گفتیم",
+        "اگه", "اگر", "شاید", "احتمالا", "کاش", "کاشکی"
+    ));
+
+    private static final Set<String> ACTION_HINT_WORDS = new HashSet<>(Arrays.asList(
+        "روشن", "روشنش", "روشنشو", "روشنشون", "روشنه", "روشنشه",
+        "خاموش", "خاموشش", "خاموششو", "خاموششون", "خاموشه", "خاموششه",
+        "فعال", "فعالش", "غیرفعال", "غیرفعالش", "وصل", "وصلش", "قطع", "قطعش",
+        "باز", "بازش", "بسته", "ببند", "ببندش",
+        "کن", "کنی", "کنید", "کنین", "بکن", "بکنید", "بکنین",
+        "بشه", "بشود", "شود", "شه", "میشه", "میشود", "بزن", "بزنید", "بزنین"
+    ));
 
     public interface EventListener {
         void onTranscript(String transcript, List<String> alternatives, long timestampMs);
         void onStateChanged(boolean running, String status, String error);
     }
+
+    private static final Object MODEL_POOL_LOCK = new Object();
+    private static Model sharedModel = null;
+    private static String sharedModelPath = "";
+    private static int sharedModelRefCount = 0;
 
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static final AtomicBoolean runningFlag = new AtomicBoolean(false);
@@ -2639,8 +2707,70 @@ public class AlwaysOnVoiceService extends Service {
     private final AtomicBoolean configReloadRequested = new AtomicBoolean(false);
     private volatile String activeModelPath = "";
     private volatile String activeRecognizerSignature = "";
+    private volatile String lastNotificationSignature = "";
+    private volatile int cachedBatteryPct = 100;
+    private volatile boolean cachedCharging = false;
+    private volatile boolean cachedPowerSaveMode = false;
+    private volatile boolean cachedScreenOff = false;
+    private volatile long wakeLockLastAcquiredMs = 0L;
+    private long wakeArmedUntilMs = 0L;
     private Thread workerThread;
     private PowerManager.WakeLock wakeLock;
+
+    /**
+     * Acquires a shared, reference-counted Vosk Model so Always-On listening and
+     * Push-to-Talk never hold duplicate 50-150 MB native model copies in RAM.
+     */
+    public static Model acquireSharedModel(String modelPath) throws IOException {
+        synchronized (MODEL_POOL_LOCK) {
+            if (sharedModel != null && modelPath.equals(sharedModelPath)) {
+                sharedModelRefCount++;
+                return sharedModel;
+            }
+            Model loaded = new Model(modelPath);
+            if (sharedModel != null && sharedModelRefCount <= 0) {
+                try { sharedModel.close(); } catch (RuntimeException ignored) {}
+                sharedModel = null;
+                sharedModelPath = "";
+            }
+            if (sharedModel == null) {
+                sharedModel = loaded;
+                sharedModelPath = modelPath;
+                sharedModelRefCount = 1;
+                return loaded;
+            }
+            return loaded;
+        }
+    }
+
+    public static void releaseSharedModel(Model model) {
+        if (model == null) return;
+        synchronized (MODEL_POOL_LOCK) {
+            if (model == sharedModel) {
+                sharedModelRefCount = Math.max(0, sharedModelRefCount - 1);
+                if (sharedModelRefCount == 0) {
+                    Model toClose = sharedModel;
+                    sharedModel = null;
+                    sharedModelPath = "";
+                    try { toClose.close(); } catch (RuntimeException ignored) {}
+                }
+                return;
+            }
+        }
+        try { model.close(); } catch (RuntimeException ignored) {}
+    }
+
+    public static boolean hasSharedModelForPath(File modelDirectory) {
+        if (modelDirectory == null) return false;
+        try {
+            String canonical = modelDirectory.getCanonicalPath();
+            synchronized (MODEL_POOL_LOCK) {
+                return sharedModel != null && sharedModelRefCount > 0 && canonical.equals(sharedModelPath);
+            }
+        } catch (IOException ignored) {
+            return false;
+        }
+    }
 
     public static boolean isRunning() {
         return runningFlag.get();
@@ -2727,7 +2857,7 @@ public class AlwaysOnVoiceService extends Service {
         if (ACTION_RELOAD_CONFIG.equals(action)) {
             if (runningFlag.get()) {
                 configReloadRequested.set(true);
-                updateForegroundNotification();
+                updateForegroundNotificationIfChanged();
             }
             return START_STICKY;
         }
@@ -2754,7 +2884,7 @@ public class AlwaysOnVoiceService extends Service {
             return START_NOT_STICKY;
         }
 
-        acquireWakeLock();
+        acquireOrRenewWakeLock(true);
         if (workerThread != null && workerThread.isAlive()) {
             configReloadRequested.set(true);
             return START_STICKY;
@@ -2789,6 +2919,7 @@ public class AlwaysOnVoiceService extends Service {
             }
         }
         releaseWakeLock();
+        lastNotificationSignature = "";
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 stopForeground(STOP_FOREGROUND_REMOVE);
@@ -2799,14 +2930,20 @@ public class AlwaysOnVoiceService extends Service {
         notifyState(false, status, error);
     }
 
-    private synchronized void acquireWakeLock() {
-        if (wakeLock != null && wakeLock.isHeld()) return;
+    private synchronized void acquireOrRenewWakeLock(boolean force) {
+        long now = SystemClock.elapsedRealtime();
+        if (!force && wakeLock != null && wakeLock.isHeld() && (now - wakeLockLastAcquiredMs) < WAKE_LOCK_RENEW_INTERVAL_MS) {
+            return;
+        }
         try {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm != null) {
-                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, getPackageName() + ":AlwaysOnVoice");
-                wakeLock.setReferenceCounted(false);
-                wakeLock.acquire();
+                if (wakeLock == null) {
+                    wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, getPackageName() + ":AlwaysOnVoice");
+                    wakeLock.setReferenceCounted(false);
+                }
+                wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS);
+                wakeLockLastAcquiredMs = now;
             }
         } catch (RuntimeException ignored) {}
     }
@@ -2814,6 +2951,7 @@ public class AlwaysOnVoiceService extends Service {
     private synchronized void releaseWakeLock() {
         PowerManager.WakeLock lock = wakeLock;
         wakeLock = null;
+        wakeLockLastAcquiredMs = 0L;
         if (lock != null) {
             try {
                 if (lock.isHeld()) lock.release();
@@ -2821,7 +2959,7 @@ public class AlwaysOnVoiceService extends Service {
         }
     }
 
-    private Notification buildForegroundNotification() {
+    private Notification buildForegroundNotification(String statusSnapshot, String wakeLabel) {
         NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager != null) {
             NotificationChannel channel = new NotificationChannel(
@@ -2835,9 +2973,6 @@ public class AlwaysOnVoiceService extends Service {
             manager.createNotificationChannel(channel);
         }
 
-        SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
-        String wakeLabel = prefs.getString(PREF_WAKE_LABEL, "");
-        String statusSnapshot = currentStatus;
         String title = "گوش دادن همیشگی فعال است";
         String contentText;
         if ("battery_paused".equals(statusSnapshot)) {
@@ -2845,8 +2980,8 @@ public class AlwaysOnVoiceService extends Service {
             contentText = "صرفه‌جویی باتری (زیر ۱۵٪) · پس از شارژ به‌طور خودکار ادامه می‌یابد";
         } else if ("paused".equals(statusSnapshot)) {
             contentText = "موقتاً متوقف به‌دلیل تماس تلفنی یا ضبط دستی";
-        } else if (wakeLabel != null && !wakeLabel.trim().isEmpty()) {
-            contentText = "آماده شنیدن «" + wakeLabel.trim() + "» (آفلاین · Vosk)";
+        } else if (wakeLabel != null && !wakeLabel.isEmpty()) {
+            contentText = "آماده شنیدن «" + wakeLabel + "» (آفلاین · Vosk)";
         } else {
             contentText = "آماده شنیدن فرمان صوتی مستقیم (آفلاین · Vosk)";
         }
@@ -2892,7 +3027,11 @@ public class AlwaysOnVoiceService extends Service {
     }
 
     private void startForegroundWithNotification() {
-        Notification notification = buildForegroundNotification();
+        SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
+        String wakeLabel = safeTrim(prefs.getString(PREF_WAKE_LABEL, ""));
+        String statusSnapshot = currentStatus;
+        lastNotificationSignature = statusSnapshot + "|" + wakeLabel;
+        Notification notification = buildForegroundNotification(statusSnapshot, wakeLabel);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
         } else {
@@ -2900,13 +3039,207 @@ public class AlwaysOnVoiceService extends Service {
         }
     }
 
-    private void updateForegroundNotification() {
+    private void updateForegroundNotificationIfChanged() {
+        SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
+        String wakeLabel = safeTrim(prefs.getString(PREF_WAKE_LABEL, ""));
+        String statusSnapshot = currentStatus;
+        String nextSignature = statusSnapshot + "|" + wakeLabel;
+        if (nextSignature.equals(lastNotificationSignature)) {
+            return;
+        }
+        lastNotificationSignature = nextSignature;
         NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager != null) {
             try {
-                manager.notify(NOTIFICATION_ID, buildForegroundNotification());
+                manager.notify(NOTIFICATION_ID, buildForegroundNotification(statusSnapshot, wakeLabel));
             } catch (RuntimeException ignored) {}
         }
+    }
+
+    private static String safeTrim(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    /**
+     * Zero-regex fast Persian normalizer matching TypeScript normalizeStrictVoicePhrase
+     * for low-overhead native pre-filtering (wake-word gate & human-addressed rejection).
+     */
+    private static String normalizePersianFast(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        int len = raw.length();
+        StringBuilder sb = new StringBuilder(len);
+        boolean prevSpace = true;
+        for (int i = 0; i < len; i++) {
+            char c = raw.charAt(i);
+            if (c <= ' ' || c == '\u200c' || c == '\u200d' || c == '\u00a0' || c == '\u060c' || c == '\u061b' || c == '\u061f') {
+                if (!prevSpace) {
+                    sb.append(' ');
+                    prevSpace = true;
+                }
+                continue;
+            }
+            if ((c >= '\u064b' && c <= '\u065f') || c == '\u0670') {
+                continue;
+            }
+            if (c == '\u064a' || c == '\u0649') c = '\u06cc'; // ي/ى -> ی
+            else if (c == '\u0643') c = '\u06a9'; // ك -> ک
+            else if (c == '\u0629' || c == '\u06c0') c = '\u0647'; // ة/ۀ -> ه
+            else if (c == '\u0623' || c == '\u0625' || c == '\u0622') c = '\u0627'; // أ/إ/آ -> ا
+            else if (c >= 'A' && c <= 'Z') c = (char) (c + 32);
+            sb.append(c);
+            prevSpace = false;
+        }
+        int outLen = sb.length();
+        if (outLen > 0 && sb.charAt(outLen - 1) == ' ') {
+            sb.setLength(outLen - 1);
+        }
+        return sb.toString();
+    }
+
+    private static String foldPersianPhonetics(String normalized) {
+        if (normalized.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder(normalized.length());
+        for (int i = 0; i < normalized.length(); i++) {
+            char c = normalized.charAt(i);
+            switch (c) {
+                case '\u063a': sb.append('\u0642'); break; // غ -> ق
+                case '\u0635':
+                case '\u062b': sb.append('\u0633'); break; // ص/ث -> س
+                case '\u0636':
+                case '\u0638':
+                case '\u0630': sb.append('\u0632'); break; // ض/ظ/ذ -> ز
+                case '\u0647': sb.append('\u062d'); break; // ه -> ح
+                case '\u0637': sb.append('\u062a'); break; // ط -> ت
+                default: sb.append(c); break;
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String foldColloquialWord(String word) {
+        if ("خونه".equals(word) || "خون".equals(word)) return "خانه";
+        if (word.endsWith("خونه") && word.length() > 4) {
+            return word.substring(0, word.length() - 4) + "خانه";
+        }
+        return word;
+    }
+
+    private static boolean shouldDropInNativeGuard(String rawTranscript, boolean strictConversationGuard) {
+        String normalized = normalizePersianFast(rawTranscript);
+        if (normalized.isEmpty()) return true;
+        int start = 0;
+        int len = normalized.length();
+        for (int i = 0; i <= len; i++) {
+            if (i == len || normalized.charAt(i) == ' ') {
+                if (i > start) {
+                    String token = normalized.substring(start, i);
+                    if (HUMAN_ADDRESSED_WORDS.contains(token)) return true;
+                    if (strictConversationGuard && CONVERSATION_GUARD_BLOCK_WORDS.contains(token)) return true;
+                }
+                start = i + 1;
+            }
+        }
+        return false;
+    }
+
+    private static double boundedSimilarity(String a, String b, double minThreshold) {
+        if (a.equals(b)) return 1.0;
+        int lenA = a.length();
+        int lenB = b.length();
+        if (lenA == 0 || lenB == 0) return 0.0;
+        if (lenA > lenB) {
+            String tmp = a; a = b; b = tmp;
+            int t = lenA; lenA = lenB; lenB = t;
+        }
+        int maxLen = lenB;
+        if (((double) lenA / maxLen) < minThreshold) return 0.0;
+        int maxDist = (int) Math.floor(maxLen * (1.0 - minThreshold) + 1e-9);
+        int[] row = new int[lenA + 1];
+        for (int j = 0; j <= lenA; j++) row[j] = j;
+        for (int i = 1; i <= lenB; i++) {
+            int prevDiag = row[0];
+            row[0] = i;
+            int prevLeft = i;
+            int rowMin = i;
+            char cb = b.charAt(i - 1);
+            for (int j = 1; j <= lenA; j++) {
+                int temp = row[j];
+                int cost = a.charAt(j - 1) == cb ? prevDiag : prevDiag + 1;
+                int del = temp + 1;
+                int ins = prevLeft + 1;
+                int best = Math.min(cost, Math.min(del, ins));
+                row[j] = best;
+                prevLeft = best;
+                prevDiag = temp;
+                if (best < rowMin) rowMin = best;
+            }
+            if (rowMin > maxDist) return 0.0;
+        }
+        return (double) (maxLen - row[lenA]) / maxLen;
+    }
+
+    /**
+     * Native wake-word match result:
+     * 0 = no match, 1 = wake word only (arm 5s command window), 2 = wake word + command remainder.
+     */
+    private static int evaluateWakeWordMatch(String transcript, String wakeLabel) {
+        String cleanWake = normalizePersianFast(wakeLabel);
+        if (cleanWake.isEmpty()) return 2;
+        String cleanTranscript = normalizePersianFast(transcript);
+        if (cleanTranscript.isEmpty()) return 0;
+
+        String[] wakeRaw = cleanWake.split(" ");
+        String[] transRaw = cleanTranscript.split(" ");
+        if (wakeRaw.length == 0 || transRaw.length < wakeRaw.length) return 0;
+
+        StringBuilder wakeSb = new StringBuilder(cleanWake.length());
+        for (int i = 0; i < wakeRaw.length; i++) {
+            if (i > 0) wakeSb.append(' ');
+            wakeSb.append(foldColloquialWord(wakeRaw[i]));
+        }
+        String wakePhonetic = foldPersianPhonetics(wakeSb.toString());
+        String wakeCompact = wakePhonetic.replace(" ", "");
+        double threshold = wakePhonetic.length() <= 5 ? 0.78 : 0.80;
+
+        int minWindow = Math.max(1, wakeRaw.length - 1);
+        int maxWindow = Math.min(transRaw.length, wakeRaw.length + 1);
+
+        for (int start = 0; start < transRaw.length; start++) {
+            for (int len = maxWindow; len >= minWindow; len--) {
+                if (start + len > transRaw.length) continue;
+                StringBuilder sliceSb = new StringBuilder();
+                for (int k = 0; k < len; k++) {
+                    if (k > 0) sliceSb.append(' ');
+                    sliceSb.append(foldColloquialWord(transRaw[start + k]));
+                }
+                String slicePhonetic = foldPersianPhonetics(sliceSb.toString());
+                double score = boundedSimilarity(wakePhonetic, slicePhonetic, threshold);
+                if (score < threshold) {
+                    String sliceCompact = slicePhonetic.replace(" ", "");
+                    score = boundedSimilarity(wakeCompact, sliceCompact, threshold);
+                }
+                if (score >= threshold) {
+                    boolean hasRemainder = (start + len) < transRaw.length;
+                    return hasRemainder ? 2 : 1;
+                }
+            }
+        }
+        return 0;
+    }
+
+    private static boolean doesPartialLookLikeCompleteCommand(String cleanPartial, String wakeLabel) {
+        if (cleanPartial == null || cleanPartial.isEmpty()) return false;
+        String normalized = normalizePersianFast(cleanPartial);
+        if (normalized.isEmpty()) return false;
+        if (wakeLabel != null && !wakeLabel.isEmpty()) {
+            int wakeMatch = evaluateWakeWordMatch(cleanPartial, wakeLabel);
+            if (wakeMatch == 1) return false; // User only said wake word so far; keep waiting for command
+        }
+        String[] parts = normalized.split(" ");
+        if (parts.length < 2) return false;
+        String last = parts[parts.length - 1];
+        String prev = parts[parts.length - 2];
+        return ACTION_HINT_WORDS.contains(last) || ACTION_HINT_WORDS.contains(prev);
     }
 
     /**
@@ -2935,6 +3268,16 @@ public class AlwaysOnVoiceService extends Service {
         return cleaned.length() < 2 ? "" : cleaned;
     }
 
+    private String parsePartialText(String payload) {
+        if (payload == null || payload.isEmpty()) return "";
+        try {
+            JSONObject obj = new JSONObject(payload);
+            return cleanVoskText(obj.optString("partial", ""));
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
     private List<String> parseCandidates(String payload) {
         List<String> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -2956,6 +3299,69 @@ public class AlwaysOnVoiceService extends Service {
             }
         } catch (Exception ignored) {}
         return out;
+    }
+
+    /**
+     * Native pre-filter executed before waking Chromium WebView:
+     * 1. Drops definitely human-addressed/emotional speech (preserving N-best rescue if another hypothesis is clean).
+     * 2. When wake word is active, drops non-wake-word room conversation completely in Java and supports
+     *    both single-breath ("هی خانه لامپ روشن کن") and two-breath ("هی خانه" ... 5s window ... "لامپ روشن کن") speech.
+     */
+    private void handleRecognizedCandidates(
+        List<String> rawCandidates,
+        String wakeLabel,
+        boolean strictConversationGuard,
+        long nowMs
+    ) {
+        if (rawCandidates == null || rawCandidates.isEmpty()) return;
+
+        List<String> nonHuman = new ArrayList<>(rawCandidates.size());
+        for (String cand : rawCandidates) {
+            if (!shouldDropInNativeGuard(cand, strictConversationGuard)) {
+                nonHuman.add(cand);
+            }
+        }
+        if (nonHuman.isEmpty()) return;
+
+        if (wakeLabel == null || wakeLabel.isEmpty()) {
+            dispatchCandidates(nonHuman);
+            return;
+        }
+
+        if (nowMs < wakeArmedUntilMs) {
+            wakeArmedUntilMs = 0L;
+            List<String> armed = new ArrayList<>(nonHuman.size());
+            for (String cand : nonHuman) {
+                int match = evaluateWakeWordMatch(cand, wakeLabel);
+                if (match == 2) {
+                    armed.add(cand);
+                } else if (match == 0) {
+                    armed.add(wakeLabel + " " + cand);
+                }
+            }
+            if (!armed.isEmpty()) {
+                dispatchCandidates(armed);
+            }
+            return;
+        }
+
+        List<String> wakeWithCommand = new ArrayList<>(nonHuman.size());
+        boolean wakeOnlyDetected = false;
+        for (String cand : nonHuman) {
+            int match = evaluateWakeWordMatch(cand, wakeLabel);
+            if (match == 2) {
+                wakeWithCommand.add(cand);
+            } else if (match == 1) {
+                wakeOnlyDetected = true;
+            }
+        }
+
+        if (!wakeWithCommand.isEmpty()) {
+            wakeArmedUntilMs = 0L;
+            dispatchCandidates(wakeWithCommand);
+        } else if (wakeOnlyDetected) {
+            wakeArmedUntilMs = nowMs + WAKE_ARMED_WINDOW_MS;
+        }
     }
 
     private void dispatchCandidates(List<String> candidates) {
@@ -3042,25 +3448,24 @@ public class AlwaysOnVoiceService extends Service {
             || mode == AudioManager.MODE_RINGTONE;
     }
 
-    private boolean shouldPauseForBattery(PowerManager powerManager, boolean currentlyBatteryPaused) {
-        try {
-            if (powerManager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && powerManager.isPowerSaveMode()) {
-                return true;
-            }
-            Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-            if (battery == null) return false;
-            int status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
-            boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING
-                || status == BatteryManager.BATTERY_STATUS_FULL;
-            if (charging) return false;
-            int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
-            int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
-            if (level < 0 || scale <= 0) return false;
-            int pct = (level * 100) / scale;
-            return currentlyBatteryPaused ? pct < LOW_BATTERY_RESUME_PCT : pct <= LOW_BATTERY_PAUSE_PCT;
-        } catch (RuntimeException ignored) {
-            return false;
+    private void updateBatterySnapshotFromIntent(Intent battery) {
+        if (battery == null) return;
+        int status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+        cachedCharging = status == BatteryManager.BATTERY_STATUS_CHARGING
+            || status == BatteryManager.BATTERY_STATUS_FULL;
+        int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+        int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+        if (level >= 0 && scale > 0) {
+            cachedBatteryPct = (level * 100) / scale;
         }
+    }
+
+    private boolean isBatteryPauseRequired(boolean lowBatteryGuard, boolean currentlyBatteryPaused) {
+        if (!lowBatteryGuard) return false;
+        if (cachedPowerSaveMode) return true;
+        if (cachedCharging) return false;
+        int pct = cachedBatteryPct;
+        return currentlyBatteryPaused ? pct < LOW_BATTERY_RESUME_PCT : pct <= LOW_BATTERY_PAUSE_PCT;
     }
 
     private AudioRecord createAudioRecord(int bufferBytes) {
@@ -3100,36 +3505,46 @@ public class AlwaysOnVoiceService extends Service {
     }
 
     /**
-     * Zero-allocation single-pass frame analyzer returning [RMS, ZeroCrossingRate].
-     * Combines energy and zero-crossing rate so steady fan/AC hum and high-frequency hiss
-     * are rejected before waking Kaldi.
+     * Zero-allocation integer-only single-pass frame analyzer returning [meanSq, zcr, hfRatio].
+     * Avoids floating-point math and Math.sqrt inside the 512-sample hot loop while separating
+     * human speech band energy from low-frequency fan/AC hum and high-frequency hiss/clatter.
      */
-    private void computeFrameMetrics(short[] buffer, int length, double[] outMetrics) {
+    private static void computeFrameMetrics(short[] buffer, int offset, int length, double[] outMetrics) {
         if (length <= 0) {
             outMetrics[0] = 0.0;
             outMetrics[1] = 0.0;
+            outMetrics[2] = 0.0;
             return;
         }
-        double sumSq = 0.0;
+        long sumSq = 0L;
+        long diffSumSq = 0L;
         int crossings = 0;
-        short prev = buffer[0];
-        sumSq += (double) prev * prev;
-        for (int i = 1; i < length; i++) {
-            short cur = buffer[i];
-            sumSq += (double) cur * cur;
+        int prev = buffer[offset];
+        sumSq += (long) prev * prev;
+        int end = offset + length;
+        for (int i = offset + 1; i < end; i++) {
+            int cur = buffer[i];
+            sumSq += (long) cur * cur;
+            int diff = cur - prev;
+            diffSumSq += (long) diff * diff;
             if ((prev >= 0 && cur < 0) || (prev < 0 && cur >= 0)) {
                 crossings++;
             }
             prev = cur;
         }
-        outMetrics[0] = Math.sqrt(sumSq / length);
+        outMetrics[0] = (double) sumSq / length;
         outMetrics[1] = length > 1 ? ((double) crossings / (length - 1)) : 0.0;
+        outMetrics[2] = sumSq > 0L ? ((double) diffSumSq / (double) sumSq) : 0.0;
+    }
+
+    private static void applyWorkerPriority(boolean highPriority) {
+        try {
+            Process.setThreadPriority(highPriority ? Process.THREAD_PRIORITY_AUDIO : Process.THREAD_PRIORITY_BACKGROUND);
+        } catch (RuntimeException ignored) {}
     }
 
     private void runRecognitionLoop() {
-        try {
-            Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
-        } catch (RuntimeException ignored) {}
+        applyWorkerPriority(false);
         try {
             LibVosk.setLogLevel(LogLevel.WARNINGS);
         } catch (Throwable ignored) {}
@@ -3140,49 +3555,120 @@ public class AlwaysOnVoiceService extends Service {
         NoiseSuppressor noiseSuppressor = null;
         AutomaticGainControl agc = null;
         AcousticEchoCanceler aec = null;
+        BroadcastReceiver systemStateReceiver = null;
 
         try {
             SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
-            model = new Model(activeModelPath);
+            PowerManager powerManager = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            AudioManager audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+
+            if (powerManager != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    cachedPowerSaveMode = powerManager.isPowerSaveMode();
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
+                    cachedScreenOff = !powerManager.isInteractive();
+                }
+            }
+            try {
+                updateBatterySnapshotFromIntent(registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
+            } catch (RuntimeException ignored) {}
+
+            systemStateReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (intent == null) return;
+                    String action = intent.getAction();
+                    if (Intent.ACTION_BATTERY_CHANGED.equals(action)) {
+                        updateBatterySnapshotFromIntent(intent);
+                    } else if (PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(action)) {
+                        if (powerManager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                            cachedPowerSaveMode = powerManager.isPowerSaveMode();
+                        }
+                    } else if (Intent.ACTION_SCREEN_OFF.equals(action)) {
+                        cachedScreenOff = true;
+                    } else if (Intent.ACTION_SCREEN_ON.equals(action)) {
+                        cachedScreenOff = false;
+                    }
+                }
+            };
+            try {
+                IntentFilter filter = new IntentFilter();
+                filter.addAction(Intent.ACTION_BATTERY_CHANGED);
+                filter.addAction(Intent.ACTION_SCREEN_ON);
+                filter.addAction(Intent.ACTION_SCREEN_OFF);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    registerReceiver(systemStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                } else {
+                    registerReceiver(systemStateReceiver, filter);
+                }
+            } catch (RuntimeException ignored) {
+                systemStateReceiver = null;
+            }
+
+            model = acquireSharedModel(activeModelPath);
             recognizer = createRecognizer(model, prefs);
             notifyState(true, "listening", null);
 
-            AudioManager audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-            PowerManager powerManager = (PowerManager) getSystemService(Context.POWER_SERVICE);
             int minBuf = AudioRecord.getMinBufferSize(
                 SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT
             );
-            int recordBufferBytes = Math.max(minBuf * 2, FRAME_SAMPLES * 2 * 8);
+            // ~768ms DMA ring buffer lets the CPU sleep up to 192ms between idle reads without overruns
+            int recordBufferBytes = Math.max(minBuf * 4, FRAME_SAMPLES * DEEP_IDLE_BATCH_FRAMES * 2 * 4);
 
-            short[] frame = new short[FRAME_SAMPLES];
+            short[] readChunk = new short[FRAME_SAMPLES * DEEP_IDLE_BATCH_FRAMES];
+            short[] activeFrame = new short[FRAME_SAMPLES];
             short[][] preRoll = new short[PRE_ROLL_FRAMES][FRAME_SAMPLES];
             int[] preRollLen = new int[PRE_ROLL_FRAMES];
-            double[] metrics = new double[2];
+            double[] metrics = new double[3];
             int preRollIndex = 0;
             boolean preRollWrapped = false;
 
             boolean inSpeech = false;
+            boolean highPriorityActive = false;
+            boolean endpointDispatchedInUtterance = false;
+            boolean hasRecognizedWordInUtterance = false;
+            boolean partialLooksComplete = false;
             int consecutiveSpeechFrames = 0;
             long speechStartMs = 0L;
             long lastVoiceMs = 0L;
-            long lastBatteryCheckMs = 0L;
+            long lastActivityMs = SystemClock.elapsedRealtime();
+            long lastPartialProbeMs = 0L;
+            long lastAudioModeCheckMs = 0L;
+            boolean cachedPhoneCallActive = false;
+            boolean lastAecEnabled = false;
             boolean batteryPaused = false;
-            double noiseFloorRms = 180.0;
+            double noiseFloorSq = 180.0 * 180.0;
 
             String sensitivity = prefs.getString(PREF_SENSITIVITY, "balanced");
             boolean lowBatteryGuard = prefs.getBoolean(PREF_LOW_BATTERY_GUARD, true);
+            boolean grammarEnabled = prefs.getBoolean(PREF_GRAMMAR_ENABLED, true);
+            boolean conversationGuard = prefs.getBoolean(PREF_CONVERSATION_GUARD, true);
+            String wakeLabel = safeTrim(prefs.getString(PREF_WAKE_LABEL, ""));
             double minThreshold = "quiet".equals(sensitivity) ? 220.0 : ("noisy".equals(sensitivity) ? 580.0 : 360.0);
             double floorMultiplier = "quiet".equals(sensitivity) ? 2.1 : ("noisy".equals(sensitivity) ? 3.2 : 2.6);
+            double minThresholdSq = minThreshold * minThreshold;
+            double floorMultiplierSq = floorMultiplier * floorMultiplier;
+            double dynamicThresholdSq = Math.max(minThresholdSq, noiseFloorSq * floorMultiplierSq);
 
             while (!stopRequested.get() && !Thread.currentThread().isInterrupted()) {
                 if (configReloadRequested.compareAndSet(true, false)) {
                     sensitivity = prefs.getString(PREF_SENSITIVITY, "balanced");
                     lowBatteryGuard = prefs.getBoolean(PREF_LOW_BATTERY_GUARD, true);
+                    grammarEnabled = prefs.getBoolean(PREF_GRAMMAR_ENABLED, true);
+                    conversationGuard = prefs.getBoolean(PREF_CONVERSATION_GUARD, true);
+                    wakeLabel = safeTrim(prefs.getString(PREF_WAKE_LABEL, ""));
                     minThreshold = "quiet".equals(sensitivity) ? 220.0 : ("noisy".equals(sensitivity) ? 580.0 : 360.0);
                     floorMultiplier = "quiet".equals(sensitivity) ? 2.1 : ("noisy".equals(sensitivity) ? 3.2 : 2.6);
-                    lastBatteryCheckMs = 0L;
+                    minThresholdSq = minThreshold * minThreshold;
+                    floorMultiplierSq = floorMultiplier * floorMultiplier;
+                    dynamicThresholdSq = Math.max(minThresholdSq, noiseFloorSq * floorMultiplierSq);
+                    wakeArmedUntilMs = 0L;
 
                     String nextSignature = computeRecognizerSignature(prefs);
                     if (!nextSignature.equals(activeRecognizerSignature)) {
@@ -3192,16 +3678,34 @@ public class AlwaysOnVoiceService extends Service {
                         recognizer = createRecognizer(model, prefs);
                         inSpeech = false;
                         consecutiveSpeechFrames = 0;
+                        if (highPriorityActive) {
+                            applyWorkerPriority(false);
+                            highPriorityActive = false;
+                        }
                     }
                 }
 
                 long loopNow = SystemClock.elapsedRealtime();
-                if (!inSpeech && (loopNow - lastBatteryCheckMs) >= BATTERY_CHECK_INTERVAL_MS) {
-                    lastBatteryCheckMs = loopNow;
-                    batteryPaused = lowBatteryGuard && shouldPauseForBattery(powerManager, batteryPaused);
+                batteryPaused = isBatteryPauseRequired(lowBatteryGuard, batteryPaused);
+
+                if (!inSpeech && (loopNow - lastAudioModeCheckMs) >= AUDIO_MODE_CHECK_INTERVAL_MS) {
+                    lastAudioModeCheckMs = loopNow;
+                    cachedPhoneCallActive = isPhoneCallActive(audioManager);
+                    if (aec != null && audioManager != null) {
+                        boolean speakerActive = audioManager.isMusicActive();
+                        if (speakerActive != lastAecEnabled) {
+                            try {
+                                aec.setEnabled(speakerActive);
+                                lastAecEnabled = speakerActive;
+                            } catch (RuntimeException ignored) {}
+                        }
+                    }
+                    if (!batteryPaused && !cachedPhoneCallActive && !pausedForPushToTalk.get()) {
+                        acquireOrRenewWakeLock(false);
+                    }
                 }
 
-                boolean pausedForAudio = pausedForPushToTalk.get() || isPhoneCallActive(audioManager);
+                boolean pausedForAudio = pausedForPushToTalk.get() || cachedPhoneCallActive;
                 if (pausedForAudio || batteryPaused) {
                     String pauseStatus = batteryPaused ? "battery_paused" : "paused";
                     if (audioRecord != null || !pauseStatus.equals(currentStatus)) {
@@ -3210,18 +3714,24 @@ public class AlwaysOnVoiceService extends Service {
                             inSpeech = false;
                             consecutiveSpeechFrames = 0;
                         }
+                        if (highPriorityActive) {
+                            applyWorkerPriority(false);
+                            highPriorityActive = false;
+                        }
+                        wakeArmedUntilMs = 0L;
                         releaseAudioEffects(noiseSuppressor, agc, aec);
                         noiseSuppressor = null;
                         agc = null;
                         aec = null;
+                        lastAecEnabled = false;
                         releaseAudioRecord(audioRecord);
                         audioRecord = null;
                         releaseWakeLock();
                         notifyState(true, pauseStatus, null);
-                        updateForegroundNotification();
+                        updateForegroundNotificationIfChanged();
                     }
                     try {
-                        Thread.sleep(batteryPaused ? 2500L : 180L);
+                        Thread.sleep(batteryPaused ? 2500L : 220L);
                     } catch (InterruptedException interrupted) {
                         break;
                     }
@@ -3229,7 +3739,7 @@ public class AlwaysOnVoiceService extends Service {
                 }
 
                 if (audioRecord == null) {
-                    acquireWakeLock();
+                    acquireOrRenewWakeLock(true);
                     audioRecord = createAudioRecord(recordBufferBytes);
                     if (audioRecord == null) {
                         try {
@@ -3255,19 +3765,25 @@ public class AlwaysOnVoiceService extends Service {
                     try {
                         if (AcousticEchoCanceler.isAvailable()) {
                             aec = AcousticEchoCanceler.create(sessionId);
-                            if (aec != null) aec.setEnabled(true);
+                            if (aec != null) {
+                                boolean speakerActive = audioManager != null && audioManager.isMusicActive();
+                                aec.setEnabled(speakerActive);
+                                lastAecEnabled = speakerActive;
+                            }
                         }
                     } catch (RuntimeException ignored) {}
 
                     try {
                         audioRecord.startRecording();
+                        lastActivityMs = SystemClock.elapsedRealtime();
                         notifyState(true, "listening", null);
-                        updateForegroundNotification();
+                        updateForegroundNotificationIfChanged();
                     } catch (RuntimeException startErr) {
                         releaseAudioEffects(noiseSuppressor, agc, aec);
                         noiseSuppressor = null;
                         agc = null;
                         aec = null;
+                        lastAecEnabled = false;
                         releaseAudioRecord(audioRecord);
                         audioRecord = null;
                         try {
@@ -3279,8 +3795,19 @@ public class AlwaysOnVoiceService extends Service {
                     }
                 }
 
-                int read = audioRecord.read(frame, 0, FRAME_SAMPLES);
-                if (read <= 0) {
+                int desiredReadSamples;
+                if (inSpeech || consecutiveSpeechFrames > 0 || loopNow < wakeArmedUntilMs) {
+                    desiredReadSamples = FRAME_SAMPLES; // 32ms low-latency streaming
+                } else {
+                    long silentForMs = loopNow - lastActivityMs;
+                    long deepIdleThreshold = cachedScreenOff ? DEEP_IDLE_DELAY_SCREEN_OFF_MS : DEEP_IDLE_DELAY_SCREEN_ON_MS;
+                    desiredReadSamples = silentForMs >= deepIdleThreshold
+                        ? (FRAME_SAMPLES * DEEP_IDLE_BATCH_FRAMES)
+                        : (FRAME_SAMPLES * IDLE_BATCH_FRAMES);
+                }
+
+                int totalRead = audioRecord.read(readChunk, 0, desiredReadSamples);
+                if (totalRead <= 0) {
                     try {
                         Thread.sleep(25L);
                     } catch (InterruptedException interrupted) {
@@ -3289,65 +3816,144 @@ public class AlwaysOnVoiceService extends Service {
                     continue;
                 }
 
-                long now = SystemClock.elapsedRealtime();
-                computeFrameMetrics(frame, read, metrics);
-                double rms = metrics[0];
-                double zcr = metrics[1];
-                double dynamicThreshold = Math.max(minThreshold, noiseFloorRms * floorMultiplier);
-                boolean speechLikeBand = zcr >= MIN_SPEECH_ZCR && zcr <= MAX_SPEECH_ZCR;
+                long readDoneMs = SystemClock.elapsedRealtime();
+                for (int offset = 0; offset < totalRead; offset += FRAME_SAMPLES) {
+                    int subLen = Math.min(FRAME_SAMPLES, totalRead - offset);
+                    long subNow = totalRead <= FRAME_SAMPLES
+                        ? readDoneMs
+                        : readDoneMs - (((long) (totalRead - (offset + subLen)) * 1000L) / SAMPLE_RATE);
 
-                if (!inSpeech) {
-                    if (rms >= dynamicThreshold && speechLikeBand) {
-                        consecutiveSpeechFrames++;
-                        System.arraycopy(frame, 0, preRoll[preRollIndex], 0, read);
-                        preRollLen[preRollIndex] = read;
-                        preRollIndex = (preRollIndex + 1) % PRE_ROLL_FRAMES;
-                        if (preRollIndex == 0) preRollWrapped = true;
+                    computeFrameMetrics(readChunk, offset, subLen, metrics);
+                    double meanSq = metrics[0];
+                    double zcr = metrics[1];
+                    double hfRatio = metrics[2];
+                    boolean speechLikeBand =
+                        zcr >= MIN_SPEECH_ZCR && zcr <= MAX_SPEECH_ZCR &&
+                        hfRatio >= MIN_SPEECH_HF_RATIO && hfRatio <= MAX_SPEECH_HF_RATIO;
 
-                        if (consecutiveSpeechFrames >= SPEECH_ONSET_FRAMES) {
-                            inSpeech = true;
-                            consecutiveSpeechFrames = 0;
-                            speechStartMs = now;
-                            lastVoiceMs = now;
-                            // Flush 320ms circular pre-roll so the first syllable is preserved
-                            int totalPreRoll = preRollWrapped ? PRE_ROLL_FRAMES : preRollIndex;
-                            int startSlot = preRollWrapped ? preRollIndex : 0;
-                            for (int i = 0; i < totalPreRoll; i++) {
-                                int slot = (startSlot + i) % PRE_ROLL_FRAMES;
-                                int len = preRollLen[slot];
-                                if (len > 0) {
-                                    if (recognizer.acceptWaveForm(preRoll[slot], len)) {
-                                        dispatchCandidates(parseCandidates(recognizer.getResult()));
+                    if (!inSpeech) {
+                        if (meanSq >= dynamicThresholdSq && speechLikeBand) {
+                            consecutiveSpeechFrames++;
+                            System.arraycopy(readChunk, offset, preRoll[preRollIndex], 0, subLen);
+                            preRollLen[preRollIndex] = subLen;
+                            preRollIndex = (preRollIndex + 1) % PRE_ROLL_FRAMES;
+                            if (preRollIndex == 0) preRollWrapped = true;
+
+                            if (consecutiveSpeechFrames >= SPEECH_ONSET_FRAMES) {
+                                inSpeech = true;
+                                if (!highPriorityActive) {
+                                    applyWorkerPriority(true);
+                                    highPriorityActive = true;
+                                }
+                                consecutiveSpeechFrames = 0;
+                                speechStartMs = subNow;
+                                lastVoiceMs = subNow;
+                                lastPartialProbeMs = subNow;
+                                endpointDispatchedInUtterance = false;
+                                hasRecognizedWordInUtterance = false;
+                                partialLooksComplete = false;
+                                // Flush 320ms circular pre-roll so the first syllable is preserved
+                                int totalPreRoll = preRollWrapped ? PRE_ROLL_FRAMES : preRollIndex;
+                                int startSlot = preRollWrapped ? preRollIndex : 0;
+                                for (int i = 0; i < totalPreRoll; i++) {
+                                    int slot = (startSlot + i) % PRE_ROLL_FRAMES;
+                                    int len = preRollLen[slot];
+                                    if (len > 0) {
+                                        if (recognizer.acceptWaveForm(preRoll[slot], len)) {
+                                            List<String> preCands = parseCandidates(recognizer.getResult());
+                                            if (!preCands.isEmpty()) {
+                                                handleRecognizedCandidates(preCands, wakeLabel, subNow);
+                                                endpointDispatchedInUtterance = true;
+                                            }
+                                        }
                                     }
                                 }
+                                preRollIndex = 0;
+                                preRollWrapped = false;
                             }
-                            preRollIndex = 0;
-                            preRollWrapped = false;
+                        } else {
+                            // Silence or non-speech hum/hiss: update squared ambient floor without Math.sqrt and skip Kaldi
+                            consecutiveSpeechFrames = 0;
+                            noiseFloorSq = Math.max(3600.0, Math.min(1440000.0, noiseFloorSq * 0.96 + meanSq * 0.04));
+                            dynamicThresholdSq = Math.max(minThresholdSq, noiseFloorSq * floorMultiplierSq);
+                            System.arraycopy(readChunk, offset, preRoll[preRollIndex], 0, subLen);
+                            preRollLen[preRollIndex] = subLen;
+                            preRollIndex = (preRollIndex + 1) % PRE_ROLL_FRAMES;
+                            if (preRollIndex == 0) preRollWrapped = true;
                         }
                     } else {
-                        // Silence or non-speech hum/hiss: update adaptive ambient floor and skip Kaldi completely
-                        consecutiveSpeechFrames = 0;
-                        noiseFloorRms = Math.max(60.0, Math.min(1200.0, noiseFloorRms * 0.96 + rms * 0.04));
-                        System.arraycopy(frame, 0, preRoll[preRollIndex], 0, read);
-                        preRollLen[preRollIndex] = read;
-                        preRollIndex = (preRollIndex + 1) % PRE_ROLL_FRAMES;
-                        if (preRollIndex == 0) preRollWrapped = true;
-                    }
-                } else {
-                    if (rms >= dynamicThreshold * 0.72 && speechLikeBand) {
-                        lastVoiceMs = now;
-                    }
-                    boolean endpointHit = recognizer.acceptWaveForm(frame, read);
-                    if (endpointHit) {
-                        dispatchCandidates(parseCandidates(recognizer.getResult()));
-                        speechStartMs = now;
-                    }
-                    boolean silenceFinished = (now - lastVoiceMs) >= SILENCE_END_MS;
-                    boolean maxDurationHit = (now - speechStartMs) >= MAX_UTTERANCE_MS;
-                    if (silenceFinished || maxDurationHit) {
-                        dispatchCandidates(parseCandidates(recognizer.getFinalResult()));
-                        recognizer.reset();
-                        inSpeech = false;
+                        boolean voiceActive = meanSq >= (dynamicThresholdSq * 0.52) && speechLikeBand;
+                        if (voiceActive) {
+                            lastVoiceMs = subNow;
+                            endpointDispatchedInUtterance = false;
+                        }
+
+                        short[] feedBuf;
+                        if (offset == 0) {
+                            feedBuf = readChunk;
+                        } else {
+                            System.arraycopy(readChunk, offset, activeFrame, 0, subLen);
+                            feedBuf = activeFrame;
+                        }
+
+                        boolean endpointHit = recognizer.acceptWaveForm(feedBuf, subLen);
+                        if (endpointHit) {
+                            List<String> cands = parseCandidates(recognizer.getResult());
+                            if (!cands.isEmpty()) {
+                                handleRecognizedCandidates(cands, wakeLabel, conversationGuard, subNow);
+                            }
+                            endpointDispatchedInUtterance = true;
+                            speechStartMs = subNow;
+                            hasRecognizedWordInUtterance = false;
+                            partialLooksComplete = false;
+                        } else if ((subNow - lastPartialProbeMs) >= PARTIAL_PROBE_INTERVAL_MS) {
+                            lastPartialProbeMs = subNow;
+                            String cleanPartial = parsePartialText(recognizer.getPartialResult());
+                            if (!cleanPartial.isEmpty()) {
+                                hasRecognizedWordInUtterance = true;
+                                partialLooksComplete = doesPartialLookLikeCompleteCommand(cleanPartial, wakeLabel);
+                            }
+                        }
+
+                        long silenceMs = subNow - lastVoiceMs;
+                        long utteranceMs = subNow - speechStartMs;
+                        long targetSilenceMs;
+                        if (endpointDispatchedInUtterance) {
+                            targetSilenceMs = SILENCE_END_POST_ENDPOINT_MS;
+                        } else if (partialLooksComplete) {
+                            targetSilenceMs = SILENCE_END_FAST_MS;
+                        } else if (!wakeLabel.isEmpty() && subNow >= wakeArmedUntilMs && hasRecognizedWordInUtterance) {
+                            targetSilenceMs = SILENCE_END_WAKE_ONLY_MS;
+                        } else {
+                            targetSilenceMs = SILENCE_END_STANDARD_MS;
+                        }
+
+                        boolean earlyUnkAbort = grammarEnabled && !hasRecognizedWordInUtterance && utteranceMs >= EARLY_UNK_ABORT_MS;
+                        boolean silenceFinished = silenceMs >= targetSilenceMs;
+                        boolean maxDurationHit = utteranceMs >= MAX_UTTERANCE_MS;
+
+                        if (silenceFinished || maxDurationHit || earlyUnkAbort) {
+                            if (!earlyUnkAbort) {
+                                List<String> finalCands = parseCandidates(recognizer.getFinalResult());
+                                if (!finalCands.isEmpty()) {
+                                    handleRecognizedCandidates(finalCands, wakeLabel, conversationGuard, subNow);
+                                }
+                            } else {
+                                // Continuous pure-[unk] room noise (TV/music): nudge ambient floor up gently
+                                noiseFloorSq = Math.min(1440000.0, noiseFloorSq * 1.12);
+                                dynamicThresholdSq = Math.max(minThresholdSq, noiseFloorSq * floorMultiplierSq);
+                            }
+                            recognizer.reset();
+                            inSpeech = false;
+                            endpointDispatchedInUtterance = false;
+                            hasRecognizedWordInUtterance = false;
+                            partialLooksComplete = false;
+                            lastActivityMs = subNow;
+                            if (highPriorityActive) {
+                                applyWorkerPriority(false);
+                                highPriorityActive = false;
+                            }
+                        }
                     }
                 }
             }
@@ -3355,11 +3961,14 @@ public class AlwaysOnVoiceService extends Service {
             notifyState(false, "error", "موتور گوش دادن همیشگی Vosk متوقف شد؛ مدل فعال را بررسی کنید.");
             stopSelf();
         } finally {
+            if (systemStateReceiver != null) {
+                try { unregisterReceiver(systemStateReceiver); } catch (RuntimeException ignored) {}
+            }
             releaseAudioEffects(noiseSuppressor, agc, aec);
             releaseAudioRecord(audioRecord);
             releaseWakeLock();
             if (recognizer != null) try { recognizer.close(); } catch (RuntimeException ignored) {}
-            if (model != null) try { model.close(); } catch (RuntimeException ignored) {}
+            releaseSharedModel(model);
         }
     }
 
@@ -3508,7 +4117,8 @@ async function prepareAndroidManifestPermissions() {
     });
 
   // Capacitor BLE also contributes BLUETOOTH_SCAN; retain its no-location assertion.
-  const scanPermissionPattern = /<uses-permission\b(?=[^>]*android:name="android\.permission\.BLUETOOTH_SCAN")[^>]*\/>/;
+  const scanPermissionPattern =
+    /<uses-permission\b(?=[^>]*android:name="android\.permission\.BLUETOOTH_SCAN")[^>]*\/>/;
   const scanPermission = manifest.match(scanPermissionPattern)?.[0];
   if (scanPermission && !scanPermission.includes("android:usesPermissionFlags=")) {
     manifest = manifest.replace(

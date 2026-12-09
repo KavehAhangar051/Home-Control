@@ -15,6 +15,8 @@ export { usePreferencesStore } from "./hooks/usePreferencesStore";
 
 export { useAlwaysOnVoiceBridge } from "./hooks/useAlwaysOnVoiceBridge";
 
+export { useVoiceCommand } from "./hooks/useVoiceCommand";
+
 export type * from "./hooks/store/types";
 
 export type * from "./services/config/types";
