@@ -13,6 +13,7 @@ interface SegmentListItemProps {
   groupLabel: string;
   categoryLabel: string;
   specLabel: string;
+  compositeTitles?: readonly string[];
   onRemoveSegment: (id: string) => void;
 }
 
@@ -22,6 +23,7 @@ export default function SegmentListItem({
   groupLabel,
   categoryLabel,
   specLabel,
+  compositeTitles,
   onRemoveSegment,
 }: SegmentListItemProps) {
   const { ref, dissolving, dissolve } = useDissolve<HTMLDivElement>();
@@ -72,6 +74,12 @@ export default function SegmentListItem({
 
             {showSpecLabel && (
               <p className="break-words text-xs leading-5 text-text-secondary">{specLabel}</p>
+            )}
+
+            {compositeTitles && compositeTitles.length > 0 && (
+              <p className="break-words text-xs font-medium leading-5 text-accent3">
+                عضو تجهیز ترکیبی: {compositeTitles.join("، ")}
+              </p>
             )}
           </div>
         </div>

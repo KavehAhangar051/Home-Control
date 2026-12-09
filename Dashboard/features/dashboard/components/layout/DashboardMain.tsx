@@ -13,10 +13,9 @@ import { setPortalTarget } from "@/lib/hooks/use-portal-target";
 import DashboardBreadcrumb from "./DashboardBreadcrumb";
 import DashboardWorkspace from "./DashboardWorkspace";
 
-const LowDataModeBanner = dynamic(
-  () => import("@/features/iot/public/LowDataModeBanner"),
-  { loading: () => null },
-);
+const LowDataModeBanner = dynamic(() => import("@/features/iot/public/LowDataModeBanner"), {
+  loading: () => null,
+});
 
 const MOBILE_DOCK_PLACEHOLDER_ITEMS = [0, 1, 2, 3, 4] as const;
 
@@ -126,7 +125,8 @@ export default function DashboardMain() {
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
 
-  const hasSegments = useIoTStore((s) => s.segments.length > 0);
+  const hasSegments = useIoTStore((s) => s.segments.length > 0 || s.compositeDevices.length > 0);
+
   const lowDataMode = useIoTStore((s) => s.lowDataMode);
   const manualSaveMode = useIoTStore((s) => s.manualSaveMode);
   const unsavedChangesCount = useIoTStore((s) => s.unsavedChangesCount);

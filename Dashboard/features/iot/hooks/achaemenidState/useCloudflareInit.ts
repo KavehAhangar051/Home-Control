@@ -67,6 +67,7 @@ interface UseCloudflareInitProps {
 
 export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitProps) {
   const setSegments = useIoTStore((state) => state.setSegments);
+  const setCompositeDevices = useIoTStore((state) => state.setCompositeDevices);
   const setSyncStatus = useIoTStore((state) => state.setSyncStatus);
   const [isFullyReady, setIsFullyReady] = useState(false);
   const [isCheckingCloudConfig, setIsCheckingCloudConfig] = useState(false);
@@ -128,7 +129,8 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
     // Only shared hardware configuration is reset here. Browser-local layout
     // and appearance must survive a temporary Cloudflare/network failure.
     setSegments([]);
-  }, [setSegments]);
+    setCompositeDevices([]);
+  }, [setCompositeDevices, setSegments]);
 
   const bumpRemoteEpoch = useCallback(() => {
     setRemoteSyncEpoch((prev) => prev + 1);

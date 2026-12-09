@@ -66,6 +66,7 @@ function selectWatchedConfigSlice(state: IoTStoreState) {
     macros: state.macros,
     voiceCommands: state.voiceCommands,
     auxNodes: state.auxNodes,
+    compositeDevices: state.compositeDevices,
     wifiNetworks: state.wifiNetworks,
     wifiNetworksConfigured: state.wifiNetworksConfigured,
     wifiApConfig: state.wifiApConfig,
@@ -83,6 +84,7 @@ function areWatchedConfigSlicesEqual(
     previous.macros === next.macros &&
     previous.voiceCommands === next.voiceCommands &&
     previous.auxNodes === next.auxNodes &&
+    previous.compositeDevices === next.compositeDevices &&
     previous.wifiNetworks === next.wifiNetworks &&
     previous.wifiNetworksConfigured === next.wifiNetworksConfigured &&
     previous.wifiApConfig === next.wifiApConfig &&
@@ -203,11 +205,9 @@ export function useCloudflarePush(isFullyReady: boolean, remoteSyncEpoch = 0) {
       });
     };
 
-    const unsubscribe = useIoTStore.subscribe(
-      selectWatchedConfigSlice,
-      scheduleConfigEvaluation,
-      { equalityFn: areWatchedConfigSlicesEqual },
-    );
+    const unsubscribe = useIoTStore.subscribe(selectWatchedConfigSlice, scheduleConfigEvaluation, {
+      equalityFn: areWatchedConfigSlicesEqual,
+    });
 
     return () => {
       disposed = true;

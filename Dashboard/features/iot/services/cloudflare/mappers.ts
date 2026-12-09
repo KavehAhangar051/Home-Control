@@ -49,6 +49,7 @@ import {
   normalizeRuleEffectConfig,
 } from "@/features/iot/utils/outputDevice";
 import { normalizeDigitalInputConfig } from "@/features/iot/utils/digitalInput";
+import { normalizeCompositeDeviceList } from "@/features/iot/utils/compositeDevices";
 import { CANONICAL_CONFIG_VERSION, createDefaultDeviceInfo } from "../config/defaults";
 import { getCloudflareWorkerUrl } from "./config";
 
@@ -806,6 +807,7 @@ export function serializeToCloudflare(config: Partial<EspConfig>): CloudflareSer
     macros,
     voiceCommands: config.voiceCommands || [],
     auxNodes: normalizeAuxNodesList(config.auxNodes),
+    compositeDevices: normalizeCompositeDeviceList(config.compositeDevices),
     mqtt: config.mqtt,
     wifi: config.wifi,
     worker_url: config.worker_url || getCloudflareWorkerUrl(),
@@ -851,6 +853,7 @@ export function deserializeFromCloudflare(cfData: CloudflareRawPayload): EspConf
     macros,
     voiceCommands: cfData.voiceCommands || [],
     auxNodes: normalizeAuxNodesList(cfData.auxNodes),
+    compositeDevices: normalizeCompositeDeviceList(cfData.compositeDevices),
     mqtt: cfData.mqtt,
     wifi: cfData.wifi,
     worker_url: cfData.worker_url || undefined,

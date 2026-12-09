@@ -83,6 +83,13 @@ const SegmentList = createRetryableLazy(() => import("@/features/iot/public/Segm
   loading: <ListPanelSkeleton />,
 });
 
+const CompositeDevicesWorkspace = createRetryableLazy(
+  () => import("@/features/iot/public/CompositeDevicesWorkspace"),
+  {
+    loading: <ListPanelSkeleton />,
+  },
+);
+
 const SegmentPersonalizationSection = createRetryableLazy(
   () => import("@/features/iot/public/SegmentPersonalizationWorkspace"),
   {
@@ -361,6 +368,10 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
   }, [clearTargetPlaceholder, setActiveWorkspaceView]);
 
   const shouldRenderAddForm = activeModulesTab === "add" || visitedModulesTabs.has("add");
+
+  const shouldRenderCompositeDevices =
+    activeModulesTab === "devices" || visitedModulesTabs.has("devices");
+
   const shouldRenderSegmentList = activeModulesTab === "list" || visitedModulesTabs.has("list");
 
   const shouldRenderPersonalization =
@@ -377,6 +388,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       const { result } = await persistStoreConfigToCloudflare({
         overrides: {
           segments: [],
+          compositeDevices: [],
           auxNodes: [],
           automations: [],
           macros: [],
@@ -408,6 +420,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       }
 
       current.setSegments([]);
+      current.setCompositeDevices([]);
       current.setAuxNodes([]);
       current.setAutomations([]);
       current.setMacros([]);
@@ -532,6 +545,14 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
               animationsEnabled={animationsEnabled}
               targetPlaceholder={targetPlaceholder}
             />
+          </div>
+        )}
+      </Activity>
+
+      <Activity mode={activeModulesTab === "devices" ? "visible" : "hidden"}>
+        {shouldRenderCompositeDevices && (
+          <div className="min-w-0">
+            <CompositeDevicesWorkspace />
           </div>
         )}
       </Activity>

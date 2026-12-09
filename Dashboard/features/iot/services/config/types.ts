@@ -170,6 +170,82 @@ export interface AuxNodeConfig {
   online?: boolean;
 }
 
+export type CompositeDeviceKind = "thermostat" | "smart_door" | "rgb_controller" | "custom_bundle";
+
+export type ThermostatMode = "auto" | "heat" | "cool" | "off";
+
+export type ThermostatOutputRole = "heating" | "cooling";
+
+export interface ThermostatOutputBinding {
+  segmentId: string;
+  role: ThermostatOutputRole;
+}
+
+export interface ThermostatDeviceConfig {
+  sensorSegmentId: string;
+  outputs: ThermostatOutputBinding[];
+  targetTempC: number;
+  hysteresisC: number;
+  mode: ThermostatMode;
+  syncHardwareRules: boolean;
+}
+
+export type SmartDoorActionMode = "toggle" | "pulse";
+
+export interface SmartDoorDeviceConfig {
+  sensorSegmentId: string;
+  controlSegmentId: string;
+  lockSegmentId?: string;
+  activeMeansOpen: boolean;
+  actionMode: SmartDoorActionMode;
+}
+
+export interface RgbControllerDeviceConfig {
+  redSegmentId: string;
+  greenSegmentId: string;
+  blueSegmentId: string;
+  whiteSegmentId?: string;
+  lastNonZeroHex?: string;
+}
+
+export interface CustomBundleDeviceConfig {
+  memberSegmentIds: string[];
+}
+
+export interface CompositeDeviceBase {
+  id: string;
+  title: string;
+  group: string;
+  icon?: string;
+  hideMemberSegments: boolean;
+}
+
+export interface ThermostatCompositeDevice extends CompositeDeviceBase {
+  kind: "thermostat";
+  thermostat: ThermostatDeviceConfig;
+}
+
+export interface SmartDoorCompositeDevice extends CompositeDeviceBase {
+  kind: "smart_door";
+  smartDoor: SmartDoorDeviceConfig;
+}
+
+export interface RgbControllerCompositeDevice extends CompositeDeviceBase {
+  kind: "rgb_controller";
+  rgbController: RgbControllerDeviceConfig;
+}
+
+export interface CustomBundleCompositeDevice extends CompositeDeviceBase {
+  kind: "custom_bundle";
+  customBundle: CustomBundleDeviceConfig;
+}
+
+export type CompositeDevice =
+  | ThermostatCompositeDevice
+  | SmartDoorCompositeDevice
+  | RgbControllerCompositeDevice
+  | CustomBundleCompositeDevice;
+
 export interface EspConfig {
   version: string;
   device: {
@@ -212,6 +288,7 @@ export interface EspConfig {
     group_configs: Record<string, { maxCols: number; icon?: string }>;
   };
   auxNodes?: AuxNodeConfig[];
+  compositeDevices?: CompositeDevice[];
   segments: Array<{
     id: string;
     type: string;

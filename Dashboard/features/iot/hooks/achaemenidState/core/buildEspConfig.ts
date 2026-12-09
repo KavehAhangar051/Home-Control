@@ -36,6 +36,7 @@ export type EspConfigBuildSource = Pick<
   | "mqttConfig"
 > & {
   auxNodes?: IoTStoreState["auxNodes"];
+  compositeDevices?: IoTStoreState["compositeDevices"];
 };
 
 export function buildEspConfig(params: EspConfigBuildSource): EspConfig {
@@ -79,6 +80,7 @@ export function buildEspConfig(params: EspConfigBuildSource): EspConfig {
     macros: params.macros,
     voiceCommands: params.voiceCommands,
     auxNodes: params.auxNodes ?? [],
+    compositeDevices: params.compositeDevices ?? [],
     wifi:
       params.wifiNetworksConfigured || accessPoint
         ? {

@@ -1495,3 +1495,15 @@ The review is a bounded source inspection, not proof of whole-repository or runt
 - **Measured wins:** `getStaggerDelay` improved 60.7x, `createSpatialNodeMesh` (23 tabletop nodes) 13.6x (`90.66 ms -> 6.66 ms`), gauge arc/step geometry 11.6x, `cn()` merge 10.2x, 3D `syncMeshTransform + visualState` 7.11x, card personalization styles 3.13x, `FrameBudgetTracker.getSnapshot()` 1.89x, `LazyIconRegistry` 1.56x, OTA notes/ABI pipeline 1.41x, `CircuitBreaker.getState()` 1.28x, and gauge polar drag math 1.19x.
 
 
+
+
+## Composite Smart Devices (`compositeDevices`, 9 December 2026)
+
+- **Purpose**: Base GPIO segments each map 1:1 to a single microcontroller pin, while real household appliances often combine multiple pins (e.g., an LM35 analog sensor + heating/cooling outputs for a **Thermostat**, a magnetic digital input + relay output + optional lock for a **Smart Door**, 3 PWM analog outputs for an **RGB Controller**, or any 2+ pins in a **Custom Bundle**).
+- **Domain & Persistence**:
+  - Data contracts live in `features/iot/services/config/types.ts` (`CompositeDevice` union) and pure domain logic in `features/iot/utils/compositeDevices.ts` (normalization, validation, deadband hysteresis evaluation, ESP32 `AnalogRangeRule` compilation via `buildThermostatHardwareRule`, Smart Door NO/NC evaluation, and resolution-aware PWM↔Hex/brightness conversion).
+  - Stored in `EspConfig.compositeDevices`, persisted through Cloudflare Workers (`features/iot/services/cloudflare/mappers.ts`), local SWR cache, and JSON backups without altering existing segment or ESP32 protocol schemas.
+  - When `syncHardwareRules` is enabled on a Thermostat, target temperature and mode updates compile into native `AnalogRangeRule[]` on the bound analog sensor segment so the ESP32 enforces thresholds autonomously offline.
+- **UI & Selectors**:
+  - Memoized selectors (`createGroupCompositeDevicesSelector`, `createVisibleGroupSegmentIdsSelector` in `features/iot/hooks/store/segmentSelectors.ts`) render `CompositeDeviceCard` alongside regular segments inside Grid (`WorkspaceGrid`), Trellis (`TrellisGroupView`), and Free Canvas (`CanvasGroupBody`) while hiding encapsulated raw member segments when `hideMemberSegments` is true.
+  - Creation and editing live under Modules → **«تجهیزات ترکیبی»** (`features/iot/components/modules-drawer/components/CompositeDevicesWorkspace.tsx` + `CompositeDeviceKindFields.tsx`), reachable from navigation tabs, group menus (`GroupSettingsMenu`), or each composite card's edit button.

@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import type { Segment, SegmentStateLabels, WorkspaceView } from "@/features/iot/hooks/store/types";
+import type {
+  CompositeDevice,
+  Segment,
+  SegmentStateLabels,
+  WorkspaceView,
+} from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import {
@@ -21,6 +26,10 @@ import {
   planRemoveSegmentWithAuxRestore,
   planUpdateAuxNode,
 } from "@/features/iot/utils/auxNodeUtils";
+import {
+  normalizeCompositeDevice,
+  validateCompositeDeviceDraft,
+} from "@/features/iot/utils/compositeDevices";
 import {
   isLightingOutputSegment,
   type OutputDeviceCategory,
@@ -55,6 +64,9 @@ export function useSegmentManagement({
   const setGroupConfigs = useIoTStore((state) => state.setGroupConfigs);
   const setAuxNodes = useIoTStore((state) => state.setAuxNodes);
   const removeAuxNode = useIoTStore((state) => state.removeAuxNode);
+  const upsertCompositeDevice = useIoTStore((state) => state.upsertCompositeDevice);
+  const removeCompositeDevice = useIoTStore((state) => state.removeCompositeDevice);
+  const setCompositeDevices = useIoTStore((state) => state.setCompositeDevices);
   const [targetPlaceholderId, setTargetPlaceholderId] = useState<string | null>(null);
 
   const ensureGroupRegistered = useCallback(
@@ -403,14 +415,15 @@ export function useSegmentManagement({
           );
 
           const remainingLighting = nextSegments.filter(isLightingOutputSegment);
-          void import("@/features/lighting").then(
-            ({ syncSelectedLightingSegments }) => {
-              syncSelectedLightingSegments(remainingLighting);
-            },
-          );
+          void import("@/features/lighting").then(({ syncSelectedLightingSegments }) => {
+            syncSelectedLightingSegments(remainingLighting);
+          });
 
           return nextSegments;
         });
+        setCompositeDevices((prev) =>
+          prev.filter((device) => resolveSegmentGroup(device.group) !== groupId),
+        );
         store.showToast(`برد کمکی «${auxNode.name}» و سگمنت‌های آن حذف شدند.`, "success");
 
         return;
@@ -434,6 +447,9 @@ export function useSegmentManagement({
       setGroupsOrder(
         (prev) => planRemoveGroup({ groupsOrder: prev, segments: [], groupId }).nextGroupsOrder,
       );
+      setCompositeDevices((prev) =>
+        prev.filter((device) => resolveSegmentGroup(device.group) !== groupId),
+      );
       setSegments((prev) => {
         const nextSegments = planRemoveGroup({
           groupsOrder: [],
@@ -442,16 +458,64 @@ export function useSegmentManagement({
         }).nextSegments;
 
         const remainingLighting = nextSegments.filter(isLightingOutputSegment);
-        void import("@/features/lighting").then(
-          ({ syncSelectedLightingSegments }) => {
-            syncSelectedLightingSegments(remainingLighting);
-          },
-        );
+        void import("@/features/lighting").then(({ syncSelectedLightingSegments }) => {
+          syncSelectedLightingSegments(remainingLighting);
+        });
 
         return nextSegments;
       });
     },
-    [removeAuxNode, setGroupsOrder, setSegments],
+    [removeAuxNode, setCompositeDevices, setGroupsOrder, setSegments],
+  );
+
+  const handleUpsertCompositeDevice = useCallback(
+    (draft: CompositeDevice, options?: { silent?: boolean }): boolean => {
+      const store = useIoTStore.getState();
+      const normalized = normalizeCompositeDevice(draft);
+
+      if (!normalized) {
+        store.showToast("مشخصات تجهیز ترکیبی کامل نیست.", "error");
+
+        return false;
+      }
+
+      const validation = validateCompositeDeviceDraft(normalized, store.segments);
+
+      if (!validation.valid) {
+        store.showToast(validation.errorMessage ?? "پیکربندی تجهیز ترکیبی معتبر نیست.", "error");
+
+        return false;
+      }
+
+      const existed = store.compositeDevices.some((item) => item.id === normalized.id);
+      ensureGroupRegistered(normalized.group);
+      upsertCompositeDevice(normalized);
+
+      if (!options?.silent) {
+        store.showToast(
+          existed
+            ? `تجهیز «${normalized.title}» به‌روزرسانی شد.`
+            : `تجهیز «${normalized.title}» در گروه «${normalized.group}» ثبت شد.`,
+          "success",
+        );
+      }
+
+      return true;
+    },
+    [ensureGroupRegistered, upsertCompositeDevice],
+  );
+
+  const handleRemoveCompositeDevice = useCallback(
+    (id: string) => {
+      const store = useIoTStore.getState();
+      const target = store.compositeDevices.find((item) => item.id === id);
+
+      if (!target) return;
+
+      removeCompositeDevice(id);
+      store.showToast(`تجهیز «${target.title}» حذف شد؛ قطعات پایه حفظ شدند.`, "success");
+    },
+    [removeCompositeDevice],
   );
 
   return {
@@ -465,5 +529,7 @@ export function useSegmentManagement({
     handleGroupColsChange,
     handleRemoveSegment,
     handleRemoveGroup,
+    handleUpsertCompositeDevice,
+    handleRemoveCompositeDevice,
   };
 }

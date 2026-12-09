@@ -1,10 +1,15 @@
 "use client";
 
 import { Power, PowerOff } from "lucide-react";
+import React from "react";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
+import CompositeDeviceCard from "@/features/iot/components/composite-devices/CompositeDeviceCard";
 import TrellisSegmentTile from "@/features/iot/components/trellis/TrellisSegmentTile";
+import { createGroupCompositeDevicesSelector } from "@/features/iot/hooks/store/segmentSelectors";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
+import { collectHiddenCompositeSegmentIds } from "@/features/iot/utils/compositeDevices";
 import type { CanvasGroupHandlers, CanvasSubMode } from "./canvasTypes";
 
 interface CanvasGroupBodyProps extends Omit<CanvasGroupHandlers, "onDeleteGroup"> {
@@ -39,6 +44,25 @@ export default function CanvasGroupBody({
   onUpdateSegmentAutoOff,
   onSetupPlaceholder,
 }: CanvasGroupBodyProps) {
+  const allCompositeDevices = useIoTStore((state) => state.compositeDevices);
+
+  const groupCompositeSelector = React.useMemo(
+    () => createGroupCompositeDevicesSelector(groupName),
+    [groupName],
+  );
+
+  const groupCompositeDevices = useIoTStore(groupCompositeSelector);
+
+  const visibleSegments = React.useMemo(() => {
+    if (allCompositeDevices.length === 0) return groupSegments;
+
+    const hiddenIds = collectHiddenCompositeSegmentIds(allCompositeDevices);
+
+    if (hiddenIds.size === 0) return groupSegments;
+
+    return groupSegments.filter((seg) => !hiddenIds.has(seg.id));
+  }, [allCompositeDevices, groupSegments]);
+
   const handleBatchGroupPower = (turnOn: boolean) => {
     for (const seg of groupSegments) {
       if (seg.type !== "placeholder" && !isReadOnlyInputSegment(seg) && seg.pin) {
@@ -91,7 +115,7 @@ export default function CanvasGroupBody({
       data-canvas-scroll-area="true"
       className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"
     >
-      {groupSegments.length === 0 ? (
+      {visibleSegments.length === 0 && groupCompositeDevices.length === 0 ? (
         <div className="flex h-full min-h-[100px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-color p-3 text-center text-xs text-text-muted">
           <span>قطعه‌ای در این گروه نیست.</span>
           <button
@@ -112,7 +136,15 @@ export default function CanvasGroupBody({
               : "repeat(auto-fit, minmax(160px, 1fr))",
           }}
         >
-          {groupSegments.map((seg) => (
+          {groupCompositeDevices.map((device) => (
+            <CompositeDeviceCard
+              key={device.id}
+              device={device}
+              animationsEnabled={animationsEnabled}
+              compact={isCompactContainer || compactView}
+            />
+          ))}
+          {visibleSegments.map((seg) => (
             <TrellisSegmentTile
               key={seg.id}
               segment={seg}

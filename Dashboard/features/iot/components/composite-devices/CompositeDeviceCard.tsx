@@ -1,0 +1,218 @@
+"use client";
+
+import { AlertTriangle, Pencil } from "lucide-react";
+import { m } from "motion/react";
+import React, { useCallback, useMemo } from "react";
+import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { Card } from "@/components/ui/card";
+import { DeleteButton } from "@/components/ui/delete-button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useOptionalDashboardActions } from "@/features/dashboard";
+import type { CompositeDevice, Segment } from "@/features/iot/hooks/store/types";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import {
+  getCompositeDeviceKindMeta,
+  getCompositeDeviceMemberIds,
+} from "@/features/iot/utils/compositeDevices";
+import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
+import { SPRING_LAYOUT, TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
+import CustomBundleCardBody from "./CustomBundleCardBody";
+import RgbControllerCardBody from "./RgbControllerCardBody";
+import SmartDoorCardBody from "./SmartDoorCardBody";
+import ThermostatCardBody from "./ThermostatCardBody";
+
+const CARD_MOTION_TRANSITION = {
+  ...TRANSITION_ENTER_STANDARD,
+  layout: SPRING_LAYOUT,
+} as const;
+
+const INSTANT_TRANSITION = { duration: 0 } as const;
+const INSTANT_EXIT = { opacity: 0, transition: INSTANT_TRANSITION } as const;
+
+const CARD_MOTION_INITIAL = { opacity: 0, y: 10, scale: 0.98 } as const;
+const CARD_MOTION_ANIMATE = { opacity: 1, y: 0, scale: 1 } as const;
+
+const CARD_MOTION_EXIT = {
+  opacity: 0,
+  y: -8,
+  scale: 0.98,
+  transition: TRANSITION_EXIT_STANDARD,
+} as const;
+
+interface CompositeDeviceCardProps {
+  device: CompositeDevice;
+  animationsEnabled?: boolean;
+  compact?: boolean;
+}
+
+function CompositeDeviceCard({
+  device,
+  animationsEnabled = true,
+  compact = false,
+}: CompositeDeviceCardProps) {
+  const dashboard = useOptionalDashboardActions();
+  const dashboardReduced = useDashboardReducedMotion();
+  const shouldAnimate = animationsEnabled && !dashboardReduced;
+
+  const segments = useIoTStore((state) => state.segments);
+  const openCompositeDeviceEditor = useIoTStore((state) => state.openCompositeDeviceEditor);
+
+  const { ref: dissolveRef, dissolving, dissolve } = useDissolve<HTMLDivElement>();
+
+  const segmentsById = useMemo(() => {
+    const map = new Map<string, Segment>();
+
+    for (let i = 0; i < segments.length; i++) {
+      map.set(segments[i].id, segments[i]);
+    }
+
+    return map;
+  }, [segments]);
+
+  const missingCount = useMemo(() => {
+    const memberIds = getCompositeDeviceMemberIds(device);
+    let missing = 0;
+
+    for (let i = 0; i < memberIds.length; i++) {
+      if (!segmentsById.has(memberIds[i])) missing += 1;
+    }
+
+    return missing;
+  }, [device, segmentsById]);
+
+  const meta = getCompositeDeviceKindMeta(device.kind);
+  const rawIcon = device.icon?.trim() ?? "";
+  const isRegisteredIcon = Boolean(rawIcon) && hasIcon(rawIcon);
+  const showEmojiIcon = Boolean(rawIcon) && !isRegisteredIcon && !/^[A-Za-z0-9_-]+$/.test(rawIcon);
+  const DeviceIcon = getSegmentIcon(isRegisteredIcon ? rawIcon : meta.defaultIcon);
+
+  const handleEdit = useCallback(() => {
+    openCompositeDeviceEditor({ deviceId: device.id });
+  }, [device.id, openCompositeDeviceEditor]);
+
+  const handleDelete = useCallback(async () => {
+    await dissolve(DEFAULT_DUST_OPTIONS);
+    dashboard?.handleRemoveCompositeDevice(device.id);
+  }, [dashboard, device.id, dissolve]);
+
+  return (
+    <m.div
+      ref={dissolveRef}
+      layout={shouldAnimate ? "position" : false}
+      transition={shouldAnimate ? CARD_MOTION_TRANSITION : INSTANT_TRANSITION}
+      initial={shouldAnimate ? CARD_MOTION_INITIAL : false}
+      animate={CARD_MOTION_ANIMATE}
+      exit={shouldAnimate ? CARD_MOTION_EXIT : INSTANT_EXIT}
+      style={{
+        opacity: dissolving ? 0 : 1,
+        pointerEvents: dissolving ? "none" : undefined,
+      }}
+      className="relative h-full"
+    >
+      <Card
+        data-composite-device-id={device.id}
+        data-composite-device-kind={device.kind}
+        className="@container/composite group relative flex h-full flex-col justify-between !overflow-visible !gap-0 !rounded-xl !border !border-accent3/35 !bg-card-bg !p-0 !ring-0 transition-[border-color,background-color] duration-150 ease-[var(--ease-out)] hover:!border-accent3/70 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.08)]"
+      >
+        {/* Header Row: Device Icon + Custom Title + Edit/Delete Controls */}
+        <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-accent3/30 bg-accent3/12 text-accent3"
+            >
+              {showEmojiIcon ? (
+                <span className="text-base leading-none">{device.icon}</span>
+              ) : (
+                React.createElement(DeviceIcon, { className: "size-4", strokeWidth: 1.75 })
+              )}
+            </span>
+
+            <div className="min-w-0 text-right">
+              <h3 className="truncate font-sans text-sm font-semibold leading-snug text-text-primary">
+                {device.title}
+              </h3>
+              <span className="block truncate text-[11px] font-medium text-text-muted">
+                {meta.shortLabel}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    onClick={handleEdit}
+                    aria-label={`ویرایش تجهیز ${device.title}`}
+                    className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-colors hover:border-accent3/60 hover:text-text-primary active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  >
+                    <Pencil className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                }
+              />
+              <TooltipContent dir="rtl" className="z-[150]">
+                ویرایش تجهیز ترکیبی
+              </TooltipContent>
+            </Tooltip>
+
+            <DeleteButton
+              size="xs"
+              left
+              resetAfter={0}
+              onConfirm={handleDelete}
+              label={`حذف تجهیز ${device.title}`}
+            />
+          </div>
+        </div>
+
+        {/* Missing-Segment Recovery Banner */}
+        {missingCount > 0 && (
+          <div className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{missingCount} قطعه متصل یافت نشد</span>
+            </span>
+            <button
+              type="button"
+              onClick={handleEdit}
+              className="shrink-0 cursor-pointer font-semibold underline underline-offset-2"
+            >
+              تنظیم مجدد
+            </button>
+          </div>
+        )}
+
+        {/* Specialized Interactive Body */}
+        {device.kind === "thermostat" && (
+          <ThermostatCardBody
+            device={device}
+            segmentsById={segmentsById}
+            animationsEnabled={animationsEnabled}
+            compact={compact}
+          />
+        )}
+
+        {device.kind === "smart_door" && (
+          <SmartDoorCardBody device={device} segmentsById={segmentsById} />
+        )}
+
+        {device.kind === "rgb_controller" && (
+          <RgbControllerCardBody device={device} segmentsById={segmentsById} />
+        )}
+
+        {device.kind === "custom_bundle" && (
+          <CustomBundleCardBody
+            device={device}
+            segmentsById={segmentsById}
+            animationsEnabled={animationsEnabled}
+          />
+        )}
+      </Card>
+    </m.div>
+  );
+}
+
+export default React.memo(CompositeDeviceCard);

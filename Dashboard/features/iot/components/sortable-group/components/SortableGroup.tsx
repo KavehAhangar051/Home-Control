@@ -83,7 +83,7 @@ function SortableGroup({
     pointerEvents: dissolving ? "none" : undefined,
   };
 
-  const { gridTracks } = getSegmentGridLayout(items.length, maxCols);
+  const { gridTracks } = getSegmentGridLayout(Math.max(items.length, segmentCount), maxCols);
 
   const contentStyle = React.useMemo<CustomGridTracksStyle>(
     () => ({ "--group-grid-tracks": gridTracks }),

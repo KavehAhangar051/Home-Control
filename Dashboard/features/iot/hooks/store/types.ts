@@ -1,13 +1,27 @@
 import type {
   AuxNodeConfig,
+  CompositeDevice,
+  CompositeDeviceKind,
   ConditionLogic,
+  CustomBundleCompositeDevice,
+  CustomBundleDeviceConfig,
   EspConfig,
   Macro,
   MacroAction,
   MacroActionCondition,
   MacroConditionParameter,
+  RgbControllerCompositeDevice,
+  RgbControllerDeviceConfig,
   RuleGuardCondition,
   SegmentConditionParameter,
+  SmartDoorActionMode,
+  SmartDoorCompositeDevice,
+  SmartDoorDeviceConfig,
+  ThermostatCompositeDevice,
+  ThermostatDeviceConfig,
+  ThermostatMode,
+  ThermostatOutputBinding,
+  ThermostatOutputRole,
 } from "@/features/iot/services/config/types";
 
 export type {
@@ -25,13 +39,23 @@ import type { OutputDeviceCategory, RuleEffectConfig } from "@/features/iot/util
 
 export type {
   AuxNodeConfig,
+  CompositeDevice,
+  CompositeDeviceKind,
   ConditionLogic,
+  CustomBundleCompositeDevice,
   Macro,
   MacroAction,
   MacroActionCondition,
   MacroConditionParameter,
+  RgbControllerCompositeDevice,
   RuleGuardCondition,
   SegmentConditionParameter,
+  SmartDoorActionMode,
+  SmartDoorCompositeDevice,
+  ThermostatCompositeDevice,
+  ThermostatMode,
+  ThermostatOutputBinding,
+  ThermostatOutputRole,
 };
 
 /**
@@ -326,9 +350,16 @@ export interface UiSlice {
   setHasReceivedMqttStatus: (received: boolean) => void;
 }
 
-export type WorkspaceView = "home" | "analytics" | "modules" | "lighting" | "automations" | "settings" | "profile";
+export type WorkspaceView =
+  | "home"
+  | "analytics"
+  | "modules"
+  | "lighting"
+  | "automations"
+  | "settings"
+  | "profile";
 
-export type ModulesSubTab = "add" | "list" | "customize";
+export type ModulesSubTab = "add" | "list" | "devices" | "customize";
 
 export type LightingSubTab = "flasher" | "devices";
 
@@ -342,6 +373,8 @@ export interface MenuSlice {
   isAutomationsMenuOpen: boolean;
   isAuxNodeModalOpen: boolean;
   editingAuxNodeId: number | null;
+  editingCompositeDeviceId: string | null;
+  compositeDraftGroup: string | null;
   activeSettingsTab: string;
   activeModulesTab: ModulesSubTab;
   activeLightingTab: LightingSubTab;
@@ -352,6 +385,11 @@ export interface MenuSlice {
   setIsAutomationsMenuOpen: (o: boolean) => void;
   openAuxNodeModal: (editingNodeId?: number | null) => void;
   closeAuxNodeModal: () => void;
+  openCompositeDeviceEditor: (options?: {
+    deviceId?: string | null;
+    group?: string | null;
+  }) => void;
+  clearCompositeDeviceEditor: () => void;
   setActiveSettingsTab: (t: string) => void;
   setActiveModulesTab: (tab: ModulesSubTab) => void;
   setActiveLightingTab: (tab: LightingSubTab) => void;
@@ -385,10 +423,16 @@ export interface AestheticSlice {
 
 export interface ConfigSlice {
   auxNodes: AuxNodeConfig[];
+  compositeDevices: CompositeDevice[];
   setAuxNodes: (nodes: AuxNodeConfig[] | ((prev: AuxNodeConfig[]) => AuxNodeConfig[])) => void;
   upsertAuxNode: (node: AuxNodeConfig) => void;
   removeAuxNode: (nodeId: number) => void;
   updateAuxNodesOnlineStatus: (nodes: ReadonlyArray<{ id: number; online?: boolean }>) => void;
+  setCompositeDevices: (
+    devices: CompositeDevice[] | ((prev: CompositeDevice[]) => CompositeDevice[]),
+  ) => void;
+  upsertCompositeDevice: (device: CompositeDevice) => void;
+  removeCompositeDevice: (id: string) => void;
   applyEspConfig: (config: EspConfig) => void;
 }
 

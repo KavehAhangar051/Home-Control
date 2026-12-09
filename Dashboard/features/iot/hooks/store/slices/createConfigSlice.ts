@@ -15,12 +15,14 @@ import {
   getAnalogMaxDuty,
   isAnalogOutputSegment,
 } from "@/features/iot/utils/analogOutput";
+import { normalizeCompositeDeviceList } from "@/features/iot/utils/compositeDevices";
 import type { ConfigSlice, IoTStoreState } from "../types";
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
 import { resolveDashboardFontId } from "@/lib/fonts";
 
 export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice> = (set, get) => ({
   auxNodes: [],
+  compositeDevices: [],
 
   setAuxNodes: (nodes) =>
     set((state) => ({
@@ -76,11 +78,33 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
       return changed ? { auxNodes: next } : state;
     }),
 
+  setCompositeDevices: (devices) =>
+    set((state) => ({
+      compositeDevices: Array.isArray(devices) ? devices : devices(state.compositeDevices),
+    })),
+
+  upsertCompositeDevice: (device) =>
+    set((state) => {
+      const exists = state.compositeDevices.some((item) => item.id === device.id);
+
+      return {
+        compositeDevices: exists
+          ? state.compositeDevices.map((item) => (item.id === device.id ? device : item))
+          : [...state.compositeDevices, device],
+      };
+    }),
+
+  removeCompositeDevice: (id) =>
+    set((state) => ({
+      compositeDevices: state.compositeDevices.filter((item) => item.id !== id),
+    })),
+
   applyEspConfig: (config) => {
     if (!config) return;
 
     const normalizedSegments = (config.segments || []).map(normalizeSegmentRecord);
     const normalizedAuxNodes = Array.isArray(config.auxNodes) ? config.auxNodes : [];
+    const normalizedCompositeDevices = normalizeCompositeDeviceList(config.compositeDevices);
 
     // Preserve the server segment order as this browser's initial personal
     // ordering and collect every active group referenced by synced segments/aux nodes.
@@ -112,6 +136,12 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
     for (const node of normalizedAuxNodes) {
       if (node.groupName?.trim()) {
         recordIncomingGroup(node.groupName);
+      }
+    }
+
+    for (const device of normalizedCompositeDevices) {
+      if (device.group?.trim()) {
+        recordIncomingGroup(device.group);
       }
     }
 
@@ -301,6 +331,7 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
       return {
         segments: normalizedSegments,
         auxNodes: normalizedAuxNodes,
+        compositeDevices: normalizedCompositeDevices,
         ...migratedPersonalSettings,
         groupsOrder: reconciledGroupsOrder,
         selectedGroupFilter: nextSelectedGroupFilter,

@@ -20,6 +20,8 @@ import {
   isAnalogOutputSegment,
 } from "@/features/iot/utils/analogOutput";
 import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { buildSegmentCompositeUsageMap } from "@/features/iot/utils/compositeDevices";
 import type { Segment } from "../core/types";
 import SegmentListItem from "./SegmentListItem";
 
@@ -102,6 +104,7 @@ function getSegmentSpecLabel(seg: Segment): string {
 
 export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }: SegmentListProps) {
   const id = useId();
+  const compositeDevices = useIoTStore((state) => state.compositeDevices);
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<SegmentFilter>("all");
   const [groupFilter, setGroupFilter] = useState("");
@@ -109,6 +112,11 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
   const searchId = `${id}-search`;
   const typeFilterId = `${id}-type-filter`;
   const groupFilterId = `${id}-group-filter`;
+
+  const compositeUsageMap = useMemo(
+    () => buildSegmentCompositeUsageMap(compositeDevices),
+    [compositeDevices],
+  );
 
   const groupOptions = useMemo(
     () =>
@@ -350,6 +358,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
               groupLabel={resolveSegmentGroup(seg.group)}
               categoryLabel={getSegmentCategoryLabel(seg)}
               specLabel={getSegmentSpecLabel(seg)}
+              compositeTitles={compositeUsageMap.get(seg.id)}
               onRemoveSegment={onRemoveSegment}
             />
           ))}

@@ -141,6 +141,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - 52. Hardware Condition Action Parity with Custom Buttons (5 December 2026)
 - LM35 temperature gauge (6 December 2026)
 - Add Component wizard navigation and validation (6 December 2026)
+- Composite Smart Devices (`compositeDevices`, 9 December 2026)
 
 ## Design system, color, copy and accessibility
 

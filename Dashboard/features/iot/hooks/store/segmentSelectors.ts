@@ -1,8 +1,19 @@
-import type { IoTStoreState, Segment } from "@/features/iot/hooks/store/types";
+import type { CompositeDevice, IoTStoreState, Segment } from "@/features/iot/hooks/store/types";
+import {
+  collectHiddenCompositeSegmentIds,
+  getCompositeDevicesForGroup,
+} from "@/features/iot/utils/compositeDevices";
 
 type SegmentState = Pick<IoTStoreState, "segments">;
 
 type GroupState = Pick<IoTStoreState, "segments" | "segmentOrderByGroup">;
+
+type CompositeGroupState = Pick<IoTStoreState, "compositeDevices">;
+
+type VisibleGroupState = Pick<
+  IoTStoreState,
+  "segments" | "segmentOrderByGroup" | "compositeDevices"
+>;
 
 interface SegmentIndex {
   byId: Map<string, Segment>;
@@ -13,6 +24,7 @@ interface SegmentIndex {
 const EMPTY_SEGMENTS: Segment[] = [];
 const EMPTY_IDS: string[] = [];
 const EMPTY_ORDER: string[] = [];
+const EMPTY_COMPOSITES: CompositeDevice[] = [];
 const segmentIndexes = new WeakMap<Segment[], SegmentIndex>();
 
 function getSegmentIndex(segments: Segment[]): SegmentIndex {
@@ -72,7 +84,7 @@ export function createSegmentsByGroupSelector(groupName: string) {
  * Rebuilds display order only when the segment list or this group's saved order changes.
  * The stored segment array remains canonical and is never reordered or mutated.
  */
-export function createGroupSegmentIdsSelector(groupName: string) {
+function createGroupSegmentIdsSelector(groupName: string) {
   let previousSegments: Segment[] | undefined;
   let previousSavedOrder: string[] | undefined;
   let previousIds: string[] = EMPTY_IDS;
@@ -108,5 +120,68 @@ export function createGroupSegmentIdsSelector(groupName: string) {
     previousIds = ordered;
 
     return previousIds;
+  };
+}
+
+/** Keeps composite devices belonging to a single group referentially stable. */
+export function createGroupCompositeDevicesSelector(groupName: string) {
+  let previousDevices: CompositeDevice[] | undefined;
+  let previousResult: CompositeDevice[] = EMPTY_COMPOSITES;
+
+  return (state: CompositeGroupState): CompositeDevice[] => {
+    if (state.compositeDevices === previousDevices) return previousResult;
+    previousDevices = state.compositeDevices;
+    const matched = getCompositeDevicesForGroup(state.compositeDevices, groupName);
+    previousResult = matched.length > 0 ? matched : EMPTY_COMPOSITES;
+
+    return previousResult;
+  };
+}
+
+/**
+ * Returns ordered segment IDs for a group while excluding segments encapsulated inside
+ * composite devices that have `hideMemberSegments` enabled.
+ */
+export function createVisibleGroupSegmentIdsSelector(groupName: string) {
+  const baseSelector = createGroupSegmentIdsSelector(groupName);
+  let previousBaseIds: string[] | undefined;
+  let previousDevices: CompositeDevice[] | undefined;
+  let previousVisible: string[] = EMPTY_IDS;
+
+  return (state: VisibleGroupState): string[] => {
+    const baseIds = baseSelector(state);
+
+    if (baseIds === previousBaseIds && state.compositeDevices === previousDevices) {
+      return previousVisible;
+    }
+
+    previousBaseIds = baseIds;
+    previousDevices = state.compositeDevices;
+
+    if (baseIds.length === 0 || state.compositeDevices.length === 0) {
+      previousVisible = baseIds;
+
+      return previousVisible;
+    }
+
+    const hiddenIds = collectHiddenCompositeSegmentIds(state.compositeDevices);
+
+    if (hiddenIds.size === 0) {
+      previousVisible = baseIds;
+
+      return previousVisible;
+    }
+
+    const visible: string[] = [];
+
+    for (let i = 0; i < baseIds.length; i++) {
+      if (!hiddenIds.has(baseIds[i])) {
+        visible.push(baseIds[i]);
+      }
+    }
+
+    previousVisible = visible.length > 0 ? visible : EMPTY_IDS;
+
+    return previousVisible;
   };
 }

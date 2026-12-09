@@ -1,10 +1,11 @@
-import { Pencil } from "lucide-react";
+import { Layers, Pencil } from "lucide-react";
 import { m } from "motion/react";
 import type React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
@@ -112,6 +113,19 @@ export default function GroupSettingsMenu({
               >
                 <Plus className="size-4 shrink-0" />
                 <span>افزودن جایگاه قطعه</span>
+              </Button>
+
+              <Button
+                variant="ghost"
+                type="button"
+                onClick={() => {
+                  setIsSettingsOpen(false);
+                  useIoTStore.getState().openCompositeDeviceEditor({ group: id });
+                }}
+                className="flex items-center justify-start gap-2 px-3 py-2 text-xs font-bold text-accent3 bg-accent3/12 rounded-xl md:hover:bg-accent3/20 transition-colors w-full cursor-pointer"
+              >
+                <Layers className="size-3.5 shrink-0" />
+                <span>ساخت تجهیز ترکیبی</span>
               </Button>
 
               <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-secondary">

@@ -42,6 +42,8 @@ export * from "./utils/analogRangeActions";
 
 export * from "./utils/auxNodeUtils";
 
+export * from "./utils/compositeDevices";
+
 export * from "./utils/digitalInput";
 
 export * from "./utils/icons";

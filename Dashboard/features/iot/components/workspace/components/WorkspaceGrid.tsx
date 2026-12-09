@@ -2,9 +2,11 @@ import { LayoutGroup } from "motion/react";
 import React from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
-  createGroupSegmentIdsSelector,
+  createGroupCompositeDevicesSelector,
   createSegmentByIdSelector,
+  createVisibleGroupSegmentIdsSelector,
 } from "@/features/iot/hooks/store/segmentSelectors";
+import CompositeDeviceCard from "../../composite-devices/CompositeDeviceCard";
 import SortableGroup from "../../SortableGroup";
 import SortableSegmentCard from "../../SortableSegmentCard";
 import type { SortableSegmentCardProps } from "../../sortable-segment-card/core/types";
@@ -82,11 +84,18 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
   } = props;
 
   const segmentIdsSelector = React.useMemo(
-    () => createGroupSegmentIdsSelector(groupName),
+    () => createVisibleGroupSegmentIdsSelector(groupName),
+    [groupName],
+  );
+
+  const compositeDevicesSelector = React.useMemo(
+    () => createGroupCompositeDevicesSelector(groupName),
     [groupName],
   );
 
   const segmentIds = useIoTStore(segmentIdsSelector);
+  const compositeDevices = useIoTStore(compositeDevicesSelector);
+  const totalVisibleCards = compositeDevices.length + segmentIds.length;
 
   const effectiveGroupsCols = getEffectiveGroupsCols(
     groupIndex,
@@ -114,7 +123,7 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
         id={groupName}
         index={groupIndex}
         items={segmentIds}
-        segmentCount={segmentIds.length}
+        segmentCount={totalVisibleCards}
         maxCols={groupConfigs[groupName]?.maxCols || 3}
         icon={groupConfigs[groupName]?.icon}
         onColsChange={handleColsChange}
@@ -123,13 +132,21 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
         parentGroupsCols={effectiveGroupsCols}
         animationsEnabled={animationsEnabled}
       >
+        {compositeDevices.map((device) => (
+          <CompositeDeviceCard
+            key={device.id}
+            device={device}
+            animationsEnabled={animationsEnabled}
+            compact={effectiveGroupsCols === 3}
+          />
+        ))}
         {segmentIds.map((id: string, index: number) => (
           <ConnectedSegmentCard
             {...segmentProps}
             key={id}
             segmentId={id}
             index={index}
-            groupItemsCount={segmentIds.length}
+            groupItemsCount={totalVisibleCards}
             parentGroupsCols={effectiveGroupsCols}
             groupMaxCols={groupConfigs[groupName]?.maxCols || 3}
             animationsEnabled={animationsEnabled}

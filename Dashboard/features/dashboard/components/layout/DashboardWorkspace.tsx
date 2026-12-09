@@ -165,7 +165,8 @@ export default function DashboardWorkspace() {
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const shouldAnimateWorkspace = animationsEnabled;
 
-  const segmentsLength = useIoTStore((s) => s.segments.length);
+  const segmentsLength = useIoTStore((s) => s.segments.length + s.compositeDevices.length);
+
   const selectedGroupFilter = useIoTStore((s) => s.selectedGroupFilter);
   const setSelectedGroupFilter = useIoTStore((s) => s.setSelectedGroupFilter);
   const groupsOrder = useIoTStore((s) => s.groupsOrder);

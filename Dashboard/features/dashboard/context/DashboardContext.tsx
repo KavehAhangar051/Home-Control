@@ -34,6 +34,8 @@ export interface DashboardContextInterface {
     | "handleUpdateAnalogInputConfig"
     | "handleUpdateOutputCategory"
     | "handleRemoveGroup"
+    | "handleUpsertCompositeDevice"
+    | "handleRemoveCompositeDevice"
     | "handleTogglePin"
     | "handleSetPinState"
     | "handleSetPinAnalogValue"
@@ -111,6 +113,8 @@ export function DashboardProvider({ children, value }: DashboardProviderProps) {
       handleUpdateAnalogInputConfig: resolved.handleUpdateAnalogInputConfig,
       handleUpdateOutputCategory: resolved.handleUpdateOutputCategory,
       handleRemoveGroup: resolved.handleRemoveGroup,
+      handleUpsertCompositeDevice: resolved.handleUpsertCompositeDevice,
+      handleRemoveCompositeDevice: resolved.handleRemoveCompositeDevice,
       handleTogglePin: resolved.handleTogglePin,
       handleSetPinState: resolved.handleSetPinState,
       handleSetPinAnalogValue: resolved.handleSetPinAnalogValue,
@@ -140,6 +144,8 @@ export function DashboardProvider({ children, value }: DashboardProviderProps) {
       resolved.handleUpdateAnalogInputConfig,
       resolved.handleUpdateOutputCategory,
       resolved.handleRemoveGroup,
+      resolved.handleUpsertCompositeDevice,
+      resolved.handleRemoveCompositeDevice,
       resolved.handleTogglePin,
       resolved.handleSetPinState,
       resolved.handleSetPinAnalogValue,

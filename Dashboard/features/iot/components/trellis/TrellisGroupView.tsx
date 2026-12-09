@@ -7,10 +7,15 @@ import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Segment } from "@/features/iot/hooks/store/types";
-import { createSegmentsByGroupSelector } from "@/features/iot/hooks/store/segmentSelectors";
+import {
+  createGroupCompositeDevicesSelector,
+  createSegmentsByGroupSelector,
+} from "@/features/iot/hooks/store/segmentSelectors";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { AUX_CHIP_META } from "@/features/iot/utils/auxNodeUtils";
+import { collectHiddenCompositeSegmentIds } from "@/features/iot/utils/compositeDevices";
 import { getSegmentIcon, hasIcon, ICON_MAP } from "@/features/iot/utils/icons";
+import CompositeDeviceCard from "../composite-devices/CompositeDeviceCard";
 import TrellisSegmentTile, { type TrellisSegmentHandlers } from "./TrellisSegmentTile";
 import { segmentViewId } from "./trellisLayout";
 import {
@@ -50,6 +55,24 @@ export default function TrellisGroupView({
   );
 
   const groupSegments = useIoTStore(groupSegmentsSelector);
+  const allCompositeDevices = useIoTStore((s) => s.compositeDevices);
+
+  const groupCompositeSelector = React.useMemo(
+    () => createGroupCompositeDevicesSelector(groupName),
+    [groupName],
+  );
+
+  const groupCompositeDevices = useIoTStore(groupCompositeSelector);
+
+  const visibleGroupSegments = React.useMemo(() => {
+    if (allCompositeDevices.length === 0) return groupSegments;
+
+    const hiddenIds = collectHiddenCompositeSegmentIds(allCompositeDevices);
+
+    if (hiddenIds.size === 0) return groupSegments;
+
+    return groupSegments.filter((segment) => !hiddenIds.has(segment.id));
+  }, [allCompositeDevices, groupSegments]);
 
   const groupIcon = useIoTStore((s) => s.groupConfigs[groupName]?.icon);
 
@@ -190,7 +213,7 @@ export default function TrellisGroupView({
       </div>
 
       <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-2.5 @sm/trellis-group:p-3">
-        {groupSegments.length === 0 ? (
+        {visibleGroupSegments.length === 0 && groupCompositeDevices.length === 0 ? (
           <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-color p-4 text-center text-xs text-text-muted">
             <span>هنوز قطعه‌ای در این گروه نیست</span>
             <button
@@ -204,7 +227,15 @@ export default function TrellisGroupView({
           </div>
         ) : (
           <div className="grid auto-rows-fr content-start grid-cols-1 gap-2.5 @md/trellis-group:grid-cols-2 @md/trellis-group:gap-3 @3xl/trellis-group:grid-cols-3 @5xl/trellis-group:grid-cols-4">
-            {groupSegments.map((segment) => (
+            {groupCompositeDevices.map((device) => (
+              <CompositeDeviceCard
+                key={device.id}
+                device={device}
+                animationsEnabled={animationsEnabled}
+                compact={isCompactPanel}
+              />
+            ))}
+            {visibleGroupSegments.map((segment) => (
               <TrellisSegmentTile
                 key={segment.id}
                 segment={segment}

@@ -55,6 +55,8 @@ function useAchaemenidState() {
     handleGroupColsChange,
     handleRemoveSegment,
     handleRemoveGroup,
+    handleUpsertCompositeDevice,
+    handleRemoveCompositeDevice,
   } = useSegmentManagement({
     setActiveWorkspaceView,
     updatePinOnServer,
@@ -91,6 +93,8 @@ function useAchaemenidState() {
     handleUpdateAnalogInputConfig,
     handleUpdateOutputCategory,
     handleRemoveGroup,
+    handleUpsertCompositeDevice,
+    handleRemoveCompositeDevice,
     handleTogglePin,
     handleSetPinState,
     handleSetPinAnalogValue,
