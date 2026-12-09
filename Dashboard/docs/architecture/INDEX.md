@@ -32,6 +32,8 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 
 ## Android, Capacitor, OTA and releases
 
+- [BLE local transport](../BLE-TRANSPORT.md) (9 December 2026)
+
 - Capacitor version policy (3 December 2026)
 - Android Release R8 optimization (3 December 2026)
 - Android and OTA releases (2 December 2026)

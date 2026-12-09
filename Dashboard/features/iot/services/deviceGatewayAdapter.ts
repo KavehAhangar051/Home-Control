@@ -11,6 +11,7 @@ import {
   updatePinOnCloudflare,
 } from "./cloudflareService";
 import { getLocalWs } from "./localWs/client";
+import { isBleConnected, sendBleCommand } from "./ble/client";
 import {
   publishAnalogOutputCommand as mqttPublishAnalog,
   publishBatchPinCommand as mqttPublishBatch,
@@ -80,6 +81,8 @@ export interface LiveDeviceSyncDependencies {
   getIsLocalWebSocketConnected?: () => boolean;
   getSegments?: () => Array<{ pin: string; title?: string; auto_off?: number; mode?: string }>;
   getLocalWs?: () => LocalWsSocketLike | null;
+  isBleConnected?: () => boolean;
+  sendBleCommand?: (payload: object) => Promise<boolean>;
   publishPinCommand?: (pinId: string, value: boolean, timer?: number) => boolean;
   publishAnalogOutputCommand?: (pinId: string, value: number, timer?: number) => boolean;
   publishBatchPinCommand?: (actions: PinAction[]) => boolean;
@@ -120,6 +123,8 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
         (() => getIoTStoreSnapshot().isLocalWebSocketConnected ?? false),
       getSegments: dependencies.getSegments ?? (() => getIoTStoreSnapshot().segments),
       getLocalWs: dependencies.getLocalWs ?? (() => getLocalWs()),
+      isBleConnected: dependencies.isBleConnected ?? isBleConnected,
+      sendBleCommand: dependencies.sendBleCommand ?? sendBleCommand,
       publishPinCommand: dependencies.publishPinCommand ?? mqttPublishPin,
       publishAnalogOutputCommand: dependencies.publishAnalogOutputCommand ?? mqttPublishAnalog,
       publishBatchPinCommand: dependencies.publishBatchPinCommand ?? mqttPublishBatch,
@@ -158,6 +163,13 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     wsPayload: HardwareCommandPayload,
     mqttSend: () => boolean,
   ): boolean {
+    if (this.deps.isBleConnected()) {
+      void this.deps.sendBleCommand(wsPayload).then((sent) => {
+        if (!sent && !this.dispatchLocalWebSocketCommand(wsPayload)) mqttSend();
+      });
+      return true;
+    }
+
     return this.dispatchLocalWebSocketCommand(wsPayload) || mqttSend();
   }
 
@@ -166,6 +178,8 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     mqttSend: () => boolean,
     waitForMqtt: boolean,
   ): Promise<boolean> {
+    if (this.deps.isBleConnected() && (await this.deps.sendBleCommand(wsPayload))) return true;
+
     if (this.dispatchLocalWebSocketCommand(wsPayload)) return true;
 
     if (mqttSend()) return true;

@@ -1,3 +1,9 @@
+## 1.30.0 / Native 1.8.0 — BLE local control alongside Wi-Fi transports
+
+- Adds a foreground BLE connection control to the native dashboard using the Capacitor 8 BLE plugin and the ESP32 Achaemenid GATT service. The phone stays connected to its existing Wi-Fi network while sending segment commands over BLE.
+- Routes digital output, analog output and batch state commands over BLE first when explicitly connected; WebSocket and MQTT remain automatic fallbacks. BLE notifications consume ESP32 acknowledgements and state snapshots.
+- Adds Android 12+ Bluetooth scan/connect permissions without location derivation, legacy Bluetooth/location permission caps, and the iOS Bluetooth usage description. Dashboard MINOR + Native MINOR release (Android versionCode: 79230).
+
 ## 1.29.2 — Preserve theme color opacity and blend intensity from the selected color
 
 - Background pickers now expose the alpha channel, and all custom accent colors retain their selected opacity in the CSS theme tokens and derived transparency variants.

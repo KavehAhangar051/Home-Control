@@ -3412,6 +3412,12 @@ async function prepareAndroidManifestPermissions() {
     "android.permission.FOREGROUND_SERVICE_MICROPHONE",
     "android.permission.WAKE_LOCK",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+    "android.permission.BLUETOOTH_SCAN",
+    "android.permission.BLUETOOTH_CONNECT",
+    "android.permission.BLUETOOTH",
+    "android.permission.BLUETOOTH_ADMIN",
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.ACCESS_FINE_LOCATION",
   ];
 
   const applicationMatch = manifest.match(/<application\b[^>]*>/s);
@@ -3486,7 +3492,31 @@ async function prepareAndroidManifestPermissions() {
 
   const additions = permissions
     .filter((permission) => !manifest.includes(`android:name="${permission}"`))
-    .map((permission) => `    <uses-permission android:name="${permission}" />`);
+    .map((permission) => {
+      const maxSdk =
+        permission === "android.permission.BLUETOOTH" ||
+        permission === "android.permission.BLUETOOTH_ADMIN" ||
+        permission === "android.permission.ACCESS_COARSE_LOCATION" ||
+        permission === "android.permission.ACCESS_FINE_LOCATION"
+          ? ` android:maxSdkVersion="30"`
+          : "";
+      const scanFlags =
+        permission === "android.permission.BLUETOOTH_SCAN"
+          ? ` android:usesPermissionFlags="neverForLocation"`
+          : "";
+      return `    <uses-permission android:name="${permission}"${maxSdk}${scanFlags} />`;
+    });
+
+  // Capacitor BLE also contributes BLUETOOTH_SCAN; retain its no-location assertion.
+  const scanPermissionPattern = /<uses-permission\b(?=[^>]*android:name="android\.permission\.BLUETOOTH_SCAN")[^>]*\/>/;
+  const scanPermission = manifest.match(scanPermissionPattern)?.[0];
+  if (scanPermission && !scanPermission.includes("android:usesPermissionFlags=")) {
+    manifest = manifest.replace(
+      scanPermission,
+      scanPermission.replace(/\s*\/>$/, ` android:usesPermissionFlags="neverForLocation" />`),
+    );
+    manifestChanged = true;
+  }
 
   if (!manifest.includes('android:name="android.hardware.microphone"')) {
     additions.push(

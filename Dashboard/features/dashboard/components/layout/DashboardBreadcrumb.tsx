@@ -15,6 +15,7 @@ import { useMediaQuery } from "@/features/iot";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import versionMetadata from "@/version.json";
+import BleConnectionControl from "./BleConnectionControl";
 
 const DashboardBreadcrumbTrail = dynamic(() => import("./DashboardBreadcrumbTrail"), {
   loading: () => null,
@@ -162,6 +163,11 @@ export default function DashboardBreadcrumb() {
         </button>
       )}
 
+      <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <BleConnectionControl />
+        {activeView === "home" && !isDesktopViewport && <ThemeToggle touchTarget />}
+      </div>
+
       {activeView === "home" && (
         <>
           {isDesktopViewport && segmentsLength > 0 && groupsOrder.length > 0 && (
@@ -175,9 +181,6 @@ export default function DashboardBreadcrumb() {
               />
             </div>
           )}
-          <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {!isDesktopViewport && <ThemeToggle touchTarget />}
-          </div>
         </>
       )}
     </header>

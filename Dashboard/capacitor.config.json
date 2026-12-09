@@ -28,6 +28,7 @@
   },
   "includePlugins": [
     "@capacitor/app",
+    "@capacitor-community/bluetooth-le",
     "@capgo/capacitor-updater"
   ]
 }

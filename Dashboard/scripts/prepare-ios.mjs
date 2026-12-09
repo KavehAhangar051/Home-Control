@@ -99,6 +99,11 @@ async function prepareIosProject() {
   let infoPlist = await readFile(INFO_PLIST_PATH, "utf8");
   infoPlist = upsertPlistString(
     infoPlist,
+    "NSBluetoothAlwaysUsageDescription",
+    "برای اتصال مستقیم و محلی به کنترلر ESP32 از بلوتوث کم‌مصرف استفاده می‌شود.",
+  );
+  infoPlist = upsertPlistString(
+    infoPlist,
     "NSMicrophoneUsageDescription",
     "برای دریافت فرمان‌های صوتی خانه هوشمند به میکروفون نیاز است.",
   );

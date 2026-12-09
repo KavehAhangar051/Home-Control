@@ -72,12 +72,12 @@ This document is the primary technical guide for contributors and coding agents 
 
 ## Optimistic device command dispatch (6 December 2026)
 
-- Digital, PWM, grouped, and sensor-read actions update Dashboard state immediately and dispatch through the existing Local WebSocket JSON or MQTT binary routes.
+- Digital, PWM, grouped, and sensor-read actions update Dashboard state immediately. When the user explicitly connects BLE, `LiveDeviceSyncAdapter` prefers encrypted GATT JSON writes for state-setting commands; otherwise the existing Local WebSocket JSON and MQTT binary routes remain active.
 - Cloudflare pin persistence starts independently from hardware dispatch. The UI does not wait for the database write to complete before the existing hardware dispatch path returns.
 - A database-saved success notification is shown only after the Worker confirms persistence for a user-initiated output change. It does not imply ESP32 execution or device acknowledgement.
 - No per-card pending indicators, rollback, manual retry actions, or hardware-success notifications are introduced. MQTT connection readiness remains a transport concern.
 - Incoming `pin_update` and `state_sync` telemetry continues to update device state, PWM values, timers, and sensor displays.
-- MQTT/WebSocket payloads, Cloudflare schemas, GPIO validation, ESP32 firmware, and Native behavior are unchanged.
+- BLE reuses the existing ESP32 JSON command contract and 244-byte GATT write limit. A successful ATT write is transport acceptance only, not proof of physical pin actuation; `pin_update`/`state_sync` notifications remain the source of observed state. WebSocket and MQTT remain automatic fallbacks.
 
 ## Dashboard Select morph interaction (6 December 2026)
 
@@ -349,7 +349,7 @@ Owns settings UI and configuration controls. The current repository groups these
 
 ## 6. Device communication and security boundaries
 
-The frontend communicates with ESP32 devices and brokers through the transports and adapters implemented under `features/iot/services/`. The older documents `docs/websocket-protocol-esp32.md`, `docs/websocket-protocol-keys-events.md`, and `docs/dashboard-configurations-protocol.md` are historical design notes, not current protocol specifications. For current contracts, inspect the dashboard source together with the [Firmware repository](https://github.com/KavehAhangar051/Home-Control-Hardwar-Codes) and [Cloudflare Worker repository](https://github.com/KavehAhangar051/Home-Control-DB); verify both sides before changing any payload, topic, persistence, or hardware behavior.
+The frontend communicates with ESP32 devices and brokers through the transports and adapters implemented under `features/iot/services/`. Native builds may additionally use the foreground BLE GATT transport documented in `docs/BLE-TRANSPORT.md`; it does not require leaving the phone’s current Wi-Fi network. The older documents `docs/websocket-protocol-esp32.md`, `docs/websocket-protocol-keys-events.md`, and `docs/dashboard-configurations-protocol.md` are historical design notes, not current protocol specifications. For current contracts, inspect the dashboard source together with the [Firmware repository](https://github.com/KavehAhangar051/Home-Control-Hardwar-Codes) and [Cloudflare Worker repository](https://github.com/KavehAhangar051/Home-Control-DB); verify both sides before changing any payload, topic, persistence, or hardware behavior.
 
 Before changing message names, payload formats, pin identifiers, configuration keys, or connection fallback behavior:
 
@@ -713,7 +713,7 @@ The Android shell uses Capacitor 8.6.3 and packages the existing static Next.js 
 
 - `capacitor.config.json` declares the native application ID/name and points `webDir` to `out`.
 - `bun run android:prepare` installs the pinned Capacitor 8 packages without changing `package.json` or `bun.lock`, then generates the Android platform if it is not present.
-- `scripts/prepare-android.mjs` restores the custom `MainActivity` and stable AndroidX WebKit 1.16.0 dependency after platform generation.
+- `scripts/prepare-android.mjs` restores the custom `MainActivity`, stable AndroidX WebKit 1.16.0 dependency, and BLE scan/connect permissions after platform generation. `scripts/prepare-ios.mjs` adds the Bluetooth usage description before syncing the iOS plugin.
 - `bun run android:debug-apk` builds the static dashboard, synchronizes Capacitor assets, and invokes Gradle `assembleDebug` for local development.
 - Automated CI publishes `home-control-ota.zip` and a signed Android Release APK. The APK uses a fresh CI-only signing key for each run, so users must uninstall the previous APK before installing an update; app-local data may be lost.
 - OTA updates web assets only. Native code, permissions, Capacitor plugins, and Android configuration require a separately distributed native APK.
@@ -1139,7 +1139,7 @@ The detailed current API inventory, adoption decisions, Android API/ABI distribu
 - Shared feature logic and feature-level adapters use `isCapacitorNativePlatform()`, `isAndroidNativePlatform()`, and `isIosNativePlatform()` rather than re-reading `window.Capacitor` or importing the core runtime solely to identify a platform. Android/iOS plugin registration and native method calls remain inside their platform integration modules.
 - The IoT Local WebSocket controller keeps its dependency-injected native-runtime override; its default now delegates to the shared detector. Android local-network discovery remains behind `lib/capacitor/local-network-discovery.ts` and is not moved into browser or iOS code.
 - `CapacitorUpdaterBootstrap` remains mounted once and dynamically imports the Capgo updater only after the shared native guard succeeds. The readiness acknowledgement, timeout, rollback, legacy Service Worker cleanup and OTA download behavior are unchanged.
-- Browser APIs remain runtime-only: client components are prerendered during static export, so access to `window`, `navigator` and browser storage must stay behind runtime guards/effects. GitHub Pages and Capacitor continue to use the same static-export output.
+- BLE plugin calls are dynamically imported only from the explicit native connection action; browser/static-export startup never initializes Bluetooth. Browser APIs remain runtime-only: client components are prerendered during static export, so access to `window`, `navigator` and browser storage must stay behind runtime guards/effects. GitHub Pages and Capacitor continue to use the same static-export output.
 
 Official references: [Capacitor v8 platform utilities](https://capacitorjs.com/docs/v8/basics/utilities) and [Next.js static exports](https://nextjs.org/docs/app/guides/static-exports).
 
