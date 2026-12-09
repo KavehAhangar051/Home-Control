@@ -1,3 +1,8 @@
+## 1.30.1 — BLE GATT compatibility and test diagnostics
+
+- Keeps the BLE connection call compatible with the pinned Capacitor BLE 8.3 API.
+- Surfaces failed/oversized BLE writes before the existing Wi-Fi fallback and logs successful ATT write latency for transport comparison. Dashboard-only PATCH; Native 1.8.0 remains the required native plugin release.
+
 ## 1.30.0 / Native 1.8.0 — BLE local control alongside Wi-Fi transports
 
 - Adds a foreground BLE connection control to the native dashboard using the Capacitor 8 BLE plugin and the ESP32 Achaemenid GATT service. The phone stays connected to its existing Wi-Fi network while sending segment commands over BLE.

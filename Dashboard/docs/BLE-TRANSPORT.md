@@ -33,5 +33,4 @@ is requested.
    command over BLE before considering WebSocket or MQTT.
 5. Disconnect BLE from the same dashboard control to return to the existing Wi-Fi/MQTT behavior.
 
-The UI reports GATT connection state. A successful GATT write confirms transport acceptance,
-not that the physical output has changed; confirm the ESP32 pin/load and compare response latency.
+The UI reports GATT connection state. Failed or oversized BLE writes are surfaced before the existing Wi-Fi fallback. Successful ATT write latency is logged as `[BLE] GATT write accepted in ... ms`; this measures transport acceptance, not physical pin actuation. Confirm the ESP32 pin/load separately.

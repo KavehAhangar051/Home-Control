@@ -165,15 +165,11 @@ export async function connectToEsp32Ble(): Promise<string> {
     // Android may retain a stale GATT connection after a previous WebView process.
   }
 
-  await BleClient.connect(
-    device.deviceId,
-    (disconnectedDeviceId) => {
-      if (deviceId !== disconnectedDeviceId) return;
-      deviceId = null;
-      publishConnection({ connected: false, deviceName: null });
-    },
-    { services: [BLE_SERVICE_UUID] },
-  );
+  await BleClient.connect(device.deviceId, (disconnectedDeviceId) => {
+    if (deviceId !== disconnectedDeviceId) return;
+    deviceId = null;
+    publishConnection({ connected: false, deviceName: null });
+  });
 
   deviceId = device.deviceId;
 
@@ -223,20 +219,31 @@ export async function disconnectBle(): Promise<void> {
   publishConnection({ connected: false, deviceName: null });
 }
 
-export async function sendBleCommand(payload: object): Promise<boolean> {
+export async function sendBleCommand(payload: object, reportFallback = true): Promise<boolean> {
   const currentDeviceId = deviceId;
   if (!currentDeviceId) return false;
 
   const bytes = encoder.encode(JSON.stringify(payload));
-  if (bytes.length === 0 || bytes.length > MAX_COMMAND_BYTES) return false;
+  if (bytes.length === 0) return false;
+  if (bytes.length > MAX_COMMAND_BYTES) {
+    if (reportFallback) {
+      getIoTStoreSnapshot().showToast("حجم فرمان از محدودیت BLE بیشتر است؛ از Wi-Fi استفاده می‌شود.", "error");
+    }
+    return false;
+  }
 
+  const startedAt = performance.now();
   try {
     const { BleClient } = await import("@capacitor-community/bluetooth-le");
     const value = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     // Write-with-response reliably triggers pairing for the ESP32 encrypted GATT characteristic.
     await BleClient.write(currentDeviceId, BLE_SERVICE_UUID, BLE_COMMAND_UUID, value);
+    console.info(`[BLE] GATT write accepted in ${(performance.now() - startedAt).toFixed(1)} ms.`);
     return true;
   } catch (error) {
+    if (reportFallback) {
+      getIoTStoreSnapshot().showToast("ارسال فرمان از طریق BLE ناموفق بود؛ مسیر Wi-Fi جایگزین شد.", "error");
+    }
     console.warn("[BLE] ESP32 command write failed; falling back to Wi-Fi transports.", error);
     return false;
   }
