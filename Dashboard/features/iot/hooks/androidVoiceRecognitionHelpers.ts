@@ -3,7 +3,10 @@ import {
   warmupAndroidSpeechModel,
 } from "@/lib/capacitor/android-permissions";
 import { debugLog } from "@/lib/debug";
-import type { VoiceRecognitionStartOptions } from "./voiceRecognitionHelpers";
+import type {
+  VoiceRecognitionCompleteHandler,
+  VoiceRecognitionStartOptions,
+} from "./voiceRecognitionHelpers";
 
 export interface AndroidSpeechRecognitionSessionDeps {
   setIsListening: (listening: boolean) => void;
@@ -19,7 +22,8 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
   let sessionId = 0;
   let activeSessionId = 0;
   let finalTranscript = "";
-  let onCommandComplete: ((text: string) => void) | null = null;
+  let finalAlternatives: string[] = [];
+  let onCommandComplete: VoiceRecognitionCompleteHandler | null = null;
   let disposed = false;
   let initialized = false;
   let listenerHandles: NativeSpeechListenerHandle[] = [];
@@ -33,6 +37,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
   const clearSession = () => {
     activeSessionId = 0;
     finalTranscript = "";
+    finalAlternatives = [];
     onCommandComplete = null;
     deps.setIsListening(false);
     deps.setTranscript("");
@@ -59,6 +64,11 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
         if (!transcript) return;
 
         finalTranscript = transcript;
+        finalAlternatives = Array.isArray(event.alternatives)
+          ? event.alternatives.filter(
+              (item): item is string => typeof item === "string" && item.trim().length > 0,
+            )
+          : [transcript];
         deps.setTranscript(transcript);
       }),
       AndroidRuntimePermissions.addListener("speechRecognitionError", (event) => {
@@ -91,7 +101,10 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
     return true;
   };
 
-  const start = (onComplete?: (text: string) => void, options?: VoiceRecognitionStartOptions) => {
+  const start = (
+    onComplete?: VoiceRecognitionCompleteHandler,
+    options?: VoiceRecognitionStartOptions,
+  ) => {
     if (activeSessionId) cancel();
 
     const nextSessionId = ++sessionId;
@@ -99,6 +112,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
 
     activeSessionId = nextSessionId;
     finalTranscript = "";
+    finalAlternatives = [];
     stopPromise = null;
     onCommandComplete = onComplete ?? null;
     deps.setTranscript("");
@@ -114,6 +128,8 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
         language: "fa-IR",
         sessionId: nextSessionId,
         contextualPhrases: options?.contextualPhrases?.slice(0, 100),
+        grammarPhrases: options?.grammarPhrases?.slice(0, 240),
+        useGrammarBias: options?.useGrammarBias,
       });
 
       if (result.sessionId !== nextSessionId) {
@@ -145,13 +161,19 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
       if (!isActive(currentSessionId)) return;
 
       const transcript = result.transcript?.trim() || finalTranscript;
+      const resultAlts = Array.isArray(result.alternatives)
+        ? result.alternatives.filter(
+            (item): item is string => typeof item === "string" && item.trim().length > 0,
+          )
+        : [];
+      const candidates = resultAlts.length > 0 ? resultAlts : finalAlternatives;
       const callback = onCommandComplete;
       const shouldComplete = Boolean(transcript);
 
       clearSession();
 
       if (shouldComplete && callback) {
-        callback(transcript);
+        callback(transcript, candidates.length > 0 ? candidates : [transcript]);
       }
     })().catch((error) => {
       if (!isActive(currentSessionId)) return;

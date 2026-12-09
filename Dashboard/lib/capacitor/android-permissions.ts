@@ -69,6 +69,36 @@ export interface AndroidDiscoveredEspHost {
   serviceName: string;
 }
 
+export type AndroidAlwaysOnVoiceSensitivity = "quiet" | "balanced" | "noisy";
+
+export type AndroidAlwaysOnVoiceStatus = "stopped" | "starting" | "listening" | "paused" | "error";
+
+export interface AndroidAlwaysOnVoiceConfig {
+  grammarBiasEnabled?: boolean;
+  grammarPhrases?: string[];
+  sensitivity?: AndroidAlwaysOnVoiceSensitivity;
+  wakeWordLabel?: string;
+}
+
+export interface AndroidAlwaysOnVoiceState {
+  running: boolean;
+  status: AndroidAlwaysOnVoiceStatus;
+  hasActiveModel: boolean;
+  batteryOptimizationIgnored: boolean;
+}
+
+export interface AndroidAlwaysOnTranscriptEvent {
+  transcript: string;
+  alternatives?: string[];
+  timestamp: number;
+}
+
+export interface AndroidAlwaysOnStateEvent {
+  running: boolean;
+  status: AndroidAlwaysOnVoiceStatus;
+  error?: string;
+}
+
 interface AndroidRuntimePermissionsPlugin {
   getDeviceInfo(): Promise<AndroidDeviceInfo>;
   getLocalNetworkInfo(): Promise<AndroidLocalNetworkInfo>;
@@ -81,7 +111,11 @@ interface AndroidRuntimePermissionsPlugin {
   ): Promise<{ remove: () => Promise<void> }>;
   addListener(
     eventName: "speechRecognitionPartialResult" | "speechRecognitionResult",
-    listenerFunc: (event: { transcript: string; sessionId: number }) => void,
+    listenerFunc: (event: {
+      transcript: string;
+      alternatives?: string[];
+      sessionId: number;
+    }) => void,
   ): Promise<{ remove: () => Promise<void> }>;
   addListener(
     eventName: "speechRecognitionError",
@@ -90,6 +124,14 @@ interface AndroidRuntimePermissionsPlugin {
   addListener(
     eventName: "speechModelStateChanged",
     listenerFunc: (event: AndroidSpeechModelStateEvent) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    eventName: "alwaysOnVoiceTranscript",
+    listenerFunc: (event: AndroidAlwaysOnTranscriptEvent) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    eventName: "alwaysOnVoiceStateChanged",
+    listenerFunc: (event: AndroidAlwaysOnStateEvent) => void,
   ): Promise<{ remove: () => Promise<void> }>;
   checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
@@ -104,9 +146,20 @@ interface AndroidRuntimePermissionsPlugin {
     language: string;
     sessionId: number;
     contextualPhrases?: string[];
+    grammarPhrases?: string[];
+    useGrammarBias?: boolean;
   }): Promise<{ started: boolean; sessionId: number }>;
-  stopSpeechRecognition(): Promise<{ transcript: string }>;
+  stopSpeechRecognition(): Promise<{ transcript: string; alternatives?: string[] }>;
   cancelSpeechRecognition(): Promise<{ cancelled: boolean }>;
+  startAlwaysOnVoice(
+    options?: AndroidAlwaysOnVoiceConfig,
+  ): Promise<{ started: boolean; running: boolean; status: AndroidAlwaysOnVoiceStatus }>;
+  stopAlwaysOnVoice(): Promise<{ stopped: boolean; running: boolean }>;
+  getAlwaysOnVoiceState(): Promise<AndroidAlwaysOnVoiceState>;
+  updateAlwaysOnVoiceConfig(options: AndroidAlwaysOnVoiceConfig): Promise<{ updated: boolean }>;
+  drainPendingAlwaysOnTranscripts(): Promise<{ events: AndroidAlwaysOnTranscriptEvent[] }>;
+  isIgnoringBatteryOptimizations(): Promise<{ ignored: boolean }>;
+  requestBatteryOptimizationExemption(): Promise<{ opened: boolean; ignored: boolean }>;
   showNotification(options: { title: string; body: string }): Promise<void>;
   openExternalUrl(options: { url: string }): Promise<void>;
   openAppSettings(): Promise<{ opened: boolean }>;
@@ -234,4 +287,76 @@ export async function deleteAndroidSpeechModel(modelId: string): Promise<Android
     throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
 
   return AndroidRuntimePermissions.deleteSpeechModel({ modelId });
+}
+
+const DEFAULT_ALWAYS_ON_STATE: AndroidAlwaysOnVoiceState = {
+  running: false,
+  status: "stopped",
+  hasActiveModel: false,
+  batteryOptimizationIgnored: true,
+};
+
+export async function getAndroidAlwaysOnVoiceState(): Promise<AndroidAlwaysOnVoiceState> {
+  if (!isAndroidNativeRuntime()) return DEFAULT_ALWAYS_ON_STATE;
+
+  try {
+    return await AndroidRuntimePermissions.getAlwaysOnVoiceState();
+  } catch {
+    return DEFAULT_ALWAYS_ON_STATE;
+  }
+}
+
+export async function startAndroidAlwaysOnVoice(
+  options?: AndroidAlwaysOnVoiceConfig,
+): Promise<{ started: boolean; running: boolean; status: AndroidAlwaysOnVoiceStatus }> {
+  if (!isAndroidNativeRuntime()) {
+    throw new Error("گوش دادن همیشگی فقط در اپ اندروید در دسترس است.");
+  }
+
+  return AndroidRuntimePermissions.startAlwaysOnVoice(options);
+}
+
+export async function stopAndroidAlwaysOnVoice(): Promise<void> {
+  if (!isAndroidNativeRuntime()) return;
+
+  try {
+    await AndroidRuntimePermissions.stopAlwaysOnVoice();
+  } catch {
+    // Ignore on older APK builds where AlwaysOnVoiceService is not yet installed.
+  }
+}
+
+export async function updateAndroidAlwaysOnVoiceConfig(
+  options: AndroidAlwaysOnVoiceConfig,
+): Promise<void> {
+  if (!isAndroidNativeRuntime()) return;
+
+  try {
+    await AndroidRuntimePermissions.updateAlwaysOnVoiceConfig(options);
+  } catch {
+    // Ignore gracefully on older native APK builds.
+  }
+}
+
+export async function drainAndroidPendingAlwaysOnTranscripts(): Promise<
+  AndroidAlwaysOnTranscriptEvent[]
+> {
+  if (!isAndroidNativeRuntime()) return [];
+
+  try {
+    const result = await AndroidRuntimePermissions.drainPendingAlwaysOnTranscripts();
+
+    return Array.isArray(result.events) ? result.events : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function requestAndroidBatteryOptimizationExemption(): Promise<{
+  opened: boolean;
+  ignored: boolean;
+}> {
+  if (!isAndroidNativeRuntime()) return { opened: false, ignored: true };
+
+  return AndroidRuntimePermissions.requestBatteryOptimizationExemption();
 }

@@ -105,8 +105,12 @@ function safelyAbortRecognition(recognition: SpeechRecognitionInstance, phase: s
   }
 }
 
+export type VoiceRecognitionCompleteHandler = (text: string, alternatives?: string[]) => void;
+
 export interface VoiceRecognitionStartOptions {
   contextualPhrases?: string[];
+  grammarPhrases?: string[];
+  useGrammarBias?: boolean;
 }
 
 export interface VoiceRecognitionSessionDeps {
@@ -149,7 +153,11 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
       hasError = true;
       onCommandComplete = null;
       deps.setIsListening(false);
-      debugLog.warn("VoiceCommand", "SpeechRecognition stop failed; aborting the active session.", error);
+      debugLog.warn(
+        "VoiceCommand",
+        "SpeechRecognition stop failed; aborting the active session.",
+        error,
+      );
       deps.showToast("توقف ضبط صدا ناموفق بود. دوباره تلاش کنید.", "error");
       safelyAbortRecognition(recognition, "stop");
     }
@@ -191,7 +199,9 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     instance.onerror = (event) => {
       if (activeSessionId !== sessionId) return;
 
-      debugLog.warn("VoiceCommand", "Speech recognition reported an error.", { error: event.error });
+      debugLog.warn("VoiceCommand", "Speech recognition reported an error.", {
+        error: event.error,
+      });
       hasError = true;
       finalTranscriptBuffer = "";
       onCommandComplete = null;
@@ -270,7 +280,10 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
       activeSessionId = 0;
       onCommandComplete = null;
       deps.setIsListening(false);
-      deps.showToast("شروع ضبط صدا ناموفق بود. مجوز میکروفون و دسترسی مرورگر را بررسی کنید.", "error");
+      deps.showToast(
+        "شروع ضبط صدا ناموفق بود. مجوز میکروفون و دسترسی مرورگر را بررسی کنید.",
+        "error",
+      );
 
       return false;
     }

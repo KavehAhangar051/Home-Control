@@ -1,0 +1,283 @@
+"use client";
+
+import { useEffect } from "react";
+import {
+  executeVoiceCommandFromCandidates,
+  matchWakeWord,
+} from "@/components/MasterHeader/VoiceCommandButton/utils";
+import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
+import { buildVoskGrammarHints, useIoTStore, usePreferencesStore } from "@/features/iot";
+import {
+  type AndroidAlwaysOnTranscriptEvent,
+  AndroidRuntimePermissions,
+  drainAndroidPendingAlwaysOnTranscripts,
+  getAndroidAlwaysOnVoiceState,
+  isAndroidNativeRuntime,
+  showAndroidNotification,
+  startAndroidAlwaysOnVoice,
+  updateAndroidAlwaysOnVoiceConfig,
+} from "@/lib/capacitor/android-permissions";
+import { debugLog } from "@/lib/debug";
+import { triggerHaptic } from "@/lib/haptics";
+
+const COMMAND_COOLDOWN_MS = 2500;
+
+function buildCurrentAlwaysOnConfig() {
+  const { segments, voiceCommands } = useIoTStore.getState();
+  const { voskGrammarBiasEnabled, alwaysOnSensitivity, alwaysOnWakeWordEnabled, alwaysOnWakeWord } =
+    usePreferencesStore.getState();
+
+  const wakeWordLabel = alwaysOnWakeWordEnabled ? alwaysOnWakeWord.trim() : "";
+
+  const grammarPhrases = voskGrammarBiasEnabled
+    ? buildVoskGrammarHints({
+        segments,
+        voiceCommands,
+        wakeWord: wakeWordLabel,
+      })
+    : [];
+
+  return {
+    grammarBiasEnabled: voskGrammarBiasEnabled,
+    grammarPhrases,
+    sensitivity: alwaysOnSensitivity,
+    wakeWordLabel,
+  };
+}
+
+/**
+ * Android-only runtime bridge connecting `AlwaysOnVoiceService` (foreground microphone Vosk service)
+ * with the Dashboard's conversational Persian command extractor and ESP32/MQTT action dispatchers.
+ * Completely inactive (zero timers/listeners) on web and iOS.
+ */
+export function useAlwaysOnVoiceBridge(): void {
+  const { handleSetPinState, handleBatchPinState } = useDashboardActions();
+
+  useEffect(() => {
+    if (!isAndroidNativeRuntime()) return;
+
+    let active = true;
+    const recentDispatchTimestamps = new Map<string, number>();
+    let syncTimer: ReturnType<typeof setTimeout> | null = null;
+    const listenerRemovers: Array<() => Promise<void>> = [];
+
+    const isWithinCooldown = (signature: string): boolean => {
+      const now = Date.now();
+      const prev = recentDispatchTimestamps.get(signature);
+
+      if (prev !== undefined && now - prev < COMMAND_COOLDOWN_MS) {
+        return true;
+      }
+
+      recentDispatchTimestamps.set(signature, now);
+
+      if (recentDispatchTimestamps.size > 32) {
+        for (const [key, ts] of recentDispatchTimestamps) {
+          if (now - ts >= COMMAND_COOLDOWN_MS) {
+            recentDispatchTimestamps.delete(key);
+          }
+        }
+      }
+
+      return false;
+    };
+
+    const handleTranscriptEvent = (event: AndroidAlwaysOnTranscriptEvent) => {
+      if (!active) return;
+
+      const primary = event.transcript?.trim() ?? "";
+      const rawCandidates = [
+        primary,
+        ...(Array.isArray(event.alternatives) ? event.alternatives : []),
+      ].filter((text): text is string => typeof text === "string" && text.trim().length > 0);
+
+      if (rawCandidates.length === 0) return;
+
+      const { alwaysOnWakeWordEnabled, alwaysOnWakeWord, alwaysOnFeedbackNotification } =
+        usePreferencesStore.getState();
+
+      let candidatesToMatch = rawCandidates;
+
+      if (alwaysOnWakeWordEnabled && alwaysOnWakeWord.trim()) {
+        const wakeRemainderCandidates: string[] = [];
+
+        for (let i = 0; i < rawCandidates.length; i++) {
+          const wakeResult = matchWakeWord(rawCandidates[i], alwaysOnWakeWord);
+
+          if (wakeResult.matched && wakeResult.remainder) {
+            wakeRemainderCandidates.push(wakeResult.remainder);
+          }
+        }
+
+        if (wakeRemainderCandidates.length === 0) return;
+
+        candidatesToMatch = wakeRemainderCandidates;
+      }
+
+      const { voiceCommands, macros, segments, showToast } = useIoTStore.getState();
+      let suppressedByCooldown = false;
+
+      const guardedSetPinState = (pin: string, state: boolean) => {
+        if (isWithinCooldown(`pin:${pin}:${state ? "1" : "0"}`)) {
+          suppressedByCooldown = true;
+
+          return false;
+        }
+
+        return handleSetPinState(pin, state);
+      };
+
+      const guardedBatchPinState = (actions: Array<{ targetPin: string; actionOn: boolean }>) => {
+        const signature = `batch:${actions.map((a) => `${a.targetPin}:${a.actionOn ? "1" : "0"}`).join(",")}`;
+
+        if (isWithinCooldown(signature)) {
+          suppressedByCooldown = true;
+
+          return false;
+        }
+
+        return handleBatchPinState(actions);
+      };
+
+      const result = executeVoiceCommandFromCandidates(
+        candidatesToMatch,
+        {
+          voiceCommands,
+          macros,
+          segments,
+          handleSetPinState: guardedSetPinState,
+          handleBatchPinState: guardedBatchPinState,
+          showToast,
+        },
+        {
+          mode: "conversational",
+          silentNoMatch: true,
+        },
+      );
+
+      if (result.matched && result.dispatchedCount > 0 && !suppressedByCooldown) {
+        if (typeof document !== "undefined" && document.hidden) {
+          if (alwaysOnFeedbackNotification) {
+            void showAndroidNotification(
+              "فرمان صوتی اجرا شد",
+              result.matchedLabel ?? primary,
+            ).catch(() => undefined);
+          }
+        } else {
+          triggerHaptic("success");
+        }
+      }
+    };
+
+    const scheduleConfigSync = () => {
+      if (syncTimer) clearTimeout(syncTimer);
+
+      syncTimer = setTimeout(() => {
+        syncTimer = null;
+
+        if (!active) return;
+
+        void updateAndroidAlwaysOnVoiceConfig(buildCurrentAlwaysOnConfig());
+      }, 450);
+    };
+
+    const drainPending = () => {
+      void drainAndroidPendingAlwaysOnTranscripts()
+        .then((events) => {
+          if (!active) return;
+
+          for (let i = 0; i < events.length; i++) {
+            handleTranscriptEvent(events[i]);
+          }
+        })
+        .catch(() => undefined);
+    };
+
+    void Promise.all([
+      AndroidRuntimePermissions.addListener("alwaysOnVoiceTranscript", handleTranscriptEvent),
+      AndroidRuntimePermissions.addListener("alwaysOnVoiceStateChanged", (stateEvent) => {
+        if (!active) return;
+
+        if (!stateEvent.running && stateEvent.status === "stopped") {
+          usePreferencesStore.getState().setAlwaysOnVoiceEnabled(false);
+        }
+
+        if (stateEvent.error) {
+          useIoTStore.getState().showToast(stateEvent.error, "error");
+        }
+      }),
+    ])
+      .then((handles) => {
+        if (!active) {
+          for (const handle of handles) void handle.remove();
+
+          return;
+        }
+
+        for (const handle of handles) listenerRemovers.push(handle.remove);
+      })
+      .catch((error) => {
+        debugLog.warn("AlwaysOnVoice", "Failed to register AlwaysOnVoice listeners.", error);
+      });
+
+    // Initial config sync + optional auto-restore if user left Always-On enabled
+    void getAndroidAlwaysOnVoiceState()
+      .then(async (nativeState) => {
+        if (!active) return;
+
+        const config = buildCurrentAlwaysOnConfig();
+        await updateAndroidAlwaysOnVoiceConfig(config);
+
+        const wantAlwaysOn = usePreferencesStore.getState().alwaysOnVoiceEnabled;
+
+        if (wantAlwaysOn && !nativeState.running && nativeState.hasActiveModel) {
+          await startAndroidAlwaysOnVoice(config).catch(() => {
+            if (active) {
+              usePreferencesStore.getState().setAlwaysOnVoiceEnabled(false);
+            }
+          });
+        } else if (!nativeState.hasActiveModel && wantAlwaysOn) {
+          usePreferencesStore.getState().setAlwaysOnVoiceEnabled(false);
+        }
+
+        drainPending();
+      })
+      .catch(() => undefined);
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        drainPending();
+      }
+    };
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+
+    const unsubSegments = useIoTStore.subscribe((s) => s.segments, scheduleConfigSync);
+    const unsubCommands = useIoTStore.subscribe((s) => s.voiceCommands, scheduleConfigSync);
+    const unsubPrefs = usePreferencesStore.subscribe(
+      (s) =>
+        `${s.voskGrammarBiasEnabled}|${s.alwaysOnSensitivity}|${s.alwaysOnWakeWordEnabled}|${s.alwaysOnWakeWord}`,
+      scheduleConfigSync,
+    );
+
+    return () => {
+      active = false;
+
+      if (syncTimer) clearTimeout(syncTimer);
+
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
+
+      unsubSegments();
+      unsubCommands();
+      unsubPrefs();
+
+      for (const remove of listenerRemovers) {
+        void remove();
+      }
+    };
+  }, [handleBatchPinState, handleSetPinState]);
+}

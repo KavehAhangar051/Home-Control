@@ -1,3 +1,10 @@
+## 1.27.0 / Native 1.6.0 — Always-on Android Vosk listening & conversational Persian command extraction
+
+- Adds `AlwaysOnVoiceService` in `scripts/prepare-android.mjs` (Android `microphone` Foreground Service with `PARTIAL_WAKE_LOCK`, persistent notification with one-tap Stop action, `VOICE_RECOGNITION` audio source, hardware `NoiseSuppressor` / `AutomaticGainControl` / `AcousticEchoCanceler`, adaptive RMS VAD with 320 ms pre-roll ring buffer that skips Kaldi decoding during silence, automatic pause during phone calls and push-to-talk, and pending-transcript recovery).
+- Upgrades Vosk recognition accuracy and speed across both always-on and push-to-talk paths with dynamic user-vocabulary grammar biasing (`buildVoskGrammarHints` + `"[unk]"`), top-3 N-best acoustic alternative decoding (`setMaxAlternatives(3)`), and one-tap Android battery optimization exemption helpers (`requestBatteryOptimizationExemption`).
+- Upgrades Persian natural-speech intent extraction (`voiceIntentMatching.ts`, `conversationalMatcher.ts`, `VoiceCommandButton/utils.ts`) to extract colloquial and slightly altered commands embedded inside casual home conversation (e.g., `لامپ آشپزخونه رو روشن عزیزم`, `لامپ آشپزخونه روشن بشه`, `لامپ اشپرخانه روشن شود`), with phonetic/spaceless Levenshtein scoring, optional fuzzy wake-word gating, negation/question/false-positive guards, and 2.5 s duplicate-command cooldown.
+- Adds the Android-only `AlwaysOnVoiceCard` inside `SpeechModelManager` and the global `useAlwaysOnVoiceBridge` runtime listener in `DeferredPlatformRuntime` with strictly device-local preferences in `usePreferencesStore` (v10). Dashboard MINOR + Native MINOR release (Android `versionCode`: 79228).
+
 ## 1.26.5 — 60 FPS UI, Motion, Spatial 3D & UX optimization wave (49 modules / 22.4k executable LOC)
 
 - Optimizes 49 previously untouched UI, motion, gauge, slider, picker, card, dock, analytics, 3D spatial, 2D canvas, workflow, lighting, and OTA modules (22,424 executable non-comment lines) to sustain smooth 60 FPS with animations enabled across every device tier while refining tactile UI/UX.

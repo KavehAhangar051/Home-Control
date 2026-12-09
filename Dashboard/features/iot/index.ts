@@ -51,9 +51,17 @@ export * from "./utils/outputDevice";
 export { validateEsp32Pin } from "./utils/pinValidation";
 
 export {
+  buildVoskGrammarHints,
+  type ConversationalStateClause,
+  extractConversationalStateClauses,
+  extractOrderedSemanticTokens,
   extractVoiceStateIntent,
+  isVoicePhraseNegated,
+  isVoiceStatusQuestion,
   normalizeSemanticVoicePhrase,
+  normalizeSemanticWord,
   normalizeStrictVoicePhrase,
+  type VoskGrammarHintInput,
 } from "./utils/voiceIntentMatching";
 
 export * from "./services/cloudflareService";

@@ -268,3 +268,9 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 - Adds Android locale resource trimming (`resourceConfigurations += ['fa', 'en']`), APK/AAB `META-INF` packaging metadata exclusions, and release R8 `android.util.Log` (`v`/`d`/`i`) stripping in `scripts/prepare-android.mjs`.
 - Elevates Capacitor WebView renderer priority via `WebView.setRendererPriorityPolicy(RENDERER_PRIORITY_IMPORTANT, false)` on API 26+ in `MainActivity.onCreate`/`onStart` and disables WebView remote debugging on non-debuggable release builds for consistent 60 FPS WebView execution.
 - Android versionCode: 79227. Dashboard companion version: 1.26.3.
+
+## Native 1.6.0
+
+- Adds `AlwaysOnVoiceService` (`foregroundServiceType="microphone"`, `PARTIAL_WAKE_LOCK`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `WAKE_LOCK`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) for offline background and screen-off Vosk listening with hardware DSP (`NoiseSuppressor`, `AutomaticGainControl`, `AcousticEchoCanceler`), adaptive energy VAD, 320 ms pre-roll ring buffer, phone-call/push-to-talk auto-pause, and a one-tap Stop notification action.
+- Upgrades `AndroidRuntimePermissionsPlugin` with dynamic Vosk grammar biasing, top-3 N-best alternatives (`setMaxAlternatives(3)`), live always-on config sync (`startAlwaysOnVoice`, `stopAlwaysOnVoice`, `getAlwaysOnVoiceState`, `updateAlwaysOnVoiceConfig`, `drainPendingAlwaysOnTranscripts`), and battery optimization exemption helpers (`isIgnoringBatteryOptimizations`, `requestBatteryOptimizationExemption`).
+- Android versionCode: 79228. Dashboard companion version: 1.27.0.

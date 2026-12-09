@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   executeVoiceCommand,
+  executeVoiceCommandFromCandidates,
   getSimilarity,
+  matchWakeWord,
   normalizePhonetics,
 } from "../components/MasterHeader/VoiceCommandButton/utils.ts";
+import { buildVoskGrammarHints } from "../features/iot/utils/voiceIntentMatching.ts";
 import {
   buildValidatedAutomationDraft,
   inferAutomationEditType,
@@ -285,14 +288,156 @@ describe("Persian Voice Command Engine Contracts", () => {
     assert.equal(toasts.length, 1);
     assert.equal(toasts[0].type, "success");
   });
+
+  it("extracts colloquial Persian commands embedded in casual home conversation", () => {
+    const batchCalls = [];
+    const singleCalls = [];
+    const toasts = [];
+
+    const context = {
+      voiceCommands: [
+        {
+          phrase: "لامپ آشپزخانه روشن شود",
+          matchingMode: "semantic",
+          actions: [{ targetPin: "16", actionOn: true }],
+        },
+      ],
+      macros: [],
+      segments: [
+        { pin: "16", title: "لامپ آشپزخانه", type: "relay" },
+        { pin: "18", title: "کولر پذیرایی", type: "relay" },
+      ],
+      handleSetPinState: (pin, state) => {
+        singleCalls.push({ pin, state });
+      },
+      handleBatchPinState: (actions) => {
+        batchCalls.push(actions);
+      },
+      showToast: (msg, type) => {
+        toasts.push({ msg, type });
+      },
+    };
+
+    const colloquialCustomVariants = [
+      "لامپ آشپزخونه رو روشن کن",
+      "لامپ اشپرخانه روشن شود",
+      "لامپ آشپزخونه رو روشن عزیزم",
+      "لامپ آشپزخونه روشن بشه",
+      "سلام عزیزم قبل از شام لامپ آشپزخونه رو روشن کن مرسی",
+    ];
+
+    for (const utterance of colloquialCustomVariants) {
+      const res = executeVoiceCommand(utterance, context, { mode: "conversational" });
+      assert.equal(res.matched, true, `Expected conversational match for: ${utterance}`);
+      assert.equal(res.kind, "custom");
+      assert.equal(res.dispatchedCount, 1);
+    }
+
+    assert.equal(batchCalls.length, colloquialCustomVariants.length);
+
+    // Opposite polarity on custom command must NOT trigger the "on" custom command; instead it turns off the segment
+    const offRes = executeVoiceCommand("یه لحظه عزیزم لامپ اشپز خونه رو خاموشش کن", context, {
+      mode: "conversational",
+    });
+    assert.equal(offRes.matched, true);
+    assert.equal(offRes.kind, "segment");
+    assert.deepEqual(singleCalls[0], { pin: "16", state: false });
+
+    // Embedded segment command inside casual sentence
+    const acRes = executeVoiceCommand(
+      "بیا دیگه خیلی گرمه کولر پذیرایی رو روشن میکنی مرسی",
+      context,
+      { mode: "conversational" },
+    );
+    assert.equal(acRes.matched, true);
+    assert.equal(acRes.kind, "segment");
+    assert.deepEqual(singleCalls[1], { pin: "18", state: true });
+  });
+
+  it("blocks false positives from casual chat, negations, and status questions in Always-On mode", () => {
+    let triggered = 0;
+    const toasts = [];
+    const context = {
+      voiceCommands: [
+        {
+          phrase: "لامپ آشپزخانه روشن شود",
+          matchingMode: "semantic",
+          actions: [{ targetPin: "16", actionOn: true }],
+        },
+      ],
+      macros: [],
+      segments: [{ pin: "16", title: "لامپ آشپزخانه", type: "relay" }],
+      handleSetPinState: () => {
+        triggered += 1;
+      },
+      handleBatchPinState: () => {
+        triggered += 1;
+      },
+      showToast: (msg, type) => {
+        toasts.push({ msg, type });
+      },
+    };
+
+    const nonCommands = [
+      "لامپ آشپزخونه سوخته باید عوضش کنیم",
+      "لامپ آشپزخونه رو روشن نکن",
+      "چرا لامپ آشپزخونه روشنه",
+      "دیروز رفتیم آشپزخونه غذا درست کردیم",
+    ];
+
+    for (const sentence of nonCommands) {
+      const res = executeVoiceCommand(sentence, context, { mode: "conversational" });
+      assert.equal(res.matched, false, `Expected non-command rejection for: ${sentence}`);
+    }
+
+    assert.equal(triggered, 0);
+    assert.equal(toasts.length, 0);
+  });
+
+  it("rescues misheard #1 Vosk transcript via N-best alternatives, supports fuzzy wake word, and builds grammar hints", () => {
+    const calls = [];
+    const res = executeVoiceCommandFromCandidates(
+      ["لامپ اش پز خونه", "لامپ آشپزخونه رو روشن کن"],
+      {
+        voiceCommands: [],
+        macros: [],
+        segments: [{ pin: "16", title: "لامپ آشپزخانه", type: "relay" }],
+        handleSetPinState: (pin, state) => {
+          calls.push({ pin, state });
+        },
+        handleBatchPinState: () => {},
+        showToast: () => {},
+      },
+      { mode: "conversational" },
+    );
+
+    assert.equal(res.matched, true);
+    assert.deepEqual(calls, [{ pin: "16", state: true }]);
+
+    const wakeMatch = matchWakeWord("سلام هی خونه لامپ آشپزخونه رو روشن کن", "هی خانه");
+    assert.equal(wakeMatch.matched, true);
+    assert.equal(wakeMatch.remainder, "لامپ اشپزخونه رو روشن کن");
+
+    const grammar = buildVoskGrammarHints({
+      segments: [
+        { title: "لامپ آشپزخانه", type: "relay" },
+        { title: "سنسور دما", type: "analog_input" },
+      ],
+      voiceCommands: [{ phrase: "حالت شب" }],
+      wakeWord: "هی خانه",
+    });
+    assert.equal(grammar[grammar.length - 1], "[unk]");
+    assert.ok(grammar.includes("لامپ اشپزخونه"));
+    assert.ok(grammar.includes("لامپ اشپزخانه"));
+    assert.ok(grammar.includes("حالت شب"));
+    assert.ok(!grammar.includes("سنسور دما"));
+  });
 });
 
 describe("Cloudflare & ESP32 Config Boundary Serialization Contracts", () => {
   it("preserves shared device configuration while keeping personal appearance browser-local", () => {
     const built = buildEspConfig({
-      segments: [
-        { id: "seg-1", pin: "5", title: "نور مخفی", type: "relay", group: "LivingRoom" },
-      ],
+      segments: [{ id: "seg-1", pin: "5", title: "نور مخفی", type: "relay", group: "LivingRoom" }],
       automations: [],
       macros: [{ id: "m1", title: "ورود", actions: [{ targetPin: "5", actionOn: true }] }],
       voiceCommands: [
@@ -466,7 +611,13 @@ describe("Cloudflare & ESP32 Config Boundary Serialization Contracts", () => {
           minValue: 100,
           maxValue: 300,
           onEnterActions: [
-            { targetPin: "18", actionState: true, analogMode: "step", stepDelta: 15, stepUnit: "raw" },
+            {
+              targetPin: "18",
+              actionState: true,
+              analogMode: "step",
+              stepDelta: 15,
+              stepUnit: "raw",
+            },
           ],
           onExitActions: [
             { targetPin: "19", actionState: false, analogMode: "power", powerToggle: false },
@@ -1031,7 +1182,14 @@ describe("Extended Macro Actions (Analog Step/Power & HTTP)", () => {
     assert.notEqual(
       validateMacroDraft(
         "خطا",
-        [{ actionKind: "http", targetPin: "", actionOn: true, httpRequest: { method: "POST", url: "ftp://bad" } }],
+        [
+          {
+            actionKind: "http",
+            targetPin: "",
+            actionOn: true,
+            httpRequest: { method: "POST", url: "ftp://bad" },
+          },
+        ],
         pwmSegments,
       ),
       null,
@@ -1039,7 +1197,15 @@ describe("Extended Macro Actions (Analog Step/Power & HTTP)", () => {
     assert.notEqual(
       validateMacroDraft(
         "خطا",
-        [{ targetPin: "18", actionOn: true, analogMode: "step", stepDelta: 0, stepUnit: "percent" }],
+        [
+          {
+            targetPin: "18",
+            actionOn: true,
+            analogMode: "step",
+            stepDelta: 0,
+            stepUnit: "percent",
+          },
+        ],
         pwmSegments,
       ),
       null,
@@ -1047,7 +1213,19 @@ describe("Extended Macro Actions (Analog Step/Power & HTTP)", () => {
     assert.equal(
       validateMacroDraft(
         "معتبر",
-        [{ actionKind: "http", targetPin: "", actionOn: true, httpRequest: { method: "POST", url: "https://example.com/hook", contentType: "application/json", body: '{"ok":true}' } }],
+        [
+          {
+            actionKind: "http",
+            targetPin: "",
+            actionOn: true,
+            httpRequest: {
+              method: "POST",
+              url: "https://example.com/hook",
+              contentType: "application/json",
+              body: '{"ok":true}',
+            },
+          },
+        ],
         pwmSegments,
       ),
       null,

@@ -4,12 +4,16 @@ import { useIoTStore } from "./useIoTStore";
 import {
   createVoiceRecognitionSession,
   resolveSpeechRecognitionConstructor,
+  type VoiceRecognitionCompleteHandler,
   type VoiceRecognitionStartOptions,
 } from "./voiceRecognitionHelpers";
 
 interface VoiceRecognitionSession {
   init: () => void;
-  start: (onComplete?: (text: string) => void, options?: VoiceRecognitionStartOptions) => void;
+  start: (
+    onComplete?: VoiceRecognitionCompleteHandler,
+    options?: VoiceRecognitionStartOptions,
+  ) => void;
   stop: () => void;
   cancel: () => void;
   dispose: () => void;
@@ -89,7 +93,7 @@ export const useVoiceCommand = () => {
   }, [setIsListening, setTranscript, showToast]);
 
   const startListening = useCallback(
-    (onComplete?: (text: string) => void, options?: VoiceRecognitionStartOptions) => {
+    (onComplete?: VoiceRecognitionCompleteHandler, options?: VoiceRecognitionStartOptions) => {
       if (!sessionRef.current) {
         showToast("مرورگر شما از قابلیت تشخیص صدا پشتیبانی نمی‌کند.", "error");
 

@@ -106,6 +106,19 @@ export interface PreferencesStoreState {
   sliderStyle: SliderStylePreference;
   setSliderStyle: (style: SliderStylePreference) => void;
   resetSliderStyle: () => void;
+  /** Local Android Vosk quality/always-on preferences (never synced to ESP32/Cloudflare). */
+  alwaysOnVoiceEnabled: boolean;
+  setAlwaysOnVoiceEnabled: (enabled: boolean) => void;
+  voskGrammarBiasEnabled: boolean;
+  setVoskGrammarBiasEnabled: (enabled: boolean) => void;
+  alwaysOnWakeWordEnabled: boolean;
+  setAlwaysOnWakeWordEnabled: (enabled: boolean) => void;
+  alwaysOnWakeWord: string;
+  setAlwaysOnWakeWord: (phrase: string) => void;
+  alwaysOnSensitivity: "quiet" | "balanced" | "noisy";
+  setAlwaysOnSensitivity: (sensitivity: "quiet" | "balanced" | "noisy") => void;
+  alwaysOnFeedbackNotification: boolean;
+  setAlwaysOnFeedbackNotification: (enabled: boolean) => void;
   /** User-saved custom Trellis workspace arrangements stored locally in the browser. */
   savedTrellisLayouts: SavedTrellisLayout[];
   /** Personal profile is local to this browser and never enters IoT/Cloudflare payloads. */
@@ -240,6 +253,20 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           setSliderStyle: (style) => set({ sliderStyle: resolveSliderStyle(style) }),
           resetSliderStyle: () => set({ sliderStyle: DEFAULT_SLIDER_STYLE }),
 
+          alwaysOnVoiceEnabled: false,
+          setAlwaysOnVoiceEnabled: (alwaysOnVoiceEnabled) => set({ alwaysOnVoiceEnabled }),
+          voskGrammarBiasEnabled: true,
+          setVoskGrammarBiasEnabled: (voskGrammarBiasEnabled) => set({ voskGrammarBiasEnabled }),
+          alwaysOnWakeWordEnabled: false,
+          setAlwaysOnWakeWordEnabled: (alwaysOnWakeWordEnabled) => set({ alwaysOnWakeWordEnabled }),
+          alwaysOnWakeWord: "هی خانه",
+          setAlwaysOnWakeWord: (alwaysOnWakeWord) => set({ alwaysOnWakeWord }),
+          alwaysOnSensitivity: "balanced",
+          setAlwaysOnSensitivity: (alwaysOnSensitivity) => set({ alwaysOnSensitivity }),
+          alwaysOnFeedbackNotification: true,
+          setAlwaysOnFeedbackNotification: (alwaysOnFeedbackNotification) =>
+            set({ alwaysOnFeedbackNotification }),
+
           savedTrellisLayouts: [],
           userProfile: DEFAULT_USER_PROFILE,
           setUserProfile: (userProfile) => set({ userProfile }),
@@ -274,7 +301,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 9,
+          version: 10,
           migrate: (persistedState) => {
             // SAFETY: Zustand loads this versioned snapshot from the app-owned preferences key written by this store.
             const persisted = persistedState as Partial<PreferencesStoreState> & {
@@ -311,12 +338,25 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               ? { ...DEFAULT_USER_PROFILE, ...rawProfile }
               : DEFAULT_USER_PROFILE;
 
+            const alwaysOnSensitivity =
+              persisted.alwaysOnSensitivity === "quiet" ||
+              persisted.alwaysOnSensitivity === "balanced" ||
+              persisted.alwaysOnSensitivity === "noisy"
+                ? persisted.alwaysOnSensitivity
+                : "balanced";
+
             // SAFETY: Zustand persist supplies the stored partial snapshot here; merging it over current defaults reconstructs every required PreferencesStoreState field.
             return {
               ...preferences,
               themeTransitionVariant,
               workspaceDisplayMode,
               userProfile,
+              alwaysOnVoiceEnabled: persisted.alwaysOnVoiceEnabled ?? false,
+              voskGrammarBiasEnabled: persisted.voskGrammarBiasEnabled ?? true,
+              alwaysOnWakeWordEnabled: persisted.alwaysOnWakeWordEnabled ?? false,
+              alwaysOnWakeWord: persisted.alwaysOnWakeWord ?? "هی خانه",
+              alwaysOnSensitivity,
+              alwaysOnFeedbackNotification: persisted.alwaysOnFeedbackNotification ?? true,
               segmentPersonalizations: persisted.segmentPersonalizations ?? {},
               groupPersonalizations: persisted.groupPersonalizations ?? {},
             } as PreferencesStoreState;
@@ -348,6 +388,12 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             hapticsEnabled: state.hapticsEnabled,
             wakeLockEnabled: state.wakeLockEnabled,
             sliderStyle: state.sliderStyle,
+            alwaysOnVoiceEnabled: state.alwaysOnVoiceEnabled,
+            voskGrammarBiasEnabled: state.voskGrammarBiasEnabled,
+            alwaysOnWakeWordEnabled: state.alwaysOnWakeWordEnabled,
+            alwaysOnWakeWord: state.alwaysOnWakeWord,
+            alwaysOnSensitivity: state.alwaysOnSensitivity,
+            alwaysOnFeedbackNotification: state.alwaysOnFeedbackNotification,
             savedTrellisLayouts: state.savedTrellisLayouts,
             userProfile: state.userProfile,
           }),

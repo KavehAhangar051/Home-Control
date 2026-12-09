@@ -7,6 +7,7 @@ const ACTIVITY_MARKER = "HomeControlWebViewStartup";
 const WEBKIT_DEPENDENCY = "androidx.webkit:webkit:1.16.0";
 const MANIFEST_PATH = path.join(ANDROID_ROOT, "app", "src", "main", "AndroidManifest.xml");
 const NATIVE_PLUGIN_CLASS = "AndroidRuntimePermissionsPlugin";
+const ALWAYS_ON_SERVICE_CLASS = "AlwaysOnVoiceService";
 
 async function findMainActivities(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -43,11 +44,14 @@ async function prepareMainActivity() {
   }
 
   const packageName = packageMatch[1];
+  await prepareAlwaysOnVoiceService(path.dirname(activityPath), packageName);
   await prepareNativePermissionsPlugin(path.dirname(activityPath), packageName);
 
   if (!source.includes(ACTIVITY_MARKER)) {
     if (!/public\s+class\s+MainActivity\s+extends\s+BridgeActivity\b/.test(source)) {
-      throw new Error("Generated MainActivity does not match the expected Capacitor Java template.");
+      throw new Error(
+        "Generated MainActivity does not match the expected Capacitor Java template.",
+      );
     }
 
     if (/\bonCreate\s*\(/.test(source)) {
@@ -57,102 +61,102 @@ async function prepareMainActivity() {
     }
 
     const imports = [
-    "import android.content.Context;",
-    "import android.content.pm.ApplicationInfo;",
-    "import android.os.Build;",
-    "import android.os.Bundle;",
-    "import android.util.Log;",
-    "import android.webkit.WebView;",
-    "import androidx.webkit.WebViewCompat;",
-    "import androidx.webkit.WebViewOutcomeReceiver;",
-    "import androidx.webkit.WebViewStartUpConfig;",
-    "import androidx.webkit.WebViewStartUpResult;",
-    "import androidx.webkit.WebViewStartupException;",
-    "import java.util.concurrent.ExecutorService;",
-    "import java.util.concurrent.Executors;",
-  ].join("\n");
+      "import android.content.Context;",
+      "import android.content.pm.ApplicationInfo;",
+      "import android.os.Build;",
+      "import android.os.Bundle;",
+      "import android.util.Log;",
+      "import android.webkit.WebView;",
+      "import androidx.webkit.WebViewCompat;",
+      "import androidx.webkit.WebViewOutcomeReceiver;",
+      "import androidx.webkit.WebViewStartUpConfig;",
+      "import androidx.webkit.WebViewStartUpResult;",
+      "import androidx.webkit.WebViewStartupException;",
+      "import java.util.concurrent.ExecutorService;",
+      "import java.util.concurrent.Executors;",
+    ].join("\n");
 
-  const bridgeImport = "import com.getcapacitor.BridgeActivity;";
-  if (!source.includes(bridgeImport)) {
-    throw new Error("MainActivity is missing the expected Capacitor BridgeActivity import.");
-  }
+    const bridgeImport = "import com.getcapacitor.BridgeActivity;";
+    if (!source.includes(bridgeImport)) {
+      throw new Error("MainActivity is missing the expected Capacitor BridgeActivity import.");
+    }
 
-  source = source.replace(bridgeImport, imports + "\n" + bridgeImport);
+    source = source.replace(bridgeImport, imports + "\n" + bridgeImport);
 
-  const classClose = source.lastIndexOf("}");
-  if (classClose < 0) {
-    throw new Error("MainActivity has no class closing brace.");
-  }
+    const classClose = source.lastIndexOf("}");
+    if (classClose < 0) {
+      throw new Error("MainActivity has no class closing brace.");
+    }
 
-  const nativeStartup = [
-    '    private static final String HOME_CONTROL_WEBVIEW_STARTUP_TAG = "HomeControlWebViewStartup";',
-    "",
-    "    private static void startHomeControlWebViewStartup(Context context) {",
-    "        ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor(task -> {",
-    '            Thread thread = new Thread(task, "HomeControl-WebView-Startup");',
-    "            thread.setDaemon(true);",
-    "            return thread;",
-    "        });",
-    "",
-    "        WebViewStartUpConfig startupConfig =",
-    "            new WebViewStartUpConfig.Builder(backgroundExecutor).build();",
-    "",
-    "        try {",
-    "            WebViewCompat.startUpWebView(",
-    "                context,",
-    "                startupConfig,",
-    "                new WebViewOutcomeReceiver<WebViewStartUpResult, WebViewStartupException>() {",
-    "                    @Override",
-    "                    public void onResult(WebViewStartUpResult result) {",
-    '                        Log.i(HOME_CONTROL_WEBVIEW_STARTUP_TAG, "Android System WebView background startup completed.");',
-    "                        backgroundExecutor.shutdown();",
-    "                    }",
-    "",
-    "                    @Override",
-    "                    public void onError(WebViewStartupException error) {",
-    '                        Log.w(HOME_CONTROL_WEBVIEW_STARTUP_TAG, "Asynchronous WebView startup failed; continuing with Capacitor startup.", error);',
-    "                        backgroundExecutor.shutdown();",
-    "                    }",
-    "                }",
-    "            );",
-    "        } catch (RuntimeException error) {",
-    "            backgroundExecutor.shutdownNow();",
-    '            Log.w(HOME_CONTROL_WEBVIEW_STARTUP_TAG, "Could not schedule asynchronous WebView startup; continuing with Capacitor startup.", error);',
-    "        }",
-    "    }",
-    "",
-    "    private void applyHomeControlWebViewPerformance() {",
-    "        boolean isDebuggable =",
-    "            (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;",
-    "        if (!isDebuggable) {",
-    "            WebView.setWebContentsDebuggingEnabled(false);",
-    "        }",
-    "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && getBridge() != null) {",
-    "            WebView webView = getBridge().getWebView();",
-    "            if (webView != null) {",
-    "                webView.setRendererPriorityPolicy(",
-    "                    WebView.RENDERER_PRIORITY_IMPORTANT,",
-    "                    false",
-    "                );",
-    "            }",
-    "        }",
-    "    }",
-    "",
-    "    @Override",
-    "    protected void onCreate(Bundle savedInstanceState) {",
-    "        // Start background-capable WebView initialization before BridgeActivity inflates",
-    "        // Capacitor's WebView layout. Do not access WebView APIs before this call.",
-    "        startHomeControlWebViewStartup(getApplicationContext());",
-    "        super.onCreate(savedInstanceState);",
-    "        applyHomeControlWebViewPerformance();",
-    "    }",
-    "",
-    "    @Override",
-    "    public void onStart() {",
-    "        super.onStart();",
-    "        applyHomeControlWebViewPerformance();",
-    "    }",
-  ].join("\n");
+    const nativeStartup = [
+      '    private static final String HOME_CONTROL_WEBVIEW_STARTUP_TAG = "HomeControlWebViewStartup";',
+      "",
+      "    private static void startHomeControlWebViewStartup(Context context) {",
+      "        ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor(task -> {",
+      '            Thread thread = new Thread(task, "HomeControl-WebView-Startup");',
+      "            thread.setDaemon(true);",
+      "            return thread;",
+      "        });",
+      "",
+      "        WebViewStartUpConfig startupConfig =",
+      "            new WebViewStartUpConfig.Builder(backgroundExecutor).build();",
+      "",
+      "        try {",
+      "            WebViewCompat.startUpWebView(",
+      "                context,",
+      "                startupConfig,",
+      "                new WebViewOutcomeReceiver<WebViewStartUpResult, WebViewStartupException>() {",
+      "                    @Override",
+      "                    public void onResult(WebViewStartUpResult result) {",
+      '                        Log.i(HOME_CONTROL_WEBVIEW_STARTUP_TAG, "Android System WebView background startup completed.");',
+      "                        backgroundExecutor.shutdown();",
+      "                    }",
+      "",
+      "                    @Override",
+      "                    public void onError(WebViewStartupException error) {",
+      '                        Log.w(HOME_CONTROL_WEBVIEW_STARTUP_TAG, "Asynchronous WebView startup failed; continuing with Capacitor startup.", error);',
+      "                        backgroundExecutor.shutdown();",
+      "                    }",
+      "                }",
+      "            );",
+      "        } catch (RuntimeException error) {",
+      "            backgroundExecutor.shutdownNow();",
+      '            Log.w(HOME_CONTROL_WEBVIEW_STARTUP_TAG, "Could not schedule asynchronous WebView startup; continuing with Capacitor startup.", error);',
+      "        }",
+      "    }",
+      "",
+      "    private void applyHomeControlWebViewPerformance() {",
+      "        boolean isDebuggable =",
+      "            (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;",
+      "        if (!isDebuggable) {",
+      "            WebView.setWebContentsDebuggingEnabled(false);",
+      "        }",
+      "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && getBridge() != null) {",
+      "            WebView webView = getBridge().getWebView();",
+      "            if (webView != null) {",
+      "                webView.setRendererPriorityPolicy(",
+      "                    WebView.RENDERER_PRIORITY_IMPORTANT,",
+      "                    false",
+      "                );",
+      "            }",
+      "        }",
+      "    }",
+      "",
+      "    @Override",
+      "    protected void onCreate(Bundle savedInstanceState) {",
+      "        // Start background-capable WebView initialization before BridgeActivity inflates",
+      "        // Capacitor's WebView layout. Do not access WebView APIs before this call.",
+      "        startHomeControlWebViewStartup(getApplicationContext());",
+      "        super.onCreate(savedInstanceState);",
+      "        applyHomeControlWebViewPerformance();",
+      "    }",
+      "",
+      "    @Override",
+      "    public void onStart() {",
+      "        super.onStart();",
+      "        applyHomeControlWebViewPerformance();",
+      "    }",
+    ].join("\n");
 
     source = source.slice(0, classClose) + nativeStartup + "\n}\n";
     console.info("[Android] Added asynchronous AndroidX WebView startup to MainActivity.");
@@ -169,7 +173,9 @@ async function prepareMainActivity() {
     const bodyStart = source.indexOf("\n", onCreateIndex) + 1;
     source =
       source.slice(0, bodyStart) +
-      "        registerPlugin(" + NATIVE_PLUGIN_CLASS + ".class);\n" +
+      "        registerPlugin(" +
+      NATIVE_PLUGIN_CLASS +
+      ".class);\n" +
       source.slice(bodyStart);
   }
 
@@ -192,6 +198,8 @@ import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.annotation.ActivityCallback;
+import android.os.PowerManager;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.vosk.LibVosk;
 import org.vosk.LogLevel;
@@ -297,12 +305,15 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private volatile Recognizer voskRecognizer;
     private volatile SpeechService voskSpeechService;
     private volatile String loadedVoskModelPath = "";
+    private volatile String loadedVoskGrammarKey = "";
     private volatile String voskEngineState = "unloaded";
     private volatile long lastVoskLoadDurationMs = 0L;
     private volatile boolean activeSpeechModelCacheValid = false;
     private volatile String cachedActiveModelId = "";
     private volatile File cachedActiveModelDir = null;
     private volatile String lastEmittedPartialTranscript = "";
+    private volatile List<String> lastFinalSpeechAlternatives = new ArrayList<>();
+    private AlwaysOnVoiceService.EventListener alwaysOnEventListener;
     private ComponentCallbacks2 memoryCallbacks;
     private final Runnable backgroundReleaseRunnable = () -> {
         if (voskSpeechService == null && speechClientSessionId == 0) {
@@ -338,6 +349,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         super.load();
         registerWifiNetworkCallback();
         registerMemoryCallbacks();
+        registerAlwaysOnVoiceListener();
         scheduleSpeechModelWarmup(false, 1200L);
     }
 
@@ -345,7 +357,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     protected void handleOnStart() {
         super.handleOnStart();
         mainHandler.removeCallbacks(backgroundReleaseRunnable);
-        if (voskModel == null && getActiveSpeechModelDirectory() != null) {
+        if (voskModel == null && getActiveSpeechModelDirectory() != null && !AlwaysOnVoiceService.isRunning()) {
             scheduleSpeechModelWarmup(false, 900L);
         }
     }
@@ -364,6 +376,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     protected void handleOnDestroy() {
         mainHandler.removeCallbacks(delayedWarmupRunnable);
         mainHandler.removeCallbacks(backgroundReleaseRunnable);
+        unregisterAlwaysOnVoiceListener();
         unregisterMemoryCallbacks();
         unregisterWifiNetworkCallback();
         if (speechPermissionRequestPending) {
@@ -374,6 +387,44 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         voskExecutor.shutdown();
         speechModelExecutor.shutdownNow();
         super.handleOnDestroy();
+    }
+
+    private void registerAlwaysOnVoiceListener() {
+        alwaysOnEventListener = new AlwaysOnVoiceService.EventListener() {
+            @Override
+            public void onTranscript(String transcript, List<String> alternatives, long timestampMs) {
+                JSObject event = new JSObject();
+                event.put("transcript", transcript == null ? "" : transcript);
+                JSArray altArray = new JSArray();
+                if (alternatives != null) {
+                    for (String alt : alternatives) {
+                        if (alt != null && !alt.trim().isEmpty()) {
+                            altArray.put(alt.trim());
+                        }
+                    }
+                }
+                event.put("alternatives", altArray);
+                event.put("timestamp", timestampMs);
+                notifyListeners("alwaysOnVoiceTranscript", event);
+            }
+
+            @Override
+            public void onStateChanged(boolean running, String status, String error) {
+                JSObject event = new JSObject();
+                event.put("running", running);
+                event.put("status", status == null ? "stopped" : status);
+                if (error != null && !error.isEmpty()) {
+                    event.put("error", error);
+                }
+                notifyListeners("alwaysOnVoiceStateChanged", event);
+            }
+        };
+        AlwaysOnVoiceService.setEventListener(alwaysOnEventListener);
+    }
+
+    private void unregisterAlwaysOnVoiceListener() {
+        AlwaysOnVoiceService.clearEventListener(alwaysOnEventListener);
+        alwaysOnEventListener = null;
     }
 
     private void submitVoskTask(Runnable task) {
@@ -1003,9 +1054,11 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         final int clientSessionId = requestedSessionId;
 
         cancelActiveSpeechRecognition();
+        AlwaysOnVoiceService.setPausedForPushToTalk(true);
         speechClientSessionId = clientSessionId;
         lastPartialSpeechTranscript = "";
         lastFinalSpeechTranscript = "";
+        lastFinalSpeechAlternatives = new ArrayList<>();
         lastEmittedPartialTranscript = "";
         final int sessionId = ++speechSessionGeneration;
         if (activeModelDirectory != null) {
@@ -1215,17 +1268,30 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
 
         JSObject result = new JSObject();
         result.put("transcript", transcript == null ? "" : transcript);
+        JSArray altArray = new JSArray();
+        List<String> alts = lastFinalSpeechAlternatives;
+        if (alts != null) {
+            for (String alt : alts) {
+                if (alt != null && !alt.trim().isEmpty()) {
+                    altArray.put(alt.trim());
+                }
+            }
+        }
+        result.put("alternatives", altArray);
         pendingSpeechStopCall.resolve(result);
         pendingSpeechStopCall = null;
+        AlwaysOnVoiceService.setPausedForPushToTalk(false);
     }
 
     private void rejectPendingSpeechStopCall(String message) {
         if (pendingSpeechStopCall == null) {
+            AlwaysOnVoiceService.setPausedForPushToTalk(false);
             return;
         }
 
         pendingSpeechStopCall.reject(message);
         pendingSpeechStopCall = null;
+        AlwaysOnVoiceService.setPausedForPushToTalk(false);
     }
 
     private void cancelActiveSpeechRecognition() {
@@ -1256,7 +1322,9 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
 
         lastPartialSpeechTranscript = "";
         lastFinalSpeechTranscript = "";
+        lastFinalSpeechAlternatives = new ArrayList<>();
         lastEmittedPartialTranscript = "";
+        AlwaysOnVoiceService.setPausedForPushToTalk(false);
     }
 
     private void destroySpeechRecognizer() {
@@ -1725,6 +1793,20 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         if (children != null) for (File child : children) deleteRecursively(child);
         file.delete();
     }
+    private void stopAlwaysOnServiceQuietly() {
+        if (!AlwaysOnVoiceService.isRunning()) return;
+        Context context = getContext();
+        if (context == null) return;
+        try {
+            Intent stopIntent = new Intent(context, AlwaysOnVoiceService.class);
+            stopIntent.setAction(AlwaysOnVoiceService.ACTION_STOP);
+            context.startService(stopIntent);
+        } catch (RuntimeException ignored) {
+            try {
+                context.stopService(new Intent(context, AlwaysOnVoiceService.class));
+            } catch (RuntimeException ignoredAgain) {}
+        }
+    }
     @PluginMethod public void setActiveSpeechModel(PluginCall call) {
         String modelId = call.getString("modelId", "");
         if (modelId == null) modelId = "";
@@ -1737,6 +1819,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             speechModelPreferences().edit().putString(ACTIVE_SPEECH_MODEL_ID, modelId).apply();
         } else speechModelPreferences().edit().remove(ACTIVE_SPEECH_MODEL_ID).apply();
         invalidateActiveSpeechModelCache();
+        stopAlwaysOnServiceQuietly();
         cancelSpeechRecognitionOnMainThread();
         submitVoskTask(this::releaseLoadedVoskModel);
         if (!modelId.isEmpty()) {
@@ -1748,7 +1831,10 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         String modelId = call.getString("modelId");
         if (modelId == null || modelId.isEmpty() || modelId.contains("/") || modelId.contains("\\") || modelId.startsWith(".")) { call.reject("شناسه مدل گفتار نامعتبر است."); return; }
         boolean wasActive = modelId.equals(getActiveSpeechModelId());
-        if (wasActive) speechModelPreferences().edit().remove(ACTIVE_SPEECH_MODEL_ID).apply();
+        if (wasActive) {
+            speechModelPreferences().edit().remove(ACTIVE_SPEECH_MODEL_ID).apply();
+            stopAlwaysOnServiceQuietly();
+        }
         invalidateActiveSpeechModelCache();
         cancelSpeechRecognitionOnMainThread();
         submitVoskTask(() -> {
@@ -1759,20 +1845,112 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             catch (Exception error) { call.reject("حذف مدل گفتار ناموفق بود.", null, error); }
         });
     }
+    private String cleanVoskText(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        return raw.replace("[unk]", " ").replaceAll("\\s+", " ").trim();
+    }
     private String parseVoskTranscript(String payload, String field) {
-        try { return new JSONObject(payload == null ? "{}" : payload).optString(field, "").trim(); }
-        catch (Exception ignored) { return ""; }
+        try {
+            JSONObject obj = new JSONObject(payload == null ? "{}" : payload);
+            if ("text".equals(field)) {
+                JSONArray alts = obj.optJSONArray("alternatives");
+                if (alts != null && alts.length() > 0) {
+                    for (int i = 0; i < alts.length(); i++) {
+                        JSONObject item = alts.optJSONObject(i);
+                        String text = item == null ? "" : cleanVoskText(item.optString("text", ""));
+                        if (!text.isEmpty()) return text;
+                    }
+                }
+            }
+            return cleanVoskText(obj.optString(field, ""));
+        } catch (Exception ignored) { return ""; }
+    }
+    private List<String> parseVoskAlternatives(String payload) {
+        List<String> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        try {
+            JSONObject obj = new JSONObject(payload == null ? "{}" : payload);
+            JSONArray alts = obj.optJSONArray("alternatives");
+            if (alts != null) {
+                for (int i = 0; i < alts.length(); i++) {
+                    JSONObject item = alts.optJSONObject(i);
+                    String text = item == null ? "" : cleanVoskText(item.optString("text", ""));
+                    if (!text.isEmpty() && seen.add(text)) {
+                        out.add(text);
+                    }
+                }
+            }
+            String fallback = cleanVoskText(obj.optString("text", ""));
+            if (!fallback.isEmpty() && seen.add(fallback)) {
+                out.add(fallback);
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+    private String buildVoskGrammarJson(JSArray phrases) {
+        if (phrases == null || phrases.length() == 0) return "";
+        JSONArray array = new JSONArray();
+        Set<String> seen = new HashSet<>();
+        boolean hasUnk = false;
+        int limit = Math.min(phrases.length(), 260);
+        for (int i = 0; i < limit; i++) {
+            String item = phrases.optString(i, "").trim();
+            if (item.isEmpty()) continue;
+            if ("[unk]".equals(item)) {
+                hasUnk = true;
+                continue;
+            }
+            if (seen.add(item)) {
+                array.put(item);
+            }
+        }
+        if (array.length() == 0) return "";
+        if (hasUnk || seen.size() > 0) {
+            array.put("[unk]");
+        }
+        return array.toString();
+    }
+    private Recognizer createConfiguredVoskRecognizer(Model model, String grammarJson) throws IOException {
+        Recognizer recognizer = null;
+        if (grammarJson != null && !grammarJson.isEmpty()) {
+            try {
+                recognizer = new Recognizer(model, 16000.0f, grammarJson);
+            } catch (RuntimeException ignored) {
+                recognizer = null;
+            }
+        }
+        if (recognizer == null) {
+            recognizer = new Recognizer(model, 16000.0f);
+        }
+        recognizer.setWords(false);
+        recognizer.setPartialWords(false);
+        recognizer.setMaxAlternatives(3);
+        return recognizer;
     }
     private void ensureVoskModelAndRecognizerLoaded(File modelDirectory, boolean forActiveRecognition) throws IOException {
+        ensureVoskModelAndRecognizerLoaded(modelDirectory, forActiveRecognition, "");
+    }
+    private void ensureVoskModelAndRecognizerLoaded(File modelDirectory, boolean forActiveRecognition, String grammarJson) throws IOException {
         try {
             Process.setThreadPriority(forActiveRecognition ? Process.THREAD_PRIORITY_AUDIO : Process.THREAD_PRIORITY_BACKGROUND);
         } catch (RuntimeException ignored) {}
         configureVoskLoggingOnce();
         String modelPath = modelDirectory.getCanonicalPath();
         String activeId = getActiveSpeechModelId();
-        if (voskModel != null && voskRecognizer != null && modelPath.equals(loadedVoskModelPath)) {
-            if (forActiveRecognition) {
-                voskRecognizer.reset();
+        String desiredGrammar = grammarJson == null ? "" : grammarJson;
+        if (voskModel != null && modelPath.equals(loadedVoskModelPath)) {
+            if (voskRecognizer != null && desiredGrammar.equals(loadedVoskGrammarKey)) {
+                if (forActiveRecognition) {
+                    voskRecognizer.reset();
+                }
+            } else {
+                Recognizer prevRecognizer = voskRecognizer;
+                voskRecognizer = null;
+                if (prevRecognizer != null) {
+                    try { prevRecognizer.close(); } catch (RuntimeException ignored) {}
+                }
+                voskRecognizer = createConfiguredVoskRecognizer(voskModel, desiredGrammar);
+                loadedVoskGrammarKey = desiredGrammar;
             }
             if (!"ready".equals(voskEngineState)) {
                 voskEngineState = "ready";
@@ -1788,13 +1966,11 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         Recognizer loadedRecognizer = null;
         try {
             loadedModel = new Model(modelPath);
-            loadedRecognizer = new Recognizer(loadedModel, 16000.0f);
-            loadedRecognizer.setWords(false);
-            loadedRecognizer.setPartialWords(false);
-            loadedRecognizer.setMaxAlternatives(0);
+            loadedRecognizer = createConfiguredVoskRecognizer(loadedModel, desiredGrammar);
             voskModel = loadedModel;
             voskRecognizer = loadedRecognizer;
             loadedVoskModelPath = modelPath;
+            loadedVoskGrammarKey = desiredGrammar;
             lastVoskLoadDurationMs = Math.max(1L, SystemClock.elapsedRealtime() - startedAt);
             voskEngineState = "ready";
             emitSpeechModelState("ready", activeId, lastVoskLoadDurationMs);
@@ -1804,6 +1980,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             voskRecognizer = null;
             voskModel = null;
             loadedVoskModelPath = "";
+            loadedVoskGrammarKey = "";
             lastVoskLoadDurationMs = 0L;
             voskEngineState = "unloaded";
             emitSpeechModelState("unloaded", activeId, 0L);
@@ -1814,11 +1991,14 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private void startVoskSpeechRecognition(PluginCall call, int clientSessionId, int sessionId, File modelDirectory) {
         mainHandler.removeCallbacks(backgroundReleaseRunnable);
         mainHandler.removeCallbacks(delayedWarmupRunnable);
+        boolean useGrammarBias = Boolean.TRUE.equals(call.getBoolean("useGrammarBias", false));
+        String grammarJson = useGrammarBias ? buildVoskGrammarJson(call.getArray("grammarPhrases")) : "";
         submitVoskTask(() -> {
             SpeechService service = null;
             try {
-                ensureVoskModelAndRecognizerLoaded(modelDirectory, true);
+                ensureVoskModelAndRecognizerLoaded(modelDirectory, true, grammarJson);
                 if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) {
+                    AlwaysOnVoiceService.setPausedForPushToTalk(false);
                     call.reject("Speech recognition start was cancelled.");
                     return;
                 }
@@ -1839,9 +2019,19 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     }
                     @Override public void onResult(String hypothesis) {
                         if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) return;
-                        String transcript = parseVoskTranscript(hypothesis, "text");
+                        List<String> alts = parseVoskAlternatives(hypothesis);
+                        String transcript = alts.isEmpty() ? "" : alts.get(0);
                         if (!transcript.isEmpty()) {
-                            lastFinalSpeechTranscript = (lastFinalSpeechTranscript + " " + transcript).trim();
+                            String prefix = lastFinalSpeechTranscript;
+                            lastFinalSpeechTranscript = (prefix + " " + transcript).trim();
+                            List<String> mergedAlts = new ArrayList<>();
+                            for (String alt : alts) {
+                                String merged = (prefix + " " + alt).trim();
+                                if (!merged.isEmpty() && !mergedAlts.contains(merged)) {
+                                    mergedAlts.add(merged);
+                                }
+                            }
+                            lastFinalSpeechAlternatives = mergedAlts;
                             if (!lastFinalSpeechTranscript.equals(lastEmittedPartialTranscript)) {
                                 lastEmittedPartialTranscript = lastFinalSpeechTranscript;
                                 JSObject event = new JSObject(); event.put("transcript", lastFinalSpeechTranscript); event.put("sessionId", clientSessionId);
@@ -1851,10 +2041,28 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     }
                     @Override public void onFinalResult(String hypothesis) {
                         if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) return;
-                        String transcript = parseVoskTranscript(hypothesis, "text");
-                        if (!transcript.isEmpty()) lastFinalSpeechTranscript = (lastFinalSpeechTranscript + " " + transcript).trim();
+                        List<String> alts = parseVoskAlternatives(hypothesis);
+                        String prefix = lastFinalSpeechTranscript;
+                        if (!alts.isEmpty()) {
+                            lastFinalSpeechTranscript = (prefix + " " + alts.get(0)).trim();
+                            List<String> mergedAlts = new ArrayList<>();
+                            for (String alt : alts) {
+                                String merged = (prefix + " " + alt).trim();
+                                if (!merged.isEmpty() && !mergedAlts.contains(merged)) {
+                                    mergedAlts.add(merged);
+                                }
+                            }
+                            lastFinalSpeechAlternatives = mergedAlts;
+                        }
                         if (!lastFinalSpeechTranscript.isEmpty()) {
-                            JSObject event = new JSObject(); event.put("transcript", lastFinalSpeechTranscript); event.put("sessionId", clientSessionId);
+                            JSObject event = new JSObject();
+                            event.put("transcript", lastFinalSpeechTranscript);
+                            JSArray altArray = new JSArray();
+                            for (String alt : lastFinalSpeechAlternatives) {
+                                altArray.put(alt);
+                            }
+                            event.put("alternatives", altArray);
+                            event.put("sessionId", clientSessionId);
                             notifyListeners("speechRecognitionResult", event);
                         }
                         resolvePendingSpeechStopCall(lastFinalSpeechTranscript);
@@ -1880,6 +2088,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     try { service.cancel(); } catch (RuntimeException ignored) {}
                     try { service.shutdown(); } catch (RuntimeException ignored) {}
                     try { recognizer.reset(); } catch (RuntimeException ignored) {}
+                    AlwaysOnVoiceService.setPausedForPushToTalk(false);
                     call.reject("Speech recognition start was cancelled.");
                     return;
                 }
@@ -1893,6 +2102,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 if (sessionId == speechSessionGeneration && clientSessionId == speechClientSessionId) {
                     speechSessionGeneration++; speechClientSessionId = 0;
                 }
+                AlwaysOnVoiceService.setPausedForPushToTalk(false);
                 call.reject("Could not start the local Vosk speech engine. Check the installed model and microphone permission.", null, error);
             }
         });
@@ -1900,6 +2110,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private void scheduleVoskSessionRelease() {
         SpeechService service = voskSpeechService;
         voskSpeechService = null;
+        AlwaysOnVoiceService.setPausedForPushToTalk(false);
         submitVoskTask(() -> {
             if (service != null) try { service.shutdown(); } catch (RuntimeException ignored) {}
             Recognizer warmRecognizer = voskRecognizer;
@@ -1924,6 +2135,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         Model model = voskModel;
         voskModel = null;
         loadedVoskModelPath = "";
+        loadedVoskGrammarKey = "";
         lastVoskLoadDurationMs = 0L;
         if (model != null) try { model.close(); } catch (RuntimeException ignored) {}
         boolean stateChanged = !"unloaded".equals(voskEngineState);
@@ -1931,6 +2143,188 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         if (emitEvent && stateChanged) {
             emitSpeechModelState("unloaded", getActiveSpeechModelId(), 0L);
         }
+    }
+
+    private boolean isBatteryOptimizationExemptInternal() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        Context context = getContext();
+        if (context == null) return false;
+        PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        return pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
+    }
+
+    @PluginMethod
+    public void isIgnoringBatteryOptimizations(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("ignored", isBatteryOptimizationExemptInternal());
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void requestBatteryOptimizationExemption(PluginCall call) {
+        runOnMainThread(call, () -> {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                JSObject result = new JSObject();
+                result.put("opened", false);
+                result.put("ignored", true);
+                call.resolve(result);
+                return;
+            }
+            Context context = getContext();
+            if (isBatteryOptimizationExemptInternal()) {
+                JSObject result = new JSObject();
+                result.put("opened", false);
+                result.put("ignored", true);
+                call.resolve(result);
+                return;
+            }
+            try {
+                Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                intent.setData(Uri.parse("package:" + context.getPackageName()));
+                getActivity().startActivity(intent);
+                JSObject result = new JSObject();
+                result.put("opened", true);
+                result.put("ignored", false);
+                call.resolve(result);
+            } catch (RuntimeException primaryError) {
+                try {
+                    Intent fallback = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                    getActivity().startActivity(fallback);
+                    JSObject result = new JSObject();
+                    result.put("opened", true);
+                    result.put("ignored", false);
+                    call.resolve(result);
+                } catch (RuntimeException secondaryError) {
+                    call.reject("باز کردن تنظیمات بهینه‌سازی باتری اندروید ناموفق بود.");
+                }
+            }
+        });
+    }
+
+    private void persistAlwaysOnConfig(PluginCall call) {
+        SharedPreferences.Editor editor = speechModelPreferences().edit();
+        if (call.hasOption("grammarBiasEnabled")) {
+            editor.putBoolean(AlwaysOnVoiceService.PREF_GRAMMAR_ENABLED, Boolean.TRUE.equals(call.getBoolean("grammarBiasEnabled", true)));
+        }
+        if (call.hasOption("sensitivity")) {
+            String sensitivity = call.getString("sensitivity", "balanced");
+            editor.putString(AlwaysOnVoiceService.PREF_SENSITIVITY, sensitivity == null ? "balanced" : sensitivity);
+        }
+        if (call.hasOption("wakeWordLabel")) {
+            String wakeWordLabel = call.getString("wakeWordLabel", "");
+            editor.putString(AlwaysOnVoiceService.PREF_WAKE_LABEL, wakeWordLabel == null ? "" : wakeWordLabel.trim());
+        }
+        if (call.hasOption("grammarPhrases")) {
+            String grammarJson = buildVoskGrammarJson(call.getArray("grammarPhrases"));
+            editor.putString(AlwaysOnVoiceService.PREF_GRAMMAR_JSON, grammarJson);
+        }
+        editor.apply();
+    }
+
+    @PluginMethod
+    public void updateAlwaysOnVoiceConfig(PluginCall call) {
+        persistAlwaysOnConfig(call);
+        if (AlwaysOnVoiceService.isRunning()) {
+            Intent updateIntent = new Intent(getContext(), AlwaysOnVoiceService.class);
+            updateIntent.setAction(AlwaysOnVoiceService.ACTION_RELOAD_CONFIG);
+            try {
+                getContext().startService(updateIntent);
+            } catch (RuntimeException ignored) {}
+        }
+        JSObject result = new JSObject();
+        result.put("updated", true);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void getAlwaysOnVoiceState(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("running", AlwaysOnVoiceService.isRunning());
+        result.put("status", AlwaysOnVoiceService.getStatus());
+        result.put("hasActiveModel", getActiveSpeechModelDirectory() != null);
+        result.put("batteryOptimizationIgnored", isBatteryOptimizationExemptInternal());
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void startAlwaysOnVoice(PluginCall call) {
+        runOnMainThread(call, () -> {
+            if (getActiveSpeechModelDirectory() == null) {
+                call.reject("برای فعال‌سازی گوش دادن همیشگی، ابتدا یک مدل محلی Vosk نصب و فعال کنید.");
+                return;
+            }
+            persistAlwaysOnConfig(call);
+            if (getPermissionState("microphone") != PermissionState.GRANTED) {
+                requestPermissionForAlias("microphone", call, "alwaysOnMicrophonePermissionCallback");
+                return;
+            }
+            startAlwaysOnVoiceServiceInternal(call);
+        });
+    }
+
+    @PermissionCallback
+    private void alwaysOnMicrophonePermissionCallback(PluginCall call) {
+        runOnMainThread(call, () -> {
+            if (getPermissionState("microphone") != PermissionState.GRANTED) {
+                call.reject("برای گوش دادن همیشگی، دسترسی میکروفون ضروری است.");
+                return;
+            }
+            startAlwaysOnVoiceServiceInternal(call);
+        });
+    }
+
+    private void startAlwaysOnVoiceServiceInternal(PluginCall call) {
+        Context context = getContext();
+        File modelDir = getActiveSpeechModelDirectory();
+        if (context == null || modelDir == null) {
+            call.reject("مدل فعال Vosk پیدا نشد.");
+            return;
+        }
+        try {
+            Intent serviceIntent = new Intent(context, AlwaysOnVoiceService.class);
+            serviceIntent.setAction(AlwaysOnVoiceService.ACTION_START);
+            serviceIntent.putExtra(AlwaysOnVoiceService.EXTRA_MODEL_PATH, modelDir.getCanonicalPath());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(serviceIntent);
+            } else {
+                context.startService(serviceIntent);
+            }
+            JSObject result = new JSObject();
+            result.put("started", true);
+            result.put("running", true);
+            result.put("status", "starting");
+            call.resolve(result);
+        } catch (RuntimeException | IOException error) {
+            call.reject("راه‌اندازی سرویس گوش دادن همیشگی اندروید ناموفق بود.", null, error);
+        }
+    }
+
+    @PluginMethod
+    public void stopAlwaysOnVoice(PluginCall call) {
+        Context context = getContext();
+        if (context != null) {
+            try {
+                Intent stopIntent = new Intent(context, AlwaysOnVoiceService.class);
+                stopIntent.setAction(AlwaysOnVoiceService.ACTION_STOP);
+                context.startService(stopIntent);
+            } catch (RuntimeException ignored) {
+                try {
+                    context.stopService(new Intent(context, AlwaysOnVoiceService.class));
+                } catch (RuntimeException ignoredAgain) {}
+            }
+        }
+        JSObject result = new JSObject();
+        result.put("stopped", true);
+        result.put("running", false);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void drainPendingAlwaysOnTranscripts(PluginCall call) {
+        JSArray events = AlwaysOnVoiceService.drainPendingTranscripts(getContext());
+        JSObject result = new JSObject();
+        result.put("events", events);
+        call.resolve(result);
     }
 
     @PluginMethod
@@ -2047,9 +2441,735 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
 
   if (existing !== pluginSource) {
     await writeFile(pluginPath, pluginSource);
-    console.info("[Android] Generated native notification, runtime permission and speech recognition bridge.");
+    console.info(
+      "[Android] Generated native notification, runtime permission and speech recognition bridge.",
+    );
   } else {
     console.info("[Android] Native runtime permissions plugin is already current.");
+  }
+}
+
+async function prepareAlwaysOnVoiceService(sourceDirectory, packageName) {
+  const servicePath = path.join(sourceDirectory, ALWAYS_ON_SERVICE_CLASS + ".java");
+  const serviceSource = String.raw`package ${packageName};
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ServiceInfo;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.media.audiofx.AcousticEchoCanceler;
+import android.media.audiofx.AutomaticGainControl;
+import android.media.audiofx.NoiseSuppressor;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.Process;
+import android.os.SystemClock;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.vosk.LibVosk;
+import org.vosk.LogLevel;
+import org.vosk.Model;
+import org.vosk.Recognizer;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * Android Foreground Service (microphone type) providing low-power, offline,
+ * always-on and screen-off Vosk speech recognition with hardware DSP noise suppression,
+ * adaptive energy VAD, 320ms pre-roll buffering, and dynamic phrase grammar biasing.
+ */
+public class AlwaysOnVoiceService extends Service {
+    public static final String ACTION_START = "com.homecontrol.dashboard.action.START_ALWAYS_ON_VOICE";
+    public static final String ACTION_STOP = "com.homecontrol.dashboard.action.STOP_ALWAYS_ON_VOICE";
+    public static final String ACTION_RELOAD_CONFIG = "com.homecontrol.dashboard.action.RELOAD_ALWAYS_ON_VOICE";
+    public static final String EXTRA_MODEL_PATH = "model_path";
+
+    public static final String SPEECH_MODEL_PREFS = "home-control-speech-models";
+    public static final String PREF_GRAMMAR_JSON = "always_on_grammar_json";
+    public static final String PREF_GRAMMAR_ENABLED = "always_on_grammar_enabled";
+    public static final String PREF_SENSITIVITY = "always_on_sensitivity";
+    public static final String PREF_WAKE_LABEL = "always_on_wake_label";
+    private static final String PREF_PENDING_TRANSCRIPTS = "always_on_pending_transcripts";
+
+    private static final String CHANNEL_ID = "home-control-always-on-voice";
+    private static final int NOTIFICATION_ID = 4109;
+    private static final int SAMPLE_RATE = 16000;
+    private static final int FRAME_SAMPLES = 512; // 32ms per frame at 16 kHz
+    private static final int PRE_ROLL_FRAMES = 10; // 320ms ring buffer so first syllable is never clipped
+    private static final long SILENCE_END_MS = 720L;
+    private static final long MAX_UTTERANCE_MS = 7500L;
+    private static final long PENDING_FRESHNESS_MS = 8000L;
+
+    public interface EventListener {
+        void onTranscript(String transcript, List<String> alternatives, long timestampMs);
+        void onStateChanged(boolean running, String status, String error);
+    }
+
+    private static final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private static final AtomicBoolean runningFlag = new AtomicBoolean(false);
+    private static final AtomicBoolean pausedForPushToTalk = new AtomicBoolean(false);
+    private static volatile String currentStatus = "stopped";
+    private static volatile EventListener eventListener = null;
+
+    private final AtomicBoolean stopRequested = new AtomicBoolean(false);
+    private final AtomicBoolean configReloadRequested = new AtomicBoolean(false);
+    private volatile String activeModelPath = "";
+    private Thread workerThread;
+    private PowerManager.WakeLock wakeLock;
+
+    public static boolean isRunning() {
+        return runningFlag.get();
+    }
+
+    public static String getStatus() {
+        return currentStatus;
+    }
+
+    public static void setEventListener(EventListener listener) {
+        eventListener = listener;
+    }
+
+    public static void clearEventListener(EventListener listener) {
+        if (eventListener == listener) {
+            eventListener = null;
+        }
+    }
+
+    public static void setPausedForPushToTalk(boolean paused) {
+        pausedForPushToTalk.set(paused);
+    }
+
+    public static JSArray drainPendingTranscripts(Context context) {
+        JSArray output = new JSArray();
+        if (context == null) return output;
+        SharedPreferences prefs = context.getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
+        String raw = prefs.getString(PREF_PENDING_TRANSCRIPTS, "");
+        if (raw == null || raw.isEmpty()) return output;
+        prefs.edit().remove(PREF_PENDING_TRANSCRIPTS).apply();
+        long now = System.currentTimeMillis();
+        try {
+            JSONArray stored = new JSONArray(raw);
+            for (int i = 0; i < stored.length(); i++) {
+                JSONObject item = stored.optJSONObject(i);
+                if (item == null) continue;
+                long ts = item.optLong("timestamp", 0L);
+                if (now - ts > PENDING_FRESHNESS_MS) continue;
+                JSObject ev = new JSObject();
+                ev.put("transcript", item.optString("transcript", ""));
+                ev.put("timestamp", ts);
+                JSArray alts = new JSArray();
+                JSONArray storedAlts = item.optJSONArray("alternatives");
+                if (storedAlts != null) {
+                    for (int j = 0; j < storedAlts.length(); j++) {
+                        String val = storedAlts.optString(j, "").trim();
+                        if (!val.isEmpty()) alts.put(val);
+                    }
+                }
+                ev.put("alternatives", alts);
+                output.put(ev);
+            }
+        } catch (Exception ignored) {}
+        return output;
+    }
+
+    private static void notifyState(boolean running, String status, String error) {
+        runningFlag.set(running);
+        currentStatus = status;
+        EventListener listener = eventListener;
+        if (listener != null) {
+            mainHandler.post(() -> {
+                EventListener current = eventListener;
+                if (current != null) {
+                    current.onStateChanged(running, status, error);
+                }
+            });
+        }
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent == null ? ACTION_START : intent.getAction();
+        if (ACTION_STOP.equals(action)) {
+            stopAlwaysOnInternal("stopped", null);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (ACTION_RELOAD_CONFIG.equals(action)) {
+            if (runningFlag.get()) {
+                configReloadRequested.set(true);
+                updateForegroundNotification();
+            }
+            return START_STICKY;
+        }
+
+        String requestedPath = intent == null ? null : intent.getStringExtra(EXTRA_MODEL_PATH);
+        if (requestedPath != null && !requestedPath.trim().isEmpty()) {
+            activeModelPath = requestedPath.trim();
+        }
+        if (activeModelPath.isEmpty()) {
+            stopAlwaysOnInternal("error", "مسیر مدل فعال Vosk مشخص نیست.");
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        try {
+            startForegroundWithNotification();
+        } catch (RuntimeException error) {
+            stopAlwaysOnInternal("error", "اندروید اجازه اجرای سرویس میکروفون در پس‌زمینه را نداد.");
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        acquireWakeLock();
+        if (workerThread != null && workerThread.isAlive()) {
+            configReloadRequested.set(true);
+            return START_STICKY;
+        }
+
+        stopRequested.set(false);
+        configReloadRequested.set(false);
+        notifyState(true, "starting", null);
+
+        workerThread = new Thread(this::runRecognitionLoop, "HomeControl-AlwaysOnVosk");
+        workerThread.setDaemon(true);
+        workerThread.start();
+        return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        stopAlwaysOnInternal("stopped", null);
+        super.onDestroy();
+    }
+
+    private void stopAlwaysOnInternal(String status, String error) {
+        stopRequested.set(true);
+        Thread thread = workerThread;
+        workerThread = null;
+        if (thread != null && thread != Thread.currentThread()) {
+            thread.interrupt();
+            try {
+                thread.join(900L);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        releaseWakeLock();
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE);
+            } else {
+                stopForeground(true);
+            }
+        } catch (RuntimeException ignored) {}
+        notifyState(false, status, error);
+    }
+
+    private void acquireWakeLock() {
+        if (wakeLock != null && wakeLock.isHeld()) return;
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, getPackageName() + ":AlwaysOnVoice");
+                wakeLock.setReferenceCounted(false);
+                wakeLock.acquire();
+            }
+        } catch (RuntimeException ignored) {}
+    }
+
+    private void releaseWakeLock() {
+        PowerManager.WakeLock lock = wakeLock;
+        wakeLock = null;
+        if (lock != null) {
+            try {
+                if (lock.isHeld()) lock.release();
+            } catch (RuntimeException ignored) {}
+        }
+    }
+
+    private Notification buildForegroundNotification() {
+        NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager != null) {
+            NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID,
+                "گوش دادن همیشگی صوتی",
+                NotificationManager.IMPORTANCE_LOW
+            );
+            channel.setDescription("تشخیص آفلاین فرمان‌های صوتی خانه هوشمند در پس‌زمینه و حالت صفحه خاموش");
+            channel.setShowBadge(false);
+            channel.setSound(null, null);
+            manager.createNotificationChannel(channel);
+        }
+
+        SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
+        String wakeLabel = prefs.getString(PREF_WAKE_LABEL, "");
+        String contentText = (wakeLabel != null && !wakeLabel.trim().isEmpty())
+            ? "آماده شنیدن «" + wakeLabel.trim() + "» (آفلاین · Vosk)"
+            : "آماده شنیدن فرمان صوتی طبیعی (آفلاین · Vosk)";
+
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? new Notification.Builder(this, CHANNEL_ID)
+            : new Notification.Builder(this);
+
+        builder
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("گوش دادن همیشگی فعال است")
+            .setContentText(contentText)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_SERVICE);
+
+        Intent launchIntent = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (launchIntent != null) {
+            PendingIntent openPending = PendingIntent.getActivity(
+                this,
+                NOTIFICATION_ID,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            builder.setContentIntent(openPending);
+        }
+
+        Intent stopIntent = new Intent(this, AlwaysOnVoiceService.class);
+        stopIntent.setAction(ACTION_STOP);
+        PendingIntent stopPending = PendingIntent.getService(
+            this,
+            NOTIFICATION_ID + 1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        builder.addAction(new Notification.Action.Builder(
+            android.R.drawable.ic_media_pause,
+            "توقف",
+            stopPending
+        ).build());
+
+        return builder.build();
+    }
+
+    private void startForegroundWithNotification() {
+        Notification notification = buildForegroundNotification();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+        } else {
+            startForeground(NOTIFICATION_ID, notification);
+        }
+    }
+
+    private void updateForegroundNotification() {
+        NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager != null) {
+            try {
+                manager.notify(NOTIFICATION_ID, buildForegroundNotification());
+            } catch (RuntimeException ignored) {}
+        }
+    }
+
+    private String cleanVoskText(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        return raw.replace("[unk]", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    private List<String> parseCandidates(String payload) {
+        List<String> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        try {
+            JSONObject obj = new JSONObject(payload == null ? "{}" : payload);
+            JSONArray alts = obj.optJSONArray("alternatives");
+            if (alts != null) {
+                for (int i = 0; i < alts.length(); i++) {
+                    JSONObject item = alts.optJSONObject(i);
+                    String text = item == null ? "" : cleanVoskText(item.optString("text", ""));
+                    if (!text.isEmpty() && seen.add(text)) {
+                        out.add(text);
+                    }
+                }
+            }
+            String text = cleanVoskText(obj.optString("text", ""));
+            if (!text.isEmpty() && seen.add(text)) {
+                out.add(text);
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    private void dispatchCandidates(List<String> candidates) {
+        if (candidates == null || candidates.isEmpty()) return;
+        String primary = candidates.get(0);
+        long now = System.currentTimeMillis();
+        EventListener listener = eventListener;
+        if (listener != null) {
+            final List<String> copy = new ArrayList<>(candidates);
+            mainHandler.post(() -> {
+                EventListener current = eventListener;
+                if (current != null) {
+                    current.onTranscript(primary, copy, now);
+                } else {
+                    storePendingTranscript(primary, copy, now);
+                }
+            });
+            return;
+        }
+        storePendingTranscript(primary, candidates, now);
+    }
+
+    private void storePendingTranscript(String primary, List<String> alternatives, long timestampMs) {
+        try {
+            SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
+            JSONArray queue = new JSONArray();
+            String existing = prefs.getString(PREF_PENDING_TRANSCRIPTS, "");
+            if (existing != null && !existing.isEmpty()) {
+                JSONArray prev = new JSONArray(existing);
+                int start = Math.max(0, prev.length() - 2);
+                for (int i = start; i < prev.length(); i++) {
+                    JSONObject old = prev.optJSONObject(i);
+                    if (old != null && timestampMs - old.optLong("timestamp", 0L) <= PENDING_FRESHNESS_MS) {
+                        queue.put(old);
+                    }
+                }
+            }
+            JSONObject entry = new JSONObject();
+            entry.put("transcript", primary);
+            entry.put("timestamp", timestampMs);
+            JSONArray altJson = new JSONArray();
+            for (String alt : alternatives) {
+                altJson.put(alt);
+            }
+            entry.put("alternatives", altJson);
+            queue.put(entry);
+            prefs.edit().putString(PREF_PENDING_TRANSCRIPTS, queue.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    private Recognizer createRecognizer(Model model) throws IOException {
+        SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
+        boolean useGrammar = prefs.getBoolean(PREF_GRAMMAR_ENABLED, true);
+        String grammarJson = useGrammar ? prefs.getString(PREF_GRAMMAR_JSON, "") : "";
+        Recognizer recognizer = null;
+        if (grammarJson != null && !grammarJson.isEmpty()) {
+            try {
+                recognizer = new Recognizer(model, (float) SAMPLE_RATE, grammarJson);
+            } catch (RuntimeException ignored) {
+                recognizer = null;
+            }
+        }
+        if (recognizer == null) {
+            recognizer = new Recognizer(model, (float) SAMPLE_RATE);
+        }
+        recognizer.setWords(false);
+        recognizer.setPartialWords(false);
+        recognizer.setMaxAlternatives(3);
+        return recognizer;
+    }
+
+    private boolean isPhoneCallActive(AudioManager audioManager) {
+        if (audioManager == null) return false;
+        int mode = audioManager.getMode();
+        return mode == AudioManager.MODE_IN_CALL
+            || mode == AudioManager.MODE_IN_COMMUNICATION
+            || mode == AudioManager.MODE_RINGTONE;
+    }
+
+    private AudioRecord createAudioRecord(int bufferBytes) {
+        AudioRecord record = null;
+        try {
+            record = new AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                bufferBytes
+            );
+            if (record.getState() == AudioRecord.STATE_INITIALIZED) {
+                return record;
+            }
+            record.release();
+        } catch (RuntimeException ignored) {
+            if (record != null) try { record.release(); } catch (RuntimeException ignored2) {}
+        }
+
+        try {
+            record = new AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                bufferBytes
+            );
+            if (record.getState() == AudioRecord.STATE_INITIALIZED) {
+                return record;
+            }
+            record.release();
+        } catch (RuntimeException ignored) {
+            if (record != null) try { record.release(); } catch (RuntimeException ignored2) {}
+        }
+        return null;
+    }
+
+    private double computeRms(short[] buffer, int length) {
+        if (length <= 0) return 0.0;
+        double sum = 0.0;
+        for (int i = 0; i < length; i++) {
+            double s = buffer[i];
+            sum += s * s;
+        }
+        return Math.sqrt(sum / length);
+    }
+
+    private void runRecognitionLoop() {
+        try {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
+        } catch (RuntimeException ignored) {}
+        try {
+            LibVosk.setLogLevel(LogLevel.WARNINGS);
+        } catch (Throwable ignored) {}
+
+        Model model = null;
+        Recognizer recognizer = null;
+        AudioRecord audioRecord = null;
+        NoiseSuppressor noiseSuppressor = null;
+        AutomaticGainControl agc = null;
+        AcousticEchoCanceler aec = null;
+
+        try {
+            model = new Model(activeModelPath);
+            recognizer = createRecognizer(model);
+            notifyState(true, "listening", null);
+
+            AudioManager audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            int minBuf = AudioRecord.getMinBufferSize(
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            );
+            int recordBufferBytes = Math.max(minBuf * 2, FRAME_SAMPLES * 2 * 8);
+
+            short[] frame = new short[FRAME_SAMPLES];
+            short[][] preRoll = new short[PRE_ROLL_FRAMES][FRAME_SAMPLES];
+            int[] preRollLen = new int[PRE_ROLL_FRAMES];
+            int preRollIndex = 0;
+            boolean preRollWrapped = false;
+
+            boolean inSpeech = false;
+            long speechStartMs = 0L;
+            long lastVoiceMs = 0L;
+            double noiseFloorRms = 180.0;
+
+            SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
+            String sensitivity = prefs.getString(PREF_SENSITIVITY, "balanced");
+            double minThreshold = "quiet".equals(sensitivity) ? 220.0 : ("noisy".equals(sensitivity) ? 580.0 : 360.0);
+            double floorMultiplier = "quiet".equals(sensitivity) ? 2.1 : ("noisy".equals(sensitivity) ? 3.2 : 2.6);
+
+            while (!stopRequested.get() && !Thread.currentThread().isInterrupted()) {
+                if (configReloadRequested.compareAndSet(true, false)) {
+                    sensitivity = prefs.getString(PREF_SENSITIVITY, "balanced");
+                    minThreshold = "quiet".equals(sensitivity) ? 220.0 : ("noisy".equals(sensitivity) ? 580.0 : 360.0);
+                    floorMultiplier = "quiet".equals(sensitivity) ? 2.1 : ("noisy".equals(sensitivity) ? 3.2 : 2.6);
+                    if (recognizer != null) {
+                        try { recognizer.close(); } catch (RuntimeException ignored) {}
+                    }
+                    recognizer = createRecognizer(model);
+                    inSpeech = false;
+                }
+
+                boolean shouldPause = pausedForPushToTalk.get() || isPhoneCallActive(audioManager);
+                if (shouldPause) {
+                    if (audioRecord != null) {
+                        if (inSpeech && recognizer != null) {
+                            try { recognizer.reset(); } catch (RuntimeException ignored) {}
+                            inSpeech = false;
+                        }
+                        releaseAudioEffects(noiseSuppressor, agc, aec);
+                        noiseSuppressor = null;
+                        agc = null;
+                        aec = null;
+                        releaseAudioRecord(audioRecord);
+                        audioRecord = null;
+                        notifyState(true, "paused", null);
+                    }
+                    try {
+                        Thread.sleep(180L);
+                    } catch (InterruptedException interrupted) {
+                        break;
+                    }
+                    continue;
+                }
+
+                if (audioRecord == null) {
+                    audioRecord = createAudioRecord(recordBufferBytes);
+                    if (audioRecord == null) {
+                        try {
+                            Thread.sleep(600L);
+                        } catch (InterruptedException interrupted) {
+                            break;
+                        }
+                        continue;
+                    }
+                    int sessionId = audioRecord.getAudioSessionId();
+                    try {
+                        if (NoiseSuppressor.isAvailable()) {
+                            noiseSuppressor = NoiseSuppressor.create(sessionId);
+                            if (noiseSuppressor != null) noiseSuppressor.setEnabled(true);
+                        }
+                    } catch (RuntimeException ignored) {}
+                    try {
+                        if (AutomaticGainControl.isAvailable()) {
+                            agc = AutomaticGainControl.create(sessionId);
+                            if (agc != null) agc.setEnabled(true);
+                        }
+                    } catch (RuntimeException ignored) {}
+                    try {
+                        if (AcousticEchoCanceler.isAvailable()) {
+                            aec = AcousticEchoCanceler.create(sessionId);
+                            if (aec != null) aec.setEnabled(true);
+                        }
+                    } catch (RuntimeException ignored) {}
+
+                    try {
+                        audioRecord.startRecording();
+                        notifyState(true, "listening", null);
+                    } catch (RuntimeException startErr) {
+                        releaseAudioEffects(noiseSuppressor, agc, aec);
+                        noiseSuppressor = null;
+                        agc = null;
+                        aec = null;
+                        releaseAudioRecord(audioRecord);
+                        audioRecord = null;
+                        try {
+                            Thread.sleep(600L);
+                        } catch (InterruptedException interrupted) {
+                            break;
+                        }
+                        continue;
+                    }
+                }
+
+                int read = audioRecord.read(frame, 0, FRAME_SAMPLES);
+                if (read <= 0) {
+                    try {
+                        Thread.sleep(25L);
+                    } catch (InterruptedException interrupted) {
+                        break;
+                    }
+                    continue;
+                }
+
+                long now = SystemClock.elapsedRealtime();
+                double rms = computeRms(frame, read);
+                double dynamicThreshold = Math.max(minThreshold, noiseFloorRms * floorMultiplier);
+
+                if (!inSpeech) {
+                    if (rms >= dynamicThreshold) {
+                        inSpeech = true;
+                        speechStartMs = now;
+                        lastVoiceMs = now;
+                        // Flush 320ms circular pre-roll so the first syllable is preserved
+                        int totalPreRoll = preRollWrapped ? PRE_ROLL_FRAMES : preRollIndex;
+                        int startSlot = preRollWrapped ? preRollIndex : 0;
+                        for (int i = 0; i < totalPreRoll; i++) {
+                            int slot = (startSlot + i) % PRE_ROLL_FRAMES;
+                            int len = preRollLen[slot];
+                            if (len > 0) {
+                                recognizer.acceptWaveForm(preRoll[slot], len);
+                            }
+                        }
+                        preRollIndex = 0;
+                        preRollWrapped = false;
+                        if (recognizer.acceptWaveForm(frame, read)) {
+                            dispatchCandidates(parseCandidates(recognizer.getResult()));
+                        }
+                    } else {
+                        // Silence: update adaptive ambient floor and skip Kaldi decoding completely
+                        noiseFloorRms = Math.max(60.0, Math.min(1200.0, noiseFloorRms * 0.96 + rms * 0.04));
+                        System.arraycopy(frame, 0, preRoll[preRollIndex], 0, read);
+                        preRollLen[preRollIndex] = read;
+                        preRollIndex = (preRollIndex + 1) % PRE_ROLL_FRAMES;
+                        if (preRollIndex == 0) preRollWrapped = true;
+                    }
+                } else {
+                    if (rms >= dynamicThreshold * 0.72) {
+                        lastVoiceMs = now;
+                    }
+                    boolean endpointHit = recognizer.acceptWaveForm(frame, read);
+                    if (endpointHit) {
+                        dispatchCandidates(parseCandidates(recognizer.getResult()));
+                        speechStartMs = now;
+                    }
+                    boolean silenceFinished = (now - lastVoiceMs) >= SILENCE_END_MS;
+                    boolean maxDurationHit = (now - speechStartMs) >= MAX_UTTERANCE_MS;
+                    if (silenceFinished || maxDurationHit) {
+                        dispatchCandidates(parseCandidates(recognizer.getFinalResult()));
+                        recognizer.reset();
+                        inSpeech = false;
+                    }
+                }
+            }
+        } catch (Exception error) {
+            notifyState(false, "error", "موتور گوش دادن همیشگی Vosk متوقف شد؛ مدل فعال را بررسی کنید.");
+            stopSelf();
+        } finally {
+            releaseAudioEffects(noiseSuppressor, agc, aec);
+            releaseAudioRecord(audioRecord);
+            if (recognizer != null) try { recognizer.close(); } catch (RuntimeException ignored) {}
+            if (model != null) try { model.close(); } catch (RuntimeException ignored) {}
+        }
+    }
+
+    private void releaseAudioEffects(NoiseSuppressor ns, AutomaticGainControl agc, AcousticEchoCanceler aec) {
+        if (ns != null) try { ns.release(); } catch (RuntimeException ignored) {}
+        if (agc != null) try { agc.release(); } catch (RuntimeException ignored) {}
+        if (aec != null) try { aec.release(); } catch (RuntimeException ignored) {}
+    }
+
+    private void releaseAudioRecord(AudioRecord record) {
+        if (record == null) return;
+        try {
+            if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+                record.stop();
+            }
+        } catch (RuntimeException ignored) {}
+        try {
+            record.release();
+        } catch (RuntimeException ignored) {}
+    }
+}
+`;
+
+  let existing = null;
+  try {
+    existing = await readFile(servicePath, "utf8");
+  } catch {
+    // Generated Android project does not yet contain AlwaysOnVoiceService.java.
+  }
+
+  if (existing !== serviceSource) {
+    await writeFile(servicePath, serviceSource);
+    console.info("[Android] Generated AlwaysOnVoiceService foreground speech service.");
+  } else {
+    console.info("[Android] AlwaysOnVoiceService is already current.");
   }
 }
 
@@ -2063,6 +3183,10 @@ async function prepareAndroidManifestPermissions() {
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.RECORD_AUDIO",
     "android.permission.VIBRATE",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+    "android.permission.WAKE_LOCK",
+    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
   ];
 
   const applicationMatch = manifest.match(/<application\b[^>]*>/s);
@@ -2071,7 +3195,9 @@ async function prepareAndroidManifestPermissions() {
   }
 
   if (/android:hardwareAccelerated\s*=\s*["']false["']/.test(manifest)) {
-    throw new Error("Android hardware acceleration is explicitly disabled; refusing a software-rendered WebView build.");
+    throw new Error(
+      "Android hardware acceleration is explicitly disabled; refusing a software-rendered WebView build.",
+    );
   }
 
   let manifestChanged = false;
@@ -2086,7 +3212,8 @@ async function prepareAndroidManifestPermissions() {
     throw new Error("AndroidManifest.xml does not contain a manifest root element.");
   }
 
-  const misplacedQueryPattern = /<queries>\s*<intent>\s*<action android:name="android.speech.RecognitionService"\s*\/>\s*<\/intent>\s*<\/queries>/g;
+  const misplacedQueryPattern =
+    /<queries>\s*<intent>\s*<action android:name="android.speech.RecognitionService"\s*\/>\s*<\/intent>\s*<\/queries>/g;
   const manifestPrefix = manifest.slice(0, manifestRootStart);
   const normalizedPrefix = manifestPrefix.replace(misplacedQueryPattern, "");
   if (normalizedPrefix !== manifestPrefix) {
@@ -2110,10 +3237,7 @@ async function prepareAndroidManifestPermissions() {
     const queriesContent = manifest.slice(queriesStart, queriesEnd);
     if (!queriesContent.includes("android.speech.RecognitionService")) {
       manifest =
-        manifest.slice(0, queriesEnd) +
-        recognitionIntent +
-        "\n    " +
-        manifest.slice(queriesEnd);
+        manifest.slice(0, queriesEnd) + recognitionIntent + "\n    " + manifest.slice(queriesEnd);
       manifestChanged = true;
     }
   } else {
@@ -2153,13 +3277,39 @@ async function prepareAndroidManifestPermissions() {
       "\n    " +
       manifest.slice(applicationIndex);
     manifestChanged = true;
-    console.info("[Android] Declared only the notification, microphone and vibration permissions.");
+    console.info(
+      "[Android] Declared notification, microphone, foreground-service, wake-lock and vibration permissions.",
+    );
+  }
+
+  if (!manifest.includes('android:name=".AlwaysOnVoiceService"')) {
+    const closeApplicationIndex = manifest.lastIndexOf("</application>");
+    if (closeApplicationIndex < 0) {
+      throw new Error("Generated AndroidManifest.xml has no closing application element.");
+    }
+    const serviceElement = [
+      "        <service",
+      '            android:name=".AlwaysOnVoiceService"',
+      '            android:exported="false"',
+      '            android:foregroundServiceType="microphone" />',
+    ].join("\n");
+    manifest =
+      manifest.slice(0, closeApplicationIndex) +
+      serviceElement +
+      "\n    " +
+      manifest.slice(closeApplicationIndex);
+    manifestChanged = true;
+    console.info(
+      "[Android] Declared AlwaysOnVoiceService microphone foreground service in AndroidManifest.xml.",
+    );
   }
 
   if (manifestChanged) {
     await writeFile(MANIFEST_PATH, manifest);
   } else {
-    console.info("[Android] Hardware acceleration and required Android permissions are already configured.");
+    console.info(
+      "[Android] Hardware acceleration, required Android permissions, and AlwaysOnVoiceService are already configured.",
+    );
   }
 }
 
@@ -2196,9 +3346,6 @@ async function prepareWebKitDependency() {
   console.info("[Android] Added " + WEBKIT_DEPENDENCY + ".");
 }
 
-
-
-
 async function configureAbiSplits() {
   let gradle = await readFile(APP_GRADLE, "utf8");
   const marker = "// Home Control: Vosk-compatible ABI APK variants.";
@@ -2220,9 +3367,14 @@ async function configureAbiSplits() {
       upgradedGradle.includes(supportedAbis) &&
       upgradedGradle.includes(bundleSafeEnable) &&
       upgradedGradle.includes("universalApk true");
-    if (!configured) throw new Error("The project-owned Android ABI split configuration is incomplete or unsupported.");
+    if (!configured)
+      throw new Error(
+        "The project-owned Android ABI split configuration is incomplete or unsupported.",
+      );
     if (upgradedGradle !== gradle) await writeFile(APP_GRADLE, upgradedGradle);
-    console.info("[Android] Vosk ABI-specific APKs (including x86_64), bundle-safe split gating, and the universal manual-install fallback are configured.");
+    console.info(
+      "[Android] Vosk ABI-specific APKs (including x86_64), bundle-safe split gating, and the universal manual-install fallback are configured.",
+    );
     return;
   }
 
@@ -2242,7 +3394,9 @@ async function configureAbiSplits() {
     "",
   ].join("\n");
   await writeFile(APP_GRADLE, gradle);
-  console.info("[Android] Configured ARMv7, ARM64, x86 and x86_64 APKs plus bundle-safe split gating and the universal manual-install fallback.");
+  console.info(
+    "[Android] Configured ARMv7, ARM64, x86 and x86_64 APKs plus bundle-safe split gating and the universal manual-install fallback.",
+  );
 }
 
 async function configureReleaseOptimization() {
@@ -2258,7 +3412,9 @@ async function configureReleaseOptimization() {
     throw new Error("Generated Android release build has no recognizable minifyEnabled setting.");
   }
 
-  const proguardSetting = releaseBlock[2].match(/^(\s*)proguardFiles\s+getDefaultProguardFile\(['"]proguard-android(?:-optimize)?\.txt['"]\),\s*['"]proguard-rules\.pro['"]\s*$/m);
+  const proguardSetting = releaseBlock[2].match(
+    /^(\s*)proguardFiles\s+getDefaultProguardFile\(['"]proguard-android(?:-optimize)?\.txt['"]\),\s*['"]proguard-rules\.pro['"]\s*$/m,
+  );
   if (!proguardSetting) {
     throw new Error("Generated Android release build has an unsupported ProGuard configuration.");
   }
@@ -2283,15 +3439,20 @@ async function configureReleaseOptimization() {
   }
   optimizedRelease = optimizedRelease.replace(
     proguardSetting[0],
-    proguardSetting[1] + "proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
+    proguardSetting[1] +
+      "proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
   );
 
   if (optimizedRelease !== releaseBlock[2]) {
     gradle = gradle.replace(releaseBlock[0], releaseBlock[1] + optimizedRelease + releaseBlock[3]);
     await writeFile(APP_GRADLE, gradle);
-    console.info("[Android] Enabled R8 minification; resource shrinking is task-aware for ABI APK and AAB builds.");
+    console.info(
+      "[Android] Enabled R8 minification; resource shrinking is task-aware for ABI APK and AAB builds.",
+    );
   } else {
-    console.info("[Android] R8 minification and task-aware resource shrinking configuration are already current.");
+    console.info(
+      "[Android] R8 minification and task-aware resource shrinking configuration are already current.",
+    );
   }
 
   // Explicit resource-shrinking keep policy so Capacitor launcher icons, splash
@@ -2321,8 +3482,14 @@ async function configureReleaseOptimization() {
   const rulesPath = path.join(ANDROID_ROOT, "app", "proguard-rules.pro");
   const rulesMarker = "# Home Control: Capgo Updater R8 compatibility rules.";
   const voskRulesMarker = "# Home Control: Vosk and JNA reflection compatibility rules.";
-  const logStripRulesMarker = "# Home Control: strip verbose/debug/info Android logs in release builds.";
-  const voskRules = [voskRulesMarker, "-keep class org.vosk.** { *; }", "-keep class com.sun.jna.** { *; }", "-dontwarn com.sun.jna.**"].join("\n");
+  const logStripRulesMarker =
+    "# Home Control: strip verbose/debug/info Android logs in release builds.";
+  const voskRules = [
+    voskRulesMarker,
+    "-keep class org.vosk.** { *; }",
+    "-keep class com.sun.jna.** { *; }",
+    "-dontwarn com.sun.jna.**",
+  ].join("\n");
   const logStripRules = [
     logStripRulesMarker,
     "-assumenosideeffects class android.util.Log {",
@@ -2349,10 +3516,22 @@ async function configureReleaseOptimization() {
 
   let rules = await readFile(rulesPath, "utf8");
   let rulesChanged = false;
-  if (!rules.includes(rulesMarker)) { rules = rules.trimEnd() + "\n\n" + updaterRules + "\n"; rulesChanged = true; }
-  if (!rules.includes(voskRulesMarker)) { rules = rules.trimEnd() + "\n\n" + voskRules + "\n"; rulesChanged = true; }
-  if (!rules.includes(logStripRulesMarker)) { rules = rules.trimEnd() + "\n\n" + logStripRules + "\n"; rulesChanged = true; }
-  if (rulesChanged) { await writeFile(rulesPath, rules); console.info("[Android] Added Capgo, Vosk/JNA, and release log-stripping R8 rules."); }
+  if (!rules.includes(rulesMarker)) {
+    rules = rules.trimEnd() + "\n\n" + updaterRules + "\n";
+    rulesChanged = true;
+  }
+  if (!rules.includes(voskRulesMarker)) {
+    rules = rules.trimEnd() + "\n\n" + voskRules + "\n";
+    rulesChanged = true;
+  }
+  if (!rules.includes(logStripRulesMarker)) {
+    rules = rules.trimEnd() + "\n\n" + logStripRules + "\n";
+    rulesChanged = true;
+  }
+  if (rulesChanged) {
+    await writeFile(rulesPath, rules);
+    console.info("[Android] Added Capgo, Vosk/JNA, and release log-stripping R8 rules.");
+  }
 }
 
 async function configurePackagingAndLocaleTrimming() {

@@ -30,11 +30,18 @@
 - **کاهش ترافیک پل Capacitor و I/O سریع‌تر:** نتایج جزئی تکراری پیش از ارسال به WebView حذف می‌شوند، مسیر مدل فعال در حافظه کش می‌شود، فراخوانی اضافه `isSpeechRecognitionAvailable` پیش از شروع ضبط حذف شده، آزادسازی `SpeechService` خارج از نخ اصلی UI انجام می‌شود و استخراج ZIP/پوشه با بافرهای ۶۴ کیلوبایتی بافرشده انجام می‌گیرد.
 
 
+## افزایش دقت، سرعت و گوش دادن همیشگی (پس‌زمینه و صفحه خاموش)
+
+- **گرامر هوشمند Vosk (`buildVoskGrammarHints` + `"[unk]"`):** در صورت فعال‌بودن «تقویت دقت و سرعت Vosk»، واژگان تجهیزات خروجی، فرمان‌های صوتی کاربر، کلمه بیدارباش و معادل‌های محاوره‌ای (`آشپزخانه`/`آشپزخونه`، افعال `روشن`/`خاموش`/`بشه`/`کن`) به همراه توکن `"[unk]"` به `Recognizer` تزریق می‌شوند؛ این کار خطا روی گفتار عادی/تلویزیون را به‌شدت کاهش می‌دهد و سرعت پردازش را ۲ تا ۳ برابر می‌کند.
+- **بررسی چند فرضیه برتر (N-Best Alternatives):** `Recognizer` با `setMaxAlternatives(3)` تا ۳ فرضیه برتر آکوستیک را برمی‌گرداند و تطبیق‌دهنده فارسی در صورت خطای فرضیه اول، فرمان معتبر را از فرضیه‌های بعدی بازیابی می‌کند.
+- **استخراج محاوره‌ای فرمان از گفتار روزمره:** موتور `voiceIntentMatching.ts` و `conversationalMatcher.ts` واژگان محاوره‌ای (`خونه -> خانه`، `روشن بشه`/`روشنش کن`/`خاموشش کن`)، کلمات پرکننده و صمیمی (`عزیزم`، `لطفا`، `یه لحظه`، `دیگه`، `مرسی`)، خطاهای فاصله‌گذاری Vosk (`اشپز خونه` = `آشپزخانه`) و جمله‌های بلند روزمره را با پنجره لغزان استخراج کرده و هم‌زمان جمله‌های منفی (`نکن`/`نشه`)، پرسشی (`چرا لامپ روشنه`) و گفتگوی بدون فعل را مسدود می‌کند.
+- **سرویس پس‌زمینه و صفحه خاموش (`AlwaysOnVoiceService`):** سرویس Android Foreground Service از نوع `microphone` با `PARTIAL_WAKE_LOCK` و اعلان پایدار دارای دکمه توقف سریع؛ مجهز به `AudioRecord` روی منبع `VOICE_RECOGNITION`، فیلترهای سخت‌افزاری `NoiseSuppressor` / `AutomaticGainControl` / `AcousticEchoCanceler`، تشخیص فعالیت صوتی تطبیقی (Adaptive Energy VAD) با بافر پیش‌ضبط ۳۲۰ میلی‌ثانیه‌ای (توقف کامل رمزگشایی Kaldi هنگام سکوت برای صرفه‌جویی ۶۵ تا ۸۵ درصدی باتری)، توقف خودکار حین تماس تلفنی یا Push-to-Talk، و دکمه معافیت بهینه‌سازی باتری برای پایداری در گوشی‌های شیائومی/سامسونگ.
+
 ## تولید کد Native
 
 - callback انتخاب ZIP از `@ActivityCallback` استفاده می‌کند و نوع نتیجه باید از `androidx.activity.result.ActivityResult` وارد شود؛ این همان API رسمی Capacitor است.
-
-- فایل `AndroidRuntimePermissionsPlugin.java` هنگام آماده‌سازی پروژه Capacitor از `scripts/prepare-android.mjs` تولید می‌شود؛ template با `String.raw` نگهداری می‌شود تا escapeهای Java (مانند بک‌اسلش مسیرها و regex پسوند ZIP) بدون تغییر به کامپایلر برسند.
+- فایل‌های `AndroidRuntimePermissionsPlugin.java` و `AlwaysOnVoiceService.java` هنگام آماده‌سازی پروژه Capacitor از `scripts/prepare-android.mjs` تولید می‌شوند؛ template با `String.raw` نگهداری می‌شود تا escapeهای Java (مانند بک‌اسلش مسیرها و regex پسوند ZIP) بدون تغییر به کامپایلر برسند.
+- مجوزهای `FOREGROUND_SERVICE`، `FOREGROUND_SERVICE_MICROPHONE`، `WAKE_LOCK` و `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` و سرویس `.AlwaysOnVoiceService` (`foregroundServiceType="microphone"`) در `AndroidManifest.xml` ثبت می‌شوند.
 - گیت انتشار Android باید کامپایل Java تولیدشده را پیش از بسته‌بندی APK/AAB با موفقیت بگذراند.
 
 ## وابستگی‌ها

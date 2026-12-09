@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { useIoTStore } from "@/features/iot";
+import { useAlwaysOnVoiceBridge } from "@/features/iot/hooks/useAlwaysOnVoiceBridge";
 import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import { useScreenWakeLockObserver } from "@/lib/hooks/use-wake-lock";
 import { usePerfObserver } from "@/lib/perfObserver";
@@ -21,6 +22,7 @@ export default function DeferredPlatformRuntime() {
   useServiceWorkerRegistration();
   useScreenWakeLockObserver();
   usePerfObserver();
+  useAlwaysOnVoiceBridge();
 
   const [shouldLoadPermissionsModal, setShouldLoadPermissionsModal] = useState(false);
 

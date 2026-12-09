@@ -16,6 +16,7 @@ import {
   setAndroidActiveSpeechModel,
   warmupAndroidSpeechModel,
 } from "@/lib/capacitor/android-permissions";
+import { AlwaysOnVoiceCard } from "./AlwaysOnVoiceCard";
 
 function formatModelLanguage(language: string): string {
   if (language === "fa-IR") return "فارسی";
@@ -383,11 +384,13 @@ export function SpeechModelManager() {
           type="button"
           onClick={() => void handleActivate(null)}
           disabled={busy || isListening}
-          className="w-full cursor-pointer rounded-xl border border-border-color px-3 py-2 text-xs text-text-secondary transition-colors hover:bg-card-bg disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-full min-h-11 cursor-pointer rounded-xl border border-border-color px-3 py-2 text-xs text-text-secondary transition-colors hover:bg-card-bg disabled:cursor-not-allowed disabled:opacity-50"
         >
           استفاده از سرویس پیش‌فرض اندروید
         </button>
       )}
+
+      <AlwaysOnVoiceCard hasActiveModel={Boolean(activeModel)} />
     </section>
   );
 }
