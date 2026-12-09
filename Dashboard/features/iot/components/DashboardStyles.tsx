@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import {
   applyDashboardFontToDocument,
   type DashboardFontId,
@@ -75,6 +76,8 @@ function DashboardStyles({
   const pendingRafRef = useRef<number | null>(null);
   const hasHydratedVarsRef = useRef(false);
   const metaThemeColorRef = useRef<Element | null>(null);
+  const themePreset = usePreferencesStore((state) => state.themePreset);
+  const themeOverrides = usePreferencesStore((state) => state.themeOverrides);
 
   useEffect(() => {
     const storedFont = getStoredDashboardFont();
@@ -139,8 +142,20 @@ function DashboardStyles({
         darkBlackness,
         lightWhiteness,
         selectedFont,
+        themePreset,
+        themeOverrides,
       }),
-    [accent3, accent4, accent4Secondary, isDark, darkBlackness, lightWhiteness, selectedFont],
+    [
+      accent3,
+      accent4,
+      accent4Secondary,
+      isDark,
+      darkBlackness,
+      lightWhiteness,
+      selectedFont,
+      themePreset,
+      themeOverrides,
+    ],
   );
 
   useLayoutEffect(() => {
@@ -216,7 +231,11 @@ function DashboardStyles({
       `${getBaseStyles(isDark)}${getStaticThemeRules(isDark)}${getUtilityStyles({
         isDark,
         animationsEnabled,
-        accent4CycleEnabled: accent4CycleEnabled && accent4 !== accent4Secondary,
+        accent4CycleEnabled:
+          themePreset === "custom" &&
+          !themeOverrides.secondaryAccent &&
+          accent4CycleEnabled &&
+          accent4 !== accent4Secondary,
       })}`,
     [isDark, animationsEnabled, accent4CycleEnabled, accent4, accent4Secondary],
   );

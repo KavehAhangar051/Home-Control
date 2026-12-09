@@ -24,6 +24,16 @@ export type { RectStart, ThemeVariant };
 
 const emptySubscribe = () => () => {};
 
+function syncMetaThemeColor(isDark: boolean) {
+  const root = document.documentElement;
+  const background = root.style.getPropertyValue("--bg-main").trim();
+  const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+
+  if (metaThemeColor) {
+    metaThemeColor.setAttribute("content", background || (isDark ? "#141415" : "#f4f4f6"));
+  }
+}
+
 /**
  * Custom hook to toggle theme using the View Transition API with configurable variants.
  *
@@ -66,11 +76,7 @@ export function useThemeToggle({
     root.classList.toggle("light", !storeIsDark);
     root.style.colorScheme = storeIsDark ? "dark" : "light";
 
-    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-
-    if (metaThemeColor) {
-      metaThemeColor.setAttribute("content", storeIsDark ? "#141415" : "#fafafa");
-    }
+    syncMetaThemeColor(storeIsDark);
   }, [storeIsDark]);
 
   const isDark = mounted ? storeIsDark : true;
@@ -84,16 +90,15 @@ export function useThemeToggle({
       root.classList.toggle("light", !nextIsDark);
       root.style.colorScheme = next;
 
-      const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-
-      if (metaThemeColor) {
-        metaThemeColor.setAttribute("content", nextIsDark ? "#141415" : "#fafafa");
-      }
     }
 
     flushSync(() => {
       setIsDark(nextIsDark);
     });
+
+    if (typeof document !== "undefined") {
+      syncMetaThemeColor(nextIsDark);
+    }
   };
 
   const toggle = () => {

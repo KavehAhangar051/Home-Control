@@ -8,6 +8,12 @@ import {
   THEME_VARIANTS,
   type ThemeVariant,
 } from "@/components/motion/theme-toggle-config";
+import {
+  DEFAULT_THEME_PRESET_ID,
+  resolveDashboardThemePresetId,
+  type DashboardThemeOverrides,
+  type DashboardThemePresetId,
+} from "@/components/motion/theme-presets";
 import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
 import { cancelIdleStorageWrite, scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
 import { type DashboardFontId, DEFAULT_DASHBOARD_FONT } from "@/lib/fonts";
@@ -66,6 +72,11 @@ export interface PreferencesStoreState {
   groupConfigs: Record<string, { maxCols: number; icon?: string }>;
   groupsCols: number;
   workspaceDisplayMode: WorkspaceDisplayMode;
+  themePreset: DashboardThemePresetId;
+  themeOverrides: DashboardThemeOverrides;
+  setThemePreset: (preset: DashboardThemePresetId) => void;
+  setThemeOverride: (key: keyof DashboardThemeOverrides, value: string) => void;
+  resetThemeOverrides: () => void;
   isDark: boolean;
   accent3: string;
   accent4: string;
@@ -184,6 +195,14 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           groupConfigs: {},
           groupsCols: 1,
           workspaceDisplayMode: readSavedDisplayMode(),
+          themePreset: DEFAULT_THEME_PRESET_ID,
+          themeOverrides: {},
+          setThemePreset: (themePreset) => set({ themePreset, themeOverrides: {} }),
+          setThemeOverride: (key, value) =>
+            set((state) => ({
+              themeOverrides: { ...state.themeOverrides, [key]: value },
+            })),
+          resetThemeOverrides: () => set({ themeOverrides: {} }),
           isDark: true,
           accent3: "#E5E7EB",
           accent4: "#3B82F6",
@@ -311,7 +330,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 11,
+          version: 12,
           migrate: (persistedState) => {
             // SAFETY: Zustand loads this versioned snapshot from the app-owned preferences key written by this store.
             const persisted = persistedState as Partial<PreferencesStoreState> & {
@@ -332,6 +351,19 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             const themeTransitionVariant =
               THEME_VARIANTS.find((variant) => variant === persisted.themeTransitionVariant) ??
               DEFAULT_THEME_VARIANT;
+
+            const hasLegacyCustomTheme =
+              (typeof persisted.accent3 === "string" && persisted.accent3.toUpperCase() !== "#E5E7EB") ||
+              (typeof persisted.accent4 === "string" && persisted.accent4.toUpperCase() !== "#3B82F6") ||
+              (persisted.darkBlackness !== undefined && persisted.darkBlackness !== 70) ||
+              (persisted.lightWhiteness !== undefined && persisted.lightWhiteness !== 70);
+            const themePreset = resolveDashboardThemePresetId(
+              persisted.themePreset ?? (hasLegacyCustomTheme ? "custom" : DEFAULT_THEME_PRESET_ID),
+            );
+            const themeOverrides =
+              persisted.themeOverrides && typeof persisted.themeOverrides === "object"
+                ? persisted.themeOverrides
+                : {};
 
             const workspaceDisplayMode =
               persisted.workspaceDisplayMode === "grid" ||
@@ -360,6 +392,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               ...preferences,
               themeTransitionVariant,
               workspaceDisplayMode,
+              themePreset,
+              themeOverrides,
               userProfile,
               alwaysOnVoiceEnabled: persisted.alwaysOnVoiceEnabled ?? false,
               voskGrammarBiasEnabled: persisted.voskGrammarBiasEnabled ?? true,
@@ -380,6 +414,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             groupConfigs: state.groupConfigs,
             groupsCols: state.groupsCols,
             workspaceDisplayMode: state.workspaceDisplayMode,
+            themePreset: state.themePreset,
+            themeOverrides: state.themeOverrides,
             isDark: state.isDark,
             accent3: state.accent3,
             accent4: state.accent4,

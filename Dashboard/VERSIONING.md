@@ -280,3 +280,8 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 - Upgrades `AlwaysOnVoiceService` with single-pass RMS+ZCR speech-band VAD + 64 ms onset debounce, grammar-signature caching, Java-side `[unk]` noise filtering, low-battery (`<=15%` unplugged) / Android Power-Saver auto-pause (`battery_paused`) with WakeLock release when paused, and `START_STICKY` persisted model-path recovery.
 - Adds `openOemBackgroundSettings` and manufacturer detection (`manufacturer`, `oemOptimizationRecommended`) to `AndroidRuntimePermissionsPlugin` for Xiaomi/Redmi/POCO, Samsung, Huawei/Honor, Oppo/Realme, OnePlus, and Vivo.
 - Android versionCode: 79229. Dashboard companion version: 1.28.0.
+
+## Dashboard 1.29.0
+
+- Adds paired light/dark appearance presets and four focused overrides for the primary/secondary accent and both background modes.
+- Keeps appearance preferences browser-local. No Native version or Android versionCode change is included.

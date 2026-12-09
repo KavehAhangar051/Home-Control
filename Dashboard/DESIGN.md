@@ -5,6 +5,14 @@
 Home Control Dashboard is a Persian-first control surface for ESP32 home automation. The interface should feel like a focused product workspace: calm, operational, and predictable under frequent use.
 Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or exact copies. Prefer clear hierarchy, restrained chrome, subtle separators, consistent spacing, and controls whose state is immediately understandable.
 
+## Dashboard appearance personalization
+
+- `Settings → شخصی‌سازی ظاهر داشبورد` offers paired light/dark presets. A preset controls the page background, card surfaces, borders, primary accent and secondary accent as one coordinated visual system; switching light/dark keeps the selected preset identity.
+- Keep the first level focused on preset selection. The advanced disclosure exposes only four high-impact overrides: primary accent, secondary accent, dark background and light background. Derive card, hover, sidebar and border surfaces from a custom background instead of exposing separate low-value color controls.
+- Choose readable foreground colors by comparing black and white contrast against the selected surface. Preserve the semantic meaning and established colors of success, warning, information and destructive states; they are not part of user theme overrides.
+- Apply the active palette live through the existing semantic CSS variables. Browser theme-color metadata follows the selected background. Store preset selection and overrides in browser-local preferences only; never add them to ESP32, MQTT or Cloudflare configuration payloads.
+- Choosing a preset clears its prior overrides; «بازگشت به پیش‌فرض» restores Classic. Keep advanced color controls collapsed initially and do not mix font, slider styling, theme-transition effects or unrelated layout controls into this flow.
+
 ## Select controls
 
 All dashboard dropdown selectors use the shared Morph Select surface: the trigger grows into the option panel and folds back into the same trigger, with a mirrored selected-value header and staggered option reveal. Keep sizing variants only where the surrounding layout requires density; do not create a visually separate dropdown pattern. Keyboard selection, disabled options, grouped options, RTL, error feedback, and reduced-motion support remain part of the shared primitive.

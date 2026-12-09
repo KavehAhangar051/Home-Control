@@ -1,3 +1,8 @@
+## 1.29.0 — Coordinated dashboard theme presets and focused appearance customization
+
+- Adds paired light/dark dashboard palettes (Classic, Absolutely, Midnight, Ocean, Forest and Sunset) that coordinate backgrounds, cards, borders and accent colors.
+- Adds four optional advanced overrides for the two accents and both appearance backgrounds; derived surfaces and readable foreground colors adapt automatically. Preferences remain browser-local and do not change ESP32, MQTT, Cloudflare or Native behavior.
+
 ## 1.28.0 / Native 1.7.0 — Hardened Always-On Vosk VAD, battery/OEM resilience, strict Persian conversation guard & user guide
 
 - Upgrades `AlwaysOnVoiceService` in `scripts/prepare-android.mjs` with zero-allocation single-pass RMS + Zero-Crossing Rate (ZCR) speech-band VAD and 2-frame (64 ms) onset debouncing to reject steady fan/AC hum and short clicks before waking Kaldi, grammar-signature caching to skip redundant `Recognizer` rebuilds, Java-side `[unk]` chatter filtering before waking WebView, automatic low-battery (`<=15%` unplugged, resume `>=18%` or charging) and Android Power-Saver auto-pause with `PARTIAL_WAKE_LOCK` release during pauses, persisted `START_STICKY` model recovery, and manufacturer-aware OEM background/AutoStart settings launching (`openOemBackgroundSettings`) for Xiaomi/Redmi/POCO, Samsung, Huawei/Honor, Oppo/Realme, OnePlus, and Vivo.
