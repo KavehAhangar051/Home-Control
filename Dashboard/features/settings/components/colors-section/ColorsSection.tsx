@@ -84,6 +84,7 @@ type BackgroundColorKey = Extract<
   keyof DashboardThemeOverrides,
   "darkBackground" | "lightBackground"
 >;
+
 type OpenPicker = BackgroundColorKey | "accent3" | "accent4" | "accent4Secondary" | null;
 
 interface BackgroundColorControlProps {
@@ -106,6 +107,7 @@ function BackgroundColorControl({
   onValueChange,
 }: BackgroundColorControlProps) {
   const isOpen = openPicker === id;
+
   const rowClassName =
     "relative flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-3 " +
     (isOpen ? "z-30" : "z-0");
@@ -164,6 +166,7 @@ function ThemePresetCard({
   onClick,
 }: ThemePresetCardProps) {
   const roles = ["background", "surface", "primary", "secondary"] as const;
+
   const cardClassName = selected
     ? "min-w-0 overflow-hidden rounded-xl border border-accent3 bg-accent3-transparent"
     : "min-w-0 overflow-hidden rounded-xl border border-border-color bg-card-bg-solid";
@@ -180,6 +183,7 @@ function ThemePresetCard({
         <span className="flex h-7 w-full overflow-hidden rounded-lg border border-border-color/70" aria-hidden="true">
           {roles.map((role, index) => {
             const color = swatches[index];
+
             if (!color) return null;
 
             return (
@@ -246,8 +250,10 @@ export default function ColorsSection() {
 
   const primaryAccent = themeOverrides.primaryAccent ?? selectedPreset?.accent3 ?? accent3;
   const secondaryAccent = themeOverrides.secondaryAccent ?? selectedPreset?.accent4 ?? accent4;
+
   const darkBackground =
     themeOverrides.darkBackground ?? selectedPreset?.dark.bg ?? darkPalette.bg;
+
   const lightBackground =
     themeOverrides.lightBackground ?? selectedPreset?.light.bg ?? lightPalette.bg;
 
@@ -266,11 +272,13 @@ export default function ColorsSection() {
 
   const handleAccent3Change = (value: string) => {
     setAccent3(value);
+
     if (themePreset !== "custom") setThemeOverride("primaryAccent", value);
   };
 
   const handleAccent4Change = (value: string) => {
     setAccent4(value);
+
     if (themePreset !== "custom") setThemeOverride("secondaryAccent", value);
   };
 

@@ -355,20 +355,20 @@ export function ColorPicker({
     <ColorPickerContext.Provider value={contextValue}>
       <LazyMotion features={domMax}>
         <fieldset
-        {...props}
-        disabled={disabled}
-        form={form}
-        className={cn(
-          "relative flex w-full min-w-0 max-w-72 flex-col gap-3 border-0 p-0",
-          // Holding a trigger, the root is just the trigger's box, so the panel
-          // anchors under it even inside a stretching flex or grid parent.
-          "has-[>[data-color-picker-trigger]]:w-fit has-[>[data-color-picker-trigger]]:self-start",
-          disabled && "opacity-50",
-          className,
-        )}
-      >
-        {children}
-        {name && <input type="hidden" name={name} value={hex} form={form} />}
+          {...props}
+          disabled={disabled}
+          form={form}
+          className={cn(
+            "relative flex w-full min-w-0 max-w-72 flex-col gap-3 border-0 p-0",
+            // Holding a trigger, the root is just the trigger's box, so the panel
+            // anchors under it even inside a stretching flex or grid parent.
+            "has-[>[data-color-picker-trigger]]:w-fit has-[>[data-color-picker-trigger]]:self-start",
+            disabled && "opacity-50",
+            className,
+          )}
+        >
+          {children}
+          {name && <input type="hidden" name={name} value={hex} form={form} />}
         </fieldset>
       </LazyMotion>
     </ColorPickerContext.Provider>
