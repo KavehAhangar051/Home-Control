@@ -4,7 +4,7 @@
  * per-user dashboard preferences, brute-force protection, and audit logs.
  */
 
-import { DurableObject } from "../cloudflare-shim";
+import { DurableObject } from "cloudflare:workers";
 import type {
 	AuditEventAction,
 	AuditLogEntry,
