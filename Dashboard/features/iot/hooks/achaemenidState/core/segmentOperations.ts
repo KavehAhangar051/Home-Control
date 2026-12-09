@@ -1,3 +1,4 @@
+import { isJsonString } from "@/lib/json";
 import type {
   AnalogRangeRule,
   AuxNodeConfig,
@@ -84,12 +85,12 @@ export interface AddSegmentInput {
 export type AddSegmentDecision =
   | { ok: false; errorMessage: string }
   | {
-    ok: true;
-    newSegment: Segment;
-    finalGroup: string;
-    nextSegments: Segment[];
-    replacedPlaceholder: boolean;
-  };
+      ok: true;
+      newSegment: Segment;
+      finalGroup: string;
+      nextSegments: Segment[];
+      replacedPlaceholder: boolean;
+    };
 
 export function createSegmentId(randomFn: () => number = Math.random): string {
   return randomFn().toString(36).substring(2, 9);
@@ -118,6 +119,68 @@ export function createHardwareSegmentId(
   return createSegmentId(randomFn);
 }
 
+const ANALOG_RANGE_EDGES: readonly (readonly ["enter" | "exit", string])[] = [
+  ["enter", "ورود"],
+  ["exit", "خروج"],
+];
+
+function findActiveSegmentByPin(
+  segments: readonly Segment[],
+  targetPin: string,
+): Segment | undefined {
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i];
+
+    if (
+      segment.type !== "placeholder" &&
+      (segment.pin === targetPin || segment.pin.trim() === targetPin)
+    ) {
+      return segment;
+    }
+  }
+
+  return undefined;
+}
+
+function buildActiveSegmentPinMap(segments: readonly Segment[]): Map<string, Segment> {
+  const map = new Map<string, Segment>();
+
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i];
+
+    if (segment.type === "placeholder") continue;
+    const pin = segment.pin.trim();
+
+    if (!map.has(pin)) {
+      map.set(pin, segment);
+    }
+  }
+
+  return map;
+}
+
+function hasEnabledTimeRangeCondition(conditions?: readonly RuleGuardCondition[]): boolean {
+  if (!conditions || conditions.length === 0) return false;
+
+  for (let i = 0; i < conditions.length; i++) {
+    const condition = conditions[i];
+
+    if (condition.enabled !== false && condition.parameter === "time_range") {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function formatRangeActionLabel(
+  indexLabel: number,
+  actionIndex: number,
+  edgeLabel: string,
+): string {
+  return `بازه ${indexLabel}، عملیات ${actionIndex + 1} هنگام ${edgeLabel}`;
+}
+
 /**
  * Pure domain decision for adding or replacing a placeholder segment (local ESP32 or virtual Auxiliary ESP).
  * Enforces hardware GPIO validation, 48-segment firmware cap, auxiliary node capacity & remotePin uniqueness,
@@ -132,15 +195,29 @@ export function planAddSegment(params: {
 }): AddSegmentDecision {
   const { input, segments, targetPlaceholderId, auxNodes, createId } = params;
 
-  const targetPlaceholder = targetPlaceholderId
-    ? segments.find((s) => s.id === targetPlaceholderId)
-    : undefined;
+  let targetPlaceholderIndex = -1;
+
+  if (targetPlaceholderId) {
+    for (let i = 0; i < segments.length; i++) {
+      if (segments[i].id === targetPlaceholderId) {
+        targetPlaceholderIndex = i;
+        break;
+      }
+    }
+  }
+
+  const targetPlaceholder =
+    targetPlaceholderIndex !== -1 ? segments[targetPlaceholderIndex] : undefined;
 
   const isVirtual = Boolean(input.isVirtual || targetPlaceholder?.isVirtual);
   const resolvedNodeId = input.nodeId ?? targetPlaceholder?.nodeId;
 
   if (input.type !== "placeholder") {
-    const activeCount = segments.filter((s) => s.type !== "placeholder").length;
+    let activeCount = 0;
+
+    for (let i = 0; i < segments.length; i++) {
+      if (segments[i].type !== "placeholder") activeCount++;
+    }
 
     if (activeCount >= MAX_TOTAL_SEGMENTS) {
       return {
@@ -165,7 +242,12 @@ export function planAddSegment(params: {
     }
 
     if (auxNodes) {
-      ownerNode = auxNodes.find((n) => n.nodeId === resolvedNodeId);
+      for (let i = 0; i < auxNodes.length; i++) {
+        if (auxNodes[i].nodeId === resolvedNodeId) {
+          ownerNode = auxNodes[i];
+          break;
+        }
+      }
 
       if (!ownerNode) {
         return { ok: false, errorMessage: "برد کمکی انتخاب‌شده در لیست بردها پیدا نشد." };
@@ -197,26 +279,33 @@ export function planAddSegment(params: {
 
     resolvedRemotePin = parsedRemotePin;
 
-    const duplicateRemote = segments.some(
-      (s) =>
-        s.type !== "placeholder" &&
-        s.isVirtual &&
-        s.nodeId === resolvedNodeId &&
-        s.remotePin === resolvedRemotePin,
-    );
+    const explicitVirtualPin = finalPin !== "" ? Number(finalPin) : Number.NaN;
+    const checkExplicitVirtualPin = isVirtualPin(explicitVirtualPin);
+    let explicitVirtualPinTaken = false;
 
-    if (duplicateRemote) {
-      return {
-        ok: false,
-        errorMessage: `پایه GPIO ${resolvedRemotePin} روی این برد کمکی قبلاً تخصیص داده شده است.`,
-      };
+    for (let i = 0; i < segments.length; i++) {
+      const s = segments[i];
+
+      if (s.type === "placeholder") continue;
+
+      if (s.isVirtual && s.nodeId === resolvedNodeId && s.remotePin === resolvedRemotePin) {
+        return {
+          ok: false,
+          errorMessage: `پایه GPIO ${resolvedRemotePin} روی این برد کمکی قبلاً تخصیص داده شده است.`,
+        };
+      }
+
+      if (
+        checkExplicitVirtualPin &&
+        !explicitVirtualPinTaken &&
+        Number(s.pin) === explicitVirtualPin
+      ) {
+        explicitVirtualPinTaken = true;
+      }
     }
 
-    const explicitVirtualPin = finalPin !== "" ? Number(finalPin) : Number.NaN;
-
     const allocatedVirtualPin =
-      isVirtualPin(explicitVirtualPin) &&
-        !segments.some((s) => s.type !== "placeholder" && Number(s.pin) === explicitVirtualPin)
+      checkExplicitVirtualPin && !explicitVirtualPinTaken
         ? explicitVirtualPin
         : allocateNextVirtualPin(segments);
 
@@ -349,19 +438,14 @@ export function planAddSegment(params: {
     newSegment.outputCategory = resolvedCategory;
   }
 
-  const nextSegments = [...segments];
+  const nextSegments = segments.slice();
   let replacedPlaceholder = false;
 
-  if (targetPlaceholderId) {
-    const index = nextSegments.findIndex((s) => s.id === targetPlaceholderId);
-
-    if (index !== -1) {
-      newSegment.group = ownerNode?.groupName || resolveSegmentGroup(nextSegments[index].group);
-      nextSegments[index] = newSegment;
-      replacedPlaceholder = true;
-    } else {
-      nextSegments.push(newSegment);
-    }
+  if (targetPlaceholderIndex !== -1) {
+    newSegment.group =
+      ownerNode?.groupName || resolveSegmentGroup(nextSegments[targetPlaceholderIndex].group);
+    nextSegments[targetPlaceholderIndex] = newSegment;
+    replacedPlaceholder = true;
   } else {
     nextSegments.push(newSegment);
   }
@@ -465,27 +549,32 @@ export function validateRuleActionList(
   segments?: readonly Segment[],
   inputPin?: string,
 ): string | null {
-  if (!actions) return null;
+  if (!actions || actions.length === 0) return null;
 
   if (actions.length > MAX_RULE_ACTIONS_PER_SIDE) {
     return `هر حالت حداکثر می‌تواند ${MAX_RULE_ACTIONS_PER_SIDE} عملیات داشته باشد.`;
   }
 
+  const segmentMap =
+    segments && segments.length > 0 && actions.length >= 6
+      ? buildActiveSegmentPinMap(segments)
+      : null;
+
   for (let i = 0; i < actions.length; i++) {
     const action = actions[i];
+    const conditions = action.conditions;
 
-    const needsWorker = action.actionKind === "http" ||
-      action.conditions?.some((condition) => condition.enabled !== false && condition.parameter === "time_range") === true;
-
+    const needsWorker = action.actionKind === "http" || hasEnabledTimeRangeCondition(conditions);
 
     if (action.actionKind === "http") {
-
       const request = normalizeMacroHttpRequest(action.httpRequest);
       let validUrl = false;
 
       try {
         const parsed = new URL(request?.url ?? "");
-        validUrl = (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname.length > 0;
+        validUrl =
+          (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+          parsed.hostname.length > 0;
       } catch {
         validUrl = false;
       }
@@ -496,16 +585,19 @@ export function validateRuleActionList(
         return `عملیات ${i + 1}: درخواست HTTP روی Worker فقط به‌صورت فوری اجرا می‌شود.`;
       }
 
-      if ((action.conditions?.length ?? 0) > MAX_RULE_CONDITIONS_PER_ACTION) {
+      if ((conditions?.length ?? 0) > MAX_RULE_CONDITIONS_PER_ACTION) {
         return `عملیات ${i + 1}: تعداد شرط‌ها بیش از حد مجاز است.`;
       }
 
-      if (segments) {
-        for (const condition of action.conditions ?? []) {
+      if (segments && conditions && conditions.length > 0) {
+        const label = `عملیات ${i + 1}`;
+
+        for (let c = 0; c < conditions.length; c++) {
+          const condition = conditions[c];
 
           if (condition.enabled === false || condition.parameter === "time_range") continue;
 
-          const error = validateConditionEntry(condition, `عملیات ${i + 1}`, segments, inputPin);
+          const error = validateConditionEntry(condition, label, segments, inputPin);
 
           if (error) return error;
         }
@@ -516,53 +608,52 @@ export function validateRuleActionList(
 
     const targetPin = action.targetPin.trim();
 
-
     if (!targetPin) return "برای هر عملیات باید پایه خروجی مقصد انتخاب شود.";
 
-    if (needsWorker && ((action.reqHold ?? 0) !== 0 || (action.actionType ?? 0) !== 0 || action.analogMode === "effect")) {
+    const actionType = action.actionType ?? 0;
+    const reqHold = action.reqHold ?? 0;
+
+    if (needsWorker && (reqHold !== 0 || actionType !== 0 || action.analogMode === "effect")) {
       return `عملیات ${i + 1}: اجرای ابری فقط از عملیات فوری GPIO/PWM پشتیبانی می‌کند؛ تأخیر، مدت‌دار و افکت مستقل را حذف کنید.`;
     }
 
-    const matchedSeg = segments?.find(
-      (s) => s.type !== "placeholder" && s.pin.trim() === targetPin,
-    );
-
+    const matchedSeg = segmentMap
+      ? segmentMap.get(targetPin)
+      : segments
+        ? findActiveSegmentByPin(segments, targetPin)
+        : undefined;
 
     if (isReadOnlyInputSegment(matchedSeg)) {
       return `پایه GPIO ${targetPin} به‌عنوان ورودی تعریف شده و نمی‌تواند هدف خروجی باشد.`;
     }
 
-    if (
-      segments &&
-      action.analogMode === "effect" &&
-      !isLightingOutputSegment(matchedSeg)
-    ) {
+    const analogMode = action.analogMode;
+
+    if (segments && analogMode === "effect" && !isLightingOutputSegment(matchedSeg)) {
       return `افکت مستقل فقط برای خروجی‌های تجهیزات روشنایی مجاز است (GPIO ${targetPin}).`;
     }
 
-
-    if (action.analogMode === "effect") {
+    if (analogMode === "effect") {
       const fxErr = validateEffectConfigField(action.effectConfig, `عملیات ${i + 1}`);
 
       if (fxErr) return fxErr;
     }
 
+    const isAnalogTarget = isAnalogOutputType(matchedSeg?.type);
+
     if (
       segments &&
-      (action.analogMode === "step" || action.analogMode === "power" || action.powerToggle === true) &&
-      !isAnalogOutputType(matchedSeg?.type)
+      (analogMode === "step" || analogMode === "power" || action.powerToggle === true) &&
+      !isAnalogTarget
     ) {
       return `عملیات آنالوگ فقط برای خروجی PWM مجاز است (GPIO ${targetPin}).`;
     }
 
-    if (action.powerToggle === true && action.analogMode !== "power") {
+    if (action.powerToggle === true && analogMode !== "power") {
       return "قابلیت Toggle فقط در حالت روشن/خاموش آنالوگ مجاز است.";
     }
 
-    const validation = validateManagedPin(
-      targetPin,
-      isAnalogOutputType(matchedSeg?.type) ? "analog_output" : "output",
-    );
+    const validation = validateManagedPin(targetPin, isAnalogTarget ? "analog_output" : "output");
 
     if (!validation.isValid) return validation.message;
 
@@ -591,14 +682,14 @@ export function validateRuleActionList(
       (!Number.isInteger(action.delay) ||
         action.delay < 0 ||
         action.delay > 60 ||
-        ((action.actionType ?? 0) > 0 && action.delay < 1))
+        (actionType > 0 && action.delay < 1))
     ) {
-      return (action.actionType ?? 0) > 0
+      return actionType > 0
         ? "زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد."
         : "تأخیر عملیات باید بین ۰ تا ۶۰ ثانیه باشد.";
     }
 
-    if ((action.actionType ?? 0) > 0 && action.delay === undefined) {
+    if (actionType > 0 && action.delay === undefined) {
       return "زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد.";
     }
 
@@ -611,7 +702,7 @@ export function validateRuleActionList(
       return "مقدار دقیق PWM باید عددی صحیح بین ۰ تا ۴۰۹۵ باشد.";
     }
 
-    if (action.analogMode === "step") {
+    if (analogMode === "step") {
       const bound =
         action.stepUnit === "raw"
           ? matchedSeg?.pwmResolution
@@ -619,20 +710,24 @@ export function validateRuleActionList(
             : MAX_ANALOG_OUTPUT_VALUE
           : 100;
 
-      if (!Number.isInteger(action.stepDelta) || action.stepDelta === 0 || Math.abs(action.stepDelta!) > bound) {
+      if (
+        !Number.isInteger(action.stepDelta) ||
+        action.stepDelta === 0 ||
+        Math.abs(action.stepDelta!) > bound
+      ) {
         return `گام تغییر PWM باید عددی غیرصفر و بین -${bound} تا +${bound} باشد.`;
       }
     }
 
-    if (Array.isArray(action.conditions) && action.conditions.length > 0) {
-      if (action.conditions.length > MAX_RULE_CONDITIONS_PER_ACTION) {
+    if (Array.isArray(conditions) && conditions.length > 0) {
+      if (conditions.length > MAX_RULE_CONDITIONS_PER_ACTION) {
         return `عملیات ${i + 1}: حداکثر ${MAX_RULE_CONDITIONS_PER_ACTION} شرط برای هر عملیات مجاز است.`;
       }
 
       if (segments) {
-        for (let c = 0; c < action.conditions.length; c++) {
+        for (let c = 0; c < conditions.length; c++) {
           const condErr = validateConditionEntry(
-            action.conditions[c],
+            conditions[c],
             `عملیات ${i + 1} (شرط ${c + 1})`,
             segments,
             inputPin,
@@ -664,9 +759,13 @@ export function validateAnalogRangeRuleList(
   const maxHysteresis = getMaxAnalogHysteresis(adcResolution);
   const normalizedInputPin = inputPin.trim();
 
+  const segmentMap =
+    segments && segments.length > 0 && ranges.length > 2
+      ? buildActiveSegmentPinMap(segments)
+      : null;
+
   for (let i = 0; i < ranges.length; i++) {
     const range = ranges[i];
-
     const indexLabel = i + 1;
 
     if (
@@ -687,68 +786,77 @@ export function validateAnalogRangeRuleList(
       return `بازه ${indexLabel}: مقدار هیسترزیس باید بین ۰ تا ${maxHysteresis} باشد.`;
     }
 
-    for (const [edge, label] of [
-      ["enter", "ورود"],
-      ["exit", "خروج"],
-    ] as const) {
+    const hasTimeGuard = hasEnabledTimeRangeCondition(range.conditions);
+
+    for (let edgeIdx = 0; edgeIdx < 2; edgeIdx++) {
+      const edgeEntry = ANALOG_RANGE_EDGES[edgeIdx];
+      const edge = edgeEntry[0];
+      const label = edgeEntry[1];
       const actions = getAnalogRangeActions(range, edge);
 
       if (actions.length > MAX_ANALOG_RANGE_ACTIONS_PER_EDGE) {
         return `بازه ${indexLabel}، هنگام ${label}: حداکثر ${MAX_ANALOG_RANGE_ACTIONS_PER_EDGE} عملیات مجاز است.`;
       }
 
-      const hasTimeGuard = range.conditions?.some(
-        (condition) => condition.enabled !== false && condition.parameter === "time_range",
-      ) ?? false;
-
       for (let actionIndex = 0; actionIndex < actions.length; actionIndex++) {
         const action = actions[actionIndex];
-        const actionLabel = `بازه ${indexLabel}، عملیات ${actionIndex + 1} هنگام ${label}`;
-
 
         if (action.actionKind === "http") {
-
           const request = normalizeMacroHttpRequest(action.httpRequest);
           let validUrl = false;
 
           try {
             const parsed = new URL(request?.url ?? "");
-            validUrl = (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname.length > 0;
+            validUrl =
+              (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+              parsed.hostname.length > 0;
           } catch {
             validUrl = false;
           }
 
-          if (!request || !validUrl) return `${actionLabel}: نشانی HTTP/HTTPS معتبر وارد کنید.`;
+          if (!request || !validUrl) {
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: نشانی HTTP/HTTPS معتبر وارد کنید.`;
+          }
 
-          if ((action.actionType ?? 0) !== 0) return `${actionLabel}: درخواست HTTP در قوانین ورودی فقط فوری اجرا می‌شود.`;
+          if ((action.actionType ?? 0) !== 0) {
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: درخواست HTTP در قوانین ورودی فقط فوری اجرا می‌شود.`;
+          }
+
           continue;
         }
 
+        const actionType = action.actionType ?? 0;
 
-        if (hasTimeGuard && ((action.actionType ?? 0) !== 0 || action.analogMode === "effect")) {
-          return `${actionLabel}: در شرط زمانی ابری فقط عملیات فوری GPIO/PWM پشتیبانی می‌شود؛ تأخیر و افکت مستقل مجاز نیست.`;
+        if (hasTimeGuard && (actionType !== 0 || action.analogMode === "effect")) {
+          return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: در شرط زمانی ابری فقط عملیات فوری GPIO/PWM پشتیبانی می‌شود؛ تأخیر و افکت مستقل مجاز نیست.`;
         }
 
+        const rawTargetPin = action.targetPin;
 
-        const targetPin = String(action.targetPin ?? "").trim();
+        const targetPin = isJsonString(rawTargetPin)
+          ? rawTargetPin.trim()
+          : String(rawTargetPin ?? "").trim();
 
-        if (!targetPin) return `${actionLabel}: باید یک خروجی هدف انتخاب شود.`;
-
+        if (!targetPin) {
+          return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: باید یک خروجی هدف انتخاب شود.`;
+        }
 
         if (targetPin === normalizedInputPin) {
-          return `${actionLabel}: خروجی هدف نمی‌تواند همان پایه ورودی (GPIO ${normalizedInputPin}) باشد.`;
+          return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: خروجی هدف نمی‌تواند همان پایه ورودی (GPIO ${normalizedInputPin}) باشد.`;
         }
 
-        const matchedSeg = segments?.find(
-          (segment) => segment.type !== "placeholder" && segment.pin.trim() === targetPin,
-        );
+        const matchedSeg = segmentMap
+          ? segmentMap.get(targetPin)
+          : segments
+            ? findActiveSegmentByPin(segments, targetPin)
+            : undefined;
 
         if (isReadOnlyInputSegment(matchedSeg)) {
-          return `${actionLabel}: پایه GPIO ${targetPin} ورودی است و نمی‌تواند خروجی هدف باشد.`;
+          return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: پایه GPIO ${targetPin} ورودی است و نمی‌تواند خروجی هدف باشد.`;
         }
 
         if (segments && !matchedSeg) {
-          return `${actionLabel}: خروجی هدف با GPIO ${targetPin} در لیست قطعات پیدا نشد.`;
+          return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: خروجی هدف با GPIO ${targetPin} در لیست قطعات پیدا نشد.`;
         }
 
         const isAnalogTarget = isAnalogOutputType(matchedSeg?.type);
@@ -758,51 +866,61 @@ export function validateAnalogRangeRuleList(
           isAnalogTarget ? "analog_output" : "output",
         );
 
-        if (!pinValidation.isValid) return `${actionLabel}: ${pinValidation.message}`;
+        if (!pinValidation.isValid) {
+          return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: ${pinValidation.message}`;
+        }
 
         const hasPwmValue = hasExplicitAnalogTargetValue(action.targetValue);
         const analogMode = action.analogMode ?? (hasPwmValue ? "set" : "power");
 
         if (isAnalogTarget && analogMode === "set" && !hasPwmValue) {
-          return `${actionLabel}: برای حالت مقدار دقیق باید مقدار PWM مشخص شود.`;
+          return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: برای حالت مقدار دقیق باید مقدار PWM مشخص شود.`;
         }
 
         if (segments && analogMode === "effect" && !isLightingOutputSegment(matchedSeg)) {
-          return `${actionLabel}: افکت مستقل فقط برای تجهیزات روشنایی مجاز است.`;
+          return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: افکت مستقل فقط برای تجهیزات روشنایی مجاز است.`;
         }
 
         if (analogMode === "effect") {
-          const fxErr = validateEffectConfigField(action.effectConfig, actionLabel);
+          const fxErr = validateEffectConfigField(
+            action.effectConfig,
+            formatRangeActionLabel(indexLabel, actionIndex, label),
+          );
 
           if (fxErr) return fxErr;
         }
 
         if (!isAnalogTarget && (hasPwmValue || analogMode === "step" || analogMode === "power")) {
-          return `${actionLabel}: عملیات آنالوگ فقط برای خروجی PWM مجاز است.`;
+          return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: عملیات آنالوگ فقط برای خروجی PWM مجاز است.`;
         }
 
         if (analogMode === "step") {
-          const stepBound = action.stepUnit === "raw"
-            ? (matchedSeg?.pwmResolution ? getAnalogMaxDuty(matchedSeg.pwmResolution) : MAX_ANALOG_OUTPUT_VALUE)
-            : 100;
+          const stepBound =
+            action.stepUnit === "raw"
+              ? matchedSeg?.pwmResolution
+                ? getAnalogMaxDuty(matchedSeg.pwmResolution)
+                : MAX_ANALOG_OUTPUT_VALUE
+              : 100;
 
-          if (!Number.isInteger(action.stepDelta) || action.stepDelta === 0 || Math.abs(action.stepDelta!) > stepBound) {
-            return `${actionLabel}: گام تغییر باید عددی غیرصفر و بین -${stepBound} تا +${stepBound} باشد.`;
+          if (
+            !Number.isInteger(action.stepDelta) ||
+            action.stepDelta === 0 ||
+            Math.abs(action.stepDelta!) > stepBound
+          ) {
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: گام تغییر باید عددی غیرصفر و بین -${stepBound} تا +${stepBound} باشد.`;
           }
         }
-
-        const actionType = action.actionType ?? 0;
 
         const delay = action.delay ?? 0;
 
         if (actionType !== 0 && actionType !== 1 && actionType !== 2) {
-          return `${actionLabel}: نوع عملیات معتبر نیست.`;
+          return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: نوع عملیات معتبر نیست.`;
         }
 
         if (!Number.isInteger(delay) || delay < 0 || delay > 60 || (actionType > 0 && delay < 1)) {
           return actionType > 0
-            ? `${actionLabel}: زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد.`
-            : `${actionLabel}: تأخیر باید بین ۰ تا ۶۰ ثانیه باشد.`;
+            ? `${formatRangeActionLabel(indexLabel, actionIndex, label)}: زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد.`
+            : `${formatRangeActionLabel(indexLabel, actionIndex, label)}: تأخیر باید بین ۰ تا ۶۰ ثانیه باشد.`;
         }
 
         if (hasPwmValue) {
@@ -815,7 +933,7 @@ export function validateAnalogRangeRuleList(
             action.targetValue! < 0 ||
             action.targetValue! > targetMax
           ) {
-            return `${actionLabel}: مقدار دقیق PWM باید بین ۰ تا ${targetMax} باشد.`;
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: مقدار دقیق PWM باید بین ۰ تا ${targetMax} باشد.`;
           }
         }
       }

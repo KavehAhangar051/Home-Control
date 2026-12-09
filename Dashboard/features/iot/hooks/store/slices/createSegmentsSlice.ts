@@ -97,7 +97,20 @@ export const createSegmentsSlice: StateCreator<IoTStoreState, [], [], SegmentsSl
 
   updateSegmentMode: (id, mode) => {
     set((state) => {
-      const updated = state.segments.map((seg) => (seg.id === id ? { ...seg, mode } : seg));
+      const segments = state.segments;
+      let targetIdx = -1;
+
+      for (let i = 0; i < segments.length; i++) {
+        if (segments[i].id === id) {
+          targetIdx = i;
+          break;
+        }
+      }
+
+      if (targetIdx === -1 || segments[targetIdx].mode === mode) return state;
+
+      const updated = segments.slice();
+      updated[targetIdx] = { ...segments[targetIdx], mode };
 
       return { segments: updated };
     });
@@ -105,7 +118,20 @@ export const createSegmentsSlice: StateCreator<IoTStoreState, [], [], SegmentsSl
 
   updateSegmentRule: (id, rule) => {
     set((state) => {
-      const updated = state.segments.map((seg) => (seg.id === id ? { ...seg, rule } : seg));
+      const segments = state.segments;
+      let targetIdx = -1;
+
+      for (let i = 0; i < segments.length; i++) {
+        if (segments[i].id === id) {
+          targetIdx = i;
+          break;
+        }
+      }
+
+      if (targetIdx === -1 || segments[targetIdx].rule === rule) return state;
+
+      const updated = segments.slice();
+      updated[targetIdx] = { ...segments[targetIdx], rule };
 
       return { segments: updated };
     });

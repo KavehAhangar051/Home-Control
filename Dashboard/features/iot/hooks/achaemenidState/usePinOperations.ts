@@ -41,45 +41,83 @@ type SetPinsStateFn = (
 
 type ShowToastFn = (message: string, type: UiToastType, action?: UiToastAction) => void;
 
-function clearTimerOverrides(pins: string[]): void {
-  const store = useIoTStore.getState();
-  const next = { ...store.autoOffRemaining };
-  let changed = false;
+type MacroEngineModule = typeof import("@/features/iot/utils/macroEngine");
 
-  for (const pin of pins) {
-    if (Object.hasOwn(next, pin)) {
-      delete next[pin];
-      changed = true;
+let cachedMacroEngineModule: MacroEngineModule | null = null;
+
+function findSegmentByPin(
+  segments: readonly import("@/features/iot/hooks/store/types").Segment[],
+  pin: string,
+): import("@/features/iot/hooks/store/types").Segment | undefined {
+  for (let i = 0; i < segments.length; i++) {
+    if (segments[i].pin === pin) return segments[i];
+  }
+
+  return undefined;
+}
+
+function clearSingleTimerOverride(pin: string): void {
+  const store = useIoTStore.getState();
+  const current = store.autoOffRemaining;
+
+  if (!Object.hasOwn(current, pin)) return;
+  const next = { ...current };
+  delete next[pin];
+  store.setAutoOffRemaining(next);
+}
+
+function clearActionTimerOverrides(actions: ReadonlyArray<{ targetPin: string }>): void {
+  const store = useIoTStore.getState();
+  const current = store.autoOffRemaining;
+  let hasAny = false;
+
+  for (let i = 0; i < actions.length; i++) {
+    if (Object.hasOwn(current, actions[i].targetPin)) {
+      hasAny = true;
+      break;
     }
   }
 
-  if (changed) store.setAutoOffRemaining(next);
+  if (!hasAny) return;
+  const next = { ...current };
+
+  for (let i = 0; i < actions.length; i++) {
+    delete next[actions[i].targetPin];
+  }
+
+  store.setAutoOffRemaining(next);
 }
 
-function resolveAnalogPinResolution(pin: string): number {
-  const store = useIoTStore.getState();
+function resolveAnalogPinResolution(
+  pin: string,
+  segment?: import("@/features/iot/hooks/store/types").Segment,
+  store = useIoTStore.getState(),
+): number {
   const liveRes = store.pinsPwmResolution[pin];
 
   if (liveRes !== undefined) return clampPwmResolution(liveRes);
 
-  const segment = store.segments.find((s) => s.pin === pin);
+  const resolvedSegment = segment ?? findSegmentByPin(store.segments, pin);
 
-  return clampPwmResolution(segment?.pwmResolution);
+  return clampPwmResolution(resolvedSegment?.pwmResolution);
 }
 
-function resolveRestoredAnalogDuty(pin: string): number {
-  const store = useIoTStore.getState();
-  const resolution = resolveAnalogPinResolution(pin);
+function resolveRestoredAnalogDuty(
+  pin: string,
+  segment?: import("@/features/iot/hooks/store/types").Segment,
+  store = useIoTStore.getState(),
+): number {
+  const resolution = resolveAnalogPinResolution(pin, segment, store);
   const lastNonZero = store.pinsLastNonZeroValue[pin];
 
   if (lastNonZero !== undefined && lastNonZero > 0) {
     return clampAnalogValue(lastNonZero, resolution);
   }
 
-  const segment = store.segments.find((s) => s.pin === pin);
+  const resolvedSegment = segment ?? findSegmentByPin(store.segments, pin);
 
-  if (segment?.lastNonZeroValue !== undefined && segment.lastNonZeroValue > 0) {
-    return clampAnalogValue(segment.lastNonZeroValue, resolution);
+  if (resolvedSegment?.lastNonZeroValue !== undefined && resolvedSegment.lastNonZeroValue > 0) {
+    return clampAnalogValue(resolvedSegment.lastNonZeroValue, resolution);
   }
 
   return getAnalogMaxDuty(resolution);
@@ -98,12 +136,17 @@ export async function executeSinglePinUpdate(
   if (!pin) return false;
 
   const store = useIoTStore.getState();
-  const segment = store.segments.find((item) => item.pin === pin);
+  const segment = findSegmentByPin(store.segments, pin);
 
   if (isReadOnlyInputSegment(segment)) return false;
 
   const isAnalog = isAnalogOutputSegment(segment);
-  const nextAnalogDuty = isAnalog ? (pinState ? resolveRestoredAnalogDuty(pin) : 0) : undefined;
+
+  const nextAnalogDuty = isAnalog
+    ? pinState
+      ? resolveRestoredAnalogDuty(pin, segment, store)
+      : 0
+    : undefined;
 
   beginLoading();
 
@@ -142,13 +185,13 @@ export async function executeSinglePinUpdate(
         return false;
       }
 
-      clearTimerOverrides([pin]);
+      clearSingleTimerOverride(pin);
       store.showToast(`تنظیمات «${segment?.title.trim() || "دستگاه"}» ذخیره شد.`, "success");
 
       return true;
     }
 
-    if (operationSucceeded) clearTimerOverrides([pin]);
+    if (operationSucceeded) clearSingleTimerOverride(pin);
 
     return operationSucceeded;
   } catch (error) {
@@ -187,11 +230,11 @@ async function executeAnalogPinUpdate(
   if (!pin) return false;
 
   const store = useIoTStore.getState();
-  const segment = store.segments.find((item) => item.pin === pin);
+  const segment = findSegmentByPin(store.segments, pin);
 
   if (isReadOnlyInputSegment(segment)) return false;
 
-  const resolution = resolveAnalogPinResolution(pin);
+  const resolution = resolveAnalogPinResolution(pin, segment, store);
   const clampedValue = clampAnalogValue(value, resolution);
   const nextBoolState = clampedValue > 0;
   const persistToCloud = options?.persistToCloud !== false;
@@ -231,13 +274,13 @@ async function executeAnalogPinUpdate(
         return false;
       }
 
-      clearTimerOverrides([pin]);
+      clearSingleTimerOverride(pin);
       store.showToast(`تنظیمات «${segment?.title.trim() || "خروجی"}» ذخیره شد.`, "success");
 
       return true;
     }
 
-    if (operationSucceeded) clearTimerOverrides([pin]);
+    if (operationSucceeded) clearSingleTimerOverride(pin);
 
     return operationSucceeded;
   } catch (error) {
@@ -259,29 +302,39 @@ export async function executeBatchPinUpdate(
   endLoading: () => void,
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
 ): Promise<boolean> {
-  if (actions.length === 0) return false;
+  const actionCount = actions.length;
+
+  if (actionCount === 0) return false;
 
   beginLoading();
 
   try {
     const store = useIoTStore.getState();
-    const segmentByPin = new Map(store.segments.map((segment) => [segment.pin, segment]));
+    const segments = store.segments;
+    const segmentByPin = new Map<string, (typeof segments)[number]>();
+
+    for (let i = 0; i < segments.length; i++) {
+      segmentByPin.set(segments[i].pin, segments[i]);
+    }
+
     const finalActions = new Map<string, { targetPin: string; actionOn: boolean }>();
     const stateUpdates: Record<string, boolean> = {};
     const analogUpdates: Record<string, number> = {};
+    const currentPinsState = store.pinsState;
     let soundPlayed = false;
 
-    for (const action of actions) {
+    for (let i = 0; i < actionCount; i++) {
+      const action = actions[i];
       const pin = action.targetPin;
       const segment = segmentByPin.get(pin);
 
       finalActions.set(pin, action);
       stateUpdates[pin] = action.actionOn;
 
-      if (action.actionOn !== store.pinsState[pin]) soundPlayed = true;
+      if (action.actionOn !== currentPinsState[pin]) soundPlayed = true;
 
       if (isAnalogOutputSegment(segment)) {
-        analogUpdates[pin] = action.actionOn ? resolveRestoredAnalogDuty(pin) : 0;
+        analogUpdates[pin] = action.actionOn ? resolveRestoredAnalogDuty(pin, segment, store) : 0;
       }
     }
 
@@ -289,13 +342,30 @@ export async function executeBatchPinUpdate(
 
     store.setPinsStateAndAnalogValues(stateUpdates, analogUpdates);
 
-    const digitalActions = Array.from(finalActions.values()).filter(
-      (action) => !isAnalogOutputSegment(segmentByPin.get(action.targetPin)),
-    );
+    const digitalActions: Array<{ targetPin: string; actionOn: boolean }> = [];
+    const analogActions: Array<{ targetPin: string; actionOn: boolean }> = [];
 
-    const analogActions = Array.from(finalActions.values()).filter((action) =>
-      isAnalogOutputSegment(segmentByPin.get(action.targetPin)),
-    );
+    for (const action of finalActions.values()) {
+      if (isAnalogOutputSegment(segmentByPin.get(action.targetPin))) {
+        analogActions.push(action);
+      } else {
+        digitalActions.push(action);
+      }
+    }
+
+    // Fast path: purely digital batch avoids Promise.all wrapper and result arrays.
+    if (analogActions.length === 0) {
+      if (digitalActions.length === 0) return true;
+
+      const ok = await syncGateway.syncBatchPins(digitalActions, {
+        notifyOnCloudflareSave: true,
+        notifyOnCloudflareFailure: true,
+      });
+
+      if (ok) clearActionTimerOverrides(digitalActions);
+
+      return ok;
+    }
 
     const dispatches: Promise<boolean>[] = [];
 
@@ -308,7 +378,8 @@ export async function executeBatchPinUpdate(
       );
     }
 
-    for (const action of analogActions) {
+    for (let i = 0; i < analogActions.length; i++) {
+      const action = analogActions[i];
       const segment = segmentByPin.get(action.targetPin);
 
       dispatches.push(
@@ -323,21 +394,29 @@ export async function executeBatchPinUpdate(
 
     const results = await Promise.all(dispatches);
     let resultIndex = 0;
+    let allSucceeded = true;
 
     if (digitalActions.length > 0) {
       if (results[resultIndex]) {
-        clearTimerOverrides(digitalActions.map((action) => action.targetPin));
+        clearActionTimerOverrides(digitalActions);
+      } else {
+        allSucceeded = false;
       }
 
       resultIndex += 1;
     }
 
-    for (const action of analogActions) {
-      if (results[resultIndex]) clearTimerOverrides([action.targetPin]);
+    for (let i = 0; i < analogActions.length; i++) {
+      if (results[resultIndex]) {
+        clearSingleTimerOverride(analogActions[i].targetPin);
+      } else {
+        allSucceeded = false;
+      }
+
       resultIndex += 1;
     }
 
-    return results.every(Boolean);
+    return allSucceeded;
   } catch (error) {
     console.error("Failed to update batch pin values:", error);
 
@@ -364,9 +443,15 @@ async function executeHttpMacroRequests(
           headers.set("Content-Type", request.contentType);
         }
 
-        for (const header of request.headers ?? []) {
-          if (header.key.trim()) {
-            headers.set(header.key.trim(), header.value);
+        const reqHeaders = request.headers;
+
+        if (reqHeaders) {
+          for (let i = 0; i < reqHeaders.length; i++) {
+            const key = reqHeaders[i].key.trim();
+
+            if (key) {
+              headers.set(key, reqHeaders[i].value);
+            }
           }
         }
 
@@ -402,7 +487,11 @@ async function executeHttpMacroRequests(
     }),
   );
 
-  return results.some(Boolean);
+  for (let i = 0; i < results.length; i++) {
+    if (results[i]) return true;
+  }
+
+  return false;
 }
 
 export interface MacroExecutionOutcome {
@@ -424,9 +513,12 @@ async function executeMacroActions(
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
 ): Promise<MacroExecutionOutcome> {
   const store = useIoTStore.getState();
-  const { evaluateMacroExecution } = await import("@/features/iot/utils/macroEngine");
 
-  const plan = evaluateMacroExecution(macro, {
+  if (!cachedMacroEngineModule) {
+    cachedMacroEngineModule = await import("@/features/iot/utils/macroEngine");
+  }
+
+  const plan = cachedMacroEngineModule.evaluateMacroExecution(macro, {
     segments: store.segments,
     pinsState: store.pinsState,
     pinsAnalogValue: store.pinsAnalogValue,
@@ -471,10 +563,22 @@ async function executeMacroActions(
     dispatchPromises.push(executeHttpMacroRequests(plan.httpActions, showToast));
   }
 
-  if (plan.blockedActions.length > 0) {
-    const uniqueMessages = Array.from(
-      new Set(plan.blockedActions.map((item) => item.message.trim()).filter(Boolean)),
-    );
+  if (plan.blockedActions.length === 1) {
+    const msg = plan.blockedActions[0].message.trim();
+
+    if (msg) showToast(msg, "error");
+  } else if (plan.blockedActions.length > 1) {
+    const seen = new Set<string>();
+    const uniqueMessages: string[] = [];
+
+    for (let i = 0; i < plan.blockedActions.length; i++) {
+      const msg = plan.blockedActions[i].message.trim();
+
+      if (msg && !seen.has(msg)) {
+        seen.add(msg);
+        uniqueMessages.push(msg);
+      }
+    }
 
     if (uniqueMessages.length > 0) {
       showToast(uniqueMessages.join(" • "), "error");
@@ -486,7 +590,14 @@ async function executeMacroActions(
   }
 
   const results = await Promise.all(dispatchPromises);
-  const delivered = results.some(Boolean);
+  let delivered = false;
+
+  for (let i = 0; i < results.length; i++) {
+    if (results[i]) {
+      delivered = true;
+      break;
+    }
+  }
 
   return { plan, delivered };
 }
@@ -608,14 +719,7 @@ export function usePinOperations() {
 
   const handleSetPinAnalogValue = useCallback(
     async (pin: string, value: number, options?: SetPinAnalogOptions) => {
-      return executeAnalogPinUpdate(
-        pin,
-        value,
-        options,
-        setPinsState,
-        beginLoading,
-        endLoading,
-      );
+      return executeAnalogPinUpdate(pin, value, options, setPinsState, beginLoading, endLoading);
     },
     [setPinsState, showToast, beginLoading, endLoading],
   );
@@ -634,14 +738,11 @@ export function usePinOperations() {
     [setPinsState, showToast, beginLoading, endLoading],
   );
 
-  const handleReadAnalogInput = useCallback(
-    (pin: string): boolean => {
-      if (!pin) return false;
+  const handleReadAnalogInput = useCallback((pin: string): boolean => {
+    if (!pin) return false;
 
-      return defaultDeviceSyncGateway.readAnalogInput(pin);
-    },
-    [],
-  );
+    return defaultDeviceSyncGateway.readAnalogInput(pin);
+  }, []);
 
   return {
     isLoadingIoT: false,

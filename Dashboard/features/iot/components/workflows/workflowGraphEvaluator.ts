@@ -14,71 +14,70 @@ export function isTriggerWorkflowNodeKind(kind: WorkflowNode["kind"]): boolean {
 
 /**
  * Creates a validator for repeated candidate checks against one unchanged workflow graph.
- * Adjacency and target lookups are built once; the traversal buffers are reused per candidate.
+ * Computes all ancestors of `sourceId` once via reverse BFS so every `canConnect(targetId)`
+ * query runs in O(1) with zero per-call allocations or graph traversals.
  */
 export function createWorkflowConnectionValidator(
   edges: WorkflowEdge[],
   nodes: WorkflowNode[],
   sourceId: string,
 ): (targetId: string) => boolean {
-  const nodeById = new Map<string, WorkflowNode>();
-
-  for (let i = 0; i < nodes.length; i++) {
-    const node = nodes[i];
-    nodeById.set(node.id, node);
+  if (!sourceId) {
+    return () => false;
   }
 
-  const outgoingByNode = new Map<string, string[]>();
-  const sourceTargets = new Set<string>();
+  const incomingByNode = new Map<string, string[]>();
+  const blockedTargets = new Set<string>();
+  blockedTargets.add(sourceId);
 
   for (let i = 0; i < edges.length; i++) {
     const edge = edges[i];
-    const outgoing = outgoingByNode.get(edge.sourceId);
+    const incoming = incomingByNode.get(edge.targetId);
 
-    if (outgoing) outgoing.push(edge.targetId);
-    else outgoingByNode.set(edge.sourceId, [edge.targetId]);
+    if (incoming) incoming.push(edge.sourceId);
+    else incomingByNode.set(edge.targetId, [edge.sourceId]);
 
-    if (edge.sourceId === sourceId) sourceTargets.add(edge.targetId);
+    if (edge.sourceId === sourceId) {
+      blockedTargets.add(edge.targetId);
+    }
   }
 
-  const visited = new Set<string>();
-  const queue: string[] = [];
+  // Reverse BFS from sourceId marks every node that already has a directed path to sourceId.
+  const queue: string[] = [sourceId];
+  const visitedAncestors = new Set<string>();
+  visitedAncestors.add(sourceId);
+  let head = 0;
 
-  return (targetId: string): boolean => {
-    if (!sourceId || !targetId || sourceId === targetId) return false;
+  while (head < queue.length) {
+    const currentId = queue[head++];
+    const incoming = incomingByNode.get(currentId);
 
-    const targetNode = nodeById.get(targetId);
+    if (!incoming) continue;
 
-    if (!targetNode || isTriggerWorkflowNodeKind(targetNode.kind)) return false;
+    for (let i = 0; i < incoming.length; i++) {
+      const prevId = incoming[i];
 
-    if (sourceTargets.has(targetId)) return false;
+      if (visitedAncestors.has(prevId)) continue;
+      visitedAncestors.add(prevId);
+      blockedTargets.add(prevId);
+      queue.push(prevId);
+    }
+  }
 
-    visited.clear();
-    queue.length = 0;
-    visited.add(targetId);
-    queue.push(targetId);
+  const validTargets = new Set<string>();
 
-    let head = 0;
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
 
-    while (head < queue.length) {
-      const currentId = queue[head++];
-
-      if (currentId === sourceId) return false;
-
-      const outgoing = outgoingByNode.get(currentId);
-
-      if (!outgoing) continue;
-
-      for (let i = 0; i < outgoing.length; i++) {
-        const nextId = outgoing[i];
-
-        if (visited.has(nextId)) continue;
-        visited.add(nextId);
-        queue.push(nextId);
-      }
+    if (!node.id || isTriggerWorkflowNodeKind(node.kind) || blockedTargets.has(node.id)) {
+      continue;
     }
 
-    return true;
+    validTargets.add(node.id);
+  }
+
+  return (targetId: string): boolean => {
+    return targetId.length > 0 && validTargets.has(targetId);
   };
 }
 
@@ -106,10 +105,94 @@ export interface EvaluateWorkflowOptions extends WorkflowGraphEvaluationInput {
   segments: Segment[];
 }
 
-function isScheduleTriggerActive(node: WorkflowNode, nowDate: Date): boolean {
+const KIND_TRIGGER_MANUAL = 0;
+const KIND_TRIGGER_SCHEDULE = 1;
+const KIND_LOGIC_AND = 2;
+const KIND_LOGIC_OR = 3;
+const KIND_LOGIC_NOT = 4;
+const KIND_TIMER = 5;
+const KIND_SEGMENT = 6;
+const KIND_GROUP = 7;
+
+const ACTION_MODE_TURN_ON = 0;
+const ACTION_MODE_TURN_OFF = 1;
+const ACTION_MODE_TOGGLE = 2;
+const ACTION_MODE_CONDITION_ONLY = 3;
+
+interface CompiledWorkflowNode {
+  id: string;
+  kindCode: number;
+  incomingIndices: readonly number[];
+  // Schedule trigger fields
+  scheduleValid: boolean;
+  scheduleHour: number;
+  scheduleMinute: number;
+  scheduleDayMask: number;
+  scheduleFallbackDays: number[] | null;
+  // Segment / group action fields
+  actionMode: WorkflowActionDispatch["actionMode"];
+  actionModeCode: number;
+  segmentPin: string;
+  segmentActionable: boolean;
+  segmentActionKey: string;
+  // Group fields
+  validMemberCount: number;
+  groupAllOn: boolean;
+  groupMemberPins: string[];
+  groupDispatchPins: string[];
+  groupDispatchKeys: string[];
+}
+
+interface CompiledWorkflowEdge {
+  id: string;
+  sourceIdx: number;
+}
+
+function resolveKindCode(kind: WorkflowNode["kind"]): number {
+  switch (kind) {
+    case "trigger_manual":
+      return KIND_TRIGGER_MANUAL;
+    case "trigger_schedule":
+      return KIND_TRIGGER_SCHEDULE;
+    case "logic_and":
+      return KIND_LOGIC_AND;
+    case "logic_or":
+      return KIND_LOGIC_OR;
+    case "logic_not":
+      return KIND_LOGIC_NOT;
+    case "timer":
+      return KIND_TIMER;
+    case "segment":
+      return KIND_SEGMENT;
+    case "group":
+      return KIND_GROUP;
+  }
+}
+
+function resolveActionModeCode(mode: WorkflowActionDispatch["actionMode"]): number {
+  if (mode === "turn_off") return ACTION_MODE_TURN_OFF;
+
+  if (mode === "toggle") return ACTION_MODE_TOGGLE;
+
+  if (mode === "condition_only") return ACTION_MODE_CONDITION_ONLY;
+
+  return ACTION_MODE_TURN_ON;
+}
+
+interface ParsedScheduleMetadata {
+  valid: boolean;
+  hour: number;
+  minute: number;
+  dayMask: number;
+  fallbackDays: number[] | null;
+}
+
+function parseScheduleMetadata(node: WorkflowNode): ParsedScheduleMetadata {
   const scheduleTime = node.scheduleTime;
 
-  if (!scheduleTime) return false;
+  if (!scheduleTime) {
+    return { valid: false, hour: -1, minute: -1, dayMask: 0, fallbackDays: null };
+  }
 
   const colonIdx = scheduleTime.indexOf(":");
 
@@ -118,204 +201,49 @@ function isScheduleTriggerActive(node: WorkflowNode, nowDate: Date): boolean {
     colonIdx === scheduleTime.length - 1 ||
     scheduleTime.indexOf(":", colonIdx + 1) !== -1
   ) {
-    return false;
+    return { valid: false, hour: -1, minute: -1, dayMask: 0, fallbackDays: null };
   }
 
-  const targetHour = Number(scheduleTime.slice(0, colonIdx));
-  const targetMinute = Number(scheduleTime.slice(colonIdx + 1));
+  const hour = Number(scheduleTime.slice(0, colonIdx));
+  const minute = Number(scheduleTime.slice(colonIdx + 1));
 
-  if (!Number.isFinite(targetHour) || !Number.isFinite(targetMinute)) return false;
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) {
+    return { valid: false, hour: -1, minute: -1, dayMask: 0, fallbackDays: null };
+  }
 
   const scheduleDays = node.scheduleDays;
 
-  const dayMatch =
-    !scheduleDays || scheduleDays.length === 0 || scheduleDays.includes(nowDate.getDay());
-
-  return dayMatch && nowDate.getHours() === targetHour && nowDate.getMinutes() === targetMinute;
-}
-
-function buildNodeLookupMap(nodes: WorkflowNode[]): Map<string, WorkflowNode> {
-  const nodeMap = new Map<string, WorkflowNode>();
-
-  for (let i = 0; i < nodes.length; i++) {
-    const node = nodes[i];
-    nodeMap.set(node.id, node);
+  if (!scheduleDays || scheduleDays.length === 0) {
+    return { valid: true, hour, minute, dayMask: 0x7f, fallbackDays: null };
   }
 
-  return nodeMap;
-}
+  let dayMask = 0;
 
-function buildSegmentLookupMap(segments: Segment[]): Map<string, Segment> {
-  const segmentMap = new Map<string, Segment>();
+  for (let i = 0; i < scheduleDays.length; i++) {
+    const day = scheduleDays[i];
 
-  for (let i = 0; i < segments.length; i++) {
-    const segment = segments[i];
-    segmentMap.set(segment.id, segment);
-  }
-
-  return segmentMap;
-}
-
-function buildIncomingEdgesMap(edges: WorkflowEdge[]): Map<string, WorkflowEdge[]> {
-  const incomingEdgesByNode = new Map<string, WorkflowEdge[]>();
-
-  for (let i = 0; i < edges.length; i++) {
-    const edge = edges[i];
-    const list = incomingEdgesByNode.get(edge.targetId);
-
-    if (list) {
-      list.push(edge);
+    if (day >= 0 && day <= 6 && (day | 0) === day) {
+      dayMask |= 1 << day;
     } else {
-      incomingEdgesByNode.set(edge.targetId, [edge]);
+      return { valid: true, hour, minute, dayMask: 0, fallbackDays: scheduleDays };
     }
   }
 
-  return incomingEdgesByNode;
+  return { valid: true, hour, minute, dayMask, fallbackDays: null };
 }
 
-const SIGNAL_HAS_INCOMING = 1 << 0;
-const SIGNAL_ANY_INCOMING_TRUE = 1 << 1;
-const SIGNAL_ALL_INCOMING_TRUE = 1 << 2;
-const SIGNAL_FIRST_INCOMING_TRUE = 1 << 3;
+const EMPTY_NUMBERS: readonly number[] = [];
+const EMPTY_STRINGS: string[] = [];
 
-function evaluateIncomingSignals(
-  incomingEdges: WorkflowEdge[] | undefined,
-  evalNode: (nodeId: string) => boolean,
-): number {
-  const incomingLen = incomingEdges ? incomingEdges.length : 0;
-  let flags = incomingLen > 0 ? SIGNAL_HAS_INCOMING | SIGNAL_ALL_INCOMING_TRUE : 0;
+const NODE_UNVISITED = 0;
+const NODE_VISITING = 1;
+const NODE_FALSE = 2;
+const NODE_TRUE = 3;
 
-  if (incomingEdges) {
-    for (let i = 0; i < incomingLen; i++) {
-      const value = evalNode(incomingEdges[i].sourceId);
-
-      if (i === 0 && value) flags |= SIGNAL_FIRST_INCOMING_TRUE;
-
-      if (value) {
-        flags |= SIGNAL_ANY_INCOMING_TRUE;
-      } else {
-        flags &= ~SIGNAL_ALL_INCOMING_TRUE;
-      }
-    }
-  }
-
-  return flags;
+interface WorkflowPendingActionsHolder {
+  map: Map<string, WorkflowActionDispatch> | null;
 }
 
-function evaluateSegmentNode(
-  node: WorkflowNode,
-  hasIncoming: boolean,
-  anyIncomingTrue: boolean,
-  segmentMap: Map<string, Segment>,
-  pinsState: Record<string, boolean>,
-  pendingActionMap: Map<string, WorkflowActionDispatch>,
-): boolean {
-  const segment = node.segmentId ? segmentMap.get(node.segmentId) : undefined;
-  const currentPinState = Boolean(segment?.pin && pinsState[segment.pin]);
-  const mode = node.actionMode ?? "turn_on";
-
-  if (
-    hasIncoming &&
-    anyIncomingTrue &&
-    mode !== "condition_only" &&
-    segment?.pin &&
-    !isReadOnlyInputSegment(segment)
-  ) {
-    const desired = mode === "turn_off" ? false : mode === "toggle" ? !currentPinState : true;
-
-    pendingActionMap.set(`${node.id}:${segment.pin}`, {
-      nodeId: node.id,
-      targetPin: segment.pin,
-      actionMode: mode,
-      actionOn: desired,
-    });
-
-    return mode === "toggle" ? currentPinState : desired;
-  }
-
-  return currentPinState;
-}
-
-function evaluateGroupNode(
-  node: WorkflowNode,
-  hasIncoming: boolean,
-  anyIncomingTrue: boolean,
-  segmentMap: Map<string, Segment>,
-  pinsState: Record<string, boolean>,
-  pendingActionMap: Map<string, WorkflowActionDispatch>,
-): boolean {
-  const memberIds = node.memberSegmentIds;
-  const memberLen = memberIds ? memberIds.length : 0;
-  const mode = node.actionMode ?? "turn_on";
-
-  const shouldDispatch = hasIncoming && anyIncomingTrue && mode !== "condition_only";
-
-  const desired = mode !== "turn_off";
-  let validMemberCount = 0;
-  let anyMemberOn = false;
-  let allMembersOn = true;
-
-  if (memberIds) {
-    for (let i = 0; i < memberLen; i++) {
-      const matched = segmentMap.get(memberIds[i]);
-
-      if (!matched || matched.type === "placeholder") continue;
-
-      validMemberCount++;
-
-      if (shouldDispatch) {
-        if (matched.pin && !isReadOnlyInputSegment(matched)) {
-          pendingActionMap.set(`${node.id}:${matched.pin}`, {
-            nodeId: node.id,
-            targetPin: matched.pin,
-            actionMode: mode,
-            actionOn: desired,
-          });
-        }
-      } else {
-        const isPinOn = Boolean(matched.pin && pinsState[matched.pin]);
-
-        if (isPinOn) {
-          anyMemberOn = true;
-        } else {
-          allMembersOn = false;
-        }
-      }
-    }
-  }
-
-  if (shouldDispatch) {
-    return validMemberCount > 0 ? desired : false;
-  }
-
-  if (validMemberCount === 0) {
-    return false;
-  }
-
-  return node.groupEvalMode === "all_on" ? allMembersOn : anyMemberOn;
-}
-
-function collectActiveEdgeIds(
-  edges: WorkflowEdge[],
-  nodeOutputs: Map<string, boolean>,
-): Set<string> {
-  const activeEdgeIds = new Set<string>();
-
-  for (let i = 0; i < edges.length; i++) {
-    const edge = edges[i];
-
-    if (nodeOutputs.get(edge.sourceId)) {
-      activeEdgeIds.add(edge.id);
-    }
-  }
-
-  return activeEdgeIds;
-}
-
-/**
- * Deterministically evaluates the directed workflow graph with cycle protection,
- * computing live output signals for every node, active wires, timers to trigger, and pin actions.
- */
 /**
  * Compiles the immutable graph and segment indexes once for repeated live evaluations.
  * Recreate this evaluator only when workflow topology or segment metadata changes.
@@ -325,98 +253,361 @@ export function createWorkflowGraphEvaluator(
   edges: WorkflowEdge[],
   segments: Segment[],
 ): (input: WorkflowGraphEvaluationInput) => WorkflowEvaluationSummary {
-  const nodeMap = buildNodeLookupMap(nodes);
-  const segmentMap = buildSegmentLookupMap(segments);
-  const incomingEdgesByNode = buildIncomingEdgesMap(edges);
+  const nodeCount = nodes.length;
+  const nodeIndexById = new Map<string, number>();
+
+  for (let i = 0; i < nodeCount; i++) {
+    nodeIndexById.set(nodes[i].id, i);
+  }
+
+  const segmentMap = new Map<string, Segment>();
+
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i];
+    segmentMap.set(segment.id, segment);
+  }
+
+  const incomingLists: (number[] | undefined)[] = [];
+  const compiledEdges: CompiledWorkflowEdge[] = [];
+
+  for (let i = 0; i < edges.length; i++) {
+    const edge = edges[i];
+    const sourceIdx = nodeIndexById.get(edge.sourceId);
+    const resolvedSourceIdx = sourceIdx === undefined ? -1 : sourceIdx;
+
+    if (resolvedSourceIdx !== -1) {
+      compiledEdges.push({ id: edge.id, sourceIdx: resolvedSourceIdx });
+    }
+
+    const targetIdx = nodeIndexById.get(edge.targetId);
+
+    if (targetIdx !== undefined) {
+      const list = incomingLists[targetIdx];
+
+      if (list) list.push(resolvedSourceIdx);
+      else incomingLists[targetIdx] = [resolvedSourceIdx];
+    }
+  }
+
+  const compiledNodes: CompiledWorkflowNode[] = [];
+  let hasScheduleTrigger = false;
+
+  for (let i = 0; i < nodeCount; i++) {
+    const node = nodes[i];
+    const kindCode = resolveKindCode(node.kind);
+    const rawIncoming = incomingLists[i];
+    const incomingIndices = rawIncoming ?? EMPTY_NUMBERS;
+
+    let scheduleValid = false;
+    let scheduleHour = -1;
+    let scheduleMinute = -1;
+    let scheduleDayMask = 0;
+    let scheduleFallbackDays: number[] | null = null;
+
+    if (kindCode === KIND_TRIGGER_SCHEDULE) {
+      hasScheduleTrigger = true;
+      const sched = parseScheduleMetadata(node);
+      scheduleValid = sched.valid;
+      scheduleHour = sched.hour;
+      scheduleMinute = sched.minute;
+      scheduleDayMask = sched.dayMask;
+      scheduleFallbackDays = sched.fallbackDays;
+    }
+
+    const actionMode = node.actionMode ?? "turn_on";
+    const actionModeCode = resolveActionModeCode(actionMode);
+    let segmentPin = "";
+    let segmentActionable = false;
+    let segmentActionKey = "";
+
+    if (kindCode === KIND_SEGMENT && node.segmentId) {
+      const segment = segmentMap.get(node.segmentId);
+
+      if (segment?.pin) {
+        segmentPin = segment.pin;
+        segmentActionable =
+          actionModeCode !== ACTION_MODE_CONDITION_ONLY && !isReadOnlyInputSegment(segment);
+
+        if (segmentActionable) {
+          segmentActionKey = `${node.id}:${segment.pin}`;
+        }
+      }
+    }
+
+    let validMemberCount = 0;
+    let groupMemberPins = EMPTY_STRINGS;
+    let groupDispatchPins = EMPTY_STRINGS;
+    let groupDispatchKeys = EMPTY_STRINGS;
+
+    if (kindCode === KIND_GROUP && node.memberSegmentIds && node.memberSegmentIds.length > 0) {
+      const memberIds = node.memberSegmentIds;
+      const memberPins: string[] = [];
+      const dispatchPins: string[] = [];
+      const dispatchKeys: string[] = [];
+
+      for (let m = 0; m < memberIds.length; m++) {
+        const matched = segmentMap.get(memberIds[m]);
+
+        if (!matched || matched.type === "placeholder") continue;
+
+        validMemberCount++;
+
+        if (matched.pin) {
+          memberPins.push(matched.pin);
+
+          if (actionModeCode !== ACTION_MODE_CONDITION_ONLY && !isReadOnlyInputSegment(matched)) {
+            dispatchPins.push(matched.pin);
+            dispatchKeys.push(`${node.id}:${matched.pin}`);
+          }
+        }
+      }
+
+      groupMemberPins = memberPins;
+      groupDispatchPins = dispatchPins;
+      groupDispatchKeys = dispatchKeys;
+    }
+
+    compiledNodes[i] = {
+      id: node.id,
+      kindCode,
+      incomingIndices,
+      scheduleValid,
+      scheduleHour,
+      scheduleMinute,
+      scheduleDayMask,
+      scheduleFallbackDays,
+      actionMode,
+      actionModeCode,
+      segmentPin,
+      segmentActionable,
+      segmentActionKey,
+      validMemberCount,
+      groupAllOn: node.groupEvalMode === "all_on",
+      groupMemberPins,
+      groupDispatchPins,
+      groupDispatchKeys,
+    };
+  }
+
+  // Reusable per-evaluator traversal buffer (zero GC per tick).
+  const nodeState = new Int8Array(nodeCount);
 
   return ({
     pinsState,
     manualPulseNodeIds,
     timerOutputs,
-    nowDate = new Date(),
+    nowDate,
   }: WorkflowGraphEvaluationInput): WorkflowEvaluationSummary => {
+    nodeState.fill(NODE_UNVISITED);
     const nodeOutputs = new Map<string, boolean>();
-    const visiting = new Set<string>();
     const triggeredTimerIds: string[] = [];
-    const pendingActionMap = new Map<string, WorkflowActionDispatch>();
+    const pendingActionsHolder: WorkflowPendingActionsHolder = { map: null };
 
-    const evalNode = (nodeId: string): boolean => {
-      const cached = nodeOutputs.get(nodeId);
+    let nowDay = -1;
+    let nowHour = -1;
+    let nowMinute = -1;
 
-      if (cached !== undefined) return cached;
+    if (hasScheduleTrigger) {
+      const resolvedNow = nowDate ?? new Date();
+      nowDay = resolvedNow.getDay();
+      nowHour = resolvedNow.getHours();
+      nowMinute = resolvedNow.getMinutes();
+    }
 
-      if (visiting.has(nodeId)) return false;
+    const evalIndex = (idx: number): boolean => {
+      const state = nodeState[idx];
 
-      const node = nodeMap.get(nodeId);
+      if (state === NODE_TRUE) return true;
 
-      if (!node) return false;
+      if (state === NODE_FALSE) return false;
 
-      visiting.add(nodeId);
-      const signals = evaluateIncomingSignals(incomingEdgesByNode.get(nodeId), evalNode);
-      const hasIncoming = (signals & SIGNAL_HAS_INCOMING) !== 0;
-      const anyIncomingTrue = (signals & SIGNAL_ANY_INCOMING_TRUE) !== 0;
-      let output = false;
+      if (state === NODE_VISITING) return false;
 
-      switch (node.kind) {
-        case "trigger_manual":
-          output = Boolean(manualPulseNodeIds?.has(node.id));
-          break;
-        case "trigger_schedule":
-          output =
-            Boolean(manualPulseNodeIds?.has(node.id)) || isScheduleTriggerActive(node, nowDate);
-          break;
-        case "logic_and":
-          output = (signals & SIGNAL_ALL_INCOMING_TRUE) !== 0;
-          break;
-        case "logic_or":
-          output = anyIncomingTrue;
-          break;
-        case "logic_not":
-          output = hasIncoming && (signals & SIGNAL_FIRST_INCOMING_TRUE) === 0;
-          break;
-        case "timer":
-          if (anyIncomingTrue) {
-            triggeredTimerIds.push(node.id);
-          }
+      nodeState[idx] = NODE_VISITING;
+      const compiled = compiledNodes[idx];
+      const incoming = compiled.incomingIndices;
+      const incomingLen = incoming.length;
 
-          output = Boolean(timerOutputs?.get(node.id));
-          break;
-        case "segment":
-          output = evaluateSegmentNode(
-            node,
-            hasIncoming,
-            anyIncomingTrue,
-            segmentMap,
-            pinsState,
-            pendingActionMap,
-          );
-          break;
-        case "group":
-          output = evaluateGroupNode(
-            node,
-            hasIncoming,
-            anyIncomingTrue,
-            segmentMap,
-            pinsState,
-            pendingActionMap,
-          );
-          break;
+      let anyIncomingTrue = false;
+      let allIncomingTrue = incomingLen > 0;
+      let firstIncomingTrue = false;
+
+      for (let i = 0; i < incomingLen; i++) {
+        const srcIdx = incoming[i];
+        const value = srcIdx !== -1 && evalIndex(srcIdx);
+
+        if (i === 0 && value) firstIncomingTrue = true;
+
+        if (value) {
+          anyIncomingTrue = true;
+        } else {
+          allIncomingTrue = false;
+        }
       }
 
-      visiting.delete(nodeId);
-      nodeOutputs.set(nodeId, output);
+      const hasIncoming = incomingLen > 0;
+      let output = false;
+
+      switch (compiled.kindCode) {
+        case KIND_TRIGGER_MANUAL:
+          output = manualPulseNodeIds !== undefined && manualPulseNodeIds.has(compiled.id);
+          break;
+        case KIND_TRIGGER_SCHEDULE:
+          if (manualPulseNodeIds !== undefined && manualPulseNodeIds.has(compiled.id)) {
+            output = true;
+          } else if (
+            compiled.scheduleValid &&
+            nowHour === compiled.scheduleHour &&
+            nowMinute === compiled.scheduleMinute
+          ) {
+            output =
+              compiled.scheduleFallbackDays !== null
+                ? compiled.scheduleFallbackDays.includes(nowDay)
+                : ((1 << nowDay) & compiled.scheduleDayMask) !== 0;
+          }
+
+          break;
+        case KIND_LOGIC_AND:
+          output = allIncomingTrue;
+          break;
+        case KIND_LOGIC_OR:
+          output = anyIncomingTrue;
+          break;
+        case KIND_LOGIC_NOT:
+          output = hasIncoming && !firstIncomingTrue;
+          break;
+        case KIND_TIMER:
+          if (anyIncomingTrue) {
+            triggeredTimerIds.push(compiled.id);
+          }
+
+          output = timerOutputs !== undefined && Boolean(timerOutputs.get(compiled.id));
+          break;
+        case KIND_SEGMENT: {
+          const pin = compiled.segmentPin;
+          const currentPinState = pin.length > 0 && Boolean(pinsState[pin]);
+
+          if (hasIncoming && anyIncomingTrue && compiled.segmentActionable) {
+            const modeCode = compiled.actionModeCode;
+
+            const desired =
+              modeCode === ACTION_MODE_TURN_OFF
+                ? false
+                : modeCode === ACTION_MODE_TOGGLE
+                  ? !currentPinState
+                  : true;
+
+            if (pendingActionsHolder.map === null) {
+              pendingActionsHolder.map = new Map<string, WorkflowActionDispatch>();
+            }
+
+            pendingActionsHolder.map.set(compiled.segmentActionKey, {
+              nodeId: compiled.id,
+              targetPin: pin,
+              actionMode: compiled.actionMode,
+              actionOn: desired,
+            });
+
+            output = modeCode === ACTION_MODE_TOGGLE ? currentPinState : desired;
+          } else {
+            output = currentPinState;
+          }
+
+          break;
+        }
+
+        case KIND_GROUP: {
+          const validMemberCount = compiled.validMemberCount;
+
+          if (
+            hasIncoming &&
+            anyIncomingTrue &&
+            compiled.actionModeCode !== ACTION_MODE_CONDITION_ONLY
+          ) {
+            const desired = compiled.actionModeCode !== ACTION_MODE_TURN_OFF;
+            const dispatchPins = compiled.groupDispatchPins;
+
+            if (dispatchPins.length > 0) {
+              if (pendingActionsHolder.map === null) {
+                pendingActionsHolder.map = new Map<string, WorkflowActionDispatch>();
+              }
+
+              const dispatchKeys = compiled.groupDispatchKeys;
+
+              for (let m = 0; m < dispatchPins.length; m++) {
+                pendingActionsHolder.map.set(dispatchKeys[m], {
+                  nodeId: compiled.id,
+                  targetPin: dispatchPins[m],
+                  actionMode: compiled.actionMode,
+                  actionOn: desired,
+                });
+              }
+            }
+
+            output = validMemberCount > 0 ? desired : false;
+          } else if (validMemberCount === 0) {
+            output = false;
+          } else {
+            const memberPins = compiled.groupMemberPins;
+
+            if (compiled.groupAllOn) {
+              let allOn = memberPins.length === validMemberCount;
+
+              if (allOn) {
+                for (let m = 0; m < memberPins.length; m++) {
+                  if (!pinsState[memberPins[m]]) {
+                    allOn = false;
+                    break;
+                  }
+                }
+              }
+
+              output = allOn;
+            } else {
+              let anyOn = false;
+
+              for (let m = 0; m < memberPins.length; m++) {
+                if (pinsState[memberPins[m]]) {
+                  anyOn = true;
+                  break;
+                }
+              }
+
+              output = anyOn;
+            }
+          }
+
+          break;
+        }
+      }
+
+      nodeState[idx] = output ? NODE_TRUE : NODE_FALSE;
+      nodeOutputs.set(compiled.id, output);
 
       return output;
     };
 
-    for (let i = 0; i < nodes.length; i++) {
-      evalNode(nodes[i].id);
+    for (let i = 0; i < nodeCount; i++) {
+      if (nodeState[i] === NODE_UNVISITED) {
+        evalIndex(i);
+      }
+    }
+
+    const activeEdgeIds = new Set<string>();
+
+    for (let i = 0; i < compiledEdges.length; i++) {
+      const edge = compiledEdges[i];
+
+      if (nodeState[edge.sourceIdx] === NODE_TRUE) {
+        activeEdgeIds.add(edge.id);
+      }
     }
 
     return {
       nodeOutputs,
-      activeEdgeIds: collectActiveEdgeIds(edges, nodeOutputs),
-      pendingActions: Array.from(pendingActionMap.values()),
+      activeEdgeIds,
+      pendingActions:
+        pendingActionsHolder.map !== null ? Array.from(pendingActionsHolder.map.values()) : [],
       triggeredTimerIds,
     };
   };

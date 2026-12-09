@@ -119,21 +119,21 @@ export function threeToDomainCoords(v: ThreeCoordinates): SpatialVec3 {
 function roundSpatial(value: number): number {
   if (!Number.isFinite(value)) return 0;
 
-  return Math.round(value * 1000) / 1000;
+  return Math.round(value * 1000) * 0.001;
 }
 
 export function snapSpatialCoordinate(value: number, snapEnabled: boolean): number {
   if (!Number.isFinite(value)) return 0;
 
-  if (!snapEnabled) return Math.round(value * 100) / 100;
+  if (!snapEnabled) return Math.round(value * 100) * 0.01;
 
-  return Math.round(value / SPATIAL_GRID_SNAP) * SPATIAL_GRID_SNAP;
+  return Math.round(value * 4) * SPATIAL_GRID_SNAP;
 }
 
 function snapSpatialElevation(value: number, snapEnabled: boolean): number {
   if (!Number.isFinite(value)) return SPATIAL_SEGMENT_DEPTH;
 
-  if (!snapEnabled) return Math.round(value * 100) / 100;
+  if (!snapEnabled) return Math.round(value * 100) * 0.01;
 
   return Math.round(value / SPATIAL_HEIGHT_SNAP) * SPATIAL_HEIGHT_SNAP;
 }
@@ -215,54 +215,59 @@ export function migrateCanvasNodesToSpatial(
   canvasNodes: Record<string, CanvasNodeRect>,
   subMode: SpatialSubMode,
 ) {
-  const entries = Object.entries(canvasNodes).filter(([id, rect]) => {
-    if (!rect || !Number.isFinite(rect.x) || !Number.isFinite(rect.y)) return false;
-
-    return subMode === "groups" ? id.startsWith("group:") : id.startsWith("segment:");
-  });
-
-  if (entries.length === 0) return {};
-
+  const prefix = subMode === "groups" ? "group:" : "segment:";
+  const ids: string[] = [];
+  const rects: CanvasNodeRect[] = [];
   let minX = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
 
-  for (let i = 0; i < entries.length; i++) {
-    const rect = entries[i][1];
-    const cx = rect.x + rect.width / 2;
-    const cy = rect.y + rect.height / 2;
-    minX = Math.min(minX, cx);
-    maxX = Math.max(maxX, cx);
-    minY = Math.min(minY, cy);
-    maxY = Math.max(maxY, cy);
+  for (const id in canvasNodes) {
+    if (!id.startsWith(prefix)) continue;
+
+    const rect = canvasNodes[id];
+
+    if (!rect || !Number.isFinite(rect.x) || !Number.isFinite(rect.y)) continue;
+
+    ids.push(id);
+    rects.push(rect);
+    const cx = rect.x + rect.width * 0.5;
+    const cy = rect.y + rect.height * 0.5;
+
+    if (cx < minX) minX = cx;
+
+    if (cx > maxX) maxX = cx;
+
+    if (cy < minY) minY = cy;
+
+    if (cy > maxY) maxY = cy;
   }
 
-  const centerX = (minX + maxX) / 2;
-  const centerY = (minY + maxY) / 2;
-  const scaleFactor = 1.08;
+  const count = ids.length;
+
+  if (count === 0) return {};
+
+  const centerX = (minX + maxX) * 0.5;
+  const centerY = (minY + maxY) * 0.5;
+  const invPxPerUnit = 1 / SPATIAL_PX_PER_UNIT;
+  const worldScale = invPxPerUnit * 1.08;
   const result: Record<string, SpatialNodeTransform> = {};
 
-  for (let i = 0; i < entries.length; i++) {
-    const [id, rect] = entries[i];
+  for (let i = 0; i < count; i++) {
+    const id = ids[i];
+    const rect = rects[i];
     const kind = resolveSpatialNodeKind(id);
-    const cx = rect.x + rect.width / 2;
-    const cy = rect.y + rect.height / 2;
+    const cx = rect.x + rect.width * 0.5;
+    const cy = rect.y + rect.height * 0.5;
 
-    const worldX = snapSpatialCoordinate(
-      ((cx - centerX) / SPATIAL_PX_PER_UNIT) * scaleFactor,
-      true,
-    );
-
-    const worldY = snapSpatialCoordinate(
-      ((cy - centerY) / SPATIAL_PX_PER_UNIT) * scaleFactor,
-      true,
-    );
+    const worldX = snapSpatialCoordinate((cx - centerX) * worldScale, true);
+    const worldY = snapSpatialCoordinate((cy - centerY) * worldScale, true);
 
     const dims = clampSpatialDimensions(
       kind,
-      rect.width / SPATIAL_PX_PER_UNIT,
-      rect.height / SPATIAL_PX_PER_UNIT,
+      rect.width * invPxPerUnit,
+      rect.height * invPxPerUnit,
       undefined,
       true,
     );
@@ -295,76 +300,70 @@ export function buildDefaultSpatialNodes(
   if (subMode === "groups") {
     const segmentCounts = new Map<string, number>();
 
-    for (const g of groupsOrder) {
-      segmentCounts.set(g, 0);
+    for (let i = 0; i < groupsOrder.length; i++) {
+      segmentCounts.set(groupsOrder[i], 0);
     }
 
-    for (const seg of segments) {
-      const key = resolveSegmentGroup(seg.group);
+    for (let i = 0; i < segments.length; i++) {
+      const key = resolveSegmentGroup(segments[i].group);
       segmentCounts.set(key, (segmentCounts.get(key) ?? 0) + 1);
     }
 
-    const groupNames = Array.from(segmentCounts.keys());
-    const count = groupNames.length;
+    const count = segmentCounts.size;
 
     if (count === 0) return nodes;
 
-    const cols = Math.min(3, Math.max(1, Math.ceil(Math.sqrt(count))));
+    const groupNames: string[] = [];
+    const groupDims: SpatialDimensions[] = [];
     const cellW = 4.32;
     const gapX = 0.68;
     const gapY = 0.68;
 
-    const heights = groupNames.map((groupName) => {
-      const segCount = segmentCounts.get(groupName) ?? 0;
-      const internalRows = Math.max(1, Math.ceil(segCount / 2));
+    for (const [groupName, segCount] of segmentCounts) {
+      groupNames.push(groupName);
+      const internalRows = segCount > 2 ? (segCount + 1) >> 1 : 1;
       const rawH = Math.min(5.2, Math.max(2.32, 0.96 + internalRows * 1.2));
+      groupDims.push(clampSpatialDimensions("group", cellW, rawH, SPATIAL_GROUP_DEPTH, true));
+    }
 
-      return clampSpatialDimensions("group", cellW, rawH, SPATIAL_GROUP_DEPTH, true).height;
-    });
-
+    const cols = Math.min(3, Math.max(1, Math.ceil(Math.sqrt(count))));
     const rowCount = Math.ceil(count / cols);
     const rowMaxHeights: number[] = [];
+    let totalHeight = rowCount > 1 ? (rowCount - 1) * gapY : 0;
 
     for (let r = 0; r < rowCount; r++) {
       let maxH = 0;
+      const rowBase = r * cols;
+      const rowEnd = rowBase + cols < count ? rowBase + cols : count;
 
-      for (let c = 0; c < cols; c++) {
-        const idx = r * cols + c;
+      for (let idx = rowBase; idx < rowEnd; idx++) {
+        const h = groupDims[idx].height;
 
-        if (idx < count) {
-          maxH = Math.max(maxH, heights[idx]);
-        }
+        if (h > maxH) maxH = h;
       }
 
       rowMaxHeights.push(maxH);
+      totalHeight += maxH;
     }
 
-    const totalHeight =
-      rowMaxHeights.reduce((acc, h) => acc + h, 0) + Math.max(0, rowCount - 1) * gapY;
-
-    let cursorY = -totalHeight / 2;
+    let cursorY = -totalHeight * 0.5;
+    const strideX = cellW + gapX;
 
     for (let r = 0; r < rowCount; r++) {
       const rowH = rowMaxHeights[r];
-      const rowCenterY = cursorY + rowH / 2;
-      const colsInRow = Math.min(cols, count - r * cols);
+      const rowCenterY = snapSpatialCoordinate(cursorY + rowH * 0.5, true);
+      const rowBase = r * cols;
+      const colsInRow = count - rowBase < cols ? count - rowBase : cols;
+      const halfSpan = (colsInRow - 1) * 0.5;
 
       for (let c = 0; c < colsInRow; c++) {
-        const idx = r * cols + c;
-        const groupName = groupNames[idx];
-        const x = (c - (colsInRow - 1) / 2) * (cellW + gapX);
+        const idx = rowBase + c;
+        const dims = groupDims[idx];
+        const x = (c - halfSpan) * strideX;
 
-        const dims = clampSpatialDimensions(
-          "group",
-          cellW,
-          heights[idx],
-          SPATIAL_GROUP_DEPTH,
-          true,
-        );
-
-        nodes[spatialGroupNodeId(groupName)] = {
+        nodes[spatialGroupNodeId(groupNames[idx])] = {
           x: snapSpatialCoordinate(x, true),
-          y: snapSpatialCoordinate(rowCenterY, true),
+          y: rowCenterY,
           z: 0,
           width: dims.width,
           height: dims.height,
@@ -387,16 +386,18 @@ export function buildDefaultSpatialNodes(
   const rows = Math.ceil(count / cols);
   const cardW = SPATIAL_BOUNDS.segment.defaultWidth;
   const cardH = SPATIAL_BOUNDS.segment.defaultHeight;
-  const gapX = 0.5;
-  const gapY = 0.5;
+  const strideX = cardW + 0.5;
+  const strideY = cardH + 0.5;
+  const halfRows = (rows - 1) * 0.5;
 
   for (let i = 0; i < count; i++) {
     const seg = segments[i];
-    const col = i % cols;
-    const row = Math.floor(i / cols);
-    const colsInRow = Math.min(cols, count - row * cols);
-    const x = (col - (colsInRow - 1) / 2) * (cardW + gapX);
-    const y = (row - (rows - 1) / 2) * (cardH + gapY);
+    const row = (i / cols) | 0;
+    const col = i - row * cols;
+    const remaining = count - row * cols;
+    const colsInRow = remaining < cols ? remaining : cols;
+    const x = (col - (colsInRow - 1) * 0.5) * strideX;
+    const y = (row - halfRows) * strideY;
 
     nodes[spatialSegmentNodeId(seg.id)] = {
       x: snapSpatialCoordinate(x, true),
@@ -442,11 +443,22 @@ function computeSpatialBounds(
 
     found += 1;
     // Lying flat on Z = 0: X footprint = width, Y footprint = height, vertical Z elevation = depth
-    minX = Math.min(minX, node.x - node.width / 2);
-    maxX = Math.max(maxX, node.x + node.width / 2);
-    minY = Math.min(minY, node.y - node.height / 2);
-    maxY = Math.max(maxY, node.y + node.height / 2);
-    maxZ = Math.max(maxZ, node.depth);
+    const hw = node.width * 0.5;
+    const hh = node.height * 0.5;
+    const lx = node.x - hw;
+    const rx = node.x + hw;
+    const ty = node.y - hh;
+    const by = node.y + hh;
+
+    if (lx < minX) minX = lx;
+
+    if (rx > maxX) maxX = rx;
+
+    if (ty < minY) minY = ty;
+
+    if (by > maxY) maxY = by;
+
+    if (node.depth > maxZ) maxZ = node.depth;
   }
 
   if (found === 0) {
@@ -463,13 +475,16 @@ function computeSpatialBounds(
     };
   }
 
-  const centerX = (minX + maxX) / 2;
-  const centerY = (minY + maxY) / 2;
-  const centerZ = Math.max(0.14, maxZ * 0.45);
-  const halfW = Math.max(1.2, (maxX - minX) / 2);
-  const halfL = Math.max(1.0, (maxY - minY) / 2);
-  const halfH = Math.max(0.25, maxZ / 2);
-  const radius = Math.hypot(halfW, halfL, halfH);
+  const centerX = (minX + maxX) * 0.5;
+  const centerY = (minY + maxY) * 0.5;
+  const centerZ = maxZ * 0.45 > 0.14 ? maxZ * 0.45 : 0.14;
+  const spanHalfW = (maxX - minX) * 0.5;
+  const spanHalfL = (maxY - minY) * 0.5;
+  const spanHalfH = maxZ * 0.5;
+  const halfW = spanHalfW > 1.2 ? spanHalfW : 1.2;
+  const halfL = spanHalfL > 1.0 ? spanHalfL : 1.0;
+  const halfH = spanHalfH > 0.25 ? spanHalfH : 0.25;
+  const radius = Math.sqrt(halfW * halfW + halfL * halfL + halfH * halfH);
 
   return {
     minX,
@@ -569,6 +584,49 @@ export interface ResolveSpatialCollisionsResult {
   changedIds: string[];
 }
 
+// Reusable synchronous scratch buffers for spatial floor collision resolution (zero per-frame GC).
+let collisionScratchCapacity = 0;
+let collisionXs = new Float64Array(0);
+let collisionYs = new Float64Array(0);
+let collisionHalfWs = new Float64Array(0);
+let collisionHalfHs = new Float64Array(0);
+let collisionOrigXs = new Float64Array(0);
+let collisionOrigYs = new Float64Array(0);
+let collisionVisited = new Uint8Array(0);
+let collisionQueue = new Int32Array(0);
+const collisionActiveIds: string[] = [];
+
+function ensureCollisionScratch(needed: number): void {
+  if (needed <= collisionScratchCapacity) return;
+
+  const nextCap = Math.max(32, needed * 2);
+  collisionScratchCapacity = nextCap;
+  collisionXs = new Float64Array(nextCap);
+  collisionYs = new Float64Array(nextCap);
+  collisionHalfWs = new Float64Array(nextCap);
+  collisionHalfHs = new Float64Array(nextCap);
+  collisionOrigXs = new Float64Array(nextCap);
+  collisionOrigYs = new Float64Array(nextCap);
+  collisionVisited = new Uint8Array(nextCap);
+  collisionQueue = new Int32Array(nextCap);
+}
+
+function choosePushSign(delta: number, dirFallback: number, idxA: number, idxB: number): number {
+  if (delta > 1e-4) return 1;
+
+  if (delta < -1e-4) return -1;
+
+  if (dirFallback > 1e-4) return 1;
+
+  if (dirFallback < -1e-4) return -1;
+
+  return idxB > idxA ? 1 : -1;
+}
+
+function clampFloorCoord(val: number, maxExtent: number): number {
+  return val < -maxExtent ? -maxExtent : val > maxExtent ? maxExtent : val;
+}
+
 /**
  * Resolves 2D horizontal floor AABB collisions (`X, Y`) among visible 3D tabletop blocks.
  * When `anchorNodeId` is dragged or resized into another block, a directional BFS wave pushes
@@ -583,77 +641,95 @@ export function resolveSpatialFloorCollisions({
   moveDirY = 0,
   maxFloorExtent = 58,
 }: ResolveSpatialCollisionsOptions): ResolveSpatialCollisionsResult {
-  const activeIds = visibleIds.filter((id) => Boolean(nodes[id]));
+  const visLen = visibleIds.length;
 
-  if (activeIds.length <= 1) {
+  if (visLen <= 1) {
     return { nodes, changedIds: [] };
   }
 
-  const count = activeIds.length;
-  const xs = new Float64Array(count);
-  const ys = new Float64Array(count);
-  const halfWs = new Float64Array(count);
-  const halfHs = new Float64Array(count);
-  const origXs = new Float64Array(count);
-  const origYs = new Float64Array(count);
-  const idToIndex = new Map<string, number>();
+  ensureCollisionScratch(visLen);
+  const xs = collisionXs;
+  const ys = collisionYs;
+  const halfWs = collisionHalfWs;
+  const halfHs = collisionHalfHs;
+  const origXs = collisionOrigXs;
+  const origYs = collisionOrigYs;
 
-  for (let i = 0; i < count; i++) {
-    const id = activeIds[i];
+  let count = 0;
+  let anchorIndex = -1;
+
+  for (let i = 0; i < visLen; i++) {
+    const id = visibleIds[i];
     const node = nodes[id];
-    idToIndex.set(id, i);
-    xs[i] = node.x;
-    ys[i] = node.y;
-    origXs[i] = node.x;
-    origYs[i] = node.y;
-    halfWs[i] = node.width / 2;
-    halfHs[i] = node.height / 2;
+
+    if (!node) continue;
+
+    if (id === anchorNodeId) {
+      anchorIndex = count;
+    }
+
+    collisionActiveIds[count] = id;
+    xs[count] = node.x;
+    ys[count] = node.y;
+    origXs[count] = node.x;
+    origYs[count] = node.y;
+    halfWs[count] = node.width * 0.5;
+    halfHs[count] = node.height * 0.5;
+    count++;
   }
 
-  const anchorIndex = anchorNodeId !== null ? (idToIndex.get(anchorNodeId) ?? -1) : -1;
-  const clampFloor = (val: number) => Math.max(-maxFloorExtent, Math.min(maxFloorExtent, val));
-
-  const chooseSign = (delta: number, dirFallback: number, idxA: number, idxB: number) => {
-    if (Math.abs(delta) > 1e-4) return delta > 0 ? 1 : -1;
-
-    if (Math.abs(dirFallback) > 1e-4) return dirFallback > 0 ? 1 : -1;
-
-    return idxB > idxA ? 1 : -1;
-  };
+  if (count <= 1) {
+    return { nodes, changedIds: [] };
+  }
 
   // Phase 1: Directional BFS cascade wave from the actively dragged/resized anchor block
   if (anchorIndex >= 0) {
-    const visited = new Uint8Array(count);
-    const queue: number[] = [anchorIndex];
+    const visited = collisionVisited;
+    const queue = collisionQueue;
+
+    for (let i = 0; i < count; i++) {
+      visited[i] = 0;
+    }
+
     visited[anchorIndex] = 1;
-
+    queue[0] = anchorIndex;
     let head = 0;
+    let tail = 1;
 
-    while (head < queue.length) {
+    while (head < tail) {
       const a = queue[head++];
+      const ax = xs[a];
+      const ay = ys[a];
+      const ahw = halfWs[a] + SPATIAL_COLLISION_GAP;
+      const ahh = halfHs[a] + SPATIAL_COLLISION_GAP;
 
       for (let b = 0; b < count; b++) {
         if (b === a || visited[b]) continue;
 
-        const minDistX = halfWs[a] + halfWs[b] + SPATIAL_COLLISION_GAP;
-        const minDistY = halfHs[a] + halfHs[b] + SPATIAL_COLLISION_GAP;
-        const dx = xs[b] - xs[a];
-        const dy = ys[b] - ys[a];
-        const overlapX = minDistX - Math.abs(dx);
-        const overlapY = minDistY - Math.abs(dy);
+        const minDistX = ahw + halfWs[b];
+        const dx = xs[b] - ax;
+        const absDx = dx >= 0 ? dx : -dx;
+        const overlapX = minDistX - absDx;
 
-        if (overlapX > 0.0005 && overlapY > 0.0005) {
-          if (overlapX <= overlapY) {
-            const sign = chooseSign(dx, moveDirX, a, b);
-            xs[b] = clampFloor(xs[a] + sign * minDistX);
-          } else {
-            const sign = chooseSign(dy, moveDirY, a, b);
-            ys[b] = clampFloor(ys[a] + sign * minDistY);
-          }
+        if (overlapX <= 0.0005) continue;
 
-          visited[b] = 1;
-          queue.push(b);
+        const minDistY = ahh + halfHs[b];
+        const dy = ys[b] - ay;
+        const absDy = dy >= 0 ? dy : -dy;
+        const overlapY = minDistY - absDy;
+
+        if (overlapY <= 0.0005) continue;
+
+        if (overlapX <= overlapY) {
+          const sign = choosePushSign(dx, moveDirX, a, b);
+          xs[b] = clampFloorCoord(ax + sign * minDistX, maxFloorExtent);
+        } else {
+          const sign = choosePushSign(dy, moveDirY, a, b);
+          ys[b] = clampFloorCoord(ay + sign * minDistY, maxFloorExtent);
         }
+
+        visited[b] = 1;
+        queue[tail++] = b;
       }
     }
   }
@@ -665,43 +741,51 @@ export function resolveSpatialFloorCollisions({
     let hadOverlap = false;
 
     for (let i = 0; i < count; i++) {
-      for (let j = i + 1; j < count; j++) {
-        const minDistX = halfWs[i] + halfWs[j] + SPATIAL_COLLISION_GAP;
-        const minDistY = halfHs[i] + halfHs[j] + SPATIAL_COLLISION_GAP;
-        const dx = xs[j] - xs[i];
-        const dy = ys[j] - ys[i];
-        const overlapX = minDistX - Math.abs(dx);
-        const overlapY = minDistY - Math.abs(dy);
+      const ihw = halfWs[i] + SPATIAL_COLLISION_GAP;
+      const ihh = halfHs[i] + SPATIAL_COLLISION_GAP;
+      const iFixed = i === anchorIndex;
 
-        if (overlapX <= 0.0005 || overlapY <= 0.0005) continue;
+      for (let j = i + 1; j < count; j++) {
+        const minDistX = ihw + halfWs[j];
+        const dx = xs[j] - xs[i];
+        const absDx = dx >= 0 ? dx : -dx;
+        const overlapX = minDistX - absDx;
+
+        if (overlapX <= 0.0005) continue;
+
+        const minDistY = ihh + halfHs[j];
+        const dy = ys[j] - ys[i];
+        const absDy = dy >= 0 ? dy : -dy;
+        const overlapY = minDistY - absDy;
+
+        if (overlapY <= 0.0005) continue;
 
         hadOverlap = true;
-        const iFixed = i === anchorIndex;
         const jFixed = j === anchorIndex;
 
         if (overlapX <= overlapY) {
-          const sign = chooseSign(dx, moveDirX, i, j);
+          const sign = choosePushSign(dx, moveDirX, i, j);
 
           if (iFixed) {
-            xs[j] = clampFloor(xs[i] + sign * minDistX);
+            xs[j] = clampFloorCoord(xs[i] + sign * minDistX, maxFloorExtent);
           } else if (jFixed) {
-            xs[i] = clampFloor(xs[j] - sign * minDistX);
+            xs[i] = clampFloorCoord(xs[j] - sign * minDistX, maxFloorExtent);
           } else {
-            const shift = overlapX * 0.5;
-            xs[i] = clampFloor(xs[i] - sign * shift);
-            xs[j] = clampFloor(xs[j] + sign * shift);
+            const shift = sign * overlapX * 0.5;
+            xs[i] = clampFloorCoord(xs[i] - shift, maxFloorExtent);
+            xs[j] = clampFloorCoord(xs[j] + shift, maxFloorExtent);
           }
         } else {
-          const sign = chooseSign(dy, moveDirY, i, j);
+          const sign = choosePushSign(dy, moveDirY, i, j);
 
           if (iFixed) {
-            ys[j] = clampFloor(ys[i] + sign * minDistY);
+            ys[j] = clampFloorCoord(ys[i] + sign * minDistY, maxFloorExtent);
           } else if (jFixed) {
-            ys[i] = clampFloor(ys[j] - sign * minDistY);
+            ys[i] = clampFloorCoord(ys[j] - sign * minDistY, maxFloorExtent);
           } else {
-            const shift = overlapY * 0.5;
-            ys[i] = clampFloor(ys[i] - sign * shift);
-            ys[j] = clampFloor(ys[j] + sign * shift);
+            const shift = sign * overlapY * 0.5;
+            ys[i] = clampFloorCoord(ys[i] - shift, maxFloorExtent);
+            ys[j] = clampFloorCoord(ys[j] + shift, maxFloorExtent);
           }
         }
       }
@@ -716,18 +800,24 @@ export function resolveSpatialFloorCollisions({
   for (let i = 0; i < count; i++) {
     const nextX = roundSpatial(xs[i]);
     const nextY = roundSpatial(ys[i]);
+    const diffX = nextX - origXs[i];
+    const diffY = nextY - origYs[i];
 
-    if (Math.abs(nextX - origXs[i]) > 0.0005 || Math.abs(nextY - origYs[i]) > 0.0005) {
-      if (!nextNodes) {
+    if (diffX > 0.0005 || diffX < -0.0005 || diffY > 0.0005 || diffY < -0.0005) {
+      if (nextNodes === null) {
         nextNodes = { ...nodes };
       }
 
-      const id = activeIds[i];
+      const id = collisionActiveIds[i];
+      const prev = nodes[id];
       nextNodes[id] = {
-        ...nodes[id],
         x: nextX,
         y: nextY,
         z: 0,
+        width: prev.width,
+        height: prev.height,
+        depth: prev.depth,
+        order: prev.order,
       };
       changedIds.push(id);
     }

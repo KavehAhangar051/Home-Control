@@ -25,6 +25,8 @@ export function createCanvasNodePositionDraft(
   nodeRect: CanvasNodeRect,
   children: readonly CanvasNodePositionSource[],
 ): CanvasNodePositionDraft {
+  const childCount = children.length;
+
   const entries: CanvasNodePositionDraftEntry[] = [
     {
       id: nodeId,
@@ -35,14 +37,15 @@ export function createCanvasNodePositionDraft(
     },
   ];
 
-  for (let i = 0; i < children.length; i++) {
+  for (let i = 0; i < childCount; i++) {
     const child = children[i];
+    const rect = child.rect;
     entries.push({
       id: child.id,
-      startX: child.rect.x,
-      startY: child.rect.y,
-      x: child.rect.x,
-      y: child.rect.y,
+      startX: rect.x,
+      startY: rect.y,
+      x: rect.x,
+      y: rect.y,
     });
   }
 
@@ -59,30 +62,48 @@ export function updateCanvasNodePositionDraft(
   deltaY: number,
   snapToGrid: boolean,
 ): boolean {
-  const primary = draft.entries[0];
+  const entries = draft.entries;
+  const count = entries.length;
 
-  if (!primary) return false;
+  if (count === 0) return false;
 
+  const primary = entries[0];
   const nextX = snapCanvasCoordinate(primary.startX + deltaX, snapToGrid);
   const nextY = snapCanvasCoordinate(primary.startY + deltaY, snapToGrid);
   const appliedDx = nextX - primary.startX;
   const appliedDy = nextY - primary.startY;
   let changed = false;
 
-  for (let i = 0; i < draft.entries.length; i++) {
-    const entry = draft.entries[i];
-
-    const entryX =
-      i === 0 ? nextX : snapCanvasCoordinate(entry.startX + appliedDx, snapToGrid);
-
-    const entryY =
-      i === 0 ? nextY : snapCanvasCoordinate(entry.startY + appliedDy, snapToGrid);
-
-    if (entry.x === entryX && entry.y === entryY) continue;
-
-    entry.x = entryX;
-    entry.y = entryY;
+  if (primary.x !== nextX || primary.y !== nextY) {
+    primary.x = nextX;
+    primary.y = nextY;
     changed = true;
+  }
+
+  if (snapToGrid) {
+    for (let i = 1; i < count; i++) {
+      const entry = entries[i];
+      const entryX = Math.round((entry.startX + appliedDx) * 0.0625) * 16;
+      const entryY = Math.round((entry.startY + appliedDy) * 0.0625) * 16;
+
+      if (entry.x === entryX && entry.y === entryY) continue;
+
+      entry.x = entryX;
+      entry.y = entryY;
+      changed = true;
+    }
+  } else {
+    for (let i = 1; i < count; i++) {
+      const entry = entries[i];
+      const entryX = Math.round(entry.startX + appliedDx);
+      const entryY = Math.round(entry.startY + appliedDy);
+
+      if (entry.x === entryX && entry.y === entryY) continue;
+
+      entry.x = entryX;
+      entry.y = entryY;
+      changed = true;
+    }
   }
 
   if (changed) draft.changed = true;
@@ -100,20 +121,24 @@ export function commitCanvasNodePositionDraft(
 ): Record<string, CanvasNodeRect> {
   if (!draft.changed) return nodes;
 
+  const entries = draft.entries;
   let nextNodes = nodes;
 
-  for (let i = 0; i < draft.entries.length; i++) {
-    const entry = draft.entries[i];
-    const current = nextNodes[entry.id];
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    const id = entry.id;
+    const current = nextNodes[id];
 
     if (!current || (current.x === entry.x && current.y === entry.y)) continue;
 
     if (nextNodes === nodes) nextNodes = { ...nodes };
 
-    nextNodes[entry.id] = {
-      ...current,
+    nextNodes[id] = {
       x: entry.x,
       y: entry.y,
+      width: current.width,
+      height: current.height,
+      zIndex: current.zIndex,
     };
   }
 

@@ -41,12 +41,7 @@ export function createCanvasTransientNodeGeometryStore(): CanvasTransientNodeGeo
     }
   };
 
-  const syncRect = (
-    nodeId: string,
-    current: CanvasNodeRect,
-    x: number,
-    y: number,
-  ): boolean => {
+  const syncRect = (nodeId: string, current: CanvasNodeRect, x: number, y: number): boolean => {
     const existing = rects.get(nodeId);
 
     if (!existing) {
@@ -102,25 +97,33 @@ export function createCanvasTransientNodeGeometryStore(): CanvasTransientNodeGeo
     getRects: () => rects,
 
     publishPositions(entries, nodes) {
+      const prevSize = rects.size;
       activeIds.clear();
       let changed = false;
 
       for (let i = 0; i < entries.length; i++) {
         const entry = entries[i];
-        const current = nodes[entry.id];
+        const id = entry.id;
+        const current = nodes[id];
 
         if (!current) continue;
 
-        activeIds.add(entry.id);
-        changed = syncRect(entry.id, current, entry.x, entry.y) || changed;
+        activeIds.add(id);
+
+        if (syncRect(id, current, entry.x, entry.y)) {
+          changed = true;
+        }
       }
 
-      changed = removeInactiveRects() || changed;
+      if (activeIds.size !== rects.size || rects.size !== prevSize) {
+        if (removeInactiveRects()) changed = true;
+      }
 
       if (changed) notify();
     },
 
     publishRect(nodeId, rect, nodes) {
+      const prevSize = rects.size;
       activeIds.clear();
       const current = nodes[nodeId];
       let changed = false;
@@ -140,7 +143,9 @@ export function createCanvasTransientNodeGeometryStore(): CanvasTransientNodeGeo
         }
       }
 
-      changed = removeInactiveRects() || changed;
+      if (activeIds.size !== rects.size || rects.size !== prevSize) {
+        if (removeInactiveRects()) changed = true;
+      }
 
       if (changed) notify();
     },

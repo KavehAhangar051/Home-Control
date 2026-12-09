@@ -1,5 +1,5 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
-import { isJsonNumber } from "@/lib/json";
+import { isJsonNumber, isJsonString } from "@/lib/json";
 import type { AddVirtualSegmentCommand, AnalogRangeRule } from "../ports";
 import {
   AUX_CHIP_CODE_MAP,
@@ -121,9 +121,26 @@ function packRuleActionType(action: RuleActionFrameInput): number {
   return timing | (mode << 2) | (stepUnit << 4) | (powerToggle << 5);
 }
 
+function writeUint16LE(buf: Uint8Array, offset: number, value: number): void {
+  buf[offset] = value & 0xff;
+  buf[offset + 1] = (value >>> 8) & 0xff;
+}
+
+function writeInt16LE(buf: Uint8Array, offset: number, value: number): void {
+  buf[offset] = value & 0xff;
+  buf[offset + 1] = (value >> 8) & 0xff;
+}
+
+function writeInt32LE(buf: Uint8Array, offset: number, value: number): void {
+  const v = value | 0;
+  buf[offset] = v & 0xff;
+  buf[offset + 1] = (v >>> 8) & 0xff;
+  buf[offset + 2] = (v >>> 16) & 0xff;
+  buf[offset + 3] = (v >>> 24) & 0xff;
+}
+
 function writeBinaryEffectTrailer(
   buf: Uint8Array,
-  view: DataView,
   offset: number,
   rawEffect?: RuleEffectConfig,
 ): number {
@@ -131,7 +148,7 @@ function writeBinaryEffectTrailer(
   const typeBit = fx.effectType === "fade" ? 0x01 : 0x00;
   const endBits = fx.endBehavior === "off" ? 1 : fx.endBehavior === "on" ? 2 : 0;
 
-  view.setUint16(offset, fx.intervalMs, true);
+  writeUint16LE(buf, offset, fx.intervalMs);
   buf[offset + 2] = fx.repeatCount & 0xff;
   buf[offset + 3] = fx.minPercent & 0xff;
   buf[offset + 4] = fx.maxPercent & 0xff;
@@ -141,6 +158,30 @@ function writeBinaryEffectTrailer(
 }
 
 function encodeRuleActionTargetValue(action: RuleActionFrameInput): number {
+  if (action.analogMode === "step") {
+    const bound = action.stepUnit === "raw" ? MAX_ANALOG_OUTPUT_VALUE : 100;
+    const delta = Number.isFinite(action.stepDelta) ? Math.round(action.stepDelta!) : 0;
+
+    return Math.min(bound, Math.max(-bound, delta));
+  }
+
+  if (action.analogMode === "power" || action.analogMode === "effect") {
+    return RULE_TARGET_VALUE_BOOLEAN;
+  }
+
+  if (hasExplicitAnalogTargetValue(action.targetValue)) {
+    return Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)));
+  }
+
+  return RULE_TARGET_VALUE_BOOLEAN;
+}
+
+function encodeRangeActionTargetValue(action: {
+  targetValue?: number | null;
+  analogMode?: "set" | "step" | "power" | "effect";
+  stepDelta?: number;
+  stepUnit?: "percent" | "raw";
+}): number {
   if (action.analogMode === "step") {
     const bound = action.stepUnit === "raw" ? MAX_ANALOG_OUTPUT_VALUE : 100;
     const delta = Number.isFinite(action.stepDelta) ? Math.round(action.stepDelta!) : 0;
@@ -170,27 +211,25 @@ function writeTrailingSegmentMetadata(
   let offset = startOffset;
 
   if (isAnalogOutput) {
-    const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
     const resolution = clampPwmResolution(analogOptions?.pwmResolution);
     const frequency = clampPwmFrequency(analogOptions?.pwmFrequency);
     const initialValue = clampAnalogValue(analogOptions?.initialValue ?? 0, resolution);
 
     buf[offset++] = resolution;
-    view.setUint16(offset, frequency, true);
+    writeUint16LE(buf, offset, frequency);
     offset += 2;
-    view.setUint16(offset, initialValue, true);
+    writeUint16LE(buf, offset, initialValue);
   } else if (isAnalogInput) {
-    const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
     const normalized = normalizeAnalogInputConfig(analogInputOptions);
 
     buf[offset++] = normalized.adcResolution;
-    view.setUint16(offset, normalized.adcSampleIntervalMs, true);
+    writeUint16LE(buf, offset, normalized.adcSampleIntervalMs);
     offset += 2;
-    view.setUint16(offset, normalized.adcDeltaThreshold, true);
+    writeUint16LE(buf, offset, normalized.adcDeltaThreshold);
     offset += 2;
-    view.setUint16(offset, normalized.adcHighThreshold, true);
+    writeUint16LE(buf, offset, normalized.adcHighThreshold);
     offset += 2;
-    view.setUint16(offset, normalized.adcLowThreshold, true);
+    writeUint16LE(buf, offset, normalized.adcLowThreshold);
   }
 }
 
@@ -463,14 +502,12 @@ export const buildUpdateAnalogInputConfigFrame = (
     includeResolution ? ANALOG_INPUT_CONFIG_WITH_RES_SIZE : ANALOG_INPUT_CONFIG_BASE_SIZE,
   );
 
-  const view = new DataView(buf.buffer);
-
   buf[0] = MQTT_OPCODES.UPDATE_ANALOG_INPUT_CONFIG;
   buf[1] = pin & 0xff;
-  view.setUint16(2, normalized.adcSampleIntervalMs, true);
-  view.setUint16(4, normalized.adcDeltaThreshold, true);
-  view.setUint16(6, normalized.adcHighThreshold, true);
-  view.setUint16(8, normalized.adcLowThreshold, true);
+  writeUint16LE(buf, 2, normalized.adcSampleIntervalMs);
+  writeUint16LE(buf, 4, normalized.adcDeltaThreshold);
+  writeUint16LE(buf, 6, normalized.adcHighThreshold);
+  writeUint16LE(buf, 8, normalized.adcLowThreshold);
 
   if (includeResolution) {
     buf[10] = normalized.adcResolution;
@@ -550,6 +587,11 @@ const RULE_CONDITION_OP_CODE: Record<MacroAnalogOutputOperator, number> = {
   outside: 8,
 };
 
+type SegmentWireLookupItem = Pick<
+  Segment,
+  "pin" | "type" | "adcResolution" | "pwmResolution" | "analogInputSource" | "analogInterpretation"
+>;
+
 interface EncodedRuleCondition {
   sourcePin: number;
   opCode: number;
@@ -562,28 +604,87 @@ interface EncodedRuleConditionList {
   items: EncodedRuleCondition[];
 }
 
+const EMPTY_CONDITIONS_AND: EncodedRuleConditionList = { metaByte: 0, items: [] };
+const EMPTY_CONDITIONS_OR: EncodedRuleConditionList = { metaByte: 0x10, items: [] };
+
+function buildSegmentsByPinMap(
+  segments?: readonly SegmentWireLookupItem[],
+): Map<string, SegmentWireLookupItem> | undefined {
+  if (!segments || segments.length === 0) return undefined;
+
+  const map = new Map<string, SegmentWireLookupItem>();
+
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    map.set(seg.pin.trim(), seg);
+  }
+
+  return map;
+}
+
+function resolveConditionThresholdValue(
+  c: RuleGuardCondition,
+  v: number,
+  matchedSeg: SegmentWireLookupItem | undefined,
+): number {
+  if (c.parameter === "analog_input" && c.unit === "interpreted") {
+    const interpretation = normalizeAnalogInputInterpretation(
+      matchedSeg?.analogInterpretation,
+      matchedSeg?.analogInputSource ?? "sensor",
+      matchedSeg?.adcResolution,
+    );
+
+    const displayRange = getAnalogInputDisplayRange(interpretation, matchedSeg?.adcResolution);
+
+    return displayRange.unit === "ADC"
+      ? 0
+      : analogInputDisplayToRawValue(v, interpretation, matchedSeg?.adcResolution);
+  }
+
+  if (c.unit !== "raw") {
+    if (c.parameter === "analog_input") {
+      return percentToAdcValue(v, clampAdcResolution(matchedSeg?.adcResolution));
+    }
+
+    return percentToAnalogDuty(v, clampPwmResolution(matchedSeg?.pwmResolution));
+  }
+
+  return Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, v));
+}
+
 function encodeConditionListForWire(
   conditions?: readonly RuleGuardCondition[],
   logic?: ConditionLogic,
-  segments?: readonly Pick<
-    Segment,
-    | "pin"
-    | "type"
-    | "adcResolution"
-    | "pwmResolution"
-    | "analogInputSource"
-    | "analogInterpretation"
-  >[],
+  segmentsByPin?: Map<string, SegmentWireLookupItem>,
 ): EncodedRuleConditionList {
-  const enabled = (conditions ?? [])
-    .filter((c) => c.enabled !== false && String(c.sourcePin ?? "").trim().length > 0)
-    .slice(0, MAX_RULE_CONDITIONS_PER_ACTION);
+  if (!conditions || conditions.length === 0) {
+    return logic === "or" ? EMPTY_CONDITIONS_OR : EMPTY_CONDITIONS_AND;
+  }
 
   const items: EncodedRuleCondition[] = [];
+  let acceptedEnabledCount = 0;
 
-  for (let i = 0; i < enabled.length; i++) {
-    const c = enabled[i];
-    const parsedPin = Number.parseInt(String(c.sourcePin).trim(), 10);
+  for (
+    let i = 0;
+    i < conditions.length && acceptedEnabledCount < MAX_RULE_CONDITIONS_PER_ACTION;
+    i++
+  ) {
+    const c = conditions[i];
+
+    if (c.enabled === false) continue;
+
+    const rawSource = c.sourcePin;
+
+    const trimmedPin = isJsonString(rawSource)
+      ? rawSource.trim()
+      : rawSource !== undefined && rawSource !== null
+        ? String(rawSource).trim()
+        : "";
+
+    if (trimmedPin.length === 0) continue;
+
+    acceptedEnabledCount += 1;
+    const parsedPin = Number.parseInt(trimmedPin, 10);
 
     if (!isValidManagedPin(parsedPin)) continue;
 
@@ -607,7 +708,7 @@ function encodeConditionListForWire(
       continue;
     }
 
-    const matchedSeg = segments?.find((s) => s.pin.trim() === String(parsedPin));
+    const matchedSeg = segmentsByPin?.get(String(parsedPin));
     const preserveInterpretedPrecision = c.parameter === "analog_input" && c.unit === "interpreted";
 
     const rawValInput = isJsonNumber(c.value)
@@ -618,39 +719,15 @@ function encodeConditionListForWire(
       ? Math.max(0, preserveInterpretedPrecision ? c.maxValue : Math.round(c.maxValue))
       : rawValInput;
 
-    const resolveVal = (v: number): number => {
-      if (c.parameter === "analog_input" && c.unit === "interpreted") {
-        const interpretation = normalizeAnalogInputInterpretation(
-          matchedSeg?.analogInterpretation,
-          matchedSeg?.analogInputSource ?? "sensor",
-          matchedSeg?.adcResolution,
-        );
+    const value = resolveConditionThresholdValue(c, rawValInput, matchedSeg);
+    const isRange = op === "between" || op === "outside";
+    const maxValue = isRange ? resolveConditionThresholdValue(c, rawMaxInput, matchedSeg) : 0;
 
-        const displayRange = getAnalogInputDisplayRange(interpretation, matchedSeg?.adcResolution);
-
-        return displayRange.unit === "ADC"
-          ? 0
-          : analogInputDisplayToRawValue(v, interpretation, matchedSeg?.adcResolution);
-      }
-
-      if (c.unit !== "raw") {
-        if (c.parameter === "analog_input") {
-          return percentToAdcValue(v, clampAdcResolution(matchedSeg?.adcResolution));
-        }
-
-        return percentToAnalogDuty(v, clampPwmResolution(matchedSeg?.pwmResolution));
-      }
-
-      return Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, v));
-    };
-
-    const value = resolveVal(rawValInput);
-    const maxValue = op === "between" || op === "outside" ? resolveVal(rawMaxInput) : 0;
     items.push({
       sourcePin: parsedPin,
       opCode,
-      value: op === "between" || op === "outside" ? Math.min(value, maxValue) : value,
-      maxValue: op === "between" || op === "outside" ? Math.max(value, maxValue) : 0,
+      value: isRange ? (value < maxValue ? value : maxValue) : value,
+      maxValue: isRange ? (value > maxValue ? value : maxValue) : 0,
     });
   }
 
@@ -664,21 +741,22 @@ function encodeConditionListForWire(
 
 function writeRuleActionChunk(
   buf: Uint8Array,
-  view: DataView,
   startOffset: number,
   actions: RuleActionFrameInput[],
 ): number {
   let offset = startOffset;
-  buf[offset++] = actions.length;
+  const len = actions.length;
+  buf[offset++] = len;
 
-  for (let i = 0; i < actions.length; i++) {
+  for (let i = 0; i < len; i++) {
     const a = actions[i];
-    buf[offset++] = (Number(a.targetPin || -1) | 0) & 0xff;
-    view.setInt32(offset, a.reqHold ?? 0, true);
+    const pinNum = a.targetPin ? Number(a.targetPin) : -1;
+    buf[offset++] = (pinNum | 0) & 0xff;
+    writeInt32LE(buf, offset, a.reqHold ?? 0);
     offset += 4;
     buf[offset++] = a.actionOn ? 1 : 0;
     buf[offset++] = a.actionType || 0;
-    view.setInt32(offset, a.delay || 0, true);
+    writeInt32LE(buf, offset, a.delay || 0);
     offset += 4;
   }
 
@@ -687,14 +765,14 @@ function writeRuleActionChunk(
 
 function writeRuleAnalogActionChunk(
   buf: Uint8Array,
-  view: DataView,
   startOffset: number,
   actions: RuleActionFrameInput[],
+  len: number,
 ): number {
   let offset = startOffset;
-  buf[offset++] = actions.length;
+  buf[offset++] = len;
 
-  for (let i = 0; i < actions.length; i++) {
+  for (let i = 0; i < len; i++) {
     const a = actions[i];
 
     const isExplicitSet =
@@ -702,19 +780,20 @@ function writeRuleAnalogActionChunk(
       hasExplicitAnalogTargetValue(a.targetValue);
 
     const clampedTargetValue = encodeRuleActionTargetValue(a);
+    const pinNum = a.targetPin ? Number(a.targetPin) : -1;
 
-    buf[offset++] = (Number(a.targetPin || -1) | 0) & 0xff;
-    view.setInt32(offset, a.reqHold ?? 0, true);
+    buf[offset++] = (pinNum | 0) & 0xff;
+    writeInt32LE(buf, offset, a.reqHold ?? 0);
     offset += 4;
     buf[offset++] = isExplicitSet ? (clampedTargetValue > 0 ? 1 : 0) : a.actionOn ? 1 : 0;
     buf[offset++] = packRuleActionType(a);
-    view.setInt32(offset, a.delay || 0, true);
+    writeInt32LE(buf, offset, a.delay || 0);
     offset += 4;
-    view.setInt16(offset, clampedTargetValue, true);
+    writeInt16LE(buf, offset, clampedTargetValue);
     offset += 2;
 
     if (a.analogMode === "effect") {
-      offset = writeBinaryEffectTrailer(buf, view, offset, a.effectConfig);
+      offset = writeBinaryEffectTrailer(buf, offset, a.effectConfig);
     }
   }
 
@@ -733,17 +812,14 @@ export const buildUpdateRuleFrame = (
     throw new RangeError(`Invalid input pin (expected 0..127): ${inputPin}`);
   }
 
-  const bufSize = 4 + highLen * RULE_ACTION_SIZE + lowLen * RULE_ACTION_SIZE;
-
+  const bufSize = 4 + (highLen + lowLen) * RULE_ACTION_SIZE;
   const buf = new Uint8Array(bufSize);
-  const view = new DataView(buf.buffer);
 
   buf[0] = MQTT_OPCODES.UPDATE_RULE;
-  let offset = 1;
-  buf[offset++] = inputPin;
+  buf[1] = inputPin;
 
-  offset = writeRuleActionChunk(buf, view, offset, highActions);
-  writeRuleActionChunk(buf, view, offset, lowActions);
+  const offset = writeRuleActionChunk(buf, 2, highActions);
+  writeRuleActionChunk(buf, offset, lowActions);
 
   return buf;
 };
@@ -761,35 +837,93 @@ export const buildUpdateRuleAnalogFrame = (
     throw new RangeError(`Invalid input pin (expected 0..127): ${inputPin}`);
   }
 
-  const hi = highActions.slice(0, MAX_RULE_ACTIONS_PER_SIDE);
-  const lo = lowActions.slice(0, MAX_RULE_ACTIONS_PER_SIDE);
+  const hiLen = Math.min(highActions.length, MAX_RULE_ACTIONS_PER_SIDE);
+  const loLen = Math.min(lowActions.length, MAX_RULE_ACTIONS_PER_SIDE);
+  let bufSize = 4 + (hiLen + loLen) * RULE_ANALOG_ACTION_SIZE;
 
-  const sideBytes = (side: RuleActionFrameInput[]) =>
-    side.reduce(
-      (sum, a) =>
-        sum + RULE_ANALOG_ACTION_SIZE + (a.analogMode === "effect" ? RULE_EFFECT_TRAILER_SIZE : 0),
-      0,
-    );
+  for (let i = 0; i < hiLen; i++) {
+    if (highActions[i].analogMode === "effect") bufSize += RULE_EFFECT_TRAILER_SIZE;
+  }
 
-  const bufSize = 4 + sideBytes(hi) + sideBytes(lo);
+  for (let i = 0; i < loLen; i++) {
+    if (lowActions[i].analogMode === "effect") bufSize += RULE_EFFECT_TRAILER_SIZE;
+  }
 
   const buf = new Uint8Array(bufSize);
-  const view = new DataView(buf.buffer);
 
   buf[0] = MQTT_OPCODES.UPDATE_RULE_ANALOG;
-  let offset = 1;
-  buf[offset++] = inputPin;
+  buf[1] = inputPin;
 
-  offset = writeRuleAnalogActionChunk(buf, view, offset, hi);
-  writeRuleAnalogActionChunk(buf, view, offset, lo);
+  const offset = writeRuleAnalogActionChunk(buf, 2, highActions, hiLen);
+  writeRuleAnalogActionChunk(buf, offset, lowActions, loLen);
 
   return buf;
 };
 
 function hasEnabledGuardConditions(conditions?: readonly RuleGuardCondition[]): boolean {
-  return Boolean(
-    conditions?.some((c) => c.enabled !== false && String(c.sourcePin ?? "").trim().length > 0),
-  );
+  if (!conditions) return false;
+
+  for (let i = 0; i < conditions.length; i++) {
+    const c = conditions[i];
+
+    if (c.enabled !== false && String(c.sourcePin ?? "").trim().length > 0) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function writeConditionalRuleSide(
+  buf: Uint8Array,
+  startOffset: number,
+  actions: RuleActionFrameInput[],
+  conds: EncodedRuleConditionList[],
+  len: number,
+): number {
+  let offset = startOffset;
+  buf[offset++] = len;
+
+  for (let i = 0; i < len; i++) {
+    const a = actions[i];
+    const cond = conds[i];
+
+    const isExplicitSet =
+      (a.analogMode === undefined || a.analogMode === "set") &&
+      hasExplicitAnalogTargetValue(a.targetValue);
+
+    const clampedTargetValue = encodeRuleActionTargetValue(a);
+    const pinNum = a.targetPin ? Number(a.targetPin) : -1;
+
+    buf[offset++] = (pinNum | 0) & 0xff;
+    writeInt32LE(buf, offset, a.reqHold ?? 0);
+    offset += 4;
+    buf[offset++] = isExplicitSet ? (clampedTargetValue > 0 ? 1 : 0) : a.actionOn ? 1 : 0;
+    buf[offset++] = packRuleActionType(a);
+    writeInt32LE(buf, offset, a.delay || 0);
+    offset += 4;
+    writeInt16LE(buf, offset, clampedTargetValue);
+    offset += 2;
+    buf[offset++] = cond.metaByte;
+
+    const items = cond.items;
+
+    for (let c = 0; c < items.length; c++) {
+      const item = items[c];
+      buf[offset++] = item.sourcePin & 0xff;
+      buf[offset++] = item.opCode & 0xff;
+      writeUint16LE(buf, offset, item.value);
+      offset += 2;
+      writeUint16LE(buf, offset, item.maxValue);
+      offset += 2;
+    }
+
+    if (a.analogMode === "effect") {
+      offset = writeBinaryEffectTrailer(buf, offset, a.effectConfig);
+    }
+  }
+
+  return offset;
 }
 
 /**
@@ -800,86 +934,43 @@ const buildUpdateRuleConditionalFrame = (
   inputPin: number,
   highActions: RuleActionFrameInput[] = [],
   lowActions: RuleActionFrameInput[] = [],
-  segments?: readonly Pick<
-    Segment,
-    | "pin"
-    | "type"
-    | "adcResolution"
-    | "pwmResolution"
-    | "analogInputSource"
-    | "analogInterpretation"
-  >[],
+  segments?: readonly SegmentWireLookupItem[],
 ): Uint8Array => {
   if (!isValidManagedPin(inputPin)) {
     throw new RangeError(`Invalid input pin (expected 0..127): ${inputPin}`);
   }
 
-  const encodeSide = (actions: RuleActionFrameInput[]) =>
-    actions.slice(0, MAX_RULE_ACTIONS_PER_SIDE).map((a) => ({
-      action: a,
-      cond: encodeConditionListForWire(a.conditions, a.conditionLogic, segments),
-    }));
+  const hiLen = Math.min(highActions.length, MAX_RULE_ACTIONS_PER_SIDE);
+  const loLen = Math.min(lowActions.length, MAX_RULE_ACTIONS_PER_SIDE);
+  const segmentsByPin = buildSegmentsByPinMap(segments);
+  const hiConds: EncodedRuleConditionList[] = [];
+  const loConds: EncodedRuleConditionList[] = [];
+  let totalBytes = 4 + (hiLen + loLen) * RULE_CONDITIONAL_ACTION_BASE_SIZE;
 
-  const hi = encodeSide(highActions);
-  const lo = encodeSide(lowActions);
+  for (let i = 0; i < hiLen; i++) {
+    const a = highActions[i];
+    const cond = encodeConditionListForWire(a.conditions, a.conditionLogic, segmentsByPin);
+    hiConds[i] = cond;
+    totalBytes += cond.items.length * RULE_CONDITION_SIZE;
 
-  const sideBytes = (side: ReturnType<typeof encodeSide>) =>
-    side.reduce(
-      (sum, entry) =>
-        sum +
-        RULE_CONDITIONAL_ACTION_BASE_SIZE +
-        entry.cond.items.length * RULE_CONDITION_SIZE +
-        (entry.action.analogMode === "effect" ? RULE_EFFECT_TRAILER_SIZE : 0),
-      0,
-    );
+    if (a.analogMode === "effect") totalBytes += RULE_EFFECT_TRAILER_SIZE;
+  }
 
-  const buf = new Uint8Array(4 + sideBytes(hi) + sideBytes(lo));
-  const view = new DataView(buf.buffer);
+  for (let i = 0; i < loLen; i++) {
+    const a = lowActions[i];
+    const cond = encodeConditionListForWire(a.conditions, a.conditionLogic, segmentsByPin);
+    loConds[i] = cond;
+    totalBytes += cond.items.length * RULE_CONDITION_SIZE;
+
+    if (a.analogMode === "effect") totalBytes += RULE_EFFECT_TRAILER_SIZE;
+  }
+
+  const buf = new Uint8Array(totalBytes);
   buf[0] = MQTT_OPCODES.UPDATE_RULE_CONDITIONAL;
-  let offset = 1;
-  buf[offset++] = inputPin & 0xff;
+  buf[1] = inputPin & 0xff;
 
-  const writeSide = (side: ReturnType<typeof encodeSide>) => {
-    buf[offset++] = side.length;
-
-    for (let i = 0; i < side.length; i++) {
-      const { action: a, cond } = side[i];
-
-      const isExplicitSet =
-        (a.analogMode === undefined || a.analogMode === "set") &&
-        hasExplicitAnalogTargetValue(a.targetValue);
-
-      const clampedTargetValue = encodeRuleActionTargetValue(a);
-
-      buf[offset++] = (Number(a.targetPin || -1) | 0) & 0xff;
-      view.setInt32(offset, a.reqHold ?? 0, true);
-      offset += 4;
-      buf[offset++] = isExplicitSet ? (clampedTargetValue > 0 ? 1 : 0) : a.actionOn ? 1 : 0;
-      buf[offset++] = packRuleActionType(a);
-      view.setInt32(offset, a.delay || 0, true);
-      offset += 4;
-      view.setInt16(offset, clampedTargetValue, true);
-      offset += 2;
-      buf[offset++] = cond.metaByte;
-
-      for (let c = 0; c < cond.items.length; c++) {
-        const item = cond.items[c];
-        buf[offset++] = item.sourcePin & 0xff;
-        buf[offset++] = item.opCode & 0xff;
-        view.setUint16(offset, item.value, true);
-        offset += 2;
-        view.setUint16(offset, item.maxValue, true);
-        offset += 2;
-      }
-
-      if (a.analogMode === "effect") {
-        offset = writeBinaryEffectTrailer(buf, view, offset, a.effectConfig);
-      }
-    }
-  };
-
-  writeSide(hi);
-  writeSide(lo);
+  const offset = writeConditionalRuleSide(buf, 2, highActions, hiConds, hiLen);
+  writeConditionalRuleSide(buf, offset, lowActions, loConds, loLen);
 
   return buf;
 };
@@ -888,39 +979,48 @@ export const publishUpdateRuleCommand = (
   inputPin: number,
   highActions: RuleActionFrameInput[] = [],
   lowActions: RuleActionFrameInput[] = [],
-  segments?: readonly Pick<
-    Segment,
-    | "pin"
-    | "type"
-    | "adcResolution"
-    | "pwmResolution"
-    | "analogInputSource"
-    | "analogInterpretation"
-  >[],
+  segments?: readonly SegmentWireLookupItem[],
 ): boolean => {
-  const usesConditional =
-    highActions.length > 4 ||
-    lowActions.length > 4 ||
-    highActions.some((a) => hasEnabledGuardConditions(a.conditions)) ||
-    lowActions.some((a) => hasEnabledGuardConditions(a.conditions));
+  let usesConditional = highActions.length > 4 || lowActions.length > 4;
+  let usesAnalogTargets = false;
 
-  const usesAnalogTargets =
-    highActions.some(
-      (a) =>
-        hasExplicitAnalogTargetValue(a.targetValue) ||
+  for (let i = 0; i < highActions.length; i++) {
+    const a = highActions[i];
+
+    if (!usesConditional && hasEnabledGuardConditions(a.conditions)) {
+      usesConditional = true;
+    }
+
+    if (
+      !usesAnalogTargets &&
+      (hasExplicitAnalogTargetValue(a.targetValue) ||
         a.analogMode === "step" ||
         a.analogMode === "power" ||
         a.analogMode === "effect" ||
-        a.powerToggle === true,
-    ) ||
-    lowActions.some(
-      (a) =>
-        hasExplicitAnalogTargetValue(a.targetValue) ||
+        a.powerToggle === true)
+    ) {
+      usesAnalogTargets = true;
+    }
+  }
+
+  for (let i = 0; i < lowActions.length; i++) {
+    const a = lowActions[i];
+
+    if (!usesConditional && hasEnabledGuardConditions(a.conditions)) {
+      usesConditional = true;
+    }
+
+    if (
+      !usesAnalogTargets &&
+      (hasExplicitAnalogTargetValue(a.targetValue) ||
         a.analogMode === "step" ||
         a.analogMode === "power" ||
         a.analogMode === "effect" ||
-        a.powerToggle === true,
-    );
+        a.powerToggle === true)
+    ) {
+      usesAnalogTargets = true;
+    }
+  }
 
   const buf = usesConditional
     ? buildUpdateRuleConditionalFrame(inputPin, highActions, lowActions, segments)
@@ -953,13 +1053,17 @@ export const encodeUpdateAnalogRangeRulesFrame = (
     throw new RangeError(`Invalid input pin (expected 0..127): ${inputPin}`);
   }
 
-  const activeRanges = ranges.filter((r) => r.enabled !== false).slice(0, MAX_ANALOG_RANGE_RULES);
+  const activeRanges: AnalogRangeRule[] = [];
+
+  for (let i = 0; i < ranges.length && activeRanges.length < MAX_ANALOG_RANGE_RULES; i++) {
+    if (ranges[i].enabled !== false) {
+      activeRanges.push(ranges[i]);
+    }
+  }
 
   const buf = new Uint8Array(
     ANALOG_RANGE_HEADER_SIZE + activeRanges.length * ANALOG_RANGE_RECORD_SIZE,
   );
-
-  const view = new DataView(buf.buffer);
 
   buf[0] = MQTT_OPCODES.UPDATE_ANALOG_RANGE_RULES;
   buf[1] = inputPin & 0xff;
@@ -969,17 +1073,11 @@ export const encodeUpdateAnalogRangeRulesFrame = (
 
   for (let i = 0; i < activeRanges.length; i++) {
     const r = activeRanges[i];
+    const loBound = r.minValue <= r.maxValue ? r.minValue : r.maxValue;
+    const hiBound = r.minValue <= r.maxValue ? r.maxValue : r.minValue;
 
-    const minVal = Math.max(
-      0,
-      Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.min(r.minValue, r.maxValue))),
-    );
-
-    const maxVal = Math.max(
-      0,
-      Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.max(r.minValue, r.maxValue))),
-    );
-
+    const minVal = Math.max(0, Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(loBound)));
+    const maxVal = Math.max(0, Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(hiBound)));
     const hysteresis = Math.max(0, Math.min(2047, Math.round(r.hysteresis ?? 0)));
 
     const parsedTargetPin = isJsonNumber(r.targetPin)
@@ -989,8 +1087,8 @@ export const encodeUpdateAnalogRangeRulesFrame = (
     const targetPin = Number.isInteger(parsedTargetPin) ? parsedTargetPin : -1;
     const hasAnalogTarget = hasExplicitAnalogTargetValue(r.targetValue);
 
-    const targetValue = hasExplicitAnalogTargetValue(r.targetValue)
-      ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(r.targetValue)))
+    const targetValue = hasAnalogTarget
+      ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(r.targetValue!)))
       : RULE_TARGET_VALUE_BOOLEAN;
 
     const actionState = hasAnalogTarget ? targetValue > 0 : Boolean(r.actionState);
@@ -998,13 +1096,13 @@ export const encodeUpdateAnalogRangeRulesFrame = (
     const triggerMode = r.triggerMode === 1 || r.triggerMode === "exit" ? 1 : 0;
     const flags = (actionState ? 0x01 : 0x00) | (actionType << 1) | (triggerMode << 3);
 
-    view.setUint16(offset + 0, minVal, true);
-    view.setUint16(offset + 2, maxVal, true);
-    view.setUint16(offset + 4, hysteresis, true);
-    view.setInt8(offset + 6, targetPin);
+    writeUint16LE(buf, offset, minVal);
+    writeUint16LE(buf, offset + 2, maxVal);
+    writeUint16LE(buf, offset + 4, hysteresis);
+    buf[offset + 6] = targetPin & 0xff;
     buf[offset + 7] = flags;
     buf[offset + 8] = Math.min(60, Math.max(0, Math.round(r.delay ?? 0)));
-    view.setInt16(offset + 9, targetValue, true);
+    writeInt16LE(buf, offset + 9, targetValue);
     buf[offset + 11] = 0;
     offset += ANALOG_RANGE_RECORD_SIZE;
   }
@@ -1015,166 +1113,184 @@ export const encodeUpdateAnalogRangeRulesFrame = (
 /** @alias */
 export const buildUpdateAnalogRangeRulesFrame = encodeUpdateAnalogRangeRulesFrame;
 
-/**
- * Encodes Opcode `0x13` (`UPDATE_ANALOG_RANGE_RULES_CONDITIONAL`) Little-Endian binary frame:
- * Header: `[0x13][inputPin:u8][rangeCount:u8]` + variable-length 12B record + `condCount * 6B`.
- */
+type AnalogRangeV3ActionLike = {
+  targetPin: string | number;
+  actionState?: boolean;
+  targetValue?: number | null;
+  analogMode?: "set" | "step" | "power" | "effect";
+  stepDelta?: number;
+  stepUnit?: "percent" | "raw";
+  powerToggle?: boolean;
+  effectConfig?: RuleEffectConfig;
+  actionType?: number;
+  delay?: number;
+};
+
+function writeAnalogRangeV3Action(
+  buffer: Uint8Array,
+  startOffset: number,
+  action: AnalogRangeV3ActionLike,
+): number {
+  let offset = startOffset;
+
+  const parsedPin = isJsonNumber(action.targetPin)
+    ? action.targetPin
+    : Number.parseInt(String(action.targetPin).trim(), 10);
+
+  const targetPin = Number.isInteger(parsedPin) ? parsedPin : -1;
+  const targetValue = encodeRangeActionTargetValue(action);
+
+  const isExplicitSet =
+    (action.analogMode === undefined || action.analogMode === "set") && targetValue >= 0;
+
+  const actionState = isExplicitSet ? targetValue > 0 : Boolean(action.actionState);
+  const actionType = Math.min(2, Math.max(0, Math.round(action.actionType ?? 0)));
+
+  const analogMode =
+    action.analogMode === "step"
+      ? 1
+      : action.analogMode === "power"
+        ? 2
+        : action.analogMode === "effect"
+          ? 3
+          : 0;
+
+  const stepUnit = action.stepUnit === "raw" ? 1 : 0;
+  const powerToggle = action.powerToggle === true ? 1 : 0;
+  const delay = Math.min(60, Math.max(0, Math.round(action.delay ?? 0)));
+
+  const flags =
+    (actionState ? 0x01 : 0x00) |
+    (actionType << 1) |
+    (analogMode << 3) |
+    (stepUnit << 5) |
+    (powerToggle << 6);
+
+  buffer[offset] = targetPin & 0xff;
+  buffer[offset + 1] = flags;
+  buffer[offset + 2] = delay;
+  writeInt16LE(buffer, offset + 3, targetValue);
+  offset += ANALOG_RANGE_ACTION_SIZE;
+
+  if (action.analogMode === "effect") {
+    offset = writeBinaryEffectTrailer(buffer, offset, action.effectConfig);
+  }
+
+  return offset;
+}
+
 /**
  * Opcode 0x14 carries independent ordered enter/exit action batches per ADC range.
  */
 export const encodeUpdateAnalogRangeRulesV3Frame = (
   inputPin: number,
   ranges: readonly AnalogRangeRule[] = [],
-  segments?: readonly Pick<
-    Segment,
-    | "pin"
-    | "type"
-    | "adcResolution"
-    | "pwmResolution"
-    | "analogInputSource"
-    | "analogInterpretation"
-  >[],
+  segments?: readonly SegmentWireLookupItem[],
 ): Uint8Array => {
   if (!isValidManagedPin(inputPin)) {
     throw new RangeError(`Invalid input pin (expected 0..127): ${inputPin}`);
   }
 
-  const activeRanges = ranges
-    .filter((range) => range.enabled !== false)
-    .slice(0, MAX_ANALOG_RANGE_RULES)
-    .map((range) => ({
-      range,
-      enterActions: getAnalogRangeActions(range, "enter").slice(0, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE),
-      exitActions: getAnalogRangeActions(range, "exit").slice(0, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE),
-      conditions: encodeConditionListForWire(range.conditions, range.conditionLogic, segments),
-    }));
+  let segmentsByPin: Map<string, SegmentWireLookupItem> | undefined;
 
-  const actionExtraBytes = (actions: readonly { analogMode?: string }[]) =>
-    actions.reduce(
-      (acc, act) => acc + (act.analogMode === "effect" ? RULE_EFFECT_TRAILER_SIZE : 0),
-      0,
+  const activeRanges: Array<{
+    range: AnalogRangeRule;
+    enterActions: readonly AnalogRangeV3ActionLike[];
+    enterLen: number;
+    exitActions: readonly AnalogRangeV3ActionLike[];
+    exitLen: number;
+    conditions: EncodedRuleConditionList;
+  }> = [];
+
+  let totalSize = ANALOG_RANGE_HEADER_SIZE;
+
+  for (let i = 0; i < ranges.length && activeRanges.length < MAX_ANALOG_RANGE_RULES; i++) {
+    const range = ranges[i];
+
+    if (range.enabled === false) continue;
+
+    if (range.conditions && range.conditions.length > 0 && segmentsByPin === undefined) {
+      segmentsByPin = buildSegmentsByPinMap(segments);
+    }
+
+    const enterActions = getAnalogRangeActions(range, "enter");
+    const exitActions = getAnalogRangeActions(range, "exit");
+    const enterLen = Math.min(enterActions.length, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE);
+    const exitLen = Math.min(exitActions.length, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE);
+
+    const conditions = encodeConditionListForWire(
+      range.conditions,
+      range.conditionLogic,
+      segmentsByPin,
     );
 
-  const totalSize = activeRanges.reduce(
-    (size, entry) =>
-      size +
+    totalSize +=
       ANALOG_RANGE_V3_RECORD_HEADER_SIZE +
-      entry.conditions.items.length * RULE_CONDITION_SIZE +
-      (entry.enterActions.length + entry.exitActions.length) * ANALOG_RANGE_ACTION_SIZE +
-      actionExtraBytes(entry.enterActions) +
-      actionExtraBytes(entry.exitActions),
-    ANALOG_RANGE_HEADER_SIZE,
-  );
+      conditions.items.length * RULE_CONDITION_SIZE +
+      (enterLen + exitLen) * ANALOG_RANGE_ACTION_SIZE;
+
+    for (let j = 0; j < enterLen; j++) {
+      if (enterActions[j].analogMode === "effect") totalSize += RULE_EFFECT_TRAILER_SIZE;
+    }
+
+    for (let j = 0; j < exitLen; j++) {
+      if (exitActions[j].analogMode === "effect") totalSize += RULE_EFFECT_TRAILER_SIZE;
+    }
+
+    activeRanges.push({
+      range,
+      enterActions,
+      enterLen,
+      exitActions,
+      exitLen,
+      conditions,
+    });
+  }
 
   const buffer = new Uint8Array(totalSize);
-  const view = new DataView(buffer.buffer);
   buffer[0] = MQTT_OPCODES.UPDATE_ANALOG_RANGE_RULES_V3;
   buffer[1] = inputPin & 0xff;
   buffer[2] = activeRanges.length & 0xff;
   let offset = ANALOG_RANGE_HEADER_SIZE;
 
-  const writeAction = (action: {
-    targetPin: string | number;
-    actionState?: boolean;
-    targetValue?: number | null;
-    analogMode?: "set" | "step" | "power" | "effect";
-    stepDelta?: number;
-    stepUnit?: "percent" | "raw";
-    powerToggle?: boolean;
-    effectConfig?: RuleEffectConfig;
-    actionType?: number;
-    delay?: number;
-  }) => {
-    const parsedPin = isJsonNumber(action.targetPin)
-      ? action.targetPin
-      : Number.parseInt(String(action.targetPin).trim(), 10);
-
-    const targetPin = Number.isInteger(parsedPin) ? parsedPin : -1;
-
-    const targetValue = encodeRuleActionTargetValue({
-      reqHold: 0,
-      targetPin: String(action.targetPin),
-      actionOn: Boolean(action.actionState),
-      targetValue: action.targetValue,
-      analogMode: action.analogMode,
-      stepDelta: action.stepDelta,
-      stepUnit: action.stepUnit,
-      powerToggle: action.powerToggle,
-      effectConfig: action.effectConfig,
-    });
-
-    const isExplicitSet =
-      (action.analogMode === undefined || action.analogMode === "set") && targetValue >= 0;
-
-    const actionState = isExplicitSet ? targetValue > 0 : Boolean(action.actionState);
-    const actionType = Math.min(2, Math.max(0, Math.round(action.actionType ?? 0)));
-
-    const analogMode =
-      action.analogMode === "step"
-        ? 1
-        : action.analogMode === "power"
-          ? 2
-          : action.analogMode === "effect"
-            ? 3
-            : 0;
-
-    const stepUnit = action.stepUnit === "raw" ? 1 : 0;
-    const powerToggle = action.powerToggle === true ? 1 : 0;
-    const delay = Math.min(60, Math.max(0, Math.round(action.delay ?? 0)));
-
-    const flags =
-      (actionState ? 0x01 : 0x00) |
-      (actionType << 1) |
-      (analogMode << 3) |
-      (stepUnit << 5) |
-      (powerToggle << 6);
-
-    view.setInt8(offset, targetPin);
-    buffer[offset + 1] = flags;
-    buffer[offset + 2] = delay;
-    view.setInt16(offset + 3, targetValue, true);
-    offset += ANALOG_RANGE_ACTION_SIZE;
-
-    if (action.analogMode === "effect") {
-      offset = writeBinaryEffectTrailer(buffer, view, offset, action.effectConfig);
-    }
-  };
-
-  for (const entry of activeRanges) {
+  for (let i = 0; i < activeRanges.length; i++) {
+    const entry = activeRanges[i];
     const range = entry.range;
+    const loBound = range.minValue <= range.maxValue ? range.minValue : range.maxValue;
+    const hiBound = range.minValue <= range.maxValue ? range.maxValue : range.minValue;
 
-    const minValue = Math.max(
-      0,
-      Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.min(range.minValue, range.maxValue))),
-    );
-
-    const maxValue = Math.max(
-      0,
-      Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(Math.max(range.minValue, range.maxValue))),
-    );
-
+    const minValue = Math.max(0, Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(loBound)));
+    const maxValue = Math.max(0, Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.round(hiBound)));
     const hysteresis = Math.max(0, Math.min(2047, Math.round(range.hysteresis ?? 0)));
-    view.setUint16(offset, minValue, true);
-    view.setUint16(offset + 2, maxValue, true);
-    view.setUint16(offset + 4, hysteresis, true);
+
+    writeUint16LE(buffer, offset, minValue);
+    writeUint16LE(buffer, offset + 2, maxValue);
+    writeUint16LE(buffer, offset + 4, hysteresis);
     buffer[offset + 6] = range.enabled === false ? 0 : 1;
-    buffer[offset + 7] = entry.enterActions.length;
-    buffer[offset + 8] = entry.exitActions.length;
+    buffer[offset + 7] = entry.enterLen;
+    buffer[offset + 8] = entry.exitLen;
     buffer[offset + 9] = entry.conditions.metaByte;
     offset += ANALOG_RANGE_V3_RECORD_HEADER_SIZE;
 
-    for (const condition of entry.conditions.items) {
+    const condItems = entry.conditions.items;
+
+    for (let c = 0; c < condItems.length; c++) {
+      const condition = condItems[c];
       buffer[offset++] = condition.sourcePin & 0xff;
       buffer[offset++] = condition.opCode & 0xff;
-      view.setUint16(offset, condition.value, true);
+      writeUint16LE(buffer, offset, condition.value);
       offset += 2;
-      view.setUint16(offset, condition.maxValue, true);
+      writeUint16LE(buffer, offset, condition.maxValue);
       offset += 2;
     }
 
-    for (const action of entry.enterActions) writeAction(action);
+    for (let j = 0; j < entry.enterLen; j++) {
+      offset = writeAnalogRangeV3Action(buffer, offset, entry.enterActions[j]);
+    }
 
-    for (const action of entry.exitActions) writeAction(action);
+    for (let j = 0; j < entry.exitLen; j++) {
+      offset = writeAnalogRangeV3Action(buffer, offset, entry.exitActions[j]);
+    }
   }
 
   return buffer;
@@ -1183,15 +1299,7 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
 export const publishUpdateAnalogRangeRulesCommand = (
   inputPin: number,
   ranges: readonly AnalogRangeRule[] = [],
-  segments?: readonly Pick<
-    Segment,
-    | "pin"
-    | "type"
-    | "adcResolution"
-    | "pwmResolution"
-    | "analogInputSource"
-    | "analogInterpretation"
-  >[],
+  segments?: readonly SegmentWireLookupItem[],
 ): boolean => {
   const buffer = encodeUpdateAnalogRangeRulesV3Frame(inputPin, ranges, segments);
 
@@ -1211,7 +1319,11 @@ const buildStartLightingEffectFrame = (params: {
   effect: RuleEffectConfig;
   durationSec?: number;
 }): Uint8Array => {
-  const validPins = params.pins.filter((pin) => isValidManagedPin(pin)).slice(0, 16);
+  const validPins: number[] = [];
+
+  for (let i = 0; i < params.pins.length && validPins.length < 16; i++) {
+    if (isValidManagedPin(params.pins[i])) validPins.push(params.pins[i]);
+  }
 
   if (validPins.length === 0) {
     throw new RangeError("At least one valid managed pin is required for lighting effect");
@@ -1221,13 +1333,12 @@ const buildStartLightingEffectFrame = (params: {
   const durationSec = Math.min(3600, Math.max(0, Math.round(params.durationSec ?? 0)));
 
   const buf = new Uint8Array(12 + validPins.length);
-  const view = new DataView(buf.buffer);
   buf[0] = MQTT_OPCODES.LIGHTING_EFFECT;
   buf[1] = 0x01;
   buf[2] = fx.effectType === "fade" ? 1 : 0;
-  view.setUint16(3, fx.intervalMs, true);
+  writeUint16LE(buf, 3, fx.intervalMs);
   buf[5] = fx.repeatCount & 0xff;
-  view.setUint16(6, durationSec, true);
+  writeUint16LE(buf, 6, durationSec);
   buf[8] = fx.minPercent & 0xff;
   buf[9] = fx.maxPercent & 0xff;
   buf[10] = resolveEndBehaviorCode(fx.endBehavior);
@@ -1245,7 +1356,12 @@ const buildStopLightingEffectFrame = (
   pins: readonly number[] = [],
   endBehavior: LightingEffectEndBehavior = "restore",
 ): Uint8Array => {
-  const validPins = pins.filter((pin) => isValidManagedPin(pin)).slice(0, 16);
+  const validPins: number[] = [];
+
+  for (let i = 0; i < pins.length && validPins.length < 16; i++) {
+    if (isValidManagedPin(pins[i])) validPins.push(pins[i]);
+  }
+
   const buf = new Uint8Array(4 + validPins.length);
 
   buf[0] = MQTT_OPCODES.LIGHTING_EFFECT;

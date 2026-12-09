@@ -1,4 +1,4 @@
-import { isJsonNumber, isJsonObject } from "@/lib/json";
+import { isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
 import type {
   ConditionLogic,
   Macro,
@@ -25,7 +25,6 @@ import {
 } from "@/features/iot/utils/analogInput";
 import {
   analogDutyToPercent,
-  clampAnalogValue,
   clampPwmResolution,
   getAnalogMaxDuty,
   hasExplicitAnalogTargetValue,
@@ -341,18 +340,53 @@ export function createDefaultMacroCondition(
   }
 }
 
-/**
- * Evaluates a single dashboard-side macro action condition against live state at click time.
- */
-export function evaluateMacroCondition(
-  condition: MacroActionCondition | undefined | null,
-  context: MacroEvaluationContext,
-): MacroConditionEvaluationResult {
-  if (!condition?.enabled) {
-    return { passed: true };
+function findSegmentByPin(
+  segments: readonly MacroSegmentSnapshot[],
+  pin: string,
+  segmentByPin?: Map<string, MacroSegmentSnapshot>,
+): MacroSegmentSnapshot | undefined {
+  if (segmentByPin !== undefined) {
+    return segmentByPin.get(pin);
   }
 
-  const now = context.now ?? new Date();
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+
+    if (seg.pin.trim() === pin) {
+      return seg;
+    }
+  }
+
+  return undefined;
+}
+
+function buildSegmentPinIndex(
+  segments: readonly MacroSegmentSnapshot[],
+): Map<string, MacroSegmentSnapshot> {
+  const index = new Map<string, MacroSegmentSnapshot>();
+
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    const pin = seg.pin.trim();
+
+    if (pin.length > 0 && !index.has(pin)) {
+      index.set(pin, seg);
+    }
+  }
+
+  return index;
+}
+
+const PASSED_CONDITION_RESULT: MacroConditionEvaluationResult = Object.freeze({ passed: true });
+
+function evaluateMacroConditionInternal(
+  condition: MacroActionCondition | undefined | null,
+  context: MacroEvaluationContext,
+  segmentByPin?: Map<string, MacroSegmentSnapshot>,
+): MacroConditionEvaluationResult {
+  if (!condition?.enabled) {
+    return PASSED_CONDITION_RESULT;
+  }
 
   switch (condition.parameter) {
     case "time_range": {
@@ -363,8 +397,11 @@ export function evaluateMacroCondition(
         return { passed: false, fallbackReason: "بازه زمانی شرط معتبر نیست." };
       }
 
-      const days = Array.isArray(condition.days) ? condition.days : [];
-      const dayMatches = days.length === 0 || days.includes(now.getDay());
+      const now = context.now ?? new Date();
+      const days = condition.days;
+
+      const dayMatches = !Array.isArray(days) || days.length === 0 || days.includes(now.getDay());
+
       const nowMin = now.getHours() * 60 + now.getMinutes();
 
       const inClockWindow =
@@ -375,21 +412,24 @@ export function evaluateMacroCondition(
       const isInsideSchedule = dayMatches && inClockWindow;
       const passed = condition.timeMode === "outside" ? !isInsideSchedule : isInsideSchedule;
 
-      return {
-        passed,
-        fallbackReason: passed ? undefined : "زمان فعلی با بازه مجاز تعریف‌شده هم‌خوانی ندارد.",
-      };
+      return passed
+        ? PASSED_CONDITION_RESULT
+        : {
+            passed: false,
+            fallbackReason: "زمان فعلی با بازه مجاز تعریف‌شده هم‌خوانی ندارد.",
+          };
     }
 
     case "digital_input":
     case "digital_output": {
-      const pin = String(condition.sourcePin ?? "").trim();
+      const rawSourcePin = condition.sourcePin;
+      const pin = isJsonString(rawSourcePin) ? rawSourcePin.trim() : "";
 
       if (!pin) {
         return { passed: false, fallbackReason: "پایه مرجع شرط انتخاب نشده است." };
       }
 
-      const segment = context.segments.find((s) => s.pin.trim() === pin);
+      const segment = findSegmentByPin(context.segments, pin, segmentByPin);
 
       const liveState = Object.hasOwn(context.pinsState, pin)
         ? Boolean(context.pinsState[pin])
@@ -398,22 +438,23 @@ export function evaluateMacroCondition(
       const expected = Boolean(condition.expectedState);
       const passed = liveState === expected;
 
-      return {
-        passed,
-        fallbackReason: passed
-          ? undefined
-          : `وضعیت «${segment?.title ?? `GPIO ${pin}`}» با شرط تعیین‌شده مطابقت ندارد.`,
-      };
+      return passed
+        ? PASSED_CONDITION_RESULT
+        : {
+            passed: false,
+            fallbackReason: `وضعیت «${segment?.title ?? `GPIO ${pin}`}» با شرط تعیین‌شده مطابقت ندارد.`,
+          };
     }
 
     case "analog_input": {
-      const pin = String(condition.sourcePin ?? "").trim();
+      const rawSourcePin = condition.sourcePin;
+      const pin = isJsonString(rawSourcePin) ? rawSourcePin.trim() : "";
 
       if (!pin) {
         return { passed: false, fallbackReason: "سنسور آنالوگ مرجع شرط انتخاب نشده است." };
       }
 
-      const segment = context.segments.find((s) => s.pin.trim() === pin);
+      const segment = findSegmentByPin(context.segments, pin, segmentByPin);
 
       const resolution = clampAdcResolution(
         context.pinsPwmResolution?.[pin] ?? segment?.adcResolution,
@@ -424,29 +465,35 @@ export function evaluateMacroCondition(
         : (segment?.analogValue ?? 0);
 
       const unit: MacroValueUnit = condition.unit ?? "percent";
+      let currentVal: number;
 
-      const interpretedRange = getAnalogInputDisplayRange(
-        normalizeAnalogInputInterpretation(
-          segment?.analogInterpretation,
-          segment?.analogInputSource ?? "sensor",
+      if (unit === "raw") {
+        currentVal = rawValue;
+      } else if (unit === "interpreted") {
+        const interpretedRange = getAnalogInputDisplayRange(
+          normalizeAnalogInputInterpretation(
+            segment?.analogInterpretation,
+            segment?.analogInputSource ?? "sensor",
+            segment?.adcResolution,
+          ),
           segment?.adcResolution,
-        ),
-        segment?.adcResolution,
-      );
+        );
 
-      if (unit === "interpreted" && interpretedRange.unit === "ADC") {
-        return {
-          passed: false,
-          fallbackReason: "برای شرط شدت نور یا دما، ابتدا سنسور آنالوگ را کالیبره کنید.",
-        };
+        if (interpretedRange.unit === "ADC") {
+          return {
+            passed: false,
+            fallbackReason: "برای شرط شدت نور یا دما، ابتدا سنسور آنالوگ را کالیبره کنید.",
+          };
+        }
+
+        currentVal = analogInputRawToDisplayValue(
+          rawValue,
+          segment?.analogInterpretation,
+          resolution,
+        );
+      } else {
+        currentVal = adcValueToPercent(rawValue, resolution);
       }
-
-      const currentVal =
-        unit === "raw"
-          ? rawValue
-          : unit === "interpreted"
-            ? analogInputRawToDisplayValue(rawValue, segment?.analogInterpretation, resolution)
-            : adcValueToPercent(rawValue, resolution);
 
       const op: MacroNumericOperator = isMacroNumericOperator(condition.operator)
         ? condition.operator
@@ -456,22 +503,23 @@ export function evaluateMacroCondition(
 
       const passed = compareNumericValue(currentVal, op, primary, condition.maxValue);
 
-      return {
-        passed,
-        fallbackReason: passed
-          ? undefined
-          : `مقدار سنسور «${segment?.title ?? `GPIO ${pin}`}» شرط تعیین‌شده را برآورده نمی‌کند.`,
-      };
+      return passed
+        ? PASSED_CONDITION_RESULT
+        : {
+            passed: false,
+            fallbackReason: `مقدار سنسور «${segment?.title ?? `GPIO ${pin}`}» شرط تعیین‌شده را برآورده نمی‌کند.`,
+          };
     }
 
     case "analog_output": {
-      const pin = String(condition.sourcePin ?? "").trim();
+      const rawSourcePin = condition.sourcePin;
+      const pin = isJsonString(rawSourcePin) ? rawSourcePin.trim() : "";
 
       if (!pin) {
         return { passed: false, fallbackReason: "خروجی آنالوگ مرجع شرط انتخاب نشده است." };
       }
 
-      const segment = context.segments.find((s) => s.pin.trim() === pin);
+      const segment = findSegmentByPin(context.segments, pin, segmentByPin);
 
       const resolution = clampPwmResolution(
         context.pinsPwmResolution?.[pin] ?? segment?.pwmResolution,
@@ -491,23 +539,23 @@ export function evaluateMacroCondition(
           : "is_on";
 
       if (op === "is_on") {
-        return {
-          passed: isOn,
-          fallbackReason: isOn
-            ? undefined
-            : `خروجی «${segment?.title ?? `GPIO ${pin}`}» روشن نیست.`,
-        };
+        return isOn
+          ? PASSED_CONDITION_RESULT
+          : {
+              passed: false,
+              fallbackReason: `خروجی «${segment?.title ?? `GPIO ${pin}`}» روشن نیست.`,
+            };
       }
 
       if (op === "is_off") {
         const isOff = !isOn && rawDuty === 0;
 
-        return {
-          passed: isOff,
-          fallbackReason: isOff
-            ? undefined
-            : `خروجی «${segment?.title ?? `GPIO ${pin}`}» خاموش نیست.`,
-        };
+        return isOff
+          ? PASSED_CONDITION_RESULT
+          : {
+              passed: false,
+              fallbackReason: `خروجی «${segment?.title ?? `GPIO ${pin}`}» خاموش نیست.`,
+            };
       }
 
       const unit: MacroValueUnit = condition.unit === "raw" ? "raw" : "percent";
@@ -517,15 +565,34 @@ export function evaluateMacroCondition(
 
       const passed = compareNumericValue(currentVal, op, primary, condition.maxValue);
 
-      return {
-        passed,
-        fallbackReason: passed
-          ? undefined
-          : `شدت خروجی «${segment?.title ?? `GPIO ${pin}`}» شرط تعیین‌شده را برآورده نمی‌کند.`,
-      };
+      return passed
+        ? PASSED_CONDITION_RESULT
+        : {
+            passed: false,
+            fallbackReason: `شدت خروجی «${segment?.title ?? `GPIO ${pin}`}» شرط تعیین‌شده را برآورده نمی‌کند.`,
+          };
     }
   }
 }
+
+/**
+ * Evaluates a single dashboard-side macro action condition against live state at click time.
+ */
+export function evaluateMacroCondition(
+  condition: MacroActionCondition | undefined | null,
+  context: MacroEvaluationContext,
+): MacroConditionEvaluationResult {
+  return evaluateMacroConditionInternal(condition, context);
+}
+
+interface MacroConditionListResult {
+  passed: boolean;
+  message?: string;
+}
+
+const PASSED_CONDITION_LIST_RESULT: MacroConditionListResult = Object.freeze({
+  passed: true,
+});
 
 /**
  * Evaluates every action of a clicked custom button (macro) in the dashboard,
@@ -537,60 +604,99 @@ function evaluateMacroConditionList(
   logic: ConditionLogic | undefined,
   context: MacroEvaluationContext,
   targetTitle: string,
-) {
-  const enabled = conditions.filter((c) => c.enabled);
+  segmentByPin: Map<string, MacroSegmentSnapshot>,
+): MacroConditionListResult {
+  const condCount = conditions.length;
 
-  if (enabled.length === 0) {
-    return { passed: true };
+  if (condCount === 0) {
+    return PASSED_CONDITION_LIST_RESULT;
   }
 
-  const failureMessages: string[] = [];
+  let enabledCount = 0;
 
   if (logic === "or") {
-    for (let i = 0; i < enabled.length; i++) {
-      const cond = enabled[i];
-      const res = evaluateMacroCondition(cond, context);
+    let firstFailureMessage: string | undefined;
+
+    for (let i = 0; i < condCount; i++) {
+      const cond = conditions[i];
+
+      if (!cond.enabled) continue;
+      enabledCount++;
+
+      const res = evaluateMacroConditionInternal(cond, context, segmentByPin);
 
       if (res.passed) {
-        return { passed: true };
+        return PASSED_CONDITION_LIST_RESULT;
       }
 
-      const msg = cond.failureMessage?.trim() || res.fallbackReason;
+      if (firstFailureMessage === undefined) {
+        const msg = cond.failureMessage?.trim() || res.fallbackReason;
 
-      if (msg) failureMessages.push(msg);
+        if (msg) firstFailureMessage = msg;
+      }
+    }
+
+    if (enabledCount === 0) {
+      return PASSED_CONDITION_LIST_RESULT;
     }
 
     return {
       passed: false,
-      message: failureMessages[0] || `هیچ‌یک از شرط‌های «${targetTitle}» برقرار نیست.`,
+      message: firstFailureMessage || `هیچ‌یک از شرط‌های «${targetTitle}» برقرار نیست.`,
     };
   }
 
-  for (let i = 0; i < enabled.length; i++) {
-    const cond = enabled[i];
-    const res = evaluateMacroCondition(cond, context);
+  let firstFailureMessage: string | undefined;
+  let extraFailureMessages: string[] | null = null;
+
+  for (let i = 0; i < condCount; i++) {
+    const cond = conditions[i];
+
+    if (!cond.enabled) continue;
+    enabledCount++;
+
+    const res = evaluateMacroConditionInternal(cond, context, segmentByPin);
 
     if (!res.passed) {
       const msg = cond.failureMessage?.trim() || res.fallbackReason;
 
-      if (msg) failureMessages.push(msg);
+      if (msg) {
+        if (firstFailureMessage === undefined) {
+          firstFailureMessage = msg;
+        } else if (msg !== firstFailureMessage) {
+          if (extraFailureMessages === null) {
+            extraFailureMessages = [firstFailureMessage, msg];
+          } else if (!extraFailureMessages.includes(msg)) {
+            extraFailureMessages.push(msg);
+          }
+        }
+      }
     }
   }
 
-  if (failureMessages.length > 0) {
+  if (extraFailureMessages !== null) {
     return {
       passed: false,
-      message: Array.from(new Set(failureMessages)).join(" • "),
+      message: extraFailureMessages.join(" • "),
     };
   }
 
-  return { passed: true };
+  if (firstFailureMessage !== undefined) {
+    return {
+      passed: false,
+      message: firstFailureMessage,
+    };
+  }
+
+  return PASSED_CONDITION_LIST_RESULT;
 }
 
 export function evaluateMacroExecution(
   macro: Macro,
   context: MacroEvaluationContext,
 ): MacroExecutionPlan {
+  const segmentByPin = buildSegmentPinIndex(context.segments);
+
   const resolvedByPin = new Map<
     string,
     | { kind: "digital"; targetPin: string; actionOn: boolean }
@@ -602,30 +708,35 @@ export function evaluateMacroExecution(
   const runningAnalogByPin = new Map<string, number>();
   const runningBoolByPin = new Map<string, boolean>();
   let passedCount = 0;
+  const actions = macro.actions;
 
-  for (let i = 0; i < macro.actions.length; i++) {
-    const rawAction = macro.actions[i];
+  for (let i = 0; i < actions.length; i++) {
+    const rawAction = actions[i];
 
     if (rawAction.actionKind === "http") {
       const httpCfg = normalizeMacroHttpRequest(rawAction.httpRequest);
 
       if (!httpCfg?.url) continue;
       const actionLabel = httpCfg.label || `${httpCfg.method} ${httpCfg.url}`;
+      const conds = getMacroActionConditions(rawAction);
 
-      const evalResult = evaluateMacroConditionList(
-        getMacroActionConditions(rawAction),
-        rawAction.conditionLogic,
-        context,
-        actionLabel,
-      );
+      if (conds.length > 0) {
+        const evalResult = evaluateMacroConditionList(
+          conds,
+          rawAction.conditionLogic,
+          context,
+          actionLabel,
+          segmentByPin,
+        );
 
-      if (!evalResult.passed) {
-        blockedActions.push({
-          action: rawAction,
-          index: i,
-          message: evalResult.message || `شرط اجرای درخواست «${actionLabel}» برقرار نیست.`,
-        });
-        continue;
+        if (!evalResult.passed) {
+          blockedActions.push({
+            action: rawAction,
+            index: i,
+            message: evalResult.message || `شرط اجرای درخواست «${actionLabel}» برقرار نیست.`,
+          });
+          continue;
+        }
       }
 
       passedCount += 1;
@@ -633,30 +744,33 @@ export function evaluateMacroExecution(
       continue;
     }
 
-    const action = macro.actions[i];
-    const targetPin = String(action.targetPin ?? "").trim();
+    const rawTargetPin = rawAction.targetPin;
+    const targetPin = isJsonString(rawTargetPin) ? rawTargetPin.trim() : "";
 
     if (!targetPin) continue;
 
-    const targetSeg = context.segments.find((s) => s.pin.trim() === targetPin);
-    const actionConditions = getMacroActionConditions(action);
+    const targetSeg = segmentByPin.get(targetPin);
+    const actionConditions = getMacroActionConditions(rawAction);
 
-    const evalResult = evaluateMacroConditionList(
-      actionConditions,
-      action.conditionLogic,
-      context,
-      targetSeg?.title ?? `GPIO ${targetPin}`,
-    );
+    if (actionConditions.length > 0) {
+      const targetTitle = targetSeg?.title ?? `GPIO ${targetPin}`;
 
-    if (!evalResult.passed) {
-      blockedActions.push({
-        action,
-        index: i,
-        message:
-          evalResult.message ||
-          `شرط اجرای عملیات روی «${targetSeg?.title ?? `GPIO ${targetPin}`}» برقرار نیست.`,
-      });
-      continue;
+      const evalResult = evaluateMacroConditionList(
+        actionConditions,
+        rawAction.conditionLogic,
+        context,
+        targetTitle,
+        segmentByPin,
+      );
+
+      if (!evalResult.passed) {
+        blockedActions.push({
+          action: rawAction,
+          index: i,
+          message: evalResult.message || `شرط اجرای عملیات روی «${targetTitle}» برقرار نیست.`,
+        });
+        continue;
+      }
     }
 
     passedCount += 1;
@@ -665,7 +779,7 @@ export function evaluateMacroExecution(
       resolvedByPin.set(
         targetPin,
         resolveAnalogSegmentMacroDispatch(
-          action,
+          rawAction,
           targetPin,
           targetSeg,
           context,
@@ -676,22 +790,10 @@ export function evaluateMacroExecution(
       continue;
     }
 
-    if (isAnalogOutputSegment(targetSeg) && hasExplicitAnalogTargetValue(action.targetValue)) {
-      const resolution = clampPwmResolution(
-        context.pinsPwmResolution?.[targetPin] ?? targetSeg?.pwmResolution,
-      );
-
-      const clampedDuty = clampAnalogValue(action.targetValue, resolution);
-      resolvedByPin.set(targetPin, {
-        kind: "analog",
-        targetPin,
-        targetValue: clampedDuty,
-        actionOn: clampedDuty > 0,
-      });
-    } else if (hasExplicitAnalogTargetValue(action.targetValue)) {
+    if (hasExplicitAnalogTargetValue(rawAction.targetValue)) {
       const clampedDuty = Math.min(
         MAX_ANALOG_OUTPUT_VALUE,
-        Math.max(0, Math.round(action.targetValue)),
+        Math.max(0, Math.round(rawAction.targetValue)),
       );
 
       resolvedByPin.set(targetPin, {
@@ -704,7 +806,7 @@ export function evaluateMacroExecution(
       resolvedByPin.set(targetPin, {
         kind: "digital",
         targetPin,
-        actionOn: Boolean(action.actionOn),
+        actionOn: Boolean(rawAction.actionOn),
       });
     }
   }
@@ -886,7 +988,9 @@ export function normalizeRuleGuardCondition(
     return { ...rest, parameter: "time_range" };
   }
 
-  const normalizedParameter: SegmentConditionParameter = isSegmentConditionParameter(normalized.parameter)
+  const normalizedParameter: SegmentConditionParameter = isSegmentConditionParameter(
+    normalized.parameter,
+  )
     ? normalized.parameter
     : "digital_input";
 
@@ -902,55 +1006,69 @@ export function normalizeRuleGuardCondition(
  * `{ targetPin, actionOn }` actions untouched when no analog value or condition is present.
  */
 export function normalizeMacroRecord(raw: Macro): Macro {
-  const normalizedActions: MacroAction[] = Array.isArray(raw.actions)
-    ? raw.actions.map((action) => {
-        const normalizedExtended = normalizeExtendedMacroAction(
-          action,
-          normalizeMacroActionCondition,
-        );
+  const normalizedActions: MacroAction[] = [];
 
-        if (normalizedExtended) return normalizedExtended;
-        const hasAnalog = hasExplicitAnalogTargetValue(action.targetValue);
+  if (Array.isArray(raw.actions)) {
+    for (let i = 0; i < raw.actions.length; i++) {
+      const action = raw.actions[i];
 
-        const clampedTargetValue = hasExplicitAnalogTargetValue(action.targetValue)
-          ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)))
+      const normalizedExtended = normalizeExtendedMacroAction(
+        action,
+        normalizeMacroActionCondition,
+      );
+
+      if (normalizedExtended) {
+        normalizedActions.push(normalizedExtended);
+        continue;
+      }
+
+      const rawTargetValue = action.targetValue;
+
+      const clampedTargetValue = hasExplicitAnalogTargetValue(rawTargetValue)
+        ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(rawTargetValue)))
+        : undefined;
+
+      const hasConditionsArray = Array.isArray(action.conditions);
+      let normalizedConditions: MacroActionCondition[] | undefined;
+
+      if (hasConditionsArray && action.conditions!.length > 0) {
+        normalizedConditions = [];
+
+        for (let c = 0; c < action.conditions!.length; c++) {
+          const norm = normalizeMacroActionCondition(action.conditions![c]);
+
+          if (norm) normalizedConditions.push(norm);
+        }
+      }
+
+      const normalizedLegacyCondition =
+        !hasConditionsArray && action.condition
+          ? normalizeMacroActionCondition(action.condition)
           : undefined;
 
-        const hasConditionsArray = Array.isArray(action.conditions);
+      const nextAction: MacroAction = {
+        targetPin: String(action.targetPin ?? "").trim(),
+        actionOn:
+          clampedTargetValue !== undefined ? clampedTargetValue > 0 : Boolean(action.actionOn),
+      };
 
-        const normalizedConditions = hasConditionsArray
-          ? action
-              .conditions!.map((c) => normalizeMacroActionCondition(c))
-              .filter((c): c is MacroActionCondition => Boolean(c))
-          : undefined;
+      if (clampedTargetValue !== undefined) {
+        nextAction.targetValue = clampedTargetValue;
+      }
 
-        const normalizedLegacyCondition =
-          !hasConditionsArray && action.condition
-            ? normalizeMacroActionCondition(action.condition)
-            : undefined;
+      if (normalizedConditions && normalizedConditions.length > 0) {
+        nextAction.conditions = normalizedConditions;
 
-        const nextAction: MacroAction = {
-          targetPin: String(action.targetPin ?? "").trim(),
-          actionOn: hasAnalog ? (clampedTargetValue ?? 0) > 0 : Boolean(action.actionOn),
-        };
-
-        if (clampedTargetValue !== undefined) {
-          nextAction.targetValue = clampedTargetValue;
+        if (action.conditionLogic === "or" && normalizedConditions.length > 1) {
+          nextAction.conditionLogic = "or";
         }
+      } else if (normalizedLegacyCondition) {
+        nextAction.condition = normalizedLegacyCondition;
+      }
 
-        if (normalizedConditions && normalizedConditions.length > 0) {
-          nextAction.conditions = normalizedConditions;
-
-          if (action.conditionLogic === "or" && normalizedConditions.length > 1) {
-            nextAction.conditionLogic = "or";
-          }
-        } else if (normalizedLegacyCondition) {
-          nextAction.condition = normalizedLegacyCondition;
-        }
-
-        return nextAction;
-      })
-    : [];
+      normalizedActions.push(nextAction);
+    }
+  }
 
   const normalizedMacro: Macro = {
     id: String(raw.id ?? ""),
@@ -976,6 +1094,19 @@ export function validateMacroDraft(
     return "حداقل یک عملیات اضافه کنید.";
   }
 
+  const controllableByPin = new Map<string, MacroSegmentSnapshot>();
+
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i];
+
+    if (!isControllableMacroOutput(segment)) continue;
+    const pin = segment.pin.trim();
+
+    if (!controllableByPin.has(pin)) {
+      controllableByPin.set(pin, segment);
+    }
+  }
+
   for (let i = 0; i < actions.length; i++) {
     const action = actions[i];
     const indexLabel = i + 1;
@@ -994,10 +1125,7 @@ export function validateMacroDraft(
     }
 
     const targetPin = String(action.targetPin ?? "").trim();
-
-    const targetSegment = segments.find(
-      (segment) => isControllableMacroOutput(segment) && segment.pin.trim() === targetPin,
-    );
+    const targetSegment = controllableByPin.get(targetPin);
 
     if (!targetSegment) {
       return `عملیات ${indexLabel}: پایه خروجی انتخاب‌شده معتبر نیست.`;

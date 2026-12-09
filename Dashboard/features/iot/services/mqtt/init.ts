@@ -51,8 +51,15 @@ export interface StateUpdateQueue {
  * Coalesces high-frequency MQTT digital, analog PWM, resolution, and timer clears
  * into a single animation-frame flush while capping memory under pathological broker traffic.
  */
+const TELEMETRY_ANALOG_BIT = 1;
+const TELEMETRY_NONZERO_BIT = 2;
+const TELEMETRY_RESOLUTION_BIT = 4;
+const TELEMETRY_TIMER_CLEAR_BIT = 8;
+const TELEMETRY_CLEAR_ANALOG_BIT = 16;
+
 export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUpdateQueue {
   const maxPending = Math.max(1, deps.maxPending ?? MAX_PENDING_PIN_UPDATES);
+  const canScheduleFrame = Boolean(deps.scheduleFrame || typeof window !== "undefined");
 
   const scheduleFrame =
     deps.scheduleFrame ??
@@ -74,7 +81,91 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
 
   let pendingStateUpdates = new Map<string, PinTelemetryPatch>();
   let processingStateUpdates = new Map<string, PinTelemetryPatch>();
+  let pendingTelemetryMask = 0;
   let updateRafId: number | null = null;
+
+  const applyDigitalBatch = (prev: Record<string, boolean>): Record<string, boolean> => {
+    let next = prev;
+    let changed = false;
+
+    for (const [pinId, patch] of processingStateUpdates) {
+      if (prev[pinId] !== patch.state) {
+        if (!changed) {
+          next = { ...prev };
+          changed = true;
+        }
+
+        next[pinId] = patch.state;
+      }
+    }
+
+    return changed ? next : prev;
+  };
+
+  const applyAnalogBatch = (prev: Record<string, number>): Record<string, number> => {
+    let changed = false;
+    let next = prev;
+
+    for (const [pinId, patch] of processingStateUpdates) {
+      const targetVal =
+        patch.analogValue !== undefined
+          ? patch.analogValue
+          : patch.clearAnalogOnOff && Object.hasOwn(prev, pinId)
+            ? 0
+            : undefined;
+
+      if (targetVal !== undefined && prev[pinId] !== targetVal) {
+        if (!changed) {
+          next = { ...prev };
+          changed = true;
+        }
+
+        next[pinId] = targetVal;
+      }
+    }
+
+    return changed ? next : prev;
+  };
+
+  const applyNonZeroBatch = (prev: Record<string, number>): Record<string, number> => {
+    let changed = false;
+    let next = prev;
+
+    for (const [pinId, patch] of processingStateUpdates) {
+      const val = patch.analogValue;
+
+      if (val !== undefined && val > 0 && prev[pinId] !== val) {
+        if (!changed) {
+          next = { ...prev };
+          changed = true;
+        }
+
+        next[pinId] = val;
+      }
+    }
+
+    return changed ? next : prev;
+  };
+
+  const applyResolutionBatch = (prev: Record<string, number>): Record<string, number> => {
+    let changed = false;
+    let next = prev;
+
+    for (const [pinId, patch] of processingStateUpdates) {
+      const res = patch.resolution;
+
+      if (res !== undefined && prev[pinId] !== res) {
+        if (!changed) {
+          next = { ...prev };
+          changed = true;
+        }
+
+        next[pinId] = res;
+      }
+    }
+
+    return changed ? next : prev;
+  };
 
   const flushStateUpdates = () => {
     if (updateRafId !== null) {
@@ -90,149 +181,42 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
     processingStateUpdates = temp;
     pendingStateUpdates.clear();
 
+    const telemetryMask = pendingTelemetryMask;
+    pendingTelemetryMask = 0;
+
     // 1. Batch digital pin states (short-circuit when unchanged)
-    applyPinsState((prev) => {
-      let hasChange = false;
-
-      for (const [pinId, patch] of processingStateUpdates) {
-        if (prev[pinId] !== patch.state) {
-          hasChange = true;
-          break;
-        }
-      }
-
-      if (!hasChange) return prev;
-
-      const next = { ...prev };
-
-      for (const [pinId, patch] of processingStateUpdates) {
-        next[pinId] = patch.state;
-      }
-
-      return next;
-    });
+    applyPinsState(applyDigitalBatch);
 
     // 2. Batch analog PWM, last non-zero, resolution, and timer clears in the same frame
-    let needsSnapshot = false;
-
-    for (const [, patch] of processingStateUpdates) {
-      if (
-        patch.analogValue !== undefined ||
-        patch.clearAnalogOnOff ||
-        patch.resolution !== undefined ||
-        patch.clearAutoOffTimer
-      ) {
-        needsSnapshot = true;
-        break;
-      }
-    }
-
-    if (needsSnapshot) {
+    if (telemetryMask !== 0) {
       const snapshot = getSnapshot();
-      let hasAnalogPatches = false;
-      let hasNonZeroPatches = false;
-      let hasResolutionPatches = false;
-      let hasTimerClears = false;
 
-      for (const [pinId, patch] of processingStateUpdates) {
-        if (patch.analogValue !== undefined) {
-          hasAnalogPatches = true;
-
-          if (patch.analogValue > 0) hasNonZeroPatches = true;
-        } else if (patch.clearAnalogOnOff && Object.hasOwn(snapshot.pinsAnalogValue, pinId)) {
-          hasAnalogPatches = true;
-        }
-
-        if (patch.resolution !== undefined) {
-          hasResolutionPatches = true;
-        }
-
-        if (patch.clearAutoOffTimer && (snapshot.autoOffRemaining[pinId] ?? 0) !== 0) {
-          hasTimerClears = true;
-        }
-      }
-
-      if (hasTimerClears) {
-        const nextTimers = { ...snapshot.autoOffRemaining };
+      if ((telemetryMask & TELEMETRY_TIMER_CLEAR_BIT) !== 0) {
+        let nextTimers: Record<string, number> | null = null;
+        const currentTimers = snapshot.autoOffRemaining;
 
         for (const [pinId, patch] of processingStateUpdates) {
-          if (patch.clearAutoOffTimer && (nextTimers[pinId] ?? 0) !== 0) {
+          if (patch.clearAutoOffTimer && (currentTimers[pinId] ?? 0) !== 0) {
+            if (!nextTimers) nextTimers = { ...currentTimers };
             nextTimers[pinId] = 0;
           }
         }
 
-        snapshot.setAutoOffRemaining(nextTimers);
+        if (nextTimers) {
+          snapshot.setAutoOffRemaining(nextTimers);
+        }
       }
 
-      if (hasAnalogPatches) {
-        snapshot.setPinsAnalogValue((prev) => {
-          let changed = false;
-          let next = prev;
-
-          for (const [pinId, patch] of processingStateUpdates) {
-            const targetVal =
-              patch.analogValue !== undefined
-                ? patch.analogValue
-                : patch.clearAnalogOnOff && Object.hasOwn(prev, pinId)
-                  ? 0
-                  : undefined;
-
-            if (targetVal !== undefined && prev[pinId] !== targetVal) {
-              if (!changed) {
-                next = { ...prev };
-                changed = true;
-              }
-
-              next[pinId] = targetVal;
-            }
-          }
-
-          return changed ? next : prev;
-        });
+      if ((telemetryMask & (TELEMETRY_ANALOG_BIT | TELEMETRY_CLEAR_ANALOG_BIT)) !== 0) {
+        snapshot.setPinsAnalogValue(applyAnalogBatch);
       }
 
-      if (hasNonZeroPatches) {
-        snapshot.setPinsLastNonZeroValue((prev) => {
-          let changed = false;
-          let next = prev;
-
-          for (const [pinId, patch] of processingStateUpdates) {
-            if (
-              patch.analogValue !== undefined &&
-              patch.analogValue > 0 &&
-              prev[pinId] !== patch.analogValue
-            ) {
-              if (!changed) {
-                next = { ...prev };
-                changed = true;
-              }
-
-              next[pinId] = patch.analogValue;
-            }
-          }
-
-          return changed ? next : prev;
-        });
+      if ((telemetryMask & TELEMETRY_NONZERO_BIT) !== 0) {
+        snapshot.setPinsLastNonZeroValue(applyNonZeroBatch);
       }
 
-      if (hasResolutionPatches) {
-        snapshot.setPinsPwmResolution((prev) => {
-          let changed = false;
-          let next = prev;
-
-          for (const [pinId, patch] of processingStateUpdates) {
-            if (patch.resolution !== undefined && prev[pinId] !== patch.resolution) {
-              if (!changed) {
-                next = { ...prev };
-                changed = true;
-              }
-
-              next[pinId] = patch.resolution;
-            }
-          }
-
-          return changed ? next : prev;
-        });
+      if ((telemetryMask & TELEMETRY_RESOLUTION_BIT) !== 0) {
+        snapshot.setPinsPwmResolution(applyResolutionBatch);
       }
     }
 
@@ -250,34 +234,60 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
     processingStateUpdates.clear();
   };
 
+  const handleScheduledFlush = () => {
+    updateRafId = null;
+    flushStateUpdates();
+  };
+
   const queueStateUpdate = (
     pinId: string,
     state: boolean,
     telemetry?: Omit<PinTelemetryPatch, "state">,
   ) => {
+    const analogValue = telemetry?.analogValue;
+    const clearAnalogOnOff = telemetry?.clearAnalogOnOff;
+    const resolution = telemetry?.resolution;
+    const clearAutoOffTimer = telemetry?.clearAutoOffTimer;
+
+    if (analogValue !== undefined) {
+      pendingTelemetryMask |= TELEMETRY_ANALOG_BIT;
+
+      if (analogValue > 0) pendingTelemetryMask |= TELEMETRY_NONZERO_BIT;
+    } else if (clearAnalogOnOff) {
+      pendingTelemetryMask |= TELEMETRY_CLEAR_ANALOG_BIT;
+    }
+
+    if (resolution !== undefined) {
+      pendingTelemetryMask |= TELEMETRY_RESOLUTION_BIT;
+    }
+
+    if (clearAutoOffTimer) {
+      pendingTelemetryMask |= TELEMETRY_TIMER_CLEAR_BIT;
+    }
+
     const existing = pendingStateUpdates.get(pinId);
 
     if (existing) {
       existing.state = state;
 
-      if (telemetry?.analogValue !== undefined) {
-        existing.analogValue = telemetry.analogValue;
+      if (analogValue !== undefined) {
+        existing.analogValue = analogValue;
         existing.clearAnalogOnOff = false;
-      } else if (telemetry?.clearAnalogOnOff !== undefined) {
-        existing.clearAnalogOnOff = telemetry.clearAnalogOnOff;
+      } else if (clearAnalogOnOff !== undefined) {
+        existing.clearAnalogOnOff = clearAnalogOnOff;
 
-        if (telemetry.clearAnalogOnOff) {
-          delete existing.analogValue;
+        if (clearAnalogOnOff) {
+          existing.analogValue = undefined;
         }
       }
 
-      if (telemetry?.resolution !== undefined) {
-        existing.resolution = telemetry.resolution;
+      if (resolution !== undefined) {
+        existing.resolution = resolution;
       }
 
-      existing.clearAutoOffTimer = Boolean(
-        telemetry?.clearAutoOffTimer || existing.clearAutoOffTimer,
-      );
+      if (clearAutoOffTimer) {
+        existing.clearAutoOffTimer = true;
+      }
     } else {
       if (pendingStateUpdates.size >= maxPending) {
         const oldestKey = pendingStateUpdates.keys().next().value;
@@ -289,19 +299,15 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
 
       pendingStateUpdates.set(pinId, {
         state,
-        analogValue: telemetry?.analogValue,
-        clearAnalogOnOff:
-          telemetry?.analogValue !== undefined ? false : telemetry?.clearAnalogOnOff,
-        resolution: telemetry?.resolution,
-        clearAutoOffTimer: Boolean(telemetry?.clearAutoOffTimer),
+        analogValue,
+        clearAnalogOnOff: analogValue !== undefined ? false : clearAnalogOnOff,
+        resolution,
+        clearAutoOffTimer: Boolean(clearAutoOffTimer),
       });
     }
 
-    if (updateRafId === null && (deps.scheduleFrame || typeof window !== "undefined")) {
-      updateRafId = scheduleFrame(() => {
-        updateRafId = null;
-        flushStateUpdates();
-      });
+    if (updateRafId === null && canScheduleFrame) {
+      updateRafId = scheduleFrame(handleScheduledFlush);
     }
   };
 
@@ -311,6 +317,7 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
       updateRafId = null;
     }
 
+    pendingTelemetryMask = 0;
     pendingStateUpdates.clear();
     processingStateUpdates.clear();
   };

@@ -48,6 +48,14 @@ export * from "./utils/macroEngine";
 
 export * from "./utils/outputDevice";
 
+export { validateEsp32Pin } from "./utils/pinValidation";
+
+export {
+  extractVoiceStateIntent,
+  normalizeSemanticVoicePhrase,
+  normalizeStrictVoicePhrase,
+} from "./utils/voiceIntentMatching";
+
 export * from "./services/cloudflareService";
 
 export * from "./services/mqttService";

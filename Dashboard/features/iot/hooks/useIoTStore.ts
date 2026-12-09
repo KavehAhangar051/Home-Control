@@ -25,12 +25,17 @@ const createIoTStoreState: StateCreator<IoTStoreState, [], []> = (...a) => ({
   ...createAestheticSlice(...a),
 });
 
-export const useIoTStore = create<IoTStoreState>()(
-  devtools(subscribeWithSelector(createIoTStoreState), {
-    name: "HomeControlIoTStore",
-    enabled: process.env.NODE_ENV === "development",
-  }),
-);
+const iotStoreCreator = subscribeWithSelector(createIoTStoreState);
+
+export const useIoTStore =
+  process.env.NODE_ENV === "development"
+    ? create<IoTStoreState>()(
+        devtools(iotStoreCreator, {
+          name: "HomeControlIoTStore",
+          enabled: true,
+        }),
+      )
+    : create<IoTStoreState>()(iotStoreCreator);
 
 /**
  * Personal presentation settings are persisted in the dedicated browser-local

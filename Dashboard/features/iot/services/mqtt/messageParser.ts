@@ -108,22 +108,38 @@ export function toBooleanPinState(value: RawPinStateValue): boolean {
   return value === true || value === 1 || value === "1" || value === "true";
 }
 
-function decodePayloadText(payload: Uint8Array): string {
-  return textDecoder.decode(payload);
-}
-
 function resolveMqttPinId(rawPin: string | number): string {
-  return Number.isInteger(rawPin) && Number(rawPin) >= 0 && Number(rawPin) < 256
-    ? PIN_ID_STRINGS[Number(rawPin)]
-    : String(rawPin);
+  if (isJsonNumber(rawPin)) {
+    return rawPin >= 0 && rawPin < 256 && (rawPin | 0) === rawPin
+      ? PIN_ID_STRINGS[rawPin]
+      : String(rawPin);
+  }
+
+  return rawPin;
 }
 
 function parseOptionalNumericValue(raw: RawPinStateValue): number | undefined {
-  return isJsonNumber(raw) ? Math.min(4095, Math.max(0, Math.round(raw))) : undefined;
+  if (!isJsonNumber(raw)) return undefined;
+
+  if (raw <= 0) return 0;
+
+  if (raw >= 4095) return 4095;
+
+  const floored = raw | 0;
+
+  return floored === raw ? raw : Math.round(raw);
 }
 
 function parseOptionalResolution(raw: RawPinStateValue): number | undefined {
-  return isJsonNumber(raw) && raw >= 8 && raw <= 12 ? Math.round(raw) : undefined;
+  if (!isJsonNumber(raw) || raw < 8 || raw > 12) return undefined;
+
+  const floored = raw | 0;
+
+  return floored === raw ? raw : Math.round(raw);
+}
+
+function toFiniteNumber(raw: RawPinStateValue): number {
+  return isJsonNumber(raw) ? raw : Number(raw);
 }
 
 /**
@@ -134,7 +150,7 @@ export function parseMqttStatusMessage(payload: Uint8Array): ParsedMqttStatusMes
     return { kind: "ignored" };
   }
 
-  const strPayload = decodePayloadText(payload).trim();
+  const strPayload = textDecoder.decode(payload).trim();
 
   if (strPayload === "offline" || strPayload === "OFFLINE") {
     return { kind: "offline" };
@@ -180,44 +196,11 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
     // Ignore them to prevent stale output states overwriting the current UI.
     if (cmdType === 123) {
       // SAFETY: cmdType === 123 ('{') guarantees JSON object text parsed with field guards below
-      const data = JSON.parse(decodePayloadText(payload)) as MqttStateSyncPayload;
+      const data = JSON.parse(textDecoder.decode(payload)) as MqttStateSyncPayload;
+      const msgType = data.type;
 
       if (
-        data.type === "aux_node_ack" &&
-        (data.action === "upsert" || data.action === "delete") &&
-        (data.id !== undefined || data.nodeId !== undefined)
-      ) {
-        const parsedNodeId = Number(data.id ?? data.nodeId);
-
-        if (Number.isInteger(parsedNodeId) && parsedNodeId >= 0 && parsedNodeId <= 16) {
-          const parsedCap = Number(data.cap);
-          const parsedChip = Number(data.chip);
-
-          const acknowledgement: Extract<ParsedMqttStateMessage, { kind: "aux_node_ack" }> = {
-            kind: "aux_node_ack",
-            action: data.action,
-            id: parsedNodeId,
-            nodeId: parsedNodeId,
-          };
-
-          if (isJsonString(data.mac) && data.mac.trim().length > 0) {
-            acknowledgement.mac = data.mac.trim().toUpperCase();
-          }
-
-          if (Number.isInteger(parsedCap) && parsedCap >= 1 && parsedCap <= 32) {
-            acknowledgement.cap = parsedCap;
-          }
-
-          if (Number.isInteger(parsedChip) && parsedChip >= 0 && parsedChip <= 5) {
-            acknowledgement.chip = parsedChip;
-          }
-
-          return acknowledgement;
-        }
-      }
-
-      if (
-        data.type === "pin_update" &&
+        msgType === "pin_update" &&
         data.pin !== undefined &&
         (data.state !== undefined || data.value !== undefined)
       ) {
@@ -242,95 +225,103 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         };
       }
 
-      if (data.type === "state_sync" && data.states && !Array.isArray(data.states)) {
+      if (msgType === "state_sync" && data.states && !Array.isArray(data.states)) {
         const normalizedStates: Record<string, boolean> = {};
+        const normalizedTimers: Record<string, number> = {};
         const rawStates = data.states;
 
         for (const key in rawStates) {
           if (Object.hasOwn(rawStates, key)) {
             normalizedStates[key] = toBooleanPinState(rawStates[key]);
+            normalizedTimers[key] = 0;
           }
         }
 
         // A state snapshot is authoritative: missing timer metadata means
         // that the pin has no restorable Dashboard auto-off countdown.
-        const normalizedTimers: Record<string, number> = {};
+        const rawTimers = data.timers;
 
-        for (const key in normalizedStates) {
-          if (Object.hasOwn(normalizedStates, key)) normalizedTimers[key] = 0;
-        }
-
-        const rawTimers = data.timers ?? {};
-
-        for (const key in rawTimers) {
-          if (Object.hasOwn(rawTimers, key)) {
-            const seconds = Number(rawTimers[key]);
-            const isPinOn = normalizedStates[key] === true;
-            normalizedTimers[key] =
-              isPinOn && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 0;
+        if (rawTimers !== undefined && rawTimers !== null) {
+          for (const key in rawTimers) {
+            if (Object.hasOwn(rawTimers, key)) {
+              const seconds = toFiniteNumber(rawTimers[key]);
+              normalizedTimers[key] =
+                normalizedStates[key] === true && Number.isFinite(seconds) && seconds > 0
+                  ? Math.ceil(seconds)
+                  : 0;
+            }
           }
         }
 
         let normalizedValues: Record<string, number> | undefined;
+        const rawValues = data.values;
 
-        if (data.values && !Array.isArray(data.values)) {
+        if (rawValues && !Array.isArray(rawValues)) {
           normalizedValues = {};
 
-          for (const key in data.values) {
-            if (Object.hasOwn(data.values, key)) {
-              const num = Number(data.values[key]);
+          for (const key in rawValues) {
+            if (Object.hasOwn(rawValues, key)) {
+              const num = toFiniteNumber(rawValues[key]);
 
               if (Number.isFinite(num)) {
-                normalizedValues[key] = Math.min(4095, Math.max(0, Math.round(num)));
+                normalizedValues[key] =
+                  num <= 0 ? 0 : num >= 4095 ? 4095 : (num | 0) === num ? num : Math.round(num);
               }
             }
           }
         }
 
         let normalizedResolutions: Record<string, number> | undefined;
+        const rawResolutions = data.resolutions;
 
-        if (data.resolutions && !Array.isArray(data.resolutions)) {
+        if (rawResolutions && !Array.isArray(rawResolutions)) {
           normalizedResolutions = {};
 
-          for (const key in data.resolutions) {
-            if (Object.hasOwn(data.resolutions, key)) {
-              const res = Number(data.resolutions[key]);
+          for (const key in rawResolutions) {
+            if (Object.hasOwn(rawResolutions, key)) {
+              const res = toFiniteNumber(rawResolutions[key]);
 
               if (Number.isFinite(res) && res >= 8 && res <= 12) {
-                normalizedResolutions[key] = Math.round(res);
+                normalizedResolutions[key] = (res | 0) === res ? res : Math.round(res);
               }
             }
           }
         }
 
         let normalizedIds: Record<string, string> | undefined;
+        const rawIds = data.ids;
 
-        if (isParsedJsonObject(data.ids)) {
+        if (isParsedJsonObject(rawIds)) {
           normalizedIds = {};
 
-          for (const key in data.ids) {
-            if (Object.hasOwn(data.ids, key) && isJsonString(data.ids[key])) {
-              const trimmed = data.ids[key].trim();
+          for (const key in rawIds) {
+            if (Object.hasOwn(rawIds, key)) {
+              const idVal = rawIds[key];
 
-              if (trimmed.length > 0 && trimmed.length <= 31) {
-                normalizedIds[key] = trimmed;
+              if (isJsonString(idVal)) {
+                const trimmed = idVal.trim();
+
+                if (trimmed.length > 0 && trimmed.length <= 31) {
+                  normalizedIds[key] = trimmed;
+                }
               }
             }
           }
         }
 
         let normalizedVirtual: Record<string, ParsedStateSyncVirtualEntry> | undefined;
+        const rawVirtual = data.virtual;
 
-        if (isParsedJsonObject(data.virtual)) {
+        if (isParsedJsonObject(rawVirtual)) {
           normalizedVirtual = {};
 
-          for (const key in data.virtual) {
-            if (!Object.hasOwn(data.virtual, key)) continue;
-            const rawEntry = data.virtual[key];
+          for (const key in rawVirtual) {
+            if (!Object.hasOwn(rawVirtual, key)) continue;
+            const rawEntry = rawVirtual[key];
 
             if (isParsedJsonObject(rawEntry)) {
-              const node = Number(rawEntry.node);
-              const rpin = Number(rawEntry.rpin);
+              const node = isJsonNumber(rawEntry.node) ? rawEntry.node : Number(rawEntry.node);
+              const rpin = isJsonNumber(rawEntry.rpin) ? rawEntry.rpin : Number(rawEntry.rpin);
 
               if (
                 Number.isInteger(node) &&
@@ -349,36 +340,39 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         let normalizedNodes: ParsedStateSyncNodeEntry[] | undefined;
 
         if (Array.isArray(data.nodes)) {
+          const rawNodes = data.nodes;
           normalizedNodes = [];
 
-          for (let i = 0; i < data.nodes.length; i++) {
-            const rawNode = data.nodes[i];
+          for (let i = 0; i < rawNodes.length; i++) {
+            const rec = rawNodes[i];
 
-            if (!isParsedJsonObject(rawNode)) continue;
+            if (!isParsedJsonObject(rec)) continue;
 
-            const rec = rawNode;
+            const id = isJsonNumber(rec.id) ? rec.id : Number(rec.id);
 
-            const id = Number(rec.id);
-            const cap = Number(rec.cap);
-            const chip = Number(rec.chip);
+            if (!Number.isInteger(id) || id < 1 || id > 16) continue;
+
             const mac = isJsonString(rec.mac) ? rec.mac.trim().toUpperCase() : "";
+
+            if (mac.length === 0) continue;
+
+            const cap = isJsonNumber(rec.cap) ? rec.cap : Number(rec.cap);
+            const chip = isJsonNumber(rec.chip) ? rec.chip : Number(rec.chip);
             const name = isJsonString(rec.name) ? rec.name.trim() : "";
 
-            if (Number.isInteger(id) && id >= 1 && id <= 16 && mac.length > 0) {
-              const normalizedNode: ParsedStateSyncNodeEntry = {
-                id,
-                mac,
-                cap: Number.isInteger(cap) && cap >= 1 && cap <= 32 ? cap : 4,
-                chip: Number.isInteger(chip) && chip >= 0 && chip <= 5 ? chip : 0,
-                name,
-              };
+            const normalizedNode: ParsedStateSyncNodeEntry = {
+              id,
+              mac,
+              cap: Number.isInteger(cap) && cap >= 1 && cap <= 32 ? cap : 4,
+              chip: Number.isInteger(chip) && chip >= 0 && chip <= 5 ? chip : 0,
+              name,
+            };
 
-              if (isJsonBoolean(rec.online)) {
-                normalizedNode.online = rec.online;
-              }
-
-              normalizedNodes.push(normalizedNode);
+            if (isJsonBoolean(rec.online)) {
+              normalizedNode.online = rec.online;
             }
+
+            normalizedNodes.push(normalizedNode);
           }
         }
 
@@ -401,17 +395,47 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         return stateSync;
       }
 
+      if (
+        msgType === "aux_node_ack" &&
+        (data.action === "upsert" || data.action === "delete") &&
+        (data.id !== undefined || data.nodeId !== undefined)
+      ) {
+        const rawNodeId = data.id ?? data.nodeId;
+        const parsedNodeId = isJsonNumber(rawNodeId) ? rawNodeId : Number(rawNodeId);
+
+        if (Number.isInteger(parsedNodeId) && parsedNodeId >= 0 && parsedNodeId <= 16) {
+          const parsedCap = isJsonNumber(data.cap) ? data.cap : Number(data.cap);
+          const parsedChip = isJsonNumber(data.chip) ? data.chip : Number(data.chip);
+
+          const acknowledgement: Extract<ParsedMqttStateMessage, { kind: "aux_node_ack" }> = {
+            kind: "aux_node_ack",
+            action: data.action,
+            id: parsedNodeId,
+            nodeId: parsedNodeId,
+          };
+
+          if (isJsonString(data.mac) && data.mac.trim().length > 0) {
+            acknowledgement.mac = data.mac.trim().toUpperCase();
+          }
+
+          if (Number.isInteger(parsedCap) && parsedCap >= 1 && parsedCap <= 32) {
+            acknowledgement.cap = parsedCap;
+          }
+
+          if (Number.isInteger(parsedChip) && parsedChip >= 0 && parsedChip <= 5) {
+            acknowledgement.chip = parsedChip;
+          }
+
+          return acknowledgement;
+        }
+      }
+
       if (data.command === "ping") {
         return { kind: "ping" };
       }
 
       if (data.id !== undefined && data.value !== undefined) {
-        const rawId = data.id;
-
-        const pinId =
-          Number.isInteger(rawId) && Number(rawId) >= 0 && Number(rawId) < 256
-            ? PIN_ID_STRINGS[Number(rawId)]
-            : String(rawId);
+        const pinId = resolveMqttPinId(data.id);
 
         return {
           kind: "pin_update",

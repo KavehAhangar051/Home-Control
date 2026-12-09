@@ -179,7 +179,7 @@ const HUE_RGB_LUT: Float32Array = (() => {
 
 /** Fast LUT-backed HSV -> 8-bit RGB conversion avoiding per-frame modulo/branching. */
 export function lookupHsvToRgb(h: number, s: number, v: number): RgbChannels {
-  const wrapped = ((h % 360) + 360) % 360;
+  const wrapped = h >= 0 && h < 360 ? h : ((h % 360) + 360) % 360;
   const lo = wrapped | 0;
   const hi = lo < 360 ? lo + 1 : 0;
   const frac = wrapped - lo;
@@ -187,17 +187,22 @@ export function lookupHsvToRgb(h: number, s: number, v: number): RgbChannels {
   const loIdx = lo * 3;
   const hiIdx = hi * 3;
 
-  const hr = HUE_RGB_LUT[loIdx] + (HUE_RGB_LUT[hiIdx] - HUE_RGB_LUT[loIdx]) * frac;
-  const hg = HUE_RGB_LUT[loIdx + 1] + (HUE_RGB_LUT[hiIdx + 1] - HUE_RGB_LUT[loIdx + 1]) * frac;
-  const hb = HUE_RGB_LUT[loIdx + 2] + (HUE_RGB_LUT[hiIdx + 2] - HUE_RGB_LUT[loIdx + 2]) * frac;
+  const r0 = HUE_RGB_LUT[loIdx];
+  const g0 = HUE_RGB_LUT[loIdx + 1];
+  const b0 = HUE_RGB_LUT[loIdx + 2];
+  const hr = r0 + (HUE_RGB_LUT[hiIdx] - r0) * frac;
+  const hg = g0 + (HUE_RGB_LUT[hiIdx + 1] - g0) * frac;
+  const hb = b0 + (HUE_RGB_LUT[hiIdx + 2] - b0) * frac;
 
-  const sat = s / 100;
-  const val255 = (v / 100) * 255;
+  const sat = s * 0.01;
+  const val255 = v * 2.55;
+  const base = val255 * (1 - sat);
+  const scale = val255 * sat;
 
   return {
-    r: Math.round(val255 * (1 - sat + sat * hr)),
-    g: Math.round(val255 * (1 - sat + sat * hg)),
-    b: Math.round(val255 * (1 - sat + sat * hb)),
+    r: Math.round(base + scale * hr),
+    g: Math.round(base + scale * hg),
+    b: Math.round(base + scale * hb),
   };
 }
 
@@ -364,6 +369,47 @@ const BEZIER_BASIS_LUT: Float32Array = (() => {
   return table;
 })();
 
+function populateBezierArcSamples(curve: CubicBezierCurve): number {
+  const sx = curve.startX;
+  const sy = curve.startY;
+  const c1x = curve.control1X;
+  const c1y = curve.control1Y;
+  const c2x = curve.control2X;
+  const c2y = curve.control2Y;
+  const ex = curve.endX;
+  const ey = curve.endY;
+
+  BEZIER_SAMPLE_XS[0] = sx;
+  BEZIER_SAMPLE_YS[0] = sy;
+  BEZIER_SAMPLE_ARC_LENGTHS[0] = 0;
+
+  let prevX = sx;
+  let prevY = sy;
+  let accLen = 0;
+
+  for (let i = 1; i <= BEZIER_FINE_SAMPLES; i++) {
+    const o = i << 2;
+    const b0 = BEZIER_BASIS_LUT[o];
+    const b1 = BEZIER_BASIS_LUT[o + 1];
+    const b2 = BEZIER_BASIS_LUT[o + 2];
+    const b3 = BEZIER_BASIS_LUT[o + 3];
+
+    const px = b0 * sx + b1 * c1x + b2 * c2x + b3 * ex;
+    const py = b0 * sy + b1 * c1y + b2 * c2y + b3 * ey;
+    const dx = px - prevX;
+    const dy = py - prevY;
+    accLen += Math.sqrt(dx * dx + dy * dy);
+
+    BEZIER_SAMPLE_XS[i] = px;
+    BEZIER_SAMPLE_YS[i] = py;
+    BEZIER_SAMPLE_ARC_LENGTHS[i] = accLen;
+    prevX = px;
+    prevY = py;
+  }
+
+  return accLen;
+}
+
 /**
  * Samples a cubic Bezier curve into `outputSteps + 1` equal-arc-length points using
  * the precomputed Bernstein basis LUT so GPU-composited wire particles glide at constant speed.
@@ -372,60 +418,44 @@ export function sampleEqualArcCubicBezier(
   curve: CubicBezierCurve,
   outputSteps = 24,
 ): readonly Point2D[] {
-  const xs = new Float32Array(BEZIER_FINE_SAMPLES + 1);
-  const ys = new Float32Array(BEZIER_FINE_SAMPLES + 1);
-  const arcLengths = new Float32Array(BEZIER_FINE_SAMPLES + 1);
-
-  for (let i = 0; i <= BEZIER_FINE_SAMPLES; i++) {
-    const o = i * 4;
-    const b0 = BEZIER_BASIS_LUT[o];
-    const b1 = BEZIER_BASIS_LUT[o + 1];
-    const b2 = BEZIER_BASIS_LUT[o + 2];
-    const b3 = BEZIER_BASIS_LUT[o + 3];
-
-    const px = b0 * curve.startX + b1 * curve.control1X + b2 * curve.control2X + b3 * curve.endX;
-    const py = b0 * curve.startY + b1 * curve.control1Y + b2 * curve.control2Y + b3 * curve.endY;
-
-    xs[i] = px;
-    ys[i] = py;
-
-    if (i > 0) {
-      const dx = px - xs[i - 1];
-      const dy = py - ys[i - 1];
-      arcLengths[i] = arcLengths[i - 1] + Math.hypot(dx, dy);
-    }
-  }
-
-  const totalLength = arcLengths[BEZIER_FINE_SAMPLES];
-  const count = Math.max(2, outputSteps);
+  const totalLength = populateBezierArcSamples(curve);
+  const count = outputSteps > 2 ? outputSteps : 2;
   const points: Point2D[] = [];
-  points.length = count + 1;
 
   if (totalLength <= 0.001) {
+    const sx = curve.startX;
+    const sy = curve.startY;
+
     for (let k = 0; k <= count; k++) {
-      points[k] = { x: curve.startX, y: curve.startY };
+      points.push({ x: sx, y: sy });
     }
 
     return points;
   }
 
+  const stepDist = totalLength / count;
   let fineCursor = 0;
 
   for (let k = 0; k <= count; k++) {
-    const targetDist = (k / count) * totalLength;
+    const targetDist = k * stepDist;
 
-    while (fineCursor < BEZIER_FINE_SAMPLES - 1 && arcLengths[fineCursor + 1] < targetDist) {
+    while (
+      fineCursor < BEZIER_FINE_SAMPLES - 1 &&
+      BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1] < targetDist
+    ) {
       fineCursor += 1;
     }
 
-    const segStart = arcLengths[fineCursor];
-    const segLen = arcLengths[fineCursor + 1] - segStart;
+    const segStart = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor];
+    const segLen = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1] - segStart;
     const alpha = segLen > 0 ? (targetDist - segStart) / segLen : 0;
+    const x0 = BEZIER_SAMPLE_XS[fineCursor];
+    const y0 = BEZIER_SAMPLE_YS[fineCursor];
 
-    points[k] = {
-      x: Math.round((xs[fineCursor] + (xs[fineCursor + 1] - xs[fineCursor]) * alpha) * 100) / 100,
-      y: Math.round((ys[fineCursor] + (ys[fineCursor + 1] - ys[fineCursor]) * alpha) * 100) / 100,
-    };
+    points.push({
+      x: Math.round((x0 + (BEZIER_SAMPLE_XS[fineCursor + 1] - x0) * alpha) * 100) * 0.01,
+      y: Math.round((y0 + (BEZIER_SAMPLE_YS[fineCursor + 1] - y0) * alpha) * 100) * 0.01,
+    });
   }
 
   return points;
@@ -441,52 +471,33 @@ export function sampleEqualArcCubicBezierInto(
   outputSteps: number,
   output: Float32Array,
 ): void {
-  const count = Math.max(2, outputSteps);
-  const requiredLength = (count + 1) * 2;
+  const count = outputSteps > 2 ? outputSteps : 2;
+  const requiredLength = (count + 1) << 1;
 
   if (output.length < requiredLength) {
     throw new RangeError(`Bezier output buffer requires at least ${requiredLength} values.`);
   }
 
-  for (let i = 0; i <= BEZIER_FINE_SAMPLES; i++) {
-    const offset = i * 4;
-    const b0 = BEZIER_BASIS_LUT[offset];
-    const b1 = BEZIER_BASIS_LUT[offset + 1];
-    const b2 = BEZIER_BASIS_LUT[offset + 2];
-    const b3 = BEZIER_BASIS_LUT[offset + 3];
-
-    const px = b0 * curve.startX + b1 * curve.control1X + b2 * curve.control2X + b3 * curve.endX;
-    const py = b0 * curve.startY + b1 * curve.control1Y + b2 * curve.control2Y + b3 * curve.endY;
-
-    BEZIER_SAMPLE_XS[i] = px;
-    BEZIER_SAMPLE_YS[i] = py;
-
-    if (i > 0) {
-      const dx = px - BEZIER_SAMPLE_XS[i - 1];
-      const dy = py - BEZIER_SAMPLE_YS[i - 1];
-      BEZIER_SAMPLE_ARC_LENGTHS[i] =
-        BEZIER_SAMPLE_ARC_LENGTHS[i - 1] + Math.hypot(dx, dy);
-    } else {
-      BEZIER_SAMPLE_ARC_LENGTHS[i] = 0;
-    }
-  }
-
-  const totalLength = BEZIER_SAMPLE_ARC_LENGTHS[BEZIER_FINE_SAMPLES];
+  const totalLength = populateBezierArcSamples(curve);
 
   if (totalLength <= 0.001) {
+    const sx = curve.startX;
+    const sy = curve.startY;
+
     for (let index = 0; index <= count; index++) {
-      const offset = index * 2;
-      output[offset] = curve.startX;
-      output[offset + 1] = curve.startY;
+      const offset = index << 1;
+      output[offset] = sx;
+      output[offset + 1] = sy;
     }
 
     return;
   }
 
+  const stepDist = totalLength / count;
   let fineCursor = 0;
 
   for (let index = 0; index <= count; index++) {
-    const targetDistance = (index / count) * totalLength;
+    const targetDistance = index * stepDist;
 
     while (
       fineCursor < BEZIER_FINE_SAMPLES - 1 &&
@@ -496,25 +507,16 @@ export function sampleEqualArcCubicBezierInto(
     }
 
     const segmentStart = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor];
-
-    const segmentLength =
-      BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1] - segmentStart;
-
+    const segmentLength = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1] - segmentStart;
     const alpha = segmentLength > 0 ? (targetDistance - segmentStart) / segmentLength : 0;
-    const offset = index * 2;
+    const x0 = BEZIER_SAMPLE_XS[fineCursor];
+    const y0 = BEZIER_SAMPLE_YS[fineCursor];
+    const offset = index << 1;
 
     output[offset] =
-      Math.round(
-        (BEZIER_SAMPLE_XS[fineCursor] +
-          (BEZIER_SAMPLE_XS[fineCursor + 1] - BEZIER_SAMPLE_XS[fineCursor]) * alpha) *
-          100,
-      ) / 100;
+      Math.round((x0 + (BEZIER_SAMPLE_XS[fineCursor + 1] - x0) * alpha) * 100) * 0.01;
     output[offset + 1] =
-      Math.round(
-        (BEZIER_SAMPLE_YS[fineCursor] +
-          (BEZIER_SAMPLE_YS[fineCursor + 1] - BEZIER_SAMPLE_YS[fineCursor]) * alpha) *
-          100,
-      ) / 100;
+      Math.round((y0 + (BEZIER_SAMPLE_YS[fineCursor + 1] - y0) * alpha) * 100) * 0.01;
   }
 }
 
@@ -575,11 +577,14 @@ const TRIG_UNIT_LUT: Float32Array = (() => {
 /** O(1) interpolated `sin(radians)` lookup replacing hot-path `Math.sin`. */
 export function lookupSin(radians: number): number {
   let norm = radians * INV_TWO_PI;
-  norm -= Math.floor(norm / TRIG_STEPS) * TRIG_STEPS;
+
+  if (norm < 0 || norm >= TRIG_STEPS) {
+    norm -= Math.floor(norm * (1 / TRIG_STEPS)) * TRIG_STEPS;
+  }
 
   const idx = norm | 0;
   const frac = norm - idx;
-  const o = idx * 2;
+  const o = idx << 1;
 
   return TRIG_UNIT_LUT[o] + (TRIG_UNIT_LUT[o + 2] - TRIG_UNIT_LUT[o]) * frac;
 }
@@ -587,11 +592,14 @@ export function lookupSin(radians: number): number {
 /** O(1) interpolated `cos(radians)` lookup replacing hot-path `Math.cos`. */
 export function lookupCos(radians: number): number {
   let norm = radians * INV_TWO_PI;
-  norm -= Math.floor(norm / TRIG_STEPS) * TRIG_STEPS;
+
+  if (norm < 0 || norm >= TRIG_STEPS) {
+    norm -= Math.floor(norm * (1 / TRIG_STEPS)) * TRIG_STEPS;
+  }
 
   const idx = norm | 0;
   const frac = norm - idx;
-  const o = idx * 2 + 1;
+  const o = (idx << 1) + 1;
 
   return TRIG_UNIT_LUT[o] + (TRIG_UNIT_LUT[o + 2] - TRIG_UNIT_LUT[o]) * frac;
 }

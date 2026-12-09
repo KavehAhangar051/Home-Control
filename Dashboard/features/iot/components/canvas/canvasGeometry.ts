@@ -39,9 +39,15 @@ export function canvasSegmentNodeId(segmentId: string): string {
 }
 
 export function clampCanvasZoom(zoom: number): number {
-  if (Number.isNaN(zoom) || !Number.isFinite(zoom)) return 1;
+  if (!Number.isFinite(zoom)) return 1;
 
-  return Math.min(CANVAS_MAX_ZOOM, Math.max(CANVAS_MIN_ZOOM, Math.round(zoom * 1000) / 1000));
+  const rounded = Math.round(zoom * 1000) * 0.001;
+
+  return rounded < CANVAS_MIN_ZOOM
+    ? CANVAS_MIN_ZOOM
+    : rounded > CANVAS_MAX_ZOOM
+      ? CANVAS_MAX_ZOOM
+      : rounded;
 }
 
 /**
@@ -100,14 +106,19 @@ export function getCanvasGridStyle(x: number, y: number, zoom: number): CanvasGr
   const rawStep = CANVAS_GRID_STEP * safeZoom;
   // Double only when zoomed far out so dots stay locked to exact 2x snap intersections
   const visualStep = rawStep < 8 ? rawStep * 2 : rawStep;
-  const halfStep = visualStep / 2;
-  const posX = (((x % visualStep) + visualStep) % visualStep) - halfStep;
-  const posY = (((y % visualStep) + visualStep) % visualStep) - halfStep;
+  const halfStep = visualStep * 0.5;
+  let posX = x % visualStep;
+
+  if (posX < 0) posX += visualStep;
+
+  let posY = y % visualStep;
+
+  if (posY < 0) posY += visualStep;
 
   return {
     backgroundImage: "radial-gradient(circle, var(--border-color) 1.25px, transparent 1.25px)",
     backgroundSize: `${visualStep}px ${visualStep}px`,
-    backgroundPosition: `${posX}px ${posY}px`,
+    backgroundPosition: `${posX - halfStep}px ${posY - halfStep}px`,
   };
 }
 
@@ -120,14 +131,21 @@ export function getCanvasGridTransform(x: number, y: number, zoom: number): Canv
   const safeZoom = clampCanvasZoom(zoom);
   const rawStep = CANVAS_GRID_STEP * safeZoom;
   const visualStep = rawStep < 8 ? rawStep * 2 : rawStep;
-  const halfStep = visualStep / 2;
-  const tx = (((x % visualStep) + visualStep) % visualStep) - halfStep;
-  const ty = (((y % visualStep) + visualStep) % visualStep) - halfStep;
+  const halfStep = visualStep * 0.5;
+  let tx = x % visualStep;
+
+  if (tx < 0) tx += visualStep;
+  tx -= halfStep;
+
+  let ty = y % visualStep;
+
+  if (ty < 0) ty += visualStep;
+  ty -= halfStep;
 
   return {
     visualStep,
     backgroundSize: `${visualStep}px ${visualStep}px`,
-    transform: `translate3d(${Math.round(tx * 100) / 100}px, ${Math.round(ty * 100) / 100}px, 0)`,
+    transform: `translate3d(${Math.round(tx * 100) * 0.01}px, ${Math.round(ty * 100) * 0.01}px, 0)`,
   };
 }
 
@@ -441,6 +459,54 @@ function isCanvasPadding(value: number | Partial<CanvasViewportInsets>): value i
   return typeof value === "number";
 }
 
+function computeViewportFromBounds(
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number,
+  containerWidth: number,
+  containerHeight: number,
+  insetTop: number,
+  insetRight: number,
+  insetBottom: number,
+  insetLeft: number,
+  minBoundsWidth: number,
+  minBoundsHeight: number,
+  maxZoom: number,
+): CanvasViewport {
+  const spanX = maxX - minX;
+  const spanY = maxY - minY;
+  const boundsWidth = spanX > minBoundsWidth ? spanX : minBoundsWidth;
+  const boundsHeight = spanY > minBoundsHeight ? spanY : minBoundsHeight;
+
+  const rawAvailW = containerWidth - insetLeft - insetRight;
+  const rawAvailH = containerHeight - insetTop - insetBottom;
+
+  const availableWidth =
+    rawAvailW > FIT_MIN_AVAILABLE_EXTENT ? rawAvailW : FIT_MIN_AVAILABLE_EXTENT;
+
+  const availableHeight =
+    rawAvailH > FIT_MIN_AVAILABLE_EXTENT ? rawAvailH : FIT_MIN_AVAILABLE_EXTENT;
+
+  const scaleX = availableWidth / boundsWidth;
+  const scaleY = availableHeight / boundsHeight;
+  let targetZoom = scaleX < scaleY ? scaleX : scaleY;
+
+  if (maxZoom < targetZoom) targetZoom = maxZoom;
+
+  const zoom = clampCanvasZoom(targetZoom);
+  const centerX = minX + boundsWidth * 0.5;
+  const centerY = minY + boundsHeight * 0.5;
+  const viewportCenterX = insetLeft + availableWidth * 0.5;
+  const viewportCenterY = insetTop + availableHeight * 0.5;
+
+  return {
+    x: Math.round(viewportCenterX - centerX * zoom),
+    y: Math.round(viewportCenterY - centerY * zoom),
+    zoom,
+  };
+}
+
 export function computeCenteredFitViewport(
   rects: ReadonlyArray<{ x: number; y: number; width: number; height: number }>,
   containerWidth: number,
@@ -455,7 +521,7 @@ export function computeCenteredFitViewport(
   }: FitViewportCalculationOptions,
 ): CanvasViewport {
   if (rects.length === 0 || containerWidth <= 0 || containerHeight <= 0) {
-    return { ...emptyFallback };
+    return { x: emptyFallback.x, y: emptyFallback.y, zoom: emptyFallback.zoom };
   }
 
   let minX = Number.POSITIVE_INFINITY;
@@ -465,44 +531,35 @@ export function computeCenteredFitViewport(
 
   for (let i = 0; i < rects.length; i++) {
     const rect = rects[i];
-    minX = Math.min(minX, rect.x);
-    minY = Math.min(minY, rect.y);
-    maxX = Math.max(maxX, rect.x + rect.width);
-    maxY = Math.max(maxY, rect.y + rect.height);
+    const rx = rect.x;
+    const ry = rect.y;
+    const rx2 = rx + rect.width;
+    const ry2 = ry + rect.height;
+
+    if (rx < minX) minX = rx;
+
+    if (ry < minY) minY = ry;
+
+    if (rx2 > maxX) maxX = rx2;
+
+    if (ry2 > maxY) maxY = ry2;
   }
 
-  const insetTop = insets?.top ?? padding;
-  const insetRight = insets?.right ?? padding;
-  const insetBottom = insets?.bottom ?? padding;
-  const insetLeft = insets?.left ?? padding;
-
-  const boundsWidth = Math.max(minBoundsWidth, maxX - minX);
-  const boundsHeight = Math.max(minBoundsHeight, maxY - minY);
-
-  const availableWidth = Math.max(
-    FIT_MIN_AVAILABLE_EXTENT,
-    containerWidth - insetLeft - insetRight,
+  return computeViewportFromBounds(
+    minX,
+    minY,
+    maxX,
+    maxY,
+    containerWidth,
+    containerHeight,
+    insets?.top ?? padding,
+    insets?.right ?? padding,
+    insets?.bottom ?? padding,
+    insets?.left ?? padding,
+    minBoundsWidth,
+    minBoundsHeight,
+    maxZoom,
   );
-
-  const availableHeight = Math.max(
-    FIT_MIN_AVAILABLE_EXTENT,
-    containerHeight - insetTop - insetBottom,
-  );
-
-  const zoom = clampCanvasZoom(
-    Math.min(availableWidth / boundsWidth, availableHeight / boundsHeight, maxZoom),
-  );
-
-  const centerX = minX + boundsWidth / 2;
-  const centerY = minY + boundsHeight / 2;
-  const viewportCenterX = insetLeft + availableWidth / 2;
-  const viewportCenterY = insetTop + availableHeight / 2;
-
-  return {
-    x: Math.round(viewportCenterX - centerX * zoom),
-    y: Math.round(viewportCenterY - centerY * zoom),
-    zoom,
-  };
 }
 
 /**
@@ -515,24 +572,73 @@ export function computeFitCanvasViewport(
   containerHeight: number,
   paddingOrInsets: number | Partial<CanvasViewportInsets> = 48,
 ): CanvasViewport {
-  const visibleRects: CanvasNodeRect[] = [];
+  if (visibleIds.length === 0 || containerWidth <= 0 || containerHeight <= 0) {
+    return { x: 0, y: 0, zoom: 1 };
+  }
+
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  let found = false;
 
   for (let i = 0; i < visibleIds.length; i++) {
     const rect = nodes[visibleIds[i]];
 
-    if (rect) visibleRects.push(rect);
+    if (!rect) continue;
+
+    found = true;
+    const rx = rect.x;
+    const ry = rect.y;
+    const rx2 = rx + rect.width;
+    const ry2 = ry + rect.height;
+
+    if (rx < minX) minX = rx;
+
+    if (ry < minY) minY = ry;
+
+    if (rx2 > maxX) maxX = rx2;
+
+    if (ry2 > maxY) maxY = ry2;
+  }
+
+  if (!found) {
+    return { x: 0, y: 0, zoom: 1 };
   }
 
   if (isCanvasPadding(paddingOrInsets)) {
-    return computeCenteredFitViewport(visibleRects, containerWidth, containerHeight, {
-      padding: paddingOrInsets,
-    });
+    return computeViewportFromBounds(
+      minX,
+      minY,
+      maxX,
+      maxY,
+      containerWidth,
+      containerHeight,
+      paddingOrInsets,
+      paddingOrInsets,
+      paddingOrInsets,
+      paddingOrInsets,
+      FIT_DEFAULT_MIN_BOUNDS_WIDTH,
+      FIT_DEFAULT_MIN_BOUNDS_HEIGHT,
+      FIT_DEFAULT_MAX_ZOOM,
+    );
   }
 
-  return computeCenteredFitViewport(visibleRects, containerWidth, containerHeight, {
-    padding: 32,
-    insets: paddingOrInsets,
-  });
+  return computeViewportFromBounds(
+    minX,
+    minY,
+    maxX,
+    maxY,
+    containerWidth,
+    containerHeight,
+    paddingOrInsets.top ?? 32,
+    paddingOrInsets.right ?? 32,
+    paddingOrInsets.bottom ?? 32,
+    paddingOrInsets.left ?? 32,
+    FIT_DEFAULT_MIN_BOUNDS_WIDTH,
+    FIT_DEFAULT_MIN_BOUNDS_HEIGHT,
+    FIT_DEFAULT_MAX_ZOOM,
+  );
 }
 
 export interface BezierWireGeometry {
@@ -554,21 +660,26 @@ export function buildBezierWireGeometry(
   sourceRect: CanvasNodeRect,
   targetRect: CanvasNodeRect,
 ): BezierWireGeometry {
-  const sourceCenterX = sourceRect.x + sourceRect.width / 2;
-  const targetCenterX = targetRect.x + targetRect.width / 2;
-  const isTargetLeft = targetCenterX <= sourceCenterX;
+  const sx = sourceRect.x;
+  const sw = sourceRect.width;
+  const tx = targetRect.x;
+  const tw = targetRect.width;
+  const isTargetLeft = tx + tw * 0.5 <= sx + sw * 0.5;
 
-  const startX = isTargetLeft ? sourceRect.x : sourceRect.x + sourceRect.width;
-  const startY = Math.round(sourceRect.y + sourceRect.height / 2);
-  const endX = isTargetLeft ? targetRect.x + targetRect.width : targetRect.x;
-  const endY = Math.round(targetRect.y + targetRect.height / 2);
+  const startX = isTargetLeft ? sx : sx + sw;
+  const startY = Math.round(sourceRect.y + sourceRect.height * 0.5);
+  const endX = isTargetLeft ? tx + tw : tx;
+  const endY = Math.round(targetRect.y + targetRect.height * 0.5);
 
-  const deltaX = Math.abs(endX - startX);
+  const deltaX = endX >= startX ? endX - startX : startX - endX;
+  const halfDelta = Math.round(deltaX * 0.5);
 
-  const controlOffset = Math.max(
-    WIRE_MIN_CONTROL_OFFSET,
-    Math.min(WIRE_MAX_CONTROL_OFFSET, Math.round(deltaX * 0.5)),
-  );
+  const controlOffset =
+    halfDelta < WIRE_MIN_CONTROL_OFFSET
+      ? WIRE_MIN_CONTROL_OFFSET
+      : halfDelta > WIRE_MAX_CONTROL_OFFSET
+        ? WIRE_MAX_CONTROL_OFFSET
+        : halfDelta;
 
   const cp1X = isTargetLeft ? startX - controlOffset : startX + controlOffset;
   const cp2X = isTargetLeft ? endX + controlOffset : endX - controlOffset;

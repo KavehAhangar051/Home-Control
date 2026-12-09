@@ -157,10 +157,15 @@ export class SpatialSceneEngine {
   private lastFrameTimeMs = 0;
   private commitTimerId: number | null = null;
 
-  private transitionTargetPos: THREE.Vector3 | null = null;
-  private transitionTargetLook: THREE.Vector3 | null = null;
+  private readonly transitionTargetPos = new THREE.Vector3();
+  private readonly transitionTargetLook = new THREE.Vector3();
+  private hasCameraTransition = false;
+  private pendingNeedsAnotherFrame = false;
+  private readonly css3dSyncParams: Parameters<typeof syncSpatialCss3dLayer>[0];
 
-  private pointerDownPos: { x: number; y: number } | null = null;
+  private hasPointerDown = false;
+  private pointerDownX = 0;
+  private pointerDownY = 0;
   private cachedCanvasRect: DOMRect | null = null;
   private unsubscribeDpr: (() => void) | null = null;
   private resizeObserver: ResizeObserver | null = null;
@@ -288,6 +293,19 @@ export class SpatialSceneEngine {
     this.setNavMode(options.navMode);
     this.controls.update();
 
+    this.css3dSyncParams = {
+      viewportEl: this.css3dViewportEl,
+      cameraEl: this.css3dCameraEl,
+      camera: this.camera,
+      viewportWidth: this.viewportWidth,
+      viewportHeight: this.viewportHeight,
+      nodeMeshes: this.nodeMeshes,
+      nodeElements: this.nodeElements,
+      nodeOrders: this.nodeOrders,
+      selectedNodeId: this.selectedNodeId,
+      draggingNodeId: this.draggingNodeId,
+    };
+
     this.bindEvents();
 
     this.prepareSceneForRendering();
@@ -409,20 +427,19 @@ export class SpatialSceneEngine {
 
   private handleCanvasPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) return;
-    this.pointerDownPos = { x: event.clientX, y: event.clientY };
+    this.hasPointerDown = true;
+    this.pointerDownX = event.clientX;
+    this.pointerDownY = event.clientY;
   };
 
   private handleCanvasPointerUp = (event: PointerEvent): void => {
-    if (event.button !== 0 || !this.pointerDownPos) return;
+    if (event.button !== 0 || !this.hasPointerDown) return;
 
-    const dist = Math.hypot(
-      event.clientX - this.pointerDownPos.x,
-      event.clientY - this.pointerDownPos.y,
-    );
+    const dx = event.clientX - this.pointerDownX;
+    const dy = event.clientY - this.pointerDownY;
+    this.hasPointerDown = false;
 
-    this.pointerDownPos = null;
-
-    if (dist > 6) return;
+    if (dx * dx + dy * dy > 36) return;
 
     const hitId = this.raycastNodeBody(event.clientX, event.clientY);
     this.callbacks.onSelectNode(hitId);
@@ -606,7 +623,13 @@ export class SpatialSceneEngine {
 
   public syncTheme(isDark: boolean): void {
     this.palette = resolveSpatialThemePalette(isDark);
-    this.scene.background = this.palette.bgMain.clone();
+
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.copy(this.palette.bgMain);
+    } else {
+      this.scene.background = this.palette.bgMain.clone();
+    }
+
     this.fog.color.copy(this.palette.bgMain);
     this.keyLight.intensity = this.palette.keyLightIntensity;
     this.hemiLight.intensity = this.palette.hemiIntensity;
@@ -656,20 +679,37 @@ export class SpatialSceneEngine {
   }
 
   public setSelectionAndDrag(selectedNodeId: string | null, draggingNodeId: string | null): void {
-    if (this.selectedNodeId === selectedNodeId && this.draggingNodeId === draggingNodeId) return;
+    const prevSelected = this.selectedNodeId;
+    const prevDragging = this.draggingNodeId;
 
-    const affectedNodeIds = new Set([
-      this.selectedNodeId,
-      this.draggingNodeId,
-      selectedNodeId,
-      draggingNodeId,
-    ]);
+    if (prevSelected === selectedNodeId && prevDragging === draggingNodeId) return;
 
     this.selectedNodeId = selectedNodeId;
     this.draggingNodeId = draggingNodeId;
 
-    for (const nodeId of affectedNodeIds) {
-      this.syncNodeVisualState(nodeId);
+    if (prevSelected !== null) {
+      this.syncNodeVisualState(prevSelected);
+    }
+
+    if (prevDragging !== null && prevDragging !== prevSelected) {
+      this.syncNodeVisualState(prevDragging);
+    }
+
+    if (
+      selectedNodeId !== null &&
+      selectedNodeId !== prevSelected &&
+      selectedNodeId !== prevDragging
+    ) {
+      this.syncNodeVisualState(selectedNodeId);
+    }
+
+    if (
+      draggingNodeId !== null &&
+      draggingNodeId !== prevSelected &&
+      draggingNodeId !== prevDragging &&
+      draggingNodeId !== selectedNodeId
+    ) {
+      this.syncNodeVisualState(draggingNodeId);
     }
 
     this.requestRender();
@@ -679,18 +719,21 @@ export class SpatialSceneEngine {
     nodes: Record<string, SpatialNodeTransform>,
     visibleIds: readonly string[],
   ): void {
-    const visibleSet = new Set(visibleIds);
     let raycastTargetsChanged = false;
 
-    // Remove stale meshes not in current visible list
-    for (const [id, entry] of this.nodeMeshes.entries()) {
-      if (!visibleSet.has(id) || !nodes[id]) {
-        this.scene.remove(entry.group);
-        entry.dispose();
-        this.nodeMeshes.delete(id);
-        this.nodeTransforms.delete(id);
-        this.nodeOrders.delete(id);
-        raycastTargetsChanged = true;
+    // Remove stale meshes not in current visible list (skip Set allocation on initial empty mount).
+    if (this.nodeMeshes.size > 0) {
+      const visibleSet = new Set(visibleIds);
+
+      for (const [id, entry] of this.nodeMeshes.entries()) {
+        if (!visibleSet.has(id) || !nodes[id]) {
+          this.scene.remove(entry.group);
+          entry.dispose();
+          this.nodeMeshes.delete(id);
+          this.nodeTransforms.delete(id);
+          this.nodeOrders.delete(id);
+          raycastTargetsChanged = true;
+        }
       }
     }
 
@@ -784,8 +827,9 @@ export class SpatialSceneEngine {
       return;
     }
 
-    this.transitionTargetPos = new THREE.Vector3(pos.x, pos.y, pos.z);
-    this.transitionTargetLook = new THREE.Vector3(look.x, look.y, look.z);
+    this.transitionTargetPos.set(pos.x, pos.y, pos.z);
+    this.transitionTargetLook.set(look.x, look.y, look.z);
+    this.hasCameraTransition = true;
     this.requestRender();
   }
 
@@ -801,11 +845,12 @@ export class SpatialSceneEngine {
     );
 
     _offsetVec.setLength(nextDist);
-    const desiredPos = this.controls.target.clone().add(_offsetVec);
-    desiredPos.y = Math.max(0.45, desiredPos.y);
+    const desiredX = this.controls.target.x + _offsetVec.x;
+    const desiredY = Math.max(0.45, this.controls.target.y + _offsetVec.y);
+    const desiredZ = this.controls.target.z + _offsetVec.z;
 
     if (!this.animationsEnabled || this.isSoftwareGl) {
-      this.camera.position.copy(desiredPos);
+      this.camera.position.set(desiredX, desiredY, desiredZ);
       this.controls.update();
       this.requestRender();
       this.scheduleCameraCommit();
@@ -813,14 +858,14 @@ export class SpatialSceneEngine {
       return;
     }
 
-    this.transitionTargetPos = desiredPos;
-    this.transitionTargetLook = this.controls.target.clone();
+    this.transitionTargetPos.set(desiredX, desiredY, desiredZ);
+    this.transitionTargetLook.copy(this.controls.target);
+    this.hasCameraTransition = true;
     this.requestRender();
   }
 
   private cancelCameraTransition(): void {
-    this.transitionTargetPos = null;
-    this.transitionTargetLook = null;
+    this.hasCameraTransition = false;
   }
 
   /**
@@ -953,15 +998,25 @@ export class SpatialSceneEngine {
     this.softwareTimeoutId = window.setTimeout(cb, 80);
   }
 
+  private finishFrame = (): void => {
+    this.renderBusy = false;
+
+    if (this.disposed) return;
+
+    if (this.renderDirty || this.pendingNeedsAnotherFrame) {
+      this.requestRender();
+    }
+  };
+
   private executeFrame = (nowMs: number): void => {
     this.frameId = 0;
 
     if (this.disposed) return;
 
     this.renderDirty = false;
-    const rawDt = this.lastFrameTimeMs > 0 ? (nowMs - this.lastFrameTimeMs) / 1000 : 1 / 60;
+    const rawDt = this.lastFrameTimeMs > 0 ? (nowMs - this.lastFrameTimeMs) * 0.001 : 1 / 60;
     this.lastFrameTimeMs = nowMs;
-    const dt = Math.min(0.05, Math.max(0.001, rawDt));
+    const dt = rawDt > 0.05 ? 0.05 : rawDt < 0.001 ? 0.001 : rawDt;
 
     let needsAnotherFrame = false;
 
@@ -972,52 +1027,27 @@ export class SpatialSceneEngine {
     }
 
     // 2. Smooth exponential damped camera preset transitions
-    if (this.transitionTargetPos && this.transitionTargetLook) {
-      const lambda = 9.5;
-      this.camera.position.x = THREE.MathUtils.damp(
-        this.camera.position.x,
-        this.transitionTargetPos.x,
-        lambda,
-        dt,
-      );
-      this.camera.position.y = THREE.MathUtils.damp(
-        this.camera.position.y,
-        this.transitionTargetPos.y,
-        lambda,
-        dt,
-      );
-      this.camera.position.z = THREE.MathUtils.damp(
-        this.camera.position.z,
-        this.transitionTargetPos.z,
-        lambda,
-        dt,
-      );
+    if (this.hasCameraTransition) {
+      const alpha = 1 - Math.exp(-9.5 * dt);
+      const camPos = this.camera.position;
+      const targetPos = this.transitionTargetPos;
+      const ctrlTarget = this.controls.target;
+      const targetLook = this.transitionTargetLook;
 
-      this.controls.target.x = THREE.MathUtils.damp(
-        this.controls.target.x,
-        this.transitionTargetLook.x,
-        lambda,
-        dt,
-      );
-      this.controls.target.y = THREE.MathUtils.damp(
-        this.controls.target.y,
-        this.transitionTargetLook.y,
-        lambda,
-        dt,
-      );
-      this.controls.target.z = THREE.MathUtils.damp(
-        this.controls.target.z,
-        this.transitionTargetLook.z,
-        lambda,
-        dt,
-      );
+      camPos.x += (targetPos.x - camPos.x) * alpha;
+      camPos.y += (targetPos.y - camPos.y) * alpha;
+      camPos.z += (targetPos.z - camPos.z) * alpha;
 
-      const posDelta = this.camera.position.distanceToSquared(this.transitionTargetPos);
-      const lookDelta = this.controls.target.distanceToSquared(this.transitionTargetLook);
+      ctrlTarget.x += (targetLook.x - ctrlTarget.x) * alpha;
+      ctrlTarget.y += (targetLook.y - ctrlTarget.y) * alpha;
+      ctrlTarget.z += (targetLook.z - ctrlTarget.z) * alpha;
+
+      const posDelta = camPos.distanceToSquared(targetPos);
+      const lookDelta = ctrlTarget.distanceToSquared(targetLook);
 
       if (posDelta < 0.0004 && lookDelta < 0.0004) {
-        this.camera.position.copy(this.transitionTargetPos);
-        this.controls.target.copy(this.transitionTargetLook);
+        camPos.copy(targetPos);
+        ctrlTarget.copy(targetLook);
         this.cancelCameraTransition();
         this.scheduleCameraCommit();
       } else {
@@ -1032,18 +1062,19 @@ export class SpatialSceneEngine {
     this.controls.update();
     this.clampCameraTargetElevation();
 
-    if (
-      this.controls.enableDamping &&
-      (Math.abs(this.camera.position.x - prevPosX) > 1e-4 ||
-        Math.abs(this.camera.position.y - prevPosY) > 1e-4 ||
-        Math.abs(this.camera.position.z - prevPosZ) > 1e-4)
-    ) {
-      needsAnotherFrame = true;
+    if (this.controls.enableDamping) {
+      const dx = this.camera.position.x - prevPosX;
+      const dy = this.camera.position.y - prevPosY;
+      const dz = this.camera.position.z - prevPosZ;
+
+      if (dx > 1e-4 || dx < -1e-4 || dy > 1e-4 || dy < -1e-4 || dz > 1e-4 || dz < -1e-4) {
+        needsAnotherFrame = true;
+      }
     }
 
     // 4. Advance tactile 3D press-and-rebound toggle animations
     if (this.pressAnimations.size > 0) {
-      const durationSec = 0.48;
+      const invDuration = 1 / 0.48;
 
       for (const [nodeId, elapsed] of this.pressAnimations.entries()) {
         const entry = this.nodeMeshes.get(nodeId);
@@ -1054,19 +1085,20 @@ export class SpatialSceneEngine {
         }
 
         const nextElapsed = elapsed + dt;
-        const u = Math.min(1, nextElapsed / durationSec);
+        const rawU = nextElapsed * invDuration;
+        const u = rawU >= 1 ? 1 : rawU;
         let offsetY = 0;
 
         if (u < 0.28) {
           // Smooth downward tactile press
-          offsetY = -0.095 * Math.sin((u / 0.28) * (Math.PI / 2));
+          offsetY = -0.095 * Math.sin((u / 0.28) * (Math.PI * 0.5));
         } else if (u < 0.68) {
           // Soft elastic upward lift
-          const p = (u - 0.28) / 0.4;
+          const p = (u - 0.28) * 2.5;
           offsetY = -0.095 + 0.2 * (0.5 - 0.5 * Math.cos(p * Math.PI));
         } else if (u < 1) {
           // Cushioned settle back onto the floor
-          const p = (u - 0.68) / 0.32;
+          const p = (u - 0.68) * 3.125;
           offsetY = 0.105 * (0.5 + 0.5 * Math.cos(p * Math.PI));
         }
 
@@ -1087,35 +1119,21 @@ export class SpatialSceneEngine {
     this.ground.syncTarget(this.controls.target.x, this.controls.target.z, camDistance);
     this.camera.updateMatrixWorld();
 
-    // 6. Render WebGL scene & sync CSS3D React UI front faces
+    // 6. Render WebGL scene & sync CSS3D React UI front faces (reuse params object to avoid GC)
     this.renderer.render(this.scene, this.camera);
-    syncSpatialCss3dLayer({
-      viewportEl: this.css3dViewportEl,
-      cameraEl: this.css3dCameraEl,
-      camera: this.camera,
-      viewportWidth: this.viewportWidth,
-      viewportHeight: this.viewportHeight,
-      nodeMeshes: this.nodeMeshes,
-      nodeElements: this.nodeElements,
-      nodeOrders: this.nodeOrders,
-      selectedNodeId: this.selectedNodeId,
-      draggingNodeId: this.draggingNodeId,
-    });
+    const css3dParams = this.css3dSyncParams;
+    css3dParams.viewportWidth = this.viewportWidth;
+    css3dParams.viewportHeight = this.viewportHeight;
+    css3dParams.selectedNodeId = this.selectedNodeId;
+    css3dParams.draggingNodeId = this.draggingNodeId;
+    syncSpatialCss3dLayer(css3dParams);
 
-    const finishFrame = () => {
-      this.renderBusy = false;
-
-      if (this.disposed) return;
-
-      if (this.renderDirty || needsAnotherFrame) {
-        this.requestRender();
-      }
-    };
+    this.pendingNeedsAnotherFrame = needsAnotherFrame;
 
     if (this.isSoftwareGl) {
-      this.afterSoftwareDraw(finishFrame);
+      this.afterSoftwareDraw(this.finishFrame);
     } else {
-      finishFrame();
+      this.finishFrame();
     }
   };
 

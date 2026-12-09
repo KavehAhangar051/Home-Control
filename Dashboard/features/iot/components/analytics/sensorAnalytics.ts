@@ -1,3 +1,5 @@
+import { isJsonNumber, isJsonObject } from "@/lib/json";
+
 export interface SensorHistoryPoint {
   at: number;
   value: number;
@@ -23,36 +25,66 @@ const SENSOR_TREND_EPSILON_RATIO = 0.02;
 const SENSOR_TREND_MIN_POINTS = 3;
 
 function isSensorHistoryPoint(point: unknown): point is SensorHistoryPoint {
-  if (typeof point !== "object" || point === null || Array.isArray(point)) return false;
+  if (!isJsonObject(point)) return false;
 
-  if (!("at" in point) || !("value" in point)) return false;
-
-  return (
-    typeof point.at === "number" &&
-    Number.isFinite(point.at) &&
-    typeof point.value === "number" &&
-    Number.isFinite(point.value)
-  );
+  return isJsonNumber(point.at) && isJsonNumber(point.value);
 }
 
-function isNonArrayObject(value: unknown): value is object {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function normalizePointList(
+  rawPoints: readonly unknown[],
+  oldestAllowed: number,
+  maxAllowed: number,
+): SensorHistoryPoint[] {
+  const points: SensorHistoryPoint[] = [];
+  let isSorted = true;
+  let prevAt = -Infinity;
+
+  for (let i = 0; i < rawPoints.length; i++) {
+    const candidate = rawPoints[i];
+
+    if (!isSensorHistoryPoint(candidate)) continue;
+    const at = candidate.at;
+
+    if (at < oldestAllowed || at > maxAllowed) continue;
+
+    if (at < prevAt) isSorted = false;
+    prevAt = at;
+    points.push(candidate);
+  }
+
+  if (!isSorted && points.length > 1) {
+    points.sort((left, right) => left.at - right.at);
+  }
+
+  if (points.length > SENSOR_HISTORY_MAX_POINTS) {
+    return points.slice(points.length - SENSOR_HISTORY_MAX_POINTS);
+  }
+
+  return points;
 }
 
 /** Parses browser-persisted JSON at the storage boundary and drops malformed samples. */
 export function parseStoredSensorHistory(serialized: string) {
   const parsed: unknown = JSON.parse(serialized);
 
-  if (!isNonArrayObject(parsed)) return {};
+  if (!isJsonObject(parsed)) return {};
 
-  const history: SensorHistory = {};
+  const now = Date.now();
+  const oldestAllowed = now - SENSOR_HISTORY_MAX_AGE_MS;
+  const maxAllowed = now + 60_000;
+  const normalized: SensorHistory = {};
 
-  for (const [sensorId, rawPoints] of Object.entries(parsed)) {
-    if (!sensorId.trim() || !Array.isArray(rawPoints)) continue;
-    history[sensorId] = rawPoints.filter(isSensorHistoryPoint);
+  for (const sensorId in parsed) {
+    if (!Object.hasOwn(parsed, sensorId) || !sensorId.trim()) continue;
+    const rawPoints = parsed[sensorId];
+
+    if (!Array.isArray(rawPoints)) continue;
+    const points = normalizePointList(rawPoints, oldestAllowed, maxAllowed);
+
+    if (points.length > 0) normalized[sensorId] = points;
   }
 
-  return normalizeSensorHistory(history);
+  return normalized;
 }
 
 /** Validates, sorts, expires and bounds already-parsed sensor samples. */
@@ -61,16 +93,16 @@ export function normalizeSensorHistory(input: SensorHistory | null | undefined, 
 
   const normalized: SensorHistory = {};
   const oldestAllowed = now - SENSOR_HISTORY_MAX_AGE_MS;
+  const maxAllowed = now + 60_000;
 
-  for (const [sensorId, rawPoints] of Object.entries(input)) {
-    if (!sensorId.trim() || !Array.isArray(rawPoints)) continue;
+  for (const sensorId in input) {
+    if (!Object.hasOwn(input, sensorId) || !sensorId.trim()) continue;
+    const rawPoints = input[sensorId];
 
-    const points = rawPoints
-      .filter(isSensorHistoryPoint)
-      .filter((point) => point.at >= oldestAllowed && point.at <= now + 60_000)
-      .sort((left, right) => left.at - right.at);
+    if (!Array.isArray(rawPoints)) continue;
+    const points = normalizePointList(rawPoints, oldestAllowed, maxAllowed);
 
-    if (points.length > 0) normalized[sensorId] = points.slice(-SENSOR_HISTORY_MAX_POINTS);
+    if (points.length > 0) normalized[sensorId] = points;
   }
 
   return normalized;
@@ -84,13 +116,59 @@ export function appendSensorHistory(
   at = Date.now(),
 ) {
   if (!sensorId.trim() || !Number.isFinite(value) || !Number.isFinite(at)) return history;
-  const current = history[sensorId] ?? [];
+  const current = history[sensorId];
 
-  if (current.length > 0 && at <= current[current.length - 1].at) return history;
+  if (!current || current.length === 0) {
+    return { ...history, [sensorId]: [{ at, value }] };
+  }
+
+  const len = current.length;
+
+  if (at <= current[len - 1].at) return history;
+
   const oldestAllowed = at - SENSOR_HISTORY_MAX_AGE_MS;
-  const retained = current.filter((point) => point.at >= oldestAllowed);
+  let firstKeep = -1;
+  let hasExpiredAfterKeep = false;
 
-  return { ...history, [sensorId]: [...retained, { at, value }].slice(-SENSOR_HISTORY_MAX_POINTS) };
+  for (let i = 0; i < len; i++) {
+    if (current[i].at >= oldestAllowed) {
+      if (firstKeep === -1) firstKeep = i;
+    } else if (firstKeep !== -1) {
+      hasExpiredAfterKeep = true;
+      break;
+    }
+  }
+
+  if (firstKeep === -1) {
+    return { ...history, [sensorId]: [{ at, value }] };
+  }
+
+  if (!hasExpiredAfterKeep) {
+    const minStart = len - (SENSOR_HISTORY_MAX_POINTS - 1);
+    const keepStart = firstKeep > minStart ? firstKeep : minStart;
+    const next = current.slice(keepStart);
+    next.push({ at, value });
+
+    return { ...history, [sensorId]: next };
+  }
+
+  const retained: SensorHistoryPoint[] = [];
+
+  for (let i = firstKeep; i < len; i++) {
+    const point = current[i];
+
+    if (point.at >= oldestAllowed) retained.push(point);
+  }
+
+  retained.push({ at, value });
+
+  return {
+    ...history,
+    [sensorId]:
+      retained.length > SENSOR_HISTORY_MAX_POINTS
+        ? retained.slice(retained.length - SENSOR_HISTORY_MAX_POINTS)
+        : retained,
+  };
 }
 
 export interface SensorStatistics {
@@ -105,25 +183,34 @@ export interface SensorStatistics {
 export function getSensorStatistics(
   points: readonly SensorHistoryPoint[],
 ): SensorStatistics | null {
-  const valid = points.filter((point) => Number.isFinite(point.at) && Number.isFinite(point.value));
-
-  if (valid.length === 0) return null;
+  let count = 0;
   let min = Infinity;
   let max = -Infinity;
   let total = 0;
+  let latest = 0;
 
-  for (const point of valid) {
-    min = Math.min(min, point.value);
-    max = Math.max(max, point.value);
-    total += point.value;
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i];
+    const value = point.value;
+
+    if (!Number.isFinite(point.at) || !Number.isFinite(value)) continue;
+
+    if (value < min) min = value;
+
+    if (value > max) max = value;
+    total += value;
+    latest = value;
+    count++;
   }
 
+  if (count === 0) return null;
+
   return {
-    count: valid.length,
+    count,
     min,
     max,
-    average: total / valid.length,
-    latest: valid[valid.length - 1].value,
+    average: total / count,
+    latest,
   };
 }
 
@@ -136,25 +223,9 @@ export interface SensorFreshness {
   lastAt: number | null;
 }
 
-/**
- * Classifies how current the newest sample is, so the UI can distinguish a
- * genuinely stable reading from a sensor that simply stopped reporting.
- */
-export function getSensorFreshness(
-  points: readonly SensorHistoryPoint[],
-  now = Date.now(),
-): SensorFreshness {
-  let newest: SensorHistoryPoint | null = null;
-
-  for (const point of points) {
-    if (!Number.isFinite(point.at) || !Number.isFinite(point.value)) continue;
-
-    if (newest === null || point.at > newest.at) newest = point;
-  }
-
-  if (newest === null) return { state: "empty", ageMs: null, lastAt: null };
-
-  const ageMs = Math.max(0, now - newest.at);
+function buildFreshness(newestAt: number, now: number): SensorFreshness {
+  const diff = now - newestAt;
+  const ageMs = diff > 0 ? diff : 0;
 
   const state: SensorFreshnessState =
     ageMs <= SENSOR_FRESHNESS_LIVE_MS
@@ -163,7 +234,35 @@ export function getSensorFreshness(
         ? "stale"
         : "frozen";
 
-  return { state, ageMs, lastAt: newest.at };
+  return { state, ageMs, lastAt: newestAt };
+}
+
+/**
+ * Classifies how current the newest sample is, so the UI can distinguish a
+ * genuinely stable reading from a sensor that simply stopped reporting.
+ */
+export function getSensorFreshness(
+  points: readonly SensorHistoryPoint[],
+  now = Date.now(),
+): SensorFreshness {
+  let newestAt = -Infinity;
+  let found = false;
+
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i];
+    const at = point.at;
+
+    if (!Number.isFinite(at) || !Number.isFinite(point.value)) continue;
+
+    if (!found || at > newestAt) {
+      newestAt = at;
+      found = true;
+    }
+  }
+
+  if (!found) return { state: "empty", ageMs: null, lastAt: null };
+
+  return buildFreshness(newestAt, now);
 }
 
 export type SensorTrendDirection = "rising" | "falling" | "flat";
@@ -179,35 +278,25 @@ export interface SensorTrend {
   lastValue: number;
 }
 
-/**
- * Reports the net direction and rate of change across the window in the
- * sensor's own display unit. A change smaller than a fraction of the window's
- * own value span is reported as flat to avoid reacting to sensor noise.
- */
-export function getSensorTrend(points: readonly SensorHistoryPoint[]): SensorTrend | null {
-  const valid = points
-    .filter((point) => Number.isFinite(point.at) && Number.isFinite(point.value))
-    .sort((left, right) => left.at - right.at);
+function buildTrendFromStats(
+  count: number,
+  minValue: number,
+  maxValue: number,
+  firstAt: number,
+  firstValue: number,
+  lastAt: number,
+  lastValue: number,
+): SensorTrend | null {
+  if (count < SENSOR_TREND_MIN_POINTS) return null;
 
-  if (valid.length < SENSOR_TREND_MIN_POINTS) return null;
-
-  const first = valid[0];
-  const last = valid[valid.length - 1];
-  const delta = last.value - first.value;
-  const spanMs = last.at - first.at;
+  const spanMs = lastAt - firstAt;
 
   if (spanMs <= 0) return null;
 
-  let min = Infinity;
-  let max = -Infinity;
-
-  for (const point of valid) {
-    min = Math.min(min, point.value);
-    max = Math.max(max, point.value);
-  }
-
-  const valueSpan = max - min;
-  const epsilon = Math.max(valueSpan * SENSOR_TREND_EPSILON_RATIO, Number.EPSILON);
+  const delta = lastValue - firstValue;
+  const valueSpan = maxValue - minValue;
+  const scaledEpsilon = valueSpan * SENSOR_TREND_EPSILON_RATIO;
+  const epsilon = scaledEpsilon > Number.EPSILON ? scaledEpsilon : Number.EPSILON;
 
   const direction: SensorTrendDirection =
     Math.abs(delta) < epsilon ? "flat" : delta > 0 ? "rising" : "falling";
@@ -219,9 +308,51 @@ export function getSensorTrend(points: readonly SensorHistoryPoint[]): SensorTre
     delta,
     perHour,
     spanMs,
-    firstValue: first.value,
-    lastValue: last.value,
+    firstValue,
+    lastValue,
   };
+}
+
+/**
+ * Reports the net direction and rate of change across the window in the
+ * sensor's own display unit. A change smaller than a fraction of the window's
+ * own value span is reported as flat to avoid reacting to sensor noise.
+ */
+export function getSensorTrend(points: readonly SensorHistoryPoint[]): SensorTrend | null {
+  let count = 0;
+  let minValue = Infinity;
+  let maxValue = -Infinity;
+  let firstAt = Infinity;
+  let firstValue = 0;
+  let lastAt = -Infinity;
+  let lastValue = 0;
+
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i];
+    const at = point.at;
+    const value = point.value;
+
+    if (!Number.isFinite(at) || !Number.isFinite(value)) continue;
+
+    if (value < minValue) minValue = value;
+
+    if (value > maxValue) maxValue = value;
+
+    // Strict `<` matches stable sort's first occurrence; `>=` matches stable sort's last occurrence.
+    if (at < firstAt) {
+      firstAt = at;
+      firstValue = value;
+    }
+
+    if (at >= lastAt) {
+      lastAt = at;
+      lastValue = value;
+    }
+
+    count++;
+  }
+
+  return buildTrendFromStats(count, minValue, maxValue, firstAt, firstValue, lastAt, lastValue);
 }
 
 export interface SensorRangeSummary {
@@ -235,9 +366,59 @@ export function getRangeSummary(
   points: readonly SensorHistoryPoint[],
   now = Date.now(),
 ): SensorRangeSummary {
+  let count = 0;
+  let minValue = Infinity;
+  let maxValue = -Infinity;
+  let total = 0;
+  let latestInputValue = 0;
+  let firstAt = Infinity;
+  let firstValue = 0;
+  let lastAt = -Infinity;
+  let lastValue = 0;
+
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i];
+    const at = point.at;
+    const value = point.value;
+
+    if (!Number.isFinite(at) || !Number.isFinite(value)) continue;
+
+    if (value < minValue) minValue = value;
+
+    if (value > maxValue) maxValue = value;
+    total += value;
+    latestInputValue = value;
+
+    if (at < firstAt) {
+      firstAt = at;
+      firstValue = value;
+    }
+
+    if (at >= lastAt) {
+      lastAt = at;
+      lastValue = value;
+    }
+
+    count++;
+  }
+
+  if (count === 0) {
+    return {
+      statistics: null,
+      freshness: { state: "empty", ageMs: null, lastAt: null },
+      trend: null,
+    };
+  }
+
   return {
-    statistics: getSensorStatistics(points),
-    freshness: getSensorFreshness(points, now),
-    trend: getSensorTrend(points),
+    statistics: {
+      count,
+      min: minValue,
+      max: maxValue,
+      average: total / count,
+      latest: latestInputValue,
+    },
+    freshness: buildFreshness(lastAt, now),
+    trend: buildTrendFromStats(count, minValue, maxValue, firstAt, firstValue, lastAt, lastValue),
   };
 }

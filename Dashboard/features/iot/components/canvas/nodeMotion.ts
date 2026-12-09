@@ -57,14 +57,14 @@ export function resolveCanvasNodeMotionState(
   dragTiltDeg: number,
   dragScale = 1.018,
 ): CanvasNodeMotionState {
-  if (!animationsEnabled || !isDragging) {
+  if (!isDragging || !animationsEnabled) {
     return MOTION_IDLE_STATE;
   }
 
   if (dragTiltDeg === 0) {
-    if (dragScale === 1.016) return MOTION_DRAG_1016;
-
     if (dragScale === 1.018) return MOTION_DRAG_1018;
+
+    if (dragScale === 1.016) return MOTION_DRAG_1016;
 
     if (dragScale === 1.022) return MOTION_DRAG_1022;
   }
@@ -88,7 +88,7 @@ export function computeDragTiltDeg(deltaClientX: number, maxDeg = 2.6): number {
   }
 
   const scaled = deltaClientX * 0.14;
-  const clamped = Math.max(-maxDeg, Math.min(maxDeg, scaled));
+  const clamped = scaled > maxDeg ? maxDeg : scaled < -maxDeg ? -maxDeg : scaled;
 
   return Math.round(clamped * 100) / 100;
 }
@@ -148,11 +148,14 @@ export function areSheetAnimationsAllowed(): boolean {
 }
 
 interface MagneticInputCandidate {
-  node: WorkflowNode;
+  id: string;
   order: number;
   anchorX: number;
   anchorY: number;
 }
+
+const MAGNETIC_CELL_STRIDE = 131072;
+const MAGNETIC_CELL_BIAS = 65536;
 
 /**
  * Builds a gesture-scoped spatial index for eligible input ports. Candidate
@@ -167,8 +170,10 @@ export function createMagneticInputPortFinder(
   pointerWorldY: number,
   validateTarget: (targetId: string) => boolean,
 ) => MagneticPortMatch | null {
-  const cellSize = Math.max(1, snapRadius * 2);
-  const buckets = new Map<number, Map<number, MagneticInputCandidate[]>>();
+  const cellSize = snapRadius * 2 > 1 ? snapRadius * 2 : 1;
+  const invCellSize = 1 / cellSize;
+  const snapRadiusSq = snapRadius * snapRadius;
+  const buckets = new Map<number, MagneticInputCandidate[]>();
 
   for (let order = 0; order < nodes.length; order++) {
     const node = nodes[order];
@@ -176,87 +181,71 @@ export function createMagneticInputPortFinder(
     if (node.id === sourceId || isTriggerWorkflowNodeKind(node.kind)) continue;
 
     const anchorX = node.x;
-    const anchorY = Math.round(node.y + node.height / 2);
-    const cellX = Math.floor(anchorX / cellSize);
-    const cellY = Math.floor(anchorY / cellSize);
-    let column = buckets.get(cellX);
-
-    if (!column) {
-      column = new Map<number, MagneticInputCandidate[]>();
-      buckets.set(cellX, column);
-    }
-
-    let bucket = column.get(cellY);
+    const anchorY = Math.round(node.y + node.height * 0.5);
+    const cellX = Math.floor(anchorX * invCellSize);
+    const cellY = Math.floor(anchorY * invCellSize);
+    const key = (cellX + MAGNETIC_CELL_BIAS) * MAGNETIC_CELL_STRIDE + (cellY + MAGNETIC_CELL_BIAS);
+    let bucket = buckets.get(key);
 
     if (!bucket) {
       bucket = [];
-      column.set(cellY, bucket);
+      buckets.set(key, bucket);
     }
 
-    bucket.push({ node, order, anchorX, anchorY });
+    bucket.push({ id: node.id, order, anchorX, anchorY });
   }
 
-  const nearbyCandidates: MagneticInputCandidate[] = [];
+  if (buckets.size === 0) {
+    return () => null;
+  }
 
   return (pointerWorldX, pointerWorldY, validateTarget) => {
-    nearbyCandidates.length = 0;
+    const minCellX = Math.floor((pointerWorldX - snapRadius) * invCellSize);
+    const maxCellX = Math.floor((pointerWorldX + snapRadius) * invCellSize);
+    const minCellY = Math.floor((pointerWorldY - snapRadius) * invCellSize);
+    const maxCellY = Math.floor((pointerWorldY + snapRadius) * invCellSize);
 
-    const minCellX = Math.floor((pointerWorldX - snapRadius) / cellSize);
-    const maxCellX = Math.floor((pointerWorldX + snapRadius) / cellSize);
-    const minCellY = Math.floor((pointerWorldY - snapRadius) / cellSize);
-    const maxCellY = Math.floor((pointerWorldY + snapRadius) / cellSize);
+    let bestCandidate: MagneticInputCandidate | null = null;
+    let bestDistSq = snapRadiusSq;
+    let bestOrder = Number.MAX_SAFE_INTEGER;
 
     for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
-      const column = buckets.get(cellX);
-
-      if (!column) continue;
+      const rowBase = (cellX + MAGNETIC_CELL_BIAS) * MAGNETIC_CELL_STRIDE + MAGNETIC_CELL_BIAS;
 
       for (let cellY = minCellY; cellY <= maxCellY; cellY++) {
-        const bucket = column.get(cellY);
+        const bucket = buckets.get(rowBase + cellY);
 
         if (!bucket) continue;
 
         for (let i = 0; i < bucket.length; i++) {
-          nearbyCandidates.push(bucket[i]);
+          const candidate = bucket[i];
+          const dx = pointerWorldX - candidate.anchorX;
+          const dy = pointerWorldY - candidate.anchorY;
+          const distSq = dx * dx + dy * dy;
+
+          if (
+            distSq > bestDistSq ||
+            (bestCandidate !== null && distSq === bestDistSq && candidate.order >= bestOrder)
+          ) {
+            continue;
+          }
+
+          if (!validateTarget(candidate.id)) continue;
+
+          bestDistSq = distSq;
+          bestOrder = candidate.order;
+          bestCandidate = candidate;
         }
       }
     }
 
-    // Restore source node order to preserve deterministic equal-distance selection.
-    for (let i = 1; i < nearbyCandidates.length; i++) {
-      const candidate = nearbyCandidates[i];
-      let j = i - 1;
+    if (bestCandidate === null) return null;
 
-      while (j >= 0 && nearbyCandidates[j].order > candidate.order) {
-        nearbyCandidates[j + 1] = nearbyCandidates[j];
-        j--;
-      }
-
-      nearbyCandidates[j + 1] = candidate;
-    }
-
-    let bestMatch: MagneticPortMatch | null = null;
-    let maxDistSq = snapRadius * snapRadius;
-
-    for (let i = 0; i < nearbyCandidates.length; i++) {
-      const candidate = nearbyCandidates[i];
-      const dx = pointerWorldX - candidate.anchorX;
-      const dy = pointerWorldY - candidate.anchorY;
-      const distSq = dx * dx + dy * dy;
-
-      if (distSq > maxDistSq || (bestMatch !== null && distSq >= maxDistSq)) continue;
-
-      if (!validateTarget(candidate.node.id)) continue;
-
-      maxDistSq = distSq;
-      bestMatch = {
-        targetId: candidate.node.id,
-        anchorX: candidate.anchorX,
-        anchorY: candidate.anchorY,
-        distance: Math.sqrt(distSq),
-      };
-    }
-
-    return bestMatch;
+    return {
+      targetId: bestCandidate.id,
+      anchorX: bestCandidate.anchorX,
+      anchorY: bestCandidate.anchorY,
+      distance: Math.sqrt(bestDistSq),
+    };
   };
 }

@@ -1,3 +1,11 @@
+import {
+  extractVoiceStateIntent,
+  isReadOnlyInputType,
+  normalizeSemanticVoicePhrase,
+  normalizeStrictVoicePhrase,
+  validateEsp32Pin,
+} from "@/features/iot";
+
 // Pre-computed character code constants for hot-path phonetic scanning
 const CODE_SPACE = 32;
 const CODE_NBSP = 0x00a0;
@@ -174,19 +182,26 @@ export function getSimilarity(a: string, b: string): number {
     row[j] = j;
   }
 
+  const offset = start - 1;
+
   for (let i = 1; i <= trimB; i++) {
     let prevDiag = row[0];
+    let prevLeft = i;
     row[0] = i;
-    const bChar = strB.charCodeAt(start + i - 1);
+    const bChar = strB.charCodeAt(offset + i);
 
     for (let j = 1; j <= trimA; j++) {
       const temp = row[j];
-      const cost = strA.charCodeAt(start + j - 1) === bChar ? 0 : 1;
       const del = temp + 1;
-      const ins = row[j - 1] + 1;
-      const sub = prevDiag + cost;
+      const ins = prevLeft + 1;
+      const sub = strA.charCodeAt(offset + j) === bChar ? prevDiag : prevDiag + 1;
 
-      row[j] = Math.min(del, ins, sub);
+      let best = del < ins ? del : ins;
+
+      if (sub < best) best = sub;
+
+      row[j] = best;
+      prevLeft = best;
       prevDiag = temp;
     }
   }
@@ -194,9 +209,99 @@ export function getSimilarity(a: string, b: string): number {
   return (maxLen - row[trimA]) / maxLen;
 }
 
-import { extractVoiceStateIntent, normalizeSemanticVoicePhrase, normalizeStrictVoicePhrase } from "@/features/iot/utils/voiceIntentMatching";
-import { isReadOnlyInputType } from "@/features/iot/utils/analogInput";
-import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
+/**
+ * Threshold-pruned Levenshtein similarity for candidate scans:
+ * uses exact length-ratio and row-minimum lower bounds to reject non-matches early.
+ */
+function computeSimilarity(a: string, b: string, minThreshold: number): number {
+  if (a === b) return 1;
+  const aLen = a.length;
+  const bLen = b.length;
+
+  if (aLen === 0) return bLen === 0 ? 1 : 0;
+
+  if (bLen === 0) return 0;
+
+  let strA = a;
+  let strB = b;
+  let lenA = aLen;
+  let lenB = bLen;
+
+  if (lenA > lenB) {
+    strA = b;
+    strB = a;
+    lenA = bLen;
+    lenB = aLen;
+  }
+
+  const maxLen = lenB;
+
+  // Exact length-ratio upper bound: Levenshtein distance >= (maxLen - lenA).
+  if (lenA / maxLen < minThreshold) {
+    return 0;
+  }
+
+  let start = 0;
+
+  while (start < lenA && strA.charCodeAt(start) === strB.charCodeAt(start)) {
+    start++;
+  }
+
+  while (lenA > start && strA.charCodeAt(lenA - 1) === strB.charCodeAt(lenB - 1)) {
+    lenA--;
+    lenB--;
+  }
+
+  const trimA = lenA - start;
+  const trimB = lenB - start;
+
+  if (trimA === 0) {
+    return (maxLen - trimB) / maxLen;
+  }
+
+  if (trimA + 1 > levenshteinScratchRow.length) {
+    levenshteinScratchRow = new Int32Array(trimA + 1);
+  }
+
+  const row = levenshteinScratchRow;
+
+  for (let j = 0; j <= trimA; j++) {
+    row[j] = j;
+  }
+
+  const offset = start - 1;
+
+  for (let i = 1; i <= trimB; i++) {
+    let prevDiag = row[0];
+    let prevLeft = i;
+    row[0] = i;
+    let rowMin = i;
+    const bChar = strB.charCodeAt(offset + i);
+
+    for (let j = 1; j <= trimA; j++) {
+      const temp = row[j];
+      const del = temp + 1;
+      const ins = prevLeft + 1;
+      const sub = strA.charCodeAt(offset + j) === bChar ? prevDiag : prevDiag + 1;
+
+      let best = del < ins ? del : ins;
+
+      if (sub < best) best = sub;
+
+      row[j] = best;
+      prevLeft = best;
+      prevDiag = temp;
+
+      if (best < rowMin) rowMin = best;
+    }
+
+    if ((maxLen - rowMin) / maxLen < minThreshold) {
+      return 0;
+    }
+  }
+
+  return (maxLen - row[trimA]) / maxLen;
+}
 
 export interface VoiceCommandExecutionContext {
   voiceCommands?: Array<{
@@ -312,36 +417,63 @@ function findBestCustomVoiceCommand(
   let highestSimilarity = 0;
   let secondHighestSimilarity = 0;
   let rejectedStrictMatch = false;
-  const strictTranscript = normalizeStrictVoicePhrase(transcript);
-  const semanticTranscript = normalizeSemanticVoicePhrase(transcript);
+  let strictTranscript: string | null = null;
+  let semanticTranscript: string | null = null;
 
   for (let i = 0; i < voiceCommands.length; i++) {
     const command = voiceCommands[i];
     const isExact = command.matchingMode === "exact";
 
+    let normalizedTranscript: string;
+
+    if (isExact) {
+      if (strictTranscript === null) {
+        strictTranscript = normalizeStrictVoicePhrase(transcript);
+      }
+
+      normalizedTranscript = strictTranscript;
+    } else {
+      if (semanticTranscript === null) {
+        semanticTranscript = normalizeSemanticVoicePhrase(transcript);
+      }
+
+      normalizedTranscript = semanticTranscript;
+    }
+
     const normalizedPhrase = isExact
       ? normalizeStrictVoicePhrase(command.phrase)
       : normalizeSemanticVoicePhrase(command.phrase);
 
-    const normalizedTranscript = isExact ? strictTranscript : semanticTranscript;
-
     if (!normalizedPhrase || !normalizedTranscript) continue;
 
-    const similarity = isExact
-      ? normalizedPhrase === normalizedTranscript ? 1 : 0
-      : getSimilarity(normalizedPhrase, normalizedTranscript);
+    const minLen =
+      normalizedPhrase.length < normalizedTranscript.length
+        ? normalizedPhrase.length
+        : normalizedTranscript.length;
 
-    const threshold =
-      Math.min(normalizedPhrase.length, normalizedTranscript.length) <= 4
-        ? SHORT_NAME_SIMILARITY_THRESHOLD
-        : VOICE_SIMILARITY_THRESHOLD;
+    const threshold = minLen <= 4 ? SHORT_NAME_SIMILARITY_THRESHOLD : VOICE_SIMILARITY_THRESHOLD;
+
+    const similarity = isExact
+      ? normalizedPhrase === normalizedTranscript
+        ? 1
+        : 0
+      : computeSimilarity(normalizedPhrase, normalizedTranscript, threshold);
 
     if (similarity < threshold) {
-      if (isExact) {
+      if (isExact && !rejectedStrictMatch) {
         const semanticPhrase = normalizeSemanticVoicePhrase(command.phrase);
 
-        if (semanticPhrase && getSimilarity(semanticPhrase, semanticTranscript) >= threshold) {
-          rejectedStrictMatch = true;
+        if (semanticPhrase) {
+          if (semanticTranscript === null) {
+            semanticTranscript = normalizeSemanticVoicePhrase(transcript);
+          }
+
+          if (
+            semanticTranscript &&
+            computeSimilarity(semanticPhrase, semanticTranscript, threshold) >= threshold
+          ) {
+            rejectedStrictMatch = true;
+          }
         }
       }
 
@@ -421,10 +553,11 @@ function collectCustomCommandActions(
     }
   }
 
-  const batchActions = Array.from(dedupedActions, ([targetPin, actionOn]) => ({
-    targetPin,
-    actionOn,
-  }));
+  const batchActions: Array<{ targetPin: string; actionOn: boolean }> = [];
+
+  for (const [targetPin, actionOn] of dedupedActions) {
+    batchActions.push({ targetPin, actionOn });
+  }
 
   return { batchActions, skippedPins };
 }
@@ -441,6 +574,7 @@ function findBestMatchingOutputSegment(
   let bestSegment: VoiceSegmentItem | null = null;
   let highestSimilarity = 0;
   let secondHighestSimilarity = 0;
+  const nameLen = normalizedSegmentName.length;
 
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
@@ -450,12 +584,11 @@ function findBestMatchingOutputSegment(
     }
 
     const normalizedTitle = normalizeSemanticVoicePhrase(segment.title);
-    const similarity = getSimilarity(normalizedTitle, normalizedSegmentName);
+    const titleLen = normalizedTitle.length;
+    const minLen = titleLen < nameLen ? titleLen : nameLen;
+    const threshold = minLen <= 4 ? SHORT_NAME_SIMILARITY_THRESHOLD : VOICE_SIMILARITY_THRESHOLD;
 
-    const threshold =
-      Math.min(normalizedTitle.length, normalizedSegmentName.length) <= 4
-        ? SHORT_NAME_SIMILARITY_THRESHOLD
-        : VOICE_SIMILARITY_THRESHOLD;
+    const similarity = computeSimilarity(normalizedTitle, normalizedSegmentName, threshold);
 
     if (similarity < threshold) continue;
 
@@ -477,6 +610,17 @@ function findBestMatchingOutputSegment(
   };
 }
 
+function stripTrailingPunctuation(trimmed: string): string {
+  if (trimmed.length === 0) return "";
+  const last = trimmed.charCodeAt(trimmed.length - 1);
+
+  if (last === 46 || last === 0x060c || last === 33 || last === 0x061f) {
+    return trimmed.replace(TRAILING_PUNCT_REGEX, "").trim();
+  }
+
+  return trimmed;
+}
+
 /**
  * Deep voice command resolution engine:
  * Encapsulates phonetic normalization, Levenshtein distance similarity,
@@ -487,14 +631,13 @@ export function executeVoiceCommand(
   finalTranscript: string,
   context: VoiceCommandExecutionContext,
 ): VoiceCommandExecutionResult {
-  const cleanTranscript = finalTranscript.trim().replace(TRAILING_PUNCT_REGEX, "").trim();
+  const cleanTranscript = stripTrailingPunctuation(finalTranscript.trim());
 
   if (!cleanTranscript) {
     return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
   }
 
   const segments = context.segments ?? [];
-  const segmentsByPin = buildSegmentsByPinIndex(segments);
 
   // 1. Try matching configured custom voice commands
   const customMatch = findBestCustomVoiceCommand(context.voiceCommands, cleanTranscript);
@@ -520,6 +663,8 @@ export function executeVoiceCommand(
   const bestMatchCmd = customMatch.command;
 
   if (bestMatchCmd) {
+    const segmentsByPin = buildSegmentsByPinIndex(segments);
+
     const { batchActions, skippedPins } = collectCustomCommandActions(
       bestMatchCmd,
       context.macros,

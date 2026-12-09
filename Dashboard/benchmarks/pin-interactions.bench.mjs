@@ -30,6 +30,7 @@ const setPinsState = (updater) => useIoTStore.getState().setPinsState(updater);
 const syncGateway = {
   syncSinglePin: async () => true,
   syncBatchPins: async () => true,
+  syncAnalogPin: async () => true,
 };
 let nextSingleState = Boolean(useIoTStore.getState().pinsState[singlePin]);
 let nextBatchState = false;
@@ -47,7 +48,6 @@ export function registerPinInteractionBenchmarks(bench) {
           false,
           undefined,
           setPinsState,
-          noOp,
           noOp,
           noOp,
           syncGateway,

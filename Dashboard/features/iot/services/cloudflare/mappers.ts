@@ -9,7 +9,7 @@ import type {
   SegmentRule,
 } from "@/features/iot/hooks/store/types";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
-import { isJsonBoolean, isJsonNumber, isJsonObject } from "@/lib/json";
+import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
 import {
   ANALOG_INPUT_TYPE,
   clampAdcResolution,
@@ -147,42 +147,63 @@ type AnalogActionMetadata = Pick<
   "analogMode" | "stepDelta" | "stepUnit" | "powerToggle" | "effectConfig"
 >;
 
-function normalizeAnalogActionMetadata(
+function applyAnalogActionMetadata(
+  target: Partial<AnalogActionMetadata>,
   action: Partial<AnalogActionMetadata>,
   isAnalogTarget = false,
-): Partial<AnalogActionMetadata> {
-  const normalized: Partial<AnalogActionMetadata> = {};
+): void {
+  const mode = action.analogMode;
 
-  if (action.analogMode === "set") {
-    normalized.analogMode = "set";
-  } else if (action.analogMode === "step") {
-    normalized.analogMode = "step";
-    normalized.stepDelta = isJsonNumber(action.stepDelta) ? Math.round(action.stepDelta) : 0;
-    normalized.stepUnit = action.stepUnit === "raw" ? "raw" : "percent";
-  } else if (action.analogMode === "power") {
-    normalized.analogMode = "power";
+  if (mode === undefined) return;
+
+  if (mode === "set") {
+    target.analogMode = "set";
+  } else if (mode === "step") {
+    target.analogMode = "step";
+    target.stepDelta = isJsonNumber(action.stepDelta) ? Math.round(action.stepDelta) : 0;
+    target.stepUnit = action.stepUnit === "raw" ? "raw" : "percent";
+  } else if (mode === "power") {
+    target.analogMode = "power";
 
     if (isJsonBoolean(action.powerToggle)) {
-      normalized.powerToggle = action.powerToggle;
+      target.powerToggle = action.powerToggle;
     }
-  } else if (action.analogMode === "effect") {
-    normalized.analogMode = "effect";
-    normalized.effectConfig = normalizeRuleEffectConfig(action.effectConfig, isAnalogTarget);
+  } else if (mode === "effect") {
+    target.analogMode = "effect";
+    target.effectConfig = normalizeRuleEffectConfig(action.effectConfig, isAnalogTarget);
+  }
+}
+
+function normalizeGuardConditionList(
+  rawConditions: readonly RuleGuardCondition[],
+): RuleGuardCondition[] {
+  const limit = Math.min(rawConditions.length, MAX_RULE_CONDITIONS_PER_ACTION);
+  const out: RuleGuardCondition[] = [];
+
+  for (let i = 0; i < limit; i++) {
+    const clean = normalizeRuleGuardCondition(rawConditions[i]);
+
+    if (clean) out.push(clean);
   }
 
-  return normalized;
+  return out;
 }
 
 function normalizeAnalogRangeAction(action: RawAnalogRangeAction): AnalogRangeAction {
+  const rawTarget = action.targetValue;
+
   const targetValue =
-    action.targetValue === -1
+    rawTarget === -1
       ? -1
-      : hasExplicitAnalogTargetValue(action.targetValue)
-        ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(action.targetValue)))
+      : hasExplicitAnalogTargetValue(rawTarget)
+        ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(rawTarget)))
         : null;
 
+  const rawPin = action.targetPin;
+  const targetPin = isJsonString(rawPin) ? rawPin.trim() : String(rawPin).trim();
+
   const normalized: AnalogRangeAction = {
-    targetPin: String(action.targetPin).trim(),
+    targetPin,
     actionState: hasExplicitAnalogTargetValue(targetValue)
       ? targetValue > 0
       : Boolean(action.actionState),
@@ -191,11 +212,13 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction): AnalogRangeAc
     delay: Number.isFinite(action.delay)
       ? Math.min(60, Math.max(0, Math.round(action.delay ?? 0)))
       : 0,
-    ...normalizeAnalogActionMetadata(action, action.effectConfig?.effectType === "fade"),
   };
 
-  if (action.actionKind === "http") {
+  if (action.analogMode !== undefined) {
+    applyAnalogActionMetadata(normalized, action, action.effectConfig?.effectType === "fade");
+  }
 
+  if (action.actionKind === "http") {
     normalized.actionKind = "http";
     const httpRequest = normalizeMacroHttpRequest(action.httpRequest);
 
@@ -223,9 +246,9 @@ function normalizeAnalogRangeRule(
     ? Math.min(maxAdcValue, Math.max(0, Math.round(raw.maxValue)))
     : maxAdcValue;
 
-  const minValue = Math.min(rawMin, rawMax);
-  const maxValue = Math.max(rawMin, rawMax);
-  const maxHysteresis = Math.floor(maxAdcValue / 2);
+  const minValue = rawMin <= rawMax ? rawMin : rawMax;
+  const maxValue = rawMin <= rawMax ? rawMax : rawMin;
+  const maxHysteresis = maxAdcValue >> 1;
 
   const hysteresis = Number.isFinite(raw.hysteresis)
     ? Math.min(maxHysteresis, Math.max(0, Math.round(raw.hysteresis)))
@@ -240,37 +263,56 @@ function normalizeAnalogRangeRule(
       ? -1
       : undefined;
 
-  const actionState = hasExplicitAnalogTargetValue(rawTargetValue)
-    ? rawTargetValue > 0
-    : Boolean(raw.actionState ?? raw.actionOn);
+  const actionState = hasAnalog ? rawTargetValue > 0 : Boolean(raw.actionState ?? raw.actionOn);
 
   const delay = Number.isFinite(raw.delay)
     ? Math.min(60, Math.max(0, Math.round(raw.delay ?? 0)))
     : 0;
 
+  const rawPin = raw.targetPin;
+
+  const targetPin = isJsonString(rawPin)
+    ? rawPin.trim()
+    : rawPin !== undefined
+      ? String(rawPin).trim()
+      : "";
+
   const normalizedRange: AnalogRangeRule = {
-    ...normalizeAnalogActionMetadata(raw, raw.effectConfig?.effectType === "fade"),
     minValue,
     maxValue,
     hysteresis,
     triggerMode: normalizeTriggerMode(raw.triggerMode ?? 0),
-    targetPin: String(raw.targetPin ?? "").trim(),
+    targetPin,
     actionState,
     actionType: normalizeRuleActionType(raw.actionType),
     delay,
     enabled: raw.enabled !== false,
   };
 
+  if (raw.analogMode !== undefined) {
+    applyAnalogActionMetadata(normalizedRange, raw, raw.effectConfig?.effectType === "fade");
+  }
+
   if (Array.isArray(raw.onEnterActions)) {
-    normalizedRange.onEnterActions = raw.onEnterActions
-      .slice(0, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE)
-      .map(normalizeAnalogRangeAction);
+    const enterLen = Math.min(raw.onEnterActions.length, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE);
+    const enterActions: AnalogRangeAction[] = [];
+
+    for (let i = 0; i < enterLen; i++) {
+      enterActions.push(normalizeAnalogRangeAction(raw.onEnterActions[i]));
+    }
+
+    normalizedRange.onEnterActions = enterActions;
   }
 
   if (Array.isArray(raw.onExitActions)) {
-    normalizedRange.onExitActions = raw.onExitActions
-      .slice(0, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE)
-      .map(normalizeAnalogRangeAction);
+    const exitLen = Math.min(raw.onExitActions.length, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE);
+    const exitActions: AnalogRangeAction[] = [];
+
+    for (let i = 0; i < exitLen; i++) {
+      exitActions.push(normalizeAnalogRangeAction(raw.onExitActions[i]));
+    }
+
+    normalizedRange.onExitActions = exitActions;
   }
 
   if (targetValue !== undefined) {
@@ -278,10 +320,7 @@ function normalizeAnalogRangeRule(
   }
 
   if (Array.isArray(raw.conditions) && raw.conditions.length > 0) {
-    const normalizedConds = raw.conditions
-      .slice(0, MAX_RULE_CONDITIONS_PER_ACTION)
-      .map((c) => normalizeRuleGuardCondition(c))
-      .filter((c): c is RuleGuardCondition => Boolean(c));
+    const normalizedConds = normalizeGuardConditionList(raw.conditions);
 
     if (normalizedConds.length > 0) {
       normalizedRange.conditions = normalizedConds;
@@ -293,6 +332,61 @@ function normalizeAnalogRangeRule(
   }
 
   return normalizedRange;
+}
+
+function normalizeRuleAction(action: RawRuleActionInput): RuleAction {
+  const rawTargetValue = action.targetValue ?? action.aval;
+  const rawHold = action.reqHold ?? action.requiredHoldTime ?? 0;
+  const rawPin = action.targetPin;
+
+  const targetPin = isJsonString(rawPin)
+    ? rawPin.trim()
+    : rawPin !== undefined
+      ? String(rawPin).trim()
+      : "";
+
+  const normalizedAction: RuleAction = {
+    reqHold: Number.isFinite(rawHold) ? Math.round(rawHold) : 0,
+    targetPin,
+    actionOn: Boolean(action.actionOn ?? action.actionState),
+  };
+
+  if (action.analogMode !== undefined) {
+    applyAnalogActionMetadata(normalizedAction, action, action.effectConfig?.effectType === "fade");
+  }
+
+  if (action.actionKind === "http") {
+    normalizedAction.actionKind = "http";
+    const httpRequest = normalizeMacroHttpRequest(action.httpRequest);
+
+    if (httpRequest) normalizedAction.httpRequest = httpRequest;
+  }
+
+  if (action.actionType !== undefined) normalizedAction.actionType = action.actionType;
+
+  if (action.delay !== undefined) normalizedAction.delay = action.delay;
+
+  if (hasExplicitAnalogTargetValue(rawTargetValue)) {
+    const clampedVal = Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(rawTargetValue)));
+    normalizedAction.targetValue = clampedVal;
+    normalizedAction.actionOn = clampedVal > 0;
+  } else if (rawTargetValue === -1) {
+    normalizedAction.targetValue = -1;
+  }
+
+  if (Array.isArray(action.conditions) && action.conditions.length > 0) {
+    const normalizedConds = normalizeGuardConditionList(action.conditions);
+
+    if (normalizedConds.length > 0) {
+      normalizedAction.conditions = normalizedConds;
+
+      if (action.conditionLogic === "or" && normalizedConds.length > 1) {
+        normalizedAction.conditionLogic = "or";
+      }
+    }
+  }
+
+  return normalizedAction;
 }
 
 /**
@@ -315,26 +409,26 @@ export function normalizeSegmentRule(
       highActions:
         triggerState && targetPin
           ? [
-            {
-              reqHold: 0,
-              targetPin,
-              actionOn: rule.actionState ?? true,
-              actionType: 0,
-              delay: 0,
-            },
-          ]
+              {
+                reqHold: 0,
+                targetPin,
+                actionOn: rule.actionState ?? true,
+                actionType: 0,
+                delay: 0,
+              },
+            ]
           : [],
       lowActions:
         !triggerState && targetPin
           ? [
-            {
-              reqHold: 0,
-              targetPin,
-              actionOn: rule.actionState ?? false,
-              actionType: 0,
-              delay: 0,
-            },
-          ]
+              {
+                reqHold: 0,
+                targetPin,
+                actionOn: rule.actionState ?? false,
+                actionType: 0,
+                delay: 0,
+              },
+            ]
           : [],
     };
   }
@@ -353,91 +447,59 @@ export function normalizeSegmentRule(
     return {
       highActions: highPin
         ? [
-          {
-            reqHold: rule.reqHoldHigh ?? 0,
-            targetPin: highPin,
-            actionOn: rule.actionOnHigh ?? true,
-            actionType: rule.actionTypeHigh ?? 0,
-            delay: rule.delayHigh ?? 0,
-          },
-        ]
+            {
+              reqHold: rule.reqHoldHigh ?? 0,
+              targetPin: highPin,
+              actionOn: rule.actionOnHigh ?? true,
+              actionType: rule.actionTypeHigh ?? 0,
+              delay: rule.delayHigh ?? 0,
+            },
+          ]
         : [],
       lowActions: lowPin
         ? [
-          {
-            reqHold: rule.reqHoldLow ?? 0,
-            targetPin: lowPin,
-            actionOn: rule.actionOnLow ?? false,
-            actionType: rule.actionTypeLow ?? 0,
-            delay: rule.delayLow ?? 0,
-          },
-        ]
+            {
+              reqHold: rule.reqHoldLow ?? 0,
+              targetPin: lowPin,
+              actionOn: rule.actionOnLow ?? false,
+              actionType: rule.actionTypeLow ?? 0,
+              delay: rule.delayLow ?? 0,
+            },
+          ]
         : [],
     };
   }
 
-  const normalizeAction = (action: RawRuleActionInput): RuleAction => {
-    const rawTargetValue = action.targetValue ?? action.aval;
-    const rawHold = action.reqHold ?? action.requiredHoldTime ?? 0;
+  const highActions: RuleAction[] = [];
 
-    const normalizedAction: RuleAction = {
-      reqHold: Number.isFinite(rawHold) ? Math.round(rawHold) : 0,
-      targetPin: String(action.targetPin ?? "").trim(),
-      actionOn: Boolean(action.actionOn ?? action.actionState),
-      ...normalizeAnalogActionMetadata(action, action.effectConfig?.effectType === "fade"),
-    };
+  if (rule.highActions && rule.highActions.length > 0) {
+    const len = Math.min(rule.highActions.length, MAX_RULE_ACTIONS_PER_SIDE);
 
-    if (action.actionKind === "http") {
-
-      normalizedAction.actionKind = "http";
-      const httpRequest = normalizeMacroHttpRequest(action.httpRequest);
-
-      if (httpRequest) normalizedAction.httpRequest = httpRequest;
+    for (let i = 0; i < len; i++) {
+      highActions.push(normalizeRuleAction(rule.highActions[i]));
     }
+  }
 
-    if (action.actionType !== undefined) normalizedAction.actionType = action.actionType;
+  const lowActions: RuleAction[] = [];
 
-    if (action.delay !== undefined) normalizedAction.delay = action.delay;
+  if (rule.lowActions && rule.lowActions.length > 0) {
+    const len = Math.min(rule.lowActions.length, MAX_RULE_ACTIONS_PER_SIDE);
 
-    if (hasExplicitAnalogTargetValue(rawTargetValue)) {
-      const clampedVal = Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(rawTargetValue)));
-      normalizedAction.targetValue = clampedVal;
-      normalizedAction.actionOn = clampedVal > 0;
-    } else if (rawTargetValue === -1) {
-      normalizedAction.targetValue = -1;
+    for (let i = 0; i < len; i++) {
+      lowActions.push(normalizeRuleAction(rule.lowActions[i]));
     }
+  }
 
-    if (Array.isArray(action.conditions) && action.conditions.length > 0) {
-      const normalizedConds = action.conditions
-        .slice(0, MAX_RULE_CONDITIONS_PER_ACTION)
-        .map((c) => normalizeRuleGuardCondition(c))
-        .filter((c): c is RuleGuardCondition => Boolean(c));
+  let analogRanges: AnalogRangeRule[] | undefined;
 
-      if (normalizedConds.length > 0) {
-        normalizedAction.conditions = normalizedConds;
+  if (Array.isArray(rule.analogRanges)) {
+    const len = Math.min(rule.analogRanges.length, MAX_ANALOG_RANGE_RULES);
+    analogRanges = [];
 
-        if (action.conditionLogic === "or" && normalizedConds.length > 1) {
-          normalizedAction.conditionLogic = "or";
-        }
-      }
+    for (let i = 0; i < len; i++) {
+      analogRanges.push(normalizeAnalogRangeRule(rule.analogRanges[i], adcResolution));
     }
-
-    return normalizedAction;
-  };
-
-  const highActions = rule.highActions
-    ? rule.highActions.slice(0, MAX_RULE_ACTIONS_PER_SIDE).map(normalizeAction)
-    : [];
-
-  const lowActions = rule.lowActions
-    ? rule.lowActions.slice(0, MAX_RULE_ACTIONS_PER_SIDE).map(normalizeAction)
-    : [];
-
-  const analogRanges = Array.isArray(rule.analogRanges)
-    ? rule.analogRanges
-      .slice(0, MAX_ANALOG_RANGE_RULES)
-      .map((range) => normalizeAnalogRangeRule(range, adcResolution))
-    : undefined;
+  }
 
   const normalizedRule: SegmentRule = {
     highActions,
@@ -460,42 +522,52 @@ export function normalizeSegmentRule(
  * legacy rule schemas, alias types (`pwm_output`), or missing group names.
  */
 export function normalizeSegmentRecord(segment: Segment): Segment {
-  const isAnalogInput = isAnalogInputType(segment.type);
+  const segType = segment.type;
+  const isAnalogInput = isAnalogInputType(segType);
   const normalizedAdcRes = isAnalogInput ? clampAdcResolution(segment.adcResolution) : undefined;
-  const normalizedRule = normalizeSegmentRule(segment.rule, normalizedAdcRes);
+
+  const normalizedRule = segment.rule
+    ? normalizeSegmentRule(segment.rule, normalizedAdcRes)
+    : undefined;
 
   const normalized: Segment = {
     ...segment,
     group: resolveSegmentGroup(segment.group),
   };
 
-  const activeLabel = segment.stateLabels?.active?.trim().slice(0, 24);
-  const inactiveLabel = segment.stateLabels?.inactive?.trim().slice(0, 24);
+  if (segment.stateLabels !== undefined) {
+    const activeLabel = segment.stateLabels.active?.trim().slice(0, 24);
+    const inactiveLabel = segment.stateLabels.inactive?.trim().slice(0, 24);
 
-  if (activeLabel || inactiveLabel) {
-    normalized.stateLabels = {
-      active: activeLabel || undefined,
-      inactive: inactiveLabel || undefined,
-    };
-  } else {
-    delete normalized.stateLabels;
+    if (activeLabel || inactiveLabel) {
+      normalized.stateLabels = {
+        active: activeLabel || undefined,
+        inactive: inactiveLabel || undefined,
+      };
+    } else {
+      delete normalized.stateLabels;
+    }
   }
 
-  if (segment.type === "input") {
+  if (segType === "input") {
     const digitalSource = segment.digitalInputSource === "sensor" ? "sensor" : "switch";
     const digitalModel = segment.digitalSensorModel === "pir" ? "pir" : "generic";
     const digitalConfig = normalizeDigitalInputConfig(digitalSource, digitalModel);
 
     normalized.digitalInputSource = digitalConfig.source;
 
-    if (digitalConfig.sensorModel) normalized.digitalSensorModel = digitalConfig.sensorModel;
-    else delete normalized.digitalSensorModel;
+    if (digitalConfig.sensorModel) {
+      normalized.digitalSensorModel = digitalConfig.sensorModel;
+    } else if ("digitalSensorModel" in normalized) {
+      delete normalized.digitalSensorModel;
+    }
   } else {
-    delete normalized.digitalInputSource;
-    delete normalized.digitalSensorModel;
+    if ("digitalInputSource" in normalized) delete normalized.digitalInputSource;
+
+    if ("digitalSensorModel" in normalized) delete normalized.digitalSensorModel;
   }
 
-  if (isAnalogOutputType(segment.type)) {
+  if (isAnalogOutputType(segType)) {
     const pwmResolution = clampPwmResolution(segment.pwmResolution);
     const pwmFrequency = clampPwmFrequency(segment.pwmFrequency);
     normalized.type = ANALOG_OUTPUT_TYPE;
@@ -544,18 +616,18 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
     normalized.rule = normalizedRule;
   }
 
-  const normalizedCategory = normalizeOutputDeviceCategory(segment.outputCategory);
+  if (segment.outputCategory !== undefined) {
+    const normalizedCategory = normalizeOutputDeviceCategory(segment.outputCategory);
 
-  if (isOutputSegmentType(normalized.type) && normalizedCategory !== undefined) {
-    normalized.outputCategory = normalizedCategory;
-  } else {
-    delete normalized.outputCategory;
+    if (isOutputSegmentType(normalized.type) && normalizedCategory !== undefined) {
+      normalized.outputCategory = normalizedCategory;
+    } else {
+      delete normalized.outputCategory;
+    }
   }
 
-  const parsedPin = Number(segment.pin);
-
-  const inferredVirtual =
-    segment.isVirtual === true || (segment.pin !== "" && isVirtualPin(parsedPin));
+  const parsedPin = segment.pin !== "" ? Number(segment.pin) : Number.NaN;
+  const inferredVirtual = segment.isVirtual === true || isVirtualPin(parsedPin);
 
   if (inferredVirtual) {
     normalized.isVirtual = true;
@@ -564,7 +636,7 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
 
     if (Number.isInteger(parsedNodeId) && parsedNodeId >= 1 && parsedNodeId <= MAX_AUX_NODES) {
       normalized.nodeId = parsedNodeId;
-    } else {
+    } else if ("nodeId" in normalized) {
       delete normalized.nodeId;
     }
 
@@ -576,13 +648,15 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
       isValidRemotePin(parsedRemotePin)
     ) {
       normalized.remotePin = parsedRemotePin;
-    } else {
+    } else if ("remotePin" in normalized) {
       delete normalized.remotePin;
     }
   } else {
-    delete normalized.isVirtual;
-    delete normalized.nodeId;
-    delete normalized.remotePin;
+    if ("isVirtual" in normalized) delete normalized.isVirtual;
+
+    if ("nodeId" in normalized) delete normalized.nodeId;
+
+    if ("remotePin" in normalized) delete normalized.remotePin;
   }
 
   return normalized;
@@ -591,12 +665,14 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
 function normalizeAuxNodesList(
   rawNodes?: EspConfig["auxNodes"],
 ): NonNullable<EspConfig["auxNodes"]> {
-  if (!Array.isArray(rawNodes)) return [];
+  if (!Array.isArray(rawNodes) || rawNodes.length === 0) return [];
 
   const seenIds = new Set<number>();
   const normalized: NonNullable<EspConfig["auxNodes"]> = [];
 
-  for (const rawNode of rawNodes) {
+  for (let i = 0; i < rawNodes.length; i++) {
+    const rawNode = rawNodes[i];
+
     if (!isJsonObject(rawNode)) continue;
     const clean = normalizeAuxNodeRecord(rawNode);
 
@@ -664,20 +740,23 @@ function normalizeAutomationRecord(
     };
   }
 
-  const normalizedSegConds = Array.isArray(auto.segmentConditions)
-    ? auto.segmentConditions
-      .map((c) => normalizeRuleGuardCondition(c))
-      .filter((c): c is RuleGuardCondition => Boolean(c))
-    : undefined;
+  if (Array.isArray(auto.segmentConditions) && auto.segmentConditions.length > 0) {
+    const normalizedSegConds: RuleGuardCondition[] = [];
 
-  if (normalizedSegConds && normalizedSegConds.length > 0) {
-    return {
-      ...auto,
-      segmentConditions: normalizedSegConds,
-      ...(auto.segmentConditionLogic === "or" && normalizedSegConds.length > 1
-        ? { segmentConditionLogic: "or" as const }
-        : { segmentConditionLogic: undefined }),
-    };
+    for (let i = 0; i < auto.segmentConditions.length; i++) {
+      const clean = normalizeRuleGuardCondition(auto.segmentConditions[i]);
+
+      if (clean) normalizedSegConds.push(clean);
+    }
+
+    if (normalizedSegConds.length > 0) {
+      return {
+        ...auto,
+        segmentConditions: normalizedSegConds,
+        segmentConditionLogic:
+          auto.segmentConditionLogic === "or" && normalizedSegConds.length > 1 ? "or" : undefined,
+      };
+    }
   }
 
   return auto;
@@ -687,28 +766,44 @@ function normalizeAutomationRecord(
  * Maps our dashboard-stored state schema to the agreed Cloudflare config format.
  */
 export function serializeToCloudflare(config: Partial<EspConfig>): CloudflareSerializedConfig {
+  const srcSegments = config.segments;
+  const segLen = srcSegments ? srcSegments.length : 0;
+  const segmentsDefinition: Segment[] = [];
+
+  for (let i = 0; i < segLen; i++) {
+    const normalized = normalizeSegmentRecord(srcSegments![i]);
+
+    if (normalized.rule) {
+      normalized.rule.active = isSegmentRuleActive(normalized.rule);
+    }
+
+    segmentsDefinition.push(normalized);
+  }
+
+  const srcAutos = config.automations;
+  const autoLen = srcAutos ? srcAutos.length : 0;
+  const automations: NonNullable<EspConfig["automations"]>[number][] = [];
+
+  for (let i = 0; i < autoLen; i++) {
+    automations.push(normalizeAutomationRecord(srcAutos![i]));
+  }
+
+  const srcMacros = config.macros;
+  const macroLen = srcMacros ? srcMacros.length : 0;
+  const macros: NonNullable<EspConfig["macros"]>[number][] = [];
+
+  for (let i = 0; i < macroLen; i++) {
+    macros.push(normalizeMacroRecord(srcMacros![i]));
+  }
+
   return {
     version: config.version || CANONICAL_CONFIG_VERSION,
     device: config.device || createDefaultDeviceInfo(),
     preferences: buildNormalizedPreferences(config.preferences),
     layout: buildNormalizedLayout(config.layout),
-    segments_definition: (config.segments || []).map((seg) => {
-      const normalized = normalizeSegmentRecord(seg);
-
-      if (normalized.rule) {
-        return {
-          ...normalized,
-          rule: {
-            ...normalized.rule,
-            active: isSegmentRuleActive(normalized.rule),
-          },
-        };
-      }
-
-      return normalized;
-    }),
-    automations: (config.automations || []).map(normalizeAutomationRecord),
-    macros: (config.macros || []).map(normalizeMacroRecord),
+    segments_definition: segmentsDefinition,
+    automations,
+    macros,
     voiceCommands: config.voiceCommands || [],
     auxNodes: normalizeAuxNodesList(config.auxNodes),
     mqtt: config.mqtt,
@@ -722,16 +817,38 @@ export function serializeToCloudflare(config: Partial<EspConfig>): CloudflareSer
  * normalizing legacy automation and segment rule schemas at the boundary.
  */
 export function deserializeFromCloudflare(cfData: CloudflareRawPayload): EspConfig {
-  const rawSegments = cfData.segments_definition || cfData.segments || [];
+  const rawSegments = cfData.segments_definition || cfData.segments;
+  const segLen = rawSegments ? rawSegments.length : 0;
+  const segments: Segment[] = [];
+
+  for (let i = 0; i < segLen; i++) {
+    segments.push(normalizeSegmentRecord(rawSegments![i]));
+  }
+
+  const srcAutos = cfData.automations;
+  const autoLen = srcAutos ? srcAutos.length : 0;
+  const automations: NonNullable<EspConfig["automations"]>[number][] = [];
+
+  for (let i = 0; i < autoLen; i++) {
+    automations.push(normalizeAutomationRecord(srcAutos![i]));
+  }
+
+  const srcMacros = cfData.macros;
+  const macroLen = srcMacros ? srcMacros.length : 0;
+  const macros: NonNullable<EspConfig["macros"]>[number][] = [];
+
+  for (let i = 0; i < macroLen; i++) {
+    macros.push(normalizeMacroRecord(srcMacros![i]));
+  }
 
   return {
     version: cfData.version || CANONICAL_CONFIG_VERSION,
     device: cfData.device || createDefaultDeviceInfo(),
     preferences: buildNormalizedPreferences(cfData.preferences),
     layout: buildNormalizedLayout(cfData.layout),
-    segments: rawSegments.map(normalizeSegmentRecord),
-    automations: (cfData.automations || []).map(normalizeAutomationRecord),
-    macros: (cfData.macros || []).map(normalizeMacroRecord),
+    segments,
+    automations,
+    macros,
     voiceCommands: cfData.voiceCommands || [],
     auxNodes: normalizeAuxNodesList(cfData.auxNodes),
     mqtt: cfData.mqtt,

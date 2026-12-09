@@ -1,6 +1,7 @@
 import { scheduleIdleStorageWrite, yieldToMain } from "@/lib/asyncScheduler";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import type { IoTStoreState } from "@/features/iot/hooks/store/types";
+import { isJsonString } from "@/lib/json";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   type AckResult,
@@ -95,62 +96,78 @@ export function buildEspConfig(params: EspConfigBuildSource): EspConfig {
  * `ESP_CFG_V2` text snapshot format. Auxiliary node (`E ...`) records always precede
  * segment (`C n=...` / `S ...`) records so the central ESP32 registers peers first.
  */
+const WHITESPACE_RUN_RE = /\s+/g;
+
 export function buildEspCfgV2Text(config: Pick<EspConfig, "segments" | "auxNodes">): string {
   const auxNodes = Array.isArray(config.auxNodes) ? config.auxNodes : [];
+  const rawSegments = config.segments;
+  const rawSegLen = rawSegments ? rawSegments.length : 0;
 
-  const activeSegments = (config.segments || []).filter(
-    (segment) => segment.type !== "placeholder" && String(segment.pin ?? "").trim() !== "",
-  );
+  let out = `ESP_CFG_V2\nE n=${auxNodes.length}`;
 
-  const lines: string[] = ["ESP_CFG_V2"];
-
-  lines.push(`E n=${auxNodes.length}`);
-
-  for (const node of auxNodes) {
+  for (let i = 0; i < auxNodes.length; i++) {
+    const node = auxNodes[i];
     const chipCode = AUX_CHIP_CODE_MAP[node.chipType] ?? 0;
+    const rawName = node.name ? node.name.trim() : "";
 
-    const safeName = truncateUtf8String(
-      (node.name || `Node_${node.nodeId}`).trim().replaceAll(/\s+/g, "_"),
-      AUX_NODE_NAME_MAX_BYTES,
-    );
+    const replacedName = rawName
+      ? rawName.indexOf(" ") === -1 && rawName.indexOf("\t") === -1 && rawName.indexOf("\n") === -1
+        ? rawName
+        : rawName.replaceAll(WHITESPACE_RUN_RE, "_")
+      : `Node_${node.nodeId}`;
 
-    lines.push(
-      `E id=${node.nodeId} mac=${node.mac} cap=${node.pinCapacity} chip=${chipCode} name=${safeName || `Node_${node.nodeId}`}`,
-    );
+    const safeName = truncateUtf8String(replacedName, AUX_NODE_NAME_MAX_BYTES);
+
+    out += `\nE id=${node.nodeId} mac=${node.mac} cap=${node.pinCapacity} chip=${chipCode} name=${safeName || `Node_${node.nodeId}`}`;
   }
 
-  lines.push(`C n=${activeSegments.length}`);
+  let activeCount = 0;
+  let segBlock = "";
 
-  for (const seg of activeSegments) {
-    const stateVal = seg.state ? 1 : 0;
-    const parts = ["S", `id=${seg.id}`, `type=${seg.type}`, `pin=${seg.pin}`, `state=${stateVal}`];
+  for (let i = 0; i < rawSegLen; i++) {
+    const seg = rawSegments[i];
+
+    if (seg.type === "placeholder") continue;
+
+    const pin = seg.pin;
+
+    if (pin === undefined || pin === null) continue;
+
+    if (isJsonString(pin)) {
+      if (pin.length === 0 || (pin.charCodeAt(0) <= 32 && pin.trim().length === 0)) continue;
+    } else if (String(pin).trim().length === 0) {
+      continue;
+    }
+
+    activeCount += 1;
+    let line = `\nS id=${seg.id} type=${seg.type} pin=${pin} state=${seg.state ? 1 : 0}`;
 
     if (isAnalogOutputType(seg.type)) {
-      if (seg.pwmResolution !== undefined) parts.push(`res=${seg.pwmResolution}`);
+      if (seg.pwmResolution !== undefined) line += ` res=${seg.pwmResolution}`;
 
-      if (seg.pwmFrequency !== undefined) parts.push(`freq=${seg.pwmFrequency}`);
+      if (seg.pwmFrequency !== undefined) line += ` freq=${seg.pwmFrequency}`;
 
-      if (seg.analogValue !== undefined) parts.push(`val=${seg.analogValue}`);
+      if (seg.analogValue !== undefined) line += ` val=${seg.analogValue}`;
     } else if (isAnalogInputType(seg.type)) {
-      if (seg.adcResolution !== undefined) parts.push(`res=${seg.adcResolution}`);
+      if (seg.adcResolution !== undefined) line += ` res=${seg.adcResolution}`;
 
-      if (seg.adcSampleIntervalMs !== undefined) parts.push(`int=${seg.adcSampleIntervalMs}`);
+      if (seg.adcSampleIntervalMs !== undefined) line += ` int=${seg.adcSampleIntervalMs}`;
 
-      if (seg.adcDeltaThreshold !== undefined) parts.push(`delta=${seg.adcDeltaThreshold}`);
+      if (seg.adcDeltaThreshold !== undefined) line += ` delta=${seg.adcDeltaThreshold}`;
 
-      if (seg.adcHighThreshold !== undefined) parts.push(`hi=${seg.adcHighThreshold}`);
+      if (seg.adcHighThreshold !== undefined) line += ` hi=${seg.adcHighThreshold}`;
 
-      if (seg.adcLowThreshold !== undefined) parts.push(`lo=${seg.adcLowThreshold}`);
+      if (seg.adcLowThreshold !== undefined) line += ` lo=${seg.adcLowThreshold}`;
     }
 
     if (isVirtualSegment(seg) && seg.nodeId !== undefined && seg.remotePin !== undefined) {
-      parts.push("virt=1", `node=${seg.nodeId}`, `rpin=${seg.remotePin}`);
+      line += ` virt=1 node=${seg.nodeId} rpin=${seg.remotePin}`;
     }
 
-    lines.push(parts.join(" "));
+    segBlock += line;
   }
 
-  return lines.join("\n");
+  return `${out}\nC n=${activeCount}${segBlock}`;
 }
 
 export interface PersistStoreConfigOptions {

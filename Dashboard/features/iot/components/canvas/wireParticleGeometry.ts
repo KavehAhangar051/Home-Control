@@ -36,13 +36,16 @@ export function buildWireParticleTrack(geometry: BezierWireGeometry): WirePartic
   return track;
 }
 
+const INV_WIRE_FADE_EDGE = 12.5; // 1 / 0.08
+
 /** Writes a sampled position into a reusable object so the animation loop creates no garbage. */
 export function sampleWireParticleTrackInto(
   track: WireParticleTrack,
   progress: number,
   output: WireParticleSample,
 ): WireParticleSample {
-  const pointCount = track.points.length / 2;
+  const points = track.points;
+  const pointCount = points.length >> 1;
 
   if (pointCount < 2) {
     output.x = 0;
@@ -52,26 +55,29 @@ export function sampleWireParticleTrackInto(
     return output;
   }
 
-  const wrappedProgress = ((progress % 1) + 1) % 1;
-  const scaled = wrappedProgress * (pointCount - 1);
-  const lowerIndex = Math.min(pointCount - 2, Math.floor(scaled));
-  const mix = scaled - lowerIndex;
-  const lowerOffset = lowerIndex * 2;
-  const upperOffset = lowerOffset + 2;
-  const lowerX = track.points[lowerOffset] ?? 0;
-  const lowerY = track.points[lowerOffset + 1] ?? 0;
-  const upperX = track.points[upperOffset] ?? lowerX;
-  const upperY = track.points[upperOffset + 1] ?? lowerY;
+  let wrappedProgress = progress >= 0 && progress < 1 ? progress : progress - Math.floor(progress);
 
-  output.x = lowerX + (upperX - lowerX) * mix;
-  output.y = lowerY + (upperY - lowerY) * mix;
+  if (wrappedProgress >= 1) wrappedProgress = 0;
+
+  const lastSegment = pointCount - 1;
+  const scaled = wrappedProgress * lastSegment;
+  let lowerIndex = scaled | 0;
+
+  if (lowerIndex >= lastSegment) lowerIndex = lastSegment - 1;
+
+  const mix = scaled - lowerIndex;
+  const lowerOffset = lowerIndex << 1;
+  const lowerX = points[lowerOffset];
+  const lowerY = points[lowerOffset + 1];
+
+  output.x = lowerX + (points[lowerOffset + 2] - lowerX) * mix;
+  output.y = lowerY + (points[lowerOffset + 3] - lowerY) * mix;
   output.opacity =
     wrappedProgress < 0.08
-      ? wrappedProgress / 0.08
+      ? wrappedProgress * INV_WIRE_FADE_EDGE
       : wrappedProgress > 0.92
-        ? (1 - wrappedProgress) / 0.08
+        ? (1 - wrappedProgress) * INV_WIRE_FADE_EDGE
         : 1;
 
   return output;
 }
-

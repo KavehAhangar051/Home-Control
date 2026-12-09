@@ -176,6 +176,200 @@ export function getDefaultAnalogInputInterpretation(
   };
 }
 
+function defaultLm35RawAt100C(maxValue: number): number {
+  const est = Math.round((maxValue * 1000) / 3100);
+
+  return est > 1 ? est : 1;
+}
+
+function normalizeLdrPointList(
+  values: Array<{ id?: string; lux?: number; rawAdc?: number }> | undefined,
+  maxValue: number,
+): LdrCalibrationPoint[] {
+  if (!Array.isArray(values) || values.length === 0) return [];
+
+  const result: LdrCalibrationPoint[] = [];
+
+  for (let i = 0; i < values.length && result.length < MAX_LDR_CALIBRATION_POINTS; i++) {
+    const point = values[i];
+
+    if (
+      !point ||
+      !isJsonNumber(point.lux) ||
+      point.lux < MIN_LDR_CALIBRATION_LUX ||
+      point.lux > MAX_LDR_CALIBRATION_LUX ||
+      !isJsonNumber(point.rawAdc)
+    ) {
+      continue;
+    }
+
+    const roundedAdc = Math.round(point.rawAdc);
+    const clampedAdc = roundedAdc < 0 ? 0 : roundedAdc > maxValue ? maxValue : roundedAdc;
+
+    result.push({
+      id: point.id?.trim() || `ldr-point-${result.length + 1}`,
+      lux: point.lux,
+      rawAdc: clampedAdc,
+    });
+  }
+
+  return result;
+}
+
+function isValidAppliedLm35(
+  candidate: Partial<Lm35CalibrationModel> | null | undefined,
+): candidate is Lm35CalibrationModel {
+  return (
+    candidate !== null &&
+    candidate !== undefined &&
+    isJsonNumber(candidate.slope) &&
+    candidate.slope > 0 &&
+    isJsonNumber(candidate.offset) &&
+    isJsonNumber(candidate.rmse) &&
+    candidate.rmse >= 0 &&
+    isJsonNumber(candidate.rSquared) &&
+    isJsonNumber(candidate.pointCount) &&
+    Number.isInteger(candidate.pointCount) &&
+    candidate.pointCount >= 2
+  );
+}
+
+/**
+ * Validates that an LDR applied points list is already sorted ascending by rawAdc,
+ * strictly monotonic in lux, and within ADC/lux bounds. Returns 1 for increasing lux,
+ * -1 for decreasing lux, or 0 if slow-path normalization/sorting is needed.
+ */
+function checkFastLdrPointsDirection(
+  points: readonly LdrCalibrationPoint[],
+  maxValue: number,
+): -1 | 0 | 1 {
+  const len = points.length;
+
+  if (len < 2 || len > MAX_LDR_CALIBRATION_POINTS) return 0;
+
+  const p0 = points[0];
+
+  if (
+    !p0 ||
+    !Number.isInteger(p0.rawAdc) ||
+    p0.rawAdc < 0 ||
+    p0.rawAdc > maxValue ||
+    !Number.isFinite(p0.lux) ||
+    p0.lux < MIN_LDR_CALIBRATION_LUX ||
+    p0.lux > MAX_LDR_CALIBRATION_LUX
+  ) {
+    return 0;
+  }
+
+  let direction: -1 | 0 | 1 = 0;
+  let prevRaw = p0.rawAdc;
+  let prevLux = p0.lux;
+
+  for (let i = 1; i < len; i++) {
+    const p = points[i];
+
+    if (
+      !p ||
+      !Number.isInteger(p.rawAdc) ||
+      p.rawAdc <= prevRaw ||
+      p.rawAdc > maxValue ||
+      !Number.isFinite(p.lux) ||
+      p.lux < MIN_LDR_CALIBRATION_LUX ||
+      p.lux > MAX_LDR_CALIBRATION_LUX
+    ) {
+      return 0;
+    }
+
+    const delta = p.lux - prevLux;
+
+    if (delta === 0) return 0;
+
+    if (direction === 0) {
+      direction = delta > 0 ? 1 : -1;
+    } else if (direction === 1 ? delta <= 0 : delta >= 0) {
+      return 0;
+    }
+
+    prevRaw = p.rawAdc;
+    prevLux = p.lux;
+  }
+
+  return direction;
+}
+
+function interpolateMonotonicLdr(
+  value: number,
+  points: readonly LdrCalibrationPoint[],
+  inputIsRaw: boolean,
+  ascending: boolean,
+): number {
+  const len = points.length;
+
+  if (inputIsRaw) {
+    // points are guaranteed strictly ascending by rawAdc
+    if (value <= points[0].rawAdc) return points[0].lux;
+
+    const last = points[len - 1];
+
+    if (value >= last.rawAdc) return last.lux;
+
+    for (let i = 1; i < len; i++) {
+      const upper = points[i];
+
+      if (value > upper.rawAdc) continue;
+
+      const lower = points[i - 1];
+      const ratio = (value - lower.rawAdc) / (upper.rawAdc - lower.rawAdc);
+
+      return lower.lux + ratio * (upper.lux - lower.lux);
+    }
+
+    return last.lux;
+  }
+
+  // input is lux -> output is rawAdc; points are monotonic ascending or descending in lux
+  if (ascending) {
+    if (value <= points[0].lux) return points[0].rawAdc;
+
+    const last = points[len - 1];
+
+    if (value >= last.lux) return last.rawAdc;
+
+    for (let i = 1; i < len; i++) {
+      const upper = points[i];
+
+      if (value > upper.lux) continue;
+
+      const lower = points[i - 1];
+      const ratio = (value - lower.lux) / (upper.lux - lower.lux);
+
+      return lower.rawAdc + ratio * (upper.rawAdc - lower.rawAdc);
+    }
+
+    return last.rawAdc;
+  }
+
+  // Descending lux: points[len - 1].lux is min, points[0].lux is max
+  const last = points[len - 1];
+
+  if (value <= last.lux) return last.rawAdc;
+
+  if (value >= points[0].lux) return points[0].rawAdc;
+
+  for (let i = len - 2; i >= 0; i--) {
+    const upper = points[i];
+
+    if (value > upper.lux) continue;
+
+    const lower = points[i + 1];
+    const ratio = (value - lower.lux) / (upper.lux - lower.lux);
+
+    return lower.rawAdc + ratio * (upper.rawAdc - lower.rawAdc);
+  }
+
+  return points[0].rawAdc;
+}
+
 export function normalizeAnalogInputInterpretation(
   raw?: {
     model?: AnalogInterpretationModel;
@@ -205,163 +399,172 @@ export function normalizeAnalogInputInterpretation(
   source: AnalogInputSource = "sensor",
   resolution?: number | null,
 ): AnalogInputInterpretationConfig {
-  const defaults = getDefaultAnalogInputInterpretation(resolution);
+  if (!raw) {
+    return getDefaultAnalogInputInterpretation(resolution);
+  }
+
   const maxValue = getAdcMaxValue(resolution);
-  const rawZero = raw?.lm35Calibration?.rawAt0C;
-  const rawHundred = raw?.lm35Calibration?.rawAt100C;
+  const defaultRawAt100C = defaultLm35RawAt100C(maxValue);
+  const rawLm35 = raw.lm35Calibration;
+  const rawZero = rawLm35?.rawAt0C;
+  const rawHundred = rawLm35?.rawAt100C;
 
   const rawAt0C = Number.isFinite(rawZero)
     ? Math.min(maxValue, Math.max(0, Math.round(Number(rawZero))))
-    : defaults.lm35Calibration.rawAt0C;
+    : 0;
 
   const rawAt100C = Number.isFinite(rawHundred)
     ? Math.min(maxValue, Math.max(0, Math.round(Number(rawHundred))))
-    : defaults.lm35Calibration.rawAt100C;
+    : defaultRawAt100C;
 
   const calibrationIsValid = rawAt100C > rawAt0C;
 
-  const points = Array.isArray(raw?.lm35Calibration?.points)
-    ? raw.lm35Calibration.points
-        .filter(
-          (point): point is { id?: string; temperatureC: number; rawAdc: number } =>
-            typeof point?.temperatureC === "number" &&
-            Number.isFinite(point.temperatureC) &&
-            typeof point?.rawAdc === "number" &&
-            Number.isFinite(point.rawAdc) &&
-            point.temperatureC >= 0 &&
-            point.temperatureC <= 150,
-        )
-        .slice(0, 32)
-        .map((point, index) => ({
-          id: point.id?.trim() || `legacy-point-${index + 1}`,
-          temperatureC: Number(point.temperatureC),
-          rawAdc: clampAdcValue(Number(point.rawAdc), resolution),
-        }))
-    : [];
+  const points: Lm35CalibrationPoint[] = [];
+  const rawPoints = rawLm35?.points;
 
-  const normalizeLdrPoints = (
-    values?: Array<{ id?: string; lux?: number; rawAdc?: number }>,
-  ): LdrCalibrationPoint[] =>
-    Array.isArray(values)
-      ? values
-          .filter(
-            (point): point is { id?: string; lux: number; rawAdc: number } =>
-              isJsonNumber(point?.lux) &&
-              point.lux >= MIN_LDR_CALIBRATION_LUX &&
-              point.lux <= MAX_LDR_CALIBRATION_LUX &&
-              isJsonNumber(point?.rawAdc),
-          )
-          .slice(0, MAX_LDR_CALIBRATION_POINTS)
-          .map((point, index) => ({
-            id: point.id?.trim() || `ldr-point-${index + 1}`,
-            lux: point.lux,
-            rawAdc: clampAdcValue(point.rawAdc, resolution),
-          }))
-      : [];
+  if (Array.isArray(rawPoints) && rawPoints.length > 0) {
+    for (let i = 0; i < rawPoints.length && points.length < 32; i++) {
+      const point = rawPoints[i];
 
-  const ldrPoints = normalizeLdrPoints(raw?.ldrCalibration?.points);
+      if (
+        !point ||
+        !isJsonNumber(point.temperatureC) ||
+        !isJsonNumber(point.rawAdc) ||
+        point.temperatureC < 0 ||
+        point.temperatureC > 150
+      ) {
+        continue;
+      }
 
-  const ldrApplied = fitLdrCalibration(
-    normalizeLdrPoints(raw?.ldrCalibration?.applied?.points),
-    resolution,
-  );
+      const roundedAdc = Math.round(point.rawAdc);
+      const clampedAdc = roundedAdc < 0 ? 0 : roundedAdc > maxValue ? maxValue : roundedAdc;
 
-  const rawGaugeMin = raw?.gaugeRange?.min;
-  const rawGaugeMax = raw?.gaugeRange?.max;
-  const rawGaugeCutoffs = raw?.gaugeRange?.cutoffs;
+      points.push({
+        id: point.id?.trim() || `legacy-point-${points.length + 1}`,
+        temperatureC: point.temperatureC,
+        rawAdc: clampedAdc,
+      });
+    }
+  }
+
+  const rawGaugeRange = raw.gaugeRange;
+  const rawGaugeMin = rawGaugeRange?.min;
+  const rawGaugeMax = rawGaugeRange?.max;
+  const rawGaugeCutoffs = rawGaugeRange?.cutoffs;
 
   const gaugeMin = Number.isFinite(rawGaugeMin)
     ? Math.min(149, Math.max(0, Number(rawGaugeMin)))
-    : defaults.gaugeRange.min;
+    : 0;
 
   const gaugeMax = Number.isFinite(rawGaugeMax)
     ? Math.min(150, Math.max(gaugeMin + 1, Number(rawGaugeMax)))
-    : Math.max(gaugeMin + 1, defaults.gaugeRange.max);
+    : Math.max(gaugeMin + 1, 100);
 
-  const gaugeCutoffs = Array.isArray(rawGaugeCutoffs)
-    ? rawGaugeCutoffs
-        .map((cutoff, index) => ({
-          id: cutoff.id?.trim() || `threshold-${index + 1}`,
+  let gaugeCutoffs: AnalogGaugeThreshold[];
+
+  if (Array.isArray(rawGaugeCutoffs)) {
+    const validCutoffs: AnalogGaugeThreshold[] = [];
+
+    for (let i = 0; i < rawGaugeCutoffs.length; i++) {
+      const cutoff = rawGaugeCutoffs[i];
+
+      if (
+        cutoff &&
+        isJsonNumber(cutoff.value) &&
+        cutoff.value > gaugeMin &&
+        cutoff.value < gaugeMax
+      ) {
+        validCutoffs.push({
+          id: cutoff.id?.trim() || `threshold-${i + 1}`,
           value: cutoff.value,
-        }))
-        .filter(
-          (cutoff): cutoff is AnalogGaugeThreshold =>
-            isJsonNumber(cutoff.value) && cutoff.value > gaugeMin && cutoff.value < gaugeMax,
-        )
-        .sort((left, right) => left.value - right.value)
-        .filter((cutoff, index, values) => index === 0 || cutoff.value !== values[index - 1].value)
-        .slice(0, 4)
-    : defaults.gaugeRange.cutoffs;
+        });
+      }
+    }
 
-  const candidate = raw?.lm35Calibration?.applied;
+    if (validCutoffs.length > 1) {
+      validCutoffs.sort((left, right) => left.value - right.value);
+    }
 
-  const applied =
-    candidate !== null &&
-    candidate !== undefined &&
-    isJsonNumber(candidate.slope) &&
-    candidate.slope > 0 &&
-    isJsonNumber(candidate.offset) &&
-    isJsonNumber(candidate.rmse) &&
-    candidate.rmse >= 0 &&
-    isJsonNumber(candidate.rSquared) &&
-    isJsonNumber(candidate.pointCount) &&
-    Number.isInteger(candidate.pointCount) &&
-    candidate.pointCount >= 2
-      ? {
-          slope: candidate.slope,
-          offset: candidate.offset,
-          rmse: candidate.rmse,
-          rSquared: Math.min(1, Math.max(0, candidate.rSquared)),
-          pointCount: candidate.pointCount,
-        }
-      : null;
+    gaugeCutoffs = [];
 
-  const gaugeTitle = isJsonString(raw?.gaugeTitle) ? raw.gaugeTitle.trim().slice(0, 32) : "";
+    for (let i = 0; i < validCutoffs.length && gaugeCutoffs.length < 4; i++) {
+      if (i === 0 || validCutoffs[i].value !== validCutoffs[i - 1].value) {
+        gaugeCutoffs.push(validCutoffs[i]);
+      }
+    }
+  } else {
+    gaugeCutoffs = [
+      { id: "threshold-1", value: 18 },
+      { id: "threshold-2", value: 28 },
+      { id: "threshold-3", value: 35 },
+    ];
+  }
 
-  const gaugeUnit = isJsonString(raw?.gaugeUnit) ? raw.gaugeUnit.trim().slice(0, 10) : "";
+  const candidate = rawLm35?.applied;
 
-  const gaugeStartAngle = isJsonNumber(raw?.gaugeStartAngle)
+  const applied = isValidAppliedLm35(candidate)
+    ? {
+        slope: candidate.slope,
+        offset: candidate.offset,
+        rmse: candidate.rmse,
+        rSquared: Math.min(1, Math.max(0, candidate.rSquared)),
+        pointCount: candidate.pointCount,
+      }
+    : null;
+
+  const gaugeTitle = isJsonString(raw.gaugeTitle) ? raw.gaugeTitle.trim().slice(0, 32) : "";
+  const gaugeUnit = isJsonString(raw.gaugeUnit) ? raw.gaugeUnit.trim().slice(0, 10) : "";
+
+  const gaugeStartAngle = isJsonNumber(raw.gaugeStartAngle)
     ? Math.min(360, Math.max(-360, raw.gaugeStartAngle))
-    : defaults.gaugeStartAngle;
+    : 40;
 
-  const gaugeEndAngle = isJsonNumber(raw?.gaugeEndAngle)
+  const gaugeEndAngle = isJsonNumber(raw.gaugeEndAngle)
     ? Math.min(360, Math.max(-360, raw.gaugeEndAngle))
-    : defaults.gaugeEndAngle;
+    : 320;
 
-  const gaugeDecimals = isJsonNumber(raw?.gaugeDecimals)
+  const gaugeDecimals = isJsonNumber(raw.gaugeDecimals)
     ? Math.min(2, Math.max(0, Math.round(raw.gaugeDecimals)))
-    : defaults.gaugeDecimals;
+    : 1;
 
-  const gaugeTickCount = isJsonNumber(raw?.gaugeTickCount)
+  const gaugeTickCount = isJsonNumber(raw.gaugeTickCount)
     ? Math.min(120, Math.max(0, Math.round(raw.gaugeTickCount)))
-    : defaults.gaugeTickCount;
+    : 60;
 
   const normalized: AnalogInputInterpretationConfig = {
     model:
       source !== "sensor"
         ? "raw"
-        : raw?.model === "lm35"
+        : raw.model === "lm35"
           ? "lm35"
-          : raw?.model === "ldr"
+          : raw.model === "ldr"
             ? "ldr"
             : "raw",
-    displayMode: raw?.displayMode === "gauge" ? "gauge" : "text",
-    gaugeTitle: gaugeTitle || defaults.gaugeTitle,
-    gaugeUnit: gaugeUnit || defaults.gaugeUnit,
+    displayMode: raw.displayMode === "gauge" ? "gauge" : "text",
+    gaugeTitle: gaugeTitle || "Cabin",
+    gaugeUnit: gaugeUnit || "°C",
     gaugeDecimals,
     gaugeStartAngle,
     gaugeEndAngle,
     gaugeTickCount,
     gaugeRange: { min: gaugeMin, max: gaugeMax, cutoffs: gaugeCutoffs },
     lm35Calibration: {
-      rawAt0C: calibrationIsValid ? rawAt0C : defaults.lm35Calibration.rawAt0C,
-      rawAt100C: calibrationIsValid ? rawAt100C : defaults.lm35Calibration.rawAt100C,
+      rawAt0C: calibrationIsValid ? rawAt0C : 0,
+      rawAt100C: calibrationIsValid ? rawAt100C : defaultRawAt100C,
       points,
       applied,
     },
   };
 
-  if (raw?.model === "ldr" || raw?.ldrCalibration) {
+  if (raw.model === "ldr" || raw.ldrCalibration) {
+    const ldrPoints = normalizeLdrPointList(raw.ldrCalibration?.points, maxValue);
+    const rawAppliedPoints = raw.ldrCalibration?.applied?.points;
+
+    const ldrApplied =
+      Array.isArray(rawAppliedPoints) && rawAppliedPoints.length >= 2
+        ? fitLdrCalibration(normalizeLdrPointList(rawAppliedPoints, maxValue), resolution)
+        : null;
+
     normalized.ldrCalibration = { points: ldrPoints, applied: ldrApplied };
   }
 
@@ -374,54 +577,69 @@ export function fitLm35Calibration(
   resolution?: number | null,
 ): Lm35CalibrationModel | null {
   const maxValue = getAdcMaxValue(resolution);
+  const validRaw: number[] = [];
+  const validTemp: number[] = [];
+  let sumRaw = 0;
+  let sumTemp = 0;
 
-  const valid = points.filter(
-    (point) =>
-      Number.isFinite(point.temperatureC) &&
-      Number.isFinite(point.rawAdc) &&
-      point.temperatureC >= 0 &&
-      point.temperatureC <= 150 &&
-      point.rawAdc >= 0 &&
-      point.rawAdc <= maxValue,
-  );
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
 
-  if (valid.length < 2) return null;
+    if (
+      Number.isFinite(p.temperatureC) &&
+      Number.isFinite(p.rawAdc) &&
+      p.temperatureC >= 0 &&
+      p.temperatureC <= 150 &&
+      p.rawAdc >= 0 &&
+      p.rawAdc <= maxValue
+    ) {
+      validRaw.push(p.rawAdc);
+      validTemp.push(p.temperatureC);
+      sumRaw += p.rawAdc;
+      sumTemp += p.temperatureC;
+    }
+  }
 
-  const meanRaw = valid.reduce((sum, point) => sum + point.rawAdc, 0) / valid.length;
-  const meanTemperature = valid.reduce((sum, point) => sum + point.temperatureC, 0) / valid.length;
-  const variance = valid.reduce((sum, point) => sum + (point.rawAdc - meanRaw) ** 2, 0);
+  const count = validRaw.length;
+
+  if (count < 2) return null;
+
+  const meanRaw = sumRaw / count;
+  const meanTemperature = sumTemp / count;
+  let variance = 0;
+  let covariance = 0;
+  let totalSum = 0;
+
+  for (let i = 0; i < count; i++) {
+    const dr = validRaw[i] - meanRaw;
+    const dt = validTemp[i] - meanTemperature;
+    variance += dr * dr;
+    covariance += dr * dt;
+    totalSum += dt * dt;
+  }
 
   if (variance <= 0) return null;
-
-  const covariance = valid.reduce(
-    (sum, point) => sum + (point.rawAdc - meanRaw) * (point.temperatureC - meanTemperature),
-    0,
-  );
 
   const slope = covariance / variance;
 
   if (!Number.isFinite(slope) || slope <= 0) return null;
   const offset = meanTemperature - slope * meanRaw;
 
-  const residualSum = valid.reduce(
-    (sum, point) => sum + (point.temperatureC - (slope * point.rawAdc + offset)) ** 2,
-    0,
-  );
+  let residualSum = 0;
 
-  const totalSum = valid.reduce(
-    (sum, point) => sum + (point.temperatureC - meanTemperature) ** 2,
-    0,
-  );
+  for (let i = 0; i < count; i++) {
+    const err = validTemp[i] - (slope * validRaw[i] + offset);
+    residualSum += err * err;
+  }
 
-  const rmse = Math.sqrt(residualSum / valid.length);
+  const rmse = Math.sqrt(residualSum / count);
 
   const rSquared =
     totalSum <= 0 ? (residualSum <= 1e-9 ? 1 : 0) : Math.max(0, 1 - residualSum / totalSum);
 
-  return { slope, offset, rmse, rSquared, pointCount: valid.length };
+  return { slope, offset, rmse, rSquared, pointCount: count };
 }
 
-/** Calculates per-point residuals and flags measurements outside the fit's expected error band. */
 /**
  * Validates a monotonic ADC-to-lux curve captured with a reference lux meter.
  * Either voltage-divider orientation is supported without assuming a resistor
@@ -432,21 +650,33 @@ export function fitLdrCalibration(
   resolution?: number | null,
 ): LdrCalibrationModel | null {
   const maxValue = getAdcMaxValue(resolution);
+  const valid: LdrCalibrationPoint[] = [];
+  let isSorted = true;
+  let prevRaw = -1;
 
-  const valid = points
-    .flatMap((point) =>
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i];
+
+    if (
       Number.isInteger(point.rawAdc) &&
       point.rawAdc >= 0 &&
       point.rawAdc <= maxValue &&
       Number.isFinite(point.lux) &&
       point.lux >= MIN_LDR_CALIBRATION_LUX &&
       point.lux <= MAX_LDR_CALIBRATION_LUX
-        ? [{ ...point }]
-        : [],
-    )
-    .sort((left, right) => left.rawAdc - right.rawAdc);
+    ) {
+      if (point.rawAdc < prevRaw) isSorted = false;
+      prevRaw = point.rawAdc;
+      valid.push({ id: point.id, lux: point.lux, rawAdc: point.rawAdc });
+    }
+  }
 
   if (valid.length < 2) return null;
+
+  if (!isSorted) {
+    valid.sort((left, right) => left.rawAdc - right.rawAdc);
+  }
+
   const firstDelta = valid[1].lux - valid[0].lux;
 
   if (firstDelta === 0) return null;
@@ -460,31 +690,6 @@ export function fitLdrCalibration(
   }
 
   return { points: valid, pointCount: valid.length, direction };
-}
-
-function interpolateLdrCalibration(
-  value: number,
-  points: readonly LdrCalibrationPoint[],
-  input: "rawAdc" | "lux",
-  output: "rawAdc" | "lux",
-): number {
-  const ordered = [...points].sort((left, right) => left[input] - right[input]);
-
-  if (value <= ordered[0][input]) return ordered[0][output];
-
-  if (value >= ordered[ordered.length - 1][input]) return ordered[ordered.length - 1][output];
-
-  for (let index = 1; index < ordered.length; index++) {
-    const lower = ordered[index - 1];
-    const upper = ordered[index];
-
-    if (value > upper[input]) continue;
-    const ratio = (value - lower[input]) / (upper[input] - lower[input]);
-
-    return lower[output] + ratio * (upper[output] - lower[output]);
-  }
-
-  return ordered[ordered.length - 1][output];
 }
 
 export function getLm35CalibrationResiduals(
@@ -549,30 +754,84 @@ export function rescaleAnalogInputInterpretation(
   return normalizeAnalogInputInterpretation(rescaled, source, toResolution);
 }
 
+function resolveLm35TwoPointBounds(
+  interpretation: AnalogInputInterpretationConfig,
+  maxValue: number,
+): { rawAt0C: number; rawAt100C: number } {
+  const rawZero = interpretation.lm35Calibration?.rawAt0C;
+  const rawHundred = interpretation.lm35Calibration?.rawAt100C;
+  const def100 = defaultLm35RawAt100C(maxValue);
+
+  const rawAt0C = Number.isFinite(rawZero)
+    ? Math.min(maxValue, Math.max(0, Math.round(Number(rawZero))))
+    : 0;
+
+  const rawAt100C = Number.isFinite(rawHundred)
+    ? Math.min(maxValue, Math.max(0, Math.round(Number(rawHundred))))
+    : def100;
+
+  return rawAt100C > rawAt0C ? { rawAt0C, rawAt100C } : { rawAt0C: 0, rawAt100C: def100 };
+}
+
+function resolveLdrAppliedForEval(
+  interpretation: AnalogInputInterpretationConfig,
+  maxValue: number,
+  resolution?: number | null,
+): { points: readonly LdrCalibrationPoint[]; ascending: boolean } | null {
+  const rawAppliedPoints = interpretation.ldrCalibration?.applied?.points;
+
+  if (!Array.isArray(rawAppliedPoints) || rawAppliedPoints.length < 2) {
+    return null;
+  }
+
+  const fastDir = checkFastLdrPointsDirection(rawAppliedPoints, maxValue);
+
+  if (fastDir !== 0) {
+    return { points: rawAppliedPoints, ascending: fastDir === 1 };
+  }
+
+  const fitted = fitLdrCalibration(normalizeLdrPointList(rawAppliedPoints, maxValue), resolution);
+
+  if (!fitted) return null;
+
+  return { points: fitted.points, ascending: fitted.direction === "increasing" };
+}
+
 export function analogInputRawToDisplayValue(
   rawValue: number,
   interpretation?: AnalogInputInterpretationConfig | null,
   resolution?: number | null,
 ): number {
-  const config = normalizeAnalogInputInterpretation(interpretation, "sensor", resolution);
-  const raw = clampAdcValue(rawValue, resolution);
+  const maxValue = getAdcMaxValue(resolution);
 
-  if (config.model === "ldr") {
-    const applied = config.ldrCalibration?.applied;
+  const raw = !Number.isFinite(rawValue)
+    ? 0
+    : Math.min(maxValue, Math.max(0, Math.round(rawValue)));
 
-    return applied ? interpolateLdrCalibration(raw, applied.points, "rawAdc", "lux") : raw;
+  if (!interpretation) return raw;
+
+  const model = interpretation.model;
+
+  if (model === "ldr") {
+    const resolved = resolveLdrAppliedForEval(interpretation, maxValue, resolution);
+
+    return resolved ? interpolateMonotonicLdr(raw, resolved.points, true, resolved.ascending) : raw;
   }
 
-  if (config.model !== "lm35") return raw;
-  const applied = config.lm35Calibration.applied;
+  if (model !== "lm35") return raw;
 
-  if (applied) {
-    return Math.min(150, Math.max(0, applied.slope * raw + applied.offset));
+  const applied = interpretation.lm35Calibration?.applied;
+
+  if (isValidAppliedLm35(applied)) {
+    const v = applied.slope * raw + applied.offset;
+
+    return v < 0 ? 0 : v > 150 ? 150 : v;
   }
 
-  const { rawAt0C, rawAt100C } = config.lm35Calibration;
+  const { rawAt0C, rawAt100C } = resolveLm35TwoPointBounds(interpretation, maxValue);
+  const v = ((raw - rawAt0C) * 100) / (rawAt100C - rawAt0C);
 
-  return Math.min(150, Math.max(0, ((raw - rawAt0C) * 100) / (rawAt100C - rawAt0C)));
+  return v < 0 ? 0 : v > 150 ? 150 : v;
 }
 
 export function analogInputDisplayToRawValue(
@@ -580,47 +839,74 @@ export function analogInputDisplayToRawValue(
   interpretation?: AnalogInputInterpretationConfig | null,
   resolution?: number | null,
 ): number {
-  const config = normalizeAnalogInputInterpretation(interpretation, "sensor", resolution);
+  const maxValue = getAdcMaxValue(resolution);
 
-  if (config.model === "ldr") {
-    const applied = config.ldrCalibration?.applied;
+  const clampRaw = (v: number): number =>
+    !Number.isFinite(v) ? 0 : Math.min(maxValue, Math.max(0, Math.round(v)));
 
-    return applied && Number.isFinite(displayValue)
-      ? clampAdcValue(
-          interpolateLdrCalibration(displayValue, applied.points, "lux", "rawAdc"),
-          resolution,
-        )
-      : clampAdcValue(displayValue, resolution);
+  if (!interpretation) return clampRaw(displayValue);
+
+  const model = interpretation.model;
+
+  if (model === "ldr") {
+    if (!Number.isFinite(displayValue)) return 0;
+
+    const resolved = resolveLdrAppliedForEval(interpretation, maxValue, resolution);
+
+    return resolved
+      ? clampRaw(interpolateMonotonicLdr(displayValue, resolved.points, false, resolved.ascending))
+      : clampRaw(displayValue);
   }
 
-  if (config.model !== "lm35") return clampAdcValue(displayValue, resolution);
-  const temperature = Number.isFinite(displayValue) ? Math.min(150, Math.max(0, displayValue)) : 0;
-  const applied = config.lm35Calibration.applied;
+  if (model !== "lm35") return clampRaw(displayValue);
 
-  if (applied) {
-    return clampAdcValue((temperature - applied.offset) / applied.slope, resolution);
+  const temperature = Number.isFinite(displayValue)
+    ? displayValue < 0
+      ? 0
+      : displayValue > 150
+        ? 150
+        : displayValue
+    : 0;
+
+  const applied = interpretation.lm35Calibration?.applied;
+
+  if (isValidAppliedLm35(applied)) {
+    return clampRaw((temperature - applied.offset) / applied.slope);
   }
 
-  const { rawAt0C, rawAt100C } = config.lm35Calibration;
+  const { rawAt0C, rawAt100C } = resolveLm35TwoPointBounds(interpretation, maxValue);
 
-  return clampAdcValue(rawAt0C + (temperature / 100) * (rawAt100C - rawAt0C), resolution);
+  return clampRaw(rawAt0C + temperature * 0.01 * (rawAt100C - rawAt0C));
 }
 
 export function getAnalogInputDisplayRange(
   interpretation?: AnalogInputInterpretationConfig | null,
   resolution?: number | null,
 ): AnalogInputDisplayRange {
-  const config = normalizeAnalogInputInterpretation(interpretation, "sensor", resolution);
-
-  if (config.model === "lm35") return { min: 0, max: 150, unit: "°C", precision: 1 };
-
-  if (config.model === "ldr" && config.ldrCalibration?.applied) {
-    const luxValues = config.ldrCalibration.applied.points.map((point) => point.lux);
-
-    return { min: Math.min(...luxValues), max: Math.max(...luxValues), unit: "lx", precision: 0 };
+  if (interpretation?.model === "lm35") {
+    return { min: 0, max: 150, unit: "°C", precision: 1 };
   }
 
-  return { min: 0, max: getAdcMaxValue(resolution), unit: "ADC", precision: 0 };
+  const maxValue = getAdcMaxValue(resolution);
+
+  if (interpretation?.model === "ldr") {
+    const resolved = resolveLdrAppliedForEval(interpretation, maxValue, resolution);
+
+    if (resolved) {
+      const pts = resolved.points;
+      const firstLux = pts[0].lux;
+      const lastLux = pts[pts.length - 1].lux;
+
+      return {
+        min: resolved.ascending ? firstLux : lastLux,
+        max: resolved.ascending ? lastLux : firstLux,
+        unit: "lx",
+        precision: 0,
+      };
+    }
+  }
+
+  return { min: 0, max: maxValue, unit: "ADC", precision: 0 };
 }
 
 /** Converts an LM35 ADC delta to Celsius; other sensor models retain raw ADC units. */
@@ -629,16 +915,22 @@ export function analogInputRawDeltaToDisplayValue(
   interpretation?: AnalogInputInterpretationConfig | null,
   resolution?: number | null,
 ): number {
-  const config = normalizeAnalogInputInterpretation(interpretation, "sensor", resolution);
-  const delta = Number.isFinite(rawDelta) ? Math.max(0, rawDelta) : 0;
+  const delta = Number.isFinite(rawDelta) ? (rawDelta > 0 ? rawDelta : 0) : 0;
 
-  if (config.model !== "lm35") return delta;
+  if (interpretation?.model !== "lm35") return delta;
 
-  const degreesPerCount =
-    config.lm35Calibration.applied?.slope ??
-    100 / Math.max(1, config.lm35Calibration.rawAt100C - config.lm35Calibration.rawAt0C);
+  const applied = interpretation.lm35Calibration?.applied;
 
-  return delta * degreesPerCount;
+  if (isValidAppliedLm35(applied)) {
+    return delta * applied.slope;
+  }
+
+  const { rawAt0C, rawAt100C } = resolveLm35TwoPointBounds(
+    interpretation,
+    getAdcMaxValue(resolution),
+  );
+
+  return delta * (100 / Math.max(1, rawAt100C - rawAt0C));
 }
 
 /** Converts a user-entered Celsius delta into the raw ADC threshold used by ESP32. */
@@ -647,13 +939,20 @@ export function analogInputDisplayDeltaToRawValue(
   interpretation?: AnalogInputInterpretationConfig | null,
   resolution?: number | null,
 ): number {
-  const config = normalizeAnalogInputInterpretation(interpretation, "sensor", resolution);
+  if (interpretation?.model !== "lm35") return clampAdcDeltaThreshold(displayDelta, resolution);
 
-  if (config.model !== "lm35") return clampAdcDeltaThreshold(displayDelta, resolution);
+  const applied = interpretation.lm35Calibration?.applied;
 
-  const degreesPerCount =
-    config.lm35Calibration.applied?.slope ??
-    100 / Math.max(1, config.lm35Calibration.rawAt100C - config.lm35Calibration.rawAt0C);
+  if (isValidAppliedLm35(applied)) {
+    return clampAdcDeltaThreshold(displayDelta / applied.slope, resolution);
+  }
+
+  const { rawAt0C, rawAt100C } = resolveLm35TwoPointBounds(
+    interpretation,
+    getAdcMaxValue(resolution),
+  );
+
+  const degreesPerCount = 100 / Math.max(1, rawAt100C - rawAt0C);
 
   return clampAdcDeltaThreshold(displayDelta / degreesPerCount, resolution);
 }
@@ -692,18 +991,38 @@ export function isValidAdc1Pin(pin: number | string): boolean {
 
 /** Clamps ADC resolution to the hardware-supported 8..12 bit range (default 12). */
 export function clampAdcResolution(resolution?: number | null): number {
-  if (resolution === undefined || resolution === null || !Number.isFinite(resolution)) {
+  if (resolution === undefined || resolution === null) {
     return DEFAULT_ADC_RESOLUTION;
   }
 
-  return Math.min(MAX_ADC_RESOLUTION, Math.max(MIN_ADC_RESOLUTION, Math.round(resolution)));
+  if (
+    resolution >= MIN_ADC_RESOLUTION &&
+    resolution <= MAX_ADC_RESOLUTION &&
+    (resolution | 0) === resolution
+  ) {
+    return resolution;
+  }
+
+  if (!Number.isFinite(resolution)) {
+    return DEFAULT_ADC_RESOLUTION;
+  }
+
+  const rounded = Math.round(resolution);
+
+  return rounded < MIN_ADC_RESOLUTION
+    ? MIN_ADC_RESOLUTION
+    : rounded > MAX_ADC_RESOLUTION
+      ? MAX_ADC_RESOLUTION
+      : rounded;
 }
 
 /** Computes maximum ADC readout `(1 << resolution) - 1` for a given bit resolution. */
 export function getAdcMaxValue(resolution?: number | null): number {
-  const res = clampAdcResolution(resolution);
+  if (resolution === undefined || resolution === null || resolution === 12) {
+    return 4095;
+  }
 
-  return (1 << res) - 1;
+  return (1 << clampAdcResolution(resolution)) - 1;
 }
 
 /** Clamps a raw ADC reading into `0..maxValue` for the given resolution. */
