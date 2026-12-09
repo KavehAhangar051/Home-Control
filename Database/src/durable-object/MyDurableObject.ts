@@ -7,7 +7,7 @@
  * - همگام‌سازی مقادیر آنالوگ (values / resolutions / lastNonZeroValue) در sync_pin، state_sync و get_all_states
  */
 
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject } from "../cloudflare-shim";
 import { scheduleNextAlarm, fireAlarm, type PendingAutomationPin } from "./alarm-manager";
 import { formatTehranTime } from "../utils/scheduler";
 import { buildEspConfigText, isAnalogInputType, isAnalogOutputType, parseManagedPin } from "../utils/esp-config";

@@ -4,8 +4,10 @@
   "private": true,
   "scripts": {
     "deploy": "wrangler deploy",
-    "dev": "wrangler dev",
-    "start": "wrangler dev",
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "build": "tsc --noEmit",
+    "lint": "tsc --noEmit",
     "cf-typegen": "wrangler types",
     "typecheck": "tsc --noEmit"
   },
@@ -13,5 +15,10 @@
     "@types/node": "^25.9.2",
     "typescript": "^5.5.2",
     "wrangler": "^4.171.0"
+  },
+  "dependencies": {
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.15",
+    "ws": "^8.23.1"
   }
 }
