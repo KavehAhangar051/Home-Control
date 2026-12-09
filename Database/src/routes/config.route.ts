@@ -11,6 +11,13 @@
 import { jsonResponse } from "../utils/response";
 import { buildEspConfigText, isAnalogOutputType, parseManagedPin } from "../utils/esp-config";
 import type { DashboardPreferences } from "../types";
+import {
+	authenticateRequest,
+	hasValidEspDeviceToken,
+	recordAuditEvent,
+	requireAuthenticatedUser,
+} from "./auth.route";
+import { sanitizeConfigForUser } from "../utils/rbac";
 
 export { buildEspConfigText };
 
@@ -190,21 +197,44 @@ export async function handleConfig(
 	path: string[],
 	method: string
 ): Promise<Response> {
-	if (method === "GET") {
-		const value = await env.DASH_KV.get(CONFIG_KEY);
-
-		if (path[1] === "esp") {
-			try {
-				const text = await buildEspConfigText(env, value);
-				return new Response(text, {
-					headers: { "Content-Type": "text/plain", "Cache-Control": "no-store, private" },
+	if (method === "GET" && path[1] === "esp") {
+		const espAuthorized = hasValidEspDeviceToken(request, env);
+		if (!espAuthorized) {
+			const { user } = await authenticateRequest(request, env);
+			if (!user) {
+				return jsonResponse({ error: "دسترسی به پیکربندی ESP نیازمند احراز هویت است." }, 401);
+			}
+			if (user.role !== "owner" && !user.permissions.canEditHardwareConfig) {
+				await recordAuditEvent(env, {
+					actor: user,
+					action: "access.denied",
+					target: "/config/esp",
+					allowed: false,
+					detail: "تلاش غیرمجاز برای دریافت پیکربندی سخت‌افزاری ESP",
 				});
-			} catch {
-				return new Response("ESP_CFG_V2\n", {
-					headers: { "Content-Type": "text/plain", "Cache-Control": "no-store, private" },
-				});
+				return jsonResponse({ error: "شما مجوز دریافت پیکربندی سخت‌افزار را ندارید." }, 403);
 			}
 		}
+
+		const value = await env.DASH_KV.get(CONFIG_KEY);
+		try {
+			const text = await buildEspConfigText(env, value);
+			return new Response(text, {
+				headers: { "Content-Type": "text/plain", "Cache-Control": "no-store, private" },
+			});
+		} catch {
+			return new Response("ESP_CFG_V2\n", {
+				headers: { "Content-Type": "text/plain", "Cache-Control": "no-store, private" },
+			});
+		}
+	}
+
+	if (method === "GET") {
+		const auth = await requireAuthenticatedUser(request, env);
+		if ("errorResponse" in auth) return auth.errorResponse;
+		const { user } = auth;
+
+		const value = await env.DASH_KV.get(CONFIG_KEY);
 
 		// Dashboard configuration is mutable user data and must never be HTTP cached.
 		if (!value) {
@@ -220,6 +250,16 @@ export async function handleConfig(
 			const parsed = JSON.parse(value) as Record<string, any>;
 			const preferencesNormalized = normalizeStoredConfigPreferences(parsed);
 			const outputStatesHydrated = await hydrateOutputStates(env, parsed);
+
+			if (user.role !== "owner") {
+				const sanitized = sanitizeConfigForUser(parsed, user);
+				return new Response(JSON.stringify(sanitized), {
+					headers: {
+						"Content-Type": "application/json",
+						"Cache-Control": "no-store, private",
+					},
+				});
+			}
 
 			if (preferencesNormalized || outputStatesHydrated) {
 				return new Response(JSON.stringify(parsed), {
@@ -240,7 +280,23 @@ export async function handleConfig(
 			},
 		});
 	}
+
 	if (method === "POST" && !path[1]) {
+		const auth = await requireAuthenticatedUser(request, env);
+		if ("errorResponse" in auth) return auth.errorResponse;
+		const { user } = auth;
+
+		if (user.role !== "owner" && !user.permissions.canEditHardwareConfig) {
+			await recordAuditEvent(env, {
+				actor: user,
+				action: "access.denied",
+				target: "/config",
+				allowed: false,
+				detail: "تلاش غیرمجاز برای ذخیره پیکربندی سخت‌افزار",
+			});
+			return jsonResponse({ ack: false, error: "شما مجوز ویرایش پیکربندی سخت‌افزار را ندارید." }, 403);
+		}
+
 		let bodyText: string;
 		let configData: Record<string, any>;
 

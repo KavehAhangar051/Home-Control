@@ -3,7 +3,9 @@
  * allowing the Worker codebase to run natively in Node.js 22 on port 3000.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import type { RawData, WebSocket as WsWebSocket } from "ws";
 
 const MAX_TIMEOUT_MS = 2_147_483_647;
@@ -72,12 +74,97 @@ export function createInMemoryKvNamespace(): KVNamespace {
 	return kv as unknown as KVNamespace;
 }
 
+class InMemorySqlCursor<T extends Record<string, SqlStorageValue>> {
+	private readonly rows: T[];
+	private index = 0;
+	readonly columnNames: string[];
+	readonly rowsRead: number;
+	readonly rowsWritten: number;
+
+	constructor(rows: T[], columnNames: string[], rowsWritten = 0) {
+		this.rows = rows;
+		this.columnNames = columnNames;
+		this.rowsRead = rows.length;
+		this.rowsWritten = rowsWritten;
+	}
+
+	next(): { done?: false; value: T } | { done: true; value?: never } {
+		if (this.index < this.rows.length) {
+			return { done: false, value: this.rows[this.index++] };
+		}
+		return { done: true };
+	}
+
+	toArray(): T[] {
+		return this.rows.slice();
+	}
+
+	one(): T {
+		if (this.rows.length !== 1) {
+			throw new Error(`Expected exactly 1 row, got ${this.rows.length}`);
+		}
+		return this.rows[0];
+	}
+
+	*raw<U extends SqlStorageValue[]>(): IterableIterator<U> {
+		for (const row of this.rows) {
+			yield this.columnNames.map((col) => row[col]) as U;
+		}
+	}
+
+	*[Symbol.iterator](): IterableIterator<T> {
+		for (const row of this.rows) {
+			yield row;
+		}
+	}
+}
+
+class NodeSqliteStorage {
+	private readonly db: DatabaseSync;
+
+	constructor() {
+		this.db = new DatabaseSync(":memory:");
+	}
+
+	get databaseSize(): number {
+		return 0;
+	}
+
+	exec<T extends Record<string, SqlStorageValue>>(
+		query: string,
+		...bindings: unknown[]
+	): SqlStorageCursor<T> {
+		if (bindings.length === 0) {
+			const trimmed = query.trim();
+			const withoutTrailing = trimmed.replace(/;+$/, "");
+			if (withoutTrailing.includes(";")) {
+				this.db.exec(query);
+				return new InMemorySqlCursor<T>([], []) as unknown as SqlStorageCursor<T>;
+			}
+		}
+
+		const stmt = this.db.prepare(query);
+		const normalizedBindings = bindings.map((v) => (v === undefined ? null : v)) as Array<
+			string | number | bigint | Uint8Array | null
+		>;
+		const rawRows = stmt.all(...normalizedBindings) as Array<Record<string, SqlStorageValue>>;
+		const rows = rawRows.map((r) => ({ ...r }) as T);
+		const colNames = rows.length > 0 ? Object.keys(rows[0]) : [];
+		return new InMemorySqlCursor<T>(rows, colNames, 0) as unknown as SqlStorageCursor<T>;
+	}
+}
+
 class InMemoryDurableObjectStorage {
 	private store = new Map<string, unknown>();
 	private alarmTime: number | null = null;
 	private alarmTimer: ReturnType<typeof setTimeout> | null = null;
 	private txQueue: Promise<unknown> = Promise.resolve();
 	private onAlarm: (() => Promise<void>) | null = null;
+	readonly sql: SqlStorage;
+
+	constructor() {
+		this.sql = new NodeSqliteStorage() as unknown as SqlStorage;
+	}
 
 	setAlarmHandler(handler: () => Promise<void>): void {
 		this.onAlarm = handler;
@@ -281,10 +368,30 @@ class InMemoryDurableObjectState {
 	readonly storage: InMemoryDurableObjectStorage;
 	private readonly webSockets = new Set<WsWebSocket>();
 	private instance: DurableObjectHooks | null = null;
+	private concurrencyQueue: Promise<unknown> = Promise.resolve();
+	private readonly concurrencyScope = new AsyncLocalStorage<boolean>();
 
 	constructor(id: DurableObjectId) {
 		this.id = id;
 		this.storage = new InMemoryDurableObjectStorage();
+	}
+
+	async waitForGate(): Promise<void> {
+		if (this.concurrencyScope.getStore()) return;
+		await this.concurrencyQueue;
+	}
+
+	blockConcurrencyWhile<T>(callback: () => Promise<T>): Promise<T> {
+		if (this.concurrencyScope.getStore()) {
+			return callback();
+		}
+		const run = () => this.concurrencyScope.run(true, callback);
+		const next = this.concurrencyQueue.then(run, run);
+		this.concurrencyQueue = next.then(
+			() => undefined,
+			() => undefined
+		);
+		return next;
 	}
 
 	bindInstance(instance: DurableObjectHooks): void {
@@ -389,7 +496,10 @@ export function createInMemoryDurableObjectNamespace<T extends DurableObject & D
 					}
 					const value = Reflect.get(target, prop);
 					if (typeof value === "function") {
-						return value.bind(target);
+						return async (...args: unknown[]) => {
+							await state.waitForGate();
+							return (value as (...a: unknown[]) => unknown).apply(target, args);
+						};
 					}
 					return value;
 				},

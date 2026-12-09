@@ -25,6 +25,12 @@
 				"WebSocketHub"
 			],
 			"tag": "v3"
+		},
+		{
+			"new_sqlite_classes": [
+				"AuthDurableObject"
+			],
+			"tag": "v4"
 		}
 	],
 	"durable_objects": {
@@ -32,6 +38,10 @@
 			{
 				"class_name": "MyDurableObject",
 				"name": "MY_DURABLE_OBJECT"
+			},
+			{
+				"class_name": "AuthDurableObject",
+				"name": "AUTH_DURABLE_OBJECT"
 			}
 		]
 	},

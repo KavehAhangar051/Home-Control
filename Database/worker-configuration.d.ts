@@ -4,12 +4,15 @@
 interface __BaseEnv_Env {
 	DASH_KV: KVNamespace;
 	MY_DURABLE_OBJECT: DurableObjectNamespace<import("./src/index").MyDurableObject>;
+	AUTH_DURABLE_OBJECT: DurableObjectNamespace<import("./src/index").AuthDurableObject>;
 	WEBSOCKET_HUB: DurableObjectNamespace<import("./src/index").WebSocketHub>;
+	ADMIN_SETUP_KEY?: string;
+	ESP_DEVICE_KEY?: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
 		mainModule: typeof import("./src/index");
-		durableNamespaces: "MyDurableObject" | "WebSocketHub";
+		durableNamespaces: "MyDurableObject" | "AuthDurableObject" | "WebSocketHub";
 	}
 	interface Env extends __BaseEnv_Env {}
 }
