@@ -26,12 +26,20 @@ import {
   Unlock,
   X,
 } from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { usePortalTarget } from "@/lib/hooks/use-portal-target";
 import type { SpatialNavMode, SpatialSubMode } from "./spatialTypes";
+
+const GROUPS_TAB_ICON = <Layers className="size-3.5 shrink-0" aria-hidden="true" />;
+const SEGMENTS_TAB_ICON = <LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />;
+const PASSIVE_LISTENER_OPTIONS: AddEventListenerOptions = { passive: true };
+
+const STOP_POINTER_DOWN = (event: React.PointerEvent<HTMLDivElement>) => {
+  event.stopPropagation();
+};
 
 interface SpatialChromeBarProps {
   subMode: SpatialSubMode;
@@ -70,6 +78,22 @@ export default React.memo(function SpatialChromeBar({
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const guideRef = useRef<HTMLDivElement | null>(null);
 
+  const handleOrbitMode = useCallback(() => {
+    onChangeNavMode("orbit");
+  }, [onChangeNavMode]);
+
+  const handlePanMode = useCallback(() => {
+    onChangeNavMode("pan");
+  }, [onChangeNavMode]);
+
+  const handleToggleGuide = useCallback(() => {
+    setIsGuideOpen((prev) => !prev);
+  }, []);
+
+  const handleCloseGuide = useCallback(() => {
+    setIsGuideOpen(false);
+  }, []);
+
   useEffect(() => {
     if (!isGuideOpen) return;
 
@@ -87,7 +111,7 @@ export default React.memo(function SpatialChromeBar({
       }
     };
 
-    window.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("pointerdown", handlePointerDown, PASSIVE_LISTENER_OPTIONS);
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
@@ -101,7 +125,7 @@ export default React.memo(function SpatialChromeBar({
       <div
         dir="rtl"
         data-spatial-chrome="true"
-        onPointerDown={(e) => e.stopPropagation()}
+        onPointerDown={STOP_POINTER_DOWN}
         className={
           footerSlot
             ? "pointer-events-auto relative flex max-w-full items-center justify-center"
@@ -124,14 +148,14 @@ export default React.memo(function SpatialChromeBar({
             >
               <TabsTrigger
                 value="groups"
-                icon={<Layers className="size-3.5 shrink-0" aria-hidden="true" />}
+                icon={GROUPS_TAB_ICON}
                 className="min-h-8 px-3 py-1 text-[11px] font-semibold md:min-h-7 md:px-2.5"
               >
                 گروه‌ها
               </TabsTrigger>
               <TabsTrigger
                 value="segments"
-                icon={<LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />}
+                icon={SEGMENTS_TAB_ICON}
                 className="min-h-8 px-3 py-1 text-[11px] font-semibold md:min-h-7 md:px-2.5"
               >
                 قطعات
@@ -147,9 +171,9 @@ export default React.memo(function SpatialChromeBar({
                   <button
                     type="button"
                     aria-pressed={navMode === "orbit"}
-                    onClick={() => onChangeNavMode("orbit")}
+                    onClick={handleOrbitMode}
                     aria-label="حالت چرخش دوربین (Orbit)"
-                    className={`inline-flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors md:rounded-lg ${
+                    className={`inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 md:rounded-lg ${
                       navMode === "orbit"
                         ? "bg-accent3-transparent text-accent3"
                         : "text-text-muted hover:bg-secondary hover:text-text-primary"
@@ -168,9 +192,9 @@ export default React.memo(function SpatialChromeBar({
                   <button
                     type="button"
                     aria-pressed={navMode === "pan"}
-                    onClick={() => onChangeNavMode("pan")}
+                    onClick={handlePanMode}
                     aria-label="حالت جابه‌جایی افقی روی صفحه (Pan)"
-                    className={`inline-flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors md:rounded-lg ${
+                    className={`inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 md:rounded-lg ${
                       navMode === "pan"
                         ? "bg-accent3-transparent text-accent3"
                         : "text-text-muted hover:bg-secondary hover:text-text-primary"
@@ -193,7 +217,7 @@ export default React.memo(function SpatialChromeBar({
                     type="button"
                     onClick={onZoomOut}
                     aria-label="کوچک‌نمایی دوربین"
-                    className="hidden size-8 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary md:inline-flex"
+                    className="hidden size-8 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-[background-color,color,transform] duration-150 hover:bg-secondary hover:text-text-primary active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 md:inline-flex"
                   >
                     <Minus className="size-3.5" aria-hidden="true" />
                   </button>
@@ -209,7 +233,7 @@ export default React.memo(function SpatialChromeBar({
                     type="button"
                     onClick={onZoomIn}
                     aria-label="بزرگ‌نمایی دوربین"
-                    className="hidden size-8 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary md:inline-flex"
+                    className="hidden size-8 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-[background-color,color,transform] duration-150 hover:bg-secondary hover:text-text-primary active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 md:inline-flex"
                   >
                     <Plus className="size-3.5" aria-hidden="true" />
                   </button>
@@ -225,7 +249,7 @@ export default React.memo(function SpatialChromeBar({
                     type="button"
                     onClick={onFitView}
                     aria-label="نمای کلی تمام قطعات"
-                    className="inline-flex size-8 cursor-pointer items-center justify-center gap-1 rounded-full border border-border-color/80 bg-secondary/90 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3 md:h-8 md:w-auto md:rounded-lg md:bg-secondary md:px-2"
+                    className="inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-full border border-border-color/80 bg-secondary/90 text-[11px] font-semibold text-text-primary transition-[border-color,background-color,transform] duration-150 hover:border-accent3 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 md:h-8 md:w-auto md:rounded-lg md:bg-secondary md:px-2"
                   >
                     <Maximize className="size-3.5 shrink-0" aria-hidden="true" />
                     <span className="hidden lg:inline">نمای کلی</span>
@@ -242,7 +266,7 @@ export default React.memo(function SpatialChromeBar({
                     type="button"
                     onClick={onTopView}
                     aria-label="نمای از بالا"
-                    className="inline-flex size-8 cursor-pointer items-center justify-center gap-1 rounded-full text-[11px] font-medium text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary md:h-8 md:w-auto md:rounded-lg md:px-2"
+                    className="inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-full text-[11px] font-medium text-text-secondary transition-[background-color,color,transform] duration-150 hover:bg-secondary hover:text-text-primary active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 md:h-8 md:w-auto md:rounded-lg md:px-2"
                   >
                     <Eye className="size-3.5 shrink-0" aria-hidden="true" />
                     <span className="hidden xl:inline">نمای بالا</span>
@@ -259,7 +283,7 @@ export default React.memo(function SpatialChromeBar({
                     type="button"
                     onClick={onResetCamera}
                     aria-label="بازنشانی زاویه دوربین"
-                    className="hidden size-8 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary md:inline-flex"
+                    className="hidden size-8 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-[background-color,color,transform] duration-150 hover:bg-secondary hover:text-text-primary active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 md:inline-flex"
                   >
                     <Compass className="size-3.5" aria-hidden="true" />
                   </button>
@@ -279,7 +303,7 @@ export default React.memo(function SpatialChromeBar({
                     aria-pressed={snapToGrid}
                     onClick={onToggleSnap}
                     aria-label="چسبندگی به شبکه کف"
-                    className={`hidden size-8 cursor-pointer items-center justify-center rounded-lg transition-colors md:inline-flex ${
+                    className={`hidden size-8 cursor-pointer items-center justify-center rounded-lg transition-[background-color,color,transform] duration-150 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 md:inline-flex ${
                       snapToGrid
                         ? "bg-accent3-transparent text-accent3"
                         : "text-text-muted hover:bg-secondary hover:text-text-primary"
@@ -302,7 +326,7 @@ export default React.memo(function SpatialChromeBar({
                     aria-pressed={isLocked}
                     onClick={onToggleLock}
                     aria-label={isLocked ? "باز کردن قفل چیدمان سه‌بعدی" : "قفل کردن چیدمان سه‌بعدی"}
-                    className={`inline-flex size-8 cursor-pointer items-center justify-center gap-1 rounded-full text-[11px] font-semibold transition-colors md:h-8 md:w-auto md:rounded-lg md:px-2 ${
+                    className={`inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-full text-[11px] font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 md:h-8 md:w-auto md:rounded-lg md:px-2 ${
                       isLocked
                         ? "border border-warning/35 bg-warning-soft text-warning"
                         : "text-text-muted hover:bg-secondary hover:text-text-primary"
@@ -331,7 +355,7 @@ export default React.memo(function SpatialChromeBar({
                     type="button"
                     onClick={onResetLayout}
                     aria-label="چیدمان مجدد فضای سه‌بعدی"
-                    className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-text-muted transition-colors hover:bg-secondary hover:text-text-primary md:rounded-lg"
+                    className="inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center rounded-full text-text-muted transition-[background-color,color,transform] duration-150 hover:bg-secondary hover:text-text-primary active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 md:rounded-lg"
                   >
                     <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
                   </button>
@@ -347,8 +371,8 @@ export default React.memo(function SpatialChromeBar({
                     type="button"
                     aria-expanded={isGuideOpen}
                     aria-label="راهنمای کنترل‌های سه‌بعدی"
-                    onClick={() => setIsGuideOpen((prev) => !prev)}
-                    className={`hidden size-8 cursor-pointer items-center justify-center rounded-lg transition-colors md:inline-flex ${
+                    onClick={handleToggleGuide}
+                    className={`hidden size-8 cursor-pointer items-center justify-center rounded-lg transition-[background-color,color,transform] duration-150 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 md:inline-flex ${
                       isGuideOpen
                         ? "bg-accent3-transparent text-accent3"
                         : "text-text-muted hover:bg-secondary hover:text-text-primary"
@@ -380,8 +404,8 @@ export default React.memo(function SpatialChromeBar({
               <button
                 type="button"
                 aria-label="بستن راهنما"
-                onClick={() => setIsGuideOpen(false)}
-                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-text-muted hover:bg-secondary hover:text-text-primary"
+                onClick={handleCloseGuide}
+                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-text-muted hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
                 <X className="size-3.5" aria-hidden="true" />
               </button>
@@ -434,14 +458,14 @@ export default React.memo(function SpatialChromeBar({
         <div
           dir="ltr"
           data-spatial-chrome="true"
-          onPointerDown={(e) => e.stopPropagation()}
+          onPointerDown={STOP_POINTER_DOWN}
           className="pointer-events-auto fixed bottom-24 left-3 z-30 flex flex-col items-center gap-0.5 rounded-2xl border border-border-color/90 bg-card-bg-solid p-1 shadow-md md:hidden"
         >
           <button
             type="button"
             onClick={onZoomIn}
             aria-label="بزرگ‌نمایی دوربین"
-            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-xl text-text-primary transition-colors hover:bg-secondary"
+            className="inline-flex size-10 cursor-pointer touch-manipulation items-center justify-center rounded-xl text-text-primary transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
           >
             <Plus className="size-4" aria-hidden="true" />
           </button>
@@ -450,7 +474,7 @@ export default React.memo(function SpatialChromeBar({
             type="button"
             onClick={onResetCamera}
             aria-label="بازنشانی دوربین"
-            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary"
+            className="inline-flex size-10 cursor-pointer touch-manipulation items-center justify-center rounded-xl text-text-secondary transition-[background-color,color,transform] duration-150 hover:bg-secondary hover:text-text-primary active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
           >
             <Compass className="size-4" aria-hidden="true" />
           </button>
@@ -459,7 +483,7 @@ export default React.memo(function SpatialChromeBar({
             type="button"
             onClick={onZoomOut}
             aria-label="کوچک‌نمایی دوربین"
-            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-xl text-text-primary transition-colors hover:bg-secondary"
+            className="inline-flex size-10 cursor-pointer touch-manipulation items-center justify-center rounded-xl text-text-primary transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
           >
             <Minus className="size-4" aria-hidden="true" />
           </button>

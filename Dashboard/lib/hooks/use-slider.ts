@@ -5,30 +5,29 @@ import {
   type PointerEvent,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { capturePointer, releasePointer } from "@/lib/touch";
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+const round6 = (v: number) => Math.round(v * 1_000_000) / 1_000_000;
 
 /** Nearest legal value on [min, max] for the given step. max counts as a
  * candidate when the step does not divide the range, so a pointer near the end
  * does not snap back onto the last whole step. */
 export function snapSliderValue(next: number, min: number, max: number, step: number): number {
-  // Neither case has a grid to walk. An empty range has exactly one legal
-  // point, and a non-positive step only needs a clamp, which also keeps the
-  // division below away from zero.
   if (!(max > min)) return min;
 
   if (!(step > 0)) return clamp(next, min, max);
 
-  const whole = Math.floor(Number(((max - min) / step).toFixed(6)));
-  const lastWhole = Number((min + whole * step).toFixed(6));
+  const whole = Math.floor(round6((max - min) / step));
+  const lastWhole = round6(min + whole * step);
   const toGrid = clamp(Math.round((next - min) / step) * step + min, min, lastWhole);
   const snapped = lastWhole < max && Math.abs(next - max) <= Math.abs(next - toGrid) ? max : toGrid;
 
-  return Number(snapped.toFixed(6));
+  return round6(snapped);
 }
 
 export interface SliderOptions {
@@ -66,8 +65,6 @@ export function useSlider({
 }: SliderOptions) {
   const trackRef = useRef<HTMLDivElement>(null);
   const sliderEl = useRef<HTMLElement | null>(null);
-  // The state drives visuals. Move reads this ref instead, so the first
-  // pointermove after pointerdown does not have to wait on a re-render.
   const draggingRef = useRef(false);
   const activePointerIdRef = useRef<number | null>(null);
   const dragRectRef = useRef<{ left: number; width: number } | null>(null);
@@ -75,9 +72,6 @@ export function useSlider({
   const [dragging, setDragging] = useState(false);
   const controlled = value !== undefined;
 
-  // Collapse inverted or empty ranges and non-positive steps here, so that
-  // percent, ticks and the keyboard maths never divide by zero or walk a
-  // NaN grid.
   const lo = min;
   const hi = max > min ? max : min;
   const stride = step > 0 ? step : 1;
@@ -118,9 +112,7 @@ export function useSlider({
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
       if (disabled || event.button !== 0 || draggingRef.current) return;
-      // Start the drag first: capture is a convenience, and a browser that
-      // refuses it — or a test DOM that has no pointer capture at all — must
-      // not take the drag down with it.
+
       draggingRef.current = true;
       activePointerIdRef.current = event.pointerId;
       const measured = trackRef.current?.getBoundingClientRect();
@@ -128,7 +120,6 @@ export function useSlider({
         measured && measured.width > 0 ? { left: measured.left, width: measured.width } : null;
       setDragging(true);
       capturePointer(event.currentTarget, event.pointerId);
-      // A click on the track should land keyboard focus on the handle.
       sliderEl.current?.focus({ preventScroll: true });
       commitFromX(event.clientX);
     },
@@ -223,6 +214,7 @@ export function useSlider({
 
     const handleWindowBlur = () => {
       if (!draggingRef.current) return;
+
       cancelPendingPointerMove();
       const pointerId = activePointerIdRef.current;
       activePointerIdRef.current = null;
@@ -287,6 +279,40 @@ export function useSlider({
     [disabled, current, stride, lo, hi, commit, onValueCommit],
   );
 
+  const setSliderEl = useCallback((node: HTMLElement | null) => {
+    sliderEl.current = node;
+  }, []);
+
+  const trackProps = useMemo(
+    () => ({
+      ref: trackRef,
+      onPointerDown,
+      onPointerMove,
+      onPointerUp,
+      onPointerCancel,
+      onLostPointerCapture: onPointerCancel,
+    }),
+    [onPointerDown, onPointerMove, onPointerUp, onPointerCancel],
+  );
+
+  const valueText = formatValueText?.(current);
+
+  const sliderProps = useMemo(
+    () => ({
+      ref: setSliderEl,
+      role: "slider" as const,
+      tabIndex: disabled ? -1 : 0,
+      "aria-label": ariaLabel,
+      "aria-valuemin": lo,
+      "aria-valuemax": hi,
+      "aria-valuenow": current,
+      "aria-valuetext": valueText,
+      "aria-disabled": disabled || undefined,
+      onKeyDown,
+    }),
+    [setSliderEl, disabled, ariaLabel, lo, hi, current, valueText, onKeyDown],
+  );
+
   return {
     current,
     percent,
@@ -295,30 +321,7 @@ export function useSlider({
     max: hi,
     step: stride,
     commit,
-    /** Pointer handlers for the track element — drag anywhere on it. */
-    trackProps: {
-      ref: trackRef,
-      onPointerDown,
-      onPointerMove,
-      onPointerUp,
-      onPointerCancel,
-      onLostPointerCapture: onPointerCancel,
-    },
-    /** ARIA + keyboard props for the focusable slider element. */
-    sliderProps: {
-      // Callback keeps the handle typed across button/div/motion hosts.
-      ref: (node: HTMLElement | null) => {
-        sliderEl.current = node;
-      },
-      role: "slider" as const,
-      tabIndex: disabled ? -1 : 0,
-      "aria-label": ariaLabel,
-      "aria-valuemin": lo,
-      "aria-valuemax": hi,
-      "aria-valuenow": current,
-      "aria-valuetext": formatValueText?.(current),
-      "aria-disabled": disabled || undefined,
-      onKeyDown,
-    },
+    trackProps,
+    sliderProps,
   };
 }

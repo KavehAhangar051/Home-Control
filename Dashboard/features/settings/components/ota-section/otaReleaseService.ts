@@ -17,6 +17,52 @@ const OTA_ASSET_NAME = "home-control-ota.zip";
 const RELEASE_DOWNLOAD_PREFIX =
   "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/download/";
 
+const DEFAULT_NOTES_SUMMARY = "این نسخه شامل بهبودها و اصلاحات داشبورد است.";
+const DELTA_COMMENT_MARKER = "<!-- HOME_CONTROL_OTA_DELTA_V1";
+const LEGACY_OTA_RE = /^ota-(0|[1-9]\d*)-(0|[1-9]\d*)$/;
+const LEGACY_NATIVE_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const DELTA_COMMENT_RE = /<!-- HOME_CONTROL_OTA_DELTA_V1[\s\S]*?-->/;
+
+const DELTA_MANIFEST_RE =
+  /<!-- HOME_CONTROL_OTA_DELTA_V1\s+sha256=([a-f0-9]{64})\s+base64=([A-Za-z0-9+/=]+)\s+-->/;
+
+const SHA256_DIGEST_RE = /^sha256:([a-f0-9]{64})$/i;
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
+const DELTA_ASSET_RE = /^home-control-delta-[a-f0-9]{64}[.](?:br|bin)$/;
+const LINE_SPLIT_RE = /\r?\n/;
+const LIST_PREFIX_RE = /^\s*(?:[-*+]\s+|#+\s+)/;
+const BOLD_MARK_RE = /\*{1,2}/g;
+const PERSIAN_CHAR_RE = /[\u0600-\u06FF]/;
+const CHANGELOG_NOISE_RE = /https?:|full changelog|what's changed/i;
+const ANDROID_UA_RE = /android/i;
+const ABI_ARM64_RE = /\b(?:arm64-v8a|aarch64|arm64|armv8[a-z0-9-]*)\b/i;
+const ABI_X86_64_RE = /\b(?:x86_64|x64|amd64)\b/i;
+const ABI_ARMV7_RE = /\b(?:armeabi-v7a|armeabi|armv7[a-z0-9-]*)\b/i;
+const ABI_X86_RE = /\b(?:x86|i686|i386)\b/i;
+
+const NOTE_HIGHLIGHT_RULES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/fix|bug|patch|حل|رفع اشکال/i, "رفع اشکال‌ها و افزایش پایداری"],
+  [/feature|add(?:ed)?|implement|قابلیت|امکان جدید/i, "افزودن یا تکمیل قابلیت‌های داشبورد"],
+  [/performance|optim|speed|سرعت|کارایی/i, "بهبود سرعت و عملکرد"],
+  [/ui|ux|design|style|visual|ظاهر|رابط کاربری/i, "بهبود ظاهر و تجربه کاربری"],
+  [/security|secure|امنیت/i, "بهبود امنیت"],
+  [/ota|updat|بروزرسانی|به‌روزرسانی/i, "بهبود فرایند به‌روزرسانی"],
+  [/mqtt|hardware|device|sensor|iot|دستگاه|سنسور/i, "بهبود ارتباط با دستگاه‌ها و تجهیزات"],
+];
+
+const ABI_ASSETS: ReadonlyArray<readonly [NativeAbi, string]> = [
+  ["arm64-v8a", "Home-Control-Dashboard-arm64-v8a.apk"],
+  ["armeabi-v7a", "Home-Control-Dashboard-armeabi-v7a.apk"],
+  ["x86", "Home-Control-Dashboard-x86.apk"],
+  ["x86_64", "Home-Control-Dashboard-x86_64.apk"],
+];
+
+const HEX_BYTES: string[] = [];
+
+for (let i = 0; i < 256; i += 1) {
+  HEX_BYTES.push(i.toString(16).padStart(2, "0"));
+}
+
 interface GitHubReleaseAsset {
   name: string;
   browser_download_url: string;
@@ -117,15 +163,21 @@ function isGitHubRelease(value: unknown): value is GitHubRelease {
  * Legacy OTA tags used the GitHub run number as the third numeric component.
  */
 export function normalizeLegacyDashboardVersion(value: string): string | null {
+  if (!value) return null;
+
   if (parseSemVer(value)) return value;
 
-  const legacyOta = /^ota-(0|[1-9]\d*)-(0|[1-9]\d*)$/.exec(value);
+  if (value.startsWith("ota-")) {
+    const legacyOta = LEGACY_OTA_RE.exec(value);
 
-  if (legacyOta) return `1.0.${legacyOta[1]}`;
+    return legacyOta ? `1.0.${legacyOta[1]}` : null;
+  }
 
-  const legacyNative = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(value);
+  if (value.includes(".")) {
+    const legacyNative = LEGACY_NATIVE_RE.exec(value);
 
-  if (legacyNative) return `${legacyNative[1]}.${legacyNative[2]}.${legacyNative[3]}`;
+    if (legacyNative) return `${legacyNative[1]}.${legacyNative[2]}.${legacyNative[3]}`;
+  }
 
   return null;
 }
@@ -135,48 +187,44 @@ export function normalizeLegacyDashboardVersion(value: string): string | null {
  * Raw English commit titles, file paths and changelog links are never shown to end users.
  */
 export function summarizeReleaseNotes(notes: string): string {
-  const text = notes.replace(/<!-- HOME_CONTROL_OTA_DELTA_V1[\s\S]*?-->/, "").trim();
+  const cleaned = notes.includes(DELTA_COMMENT_MARKER)
+    ? notes.replace(DELTA_COMMENT_RE, "")
+    : notes;
 
-  if (!text) return "این نسخه شامل بهبودها و اصلاحات داشبورد است.";
+  const text = cleaned.trim();
 
-  const lower = text.toLowerCase();
+  if (!text) return DEFAULT_NOTES_SUMMARY;
+
   const highlights: string[] = [];
 
-  const add = (condition: boolean, value: string) => {
-    if (condition && !highlights.includes(value)) highlights.push(value);
-  };
+  for (let i = 0; i < NOTE_HIGHLIGHT_RULES.length; i += 1) {
+    const rule = NOTE_HIGHLIGHT_RULES[i];
 
-  add(/fix|bug|patch|حل|رفع اشکال/.test(lower), "رفع اشکال‌ها و افزایش پایداری");
-  add(
-    /feature|add(ed)?|implement|قابلیت|امکان جدید/.test(lower),
-    "افزودن یا تکمیل قابلیت‌های داشبورد",
-  );
-  add(/performance|optim|speed|سرعت|کارایی/.test(lower), "بهبود سرعت و عملکرد");
-  add(/ui|ux|design|style|visual|ظاهر|رابط کاربری/.test(lower), "بهبود ظاهر و تجربه کاربری");
-  add(/security|secure|امنیت/.test(lower), "بهبود امنیت");
-  add(/ota|updat|بروزرسانی|به‌روزرسانی/.test(lower), "بهبود فرایند به‌روزرسانی");
-  add(
-    /mqtt|hardware|device|sensor|iot|دستگاه|سنسور/.test(lower),
-    "بهبود ارتباط با دستگاه‌ها و تجهیزات",
-  );
+    if (rule[0].test(text)) {
+      highlights.push(rule[1]);
 
-  if (highlights.length > 0) return highlights.slice(0, 4).join("، ");
+      if (highlights.length === 4) break;
+    }
+  }
 
-  const persianLines = text
-    .split(/\r?\n/)
-    .map((line) =>
-      line
-        .replace(/^\s*(?:[-*+]\s+|#+\s+)/, "")
-        .replace(/\*{1,2}/g, "")
-        .trim(),
-    )
-    .filter((line) => /[\u0600-\u06FF]/.test(line))
-    .filter((line) => !/https?:|full changelog|what's changed/i.test(line))
-    .slice(0, 3);
+  if (highlights.length > 0) return highlights.join("، ");
 
-  return persianLines.length > 0
-    ? persianLines.join("، ").slice(0, 240)
-    : "این نسخه شامل بهبودها و اصلاحات داشبورد است.";
+  const lines = text.split(LINE_SPLIT_RE);
+  const persianLines: string[] = [];
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const normalized = lines[i].replace(LIST_PREFIX_RE, "").replace(BOLD_MARK_RE, "").trim();
+
+    if (!normalized || !PERSIAN_CHAR_RE.test(normalized) || CHANGELOG_NOISE_RE.test(normalized)) {
+      continue;
+    }
+
+    persianLines.push(normalized);
+
+    if (persianLines.length === 3) break;
+  }
+
+  return persianLines.length > 0 ? persianLines.join("، ").slice(0, 240) : DEFAULT_NOTES_SUMMARY;
 }
 
 function isGitTagRefEntry(value: unknown): value is { ref: string } {
@@ -225,22 +273,27 @@ async function resolveHighestStableTrackRelease(
   if (!Array.isArray(refsPayload)) throw new Error(invalidPayloadMessage);
 
   const refPrefix = `refs/tags/${prefix}`;
+  const refsTagPrefixLen = "refs/tags/".length;
+  const candidateTags: string[] = [];
 
-  const candidateTags = refsPayload
-    .filter(isGitTagRefEntry)
-    .map((entry) => entry.ref)
-    .filter((ref) => ref.startsWith(refPrefix))
-    .map((ref) => ref.slice("refs/tags/".length))
-    .filter((tag) => {
-      const parsed = parseSemVer(tag.slice(prefix.length));
+  for (let i = 0; i < refsPayload.length; i += 1) {
+    const entry = refsPayload[i];
 
-      return parsed !== null && parsed.prerelease.length === 0;
-    })
-    .sort(
-      (left, right) => compareSemVer(right.slice(prefix.length), left.slice(prefix.length)) ?? 0,
-    );
+    if (!isGitTagRefEntry(entry) || !entry.ref.startsWith(refPrefix)) continue;
+
+    const tag = entry.ref.slice(refsTagPrefixLen);
+    const parsed = parseSemVer(tag.slice(prefix.length));
+
+    if (parsed !== null && parsed.prerelease.length === 0) {
+      candidateTags.push(tag);
+    }
+  }
 
   if (candidateTags.length === 0) return null;
+
+  candidateTags.sort(
+    (left, right) => compareSemVer(right.slice(prefix.length), left.slice(prefix.length)) ?? 0,
+  );
 
   let pendingReleaseVersion: string | undefined;
 
@@ -294,7 +347,7 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
     throw new Error("فایل Bundle در آخرین انتشار OTA پیدا نشد.");
   }
 
-  const digestMatch = /^sha256:([a-f0-9]{64})$/i.exec(asset.digest ?? "");
+  const digestMatch = SHA256_DIGEST_RE.exec(asset.digest ?? "");
 
   if (!digestMatch) {
     throw new Error(
@@ -314,10 +367,8 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
     throw new Error("آدرس فایل OTA با مخزن رسمی پروژه مطابقت ندارد.");
   }
 
-  const manifestMatch =
-    /<!-- HOME_CONTROL_OTA_DELTA_V1\s+sha256=([a-f0-9]{64})\s+base64=([A-Za-z0-9+/=]+)\s+-->/.exec(
-      release.body ?? "",
-    );
+  const body = release.body ?? "";
+  const manifestMatch = body.includes(DELTA_COMMENT_MARKER) ? DELTA_MANIFEST_RE.exec(body) : null;
 
   const manifestBase64 = manifestMatch?.[2] ?? null;
   const manifestSha256 = manifestMatch?.[1]?.toLowerCase() ?? null;
@@ -368,7 +419,7 @@ export async function fetchLatestNativeRelease(
     required = false,
   ): NativeApkDownload | null => {
     if (!asset || asset.name !== expectedName || asset.size <= 0) return null;
-    const digestMatch = /^sha256:([a-f0-9]{64})$/i.exec(asset.digest ?? "");
+    const digestMatch = SHA256_DIGEST_RE.exec(asset.digest ?? "");
 
     if (!digestMatch) return null;
 
@@ -400,8 +451,18 @@ export async function fetchLatestNativeRelease(
     };
   };
 
+  const assetsByName = new Map<string, GitHubReleaseAsset>();
+
+  for (let i = 0; i < release.assets.length; i += 1) {
+    const item = release.assets[i];
+
+    if (!assetsByName.has(item.name)) {
+      assetsByName.set(item.name, item);
+    }
+  }
+
   const universalAsset = validateApkAsset(
-    release.assets.find((item) => item.name === "Home-Control-Dashboard.apk"),
+    assetsByName.get("Home-Control-Dashboard.apk"),
     "Home-Control-Dashboard.apk",
     true,
   );
@@ -426,20 +487,11 @@ export async function fetchLatestNativeRelease(
     throw new Error("آدرس صفحه انتشار Native معتبر نیست.");
   }
 
-  const abiAssets: Array<[NativeAbi, string]> = [
-    ["arm64-v8a", "Home-Control-Dashboard-arm64-v8a.apk"],
-    ["armeabi-v7a", "Home-Control-Dashboard-armeabi-v7a.apk"],
-    ["x86", "Home-Control-Dashboard-x86.apk"],
-    ["x86_64", "Home-Control-Dashboard-x86_64.apk"],
-  ];
-
   const abiDownloads: Partial<Record<NativeAbi, NativeApkDownload>> = {};
 
-  for (const [abi, name] of abiAssets) {
-    const verified = validateApkAsset(
-      release.assets.find((item) => item.name === name),
-      name,
-    );
+  for (let i = 0; i < ABI_ASSETS.length; i += 1) {
+    const [abi, name] = ABI_ASSETS[i];
+    const verified = validateApkAsset(assetsByName.get(name), name);
 
     if (verified) abiDownloads[abi] = verified;
   }
@@ -476,40 +528,32 @@ export function resolveBrowserAndroidAbi(
   architectureHint?: string | null,
   bitnessHint?: string | null,
 ): NativeAbi | null {
-  const normalizedArch = (architectureHint ?? "").trim().toLowerCase();
-  const normalizedBits = (bitnessHint ?? "").trim();
+  if (architectureHint && bitnessHint) {
+    const normalizedArch = architectureHint.trim().toLowerCase();
+    const normalizedBits = bitnessHint.trim();
 
-  if (normalizedArch === "arm") {
-    if (normalizedBits === "64") return "arm64-v8a";
+    if (normalizedArch === "arm") {
+      if (normalizedBits === "64") return "arm64-v8a";
 
-    if (normalizedBits === "32") return "armeabi-v7a";
+      if (normalizedBits === "32") return "armeabi-v7a";
+    }
+
+    if (normalizedArch === "x86") {
+      if (normalizedBits === "64") return "x86_64";
+
+      if (normalizedBits === "32") return "x86";
+    }
   }
 
-  if (normalizedArch === "x86") {
-    if (normalizedBits === "64") return "x86_64";
+  if (!userAgent || !ANDROID_UA_RE.test(userAgent)) return null;
 
-    if (normalizedBits === "32") return "x86";
-  }
+  if (ABI_ARM64_RE.test(userAgent)) return "arm64-v8a";
 
-  const ua = userAgent.toLowerCase();
+  if (ABI_X86_64_RE.test(userAgent)) return "x86_64";
 
-  if (!ua.includes("android")) return null;
+  if (ABI_ARMV7_RE.test(userAgent)) return "armeabi-v7a";
 
-  if (/\b(?:arm64-v8a|aarch64|arm64|armv8[a-z0-9-]*)\b/.test(ua)) {
-    return "arm64-v8a";
-  }
-
-  if (/\b(?:x86_64|x64|amd64)\b/.test(ua)) {
-    return "x86_64";
-  }
-
-  if (/\b(?:armeabi-v7a|armeabi|armv7[a-z0-9-]*)\b/.test(ua)) {
-    return "armeabi-v7a";
-  }
-
-  if (/\b(?:x86|i686|i386)\b/.test(ua)) {
-    return "x86";
-  }
+  if (ABI_X86_RE.test(userAgent)) return "x86";
 
   return null;
 }
@@ -534,7 +578,7 @@ export async function detectBrowserAndroidAbi(): Promise<NativeAbi | null> {
 
   const userAgent = navigator.userAgent ?? "";
 
-  if (!/android/i.test(userAgent)) return null;
+  if (!ANDROID_UA_RE.test(userAgent)) return null;
 
   // SAFETY: User-Agent Client Hints are optional standard fields on Chromium Navigator instances.
   const uaData = (navigator as NavigatorWithUserAgentData).userAgentData;
@@ -615,7 +659,12 @@ export async function fetchLatestOtaManifest(
 
   try {
     const binary = atob(release.manifestBase64);
-    compressedBytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    const len = binary.length;
+    compressedBytes = new Uint8Array(len);
+
+    for (let i = 0; i < len; i += 1) {
+      compressedBytes[i] = binary.charCodeAt(i);
+    }
   } catch {
     throw new Error("رمزگذاری فهرست فایل‌های افزایشی معتبر نیست.");
   }
@@ -627,10 +676,12 @@ export async function fetchLatestOtaManifest(
   ) as ArrayBuffer;
 
   const digest = await crypto.subtle.digest("SHA-256", compressedBuffer);
+  const digestBytes = new Uint8Array(digest);
+  let actualHash = "";
 
-  const actualHash = Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
+  for (let i = 0; i < digestBytes.length; i += 1) {
+    actualHash += HEX_BYTES[digestBytes[i]];
+  }
 
   if (actualHash !== release.manifestSha256) {
     throw new Error("هش SHA-256 فهرست فایل‌های افزایشی معتبر نیست.");
@@ -686,8 +737,8 @@ export async function fetchLatestOtaManifest(
       !isJsonNumber(entry.download_size) ||
       !Number.isSafeInteger(entry.download_size) ||
       entry.download_size < 0 ||
-      !/^[a-f0-9]{64}$/i.test(entry.file_hash) ||
-      !/^[a-f0-9]{64}$/i.test(entry.asset_sha256)
+      !SHA256_HEX_RE.test(entry.file_hash) ||
+      !SHA256_HEX_RE.test(entry.asset_sha256)
     ) {
       throw new Error("یکی از ورودی‌های فهرست فایل‌های افزایشی نامعتبر است.");
     }
@@ -718,7 +769,7 @@ export async function fetchLatestOtaManifest(
       url.protocol !== "https:" ||
       url.hostname !== "github.com" ||
       !url.pathname.startsWith(expectedPrefix) ||
-      !/^home-control-delta-[a-f0-9]{64}[.](?:br|bin)$/.test(assetName)
+      !DELTA_ASSET_RE.test(assetName)
     ) {
       throw new Error("آدرس یکی از فایل‌های افزایشی به انتشار رسمی این نسخه تعلق ندارد.");
     }

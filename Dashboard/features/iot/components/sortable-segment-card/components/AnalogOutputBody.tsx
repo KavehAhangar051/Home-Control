@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Power } from "@/components/ui/hugeicons-groups/controls";
 import { useOptionalDashboardActions } from "@/features/dashboard";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import {
   analogDutyToPercent,
   clampAnalogValue,
@@ -13,7 +14,6 @@ import {
   percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
 import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
 import { useIsSegmentFlashing } from "@/features/lighting";
@@ -21,6 +21,10 @@ import { getSegmentTileDensity } from "../core/segmentTileDensity";
 import type { SegmentData } from "../core/types";
 
 const ANALOG_SLIDER_THROTTLE_MS = 100;
+
+const STOP_POINTER_DOWN = (event: React.PointerEvent<HTMLDivElement>) => {
+  event.stopPropagation();
+};
 
 type AnalogOutputIconProgressStyle = React.CSSProperties & {
   "--analog-output-progress": string;
@@ -150,6 +154,42 @@ function AnalogOutputBody({
     [handleSetPinAnalogValue, resolution, segment.pin],
   );
 
+  const formatPercent = useCallback(
+    (val: number) => `${analogDutyToPercent(val, resolution)}%`,
+    [resolution],
+  );
+
+  const formatValueText = useCallback(
+    (val: number) => `${analogDutyToPercent(val, resolution)} درصد`,
+    [resolution],
+  );
+
+  const rulerScale = useMemo(
+    () => ({
+      min: 0,
+      max: 100,
+      step: 1,
+      majorEvery: 10,
+      unit: "%",
+      toDisplay: (raw: number) => analogDutyToPercent(raw, resolution),
+      fromDisplay: (pct: number) => percentToAnalogDuty(pct, resolution),
+    }),
+    [resolution],
+  );
+
+  const iconProgressStyle = useMemo<AnalogOutputIconProgressStyle>(
+    () => ({
+      "--analog-output-progress": `${percent}%`,
+      backgroundColor:
+        "color-mix(in oklab, var(--accent3) var(--analog-output-progress), transparent)",
+      borderColor:
+        "color-mix(in oklab, var(--border-color) calc(100% - var(--analog-output-progress)), var(--accent3) var(--analog-output-progress))",
+      color:
+        "color-mix(in oklab, var(--text-primary) calc(100% - var(--analog-output-progress)), var(--accent3-foreground) var(--analog-output-progress))",
+    }),
+    [percent],
+  );
+
   const SegmentIcon = getSegmentIcon(segment.icon);
   const density = getSegmentTileDensity(isUltraCompact, isCompact, hasExternalHeader);
   const showEmojiIcon = Boolean(segment.icon) && !hasIcon(segment.icon);
@@ -160,30 +200,21 @@ function AnalogOutputBody({
     ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
     : "bg-transparent text-text-primary";
 
-  const iconProgressStyle: AnalogOutputIconProgressStyle = {
-    "--analog-output-progress": `${percent}%`,
-    backgroundColor:
-      "color-mix(in oklab, var(--accent3) var(--analog-output-progress), transparent)",
-    borderColor:
-      "color-mix(in oklab, var(--border-color) calc(100% - var(--analog-output-progress)), var(--accent3) var(--analog-output-progress))",
-    color:
-      "color-mix(in oklab, var(--text-primary) calc(100% - var(--analog-output-progress)), var(--accent3-foreground) var(--analog-output-progress))",
-  };
-
   const statusDotClass = effectiveOn ? "bg-success" : "bg-text-muted opacity-45";
 
   const autoOffValue = segment.auto_off || 0;
 
   const showAutoOffBadge =
     showSegmentSettingsMenus &&
-    !isUltraCompact && autoOffValue > 0 && (countdown === null || countdown === undefined);
+    !isUltraCompact &&
+    autoOffValue > 0 &&
+    (countdown === null || countdown === undefined);
 
   if (compactDisplay) {
     return (
       <div className="flex size-full items-center px-3 pb-2 pt-5" data-canvas-slider="true">
         <DashboardSlider
           defaultVariant="fluid"
-
           variantOverride={sliderVariantOverride}
           size="compact"
           min={0}
@@ -193,19 +224,11 @@ function AnalogOutputBody({
           onValueChange={dispatchThrottledDuty}
           onValueCommit={commitFinalDuty}
           label={segment.title}
-          format={(val) => `${analogDutyToPercent(val, resolution)}%`}
+          format={formatPercent}
           unit="%"
-          rulerScale={{
-            min: 0,
-            max: 100,
-            step: 1,
-            majorEvery: 10,
-            unit: "%",
-            toDisplay: (raw) => analogDutyToPercent(raw, resolution),
-            fromDisplay: (pct) => percentToAnalogDuty(pct, resolution),
-          }}
+          rulerScale={rulerScale}
           aria-label={`تنظیم شدت ${segment.title}`}
-          formatValueText={(val) => `${analogDutyToPercent(val, resolution)} درصد`}
+          formatValueText={formatValueText}
         />
       </div>
     );
@@ -214,7 +237,7 @@ function AnalogOutputBody({
   return (
     <div
       data-animate-icon-parent
-      className={`flex flex-col justify-between size-full text-right select-none transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
+      className={`flex flex-col justify-between size-full text-start select-none transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
     >
       {/* Top Row: Power Toggle Action (Opcode 0x01) + Title + Live Percent */}
       <div className={`flex items-center gap-2.5 sm:gap-3 w-full min-w-0 ${topRowInsetClass}`}>
@@ -224,25 +247,32 @@ function AnalogOutputBody({
           onClick={onTogglePower}
           aria-pressed={effectiveOn}
           aria-label={`${segment.title} - ${effectiveOn ? "خاموش کردن" : "روشن کردن"}`}
-          className={`flex items-center justify-center rounded-lg border text-text-primary transition-[background-color,border-color,color,transform] duration-150 pointer-fine:active:scale-[0.95] cursor-pointer shrink-0 ${density.badge} ${effectiveOn ? "dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]" : ""}`}
+          className={`flex items-center justify-center rounded-lg border text-text-primary transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.95] cursor-pointer touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.badge} ${effectiveOn ? "dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]" : ""}`}
           style={iconProgressStyle}
         >
           {showEmojiIcon ? (
-            <span className="text-sm leading-none flex items-center justify-center size-5">
+            <span
+              aria-hidden="true"
+              className="text-sm leading-none flex items-center justify-center size-5"
+            >
               {segment.icon}
             </span>
           ) : (
-            React.createElement(SegmentIcon, { className: density.icon, strokeWidth: 1.5 })
+            React.createElement(SegmentIcon, {
+              className: density.icon,
+              strokeWidth: 1.5,
+              "aria-hidden": true,
+            })
           )}
         </button>
 
-        <div className="min-w-0 flex-1 text-right">
+        <div className="min-w-0 flex-1 text-start">
           <div className="flex items-center justify-between gap-2 min-w-0">
             <button
               type="button"
               onPointerDown={onPowerPointerDown}
               onClick={onTogglePower}
-              className={`min-w-0 truncate text-right font-sans font-medium text-text-primary leading-snug cursor-pointer hover:text-accent3 transition-colors ${density.title}`}
+              className={`min-w-0 truncate rounded text-start font-sans font-medium text-text-primary leading-snug cursor-pointer hover:text-accent3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.title}`}
             >
               {segment.title}
             </button>
@@ -259,6 +289,7 @@ function AnalogOutputBody({
           {!isUltraCompact && (
             <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[11px] text-text-muted">
               <span
+                aria-hidden="true"
                 className={`size-1.5 rounded-full shrink-0 transition-[background-color,transform,opacity] duration-200 ${statusDotClass}`}
               />
               <span className="truncate tabular-nums">
@@ -300,14 +331,9 @@ function AnalogOutputBody({
           hasExternalHeader || isCompact || isUltraCompact ? "pt-1" : "pt-2"
         }`}
       >
-        <div
-          className="min-w-0 flex-1"
-          data-canvas-slider="true"
-          onPointerDown={(e) => e.stopPropagation()}
-        >
+        <div className="min-w-0 flex-1" data-canvas-slider="true" onPointerDown={STOP_POINTER_DOWN}>
           <DashboardSlider
             defaultVariant="fluid"
-
             variantOverride={sliderVariantOverride}
             size={isUltraCompact ? "ultra" : "compact"}
             min={0}
@@ -317,19 +343,11 @@ function AnalogOutputBody({
             onValueChange={dispatchThrottledDuty}
             onValueCommit={commitFinalDuty}
             label="شدت"
-            format={(val) => `${analogDutyToPercent(val, resolution)}%`}
+            format={formatPercent}
             unit="%"
-            rulerScale={{
-              min: 0,
-              max: 100,
-              step: 1,
-              majorEvery: 10,
-              unit: "%",
-              toDisplay: (raw) => analogDutyToPercent(raw, resolution),
-              fromDisplay: (pct) => percentToAnalogDuty(pct, resolution),
-            }}
+            rulerScale={rulerScale}
             aria-label={`تنظیم شدت ${segment.title}`}
-            formatValueText={(val) => `${analogDutyToPercent(val, resolution)} درصد`}
+            formatValueText={formatValueText}
           />
         </div>
 
@@ -339,15 +357,19 @@ function AnalogOutputBody({
           onClick={onTogglePower}
           aria-pressed={effectiveOn}
           aria-label={effectiveOn ? `خاموش کردن ${segment.title}` : `روشن کردن ${segment.title}`}
-          className={`flex shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 pointer-fine:active:scale-[0.94] cursor-pointer ${
-            isUltraCompact ? "size-6.5" : isCompact ? "size-7.5" : "size-8.5"
+          className={`flex shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.94] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+            isUltraCompact ? "size-7" : isCompact ? "size-8" : "size-9"
           } ${
             effectiveOn
               ? "border-accent3 bg-accent3 text-accent3-foreground shadow-2xs"
               : "border-border-color bg-secondary text-text-secondary hover:border-accent3/60 hover:text-text-primary"
           }`}
         >
-          <Power className={isUltraCompact ? "size-3" : "size-3.5"} strokeWidth={2.2} />
+          <Power
+            aria-hidden="true"
+            className={isUltraCompact ? "size-3" : "size-3.5"}
+            strokeWidth={2.2}
+          />
         </button>
       </div>
     </div>

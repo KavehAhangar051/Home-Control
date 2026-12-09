@@ -1,5 +1,7 @@
 "use client"
 
+import { type ReactNode, useMemo } from "react"
+
 import { foldValue } from "./math"
 import type { StrokeCap, Zone } from "./utils"
 
@@ -24,9 +26,14 @@ export const GaugeTrack = ({
   offset = 0,
 }: ArcStyleProps) => {
   const { scale } = useGauge()
+  const d = useMemo(
+    () => scale.path(scale.start, scale.end, offset),
+    [scale, offset]
+  )
+
   return (
     <path
-      d={scale.path(scale.start, scale.end, offset)}
+      d={d}
       fill="none"
       stroke={color}
       strokeOpacity={opacity}
@@ -81,14 +88,18 @@ export const GaugeArc = ({
   let head = to ?? value
   const forward =
     gauge.range && gauge.wrap && from === undefined && to === undefined
+
   if (forward) head = tail + foldValue(head - tail, 0, Math.abs(max - min))
-  const lo = Math.min(tail, head)
-  const hi = Math.max(tail, head)
+
+  const lo = tail < head ? tail : head
+  const hi = tail > head ? tail : head
 
   let d: string
+
   if (wrap || forward) {
     const span = max - min
     if (span <= 0) return null
+
     const perUnit = (scale.end - scale.start) / span
     d = scale.wrappedPath(
       scale.start + foldValue(lo - min, 0, span) * perUnit,
@@ -96,11 +107,11 @@ export const GaugeArc = ({
       offset
     )
   } else {
-    const [a0, a1] = reverse
-      ? [positionOf(max - (hi - lo)), positionOf(max)]
-      : [positionOf(lo), positionOf(hi)]
+    const a0 = reverse ? positionOf(max - (hi - lo)) : positionOf(lo)
+    const a1 = reverse ? positionOf(max) : positionOf(hi)
     d = scale.path(a0, a1, offset)
   }
+
   if (!d) return null
 
   return (
@@ -152,40 +163,42 @@ export const GaugeStack = ({
   const { value, scale, positionOf } = gauge
   if (parts.length === 0) return null
 
-  const total = parts.reduce((sum, p) => sum + (p.weight ?? 0), 0)
+  let total = 0
+
+  for (let i = 0; i < parts.length; i += 1) {
+    total += parts[i].weight ?? 0
+  }
+
   const start = from ?? gauge.from
   const fill = value - start
+  const paths: ReactNode[] = []
+  let prevEnd = start
 
-  const ends = parts.reduce<number[]>(
-    (acc, p) => [
-      ...acc,
-      p.to ??
-        (acc.at(-1) ?? start) +
-          (total > 0 ? (fill * (p.weight ?? 0)) / total : 0),
-    ],
-    []
-  )
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i]
+    const nextEnd =
+      part.to ??
+      prevEnd + (total > 0 ? (fill * (part.weight ?? 0)) / total : 0)
+    const a0 = positionOf(prevEnd)
+    const a1 = positionOf(nextEnd < value ? nextEnd : value)
+    prevEnd = nextEnd
 
-  return (
-    <g opacity={opacity}>
-      {parts.map((p, i) => {
-        const a0 = positionOf(i === 0 ? start : ends[i - 1])
-        const a1 = positionOf(Math.min(ends[i], value))
-        if (a1 <= a0) return null
-        return (
-          <path
-            key={i}
-            d={scale.path(a0, a1, offset)}
-            fill="none"
-            stroke={p.color}
-            strokeOpacity={p.opacity}
-            strokeWidth={width}
-            strokeLinecap={cap}
-          />
-        )
-      })}
-    </g>
-  )
+    if (a1 <= a0) continue
+
+    paths.push(
+      <path
+        key={i}
+        d={scale.path(a0, a1, offset)}
+        fill="none"
+        stroke={part.color}
+        strokeOpacity={part.opacity}
+        strokeWidth={width}
+        strokeLinecap={cap}
+      />
+    )
+  }
+
+  return <g opacity={opacity}>{paths}</g>
 }
 
 export type GaugeZonesProps = Omit<ArcStyleProps, "color"> & {
@@ -216,49 +229,55 @@ export const GaugeZones = ({
   gap = 0,
 }: GaugeZonesProps) => {
   const { min, max, scale, positionOf } = useGauge()
-  if (zones.length === 0) return null
 
-  const dot = (position: number, color: string, key: string) => {
-    const { x, y } = scale.point(position, offset)
-    return <circle key={key} cx={x} cy={y} r={width / 2} fill={color} />
-  }
+  const content = useMemo(() => {
+    if (zones.length === 0) return null
 
-  const segments = zones.reduce<{ from: number; to: number }[]>(
-    (acc, zone, i) => {
-      const from = i === 0 ? min : acc[i - 1].to
+    const halfGap = gap * 0.5
+    const dotRadius = width * 0.5
+    const items: ReactNode[] = []
+    let prevTo = min
+
+    for (let i = 0; i < zones.length; i += 1) {
+      const zone = zones[i]
+      const isFirst = i === 0
       const isLast = i === zones.length - 1
-      const to = isLast ? max : Math.min(Math.max(zone.to, from), max)
-      acc.push({ from, to })
-      return acc
-    },
-    []
-  )
+      const fromVal = isFirst ? min : prevTo
+      const toVal = isLast ? max : Math.min(Math.max(zone.to, fromVal), max)
+      prevTo = toVal
 
-  return (
-    <g opacity={opacity}>
-      {zones.map((zone, i) => {
-        const isFirst = i === 0
-        const isLast = i === zones.length - 1
-        const { from, to } = segments[i]
-        const a0 = positionOf(from) + (isFirst ? 0 : gap / 2)
-        const a1 = positionOf(to) - (isLast ? 0 : gap / 2)
-        if (a1 <= a0) return null
-        const startCap = isFirst ? endCap : cap
-        const finishCap = isLast ? endCap : cap
-        return (
-          <g key={i}>
-            <path
-              d={scale.path(a0, a1, offset)}
-              fill="none"
-              stroke={zone.color}
-              strokeWidth={width}
-              strokeLinecap="butt"
-            />
-            {startCap === "round" && dot(a0, zone.color, "start")}
-            {finishCap === "round" && dot(a1, zone.color, "end")}
-          </g>
-        )
-      })}
-    </g>
-  )
+      const a0 = positionOf(fromVal) + (isFirst ? 0 : halfGap)
+      const a1 = positionOf(toVal) - (isLast ? 0 : halfGap)
+      if (a1 <= a0) continue
+
+      const startCap = isFirst ? endCap : cap
+      const finishCap = isLast ? endCap : cap
+      const startDot = startCap === "round" ? scale.point(a0, offset) : null
+      const endDot = finishCap === "round" ? scale.point(a1, offset) : null
+
+      items.push(
+        <g key={i}>
+          <path
+            d={scale.path(a0, a1, offset)}
+            fill="none"
+            stroke={zone.color}
+            strokeWidth={width}
+            strokeLinecap="butt"
+          />
+          {startDot && (
+            <circle cx={startDot.x} cy={startDot.y} r={dotRadius} fill={zone.color} />
+          )}
+          {endDot && (
+            <circle cx={endDot.x} cy={endDot.y} r={dotRadius} fill={zone.color} />
+          )}
+        </g>
+      )
+    }
+
+    return items
+  }, [zones, min, max, scale, positionOf, width, cap, endCap, offset, gap])
+
+  if (!content) return null
+
+  return <g opacity={opacity}>{content}</g>
 }

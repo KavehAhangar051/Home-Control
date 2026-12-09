@@ -46,9 +46,11 @@ export function getStaggerDelay(
   maxBudget: number = MAX_STAGGER_BUDGET,
 ): number {
   if (index <= 0 || step <= 0 || maxBudget <= 0) return 0;
-  const safeCap = Math.min(maxBudget, 0.45);
 
-  return Math.min(Number((index * step).toFixed(3)), safeCap);
+  const safeCap = maxBudget < 0.45 ? maxBudget : 0.45;
+  const raw = Math.round(index * step * 1000) * 0.001;
+
+  return raw < safeCap ? raw : safeCap;
 }
 
 /** Standard horizontal shake keyframes for validation/destructive error feedback */
@@ -136,7 +138,7 @@ export const SPRING_GLIDE = {
  * Enforces the motion-design rule that exits must be faster than entrances.
  */
 function getExitDuration(enterDurationSeconds: number): number {
-  return Number((enterDurationSeconds * DURATION.exitRatio).toFixed(3));
+  return Math.round(enterDurationSeconds * DURATION.exitRatio * 1000) * 0.001;
 }
 
 /** Pre-configured directional transitions for popovers, menus, cards, modals, and accordions */

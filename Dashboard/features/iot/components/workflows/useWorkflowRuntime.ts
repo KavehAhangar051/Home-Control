@@ -30,6 +30,13 @@ const EMPTY_PULSE_IDS = new Set<string>();
 const EMPTY_TIMER_OUTPUTS = new Map<string, boolean>();
 const EMPTY_TIMER_COUNTDOWNS = new Map<string, number>();
 
+const EMPTY_EVALUATION = {
+  nodeOutputs: new Map<string, boolean>(),
+  activeEdgeIds: new Set<string>(),
+  pendingActions: [],
+  triggeredTimerIds: [],
+};
+
 const SCHEDULE_TICK_INTERVAL_MS = 30_000;
 const MANUAL_PULSE_DURATION_MS = 1_500;
 const DELAY_OUTPUT_PULSE_MS = 1_200;
@@ -48,30 +55,39 @@ function collectWorkflowReferencedPins(
 ): string[] {
   if (!nodes || nodes.length === 0 || segments.length === 0) return [];
 
-  const segmentById = new Map<string, Segment>();
-
-  for (let i = 0; i < segments.length; i++) {
-    segmentById.set(segments[i].id, segments[i]);
-  }
-
+  let segmentById: Map<string, Segment> | null = null;
   const pins = new Set<string>();
 
-  for (let i = 0; i < nodes.length; i++) {
+  const getSegmentById = (): Map<string, Segment> => {
+    if (!segmentById) {
+      segmentById = new Map<string, Segment>();
+
+      for (let i = 0; i < segments.length; i += 1) {
+        segmentById.set(segments[i].id, segments[i]);
+      }
+    }
+
+    return segmentById;
+  };
+
+  for (let i = 0; i < nodes.length; i += 1) {
     const node = nodes[i];
 
     if (node.kind === "segment" && node.segmentId) {
-      const pin = segmentById.get(node.segmentId)?.pin;
+      const pin = getSegmentById().get(node.segmentId)?.pin;
 
       if (pin) pins.add(pin);
     } else if (node.kind === "group") {
       if (node.memberSegmentIds && node.memberSegmentIds.length > 0) {
-        for (let j = 0; j < node.memberSegmentIds.length; j++) {
-          const pin = segmentById.get(node.memberSegmentIds[j])?.pin;
+        const lookup = getSegmentById();
+
+        for (let j = 0; j < node.memberSegmentIds.length; j += 1) {
+          const pin = lookup.get(node.memberSegmentIds[j])?.pin;
 
           if (pin) pins.add(pin);
         }
       } else if (node.groupName) {
-        for (let j = 0; j < segments.length; j++) {
+        for (let j = 0; j < segments.length; j += 1) {
           const seg = segments[j];
 
           if (seg.pin && seg.group === node.groupName) {
@@ -216,14 +232,7 @@ export function useWorkflowRuntime({
   }, [workflowNodes, workflowEdges, segments]);
 
   const evaluation = React.useMemo(() => {
-    if (!evaluateActiveWorkflow) {
-      return {
-        nodeOutputs: new Map<string, boolean>(),
-        activeEdgeIds: new Set<string>(),
-        pendingActions: [],
-        triggeredTimerIds: [],
-      };
-    }
+    if (!evaluateActiveWorkflow) return EMPTY_EVALUATION;
 
     return evaluateActiveWorkflow({
       pinsState: scopedPinsState,
@@ -306,6 +315,7 @@ export function useWorkflowRuntime({
 
       const tick = () => {
         const currentWorkflowId = activeWorkflowIdRef.current;
+        const nowMs = Date.now();
         const countdownUpdates: Array<{ nodeId: string; remaining: number | null }> = [];
         const outputUpdates: Array<{ nodeId: string; value: boolean }> = [];
         const completedDelayIds: string[] = [];
@@ -316,7 +326,7 @@ export function useWorkflowRuntime({
             continue;
           }
 
-          const remaining = Math.max(0, Math.ceil((entry.deadlineAt - Date.now()) / 1000));
+          const remaining = Math.max(0, Math.ceil((entry.deadlineAt - nowMs) / 1000));
 
           if (remaining > 0) {
             if (isPageVisible) {
@@ -346,8 +356,33 @@ export function useWorkflowRuntime({
         }
 
         if (countdownUpdates.length > 0) {
-          updateScopedMap(setTimerCountdownsState, currentWorkflowId, (next) => {
-            for (let i = 0; i < countdownUpdates.length; i++) {
+          setTimerCountdownsState((prev) => {
+            const base =
+              prev.workflowId === currentWorkflowId ? prev.value : EMPTY_TIMER_COUNTDOWNS;
+
+            let changed = prev.workflowId !== currentWorkflowId;
+
+            if (!changed) {
+              for (let i = 0; i < countdownUpdates.length; i += 1) {
+                const update = countdownUpdates[i];
+
+                if (update.remaining === null) {
+                  if (base.has(update.nodeId)) {
+                    changed = true;
+                    break;
+                  }
+                } else if (base.get(update.nodeId) !== update.remaining) {
+                  changed = true;
+                  break;
+                }
+              }
+            }
+
+            if (!changed) return prev;
+
+            const next = new Map(base);
+
+            for (let i = 0; i < countdownUpdates.length; i += 1) {
               const update = countdownUpdates[i];
 
               if (update.remaining === null) {
@@ -356,6 +391,8 @@ export function useWorkflowRuntime({
                 next.set(update.nodeId, update.remaining);
               }
             }
+
+            return { workflowId: currentWorkflowId, value: next };
           });
         }
 

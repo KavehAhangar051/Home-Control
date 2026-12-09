@@ -2,7 +2,7 @@
 // ui.devigner.cc/components/delete-button
 
 import { Loader2 } from "lucide-react";
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, type Transition } from "motion/react";
 import * as React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { SPRING_LAYOUT, SPRING_PRESS, SPRING_SWAP, TRANSITION_EXIT_QUICK } from "@/lib/ease";
@@ -11,12 +11,7 @@ import { cn } from "@/lib/utils";
 /** Lid pivot, in the glyph's own 24px units. */
 const LID_HINGE = "9.244px 7.147px";
 const LID_OPEN = -20.57;
-
-/** Offsets the swung lid, both in the glyph's own 24px units, so they scale
- *  with the icon rather than the viewport. Sideways drift off the hinge... */
 const LID_RECENTER = -2;
-
-/** ...and clearance over the bin's rim. */
 const LID_LIFT = -1.25;
 
 const BIN =
@@ -26,16 +21,36 @@ const TICKS = "M9.5 11l.5 5M14.5 11l-.5 5";
 const CHECK = "M5.5 12.6 9.7 17 18.5 7";
 const CLOSE = "M7.7 7.7 16.3 16.3M16.3 7.7 7.7 16.3";
 
-/** Seconds for one glyph to draw on or retract. Linear: a pen moves at a
- *  constant speed, and an ease-out swallows the tail of the stroke. */
-const DRAW = 0.32;
+const DRAW = 0.28;
 const DRAW_EASE = "linear" as const;
-
-/** Overlap between the outgoing and incoming glyph of a swap. */
-const HANDOFF = 0.14;
-
-/** Grace period before the spinner fades in, so a fast delete never flashes it. */
+const HANDOFF = 0.12;
 const PENDING_DELAY = 0.12;
+
+const REDUCED_TRANSITION: Transition = { duration: 0 };
+const TAP_PRESS_96 = { scale: 0.96, transition: SPRING_PRESS } as const;
+const LID_ORIGIN_STYLE = { transformOrigin: LID_HINGE } as const;
+const LID_OPEN_ANIMATE = { rotate: LID_OPEN, x: LID_RECENTER, y: LID_LIFT } as const;
+const LID_CLOSED_ANIMATE = { rotate: 0, x: 0, y: 0 } as const;
+const SPINNER_ORIGIN_STYLE = { transformOrigin: "50% 50%" } as const;
+const SPINNER_SHOW_ANIMATE = { rotate: 360, opacity: 1 } as const;
+const SPINNER_HIDE_ANIMATE = { rotate: 0, opacity: 0 } as const;
+
+const SPINNER_SHOW_TRANSITION: Transition = {
+  rotate: { duration: 0.9, ease: "linear", repeat: Infinity },
+  opacity: { duration: 0.15, delay: PENDING_DELAY },
+};
+
+const SPINNER_HIDE_TRANSITION: Transition = {
+  rotate: { duration: 0 },
+  opacity: { duration: 0.15, delay: 0 },
+};
+
+const PILL_INITIAL = { opacity: 0, scale: 0.94 } as const;
+const PILL_ANIMATE = { opacity: 1, scale: 1 } as const;
+const PILL_EXIT = { opacity: 0, scale: 0.94, transition: TRANSITION_EXIT_QUICK } as const;
+const PILL_EXIT_REDUCED = { opacity: 0, transition: REDUCED_TRANSITION } as const;
+const ACTION_INITIAL = { opacity: 0, scale: 0.9 } as const;
+const ACTION_EXIT = { opacity: 0, scale: 0.9, transition: TRANSITION_EXIT_QUICK } as const;
 
 export type DeleteButtonStatus = "idle" | "armed" | "pending" | "done";
 
@@ -123,20 +138,26 @@ function useControllableState<T>({
   return [current, setValue];
 }
 
+const DRAW_SHOW_TRANSITION: Transition = {
+  pathLength: { duration: DRAW, ease: DRAW_EASE, delay: HANDOFF },
+  pathOffset: { duration: DRAW, ease: DRAW_EASE, delay: HANDOFF },
+  opacity: { duration: 0, delay: HANDOFF },
+};
+
+const DRAW_HIDE_TRANSITION: Transition = {
+  pathLength: { duration: DRAW, ease: DRAW_EASE, delay: 0 },
+  pathOffset: { duration: DRAW, ease: DRAW_EASE, delay: 0 },
+  opacity: { duration: 0, delay: DRAW },
+};
+
 interface DrawnPathProps {
   show: boolean;
   d: string;
   reverse?: boolean;
 }
 
-function DrawnPath({ show, d, reverse = false }: DrawnPathProps) {
+const DrawnPath = React.memo(function DrawnPath({ show, d, reverse = false }: DrawnPathProps) {
   const reduced = useDashboardReducedMotion();
-
-  const drawing = {
-    duration: DRAW,
-    ease: DRAW_EASE,
-    delay: show ? HANDOFF : 0,
-  };
 
   return (
     <m.path
@@ -147,18 +168,10 @@ function DrawnPath({ show, d, reverse = false }: DrawnPathProps) {
         pathOffset: reverse && !show && !reduced ? 1 : 0,
         opacity: show ? 1 : 0,
       }}
-      transition={
-        reduced
-          ? { duration: 0 }
-          : {
-              pathLength: drawing,
-              pathOffset: drawing,
-              opacity: { duration: 0, delay: show ? HANDOFF : DRAW },
-            }
-      }
+      transition={reduced ? REDUCED_TRANSITION : show ? DRAW_SHOW_TRANSITION : DRAW_HIDE_TRANSITION}
     />
   );
-}
+});
 
 interface TrashGlyphProps {
   show: boolean;
@@ -167,17 +180,19 @@ interface TrashGlyphProps {
   className?: string;
 }
 
-function TrashGlyph({ show, open, mirror = false, className = "size-6" }: TrashGlyphProps) {
+const TrashGlyph = React.memo(function TrashGlyph({
+  show,
+  open,
+  mirror = false,
+  className = "size-6",
+}: TrashGlyphProps) {
   return (
     <svg
       {...glyph}
       aria-hidden="true"
-      // The lid pivots out of the 24-unit box; SVG roots clip by default.
       className={cn(
         "col-start-1 row-start-1 overflow-visible",
         className,
-        // The glyph is symmetric, so a flip is the whole mirror: lid opens
-        // toward the actions whichever side they sit on.
         mirror && "-scale-x-100",
       )}
       strokeWidth={1.75}
@@ -185,12 +200,8 @@ function TrashGlyph({ show, open, mirror = false, className = "size-6" }: TrashG
       <DrawnPath show={show} reverse d={BIN} />
       <DrawnPath show={show} d={TICKS} />
       <m.g
-        style={{ transformOrigin: LID_HINGE }}
-        animate={{
-          rotate: open ? LID_OPEN : 0,
-          x: open ? LID_RECENTER : 0,
-          y: open ? LID_LIFT : 0,
-        }}
+        style={LID_ORIGIN_STYLE}
+        animate={open ? LID_OPEN_ANIMATE : LID_CLOSED_ANIMATE}
         transition={SPRING_SWAP}
       >
         <DrawnPath show={show} d="M3.5 6h17" />
@@ -201,20 +212,23 @@ function TrashGlyph({ show, open, mirror = false, className = "size-6" }: TrashG
       </m.g>
     </svg>
   );
-}
+});
 
 interface CheckGlyphProps {
   show?: boolean;
   className?: string;
 }
 
-function CheckGlyph({ show = true, className = "size-5" }: CheckGlyphProps) {
+const CheckGlyph = React.memo(function CheckGlyph({
+  show = true,
+  className = "size-5",
+}: CheckGlyphProps) {
   return (
     <svg {...glyph} aria-hidden="true" className={className} strokeWidth={2.5}>
       <DrawnPath show={show} d={CHECK} />
     </svg>
   );
-}
+});
 
 const MotionSpinner = m.create(Loader2);
 
@@ -223,34 +237,34 @@ interface SpinnerGlyphProps {
   className?: string;
 }
 
-function SpinnerGlyph({ show, className = "size-5.5" }: SpinnerGlyphProps) {
+const SpinnerGlyph = React.memo(function SpinnerGlyph({
+  show,
+  className = "size-5.5",
+}: SpinnerGlyphProps) {
   return (
     <MotionSpinner
       aria-hidden
       className={cn("col-start-1 row-start-1", className)}
       strokeWidth={2.5}
-      style={{ transformOrigin: "50% 50%" }}
+      style={SPINNER_ORIGIN_STYLE}
       initial={false}
-      animate={{ rotate: show ? 360 : 0, opacity: show ? 1 : 0 }}
-      transition={{
-        rotate: show ? { duration: 0.9, ease: "linear", repeat: Infinity } : { duration: 0 },
-        opacity: { duration: 0.15, delay: show ? PENDING_DELAY : 0 },
-      }}
+      animate={show ? SPINNER_SHOW_ANIMATE : SPINNER_HIDE_ANIMATE}
+      transition={show ? SPINNER_SHOW_TRANSITION : SPINNER_HIDE_TRANSITION}
     />
   );
-}
+});
 
 interface CloseGlyphProps {
   className?: string;
 }
 
-function CloseGlyph({ className = "size-5" }: CloseGlyphProps) {
+const CloseGlyph = React.memo(function CloseGlyph({ className = "size-5" }: CloseGlyphProps) {
   return (
     <svg {...glyph} aria-hidden="true" className={className} strokeWidth={2.5}>
       <DrawnPath show d={CLOSE} />
     </svg>
   );
-}
+});
 
 /** React's drag, animation, and error handlers collide with Motion's and DeleteButton's own. */
 type DivProps = Omit<
@@ -331,7 +345,6 @@ function ActionButton({
   ...rest
 }: ActionButtonProps) {
   const reduced = useDashboardReducedMotion();
-  const scale = reduced ? 1 : 0.9;
   const buttonRef = React.useRef<HTMLButtonElement>(null);
 
   React.useEffect(() => {
@@ -340,26 +353,27 @@ function ActionButton({
     }
   }, [focusOnMount]);
 
+  const animateTarget = React.useMemo(
+    () => ({
+      opacity: 1,
+      scale: 1,
+      transition: reduced ? REDUCED_TRANSITION : { ...SPRING_SWAP, delay },
+    }),
+    [reduced, delay],
+  );
+
   return (
     <m.button
       ref={buttonRef}
       type="button"
       aria-label={label}
-      initial={reduced ? false : { opacity: 0, scale }}
-      animate={{
-        opacity: 1,
-        scale: 1,
-        transition: reduced ? { duration: 0 } : { ...SPRING_SWAP, delay },
-      }}
-      exit={
-        reduced
-          ? { opacity: 0, transition: { duration: 0 } }
-          : { opacity: 0, scale, transition: TRANSITION_EXIT_QUICK }
-      }
-      whileTap={reduced ? undefined : { scale: 0.96, transition: SPRING_PRESS }}
-      transition={reduced ? { duration: 0 } : SPRING_SWAP}
+      initial={reduced ? false : ACTION_INITIAL}
+      animate={animateTarget}
+      exit={reduced ? PILL_EXIT_REDUCED : ACTION_EXIT}
+      whileTap={reduced ? undefined : TAP_PRESS_96}
+      transition={reduced ? REDUCED_TRANSITION : SPRING_SWAP}
       className={cn(
-        "inline-grid shrink-0 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-sm ring-1 ring-border/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "inline-grid shrink-0 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-sm ring-1 ring-border/70 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         className,
       )}
       {...rest}
@@ -432,7 +446,9 @@ function runDeleteConfirm({
 function getTileToneClass(activePhase: DeleteButtonStatus, armed: boolean): string {
   if (activePhase === "done") return "text-success";
 
-  return armed ? "text-destructive" : "text-muted-foreground hover:text-destructive";
+  return armed
+    ? "bg-destructive/10 text-destructive"
+    : "text-muted-foreground hover:bg-destructive/10 hover:text-destructive";
 }
 
 function getTileLabel(
@@ -447,7 +463,7 @@ function getTileLabel(
   return activePhase === "done" ? doneLabel : label;
 }
 
-export function DeleteButton({
+export const DeleteButton = React.memo(function DeleteButton({
   onConfirm,
   status,
   defaultStatus = "idle",
@@ -507,13 +523,11 @@ export function DeleteButton({
   const tileLabel = getTileLabel(busy, activePhase, pendingLabel, doneLabel, label);
   const tileTone = getTileToneClass(activePhase, armed);
 
-  // Closing unmounts whatever inside the pill had focus; take it back or it
-  // lands on <body>.
-  const close = () => {
+  const close = React.useCallback(() => {
     transitionPhase("idle");
     tile.current?.focus({ preventScroll: true });
     onCancel?.();
-  };
+  }, [transitionPhase, onCancel]);
 
   const transitionPhaseRef = React.useRef(transitionPhase);
 
@@ -521,7 +535,6 @@ export function DeleteButton({
     transitionPhaseRef.current = transitionPhase;
   }, [transitionPhase]);
 
-  // The cleanup stops a stale timer closing a pill that was just reopened.
   React.useEffect(() => {
     if (activePhase !== "done" || resetAfter <= 0) return;
 
@@ -529,6 +542,13 @@ export function DeleteButton({
 
     return () => clearTimeout(id);
   }, [activePhase, resetAfter]);
+
+  const rootStyle = React.useMemo(
+    () => (style ? { borderRadius: outerRadius, ...style } : { borderRadius: outerRadius }),
+    [outerRadius, style],
+  );
+
+  const innerRadiusStyle = React.useMemo(() => ({ borderRadius: innerRadius }), [innerRadius]);
 
   return (
     <m.div
@@ -545,7 +565,7 @@ export function DeleteButton({
         classNames?.root,
         className,
       )}
-      style={{ borderRadius: outerRadius, ...style }}
+      style={rootStyle}
       {...rest}
       onKeyDown={(e) => {
         rest.onKeyDown?.(e);
@@ -576,8 +596,8 @@ export function DeleteButton({
           if (armed) return close();
           transitionPhase("armed");
         }}
-        whileTap={reduced || disabled ? undefined : { scale: 0.96, transition: SPRING_PRESS }}
-        style={{ borderRadius: innerRadius }}
+        whileTap={reduced || disabled ? undefined : TAP_PRESS_96}
+        style={innerRadiusStyle}
         className={cn(
           "relative grid shrink-0 cursor-pointer place-items-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           metrics.tile,
@@ -604,15 +624,11 @@ export function DeleteButton({
             key="actions"
             id={pillId}
             layout={!reduced}
-            initial={reduced ? false : { opacity: 0, scale: 0.94 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={
-              reduced
-                ? { opacity: 0, transition: { duration: 0 } }
-                : { opacity: 0, scale: 0.94, transition: TRANSITION_EXIT_QUICK }
-            }
-            transition={reduced ? { duration: 0 } : SPRING_SWAP}
-            style={{ borderRadius: innerRadius }}
+            initial={reduced ? false : PILL_INITIAL}
+            animate={PILL_ANIMATE}
+            exit={reduced ? PILL_EXIT_REDUCED : PILL_EXIT}
+            transition={reduced ? REDUCED_TRANSITION : SPRING_SWAP}
+            style={innerRadiusStyle}
             className={cn(
               "relative flex items-center bg-secondary",
               metrics.pill,
@@ -638,19 +654,20 @@ export function DeleteButton({
                 e.stopPropagation();
 
                 if (activePhase !== "armed") return;
-                // Confirming unmounts the pill along with this button; the
-                // tile has to claim focus first or it lands on <body>.
                 tile.current?.focus({ preventScroll: true });
 
                 runDeleteConfirm({ onConfirm, onError, phaseRef, transitionPhase });
               }}
-              className={cn(metrics.action, "text-destructive")}
+              className={cn(
+                metrics.action,
+                "text-destructive hover:bg-destructive hover:text-destructive-foreground",
+              )}
             >
               <CheckGlyph className={metrics.actionGlyph} />
             </ActionButton>
             <ActionButton
               label={cancelLabel}
-              delay={reduced ? 0 : 0.07}
+              delay={reduced ? 0 : 0.06}
               focusOnMount
               onClick={(e) => {
                 e.stopPropagation();
@@ -658,7 +675,7 @@ export function DeleteButton({
                 if (activePhase !== "armed") return;
                 close();
               }}
-              className={metrics.action}
+              className={cn(metrics.action, "hover:bg-accent")}
             >
               <CloseGlyph className={metrics.actionGlyph} />
             </ActionButton>
@@ -667,4 +684,4 @@ export function DeleteButton({
       </AnimatePresence>
     </m.div>
   );
-}
+});

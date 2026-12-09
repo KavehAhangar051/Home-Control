@@ -1,11 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { Segment } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
-import {
-  analogDutyToPercent,
-  clampPwmResolution,
-  isAnalogOutputSegment,
-} from "@/features/iot";
+import { analogDutyToPercent, clampPwmResolution, isAnalogOutputSegment } from "@/features/iot";
 import { isLightingOutputSegment } from "@/features/iot";
 import {
   dispatchLightingFrame,
@@ -43,6 +39,8 @@ interface SavedPinSnapshot {
 }
 
 const SMOOTH_SUBSTEPS = 8;
+const TWO_PI = Math.PI * 2;
+const RETURN_FALSE = () => false;
 
 function clampInterval(ms: number): number {
   if (!Number.isFinite(ms)) return DEFAULT_FLASHER_CONFIG.intervalMs;
@@ -85,84 +83,145 @@ function computeFlasherFrameEntries(params: {
 
   const [lowPct, highPct] = clampPercentRange(minPercent, maxPercent);
   const spanPct = highPct - lowPct;
+  const entries: LightingFrameEntry[] = [];
 
-  return segments.map((segment, index) => {
-    if (effectId === "sync") {
+  switch (effectId) {
+    case "sync": {
       const on = tickIndex % 2 === 0;
+      const percent = on ? highPct : 0;
 
-      return { segment, state: on, percent: on ? highPct : 0 };
+      for (let i = 0; i < count; i += 1) {
+        entries.push({ segment: segments[i], state: on, percent });
+      }
+
+      return entries;
     }
 
-    if (effectId === "chase") {
-      const activeIdx = count === 1 ? -1 : tickIndex % count;
-      const on = count === 1 ? tickIndex % 2 === 0 : index === activeIdx;
-
-      return { segment, state: on, percent: on ? highPct : 0 };
-    }
-
-    if (effectId === "pingpong") {
+    case "chase": {
       if (count === 1) {
         const on = tickIndex % 2 === 0;
+        entries.push({ segment: segments[0], state: on, percent: on ? highPct : 0 });
 
-        return { segment, state: on, percent: on ? highPct : 0 };
+        return entries;
+      }
+
+      const activeIdx = tickIndex % count;
+
+      for (let i = 0; i < count; i += 1) {
+        const on = i === activeIdx;
+        entries.push({ segment: segments[i], state: on, percent: on ? highPct : 0 });
+      }
+
+      return entries;
+    }
+
+    case "pingpong": {
+      if (count === 1) {
+        const on = tickIndex % 2 === 0;
+        entries.push({ segment: segments[0], state: on, percent: on ? highPct : 0 });
+
+        return entries;
       }
 
       const period = count * 2 - 2;
       const pos = tickIndex % period;
       const activeIdx = pos < count ? pos : period - pos;
-      const on = index === activeIdx;
 
-      return { segment, state: on, percent: on ? highPct : 0 };
-    }
-
-    if (effectId === "alternate") {
-      if (count === 1) {
-        const on = tickIndex % 2 === 0;
-
-        return { segment, state: on, percent: on ? highPct : 0 };
+      for (let i = 0; i < count; i += 1) {
+        const on = i === activeIdx;
+        entries.push({ segment: segments[i], state: on, percent: on ? highPct : 0 });
       }
 
-      const flip = tickIndex % 2 === 0;
-      const on = flip ? index % 2 === 0 : index % 2 === 1;
-
-      return { segment, state: on, percent: on ? highPct : 0 };
+      return entries;
     }
 
-    if (effectId === "breathe") {
+    case "alternate": {
+      if (count === 1) {
+        const on = tickIndex % 2 === 0;
+        entries.push({ segment: segments[0], state: on, percent: on ? highPct : 0 });
+
+        return entries;
+      }
+
+      const flipParity = tickIndex % 2 === 0 ? 0 : 1;
+
+      for (let i = 0; i < count; i += 1) {
+        const on = i % 2 === flipParity;
+        entries.push({ segment: segments[i], state: on, percent: on ? highPct : 0 });
+      }
+
+      return entries;
+    }
+
+    case "breathe": {
       const cyclePos = (tickIndex % (SMOOTH_SUBSTEPS * 2)) / SMOOTH_SUBSTEPS;
       const wave = cyclePos <= 1 ? cyclePos : 2 - cyclePos;
-      const percent = Math.round(lowPct + spanPct * wave);
-      const on = isAnalogOutputSegment(segment) ? percent > 0 : wave >= 0.5;
+      const analogPercent = Math.round(lowPct + spanPct * wave);
+      const analogOn = analogPercent > 0;
+      const digitalOn = wave >= 0.5;
+      const digitalPercent = digitalOn ? 100 : 0;
 
-      return { segment, state: on, percent: isAnalogOutputSegment(segment) ? percent : on ? 100 : 0 };
+      for (let i = 0; i < count; i += 1) {
+        const segment = segments[i];
+
+        if (isAnalogOutputSegment(segment)) {
+          entries.push({ segment, state: analogOn, percent: analogPercent });
+        } else {
+          entries.push({ segment, state: digitalOn, percent: digitalPercent });
+        }
+      }
+
+      return entries;
     }
 
-    if (effectId === "wave") {
-      const phase = (tickIndex / SMOOTH_SUBSTEPS) * Math.PI * 2 + (index / count) * Math.PI * 2;
-      const norm = (Math.sin(phase) + 1) / 2;
-      const percent = Math.round(lowPct + spanPct * norm);
-      const on = isAnalogOutputSegment(segment) ? percent > 0 : norm >= 0.5;
+    case "wave": {
+      const basePhase = (tickIndex / SMOOTH_SUBSTEPS) * TWO_PI;
+      const phaseStep = TWO_PI / count;
 
-      return { segment, state: on, percent: isAnalogOutputSegment(segment) ? percent : on ? 100 : 0 };
+      for (let i = 0; i < count; i += 1) {
+        const segment = segments[i];
+        const norm = (Math.sin(basePhase + i * phaseStep) + 1) * 0.5;
+        const percent = Math.round(lowPct + spanPct * norm);
+
+        if (isAnalogOutputSegment(segment)) {
+          entries.push({ segment, state: percent > 0, percent });
+        } else {
+          const on = norm >= 0.5;
+          entries.push({ segment, state: on, percent: on ? 100 : 0 });
+        }
+      }
+
+      return entries;
     }
 
-    if (effectId === "strobe") {
+    case "strobe": {
       const on = tickIndex % 3 === 0;
+      const percent = on ? highPct : 0;
 
-      return { segment, state: on, percent: on ? highPct : 0 };
+      for (let i = 0; i < count; i += 1) {
+        entries.push({ segment: segments[i], state: on, percent });
+      }
+
+      return entries;
     }
 
-    // "random"
-    const previous = prevRandomByPin.get(segment.id) ?? false;
-    const toggleChance = count === 1 ? !previous : Math.random() >= 0.45;
-    prevRandomByPin.set(segment.id, toggleChance);
+    default: {
+      for (let i = 0; i < count; i += 1) {
+        const segment = segments[i];
+        const previous = prevRandomByPin.get(segment.id) ?? false;
+        const toggleChance = count === 1 ? !previous : Math.random() >= 0.45;
+        prevRandomByPin.set(segment.id, toggleChance);
 
-    const randomPct = toggleChance
-      ? Math.round(lowPct + spanPct * (0.35 + Math.random() * 0.65))
-      : 0;
+        const randomPct = toggleChance
+          ? Math.round(lowPct + spanPct * (0.35 + Math.random() * 0.65))
+          : 0;
 
-    return { segment, state: toggleChance, percent: randomPct };
-  });
+        entries.push({ segment, state: toggleChance, percent: randomPct });
+      }
+
+      return entries;
+    }
+  }
 }
 
 class LightingEngineController {
@@ -176,6 +235,9 @@ class LightingEngineController {
   };
 
   private listeners = new Set<() => void>();
+  private activeSegmentIdSet = new Set<string>();
+  private cachedSegmentsRef: Segment[] | null = null;
+  private cachedLightingById = new Map<string, Segment>();
   private tickTimer: ReturnType<typeof setInterval> | null = null;
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
   private savedBeforeStart: SavedPinSnapshot[] = [];
@@ -192,6 +254,18 @@ class LightingEngineController {
   };
 
   getSnapshot = (): LightingEngineSnapshot => this.snapshot;
+
+  isSegmentActive(segmentId: string): boolean {
+    return this.snapshot.isRunning && this.activeSegmentIdSet.has(segmentId);
+  }
+
+  private setActiveSegmentIds(ids: string[]): void {
+    this.activeSegmentIdSet.clear();
+
+    for (let i = 0; i < ids.length; i += 1) {
+      this.activeSegmentIdSet.add(ids[i]);
+    }
+  }
 
   private emit(): void {
     for (const listener of this.listeners) {
@@ -212,19 +286,25 @@ class LightingEngineController {
   }
 
   private resolveTargetSegments(selectedIds: string[]): Segment[] {
-    const store = useIoTStore.getState();
-    const lightingById = new Map<string, Segment>();
+    const storeSegments = useIoTStore.getState().segments;
 
-    for (const segment of store.segments) {
-      if (isLightingOutputSegment(segment)) {
-        lightingById.set(segment.id, segment);
+    if (this.cachedSegmentsRef !== storeSegments) {
+      this.cachedSegmentsRef = storeSegments;
+      this.cachedLightingById.clear();
+
+      for (let i = 0; i < storeSegments.length; i += 1) {
+        const segment = storeSegments[i];
+
+        if (isLightingOutputSegment(segment)) {
+          this.cachedLightingById.set(segment.id, segment);
+        }
       }
     }
 
     const targetSegments: Segment[] = [];
 
-    for (const id of selectedIds) {
-      const segment = lightingById.get(id);
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const segment = this.cachedLightingById.get(selectedIds[i]);
 
       if (segment) targetSegments.push(segment);
     }
@@ -347,6 +427,7 @@ class LightingEngineController {
       }
 
       nextActiveIds = validNext.map((s) => s.id);
+      this.setActiveSegmentIds(nextActiveIds);
     }
 
     const nextRemaining =
@@ -392,11 +473,13 @@ class LightingEngineController {
     this.captureInitialPinStates(targetSegments);
 
     const durationSec = this.snapshot.config.durationSec;
+    const activeIds = targetSegments.map((s) => s.id);
+    this.setActiveSegmentIds(activeIds);
 
     this.snapshot = {
       ...this.snapshot,
       isRunning: true,
-      activeSegmentIds: targetSegments.map((s) => s.id),
+      activeSegmentIds: activeIds,
       remainingSec: durationSec > 0 ? durationSec : null,
       stepIndex: 0,
       livePreviewById: {},
@@ -413,9 +496,10 @@ class LightingEngineController {
 
     this.clearTimers();
 
-    const activeIds = new Set(this.snapshot.activeSegmentIds);
-    const affectedSegments = this.resolveTargetSegments([...activeIds]);
+    const affectedSegments = this.resolveTargetSegments(this.snapshot.activeSegmentIds);
     const behavior = overrideBehavior ?? this.snapshot.config.stopBehavior;
+
+    this.activeSegmentIdSet.clear();
 
     this.snapshot = {
       ...this.snapshot,
@@ -496,13 +580,12 @@ export function useLightingEngineSnapshot(): LightingEngineSnapshot {
  * their own flashing participation flips on/off, never on per-tick frames.
  */
 export function useIsSegmentFlashing(segmentId: string): boolean {
-  const getIsFlashing = useCallback((): boolean => {
-    const snap = lightingEngine.getSnapshot();
+  const getIsFlashing = useCallback(
+    (): boolean => lightingEngine.isSegmentActive(segmentId),
+    [segmentId],
+  );
 
-    return snap.isRunning && snap.activeSegmentIds.includes(segmentId);
-  }, [segmentId]);
-
-  return useSyncExternalStore(lightingEngine.subscribe, getIsFlashing, () => false);
+  return useSyncExternalStore(lightingEngine.subscribe, getIsFlashing, RETURN_FALSE);
 }
 
 export function startFlasher(config?: Partial<FlasherConfig>): boolean {
@@ -522,9 +605,7 @@ export function toggleSingleSegmentFlasher(segmentId: string): boolean {
 }
 
 export function isSegmentActiveInFlasher(segmentId: string): boolean {
-  const snap = lightingEngine.getSnapshot();
-
-  return snap.isRunning && snap.activeSegmentIds.includes(segmentId);
+  return lightingEngine.isSegmentActive(segmentId);
 }
 
 /** Keeps saved Flasher selection clean when lighting segments are added or deleted. */

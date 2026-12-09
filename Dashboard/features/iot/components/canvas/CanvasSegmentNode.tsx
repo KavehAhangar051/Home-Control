@@ -2,12 +2,13 @@
 
 import { GripHorizontal } from "lucide-react";
 import { m } from "motion/react";
-import React from "react";
+import React, { useCallback, useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import CardBody from "@/features/iot/components/sortable-segment-card/components/CardBody";
 import SegmentActions from "@/features/iot/components/sortable-segment-card/components/SegmentActions";
+import { EMPTY_PERSONALIZATION_STYLE } from "@/features/iot/components/sortable-segment-card/hooks/segmentPersonalizationStyle";
 import { useAutoOffTimer } from "@/features/iot/components/sortable-segment-card/hooks/useAutoOffTimer";
 import {
   type SegmentMenuPosition,
@@ -48,7 +49,16 @@ interface CanvasSegmentNodeProps extends TrellisSegmentHandlers {
 }
 
 // SAFETY: React CSSProperties supports CSS custom properties
-const CARD_SPACING_STYLE: React.CSSProperties = { "--card-spacing": "0px" } as React.CSSProperties;
+const CARD_SPACING_STYLE: React.CSSProperties = Object.freeze({
+  "--card-spacing": "0px",
+}) as React.CSSProperties;
+
+const SEGMENT_NODE_INITIAL = { opacity: 0, scale: 0.94, y: 8 } as const;
+const TOUCH_ACTION_NONE_STYLE: React.CSSProperties = Object.freeze({ touchAction: "none" });
+
+const STOP_NON_TOUCH_POINTER_DOWN = (e: React.PointerEvent<HTMLDivElement>) => {
+  if (e.button !== 2 && e.pointerType !== "touch") e.stopPropagation();
+};
 
 function resolveSegmentBorderClass(
   isDragging: boolean,
@@ -85,7 +95,7 @@ function resolveSegmentZIndex(
   return baseZIndex;
 }
 
-function CanvasSegmentGraphOverlay({
+const CanvasSegmentGraphOverlay = React.memo(function CanvasSegmentGraphOverlay({
   isPinOn,
   animationsEnabled,
 }: {
@@ -109,9 +119,9 @@ function CanvasSegmentGraphOverlay({
       />
     </>
   );
-}
+});
 
-function CanvasPlaceholderBody({
+const CanvasPlaceholderBody = React.memo(function CanvasPlaceholderBody({
   segmentId,
   label,
   isUltraCompact,
@@ -136,7 +146,7 @@ function CanvasPlaceholderBody({
       )}
     </button>
   );
-}
+});
 
 interface CanvasSegmentHeaderProps {
   nodeId: string;
@@ -168,7 +178,7 @@ interface CanvasSegmentHeaderProps {
   onUpdateSegmentAutoOff?: (id: string, sec: number) => void;
 }
 
-function CanvasSegmentHeader({
+const CanvasSegmentHeader = React.memo(function CanvasSegmentHeader({
   nodeId,
   segment,
   isLocked,
@@ -199,7 +209,7 @@ function CanvasSegmentHeader({
       }}
       className={
         compactView
-          ? `absolute inset-x-1 top-1 z-30 flex h-7 items-center justify-between gap-2 rounded-lg border border-border-color/70 bg-card-bg-solid/95 px-1 text-[11px] md:backdrop-blur-sm transition-opacity ${
+          ? `absolute inset-x-1 top-1 z-30 flex h-7 items-center justify-between gap-2 rounded-lg border border-border-color/80 bg-card-bg-solid px-1 text-[11px] shadow-xs transition-opacity ${
               isSelected
                 ? "opacity-100"
                 : "pointer-events-none opacity-0 group-hover/canvas-segment-node:pointer-events-auto group-hover/canvas-segment-node:opacity-100 group-focus-within/canvas-segment-node:pointer-events-auto group-focus-within/canvas-segment-node:opacity-100"
@@ -219,7 +229,7 @@ function CanvasSegmentHeader({
                   if (e.button === 0) onStartDrag(nodeId, e);
                 }
           }
-          style={isLocked ? undefined : { touchAction: "none" }}
+          style={isLocked ? undefined : TOUCH_ACTION_NONE_STYLE}
           className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md text-text-muted ${
             isLocked ? "" : "cursor-grab active:cursor-grabbing"
           }`}
@@ -240,12 +250,7 @@ function CanvasSegmentHeader({
         )}
       </div>
 
-      <div
-        className="flex shrink-0 items-center gap-1"
-        onPointerDown={(e) => {
-          if (e.button !== 2 && e.pointerType !== "touch") e.stopPropagation();
-        }}
-      >
+      <div className="flex shrink-0 items-center gap-1" onPointerDown={STOP_NON_TOUCH_POINTER_DOWN}>
         {isPlaceholder ? (
           <DeleteButton
             size="xs"
@@ -276,7 +281,7 @@ function CanvasSegmentHeader({
       </div>
     </div>
   );
-}
+});
 
 export default React.memo(function CanvasSegmentNode({
   nodeId,
@@ -306,6 +311,14 @@ export default React.memo(function CanvasSegmentNode({
     segment.group?.trim() || "Test",
   );
 
+  const cardStyle = useMemo(() => {
+    if (personalizationStyle === EMPTY_PERSONALIZATION_STYLE) {
+      return CARD_SPACING_STYLE;
+    }
+
+    return { ...CARD_SPACING_STYLE, ...personalizationStyle };
+  }, [personalizationStyle]);
+
   const { effectivePinOn, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
     useOptimisticPinState({
       isPinOn,
@@ -324,6 +337,16 @@ export default React.memo(function CanvasSegmentNode({
     autoOffButtonRef,
     autoOffMenuRef,
   } = useCardHeaderLayout(segment.id);
+
+  const autoOffMenuProps = useMemo(
+    () => ({
+      showAutoOffMenu,
+      setShowAutoOffMenu,
+      autoOffButtonRef,
+      autoOffMenuRef,
+    }),
+    [showAutoOffMenu, setShowAutoOffMenu, autoOffButtonRef, autoOffMenuRef],
+  );
 
   const mode = segment.mode || "switch";
 
@@ -356,25 +379,35 @@ export default React.memo(function CanvasSegmentNode({
     1.022,
   );
 
+  const nodeStyle = useMemo<React.CSSProperties>(
+    () => ({
+      ...getCanvasNodeDomStyle(rect),
+      zIndex,
+      contain: "layout style",
+      willChange: isDragging ? "transform" : undefined,
+    }),
+    [rect, zIndex, isDragging],
+  );
+
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 2 && e.pointerType !== "touch") onSelect(nodeId);
+    },
+    [nodeId, onSelect],
+  );
+
   return (
     <div
       data-canvas-node="true"
       data-canvas-node-id={nodeId}
       dir="rtl"
-      onPointerDown={(e) => {
-        if (e.button !== 2 && e.pointerType !== "touch") onSelect(nodeId);
-      }}
-      style={{
-        ...getCanvasNodeDomStyle(rect),
-        zIndex,
-        contain: "layout style",
-        willChange: isDragging ? "transform" : undefined,
-      }}
+      onPointerDown={handlePointerDown}
+      style={nodeStyle}
       className="absolute top-0 left-0 flex flex-col select-none"
     >
       <m.div
         data-canvas-node-motion="true"
-        initial={animationsEnabled ? { opacity: 0, scale: 0.94, y: 8 } : false}
+        initial={animationsEnabled ? SEGMENT_NODE_INITIAL : false}
         animate={animateState}
         transition={isDragging ? SPRING_MOUSE : SPRING_PANEL}
         className="group/canvas-segment-node relative size-full"
@@ -388,7 +421,7 @@ export default React.memo(function CanvasSegmentNode({
 
         <Card
           className={`@container/segment relative flex size-full flex-col justify-between !gap-0 !overflow-visible !rounded-2xl bg-card-bg-solid !p-0 !ring-0 border transition-colors duration-150 ${surfaceBorderClass}`}
-          style={{ ...CARD_SPACING_STYLE, ...personalizationStyle }}
+          style={cardStyle}
         >
           <CanvasSegmentHeader
             nodeId={nodeId}
@@ -407,12 +440,7 @@ export default React.memo(function CanvasSegmentNode({
             menuPosition={menuPosition}
             buttonRef={buttonRef}
             menuRef={menuRef}
-            autoOffMenuProps={{
-              showAutoOffMenu,
-              setShowAutoOffMenu,
-              autoOffButtonRef,
-              autoOffMenuRef,
-            }}
+            autoOffMenuProps={autoOffMenuProps}
             onSelect={onSelect}
             onStartDrag={onStartDrag}
             onRemoveSegment={onRemoveSegment}

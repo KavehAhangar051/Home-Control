@@ -1,6 +1,6 @@
 /**
- * Framework-agnostic lazy icon registry with in-flight deduplication and
- * subscription notifications for `useSyncExternalStore`.
+ * Framework-agnostic lazy icon registry with O(1) Map/Set lookup, cached resolved
+ * promises, in-flight deduplication, and subscription notifications for `useSyncExternalStore`.
  */
 export type IconLoader<T> = () => Promise<T>;
 
@@ -20,10 +20,35 @@ export function createLazyIconRegistry<T>(
   fallbackKey: string,
 ): LazyIconRegistry<T> {
   const fallback = staticIcons[fallbackKey];
-  const resolved = new Map<string, T>(Object.entries(staticIcons));
+  const fallbackPromise = Promise.resolve(fallback);
+  const resolved = new Map<string, T>();
+  const resolvedPromises = new Map<string, Promise<T>>();
+  const loaderMap = new Map<string, IconLoader<T>>();
+  const knownNames = new Set<string>();
+  const availableNames: string[] = [];
+
+  for (const key in staticIcons) {
+    if (Object.hasOwn(staticIcons, key)) {
+      const icon = staticIcons[key];
+      resolved.set(key, icon);
+      knownNames.add(key);
+      availableNames.push(key);
+    }
+  }
+
+  for (const key in loaders) {
+    if (Object.hasOwn(loaders, key)) {
+      loaderMap.set(key, loaders[key]);
+
+      if (!knownNames.has(key)) {
+        knownNames.add(key);
+        availableNames.push(key);
+      }
+    }
+  }
+
   const inFlight = new Map<string, Promise<T>>();
   const listeners = new Set<() => void>();
-  const availableNames = [...Object.keys(staticIcons), ...Object.keys(loaders)];
 
   const notify = () => {
     for (const listener of listeners) {
@@ -31,41 +56,51 @@ export function createLazyIconRegistry<T>(
     }
   };
 
-  const hasIcon = (name?: string): boolean =>
-    Boolean(name && (Object.hasOwn(staticIcons, name) || Object.hasOwn(loaders, name)));
+  const hasIcon = (name?: string): boolean => (name ? knownNames.has(name) : false);
 
   const getResolved = (name: string): T | null => resolved.get(name) ?? null;
 
   const getFallback = (): T => fallback;
 
   const loadIcon = (name: string): Promise<T> => {
+    const cachedPromise = resolvedPromises.get(name);
+
+    if (cachedPromise !== undefined) {
+      return cachedPromise;
+    }
+
     const cached = resolved.get(name);
 
     if (cached !== undefined) {
-      return Promise.resolve(cached);
+      const nextPromise = Promise.resolve(cached);
+      resolvedPromises.set(name, nextPromise);
+
+      return nextPromise;
     }
 
-    const loader = Object.hasOwn(loaders, name) ? loaders[name] : undefined;
+    const loader = loaderMap.get(name);
 
-    if (!loader) {
-      return Promise.resolve(fallback);
+    if (loader === undefined) {
+      return fallbackPromise;
     }
 
     const existingPromise = inFlight.get(name);
 
-    if (existingPromise) {
+    if (existingPromise !== undefined) {
       return existingPromise;
     }
 
     const promise = loader()
       .then((icon) => {
         resolved.set(name, icon);
+        resolvedPromises.set(name, Promise.resolve(icon));
         notify();
 
         return icon;
       })
       .catch(() => {
         resolved.set(name, fallback);
+        resolvedPromises.set(name, fallbackPromise);
         notify();
 
         return fallback;
@@ -80,8 +115,10 @@ export function createLazyIconRegistry<T>(
   };
 
   const preloadIcons = (names: readonly string[]) => {
-    for (const name of names) {
-      if (Object.hasOwn(loaders, name) && !resolved.has(name) && !inFlight.has(name)) {
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
+
+      if (loaderMap.has(name) && !resolved.has(name) && !inFlight.has(name)) {
         void loadIcon(name);
       }
     }

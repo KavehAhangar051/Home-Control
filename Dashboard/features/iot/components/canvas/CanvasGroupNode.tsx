@@ -46,6 +46,14 @@ interface CanvasGroupNodeProps extends CanvasGroupHandlers {
   ) => void;
 }
 
+const GROUP_NODE_INITIAL = { opacity: 0, scale: 0.95, y: 8 } as const;
+const TOUCH_ACTION_NONE_STYLE: React.CSSProperties = { touchAction: "none" };
+const DEFAULT_GROUP_ICON = React.createElement(ICON_MAP.Layers, { className: "size-4" });
+
+const STOP_NON_TOUCH_POINTER_DOWN = (e: React.PointerEvent<HTMLElement>) => {
+  if (e.button !== 2 && e.pointerType !== "touch") e.stopPropagation();
+};
+
 function resolveGroupBorderClass(
   isDragging: boolean,
   isSelected: boolean,
@@ -61,9 +69,7 @@ function resolveGroupBorderClass(
 }
 
 function renderGroupHeaderIcon(groupIcon?: string) {
-  if (!groupIcon) {
-    return React.createElement(ICON_MAP.Layers, { className: "size-4" });
-  }
+  if (!groupIcon) return DEFAULT_GROUP_ICON;
 
   if (hasIcon(groupIcon)) {
     return React.createElement(getSegmentIcon(groupIcon), { className: "size-4" });
@@ -72,7 +78,7 @@ function renderGroupHeaderIcon(groupIcon?: string) {
   return <span className="text-sm leading-none">{groupIcon}</span>;
 }
 
-function CanvasGroupGraphPort({
+const CanvasGroupGraphPort = React.memo(function CanvasGroupGraphPort({
   active,
   animationsEnabled,
 }: {
@@ -105,7 +111,7 @@ function CanvasGroupGraphPort({
       </div>
     </>
   );
-}
+});
 
 interface CanvasGroupHeaderProps {
   nodeId: string;
@@ -124,7 +130,7 @@ interface CanvasGroupHeaderProps {
   onDeleteGroup: (groupName: string) => void;
 }
 
-function CanvasGroupHeader({
+const CanvasGroupHeader = React.memo(function CanvasGroupHeader({
   nodeId,
   groupName,
   groupIcon,
@@ -140,11 +146,35 @@ function CanvasGroupHeader({
   onAddPlaceholder,
   onDeleteGroup,
 }: CanvasGroupHeaderProps) {
+  const handleHeaderPointerDown = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button === 0 && e.pointerType !== "touch") onStartDrag(nodeId, e);
+    },
+    [nodeId, onStartDrag],
+  );
+
+  const handleGripPointerDown = React.useCallback(
+    (e: React.PointerEvent<HTMLSpanElement>) => {
+      if (e.button === 0) onStartDrag(nodeId, e);
+    },
+    [nodeId, onStartDrag],
+  );
+
+  const handleSelectClick = React.useCallback(() => {
+    onSelect(nodeId);
+  }, [nodeId, onSelect]);
+
+  const handleAddClick = React.useCallback(() => {
+    onAddPlaceholder(groupName);
+  }, [groupName, onAddPlaceholder]);
+
+  const handleDeleteConfirm = React.useCallback(() => {
+    onDeleteGroup(groupName);
+  }, [groupName, onDeleteGroup]);
+
   return (
     <div
-      onPointerDown={(e) => {
-        if (e.button === 0 && e.pointerType !== "touch") onStartDrag(nodeId, e);
-      }}
+      onPointerDown={handleHeaderPointerDown}
       className={`flex shrink-0 items-center justify-between gap-2 rounded-t-2xl border-b border-border-color bg-card-hover-bg px-3 py-2.5 ${
         isLocked ? "cursor-default" : "md:cursor-grab md:active:cursor-grabbing"
       }`}
@@ -152,25 +182,19 @@ function CanvasGroupHeader({
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
         <span
           data-canvas-drag-handle={isLocked ? undefined : "true"}
-          onPointerDown={
-            isLocked
-              ? undefined
-              : (e) => {
-                  if (e.button === 0) onStartDrag(nodeId, e);
-                }
-          }
-          style={isLocked ? undefined : { touchAction: "none" }}
-          className={`inline-flex size-7 shrink-0 items-center justify-center rounded-md text-text-muted ${
-            isLocked ? "" : "cursor-grab active:cursor-grabbing"
+          onPointerDown={isLocked ? undefined : handleGripPointerDown}
+          style={isLocked ? undefined : TOUCH_ACTION_NONE_STYLE}
+          className={`inline-flex size-7 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors ${
+            isLocked ? "" : "cursor-grab hover:text-text-primary active:cursor-grabbing"
           }`}
         >
           <GripHorizontal className="size-4" aria-hidden="true" strokeWidth={1.5} />
         </span>
         <button
           type="button"
-          onClick={() => onSelect(nodeId)}
+          onClick={handleSelectClick}
           aria-label={`انتخاب گروه ${groupName}`}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-right"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent p-0 text-right focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
         >
           <div
             aria-hidden="true"
@@ -207,18 +231,13 @@ function CanvasGroupHeader({
         </button>
       </div>
 
-      <div
-        className="flex shrink-0 items-center gap-1"
-        onPointerDown={(e) => {
-          if (e.button !== 2 && e.pointerType !== "touch") e.stopPropagation();
-        }}
-      >
+      <div className="flex shrink-0 items-center gap-1" onPointerDown={STOP_NON_TOUCH_POINTER_DOWN}>
         {auxNode && onEditAuxNode && (
           <button
             type="button"
             onClick={onEditAuxNode}
             aria-label={`ویرایش برد کمکی ${auxNode.name}`}
-            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary transition-colors duration-150 hover:border-accent3 hover:text-accent3"
+            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary transition-[color,border-color,transform] duration-150 hover:border-accent3 hover:text-accent3 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
           >
             <Pencil className="size-3.5 shrink-0" strokeWidth={1.75} />
           </button>
@@ -226,9 +245,9 @@ function CanvasGroupHeader({
 
         <button
           type="button"
-          onClick={() => onAddPlaceholder(groupName)}
+          onClick={handleAddClick}
           aria-label={`افزودن قطعه به ${groupName}`}
-          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg px-2 text-xs font-medium text-text-primary transition-colors duration-150 hover:bg-accent3 hover:text-accent3-foreground"
+          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg px-2 text-xs font-medium text-text-primary transition-[background-color,color,transform] duration-150 hover:bg-accent3 hover:text-accent3-foreground active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
         >
           <Plus className="size-3.5 shrink-0" strokeWidth={1.75} />
           {!isCompactContainer && <span>قطعه</span>}
@@ -238,13 +257,13 @@ function CanvasGroupHeader({
           size="xs"
           left
           resetAfter={0}
-          onConfirm={() => onDeleteGroup(groupName)}
+          onConfirm={handleDeleteConfirm}
           label={auxNode ? `حذف برد کمکی ${groupName}` : `حذف گروه ${groupName}`}
         />
       </div>
     </div>
   );
-}
+});
 
 export default React.memo(function CanvasGroupNode({
   nodeId,
@@ -288,25 +307,42 @@ export default React.memo(function CanvasGroupNode({
     1.016,
   );
 
+  const handleNodePointerDown = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 2 && e.pointerType !== "touch") onSelect(nodeId);
+    },
+    [nodeId, onSelect],
+  );
+
+  const auxNodeId = auxNode?.nodeId;
+
+  const handleEditAuxNode = React.useMemo(
+    () => (auxNodeId ? () => openAuxNodeModal(auxNodeId) : undefined),
+    [auxNodeId, openAuxNodeModal],
+  );
+
+  const nodeStyle = React.useMemo<React.CSSProperties>(
+    () => ({
+      ...getCanvasNodeDomStyle(rect),
+      zIndex,
+      contain: "layout style",
+      willChange: isDragging ? "transform" : undefined,
+    }),
+    [isDragging, rect, zIndex],
+  );
+
   return (
     <div
       data-canvas-node="true"
       data-canvas-node-id={nodeId}
       dir="rtl"
-      onPointerDown={(e) => {
-        if (e.button !== 2 && e.pointerType !== "touch") onSelect(nodeId);
-      }}
-      style={{
-        ...getCanvasNodeDomStyle(rect),
-        zIndex,
-        contain: "layout style",
-        willChange: isDragging ? "transform" : undefined,
-      }}
+      onPointerDown={handleNodePointerDown}
+      style={nodeStyle}
       className="absolute top-0 left-0 select-none"
     >
       <m.div
         data-canvas-node-motion="true"
-        initial={animationsEnabled ? { opacity: 0, scale: 0.95, y: 8 } : false}
+        initial={animationsEnabled ? GROUP_NODE_INITIAL : false}
         animate={animateState}
         transition={isDragging ? SPRING_MOUSE : SPRING_PANEL}
         className={`relative flex size-full flex-col rounded-2xl border bg-card-bg-solid text-right transition-colors duration-150 ease-out ${borderClass}`}
@@ -323,7 +359,7 @@ export default React.memo(function CanvasGroupNode({
           activeCount={activeCount}
           auxNode={auxNode}
           auxUsedCount={auxUsedCount}
-          onEditAuxNode={auxNode ? () => openAuxNodeModal(auxNode.nodeId) : undefined}
+          onEditAuxNode={handleEditAuxNode}
           isLocked={isLocked}
           isCompactContainer={rect.width < 320}
           onSelect={onSelect}

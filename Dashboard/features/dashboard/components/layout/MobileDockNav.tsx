@@ -25,7 +25,7 @@ import {
   Zap,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { DockItem, DockSeparator } from "@/components/motion/dock";
 import { ExpandableTabs, type ExpandableTabsItem } from "@/components/motion/expandable-tabs";
 import { resolveMobileDockTabAction } from "@/components/motion/expandable-tabs-layout";
@@ -42,8 +42,7 @@ import {
   type SettingsTabId,
 } from "@/features/dashboard/navigation-tabs";
 import type { Macro, WorkspaceDisplayMode, WorkspaceView } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
-import { isLightingOutputSegment } from "@/features/iot";
+import { isLightingOutputSegment, useIoTStore } from "@/features/iot";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
@@ -75,6 +74,17 @@ const DISPLAY_MODE_OPTIONS: ReadonlyArray<{
 
 const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "lighting"];
 const DOCK_PANEL_PRELOAD_DELAY_MS = 240;
+
+const HOME_ICON = <House className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />;
+const MODULES_ICON = <Layers className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />;
+const LIGHTING_ICON = <Lightbulb className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />;
+const AUTOMATIONS_ICON = <Clock3 className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />;
+const SETTINGS_ICON = <Settings className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />;
+const MACROS_ICON = <Zap className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
+
+const PREVENT_CONTEXT_MENU = (event: React.MouseEvent) => {
+  event.preventDefault();
+};
 
 const preloadMobileDockMacrosPanelOnce = createRetryablePreloader(
   () => import("./MobileDockMacrosPanel"),
@@ -112,14 +122,19 @@ interface DockSubRowProps {
   onClick: () => void;
 }
 
-function DockSubRow({ label, icon: Icon, isActive, onClick }: DockSubRowProps) {
+const DockSubRow = React.memo(function DockSubRow({
+  label,
+  icon: Icon,
+  isActive,
+  onClick,
+}: DockSubRowProps) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+        "flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
         isActive
           ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
           : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
@@ -140,13 +155,13 @@ function DockSubRow({ label, icon: Icon, isActive, onClick }: DockSubRowProps) {
       )}
     </button>
   );
-}
+});
 
 /**
  * Floating mobile bottom Dock with upward-morphing ExpandableTabs panels,
  * custom buttons (macros) launcher, and integrated Voice Command.
  */
-export default function MobileDockNav() {
+function MobileDockNav() {
   const { handleExecuteMacro: runMacro } = useDashboardActions();
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
@@ -269,6 +284,12 @@ export default function MobileDockNav() {
     [setSelectedGroupFilter],
   );
 
+  const handleOpenAnalytics = useCallback(() => {
+    triggerHaptic("tap");
+    setActiveWorkspaceView("analytics");
+    setOpenPanel(null);
+  }, [setActiveWorkspaceView]);
+
   const handleTabClick = useCallback(
     (id: string) => {
       if (!isMobileDockTabId(id)) return;
@@ -317,122 +338,205 @@ export default function MobileDockNav() {
     if (id === "macros") preloadMobileDockMacrosPanel();
   }, []);
 
+  const handleOpenPanelChange = useCallback((next: string | null) => {
+    if (isMobileDockTabId(next)) setOpenPanel(next);
+    else if (next === null) setOpenPanel(null);
+  }, []);
+
+  const homePanelContent = useMemo(
+    () => (
+      <div className="flex w-[min(19rem,calc(100vw-3rem))] flex-col gap-3 p-1" dir="rtl">
+        <div className="space-y-1.5">
+          <span className="block px-1 text-xs font-medium text-text-secondary">
+            فرم نمایش داشبورد
+          </span>
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
+            {DISPLAY_MODE_OPTIONS.map((option) => {
+              const Icon = option.icon;
+              const isActive = workspaceDisplayMode === option.id;
+
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => handleSelectDisplayMode(option.id)}
+                  className={cn(
+                    "flex min-h-11 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                    isActive
+                      ? "bg-accent3 text-accent3-foreground shadow-2xs"
+                      : "text-text-secondary hover:text-text-primary",
+                  )}
+                >
+                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="whitespace-nowrap">{option.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {groupsOrder.length > 0 && (
+          <div className="space-y-1.5 border-t border-border-color/70 pt-2.5">
+            <span className="block px-1 text-xs font-medium text-text-secondary">فیلتر گروه</span>
+            <div className="flex max-h-[min(32dvh,14rem)] flex-wrap gap-1.5 overflow-y-auto overscroll-y-contain">
+              <button
+                type="button"
+                aria-pressed={selectedGroupFilter === null}
+                onClick={() => handleSelectGroupFilter(null)}
+                className={cn(
+                  "min-h-11 cursor-pointer touch-manipulation rounded-lg border px-2.5 py-1 text-xs font-medium transition-[background-color,border-color,color,transform] duration-120 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  selectedGroupFilter === null
+                    ? "border-accent3 bg-accent3/15 text-text-primary"
+                    : "border-border-color bg-bg-main text-text-secondary hover:text-text-primary",
+                )}
+              >
+                همه گروه‌ها
+              </button>
+              {groupsOrder.map((group) => {
+                const isSelected = selectedGroupFilter === group;
+
+                return (
+                  <button
+                    key={group}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => handleSelectGroupFilter(group)}
+                    className={cn(
+                      "min-h-11 max-w-[11rem] cursor-pointer touch-manipulation truncate rounded-lg border px-2.5 py-1 text-xs font-medium transition-[background-color,border-color,color,transform] duration-120 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                      isSelected
+                        ? "border-accent3 bg-accent3/15 text-text-primary"
+                        : "border-border-color bg-bg-main text-text-secondary hover:text-text-primary",
+                    )}
+                  >
+                    {group}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={handleOpenAnalytics}
+          className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3 text-right text-xs font-semibold text-text-secondary transition-[background-color,color,transform] duration-120 hover:bg-sidebar-hover hover:text-text-primary active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+        >
+          <span className="flex items-center gap-2">
+            <Activity className="size-4 text-accent3" aria-hidden="true" />
+            تحلیل سنسورها
+          </span>
+          <ChevronLeft className="size-3.5 text-text-muted" aria-hidden="true" />
+        </button>
+      </div>
+    ),
+    [
+      groupsOrder,
+      handleOpenAnalytics,
+      handleSelectDisplayMode,
+      handleSelectGroupFilter,
+      selectedGroupFilter,
+      workspaceDisplayMode,
+    ],
+  );
+
+  const modulesPanelContent = useMemo(
+    () => (
+      <div className="flex w-[min(17.5rem,calc(100vw-3rem))] flex-col gap-0.5 p-0.5" dir="rtl">
+        {MODULES_TABS.map((tab) => (
+          <DockSubRow
+            key={tab.id}
+            label={tab.title}
+            icon={tab.icon}
+            isActive={activeWorkspaceView === "modules" && activeModulesTab === tab.id}
+            onClick={() => handleSelectModulesTab(tab.id)}
+          />
+        ))}
+      </div>
+    ),
+    [activeModulesTab, activeWorkspaceView, handleSelectModulesTab],
+  );
+
+  const automationsPanelContent = useMemo(
+    () => (
+      <div className="flex w-[min(17.5rem,calc(100vw-3rem))] flex-col gap-0.5 p-0.5" dir="rtl">
+        {AUTOMATIONS_TABS.map((tab) => (
+          <DockSubRow
+            key={tab.id}
+            label={tab.title}
+            icon={tab.icon}
+            isActive={activeWorkspaceView === "automations" && activeAutomationsTab === tab.id}
+            onClick={() => handleSelectAutomationsTab(tab.id)}
+          />
+        ))}
+      </div>
+    ),
+    [activeAutomationsTab, activeWorkspaceView, handleSelectAutomationsTab],
+  );
+
+  const settingsPanelContent = useMemo(
+    () => (
+      <div className="grid w-[min(21rem,calc(100vw-3rem))] grid-cols-2 gap-1 p-0.5" dir="rtl">
+        {SETTINGS_TABS.map((tab) => {
+          const isActive = activeWorkspaceView === "settings" && activeSettingsTab === tab.id;
+          const TabIcon = tab.icon;
+
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handleSelectSettingsTab(tab.id)}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-right text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                isActive
+                  ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                  : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <TabIcon
+                  aria-hidden="true"
+                  strokeWidth={1.75}
+                  className={cn("size-3.5 shrink-0", isActive ? "text-accent3" : "text-text-muted")}
+                />
+                <span className="truncate">{tab.compactTitle}</span>
+              </span>
+              {isActive && <Check className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />}
+            </button>
+          );
+        })}
+      </div>
+    ),
+    [activeSettingsTab, activeWorkspaceView, handleSelectSettingsTab],
+  );
+
+  const macrosPanelContent = useMemo(
+    () =>
+      visibleMacros.length > 0 ? (
+        <MobileDockMacrosPanel
+          macros={visibleMacros}
+          recentMacroId={recentMacroId}
+          onExecuteMacro={handleExecuteMacro}
+          onManageMacros={handleManageMacros}
+        />
+      ) : null,
+    [handleExecuteMacro, handleManageMacros, recentMacroId, visibleMacros],
+  );
+
   const items = useMemo<ExpandableTabsItem[]>(() => {
     const baseItems: ExpandableTabsItem[] = [
       {
         id: "home",
         label: "خانه",
-        icon: <House className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />,
-        content: (
-          <div className="flex w-[min(19rem,calc(100vw-3rem))] flex-col gap-3 p-1" dir="rtl">
-            <div className="space-y-1.5">
-              <span className="block px-1 text-xs font-medium text-text-secondary">
-                فرم نمایش داشبورد
-              </span>
-              <div className="grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
-                {DISPLAY_MODE_OPTIONS.map((option) => {
-                  const Icon = option.icon;
-                  const isActive = workspaceDisplayMode === option.id;
-
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      aria-pressed={isActive}
-                      onClick={() => handleSelectDisplayMode(option.id)}
-                      className={cn(
-                        "flex min-h-11 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                        isActive
-                          ? "bg-accent3 text-accent3-foreground shadow-2xs"
-                          : "text-text-secondary hover:text-text-primary",
-                      )}
-                    >
-                      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span className="whitespace-nowrap">{option.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {groupsOrder.length > 0 && (
-              <div className="space-y-1.5 border-t border-border-color/70 pt-2.5">
-                <span className="block px-1 text-xs font-medium text-text-secondary">
-                  فیلتر گروه
-                </span>
-                <div className="flex max-h-[min(32dvh,14rem)] flex-wrap gap-1.5 overflow-y-auto overscroll-y-contain">
-                  <button
-                    type="button"
-                    aria-pressed={selectedGroupFilter === null}
-                    onClick={() => handleSelectGroupFilter(null)}
-                    className={cn(
-                      "min-h-11 cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                      selectedGroupFilter === null
-                        ? "border-accent3 bg-accent3/15 text-text-primary"
-                        : "border-border-color bg-bg-main text-text-secondary hover:text-text-primary",
-                    )}
-                  >
-                    همه گروه‌ها
-                  </button>
-                  {groupsOrder.map((group) => {
-                    const isSelected = selectedGroupFilter === group;
-
-                    return (
-                      <button
-                        key={group}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => handleSelectGroupFilter(group)}
-                        className={cn(
-                          "min-h-11 max-w-[11rem] cursor-pointer truncate rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                          isSelected
-                            ? "border-accent3 bg-accent3/15 text-text-primary"
-                            : "border-border-color bg-bg-main text-text-secondary hover:text-text-primary",
-                        )}
-                      >
-                        {group}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic("tap");
-                setActiveWorkspaceView("analytics");
-                setOpenPanel(null);
-              }}
-              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3 text-right text-xs font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-            >
-              <span className="flex items-center gap-2">
-                <Activity className="size-4 text-accent3" aria-hidden="true" />
-                تحلیل سنسورها
-              </span>
-              <ChevronLeft className="size-3.5 text-text-muted" aria-hidden="true" />
-            </button>
-          </div>
-        ),
+        icon: HOME_ICON,
+        content: homePanelContent,
       },
       {
         id: "modules",
         label: "ماژول‌ها",
-        icon: <Layers className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />,
-        content: (
-          <div className="flex w-[min(17.5rem,calc(100vw-3rem))] flex-col gap-0.5 p-0.5" dir="rtl">
-            {MODULES_TABS.map((tab) => (
-              <DockSubRow
-                key={tab.id}
-                label={tab.title}
-                icon={tab.icon}
-                isActive={activeWorkspaceView === "modules" && activeModulesTab === tab.id}
-                onClick={() => handleSelectModulesTab(tab.id)}
-              />
-            ))}
-          </div>
-        ),
+        icon: MODULES_ICON,
+        content: modulesPanelContent,
       },
       {
         id: "lighting",
@@ -440,110 +544,72 @@ export default function MobileDockNav() {
         ariaLabel: hasLightingSegments
           ? "تجهیزات روشنایی"
           : "تجهیزات روشنایی (برای فعال‌سازی، یک خروجی روشنایی اضافه کنید)",
-        icon: <Lightbulb className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />,
+        icon: LIGHTING_ICON,
         disabled: !hasLightingSegments,
         content: null,
       },
       {
         id: "automations",
         label: "اتوماسیون",
-        icon: <Clock3 className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />,
-        content: (
-          <div className="flex w-[min(17.5rem,calc(100vw-3rem))] flex-col gap-0.5 p-0.5" dir="rtl">
-            {AUTOMATIONS_TABS.map((tab) => (
-              <DockSubRow
-                key={tab.id}
-                label={tab.title}
-                icon={tab.icon}
-                isActive={activeWorkspaceView === "automations" && activeAutomationsTab === tab.id}
-                onClick={() => handleSelectAutomationsTab(tab.id)}
-              />
-            ))}
-          </div>
-        ),
+        icon: AUTOMATIONS_ICON,
+        content: automationsPanelContent,
       },
       {
         id: "settings",
         label: "تنظیمات",
-        icon: <Settings className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />,
-        content: (
-          <div className="grid w-[min(21rem,calc(100vw-3rem))] grid-cols-2 gap-1 p-0.5" dir="rtl">
-            {SETTINGS_TABS.map((tab) => {
-              const isActive = activeWorkspaceView === "settings" && activeSettingsTab === tab.id;
-              const TabIcon = tab.icon;
-
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => handleSelectSettingsTab(tab.id)}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-right text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                    isActive
-                      ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                      : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <TabIcon
-                      aria-hidden="true"
-                      strokeWidth={1.75}
-                      className={cn(
-                        "size-3.5 shrink-0",
-                        isActive ? "text-accent3" : "text-text-muted",
-                      )}
-                    />
-                    <span className="truncate">{tab.compactTitle}</span>
-                  </span>
-                  {isActive && (
-                    <Check className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        ),
+        icon: SETTINGS_ICON,
+        content: settingsPanelContent,
       },
     ];
 
-    if (visibleMacros.length > 0) {
+    if (macrosPanelContent !== null) {
       baseItems.push({
         id: "macros",
         label: "سفارشی",
-        icon: <Zap className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />,
-        content: (
-          <MobileDockMacrosPanel
-            macros={visibleMacros}
-            recentMacroId={recentMacroId}
-            onExecuteMacro={handleExecuteMacro}
-            onManageMacros={handleManageMacros}
-          />
-        ),
+        icon: MACROS_ICON,
+        content: macrosPanelContent,
       });
     }
 
     return baseItems;
   }, [
-    activeAutomationsTab,
-    activeModulesTab,
-    activeSettingsTab,
-    activeWorkspaceView,
-    groupsOrder,
-    handleExecuteMacro,
-    handleManageMacros,
-    handleSelectAutomationsTab,
-    handleSelectDisplayMode,
-    handleSelectGroupFilter,
-    handleSelectModulesTab,
-    handleSelectSettingsTab,
+    automationsPanelContent,
     hasLightingSegments,
-    recentMacroId,
-    selectedGroupFilter,
-    setActiveWorkspaceView,
-    visibleMacros,
-    workspaceDisplayMode,
+    homePanelContent,
+    macrosPanelContent,
+    modulesPanelContent,
+    settingsPanelContent,
   ]);
+
+  const trailingVoiceControl = useMemo(
+    () => (
+      <>
+        <DockSeparator className="!mx-0" />
+        <DockItem
+          active={isListening}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onContextMenu={PREVENT_CONTEXT_MENU}
+          touchAction="none"
+          aria-label={isListening ? "در حال شنیدن فرمان صوتی" : "فرمان صوتی (نگه دارید)"}
+          className={cn(
+            "!size-11 rounded-[18px] transition-colors duration-150",
+            isListening
+              ? "bg-accent4 text-accent4-foreground hover:text-accent4-foreground"
+              : "text-text-secondary hover:bg-sidebar-hover hover:text-text-primary",
+          )}
+        >
+          <Mic
+            strokeWidth={1.6}
+            aria-hidden="true"
+            className={cn("size-[18px]", isListening && animationsEnabled ? "animate-pulse" : "")}
+          />
+        </DockItem>
+      </>
+    ),
+    [animationsEnabled, handlePointerCancel, handlePointerDown, handlePointerUp, isListening],
+  );
 
   const isDragging = Boolean(activeGroupId || activeSegmentId);
 
@@ -554,52 +620,23 @@ export default function MobileDockNav() {
   return (
     <nav
       aria-label="ناوبری پایین موبایل"
-      className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-3 pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-3 pb-[env(safe-area-inset-bottom)] [contain:layout_style] md:hidden"
     >
       <div className="pointer-events-auto">
         <ExpandableTabs
           items={items}
           value={openPanel}
-          onValueChange={(next) => {
-            if (isMobileDockTabId(next)) setOpenPanel(next);
-            else if (next === null) setOpenPanel(null);
-          }}
+          onValueChange={handleOpenPanelChange}
           onTabClick={handleTabClick}
           onTabPointerDown={handleTabIntent}
           onTabFocus={handleTabIntent}
           activeNavId={activeWorkspaceView}
           dir="rtl"
-          trailing={
-            <>
-              <DockSeparator className="!mx-0" />
-              <DockItem
-                active={isListening}
-                onPointerDown={handlePointerDown}
-                onPointerUp={handlePointerUp}
-                onPointerCancel={handlePointerCancel}
-                onContextMenu={(event) => event.preventDefault()}
-                touchAction="none"
-                aria-label={isListening ? "در حال شنیدن فرمان صوتی" : "فرمان صوتی (نگه دارید)"}
-                className={cn(
-                  "!size-11 rounded-[18px] transition-colors duration-150",
-                  isListening
-                    ? "bg-accent4 text-accent4-foreground hover:text-accent4-foreground"
-                    : "text-text-secondary hover:bg-sidebar-hover hover:text-text-primary",
-                )}
-              >
-                <Mic
-                  strokeWidth={1.6}
-                  aria-hidden="true"
-                  className={cn(
-                    "size-[18px]",
-                    isListening && animationsEnabled ? "animate-pulse" : "",
-                  )}
-                />
-              </DockItem>
-            </>
-          }
+          trailing={trailingVoiceControl}
         />
       </div>
     </nav>
   );
 }
+
+export default React.memo(MobileDockNav);

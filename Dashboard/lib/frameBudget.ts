@@ -11,90 +11,135 @@ export interface FrameBudgetSnapshot {
   droppedFrameRatio: number;
 }
 
+const EMPTY_FRAME_BUDGET_SNAPSHOT: FrameBudgetSnapshot = {
+  sampleCount: 0,
+  refreshRateHz: null,
+  averageFrameMs: null,
+  p95FrameMs: null,
+  worstFrameMs: null,
+  droppedFrameCount: 0,
+  droppedFrameRatio: 0,
+};
+
 function round(value: number, precision = 10): number {
   return Math.round(value * precision) / precision;
 }
 
-function percentile(sorted: readonly number[], quantile: number): number | null {
-  if (sorted.length === 0) return null;
+function sortedPercentile(sorted: Float64Array, length: number, quantile: number): number | null {
+  if (length === 0) return null;
 
-  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * quantile) - 1));
+  const rawIndex = Math.ceil(length * quantile) - 1;
+  const index = rawIndex < 0 ? 0 : rawIndex >= length ? length - 1 : rawIndex;
 
-  return sorted[index] ?? null;
+  return sorted[index];
 }
 
 /**
- * Keeps a bounded rolling window of requestAnimationFrame deltas and evaluates missed
- * display opportunities against the measured refresh cadence, not a hard-coded 60Hz clock.
+ * Keeps a bounded rolling window of requestAnimationFrame deltas in a preallocated
+ * Float64Array ring buffer and evaluates missed display opportunities against the
+ * measured refresh cadence with zero per-snapshot array allocations.
  */
 export class FrameBudgetTracker {
-  private readonly samples: number[] = [];
+  private readonly samples = new Float64Array(FRAME_BUDGET_SAMPLE_LIMIT);
+  private readonly sortedScratch = new Float64Array(FRAME_BUDGET_SAMPLE_LIMIT);
   private cursor = 0;
-  private filled = false;
+  private count = 0;
+  private runningSum = 0;
+  private dirty = true;
+  private cachedSnapshot: FrameBudgetSnapshot = EMPTY_FRAME_BUDGET_SNAPSHOT;
 
   addFrameDuration(durationMs: number): void {
     if (!Number.isFinite(durationMs) || durationMs <= 0 || durationMs > 1000) return;
 
-    this.samples[this.cursor] = durationMs;
-    this.cursor = (this.cursor + 1) % FRAME_BUDGET_SAMPLE_LIMIT;
+    if (this.count === FRAME_BUDGET_SAMPLE_LIMIT) {
+      this.runningSum -= this.samples[this.cursor];
+    } else {
+      this.count += 1;
+    }
 
-    if (this.cursor === 0) this.filled = true;
+    this.samples[this.cursor] = durationMs;
+    this.runningSum += durationMs;
+    const nextCursor = this.cursor + 1;
+    this.cursor = nextCursor === FRAME_BUDGET_SAMPLE_LIMIT ? 0 : nextCursor;
+    this.dirty = true;
   }
 
   reset(): void {
-    this.samples.length = 0;
     this.cursor = 0;
-    this.filled = false;
+    this.count = 0;
+    this.runningSum = 0;
+    this.dirty = true;
+    this.cachedSnapshot = EMPTY_FRAME_BUDGET_SNAPSHOT;
   }
 
   getSnapshot(): FrameBudgetSnapshot {
-    const chronological = this.filled
-      ? [...this.samples.slice(this.cursor), ...this.samples.slice(0, this.cursor)]
-      : [...this.samples];
-
-    if (chronological.length === 0) {
-      return {
-        sampleCount: 0,
-        refreshRateHz: null,
-        averageFrameMs: null,
-        p95FrameMs: null,
-        worstFrameMs: null,
-        droppedFrameCount: 0,
-        droppedFrameRatio: 0,
-      };
+    if (!this.dirty) {
+      return this.cachedSnapshot;
     }
 
-    const sorted = [...chronological].sort((a, b) => a - b);
-    const cadenceWindowSize = Math.min(120, sorted.length);
-    const cadenceWindow = sorted.slice(0, cadenceWindowSize);
-    const medianCadence = percentile(cadenceWindow, 0.5) ?? 16.6667;
-    const nominalFrameMs = Math.max(4, Math.min(34, medianCadence));
+    const sampleCount = this.count;
+
+    if (sampleCount === 0) {
+      this.dirty = false;
+      this.cachedSnapshot = { ...EMPTY_FRAME_BUDGET_SNAPSHOT };
+
+      return this.cachedSnapshot;
+    }
+
+    const sortedView =
+      sampleCount === FRAME_BUDGET_SAMPLE_LIMIT
+        ? this.sortedScratch
+        : this.sortedScratch.subarray(0, sampleCount);
+
+    sortedView.set(
+      sampleCount === FRAME_BUDGET_SAMPLE_LIMIT
+        ? this.samples
+        : this.samples.subarray(0, sampleCount),
+    );
+
+    sortedView.sort();
+
+    const cadenceWindowSize = sampleCount < 120 ? sampleCount : 120;
+    const medianCadence = sortedPercentile(sortedView, cadenceWindowSize, 0.5) ?? 16.6667;
+    const nominalFrameMs = medianCadence < 4 ? 4 : medianCadence > 34 ? 34 : medianCadence;
     const droppedThreshold = nominalFrameMs * 1.5;
-    let sum = 0;
-    let droppedFrameCount = 0;
+    const invNominal = 1 / nominalFrameMs;
 
-    for (const duration of chronological) {
-      sum += duration;
+    // Binary search the sorted view for the first frame exceeding droppedThreshold.
+    let lo = 0;
+    let hi = sampleCount;
 
-      if (duration > droppedThreshold) {
-        droppedFrameCount += Math.max(1, Math.round(duration / nominalFrameMs) - 1);
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+
+      if (sortedView[mid] <= droppedThreshold) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
       }
     }
 
-    const p95 = percentile(sorted, 0.95);
-    const worst = sorted[sorted.length - 1] ?? null;
+    let droppedFrameCount = 0;
 
-    return {
-      sampleCount: chronological.length,
-      refreshRateHz:
-        chronological.length >= FRAME_BUDGET_MIN_SAMPLE_COUNT
-          ? round(1000 / nominalFrameMs)
-          : null,
-      averageFrameMs: round(sum / chronological.length, 100),
+    for (let i = lo; i < sampleCount; i++) {
+      const missed = Math.round(sortedView[i] * invNominal) - 1;
+      droppedFrameCount += missed > 1 ? missed : 1;
+    }
+
+    const p95 = sortedPercentile(sortedView, sampleCount, 0.95);
+    const worst = sortedView[sampleCount - 1];
+
+    this.cachedSnapshot = {
+      sampleCount,
+      refreshRateHz: sampleCount >= FRAME_BUDGET_MIN_SAMPLE_COUNT ? round(1000 * invNominal) : null,
+      averageFrameMs: round(this.runningSum / sampleCount, 100),
       p95FrameMs: p95 === null ? null : round(p95, 100),
-      worstFrameMs: worst === null ? null : round(worst, 100),
+      worstFrameMs: round(worst, 100),
       droppedFrameCount,
-      droppedFrameRatio: round(droppedFrameCount / chronological.length, 10000),
+      droppedFrameRatio: round(droppedFrameCount / sampleCount, 10000),
     };
+    this.dirty = false;
+
+    return this.cachedSnapshot;
   }
 }

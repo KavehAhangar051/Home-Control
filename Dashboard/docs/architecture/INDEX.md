@@ -91,6 +91,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - Mobile WebView Canvas Sheet, Dock & notification frame-pacing (8 December 2026)
 - Bundle Footprint Reduction & Sustained 60 FPS Runtime Pass (8 December 2026)
 - Core Engine Hot-Path Optimization Pass (8 December 2026)
+- 60 FPS UI, Compositor Motion, Spatial 3D & UX Optimization Pass (8 December 2026)
 
 ## Canvas, Spatial, Trellis and Workflows
 

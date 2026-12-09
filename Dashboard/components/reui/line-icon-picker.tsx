@@ -2,7 +2,7 @@
 
 import * as LucideIcons from "lucide-react";
 import { Search, X } from "lucide-react";
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import {
   Empty,
@@ -25,13 +25,19 @@ import {
   type IconCategoryId,
   searchIconCatalog,
 } from "@/features/iot/utils/iconCatalog";
-import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
+import { getSegmentIcon, hasIcon } from "@/features/iot";
 import { cn } from "@/lib/utils";
 
 const IconModeGlyph = LucideIcons.Shapes;
+const ICON_CATEGORY_ID_SET = new Set<string>(ICON_CATEGORIES.map((category) => category.id));
 
 const isIconCategoryId = (value: string | undefined): value is IconCategoryId =>
-  value !== undefined && ICON_CATEGORIES.some((category) => category.id === value);
+  value !== undefined && ICON_CATEGORY_ID_SET.has(value);
+
+const SECTION_VISIBILITY_STYLE = {
+  contentVisibility: "auto",
+  containIntrinsicSize: "auto 160px",
+} as const;
 
 export interface LineIconPickerProps {
   value?: string;
@@ -39,6 +45,72 @@ export interface LineIconPickerProps {
   onCommit?: (iconKey: string) => void;
   className?: string;
 }
+
+interface IconCellProps {
+  item: IconCatalogEntry;
+  groupName: string;
+  isSelected: boolean;
+  isRendered: boolean;
+  reduceMotion: boolean;
+  onSelect: (iconKey: string) => void;
+  onCommit?: (iconKey: string) => void;
+  onHover: (entry: IconCatalogEntry | null) => void;
+}
+
+const IconCell = memo(function IconCell({
+  item,
+  groupName,
+  isSelected,
+  isRendered,
+  reduceMotion,
+  onSelect,
+  onCommit,
+  onHover,
+}: IconCellProps) {
+  return (
+    <label
+      onMouseEnter={() => onHover(item)}
+      onMouseLeave={() => onHover(null)}
+      className={cn(
+        "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 active:scale-[0.94]",
+        !reduceMotion && "transition-[background-color,color,transform] duration-120",
+        "motion-reduce:transition-none",
+        isSelected
+          ? "bg-accent3/15 text-accent3 ring-1.5 ring-accent3/60 shadow-2xs"
+          : "text-text-secondary hover:bg-card-hover-bg hover:text-text-primary",
+      )}
+    >
+      <input
+        type="radio"
+        name={groupName}
+        value={item.key}
+        checked={isSelected}
+        onChange={() => onSelect(item.key)}
+        onClick={(event) => {
+          if (event.detail > 0) onCommit?.(item.key);
+        }}
+        onKeyUp={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            onCommit?.(item.key);
+          }
+        }}
+        onFocus={() => onHover(item)}
+        aria-label={`${item.label} (${item.key})`}
+        className="sr-only"
+      />
+      {isRendered ? (
+        React.createElement(getSegmentIcon(item.key), {
+          strokeWidth: 1.75,
+          className: "size-5",
+          "aria-hidden": true,
+        })
+      ) : (
+        <span className="size-5" aria-hidden="true" />
+      )}
+    </label>
+  );
+});
 
 /**
  * Categorized, searchable Line Icon picker matching `@reui/emoji-picker` structure:
@@ -53,12 +125,13 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
   const [hoveredEntry, setHoveredEntry] = useState<IconCatalogEntry | null>(null);
 
   const [visibleCategories, setVisibleCategories] = useState<Set<IconCategoryId>>(
-    () => new Set([ICON_CATEGORIES[0].id]),
+    () => new Set([ICON_CATEGORIES[0].id, ICON_CATEGORIES[1]?.id ?? ICON_CATEGORIES[0].id]),
   );
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const sectionRefs = useRef<Partial<Record<IconCategoryId, HTMLElement | null>>>({});
+  const scrollRafRef = useRef<number | null>(null);
 
   const trimmedQuery = query.trim();
   const isSearching = trimmedQuery.length > 0;
@@ -90,41 +163,72 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const newlyVisible = entries
-          .filter((entry) => entry.isIntersecting)
-          .map((entry) => {
-            if (!(entry.target instanceof HTMLElement)) return null;
-            const categoryId = entry.target.dataset.categoryId;
+        let added = false;
+        const newlyVisible: IconCategoryId[] = [];
 
-            return isIconCategoryId(categoryId) ? categoryId : null;
-          })
-          .filter((categoryId): categoryId is IconCategoryId => categoryId !== null);
+        for (let i = 0; i < entries.length; i += 1) {
+          const entry = entries[i];
 
-        if (newlyVisible.length === 0) return;
+          if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) continue;
+
+          const categoryId = entry.target.dataset.categoryId;
+
+          if (isIconCategoryId(categoryId)) {
+            newlyVisible.push(categoryId);
+            added = true;
+          }
+        }
+
+        if (!added) return;
+
         setVisibleCategories((current) => {
-          const next = new Set(current);
+          let next: Set<IconCategoryId> | null = null;
 
-          for (const categoryId of newlyVisible) next.add(categoryId);
+          for (let i = 0; i < newlyVisible.length; i += 1) {
+            const categoryId = newlyVisible[i];
 
-          return next.size === current.size ? current : next;
+            if (!current.has(categoryId)) {
+              if (!next) next = new Set(current);
+              next.add(categoryId);
+            }
+          }
+
+          return next ?? current;
         });
       },
-      { root, rootMargin: "180px 0px" },
+      { root, rootMargin: "220px 0px" },
     );
 
-    ICON_CATEGORIES.forEach((category) => {
-      const section = sectionRefs.current[category.id];
+    for (let i = 0; i < ICON_CATEGORIES.length; i += 1) {
+      const section = sectionRefs.current[ICON_CATEGORIES[i].id];
 
       if (section) observer.observe(section);
-    });
+    }
 
     return () => observer.disconnect();
   }, [isSearching]);
+
+  useEffect(
+    () => () => {
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+    },
+    [],
+  );
 
   const handleCategoryClick = useCallback(
     (categoryId: IconCategoryId) => {
       setQuery("");
       setActiveCategory(categoryId);
+      setVisibleCategories((current) => {
+        if (current.has(categoryId)) return current;
+        const next = new Set(current);
+        next.add(categoryId);
+
+        return next;
+      });
 
       requestAnimationFrame(() => {
         const container = listRef.current;
@@ -142,24 +246,33 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
   );
 
   const handleListScroll = useCallback(() => {
-    if (isSearching) return;
-    const container = listRef.current;
+    if (isSearching || scrollRafRef.current !== null) return;
 
-    if (!container) return;
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const container = listRef.current;
 
-    const scrollTop = container.scrollTop + 28;
-    let currentId: IconCategoryId = ICON_CATEGORIES[0].id;
+      if (!container) return;
 
-    for (const category of ICON_CATEGORIES) {
-      const sectionEl = sectionRefs.current[category.id];
+      const scrollTop = container.scrollTop + 28;
+      let currentId: IconCategoryId = ICON_CATEGORIES[0].id;
 
-      if (sectionEl && sectionEl.offsetTop <= scrollTop) {
-        currentId = category.id;
+      for (let i = 0; i < ICON_CATEGORIES.length; i += 1) {
+        const category = ICON_CATEGORIES[i];
+        const sectionEl = sectionRefs.current[category.id];
+
+        if (sectionEl && sectionEl.offsetTop <= scrollTop) {
+          currentId = category.id;
+        }
       }
-    }
 
-    setActiveCategory((prev) => (prev === currentId ? prev : currentId));
+      setActiveCategory((prev) => (prev === currentId ? prev : currentId));
+    });
   }, [isSearching]);
+
+  const handleHover = useCallback((entry: IconCatalogEntry | null) => {
+    setHoveredEntry(entry);
+  }, []);
 
   return (
     <div className={cn("flex min-h-0 w-full flex-col bg-card-bg-solid", className)}>
@@ -219,8 +332,10 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                     aria-label={category.label}
                     aria-pressed={isActive}
                     className={cn(
-                      "relative flex min-h-11 cursor-pointer items-center justify-center rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                      animationsEnabled ? "transition-colors" : "transition-none",
+                      "relative flex min-h-11 cursor-pointer items-center justify-center rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-95",
+                      animationsEnabled
+                        ? "transition-[color,background-color,transform] duration-120"
+                        : "transition-none",
                       "motion-reduce:transition-none",
                       isActive
                         ? "text-accent3"
@@ -253,57 +368,26 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
           {isSearching ? (
             searchResults.length > 0 ? (
               <section aria-label="نتایج جستجوی آیکون" className="pb-3">
-                <div className="sticky top-0 z-10 flex items-center justify-between bg-card-bg-solid/95 px-3 py-2 text-xs font-semibold text-text-secondary backdrop-blur-xs">
+                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border-color/50 bg-card-bg-solid px-3 py-2 text-xs font-semibold text-text-secondary">
                   <span>نتایج جستجو</span>
                   <span className="font-mono text-[11px] tabular-nums text-text-muted">
                     {searchResults.length}
                   </span>
                 </div>
-                <div className="grid grid-cols-6 gap-1.5 px-3 sm:grid-cols-8">
-                  {searchResults.map((item) => {
-                    const isSelected = value === item.key;
-
-                    return (
-                      <label
-                        key={item.key}
-                        onMouseEnter={() => setHoveredEntry(item)}
-                        onMouseLeave={() => setHoveredEntry(null)}
-                        className={cn(
-                          "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
-                          !reduceMotion && "transition-colors",
-                          "motion-reduce:transition-none",
-                          isSelected
-                            ? "bg-accent3/15 text-accent3 ring-1 ring-accent3/50"
-                            : "text-text-secondary hover:bg-card-hover-bg hover:text-text-primary",
-                        )}
-                      >
-                        <input
-                          type="radio"
-                          name={iconRadioGroupName}
-                          value={item.key}
-                          checked={isSelected}
-                          onChange={() => onSelect(item.key)}
-                          onClick={(event) => {
-                            if (event.detail > 0) onCommit?.(item.key);
-                          }}
-                          onKeyUp={(event) => {
-                            if (event.key === "Enter") {
-                              event.preventDefault();
-                              onCommit?.(item.key);
-                            }
-                          }}
-                          onFocus={() => setHoveredEntry(item)}
-                          aria-label={`${item.label} (${item.key})`}
-                          className="sr-only"
-                        />
-                        {React.createElement(getSegmentIcon(item.key), {
-                          strokeWidth: 1.75,
-                          className: "size-5",
-                          "aria-hidden": true,
-                        })}
-                      </label>
-                    );
-                  })}
+                <div className="grid grid-cols-6 gap-1.5 px-3 pt-1.5 sm:grid-cols-8">
+                  {searchResults.map((item) => (
+                    <IconCell
+                      key={item.key}
+                      item={item}
+                      groupName={iconRadioGroupName}
+                      isSelected={value === item.key}
+                      isRendered
+                      reduceMotion={reduceMotion}
+                      onSelect={onSelect}
+                      onCommit={onCommit}
+                      onHover={handleHover}
+                    />
+                  ))}
                 </div>
               </section>
             ) : (
@@ -321,78 +405,48 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
             )
           ) : (
             <div className="pb-2">
-              {ICON_CATEGORIES.map((category) => (
-                <section
-                  key={category.id}
-                  ref={(node) => {
-                    sectionRefs.current[category.id] = node;
-                  }}
-                  data-category-id={category.id}
-                  aria-labelledby={`icon-folder-${category.id}`}
-                  className="pb-2"
-                >
-                  <div
-                    id={`icon-folder-${category.id}`}
-                    className="sticky top-0 z-10 flex items-center justify-between bg-card-bg-solid/95 px-3 py-2 text-xs font-semibold text-text-secondary backdrop-blur-xs"
+              {ICON_CATEGORIES.map((category) => {
+                const isCategoryVisible = visibleCategories.has(category.id);
+
+                return (
+                  <section
+                    key={category.id}
+                    ref={(node) => {
+                      sectionRefs.current[category.id] = node;
+                    }}
+                    data-category-id={category.id}
+                    aria-labelledby={`icon-folder-${category.id}`}
+                    style={SECTION_VISIBILITY_STYLE}
+                    className="pb-2"
                   >
-                    <span>{category.label}</span>
-                    <span className="font-mono text-[11px] tabular-nums text-text-muted">
-                      {category.items.length}
-                    </span>
-                  </div>
+                    <div
+                      id={`icon-folder-${category.id}`}
+                      className="sticky top-0 z-10 flex items-center justify-between border-b border-border-color/40 bg-card-bg-solid px-3 py-2 text-xs font-semibold text-text-secondary"
+                    >
+                      <span>{category.label}</span>
+                      <span className="font-mono text-[11px] tabular-nums text-text-muted">
+                        {category.items.length}
+                      </span>
+                    </div>
 
-                  <div className="grid grid-cols-6 gap-1.5 px-3 sm:grid-cols-8">
-                    {category.items.map((item) => {
-                      const isSelected = value === item.key;
-
-                      return (
-                        <label
+                    <div className="grid grid-cols-6 gap-1.5 px-3 pt-1.5 sm:grid-cols-8">
+                      {category.items.map((item) => (
+                        <IconCell
                           key={item.key}
-                          onMouseEnter={() => setHoveredEntry(item)}
-                          onMouseLeave={() => setHoveredEntry(null)}
-                          className={cn(
-                            "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
-                            !reduceMotion && "transition-colors",
-                            "motion-reduce:transition-none",
-                            isSelected
-                              ? "bg-accent3/15 text-accent3 ring-1 ring-accent3/50"
-                              : "text-text-secondary hover:bg-card-hover-bg hover:text-text-primary",
-                          )}
-                        >
-                          <input
-                            type="radio"
-                            name={iconRadioGroupName}
-                            value={item.key}
-                            checked={isSelected}
-                            onChange={() => onSelect(item.key)}
-                            onClick={(event) => {
-                              if (event.detail > 0) onCommit?.(item.key);
-                            }}
-                            onKeyUp={(event) => {
-                              if (event.key === "Enter") {
-                                event.preventDefault();
-                                onCommit?.(item.key);
-                              }
-                            }}
-                            onFocus={() => setHoveredEntry(item)}
-                            aria-label={`${item.label} (${item.key})`}
-                            className="sr-only"
-                          />
-                          {visibleCategories.has(category.id) ? (
-                            React.createElement(getSegmentIcon(item.key), {
-                              strokeWidth: 1.75,
-                              className: "size-5",
-                              "aria-hidden": true,
-                            })
-                          ) : (
-                            <span className="size-5" aria-hidden="true" />
-                          )}
-                        </label>
-                      );
-                    })}
-                  </div>
-                </section>
-              ))}
+                          item={item}
+                          groupName={iconRadioGroupName}
+                          isSelected={value === item.key}
+                          isRendered={isCategoryVisible}
+                          reduceMotion={reduceMotion}
+                          onSelect={onSelect}
+                          onCommit={onCommit}
+                          onHover={handleHover}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           )}
         </fieldset>

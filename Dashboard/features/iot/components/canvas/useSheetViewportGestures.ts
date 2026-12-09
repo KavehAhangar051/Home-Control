@@ -185,6 +185,13 @@ export function useSheetViewportGestures({
 
   const primeReadoutCache = React.useCallback(() => {
     if (typeof document === "undefined") return;
+
+    const existing = cachedReadoutsRef.current;
+
+    if (existing && existing.length > 0 && existing[0]?.isConnected) {
+      return;
+    }
+
     cachedReadoutsRef.current = Array.from(
       document.querySelectorAll<HTMLElement>('[data-sheet-zoom-readout="true"]'),
     );
@@ -540,7 +547,7 @@ export function useSheetViewportGestures({
       let dy = moveEvent.clientY - gesture.startY;
 
       if (!gesture.hasExceededThreshold) {
-        if (Math.hypot(dx, dy) < threshold) return;
+        if (dx * dx + dy * dy < threshold * threshold) return;
 
         // Hand off vertical scroll inside overflowing group bodies to scroll-child when appropriate
         if (
@@ -985,7 +992,7 @@ export function useSheetViewportGestures({
       }
     };
 
-    el.addEventListener("pointerdown", onCapturePointerDown, { capture: true });
+    el.addEventListener("pointerdown", onCapturePointerDown, { capture: true, passive: true });
     el.addEventListener("wheel", onWheel, { passive: false });
     el.addEventListener("touchend", onTouchEndSafety, { passive: true });
     el.addEventListener("touchcancel", onTouchEndSafety, { passive: true });

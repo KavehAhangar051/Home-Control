@@ -13,6 +13,7 @@ import {
   startPerfumeMonitor,
 } from "@/lib/perfumeMonitor";
 import type { R3fProbeSnapshot } from "@/lib/r3fDiagnostics";
+import { isJsonBoolean, isJsonNumber } from "@/lib/json";
 import {
   getWebVitalsSnapshot,
   resetWebVitalsSnapshot,
@@ -139,24 +140,22 @@ function isLayoutShiftEntry(entry: PerformanceEntry): entry is LayoutShiftEntry 
   return (
     entry.entryType === "layout-shift" &&
     "value" in entry &&
-    typeof entry.value === "number" &&
+    isJsonNumber(entry.value) &&
     "hadRecentInput" in entry &&
-    typeof entry.hadRecentInput === "boolean"
+    isJsonBoolean(entry.hadRecentInput)
   );
 }
 
 function isEventTimingEntry(entry: PerformanceEntry): entry is EventTimingEntry {
   return (
-    entry.entryType === "event" &&
-    "interactionId" in entry &&
-    typeof entry.interactionId === "number"
+    entry.entryType === "event" && "interactionId" in entry && isJsonNumber(entry.interactionId)
   );
 }
 
 function isLongAnimationFrameEntry(entry: PerformanceEntry): entry is LongAnimationFrameEntry {
   return (
     entry.entryType === "long-animation-frame" &&
-    (!("blockingDuration" in entry) || typeof entry.blockingDuration === "number")
+    (!("blockingDuration" in entry) || isJsonNumber(entry.blockingDuration))
   );
 }
 
@@ -189,7 +188,30 @@ function roundDuration(value: number): number {
 function getScriptPath(sourceURL?: string): string | null {
   if (!sourceURL) return null;
 
-  return sourceURL.split(/[?#]/, 1)[0].slice(0, 240) || null;
+  const qIdx = sourceURL.indexOf("?");
+  const hIdx = sourceURL.indexOf("#");
+
+  let cut = sourceURL.length;
+
+  if (qIdx >= 0 && qIdx < cut) cut = qIdx;
+
+  if (hIdx >= 0 && hIdx < cut) cut = hIdx;
+
+  if (cut > 240) cut = 240;
+
+  return cut > 0 ? sourceURL.slice(0, cut) : null;
+}
+
+function mapLoafScript(script: LongAnimationFrameScriptEntry): DashboardLoafScriptAttribution {
+  return {
+    durationMs: roundDuration(script.duration),
+    forcedStyleAndLayoutMs: roundDuration(script.forcedStyleAndLayoutDuration ?? 0),
+    invoker: script.invoker ?? null,
+    invokerType: script.invokerType ?? null,
+    sourceURL: getScriptPath(script.sourceURL),
+    sourceFunctionName: script.sourceFunctionName || null,
+    windowAttribution: script.windowAttribution ?? null,
+  };
 }
 
 function getLoafAttribution(entry: LongAnimationFrameEntry): DashboardLoafAttribution {
@@ -215,21 +237,37 @@ function getLoafAttribution(entry: LongAnimationFrameEntry): DashboardLoafAttrib
   const styleAndLayoutDuration =
     styleAndLayoutStartMs === null ? 0 : endTime - styleAndLayoutStartMs;
 
-  const scripts = Array.isArray(entry.scripts)
-    ? [...entry.scripts]
-        .filter((script) => Number.isFinite(script.duration))
-        .sort((a, b) => b.duration - a.duration)
-        .slice(0, 3)
-        .map((script) => ({
-          durationMs: roundDuration(script.duration),
-          forcedStyleAndLayoutMs: roundDuration(script.forcedStyleAndLayoutDuration ?? 0),
-          invoker: script.invoker ?? null,
-          invokerType: script.invokerType ?? null,
-          sourceURL: getScriptPath(script.sourceURL),
-          sourceFunctionName: script.sourceFunctionName || null,
-          windowAttribution: script.windowAttribution ?? null,
-        }))
-    : [];
+  // Single-pass top-3 selection avoids array copy + full sort on every Long Animation Frame
+  const scripts: DashboardLoafScriptAttribution[] = [];
+
+  if (Array.isArray(entry.scripts) && entry.scripts.length > 0) {
+    let top0: LongAnimationFrameScriptEntry | null = null;
+    let top1: LongAnimationFrameScriptEntry | null = null;
+    let top2: LongAnimationFrameScriptEntry | null = null;
+
+    for (let i = 0; i < entry.scripts.length; i++) {
+      const candidate = entry.scripts[i];
+
+      if (!Number.isFinite(candidate.duration)) continue;
+
+      if (top0 === null || candidate.duration > top0.duration) {
+        top2 = top1;
+        top1 = top0;
+        top0 = candidate;
+      } else if (top1 === null || candidate.duration > top1.duration) {
+        top2 = top1;
+        top1 = candidate;
+      } else if (top2 === null || candidate.duration > top2.duration) {
+        top2 = candidate;
+      }
+    }
+
+    if (top0 !== null) scripts.push(mapLoafScript(top0));
+
+    if (top1 !== null) scripts.push(mapLoafScript(top1));
+
+    if (top2 !== null) scripts.push(mapLoafScript(top2));
+  }
 
   return {
     durationMs: roundDuration(entry.duration),
@@ -266,9 +304,11 @@ export function usePerfObserver(): void {
   useEffect(() => {
     if (typeof window === "undefined" || typeof PerformanceObserver === "undefined") return;
 
-    const supported = Array.isArray(PerformanceObserver.supportedEntryTypes)
-      ? PerformanceObserver.supportedEntryTypes
-      : [];
+    const supportedSet = new Set<string>(
+      Array.isArray(PerformanceObserver.supportedEntryTypes)
+        ? PerformanceObserver.supportedEntryTypes
+        : [],
+    );
 
     const activeTypes: string[] = [];
     const observers: PerformanceObserver[] = [];
@@ -326,7 +366,7 @@ export function usePerfObserver(): void {
       options: PerformanceObserverInit,
       onEntries: (entries: readonly PerformanceEntry[]) => void,
     ) => {
-      if (!supported.includes(type)) return;
+      if (!supportedSet.has(type)) return;
 
       try {
         const observer = new PerformanceObserver((list) => onEntries(list.getEntries()));

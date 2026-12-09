@@ -32,26 +32,61 @@ const GROUP_PATTERN_STYLES: Record<
   },
 };
 
+const NO_PERSONALIZATION = Object.freeze({});
+const styleCache = new WeakMap<object, WeakMap<object, CSSProperties>>();
+
+export const EMPTY_PERSONALIZATION_STYLE: CSSProperties = Object.freeze({});
+
 /**
  * Combines group defaults with explicit segment overrides at the visual layer.
  * A segment's own color wins, while the group's decorative pattern is inherited.
+ * Returns a referentially stable cached CSSProperties object via WeakMap identity
+ * lookup with zero per-call string allocations.
  */
 export function buildSegmentPersonalizationStyle(
   segment: SegmentPersonalization | undefined,
   group: GroupPersonalization | undefined,
 ): CSSProperties {
+  if (!segment && !group) {
+    return EMPTY_PERSONALIZATION_STYLE;
+  }
+
+  const segKey = segment ?? NO_PERSONALIZATION;
+  const grpKey = group ?? NO_PERSONALIZATION;
+  let byGroup = styleCache.get(segKey);
+
+  if (byGroup !== undefined) {
+    const cached = byGroup.get(grpKey);
+
+    if (cached !== undefined) {
+      return cached;
+    }
+  } else {
+    byGroup = new WeakMap<object, CSSProperties>();
+    styleCache.set(segKey, byGroup);
+  }
+
   const backgroundColor = segment?.backgroundColor ?? group?.backgroundColor;
   const accentColor = segment?.accentColor ?? group?.accentColor;
+  const pattern = group?.backgroundPattern;
 
-  const patternStyle = group?.backgroundPattern
-    ? GROUP_PATTERN_STYLES[group.backgroundPattern]
-    : undefined;
+  if (!backgroundColor && !accentColor && !pattern) {
+    byGroup.set(grpKey, EMPTY_PERSONALIZATION_STYLE);
 
-  return {
+    return EMPTY_PERSONALIZATION_STYLE;
+  }
+
+  const patternStyle = pattern ? GROUP_PATTERN_STYLES[pattern] : undefined;
+
+  const computed: CSSProperties = Object.freeze({
     backgroundColor: backgroundColor
       ? `color-mix(in srgb, ${backgroundColor} 24%, var(--card-bg))`
       : undefined,
     borderColor: accentColor || undefined,
     ...patternStyle,
-  };
+  });
+
+  byGroup.set(grpKey, computed);
+
+  return computed;
 }

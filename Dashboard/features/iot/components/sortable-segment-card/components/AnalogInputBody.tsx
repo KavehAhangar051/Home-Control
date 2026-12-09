@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useOptionalDashboardActions } from "@/features/dashboard";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import type { AnalogGaugeTone } from "@/features/iot/utils/analogInput";
 import {
   analogInputRawToDisplayValue,
   clampAdcResolution,
@@ -18,10 +19,13 @@ import {
 } from "@/features/iot/utils/analogInput";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { getSegmentTileDensity } from "../core/segmentTileDensity";
+import type { SegmentData } from "../core/types";
 import { CompactAnalogGauge } from "./custom-gauge";
 import TemperatureGauge from "./TemperatureGauge";
-import type { AnalogGaugeTone } from "@/features/iot/utils/analogInput";
-import type { SegmentData } from "../core/types";
+
+const STOP_POINTER_DOWN = (event: React.PointerEvent<HTMLDivElement>) => {
+  event.stopPropagation();
+};
 
 interface AnalogInputBodyProps {
   segment: SegmentData;
@@ -54,18 +58,27 @@ function AnalogInputBody({
   const maxVal = getAdcMaxValue(resolution);
   const rawValue = clampAdcValue(liveAnalogValue ?? segment.analogValue ?? 0, resolution);
 
-  const interpretation = normalizeAnalogInputInterpretation(
-    segment.analogInterpretation,
-    segment.analogInputSource ?? "sensor",
-    resolution,
+  const interpretation = useMemo(
+    () =>
+      normalizeAnalogInputInterpretation(
+        segment.analogInterpretation,
+        segment.analogInputSource ?? "sensor",
+        resolution,
+      ),
+    [segment.analogInterpretation, segment.analogInputSource, resolution],
   );
 
-  const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
+  const displayRange = useMemo(
+    () => getAnalogInputDisplayRange(interpretation, resolution),
+    [interpretation, resolution],
+  );
+
   const displayValue = analogInputRawToDisplayValue(rawValue, interpretation, resolution);
+  const rangeSpan = displayRange.max - displayRange.min || 1;
 
   const displayPercent = Math.min(
     100,
-    Math.max(0, ((displayValue - displayRange.min) / (displayRange.max - displayRange.min)) * 100),
+    Math.max(0, ((displayValue - displayRange.min) / rangeSpan) * 100),
   );
 
   const displayText =
@@ -114,6 +127,26 @@ function AnalogInputBody({
   const topRowInsetClass = hasExternalHeader ? "" : "pe-14";
   const isAlertHigh = hasThreshold && isPinOn;
 
+  const gaugeIcon = useMemo(
+    () =>
+      showEmojiIcon ? (
+        <span className="text-sm leading-none">{segment.icon}</span>
+      ) : (
+        React.createElement(SegmentIcon, { className: "size-4", strokeWidth: 1.5 })
+      ),
+    [SegmentIcon, segment.icon, showEmojiIcon],
+  );
+
+  const meterFillStyle = useMemo(
+    () => ({ transform: `scaleX(${displayPercent / 100})` }),
+    [displayPercent],
+  );
+
+  const thresholdBandStyle = useMemo(
+    () => ({ left: `${lowPct}%`, width: `${highPct - lowPct}%` }),
+    [lowPct, highPct],
+  );
+
   const surfaceTone = isAlertHigh
     ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
     : "bg-transparent text-text-primary";
@@ -161,13 +194,7 @@ function AnalogInputBody({
         gaugeEndAngle={interpretation.gaugeEndAngle}
         gaugeTickCount={interpretation.gaugeTickCount}
         activeTone={activeTone}
-        icon={
-          showEmojiIcon ? (
-            <span className="text-sm leading-none">{segment.icon}</span>
-          ) : (
-            React.createElement(SegmentIcon, { className: "size-4", strokeWidth: 1.5 })
-          )
-        }
+        icon={gaugeIcon}
         isAlertHigh={isAlertHigh}
         isRefreshing={isRefreshing}
         isCompact={isCompact}
@@ -241,7 +268,7 @@ function AnalogInputBody({
 
       <div
         className={`flex items-center gap-2 w-full ${hasExternalHeader || isCompact || isUltraCompact ? "pt-1.5" : "pt-2.5"}`}
-        onPointerDown={(event) => event.stopPropagation()}
+        onPointerDown={STOP_POINTER_DOWN}
       >
         <div className="min-w-0 flex-1 flex flex-col gap-1">
           <meter
@@ -263,13 +290,13 @@ function AnalogInputBody({
                   >
                     <div
                       className={`h-full w-full origin-left transition-[transform,background-color] duration-200 ease-out ${isAlertHigh ? "bg-accent3" : "bg-accent3/75"}`}
-                      style={{ transform: `scaleX(${displayPercent / 100})` }}
+                      style={meterFillStyle}
                     />
                     {showSegmentSettingsMenus && hasThreshold && highPct > lowPct && (
                       <div
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-y-0 bg-warning/25 border-x border-warning/70"
-                        style={{ left: `${lowPct}%`, width: `${highPct - lowPct}%` }}
+                        style={thresholdBandStyle}
                       />
                     )}
                   </div>
@@ -289,7 +316,7 @@ function AnalogInputBody({
                 type="button"
                 onClick={handleInstantRead}
                 aria-label={`خواندن آنی ${segment.title}`}
-                className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-accent3/60 hover:text-text-primary active:scale-[0.94] cursor-pointer ${isUltraCompact ? "size-6.5" : isCompact ? "size-7.5" : "size-8.5"}`}
+                className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-accent3/60 hover:text-text-primary active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${isUltraCompact ? "size-7" : isCompact ? "size-8" : "size-9"}`}
               >
                 <RefreshCw
                   className={`${isUltraCompact ? "size-3" : "size-3.5"} ${isRefreshing ? "animate-spin text-accent3" : ""}`}

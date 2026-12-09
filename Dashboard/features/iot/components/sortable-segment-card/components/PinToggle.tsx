@@ -1,7 +1,6 @@
 import React, { type ComponentPropsWithoutRef } from "react";
 import { Toggle } from "@/components/ui/toggle";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
-import { triggerHaptic } from "@/lib/haptics";
 import { getSegmentTileDensity } from "../core/segmentTileDensity";
 import type { SegmentData } from "../core/types";
 import CardFooter from "./CardFooter";
@@ -60,11 +59,6 @@ function PinToggle({
   const density = getSegmentTileDensity(isUltraCompact, isCompact, hasExternalHeader);
   const ariaLabel = getPinToggleAriaLabel(segment, isPinOn, mode);
 
-  const handleToggleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-    buttonProps.onClick?.(event);
-    triggerHaptic(mode === "push" ? "push" : isPinOn ? "toggleOff" : "toggleOn");
-  };
-
   const surfaceTone = isPinOn
     ? "bg-accent3-transparent hover:bg-accent3-transparent aria-pressed:bg-accent3-transparent data-[state=on]:bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
     : "bg-transparent hover:bg-card-hover-bg aria-pressed:bg-transparent data-[state=on]:bg-transparent text-text-primary";
@@ -82,9 +76,8 @@ function PinToggle({
       <Toggle
         pressed={isPinOn}
         {...buttonProps}
-        onClick={handleToggleClick}
         aria-label={ariaLabel}
-        className={`switch-toggle flex size-full items-center justify-center rounded-xl px-3 py-5 text-center font-sans text-sm font-semibold text-text-primary transition-colors duration-150 cursor-pointer select-none ${surfaceTone}`}
+        className={`switch-toggle flex size-full items-center justify-center rounded-xl px-3 py-5 text-center font-sans text-sm font-semibold text-text-primary transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation select-none ${surfaceTone}`}
       >
         <span className="min-w-0 truncate">{segment.title}</span>
       </Toggle>
@@ -95,9 +88,8 @@ function PinToggle({
     <Toggle
       pressed={isPinOn}
       {...buttonProps}
-      onClick={handleToggleClick}
       aria-label={ariaLabel}
-      className={`switch-toggle group/tile relative flex flex-col items-stretch justify-between size-full text-right whitespace-normal font-sans transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-fine:active:scale-[0.98] cursor-pointer select-none ${radiusClass} ${density.container} ${surfaceTone}`}
+      className={`switch-toggle group/tile relative flex flex-col items-stretch justify-between size-full text-right whitespace-normal font-sans transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation select-none ${radiusClass} ${density.container} ${surfaceTone}`}
     >
       {/* Top Row: Device Icon Badge & Title */}
       <div className={`flex items-center gap-2.5 sm:gap-3 w-full min-w-0 ${topRowInsetClass}`}>

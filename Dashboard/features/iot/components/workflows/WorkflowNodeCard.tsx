@@ -60,6 +60,15 @@ interface WorkflowNodeCardProps {
   onToggleSubflowGroup?: (nodeId: string) => void;
 }
 
+const WORKFLOW_NODE_INITIAL = { opacity: 0, scale: 0.95, y: 6 } as const;
+const TOUCH_ACTION_NONE_STYLE: React.CSSProperties = { touchAction: "none" };
+const EMPTY_SEGMENTS: Segment[] = [];
+const EMPTY_INPUT_PORT_SLOTS: WorkflowInputPortSlot[] = [];
+
+const STOP_NON_TOUCH_POINTER_DOWN = (e: React.PointerEvent<HTMLElement>) => {
+  if (e.button !== 2 && e.pointerType !== "touch") e.stopPropagation();
+};
+
 function resolveNodeBorderClass(
   isDragging: boolean,
   isSelected: boolean,
@@ -97,7 +106,7 @@ function buildInputPortSlots(
   nodeId: string,
   nodeHeight: number,
 ): WorkflowInputPortSlot[] {
-  if (!hasInputPort) return [];
+  if (!hasInputPort || inputCount <= 0) return EMPTY_INPUT_PORT_SLOTS;
   const slots: WorkflowInputPortSlot[] = [];
 
   for (let i = 0; i < inputCount; i += 1) {
@@ -142,7 +151,7 @@ interface WorkflowNodeBodyRouterProps {
   onTriggerManualPulse: (nodeId: string) => void;
 }
 
-function WorkflowNodeBodyRouter({
+const WorkflowNodeBodyRouter = React.memo(function WorkflowNodeBodyRouter({
   node,
   linkedSegment,
   groupMemberSegments,
@@ -161,6 +170,10 @@ function WorkflowNodeBodyRouter({
   onChangeInputCount,
   onTriggerManualPulse,
 }: WorkflowNodeBodyRouterProps) {
+  const handleTriggerPulseClick = React.useCallback(() => {
+    onTriggerManualPulse(node.id);
+  }, [node.id, onTriggerManualPulse]);
+
   switch (node.kind) {
     case "segment":
       return (
@@ -208,8 +221,8 @@ function WorkflowNodeBodyRouter({
         <div className="flex flex-1 items-center justify-center">
           <button
             type="button"
-            onClick={() => onTriggerManualPulse(node.id)}
-            className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-success px-3 text-xs font-bold text-success-foreground transition-colors hover:bg-success/90 pointer-fine:active:scale-[0.98]"
+            onClick={handleTriggerPulseClick}
+            className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-success px-3 text-xs font-bold text-success-foreground transition-[background-color,transform] duration-150 hover:bg-success/90 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success"
           >
             <Play className="size-3.5" aria-hidden="true" />
             <span>ارسال پالس</span>
@@ -219,9 +232,9 @@ function WorkflowNodeBodyRouter({
     case "trigger_schedule":
       return <ScheduleNodeBody node={node} onUpdateNode={onUpdateNode} />;
   }
-}
+});
 
-function WorkflowNodeResizeGrip({
+const WorkflowNodeResizeGrip = React.memo(function WorkflowNodeResizeGrip({
   nodeId,
   label,
   isSelected,
@@ -232,16 +245,21 @@ function WorkflowNodeResizeGrip({
   isSelected: boolean;
   onStartResize: (nodeId: string, e: React.PointerEvent<HTMLElement>) => void;
 }) {
+  const handlePointerDown = React.useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.button === 0) onStartResize(nodeId, e);
+    },
+    [nodeId, onStartResize],
+  );
+
   return (
     <button
       type="button"
       tabIndex={-1}
       data-canvas-resize="true"
       aria-label={`تغییر اندازه ${label}`}
-      onPointerDown={(e) => {
-        if (e.button === 0) onStartResize(nodeId, e);
-      }}
-      style={{ touchAction: "none" }}
+      onPointerDown={handlePointerDown}
+      style={TOUCH_ACTION_NONE_STYLE}
       className="group/resize absolute -bottom-1.5 -left-1.5 z-30 size-9 cursor-nesw-resize sm:-bottom-1 sm:-left-1 sm:size-7"
     >
       <span
@@ -252,67 +270,102 @@ function WorkflowNodeResizeGrip({
       />
     </button>
   );
-}
+});
 
 function useWorkflowNodeSegments(
   segments: Segment[],
   node: WorkflowNode,
   onUpdateNode: (nodeId: string, patch: Partial<WorkflowNode>) => void,
 ) {
-  const segmentMap = React.useMemo(() => {
-    const map = new Map<string, Segment>();
-
-    for (const seg of segments) map.set(seg.id, seg);
-
-    return map;
-  }, [segments]);
-
+  const isGroupNode = node.kind === "group";
+  const isSegmentNode = node.kind === "segment";
   const memberIds = node.memberSegmentIds;
 
-  const groupMemberSegments = React.useMemo(() => {
-    const list: Segment[] = [];
+  const linkedSegment = React.useMemo(() => {
+    if (!isSegmentNode || !node.segmentId) return undefined;
 
-    for (const id of memberIds ?? []) {
-      const seg = segmentMap.get(id);
-
-      if (seg && seg.type !== "placeholder") list.push(seg);
+    for (let i = 0; i < segments.length; i += 1) {
+      if (segments[i].id === node.segmentId) return segments[i];
     }
 
-    return list;
-  }, [memberIds, segmentMap]);
+    return undefined;
+  }, [isSegmentNode, node.segmentId, segments]);
 
-  const availableSegmentsForGroup = React.useMemo(() => {
-    const existingSet = new Set(memberIds ?? []);
-
-    return segments.filter((seg) => seg.type !== "placeholder" && !existingSet.has(seg.id));
-  }, [memberIds, segments]);
-
-  const addSegmentToGroup = (segmentId: string) => {
-    if (!segmentId) return;
-    const current = memberIds ?? [];
-
-    if (!current.includes(segmentId)) {
-      onUpdateNode(node.id, { memberSegmentIds: [...current, segmentId] });
+  const groupSegmentData = React.useMemo(() => {
+    if (!isGroupNode) {
+      return {
+        groupMemberSegments: EMPTY_SEGMENTS,
+        availableSegmentsForGroup: EMPTY_SEGMENTS,
+      };
     }
-  };
 
-  const removeSegmentFromGroup = (segmentId: string) => {
-    onUpdateNode(node.id, {
-      memberSegmentIds: (memberIds ?? []).filter((id) => id !== segmentId),
-    });
-  };
+    const segmentById = new Map<string, Segment>();
 
-  const syncGroupFromModules = () => {
+    for (let i = 0; i < segments.length; i += 1) {
+      segmentById.set(segments[i].id, segments[i]);
+    }
+
+    const memberSet = new Set<string>();
+    const members: Segment[] = [];
+
+    if (memberIds) {
+      for (let i = 0; i < memberIds.length; i += 1) {
+        const id = memberIds[i];
+        memberSet.add(id);
+        const seg = segmentById.get(id);
+
+        if (seg && seg.type !== "placeholder") members.push(seg);
+      }
+    }
+
+    const available: Segment[] = [];
+
+    for (let i = 0; i < segments.length; i += 1) {
+      const seg = segments[i];
+
+      if (seg.type !== "placeholder" && !memberSet.has(seg.id)) {
+        available.push(seg);
+      }
+    }
+
+    return {
+      groupMemberSegments: members,
+      availableSegmentsForGroup: available,
+    };
+  }, [isGroupNode, memberIds, segments]);
+
+  const addSegmentToGroup = React.useCallback(
+    (segmentId: string) => {
+      if (!segmentId) return;
+      const current = memberIds ?? [];
+
+      if (!current.includes(segmentId)) {
+        onUpdateNode(node.id, { memberSegmentIds: [...current, segmentId] });
+      }
+    },
+    [memberIds, node.id, onUpdateNode],
+  );
+
+  const removeSegmentFromGroup = React.useCallback(
+    (segmentId: string) => {
+      onUpdateNode(node.id, {
+        memberSegmentIds: (memberIds ?? []).filter((id) => id !== segmentId),
+      });
+    },
+    [memberIds, node.id, onUpdateNode],
+  );
+
+  const syncGroupFromModules = React.useCallback(() => {
     if (!node.groupName) return;
     onUpdateNode(node.id, {
       memberSegmentIds: collectGroupMemberSegmentIds(segments, node.groupName),
     });
-  };
+  }, [node.groupName, node.id, onUpdateNode, segments]);
 
   return {
-    linkedSegment: node.segmentId ? segmentMap.get(node.segmentId) : undefined,
-    groupMemberSegments,
-    availableSegmentsForGroup,
+    linkedSegment,
+    groupMemberSegments: groupSegmentData.groupMemberSegments,
+    availableSegmentsForGroup: groupSegmentData.availableSegmentsForGroup,
     addSegmentToGroup,
     removeSegmentFromGroup,
     syncGroupFromModules,
@@ -357,26 +410,53 @@ export default React.memo(function WorkflowNodeCard({
     syncGroupFromModules,
   } = useWorkflowNodeSegments(segments, node, onUpdateNode);
 
-  const handleChangeInputCount = (delta: number) => {
-    const next = Math.max(minInputCount, Math.min(8, inputCount + delta));
-    onUpdateNode(node.id, { inputCount: next });
-  };
+  const handleChangeInputCount = React.useCallback(
+    (delta: number) => {
+      const next = Math.max(minInputCount, Math.min(8, inputCount + delta));
+      onUpdateNode(node.id, { inputCount: next });
+    },
+    [inputCount, minInputCount, node.id, onUpdateNode],
+  );
 
-  const handleGroupDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    if (node.kind !== "group") return;
-    const raw = e.dataTransfer.getData(WORKFLOW_PALETTE_MIME);
+  const handleGroupDrop = React.useCallback(
+    (e: React.DragEvent<HTMLDivElement>) => {
+      if (node.kind !== "group") return;
+      const raw = e.dataTransfer.getData(WORKFLOW_PALETTE_MIME);
 
-    if (!raw) return;
+      if (!raw) return;
 
-    const droppedSegmentId = parseGroupSegmentDropId(raw);
+      const droppedSegmentId = parseGroupSegmentDropId(raw);
+      setIsDragOverGroup(false);
+
+      if (droppedSegmentId) {
+        e.preventDefault();
+        e.stopPropagation();
+        addSegmentToGroup(droppedSegmentId);
+      }
+    },
+    [addSegmentToGroup, node.kind],
+  );
+
+  const handlePointerDown = React.useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (e.button !== 2 && e.pointerType !== "touch") onSelect(node.id);
+    },
+    [node.id, onSelect],
+  );
+
+  const handleDragOver = React.useCallback(
+    (e: React.DragEvent<HTMLElement>) => {
+      if (node.kind === "group") {
+        e.preventDefault();
+        setIsDragOverGroup(true);
+      }
+    },
+    [node.kind],
+  );
+
+  const handleDragLeave = React.useCallback(() => {
     setIsDragOverGroup(false);
-
-    if (droppedSegmentId) {
-      e.preventDefault();
-      e.stopPropagation();
-      addSegmentToGroup(droppedSegmentId);
-    }
-  };
+  }, []);
 
   const borderClass = resolveNodeBorderClass(
     isDragging,
@@ -390,41 +470,39 @@ export default React.memo(function WorkflowNodeCard({
     [hasInputPort, inputCount, node.height, node.id],
   );
 
+  const nodeStyle = React.useMemo<React.CSSProperties>(
+    () => ({
+      ...getCanvasNodeDomStyle({
+        x: node.x,
+        y: node.y,
+        width: node.width,
+        height: node.height,
+        zIndex: node.zIndex,
+      }),
+      zIndex: isDragging ? 950 : isSelected ? 900 : node.zIndex,
+      contain: "layout style",
+      backfaceVisibility: "hidden",
+      willChange: isDragging ? "transform" : undefined,
+    }),
+    [isDragging, isSelected, node.height, node.width, node.x, node.y, node.zIndex],
+  );
+
   return (
     <section
       aria-label={node.label}
       data-canvas-node="true"
       data-canvas-node-id={node.id}
       dir="rtl"
-      onPointerDown={(e) => {
-        if (e.button !== 2 && e.pointerType !== "touch") onSelect(node.id);
-      }}
-      onDragOver={(e) => {
-        if (node.kind === "group") {
-          e.preventDefault();
-          setIsDragOverGroup(true);
-        }
-      }}
-      onDragLeave={() => setIsDragOverGroup(false)}
+      onPointerDown={handlePointerDown}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
       onDrop={handleGroupDrop}
-      style={{
-        ...getCanvasNodeDomStyle({
-          x: node.x,
-          y: node.y,
-          width: node.width,
-          height: node.height,
-          zIndex: node.zIndex,
-        }),
-        zIndex: isDragging ? 950 : isSelected ? 900 : node.zIndex,
-        contain: "layout style",
-        backfaceVisibility: "hidden",
-        willChange: isDragging ? "transform" : undefined,
-      }}
+      style={nodeStyle}
       className="absolute top-0 left-0 select-none"
     >
       <m.div
         data-canvas-node-motion="true"
-        initial={shouldAnimateMotion ? { opacity: 0, scale: 0.95, y: 6 } : false}
+        initial={shouldAnimateMotion ? WORKFLOW_NODE_INITIAL : false}
         animate={resolveCanvasNodeMotionState(shouldAnimateMotion, isDragging, 0, 1.018)}
         transition={isDragging ? SPRING_MOUSE : SPRING_PANEL}
         className={`relative flex size-full flex-col rounded-2xl border bg-card-bg-solid text-right transition-colors duration-150 ease-out [backface-visibility:hidden] ${borderClass}`}
@@ -468,9 +546,7 @@ export default React.memo(function WorkflowNodeCard({
 
         <div
           className="flex min-h-0 flex-1 flex-col justify-between gap-2 p-3 text-xs"
-          onPointerDown={(e) => {
-            if (e.button !== 2 && e.pointerType !== "touch") e.stopPropagation();
-          }}
+          onPointerDown={STOP_NON_TOUCH_POINTER_DOWN}
         >
           <WorkflowNodeBodyRouter
             node={node}

@@ -2,7 +2,14 @@
 
 import type { LucideIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
-import { Activity, type ComponentProps, useDeferredValue, useEffect, useState } from "react";
+import React, {
+  Activity,
+  type ComponentProps,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useState,
+} from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { HoldConfirmButton } from "@/components/microinteractions/hold-confirm";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
@@ -24,15 +31,27 @@ import {
   type SettingsTabId,
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
-import { persistStoreConfigToCloudflare } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
-import { publishDeleteAuxNodeCommand, publishDeleteSegmentCommand } from "@/features/iot";
+import {
+  persistStoreConfigToCloudflare,
+  publishDeleteAuxNodeCommand,
+  publishDeleteSegmentCommand,
+  useIoTStore,
+} from "@/features/iot";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import {
   FormPanelSkeleton,
   ListPanelSkeleton,
   WorkflowStudioSkeleton,
 } from "./WorkspaceSectionSkeletons";
+
+const PLACEHOLDER_BANNER_SLIDE = { direction: "down", offset: 6 } as const;
+const SETTINGS_PANEL_SLIDE = { direction: "up", offset: 10 } as const;
+const SETTINGS_PANEL_TRANSITION = { duration: 0.2, ease: [0.22, 1, 0.36, 1] } as const;
+
+const MODULES_TAB_MAP = new Map(MODULES_TABS.map((tab) => [tab.id, tab]));
+const LIGHTING_TAB_MAP = new Map(LIGHTING_TABS.map((tab) => [tab.id, tab]));
+const AUTOMATIONS_TAB_MAP = new Map(AUTOMATIONS_TABS.map((tab) => [tab.id, tab]));
+const SETTINGS_TAB_MAP = new Map(SETTINGS_TABS.map((tab) => [tab.id, tab]));
 
 const AutomationForm = createRetryableLazy(() => import("@/features/iot/public/AutomationForm"), {
   loading: <FormPanelSkeleton />,
@@ -150,26 +169,25 @@ function useActiveSubsectionMeta(view: WorkspaceSectionView) {
   const rawActiveSettingsTab = useIoTStore((state) => state.activeSettingsTab);
 
   if (view === "modules") {
-    const found = MODULES_TABS.find((t) => t.id === activeModulesTab) ?? MODULES_TABS[0];
+    const found = MODULES_TAB_MAP.get(activeModulesTab) ?? MODULES_TABS[0];
 
     return { title: found.title, icon: found.icon };
   }
 
   if (view === "lighting") {
-    const found = LIGHTING_TABS.find((t) => t.id === activeLightingTab) ?? LIGHTING_TABS[0];
+    const found = LIGHTING_TAB_MAP.get(activeLightingTab) ?? LIGHTING_TABS[0];
 
     return { title: found.title, icon: found.icon };
   }
 
   if (view === "automations") {
-    const found =
-      AUTOMATIONS_TABS.find((t) => t.id === activeAutomationsTab) ?? AUTOMATIONS_TABS[0];
+    const found = AUTOMATIONS_TAB_MAP.get(activeAutomationsTab) ?? AUTOMATIONS_TABS[0];
 
     return { title: found.title, icon: found.icon };
   }
 
   const resolvedSettingsTab = resolveSettingsTabId(rawActiveSettingsTab);
-  const found = SETTINGS_TABS.find((t) => t.id === resolvedSettingsTab) ?? SETTINGS_TABS[0];
+  const found = SETTINGS_TAB_MAP.get(resolvedSettingsTab) ?? SETTINGS_TABS[0];
 
   return { title: found.title, icon: found.icon };
 }
@@ -188,7 +206,7 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
   return (
     <Container
       size="lg"
-      className="@container/workspace max-w-5xl space-y-3 px-0 py-1 text-right sm:space-y-6 sm:px-4 sm:py-6 lg:px-6 @lg/workspace:py-8"
+      className="@container/workspace max-w-5xl space-y-3 px-0 py-1 text-start sm:space-y-6 sm:px-4 sm:py-6 lg:px-6 @lg/workspace:py-8"
       dir="rtl"
     >
       <header className="flex items-center justify-between gap-2.5 border-b border-border-color pb-3 sm:pb-5 md:items-end md:pb-6">
@@ -205,9 +223,9 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
               key={`${view}-${activeSubsection.title}`}
               as="h1"
               text={activeSubsection.title}
-              stagger={0.045}
-              blur={6}
-              yOffset="22%"
+              stagger={0.04}
+              blur={4}
+              yOffset="20%"
               className="min-w-0 truncate text-lg font-bold leading-snug tracking-tight text-balance text-text-primary sm:text-[1.75rem] lg:text-[2rem]"
             />
           </div>
@@ -222,27 +240,38 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
   );
 }
 
+interface SubsectionTabsProps<T extends string> {
+  items: ReadonlyArray<{ id: T; compactTitle: string; icon: LucideIcon }>;
+  activeId: T;
+  onSelect: (id: T) => void;
+  ariaLabel: string;
+  stretch?: boolean;
+}
+
 function SubsectionTabs<T extends string>({
   items,
   activeId,
   onSelect,
   ariaLabel,
   stretch = false,
-}: {
-  items: ReadonlyArray<{ id: T; compactTitle: string; icon: LucideIcon }>;
-  activeId: T;
-  onSelect: (id: T) => void;
-  ariaLabel: string;
-  stretch?: boolean;
-}) {
+}: SubsectionTabsProps<T>) {
+  const handleValueChange = useCallback(
+    (nextId: string) => {
+      for (let i = 0; i < items.length; i += 1) {
+        if (items[i].id === nextId) {
+          onSelect(items[i].id);
+
+          return;
+        }
+      }
+    },
+    [items, onSelect],
+  );
+
   return (
     <Tabs
       value={activeId}
-      onValueChange={(nextId) => {
-        const selectedTab = items.find((tab) => tab.id === nextId);
-
-        if (selectedTab) onSelect(selectedTab.id);
-      }}
+      onValueChange={handleValueChange}
       variant="pill"
       icons="selected"
       sound
@@ -265,7 +294,7 @@ function SubsectionTabs<T extends string>({
               className={
                 stretch
                   ? "min-h-11 min-w-0 flex-1 px-2 py-1.5 text-xs font-semibold"
-                  : "min-h-9 px-3 py-1.5 text-xs font-semibold sm:px-3.5 sm:text-xs"
+                  : "min-h-11 sm:min-h-9 px-3 py-1.5 text-xs font-semibold sm:px-3.5 sm:text-xs"
               }
             >
               {tab.compactTitle}
@@ -286,14 +315,14 @@ function useVisitedTabs<T extends string>(activeTab: T) {
     );
   }, [activeTab]);
 
-  const markVisited = (tab: T) => {
+  const markVisited = useCallback((tab: T) => {
     setVisitedTabs((visited) => (visited.has(tab) ? visited : new Set(visited).add(tab)));
-  };
+  }, []);
 
   return { visitedTabs, markVisited };
 }
 
-function ModulesWorkspace() {
+const ModulesWorkspace = React.memo(function ModulesWorkspace() {
   const { handleAddSegment, handleRemoveSegment, targetPlaceholderId, clearTargetPlaceholder } =
     useDashboard();
 
@@ -308,10 +337,28 @@ function ModulesWorkspace() {
   const { visitedTabs: visitedModulesTabs, markVisited: markModuleTabVisited } =
     useVisitedTabs<ModulesTabId>(activeModulesTab);
 
-  const handleModulesTabSelect = (tab: ModulesTabId) => {
-    markModuleTabVisited(tab);
-    setActiveModulesTab(tab);
-  };
+  const handleModulesTabSelect = useCallback(
+    (tab: ModulesTabId) => {
+      markModuleTabVisited(tab);
+      setActiveModulesTab(tab);
+    },
+    [markModuleTabVisited, setActiveModulesTab],
+  );
+
+  const handleCloseAddForm = useCallback(() => {
+    if (targetPlaceholderId) {
+      setActiveWorkspaceView("home");
+    }
+  }, [setActiveWorkspaceView, targetPlaceholderId]);
+
+  const handleRequestAddSegment = useCallback(() => {
+    setActiveModulesTab("add");
+  }, [setActiveModulesTab]);
+
+  const handleCancelPlaceholder = useCallback(() => {
+    clearTargetPlaceholder();
+    setActiveWorkspaceView("home");
+  }, [clearTargetPlaceholder, setActiveWorkspaceView]);
 
   const shouldRenderAddForm = activeModulesTab === "add" || visitedModulesTabs.has("add");
   const shouldRenderSegmentList = activeModulesTab === "list" || visitedModulesTabs.has("list");
@@ -319,7 +366,7 @@ function ModulesWorkspace() {
   const shouldRenderPersonalization =
     activeModulesTab === "customize" || visitedModulesTabs.has("customize");
 
-  const handleDevelopmentReset = async () => {
+  const handleDevelopmentReset = useCallback(async () => {
     if (!FEATURE_FLAGS.developerReset || isResettingDevelopmentData) return;
 
     setIsResettingDevelopmentData(true);
@@ -384,7 +431,7 @@ function ModulesWorkspace() {
     } finally {
       setIsResettingDevelopmentData(false);
     }
-  };
+  }, [isResettingDevelopmentData]);
 
   const targetPlaceholder = targetPlaceholderId
     ? segments.find((seg) => seg.id === targetPlaceholderId)
@@ -407,8 +454,10 @@ function ModulesWorkspace() {
           onClick={() => openAuxNodeModal()}
           aria-label="افزودن برد کمکی"
           className={
-            "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-semibold text-text-secondary hover:border-accent3/60 hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 " +
-            (animationsEnabled ? "transition-colors duration-150" : "transition-none") +
+            "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-semibold text-text-secondary hover:border-accent3/60 hover:bg-card-hover-bg hover:text-text-primary active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 " +
+            (animationsEnabled
+              ? "transition-[background-color,border-color,color,transform] duration-150"
+              : "transition-none") +
             " motion-reduce:transition-none sm:w-auto sm:text-sm"
           }
         >
@@ -448,7 +497,7 @@ function ModulesWorkspace() {
       <AutoHeight deps={[Boolean(targetPlaceholder)]} className="-mx-1 px-1 py-0.5">
         <AnimatePresence initial={false}>
           {targetPlaceholder && (
-            <Effect key="target-placeholder-banner" fade slide={{ direction: "down", offset: 6 }}>
+            <Effect key="target-placeholder-banner" fade slide={PLACEHOLDER_BANNER_SLIDE}>
               <Alert
                 variant="info"
                 className="!flex !flex-wrap !items-center !justify-between !gap-3 !border-accent3-medium !bg-accent3-transparent text-sm text-text-primary"
@@ -461,11 +510,8 @@ function ModulesWorkspace() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    clearTargetPlaceholder();
-                    setActiveWorkspaceView("home");
-                  }}
-                  className="cursor-pointer rounded-md border border-border-color bg-card-bg px-3 py-1 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  onClick={handleCancelPlaceholder}
+                  className="inline-flex min-h-11 sm:min-h-9 cursor-pointer touch-manipulation items-center rounded-md border border-border-color bg-card-bg px-3 text-xs font-medium text-text-secondary transition-[color,transform] duration-150 hover:text-text-primary active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   انصراف و بازگشت
                 </button>
@@ -481,11 +527,7 @@ function ModulesWorkspace() {
           <div className="min-w-0">
             <AddSegmentForm
               onAddSegment={handleAddSegment}
-              onClose={() => {
-                if (targetPlaceholderId) {
-                  setActiveWorkspaceView("home");
-                }
-              }}
+              onClose={handleCloseAddForm}
               segments={segments}
               animationsEnabled={animationsEnabled}
               targetPlaceholder={targetPlaceholder}
@@ -501,7 +543,7 @@ function ModulesWorkspace() {
               <SegmentList
                 segments={segments}
                 onRemoveSegment={handleRemoveSegment}
-                onRequestAdd={() => setActiveModulesTab("add")}
+                onRequestAdd={handleRequestAddSegment}
               />
             </div>
           </div>
@@ -519,19 +561,22 @@ function ModulesWorkspace() {
       </Activity>
     </div>
   );
-}
+});
 
-function AutomationsWorkspace() {
+const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
   const setActiveAutomationsTab = useIoTStore((state) => state.setActiveAutomationsTab);
 
   const { visitedTabs: visitedAutomationTabs, markVisited: markAutomationTabVisited } =
     useVisitedTabs<AutomationsTabId>(activeAutomationsTab);
 
-  const handleAutomationTabSelect = (tab: AutomationsTabId) => {
-    markAutomationTabVisited(tab);
-    setActiveAutomationsTab(tab);
-  };
+  const handleAutomationTabSelect = useCallback(
+    (tab: AutomationsTabId) => {
+      markAutomationTabVisited(tab);
+      setActiveAutomationsTab(tab);
+    },
+    [markAutomationTabVisited, setActiveAutomationsTab],
+  );
 
   const shouldRenderAutomationForm =
     activeAutomationsTab === "create" || visitedAutomationTabs.has("create");
@@ -561,7 +606,7 @@ function AutomationsWorkspace() {
       </AutomationProvider>
     </div>
   );
-}
+});
 
 function WorkflowsCanvasSection() {
   const { handleTogglePin, handleSetPinState } = useDashboardActions();
@@ -573,7 +618,11 @@ function WorkflowsCanvasSection() {
   );
 }
 
-function ActiveSettingsPanel({ activeTab }: { activeTab: string }) {
+const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
+  activeTab,
+}: {
+  activeTab: string;
+}) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
   const setAnimationsEnabled = useIoTStore((state) => state.setAnimationsEnabled);
   const headerTitle = useIoTStore((state) => state.headerTitle);
@@ -608,9 +657,9 @@ function ActiveSettingsPanel({ activeTab }: { activeTab: string }) {
     default:
       return <LayoutSection headerTitle={headerTitle} setHeaderTitle={setHeaderTitle} />;
   }
-}
+});
 
-function SettingsWorkspace() {
+const SettingsWorkspace = React.memo(function SettingsWorkspace() {
   const rawActiveTab = useIoTStore((state) => state.activeSettingsTab);
   const setActiveTab = useIoTStore((state) => state.setActiveSettingsTab);
   const activeTab = resolveSettingsTabId(rawActiveTab);
@@ -619,12 +668,15 @@ function SettingsWorkspace() {
   const { visitedTabs: visitedSettingsTabs, markVisited: markSettingsTabVisited } =
     useVisitedTabs<SettingsTabId>(deferredActiveTab);
 
-  const activeSettings = SETTINGS_TABS.find((tab) => tab.id === activeTab) ?? SETTINGS_TABS[0];
+  const activeSettings = SETTINGS_TAB_MAP.get(activeTab) ?? SETTINGS_TABS[0];
 
-  const handleSettingsTabSelect = (tab: SettingsTabId) => {
-    markSettingsTabVisited(tab);
-    setActiveTab(tab);
-  };
+  const handleSettingsTabSelect = useCallback(
+    (tab: SettingsTabId) => {
+      markSettingsTabVisited(tab);
+      setActiveTab(tab);
+    },
+    [markSettingsTabVisited, setActiveTab],
+  );
 
   return (
     <div className="min-w-0 space-y-3 sm:space-y-4">
@@ -652,9 +704,8 @@ function SettingsWorkspace() {
                     {shouldRenderPanel && (
                       <Effect
                         fade
-                        blur={{ initialBlur: 5, blur: 0 }}
-                        slide={{ direction: "up", offset: 12 }}
-                        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                        slide={SETTINGS_PANEL_SLIDE}
+                        transition={SETTINGS_PANEL_TRANSITION}
                       >
                         <ActiveSettingsPanel activeTab={tab.id} />
                       </Effect>
@@ -668,4 +719,4 @@ function SettingsWorkspace() {
       </div>
     </div>
   );
-}
+});

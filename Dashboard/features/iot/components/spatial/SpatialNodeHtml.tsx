@@ -9,7 +9,8 @@
  */
 
 import { ArrowUpDown, GripHorizontal, Pencil } from "lucide-react";
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
@@ -19,6 +20,7 @@ import { createCanvasGroupNodeSelector } from "@/features/iot/components/canvas/
 import type { CanvasGroupHandlers } from "@/features/iot/components/canvas/canvasTypes";
 import CardBody from "@/features/iot/components/sortable-segment-card/components/CardBody";
 import SegmentActions from "@/features/iot/components/sortable-segment-card/components/SegmentActions";
+import { EMPTY_PERSONALIZATION_STYLE } from "@/features/iot/components/sortable-segment-card/hooks/segmentPersonalizationStyle";
 import { useAutoOffTimer } from "@/features/iot/components/sortable-segment-card/hooks/useAutoOffTimer";
 import { useCardHeaderLayout } from "@/features/iot/components/sortable-segment-card/hooks/useCardHeaderLayout";
 import { useOptimisticPinState } from "@/features/iot/components/sortable-segment-card/hooks/useOptimisticPinState";
@@ -33,14 +35,18 @@ import { SPATIAL_PX_PER_UNIT } from "./spatialGeometry";
 import type { SpatialNodeTransform, SpatialResizeDirection } from "./spatialTypes";
 
 // SAFETY: React CSSProperties supports custom properties
-const CARD_SPACING_STYLE: React.CSSProperties = { "--card-spacing": "0px" } as React.CSSProperties;
+const CARD_SPACING_STYLE: React.CSSProperties = Object.freeze({
+  "--card-spacing": "0px",
+}) as React.CSSProperties;
+
+const TOUCH_ACTION_NONE_STYLE: React.CSSProperties = Object.freeze({ touchAction: "none" });
 
 function stopControlPointerPropagation(event: React.PointerEvent<HTMLElement>) {
   // Always prevent OrbitControls from grabbing taps/drags inside interactive UI controls
   event.stopPropagation();
 }
 
-function SpatialResizeHandles({
+const SpatialResizeHandles = React.memo(function SpatialResizeHandles({
   nodeId,
   ariaLabel,
   isSelected,
@@ -55,10 +61,13 @@ function SpatialResizeHandles({
     event: React.PointerEvent<HTMLElement>,
   ) => void;
 }) {
-  const handleDown = (dir: SpatialResizeDirection) => (event: React.PointerEvent<HTMLElement>) => {
-    event.stopPropagation();
-    onStartResize(nodeId, dir, event);
-  };
+  const handleDown = useCallback(
+    (dir: SpatialResizeDirection) => (event: React.PointerEvent<HTMLElement>) => {
+      event.stopPropagation();
+      onStartResize(nodeId, dir, event);
+    },
+    [nodeId, onStartResize],
+  );
 
   const cornerStateClass = isSelected
     ? "border-accent3 opacity-100"
@@ -71,28 +80,28 @@ function SpatialResizeHandles({
         role="presentation"
         aria-hidden="true"
         onPointerDown={handleDown("e")}
-        style={{ touchAction: "none" }}
+        style={TOUCH_ACTION_NONE_STYLE}
         className="absolute inset-y-4 -right-1.5 z-20 w-3 cursor-ew-resize"
       />
       <span
         role="presentation"
         aria-hidden="true"
         onPointerDown={handleDown("w")}
-        style={{ touchAction: "none" }}
+        style={TOUCH_ACTION_NONE_STYLE}
         className="absolute inset-y-4 -left-1.5 z-20 w-3 cursor-ew-resize"
       />
       <span
         role="presentation"
         aria-hidden="true"
         onPointerDown={handleDown("n")}
-        style={{ touchAction: "none" }}
+        style={TOUCH_ACTION_NONE_STYLE}
         className="absolute inset-x-5 -top-1.5 z-20 h-3 cursor-ns-resize"
       />
       <span
         role="presentation"
         aria-hidden="true"
         onPointerDown={handleDown("s")}
-        style={{ touchAction: "none" }}
+        style={TOUCH_ACTION_NONE_STYLE}
         className="absolute inset-x-5 -bottom-1.5 z-20 h-3 cursor-ns-resize"
       />
 
@@ -101,35 +110,39 @@ function SpatialResizeHandles({
         type="button"
         aria-label={ariaLabel}
         onPointerDown={handleDown("ne")}
-        style={{ touchAction: "none" }}
+        style={TOUCH_ACTION_NONE_STYLE}
         className={`absolute -top-1.5 -right-1.5 z-30 size-4 cursor-nesw-resize rounded-tr-[14px] border-t-2 border-r-2 bg-transparent transition-opacity ${cornerStateClass}`}
       />
       <button
         type="button"
         aria-label={ariaLabel}
         onPointerDown={handleDown("nw")}
-        style={{ touchAction: "none" }}
+        style={TOUCH_ACTION_NONE_STYLE}
         className={`absolute -top-1.5 -left-1.5 z-30 size-4 cursor-nwse-resize rounded-tl-[14px] border-t-2 border-l-2 bg-transparent transition-opacity ${cornerStateClass}`}
       />
       <button
         type="button"
         aria-label={ariaLabel}
         onPointerDown={handleDown("se")}
-        style={{ touchAction: "none" }}
+        style={TOUCH_ACTION_NONE_STYLE}
         className={`absolute -right-1.5 -bottom-1.5 z-30 size-4 cursor-nwse-resize rounded-br-[14px] border-r-2 border-b-2 bg-transparent transition-opacity ${cornerStateClass}`}
       />
       <button
         type="button"
         aria-label={ariaLabel}
         onPointerDown={handleDown("sw")}
-        style={{ touchAction: "none" }}
+        style={TOUCH_ACTION_NONE_STYLE}
         className={`absolute -bottom-1.5 -left-1.5 z-30 size-4 cursor-nesw-resize rounded-bl-[14px] border-b-2 border-l-2 bg-transparent transition-opacity ${cornerStateClass}`}
       />
     </>
   );
-}
+});
 
-function SpatialDimensionBadge({ transform }: { transform: SpatialNodeTransform }) {
+const SpatialDimensionBadge = React.memo(function SpatialDimensionBadge({
+  transform,
+}: {
+  transform: SpatialNodeTransform;
+}) {
   return (
     <div
       dir="ltr"
@@ -139,7 +152,7 @@ function SpatialDimensionBadge({ transform }: { transform: SpatialNodeTransform 
       {transform.depth.toFixed(2)}
     </div>
   );
-}
+});
 
 interface SpatialSegmentHtmlCardProps extends TrellisSegmentHandlers {
   nodeId: string;
@@ -185,7 +198,19 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
   onSetupPlaceholder,
 }: SpatialSegmentHtmlCardProps) {
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
-  const personalizationStyle = useSegmentPersonalizationStyle(segment.id, segment.group?.trim() || "Test");
+
+  const personalizationStyle = useSegmentPersonalizationStyle(
+    segment.id,
+    segment.group?.trim() || "Test",
+  );
+
+  const cardStyle = useMemo(() => {
+    if (personalizationStyle === EMPTY_PERSONALIZATION_STYLE) {
+      return CARD_SPACING_STYLE;
+    }
+
+    return { ...CARD_SPACING_STYLE, ...personalizationStyle };
+  }, [personalizationStyle]);
 
   const { effectivePinOn, handleTogglePinOptimistic, handleSetPinStateOptimistic } =
     useOptimisticPinState({
@@ -242,6 +267,16 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
     autoOffMenuRef,
   } = useCardHeaderLayout(segment.id);
 
+  const autoOffMenuProps = useMemo(
+    () => ({
+      showAutoOffMenu,
+      setShowAutoOffMenu,
+      autoOffButtonRef,
+      autoOffMenuRef,
+    }),
+    [showAutoOffMenu, setShowAutoOffMenu, autoOffButtonRef, autoOffMenuRef],
+  );
+
   const mode = segment.mode || "switch";
 
   const buttonProps = useSegmentButtonProps({
@@ -266,6 +301,19 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
   const isCompact = widthPx < 235 || heightPx < 142;
   const isPlaceholder = segment.type === "placeholder";
 
+  const containerStyle = useMemo<React.CSSProperties>(
+    () => ({
+      position: "absolute",
+      top: 0,
+      left: 0,
+      width: widthPx,
+      height: heightPx,
+      transformStyle: "preserve-3d",
+      backfaceVisibility: "hidden",
+    }),
+    [widthPx, heightPx],
+  );
+
   const borderClass = isDragging
     ? "border-accent3 ring-2 ring-accent3/45"
     : isSelected
@@ -274,7 +322,7 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
         ? "border-accent3/80"
         : "border-border-color";
 
-  const bindRef = React.useCallback(
+  const bindRef = useCallback(
     (el: HTMLDivElement | null) => {
       registerElement(nodeId, el);
     },
@@ -286,20 +334,12 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
       ref={bindRef}
       data-spatial-node-id={nodeId}
       dir="rtl"
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        width: widthPx,
-        height: heightPx,
-        transformStyle: "preserve-3d",
-        backfaceVisibility: "hidden",
-      }}
+      style={containerStyle}
       className="pointer-events-auto select-none"
     >
       <Card
         className={`@container/segment relative flex size-full flex-col justify-between !gap-0 !overflow-visible !rounded-[14px] bg-card-bg-solid !p-0 !ring-0 border transition-colors duration-150 ${borderClass}`}
-        style={{ ...CARD_SPACING_STYLE, ...personalizationStyle }}
+        style={cardStyle}
       >
         {isResizing && <SpatialDimensionBadge transform={transform} />}
 
@@ -315,7 +355,7 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
               onSelect(nodeId);
             }
           }}
-          style={isLocked ? undefined : { touchAction: "none" }}
+          style={isLocked ? undefined : TOUCH_ACTION_NONE_STYLE}
           className={`flex h-8 shrink-0 items-center justify-between gap-1.5 rounded-t-[13px] border-b border-border-color/65 bg-secondary/75 px-2 text-[11px] ${
             isLocked ? "cursor-default" : "cursor-grab active:cursor-grabbing"
           }`}
@@ -339,7 +379,7 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
                         event.stopPropagation();
                         onStartResize(nodeId, "z", event);
                       }}
-                      style={{ touchAction: "none" }}
+                      style={TOUCH_ACTION_NONE_STYLE}
                       className="inline-flex size-5 shrink-0 cursor-ns-resize items-center justify-center rounded border border-border-color/70 bg-card-bg-solid text-text-muted transition-colors hover:border-accent3 hover:text-accent3"
                     >
                       <ArrowUpDown className="size-3" aria-hidden="true" />
@@ -393,12 +433,7 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
                 menuPosition={menuPosition}
                 buttonRef={buttonRef}
                 menuRef={menuRef}
-                autoOffMenuProps={{
-                  showAutoOffMenu,
-                  setShowAutoOffMenu,
-                  autoOffButtonRef,
-                  autoOffMenuRef,
-                }}
+                autoOffMenuProps={autoOffMenuProps}
               />
             )}
           </div>
@@ -513,13 +548,13 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
   onUpdateSegmentAutoOff,
   onSetupPlaceholder,
 }: SpatialGroupHtmlCardProps) {
-  const selectGroupNodeState = React.useMemo(
+  const selectGroupNodeState = useMemo(
     () => createCanvasGroupNodeSelector(groupName, groupSegments),
     [groupName, groupSegments],
   );
 
   const { groupIcon, auxNode, auxUsedCount, openAuxNodeModal, activeCount, controllableCount } =
-    useIoTStore(selectGroupNodeState);
+    useIoTStore(useShallow(selectGroupNodeState));
 
   const lastGroupPulseRef = useRef(0);
 
@@ -555,6 +590,19 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
   const heightPx = Math.round(transform.height * SPATIAL_PX_PER_UNIT);
   const isCompactContainer = widthPx < 320;
 
+  const containerStyle = useMemo<React.CSSProperties>(
+    () => ({
+      position: "absolute",
+      top: 0,
+      left: 0,
+      width: widthPx,
+      height: heightPx,
+      transformStyle: "preserve-3d",
+      backfaceVisibility: "hidden",
+    }),
+    [widthPx, heightPx],
+  );
+
   const borderClass = isDragging
     ? "border-accent3 ring-2 ring-accent3/45"
     : isSelected
@@ -563,14 +611,14 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
         ? "border-accent3/70"
         : "border-border-color";
 
-  const bindRef = React.useCallback(
+  const bindRef = useCallback(
     (el: HTMLDivElement | null) => {
       registerElement(nodeId, el);
     },
     [nodeId, registerElement],
   );
 
-  const handleScrollAreaWheel = React.useCallback((event: React.WheelEvent<HTMLDivElement>) => {
+  const handleScrollAreaWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
     const scrollEl = event.currentTarget.querySelector<HTMLElement>("[data-canvas-scroll-area]");
 
     if (!scrollEl) return;
@@ -594,15 +642,7 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
       ref={bindRef}
       data-spatial-node-id={nodeId}
       dir="rtl"
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        width: widthPx,
-        height: heightPx,
-        transformStyle: "preserve-3d",
-        backfaceVisibility: "hidden",
-      }}
+      style={containerStyle}
       className="pointer-events-auto select-none"
     >
       <div
@@ -622,7 +662,7 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
               onSelect(nodeId);
             }
           }}
-          style={isLocked ? undefined : { touchAction: "none" }}
+          style={isLocked ? undefined : TOUCH_ACTION_NONE_STYLE}
           className={`flex shrink-0 items-center justify-between gap-2 rounded-t-[13px] border-b border-border-color bg-card-hover-bg px-3 py-2 ${
             isLocked ? "cursor-default" : "cursor-grab active:cursor-grabbing"
           }`}
@@ -646,7 +686,7 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
                         event.stopPropagation();
                         onStartResize(nodeId, "z", event);
                       }}
-                      style={{ touchAction: "none" }}
+                      style={TOUCH_ACTION_NONE_STYLE}
                       className="inline-flex size-6 shrink-0 cursor-ns-resize items-center justify-center rounded-md border border-border-color/75 bg-card-bg-solid text-text-muted transition-colors hover:border-accent3 hover:text-accent3"
                     >
                       <ArrowUpDown className="size-3.5" aria-hidden="true" />

@@ -1,9 +1,13 @@
-import type { RefCallback } from "react";
+import React, { type RefCallback, useMemo } from "react";
 import { GripVertical } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { SegmentData } from "../core/types";
 import { useCardHeaderLayout } from "../hooks/useCardHeaderLayout";
 import SegmentActions from "./SegmentActions";
+
+const STOP_POINTER_DOWN = (event: React.PointerEvent<HTMLDivElement>) => {
+  event.stopPropagation();
+};
 
 interface CardHeaderProps {
   segment: SegmentData;
@@ -24,7 +28,7 @@ interface CardHeaderProps {
  * as a sibling of the full-card Toggle button so dragging or opening settings
  * does not trigger the device relay.
  */
-export default function CardHeader({
+function CardHeader({
   segment,
   isPinOn,
   isUltraCompact,
@@ -48,19 +52,22 @@ export default function CardHeader({
     autoOffMenuRef,
   } = useCardHeaderLayout(segment.id);
 
-  const autoOffMenuProps = {
-    showAutoOffMenu,
-    setShowAutoOffMenu,
-    autoOffButtonRef,
-    autoOffMenuRef,
-  };
+  const autoOffMenuProps = useMemo(
+    () => ({
+      showAutoOffMenu,
+      setShowAutoOffMenu,
+      autoOffButtonRef,
+      autoOffMenuRef,
+    }),
+    [showAutoOffMenu, setShowAutoOffMenu, autoOffButtonRef, autoOffMenuRef],
+  );
 
   return (
     <div
       className={`absolute z-20 flex items-center gap-1 ${
         isUltraCompact ? "top-2 end-2" : "top-2.5 end-2.5"
       }`}
-      onPointerDown={(e) => e.stopPropagation()}
+      onPointerDown={STOP_POINTER_DOWN}
     >
       <Tooltip>
         <TooltipTrigger
@@ -69,7 +76,7 @@ export default function CardHeader({
               type="button"
               ref={handleRef}
               aria-label={`جابه‌جایی کارت ${segment.title}`}
-              className={`touch-none flex items-center justify-center rounded-lg border border-transparent text-text-muted md:hover:text-text-primary md:hover:bg-secondary md:hover:border-border-color focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-grab active:cursor-grabbing transition-colors shrink-0 ${
+              className={`touch-none flex items-center justify-center rounded-lg border border-transparent text-text-muted md:hover:text-text-primary md:hover:bg-secondary md:hover:border-border-color active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-grab active:cursor-grabbing transition-[color,background-color,border-color,transform] duration-150 shrink-0 ${
                 isUltraCompact ? "size-6" : "size-7"
               }`}
             >
@@ -100,3 +107,5 @@ export default function CardHeader({
     </div>
   );
 }
+
+export default React.memo(CardHeader);

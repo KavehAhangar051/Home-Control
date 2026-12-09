@@ -5,6 +5,7 @@ import { m, useInView } from "motion/react";
 import * as React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { DURATION, EASE_OUT } from "@/lib/ease";
+import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 import { isJsonNumber } from "@/lib/json";
 import { cn } from "@/lib/utils";
 
@@ -56,20 +57,39 @@ function parseTransitionTiming(value: Transition | undefined): TransitionTiming 
   };
 }
 
-function resolveBlurExit(transition: Transition | undefined) {
+const LITE_BLUR_INITIAL = { opacity: 0.01, y: 4 } as const;
+const LITE_BLUR_ANIMATE = { opacity: 1, y: 0 } as const;
+
+const LITE_BLUR_EXIT = {
+  opacity: 0,
+  transition: { duration: 0.14, ease: EASE_OUT },
+} as const;
+
+const REDUCED_BLUR_EXIT = { opacity: 0, transition: { duration: 0 } } as const;
+const ZERO_DURATION_TRANSITION = { duration: 0 } as const;
+
+function resolveBlurExit(transition: Transition | undefined, isLiteTier: boolean) {
   const { duration } = parseTransitionTiming(transition);
 
   if (duration !== undefined) {
-    const scaled = Number((duration * DURATION.exitRatio).toFixed(3));
+    const scaled = Math.round(duration * DURATION.exitRatio * 1000) * 0.001;
+    const clamped = scaled < 0.06 ? 0.06 : scaled > 0.18 ? 0.18 : scaled;
+
+    if (isLiteTier) {
+      return {
+        opacity: 0,
+        transition: { duration: clamped, ease: EASE_OUT },
+      } as const;
+    }
 
     return {
       opacity: 0,
       filter: "blur(6px)",
-      transition: { duration: Math.min(0.18, Math.max(0.06, scaled)), ease: EASE_OUT },
+      transition: { duration: clamped, ease: EASE_OUT },
     } as const;
   }
 
-  return DEFAULT_BLUR_EXIT;
+  return isLiteTier ? LITE_BLUR_EXIT : DEFAULT_BLUR_EXIT;
 }
 
 function getNumericTransitionDelay(value: Transition): number {
@@ -93,13 +113,14 @@ function BlurInView({
   delay = 0,
   inViewMargin = "0px",
   inViewOnce = true,
+  isLiteTier,
   transition,
   exit,
   className,
   style,
   children,
   ...props
-}: Omit<BlurProps, "inView">) {
+}: Omit<BlurProps, "inView"> & { isLiteTier: boolean }) {
   const ref = React.useRef<HTMLDivElement | null>(null);
 
   const isInView = useInView(ref, {
@@ -113,27 +134,35 @@ function BlurInView({
   return (
     <m.div
       ref={ref}
-      initial={{ opacity: 0.01, filter: `blur(${safeInitialBlur}px)` }}
+      initial={
+        isLiteTier ? LITE_BLUR_INITIAL : { opacity: 0.01, filter: `blur(${safeInitialBlur}px)` }
+      }
       animate={
         isInView
-          ? {
-              opacity: 1,
-              filter: `blur(${blur}px)`,
-              transitionEnd: {
-                filter: blur === 0 ? "none" : `blur(${blur}px)`,
-                willChange: "auto",
-              },
-            }
+          ? isLiteTier
+            ? LITE_BLUR_ANIMATE
+            : {
+                opacity: 1,
+                filter: `blur(${blur}px)`,
+                transitionEnd: {
+                  filter: blur === 0 ? "none" : `blur(${blur}px)`,
+                  willChange: "auto",
+                },
+              }
           : undefined
       }
-      exit={exit ?? resolveBlurExit(transition)}
+      exit={exit ?? resolveBlurExit(transition, isLiteTier)}
       transition={resolvedTransition}
       className={cn(className)}
-      style={{
-        willChange: "filter, opacity",
-        backfaceVisibility: "hidden",
-        ...style,
-      }}
+      style={
+        isLiteTier
+          ? style
+          : {
+              willChange: "filter, opacity",
+              backfaceVisibility: "hidden",
+              ...style,
+            }
+      }
       {...props}
     >
       {children}
@@ -164,6 +193,7 @@ function Blur({
   ...props
 }: BlurProps) {
   const reduceMotion = useDashboardReducedMotion();
+  const isLiteTier = useIsLitePerformanceTier();
 
   if (reduceMotion) {
     return (
@@ -173,8 +203,8 @@ function Blur({
         style={style}
         initial={false}
         animate={undefined}
-        exit={exit ?? { opacity: 0, transition: { duration: 0 } }}
-        transition={{ duration: 0 }}
+        exit={exit ?? REDUCED_BLUR_EXIT}
+        transition={ZERO_DURATION_TRANSITION}
       >
         {children}
       </m.div>
@@ -189,6 +219,7 @@ function Blur({
         delay={delay}
         inViewMargin={inViewMargin}
         inViewOnce={inViewOnce}
+        isLiteTier={isLiteTier}
         transition={transition}
         exit={exit}
         className={className}
@@ -206,20 +237,26 @@ function Blur({
 
   return (
     <m.div
-      initial={{ opacity: 0.01, filter: `blur(${safeInitialBlur}px)` }}
-      animate={{
-        opacity: 1,
-        filter: `blur(${blur}px)`,
-        transitionEnd: {
-          filter: blur === 0 ? "none" : `blur(${blur}px)`,
-          willChange: "auto",
-        },
-      }}
-      exit={exit ?? resolveBlurExit(transition)}
+      initial={
+        isLiteTier ? LITE_BLUR_INITIAL : { opacity: 0.01, filter: `blur(${safeInitialBlur}px)` }
+      }
+      animate={
+        isLiteTier
+          ? LITE_BLUR_ANIMATE
+          : {
+              opacity: 1,
+              filter: `blur(${blur}px)`,
+              transitionEnd: {
+                filter: blur === 0 ? "none" : `blur(${blur}px)`,
+                willChange: "auto",
+              },
+            }
+      }
+      exit={exit ?? resolveBlurExit(transition, isLiteTier)}
       transition={resolvedTransition}
       className={cn(className)}
       style={
-        skipMountAnim
+        skipMountAnim || isLiteTier
           ? style
           : {
               willChange: "filter, opacity",

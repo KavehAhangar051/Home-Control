@@ -31,6 +31,10 @@ import type { WorkflowDefinition, WorkflowEdge, WorkflowNode } from "./workflowT
 
 export type { ConnectingWireDraft };
 
+const PASSIVE_LISTENER: AddEventListenerOptions = { passive: true };
+const CAPTURE_PASSIVE_LISTENER: AddEventListenerOptions = { capture: true, passive: true };
+const PORT_DRAG_THRESHOLD_SQ = 36;
+
 export interface UseWorkflowInteractionsOptions {
   containerRef: React.RefObject<HTMLDivElement | null>;
   activeWorkflow: WorkflowDefinition | null;
@@ -153,6 +157,7 @@ export function useWorkflowInteractions({
       const activePointerId = e.pointerId;
       const isTouch = e.pointerType === "touch";
       const dragThreshold = isTouch ? 10 : 3;
+      const dragThresholdSq = dragThreshold * dragThreshold;
       const startClientX = e.clientX;
       const startClientY = e.clientY;
       let lastClientX = e.clientX;
@@ -181,7 +186,7 @@ export function useWorkflowInteractions({
         const rawDy = moveEvent.clientY - startClientY;
 
         if (!hasExceededThreshold) {
-          if (Math.hypot(rawDx, rawDy) < dragThreshold) return;
+          if (rawDx * rawDx + rawDy * rawDy < dragThresholdSq) return;
           hasExceededThreshold = true;
           onRecordUndoSnapshot?.();
           bringNodeToFront(nodeId, { transient: true });
@@ -282,20 +287,31 @@ export function useWorkflowInteractions({
 
         if (lastAppliedX === startNode.x && lastAppliedY === startNode.y) {
           transientGeometry.clearNodes();
+
+          if (startNode.kind === "group") return;
         }
 
-        const positionById = new Map<string, { x: number; y: number }>();
+        const singleNodeMove = transientEntries.length === 1;
+        let positionById: Map<string, WorkflowTransientPosition> | null = null;
 
-        for (const entry of transientEntries) {
-          positionById.set(entry.id, { x: entry.x, y: entry.y });
+        if (!singleNodeMove) {
+          positionById = new Map<string, WorkflowTransientPosition>();
+
+          for (let i = 0; i < transientEntries.length; i += 1) {
+            positionById.set(transientEntries[i].id, transientEntries[i]);
+          }
         }
 
         updateActiveWorkflow((wf) => {
-          const movedNodes = wf.nodes.map((n) => {
-            const pos = positionById.get(n.id);
+          const movedNodes = singleNodeMove
+            ? wf.nodes.map((n) =>
+                n.id === nodeId ? { ...n, x: lastAppliedX, y: lastAppliedY } : n,
+              )
+            : wf.nodes.map((n) => {
+                const pos = positionById?.get(n.id);
 
-            return pos ? { ...n, x: pos.x, y: pos.y } : n;
-          });
+                return pos ? { ...n, x: pos.x, y: pos.y } : n;
+              });
 
           if (startNode.kind === "group") {
             return { ...wf, nodes: movedNodes };
@@ -365,10 +381,10 @@ export function useWorkflowInteractions({
 
       activeCleanupRef.current?.();
       activeCleanupRef.current = cleanupListeners;
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onCancel);
-      window.addEventListener("pointerdown", onMultiTouchAbort, true);
+      window.addEventListener("pointermove", onMove, PASSIVE_LISTENER);
+      window.addEventListener("pointerup", onUp, PASSIVE_LISTENER);
+      window.addEventListener("pointercancel", onCancel, PASSIVE_LISTENER);
+      window.addEventListener("pointerdown", onMultiTouchAbort, CAPTURE_PASSIVE_LISTENER);
       window.addEventListener("blur", onAbort);
     },
     [
@@ -397,6 +413,7 @@ export function useWorkflowInteractions({
       const activePointerId = e.pointerId;
       const isTouch = e.pointerType === "touch";
       const resizeThreshold = isTouch ? 10 : 0;
+      const resizeThresholdSq = resizeThreshold * resizeThreshold;
       const startClientX = e.clientX;
       const startClientY = e.clientY;
       let lastAppliedX = startNode.x;
@@ -421,7 +438,7 @@ export function useWorkflowInteractions({
         const rawDy = moveEvent.clientY - startClientY;
 
         if (!hasExceededThreshold) {
-          if (Math.hypot(rawDx, rawDy) < resizeThreshold) return;
+          if (rawDx * rawDx + rawDy * rawDy < resizeThresholdSq) return;
           hasExceededThreshold = true;
           onRecordUndoSnapshot?.();
           bringNodeToFront(nodeId, { transient: true });
@@ -568,10 +585,10 @@ export function useWorkflowInteractions({
 
       activeCleanupRef.current?.();
       activeCleanupRef.current = cleanupListeners;
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onCancel);
-      window.addEventListener("pointerdown", onMultiTouchAbort, true);
+      window.addEventListener("pointermove", onMove, PASSIVE_LISTENER);
+      window.addEventListener("pointerup", onUp, PASSIVE_LISTENER);
+      window.addEventListener("pointercancel", onCancel, PASSIVE_LISTENER);
+      window.addEventListener("pointerdown", onMultiTouchAbort, CAPTURE_PASSIVE_LISTENER);
       window.addEventListener("blur", onAbort);
     },
     [
@@ -689,8 +706,13 @@ export function useWorkflowInteractions({
       let frameId: number | null = null;
 
       const onMove = (moveEvent: PointerEvent) => {
-        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 6) {
-          hasDragged = true;
+        if (!hasDragged) {
+          const dx = moveEvent.clientX - startX;
+          const dy = moveEvent.clientY - startY;
+
+          if (dx * dx + dy * dy > PORT_DRAG_THRESHOLD_SQ) {
+            hasDragged = true;
+          }
         }
 
         pendingMove = moveEvent;
@@ -730,8 +752,13 @@ export function useWorkflowInteractions({
         cleanupListeners();
         setMagneticTargetId(null);
 
-        if (Math.hypot(upEvent.clientX - startX, upEvent.clientY - startY) > 6) {
-          hasDragged = true;
+        if (!hasDragged) {
+          const dx = upEvent.clientX - startX;
+          const dy = upEvent.clientY - startY;
+
+          if (dx * dx + dy * dy > PORT_DRAG_THRESHOLD_SQ) {
+            hasDragged = true;
+          }
         }
 
         if (!hasDragged) {
@@ -760,9 +787,9 @@ export function useWorkflowInteractions({
 
       activeCleanupRef.current?.();
       activeCleanupRef.current = cleanupListeners;
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onAbort);
+      window.addEventListener("pointermove", onMove, PASSIVE_LISTENER);
+      window.addEventListener("pointerup", onUp, PASSIVE_LISTENER);
+      window.addEventListener("pointercancel", onAbort, PASSIVE_LISTENER);
       window.addEventListener("blur", onAbort);
     },
     [activeWorkflowRef, connectNodes, containerRef, transientGeometry],

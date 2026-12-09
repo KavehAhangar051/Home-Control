@@ -1,5 +1,7 @@
 "use client"
 
+import { type ReactNode, useMemo } from "react"
+import { isJsonString } from "@/lib/json"
 import { cn } from "@/lib/utils"
 import { clamp, cutValues, foldValue, stepValues } from "./math"
 import type { GaugeContextValue } from "./context"
@@ -17,10 +19,16 @@ import {
 import { useGauge } from "./context"
 
 const ON_TICK = 1e-9
+const DEFAULT_DIM_COLOR = fadeColor("currentColor", 15)
 
-const tickValues = ({ min, max, scale }: GaugeContextValue, count: number) => {
+const buildTickValues = (
+  min: number,
+  max: number,
+  closed: boolean,
+  count: number
+) => {
   const values = stepValues(min, max, count)
-  if (scale.closed) values.pop()
+  if (closed) values.pop()
   return values
 }
 
@@ -52,30 +60,42 @@ const CrossLines = ({
   lengthOf?: (value: number) => number
 }) => {
   const { scale, positionOf } = useGauge()
-  const each = typeof color === "function" ? color : undefined
+  const isStaticColor = isJsonString(color)
+  const each = isStaticColor ? undefined : color
+
+  const lines = useMemo(() => {
+    const items: ReactNode[] = []
+
+    for (let i = 0; i < values.length; i += 1) {
+      const value = values[i]
+      const half = (lengthOf ? lengthOf(value) : length) * 0.5
+      const pos = positionOf(value)
+      const a = scale.point(pos, offset - half)
+      const b = scale.point(pos, offset + half)
+
+      items.push(
+        <line
+          key={i}
+          x1={a.x}
+          y1={a.y}
+          x2={b.x}
+          y2={b.y}
+          stroke={each ? each(value) : undefined}
+        />
+      )
+    }
+
+    return items
+  }, [values, length, lengthOf, scale, positionOf, offset, each])
 
   return (
     <g
-      stroke={typeof color === "string" ? color : undefined}
+      stroke={isStaticColor ? color : undefined}
       strokeOpacity={opacity}
       strokeWidth={width}
       strokeLinecap={cap}
     >
-      {values.map((value, i) => {
-        const half = (lengthOf?.(value) ?? length) / 2
-        const a = scale.point(positionOf(value), offset - half)
-        const b = scale.point(positionOf(value), offset + half)
-        return (
-          <line
-            key={i}
-            x1={a.x}
-            y1={a.y}
-            x2={b.x}
-            y2={b.y}
-            stroke={each?.(value)}
-          />
-        )
-      })}
+      {lines}
     </g>
   )
 }
@@ -87,8 +107,13 @@ export type GaugeTicksProps = CrossLineProps & {
 
 /** Evenly spaced tick marks along the whole scale. */
 export const GaugeTicks = ({ count = 10, ...props }: GaugeTicksProps) => {
-  const gauge = useGauge()
-  return <CrossLines values={tickValues(gauge, count)} {...props} />
+  const { min, max, scale } = useGauge()
+  const values = useMemo(
+    () => buildTickValues(min, max, scale.closed, count),
+    [min, max, scale.closed, count]
+  )
+
+  return <CrossLines values={values} {...props} />
 }
 
 export type GaugeTickFillProps = Omit<CrossLineProps, "color"> & {
@@ -115,6 +140,29 @@ export type GaugeTickFillProps = Omit<CrossLineProps, "color"> & {
   litLength?: number
 }
 
+const stepOfValue = (
+  value: number,
+  min: number,
+  span: number,
+  steps: number
+) => {
+  const at = span === 0 ? 0 : ((value - min) / span) * steps
+  const tick = Math.round(at)
+  return Math.abs(at - tick) < ON_TICK ? tick : at
+}
+
+const nearestIndex = (
+  at: number,
+  wrap: boolean,
+  steps: number,
+  count: number
+) => {
+  if (!wrap) return clamp(Math.ceil(at - 0.5), 0, count - 1)
+
+  const turn = foldValue(at, 0, steps)
+  return turn >= steps - 0.5 ? 0 : Math.ceil(turn - 0.5)
+}
+
 /**
  * Ticks that are the fill: the whole sweep is ticked, and those between the
  * ends of the value are lit while the rest stay dim. It follows the value
@@ -131,57 +179,80 @@ export const GaugeTickFill = ({
   to,
   mode = "fill",
   color = "currentColor",
-  dimColor = fadeColor("currentColor", 15),
+  dimColor = DEFAULT_DIM_COLOR,
   length = 12,
   litLength = length,
-  ...props
+  width = 2,
+  opacity = 1,
+  cap = "round",
+  offset = 0,
 }: GaugeTickFillProps) => {
-  const gauge = useGauge()
-  const values = tickValues(gauge, count)
-  const steps = Math.max(1, Math.round(count))
-  const span = gauge.max - gauge.min
-  const stepOf = (v: number) => {
-    const at = span === 0 ? 0 : ((v - gauge.min) / span) * steps
-    const tick = Math.round(at)
-    return Math.abs(at - tick) < ON_TICK ? tick : at
-  }
-  const tail = stepOf(from ?? gauge.from)
-  const head = stepOf(to ?? gauge.value)
-
-  const ahead = (i: number) => foldValue(i - tail, 0, steps)
-  const between = (i: number) =>
-    gauge.wrap
-      ? ahead(i) <= ahead(head)
-      : i >= Math.min(tail, head) && i <= Math.max(tail, head)
-
-  const nearestTo = (at: number) => {
-    if (!gauge.wrap) return clamp(Math.ceil(at - 0.5), 0, values.length - 1)
-    const turn = foldValue(at, 0, steps)
-    return turn >= steps - 0.5 ? 0 : Math.ceil(turn - 0.5)
-  }
-  const ends =
-    mode === "nearest"
-      ? new Set(
-          gauge.range || from !== undefined
-            ? [nearestTo(tail), nearestTo(head)]
-            : [nearestTo(head)]
-        )
-      : null
-
-  const lit = new Map(
-    values.map((v, i) => [v, ends ? ends.has(i) : between(i)] as const)
+  const gauge: GaugeContextValue = useGauge()
+  const { min, max, scale, positionOf, wrap, range } = gauge
+  const values = useMemo(
+    () => buildTickValues(min, max, scale.closed, count),
+    [min, max, scale.closed, count]
   )
-  const paint = (c: ValueColor, v: number) =>
-    typeof c === "function" ? c(v) : c
+
+  const steps = Math.max(1, Math.round(count))
+  const span = max - min
+  const tail = stepOfValue(from ?? gauge.from, min, span, steps)
+  const head = stepOfValue(to ?? gauge.value, min, span, steps)
+  const loStep = tail < head ? tail : head
+  const hiStep = tail > head ? tail : head
+  const wrappedHeadSpan = wrap ? foldValue(head - tail, 0, steps) : 0
+
+  const isNearest = mode === "nearest"
+  const nearestHead = isNearest
+    ? nearestIndex(head, wrap, steps, values.length)
+    : -1
+  const nearestTail =
+    isNearest && (range || from !== undefined)
+      ? nearestIndex(tail, wrap, steps, values.length)
+      : -1
+
+  const colorIsString = isJsonString(color)
+  const dimIsString = isJsonString(dimColor)
+  const litHalf = litLength * 0.5
+  const dimHalf = length * 0.5
+  const lines: ReactNode[] = []
+
+  for (let i = 0; i < values.length; i += 1) {
+    const value = values[i]
+    const isLit = isNearest
+      ? i === nearestHead || i === nearestTail
+      : wrap
+        ? foldValue(i - tail, 0, steps) <= wrappedHeadSpan
+        : i >= loStep && i <= hiStep
+
+    const half = isLit ? litHalf : dimHalf
+    const pos = positionOf(value)
+    const a = scale.point(pos, offset - half)
+    const b = scale.point(pos, offset + half)
+    const stroke = isLit
+      ? colorIsString
+        ? color
+        : color(value)
+      : dimIsString
+        ? dimColor
+        : dimColor(value)
+
+    lines.push(
+      <line
+        key={i}
+        x1={a.x}
+        y1={a.y}
+        x2={b.x}
+        y2={b.y}
+        stroke={stroke}
+      />
+    )
+  }
 
   return (
-    <CrossLines
-      values={values}
-      length={length}
-      lengthOf={(v) => (lit.get(v) ? litLength : length)}
-      color={(v) => paint(lit.get(v) ? color : dimColor, v)}
-      {...props}
-    />
+    <g strokeOpacity={opacity} strokeWidth={width} strokeLinecap={cap}>
+      {lines}
+    </g>
   )
 }
 
@@ -202,11 +273,14 @@ export type GaugeMarksProps = CrossLineProps & {
     the domain. */
 export const GaugeMarks = ({ values, count, ...props }: GaugeMarksProps) => {
   const { min, max, scale } = useGauge()
-  const marks =
-    values ??
-    (count && count > 1
-      ? [...(scale.closed ? [min] : []), ...cutValues(min, max, count)]
-      : [])
+  const marks = useMemo(() => {
+    if (values) return values
+    if (!count || count <= 1) return []
+
+    const cuts = cutValues(min, max, count)
+    return scale.closed ? [min, ...cuts] : cuts
+  }, [values, count, min, max, scale.closed])
+
   return <CrossLines values={marks} {...props} />
 }
 
@@ -238,27 +312,40 @@ export const GaugeTickLabels = ({
   decimals = 0,
   format,
 }: GaugeTickLabelsProps) => {
-  const gauge = useGauge()
-  const { scale, positionOf } = gauge
-  const values = tickValues(gauge, count)
-  const each = typeof color === "function" ? color : undefined
+  const { min, max, scale, positionOf } = useGauge()
+  const isStaticColor = isJsonString(color)
+  const each = isStaticColor ? undefined : color
+  const values = useMemo(
+    () => buildTickValues(min, max, scale.closed, count),
+    [min, max, scale.closed, count]
+  )
+
+  const labels = useMemo(() => {
+    const items: ReactNode[] = []
+
+    for (let i = 0; i < values.length; i += 1) {
+      const value = values[i]
+      const p = scale.point(positionOf(value), offset)
+
+      items.push(
+        <text key={i} x={p.x} y={p.y} fill={each ? each(value) : undefined}>
+          {format ? format(value) : value.toFixed(decimals)}
+        </text>
+      )
+    }
+
+    return items
+  }, [values, scale, positionOf, offset, each, format, decimals])
 
   return (
     <g
-      fill={typeof color === "string" ? color : undefined}
+      fill={isStaticColor ? color : undefined}
       fontSize={fontSize}
       textAnchor={anchor}
       dominantBaseline="central"
       className={cn(fontClass[font], weightClass[weight], "tabular-nums")}
     >
-      {values.map((value, i) => {
-        const p = scale.point(positionOf(value), offset)
-        return (
-          <text key={i} x={p.x} y={p.y} fill={each?.(value)}>
-            {format ? format(value) : value.toFixed(decimals)}
-          </text>
-        )
-      })}
+      {labels}
     </g>
   )
 }

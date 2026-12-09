@@ -11,7 +11,7 @@
  */
 
 import * as THREE from "three";
-import { domainToThreeCoords, SPATIAL_CORNER_RADIUS, SPATIAL_FOOT_HEIGHT } from "./spatialGeometry";
+import { SPATIAL_CORNER_RADIUS, SPATIAL_FOOT_HEIGHT } from "./spatialGeometry";
 import type { SpatialThemePalette } from "./spatialTheme";
 import type { SpatialNodeTransform } from "./spatialTypes";
 
@@ -20,6 +20,19 @@ export interface SpatialNodeVisualFlags {
   isSelected: boolean;
   isDragging: boolean;
   isHovered: boolean;
+}
+
+interface PooledNodeTierGeometries {
+  key: string;
+  footGeom: THREE.BufferGeometry;
+  bodyGeom: THREE.BufferGeometry;
+  ringGeom: THREE.BufferGeometry;
+  bezelGeom: THREE.BufferGeometry;
+  footH: number;
+  bodyH: number;
+  grooveH: number;
+  bezelH: number;
+  refCount: number;
 }
 
 export interface SpatialNodeMeshEntry {
@@ -36,6 +49,12 @@ export interface SpatialNodeMeshEntry {
   bezelMaterial: THREE.MeshPhysicalMaterial;
   statusRingMaterial: THREE.MeshStandardMaterial;
   lastGeomKey: string;
+  lastQuantizedW: number;
+  lastQuantizedH: number;
+  lastQuantizedD: number;
+  lastVisualMask: number;
+  lastPaletteRef: SpatialThemePalette | null;
+  poolRef: SpatialNodeResourcePool;
   baseBodyY: number;
   baseRingY: number;
   baseBezelY: number;
@@ -51,6 +70,13 @@ export interface SpatialNodeResourcePool {
   anodizedBumpTexture: THREE.CanvasTexture | null;
   footMaterial: THREE.MeshStandardMaterial;
   contactShadowMaterial: THREE.MeshBasicMaterial;
+  acquireTierGeometries: (
+    width: number,
+    length: number,
+    totalHeight: number,
+    geomKey: string,
+  ) => PooledNodeTierGeometries;
+  releaseTierGeometries: (geomKey: string) => void;
   applyTheme: (palette: SpatialThemePalette) => void;
   dispose: () => void;
 }
@@ -59,6 +85,14 @@ const GROOVE_HEIGHT = 0.022;
 const BEZEL_HEIGHT = 0.026;
 const TOP_FACE_Y_OFFSET = 0.004;
 
+function quantizeDim(value: number): number {
+  return Math.round(value * 100);
+}
+
+function formatQuantizedGeomKey(qW: number, qH: number, qD: number): string {
+  return `${qW}:${qH}:${qD}`;
+}
+
 /**
  * Draws a centered rounded rectangle path in 2D shape space `[-w/2..w/2, -l/2..l/2]`.
  */
@@ -66,17 +100,18 @@ function createRoundedRectPath(width: number, length: number, radius: number) {
   const w = Math.max(0.2, width);
   const l = Math.max(0.2, length);
   const r = Math.max(0.02, Math.min(radius, w * 0.44, l * 0.44));
-  const hw = w / 2;
-  const hl = l / 2;
+  const hw = w * 0.5;
+  const hl = l * 0.5;
+  const halfPi = Math.PI * 0.5;
 
   const footprintPath = new THREE.Shape();
   footprintPath.moveTo(-hw + r, -hl);
   footprintPath.lineTo(hw - r, -hl);
-  footprintPath.absarc(hw - r, -hl + r, r, -Math.PI / 2, 0, false);
+  footprintPath.absarc(hw - r, -hl + r, r, -halfPi, 0, false);
   footprintPath.lineTo(hw, hl - r);
-  footprintPath.absarc(hw - r, hl - r, r, 0, Math.PI / 2, false);
+  footprintPath.absarc(hw - r, hl - r, r, 0, halfPi, false);
   footprintPath.lineTo(-hw + r, hl);
-  footprintPath.absarc(-hw + r, hl - r, r, Math.PI / 2, Math.PI, false);
+  footprintPath.absarc(-hw + r, hl - r, r, halfPi, Math.PI, false);
   footprintPath.lineTo(-hw, -hl + r);
   footprintPath.absarc(-hw + r, -hl + r, r, Math.PI, Math.PI * 1.5, false);
 
@@ -111,7 +146,7 @@ function buildRoundedSlabGeometry(
   const geom = new THREE.ExtrudeGeometry(footprintPath, {
     depth: coreDepth,
     steps: 1,
-    curveSegments: 10,
+    curveSegments: 8,
     bevelEnabled: safeBevelT > 0.001 && safeBevelS > 0.001,
     bevelThickness: safeBevelT,
     bevelSize: safeBevelS,
@@ -130,10 +165,9 @@ function buildRoundedSlabGeometry(
 
     if (actualH > 1e-4 && Math.abs(actualH - safeH) > 1e-4) {
       geom.scale(1, safeH / actualH, 1);
+      geom.computeVertexNormals();
     }
   }
-
-  geom.computeVertexNormals();
 
   return geom;
 }
@@ -214,22 +248,27 @@ function createMicroGrainTexture(base: number, variance: number): THREE.CanvasTe
   if (!ctx) return null;
 
   const img = ctx.createImageData(size, size);
+  const data = img.data;
+  const halfVariance = variance * 0.5;
   let seed = base * 997 + 1337;
 
   for (let y = 0; y < size; y++) {
     // Subtle horizontal brushed-metal streak component mixed with fine bead-blast noise
     seed = (seed * 16807) % 2147483647;
     const rowBias = ((seed % 11) - 5) * 0.6;
+    const rowBase = base + rowBias;
+    const rowOffset = y * size * 4;
 
     for (let x = 0; x < size; x++) {
       seed = (seed * 16807) % 2147483647;
-      const noise = (seed % variance) - variance / 2;
-      const v = Math.max(0, Math.min(255, Math.round(base + noise + rowBias)));
-      const idx = (y * size + x) * 4;
-      img.data[idx] = v;
-      img.data[idx + 1] = v;
-      img.data[idx + 2] = v;
-      img.data[idx + 3] = 255;
+      const noise = (seed % variance) - halfVariance;
+      const raw = Math.round(rowBase + noise);
+      const v = raw < 0 ? 0 : raw > 255 ? 255 : raw;
+      const idx = rowOffset + x * 4;
+      data[idx] = v;
+      data[idx + 1] = v;
+      data[idx + 2] = v;
+      data[idx + 3] = 255;
     }
   }
 
@@ -244,56 +283,12 @@ function createMicroGrainTexture(base: number, variance: number): THREE.CanvasTe
   return texture;
 }
 
-export function createSpatialNodeResourcePool(
-  palette: SpatialThemePalette,
-): SpatialNodeResourcePool {
-  const unitPlane = new THREE.PlaneGeometry(1, 1);
-  unitPlane.rotateX(-Math.PI / 2);
-
-  const contactShadowTexture = createRoundedContactShadowTexture();
-  const microRoughnessTexture = createMicroGrainTexture(196, 32);
-  const anodizedBumpTexture = createMicroGrainTexture(128, 46);
-
-  const footMaterial = new THREE.MeshStandardMaterial({
-    color: palette.chassisFoot.clone(),
-    roughness: 0.92,
-    metalness: 0.04,
-  });
-
-  const contactShadowMaterial = new THREE.MeshBasicMaterial({
-    map: contactShadowTexture ?? undefined,
-    transparent: true,
-    opacity: palette.isDark ? 0.72 : 0.34,
-    depthWrite: false,
-  });
-
-  const applyTheme = (nextPalette: SpatialThemePalette) => {
-    footMaterial.color.copy(nextPalette.chassisFoot);
-    contactShadowMaterial.opacity = nextPalette.isDark ? 0.72 : 0.34;
-  };
-
-  const dispose = () => {
-    unitPlane.dispose();
-    contactShadowTexture?.dispose();
-    microRoughnessTexture?.dispose();
-    anodizedBumpTexture?.dispose();
-    footMaterial.dispose();
-    contactShadowMaterial.dispose();
-  };
-
-  return {
-    unitPlane,
-    contactShadowTexture,
-    microRoughnessTexture,
-    anodizedBumpTexture,
-    footMaterial,
-    contactShadowMaterial,
-    applyTheme,
-    dispose,
-  };
-}
-
-function buildNodeTierGeometries(width: number, length: number, totalHeight: number) {
+function buildNodeTierGeometries(
+  width: number,
+  length: number,
+  totalHeight: number,
+  key: string,
+): PooledNodeTierGeometries {
   const radius = Math.min(SPATIAL_CORNER_RADIUS, width * 0.28, length * 0.28);
   const footH = Math.min(SPATIAL_FOOT_HEIGHT, totalHeight * 0.2);
   const bezelH = Math.min(BEZEL_HEIGHT, totalHeight * 0.22);
@@ -317,7 +312,7 @@ function buildNodeTierGeometries(width: number, length: number, totalHeight: num
     radius + 0.015,
     Math.min(0.018, bodyH * 0.28),
     0.014,
-    4,
+    3,
   );
 
   const ringGeom = buildRoundedSlabGeometry(
@@ -340,12 +335,125 @@ function buildNodeTierGeometries(width: number, length: number, totalHeight: num
     3,
   );
 
-  return { footGeom, bodyGeom, ringGeom, bezelGeom, footH, bodyH, grooveH, bezelH };
+  return {
+    key,
+    footGeom,
+    bodyGeom,
+    ringGeom,
+    bezelGeom,
+    footH,
+    bodyH,
+    grooveH,
+    bezelH,
+    refCount: 0,
+  };
+}
+
+function disposeTierEntry(tier: PooledNodeTierGeometries): void {
+  tier.footGeom.dispose();
+  tier.bodyGeom.dispose();
+  tier.ringGeom.dispose();
+  tier.bezelGeom.dispose();
+}
+
+export function createSpatialNodeResourcePool(
+  palette: SpatialThemePalette,
+): SpatialNodeResourcePool {
+  const unitPlane = new THREE.PlaneGeometry(1, 1);
+  unitPlane.rotateX(-Math.PI / 2);
+
+  const contactShadowTexture = createRoundedContactShadowTexture();
+  const microRoughnessTexture = createMicroGrainTexture(196, 32);
+  const anodizedBumpTexture = createMicroGrainTexture(128, 46);
+  const tierCache = new Map<string, PooledNodeTierGeometries>();
+
+  const footMaterial = new THREE.MeshStandardMaterial({
+    color: palette.chassisFoot.clone(),
+    roughness: 0.92,
+    metalness: 0.04,
+  });
+
+  const contactShadowParams: THREE.MeshBasicMaterialParameters = {
+    transparent: true,
+    opacity: palette.isDark ? 0.72 : 0.34,
+    depthWrite: false,
+  };
+
+  if (contactShadowTexture) {
+    contactShadowParams.map = contactShadowTexture;
+  }
+
+  const contactShadowMaterial = new THREE.MeshBasicMaterial(contactShadowParams);
+
+  const acquireTierGeometries = (
+    width: number,
+    length: number,
+    totalHeight: number,
+    geomKey: string,
+  ): PooledNodeTierGeometries => {
+    let cached = tierCache.get(geomKey);
+
+    if (!cached) {
+      cached = buildNodeTierGeometries(width, length, totalHeight, geomKey);
+      tierCache.set(geomKey, cached);
+    }
+
+    cached.refCount += 1;
+
+    return cached;
+  };
+
+  const releaseTierGeometries = (geomKey: string) => {
+    const cached = tierCache.get(geomKey);
+
+    if (!cached) return;
+
+    cached.refCount -= 1;
+
+    if (cached.refCount <= 0) {
+      disposeTierEntry(cached);
+      tierCache.delete(geomKey);
+    }
+  };
+
+  const applyTheme = (nextPalette: SpatialThemePalette) => {
+    footMaterial.color.copy(nextPalette.chassisFoot);
+    contactShadowMaterial.opacity = nextPalette.isDark ? 0.72 : 0.34;
+  };
+
+  const dispose = () => {
+    unitPlane.dispose();
+    contactShadowTexture?.dispose();
+    microRoughnessTexture?.dispose();
+    anodizedBumpTexture?.dispose();
+    footMaterial.dispose();
+    contactShadowMaterial.dispose();
+
+    for (const tier of tierCache.values()) {
+      disposeTierEntry(tier);
+    }
+
+    tierCache.clear();
+  };
+
+  return {
+    unitPlane,
+    contactShadowTexture,
+    microRoughnessTexture,
+    anodizedBumpTexture,
+    footMaterial,
+    contactShadowMaterial,
+    acquireTierGeometries,
+    releaseTierGeometries,
+    applyTheme,
+    dispose,
+  };
 }
 
 /**
  * Constructs a sculpted, rounded-corner tabletop 3D node lying flat on Z = 0
  * with its interactive UI surface facing straight up toward the sky.
+ * Reuses pooled chamfered slab geometries across cards sharing the same dimensions.
  */
 export function createSpatialNodeMesh(
   nodeId: string,
@@ -358,27 +466,40 @@ export function createSpatialNodeMesh(
   group.name = `spatial-node:${nodeId}`;
   group.userData.spatialNodeId = nodeId;
 
-  const bodyMaterial = new THREE.MeshPhysicalMaterial({
+  const bodyMatParams: THREE.MeshPhysicalMaterialParameters = {
     color: palette.chassisBody.clone(),
     roughness: 0.34,
     metalness: 0.16,
     clearcoat: 0.38,
     clearcoatRoughness: 0.26,
-    roughnessMap: pool.microRoughnessTexture ?? undefined,
-    bumpMap: pool.anodizedBumpTexture ?? undefined,
     bumpScale: 0.0035,
     envMapIntensity: 1.15,
-  });
+  };
 
-  const bezelMaterial = new THREE.MeshPhysicalMaterial({
+  if (pool.microRoughnessTexture) {
+    bodyMatParams.roughnessMap = pool.microRoughnessTexture;
+  }
+
+  if (pool.anodizedBumpTexture) {
+    bodyMatParams.bumpMap = pool.anodizedBumpTexture;
+  }
+
+  const bodyMaterial = new THREE.MeshPhysicalMaterial(bodyMatParams);
+
+  const bezelMatParams: THREE.MeshPhysicalMaterialParameters = {
     color: palette.chassisBezel.clone(),
     roughness: 0.24,
     metalness: 0.54,
     clearcoat: 0.52,
     clearcoatRoughness: 0.16,
-    roughnessMap: pool.microRoughnessTexture ?? undefined,
     envMapIntensity: 1.35,
-  });
+  };
+
+  if (pool.microRoughnessTexture) {
+    bezelMatParams.roughnessMap = pool.microRoughnessTexture;
+  }
+
+  const bezelMaterial = new THREE.MeshPhysicalMaterial(bezelMatParams);
 
   const statusRingMaterial = new THREE.MeshStandardMaterial({
     color: palette.chassisGrooveIdle.clone(),
@@ -388,7 +509,17 @@ export function createSpatialNodeMesh(
     metalness: 0.28,
   });
 
-  const tiers = buildNodeTierGeometries(transform.width, transform.height, transform.depth);
+  const qW = quantizeDim(transform.width);
+  const qH = quantizeDim(transform.height);
+  const qD = quantizeDim(transform.depth);
+  const geomKey = formatQuantizedGeomKey(qW, qH, qD);
+
+  const tiers = pool.acquireTierGeometries(
+    transform.width,
+    transform.height,
+    transform.depth,
+    geomKey,
+  );
 
   // 1. Soft rounded-rectangle ambient occlusion contact shadow
   const contactShadow = new THREE.Mesh(pool.unitPlane, pool.contactShadowMaterial);
@@ -428,8 +559,6 @@ export function createSpatialNodeMesh(
   frontFaceAnchor.rotation.set(-Math.PI / 2, 0, 0);
   group.add(frontFaceAnchor);
 
-  const geomKey = `${transform.width.toFixed(2)}:${transform.height.toFixed(2)}:${transform.depth.toFixed(2)}`;
-
   const entry: SpatialNodeMeshEntry = {
     nodeId,
     group,
@@ -444,16 +573,19 @@ export function createSpatialNodeMesh(
     bezelMaterial,
     statusRingMaterial,
     lastGeomKey: geomKey,
+    lastQuantizedW: qW,
+    lastQuantizedH: qH,
+    lastQuantizedD: qD,
+    lastVisualMask: -1,
+    lastPaletteRef: null,
+    poolRef: pool,
     baseBodyY: tiers.footH,
     baseRingY: tiers.footH + tiers.bodyH,
     baseBezelY: tiers.footH + tiers.bodyH + tiers.grooveH,
     baseFaceY: tiers.footH + tiers.bodyH + tiers.grooveH + tiers.bezelH + TOP_FACE_Y_OFFSET,
     pressOffsetY: 0,
     dispose: () => {
-      rubberFoot.geometry.dispose();
-      body.geometry.dispose();
-      statusRing.geometry.dispose();
-      topBezel.geometry.dispose();
+      pool.releaseTierGeometries(entry.lastGeomKey);
       bodyMaterial.dispose();
       bezelMaterial.dispose();
       statusRingMaterial.dispose();
@@ -473,8 +605,8 @@ function positionNodeTiers(
   grooveH: number,
   bezelH: number,
 ): void {
-  const worldPos = domainToThreeCoords({ x: transform.x, y: transform.y, z: 0 });
-  entry.group.position.set(worldPos.x, 0, worldPos.z);
+  // Ground plane z = 0 maps directly to Three.js (x, 0, y) with zero object allocations
+  entry.group.position.set(transform.x, 0, transform.y);
 
   // Contact shadow gently softens outward as 3D elevation increases
   const shadowMargin = 0.24 + Math.min(0.42, transform.depth * 0.22);
@@ -541,51 +673,68 @@ export function applySpatialNodePressOffset(entry: SpatialNodeMeshEntry, offsetY
 }
 
 /**
- * Updates position (fast-path with zero allocation) and regenerates rounded bevel geometry
+ * Updates position (fast-path with zero allocation) and swaps pooled rounded bevel geometry
  * only when width, length, or vertical 3D elevation changes.
  */
 export function syncSpatialNodeMeshTransform(
   entry: SpatialNodeMeshEntry,
   transform: SpatialNodeTransform,
 ): void {
-  const nextGeomKey = `${transform.width.toFixed(2)}:${transform.height.toFixed(2)}:${transform.depth.toFixed(2)}`;
+  const qW = quantizeDim(transform.width);
+  const qH = quantizeDim(transform.height);
+  const qD = quantizeDim(transform.depth);
 
-  if (nextGeomKey !== entry.lastGeomKey) {
-    const oldFoot = entry.rubberFoot.geometry;
-    const oldBody = entry.body.geometry;
-    const oldRing = entry.statusRing.geometry;
-    const oldBezel = entry.topBezel.geometry;
+  if (qW !== entry.lastQuantizedW || qH !== entry.lastQuantizedH || qD !== entry.lastQuantizedD) {
+    const prevKey = entry.lastGeomKey;
+    const nextGeomKey = formatQuantizedGeomKey(qW, qH, qD);
 
-    const tiers = buildNodeTierGeometries(transform.width, transform.height, transform.depth);
+    const tiers = entry.poolRef.acquireTierGeometries(
+      transform.width,
+      transform.height,
+      transform.depth,
+      nextGeomKey,
+    );
+
     entry.rubberFoot.geometry = tiers.footGeom;
     entry.body.geometry = tiers.bodyGeom;
     entry.statusRing.geometry = tiers.ringGeom;
     entry.topBezel.geometry = tiers.bezelGeom;
     entry.lastGeomKey = nextGeomKey;
+    entry.lastQuantizedW = qW;
+    entry.lastQuantizedH = qH;
+    entry.lastQuantizedD = qD;
 
-    oldFoot.dispose();
-    oldBody.dispose();
-    oldRing.dispose();
-    oldBezel.dispose();
+    entry.poolRef.releaseTierGeometries(prevKey);
 
     positionNodeTiers(entry, transform, tiers.footH, tiers.bodyH, tiers.grooveH, tiers.bezelH);
 
     return;
   }
 
-  const worldPos = domainToThreeCoords({ x: transform.x, y: transform.y, z: 0 });
-  entry.group.position.set(worldPos.x, 0, worldPos.z);
+  entry.group.position.set(transform.x, 0, transform.y);
 }
 
 /**
  * Syncs chassis PBR materials & recessed perimeter LED groove with live device active state,
- * selection, hover, and drag feedback.
+ * selection, hover, and drag feedback. Short-circuits in O(1) when visual flags & palette match.
  */
 export function syncSpatialNodeMeshVisualState(
   entry: SpatialNodeMeshEntry,
   flags: SpatialNodeVisualFlags,
   palette: SpatialThemePalette,
 ): void {
+  const visualMask =
+    (flags.isDragging ? 8 : 0) |
+    (flags.isSelected ? 4 : 0) |
+    (flags.isActive ? 2 : 0) |
+    (flags.isHovered ? 1 : 0);
+
+  if (visualMask === entry.lastVisualMask && palette === entry.lastPaletteRef) {
+    return;
+  }
+
+  entry.lastVisualMask = visualMask;
+  entry.lastPaletteRef = palette;
   entry.bodyMaterial.color.copy(palette.chassisBody);
 
   if (flags.isDragging) {

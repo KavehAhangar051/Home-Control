@@ -28,6 +28,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -59,13 +60,9 @@ export type Hsva = { h: number; s: number; v: number; a: number };
 /** Channels 0-255, alpha 0-1. */
 export type Rgba = { r: number; g: number; b: number; a: number };
 
-const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+const clamp = (n: number, lo: number, hi: number) => (n < lo ? lo : n > hi ? hi : n);
 
-const round = (n: number, places = 0) => {
-  const f = 10 ** places;
-
-  return Math.round(n * f) / f;
-};
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 function hsvaToRgba({ h, s, v, a }: Hsva): Rgba {
   const { r, g, b } = lookupHsvToRgb(h, s, v);
@@ -95,19 +92,73 @@ function rgbaToHsva({ r, g, b, a }: Rgba, previous?: Hsva): Hsva {
   return { h, s, v, a };
 }
 
-const HEX_PATTERN = /^#?([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+function hexNibble(code: number): number {
+  if (code >= 48 && code <= 57) return code - 48;
 
-/** Parses #rgb, #rgba, #rrggbb and #rrggbbaa. Returns null for anything else. */
+  if (code >= 65 && code <= 70) return code - 55;
+
+  if (code >= 97 && code <= 102) return code - 87;
+
+  return -1;
+}
+
+/** Parses #rgb, #rgba, #rrggbb and #rrggbbaa without regex or string allocations. */
 function parseHex(input: string): Rgba | null {
-  const match = HEX_PATTERN.exec(input.trim());
+  const trimmed = input.trim();
+  const start = trimmed.charCodeAt(0) === 35 ? 1 : 0;
+  const len = trimmed.length - start;
 
-  if (!match) return null;
-  let hex = match[1];
+  if (len === 3 || len === 4) {
+    const r = hexNibble(trimmed.charCodeAt(start));
+    const g = hexNibble(trimmed.charCodeAt(start + 1));
+    const b = hexNibble(trimmed.charCodeAt(start + 2));
 
-  if (hex.length <= 4) hex = [...hex].map((c) => c + c).join("");
-  const n = (i: number) => Number.parseInt(hex.slice(i, i + 2), 16);
+    if (r < 0 || g < 0 || b < 0) return null;
 
-  return { r: n(0), g: n(2), b: n(4), a: hex.length === 8 ? round(n(6) / 255, 2) : 1 };
+    if (len === 3) {
+      return { r: (r << 4) | r, g: (g << 4) | g, b: (b << 4) | b, a: 1 };
+    }
+
+    const a = hexNibble(trimmed.charCodeAt(start + 3));
+
+    if (a < 0) return null;
+
+    return {
+      r: (r << 4) | r,
+      g: (g << 4) | g,
+      b: (b << 4) | b,
+      a: round2(((a << 4) | a) / 255),
+    };
+  }
+
+  if (len === 6 || len === 8) {
+    const rHi = hexNibble(trimmed.charCodeAt(start));
+    const rLo = hexNibble(trimmed.charCodeAt(start + 1));
+    const gHi = hexNibble(trimmed.charCodeAt(start + 2));
+    const gLo = hexNibble(trimmed.charCodeAt(start + 3));
+    const bHi = hexNibble(trimmed.charCodeAt(start + 4));
+    const bLo = hexNibble(trimmed.charCodeAt(start + 5));
+
+    if (rHi < 0 || rLo < 0 || gHi < 0 || gLo < 0 || bHi < 0 || bLo < 0) return null;
+
+    if (len === 6) {
+      return { r: (rHi << 4) | rLo, g: (gHi << 4) | gLo, b: (bHi << 4) | bLo, a: 1 };
+    }
+
+    const aHi = hexNibble(trimmed.charCodeAt(start + 6));
+    const aLo = hexNibble(trimmed.charCodeAt(start + 7));
+
+    if (aHi < 0 || aLo < 0) return null;
+
+    return {
+      r: (rHi << 4) | rLo,
+      g: (gHi << 4) | gLo,
+      b: (bHi << 4) | bLo,
+      a: round2(((aHi << 4) | aLo) / 255),
+    };
+  }
+
+  return null;
 }
 
 /** Lowercase #rrggbb, or #rrggbbaa when the color is translucent. */
@@ -213,12 +264,15 @@ export function ColorPicker({
   const [openInternal, setOpenInternal] = useState(defaultOpen);
   const open = openProp ?? openInternal;
 
-  const setOpen = (next: boolean) => {
-    if (next === open) return;
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (next === open) return;
 
-    if (openProp === undefined) setOpenInternal(next);
-    onOpenChange?.(next);
-  };
+      if (openProp === undefined) setOpenInternal(next);
+      onOpenChange?.(next);
+    },
+    [open, openProp, onOpenChange],
+  );
 
   const controlled = value !== undefined;
   const incoming = controlled ? value : defaultValue;
@@ -240,47 +294,63 @@ export function ColorPicker({
 
   if (!alpha && hsva.a !== 1) hsva = { ...hsva, a: 1 };
 
-  const rgba = hsvaToRgba(hsva);
-  const hex = formatHex(rgba);
+  const rgba = useMemo(() => hsvaToRgba(hsva), [hsva]);
+  const hex = useMemo(() => formatHex(rgba), [rgba]);
+
   // Event handlers read the latest emitted hex, which may be ahead of render.
   const hexRef = useRef(hex);
   useLayoutEffect(() => {
     hexRef.current = hex;
   }, [hex]);
 
-  const update = (next: Hsva) => {
-    const clean: Hsva = {
-      h: clamp(next.h, 0, 360),
-      s: clamp(next.s, 0, 100),
-      v: clamp(next.v, 0, 100),
-      a: alpha ? clamp(next.a, 0, 1) : 1,
-    };
+  const onValueChangeRef = useRef(onValueChange);
+  const onValueCommitRef = useRef(onValueCommit);
+  onValueChangeRef.current = onValueChange;
+  onValueCommitRef.current = onValueCommit;
 
-    const nextHex = formatHex(hsvaToRgba(clean));
-    const changed = nextHex !== hexRef.current;
-    hexRef.current = nextHex;
-    setState({ source: nextHex, hsva: clean });
+  const update = useCallback(
+    (next: Hsva) => {
+      const clean: Hsva = {
+        h: clamp(next.h, 0, 360),
+        s: clamp(next.s, 0, 100),
+        v: clamp(next.v, 0, 100),
+        a: alpha ? clamp(next.a, 0, 1) : 1,
+      };
 
-    if (changed) onValueChange?.(nextHex);
-  };
+      const nextHex = formatHex(hsvaToRgba(clean));
+      const changed = nextHex !== hexRef.current;
+      hexRef.current = nextHex;
+      setState({ source: nextHex, hsva: clean });
+
+      if (changed) onValueChangeRef.current?.(nextHex);
+    },
+    [alpha],
+  );
+
+  const commit = useCallback(() => {
+    onValueCommitRef.current?.(hexRef.current);
+  }, []);
+
+  const contextValue = useMemo<ColorPickerContextValue>(
+    () => ({
+      id,
+      t,
+      hsva,
+      rgba,
+      hex,
+      alpha,
+      disabled,
+      update,
+      commit,
+      open,
+      setOpen,
+      triggerRef,
+    }),
+    [id, t, hsva, rgba, hex, alpha, disabled, update, commit, open, setOpen],
+  );
 
   return (
-    <ColorPickerContext.Provider
-      value={{
-        id,
-        t,
-        hsva,
-        rgba,
-        hex,
-        alpha,
-        disabled,
-        update,
-        commit: () => onValueCommit?.(hexRef.current),
-        open,
-        setOpen,
-        triggerRef,
-      }}
-    >
+    <ColorPickerContext.Provider value={contextValue}>
       <fieldset
         {...props}
         disabled={disabled}
@@ -305,6 +375,9 @@ export function ColorPicker({
 // Pointer + spring plumbing shared by the area and the sliders
 // ---------------------------------------------------------------------------
 
+const PERCENT_INPUT = [0, 100];
+const PERCENT_OUTPUT = ["0%", "100%"];
+
 function useGlide(target: number) {
   const reduce = useDashboardReducedMotion();
   const spring = useSpring(target, SPRING_GLIDE);
@@ -313,7 +386,7 @@ function useGlide(target: number) {
     else spring.set(target);
   }, [reduce, spring, target]);
 
-  return { spring, offset: useTransform(spring, [0, 100], ["0%", "100%"]) };
+  return { spring, offset: useTransform(spring, PERCENT_INPUT, PERCENT_OUTPUT) };
 }
 
 function useDrag(onPoint: (x: number, y: number) => void, onEnd: () => void, disabled: boolean) {
@@ -330,8 +403,13 @@ function useDrag(onPoint: (x: number, y: number) => void, onEnd: () => void, dis
   const onEndRef = useRef(onEnd);
   onPointRef.current = onPoint;
   onEndRef.current = onEnd;
-  const pendingPointRef = useRef<{ x: number; y: number } | null>(null);
-  const lastAppliedPointRef = useRef<{ x: number; y: number } | null>(null);
+
+  const hasPendingRef = useRef(false);
+  const pendingXRef = useRef(0);
+  const pendingYRef = useRef(0);
+  const hasLastRef = useRef(false);
+  const lastXRef = useRef(0);
+  const lastYRef = useRef(0);
   const pointFrameRef = useRef<number | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -341,59 +419,74 @@ function useDrag(onPoint: (x: number, y: number) => void, onEnd: () => void, dis
       pointFrameRef.current = null;
     }
 
-    pendingPointRef.current = null;
+    hasPendingRef.current = false;
   }, []);
 
-  const applyPoint = (clientX: number, clientY: number) => {
+  const applyPoint = useCallback((clientX: number, clientY: number) => {
     const rect = dragRectRef.current ?? railRef.current?.getBoundingClientRect();
 
     if (!rect || rect.width === 0 || rect.height === 0) return;
 
     const x = clamp((clientX - rect.left) / rect.width, 0, 1);
     const y = clamp((clientY - rect.top) / rect.height, 0, 1);
-    const previous = lastAppliedPointRef.current;
 
-    if (previous?.x === x && previous.y === y) return;
+    if (hasLastRef.current && lastXRef.current === x && lastYRef.current === y) return;
 
-    lastAppliedPointRef.current = { x, y };
+    hasLastRef.current = true;
+    lastXRef.current = x;
+    lastYRef.current = y;
     onPointRef.current(x, y);
-  };
+  }, []);
 
-  const flushPoint = (clientX: number, clientY: number) => {
-    cancelPendingPoint();
-    applyPoint(clientX, clientY);
-  };
+  const flushPoint = useCallback(
+    (clientX: number, clientY: number) => {
+      cancelPendingPoint();
+      applyPoint(clientX, clientY);
+    },
+    [cancelPendingPoint, applyPoint],
+  );
 
-  const queuePoint = (clientX: number, clientY: number) => {
-    pendingPointRef.current = { x: clientX, y: clientY };
+  const queuePoint = useCallback(
+    (clientX: number, clientY: number) => {
+      pendingXRef.current = clientX;
+      pendingYRef.current = clientY;
+      hasPendingRef.current = true;
 
-    if (pointFrameRef.current !== null) return;
+      if (pointFrameRef.current !== null) return;
 
-    pointFrameRef.current = requestAnimationFrame(() => {
-      pointFrameRef.current = null;
-      const pending = pendingPointRef.current;
-      pendingPointRef.current = null;
+      pointFrameRef.current = requestAnimationFrame(() => {
+        pointFrameRef.current = null;
 
-      if (pending) applyPoint(pending.x, pending.y);
-    });
-  };
+        if (!hasPendingRef.current) return;
 
-  const end = (event: PointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current || activePointerIdRef.current !== event.pointerId) return;
-    cancelPendingPoint();
-    activePointerIdRef.current = null;
-    draggingRef.current = false;
-    dragRectRef.current = null;
-    releasePointer(event.currentTarget, event.pointerId);
-    setDragging(false);
-    onEndRef.current();
-  };
+        hasPendingRef.current = false;
+        applyPoint(pendingXRef.current, pendingYRef.current);
+      });
+    },
+    [applyPoint],
+  );
+
+  const end = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (!draggingRef.current || activePointerIdRef.current !== event.pointerId) return;
+
+      cancelPendingPoint();
+      activePointerIdRef.current = null;
+      draggingRef.current = false;
+      dragRectRef.current = null;
+      releasePointer(event.currentTarget, event.pointerId);
+      setDragging(false);
+      onEndRef.current();
+    },
+    [cancelPendingPoint],
+  );
 
   useEffect(() => {
     if (!dragging) return;
 
     const handleWindowBlur = () => {
       if (!draggingRef.current) return;
+
       cancelPendingPoint();
       const pointerId = activePointerIdRef.current;
       activePointerIdRef.current = null;
@@ -420,16 +513,14 @@ function useDrag(onPoint: (x: number, y: number) => void, onEnd: () => void, dis
     [cancelPendingPoint],
   );
 
-  return {
-    railRef,
-    thumbRef,
-    dragging,
-    handlers: {
+  const handlers = useMemo(
+    () => ({
       onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
         if (disabled || event.button !== 0 || draggingRef.current) return;
+
         draggingRef.current = true;
         activePointerIdRef.current = event.pointerId;
-        lastAppliedPointRef.current = null;
+        hasLastRef.current = false;
         const measured = railRef.current?.getBoundingClientRect();
         dragRectRef.current =
           measured && measured.width > 0 && measured.height > 0
@@ -459,7 +550,15 @@ function useDrag(onPoint: (x: number, y: number) => void, onEnd: () => void, dis
       },
       onPointerCancel: end,
       onLostPointerCapture: end,
-    },
+    }),
+    [disabled, flushPoint, queuePoint, end],
+  );
+
+  return {
+    railRef,
+    thumbRef,
+    dragging,
+    handlers,
   };
 }
 
@@ -493,11 +592,20 @@ function keyStep(
 }
 
 const CHECKERBOARD = "repeating-conic-gradient(#d4d4d8 0% 25%, #fafafa 0% 50%) 0 0 / 8px 8px";
+const CHECKERBOARD_STYLE = { background: CHECKERBOARD } as const;
+
+const HUE_GRADIENT =
+  "linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%)";
 
 // The loupe lifts with a visible overshoot so it reads as picked up, unlike
 // the critically damped glide the thumb itself rides on.
 const LOUPE_LIFT: Transition = { type: "spring", stiffness: 520, damping: 24, mass: 0.6 };
 const LOUPE_DROP: Transition = { duration: 0.1, ease: EASE_IN };
+const LOUPE_INITIAL = { opacity: 0, scale: 0.3, y: 16 } as const;
+const LOUPE_ANIMATE = { opacity: 1, scale: 1, y: 0, transition: LOUPE_LIFT } as const;
+const LOUPE_EXIT = { opacity: 0, scale: 0.3, y: 16, transition: LOUPE_DROP } as const;
+const THUMB_SCALE_LIFTED = { scale: 0.78 } as const;
+const THUMB_SCALE_IDLE = { scale: 1 } as const;
 
 // Glide velocity in %/s mapped to a pendulum swing, so the loupe trails the drag.
 const LOUPE_TILT_INPUT = [-400, 400];
@@ -538,7 +646,6 @@ function Thumb({
         x,
         y,
         willChange: dragging ? "transform" : undefined,
-        backfaceVisibility: "hidden",
       }}
     >
       <div
@@ -553,9 +660,9 @@ function Thumb({
       >
         <m.span
           aria-hidden="true"
-          animate={{ scale: lifted ? 0.78 : 1 }}
+          animate={lifted ? THUMB_SCALE_LIFTED : THUMB_SCALE_IDLE}
           transition={SPRING_PRESS}
-          className="block size-full rounded-full border-[3px] border-white shadow-[0_0_0_1px_rgb(0_0_0/0.12),0_2px_6px_rgb(0_0_0/0.25)] [backface-visibility:hidden]"
+          className="block size-full rounded-full border-[3px] border-white shadow-[0_0_0_1px_rgb(0_0_0/0.12),0_2px_6px_rgb(0_0_0/0.25)]"
           style={{ backgroundColor: color }}
         />
         <AnimatePresence>
@@ -568,17 +675,15 @@ function Thumb({
                 rotate: tilt,
                 originX: 0.5,
                 originY: 1.3,
-                willChange: "transform",
-                backfaceVisibility: "hidden",
               }}
-              initial={{ opacity: 0, scale: 0.3, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0, transition: LOUPE_LIFT }}
-              exit={{ opacity: 0, scale: 0.3, y: 16, transition: LOUPE_DROP }}
+              initial={LOUPE_INITIAL}
+              animate={LOUPE_ANIMATE}
+              exit={LOUPE_EXIT}
             >
               {/* A square with one sharp corner, turned so the point aims at the thumb. */}
               <span
                 className="absolute inset-0 -rotate-45 overflow-hidden rounded-[50%_50%_50%_0] border-[3px] border-white shadow-[0_0_0_1px_rgb(0_0_0/0.1),0_6px_16px_rgb(0_0_0/0.28)]"
-                style={{ background: CHECKERBOARD }}
+                style={CHECKERBOARD_STYLE}
               >
                 <span className="absolute inset-0" style={{ background: color }} />
               </span>
@@ -600,9 +705,14 @@ export interface ColorPickerAreaProps extends Omit<ComponentPropsWithRef<"div">,
 }
 
 // One surface: the trigger chip grows into the area and shrinks back into it.
-const MORPH: Transition = { type: "spring", duration: 0.5, bounce: 0.2 };
+const MORPH: Transition = { type: "spring", duration: 0.42, bounce: 0.16 };
+const AREA_DISSOLVE_TRANSITION: Transition = { duration: 0.34, ease: EASE_OUT, delay: 0.05 };
+const AREA_THUMB_TRANSITION: Transition = { duration: 0.18, delay: 0.18 };
 const AREA_RADIUS = 12;
 const CHIP_RADIUS = 6;
+const REDUCED_ZERO_TRANSITION: Transition = { duration: 0 };
+const TAP_SCALE_92 = { scale: 0.92 } as const;
+const TAP_SCALE_88 = { scale: 0.88 } as const;
 
 /** True inside ColorPickerContent, where the area morphs out of the trigger chip. */
 const MorphContext = createContext(false);
@@ -666,7 +776,7 @@ export function ColorPickerArea({ label, className, style, ...props }: ColorPick
           style={{ backgroundColor: hex }}
           initial={{ opacity: 1 }}
           animate={{ opacity: 0 }}
-          transition={{ duration: 0.4, ease: EASE_OUT, delay: 0.06 }}
+          transition={AREA_DISSOLVE_TRANSITION}
         />
       )}
       <div
@@ -677,7 +787,7 @@ export function ColorPickerArea({ label, className, style, ...props }: ColorPick
         className="absolute inset-0"
         initial={morphing ? { opacity: 0 } : false}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.2, delay: 0.22 }}
+        transition={AREA_THUMB_TRANSITION}
       >
         <Thumb
           thumbRef={thumbRef}
@@ -752,7 +862,7 @@ function ChannelSlider({
       {...props}
       {...handlers}
       className={cn(
-        "relative h-3.5 w-full touch-none rounded-full",
+        "relative h-4 w-full touch-none rounded-full",
         TOUCH_GESTURE_CLASS,
         disabled ? "cursor-not-allowed" : "cursor-pointer",
         className,
@@ -814,7 +924,7 @@ export function ColorPickerHue({ label, ...props }: ColorPickerHueProps) {
       onValue={(next) => update({ ...hsva, h: next })}
       label={label ?? t("hue")}
       valueText={t("hueValue", { value: h })}
-      background="linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%)"
+      background={HUE_GRADIENT}
       thumbColor={`hsl(${hsva.h} 100% 50%)`}
     />
   );
@@ -829,6 +939,7 @@ export function ColorPickerAlpha({ label, ...props }: ColorPickerAlphaProps) {
   const { t, hsva, rgba, alpha, update } = usePickerContext("ColorPickerAlpha");
 
   if (!alpha) return null;
+
   const rgb = `${rgba.r} ${rgba.g} ${rgba.b}`;
   const percent = Math.round(hsva.a * 100);
 
@@ -914,7 +1025,8 @@ export function ColorPickerHexInput({
         value={draft ?? hex.slice(1).toUpperCase()}
         onChange={(event) => {
           onChange?.(event);
-          const next = event.target.value.replace(/^#/, "");
+          const raw = event.target.value;
+          const next = raw.charCodeAt(0) === 35 ? raw.slice(1) : raw;
           setDraft(next);
 
           // Live preview only for full-length entries, so "abc" mid-way to
@@ -998,7 +1110,7 @@ export function ColorPickerEyeDropper({
       type="button"
       disabled={disabled}
       aria-label={ariaLabel ?? t("eyeDropper")}
-      whileTap={reduce || disabled ? undefined : { scale: 0.92 }}
+      whileTap={reduce || disabled ? undefined : TAP_SCALE_92}
       transition={SPRING_PRESS}
       onClick={async (event) => {
         onClick?.(event);
@@ -1017,7 +1129,7 @@ export function ColorPickerEyeDropper({
         }
       }}
       className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground outline-none transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
         className,
       )}
     >
@@ -1031,10 +1143,6 @@ export function ColorPickerEyeDropper({
 // ---------------------------------------------------------------------------
 
 // The selection ring hops between swatches over a low arc instead of sliding.
-// arc() bends with distance (the apex sits at half of strength x distance), so
-// a neighbour gets a ~5px hop and a jump across the row clears the fields above.
-// Automatic direction always puts a horizontal bulge below the row; a negative
-// strength mirrors it above, in both directions of travel.
 const PRESET_HOP: Transition = {
   ...SPRING_LAYOUT,
   layout: { ...SPRING_LAYOUT, path: arc({ strength: -0.3 }) },
@@ -1069,8 +1177,16 @@ export function ColorPickerPreset({
 }: ColorPickerPresetProps) {
   const { id, hsva, hex, update, commit, disabled } = usePickerContext("ColorPickerPreset");
   const reduce = useDashboardReducedMotion();
-  const parsed = parseHex(value);
-  const normalized = parsed ? formatHex(parsed) : value;
+
+  const { parsed, normalized } = useMemo(() => {
+    const nextParsed = parseHex(value);
+
+    return {
+      parsed: nextParsed,
+      normalized: nextParsed ? formatHex(nextParsed) : value,
+    };
+  }, [value]);
+
   const selected = normalized === hex;
 
   const {
@@ -1088,7 +1204,7 @@ export function ColorPickerPreset({
       disabled={disabled}
       aria-label={label ?? normalized}
       aria-pressed={selected}
-      whileTap={reduce || disabled ? undefined : { scale: 0.88 }}
+      whileTap={reduce || disabled ? undefined : TAP_SCALE_88}
       transition={SPRING_PRESS}
       onClick={(event) => {
         onClick?.(event);
@@ -1098,7 +1214,7 @@ export function ColorPickerPreset({
         commit();
       }}
       className={cn(
-        "relative size-6 shrink-0 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-foreground disabled:cursor-not-allowed",
+        "relative size-7 sm:size-6 shrink-0 cursor-pointer rounded-full outline-none transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-foreground disabled:cursor-not-allowed",
         className,
       )}
     >
@@ -1114,7 +1230,7 @@ export function ColorPickerPreset({
       <span
         aria-hidden="true"
         className="absolute inset-0 overflow-hidden rounded-full"
-        style={{ background: CHECKERBOARD }}
+        style={CHECKERBOARD_STYLE}
       >
         <span
           className="absolute inset-0 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.1)]"
@@ -1134,12 +1250,8 @@ export interface ColorPickerTriggerProps extends Omit<ComponentPropsWithRef<"but
   children?: ReactNode;
 }
 
-/**
- * The hex beside the chip. Its width springs to the text instead of snapping,
- * so the trigger never jumps when the hex gains or drops its alpha pair. Width
- * is a layout property, but this is one small inline box with nothing laid out
- * after it inside the button, and a transform cannot resize the border.
- */
+const TRIGGER_CHIP_STYLE = { borderRadius: CHIP_RADIUS, background: CHECKERBOARD } as const;
+
 function TriggerLabel({ hex }: { hex: string }) {
   const reduce = useDashboardReducedMotion();
   const alpha = hex.slice(7);
@@ -1149,7 +1261,7 @@ function TriggerLabel({ hex }: { hex: string }) {
       layout={!reduce}
       // Only alpha presence changes this label's width; color drag frames keep it stable.
       layoutDependency={Boolean(alpha)}
-      transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
+      transition={reduce ? REDUCED_ZERO_TRANSITION : SPRING_LAYOUT}
       className="relative inline-flex overflow-hidden"
     >
       <span
@@ -1206,7 +1318,7 @@ export function ColorPickerTrigger({
         if (!event.defaultPrevented) setOpen(!open);
       }}
       className={cn(
-        "inline-flex h-10 w-fit items-center gap-2.5 rounded-xl border border-border bg-background pr-3.5 pl-2.5 text-sm text-foreground outline-none transition-colors hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+        "inline-flex h-10 w-fit cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background pr-3.5 pl-2.5 text-sm text-foreground outline-none transition-[border-color,transform] hover:border-foreground/25 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
         className,
       )}
     >
@@ -1218,7 +1330,7 @@ export function ColorPickerTrigger({
             layoutId={reduce ? undefined : `${id}-chip`}
             transition={MORPH}
             className="absolute inset-0 overflow-hidden"
-            style={{ borderRadius: CHIP_RADIUS, background: CHECKERBOARD }}
+            style={TRIGGER_CHIP_STYLE}
           >
             <span
               className="absolute inset-0 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.1)]"
@@ -1240,27 +1352,34 @@ export interface ColorPickerContentProps extends Omit<ComponentPropsWithRef<"div
 /** Minimum gap between the panel and the viewport edge, in px. */
 const VIEWPORT_GUTTER = 8;
 
-// Each layer owns its enter and exit values instead of inheriting them from
-// the panel. Reopening during the close cancels the exit per element, and an
-// element only returns to its enter state if that state is its own.
-const PANEL_DELAY = 0.1;
-const PANEL_STAGGER = 0.035;
+const PANEL_DELAY = 0.08;
+const PANEL_STAGGER = 0.03;
 
 const PANEL_ITEM = {
   initial: { opacity: 0, y: -6 },
   animate: { opacity: 1, y: 0 },
-};
+} as const;
 
 const PANEL_ITEM_REDUCED = {
   initial: { opacity: 0 },
   animate: { opacity: 1 },
-};
+} as const;
 
 const PANEL_ITEM_EXIT = {
   opacity: 0,
   y: -4,
   transition: { duration: EXIT_DURATION.quick, ease: EASE_OUT },
-};
+} as const;
+
+const PANEL_ITEM_EXIT_REDUCED = {
+  opacity: 0,
+  transition: REDUCED_ZERO_TRANSITION,
+} as const;
+
+const SURFACE_INITIAL = { opacity: 0 } as const;
+const SURFACE_ANIMATE = { opacity: 1 } as const;
+const SURFACE_EXIT = { opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } } as const;
+const SURFACE_TRANSITION: Transition = { duration: 0.16, ease: EASE_OUT, delay: PANEL_DELAY };
 
 /**
  * Panel opened by ColorPickerTrigger, laid out under it. A ColorPickerArea
@@ -1303,7 +1422,6 @@ export function ColorPickerContent({
 
     if (triggerRect) {
       const panelHeight = panel.offsetHeight || 340;
-
       const boundsTop = scrollRect ? Math.max(VIEWPORT_GUTTER, scrollRect.top) : VIEWPORT_GUTTER;
 
       const boundsBottom = scrollRect
@@ -1327,6 +1445,7 @@ export function ColorPickerContent({
 
     setShiftX((prev) => (Math.abs(prev - nextShift) < 1 ? prev : Math.round(nextShift)));
   }, [open, shiftX, triggerRef]);
+
   // Stable callbacks: the panel re-renders on every drag frame, and useDismiss
   // re-binds its listeners whenever either identity changes.
   const setOpenRef = useRef(setOpen);
@@ -1343,7 +1462,6 @@ export function ColorPickerContent({
   useDismiss(open, dismiss, panelRef, { ignore: ignoreTrigger });
 
   // Hand focus in on open, and back to the trigger when it closes from inside.
-  // Skipped on mount, so a picker that starts open does not steal page focus.
   const wasOpen = useRef(open);
   useEffect(() => {
     if (wasOpen.current === open) return;
@@ -1365,6 +1483,14 @@ export function ColorPickerContent({
       triggerRef.current?.focus({ preventScroll: true });
     }
   }, [open, triggerRef]);
+
+  const {
+    onDrag: _onDrag,
+    onDragStart: _onDragStart,
+    onDragEnd: _onDragEnd,
+    onAnimationStart: _onAnimationStart,
+    ...motionProps
+  } = props;
 
   return (
     <AnimatePresence>
@@ -1394,17 +1520,7 @@ export function ColorPickerContent({
                 )}
               >
                 <m.div
-                  {...(() => {
-                    const {
-                      onDrag: _onDrag,
-                      onDragStart: _onDragStart,
-                      onDragEnd: _onDragEnd,
-                      onAnimationStart: _onAnimationStart,
-                      ...motionProps
-                    } = props;
-
-                    return motionProps;
-                  })()}
+                  {...motionProps}
                   style={props.style}
                   id={`${id}-content`}
                   role="dialog"
@@ -1415,18 +1531,10 @@ export function ColorPickerContent({
                   <m.div
                     aria-hidden="true"
                     className="absolute inset-0 -z-10 rounded-2xl border border-border bg-background shadow-[0_12px_32px_-8px_rgb(0_0_0/0.25)]"
-                    initial={reduce ? false : { opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={
-                      reduce
-                        ? { opacity: 0, transition: { duration: 0 } }
-                        : { opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }
-                    }
-                    transition={
-                      reduce
-                        ? { duration: 0 }
-                        : { duration: 0.16, ease: EASE_OUT, delay: PANEL_DELAY }
-                    }
+                    initial={reduce ? false : SURFACE_INITIAL}
+                    animate={SURFACE_ANIMATE}
+                    exit={reduce ? PANEL_ITEM_EXIT_REDUCED : SURFACE_EXIT}
+                    transition={reduce ? REDUCED_ZERO_TRANSITION : SURFACE_TRANSITION}
                   />
                   <MorphContext.Provider value>
                     {/* Children.map keys each wrapper from its child, stable across the exit render. */}
@@ -1440,15 +1548,13 @@ export function ColorPickerContent({
                         <m.div
                           initial={reduce ? false : item.initial}
                           animate={item.animate}
-                          exit={
-                            reduce ? { opacity: 0, transition: { duration: 0 } } : PANEL_ITEM_EXIT
-                          }
+                          exit={reduce ? PANEL_ITEM_EXIT_REDUCED : PANEL_ITEM_EXIT}
                           transition={
                             reduce
-                              ? { duration: 0 }
+                              ? REDUCED_ZERO_TRANSITION
                               : {
                                   ...SPRING_LAYOUT,
-                                  delay: PANEL_DELAY + getStaggerDelay(row, PANEL_STAGGER, 0.2),
+                                  delay: PANEL_DELAY + getStaggerDelay(row, PANEL_STAGGER, 0.16),
                                 }
                           }
                         >

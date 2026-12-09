@@ -1,10 +1,9 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { memo, type ReactNode, useCallback, useMemo, useState } from "react";
 import { ElasticSlider } from "@/components/dissolve/elastic-slider";
 import { RulerPicker } from "@/components/dissolve/ruler-picker";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { useIoTStore, usePreferencesStore } from "@/features/iot";
 import type { SliderOptions } from "@/lib/hooks/use-slider";
 import { resolveEffectiveSliderVariant, type SliderVariant } from "@/lib/sliderStyles";
 import { cn } from "@/lib/utils";
@@ -74,7 +73,7 @@ interface DashboardRulerSliderProps {
  * Bridges DashboardSlider's shared props (including optional uncontrolled state and
  * hardware-to-display `rulerScale` adapters) to the official Canvas-powered Dissolve RulerPicker.
  */
-function DashboardRulerSlider({
+const DashboardRulerSlider = memo(function DashboardRulerSlider({
   min,
   max,
   step,
@@ -100,20 +99,34 @@ function DashboardRulerSlider({
   const isCompact = size === "compact";
   const isUltra = size === "ultra";
 
-  const handleChanging = (displayVal: number) => {
-    const nextRaw = rulerScale ? rulerScale.fromDisplay(displayVal) : displayVal;
+  const handleChanging = useCallback(
+    (displayVal: number) => {
+      const nextRaw = rulerScale ? rulerScale.fromDisplay(displayVal) : displayVal;
 
-    if (value === undefined) setInternalRaw(nextRaw);
-    onValueChange?.(nextRaw);
-  };
+      if (value === undefined) setInternalRaw(nextRaw);
+      onValueChange?.(nextRaw);
+    },
+    [rulerScale, value, onValueChange],
+  );
 
-  const handleCommit = (displayVal: number) => {
-    const nextRaw = rulerScale ? rulerScale.fromDisplay(displayVal) : displayVal;
+  const handleCommit = useCallback(
+    (displayVal: number) => {
+      const nextRaw = rulerScale ? rulerScale.fromDisplay(displayVal) : displayVal;
 
-    if (value === undefined) setInternalRaw(nextRaw);
-    onValueChange?.(nextRaw);
-    onValueCommit?.(nextRaw);
-  };
+      if (value === undefined) setInternalRaw(nextRaw);
+      onValueChange?.(nextRaw);
+      onValueCommit?.(nextRaw);
+    },
+    [rulerScale, value, onValueChange, onValueCommit],
+  );
+
+  const mappedFormatValueText = useMemo(() => {
+    if (!formatValueText) return undefined;
+
+    if (!rulerScale) return formatValueText;
+
+    return (displayVal: number) => formatValueText(rulerScale.fromDisplay(displayVal));
+  }, [formatValueText, rulerScale]);
 
   const effectiveUnit = rulerScale?.unit ?? unit;
   const effectiveMin = rulerScale ? rulerScale.min : min;
@@ -144,11 +157,7 @@ function DashboardRulerSlider({
       majorEvery={majorEvery}
       unit={effectiveUnit}
       format={!effectiveUnit && !rulerScale ? format : undefined}
-      formatValueText={
-        formatValueText
-          ? (d) => formatValueText(rulerScale ? rulerScale.fromDisplay(d) : d)
-          : undefined
-      }
+      formatValueText={mappedFormatValueText}
       ariaLabel={ariaLabel}
       tickSpacing={rulerScale?.gap ?? (isUltra || isCompact ? 9 : 10)}
       height={isUltra ? 42 : isCompact ? 56 : 66}
@@ -160,7 +169,9 @@ function DashboardRulerSlider({
       className={cn("w-full min-w-0", className)}
     />
   );
-}
+});
+
+const formatPercent = (v: number) => `${v}%`;
 
 /**
  * Unified adaptive slider facade over five beUI motion sliders plus Dissolve ElasticSlider and RulerPicker.
@@ -168,7 +179,7 @@ function DashboardRulerSlider({
  * control's context-optimized `defaultVariant`) while keeping DOM counts bounded
  * and heights well-proportioned across full forms, popovers, and compact IoT tiles.
  */
-export function DashboardSlider({
+export const DashboardSlider = memo(function DashboardSlider({
   defaultVariant,
   variantOverride,
   label,
@@ -196,18 +207,49 @@ export function DashboardSlider({
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const variant = variantOverride ?? resolveEffectiveSliderVariant(preference, defaultVariant);
 
-  const sharedOptions: SliderOptions = {
-    min,
-    max,
-    step,
-    value,
-    defaultValue,
-    onValueChange,
-    onValueCommit,
-    disabled,
-    "aria-label": ariaLabel ?? label,
-    formatValueText,
-  };
+  const defaultUnitFormat = useMemo(() => {
+    if (format) return format;
+
+    if (!unit) return String;
+
+    return (v: number) => `${v} ${unit}`;
+  }, [format, unit]);
+
+  const fluidFormat = useMemo(() => {
+    if (format) return format;
+
+    if (!unit) return formatPercent;
+
+    return (v: number) => `${v} ${unit}`;
+  }, [format, unit]);
+
+  const sharedOptions: SliderOptions = useMemo(
+    () => ({
+      min,
+      max,
+      step,
+      value,
+      defaultValue,
+      onValueChange,
+      onValueCommit,
+      disabled,
+      "aria-label": ariaLabel ?? label,
+      formatValueText,
+    }),
+    [
+      min,
+      max,
+      step,
+      value,
+      defaultValue,
+      onValueChange,
+      onValueCommit,
+      disabled,
+      ariaLabel,
+      label,
+      formatValueText,
+    ],
+  );
 
   const isCompact = size === "compact";
   const isUltra = size === "ultra";
@@ -220,7 +262,7 @@ export function DashboardSlider({
         <InlineSlider
           {...sharedOptions}
           label={label ?? ""}
-          format={format ?? ((v) => (unit ? `${v} ${unit}` : String(v)))}
+          format={defaultUnitFormat}
           showTicks={showTicks && !isUltra}
           stopCount={11}
           snapToStops={false}
@@ -236,7 +278,7 @@ export function DashboardSlider({
         <FluidSlider
           {...sharedOptions}
           label={isUltra ? undefined : label}
-          format={format ?? ((v) => (unit ? `${v} ${unit}` : `${v}%`))}
+          format={fluidFormat}
           compact={isCompact || isUltra}
           className={cn(heightClass, className)}
         />
@@ -268,7 +310,7 @@ export function DashboardSlider({
       return (
         <BubbleSlider
           {...sharedOptions}
-          format={format ?? ((v) => (unit ? `${v} ${unit}` : String(v)))}
+          format={defaultUnitFormat}
           className={cn(heightClass, className)}
         />
       );
@@ -287,7 +329,7 @@ export function DashboardSlider({
           max={max}
           step={step}
           size={isCompact || isUltra ? "sm" : "md"}
-          formatValue={format ?? ((current) => (unit ? `${current} ${unit}` : String(current)))}
+          formatValue={defaultUnitFormat}
           formatValueText={formatValueText}
           icon={icon}
           showValue={showValue}
@@ -336,4 +378,4 @@ export function DashboardSlider({
       );
     }
   }
-}
+});

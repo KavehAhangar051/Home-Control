@@ -616,6 +616,16 @@
 
 @utility surface-panel {
   @apply rounded-2xl border border-border-color bg-card-bg-solid text-text-primary;
+  contain: layout style;
+}
+
+@utility surface-card-interactive {
+  @apply rounded-2xl border border-border-color bg-card-bg-solid text-text-primary transition-[border-color,background-color,transform] duration-150 ease-out;
+  contain: layout style;
+}
+
+@utility tactile-press {
+  @apply transition-transform duration-120 ease-out active:scale-[0.975] motion-reduce:transition-none;
 }
 
 @utility bezel-shell {
@@ -869,12 +879,18 @@ html.theme-switching *::after {
   transition: none !important;
 }
 
-/* Step down stacked GPU backdrop-blur fills only when the user disables animations */
+/* Step down stacked GPU backdrop-blur and heavy filter fills in adaptive lite tier while keeping 60 FPS animations active */
 html[data-perf-tier="lite"] [class*="backdrop-blur"] {
-  /* biome-ignore lint/complexity/noImportantStyles: Reduces GPU fillrate overhead when dashboard animations are disabled */
+  /* biome-ignore lint/complexity/noImportantStyles: Reduces GPU fillrate overhead in adaptive lite tier so animations stay at 60 FPS */
   backdrop-filter: none !important;
   /* biome-ignore lint/complexity/noImportantStyles: WebKit vendor fallback for backdrop-blur removal in lite tier */
   -webkit-backdrop-filter: none !important;
+}
+
+html[data-perf-tier="lite"] [data-slot="dialog-content"],
+html[data-perf-tier="lite"] [data-slot="popover-content"],
+html[data-perf-tier="lite"] [data-slot="drawer-content"] {
+  contain: layout style;
 }
 
 .trellis-rtl-host .trellis {

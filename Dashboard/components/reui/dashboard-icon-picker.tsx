@@ -1,11 +1,11 @@
 "use client";
 
 import { LayoutGrid as IconModeGlyph, Smile, X } from "lucide-react";
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, type Transition } from "motion/react";
 import React, {
   type CSSProperties,
-  Suspense,
   lazy,
+  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -17,8 +17,7 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
-import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
+import { getSegmentIcon, hasIcon, useMediaQuery } from "@/features/iot";
 import {
   EASE_DRAWER,
   TRANSITION_BACKDROP_ENTER,
@@ -26,6 +25,7 @@ import {
   TRANSITION_ENTER_MODAL,
   TRANSITION_EXIT_MODAL,
 } from "@/lib/ease";
+import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 import { cn } from "@/lib/utils";
 
 export interface DashboardIconPickerProps {
@@ -51,6 +51,20 @@ const LazyLineIconPicker = lazy(() =>
   })),
 );
 
+const CUSTOM_KEY_RE = /^[\w.-]+$/;
+const REDUCED_TRANSITION: Transition = { duration: 0 };
+const DRAWER_TRANSITION: Transition = { duration: 0.28, ease: EASE_DRAWER };
+const BACKDROP_INITIAL = { opacity: 0 } as const;
+const BACKDROP_ANIMATE = { opacity: 1 } as const;
+const BACKDROP_EXIT = { opacity: 0, transition: TRANSITION_BACKDROP_EXIT } as const;
+const BACKDROP_EXIT_REDUCED = { opacity: 0, transition: REDUCED_TRANSITION } as const;
+const DESKTOP_INITIAL = { opacity: 0, scale: 0.96, y: 10 } as const;
+const DESKTOP_ANIMATE = { opacity: 1, scale: 1, y: 0 } as const;
+const DESKTOP_EXIT = { opacity: 0, scale: 0.97, y: 6, transition: TRANSITION_EXIT_MODAL } as const;
+const MOBILE_INITIAL = { y: "100%" } as const;
+const MOBILE_ANIMATE = { y: 0 } as const;
+const MOBILE_EXIT = { y: "100%", transition: TRANSITION_EXIT_MODAL } as const;
+
 let iconCatalogPromise: Promise<typeof import("@/features/iot/utils/iconCatalog")> | null = null;
 
 function loadIconCatalog() {
@@ -72,6 +86,12 @@ const EMOJI_PANEL_STYLE: CSSPropertiesWithVars = {
   "--emoji-picker-list-height": "clamp(220px, 44dvh, 340px)",
 };
 
+function isCustomAsciiTag(value: string): boolean {
+  const trimmed = value.trim();
+
+  return trimmed.length > 2 && CUSTOM_KEY_RE.test(trimmed);
+}
+
 function renderSelectedGlyph(selectedIcon: string) {
   if (!selectedIcon) return null;
 
@@ -83,7 +103,7 @@ function renderSelectedGlyph(selectedIcon: string) {
     });
   }
 
-  if (selectedIcon.trim().length > 2 && /^[\w.-]+$/.test(selectedIcon.trim())) {
+  if (isCustomAsciiTag(selectedIcon)) {
     return (
       <span
         aria-hidden="true"
@@ -108,9 +128,7 @@ function getSelectedLabel(selectedIcon: string, selectedIconLabel: string | null
     return selectedIconLabel ?? "آیکون انتخاب‌شده";
   }
 
-  return selectedIcon.trim().length > 2 && /^[\w.-]+$/.test(selectedIcon.trim())
-    ? "برچسب دلخواه"
-    : "ایموجی انتخاب شد";
+  return isCustomAsciiTag(selectedIcon) ? "برچسب دلخواه" : "ایموجی انتخاب شد";
 }
 
 /**
@@ -129,6 +147,7 @@ export function DashboardIconPicker({
   className,
 }: DashboardIconPickerProps) {
   const reduceMotion = useDashboardReducedMotion();
+  const isLiteTier = useIsLitePerformanceTier();
   const animationsEnabled = !reduceMotion;
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const generatedId = useId();
@@ -153,7 +172,7 @@ export function DashboardIconPicker({
     null,
   );
 
-  const openPicker = () => {
+  const openPicker = useCallback(() => {
     setCustomDraft(selectedIcon);
 
     const nextIconMode = selectedIcon ? (hasIcon(selectedIcon) ? "hugeicons" : "emoji") : iconMode;
@@ -163,7 +182,7 @@ export function DashboardIconPicker({
     if (nextIconMode === "hugeicons") void loadIconCatalog().catch(() => undefined);
     setIsModalActive(true);
     setIsOpen(true);
-  };
+  }, [selectedIcon, iconMode]);
 
   const closePicker = useCallback(() => {
     setIsOpen(false);
@@ -182,6 +201,15 @@ export function DashboardIconPicker({
         .catch(() => setSelectedIconLabel({ key: picked, label: picked }));
     },
     [onSelectIcon],
+  );
+
+  const handleEmojiPick = useCallback(
+    (picked: string | null) => {
+      onSelectIcon(picked ?? "");
+
+      if (picked) closePicker();
+    },
+    [onSelectIcon, closePicker],
   );
 
   useEffect(() => {
@@ -218,8 +246,11 @@ export function DashboardIconPicker({
 
     const portalRoot = dialogRef.current?.parentElement;
     const inerted: Array<{ element: HTMLElement; wasInert: boolean }> = [];
+    const bodyChildren = document.body.children;
 
-    for (const child of Array.from(document.body.children)) {
+    for (let i = 0; i < bodyChildren.length; i += 1) {
+      const child = bodyChildren[i];
+
       if (!(child instanceof HTMLElement) || child === portalRoot) continue;
       inerted.push({ element: child, wasInert: child.inert });
       child.inert = true;
@@ -231,21 +262,28 @@ export function DashboardIconPicker({
     const focusableElements = () => {
       if (!dialogRef.current) return [];
 
-      const candidates = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter(
-        (element) =>
-          element.getClientRects().length > 0 &&
-          !element.closest('[hidden], [inert], [aria-hidden="true"]'),
+      const raw = dialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
       );
 
-      // Native radio groups have one Tab stop; keep the checked (or first) radio
-      // in the trap boundary instead of treating every option as a separate stop.
+      const candidates: HTMLElement[] = [];
+
+      for (let i = 0; i < raw.length; i += 1) {
+        const element = raw[i];
+
+        if (
+          element.getClientRects().length > 0 &&
+          !element.closest('[hidden], [inert], [aria-hidden="true"]')
+        ) {
+          candidates.push(element);
+        }
+      }
+
       const tabStopByRadioGroup = new Map<string, HTMLInputElement>();
 
-      for (const element of candidates) {
+      for (let i = 0; i < candidates.length; i += 1) {
+        const element = candidates[i];
+
         if (!(element instanceof HTMLInputElement) || element.type !== "radio" || !element.name) {
           continue;
         }
@@ -255,13 +293,19 @@ export function DashboardIconPicker({
         if (!currentTabStop || element.checked) tabStopByRadioGroup.set(element.name, element);
       }
 
-      return candidates.filter((element) => {
-        if (!(element instanceof HTMLInputElement) || element.type !== "radio" || !element.name) {
-          return true;
-        }
+      const filtered: HTMLElement[] = [];
 
-        return tabStopByRadioGroup.get(element.name) === element;
-      });
+      for (let i = 0; i < candidates.length; i += 1) {
+        const element = candidates[i];
+
+        if (!(element instanceof HTMLInputElement) || element.type !== "radio" || !element.name) {
+          filtered.push(element);
+        } else if (tabStopByRadioGroup.get(element.name) === element) {
+          filtered.push(element);
+        }
+      }
+
+      return filtered;
     };
 
     const focusFrame = window.requestAnimationFrame(() => {
@@ -314,7 +358,9 @@ export function DashboardIconPicker({
       document.removeEventListener("focusin", handleFocusIn, true);
       document.body.style.overflow = previousOverflow;
 
-      for (const { element, wasInert } of inerted) element.inert = wasInert;
+      for (let i = 0; i < inerted.length; i += 1) {
+        inerted[i].element.inert = inerted[i].wasInert;
+      }
     };
   }, [isModalActive, closePicker]);
 
@@ -330,45 +376,29 @@ export function DashboardIconPicker({
               <m.div
                 key="dashboard-icon-picker-backdrop"
                 dir="rtl"
-                initial={reduceMotion ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={
-                  reduceMotion
-                    ? { opacity: 0, transition: { duration: 0 } }
-                    : { opacity: 0, transition: TRANSITION_BACKDROP_EXIT }
-                }
-                transition={reduceMotion ? { duration: 0 } : TRANSITION_BACKDROP_ENTER}
+                initial={reduceMotion ? false : BACKDROP_INITIAL}
+                animate={BACKDROP_ANIMATE}
+                exit={reduceMotion ? BACKDROP_EXIT_REDUCED : BACKDROP_EXIT}
+                transition={reduceMotion ? REDUCED_TRANSITION : TRANSITION_BACKDROP_ENTER}
                 onClick={closePicker}
-                className="fixed inset-0 z-[130] flex items-end justify-center bg-black/60 backdrop-blur-xs md:items-center md:p-4"
+                className={cn(
+                  "fixed inset-0 z-[130] flex items-end justify-center bg-black/60 md:items-center md:p-4",
+                  !isLiteTier && "backdrop-blur-xs",
+                )}
               >
                 <m.div
                   key="dashboard-icon-picker-surface"
-                  initial={
-                    reduceMotion
-                      ? false
-                      : isDesktop
-                        ? { opacity: 1, clipPath: "inset(48% 48% 48% 48% round 16px)" }
-                        : { y: "100%" }
-                  }
-                  animate={
-                    isDesktop ? { opacity: 1, clipPath: "inset(0% 0% 0% 0% round 16px)" } : { y: 0 }
-                  }
+                  initial={reduceMotion ? false : isDesktop ? DESKTOP_INITIAL : MOBILE_INITIAL}
+                  animate={isDesktop ? DESKTOP_ANIMATE : MOBILE_ANIMATE}
                   exit={
-                    reduceMotion
-                      ? { opacity: 0, transition: { duration: 0 } }
-                      : isDesktop
-                        ? {
-                            clipPath: "inset(48% 48% 48% 48% round 16px)",
-                            transition: TRANSITION_EXIT_MODAL,
-                          }
-                        : { y: "100%", transition: TRANSITION_EXIT_MODAL }
+                    reduceMotion ? BACKDROP_EXIT_REDUCED : isDesktop ? DESKTOP_EXIT : MOBILE_EXIT
                   }
                   transition={
                     reduceMotion
-                      ? { duration: 0 }
+                      ? REDUCED_TRANSITION
                       : isDesktop
                         ? TRANSITION_ENTER_MODAL
-                        : { duration: 0.34, ease: EASE_DRAWER }
+                        : DRAWER_TRANSITION
                   }
                   ref={dialogRef}
                   id={dialogId}
@@ -399,8 +429,10 @@ export function DashboardIconPicker({
                             closePicker();
                           }}
                           className={cn(
-                            "min-h-11 cursor-pointer rounded-lg border border-border-color bg-bg-main px-3 text-xs font-medium text-text-secondary hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                            animationsEnabled ? "transition-colors" : "transition-none",
+                            "min-h-11 cursor-pointer rounded-lg border border-border-color bg-bg-main px-3 text-xs font-medium text-text-secondary hover:border-destructive/50 hover:text-destructive active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                            animationsEnabled
+                              ? "transition-[border-color,color,transform]"
+                              : "transition-none",
                             "motion-reduce:transition-none",
                           )}
                         >
@@ -413,8 +445,8 @@ export function DashboardIconPicker({
                         aria-label="بستن پنجره انتخاب آیکون"
                         data-dialog-initial-focus
                         className={cn(
-                          "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                          animationsEnabled ? "transition-colors" : "transition-none",
+                          "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary hover:text-text-primary active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          animationsEnabled ? "transition-[color,transform]" : "transition-none",
                           "motion-reduce:transition-none",
                         )}
                       >
@@ -508,8 +540,10 @@ export function DashboardIconPicker({
                               closePicker();
                             }}
                             className={cn(
-                              "min-h-11 shrink-0 cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground hover:opacity-90",
-                              animationsEnabled ? "transition-opacity" : "transition-none",
+                              "min-h-11 shrink-0 cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground hover:opacity-90 active:scale-[0.97]",
+                              animationsEnabled
+                                ? "transition-[opacity,transform]"
+                                : "transition-none",
                               "motion-reduce:transition-none",
                             )}
                           >
@@ -539,18 +573,14 @@ export function DashboardIconPicker({
                           size="xl"
                           reduceMotion={reduceMotion}
                           value={selectedIcon && !hasIcon(selectedIcon) ? selectedIcon : null}
-                          onValueChange={(picked) => {
-                            onSelectIcon(picked ?? "");
-
-                            if (picked) closePicker();
-                          }}
+                          onValueChange={handleEmojiPick}
                           panelStyle={EMOJI_PANEL_STYLE}
                         />
                       ) : (
                         <LazyLineIconPicker
                           value={hasIcon(selectedIcon) ? selectedIcon : undefined}
                           onSelect={handleSelectLineIcon}
-                          onCommit={() => closePicker()}
+                          onCommit={closePicker}
                         />
                       )}
                     </Suspense>
@@ -562,6 +592,8 @@ export function DashboardIconPicker({
           document.body,
         )
       : null;
+
+  const selectedLabelText = getSelectedLabel(selectedIcon, resolvedSelectedIconLabel);
 
   return (
     <div className={cn("space-y-2", className)}>
@@ -577,11 +609,11 @@ export function DashboardIconPicker({
           aria-haspopup="dialog"
           aria-expanded={isOpen}
           aria-controls={dialogId}
-          aria-label={`${label}: ${getSelectedLabel(selectedIcon, resolvedSelectedIconLabel)}${selectedIcon && !hasIcon(selectedIcon) ? ` ${selectedIcon}` : ""}`}
+          aria-label={`${label}: ${selectedLabelText}${selectedIcon && !hasIcon(selectedIcon) ? ` ${selectedIcon}` : ""}`}
           onClick={openPicker}
           className={cn(
-            "flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 font-sans text-sm text-text-primary hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-            animationsEnabled ? "transition-colors" : "transition-none",
+            "flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 font-sans text-sm text-text-primary hover:border-accent3 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+            animationsEnabled ? "transition-[border-color,transform]" : "transition-none",
             "motion-reduce:transition-none",
           )}
         >
@@ -590,7 +622,7 @@ export function DashboardIconPicker({
             <span
               className={selectedIcon ? "truncate font-medium" : "truncate text-text-secondary"}
             >
-              {getSelectedLabel(selectedIcon, resolvedSelectedIconLabel)}
+              {selectedLabelText}
             </span>
           </span>
           <ChevronDown
@@ -609,8 +641,10 @@ export function DashboardIconPicker({
                   onClick={() => onSelectIcon("")}
                   aria-label={`پاک کردن ${label}`}
                   className={cn(
-                    "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-color bg-bg-main text-text-secondary hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                    animationsEnabled ? "transition-colors" : "transition-none",
+                    "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-color bg-bg-main text-text-secondary hover:border-destructive/50 hover:text-destructive active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                    animationsEnabled
+                      ? "transition-[border-color,color,transform]"
+                      : "transition-none",
                     "motion-reduce:transition-none",
                   )}
                 >

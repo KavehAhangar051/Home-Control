@@ -53,6 +53,7 @@ interface UseSpatialControllerParams {
 
 const MAX_FLOOR_EXTENT = 58;
 const EMPTY_GROUP_SEGMENTS: Segment[] = [];
+const PASSIVE_LISTENER_OPTIONS: AddEventListenerOptions = { passive: true };
 
 export function useSpatialController({
   groupsOrder,
@@ -421,6 +422,7 @@ export function useSpatialController({
       });
 
       const touchedIds = new Set<string>([nodeId]);
+      const frameChangedIds = new Set<string>();
       let pendingClientX = event.clientX;
       let pendingClientY = event.clientY;
       let rafId = 0;
@@ -441,12 +443,14 @@ export function useSpatialController({
         const prevY = latestTransform.y;
         const totalDx = targetX - prevX;
         const totalDy = targetY - prevY;
-        const dist = Math.hypot(totalDx, totalDy);
 
-        // Sub-step fast cursor sweeps so the dragged block contacts & pushes neighbors forward
-        // instead of tunneling past a neighbor's center in a single frame.
-        const stepCount = dist > 0.35 ? Math.min(12, Math.ceil(dist / 0.35)) : 1;
-        const frameChangedIds = new Set<string>([nodeId]);
+        if (totalDx === 0 && totalDy === 0) return;
+
+        const distSq = totalDx * totalDx + totalDy * totalDy;
+        const stepCount = distSq > 0.1225 ? Math.min(12, Math.ceil(Math.sqrt(distSq) / 0.35)) : 1;
+
+        frameChangedIds.clear();
+        frameChangedIds.add(nodeId);
 
         for (let step = 1; step <= stepCount; step++) {
           const t = step / stepCount;
@@ -478,13 +482,13 @@ export function useSpatialController({
           }
         }
 
-        frameChangedIds.forEach((changedId) => {
+        for (const changedId of frameChangedIds) {
           const transform = liveNodesMap[changedId];
 
           if (transform) {
             engine.updateNodeTransformLive(changedId, transform);
           }
-        });
+        }
       };
 
       const handlePointerMove = (moveEvent: PointerEvent) => {
@@ -519,13 +523,14 @@ export function useSpatialController({
         setDraggingNodeId(null);
 
         const nextNodes = commit ? liveNodesMap : startSnapshot;
-        touchedIds.forEach((touchedId) => {
+
+        for (const touchedId of touchedIds) {
           const transform = nextNodes[touchedId];
 
           if (transform) {
             engine.updateNodeTransformLive(touchedId, transform);
           }
-        });
+        }
 
         nodesRef.current = nextNodes;
         setNodes(nextNodes);
@@ -544,10 +549,10 @@ export function useSpatialController({
         cleanup(true);
       };
 
-      window.addEventListener("pointermove", handlePointerMove);
-      window.addEventListener("pointerup", handlePointerEnd);
-      window.addEventListener("pointercancel", handlePointerCancel);
-      window.addEventListener("pointerdown", handleSecondaryPointerDown);
+      window.addEventListener("pointermove", handlePointerMove, PASSIVE_LISTENER_OPTIONS);
+      window.addEventListener("pointerup", handlePointerEnd, PASSIVE_LISTENER_OPTIONS);
+      window.addEventListener("pointercancel", handlePointerCancel, PASSIVE_LISTENER_OPTIONS);
+      window.addEventListener("pointerdown", handleSecondaryPointerDown, PASSIVE_LISTENER_OPTIONS);
       window.addEventListener("blur", handlePointerCancel);
     },
     [engineRef],
@@ -628,6 +633,8 @@ export function useSpatialController({
             snap,
           );
 
+          if (clamped.depth === latestTransform.depth) return;
+
           latestTransform = {
             ...latestTransform,
             depth: clamped.depth,
@@ -704,6 +711,16 @@ export function useSpatialController({
 
         const nextX = Math.round(targetX * 1000) / 1000;
         const nextY = Math.round(targetY * 1000) / 1000;
+
+        if (
+          nextX === latestTransform.x &&
+          nextY === latestTransform.y &&
+          targetW === latestTransform.width &&
+          targetH === latestTransform.height
+        ) {
+          return;
+        }
+
         const moveDirX = nextX - latestTransform.x;
         const moveDirY = nextY - latestTransform.y;
 
@@ -784,9 +801,9 @@ export function useSpatialController({
         cleanup();
       };
 
-      window.addEventListener("pointermove", handlePointerMove);
-      window.addEventListener("pointerup", handlePointerEnd);
-      window.addEventListener("pointercancel", handlePointerCancel);
+      window.addEventListener("pointermove", handlePointerMove, PASSIVE_LISTENER_OPTIONS);
+      window.addEventListener("pointerup", handlePointerEnd, PASSIVE_LISTENER_OPTIONS);
+      window.addEventListener("pointercancel", handlePointerCancel, PASSIVE_LISTENER_OPTIONS);
       window.addEventListener("blur", handlePointerCancel);
     },
     [engineRef],

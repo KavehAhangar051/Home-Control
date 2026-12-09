@@ -265,8 +265,46 @@ export const ICON_CATEGORIES: readonly IconCategoryMeta[] = [
   },
 ] as const;
 
+interface IndexedIconEntry {
+  item: IconCatalogEntry;
+  keyLower: string;
+  labelLower: string;
+  categoryLabelLower: string;
+  keywordsLower: readonly string[];
+}
+
+const ICON_SEARCH_INDEX: readonly IndexedIconEntry[] = (() => {
+  const index: IndexedIconEntry[] = [];
+
+  for (let c = 0; c < ICON_CATEGORIES.length; c += 1) {
+    const category = ICON_CATEGORIES[c];
+    const categoryLabelLower = category.label.toLowerCase();
+
+    for (let i = 0; i < category.items.length; i += 1) {
+      const item = category.items[i];
+      const keywordsLower: string[] = [];
+
+      for (let k = 0; k < item.keywords.length; k += 1) {
+        keywordsLower.push(item.keywords[k].toLowerCase());
+      }
+
+      index.push({
+        item,
+        keyLower: item.key.toLowerCase(),
+        labelLower: item.label.toLowerCase(),
+        categoryLabelLower,
+        keywordsLower,
+      });
+    }
+  }
+
+  return index;
+})();
+
+const WHITESPACE_SPLIT_RE = /\s+/;
+
 export const ICON_CATALOG_BY_KEY: ReadonlyMap<string, IconCatalogEntry> = new Map(
-  ICON_CATEGORIES.flatMap((category) => category.items.map((item) => [item.key, item])),
+  ICON_SEARCH_INDEX.map((indexed) => [indexed.item.key, indexed.item]),
 );
 
 export function getIconCatalogEntry(iconKey?: string): IconCatalogEntry | undefined {
@@ -284,44 +322,60 @@ export function searchIconCatalog(query: string): IconCatalogEntry[] {
 
   if (!normalized) return [];
 
-  const terms = normalized.split(/\s+/).filter(Boolean);
+  const terms = normalized.split(WHITESPACE_SPLIT_RE);
   const scored: Array<{ item: IconCatalogEntry; score: number }> = [];
 
-  for (const category of ICON_CATEGORIES) {
-    for (const item of category.items) {
-      let score = 0;
-      let matchedAll = true;
+  for (let i = 0; i < ICON_SEARCH_INDEX.length; i += 1) {
+    const entryItem = ICON_SEARCH_INDEX[i];
+    let score = 0;
+    let matchedAll = true;
 
-      for (const term of terms) {
-        const keyLower = item.key.toLowerCase();
-        const labelLower = item.label.toLowerCase();
-        let termScore = 0;
+    for (let t = 0; t < terms.length; t += 1) {
+      const term = terms[t];
 
-        if (keyLower === term || labelLower === term) {
-          termScore = 100;
-        } else if (labelLower.startsWith(term) || keyLower.startsWith(term)) {
-          termScore = 80;
-        } else if (item.keywords.some((kw) => kw.toLowerCase().includes(term))) {
-          termScore = 40;
-        } else if (category.label.toLowerCase().includes(term)) {
+      if (!term) continue;
+
+      let termScore = 0;
+
+      if (entryItem.keyLower === term || entryItem.labelLower === term) {
+        termScore = 100;
+      } else if (entryItem.labelLower.startsWith(term) || entryItem.keyLower.startsWith(term)) {
+        termScore = 80;
+      } else {
+        const keywords = entryItem.keywordsLower;
+
+        for (let k = 0; k < keywords.length; k += 1) {
+          if (keywords[k].includes(term)) {
+            termScore = 40;
+            break;
+          }
+        }
+
+        if (termScore === 0 && entryItem.categoryLabelLower.includes(term)) {
           termScore = 25;
         }
-
-        if (termScore === 0) {
-          matchedAll = false;
-          break;
-        }
-
-        score += termScore;
       }
 
-      if (matchedAll) {
-        scored.push({ item, score });
+      if (termScore === 0) {
+        matchedAll = false;
+        break;
       }
+
+      score += termScore;
+    }
+
+    if (matchedAll) {
+      scored.push({ item: entryItem.item, score });
     }
   }
 
   scored.sort((a, b) => b.score - a.score);
 
-  return scored.map((entryItem) => entryItem.item);
+  const result: IconCatalogEntry[] = [];
+
+  for (let i = 0; i < scored.length; i += 1) {
+    result.push(scored[i].item);
+  }
+
+  return result;
 }

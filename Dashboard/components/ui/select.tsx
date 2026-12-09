@@ -12,14 +12,16 @@ import { cn, disabled as disabledClass } from "@/lib/utils";
 
 const EMPTY_VALUE_SENTINEL = "__DASHBOARD_SELECT_EMPTY__";
 
-const MORPH_ITEM_INITIAL = { opacity: 0, y: -6, filter: "blur(3px)" } as const;
+// Pure GPU-composited item reveal (no per-option filter:blur pass that stalls mobile WebViews)
+const MORPH_ITEM_INITIAL = { opacity: 0, y: -5 } as const;
 
 const MORPH_ITEM_ANIMATE = {
   opacity: 1,
   y: 0,
-  filter: "blur(0px)",
-  transitionEnd: { filter: "none" },
 } as const;
+
+const ZERO_TRANSITION = { duration: 0 } as const;
+const SURFACE_RADIUS_STYLE = { borderRadius: 12 } as const;
 
 interface ParsedSelectOption {
   kind: "option";
@@ -183,9 +185,9 @@ const TRIGGER_HEIGHT: Record<SelectSize, number> = {
 };
 
 const ITEM_SIZE_CLASSES: Record<SelectSize, string> = {
-  xs: "rounded-md px-2 py-1.5 text-[11px]",
-  sm: "rounded-lg px-2.5 py-1.5 text-xs",
-  md: "rounded-lg px-2.5 py-2 text-xs sm:text-[13px]",
+  xs: "min-h-8 rounded-md px-2.5 py-1.5 text-[11px]",
+  sm: "min-h-9 rounded-lg px-2.5 py-1.5 text-xs",
+  md: "min-h-10 rounded-lg px-3 py-2 text-xs sm:text-[13px]",
 };
 
 export interface SelectProps
@@ -234,7 +236,7 @@ export function Select({
   const errorId = `${selectId}-error`;
   const [isOpen, setIsOpen] = React.useState(false);
   const reducedMotion = useDashboardReducedMotion();
-  const morphTransition = reducedMotion ? { duration: 0 } : SPRING_MORPH;
+  const morphTransition = reducedMotion ? ZERO_TRANSITION : SPRING_MORPH;
 
   const { entries, optionMap } = React.useMemo(() => parseSelectChildren(children), [children]);
 
@@ -317,7 +319,7 @@ export function Select({
   let optionVisualIndex = 0;
 
   const renderItem = (opt: ParsedSelectOption) => {
-    const itemDelay = reducedMotion ? 0 : 0.04 + getStaggerDelay(optionVisualIndex, 0.02, 0.2);
+    const itemDelay = reducedMotion ? 0 : 0.03 + getStaggerDelay(optionVisualIndex, 0.015, 0.14);
 
     optionVisualIndex += 1;
 
@@ -330,7 +332,7 @@ export function Select({
             animate={reducedMotion ? undefined : MORPH_ITEM_ANIMATE}
             transition={
               reducedMotion
-                ? { duration: 0 }
+                ? ZERO_TRANSITION
                 : { duration: DURATION.quick, ease: EASE_OUT, delay: itemDelay }
             }
           />
@@ -372,7 +374,7 @@ export function Select({
                 layoutDependency={isOpen}
                 transition={morphTransition}
                 animate={{ opacity: isOpen ? 0 : 1 }}
-                style={{ borderRadius: 12 }}
+                style={SURFACE_RADIUS_STYLE}
               />
             }
             id={selectId}
@@ -431,7 +433,7 @@ export function Select({
                     layoutId={`${selectId}-surface`}
                     layoutDependency={isOpen}
                     transition={morphTransition}
-                    style={{ borderRadius: 12 }}
+                    style={SURFACE_RADIUS_STYLE}
                   />
                 }
                 dir={dir ?? "rtl"}

@@ -759,7 +759,7 @@ function searchIndexOf(emoji: EmojiPickerEmoji) {
     const label = fold(emoji.label);
     index = {
       label,
-      words: label.split(/[\s:,-]+/).filter(Boolean),
+      words: label.split(SEARCH_SPLIT_RE).filter(Boolean),
       tags: emoji.tags.map(fold),
       shortcodes: emoji.shortcodes.map(fold),
     };
@@ -769,36 +769,79 @@ function searchIndexOf(emoji: EmojiPickerEmoji) {
   return index;
 }
 
+const SEARCH_SPLIT_RE = /[\s:,-]+/;
+const QUERY_COLON_RE = /:/g;
+const QUERY_SPACE_RE = /\s+/;
+const VS16_RE = /\uFE0F/g;
+
 /* Best field match for one term: exact beats a prefix beats a substring, and
    a name or shortcode beats a keyword. */
 function scoreTerm(index: SearchIndex, term: string) {
   let best = 0;
 
-  const take = (score: number) => {
-    if (score > best) best = score;
-  };
-
-  if (index.label === term) take(100);
-
-  for (const code of index.shortcodes) {
-    if (code === term) take(100);
-    else if (code.startsWith(term)) take(80);
-    else if (code.includes(term)) take(30);
+  if (index.label === term) {
+    best = 100;
   }
 
-  if (index.label.startsWith(term)) take(75);
+  const shortcodes = index.shortcodes;
 
-  for (const word of index.words) if (word.startsWith(term)) take(70);
+  for (let i = 0; i < shortcodes.length; i += 1) {
+    const code = shortcodes[i];
 
-  for (const tag of index.tags) {
-    if (tag === term) take(60);
-    else if (tag.startsWith(term)) take(50);
-    else if (tag.includes(term)) take(20);
+    if (code === term) {
+      return 100;
+    }
+
+    if (code.startsWith(term)) {
+      if (80 > best) best = 80;
+    } else if (code.includes(term) && 30 > best) {
+      best = 30;
+    }
   }
 
-  if (best === 0 && index.label.includes(term)) take(35);
+  if (best < 75 && index.label.startsWith(term)) best = 75;
+
+  if (best < 70) {
+    const words = index.words;
+
+    for (let i = 0; i < words.length; i += 1) {
+      if (words[i].startsWith(term)) {
+        best = 70;
+        break;
+      }
+    }
+  }
+
+  if (best < 60) {
+    const tags = index.tags;
+
+    for (let i = 0; i < tags.length; i += 1) {
+      const tag = tags[i];
+
+      if (tag === term) {
+        best = 60;
+        break;
+      }
+
+      if (tag.startsWith(term)) {
+        if (50 > best) best = 50;
+      } else if (tag.includes(term) && 20 > best) {
+        best = 20;
+      }
+    }
+  }
+
+  if (best === 0 && index.label.includes(term)) best = 35;
 
   return best;
+}
+
+function hasNonAsciiChar(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charCodeAt(i) > 127) return true;
+  }
+
+  return false;
 }
 
 /**
@@ -811,34 +854,60 @@ function searchEmojis(
   query: string,
   options: { limit?: number } = {},
 ): EmojiPickerEmoji[] {
-  const terms = fold(query).replace(/:/g, " ").split(/\s+/).filter(Boolean);
+  const rawTerms = fold(query).replace(QUERY_COLON_RE, " ").split(QUERY_SPACE_RE);
+  const terms: string[] = [];
+
+  for (let i = 0; i < rawTerms.length; i += 1) {
+    if (rawTerms[i]) terms.push(rawTerms[i]);
+  }
 
   if (terms.length === 0) return [];
-  const exact = query.trim();
-  const scored: Array<{ emoji: EmojiPickerEmoji; score: number; at: number }> = [];
-  emojis.forEach((emoji, at) => {
-    if (exact && isEmojiValue(emoji, exact)) {
-      scored.push({ emoji, score: 1000, at });
 
-      return;
+  const exact = query.trim();
+  const checkExactEmoji = exact.length > 0 && hasNonAsciiChar(exact);
+  const exactBare = checkExactEmoji ? bare(exact) : "";
+  const scored: Array<{ emoji: EmojiPickerEmoji; score: number; at: number }> = [];
+
+  for (let at = 0; at < emojis.length; at += 1) {
+    const emoji = emojis[at];
+
+    if (checkExactEmoji && isEmojiBareMatch(emoji, exactBare)) {
+      scored.push({ emoji, score: 1000, at });
+      continue;
     }
 
     const index = searchIndexOf(emoji);
     let score = 0;
+    let matched = true;
 
-    for (const term of terms) {
-      const termScore = scoreTerm(index, term);
+    for (let t = 0; t < terms.length; t += 1) {
+      const termScore = scoreTerm(index, terms[t]);
 
-      if (termScore === 0) return;
+      if (termScore === 0) {
+        matched = false;
+        break;
+      }
+
       score += termScore;
     }
 
-    scored.push({ emoji, score, at });
-  });
-  scored.sort((a, b) => b.score - a.score || a.at - b.at);
-  const ranked = scored.map((entry) => entry.emoji);
+    if (matched) {
+      scored.push({ emoji, score, at });
+    }
+  }
 
-  return options.limit === undefined ? ranked : ranked.slice(0, options.limit);
+  scored.sort((a, b) => b.score - a.score || a.at - b.at);
+
+  const limit =
+    options.limit === undefined ? scored.length : Math.min(options.limit, scored.length);
+
+  const ranked: EmojiPickerEmoji[] = [];
+
+  for (let i = 0; i < limit; i += 1) {
+    ranked.push(scored[i].emoji);
+  }
+
+  return ranked;
 }
 
 /** The value a pick stores: the toned native emoji, or `:shortcode:` for a custom one. */
@@ -851,15 +920,25 @@ function getEmojiValue(emoji: EmojiPickerEmoji, skinTone: EmojiPickerSkinTone = 
 /* emojibase writes the fully qualified form (thumbs up with VS16), while
    stored text and older data often carry the bare one, so values compare
    without the selector. */
-const bare = (text: string) => text.replace(/\uFE0F/g, "");
+const bare = (text: string) => (text.includes("\uFE0F") ? text.replace(VS16_RE, "") : text);
+
+function isEmojiBareMatch(emoji: EmojiPickerEmoji, targetBare: string) {
+  if (bare(getEmojiValue(emoji)) === targetBare) return true;
+
+  const skins = emoji.skins;
+
+  if (!skins) return false;
+
+  for (let i = 0; i < skins.length; i += 1) {
+    if (bare(skins[i]) === targetBare) return true;
+  }
+
+  return false;
+}
 
 /** Whether a stored value is this emoji: any tone, with or without VS16. */
 function isEmojiValue(emoji: EmojiPickerEmoji, value: string) {
-  const target = bare(value);
-
-  return (
-    bare(getEmojiValue(emoji)) === target || !!emoji.skins?.some((skin) => bare(skin) === target)
-  );
+  return isEmojiBareMatch(emoji, bare(value));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1441,17 +1520,26 @@ export function EmojiPicker(props: EmojiPickerProps) {
   const unicode = useMemo(() => {
     if (!data) return [];
 
-    return data.emojis.flatMap((emoji) => {
-      if (emoji.version > support.version) return [];
+    const kept: EmojiPickerEmoji[] = [];
+    const list = data.emojis;
 
-      if (!support.flags && isRegionalFlag(emoji.emoji)) return [];
+    for (let i = 0; i < list.length; i += 1) {
+      const emoji = list[i];
 
-      if (filter && !filter(emoji)) return [];
+      if (emoji.version > support.version) continue;
 
-      return emoji.skins && (emoji.skinVersion ?? 0) > support.version
-        ? [{ ...emoji, skins: undefined, skinVersion: undefined }]
-        : [emoji];
-    });
+      if (!support.flags && isRegionalFlag(emoji.emoji)) continue;
+
+      if (filter && !filter(emoji)) continue;
+
+      kept.push(
+        emoji.skins && (emoji.skinVersion ?? 0) > support.version
+          ? { ...emoji, skins: undefined, skinVersion: undefined }
+          : emoji,
+      );
+    }
+
+    return kept;
   }, [data, support, filter]);
 
   const custom = useMemo(
@@ -1459,20 +1547,34 @@ export function EmojiPicker(props: EmojiPickerProps) {
     [customEmojis, filter],
   );
 
-  const all = useMemo(() => [...custom, ...unicode], [custom, unicode]);
+  const all = useMemo(
+    () => (custom.length === 0 ? unicode : [...custom, ...unicode]),
+    [custom, unicode],
+  );
+
   const byId = useMemo(() => new Map(all.map((emoji) => [emoji.id, emoji])), [all]);
 
   /* Every value the data can produce, filtered or not, for display. */
   const byValue = useMemo(() => {
     const map = new Map<string, EmojiPickerEmoji>();
 
-    for (const emoji of [...custom, ...(data?.emojis ?? [])]) {
-      map.set(bare(getEmojiValue(emoji)), emoji);
+    const indexList = (list: readonly EmojiPickerEmoji[]) => {
+      for (let i = 0; i < list.length; i += 1) {
+        const emoji = list[i];
+        map.set(bare(getEmojiValue(emoji)), emoji);
+        const skins = emoji.skins;
 
-      for (const skin of emoji.skins ?? []) {
-        map.set(bare(skin), emoji);
+        if (skins) {
+          for (let s = 0; s < skins.length; s += 1) {
+            map.set(bare(skins[s]), emoji);
+          }
+        }
       }
-    }
+    };
+
+    indexList(custom);
+
+    if (data?.emojis) indexList(data.emojis);
 
     return map;
   }, [custom, data]);
@@ -2576,6 +2678,12 @@ const CELL_CLASS =
 const CELL_FOCUS_CLASS =
   "data-keyboard:z-2 data-keyboard:border data-keyboard:border-ring data-keyboard:ring-[length:min(3px,var(--emoji-picker-gutter))] data-keyboard:ring-ring/50";
 
+const CELL_COMBINED_CLASS = cn(
+  CELL_CLASS,
+  CELL_FOCUS_CLASS,
+  "active:scale-92 transition-[background-color,transform] duration-100",
+);
+
 /* No scrollbar; a fade at each end that has rows scrolled out of view says
    there is more. The top fade starts under the sticky header, which stays
    solid. `--emoji-picker-fade-size` sets the depth, `0px` turns it off, as
@@ -2627,10 +2735,13 @@ function EmojiPickerList({
   /* Where the grid last scrolled itself; any other scroll is the user's. */
   const scrolledTo = useRef<number | null>(null);
 
+  const scrollRafRef = useRef<number | null>(null);
+
   const update = () => {
     const list = listRef.current;
 
     if (!list) return;
+
     const height = list.clientHeight || FALLBACK_HEIGHT;
     const top = list.scrollTop;
     const last = Math.max(0, layout.rows.length - 1);
@@ -2642,12 +2753,22 @@ function EmojiPickerList({
     context.setPageRows(Math.max(1, Math.floor((height - size.header) / size.cell)));
     list.toggleAttribute("data-overflow-start", top > 1);
     list.toggleAttribute("data-overflow-end", top + list.clientHeight < list.scrollHeight - 1);
-    setActiveSection(layout.sections[indexAt(layout.sections, top + 1)]?.section.id ?? null);
+    const nextSection = layout.sections[indexAt(layout.sections, top + 1)]?.section.id ?? null;
+    setActiveSection(nextSection);
   };
 
   useLayoutEffect(() => {
     updateRef.current = update;
   });
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     requestData();
@@ -2729,25 +2850,38 @@ function EmojiPickerList({
     return () => observer.disconnect();
   }, [columns, listRef, setMeasuredColumns, size]);
 
-  const rendered = new Set<number>();
+  const rowsBySection = useMemo(() => {
+    const map = new Map<number, number[]>();
+    const rowCount = layout.rows.length;
+    const startRow = range.start;
+    const endRow = Math.min(range.end, rowCount - 1);
+    const extraRow = activePosition?.row;
 
-  for (let row = range.start; row <= range.end && row < layout.rows.length; row++) {
-    rendered.add(row);
-  }
+    const addRow = (rowIndex: number) => {
+      const section = layout.rows[rowIndex]?.section;
 
-  /* The highlighted row always renders, so aria-activedescendant resolves. */
-  if (activePosition) rendered.add(activePosition.row);
-  const rowsBySection = new Map<number, number[]>();
+      if (section === undefined) return;
 
-  for (const row of [...rendered].sort((a, b) => a - b)) {
-    const section = layout.rows[row]?.section;
+      const list = map.get(section);
 
-    if (section === undefined) continue;
-    const list = rowsBySection.get(section);
+      if (list) list.push(rowIndex);
+      else map.set(section, [rowIndex]);
+    };
 
-    if (list) list.push(row);
-    else rowsBySection.set(section, [row]);
-  }
+    if (extraRow !== undefined && extraRow < startRow && extraRow >= 0 && extraRow < rowCount) {
+      addRow(extraRow);
+    }
+
+    for (let row = startRow; row <= endRow; row += 1) {
+      addRow(row);
+    }
+
+    if (extraRow !== undefined && extraRow > endRow && extraRow < rowCount) {
+      addRow(extraRow);
+    }
+
+    return map;
+  }, [layout.rows, range.start, range.end, activePosition?.row]);
 
   const searching = !!context.query.trim();
   const ready = context.status === "ready";
@@ -2784,7 +2918,13 @@ function EmojiPickerList({
 
           if (mark === null || Math.abs(event.currentTarget.scrollTop - mark) > 1)
             context.releaseKeyboard();
-          update();
+
+          if (scrollRafRef.current === null) {
+            scrollRafRef.current = window.requestAnimationFrame(() => {
+              scrollRafRef.current = null;
+              updateRef.current();
+            });
+          }
         }}
         onPointerDown={(event) => {
           onPointerDown?.(event);
@@ -2897,7 +3037,7 @@ function EmojiPickerList({
                               /* "true", not "": shadcn's tailwind.css matches
                                  `data-selected:` on that value only. */
                               data-selected={isSelected && context.valueMode ? "true" : undefined}
-                              className={cn(CELL_CLASS, CELL_FOCUS_CLASS)}
+                              className={CELL_COMBINED_CLASS}
                               /* Keeps focus in the search, so typing goes on. A
                                  panel that does not hold focus yet takes it
                                  there, or on the list on a touch screen, where

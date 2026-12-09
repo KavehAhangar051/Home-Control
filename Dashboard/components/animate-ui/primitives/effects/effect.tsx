@@ -5,6 +5,7 @@ import { m, useInView } from "motion/react";
 import * as React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { DURATION, EASE_OUT } from "@/lib/ease";
+import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 import { isJsonNumber } from "@/lib/json";
 import { cn } from "@/lib/utils";
 
@@ -74,10 +75,11 @@ function resolveEffectExitTransition(transition: Transition | undefined): Transi
   const { duration } = parseTransitionTiming(transition);
 
   if (duration !== undefined) {
-    const scaled = Number((duration * DURATION.exitRatio).toFixed(3));
+    const scaled = Math.round(duration * DURATION.exitRatio * 1000) * 0.001;
+    const clamped = scaled < 0.06 ? 0.06 : scaled > 0.18 ? 0.18 : scaled;
 
     return {
-      duration: Math.min(0.18, Math.max(0.06, scaled)),
+      duration: clamped,
       ease: EASE_OUT,
     };
   }
@@ -152,7 +154,13 @@ function buildEffectTargets(params: {
     visible.transitionEnd = { willChange: "auto" };
   }
 
-  if (Object.keys(exit).length === 0) {
+  if (
+    exit.x === undefined &&
+    exit.y === undefined &&
+    exit.opacity === undefined &&
+    exit.scale === undefined &&
+    exit.filter === undefined
+  ) {
     exit.opacity = 0;
   }
 
@@ -259,6 +267,9 @@ function Effect({
   ...props
 }: EffectProps) {
   const reduceMotion = useDashboardReducedMotion();
+  const isLiteTier = useIsLitePerformanceTier();
+  const effectiveBlur: EffectBlur = isLiteTier ? false : blur;
+  const effectiveFade: EffectFade = isLiteTier && blur && !fade ? true : fade;
 
   if (reduceMotion) {
     return (
@@ -279,9 +290,9 @@ function Effect({
   if (inView) {
     return (
       <EffectInView
-        blur={blur}
+        blur={effectiveBlur}
         slide={slide}
-        fade={fade}
+        fade={effectiveFade}
         zoom={zoom}
         delay={delay}
         inViewMargin={inViewMargin}
@@ -306,9 +317,9 @@ function Effect({
     willChange,
   } = buildEffectTargets({
     slide,
-    fade,
+    fade: effectiveFade,
     zoom,
-    blur,
+    blur: effectiveBlur,
     transition,
   });
 

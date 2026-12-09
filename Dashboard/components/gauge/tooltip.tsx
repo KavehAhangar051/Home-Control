@@ -98,17 +98,25 @@ export type GaugeTooltipProps = {
 
 type Point = { x: number; y: number }
 type Size = { width: number; height: number }
-type Axis = "x" | "y"
 
-const extent = { x: "width", y: "height" } as const
+const AXES = ["x", "y"] as const
 
-const corner = (p: Point, d: Point, size: Size, gap: number): Point => {
-  const m = Math.max(Math.abs(d.x), Math.abs(d.y)) || 1
-  const u = { x: d.x / m, y: d.y / m }
-  const len = Math.hypot(u.x, u.y) || 1
+const computeCorner = (
+  px: number,
+  py: number,
+  dx: number,
+  dy: number,
+  width: number,
+  height: number,
+  gap: number
+): Point => {
+  const m = Math.max(Math.abs(dx), Math.abs(dy)) || 1
+  const ux = dx / m
+  const uy = dy / m
+  const len = Math.hypot(ux, uy) || 1
   return {
-    x: p.x + (u.x / len) * gap + ((u.x - 1) / 2) * size.width,
-    y: p.y + (u.y / len) * gap + ((u.y - 1) / 2) * size.height,
+    x: px + (ux / len) * gap + ((ux - 1) * 0.5) * width,
+    y: py + (uy / len) * gap + ((uy - 1) * 0.5) * height,
   }
 }
 
@@ -135,12 +143,10 @@ const FOCUSABLE =
   '[tabindex]:not([tabindex="-1"]), a[href], button, input, select, textarea'
 
 const subscribe = () => () => {}
+const getClientTrue = () => true
+const getServerFalse = () => false
 const useIsClient = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false
-  )
+  useSyncExternalStore(subscribe, getClientTrue, getServerFalse)
 
 /**
  * An HTML tooltip for the gauge, shown while the pointer is over it. It reads
@@ -175,7 +181,9 @@ export const GaugeTooltip = ({
   const isClient = useIsClient()
   const anchor = useRef<SVGGElement>(null)
   const box = useRef<HTMLDivElement>(null)
-  const pointer = useRef<Point | null>(null)
+  const pointer = useRef<Point>({ x: 0, y: 0 })
+  const hasPointer = useRef(false)
+  const placeRafRef = useRef<number | null>(null)
   const [hovered, setHovered] = useState(false)
   const [pressed, setPressed] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -188,121 +196,189 @@ export const GaugeTooltip = ({
     : gauge.wrap
       ? foldValue(
           gauge.from +
-            foldValue(gauge.value - gauge.from, 0, gauge.max - gauge.min) / 2,
+            foldValue(gauge.value - gauge.from, 0, gauge.max - gauge.min) * 0.5,
           gauge.min,
           gauge.max
         )
-      : (gauge.from + gauge.value) / 2
+      : (gauge.from + gauge.value) * 0.5
   const along = gauge.positionOf(middle)
 
   const pinned = (): Point | null => {
-    if (position === "pointer") return pointer.current
+    if (position === "pointer") {
+      return hasPointer.current ? pointer.current : null
+    }
+
     const ctm = anchor.current?.getScreenCTM()
     if (!ctm) return null
-    let p: Point = { x: 0, y: 0 }
-    if (position === "value") p = gauge.scale.point(along, offset)
-    else if (position !== "center") {
+
+    let px = 0
+    let py = 0
+
+    if (position === "value") {
+      const pt = gauge.scale.point(along, offset)
+      px = pt.x
+      py = pt.y
+    } else if (position !== "center") {
       const b = gauge.scale.box(offset)
       const spot = boxPoints[position]
-      p = { x: b.x + b.width * spot.x, y: b.y + b.height * spot.y }
+      px = b.x + b.width * spot.x
+      py = b.y + b.height * spot.y
     }
-    return new DOMPoint(p.x, p.y).matrixTransform(ctm)
+
+    // Inline affine SVGMatrix multiply avoids allocating a DOMPoint every frame.
+    return {
+      x: ctm.a * px + ctm.c * py + ctm.e,
+      y: ctm.b * px + ctm.d * py + ctm.f,
+    }
   }
 
   const direction = (): Point => {
     if (side !== "auto") return sides[side]
     if (position === "pointer") return sides.top
     if (position === "center") return sides.center
+
     if (position !== "value") {
       const spot = boxPoints[position]
       return { x: spot.x * 2 - 1, y: spot.y * 2 - 1 }
     }
+
     return gauge.scale.normal(along)
   }
 
   const place = useEffectEvent(() => {
     const el = box.current
     if (!el) return
+
     const p = pinned()
     if (!p) {
       el.style.visibility = "hidden"
       return
     }
-    const size = { width: el.offsetWidth, height: el.offsetHeight }
-    let d = direction()
-    let at = corner(p, d, size, gap)
+
+    const size: Size = { width: el.offsetWidth, height: el.offsetHeight }
+    const d = direction()
+    let dx = d.x
+    let dy = d.y
+    let pos = computeCorner(p.x, p.y, dx, dy, size.width, size.height, gap)
 
     if (avoidCollisions) {
-      const view = {
-        width: document.documentElement.clientWidth,
-        height: document.documentElement.clientHeight,
-      }
+      const viewWidth = document.documentElement.clientWidth
+      const viewHeight = document.documentElement.clientHeight
       const pad = collisionPadding
-      const spill = (at: Point, axis: Axis) => {
-        const span = size[extent[axis]]
-        const room = view[extent[axis]] - pad
-        const out =
-          Math.max(0, pad - at[axis]) + Math.max(0, at[axis] + span - room)
-        return Math.min(span, out)
+
+      const spill = (cx: number, cy: number, axis: "x" | "y") => {
+        const span = axis === "x" ? size.width : size.height
+        const coord = axis === "x" ? cx : cy
+        const room = (axis === "x" ? viewWidth : viewHeight) - pad
+        const out = Math.max(0, pad - coord) + Math.max(0, coord + span - room)
+        return out < span ? out : span
       }
-      for (const axis of ["x", "y"] as const) {
-        const before = spill(at, axis)
-        if (before === 0 || d[axis] === 0) continue
-        const flipped = { ...d, [axis]: -d[axis] }
-        const there = corner(p, flipped, size, gap)
-        if (spill(there, axis) < before) {
-          d = flipped
-          at = there
+
+      for (let i = 0; i < AXES.length; i += 1) {
+        const axis = AXES[i]
+        const axisDir = axis === "x" ? dx : dy
+        const before = spill(pos.x, pos.y, axis)
+        if (before === 0 || axisDir === 0) continue
+
+        const nextDx = axis === "x" ? -dx : dx
+        const nextDy = axis === "y" ? -dy : dy
+        const there = computeCorner(
+          p.x,
+          p.y,
+          nextDx,
+          nextDy,
+          size.width,
+          size.height,
+          gap
+        )
+
+        if (spill(there.x, there.y, axis) < before) {
+          dx = nextDx
+          dy = nextDy
+          pos = there
         }
       }
-      const { width } = size
-      if (p.x >= at.x && p.x <= at.x + width) {
-        const inside = Math.max(pad, Math.min(at.x, view.width - pad - width))
-        at = { ...at, x: Math.max(p.x - width, Math.min(inside, p.x)) }
+
+      if (p.x >= pos.x && p.x <= pos.x + size.width) {
+        const inside = Math.max(
+          pad,
+          Math.min(pos.x, viewWidth - pad - size.width)
+        )
+        pos.x = Math.max(p.x - size.width, Math.min(inside, p.x))
       }
     }
 
     el.style.visibility = ""
-    el.style.left = `${at.x + window.scrollX}px`
-    el.style.top = `${at.y + window.scrollY}px`
+    el.style.transform = `translate3d(${Math.round(pos.x)}px, ${Math.round(pos.y)}px, 0)`
   })
+
+  const schedulePlace = useEffectEvent(() => {
+    if (placeRafRef.current !== null) return
+
+    placeRafRef.current = window.requestAnimationFrame(() => {
+      placeRafRef.current = null
+      place()
+    })
+  })
+
+  useEffect(() => {
+    return () => {
+      if (placeRafRef.current !== null) {
+        window.cancelAnimationFrame(placeRafRef.current)
+        placeRafRef.current = null
+      }
+    }
+  }, [])
 
   useEffect(() => {
     const svg = anchor.current?.ownerSVGElement
     if (!svg) return
+
     const track = (e: PointerEvent) => {
-      pointer.current = { x: e.clientX, y: e.clientY }
+      pointer.current.x = e.clientX
+      pointer.current.y = e.clientY
+      hasPointer.current = true
     }
+
     const enter = (e: PointerEvent) => {
       track(e)
       setHovered(true)
     }
+
     const move = (e: PointerEvent) => {
       track(e)
-      place()
+      if (position === "pointer") {
+        schedulePlace()
+      }
     }
+
     const leave = () => setHovered(false)
+
     const down = (e: PointerEvent) => {
       track(e)
       setPressed(true)
     }
-    svg.addEventListener("pointerenter", enter)
-    svg.addEventListener("pointermove", move)
-    svg.addEventListener("pointerleave", leave)
-    svg.addEventListener("pointerdown", down)
+
+    svg.addEventListener("pointerenter", enter, { passive: true })
+    svg.addEventListener("pointermove", move, { passive: true })
+    svg.addEventListener("pointerleave", leave, { passive: true })
+    svg.addEventListener("pointerdown", down, { passive: true })
+
     return () => {
       svg.removeEventListener("pointerenter", enter)
       svg.removeEventListener("pointermove", move)
       svg.removeEventListener("pointerleave", leave)
       svg.removeEventListener("pointerdown", down)
     }
-  }, [])
+  }, [position])
 
   useEffect(() => {
     const owner =
       control?.current ?? anchor.current?.ownerSVGElement?.closest(FOCUSABLE)
     if (!owner) return
+
     const within = () => owner.contains(document.activeElement)
+
     const check = () =>
       setFocused(
         within() &&
@@ -312,15 +388,20 @@ export const GaugeTooltip = ({
             )
           )
       )
+
     const key = () => setFocused(within())
+
     const blur = (e: Event) => {
+      // SAFETY: focusout listeners always receive a FocusEvent instance.
       const next = (e as FocusEvent).relatedTarget as Node | null
       if (!owner.contains(next)) setFocused(false)
     }
+
     check()
     owner.addEventListener("focusin", check)
     owner.addEventListener("keydown", key)
     owner.addEventListener("focusout", blur)
+
     return () => {
       owner.removeEventListener("focusin", check)
       owner.removeEventListener("keydown", key)
@@ -330,14 +411,20 @@ export const GaugeTooltip = ({
 
   useEffect(() => {
     if (!pressed) return
+
     const move = (e: PointerEvent) => {
-      pointer.current = { x: e.clientX, y: e.clientY }
-      place()
+      pointer.current.x = e.clientX
+      pointer.current.y = e.clientY
+      hasPointer.current = true
+      schedulePlace()
     }
+
     const release = () => setPressed(false)
-    window.addEventListener("pointermove", move)
-    window.addEventListener("pointerup", release)
-    window.addEventListener("pointercancel", release)
+
+    window.addEventListener("pointermove", move, { passive: true })
+    window.addEventListener("pointerup", release, { passive: true })
+    window.addEventListener("pointercancel", release, { passive: true })
+
     return () => {
       window.removeEventListener("pointermove", move)
       window.removeEventListener("pointerup", release)
@@ -347,9 +434,11 @@ export const GaugeTooltip = ({
 
   useEffect(() => {
     if (!shown) return
-    const update = () => place()
-    window.addEventListener("scroll", update, true)
-    window.addEventListener("resize", update)
+
+    const update = () => schedulePlace()
+    window.addEventListener("scroll", update, { capture: true, passive: true })
+    window.addEventListener("resize", update, { passive: true })
+
     return () => {
       window.removeEventListener("scroll", update, true)
       window.removeEventListener("resize", update)
@@ -386,14 +475,14 @@ export const GaugeTooltip = ({
         createPortal(
           <div
             ref={box}
-            className="pointer-events-none absolute top-0 left-0 z-50"
+            className="pointer-events-none fixed top-0 left-0 z-[150]"
           >
             <div
               role="tooltip"
               data-slot="gauge-tooltip"
               style={style}
               className={cn(
-                "w-max max-w-xs animate-in rounded-lg bg-foreground px-3 py-1.5 text-xs text-background shadow-md fade-in-0 zoom-in-95",
+                "w-max max-w-xs animate-in rounded-lg border border-border-color/40 bg-foreground px-3 py-1.5 text-xs text-background shadow-md fade-in-0 zoom-in-95",
                 className
               )}
             >
@@ -420,7 +509,7 @@ const DefaultContent = ({
     <span className="text-sm font-semibold tabular-nums">
       {text}
       {unit && (
-        <span className="ml-0.5 text-xs font-medium opacity-70">{unit}</span>
+        <span className="ms-0.5 text-xs font-medium opacity-70">{unit}</span>
       )}
     </span>
   </div>

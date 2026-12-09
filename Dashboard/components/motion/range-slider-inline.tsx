@@ -2,8 +2,8 @@
 // beui.dev/components/motion/range-slider
 
 import { animate, m, useMotionValue, useTransform } from "motion/react";
-import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import {
+  type KeyboardEvent,
   type PointerEvent,
   useCallback,
   useEffect,
@@ -16,6 +16,7 @@ import { SPRING_GLIDE } from "@/lib/ease";
 import { type SliderOptions, snapSliderValue, useSlider } from "@/lib/hooks/use-slider";
 import { capturePointer, releasePointer, TOUCH_GESTURE_CLASS } from "@/lib/touch";
 import { cn } from "@/lib/utils";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 
 const STOP_COUNT = 10;
 const HANDLE_START = 5;
@@ -24,25 +25,54 @@ const TEXT_INSET = 20;
 
 // Matches RangeSlider's bouncy grab and release feedback.
 const SPRING_BOUNCY = { type: "spring", stiffness: 500, damping: 14, mass: 0.7 } as const;
+const SPRING_SETTLE = { type: "spring", ...SPRING_GLIDE } as const;
+const HANDLE_DRAG_SCALE = { scaleX: 1.12, scaleY: 1.35 } as const;
+const HANDLE_IDLE_SCALE = { scaleX: 1, scaleY: 1 } as const;
+const UNIT_INPUT = [0, 1];
+const STEM_OPACITY_OUTPUT = [1, 0];
+const CAP_TOP_OUTPUT = [0, -1];
+const CAP_BOTTOM_OUTPUT = [0, 1];
 
 type Stop = { value: number; x: number };
 
 function mapBetweenStops(stops: Stop[], point: number, from: keyof Stop, to: keyof Stop) {
-  const upperIndex = stops.findIndex((stop) => stop[from] >= point);
-  const upper = stops[upperIndex < 0 ? stops.length - 1 : upperIndex];
-  const lower = stops[Math.max(0, upperIndex - 1)];
+  const len = stops.length;
 
-  if (lower[from] === upper[from]) return upper[to];
+  if (len === 0) return 0;
 
-  return (
-    lower[to] + ((point - lower[from]) / (upper[from] - lower[from])) * (upper[to] - lower[to])
-  );
+  let upperIndex = len - 1;
+
+  for (let i = 0; i < len; i += 1) {
+    if (stops[i][from] >= point) {
+      upperIndex = i;
+      break;
+    }
+  }
+
+  const upper = stops[upperIndex];
+  const lower = stops[upperIndex > 0 ? upperIndex - 1 : 0];
+  const span = upper[from] - lower[from];
+
+  if (span === 0) return upper[to];
+
+  return lower[to] + ((point - lower[from]) / span) * (upper[to] - lower[to]);
 }
 
 function nearestStop(stops: Stop[], x: number) {
-  return stops.reduce((nearest, stop) =>
-    Math.abs(stop.x - x) < Math.abs(nearest.x - x) ? stop : nearest,
-  );
+  let nearest = stops[0];
+  let bestDist = Math.abs(nearest.x - x);
+
+  for (let i = 1; i < stops.length; i += 1) {
+    const candidate = stops[i];
+    const dist = Math.abs(candidate.x - x);
+
+    if (dist < bestDist) {
+      bestDist = dist;
+      nearest = candidate;
+    }
+  }
+
+  return nearest;
 }
 
 export interface InlineSliderProps extends SliderOptions {
@@ -76,7 +106,13 @@ export function InlineSlider({
 }: InlineSliderProps) {
   const reduce = useDashboardReducedMotion();
   const step = options.step && options.step > 0 ? options.step : 1;
-  const precision = step.toFixed(6).replace(/0+$/, "").split(".")[1]?.length ?? 0;
+
+  const precision = useMemo(() => {
+    const trimmed = step.toFixed(6).replace(/0+$/, "");
+    const dot = trimmed.indexOf(".");
+
+    return dot === -1 ? 0 : trimmed.length - dot - 1;
+  }, [step]);
 
   const { current, min, max, commit, trackProps, sliderProps } = useSlider({
     ...options,
@@ -98,6 +134,8 @@ export function InlineSlider({
   const dragFrame = useRef<number | null>(null);
   const pendingDragValue = useRef<number | null>(null);
   const trackWidthMv = useMotionValue(292);
+  const labelWidthMv = useMotionValue(22);
+  const readoutWidthMv = useMotionValue(24);
 
   const gesture = useRef<{
     id: number;
@@ -120,20 +158,21 @@ export function InlineSlider({
 
       if (!width) return;
 
+      const labelWidth = labelElement.offsetWidth;
+      const readoutWidth = readout.offsetWidth;
+
       if (trackWidthMv.get() !== width) trackWidthMv.set(width);
 
-      const next = {
-        width,
-        labelWidth: labelElement.offsetWidth,
-        readoutWidth: readout.offsetWidth,
-      };
+      if (labelWidthMv.get() !== labelWidth) labelWidthMv.set(labelWidth);
+
+      if (readoutWidthMv.get() !== readoutWidth) readoutWidthMv.set(readoutWidth);
 
       setGeometry((previous) =>
-        previous.width === next.width &&
-        previous.labelWidth === next.labelWidth &&
-        previous.readoutWidth === next.readoutWidth
+        previous.width === width &&
+        previous.labelWidth === labelWidth &&
+        previous.readoutWidth === readoutWidth
           ? previous
-          : next,
+          : { width, labelWidth, readoutWidth },
       );
     };
 
@@ -145,30 +184,36 @@ export function InlineSlider({
     observer.observe(readout);
 
     return () => observer.disconnect();
-  }, [trackProps.ref, trackWidthMv]);
+  }, [trackProps.ref, trackWidthMv, labelWidthMv, readoutWidthMv]);
 
-  // Each stop owns both a value and a physical position. As in RangeSlider,
-  // the stops span the entire track at even intervals; text only affects
-  // whether a marker is painted, never whether its stop remains interactive.
   const endX = Math.max(HANDLE_START, geometry.width - HANDLE_END_INSET);
   const safeStopCount = Math.max(2, Math.floor(stopCount));
 
   const stops = useMemo(() => {
-    const values = [
-      ...new Set(
-        Array.from({ length: safeStopCount }, (_, index) =>
-          snapSliderValue(min + (index / (safeStopCount - 1)) * (max - min), min, max, step),
-        ),
-      ),
-    ];
+    const uniqueValues: number[] = [];
+    const span = max - min;
+    const denom = safeStopCount - 1;
 
-    return values.map((value, index) => ({
-      value,
-      x:
-        values.length === 1
-          ? HANDLE_START
-          : HANDLE_START + (index / (values.length - 1)) * (endX - HANDLE_START),
-    }));
+    for (let index = 0; index < safeStopCount; index += 1) {
+      const snapped = snapSliderValue(min + (index / denom) * span, min, max, step);
+
+      if (uniqueValues.length === 0 || uniqueValues[uniqueValues.length - 1] !== snapped) {
+        uniqueValues.push(snapped);
+      }
+    }
+
+    const result: Stop[] = [];
+    const count = uniqueValues.length;
+    const xSpan = endX - HANDLE_START;
+
+    for (let index = 0; index < count; index += 1) {
+      result.push({
+        value: uniqueValues[index],
+        x: count === 1 ? HANDLE_START : HANDLE_START + (index / (count - 1)) * xSpan,
+      });
+    }
+
+    return result;
   }, [min, max, step, endX, safeStopCount]);
 
   const restingX = mapBetweenStops(stops, current, "value", "x");
@@ -184,7 +229,7 @@ export function InlineSlider({
       handleX.jump(handleX.get());
 
       if (reduce) handleX.jump(x);
-      else animate(handleX, x, { type: "spring", ...SPRING_GLIDE });
+      else animate(handleX, x, SPRING_SETTLE);
     },
     [handleX, reduce],
   );
@@ -204,117 +249,134 @@ export function InlineSlider({
     [handleX],
   );
 
-  const fillRight = useTransform(() => {
+  const fillX = useTransform(() => {
     const x = handleX.get();
     const width = trackWidthMv.get();
     const localEndX = Math.max(HANDLE_START, width - HANDLE_END_INSET);
+    const fillRight = x >= localEndX ? width - 2 : x + 8;
 
-    return x >= localEndX ? width - 2 : x + 8;
+    return fillRight - width + 2;
   });
 
-  // Slide a fixed-size fill inside the inset clipping window. The labels and
-  // dots stay above it, and only transforms animate.
-  const fillX = useTransform(() => fillRight.get() - trackWidthMv.get() + 2);
-
   // Part progressively over six pixels at each text edge instead of
-  // toggling the stem on/off in a single pointer frame. The thumb uses the
-  // same two-dot treatment across both the label and numeric readout.
+  // toggling the stem on/off in a single pointer frame.
   const split = useTransform(() => {
     const x = handleX.get();
-    const labelStart = TEXT_INSET;
-    const labelEnd = TEXT_INSET + geometry.labelWidth;
-    const readoutStart = geometry.width - TEXT_INSET - geometry.readoutWidth;
-    const readoutEnd = geometry.width - TEXT_INSET;
+    const width = trackWidthMv.get();
+    const labelEnd = TEXT_INSET + labelWidthMv.get();
+    const readoutStart = width - TEXT_INSET - readoutWidthMv.get();
+    const readoutEnd = width - TEXT_INSET;
 
-    const labelOverlap = Math.max(0, Math.min(1, (x + 4 - labelStart) / 6, (labelEnd - x) / 6));
+    const labelOverlap = Math.max(0, Math.min(1, (x + 4 - TEXT_INSET) / 6, (labelEnd - x) / 6));
 
     const readoutOverlap = Math.max(
       0,
       Math.min(1, (x + 4 - readoutStart) / 6, (readoutEnd - x) / 6),
     );
 
-    return Math.max(labelOverlap, readoutOverlap);
+    return labelOverlap > readoutOverlap ? labelOverlap : readoutOverlap;
   });
 
-  const stemOpacity = useTransform(split, [0, 1], [1, 0]);
-  const capTop = useTransform(split, [0, 1], [0, -1]);
-  const capBottom = useTransform(split, [0, 1], [0, 1]);
+  const stemOpacity = useTransform(split, UNIT_INPUT, STEM_OPACITY_OUTPUT);
+  const capTop = useTransform(split, UNIT_INPUT, CAP_TOP_OUTPUT);
+  const capBottom = useTransform(split, UNIT_INPUT, CAP_BOTTOM_OUTPUT);
 
   const ticks = useMemo(() => {
     if (!showTicks) return [];
 
-    const overlapsText = (x: number, bounds: { start: number; end: number }) =>
-      x + 2 >= bounds.start && x - 2 <= bounds.end;
+    const labelStart = TEXT_INSET;
+    const labelEnd = TEXT_INSET + geometry.labelWidth;
+    const readoutStart = geometry.width - TEXT_INSET - geometry.readoutWidth;
+    const readoutEnd = geometry.width - TEXT_INSET;
+    const visible: number[] = [];
 
-    const labelBounds = { start: TEXT_INSET, end: TEXT_INSET + geometry.labelWidth };
+    for (let i = 0; i < stops.length; i += 1) {
+      const x = stops[i].x;
+      const hitsLabel = x + 2 >= labelStart && x - 2 <= labelEnd;
+      const hitsReadout = x + 2 >= readoutStart && x - 2 <= readoutEnd;
 
-    const readoutBounds = {
-      start: geometry.width - TEXT_INSET - geometry.readoutWidth,
-      end: geometry.width - TEXT_INSET,
-    };
+      if (!hitsLabel && !hitsReadout) visible.push(x);
+    }
 
-    return stops
-      .map((stop) => stop.x)
-      .filter((x) => !overlapsText(x, labelBounds) && !overlapsText(x, readoutBounds));
+    return visible;
   }, [showTicks, stops, geometry.width, geometry.labelWidth, geometry.readoutWidth]);
 
-  const queueDragCommit = (value: number) => {
-    pendingDragValue.current = value;
+  const queueDragCommit = useCallback(
+    (value: number) => {
+      pendingDragValue.current = value;
 
-    if (dragFrame.current !== null) return;
+      if (dragFrame.current !== null) return;
 
-    dragFrame.current = requestAnimationFrame(() => {
-      dragFrame.current = null;
+      dragFrame.current = requestAnimationFrame(() => {
+        dragFrame.current = null;
+        const pending = pendingDragValue.current;
+        pendingDragValue.current = null;
 
-      if (pendingDragValue.current !== null) commit(pendingDragValue.current);
+        if (pending !== null) commit(pending);
+      });
+    },
+    [commit],
+  );
 
-      pendingDragValue.current = null;
-    });
-  };
-
-  const cancelDragCommit = () => {
+  const cancelDragCommit = useCallback(() => {
     if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
 
     dragFrame.current = null;
     pendingDragValue.current = null;
-  };
+  }, []);
 
-  const endGesture = (event: PointerEvent<HTMLDivElement>) => {
-    const active = gesture.current;
+  const endGesture = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const active = gesture.current;
 
-    if (!active || active.id !== event.pointerId) return;
+      if (!active || active.id !== event.pointerId) return;
 
-    // Clear before releasing capture: its lost-capture event must not commit twice.
-    gesture.current = null;
-    cancelDragCommit();
-    setDragging(false);
+      // Clear before releasing capture: its lost-capture event must not commit twice.
+      gesture.current = null;
+      cancelDragCommit();
+      setDragging(false);
 
-    if (!options.disabled && geometry.width > 0) {
-      const x =
-        event.type === "pointerup"
-          ? Math.min(
-              endX,
-              Math.max(HANDLE_START, (event.clientX - active.left) / active.scale - active.offset),
-            )
-          : active.x;
+      if (!options.disabled && geometry.width > 0) {
+        const x =
+          event.type === "pointerup"
+            ? Math.min(
+                endX,
+                Math.max(
+                  HANDLE_START,
+                  (event.clientX - active.left) / active.scale - active.offset,
+                ),
+              )
+            : active.x;
 
-      if (snapToStops) {
-        const stop = nearestStop(stops, x);
-        const committed = commit(stop.value);
-        options.onValueCommit?.(committed);
-        settleTo(options.value === undefined ? stop.x : restingX);
+        if (snapToStops) {
+          const stop = nearestStop(stops, x);
+          const committed = commit(stop.value);
+          options.onValueCommit?.(committed);
+          settleTo(options.value === undefined ? stop.x : restingX);
+        } else {
+          const rawVal = mapBetweenStops(stops, x, "x", "value");
+          const committed = commit(rawVal);
+          options.onValueCommit?.(committed);
+          settleTo(mapBetweenStops(stops, committed, "value", "x"));
+        }
       } else {
-        const rawVal = mapBetweenStops(stops, x, "x", "value");
-        const committed = commit(rawVal);
-        options.onValueCommit?.(committed);
-        settleTo(mapBetweenStops(stops, committed, "value", "x"));
+        settleTo(restingX);
       }
-    } else {
-      settleTo(restingX);
-    }
 
-    releasePointer(event.currentTarget, event.pointerId);
-  };
+      releasePointer(event.currentTarget, event.pointerId);
+    },
+    [
+      cancelDragCommit,
+      commit,
+      endX,
+      geometry.width,
+      options,
+      restingX,
+      settleTo,
+      snapToStops,
+      stops,
+    ],
+  );
 
   const blurCleanupRef = useRef<() => void>(() => {});
   blurCleanupRef.current = () => {
@@ -334,6 +396,68 @@ export function InlineSlider({
 
     return () => window.removeEventListener("blur", handleWindowBlur);
   }, [dragging]);
+
+  const handleSliderKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLButtonElement>) => {
+      if (options.disabled) return;
+
+      let nextValue: number | undefined;
+
+      switch (event.key) {
+        case "ArrowRight":
+        case "ArrowUp":
+          if (snapToStops) {
+            nextValue = max;
+
+            for (let i = 0; i < stops.length; i += 1) {
+              if (stops[i].value > current) {
+                nextValue = stops[i].value;
+                break;
+              }
+            }
+          } else {
+            nextValue = current + step;
+          }
+
+          break;
+        case "ArrowLeft":
+        case "ArrowDown":
+          if (snapToStops) {
+            nextValue = min;
+
+            for (let i = stops.length - 1; i >= 0; i -= 1) {
+              if (stops[i].value < current) {
+                nextValue = stops[i].value;
+                break;
+              }
+            }
+          } else {
+            nextValue = current - step;
+          }
+
+          break;
+        case "Home":
+          nextValue = min;
+          break;
+        case "End":
+          nextValue = max;
+          break;
+        case "PageUp":
+          nextValue = snapToStops ? max : current + step * 10;
+          break;
+        case "PageDown":
+          nextValue = snapToStops ? min : current - step * 10;
+          break;
+        default:
+          return;
+      }
+
+      event.preventDefault();
+      const committed = commit(nextValue);
+      options.onValueCommit?.(committed);
+    },
+    [options, snapToStops, stops, current, step, min, max, commit],
+  );
 
   return (
     <div
@@ -375,15 +499,14 @@ export function InlineSlider({
 
         active.x = x;
         handleX.set(x);
-        // Use the same piecewise map as the resting stops, so value and
-        // position agree throughout the drag.
         queueDragCommit(mapBetweenStops(stops, x, "x", "value"));
       }}
       onPointerUp={endGesture}
       onPointerCancel={endGesture}
       onLostPointerCapture={endGesture}
       className={cn(
-        "relative h-10 w-full touch-none select-none overflow-hidden rounded-lg bg-secondary border border-border-color/60",
+        "relative h-10 w-full touch-none select-none overflow-hidden rounded-lg bg-secondary border border-border-color/60 transition-[border-color,box-shadow] duration-150",
+        dragging && "border-accent3/60 ring-1 ring-accent3/25",
         TOUCH_GESTURE_CLASS,
         options.disabled ? "pointer-events-none opacity-50" : "cursor-grab active:cursor-grabbing",
         className,
@@ -398,7 +521,6 @@ export function InlineSlider({
           style={{
             x: fillX,
             willChange: dragging ? "transform" : undefined,
-            backfaceVisibility: "hidden",
           }}
         />
       </div>
@@ -426,14 +548,13 @@ export function InlineSlider({
       </div>
       <m.div
         aria-hidden="true"
-        animate={reduce ? undefined : { scaleX: dragging ? 1.12 : 1, scaleY: dragging ? 1.35 : 1 }}
+        animate={reduce ? undefined : dragging ? HANDLE_DRAG_SCALE : HANDLE_IDLE_SCALE}
         transition={SPRING_BOUNCY}
         className="pointer-events-none absolute left-0 top-1/2 h-6 w-1 text-accent3"
         style={{
           x: handleX,
           y: "-50%",
           willChange: dragging ? "transform" : undefined,
-          backfaceVisibility: "hidden",
         }}
       >
         <m.span
@@ -452,37 +573,7 @@ export function InlineSlider({
       <button
         type="button"
         {...sliderProps}
-        onKeyDown={(event) => {
-          if (options.disabled) return;
-
-          const nextValue = snapToStops
-            ? {
-                ArrowRight: stops.find((stop) => stop.value > current)?.value ?? max,
-                ArrowUp: stops.find((stop) => stop.value > current)?.value ?? max,
-                ArrowLeft: stops.findLast((stop) => stop.value < current)?.value ?? min,
-                ArrowDown: stops.findLast((stop) => stop.value < current)?.value ?? min,
-                Home: min,
-                End: max,
-                PageUp: max,
-                PageDown: min,
-              }[event.key]
-            : {
-                ArrowRight: current + step,
-                ArrowUp: current + step,
-                ArrowLeft: current - step,
-                ArrowDown: current - step,
-                Home: min,
-                End: max,
-                PageUp: current + step * 10,
-                PageDown: current - step * 10,
-              }[event.key];
-
-          if (nextValue !== undefined) {
-            event.preventDefault();
-            const committed = commit(nextValue);
-            options.onValueCommit?.(committed);
-          }
-        }}
+        onKeyDown={handleSliderKeyDown}
         className="absolute inset-0 cursor-inherit touch-none rounded-lg border-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent3"
       />
     </div>
