@@ -35,6 +35,11 @@ import {
   type OutputDeviceCategory,
 } from "@/features/iot/utils/outputDevice";
 import type { DigitalInputSegmentOptions } from "@/features/iot/utils/digitalInput";
+import {
+  canBridgeUserEditHardwareConfig,
+  getActiveAuthUserSnapshot,
+  reportAuthAuditEvent,
+} from "@/lib/authSessionBridge";
 
 import {
   createSegmentId,
@@ -53,6 +58,24 @@ export interface VirtualSegmentAddOptions {
 interface UseSegmentManagementProps {
   setActiveWorkspaceView: (view: WorkspaceView) => void;
   updatePinOnServer: (pin: string, state: boolean) => Promise<boolean>;
+}
+
+function ensureHardwareEditPermission(target: string): boolean {
+  const bridgeUser = getActiveAuthUserSnapshot();
+
+  if (canBridgeUserEditHardwareConfig(bridgeUser)) {
+    return true;
+  }
+
+  reportAuthAuditEvent({
+    action: "access.denied",
+    target,
+    allowed: false,
+    detail: "تلاش برای تغییر پیکربندی سخت‌افزار یا ساختار گروه‌ها بدون مجوز",
+  });
+  useIoTStore.getState().showToast("شما مجوز ویرایش پیکربندی سخت‌افزار را ندارید.", "error");
+
+  return false;
 }
 
 export function useSegmentManagement({
@@ -97,6 +120,10 @@ export function useSegmentManagement({
       outputCategory?: OutputDeviceCategory,
       digitalInputConfig?: DigitalInputSegmentOptions,
     ) => {
+      if (!ensureHardwareEditPermission(`segment:add:${title || type}`)) {
+        return;
+      }
+
       const storeBefore = useIoTStore.getState();
 
       const decision = planAddSegment({
@@ -229,6 +256,10 @@ export function useSegmentManagement({
 
   const handleCreateAuxNode = useCallback(
     (input: CreateAuxNodeInput): boolean => {
+      if (!ensureHardwareEditPermission(`aux:create:${input.name}`)) {
+        return false;
+      }
+
       const store = useIoTStore.getState();
 
       const plan = planCreateAuxNode({
@@ -277,6 +308,10 @@ export function useSegmentManagement({
 
   const handleUpdateAuxNode = useCallback(
     (nodeId: number, input: CreateAuxNodeInput): boolean => {
+      if (!ensureHardwareEditPermission(`aux:update:${nodeId}`)) {
+        return false;
+      }
+
       const store = useIoTStore.getState();
 
       const plan = planUpdateAuxNode({
@@ -323,6 +358,10 @@ export function useSegmentManagement({
 
   const handleAddPlaceholder = useCallback(
     (groupId: string) => {
+      if (!ensureHardwareEditPermission(`placeholder:add:${groupId}`)) {
+        return;
+      }
+
       const store = useIoTStore.getState();
       const auxNode = findAuxNodeByGroup(store.auxNodes, groupId);
 
@@ -366,6 +405,10 @@ export function useSegmentManagement({
 
   const handleRemoveSegment = useCallback(
     (id: string) => {
+      if (!ensureHardwareEditPermission(`segment:remove:${id}`)) {
+        return;
+      }
+
       const store = useIoTStore.getState();
 
       const { removed, nextSegments } = planRemoveSegmentWithAuxRestore({
@@ -394,6 +437,10 @@ export function useSegmentManagement({
 
   const handleRemoveGroup = useCallback(
     (groupId: string) => {
+      if (!ensureHardwareEditPermission(`group:remove:${groupId}`)) {
+        return;
+      }
+
       const store = useIoTStore.getState();
       const auxNode = findAuxNodeByGroup(store.auxNodes, groupId);
 
@@ -470,6 +517,10 @@ export function useSegmentManagement({
 
   const handleUpsertCompositeDevice = useCallback(
     (draft: CompositeDevice, options?: { silent?: boolean }): boolean => {
+      if (!ensureHardwareEditPermission(`composite:upsert:${draft.title}`)) {
+        return false;
+      }
+
       const store = useIoTStore.getState();
       const normalized = normalizeCompositeDevice(draft);
 
@@ -507,6 +558,10 @@ export function useSegmentManagement({
 
   const handleRemoveCompositeDevice = useCallback(
     (id: string) => {
+      if (!ensureHardwareEditPermission(`composite:remove:${id}`)) {
+        return;
+      }
+
       const store = useIoTStore.getState();
       const target = store.compositeDevices.find((item) => item.id === id);
 

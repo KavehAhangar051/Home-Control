@@ -7,10 +7,12 @@ import { useShallow } from "zustand/react/shallow";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import type { AuxNodeConfig, Segment } from "@/features/iot/hooks/store/types";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { AUX_CHIP_META } from "@/features/iot/utils/auxNodeUtils";
 import { createCanvasGroupNodeSelector } from "./canvasStoreSelectors";
 import { getSegmentIcon, hasIcon, ICON_MAP } from "@/features/iot/utils/icons";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import { SPRING_MOUSE, SPRING_PANEL } from "@/lib/ease";
 import CanvasGroupBody from "./CanvasGroupBody";
 import CanvasResizeHandles from "./CanvasResizeHandles";
@@ -122,6 +124,7 @@ interface CanvasGroupHeaderProps {
   auxNode?: AuxNodeConfig;
   auxUsedCount?: number;
   onEditAuxNode?: () => void;
+  canEditHardware: boolean;
   isLocked: boolean;
   isCompactContainer: boolean;
   onSelect: (nodeId: string) => void;
@@ -139,6 +142,7 @@ const CanvasGroupHeader = React.memo(function CanvasGroupHeader({
   auxNode,
   auxUsedCount = 0,
   onEditAuxNode,
+  canEditHardware,
   isLocked,
   isCompactContainer,
   onSelect,
@@ -231,36 +235,41 @@ const CanvasGroupHeader = React.memo(function CanvasGroupHeader({
         </button>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1" onPointerDown={STOP_NON_TOUCH_POINTER_DOWN}>
-        {auxNode && onEditAuxNode && (
+      {canEditHardware && (
+        <div
+          className="flex shrink-0 items-center gap-1"
+          onPointerDown={STOP_NON_TOUCH_POINTER_DOWN}
+        >
+          {auxNode && onEditAuxNode && (
+            <button
+              type="button"
+              onClick={onEditAuxNode}
+              aria-label={`ویرایش برد کمکی ${auxNode.name}`}
+              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary transition-[color,border-color,transform] duration-150 hover:border-accent3 hover:text-accent3 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
+            >
+              <Pencil className="size-3.5 shrink-0" strokeWidth={1.75} />
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={onEditAuxNode}
-            aria-label={`ویرایش برد کمکی ${auxNode.name}`}
-            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary transition-[color,border-color,transform] duration-150 hover:border-accent3 hover:text-accent3 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
+            onClick={handleAddClick}
+            aria-label={`افزودن قطعه به ${groupName}`}
+            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg px-2 text-xs font-medium text-text-primary transition-[background-color,color,transform] duration-150 hover:bg-accent3 hover:text-accent3-foreground active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
           >
-            <Pencil className="size-3.5 shrink-0" strokeWidth={1.75} />
+            <Plus className="size-3.5 shrink-0" strokeWidth={1.75} />
+            {!isCompactContainer && <span>قطعه</span>}
           </button>
-        )}
 
-        <button
-          type="button"
-          onClick={handleAddClick}
-          aria-label={`افزودن قطعه به ${groupName}`}
-          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg px-2 text-xs font-medium text-text-primary transition-[background-color,color,transform] duration-150 hover:bg-accent3 hover:text-accent3-foreground active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
-        >
-          <Plus className="size-3.5 shrink-0" strokeWidth={1.75} />
-          {!isCompactContainer && <span>قطعه</span>}
-        </button>
-
-        <DeleteButton
-          size="xs"
-          left
-          resetAfter={0}
-          onConfirm={handleDeleteConfirm}
-          label={auxNode ? `حذف برد کمکی ${groupName}` : `حذف گروه ${groupName}`}
-        />
-      </div>
+          <DeleteButton
+            size="xs"
+            left
+            resetAfter={0}
+            onConfirm={handleDeleteConfirm}
+            label={auxNode ? `حذف برد کمکی ${groupName}` : `حذف گروه ${groupName}`}
+          />
+        </div>
+      )}
     </div>
   );
 });
@@ -296,6 +305,9 @@ export default React.memo(function CanvasGroupNode({
 
   const { groupIcon, auxNode, auxUsedCount, openAuxNodeModal, activeCount, controllableCount } =
     useIoTStore(useShallow(selectGroupNodeState));
+
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
 
   const borderClass = resolveGroupBorderClass(isDragging, isSelected, activeCount);
   const zIndex = isDragging ? 950 : isSelected ? 890 : rect.zIndex;
@@ -360,6 +372,7 @@ export default React.memo(function CanvasGroupNode({
           auxNode={auxNode}
           auxUsedCount={auxUsedCount}
           onEditAuxNode={handleEditAuxNode}
+          canEditHardware={canEditHardware}
           isLocked={isLocked}
           isCompactContainer={rect.width < 320}
           onSelect={onSelect}

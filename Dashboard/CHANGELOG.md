@@ -1,3 +1,11 @@
+## 1.32.0 — Multi-User Authentication, Hierarchical RBAC & Per-User Personalized Dashboards
+
+- Adds secure, non-spoofable multi-user identification and role-based access control (`owner` / `manager` / `member`) in `features/auth` and `lib/authSessionBridge.ts`:
+  - **One-time immutable Owner («رئیس سامانه») bootstrap** via `AuthGate`, PBKDF2-SHA256 (`100_000` iterations, random 16-byte salt, constant-time byte verification), SHA-256 session tokens, exponential brute-force login lockout, optional `ADMIN_SETUP_KEY` support on Cloudflare Worker, and explicit user-management & audit console (`UsersManagementWorkspace`) exclusive to `owner`.
+  - **Granular per-user permissions**: allowed workspace views, hardware configuration gate (`canEditHardwareConfig`), output switching gate (`canControlOutputs`), macro execution gate (`canExecuteMacros`), voice command gate (`canUseVoiceCommands`), and device visibility/control policies (`all` / `allowlist` / `denylist` per group, segment, and composite device) enforced across Grid, Trellis, Free Canvas, 3D Spatial, Group Filter, Voice AI, and Macro Sidebar.
+  - **Per-user personalized dashboards** (`useUserPreferencesSync`): theme presets, fonts, display modes, group/segment visual customizations, and profile fields sync independently per user ID (`GET/PUT /me/preferences` and local vault isolation) alongside self-service profile editing and password changes in `ProfileWorkspace`.
+- Adds **`docs/DB-AUTH-RBAC-SYNC.md`** specifying the exact Cloudflare Worker + `AuthDurableObject` SQLite schema, CORS updates, 13 auth/RBAC/audit API contracts, `ESP_DEVICE_KEY` hardware isolation, and server-side RBAC enforcement for `Home-Control-DB`, plus unit tests in `tests/auth-rbac.test.mjs`. Dashboard-only MINOR release; Native remains `1.8.1` (`androidVersionCode`: `79231`).
+
 ## 1.31.0 — Composite Smart Devices (Thermostat, Smart Door, RGB Controller & Custom Bundles)
 
 - Adds **Composite Smart Devices («تجهیزات ترکیبی»)** so users can combine multiple single-pin base segments into unified interactive appliances inside any dashboard group (such as «پذیرایی» or «حیاط») with a custom name, icon, and optional hiding of encapsulated raw pin cards on the Home view.

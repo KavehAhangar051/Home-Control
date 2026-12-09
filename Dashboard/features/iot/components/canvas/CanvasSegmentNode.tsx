@@ -19,7 +19,9 @@ import useSegmentButtonProps from "@/features/iot/components/sortable-segment-ca
 import { useSegmentPersonalizationStyle } from "@/features/iot/components/sortable-segment-card/hooks/useSegmentPersonalizationStyle";
 import type { TrellisSegmentHandlers } from "@/features/iot/components/trellis/TrellisSegmentTile";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import { SPRING_MOUSE, SPRING_PANEL } from "@/lib/ease";
 import CanvasResizeHandles from "./CanvasResizeHandles";
 import { getCanvasNodeDomStyle } from "./canvasNodeDom";
@@ -125,18 +127,25 @@ const CanvasPlaceholderBody = React.memo(function CanvasPlaceholderBody({
   segmentId,
   label,
   isUltraCompact,
+  canEditHardware,
   onSetupPlaceholder,
 }: {
   segmentId: string;
   label: string;
   isUltraCompact: boolean;
+  canEditHardware: boolean;
   onSetupPlaceholder?: (segmentId: string) => void;
 }) {
   return (
     <button
       type="button"
-      onClick={() => onSetupPlaceholder?.(segmentId)}
-      className="flex size-full cursor-pointer flex-col items-center justify-center gap-1.5 border-0 bg-transparent p-2 text-center"
+      disabled={!canEditHardware}
+      onClick={() => {
+        if (canEditHardware) onSetupPlaceholder?.(segmentId);
+      }}
+      className={`flex size-full flex-col items-center justify-center gap-1.5 border-0 bg-transparent p-2 text-center ${
+        canEditHardware ? "cursor-pointer" : "cursor-default opacity-70"
+      }`}
     >
       <div className="flex size-8 items-center justify-center rounded-xl border border-border-color bg-accent3-transparent text-accent3">
         <Plus className="size-4" strokeWidth={2.5} />
@@ -151,6 +160,7 @@ const CanvasPlaceholderBody = React.memo(function CanvasPlaceholderBody({
 interface CanvasSegmentHeaderProps {
   nodeId: string;
   segment: Segment;
+  canEditHardware: boolean;
   isLocked: boolean;
   isPlaceholder: boolean;
   isSelected: boolean;
@@ -181,6 +191,7 @@ interface CanvasSegmentHeaderProps {
 const CanvasSegmentHeader = React.memo(function CanvasSegmentHeader({
   nodeId,
   segment,
+  canEditHardware,
   isLocked,
   isPlaceholder,
   isSelected,
@@ -252,12 +263,14 @@ const CanvasSegmentHeader = React.memo(function CanvasSegmentHeader({
 
       <div className="flex shrink-0 items-center gap-1" onPointerDown={STOP_NON_TOUCH_POINTER_DOWN}>
         {isPlaceholder ? (
-          <DeleteButton
-            size="xs"
-            resetAfter={0}
-            onConfirm={() => onRemoveSegment(segment.id)}
-            label="حذف جایگاه خالی"
-          />
+          canEditHardware ? (
+            <DeleteButton
+              size="xs"
+              resetAfter={0}
+              onConfirm={() => onRemoveSegment(segment.id)}
+              label="حذف جایگاه خالی"
+            />
+          ) : null
         ) : (
           <SegmentActions
             segment={segment}
@@ -305,6 +318,8 @@ export default React.memo(function CanvasSegmentNode({
   onSetupPlaceholder,
 }: CanvasSegmentNodeProps) {
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
 
   const personalizationStyle = useSegmentPersonalizationStyle(
     segment.id,
@@ -426,6 +441,7 @@ export default React.memo(function CanvasSegmentNode({
           <CanvasSegmentHeader
             nodeId={nodeId}
             segment={segment}
+            canEditHardware={canEditHardware}
             isLocked={isLocked}
             isPlaceholder={isPlaceholder}
             isSelected={isSelected}
@@ -458,6 +474,7 @@ export default React.memo(function CanvasSegmentNode({
                     : "تخصیص قطعه هوشمند"
                 }
                 isUltraCompact={isUltraCompact}
+                canEditHardware={canEditHardware}
                 onSetupPlaceholder={onSetupPlaceholder}
               />
             ) : (

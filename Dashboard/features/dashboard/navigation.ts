@@ -7,6 +7,7 @@ import {
   Lightbulb,
   Settings,
   Settings2,
+  ShieldCheck,
 } from "@/components/ui/hugeicons-groups/navigation";
 import type { WorkspaceView } from "@/features/iot";
 
@@ -75,6 +76,13 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
     description: "تنظیمات ظاهری، ارتباطی و رفتار داشبورد",
     navIcon: Settings,
     sectionIcon: Settings2,
+  },
+  users: {
+    id: "users",
+    title: "مدیریت کاربران و دسترسی‌ها",
+    description: "تعریف کاربران، نقش‌ها، محدودیت دسترسی دستگاه‌ها و گزارش فعالیت‌ها",
+    navIcon: ShieldCheck,
+    sectionIcon: ShieldCheck,
   },
   profile: {
     id: "profile",

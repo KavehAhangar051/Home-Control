@@ -1,10 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import React, { useDeferredValue } from "react";
+import React, { useDeferredValue, useEffect, useMemo } from "react";
 import { PageTransition } from "@/components/animate-ui/primitives/effects/page-transition";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
+import { canAccessWorkspaceView, filterVisibleGroupsForUser, useAuthStore } from "@/features/auth";
 import {
   useDashboardActions,
   useDashboardStatus,
@@ -22,6 +23,7 @@ const WORKSPACE_VIEW_ORDER = [
   "lighting",
   "automations",
   "settings",
+  "users",
   "profile",
 ] as const;
 
@@ -48,6 +50,19 @@ const ProfileWorkspace = createRetryableLazy(
     loading: <WorkspaceSectionSkeleton />,
     fallbackTitle: "خطا در بارگذاری پروفایل",
     fallbackDescription: "بارگذاری بخش پروفایل ناموفق بود. دوباره وارد این بخش شوید.",
+  },
+);
+
+const UsersManagementWorkspace = createRetryableLazy<Record<string, unknown>>(
+  () =>
+    import("@/features/auth").then((mod) => ({
+      default: mod.UsersManagementWorkspace,
+    })),
+  {
+    clientOnly: true,
+    loading: <WorkspaceSectionSkeleton />,
+    fallbackTitle: "خطا در بارگذاری مدیریت کاربران",
+    fallbackDescription: "بارگذاری بخش مدیریت کاربران ناموفق بود. دوباره وارد این بخش شوید.",
   },
 );
 
@@ -160,12 +175,16 @@ const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
 export default function DashboardWorkspace() {
   const { isCheckingCloudConfig } = useDashboardStatus();
 
+  const activeUser = useAuthStore((s) => s.session?.user ?? null);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
+  const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const shouldAnimateWorkspace = animationsEnabled;
 
-  const segmentsLength = useIoTStore((s) => s.segments.length + s.compositeDevices.length);
+  const segments = useIoTStore((s) => s.segments);
+  const compositeDevices = useIoTStore((s) => s.compositeDevices);
+  const segmentsLength = segments.length + compositeDevices.length;
 
   const selectedGroupFilter = useIoTStore((s) => s.selectedGroupFilter);
   const setSelectedGroupFilter = useIoTStore((s) => s.setSelectedGroupFilter);
@@ -175,18 +194,37 @@ export default function DashboardWorkspace() {
   const deferredDisplayMode = useDeferredValue(workspaceDisplayMode);
   const displayedDisplayMode = shouldAnimateWorkspace ? deferredDisplayMode : workspaceDisplayMode;
 
+  const safeWorkspaceView =
+    !activeUser || canAccessWorkspaceView(activeUser, activeWorkspaceView)
+      ? activeWorkspaceView
+      : "home";
+
+  useEffect(() => {
+    if (activeUser && activeWorkspaceView !== safeWorkspaceView) {
+      setActiveWorkspaceView(safeWorkspaceView);
+    }
+  }, [activeUser, activeWorkspaceView, safeWorkspaceView, setActiveWorkspaceView]);
+
+  const visibleGroupsOrder = useMemo(
+    () =>
+      activeUser
+        ? filterVisibleGroupsForUser(activeUser, groupsOrder, segments, compositeDevices)
+        : groupsOrder,
+    [activeUser, compositeDevices, groupsOrder, segments],
+  );
+
   const { onTouchStart, onTouchMove, onTouchEnd } = useWorkspaceSwipe(
     selectedGroupFilter,
     setSelectedGroupFilter,
-    groupsOrder,
+    visibleGroupsOrder,
   );
 
   // Preload the active workspace engine chunk only when configured segments exist.
   React.useEffect(() => {
-    if (activeWorkspaceView !== "home" || segmentsLength === 0) return;
+    if (safeWorkspaceView !== "home" || segmentsLength === 0) return;
 
     preloadWorkspaceEngine(workspaceDisplayMode);
-  }, [activeWorkspaceView, segmentsLength, workspaceDisplayMode]);
+  }, [safeWorkspaceView, segmentsLength, workspaceDisplayMode]);
 
   const isTrellisMode =
     (displayedDisplayMode === "trellis" ||
@@ -195,31 +233,32 @@ export default function DashboardWorkspace() {
     (isCheckingCloudConfig || segmentsLength > 0);
 
   const isWorkflowCanvas =
-    activeWorkspaceView === "automations" && activeAutomationsTab === "workflows";
+    safeWorkspaceView === "automations" && activeAutomationsTab === "workflows";
 
-  const isFullHeightWorkspace =
-    isWorkflowCanvas || (activeWorkspaceView === "home" && isTrellisMode);
+  const isFullHeightWorkspace = isWorkflowCanvas || (safeWorkspaceView === "home" && isTrellisMode);
 
   return (
     <PageTransition
-      pageKey={activeWorkspaceView}
+      pageKey={safeWorkspaceView}
       pageOrder={WORKSPACE_VIEW_ORDER}
       effect="flow"
       name="workspace-page"
       className={isFullHeightWorkspace ? "flex min-h-0 h-full w-full flex-1 flex-col" : "w-full"}
     >
-      {activeWorkspaceView === "analytics" ? (
+      {safeWorkspaceView === "analytics" ? (
         <ErrorBoundary
           fallbackTitle="خطا در بارگذاری تحلیل سنسورها"
           fallbackDescription="بارگذاری بخش تحلیل سنسورها ناموفق بود. دوباره تلاش کنید."
-          resetKeys={[activeWorkspaceView]}
+          resetKeys={[safeWorkspaceView]}
         >
           <SensorAnalyticsWorkspace key="analytics" />
         </ErrorBoundary>
-      ) : activeWorkspaceView === "profile" ? (
+      ) : safeWorkspaceView === "profile" ? (
         <ProfileWorkspace key="profile" />
-      ) : activeWorkspaceView !== "home" ? (
-        <WorkspaceSection key={activeWorkspaceView} view={activeWorkspaceView} />
+      ) : safeWorkspaceView === "users" ? (
+        <UsersManagementWorkspace key="users" />
+      ) : safeWorkspaceView !== "home" ? (
+        <WorkspaceSection key={safeWorkspaceView} view={safeWorkspaceView} />
       ) : (
         <div
           className={`w-full flex flex-col items-center mx-auto ${isTrellisMode ? "flex-1 min-h-0 h-full" : ""}`}
@@ -239,7 +278,7 @@ export default function DashboardWorkspace() {
               workspaceDisplayMode={displayedDisplayMode}
               segmentsLength={segmentsLength}
               groupsCols={groupsCols}
-              groupsOrder={groupsOrder}
+              groupsOrder={visibleGroupsOrder}
               selectedGroupFilter={selectedGroupFilter}
               animationsEnabled={animationsEnabled}
             />

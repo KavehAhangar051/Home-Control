@@ -16,13 +16,36 @@ import {
 } from "@/features/iot/utils/analogInput";
 import { isValidManagedPin, isVirtualSegment } from "@/features/iot/utils/auxNodeUtils";
 import { isOutputSegmentType, type OutputDeviceCategory } from "@/features/iot/utils/outputDevice";
+import {
+  canBridgeUserEditHardwareConfig,
+  getActiveAuthUserSnapshot,
+  reportAuthAuditEvent,
+} from "@/lib/authSessionBridge";
 import { validateAnalogRangeRuleList, validateRuleActionList } from "./core/segmentOperations";
+
+function canEditSegmentConfig(target: string): boolean {
+  if (canBridgeUserEditHardwareConfig(getActiveAuthUserSnapshot())) {
+    return true;
+  }
+
+  reportAuthAuditEvent({
+    action: "access.denied",
+    target,
+    allowed: false,
+    detail: "تلاش برای تغییر تنظیمات سگمنت بدون مجوز پیکربندی سخت‌افزار",
+  });
+  useIoTStore.getState().showToast("شما مجوز ویرایش تنظیمات قطعات را ندارید.", "error");
+
+  return false;
+}
 
 export function useSegmentUpdates() {
   const setSegments = useIoTStore((state) => state.setSegments);
 
   const handleUpdateSegmentMode = useCallback(
     (id: string, mode: "switch" | "push") => {
+      if (!canEditSegmentConfig(`segment:mode:${id}`)) return;
+
       setSegments((prev) => {
         const target = prev.find((s) => s.id === id);
 
@@ -36,6 +59,8 @@ export function useSegmentUpdates() {
 
   const handleUpdateSegmentAutoOff = useCallback(
     (id: string, auto_off: number) => {
+      if (!canEditSegmentConfig(`segment:auto_off:${id}`)) return;
+
       setSegments((prev) => {
         const target = prev.find((s) => s.id === id);
 
@@ -49,6 +74,8 @@ export function useSegmentUpdates() {
 
   const handleUpdateSegmentRule = useCallback(
     (id: string, rule: SegmentRule) => {
+      if (!canEditSegmentConfig(`segment:rule:${id}`)) return;
+
       const store = useIoTStore.getState();
       const targetSegment = store.segments.find((segment) => segment.id === id);
 
@@ -127,6 +154,8 @@ export function useSegmentUpdates() {
 
   const handleUpdateAnalogInputConfig = useCallback(
     (id: string, config: AnalogInputSegmentOptions): boolean => {
+      if (!canEditSegmentConfig(`segment:adc:${id}`)) return false;
+
       const store = useIoTStore.getState();
       const targetSegment = store.segments.find((segment) => segment.id === id);
 
@@ -226,6 +255,8 @@ export function useSegmentUpdates() {
 
   const handleUpdateOutputCategory = useCallback(
     (id: string, outputCategory: OutputDeviceCategory) => {
+      if (!canEditSegmentConfig(`segment:category:${id}`)) return;
+
       const store = useIoTStore.getState();
       const targetSegment = store.segments.find((segment) => segment.id === id);
 
@@ -234,13 +265,11 @@ export function useSegmentUpdates() {
       if (targetSegment.outputCategory === outputCategory) return;
 
       if (outputCategory === "other") {
-        void import("@/features/lighting").then(
-          ({ isSegmentActiveInFlasher, stopFlasher }) => {
-            if (isSegmentActiveInFlasher(id)) {
-              stopFlasher("off");
-            }
-          },
-        );
+        void import("@/features/lighting").then(({ isSegmentActiveInFlasher, stopFlasher }) => {
+          if (isSegmentActiveInFlasher(id)) {
+            stopFlasher("off");
+          }
+        });
       }
 
       setSegments((prev) => prev.map((s) => (s.id === id ? { ...s, outputCategory } : s)));

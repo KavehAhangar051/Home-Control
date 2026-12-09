@@ -14,6 +14,12 @@ import {
   isAnalogOutputSegment,
 } from "@/features/iot/utils/analogOutput";
 import type { MacroExecutionPlan } from "@/features/iot/utils/macroEngine";
+import {
+  canBridgeUserControlPin,
+  canBridgeUserExecuteMacro,
+  getActiveAuthUserSnapshot,
+  reportAuthAuditEvent,
+} from "@/lib/authSessionBridge";
 
 type AudioModule = typeof import("@/lib/audio");
 
@@ -140,6 +146,21 @@ export async function executeSinglePinUpdate(
 
   if (isReadOnlyInputSegment(segment)) return false;
 
+  const bridgeUser = getActiveAuthUserSnapshot();
+
+  if (!canBridgeUserControlPin(bridgeUser, pin, store.segments, store.compositeDevices)) {
+    const targetLabel = segment?.title.trim() || `GPIO ${pin}`;
+    reportAuthAuditEvent({
+      action: "access.denied",
+      target: targetLabel,
+      allowed: false,
+      detail: `تلاش برای تغییر وضعیت «${targetLabel}» بدون مجوز`,
+    });
+    store.showToast("شما مجوز کنترل این تجهیز را ندارید.", "error");
+
+    return false;
+  }
+
   const isAnalog = isAnalogOutputSegment(segment);
 
   const nextAnalogDuty = isAnalog
@@ -191,7 +212,15 @@ export async function executeSinglePinUpdate(
       return true;
     }
 
-    if (operationSucceeded) clearSingleTimerOverride(pin);
+    if (operationSucceeded) {
+      clearSingleTimerOverride(pin);
+      reportAuthAuditEvent({
+        action: "device.pin_updated",
+        target: segment?.title.trim() || `GPIO ${pin}`,
+        allowed: true,
+        detail: pinState ? "روشن شد" : "خاموش شد",
+      });
+    }
 
     return operationSucceeded;
   } catch (error) {
@@ -233,6 +262,21 @@ async function executeAnalogPinUpdate(
   const segment = findSegmentByPin(store.segments, pin);
 
   if (isReadOnlyInputSegment(segment)) return false;
+
+  const bridgeUser = getActiveAuthUserSnapshot();
+
+  if (!canBridgeUserControlPin(bridgeUser, pin, store.segments, store.compositeDevices)) {
+    const targetLabel = segment?.title.trim() || `GPIO ${pin}`;
+    reportAuthAuditEvent({
+      action: "access.denied",
+      target: targetLabel,
+      allowed: false,
+      detail: `تلاش برای تغییر مقدار آنالوگ «${targetLabel}» بدون مجوز`,
+    });
+    store.showToast("شما مجوز کنترل این تجهیز را ندارید.", "error");
+
+    return false;
+  }
 
   const resolution = resolveAnalogPinResolution(pin, segment, store);
   const clampedValue = clampAnalogValue(value, resolution);
@@ -280,7 +324,18 @@ async function executeAnalogPinUpdate(
       return true;
     }
 
-    if (operationSucceeded) clearSingleTimerOverride(pin);
+    if (operationSucceeded) {
+      clearSingleTimerOverride(pin);
+
+      if (!options?.preventMqtt) {
+        reportAuthAuditEvent({
+          action: "device.pin_updated",
+          target: segment?.title.trim() || `GPIO ${pin}`,
+          allowed: true,
+          detail: `تنظیم مقدار PWM به ${clampedValue}`,
+        });
+      }
+    }
 
     return operationSucceeded;
   } catch (error) {
@@ -323,10 +378,18 @@ export async function executeBatchPinUpdate(
     const currentPinsState = store.pinsState;
     let soundPlayed = false;
 
+    const bridgeUser = getActiveAuthUserSnapshot();
+    const deniedTitles: string[] = [];
+
     for (let i = 0; i < actionCount; i++) {
       const action = actions[i];
       const pin = action.targetPin;
       const segment = segmentByPin.get(pin);
+
+      if (!canBridgeUserControlPin(bridgeUser, pin, segments, store.compositeDevices)) {
+        deniedTitles.push(segment?.title.trim() || `GPIO ${pin}`);
+        continue;
+      }
 
       finalActions.set(pin, action);
       stateUpdates[pin] = action.actionOn;
@@ -336,6 +399,20 @@ export async function executeBatchPinUpdate(
       if (isAnalogOutputSegment(segment)) {
         analogUpdates[pin] = action.actionOn ? resolveRestoredAnalogDuty(pin, segment, store) : 0;
       }
+    }
+
+    if (deniedTitles.length > 0) {
+      reportAuthAuditEvent({
+        action: "access.denied",
+        target: deniedTitles.join("، "),
+        allowed: false,
+        detail: "تلاش برای اجرای دسته‌ای روی تجهیزات غیرمجاز",
+      });
+      store.showToast("دسترسی شما به برخی از تجهیزات این فرمان محدود شده است.", "error");
+    }
+
+    if (finalActions.size === 0) {
+      return false;
     }
 
     if (soundPlayed) playPinToggleSound(true);
@@ -513,6 +590,29 @@ async function executeMacroActions(
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
 ): Promise<MacroExecutionOutcome> {
   const store = useIoTStore.getState();
+  const bridgeUser = getActiveAuthUserSnapshot();
+
+  if (!canBridgeUserExecuteMacro(bridgeUser, macro, store.segments, store.compositeDevices)) {
+    reportAuthAuditEvent({
+      action: "access.denied",
+      target: `macro:${macro.title}`,
+      allowed: false,
+      detail: `تلاش برای اجرای ماکرو «${macro.title}» بدون مجوز کافی`,
+    });
+    showToast("شما مجوز اجرای این دکمه سفارشی یا کنترل یکی از تجهیزات آن را ندارید.", "error");
+
+    return {
+      plan: {
+        digitalActions: [],
+        analogActions: [],
+        httpActions: [],
+        blockedActions: [],
+        passedCount: 0,
+        blockedCount: 0,
+      },
+      delivered: false,
+    };
+  }
 
   if (!cachedMacroEngineModule) {
     cachedMacroEngineModule = await import("@/features/iot/utils/macroEngine");
@@ -597,6 +697,15 @@ async function executeMacroActions(
       delivered = true;
       break;
     }
+  }
+
+  if (delivered) {
+    reportAuthAuditEvent({
+      action: "device.macro_executed",
+      target: macro.title,
+      allowed: true,
+      detail: `اجرای دکمه سفارشی «${macro.title}» (${plan.passedCount} عملیات)`,
+    });
   }
 
   return { plan, delivered };

@@ -1,0 +1,434 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  constantTimeEqualBytes,
+  generateSecureToken,
+  hashPassword,
+  sha256Hex,
+  verifyPassword,
+} from "../features/auth/core/crypto.ts";
+import {
+  canAccessWorkspaceView,
+  canControlPinForUser,
+  canExecuteMacroForUser,
+  createOwnerPermissions,
+  filterVisibleGroupsForUser,
+  normalizeUserPermissions,
+  validatePasswordStrength,
+  validateUsername,
+} from "../features/auth/core/permissions.ts";
+import { LocalAuthVault } from "../features/auth/services/localAuthVault.ts";
+import {
+  canBridgeUserControlPin,
+  canBridgeUserExecuteMacro,
+  canBridgeUserView,
+  filterVisibleBridgeGroups,
+  getActiveAuthUserSnapshot,
+  getAuthBearerToken,
+  notifyAuthSessionExpired,
+  registerAuthSessionExpiredHandler,
+  setActiveAuthUserSnapshot,
+  setAuthBearerToken,
+} from "../lib/authSessionBridge.ts";
+
+function createMemoryVaultStorage() {
+  const store = new Map();
+
+  return {
+    getItem(key) {
+      return store.get(key) ?? null;
+    },
+    setItem(key, value) {
+      store.set(key, value);
+    },
+  };
+}
+
+const sampleSegments = [
+  { id: "seg-lamp", pin: "12", title: "لامپ پذیرایی", group: "پذیرایی", type: "digital_output" },
+  { id: "seg-door", pin: "13", title: "قفل در ورودی", group: "حیاط", type: "digital_output" },
+  { id: "seg-fan", pin: "14", title: "فن آشپزخانه", group: "آشپزخانه", type: "digital_output" },
+];
+
+const sampleComposites = [
+  {
+    id: "cmp-front-door",
+    title: "در هوشمند ورودی",
+    group: "حیاط",
+    kind: "smart_door",
+    hideMemberSegments: false,
+    smartDoor: {
+      sensorSegmentId: "seg-door-sensor",
+      controlSegmentId: "seg-door",
+      activeMeansOpen: true,
+      actionMode: "pulse",
+    },
+  },
+];
+
+describe("auth/core crypto primitives", () => {
+  it("hashes and verifies passwords with PBKDF2-SHA256 and random salts", async () => {
+    const hashA = await hashPassword("SmartHome123");
+    const hashB = await hashPassword("SmartHome123");
+
+    assert.equal(hashA.algorithm, "PBKDF2-SHA256");
+    assert.equal(hashA.iterations, 100_000);
+    assert.notEqual(hashA.saltHex, hashB.saltHex);
+    assert.notEqual(hashA.hashHex, hashB.hashHex);
+    assert.equal(await verifyPassword("SmartHome123", hashA), true);
+    assert.equal(await verifyPassword("WrongPass999", hashA), false);
+  });
+
+  it("checks sha256Hex, tokens, and constant-time equality", async () => {
+    const token = generateSecureToken(16);
+    assert.equal(token.length, 32);
+    const digest = await sha256Hex(token);
+    assert.equal(digest.length, 64);
+
+    assert.equal(
+      constantTimeEqualBytes(new Uint8Array([1, 2, 3]), new Uint8Array([1, 2, 3])),
+      true,
+    );
+    assert.equal(
+      constantTimeEqualBytes(new Uint8Array([1, 2, 3]), new Uint8Array([1, 2, 4])),
+      false,
+    );
+    assert.equal(constantTimeEqualBytes(new Uint8Array([1, 2]), new Uint8Array([1, 2, 3])), false);
+  });
+});
+
+describe("auth/core permissions & RBAC evaluation", () => {
+  it("validates usernames and passwords consistently", () => {
+    assert.equal(validateUsername("Boss_01"), null);
+    assert.ok(validateUsername("ab") !== null);
+    assert.ok(validateUsername("invalid space") !== null);
+
+    assert.equal(validatePasswordStrength("Pass1234"), null);
+    assert.ok(validatePasswordStrength("short1") !== null);
+    assert.ok(validatePasswordStrength("onlyletters") !== null);
+    assert.ok(validatePasswordStrength("12345678") !== null);
+  });
+
+  it("keeps owner unrestricted even if restricted permissions are passed", () => {
+    const normalized = normalizeUserPermissions(
+      {
+        allowedViews: ["home"],
+        deviceAccess: {
+          mode: "allowlist",
+          groups: [],
+          segmentIds: [],
+          compositeDeviceIds: [],
+        },
+        canControlOutputs: false,
+        canExecuteMacros: false,
+        canUseVoiceCommands: false,
+        canEditHardwareConfig: false,
+      },
+      "owner",
+    );
+
+    assert.deepEqual(normalized, createOwnerPermissions());
+  });
+
+  it("enforces denylist and allowlist policies on pins, groups, views, and macros", () => {
+    const childUser = {
+      id: "u-child",
+      username: "ali",
+      role: "member",
+      status: "active",
+      profile: {
+        firstName: "علی",
+        lastName: "",
+        displayName: "علی",
+        age: 11,
+        gender: "male",
+        avatarDataUrl: null,
+      },
+      permissions: normalizeUserPermissions(
+        {
+          allowedViews: ["lighting"],
+          deviceAccess: {
+            mode: "denylist",
+            groups: [],
+            segmentIds: ["seg-door"],
+            compositeDeviceIds: ["cmp-front-door"],
+          },
+          canControlOutputs: true,
+          canExecuteMacros: true,
+          canUseVoiceCommands: false,
+          canEditHardwareConfig: false,
+        },
+        "member",
+      ),
+      createdAt: 1,
+      updatedAt: 1,
+      lastLoginAt: null,
+    };
+
+    assert.equal(canAccessWorkspaceView(childUser, "home"), true);
+    assert.equal(canAccessWorkspaceView(childUser, "lighting"), true);
+    assert.equal(canAccessWorkspaceView(childUser, "profile"), true);
+    assert.equal(canAccessWorkspaceView(childUser, "users"), false);
+    assert.equal(canAccessWorkspaceView(childUser, "settings"), false);
+
+    assert.equal(canControlPinForUser(childUser, "12", sampleSegments, sampleComposites), true);
+    assert.equal(canControlPinForUser(childUser, "13", sampleSegments, sampleComposites), false);
+    assert.deepEqual(
+      filterVisibleGroupsForUser(
+        childUser,
+        ["پذیرایی", "حیاط", "آشپزخانه"],
+        sampleSegments,
+        sampleComposites,
+      ),
+      ["پذیرایی", "آشپزخانه"],
+    );
+
+    const safeMacro = {
+      id: "m1",
+      title: "چراغ پذیرایی",
+      actions: [{ actionKind: "segment", targetPin: "12" }],
+    };
+    const doorMacro = {
+      id: "m2",
+      title: "باز کردن در",
+      actions: [{ actionKind: "segment", targetPin: "13" }],
+    };
+    const httpMacro = {
+      id: "m3",
+      title: "درخواست HTTP",
+      actions: [{ actionKind: "http", targetPin: "" }],
+    };
+
+    assert.equal(
+      canExecuteMacroForUser(childUser, safeMacro, sampleSegments, sampleComposites),
+      true,
+    );
+    assert.equal(
+      canExecuteMacroForUser(childUser, doorMacro, sampleSegments, sampleComposites),
+      false,
+    );
+    assert.equal(
+      canExecuteMacroForUser(childUser, httpMacro, sampleSegments, sampleComposites),
+      false,
+    );
+  });
+});
+
+describe("LocalAuthVault security & multi-user isolation", () => {
+  it("bootstraps one immutable owner, blocks duplicate bootstrap, and prevents escalation", async () => {
+    const vault = new LocalAuthVault(createMemoryVaultStorage());
+    assert.equal(vault.getStatus().initialized, false);
+
+    const bootRes = await vault.bootstrapOwner({
+      workspaceName: "خانه تست",
+      displayName: "مدیر کل",
+      username: "boss",
+      password: "BossPassword1",
+    });
+
+    assert.equal(bootRes.ok, true);
+    assert.equal(bootRes.data?.user.role, "owner");
+
+    const secondBoot = await vault.bootstrapOwner({
+      workspaceName: "تقلبی",
+      displayName: "هکر",
+      username: "hacker",
+      password: "HackerPass1",
+    });
+
+    assert.equal(secondBoot.ok, false);
+
+    const ownerToken = bootRes.data?.accessToken;
+    const forgedOwner = await vault.createUser(ownerToken, {
+      displayName: "دومین رئیس",
+      username: "secondboss",
+      password: "SecondPass1",
+      role: "owner",
+    });
+    assert.equal(forgedOwner.ok, false);
+
+    const createChild = await vault.createUser(ownerToken, {
+      displayName: "فرزند",
+      username: "kid1",
+      password: "KidPassword1",
+      role: "member",
+      permissions: {
+        allowedViews: ["home", "lighting"],
+        deviceAccess: {
+          mode: "allowlist",
+          groups: ["پذیرایی"],
+          segmentIds: [],
+          compositeDeviceIds: [],
+        },
+        canControlOutputs: true,
+        canExecuteMacros: false,
+        canUseVoiceCommands: false,
+        canEditHardwareConfig: false,
+      },
+    });
+    assert.equal(createChild.ok, true);
+    const childId = createChild.data?.id;
+    assert.ok(childId);
+
+    const promoteChild = await vault.updateUser(ownerToken, childId, { role: "owner" });
+    assert.equal(promoteChild.ok, false);
+
+    const childLogin = await vault.login({
+      username: "kid1",
+      password: "KidPassword1",
+    });
+    assert.equal(childLogin.ok, true);
+    const childToken = childLogin.data?.accessToken;
+    assert.ok(childToken);
+
+    const nonOwnerListUsers = await vault.listUsers(childToken);
+    assert.equal(nonOwnerListUsers.ok, false);
+
+    const auditLogs = await vault.getAuditLogs(ownerToken);
+    assert.equal(auditLogs.ok, true);
+    assert.ok(
+      auditLogs.data?.some(
+        (entry) => entry.action === "access.denied" && entry.actorUsername === "kid1",
+      ),
+    );
+  });
+
+  it("enforces login brute-force lockout, account suspension, and per-user preferences isolation", async () => {
+    const vault = new LocalAuthVault(createMemoryVaultStorage());
+    const bootRes = await vault.bootstrapOwner({
+      workspaceName: "شرکت آلفا",
+      displayName: "مدیرعامل",
+      username: "ceo",
+      password: "CeoPassword1",
+    });
+    const ownerToken = bootRes.data?.accessToken;
+
+    const staffRes = await vault.createUser(ownerToken, {
+      displayName: "همکار",
+      username: "staff1",
+      password: "StaffPassword1",
+      role: "manager",
+    });
+    const staffId = staffRes.data?.id;
+    assert.ok(staffId);
+
+    for (let i = 0; i < 4; i += 1) {
+      const badTry = await vault.login({ username: "staff1", password: "WrongPassword9" });
+      assert.equal(badTry.ok, false);
+      assert.equal(badTry.retryAfterSeconds, undefined);
+    }
+
+    const fifthBadTry = await vault.login({ username: "staff1", password: "WrongPassword9" });
+    assert.equal(fifthBadTry.ok, false);
+    assert.ok((fifthBadTry.retryAfterSeconds ?? 0) >= 25);
+
+    const blockedGoodTry = await vault.login({ username: "staff1", password: "StaffPassword1" });
+    assert.equal(blockedGoodTry.ok, false);
+    assert.ok((blockedGoodTry.retryAfterSeconds ?? 0) > 0);
+
+    // Owner saves own preferences separately from another user
+    const ownerPrefs = {
+      version: 1,
+      updatedAt: Date.now(),
+      groupsOrder: ["پذیرایی", "حیاط"],
+      segmentOrderByGroup: {},
+      groupConfigs: {},
+      groupsCols: 2,
+      workspaceDisplayMode: "grid",
+      themePreset: "midnight",
+      themeOverrides: {},
+      isDark: true,
+      accent3: "#111111",
+      accent4: "#222222",
+      accent4Secondary: "#333333",
+      accent4CycleEnabled: false,
+      darkBlackness: 70,
+      lightWhiteness: 70,
+      animationsEnabled: true,
+      showSegmentSettingsMenus: true,
+      segmentPersonalizations: {},
+      groupPersonalizations: {},
+      themeTransitionVariant: "circle",
+      headerTitle: "داشبورد مدیرعامل",
+      selectedFont: "vazirmatn",
+      isSidebarCollapsed: false,
+      manualSaveMode: false,
+      hapticsEnabled: true,
+      wakeLockEnabled: false,
+      sliderStyle: "default",
+      savedTrellisLayouts: [],
+    };
+    assert.equal((await vault.saveUserPreferences(ownerToken, ownerPrefs)).ok, true);
+
+    const suspendRes = await vault.updateUser(ownerToken, staffId, { status: "suspended" });
+    assert.equal(suspendRes.ok, true);
+    assert.equal(suspendRes.data?.status, "suspended");
+
+    const ownerFetchedPrefs = await vault.getUserPreferences(ownerToken);
+    assert.equal(ownerFetchedPrefs.data?.headerTitle, "داشبورد مدیرعامل");
+  });
+});
+
+describe("authSessionBridge helpers", () => {
+  it("tracks active bridge snapshot, bearer token, expiry hook, and RBAC checks", () => {
+    let expiredCalls = 0;
+    registerAuthSessionExpiredHandler(() => {
+      expiredCalls += 1;
+    });
+
+    setAuthBearerToken("token-abc");
+    assert.equal(getAuthBearerToken(), "token-abc");
+    notifyAuthSessionExpired();
+    assert.equal(expiredCalls, 1);
+
+    setActiveAuthUserSnapshot({
+      id: "u1",
+      username: "member1",
+      displayName: "عضو اول",
+      role: "member",
+      status: "active",
+      permissions: {
+        allowedViews: ["home", "lighting"],
+        deviceAccess: {
+          mode: "allowlist",
+          groups: ["پذیرایی"],
+          segmentIds: [],
+          compositeDeviceIds: [],
+        },
+        canControlOutputs: true,
+        canExecuteMacros: true,
+        canUseVoiceCommands: false,
+        canEditHardwareConfig: false,
+      },
+    });
+
+    const snap = getActiveAuthUserSnapshot();
+    assert.equal(canBridgeUserView(snap, "lighting"), true);
+    assert.equal(canBridgeUserView(snap, "users"), false);
+    assert.equal(canBridgeUserControlPin(snap, "12", sampleSegments, sampleComposites), true);
+    assert.equal(canBridgeUserControlPin(snap, "13", sampleSegments, sampleComposites), false);
+    assert.equal(
+      canBridgeUserExecuteMacro(
+        snap,
+        { actions: [{ actionKind: "segment", targetPin: "13" }] },
+        sampleSegments,
+        sampleComposites,
+      ),
+      false,
+    );
+    assert.deepEqual(
+      filterVisibleBridgeGroups(
+        snap,
+        ["پذیرایی", "حیاط", "آشپزخانه"],
+        sampleSegments,
+        sampleComposites,
+      ),
+      ["پذیرایی"],
+    );
+
+    // Cleanup global singleton state so other tests stay isolated
+    registerAuthSessionExpiredHandler(null);
+    setAuthBearerToken(null);
+    setActiveAuthUserSnapshot(null);
+  });
+});

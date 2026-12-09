@@ -32,6 +32,11 @@ import type { EspConfig } from "@/features/iot/services/esp32Config";
 import { THEME_VARIANTS } from "@/components/motion/theme-toggle-config";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import {
+  canBridgeUserEditHardwareConfig,
+  getActiveAuthUserSnapshot,
+  reportAuthAuditEvent,
+} from "@/lib/authSessionBridge";
+import {
   isJsonBoolean,
   isJsonNumber,
   isJsonObject,
@@ -916,6 +921,19 @@ function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
  * `workflowStorage`, local cache, and (when configured) Cloudflare KV.
  */
 export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDashboardResult> {
+  const bridgeUser = getActiveAuthUserSnapshot();
+
+  if (bridgeUser && !canBridgeUserEditHardwareConfig(bridgeUser)) {
+    reportAuthAuditEvent({
+      action: "access.denied",
+      target: "backup:restore",
+      allowed: false,
+      detail: "تلاش برای بازیابی فایل پشتیبان بدون مجوز تغییر پیکربندی سخت‌افزار",
+    });
+
+    throw new Error("شما مجوز بازیابی پیکربندی سخت‌افزار را ندارید.");
+  }
+
   const bundle = parseDashboardBackupPayload(raw);
 
   if (bundle.connection?.cloudflareWorkerUrl !== undefined) {

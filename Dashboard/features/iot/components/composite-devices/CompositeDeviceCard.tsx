@@ -10,7 +10,9 @@ import { DeleteButton } from "@/components/ui/delete-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useOptionalDashboardActions } from "@/features/dashboard";
 import type { CompositeDevice, Segment } from "@/features/iot/hooks/store/types";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import {
   getCompositeDeviceKindMeta,
   getCompositeDeviceMemberIds,
@@ -55,6 +57,8 @@ function CompositeDeviceCard({
   const dashboardReduced = useDashboardReducedMotion();
   const shouldAnimate = animationsEnabled && !dashboardReduced;
 
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const segments = useIoTStore((state) => state.segments);
   const openCompositeDeviceEditor = useIoTStore((state) => state.openCompositeDeviceEditor);
 
@@ -139,33 +143,35 @@ function CompositeDeviceCard({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    onClick={handleEdit}
-                    aria-label={`ویرایش تجهیز ${device.title}`}
-                    className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-colors hover:border-accent3/60 hover:text-text-primary active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-                  >
-                    <Pencil className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                }
-              />
-              <TooltipContent dir="rtl" className="z-[150]">
-                ویرایش تجهیز ترکیبی
-              </TooltipContent>
-            </Tooltip>
+          {canEditHardware && (
+            <div className="flex shrink-0 items-center gap-1">
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      onClick={handleEdit}
+                      aria-label={`ویرایش تجهیز ${device.title}`}
+                      className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-colors hover:border-accent3/60 hover:text-text-primary active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                    >
+                      <Pencil className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  }
+                />
+                <TooltipContent dir="rtl" className="z-[150]">
+                  ویرایش تجهیز ترکیبی
+                </TooltipContent>
+              </Tooltip>
 
-            <DeleteButton
-              size="xs"
-              left
-              resetAfter={0}
-              onConfirm={handleDelete}
-              label={`حذف تجهیز ${device.title}`}
-            />
-          </div>
+              <DeleteButton
+                size="xs"
+                left
+                resetAfter={0}
+                onConfirm={handleDelete}
+                label={`حذف تجهیز ${device.title}`}
+              />
+            </div>
+          )}
         </div>
 
         {/* Missing-Segment Recovery Banner */}
@@ -175,13 +181,15 @@ function CompositeDeviceCard({
               <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{missingCount} قطعه متصل یافت نشد</span>
             </span>
-            <button
-              type="button"
-              onClick={handleEdit}
-              className="shrink-0 cursor-pointer font-semibold underline underline-offset-2"
-            >
-              تنظیم مجدد
-            </button>
+            {canEditHardware && (
+              <button
+                type="button"
+                onClick={handleEdit}
+                className="shrink-0 cursor-pointer font-semibold underline underline-offset-2"
+              >
+                تنظیم مجدد
+              </button>
+            )}
           </div>
         )}
 

@@ -5,7 +5,9 @@ import type React from "react";
 import { Plus, Settings } from "@/components/ui/hugeicons-groups/shell";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import LayoutSelector from "./LayoutSelector";
 
 const GroupSettingsMenu = dynamic(() => import("./GroupSettingsMenu"), {
@@ -51,12 +53,14 @@ export default function GroupActions({
   auxNode,
   onEditAuxNode,
 }: GroupActionsProps) {
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const isDenseHeader = parentGroupsCols === 3;
   const showAddLabel = !isDenseHeader && !isCompact && !isMobile;
 
   return (
     <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
-      {auxNode && onEditAuxNode && (
+      {canEditHardware && auxNode && onEditAuxNode && (
         <Tooltip>
           <TooltipTrigger
             render={
@@ -77,24 +81,26 @@ export default function GroupActions({
       )}
 
       {/* Quick Add Segment Button */}
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <button
-              type="button"
-              onClick={() => onAddPlaceholder(id)}
-              aria-label={`افزودن قطعه جدید به گروه ${id}`}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border-color bg-card-bg text-text-primary md:hover:bg-accent3 md:hover:text-accent3-foreground md:hover:border-accent3 transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] cursor-pointer font-sans font-medium ${
-                isDenseHeader ? "size-7" : showAddLabel ? "h-8 px-2.5 text-xs" : "size-8"
-              }`}
-            >
-              <Plus className="size-3.5 shrink-0" strokeWidth={1.75} />
-              {showAddLabel && <span>افزودن قطعه</span>}
-            </button>
-          }
-        />
-        <TooltipContent>افزودن جایگاه قطعه جدید به این گروه</TooltipContent>
-      </Tooltip>
+      {canEditHardware && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                onClick={() => onAddPlaceholder(id)}
+                aria-label={`افزودن قطعه جدید به گروه ${id}`}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border-color bg-card-bg text-text-primary md:hover:bg-accent3 md:hover:text-accent3-foreground md:hover:border-accent3 transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] cursor-pointer font-sans font-medium ${
+                  isDenseHeader ? "size-7" : showAddLabel ? "h-8 px-2.5 text-xs" : "size-8"
+                }`}
+              >
+                <Plus className="size-3.5 shrink-0" strokeWidth={1.75} />
+                {showAddLabel && <span>افزودن قطعه</span>}
+              </button>
+            }
+          />
+          <TooltipContent>افزودن جایگاه قطعه جدید به این گروه</TooltipContent>
+        </Tooltip>
+      )}
 
       {/* Inline Column Layout Selector on spacious viewports */}
       {!(isCompact || isMobile) && (

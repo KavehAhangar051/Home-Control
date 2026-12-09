@@ -8,6 +8,15 @@ import {
 } from "@/features/iot";
 import { debugLog } from "@/lib/debug";
 import { triggerHaptic } from "@/lib/haptics";
+import {
+  canBridgeUserControlPin,
+  canBridgeUserExecuteMacro,
+  canBridgeUserUseVoice,
+  canBridgeUserView,
+  getActiveAuthUserSnapshot,
+  isSegmentVisibleForBridgeUser,
+  reportAuthAuditEvent,
+} from "@/lib/authSessionBridge";
 import { executeVoiceCommandFromCandidates } from "./utils";
 
 interface ContextualPhrasesCacheEntry {
@@ -90,22 +99,45 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
   const showToast = useIoTStore((s) => s.showToast);
 
   const beginListening = () => {
+    const bridgeUser = getActiveAuthUserSnapshot();
+
+    if (!canBridgeUserUseVoice(bridgeUser)) {
+      reportAuthAuditEvent({
+        action: "access.denied",
+        target: "voice_command",
+        allowed: false,
+        detail: "تلاش برای استفاده از فرمان صوتی بدون مجوز",
+      });
+      showToast("شما مجوز استفاده از فرمان صوتی را ندارید.", "error");
+
+      return;
+    }
+
     triggerHaptic("voice");
 
-    if (openSettingsOnStart) {
+    if (openSettingsOnStart && canBridgeUserView(bridgeUser, "settings")) {
       setIsMenuOpen(true);
       setActiveSettingsTab("voice");
     }
 
-    const { voiceCommands: configuredCommands, segments: configuredSegments } =
-      useIoTStore.getState();
+    const {
+      voiceCommands: configuredCommands,
+      segments: allSegments,
+      compositeDevices: allCompositeDevices,
+    } = useIoTStore.getState();
+
+    const visibleSegments = allSegments.filter(
+      (seg) =>
+        isSegmentVisibleForBridgeUser(bridgeUser, seg.id, seg.group || "Test") &&
+        canBridgeUserControlPin(bridgeUser, seg.pin, allSegments, allCompositeDevices),
+    );
 
     const { voskGrammarBiasEnabled, alwaysOnWakeWord } = usePreferencesStore.getState();
-    const contextualPhrases = getContextualPhrases(configuredCommands, configuredSegments);
+    const contextualPhrases = getContextualPhrases(configuredCommands, visibleSegments);
 
     const grammarPhrases = voskGrammarBiasEnabled
       ? buildVoskGrammarHints({
-          segments: configuredSegments,
+          segments: visibleSegments,
           voiceCommands: configuredCommands,
           wakeWord: alwaysOnWakeWord,
         })
@@ -113,7 +145,23 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
 
     startListening(
       (finalTranscript, alternatives) => {
-        const { voiceCommands, macros, segments } = useIoTStore.getState();
+        const latestUser = getActiveAuthUserSnapshot();
+
+        if (!canBridgeUserUseVoice(latestUser)) {
+          showToast("شما مجوز استفاده از فرمان صوتی را ندارید.", "error");
+
+          return;
+        }
+
+        const { voiceCommands, macros, segments, compositeDevices } = useIoTStore.getState();
+        const permittedSegments = segments.filter(
+          (seg) =>
+            isSegmentVisibleForBridgeUser(latestUser, seg.id, seg.group || "Test") &&
+            canBridgeUserControlPin(latestUser, seg.pin, segments, compositeDevices),
+        );
+        const permittedMacros = macros.filter((m) =>
+          canBridgeUserExecuteMacro(latestUser, m, segments, compositeDevices),
+        );
 
         const candidates =
           alternatives && alternatives.length > 0
@@ -122,8 +170,8 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
 
         executeVoiceCommandFromCandidates(candidates, {
           voiceCommands,
-          macros,
-          segments,
+          macros: permittedMacros,
+          segments: permittedSegments,
           handleSetPinState,
           handleBatchPinState,
           showToast,

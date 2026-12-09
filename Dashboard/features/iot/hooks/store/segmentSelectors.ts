@@ -3,6 +3,11 @@ import {
   collectHiddenCompositeSegmentIds,
   getCompositeDevicesForGroup,
 } from "@/features/iot/utils/compositeDevices";
+import {
+  type BridgeAuthUserSnapshot,
+  isCompositeVisibleForBridgeUser,
+  isSegmentVisibleForBridgeUser,
+} from "@/lib/authSessionBridge";
 
 type SegmentState = Pick<IoTStoreState, "segments">;
 
@@ -123,15 +128,20 @@ function createGroupSegmentIdsSelector(groupName: string) {
   };
 }
 
-/** Keeps composite devices belonging to a single group referentially stable. */
-export function createGroupCompositeDevicesSelector(groupName: string) {
+/** Keeps composite devices belonging to a single group referentially stable and RBAC-filtered. */
+export function createGroupCompositeDevicesSelector(
+  groupName: string,
+  bridgeUser: BridgeAuthUserSnapshot | null = null,
+) {
   let previousDevices: CompositeDevice[] | undefined;
   let previousResult: CompositeDevice[] = EMPTY_COMPOSITES;
 
   return (state: CompositeGroupState): CompositeDevice[] => {
     if (state.compositeDevices === previousDevices) return previousResult;
     previousDevices = state.compositeDevices;
-    const matched = getCompositeDevicesForGroup(state.compositeDevices, groupName);
+    const matched = getCompositeDevicesForGroup(state.compositeDevices, groupName).filter(
+      (device) => isCompositeVisibleForBridgeUser(bridgeUser, device.id, device.group || groupName),
+    );
     previousResult = matched.length > 0 ? matched : EMPTY_COMPOSITES;
 
     return previousResult;
@@ -140,9 +150,12 @@ export function createGroupCompositeDevicesSelector(groupName: string) {
 
 /**
  * Returns ordered segment IDs for a group while excluding segments encapsulated inside
- * composite devices that have `hideMemberSegments` enabled.
+ * composite devices that have `hideMemberSegments` enabled, as well as segments blocked by RBAC.
  */
-export function createVisibleGroupSegmentIdsSelector(groupName: string) {
+export function createVisibleGroupSegmentIdsSelector(
+  groupName: string,
+  bridgeUser: BridgeAuthUserSnapshot | null = null,
+) {
   const baseSelector = createGroupSegmentIdsSelector(groupName);
   let previousBaseIds: string[] | undefined;
   let previousDevices: CompositeDevice[] | undefined;
@@ -158,26 +171,29 @@ export function createVisibleGroupSegmentIdsSelector(groupName: string) {
     previousBaseIds = baseIds;
     previousDevices = state.compositeDevices;
 
-    if (baseIds.length === 0 || state.compositeDevices.length === 0) {
+    if (baseIds.length === 0) {
       previousVisible = baseIds;
 
       return previousVisible;
     }
 
-    const hiddenIds = collectHiddenCompositeSegmentIds(state.compositeDevices);
-
-    if (hiddenIds.size === 0) {
-      previousVisible = baseIds;
-
-      return previousVisible;
-    }
+    const hiddenIds =
+      state.compositeDevices.length > 0
+        ? collectHiddenCompositeSegmentIds(state.compositeDevices)
+        : null;
 
     const visible: string[] = [];
 
     for (let i = 0; i < baseIds.length; i++) {
-      if (!hiddenIds.has(baseIds[i])) {
-        visible.push(baseIds[i]);
+      const segId = baseIds[i];
+
+      if (hiddenIds?.has(segId)) continue;
+
+      if (bridgeUser && !isSegmentVisibleForBridgeUser(bridgeUser, segId, groupName)) {
+        continue;
       }
+
+      visible.push(segId);
     }
 
     previousVisible = visible.length > 0 ? visible : EMPTY_IDS;

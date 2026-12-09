@@ -8,7 +8,8 @@ import { ChevronDown, Play, Settings2, Zap } from "@/components/ui/hugeicons-gro
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import type { Macro } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
+import { useBridgeAuthUser, useIoTStore } from "@/features/iot";
+import { canBridgeUserEditHardwareConfig, canBridgeUserView } from "@/lib/authSessionBridge";
 import {
   DURATION,
   EASE_OUT,
@@ -151,11 +152,25 @@ interface MacroSidebarProps {
 function MacroSidebar({ compact = false, dropup = false, className = "" }: MacroSidebarProps) {
   const { handleExecuteMacro } = useDashboardActions();
   const reduceMotion = useDashboardReducedMotion();
+  const bridgeUser = useBridgeAuthUser();
   const macros = useIoTStore((s) => s.macros);
+  const segments = useIoTStore((s) => s.segments);
+  const compositeDevices = useIoTStore((s) => s.compositeDevices);
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
 
-  const visibleMacros = useMemo(() => filterVisibleMacros(macros), [macros]);
+  const canManageMacros =
+    canBridgeUserView(bridgeUser, "settings") && canBridgeUserEditHardwareConfig(bridgeUser);
+
+  const visibleMacros = useMemo(
+    () =>
+      filterVisibleMacros(macros, {
+        bridgeUser,
+        segments,
+        compositeDevices,
+      }),
+    [bridgeUser, compositeDevices, macros, segments],
+  );
 
   const [isOpen, setIsOpen] = useState(false);
   const [recentMacroId, setRecentMacroId] = useState<string | null>(null);
@@ -459,17 +474,19 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
                     ))}
                   </div>
 
-                  <div className="mt-1 border-t border-border-color/70 pt-1">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={handleManageMacros}
-                      className="flex min-h-10 w-full cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary transition-[background-color,color,transform] duration-150 hover:bg-sidebar-hover hover:text-text-primary active:scale-[0.98] focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-                    >
-                      <Settings2 aria-hidden="true" className="size-3.5 shrink-0" />
-                      <span>مدیریت دکمه‌های سفارشی</span>
-                    </button>
-                  </div>
+                  {canManageMacros && (
+                    <div className="mt-1 border-t border-border-color/70 pt-1">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={handleManageMacros}
+                        className="flex min-h-10 w-full cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary transition-[background-color,color,transform] duration-150 hover:bg-sidebar-hover hover:text-text-primary active:scale-[0.98] focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                      >
+                        <Settings2 aria-hidden="true" className="size-3.5 shrink-0" />
+                        <span>مدیریت دکمه‌های سفارشی</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </PresenceGate>

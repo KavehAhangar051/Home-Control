@@ -2,10 +2,17 @@
 
 import { ViewType, Workspace } from "@danfessler/trellis-react";
 import "@danfessler/trellis/style.css";
+import { useMemo } from "react";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { Layers, Plus } from "@/components/ui/hugeicons-groups/shell";
 import type { IoTWorkspaceProps } from "@/features/iot/components/workspace/core/types";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import {
+  canBridgeUserEditHardwareConfig,
+  filterVisibleBridgeGroups,
+  isSegmentVisibleForBridgeUser,
+} from "@/lib/authSessionBridge";
 import TrellisChromeBar from "./TrellisChromeBar";
 import TrellisGroupView from "./TrellisGroupView";
 import TrellisSegmentView from "./TrellisSegmentView";
@@ -41,8 +48,24 @@ export default function TrellisWorkspace({
 }: TrellisWorkspaceProps) {
   const isDark = useIoTStore((s) => s.isDark);
   const segments = useIoTStore((s) => s.segments);
+  const compositeDevices = useIoTStore((s) => s.compositeDevices);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const setActiveModulesTab = useIoTStore((s) => s.setActiveModulesTab);
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+
+  const visibleGroupsOrder = useMemo(
+    () => filterVisibleBridgeGroups(bridgeUser, groupsOrder, segments, compositeDevices),
+    [bridgeUser, groupsOrder, segments, compositeDevices],
+  );
+
+  const visibleSegments = useMemo(
+    () =>
+      segments.filter((seg) =>
+        isSegmentVisibleForBridgeUser(bridgeUser, seg.id, seg.group || "Test"),
+      ),
+    [bridgeUser, segments],
+  );
 
   const {
     preset,
@@ -57,8 +80,8 @@ export default function TrellisWorkspace({
     handleDeleteSavedLayout,
     segmentTitleLookup,
   } = useTrellisWorkspaceController({
-    groupsOrder,
-    segments,
+    groupsOrder: visibleGroupsOrder,
+    segments: visibleSegments,
     selectedGroupFilter,
   });
 
@@ -137,17 +160,19 @@ export default function TrellisWorkspace({
               >
                 بازگردانی پنل‌ها
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveModulesTab("add");
-                  setActiveWorkspaceView("modules");
-                }}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-border-color bg-card-bg px-4 text-xs font-semibold text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                افزودن قطعه
-              </button>
+              {canEditHardware && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveModulesTab("add");
+                    setActiveWorkspaceView("modules");
+                  }}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-border-color bg-card-bg px-4 text-xs font-semibold text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main"
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  افزودن قطعه
+                </button>
+              )}
             </div>
           </div>
         </Workspace.Empty>

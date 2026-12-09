@@ -2,8 +2,10 @@ import dynamic from "next/dynamic";
 import type React from "react";
 import { Settings } from "@/components/ui/hugeicons-groups/shell";
 import { Toggle } from "@/components/ui/toggle";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import type { SegmentData } from "../core/types";
 import type { SegmentMenuPosition } from "../hooks/useCardHeaderLayout";
 
@@ -57,11 +59,13 @@ export default function SegmentActions({
   autoOffMenuProps,
 }: SegmentActionsProps) {
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
 
   const buttonSizeClass =
     inHeaderBar || isUltraCompact ? "size-6 min-w-6 p-0 px-0" : "size-7 min-w-7 p-0 px-0";
 
-  if (!showSegmentSettingsMenus) return null;
+  if (!showSegmentSettingsMenus || !canEditHardware) return null;
 
   return (
     <div className="relative flex items-center gap-1 shrink-0">

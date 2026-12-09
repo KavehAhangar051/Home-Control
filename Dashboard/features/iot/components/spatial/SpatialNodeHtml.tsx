@@ -28,9 +28,11 @@ import useSegmentButtonProps from "@/features/iot/components/sortable-segment-ca
 import { useSegmentPersonalizationStyle } from "@/features/iot/components/sortable-segment-card/hooks/useSegmentPersonalizationStyle";
 import type { TrellisSegmentHandlers } from "@/features/iot/components/trellis/TrellisSegmentTile";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { AUX_CHIP_META } from "@/features/iot/utils/auxNodeUtils";
 import { getSegmentIcon, hasIcon, ICON_MAP } from "@/features/iot/utils/icons";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import { SPATIAL_PX_PER_UNIT } from "./spatialGeometry";
 import type { SpatialNodeTransform, SpatialResizeDirection } from "./spatialTypes";
 
@@ -198,6 +200,8 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
   onSetupPlaceholder,
 }: SpatialSegmentHtmlCardProps) {
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
 
   const personalizationStyle = useSegmentPersonalizationStyle(
     segment.id,
@@ -410,12 +414,14 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
             onPointerDown={stopControlPointerPropagation}
           >
             {isPlaceholder ? (
-              <DeleteButton
-                size="xs"
-                resetAfter={0}
-                onConfirm={() => onRemoveSegment(segment.id)}
-                label="حذف جایگاه خالی"
-              />
+              canEditHardware ? (
+                <DeleteButton
+                  size="xs"
+                  resetAfter={0}
+                  onConfirm={() => onRemoveSegment(segment.id)}
+                  label="حذف جایگاه خالی"
+                />
+              ) : null
             ) : (
               <SegmentActions
                 segment={segment}
@@ -447,8 +453,13 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
           {isPlaceholder ? (
             <button
               type="button"
-              onClick={() => onSetupPlaceholder?.(segment.id)}
-              className="flex size-full cursor-pointer flex-col items-center justify-center gap-1.5 border-0 bg-transparent p-2 text-center"
+              disabled={!canEditHardware}
+              onClick={() => {
+                if (canEditHardware) onSetupPlaceholder?.(segment.id);
+              }}
+              className={`flex size-full flex-col items-center justify-center gap-1.5 border-0 bg-transparent p-2 text-center ${
+                canEditHardware ? "cursor-pointer" : "cursor-default opacity-70"
+              }`}
             >
               <div className="flex size-8 items-center justify-center rounded-xl border border-border-color bg-accent3-transparent text-accent3">
                 <Plus className="size-4" strokeWidth={2.5} />
@@ -555,6 +566,8 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
 
   const { groupIcon, auxNode, auxUsedCount, openAuxNodeModal, activeCount, controllableCount } =
     useIoTStore(useShallow(selectGroupNodeState));
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
 
   const lastGroupPulseRef = useRef(0);
 
@@ -736,39 +749,41 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
             </button>
           </div>
 
-          <div
-            className="flex shrink-0 items-center gap-1"
-            onPointerDown={stopControlPointerPropagation}
-          >
-            {auxNode && (
+          {canEditHardware && (
+            <div
+              className="flex shrink-0 items-center gap-1"
+              onPointerDown={stopControlPointerPropagation}
+            >
+              {auxNode && (
+                <button
+                  type="button"
+                  onClick={() => openAuxNodeModal(auxNode.nodeId)}
+                  aria-label={`ویرایش برد کمکی ${auxNode.name}`}
+                  className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary transition-colors duration-150 hover:border-accent3 hover:text-accent3"
+                >
+                  <Pencil className="size-3.5 shrink-0" strokeWidth={1.75} />
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => openAuxNodeModal(auxNode.nodeId)}
-                aria-label={`ویرایش برد کمکی ${auxNode.name}`}
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary transition-colors duration-150 hover:border-accent3 hover:text-accent3"
+                onClick={() => onAddPlaceholder(groupName)}
+                aria-label={`افزودن قطعه به ${groupName}`}
+                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg px-2 text-xs font-medium text-text-primary transition-colors duration-150 hover:bg-accent3 hover:text-accent3-foreground"
               >
-                <Pencil className="size-3.5 shrink-0" strokeWidth={1.75} />
+                <Plus className="size-3.5 shrink-0" strokeWidth={1.75} />
+                {!isCompactContainer && <span>قطعه</span>}
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={() => onAddPlaceholder(groupName)}
-              aria-label={`افزودن قطعه به ${groupName}`}
-              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg px-2 text-xs font-medium text-text-primary transition-colors duration-150 hover:bg-accent3 hover:text-accent3-foreground"
-            >
-              <Plus className="size-3.5 shrink-0" strokeWidth={1.75} />
-              {!isCompactContainer && <span>قطعه</span>}
-            </button>
-
-            <DeleteButton
-              size="xs"
-              left
-              resetAfter={0}
-              onConfirm={() => onDeleteGroup(groupName)}
-              label={auxNode ? `حذف برد کمکی ${groupName}` : `حذف گروه ${groupName}`}
-            />
-          </div>
+              <DeleteButton
+                size="xs"
+                left
+                resetAfter={0}
+                onConfirm={() => onDeleteGroup(groupName)}
+                label={auxNode ? `حذف برد کمکی ${groupName}` : `حذف گروه ${groupName}`}
+              />
+            </div>
+          )}
         </div>
 
         {/* Real Group Segment Grid Body */}

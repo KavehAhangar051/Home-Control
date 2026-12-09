@@ -1,4 +1,5 @@
 import type { EspConfig } from "@/features/iot/services/esp32Config";
+import { getAuthBearerToken, notifyAuthSessionExpired } from "@/lib/authSessionBridge";
 import {
   CircuitBreaker,
   CircuitOpenError,
@@ -80,17 +81,29 @@ async function fetchCloudflareConfigOnce(
   const timeout = createTimeoutSignal(timeoutMs);
 
   try {
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+    };
+
+    const bearerToken = getAuthBearerToken();
+
+    if (bearerToken) {
+      headers.Authorization = `Bearer ${bearerToken}`;
+    }
+
     const fetchInit: RequestInit & { priority?: "high" | "low" | "auto" } = {
       method: "GET",
       cache: "no-store",
-      headers: {
-        Accept: "application/json",
-      },
+      headers,
       priority: "high",
       signal: timeout.signal,
     };
 
     const res = await executeFetch(url, fetchInit);
+
+    if (res.status === 401) {
+      notifyAuthSessionExpired();
+    }
 
     if (!res.ok) {
       throw new HttpStatusError(
@@ -219,12 +232,20 @@ async function sendWorkerPostOnce(
     // Browser Fetch `keepalive` enforces a strict 64 KiB body cap; use conservative UTF-8 estimate.
     const canKeepalive = serializedBody.length * 3 < 60_000;
 
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+
+    const bearerToken = getAuthBearerToken();
+
+    if (bearerToken) {
+      headers.Authorization = `Bearer ${bearerToken}`;
+    }
+
     const fetchInit: RequestInit & { priority?: "high" | "low" | "auto" } = {
       method: "POST",
       cache: "no-store",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers,
       body: serializedBody,
       priority: "high",
       keepalive: canKeepalive,
@@ -232,6 +253,10 @@ async function sendWorkerPostOnce(
     };
 
     const res = await executeFetch(url, fetchInit);
+
+    if (res.status === 401) {
+      notifyAuthSessionExpired();
+    }
 
     if (!res.ok) {
       const errorMessage = await parseWorkerErrorMessage(res, `خطا در ${errorContextLabel}.`);

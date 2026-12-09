@@ -21,6 +21,7 @@ import {
   Mic,
   PanelsTopLeft,
   Settings,
+  ShieldCheck,
   Workflow,
   Zap,
 } from "lucide-react";
@@ -42,13 +43,19 @@ import {
   type SettingsTabId,
 } from "@/features/dashboard/navigation-tabs";
 import type { Macro, WorkspaceDisplayMode, WorkspaceView } from "@/features/iot";
-import { isLightingOutputSegment, useIoTStore } from "@/features/iot";
+import { isLightingOutputSegment, useBridgeAuthUser, useIoTStore } from "@/features/iot";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
+import {
+  canBridgeUserEditHardwareConfig,
+  canBridgeUserUseVoice,
+  canBridgeUserView,
+  filterVisibleBridgeGroups,
+} from "@/lib/authSessionBridge";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { createRetryablePreloader, preloadWorkspaceSection } from "./preloadWorkspaceSection";
 
-type MobileDockTabId = Exclude<WorkspaceView, "profile" | "analytics"> | "macros";
+type MobileDockTabId = Exclude<WorkspaceView, "profile" | "analytics" | "users"> | "macros";
 
 function isMobileDockTabId(value: string | null): value is MobileDockTabId {
   return (
@@ -177,12 +184,27 @@ function MobileDockNav() {
   const selectedGroupFilter = useIoTStore((s) => s.selectedGroupFilter);
   const setSelectedGroupFilter = useIoTStore((s) => s.setSelectedGroupFilter);
   const macros = useIoTStore((s) => s.macros);
+  const segments = useIoTStore((s) => s.segments);
+  const compositeDevices = useIoTStore((s) => s.compositeDevices);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const activeGroupId = useIoTStore((s) => s.activeGroupId);
   const activeSegmentId = useIoTStore((s) => s.activeSegmentId);
-  const hasLightingSegments = useIoTStore((s) => s.segments.some(isLightingOutputSegment));
+  const hasLightingSegments = segments.some(isLightingOutputSegment);
 
-  const visibleMacros = useMemo(() => filterVisibleMacros(macros), [macros]);
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
+  const isOwner = bridgeUser?.role === "owner";
+
+  const visibleGroupsOrder = useMemo(
+    () => filterVisibleBridgeGroups(bridgeUser, groupsOrder, segments, compositeDevices),
+    [bridgeUser, compositeDevices, groupsOrder, segments],
+  );
+
+  const visibleMacros = useMemo(
+    () => filterVisibleMacros(macros, { bridgeUser, segments, compositeDevices }),
+    [bridgeUser, compositeDevices, macros, segments],
+  );
   const activeSettingsTab = resolveSettingsTabId(rawSettingsTab);
   const [openPanel, setOpenPanel] = useState<MobileDockTabId | null>(null);
   const [recentMacroId, setRecentMacroId] = useState<string | null>(null);
@@ -290,6 +312,12 @@ function MobileDockNav() {
     setOpenPanel(null);
   }, [setActiveWorkspaceView]);
 
+  const handleOpenUsers = useCallback(() => {
+    triggerHaptic("tap");
+    setActiveWorkspaceView("users");
+    setOpenPanel(null);
+  }, [setActiveWorkspaceView]);
+
   const handleTabClick = useCallback(
     (id: string) => {
       if (!isMobileDockTabId(id)) return;
@@ -318,7 +346,9 @@ function MobileDockNav() {
       const result = resolveMobileDockTabAction<MobileDockTabId>({
         clickedTabId: clicked,
         activeWorkspaceView:
-          activeWorkspaceView === "profile" || activeWorkspaceView === "analytics"
+          activeWorkspaceView === "profile" ||
+          activeWorkspaceView === "analytics" ||
+          activeWorkspaceView === "users"
             ? "home"
             : activeWorkspaceView,
         openPanelId: openPanel,
@@ -342,6 +372,8 @@ function MobileDockNav() {
     if (isMobileDockTabId(next)) setOpenPanel(next);
     else if (next === null) setOpenPanel(null);
   }, []);
+
+  const canAccessAnalytics = canBridgeUserView(bridgeUser, "analytics");
 
   const homePanelContent = useMemo(
     () => (
@@ -376,7 +408,7 @@ function MobileDockNav() {
           </div>
         </div>
 
-        {groupsOrder.length > 0 && (
+        {visibleGroupsOrder.length > 0 && (
           <div className="space-y-1.5 border-t border-border-color/70 pt-2.5">
             <span className="block px-1 text-xs font-medium text-text-secondary">فیلتر گروه</span>
             <div className="flex max-h-[min(32dvh,14rem)] flex-wrap gap-1.5 overflow-y-auto overscroll-y-contain">
@@ -393,7 +425,7 @@ function MobileDockNav() {
               >
                 همه گروه‌ها
               </button>
-              {groupsOrder.map((group) => {
+              {visibleGroupsOrder.map((group) => {
                 const isSelected = selectedGroupFilter === group;
 
                 return (
@@ -417,33 +449,60 @@ function MobileDockNav() {
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={handleOpenAnalytics}
-          className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3 text-right text-xs font-semibold text-text-secondary transition-[background-color,color,transform] duration-120 hover:bg-sidebar-hover hover:text-text-primary active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-        >
-          <span className="flex items-center gap-2">
-            <Activity className="size-4 text-accent3" aria-hidden="true" />
-            تحلیل سنسورها
-          </span>
-          <ChevronLeft className="size-3.5 text-text-muted" aria-hidden="true" />
-        </button>
+        {canAccessAnalytics && (
+          <button
+            type="button"
+            onClick={handleOpenAnalytics}
+            className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3 text-right text-xs font-semibold text-text-secondary transition-[background-color,color,transform] duration-120 hover:bg-sidebar-hover hover:text-text-primary active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          >
+            <span className="flex items-center gap-2">
+              <Activity className="size-4 text-accent3" aria-hidden="true" />
+              تحلیل سنسورها
+            </span>
+            <ChevronLeft className="size-3.5 text-text-muted" aria-hidden="true" />
+          </button>
+        )}
+
+        {isOwner && (
+          <button
+            type="button"
+            onClick={handleOpenUsers}
+            className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-accent3/35 bg-accent3-transparent px-3 text-right text-xs font-semibold text-text-primary transition-[background-color,color,transform] duration-120 hover:bg-accent3/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          >
+            <span className="flex items-center gap-2">
+              <ShieldCheck className="size-4 text-accent3" aria-hidden="true" />
+              مدیریت کاربران و دسترسی‌ها
+            </span>
+            <ChevronLeft className="size-3.5 text-text-muted" aria-hidden="true" />
+          </button>
+        )}
       </div>
     ),
     [
-      groupsOrder,
+      canAccessAnalytics,
       handleOpenAnalytics,
+      handleOpenUsers,
       handleSelectDisplayMode,
       handleSelectGroupFilter,
+      isOwner,
       selectedGroupFilter,
+      visibleGroupsOrder,
       workspaceDisplayMode,
     ],
+  );
+
+  const visibleModulesTabs = useMemo(
+    () =>
+      canEditHardware
+        ? MODULES_TABS
+        : MODULES_TABS.filter((tab) => tab.id === "list" || tab.id === "customize"),
+    [canEditHardware],
   );
 
   const modulesPanelContent = useMemo(
     () => (
       <div className="flex w-[min(17.5rem,calc(100vw-3rem))] flex-col gap-0.5 p-0.5" dir="rtl">
-        {MODULES_TABS.map((tab) => (
+        {visibleModulesTabs.map((tab) => (
           <DockSubRow
             key={tab.id}
             label={tab.title}
@@ -454,7 +513,7 @@ function MobileDockNav() {
         ))}
       </div>
     ),
-    [activeModulesTab, activeWorkspaceView, handleSelectModulesTab],
+    [activeModulesTab, activeWorkspaceView, handleSelectModulesTab, visibleModulesTabs],
   );
 
   const automationsPanelContent = useMemo(
@@ -474,10 +533,32 @@ function MobileDockNav() {
     [activeAutomationsTab, activeWorkspaceView, handleSelectAutomationsTab],
   );
 
+  const visibleSettingsTabs = useMemo(
+    () =>
+      SETTINGS_TABS.filter((tab) => {
+        if (
+          !canEditHardware &&
+          (tab.id === "mqtt" ||
+            tab.id === "wifi" ||
+            tab.id === "conditions" ||
+            tab.id === "macros" ||
+            tab.id === "updates" ||
+            tab.id === "voice")
+        ) {
+          return false;
+        }
+
+        if (!canUseVoice && tab.id === "voice") return false;
+
+        return true;
+      }),
+    [canEditHardware, canUseVoice],
+  );
+
   const settingsPanelContent = useMemo(
     () => (
       <div className="grid w-[min(21rem,calc(100vw-3rem))] grid-cols-2 gap-1 p-0.5" dir="rtl">
-        {SETTINGS_TABS.map((tab) => {
+        {visibleSettingsTabs.map((tab) => {
           const isActive = activeWorkspaceView === "settings" && activeSettingsTab === tab.id;
           const TabIcon = tab.icon;
 
@@ -508,7 +589,7 @@ function MobileDockNav() {
         })}
       </div>
     ),
-    [activeSettingsTab, activeWorkspaceView, handleSelectSettingsTab],
+    [activeSettingsTab, activeWorkspaceView, handleSelectSettingsTab, visibleSettingsTabs],
   );
 
   const macrosPanelContent = useMemo(
@@ -525,20 +606,28 @@ function MobileDockNav() {
   );
 
   const items = useMemo<ExpandableTabsItem[]>(() => {
-    const baseItems: ExpandableTabsItem[] = [
-      {
+    const baseItems: ExpandableTabsItem[] = [];
+
+    if (canBridgeUserView(bridgeUser, "home")) {
+      baseItems.push({
         id: "home",
         label: "خانه",
         icon: HOME_ICON,
         content: homePanelContent,
-      },
-      {
+      });
+    }
+
+    if (canBridgeUserView(bridgeUser, "modules")) {
+      baseItems.push({
         id: "modules",
         label: "ماژول‌ها",
         icon: MODULES_ICON,
         content: modulesPanelContent,
-      },
-      {
+      });
+    }
+
+    if (canBridgeUserView(bridgeUser, "lighting")) {
+      baseItems.push({
         id: "lighting",
         label: "روشنایی",
         ariaLabel: hasLightingSegments
@@ -547,20 +636,26 @@ function MobileDockNav() {
         icon: LIGHTING_ICON,
         disabled: !hasLightingSegments,
         content: null,
-      },
-      {
+      });
+    }
+
+    if (canBridgeUserView(bridgeUser, "automations")) {
+      baseItems.push({
         id: "automations",
         label: "اتوماسیون",
         icon: AUTOMATIONS_ICON,
         content: automationsPanelContent,
-      },
-      {
+      });
+    }
+
+    if (canBridgeUserView(bridgeUser, "settings")) {
+      baseItems.push({
         id: "settings",
         label: "تنظیمات",
         icon: SETTINGS_ICON,
         content: settingsPanelContent,
-      },
-    ];
+      });
+    }
 
     if (macrosPanelContent !== null) {
       baseItems.push({
@@ -574,6 +669,7 @@ function MobileDockNav() {
     return baseItems;
   }, [
     automationsPanelContent,
+    bridgeUser,
     hasLightingSegments,
     homePanelContent,
     macrosPanelContent,
@@ -632,7 +728,7 @@ function MobileDockNav() {
           onTabFocus={handleTabIntent}
           activeNavId={activeWorkspaceView}
           dir="rtl"
-          trailing={trailingVoiceControl}
+          trailing={canUseVoice ? trailingVoiceControl : undefined}
         />
       </div>
     </nav>

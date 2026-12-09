@@ -9,11 +9,14 @@
  */
 
 import { FilterX } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { IoTWorkspaceProps } from "@/features/iot/components/workspace/core/types";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
+import { filterVisibleBridgeGroups, isSegmentVisibleForBridgeUser } from "@/lib/authSessionBridge";
 import { endPerfumeMark, startPerfumeMark } from "@/lib/perfumeMonitor";
 import SpatialChromeBar from "./SpatialChromeBar";
 import { SpatialGroupHtmlCard, SpatialSegmentHtmlCard } from "./SpatialNodeHtml";
@@ -50,6 +53,7 @@ export default function SpatialWorkspace({
 }: SpatialWorkspaceProps) {
   const {
     segments,
+    compositeDevices,
     isDark,
     accent3,
     accent4,
@@ -62,6 +66,7 @@ export default function SpatialWorkspace({
   } = useIoTStore(
     useShallow((s) => ({
       segments: s.segments,
+      compositeDevices: s.compositeDevices,
       isDark: s.isDark,
       accent3: s.accent3,
       accent4: s.accent4,
@@ -72,6 +77,21 @@ export default function SpatialWorkspace({
       setWorkspaceDisplayMode: s.setWorkspaceDisplayMode,
       setSelectedGroupFilter: s.setSelectedGroupFilter,
     })),
+  );
+
+  const bridgeUser = useBridgeAuthUser();
+
+  const visibleGroupsOrder = useMemo(
+    () => filterVisibleBridgeGroups(bridgeUser, groupsOrder, segments, compositeDevices),
+    [bridgeUser, groupsOrder, segments, compositeDevices],
+  );
+
+  const permittedSegments = useMemo(
+    () =>
+      segments.filter((seg) =>
+        isSegmentVisibleForBridgeUser(bridgeUser, seg.id, resolveSegmentGroup(seg.group)),
+      ),
+    [bridgeUser, segments],
   );
 
   const interactionRef = useRef<HTMLElement | null>(null);
@@ -109,8 +129,8 @@ export default function SpatialWorkspace({
     handleChangeSubMode,
     handleResetLayout,
   } = useSpatialController({
-    groupsOrder,
-    segments,
+    groupsOrder: visibleGroupsOrder,
+    segments: permittedSegments,
     selectedGroupFilter,
     engineRef,
   });

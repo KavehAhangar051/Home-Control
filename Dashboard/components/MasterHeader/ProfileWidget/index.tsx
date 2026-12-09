@@ -2,21 +2,28 @@
 
 import Image from "next/image";
 import { UserRound } from "lucide-react";
-import SidebarTooltip from "../SidebarTooltip";
+import { getRoleDisplayLabel, getUserDisplayName, useAuthStore } from "@/features/auth";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import SidebarTooltip from "../SidebarTooltip";
 
 interface ProfileWidgetProps {
   isSidebarCollapsed?: boolean;
 }
 
 export default function ProfileWidget({ isSidebarCollapsed = false }: ProfileWidgetProps) {
+  const authUser = useAuthStore((state) => state.session?.user ?? null);
   const profile = usePreferencesStore((state) => state.userProfile);
   const activeWorkspaceView = useIoTStore((state) => state.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((state) => state.setActiveWorkspaceView);
   const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(" ").trim();
-  const label = fullName || "پروفایل من";
+  const label = fullName || getUserDisplayName(authUser) || "پروفایل من";
   const isActive = activeWorkspaceView === "profile";
+  const subtitle = authUser
+    ? `${getRoleDisplayLabel(authUser.role)} · @${authUser.username}`
+    : fullName
+      ? "مشاهده و ویرایش پروفایل"
+      : "تکمیل پروفایل";
 
   return (
     <SidebarTooltip label={label} enabled={isSidebarCollapsed}>
@@ -45,8 +52,8 @@ export default function ProfileWidget({ isSidebarCollapsed = false }: ProfileWid
         {!isSidebarCollapsed && (
           <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
             <div className="w-full truncate text-xs font-semibold text-sidebar-text">{label}</div>
-            <div className="text-[10px] font-medium text-sidebar-muted">
-              {fullName ? "مشاهده و ویرایش پروفایل" : "تکمیل پروفایل"}
+            <div className="w-full truncate text-[10px] font-medium text-sidebar-muted">
+              {subtitle}
             </div>
           </div>
         )}

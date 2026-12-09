@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import AudioInitializer from "@/components/AudioInitializer";
+import { AuthGate, useAuthStore, useUserPreferencesSync } from "@/features/auth";
 import { DashboardStyles } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
 import { useMediaQuery } from "@/features/iot";
@@ -83,6 +84,10 @@ export default function DashboardContainer() {
   useGpuDisplayObserver();
   usePageVisibility();
   useCrossTabSync();
+  useUserPreferencesSync();
+
+  const session = useAuthStore((s) => s.session);
+  const initializeAuthStatus = useAuthStore((s) => s.initializeAuthStatus);
 
   const [isPostPaintReady, setIsPostPaintReady] = useState(false);
   const [hasFinePointer, setHasFinePointer] = useState(false);
@@ -97,6 +102,10 @@ export default function DashboardContainer() {
   const darkBlackness = useIoTStore((s) => s.darkBlackness);
   const lightWhiteness = useIoTStore((s) => s.lightWhiteness);
   const selectedFont = useIoTStore((s) => s.selectedFont);
+
+  useEffect(() => {
+    void initializeAuthStatus();
+  }, [initializeAuthStatus]);
 
   useEffect(() => {
     let cancelIdle: (() => void) | null = null;
@@ -117,8 +126,8 @@ export default function DashboardContainer() {
   return (
     <>
       <AudioInitializer />
-      {isPostPaintReady && <SensorAnalyticsRecorder />}
-      {isPostPaintReady && hasFinePointer && animationsEnabled && (
+      {session && isPostPaintReady && <SensorAnalyticsRecorder />}
+      {session && isPostPaintReady && hasFinePointer && animationsEnabled && (
         <CustomCursor enabled={animationsEnabled} />
       )}
       <div className="style-nova bg-bg-main text-text-secondary min-h-dvh relative font-sans leading-relaxed selection:bg-accent3-medium selection:text-text-primary overflow-x-clip">
@@ -135,23 +144,29 @@ export default function DashboardContainer() {
             selectedFont={selectedFont}
           />
 
-          <a
-            href="#dashboard-workspace-scroll"
-            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[250] focus:rounded-xl focus:border focus:border-accent3 focus:bg-card-bg-solid focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-text-primary focus:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-          >
-            پرش به محتوای اصلی
-          </a>
+          {!session ? (
+            <AuthGate />
+          ) : (
+            <>
+              <a
+                href="#dashboard-workspace-scroll"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[250] focus:rounded-xl focus:border focus:border-accent3 focus:bg-card-bg-solid focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-text-primary focus:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              >
+                پرش به محتوای اصلی
+              </a>
 
-          <div className="relative z-10 flex flex-row items-stretch w-full h-dvh overflow-hidden">
-            {isDesktopViewport ? <DashboardHeader /> : <DashboardHeaderPlaceholder />}
-            <div className="flex-1 min-w-0 flex flex-col justify-between w-full h-dvh overflow-hidden mx-auto">
-              <DashboardMain />
-            </div>
-          </div>
+              <div className="relative z-10 flex flex-row items-stretch w-full h-dvh overflow-hidden">
+                {isDesktopViewport ? <DashboardHeader /> : <DashboardHeaderPlaceholder />}
+                <div className="flex-1 min-w-0 flex flex-col justify-between w-full h-dvh overflow-hidden mx-auto">
+                  <DashboardMain />
+                </div>
+              </div>
 
-          <DashboardDrawers />
-          {isPostPaintReady && <ScrollToTopButton />}
-          {isPostPaintReady && <DeferredPlatformRuntime />}
+              <DashboardDrawers />
+              {isPostPaintReady && <ScrollToTopButton />}
+              {isPostPaintReady && <DeferredPlatformRuntime />}
+            </>
+          )}
         </div>
       </div>
     </>

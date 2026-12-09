@@ -5,8 +5,10 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
 import LayoutSelector from "./LayoutSelector";
@@ -42,6 +44,8 @@ export default function GroupSettingsMenu({
   onEditAuxNode,
 }: GroupSettingsMenuProps) {
   const reduceMotion = useDashboardReducedMotion();
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
 
   return (
     <m.div
@@ -86,63 +90,65 @@ export default function GroupSettingsMenu({
               />
             </div>
 
-            <div className="flex flex-col gap-1.5 pt-2 border-t border-border-color">
-              {auxNode && onEditAuxNode && (
+            {canEditHardware && (
+              <div className="flex flex-col gap-1.5 pt-2 border-t border-border-color">
+                {auxNode && onEditAuxNode && (
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    onClick={() => {
+                      setIsSettingsOpen(false);
+                      onEditAuxNode();
+                    }}
+                    className="flex items-center justify-start gap-2 px-3 py-2 text-xs font-bold text-accent3 bg-accent3/12 rounded-xl md:hover:bg-accent3/20 transition-colors w-full cursor-pointer"
+                  >
+                    <Pencil className="size-3.5 shrink-0" />
+                    <span>ویرایش برد کمکی (ESP)</span>
+                  </Button>
+                )}
+
+                <Button
+                  variant="ghost"
+                  type="button"
+                  onClick={() => {
+                    onAddPlaceholder(id);
+                    setIsSettingsOpen(false);
+                  }}
+                  className="flex items-center justify-start gap-2 px-3 py-2 text-xs font-bold text-success bg-success-soft rounded-xl md:hover:bg-success/20 transition-colors w-full cursor-pointer"
+                >
+                  <Plus className="size-4 shrink-0" />
+                  <span>افزودن جایگاه قطعه</span>
+                </Button>
+
                 <Button
                   variant="ghost"
                   type="button"
                   onClick={() => {
                     setIsSettingsOpen(false);
-                    onEditAuxNode();
+                    useIoTStore.getState().openCompositeDeviceEditor({ group: id });
                   }}
                   className="flex items-center justify-start gap-2 px-3 py-2 text-xs font-bold text-accent3 bg-accent3/12 rounded-xl md:hover:bg-accent3/20 transition-colors w-full cursor-pointer"
                 >
-                  <Pencil className="size-3.5 shrink-0" />
-                  <span>ویرایش برد کمکی (ESP)</span>
+                  <Layers className="size-3.5 shrink-0" />
+                  <span>ساخت تجهیز ترکیبی</span>
                 </Button>
-              )}
 
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={() => {
-                  onAddPlaceholder(id);
-                  setIsSettingsOpen(false);
-                }}
-                className="flex items-center justify-start gap-2 px-3 py-2 text-xs font-bold text-success bg-success-soft rounded-xl md:hover:bg-success/20 transition-colors w-full cursor-pointer"
-              >
-                <Plus className="size-4 shrink-0" />
-                <span>افزودن جایگاه قطعه</span>
-              </Button>
-
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={() => {
-                  setIsSettingsOpen(false);
-                  useIoTStore.getState().openCompositeDeviceEditor({ group: id });
-                }}
-                className="flex items-center justify-start gap-2 px-3 py-2 text-xs font-bold text-accent3 bg-accent3/12 rounded-xl md:hover:bg-accent3/20 transition-colors w-full cursor-pointer"
-              >
-                <Layers className="size-3.5 shrink-0" />
-                <span>ساخت تجهیز ترکیبی</span>
-              </Button>
-
-              <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-secondary">
-                <span className="text-xs font-bold text-destructive truncate">
-                  {auxNode ? "حذف برد کمکی و قطعات" : "حذف کامل این گروه"}
-                </span>
-                <DeleteButton
-                  size="sm"
-                  resetAfter={0}
-                  onConfirm={() => {
-                    setIsSettingsOpen(false);
-                    onDeleteGroup(id);
-                  }}
-                  label={auxNode ? `حذف برد کمکی ${id}` : `حذف کامل گروه ${id}`}
-                />
+                <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-secondary">
+                  <span className="text-xs font-bold text-destructive truncate">
+                    {auxNode ? "حذف برد کمکی و قطعات" : "حذف کامل این گروه"}
+                  </span>
+                  <DeleteButton
+                    size="sm"
+                    resetAfter={0}
+                    onConfirm={() => {
+                      setIsSettingsOpen(false);
+                      onDeleteGroup(id);
+                    }}
+                    label={auxNode ? `حذف برد کمکی ${id}` : `حذف کامل گروه ${id}`}
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </PresenceGate>

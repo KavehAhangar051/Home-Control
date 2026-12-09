@@ -357,6 +357,7 @@ export type WorkspaceView =
   | "lighting"
   | "automations"
   | "settings"
+  | "users"
   | "profile";
 
 export type ModulesSubTab = "add" | "list" | "devices" | "customize";

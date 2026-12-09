@@ -7,9 +7,11 @@ import CompositeDeviceCard from "@/features/iot/components/composite-devices/Com
 import TrellisSegmentTile from "@/features/iot/components/trellis/TrellisSegmentTile";
 import { createGroupCompositeDevicesSelector } from "@/features/iot/hooks/store/segmentSelectors";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 import { collectHiddenCompositeSegmentIds } from "@/features/iot/utils/compositeDevices";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import type { CanvasGroupHandlers, CanvasSubMode } from "./canvasTypes";
 
 interface CanvasGroupBodyProps extends Omit<CanvasGroupHandlers, "onDeleteGroup"> {
@@ -44,11 +46,13 @@ export default function CanvasGroupBody({
   onUpdateSegmentAutoOff,
   onSetupPlaceholder,
 }: CanvasGroupBodyProps) {
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const allCompositeDevices = useIoTStore((state) => state.compositeDevices);
 
   const groupCompositeSelector = React.useMemo(
-    () => createGroupCompositeDevicesSelector(groupName),
-    [groupName],
+    () => createGroupCompositeDevicesSelector(groupName, bridgeUser),
+    [bridgeUser, groupName],
   );
 
   const groupCompositeDevices = useIoTStore(groupCompositeSelector);
@@ -118,14 +122,16 @@ export default function CanvasGroupBody({
       {visibleSegments.length === 0 && groupCompositeDevices.length === 0 ? (
         <div className="flex h-full min-h-[100px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-color p-3 text-center text-xs text-text-muted">
           <span>قطعه‌ای در این گروه نیست.</span>
-          <button
-            type="button"
-            onClick={() => onAddPlaceholder(groupName)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 py-1 text-xs font-semibold text-text-primary"
-          >
-            <Plus className="size-3.5" />
-            افزودن قطعه
-          </button>
+          {canEditHardware && (
+            <button
+              type="button"
+              onClick={() => onAddPlaceholder(groupName)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 py-1 text-xs font-semibold text-text-primary"
+            >
+              <Plus className="size-3.5" />
+              افزودن قطعه
+            </button>
+          )}
         </div>
       ) : (
         <div

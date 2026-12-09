@@ -8,6 +8,7 @@ import React, {
   useCallback,
   useDeferredValue,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
@@ -35,8 +36,10 @@ import {
   persistStoreConfigToCloudflare,
   publishDeleteAuxNodeCommand,
   publishDeleteSegmentCommand,
+  useBridgeAuthUser,
   useIoTStore,
 } from "@/features/iot";
+import { canBridgeUserEditHardwareConfig, canBridgeUserUseVoice } from "@/lib/authSessionBridge";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import {
   FormPanelSkeleton,
@@ -367,15 +370,33 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
     setActiveWorkspaceView("home");
   }, [clearTargetPlaceholder, setActiveWorkspaceView]);
 
-  const shouldRenderAddForm = activeModulesTab === "add" || visitedModulesTabs.has("add");
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+
+  const visibleModulesTabs = useMemo(
+    () =>
+      canEditHardware
+        ? MODULES_TABS
+        : MODULES_TABS.filter((tab) => tab.id === "list" || tab.id === "customize"),
+    [canEditHardware],
+  );
+
+  const effectiveModulesTab: ModulesTabId = visibleModulesTabs.some(
+    (tab) => tab.id === activeModulesTab,
+  )
+    ? activeModulesTab
+    : (visibleModulesTabs[0]?.id ?? "customize");
+
+  const shouldRenderAddForm =
+    canEditHardware && (effectiveModulesTab === "add" || visitedModulesTabs.has("add"));
 
   const shouldRenderCompositeDevices =
-    activeModulesTab === "devices" || visitedModulesTabs.has("devices");
+    canEditHardware && (effectiveModulesTab === "devices" || visitedModulesTabs.has("devices"));
 
-  const shouldRenderSegmentList = activeModulesTab === "list" || visitedModulesTabs.has("list");
+  const shouldRenderSegmentList = effectiveModulesTab === "list" || visitedModulesTabs.has("list");
 
   const shouldRenderPersonalization =
-    activeModulesTab === "customize" || visitedModulesTabs.has("customize");
+    effectiveModulesTab === "customize" || visitedModulesTabs.has("customize");
 
   const handleDevelopmentReset = useCallback(async () => {
     if (!FEATURE_FLAGS.developerReset || isResettingDevelopmentData) return;
@@ -455,31 +476,33 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       <div className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1">
           <SubsectionTabs
-            items={MODULES_TABS}
-            activeId={activeModulesTab}
+            items={visibleModulesTabs}
+            activeId={effectiveModulesTab}
             onSelect={handleModulesTabSelect}
             ariaLabel="زیربخش‌های پالایه و ماژول‌ها"
             stretch
           />
         </div>
-        <button
-          type="button"
-          onClick={() => openAuxNodeModal()}
-          aria-label="افزودن برد کمکی"
-          className={
-            "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-semibold text-text-secondary hover:border-accent3/60 hover:bg-card-hover-bg hover:text-text-primary active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 " +
-            (animationsEnabled
-              ? "transition-[background-color,border-color,color,transform] duration-150"
-              : "transition-none") +
-            " motion-reduce:transition-none sm:w-auto sm:text-sm"
-          }
-        >
-          <Cpu className="size-4 shrink-0 text-accent3" strokeWidth={1.75} aria-hidden="true" />
-          <span className="hidden sm:inline">افزودن برد کمکی</span>
-        </button>
+        {canEditHardware && (
+          <button
+            type="button"
+            onClick={() => openAuxNodeModal()}
+            aria-label="افزودن برد کمکی"
+            className={
+              "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-semibold text-text-secondary hover:border-accent3/60 hover:bg-card-hover-bg hover:text-text-primary active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 " +
+              (animationsEnabled
+                ? "transition-[background-color,border-color,color,transform] duration-150"
+                : "transition-none") +
+              " motion-reduce:transition-none sm:w-auto sm:text-sm"
+            }
+          >
+            <Cpu className="size-4 shrink-0 text-accent3" strokeWidth={1.75} aria-hidden="true" />
+            <span className="hidden sm:inline">افزودن برد کمکی</span>
+          </button>
+        )}
       </div>
 
-      {FEATURE_FLAGS.developerReset && (
+      {canEditHardware && FEATURE_FLAGS.developerReset && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/35 bg-warning-soft p-3.5">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-text-primary">ابزار توسعه</p>
@@ -507,35 +530,37 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
         </div>
       )}
 
-      <AutoHeight deps={[Boolean(targetPlaceholder)]} className="-mx-1 px-1 py-0.5">
-        <AnimatePresence initial={false}>
-          {targetPlaceholder && (
-            <Effect key="target-placeholder-banner" fade slide={PLACEHOLDER_BANNER_SLIDE}>
-              <Alert
-                variant="info"
-                className="!flex !flex-wrap !items-center !justify-between !gap-3 !border-accent3-medium !bg-accent3-transparent text-sm text-text-primary"
-              >
-                <span>
-                  {targetPlaceholder.isVirtual && targetPlaceholder.nodeId
-                    ? "در حال تخصیص قطعه جدید به برد کمکی در گروه "
-                    : "در حال تخصیص قطعه به جایگاه خالی در گروه "}
-                  <strong className="font-bold">«{targetPlaceholder.group || "Test"}»</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCancelPlaceholder}
-                  className="inline-flex min-h-11 sm:min-h-9 cursor-pointer touch-manipulation items-center rounded-md border border-border-color bg-card-bg px-3 text-xs font-medium text-text-secondary transition-[color,transform] duration-150 hover:text-text-primary active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+      {canEditHardware && (
+        <AutoHeight deps={[Boolean(targetPlaceholder)]} className="-mx-1 px-1 py-0.5">
+          <AnimatePresence initial={false}>
+            {targetPlaceholder && (
+              <Effect key="target-placeholder-banner" fade slide={PLACEHOLDER_BANNER_SLIDE}>
+                <Alert
+                  variant="info"
+                  className="!flex !flex-wrap !items-center !justify-between !gap-3 !border-accent3-medium !bg-accent3-transparent text-sm text-text-primary"
                 >
-                  انصراف و بازگشت
-                </button>
-              </Alert>
-            </Effect>
-          )}
-        </AnimatePresence>
-      </AutoHeight>
+                  <span>
+                    {targetPlaceholder.isVirtual && targetPlaceholder.nodeId
+                      ? "در حال تخصیص قطعه جدید به برد کمکی در گروه "
+                      : "در حال تخصیص قطعه به جایگاه خالی در گروه "}
+                    <strong className="font-bold">«{targetPlaceholder.group || "Test"}»</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCancelPlaceholder}
+                    className="inline-flex min-h-11 sm:min-h-9 cursor-pointer touch-manipulation items-center rounded-md border border-border-color bg-card-bg px-3 text-xs font-medium text-text-secondary transition-[color,transform] duration-150 hover:text-text-primary active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  >
+                    انصراف و بازگشت
+                  </button>
+                </Alert>
+              </Effect>
+            )}
+          </AnimatePresence>
+        </AutoHeight>
+      )}
 
       {/* React 19.2 Activity preserves in-progress AddSegmentForm inputs while checking SegmentList */}
-      <Activity mode={activeModulesTab === "add" ? "visible" : "hidden"}>
+      <Activity mode={effectiveModulesTab === "add" ? "visible" : "hidden"}>
         {shouldRenderAddForm && (
           <div className="min-w-0">
             <AddSegmentForm
@@ -549,7 +574,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
         )}
       </Activity>
 
-      <Activity mode={activeModulesTab === "devices" ? "visible" : "hidden"}>
+      <Activity mode={effectiveModulesTab === "devices" ? "visible" : "hidden"}>
         {shouldRenderCompositeDevices && (
           <div className="min-w-0">
             <CompositeDevicesWorkspace />
@@ -557,21 +582,21 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
         )}
       </Activity>
 
-      <Activity mode={activeModulesTab === "list" ? "visible" : "hidden"}>
+      <Activity mode={effectiveModulesTab === "list" ? "visible" : "hidden"}>
         {shouldRenderSegmentList && (
           <div className="min-w-0 sm:bezel-shell">
             <div className="bezel-core min-w-0 p-3 sm:p-4 @md/workspace:p-5">
               <SegmentList
                 segments={segments}
                 onRemoveSegment={handleRemoveSegment}
-                onRequestAdd={handleRequestAddSegment}
+                onRequestAdd={canEditHardware ? handleRequestAddSegment : () => undefined}
               />
             </div>
           </div>
         )}
       </Activity>
 
-      <Activity mode={activeModulesTab === "customize" ? "visible" : "hidden"}>
+      <Activity mode={effectiveModulesTab === "customize" ? "visible" : "hidden"}>
         {shouldRenderPersonalization && (
           <div className="min-w-0 sm:bezel-shell">
             <div className="bezel-core min-w-0 p-3 sm:p-4 @md/workspace:p-5">
@@ -681,15 +706,47 @@ const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
 });
 
 const SettingsWorkspace = React.memo(function SettingsWorkspace() {
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
+
+  const visibleSettingsTabs = useMemo(
+    () =>
+      SETTINGS_TABS.filter((tab) => {
+        if (
+          !canEditHardware &&
+          (tab.id === "mqtt" ||
+            tab.id === "wifi" ||
+            tab.id === "conditions" ||
+            tab.id === "macros" ||
+            tab.id === "updates" ||
+            tab.id === "voice")
+        ) {
+          return false;
+        }
+
+        if (!canUseVoice && tab.id === "voice") {
+          return false;
+        }
+
+        return true;
+      }),
+    [canEditHardware, canUseVoice],
+  );
+
   const rawActiveTab = useIoTStore((state) => state.activeSettingsTab);
   const setActiveTab = useIoTStore((state) => state.setActiveSettingsTab);
-  const activeTab = resolveSettingsTabId(rawActiveTab);
+  const resolvedTab = resolveSettingsTabId(rawActiveTab);
+  const activeTab: SettingsTabId = visibleSettingsTabs.some((t) => t.id === resolvedTab)
+    ? resolvedTab
+    : (visibleSettingsTabs[0]?.id ?? "layout");
   const deferredActiveTab = useDeferredValue(activeTab);
 
   const { visitedTabs: visitedSettingsTabs, markVisited: markSettingsTabVisited } =
     useVisitedTabs<SettingsTabId>(deferredActiveTab);
 
-  const activeSettings = SETTINGS_TAB_MAP.get(activeTab) ?? SETTINGS_TABS[0];
+  const activeSettings =
+    SETTINGS_TAB_MAP.get(activeTab) ?? visibleSettingsTabs[0] ?? SETTINGS_TABS[0];
 
   const handleSettingsTabSelect = useCallback(
     (tab: SettingsTabId) => {
@@ -702,7 +759,7 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
   return (
     <div className="min-w-0 space-y-3 sm:space-y-4">
       <SubsectionTabs
-        items={SETTINGS_TABS}
+        items={visibleSettingsTabs}
         activeId={activeTab}
         onSelect={handleSettingsTabSelect}
         ariaLabel="دسته‌بندی تنظیمات"
@@ -716,7 +773,7 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
           <CardContent className="min-w-0 p-3.5 sm:p-5 @md/settings-card:p-6">
             <AutoHeight deps={[deferredActiveTab]} className="-mx-1 px-1 py-0.5">
               {/* Hidden Activity pre-renders children; gate first mount to defer unvisited panel chunks. */}
-              {SETTINGS_TABS.map((tab) => {
+              {visibleSettingsTabs.map((tab) => {
                 const isActive = deferredActiveTab === tab.id;
                 const shouldRenderPanel = isActive || visitedSettingsTabs.has(tab.id);
 

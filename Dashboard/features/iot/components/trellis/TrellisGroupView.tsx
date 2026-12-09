@@ -11,10 +11,15 @@ import {
   createGroupCompositeDevicesSelector,
   createSegmentsByGroupSelector,
 } from "@/features/iot/hooks/store/segmentSelectors";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { AUX_CHIP_META } from "@/features/iot/utils/auxNodeUtils";
 import { collectHiddenCompositeSegmentIds } from "@/features/iot/utils/compositeDevices";
 import { getSegmentIcon, hasIcon, ICON_MAP } from "@/features/iot/utils/icons";
+import {
+  canBridgeUserEditHardwareConfig,
+  isSegmentVisibleForBridgeUser,
+} from "@/lib/authSessionBridge";
 import CompositeDeviceCard from "../composite-devices/CompositeDeviceCard";
 import TrellisSegmentTile, { type TrellisSegmentHandlers } from "./TrellisSegmentTile";
 import { segmentViewId } from "./trellisLayout";
@@ -48,18 +53,28 @@ export default function TrellisGroupView({
   const view = useView<TrellisGroupViewParams>();
   const ws = useWorkspace();
   const groupName = view.params.groupName;
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
 
   const groupSegmentsSelector = React.useMemo(
     () => createSegmentsByGroupSelector(groupName),
     [groupName],
   );
 
-  const groupSegments = useIoTStore(groupSegmentsSelector);
+  const rawGroupSegments = useIoTStore(groupSegmentsSelector);
+  const groupSegments = React.useMemo(
+    () =>
+      rawGroupSegments.filter((seg) =>
+        isSegmentVisibleForBridgeUser(bridgeUser, seg.id, groupName),
+      ),
+    [bridgeUser, groupName, rawGroupSegments],
+  );
+
   const allCompositeDevices = useIoTStore((s) => s.compositeDevices);
 
   const groupCompositeSelector = React.useMemo(
-    () => createGroupCompositeDevicesSelector(groupName),
-    [groupName],
+    () => createGroupCompositeDevicesSelector(groupName, bridgeUser),
+    [bridgeUser, groupName],
   );
 
   const groupCompositeDevices = useIoTStore(groupCompositeSelector);
@@ -166,64 +181,68 @@ export default function TrellisGroupView({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          {auxNode && (
+        {canEditHardware && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {auxNode && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      onClick={() => openAuxNodeModal(auxNode.nodeId)}
+                      aria-label={`ویرایش برد کمکی ${auxNode.name}`}
+                      className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary transition-colors duration-150 md:hover:border-accent3 md:hover:text-accent3"
+                    >
+                      <Pencil className="size-3.5 shrink-0" strokeWidth={1.75} />
+                    </button>
+                  }
+                />
+                <TooltipContent>ویرایش برد کمکی</TooltipContent>
+              </Tooltip>
+            )}
+
             <Tooltip>
               <TooltipTrigger
                 render={
                   <button
                     type="button"
-                    onClick={() => openAuxNodeModal(auxNode.nodeId)}
-                    aria-label={`ویرایش برد کمکی ${auxNode.name}`}
-                    className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary transition-colors duration-150 md:hover:border-accent3 md:hover:text-accent3"
+                    onClick={() => onAddPlaceholder(groupName)}
+                    aria-label={`افزودن قطعه جدید به گروه ${groupName}`}
+                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg px-2 text-xs font-medium text-text-primary transition-colors duration-150 md:hover:bg-accent3 md:hover:text-accent3-foreground"
                   >
-                    <Pencil className="size-3.5 shrink-0" strokeWidth={1.75} />
+                    <Plus className="size-3.5 shrink-0" strokeWidth={1.75} />
+                    <span className="hidden @xs/trellis-group:inline">قطعه</span>
                   </button>
                 }
               />
-              <TooltipContent>ویرایش برد کمکی</TooltipContent>
+              <TooltipContent>افزودن جایگاه قطعه جدید</TooltipContent>
             </Tooltip>
-          )}
 
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  onClick={() => onAddPlaceholder(groupName)}
-                  aria-label={`افزودن قطعه جدید به گروه ${groupName}`}
-                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg px-2 text-xs font-medium text-text-primary transition-colors duration-150 md:hover:bg-accent3 md:hover:text-accent3-foreground"
-                >
-                  <Plus className="size-3.5 shrink-0" strokeWidth={1.75} />
-                  <span className="hidden @xs/trellis-group:inline">قطعه</span>
-                </button>
-              }
+            <DeleteButton
+              size="xs"
+              left
+              resetAfter={0}
+              onConfirm={() => onDeleteGroup(groupName)}
+              label={auxNode ? `حذف برد کمکی ${groupName}` : `حذف گروه ${groupName}`}
             />
-            <TooltipContent>افزودن جایگاه قطعه جدید</TooltipContent>
-          </Tooltip>
-
-          <DeleteButton
-            size="xs"
-            left
-            resetAfter={0}
-            onConfirm={() => onDeleteGroup(groupName)}
-            label={auxNode ? `حذف برد کمکی ${groupName}` : `حذف گروه ${groupName}`}
-          />
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-2.5 @sm/trellis-group:p-3">
         {visibleGroupSegments.length === 0 && groupCompositeDevices.length === 0 ? (
           <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-color p-4 text-center text-xs text-text-muted">
             <span>هنوز قطعه‌ای در این گروه نیست</span>
-            <button
-              type="button"
-              onClick={() => onAddPlaceholder(groupName)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 py-1 text-xs font-medium text-text-primary hover:border-accent3"
-            >
-              <Plus className="size-3.5" strokeWidth={1.5} />
-              افزودن اولین قطعه
-            </button>
+            {canEditHardware && (
+              <button
+                type="button"
+                onClick={() => onAddPlaceholder(groupName)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 py-1 text-xs font-medium text-text-primary hover:border-accent3"
+              >
+                <Plus className="size-3.5" strokeWidth={1.5} />
+                افزودن اولین قطعه
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid auto-rows-fr content-start grid-cols-1 gap-2.5 @md/trellis-group:grid-cols-2 @md/trellis-group:gap-3 @3xl/trellis-group:grid-cols-3 @5xl/trellis-group:grid-cols-4">

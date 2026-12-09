@@ -22,8 +22,10 @@ import {
 } from "@/features/iot/services/cloudflareService";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
 import { cancelIdleStorageWrite } from "@/lib/asyncScheduler";
+import { getActiveAuthUserSnapshot } from "@/lib/authSessionBridge";
 import { debugLog } from "@/lib/debug";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
+import { useBridgeAuthUser } from "../useBridgeAuthUser";
 
 import {
   type CloudflareInitSyncOptions,
@@ -78,6 +80,8 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
     getCloudflareWorkerUrl,
     getServerWorkerUrlSnapshot,
   );
+  const bridgeUser = useBridgeAuthUser();
+  const activeBridgeUserId = bridgeUser?.id ?? null;
 
   const bypassedRef = useRef(false);
 
@@ -99,6 +103,8 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
 
   const readLocalCache = useCallback((): EspConfig | null => {
     if (globalThis.window === undefined) return null;
+
+    if (!getActiveAuthUserSnapshot()) return null;
 
     try {
       const cached = localStorage.getItem("cached_esp_config");
@@ -142,10 +148,17 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   }, []);
 
   useLayoutEffect(() => {
+    if (!activeBridgeUserId) {
+      setIsFullyReady(false);
+      setIsCheckingCloudConfig(false);
+
+      return;
+    }
+
     if (!isFullyReady && isCloudflareEnabled()) {
       setIsCheckingCloudConfig(true);
     }
-  }, [isFullyReady]);
+  }, [activeBridgeUserId, isFullyReady]);
 
   const handleBypassSync = useCallback(() => {
     bypassedRef.current = true;
@@ -268,6 +281,12 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
 
       const refreshEvent = event;
 
+      if (!getActiveAuthUserSnapshot()) {
+        refreshEvent.detail?.resolve?.(false);
+
+        return;
+      }
+
       resetCloudflareCircuitBreaker();
 
       if (refreshEvent.detail?.clearCacheBeforeFetch) {
@@ -299,6 +318,10 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   }, [clearLocalCache, initCloudflareSync]);
 
   useEffect(() => {
+    if (!activeBridgeUserId) {
+      return;
+    }
+
     let cancelled = false;
 
     void Promise.resolve()
@@ -318,7 +341,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
     return () => {
       cancelled = true;
     };
-  }, [handleBypassSync, initCloudflareSync]);
+  }, [activeBridgeUserId, handleBypassSync, initCloudflareSync]);
 
   return {
     isFullyReady,

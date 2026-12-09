@@ -14,7 +14,9 @@ import { useOptimisticPinState } from "@/features/iot/components/sortable-segmen
 import useSegmentButtonProps from "@/features/iot/components/sortable-segment-card/hooks/useSegmentButtonProps";
 import { useSegmentPersonalizationStyle } from "@/features/iot/components/sortable-segment-card/hooks/useSegmentPersonalizationStyle";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 
 export interface TrellisSegmentHandlers {
   onRemoveSegment: (id: string) => void;
@@ -50,7 +52,12 @@ export default React.memo(function TrellisSegmentTile({
   onPopOutSegment,
 }: TrellisSegmentTileProps) {
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
-  const personalizationStyle = useSegmentPersonalizationStyle(segment.id, segment.group?.trim() || "Test");
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+  const personalizationStyle = useSegmentPersonalizationStyle(
+    segment.id,
+    segment.group?.trim() || "Test",
+  );
 
   const {
     isSettingsOpen,
@@ -81,7 +88,6 @@ export default React.memo(function TrellisSegmentTile({
     onSetPinState: handleSetPinStateOptimistic,
   });
 
-
   const { countdown } = useAutoOffTimer({
     isPinOn: effectivePinOn,
     autoOff: segment.auto_off,
@@ -93,23 +99,30 @@ export default React.memo(function TrellisSegmentTile({
   if (segment.type === "placeholder") {
     return (
       <div className="relative h-full">
-        <div className="absolute top-2 left-2 z-20 flex items-center gap-1">
-          <DeleteButton
-            size="xs"
-            resetAfter={0}
-            onPointerDown={(e) => {
-              if (e.button !== 2) e.stopPropagation();
-            }}
-            onConfirm={() => onRemoveSegment(segment.id)}
-            label="حذف جایگاه خالی"
-          />
-        </div>
+        {canEditHardware && (
+          <div className="absolute top-2 left-2 z-20 flex items-center gap-1">
+            <DeleteButton
+              size="xs"
+              resetAfter={0}
+              onPointerDown={(e) => {
+                if (e.button !== 2) e.stopPropagation();
+              }}
+              onConfirm={() => onRemoveSegment(segment.id)}
+              label="حذف جایگاه خالی"
+            />
+          </div>
+        )}
 
         <Card className="group/ph-card size-full !gap-0 !overflow-hidden !rounded-xl !border-dashed !border-border-color !bg-card-bg !p-0 !ring-0 !shadow-none transition-colors duration-200 md:hover:!border-accent3">
           <button
             type="button"
-            onClick={() => onSetupPlaceholder?.(segment.id)}
-            className="relative flex min-h-[96px] size-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-0 bg-transparent p-3 text-center"
+            disabled={!canEditHardware}
+            onClick={() => {
+              if (canEditHardware) onSetupPlaceholder?.(segment.id);
+            }}
+            className={`relative flex min-h-[96px] size-full flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-0 bg-transparent p-3 text-center ${
+              canEditHardware ? "cursor-pointer" : "cursor-default opacity-70"
+            }`}
           >
             <div className="relative z-10 flex size-8 items-center justify-center rounded-xl border border-border-color bg-accent3-transparent text-accent3 transition-colors md:group-hover/ph-card:bg-accent3 md:group-hover/ph-card:text-accent3-foreground">
               <Plus className="size-4" strokeWidth={2.5} />

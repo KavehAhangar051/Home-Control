@@ -1,0 +1,184 @@
+import type {
+  DashboardThemeOverrides,
+  DashboardThemePresetId,
+} from "@/components/motion/theme-presets";
+import type { ThemeVariant } from "@/components/motion/theme-toggle-config";
+import type {
+  GroupPersonalization,
+  SavedTrellisLayout,
+  SegmentPersonalization,
+  UserProfileGender,
+  WorkspaceDisplayMode,
+} from "@/features/iot";
+import type { DashboardFontId } from "@/lib/fonts";
+import type { SliderStylePreference } from "@/lib/sliderStyles";
+
+export type UserRole = "owner" | "manager" | "member";
+
+export type UserAccountStatus = "active" | "suspended";
+
+export type AuthBackendKind = "cloudflare" | "local";
+
+export type WorkspaceAccessView =
+  | "home"
+  | "analytics"
+  | "modules"
+  | "lighting"
+  | "automations"
+  | "settings";
+
+export type DeviceAccessMode = "all" | "allowlist" | "denylist";
+
+export interface DeviceAccessPolicy {
+  mode: DeviceAccessMode;
+  groups: string[];
+  segmentIds: string[];
+  compositeDeviceIds: string[];
+}
+
+export interface UserPermissions {
+  allowedViews: WorkspaceAccessView[];
+  deviceAccess: DeviceAccessPolicy;
+  canControlOutputs: boolean;
+  canExecuteMacros: boolean;
+  canUseVoiceCommands: boolean;
+  canEditHardwareConfig: boolean;
+}
+
+export interface UserAccountProfile {
+  firstName: string;
+  lastName: string;
+  displayName: string;
+  age: number | null;
+  gender: UserProfileGender;
+  avatarDataUrl: string | null;
+}
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  role: UserRole;
+  status: UserAccountStatus;
+  profile: UserAccountProfile;
+  permissions: UserPermissions;
+  createdAt: number;
+  updatedAt: number;
+  lastLoginAt: number | null;
+}
+
+export interface AuthSession {
+  accessToken: string;
+  expiresAt: number;
+  user: AuthUser;
+  backend: AuthBackendKind;
+}
+
+export interface AuthStatusSnapshot {
+  authEnabled: boolean;
+  initialized: boolean;
+  workspaceName: string;
+  requiresSetupKey: boolean;
+  backend: AuthBackendKind;
+}
+
+export type AuditEventAction =
+  | "auth.bootstrap"
+  | "auth.login_success"
+  | "auth.login_failed"
+  | "auth.logout"
+  | "auth.password_changed"
+  | "user.created"
+  | "user.updated"
+  | "user.deleted"
+  | "user.password_reset"
+  | "device.pin_updated"
+  | "device.macro_executed"
+  | "access.denied";
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: number;
+  actorUserId: string | null;
+  actorUsername: string;
+  actorDisplayName: string;
+  actorRole: UserRole | "anonymous";
+  action: AuditEventAction;
+  target: string;
+  allowed: boolean;
+  detail: string;
+}
+
+export interface BootstrapOwnerInput {
+  workspaceName: string;
+  displayName: string;
+  username: string;
+  password: string;
+  setupKey?: string;
+}
+
+export interface LoginInput {
+  username: string;
+  password: string;
+}
+
+export interface CreateUserInput {
+  displayName: string;
+  username: string;
+  password: string;
+  role: UserRole;
+  permissions?: Partial<UserPermissions>;
+}
+
+export interface UpdateUserInput {
+  displayName?: string;
+  role?: UserRole;
+  status?: UserAccountStatus;
+  permissions?: UserPermissions;
+}
+
+export interface UpdateOwnProfileInput {
+  firstName: string;
+  lastName: string;
+  age: number | null;
+  gender: UserProfileGender;
+  avatarDataUrl: string | null;
+}
+
+export interface UserPreferencesSnapshot {
+  version: 1;
+  updatedAt: number;
+  groupsOrder: string[];
+  segmentOrderByGroup: Record<string, string[]>;
+  groupConfigs: Record<string, { maxCols: number; icon?: string }>;
+  groupsCols: number;
+  workspaceDisplayMode: WorkspaceDisplayMode;
+  themePreset: DashboardThemePresetId;
+  themeOverrides: DashboardThemeOverrides;
+  isDark: boolean;
+  accent3: string;
+  accent4: string;
+  accent4Secondary: string;
+  accent4CycleEnabled: boolean;
+  darkBlackness: number;
+  lightWhiteness: number;
+  animationsEnabled: boolean;
+  showSegmentSettingsMenus: boolean;
+  segmentPersonalizations: Record<string, SegmentPersonalization>;
+  groupPersonalizations: Record<string, GroupPersonalization>;
+  themeTransitionVariant: ThemeVariant;
+  headerTitle: string;
+  selectedFont: DashboardFontId;
+  isSidebarCollapsed: boolean;
+  manualSaveMode: boolean;
+  hapticsEnabled: boolean;
+  wakeLockEnabled: boolean;
+  sliderStyle: SliderStylePreference;
+  savedTrellisLayouts: SavedTrellisLayout[];
+}
+
+export interface AuthActionResult<T = void> {
+  ok: boolean;
+  data?: T;
+  error?: string;
+  retryAfterSeconds?: number;
+}

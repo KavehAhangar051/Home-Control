@@ -1,8 +1,12 @@
 "use client";
 
 import { Folder, Layers } from "lucide-react";
+import { useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { useDashboardReadiness } from "@/features/dashboard/context/DashboardContext";
+import { useBridgeAuthUser, useIoTStore } from "@/features/iot";
+import { filterVisibleBridgeGroups } from "@/lib/authSessionBridge";
 import SkeletonLoader from "./SkeletonLoader";
 import type { GroupFilterSelectorProps } from "./types";
 
@@ -13,15 +17,27 @@ export default function GroupFilterSelector({
   isCompact = false,
 }: GroupFilterSelectorProps) {
   const isFullyReady = useDashboardReadiness();
+  const bridgeUser = useBridgeAuthUser();
+  const { segments, compositeDevices } = useIoTStore(
+    useShallow((s) => ({
+      segments: s.segments,
+      compositeDevices: s.compositeDevices,
+    })),
+  );
+
+  const visibleGroups = useMemo(
+    () => filterVisibleBridgeGroups(bridgeUser, groupsOrder, segments, compositeDevices),
+    [bridgeUser, compositeDevices, groupsOrder, segments],
+  );
 
   if (!isFullyReady) {
     return <SkeletonLoader isCompact={isCompact} />;
   }
 
-  if (groupsOrder.length === 0) return null;
+  if (visibleGroups.length === 0) return null;
 
   const selectedIndex =
-    selectedGroupFilter === null ? -1 : groupsOrder.indexOf(selectedGroupFilter);
+    selectedGroupFilter === null ? -1 : visibleGroups.indexOf(selectedGroupFilter);
 
   const activeValue = selectedIndex >= 0 ? `group:${selectedIndex}` : "all";
 
@@ -34,8 +50,8 @@ export default function GroupFilterSelector({
 
     const parsedIndex = Number.parseInt(nextValue.replace("group:", ""), 10);
 
-    if (Number.isFinite(parsedIndex) && parsedIndex >= 0 && parsedIndex < groupsOrder.length) {
-      setSelectedGroupFilter(groupsOrder[parsedIndex] ?? null);
+    if (Number.isFinite(parsedIndex) && parsedIndex >= 0 && parsedIndex < visibleGroups.length) {
+      setSelectedGroupFilter(visibleGroups[parsedIndex] ?? null);
     }
   };
 
@@ -68,7 +84,7 @@ export default function GroupFilterSelector({
           همه گروه‌ها
         </TabsTrigger>
 
-        {groupsOrder.map((group, index) => {
+        {visibleGroups.map((group, index) => {
           const label = group || "گروه بدون نام";
 
           return (

@@ -19,11 +19,29 @@ import {
 } from "@/lib/capacitor/android-permissions";
 import { debugLog } from "@/lib/debug";
 import { triggerHaptic } from "@/lib/haptics";
+import {
+  canBridgeUserControlPin,
+  canBridgeUserExecuteMacro,
+  canBridgeUserUseVoice,
+  getActiveAuthUserSnapshot,
+  isSegmentVisibleForBridgeUser,
+  reportAuthAuditEvent,
+  subscribeActiveAuthUserSnapshot,
+} from "@/lib/authSessionBridge";
 
 const COMMAND_COOLDOWN_MS = 2500;
 
 function buildCurrentAlwaysOnConfig() {
-  const { segments, voiceCommands } = useIoTStore.getState();
+  const bridgeUser = getActiveAuthUserSnapshot();
+  const { segments, compositeDevices, voiceCommands } = useIoTStore.getState();
+
+  const permittedSegments = canBridgeUserUseVoice(bridgeUser)
+    ? segments.filter(
+        (seg) =>
+          isSegmentVisibleForBridgeUser(bridgeUser, seg.id, seg.group || "Test") &&
+          canBridgeUserControlPin(bridgeUser, seg.pin, segments, compositeDevices),
+      )
+    : [];
 
   const {
     voskGrammarBiasEnabled,
@@ -38,8 +56,8 @@ function buildCurrentAlwaysOnConfig() {
 
   const grammarPhrases = voskGrammarBiasEnabled
     ? buildVoskGrammarHints({
-        segments,
-        voiceCommands,
+        segments: permittedSegments,
+        voiceCommands: canBridgeUserUseVoice(bridgeUser) ? voiceCommands : [],
         wakeWord: wakeWordLabel,
       })
     : [];
@@ -137,7 +155,29 @@ export function useAlwaysOnVoiceBridge(): void {
         candidatesToMatch = wakeRemainderCandidates;
       }
 
-      const { voiceCommands, macros, segments, showToast } = useIoTStore.getState();
+      const bridgeUser = getActiveAuthUserSnapshot();
+
+      if (!canBridgeUserUseVoice(bridgeUser)) {
+        reportAuthAuditEvent({
+          action: "access.denied",
+          target: "voice_always_on",
+          allowed: false,
+          detail: "رد فرمان صوتی پیوسته به دلیل نبود مجوز صوتی",
+        });
+
+        return;
+      }
+
+      const { voiceCommands, macros, segments, compositeDevices, showToast } =
+        useIoTStore.getState();
+      const permittedSegments = segments.filter(
+        (seg) =>
+          isSegmentVisibleForBridgeUser(bridgeUser, seg.id, seg.group || "Test") &&
+          canBridgeUserControlPin(bridgeUser, seg.pin, segments, compositeDevices),
+      );
+      const permittedMacros = macros.filter((m) =>
+        canBridgeUserExecuteMacro(bridgeUser, m, segments, compositeDevices),
+      );
       let suppressedByCooldown = false;
 
       const guardedSetPinState = (pin: string, state: boolean) => {
@@ -166,8 +206,8 @@ export function useAlwaysOnVoiceBridge(): void {
         candidatesToMatch,
         {
           voiceCommands,
-          macros,
-          segments,
+          macros: permittedMacros,
+          segments: permittedSegments,
           handleSetPinState: guardedSetPinState,
           handleBatchPinState: guardedBatchPinState,
           showToast,
@@ -288,7 +328,9 @@ export function useAlwaysOnVoiceBridge(): void {
     }
 
     const unsubSegments = useIoTStore.subscribe((s) => s.segments, scheduleConfigSync);
+    const unsubComposites = useIoTStore.subscribe((s) => s.compositeDevices, scheduleConfigSync);
     const unsubCommands = useIoTStore.subscribe((s) => s.voiceCommands, scheduleConfigSync);
+    const unsubAuth = subscribeActiveAuthUserSnapshot(scheduleConfigSync);
 
     const unsubPrefs = usePreferencesStore.subscribe(
       (s) =>
@@ -306,7 +348,9 @@ export function useAlwaysOnVoiceBridge(): void {
       }
 
       unsubSegments();
+      unsubComposites();
       unsubCommands();
+      unsubAuth();
       unsubPrefs();
 
       for (const remove of listenerRemovers) {

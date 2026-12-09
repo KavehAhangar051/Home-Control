@@ -14,9 +14,17 @@ import {
   SETTINGS_TABS,
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
-import type { WorkspaceView } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
+import {
+  isLightingOutputSegment,
+  useBridgeAuthUser,
+  useIoTStore,
+  type WorkspaceView,
+} from "@/features/iot";
+import {
+  canBridgeUserEditHardwareConfig,
+  canBridgeUserUseVoice,
+  canBridgeUserView,
+} from "@/lib/authSessionBridge";
 import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import SidebarTooltip from "../SidebarTooltip";
 import VoiceCommandButton from "../VoiceCommandButton";
@@ -62,16 +70,44 @@ const SUBMENU_ITEM_VARIANTS: Variants = {
   },
 };
 
-const PRIMARY_NAV_VIEWS: readonly WorkspaceView[] = ["home", "analytics", "modules", "lighting", "automations"];
+const PRIMARY_NAV_VIEWS: readonly WorkspaceView[] = [
+  "home",
+  "analytics",
+  "modules",
+  "lighting",
+  "automations",
+];
 
-function getSubItemsForView(view: WorkspaceView): readonly SubMenuItem[] | null {
+function getSubItemsForView(
+  view: WorkspaceView,
+  canEditHardware: boolean,
+  canUseVoice: boolean,
+): readonly SubMenuItem[] | null {
   switch (view) {
     case "modules":
-      return MODULES_TABS.map((t) => ({ id: t.id, label: t.title, icon: t.icon }));
+      return MODULES_TABS.filter(
+        (t) => canEditHardware || t.id === "list" || t.id === "customize",
+      ).map((t) => ({ id: t.id, label: t.title, icon: t.icon }));
     case "automations":
       return AUTOMATIONS_TABS.map((t) => ({ id: t.id, label: t.title, icon: t.icon }));
     case "settings":
-      return SETTINGS_TABS.map((t) => ({ id: t.id, label: t.compactTitle, icon: t.icon }));
+      return SETTINGS_TABS.filter((t) => {
+        if (
+          !canEditHardware &&
+          (t.id === "mqtt" ||
+            t.id === "wifi" ||
+            t.id === "conditions" ||
+            t.id === "macros" ||
+            t.id === "updates" ||
+            t.id === "voice")
+        ) {
+          return false;
+        }
+
+        if (!canUseVoice && t.id === "voice") return false;
+
+        return true;
+      }).map((t) => ({ id: t.id, label: t.compactTitle, icon: t.icon }));
     default:
       return null;
   }
@@ -83,6 +119,9 @@ export default function VerticalControls({
   isSidebarCollapsed,
   setIsSidebarCollapsed,
 }: QuickAccessControlsProps) {
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const activeModulesTab = useIoTStore((s) => s.activeModulesTab);
@@ -97,6 +136,9 @@ export default function VerticalControls({
   const dashboardReduced = useDashboardReducedMotion();
   const reduceMotion = dashboardReduced || !animationsEnabled;
   const submenuLayoutId = useId();
+  const visiblePrimaryViews = PRIMARY_NAV_VIEWS.filter((view) =>
+    canBridgeUserView(bridgeUser, view),
+  );
 
   const [accordionState, setAccordionState] = useState<{
     forView: WorkspaceView;
@@ -173,7 +215,7 @@ export default function VerticalControls({
     const meta = WORKSPACE_VIEW_META[view];
     const NavIcon = meta.navIcon;
     const isDisabled = view === "lighting" && !hasLightingSegments;
-    const subItems = isDisabled ? null : getSubItemsForView(view);
+    const subItems = isDisabled ? null : getSubItemsForView(view, canEditHardware, canUseVoice);
     const hasChildren = Boolean(subItems && subItems.length > 0);
     const isExpanded = hasChildren && openSection === view && !isSidebarCollapsed;
     const isParentActive = activeWorkspaceView === view;
@@ -302,7 +344,7 @@ export default function VerticalControls({
         </span>
       )}
 
-      {PRIMARY_NAV_VIEWS.map(renderNavItem)}
+      {visiblePrimaryViews.map(renderNavItem)}
 
       <VoiceCommandButton
         animationsEnabled={animationsEnabled}
@@ -312,7 +354,8 @@ export default function VerticalControls({
 
       <div className="my-2 border-t border-sidebar-border" />
 
-      {renderNavItem("settings")}
+      {bridgeUser?.role === "owner" && renderNavItem("users")}
+      {canBridgeUserView(bridgeUser, "settings") && renderNavItem("settings")}
     </nav>
   );
 }

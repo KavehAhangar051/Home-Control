@@ -1,5 +1,6 @@
 import { LayoutGroup } from "motion/react";
 import React from "react";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   createGroupCompositeDevicesSelector,
@@ -83,14 +84,16 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
     segmentProps,
   } = props;
 
+  const bridgeUser = useBridgeAuthUser();
+
   const segmentIdsSelector = React.useMemo(
-    () => createVisibleGroupSegmentIdsSelector(groupName),
-    [groupName],
+    () => createVisibleGroupSegmentIdsSelector(groupName, bridgeUser),
+    [bridgeUser, groupName],
   );
 
   const compositeDevicesSelector = React.useMemo(
-    () => createGroupCompositeDevicesSelector(groupName),
-    [groupName],
+    () => createGroupCompositeDevicesSelector(groupName, bridgeUser),
+    [bridgeUser, groupName],
   );
 
   const segmentIds = useIoTStore(segmentIdsSelector);

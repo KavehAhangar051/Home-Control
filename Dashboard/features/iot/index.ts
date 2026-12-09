@@ -5,6 +5,8 @@
 
 export { useIoTStore } from "./hooks/useIoTStore";
 
+export { useBridgeAuthUser } from "./hooks/useBridgeAuthUser";
+
 export { useDashboardState } from "./hooks/useDashboardState";
 
 export { useMediaQuery } from "./hooks/useMediaQuery";
@@ -12,6 +14,14 @@ export { useMediaQuery } from "./hooks/useMediaQuery";
 export { usePageVisibility } from "./hooks/usePageVisibility";
 
 export { usePreferencesStore } from "./hooks/usePreferencesStore";
+
+export type {
+  GroupPersonalization,
+  SavedTrellisLayout,
+  SegmentPersonalization,
+  UserProfile,
+  UserProfileGender,
+} from "./hooks/usePreferencesStore";
 
 export { useAlwaysOnVoiceBridge } from "./hooks/useAlwaysOnVoiceBridge";
 

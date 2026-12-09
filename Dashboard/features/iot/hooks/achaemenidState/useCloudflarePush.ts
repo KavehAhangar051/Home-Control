@@ -5,6 +5,10 @@ import type { IoTStoreState } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isCloudflareEnabled } from "@/features/iot/services/cloudflareService";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
+import {
+  canBridgeUserEditHardwareConfig,
+  getActiveAuthUserSnapshot,
+} from "@/lib/authSessionBridge";
 import { buildEspConfig, persistStoreConfigToCloudflare } from "./core/buildEspConfig";
 import { evaluateCloudflarePushTransition } from "./core/cloudflareSyncCoordinator";
 
@@ -99,6 +103,10 @@ export function useCloudflarePush(isFullyReady: boolean, remoteSyncEpoch = 0) {
   const triggerCloudflarePush = useCallback(async () => {
     if (!isCloudflareEnabled() || !isFullyReady) return;
 
+    const bridgeUser = getActiveAuthUserSnapshot();
+
+    if (bridgeUser && !canBridgeUserEditHardwareConfig(bridgeUser)) return;
+
     const { result, signature } = await persistStoreConfigToCloudflare();
 
     if (result.success) {
@@ -107,6 +115,14 @@ export function useCloudflarePush(isFullyReady: boolean, remoteSyncEpoch = 0) {
   }, [isFullyReady]);
 
   const onFlushConfigPush = useEffectEvent((configSignature: string) => {
+    const bridgeUser = getActiveAuthUserSnapshot();
+
+    if (bridgeUser && !canBridgeUserEditHardwareConfig(bridgeUser)) {
+      lastSyncedSignatureRef.current = configSignature;
+
+      return;
+    }
+
     const latestState = useIoTStore.getState();
 
     if (latestState.manualSaveMode) {

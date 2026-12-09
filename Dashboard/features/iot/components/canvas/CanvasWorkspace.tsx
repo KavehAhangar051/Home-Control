@@ -3,8 +3,10 @@
 import React from "react";
 import type { IoTWorkspaceProps } from "@/features/iot/components/workspace/core/types";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
+import { filterVisibleBridgeGroups, isSegmentVisibleForBridgeUser } from "@/lib/authSessionBridge";
 import CanvasChromeBar from "./CanvasChromeBar";
 import CanvasGroupNode from "./CanvasGroupNode";
 import CanvasSegmentNode from "./CanvasSegmentNode";
@@ -41,6 +43,21 @@ export default function CanvasWorkspace({
   handleSetupPlaceholder,
 }: CanvasWorkspaceProps) {
   const segments = useIoTStore((s) => s.segments);
+  const compositeDevices = useIoTStore((s) => s.compositeDevices);
+  const bridgeUser = useBridgeAuthUser();
+
+  const visibleGroupsOrder = React.useMemo(
+    () => filterVisibleBridgeGroups(bridgeUser, groupsOrder, segments, compositeDevices),
+    [bridgeUser, groupsOrder, segments, compositeDevices],
+  );
+
+  const permittedSegments = React.useMemo(
+    () =>
+      segments.filter((seg) =>
+        isSegmentVisibleForBridgeUser(bridgeUser, seg.id, resolveSegmentGroup(seg.group)),
+      ),
+    [bridgeUser, segments],
+  );
 
   const {
     containerRef,
@@ -70,8 +87,8 @@ export default function CanvasWorkspace({
     handleCanvasContextMenu,
   } = useCanvasController({
     workspaceScope,
-    groupsOrder,
-    segments,
+    groupsOrder: visibleGroupsOrder,
+    segments: permittedSegments,
     selectedGroupFilter,
   });
 

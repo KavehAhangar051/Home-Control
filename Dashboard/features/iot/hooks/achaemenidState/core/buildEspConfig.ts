@@ -1,4 +1,9 @@
 import { scheduleIdleStorageWrite, yieldToMain } from "@/lib/asyncScheduler";
+import {
+  canBridgeUserEditHardwareConfig,
+  getActiveAuthUserSnapshot,
+  reportAuthAuditEvent,
+} from "@/lib/authSessionBridge";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import type { IoTStoreState } from "@/features/iot/hooks/store/types";
 import { isJsonString } from "@/lib/json";
@@ -206,6 +211,23 @@ export async function persistStoreConfigToCloudflare(
 
     await yieldToMain();
     const signature = JSON.stringify(snapshotToSave);
+    const bridgeUser = getActiveAuthUserSnapshot();
+
+    if (bridgeUser && !canBridgeUserEditHardwareConfig(bridgeUser)) {
+      const deniedMsg = "شما مجوز تغییر پیکربندی سخت‌افزار را ندارید.";
+      reportAuthAuditEvent({
+        action: "access.denied",
+        target: "config:write",
+        allowed: false,
+        detail: "تلاش برای ذخیره پیکربندی سخت‌افزار بدون مجوز",
+      });
+      latestState.showToast(deniedMsg, "error");
+
+      return {
+        result: { success: false, message: deniedMsg },
+        signature,
+      };
+    }
 
     if (!checkEnabled()) {
       return {
