@@ -71,12 +71,22 @@ export function useIsLitePerformanceTier(): boolean {
   return usePerformanceTier() === "lite";
 }
 
+/** Initial calibration burst duration after mount or tab resume (covers >180 frames at 60Hz). */
+const INITIAL_SAMPLE_BURST_MS = 3500;
+
+/** Active sampling window triggered by user interaction before returning to 0-rAF idle. */
+const INTERACTION_SAMPLE_BURST_MS = 4500;
+
+/** Minimum gap between burst-extension refreshes during continuous gestures. */
+const INTERACTION_EXTEND_THROTTLE_MS = 500;
+
 /**
  * Synchronizes the explicit animation preference to `html[data-perf-tier]` before paint,
- * then keeps sampling real frame deltas so a device that cannot hold its native cadence
- * is stepped down to the lite tier automatically.
+ * then samples real frame deltas in bounded startup and interaction bursts so a device that
+ * cannot hold its native cadence is stepped down to the lite tier automatically while an idle
+ * dashboard incurs zero continuous `requestAnimationFrame` wakeups.
  *
- * Sampling pauses whenever the dashboard is hidden, so a backgrounded tab never
+ * Sampling pauses immediately whenever the dashboard is hidden, so a backgrounded tab never
  * contributes throttled frame deltas to the measurement.
  */
 export function usePerformanceTierObserver(params: { animationsEnabled: boolean }): void {
@@ -99,7 +109,30 @@ export function usePerformanceTierObserver(params: { animationsEnabled: boolean 
     let frameId = 0;
     let lastTimestamp: number | null = null;
     let lastEvaluationAt = 0;
-    let running = !isDashboardHidden();
+    let burstEndsAt = 0;
+    let lastInteractionAt = 0;
+    let running = false;
+
+    const evaluateTier = () => {
+      const snapshot = tracker.getSnapshot();
+
+      setSharedPerformanceTier(
+        resolveAdaptivePerformanceTier({
+          animationsEnabled: true,
+          droppedFrameRatio: snapshot.sampleCount > 0 ? snapshot.droppedFrameRatio : null,
+          sampleCount: snapshot.sampleCount,
+          previousTier: currentTier,
+        }),
+      );
+    };
+
+    const stopBurst = () => {
+      if (!running) return;
+      running = false;
+      cancelAnimationFrame(frameId);
+      frameId = 0;
+      lastTimestamp = null;
+    };
 
     const sample = (timestamp: number) => {
       if (!running) return;
@@ -112,42 +145,56 @@ export function usePerformanceTierObserver(params: { animationsEnabled: boolean 
 
       if (timestamp - lastEvaluationAt >= TIER_EVALUATION_INTERVAL_MS) {
         lastEvaluationAt = timestamp;
-        const snapshot = tracker.getSnapshot();
-
-        setSharedPerformanceTier(
-          resolveAdaptivePerformanceTier({
-            animationsEnabled: true,
-            droppedFrameRatio: snapshot.sampleCount > 0 ? snapshot.droppedFrameRatio : null,
-            sampleCount: snapshot.sampleCount,
-            previousTier: currentTier,
-          }),
-        );
+        evaluateTier();
       }
 
-      frameId = requestAnimationFrame(sample);
-    };
-
-    const setRunning = (nextRunning: boolean) => {
-      if (nextRunning === running) return;
-
-      running = nextRunning;
-
-      if (!running) {
-        cancelAnimationFrame(frameId);
+      if (timestamp >= burstEndsAt) {
+        evaluateTier();
+        stopBurst();
 
         return;
       }
 
-      // Drop the stale delta that spans the hidden period before resuming.
-      lastTimestamp = null;
       frameId = requestAnimationFrame(sample);
     };
 
-    const handleVisibility = () => setRunning(!isDashboardHidden());
+    const startOrExtendBurst = (durationMs: number) => {
+      if (isDashboardHidden()) return;
+
+      const now = performance.now();
+      burstEndsAt = Math.max(burstEndsAt, now + durationMs);
+
+      if (running) return;
+
+      running = true;
+      lastTimestamp = null;
+      lastEvaluationAt = now;
+      frameId = requestAnimationFrame(sample);
+    };
+
+    const handleInteraction = () => {
+      const now = performance.now();
+
+      if (now - lastInteractionAt < INTERACTION_EXTEND_THROTTLE_MS) return;
+      lastInteractionAt = now;
+      startOrExtendBurst(INTERACTION_SAMPLE_BURST_MS);
+    };
+
+    const handleVisibility = () => {
+      if (isDashboardHidden()) {
+        stopBurst();
+      } else {
+        startOrExtendBurst(INITIAL_SAMPLE_BURST_MS);
+      }
+    };
 
     const handleDashboardVisibility = (event: Event) => {
       if (event instanceof CustomEvent && (event.detail === true || event.detail === false)) {
-        setRunning(event.detail);
+        if (event.detail) {
+          startOrExtendBurst(INITIAL_SAMPLE_BURST_MS);
+        } else {
+          stopBurst();
+        }
       } else {
         handleVisibility();
       }
@@ -155,14 +202,23 @@ export function usePerformanceTierObserver(params: { animationsEnabled: boolean 
 
     document.addEventListener("visibilitychange", handleVisibility);
     document.addEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
+    window.addEventListener("pointerdown", handleInteraction, { passive: true });
+    window.addEventListener("wheel", handleInteraction, { passive: true });
+    window.addEventListener("touchstart", handleInteraction, { passive: true });
+    window.addEventListener("keydown", handleInteraction, { passive: true });
 
-    if (running) frameId = requestAnimationFrame(sample);
+    if (!isDashboardHidden()) {
+      startOrExtendBurst(INITIAL_SAMPLE_BURST_MS);
+    }
 
     return () => {
-      running = false;
-      cancelAnimationFrame(frameId);
+      stopBurst();
       document.removeEventListener("visibilitychange", handleVisibility);
       document.removeEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
+      window.removeEventListener("pointerdown", handleInteraction);
+      window.removeEventListener("wheel", handleInteraction);
+      window.removeEventListener("touchstart", handleInteraction);
+      window.removeEventListener("keydown", handleInteraction);
     };
   }, [animationsEnabled]);
 }

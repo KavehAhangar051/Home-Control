@@ -74,6 +74,7 @@ function DashboardStyles({
   const appliedVarsRef = useRef<Record<string, string>>({});
   const pendingRafRef = useRef<number | null>(null);
   const hasHydratedVarsRef = useRef(false);
+  const metaThemeColorRef = useRef<Element | null>(null);
 
   useEffect(() => {
     const storedFont = getStoredDashboardFont();
@@ -161,10 +162,12 @@ function DashboardStyles({
       root.classList.toggle("light", !isDark);
       root.style.colorScheme = isDark ? "dark" : "light";
 
-      const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+      if (!metaThemeColorRef.current?.isConnected) {
+        metaThemeColorRef.current = document.querySelector('meta[name="theme-color"]');
+      }
 
-      if (metaThemeColor) {
-        metaThemeColor.setAttribute(
+      if (metaThemeColorRef.current) {
+        metaThemeColorRef.current.setAttribute(
           "content",
           themeVars["--bg-main"] || (isDark ? "#141415" : "#fafafa"),
         );
@@ -186,10 +189,13 @@ function DashboardStyles({
 
     pendingRafRef.current = requestAnimationFrame(() => {
       pendingRafRef.current = null;
-      const metaThemeColor = document.querySelector('meta[name="theme-color"]');
 
-      if (metaThemeColor && themeVars["--bg-main"]) {
-        metaThemeColor.setAttribute("content", themeVars["--bg-main"]);
+      if (!metaThemeColorRef.current?.isConnected) {
+        metaThemeColorRef.current = document.querySelector('meta[name="theme-color"]');
+      }
+
+      if (metaThemeColorRef.current && themeVars["--bg-main"]) {
+        metaThemeColorRef.current.setAttribute("content", themeVars["--bg-main"]);
       }
 
       applyChangedCssVars(document.documentElement.style, themeVars, appliedVarsRef.current);

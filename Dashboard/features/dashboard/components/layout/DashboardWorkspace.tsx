@@ -9,7 +9,6 @@ import {
   useDashboardActions,
   useDashboardStatus,
 } from "@/features/dashboard/context/DashboardContext";
-import { WelcomePortal } from "@/features/iot";
 import { WorkspaceSkeleton } from "@/features/iot";
 import type { WorkspaceDisplayMode } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
@@ -30,8 +29,12 @@ const IoTWorkspace = dynamic(() => import("@/features/iot/public/IoTWorkspace"),
   ssr: false,
 });
 
+const WelcomePortal = dynamic(() => import("@/features/iot/public/WelcomePortal"), {
+  ssr: false,
+});
+
 const SensorAnalyticsWorkspace = dynamic(
-  () => import("@/features/iot").then((module) => module.SensorAnalyticsWorkspace),
+  () => import("@/features/iot/public/SensorAnalyticsWorkspace"),
   {
     ssr: false,
     loading: () => <WorkspaceSectionSkeleton />,

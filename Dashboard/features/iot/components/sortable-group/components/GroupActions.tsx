@@ -1,12 +1,16 @@
 import { Pencil } from "lucide-react";
 import { AnimatePresence } from "motion/react";
+import dynamic from "next/dynamic";
 import type React from "react";
 import { Plus, Settings } from "@/components/ui/hugeicons-groups/shell";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
-import GroupSettingsMenu from "./GroupSettingsMenu";
 import LayoutSelector from "./LayoutSelector";
+
+const GroupSettingsMenu = dynamic(() => import("./GroupSettingsMenu"), {
+  ssr: false,
+});
 
 interface GroupActionsProps {
   id: string;

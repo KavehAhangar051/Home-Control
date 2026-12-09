@@ -1,8 +1,5 @@
 "use client";
 
-import * as React from "react";
-import * as THREE from "three";
-
 export interface R3fProbeSnapshot {
   supported: boolean;
   webglVersion: "WebGL 2" | "WebGL 1" | "unavailable";
@@ -21,9 +18,9 @@ export interface R3fProbeSnapshot {
 const SOFTWARE_GL_PATTERN = /SwiftShader|llvmpipe|Mesa OffScreen|Software|Basic Render Driver/i;
 
 /**
- * Headless on-demand React Three Fiber renderer probe for developer optimization workflows.
- * Dynamically loads `@react-three/fiber` only when called, renders a single offscreen frame
- * to collect real WebGL/renderer metrics, and immediately disposes the root and GL context.
+ * Headless on-demand Three.js WebGL renderer probe for developer diagnostics.
+ * Dynamically loads `three` only when invoked, renders a single offscreen frame
+ * to collect real WebGL/renderer metrics, and immediately disposes the GL context.
  */
 export async function probeR3fRenderer(): Promise<R3fProbeSnapshot> {
   if (typeof document === "undefined") {
@@ -48,30 +45,29 @@ export async function probeR3fRenderer(): Promise<R3fProbeSnapshot> {
   canvas.width = 64;
   canvas.height = 64;
 
-  const r3f = await import("@react-three/fiber");
-  const root = r3f.createRoot(canvas);
+  let gl: import("three").WebGLRenderer | null = null;
+  let geometry: import("three").BoxGeometry | null = null;
+  let material: import("three").MeshBasicMaterial | null = null;
 
   try {
-    await root.configure({
-      frameloop: "demand",
-      dpr: 1,
-      size: { width: 64, height: 64, top: 0, left: 0 },
-      gl: {
-        antialias: false,
-        alpha: false,
-        powerPreference: "high-performance",
-      },
+    const THREE = await import("three");
+
+    gl = new THREE.WebGLRenderer({
+      canvas,
+      antialias: false,
+      alpha: false,
+      powerPreference: "high-performance",
     });
+    gl.setPixelRatio(1);
+    gl.setSize(64, 64, false);
 
-    const probeElement = React.createElement(
-      "mesh",
-      null,
-      React.createElement("boxGeometry", { args: [1, 1, 1] }),
-      React.createElement("meshBasicMaterial", { color: "#ffffff" }),
-    );
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 10);
+    camera.position.z = 3;
 
-    const store = root.render(probeElement);
-    const { gl, scene, camera } = store.getState();
+    geometry = new THREE.BoxGeometry(1, 1, 1);
+    material = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+    scene.add(new THREE.Mesh(geometry, material));
 
     gl.render(scene, camera);
 
@@ -125,14 +121,10 @@ export async function probeR3fRenderer(): Promise<R3fProbeSnapshot> {
     };
 
     try {
-      gl.dispose();
       rawContext.getExtension("WEBGL_lose_context")?.loseContext();
     } catch {
       // Ignore WebGL cleanup errors on synthetic contexts.
     }
-
-    // Ensure Three.js module side-effect reference remains explicit for tree-shaking safety
-    if (THREE.REVISION.length === 0) return result;
 
     return result;
   } catch {
@@ -151,10 +143,13 @@ export async function probeR3fRenderer(): Promise<R3fProbeSnapshot> {
       dpr: 1,
     };
   } finally {
+    geometry?.dispose();
+    material?.dispose();
+
     try {
-      root.unmount();
+      gl?.dispose();
     } catch {
-      // Ignore unmount errors after failed WebGL initialization.
+      // Ignore disposal errors after failed WebGL initialization.
     }
 
     canvas.width = 0;

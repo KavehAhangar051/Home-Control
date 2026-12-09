@@ -262,3 +262,9 @@ All Git changes remain on main. Never run git pull, force-push, or rewrite histo
 - Adds background pre-warming (`warmupSpeechModel` + lifecycle warmup), warm `Recognizer` reuse with `reset()`, lightweight decoding flags (`setWords(false)`, `setPartialWords(false)`, `setMaxAlternatives(0)`), `LibVosk.setLogLevel(LogLevel.WARNINGS)`, `THREAD_PRIORITY_AUDIO` / `THREAD_PRIORITY_BACKGROUND` thread tuning, and off-UI-thread `SpeechService.shutdown()`.
 - Adds automatic native memory release after 45 seconds in background (`handleOnStop`) and under Android memory pressure (`ComponentCallbacks2`), partial transcript deduplication, active model directory caching, `speechModelStateChanged` events, and 64 KB buffered ZIP/folder model import I/O.
 - Android versionCode: 79226. Dashboard companion version: 1.26.2.
+
+## Native 1.5.2
+
+- Adds Android locale resource trimming (`resourceConfigurations += ['fa', 'en']`), APK/AAB `META-INF` packaging metadata exclusions, and release R8 `android.util.Log` (`v`/`d`/`i`) stripping in `scripts/prepare-android.mjs`.
+- Elevates Capacitor WebView renderer priority via `WebView.setRendererPriorityPolicy(RENDERER_PRIORITY_IMPORTANT, false)` on API 26+ in `MainActivity.onCreate`/`onStart` and disables WebView remote debugging on non-debuggable release builds for consistent 60 FPS WebView execution.
+- Android versionCode: 79227. Dashboard companion version: 1.26.3.

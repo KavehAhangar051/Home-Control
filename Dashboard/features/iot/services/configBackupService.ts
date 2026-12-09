@@ -44,9 +44,8 @@ import {
   getTrellisPresetStorageKey,
   getTrellisStorageKey,
   isTrellisLayoutPreset,
-  sanitizeTrellisDocument,
   type TrellisLayoutPreset,
-} from "@/features/iot/components/trellis/trellisLayout";
+} from "@/features/iot/components/trellis/trellisStorageKeys";
 import type { IoTStoreState } from "@/features/iot/hooks/store/types";
 import {
   clampCanvasZoom,
@@ -351,7 +350,7 @@ function readTrellisWorkspaceBackup(): DashboardBackupBundle["trellisWorkspace"]
       try {
         const parsed: unknown = JSON.parse(serialized);
 
-        if (isLayoutDocument(parsed)) documents[preset] = sanitizeTrellisDocument(parsed);
+        if (isLayoutDocument(parsed)) documents[preset] = parsed;
       } catch {
         // Ignore malformed old snapshots; Trellis will use its default document.
       }
@@ -374,7 +373,7 @@ function parseBackupTrellisWorkspace(raw: JsonObject): DashboardBackupBundle["tr
       const candidate = raw.documents[preset];
 
       if (candidate !== undefined && isLayoutDocument(candidate)) {
-        documents[preset] = sanitizeTrellisDocument(candidate);
+        documents[preset] = candidate;
       }
     }
   }
@@ -879,18 +878,23 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
 
   if (bundle.trellisWorkspace && typeof window !== "undefined") {
     const presets: TrellisLayoutPreset[] = ["groups", "segments", "wall-panel"];
+    const hasDocuments = presets.some((preset) =>
+      Boolean(bundle.trellisWorkspace?.documents[preset]),
+    );
 
     try {
+      const sanitizeTrellisDocument = hasDocuments
+        ? (await import("@/features/iot/components/trellis/trellisLayout")).sanitizeTrellisDocument
+        : null;
+
       for (const preset of presets) window.localStorage.removeItem(getTrellisStorageKey(preset));
 
       for (const preset of presets) {
         const document = bundle.trellisWorkspace.documents[preset];
 
         if (document) {
-          window.localStorage.setItem(
-            getTrellisStorageKey(preset),
-            JSON.stringify(sanitizeTrellisDocument(document)),
-          );
+          const sanitized = sanitizeTrellisDocument ? sanitizeTrellisDocument(document) : document;
+          window.localStorage.setItem(getTrellisStorageKey(preset), JSON.stringify(sanitized));
         }
       }
 

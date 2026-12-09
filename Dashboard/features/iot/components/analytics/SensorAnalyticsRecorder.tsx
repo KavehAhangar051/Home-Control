@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
 import {
   analogInputRawToDisplayValue,
   normalizeAnalogInputInterpretation,
@@ -85,13 +86,11 @@ export default function SensorAnalyticsRecorder() {
       if (next === history) return;
       history = next;
 
-      try {
-        window.localStorage.setItem(SENSOR_HISTORY_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // The current session can still display in-memory samples if storage is unavailable.
-      }
+      scheduleIdleStorageWrite(SENSOR_HISTORY_STORAGE_KEY, () => JSON.stringify(history));
 
-      window.dispatchEvent(new CustomEvent<SensorHistory>(SENSOR_HISTORY_UPDATED_EVENT, { detail: next }));
+      window.dispatchEvent(
+        new CustomEvent<SensorHistory>(SENSOR_HISTORY_UPDATED_EVENT, { detail: next }),
+      );
     };
 
     sample();

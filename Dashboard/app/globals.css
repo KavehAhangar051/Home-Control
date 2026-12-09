@@ -111,7 +111,7 @@
   --accent3-medium: rgba(237, 237, 237, 0.18);
   --accent3-heavy: rgba(237, 237, 237, 0.53);
   --accent4: #3b82f6;
-  --accent4-foreground: #ffffff;
+  --accent4-foreground: #0f0f10;
   --accent4-transparent: rgba(59, 130, 246, 0.1);
   --accent4-medium: rgba(59, 130, 246, 0.22);
   --accent4-heavy: rgba(59, 130, 246, 0.53);
@@ -205,7 +205,7 @@
   --accent3-medium: rgba(23, 23, 23, 0.16);
   --accent3-heavy: rgba(23, 23, 23, 0.55);
   --accent4: #3b82f6;
-  --accent4-foreground: #ffffff;
+  --accent4-foreground: #0f0f10;
   --accent4-transparent: rgba(59, 130, 246, 0.09);
   --accent4-medium: rgba(59, 130, 246, 0.2);
   --accent4-heavy: rgba(59, 130, 246, 0.53);
@@ -980,7 +980,8 @@ html[data-perf-tier="lite"] [class*="backdrop-blur"] {
     cursor: grab;
   }
 
-  body:not(.dashboard-custom-cursor-active) [data-dragging="true"] {
+  body:not(.dashboard-custom-cursor-active) [data-dragging="true"],
+  html[data-dragging="true"] body:not(.dashboard-custom-cursor-active) {
     cursor: grabbing;
   }
 
@@ -1032,5 +1033,39 @@ html[data-perf-tier="lite"] [class*="backdrop-blur"] {
   html[data-mobile-safe-mode="true"]:not([data-beui-vt])::view-transition-old(*),
   html[data-mobile-safe-mode="true"]:not([data-beui-vt])::view-transition-new(*) {
     animation: none !important;
+  }
+}
+
+/* WCAG 2.2 AA Focus Not Obscured: keep focused controls clear of fixed dock/footer chrome */
+html {
+  scroll-padding-top: 1rem;
+  scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+}
+
+#dashboard-workspace-scroll {
+  scroll-padding-top: 1rem;
+  scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px) {
+  html,
+  #dashboard-workspace-scroll {
+    scroll-padding-bottom: 4.5rem;
+  }
+}
+
+/* Increased contrast support matching design-system MASTER.md */
+@media (prefers-contrast: more) {
+  :root,
+  .dark {
+    --border-color: #3f3f46;
+    --border: #3f3f46;
+    --sidebar-border: #3f3f46;
+  }
+
+  .light {
+    --border-color: #a1a1aa;
+    --border: #a1a1aa;
+    --sidebar-border: #a1a1aa;
   }
 }

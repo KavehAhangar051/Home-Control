@@ -79,6 +79,7 @@ export default function buildNextConfig(phase: string): NextConfig {
         "@danfessler/trellis-react",
         "@dnd-kit/dom",
         "@dnd-kit/react",
+        "lucide-react",
         "motion",
         "zustand",
       ],

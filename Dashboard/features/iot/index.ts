@@ -56,8 +56,6 @@ export { getLocalWs } from "./services/localWs/client";
 
 export { default as DashboardStyles } from "./components/DashboardStyles";
 
-export { default as WelcomePortal } from "./components/welcome-portal";
-
 export { default as WorkspaceSkeleton } from "./components/workspace/components/WorkspaceSkeleton";
 
 export {
@@ -66,7 +64,3 @@ export {
 } from "./components/conditions/ActionConditionsEditor";
 
 export { RuleEffectActionFields } from "./components/conditions/RuleEffectActionFields";
-
-export { default as SensorAnalyticsRecorder } from "./components/analytics/SensorAnalyticsRecorder";
-
-export { default as SensorAnalyticsWorkspace } from "./components/analytics/SensorAnalyticsWorkspace";

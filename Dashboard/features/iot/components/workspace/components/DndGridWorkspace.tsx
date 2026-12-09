@@ -2,6 +2,7 @@
 
 import { PointerActivationConstraints, PointerSensor } from "@dnd-kit/dom";
 import { DragDropProvider } from "@dnd-kit/react";
+import { useEffect } from "react";
 import { useAchaemenidDnd } from "@/features/iot/hooks/achaemenidState/useAchaemenidDnd";
 import type { IoTWorkspaceProps } from "../core/types";
 import TrashDropZone from "./TrashDropZone";
@@ -13,6 +14,20 @@ export default function DndGridWorkspace(props: IoTWorkspaceProps) {
     handleRemoveGroup: props.handleRemoveGroup,
     handleRemoveSegment: props.handleRemoveSegment,
   });
+
+  const activeDragId = props.activeSegmentId || props.activeGroupId;
+  const isDragging = Boolean(activeDragId);
+
+  useEffect(() => {
+    if (!isDragging || typeof document === "undefined") return;
+
+    const root = document.documentElement;
+    root.dataset.dragging = "true";
+
+    return () => {
+      delete root.dataset.dragging;
+    };
+  }, [isDragging]);
 
   return (
     <DragDropProvider
@@ -27,10 +42,7 @@ export default function DndGridWorkspace(props: IoTWorkspaceProps) {
     >
       <WorkspaceGrid {...props} />
       <WorkspaceDragOverlay {...props} />
-      <TrashDropZone activeId={props.activeSegmentId || props.activeGroupId} />
-      {(props.activeSegmentId || props.activeGroupId) && (
-        <style>{"* { cursor: grabbing !important; }"}</style>
-      )}
+      <TrashDropZone activeId={activeDragId} />
     </DragDropProvider>
   );
 }

@@ -1,5 +1,6 @@
 import { Sparkles, Square } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
+import dynamic from "next/dynamic";
 import React from "react";
 import { createPortal } from "react-dom";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -13,10 +14,7 @@ import {
   isOutputSegmentType,
   OUTPUT_DEVICE_CATEGORY_OPTIONS,
 } from "@/features/iot/utils/outputDevice";
-import {
-  toggleSingleSegmentFlasher,
-  useIsSegmentFlashing,
-} from "@/features/lighting";
+import { toggleSingleSegmentFlasher, useIsSegmentFlashing } from "@/features/lighting";
 import {
   adcValueToPercent,
   adcValueToVoltage,
@@ -39,8 +37,11 @@ import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
 import type { SegmentData } from "../core/types";
 import type { SegmentMenuPosition } from "../hooks/useCardHeaderLayout";
-import AnalogInputConfigEditor from "./AnalogInputConfigEditor";
 import SegmentControls from "./SegmentControls";
+
+const AnalogInputConfigEditor = dynamic(() => import("./AnalogInputConfigEditor"), {
+  ssr: false,
+});
 
 interface SegmentSettingsMenuProps {
   segment: SegmentData;

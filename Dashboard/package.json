@@ -1,6 +1,6 @@
 {
   "name": "home-control-dashboard",
-  "version": "1.26.2",
+  "version": "1.26.3",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000 -H 0.0.0.0",
@@ -52,7 +52,6 @@
     "@danfessler/trellis-react": "^0.3.0",
     "@dnd-kit/dom": "0.5.3",
     "@dnd-kit/react": "0.5.3",
-    "@react-three/fiber": "^9",
     "@types/three": "^0.187.0",
     "lucide-react": "^1.87.0",
     "motion": "^14.0.0",

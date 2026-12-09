@@ -1,3 +1,4 @@
+import dynamic from "next/dynamic";
 import type React from "react";
 import { Settings } from "@/components/ui/hugeicons-groups/shell";
 import { Toggle } from "@/components/ui/toggle";
@@ -5,7 +6,10 @@ import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { SegmentData } from "../core/types";
 import type { SegmentMenuPosition } from "../hooks/useCardHeaderLayout";
-import SegmentSettingsMenu from "./SegmentSettingsMenu";
+
+const SegmentSettingsMenu = dynamic(() => import("./SegmentSettingsMenu"), {
+  ssr: false,
+});
 
 interface SegmentActionsProps {
   segment: SegmentData;

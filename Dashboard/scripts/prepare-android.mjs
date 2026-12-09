@@ -58,8 +58,11 @@ async function prepareMainActivity() {
 
     const imports = [
     "import android.content.Context;",
+    "import android.content.pm.ApplicationInfo;",
+    "import android.os.Build;",
     "import android.os.Bundle;",
     "import android.util.Log;",
+    "import android.webkit.WebView;",
     "import androidx.webkit.WebViewCompat;",
     "import androidx.webkit.WebViewOutcomeReceiver;",
     "import androidx.webkit.WebViewStartUpConfig;",
@@ -118,12 +121,36 @@ async function prepareMainActivity() {
     "        }",
     "    }",
     "",
+    "    private void applyHomeControlWebViewPerformance() {",
+    "        boolean isDebuggable =",
+    "            (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;",
+    "        if (!isDebuggable) {",
+    "            WebView.setWebContentsDebuggingEnabled(false);",
+    "        }",
+    "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && getBridge() != null) {",
+    "            WebView webView = getBridge().getWebView();",
+    "            if (webView != null) {",
+    "                webView.setRendererPriorityPolicy(",
+    "                    WebView.RENDERER_PRIORITY_IMPORTANT,",
+    "                    false",
+    "                );",
+    "            }",
+    "        }",
+    "    }",
+    "",
     "    @Override",
     "    protected void onCreate(Bundle savedInstanceState) {",
     "        // Start background-capable WebView initialization before BridgeActivity inflates",
     "        // Capacitor's WebView layout. Do not access WebView APIs before this call.",
     "        startHomeControlWebViewStartup(getApplicationContext());",
     "        super.onCreate(savedInstanceState);",
+    "        applyHomeControlWebViewPerformance();",
+    "    }",
+    "",
+    "    @Override",
+    "    public void onStart() {",
+    "        super.onStart();",
+    "        applyHomeControlWebViewPerformance();",
     "    }",
   ].join("\n");
 
@@ -2294,7 +2321,16 @@ async function configureReleaseOptimization() {
   const rulesPath = path.join(ANDROID_ROOT, "app", "proguard-rules.pro");
   const rulesMarker = "# Home Control: Capgo Updater R8 compatibility rules.";
   const voskRulesMarker = "# Home Control: Vosk and JNA reflection compatibility rules.";
+  const logStripRulesMarker = "# Home Control: strip verbose/debug/info Android logs in release builds.";
   const voskRules = [voskRulesMarker, "-keep class org.vosk.** { *; }", "-keep class com.sun.jna.** { *; }", "-dontwarn com.sun.jna.**"].join("\n");
+  const logStripRules = [
+    logStripRulesMarker,
+    "-assumenosideeffects class android.util.Log {",
+    "    public static int v(...);",
+    "    public static int d(...);",
+    "    public static int i(...);",
+    "}",
+  ].join("\n");
   const updaterRules = [
     rulesMarker,
     "-keepattributes *Annotation*, Signature",
@@ -2315,7 +2351,43 @@ async function configureReleaseOptimization() {
   let rulesChanged = false;
   if (!rules.includes(rulesMarker)) { rules = rules.trimEnd() + "\n\n" + updaterRules + "\n"; rulesChanged = true; }
   if (!rules.includes(voskRulesMarker)) { rules = rules.trimEnd() + "\n\n" + voskRules + "\n"; rulesChanged = true; }
-  if (rulesChanged) { await writeFile(rulesPath, rules); console.info("[Android] Added Capgo and Vosk/JNA R8 compatibility rules."); }
+  if (!rules.includes(logStripRulesMarker)) { rules = rules.trimEnd() + "\n\n" + logStripRules + "\n"; rulesChanged = true; }
+  if (rulesChanged) { await writeFile(rulesPath, rules); console.info("[Android] Added Capgo, Vosk/JNA, and release log-stripping R8 rules."); }
+}
+
+async function configurePackagingAndLocaleTrimming() {
+  let gradle = await readFile(APP_GRADLE, "utf8");
+  const marker = "// Home Control: locale trimming and APK/AAB packaging hygiene.";
+
+  if (gradle.includes(marker)) {
+    console.info("[Android] Locale trimming and packaging excludes are already configured.");
+    return;
+  }
+
+  gradle += [
+    "",
+    marker,
+    "android {",
+    "    defaultConfig {",
+    "        resourceConfigurations += ['fa', 'en']",
+    "    }",
+    "    packaging {",
+    "        resources {",
+    "            excludes += [",
+    "                'META-INF/LICENSE*',",
+    "                'META-INF/NOTICE*',",
+    "                'META-INF/AL2.0',",
+    "                'META-INF/LGPL2.1',",
+    "                'META-INF/*.kotlin_module',",
+    "                'DebugProbesKt.bin',",
+    "            ]",
+    "        }",
+    "    }",
+    "}",
+    "",
+  ].join("\n");
+  await writeFile(APP_GRADLE, gradle);
+  console.info("[Android] Configured fa/en locale trimming and packaging metadata excludes.");
 }
 
 async function configureTemporaryReleaseSigning() {
@@ -2363,6 +2435,7 @@ async function main() {
   await prepareWebKitDependency();
   await configureVoskDependency();
   await configureAbiSplits();
+  await configurePackagingAndLocaleTrimming();
   await configureReleaseOptimization();
   await configureTemporaryReleaseSigning();
   console.info("[Android] Native Capacitor optimizations are ready.");

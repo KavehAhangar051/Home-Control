@@ -878,9 +878,25 @@ export function useSheetViewportGestures({
     const onWindowPointerUp = (e: PointerEvent) => finishActivePointer(e, true);
     const onWindowPointerCancel = (e: PointerEvent) => finishActivePointer(e, false);
 
+    let wheelRafId: number | null = null;
+    let pendingWheelDelta = 0;
+    let pendingWheelClientX = 0;
+    let pendingWheelClientY = 0;
+    let wheelRectCachedAt = 0;
+
+    const cancelWheelFrame = () => {
+      if (wheelRafId !== null) {
+        cancelAnimationFrame(wheelRafId);
+        wheelRafId = null;
+      }
+
+      pendingWheelDelta = 0;
+    };
+
     const resetOrphanGestures = () => {
       flushScrollChildMove();
       cancelFrame();
+      cancelWheelFrame();
       touchPointers.clear();
 
       const wasActive =
@@ -906,6 +922,45 @@ export function useSheetViewportGestures({
       }
     };
 
+    const invalidateWheelRectCache = () => {
+      wheelRectCachedAt = 0;
+    };
+
+    const flushWheelZoom = () => {
+      wheelRafId = null;
+
+      if (pendingWheelDelta === 0) return;
+
+      const delta = pendingWheelDelta;
+      pendingWheelDelta = 0;
+
+      const readouts = cachedReadoutsRef.current;
+
+      if (!readouts || readouts.length === 0 || !readouts[0]?.isConnected) {
+        primeReadoutCache();
+      }
+
+      const now = performance.now();
+      let cachedRect = containerRectRef.current;
+
+      if (!cachedRect || now - wheelRectCachedAt > 250) {
+        const rect = el.getBoundingClientRect();
+        cachedRect = {
+          left: rect.left,
+          top: rect.top,
+          width: rect.width,
+          height: rect.height,
+        };
+        containerRectRef.current = cachedRect;
+        wheelRectCachedAt = now;
+      }
+
+      const anchorX = pendingWheelClientX - cachedRect.left;
+      const anchorY = pendingWheelClientY - cachedRect.top;
+
+      animatorRef.current?.queueSmoothFocalZoom(delta, anchorX, anchorY);
+    };
+
     const onWheel = (e: WheelEvent) => {
       // SAFETY: WheelEvent target in DOM is an Element/HTMLElement
       const target = e.target as HTMLElement | null;
@@ -921,19 +976,13 @@ export function useSheetViewportGestures({
       }
 
       e.preventDefault();
-      primeReadoutCache();
-      const rect = el.getBoundingClientRect();
-      containerRectRef.current = {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width,
-        height: rect.height,
-      };
-      const anchorX = e.clientX - rect.left;
-      const anchorY = e.clientY - rect.top;
-      const delta = e.deltaY < 0 ? 0.11 : -0.11;
+      pendingWheelDelta += e.deltaY < 0 ? 0.11 : -0.11;
+      pendingWheelClientX = e.clientX;
+      pendingWheelClientY = e.clientY;
 
-      animatorRef.current?.queueSmoothFocalZoom(delta, anchorX, anchorY);
+      if (wheelRafId === null) {
+        wheelRafId = requestAnimationFrame(flushWheelZoom);
+      }
     };
 
     el.addEventListener("pointerdown", onCapturePointerDown, { capture: true });
@@ -943,12 +992,14 @@ export function useSheetViewportGestures({
     window.addEventListener("pointermove", onWindowPointerMove, { passive: true });
     window.addEventListener("pointerup", onWindowPointerUp, { passive: true });
     window.addEventListener("pointercancel", onWindowPointerCancel, { passive: true });
+    window.addEventListener("resize", invalidateWheelRectCache, { passive: true });
     window.addEventListener("blur", resetOrphanGestures);
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       cancelFrame();
       cancelScrollChildFrame();
+      cancelWheelFrame();
       setGestureCompositorHints(false);
       el.removeEventListener("pointerdown", onCapturePointerDown, { capture: true });
       el.removeEventListener("wheel", onWheel);
@@ -957,6 +1008,7 @@ export function useSheetViewportGestures({
       window.removeEventListener("pointermove", onWindowPointerMove);
       window.removeEventListener("pointerup", onWindowPointerUp);
       window.removeEventListener("pointercancel", onWindowPointerCancel);
+      window.removeEventListener("resize", invalidateWheelRectCache);
       window.removeEventListener("blur", resetOrphanGestures);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };

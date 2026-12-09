@@ -22,7 +22,7 @@ function DashboardHeaderPlaceholder() {
   return (
     <aside
       aria-hidden="true"
-      className={`sticky top-0 z-20 hidden h-dvh shrink-0 flex-col overflow-hidden border-l border-sidebar-border bg-sidebar-bg transition-[width] duration-200 ease-out md:flex [&::-webkit-scrollbar]:hidden [scrollbar-width:none] ${isSidebarCollapsed ? "w-16 md:w-16" : "w-16 md:w-64"}`}
+      className={`sticky top-0 z-20 hidden h-dvh shrink-0 flex-col overflow-hidden border-e border-sidebar-border bg-sidebar-bg transition-[width] duration-200 ease-out md:flex [&::-webkit-scrollbar]:hidden [scrollbar-width:none] ${isSidebarCollapsed ? "w-16 md:w-16" : "w-16 md:w-64"}`}
     >
       <div
         className={`flex h-14 shrink-0 items-center gap-2 border-b border-sidebar-border px-2 md:px-3 ${isSidebarCollapsed ? "justify-center" : "justify-between"}`}
@@ -67,7 +67,7 @@ const CustomCursor = dynamic(
 );
 
 const SensorAnalyticsRecorder = dynamic(
-  () => import("@/features/iot").then((module) => module.SensorAnalyticsRecorder),
+  () => import("@/features/iot/public/SensorAnalyticsRecorder"),
   { ssr: false, loading: () => null },
 );
 
@@ -117,7 +117,7 @@ export default function DashboardContainer() {
   return (
     <>
       <AudioInitializer />
-      <SensorAnalyticsRecorder />
+      {isPostPaintReady && <SensorAnalyticsRecorder />}
       {isPostPaintReady && hasFinePointer && animationsEnabled && (
         <CustomCursor enabled={animationsEnabled} />
       )}
