@@ -20,9 +20,11 @@ public:
   }
 
   HOT_PATH bool parseMessage(const char* data, websockets::WebsocketsClient& client);
+  HOT_PATH bool parseMessage(const char* data, String* response);
   HOT_PATH bool parseMessage(const String& data, websockets::WebsocketsClient& client);
 
 private:
+  HOT_PATH bool parseMessageInternal(const char* data, websockets::WebsocketsClient* client, String* response);
   IEventDispatcher* _dispatcher;
   StateProvider _stateProvider;
 };

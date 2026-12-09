@@ -13,6 +13,7 @@
 namespace uniuno {
 class AchaemenidWebSocketClient;
 class AchaemenidWebSocketServer;
+class AchaemenidBLE;
 class MqttCommandDispatcher;
 class ISegmentStorage;
 class IAuxNodeStorage;
@@ -39,6 +40,7 @@ extern uniuno::EventDispatcher eventBus;
 extern uniuno::Executor executor;
 extern uniuno::AchaemenidWebSocketClient* wsClient;
 extern uniuno::AchaemenidWebSocketServer* wsServer;
+extern uniuno::AchaemenidBLE* bleServer;
 extern uniuno::MqttCommandDispatcher* mqttDispatcher;
 extern RuleEngine* ruleEngine;
 extern BootManager* bootManager;

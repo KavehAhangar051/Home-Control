@@ -13,6 +13,9 @@
 #include <RuleEngine.h>
 #include "ESP32WiFiAdapter.h"
 #include <AchaemenidNetwork.h>
+#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
+#include <AchaemenidBLE.h>
+#endif
 
 #ifdef ESP32
 #include <esp_idf_version.h>
@@ -147,6 +150,17 @@ void setupWebSocket() {
   });
 
   wsClient->begin(ACHAEMENID_DEFAULT_WS_URL);
+}
+
+void setupBle() {
+#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
+  static uniuno::AchaemenidBLE bleServerInstance;
+  bleServer = &bleServerInstance;
+  if (!bleServer->begin()) {
+    bleServer = nullptr;
+    WARNING("[BLE] BLE transport initialization failed; Wi-Fi/WebSocket remains available.");
+  }
+#endif
 }
 
 void setupRuleEngine() {

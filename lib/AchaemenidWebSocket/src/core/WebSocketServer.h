@@ -24,6 +24,7 @@ public:
   void begin(uint16_t port);
   HOT_PATH void loop();
   void setBinaryHandler(BinaryMessageHandler handler);
+  bool handleExternalMessage(const char* data, String* response);
   bool hasActiveDashboardClients() const;
   void broadcastState(const String& stateJson);
   void broadcastState(const char* stateJson);

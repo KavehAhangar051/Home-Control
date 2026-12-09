@@ -7,6 +7,9 @@
 #include <core/WebSocketServer.h>
 #include <core/WebSocketClient.h>
 #include <AchaemenidMQTT.h>
+#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
+#include <AchaemenidBLE.h>
+#endif
 #include <BootManager.h>
 #include <ConfigApplier.h>
 #include <ISegmentStorage.h>
@@ -26,6 +29,11 @@ static void publishLocalOrMqttState(const char* payload, size_t len, bool warnOn
   if (wsServer != nullptr) {
     wsServer->broadcastState(payload);
   }
+#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
+  if (bleServer != nullptr) {
+    bleServer->broadcastState(payload);
+  }
+#endif
   const bool suppressMqttForLocalWs = (wsServer != nullptr && wsServer->hasActiveDashboardClients());
   if (suppressMqttForLocalWs) return;
 

@@ -193,10 +193,20 @@ void test_local_ws_parser_hello_ping_and_unknown() {
   TEST_ASSERT_NOT_NULL(std::strstr(client.sentMessages[2].c_str(), "\"type\":\"state_sync\""));
 }
 
+void test_websocket_parser_supports_external_ble_transport_responses() {
+  uniuno::WsServerParser parser(nullptr, []() -> String { return String("{\"state\":\"ready\"}"); });
+  String response;
+  TEST_ASSERT_TRUE(parser.parseMessage("{\"command\":\"ping\"}", &response));
+  TEST_ASSERT_EQUAL_STRING("{\"type\":\"pong\"}", response.c_str());
+  TEST_ASSERT_TRUE(parser.parseMessage("{\"command\":\"get_state\"}", &response));
+  TEST_ASSERT_EQUAL_STRING("{\"state\":\"ready\"}", response.c_str());
+}
+
 int main(int argc, char** argv) {
   (void)argc;
   (void)argv;
   UNITY_BEGIN();
+  RUN_TEST(test_websocket_parser_supports_external_ble_transport_responses);
   RUN_TEST(test_wss_url_parser_standard_and_custom_ports);
   RUN_TEST(test_wss_url_parser_rejects_invalid_inputs_and_overflows);
   RUN_TEST(test_zero_heap_export_state_json_matches_string_overload);

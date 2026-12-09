@@ -181,6 +181,20 @@ void test_framed_spsc_ring_batch_drain_and_overflow_drop_counting() {
   TEST_ASSERT_EQUAL_STRING(p3, received[2].c_str());
 }
 
+void test_ble_command_queue_handoff_preserves_json_and_respects_drain_budget() {
+  uniuno::FramedSpscRing<ACHAEMENID_BLE_RX_RING_BYTES> queue;
+  const char* command = "{\"command\":\"set_state\",\"pin\":14,\"state\":1}";
+  TEST_ASSERT_TRUE(queue.push(reinterpret_cast<const uint8_t*>(command), std::strlen(command)));
+  TEST_ASSERT_TRUE(queue.hasPending());
+  std::string received;
+  const size_t drained = queue.drain(
+      [&](const uint8_t* payload, size_t len) { received.assign(reinterpret_cast<const char*>(payload), len); }, 1);
+  TEST_ASSERT_EQUAL_UINT32(1, drained);
+  TEST_ASSERT_FALSE(queue.hasPending());
+  TEST_ASSERT_EQUAL_STRING(command, received.c_str());
+  TEST_ASSERT_EQUAL_UINT32(0, queue.droppedCount());
+}
+
 // ============================================================================
 // 3. AchaemenidMQTT — Cached State Topic & Dual-Core RX Queue Handoff Tests
 // ============================================================================
@@ -249,6 +263,7 @@ int main() {
   RUN_TEST(test_global_rule_event_pool_reuses_rule_request_object);
   RUN_TEST(test_framed_spsc_ring_fifo_wraparound_and_nul_termination);
   RUN_TEST(test_framed_spsc_ring_batch_drain_and_overflow_drop_counting);
+  RUN_TEST(test_ble_command_queue_handoff_preserves_json_and_respects_drain_budget);
   RUN_TEST(test_mqtt_cached_state_topic_and_dual_core_queue_handoff);
   RUN_TEST(test_pin_manager_get_rule_by_pin_returns_zero_copy_reference);
   return UNITY_END();

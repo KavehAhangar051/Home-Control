@@ -12,6 +12,9 @@
 
 #include <Arduino.h>
 #include <ProjectConfig.h>
+#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
+#include <AchaemenidBLE.h>
+#endif
 #include <core/Globals.h>
 #include <setup/SystemSetup.h>
 #include <BootManager.h>
@@ -102,6 +105,7 @@ void setup() {
   }
   setupMqtt();
   setupWebSocket();
+  setupBle();
   setupRuleEngine();
 
   // Load Network Configuration from NVS
@@ -159,6 +163,25 @@ void setup() {
 // ============================================================================
 
 LOOP_IRAM_ATTR void loop() {
+#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
+  // BLE callbacks only enqueue bytes; parse and dispatch commands here on loopTask.
+  if (UNLIKELY(bleServer != nullptr && bleServer->hasPendingCommands())) {
+    bleServer->processPendingCommands([](const uint8_t* payload, size_t) {
+      String response;
+      const bool accepted = (wsServer != nullptr) &&
+                            wsServer->handleExternalMessage(reinterpret_cast<const char*>(payload), &response);
+      if (bleServer != nullptr) {
+        if (response.length() > 0) {
+          bleServer->sendResponse(response.c_str());
+        } else {
+          bleServer->sendResponse(accepted ? "{\"type\":\"ble_ack\",\"accepted\":true}"
+                                           : "{\"type\":\"ble_ack\",\"accepted\":false}");
+        }
+      }
+    }, 2);
+  }
+#endif
+
   // 0. Dual-core MQTT RX drain (~2-cycle atomic head!=tail check in IRAM)
   if (UNLIKELY(mqttClient.hasPendingCommands())) {
     mqttClient.processQueue();
