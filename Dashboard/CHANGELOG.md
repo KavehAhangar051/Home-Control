@@ -1,3 +1,9 @@
+## 1.29.2 — Preserve theme color opacity and blend intensity from the selected color
+
+- Background pickers now expose the alpha channel, and all custom accent colors retain their selected opacity in the CSS theme tokens and derived transparency variants.
+- Dark/light intensity sliders no longer overwrite the selected background. They blend its RGB channels toward black or white from a neutral value of 70 while preserving its alpha; derived surfaces and contrast polarity follow the rendered/composited background.
+- Keeps the existing browser-local preference format, settings controls, ESP32/Cloudflare payloads and Native application unchanged. Dashboard-only PATCH release.
+
 ## 1.29.1 — Restore appearance controls and stabilize Color Picker loading
 
 - Restores the previous theme-transition effects, slider-style editor and live preview, accent color pickers, optional fourth-accent cycle color, dark/light intensity sliders and full appearance reset alongside the new presets and independent background color pickers.

@@ -120,7 +120,7 @@ function BackgroundColorControl({
       </div>
       <div className="relative shrink-0">
         <ColorPicker
-          alpha={false}
+          alpha={true}
           value={value}
           onValueChange={onValueChange}
           open={isOpen}
@@ -131,7 +131,10 @@ function BackgroundColorControl({
             <ColorPickerArea />
             <div className="flex items-center gap-2">
               <ColorPickerEyeDropper />
-              <ColorPickerHue />
+              <div className="flex flex-1 flex-col gap-2">
+                <ColorPickerHue />
+                <ColorPickerAlpha />
+              </div>
             </div>
             <ColorPickerHexInput aria-label={"کد رنگ " + label} />
             <ColorPickerPresets>
@@ -281,12 +284,10 @@ export default function ColorsSection() {
 
   const handleDarkBlacknessChange = (value: number) => {
     setDarkBlackness(value);
-    setThemeOverride("darkBackground", lookupDarkPalette(value).bg);
   };
 
   const handleLightWhitenessChange = (value: number) => {
     setLightWhiteness(value);
-    setThemeOverride("lightBackground", lookupLightPalette(value).bg);
   };
 
   const handleResetAppearance = () => {
@@ -444,6 +445,7 @@ export default function ColorsSection() {
 
           <div className="relative shrink-0">
             <ColorPicker
+              alpha={true}
               value={primaryAccent}
               onValueChange={handleAccent3Change}
               open={openPicker === "accent3"}
@@ -483,6 +485,7 @@ export default function ColorsSection() {
 
           <div className="relative shrink-0">
             <ColorPicker
+              alpha={true}
               value={secondaryAccent}
               onValueChange={handleAccent4Change}
               open={openPicker === "accent4"}
@@ -522,6 +525,7 @@ export default function ColorsSection() {
           </div>
           <div className="relative shrink-0">
             <ColorPicker
+              alpha={true}
               value={accent4Secondary}
               onValueChange={setAccent4Secondary}
               open={openPicker === "accent4Secondary"}
@@ -557,7 +561,7 @@ export default function ColorsSection() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid">
           <div>
             <span className="text-xs font-medium text-text-primary">سیاهی حالت شب</span>
-            <p className="text-xs text-text-secondary mt-0.5">از OLED مشکی تا خاکستری ذغالی</p>
+            <p className="text-xs text-text-secondary mt-0.5">با افزایش مقدار، رنگ انتخابی به سیاه نزدیک‌تر می‌شود.</p>
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-64">
@@ -586,7 +590,7 @@ export default function ColorsSection() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid">
           <div>
             <span className="text-xs font-medium text-text-primary">سفیدی حالت روز</span>
-            <p className="text-xs text-text-secondary mt-0.5">از سفید خالص تا خاکستری روشن</p>
+            <p className="text-xs text-text-secondary mt-0.5">با افزایش مقدار، رنگ انتخابی به سفید نزدیک‌تر می‌شود.</p>
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-64">

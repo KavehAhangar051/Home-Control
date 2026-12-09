@@ -27,26 +27,112 @@ interface ThemeStylesParams {
 const HEX_6_OR_8_REGEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
 const HEX_3_OR_4_REGEX = /^#([0-9a-f]{3})([0-9a-f])?$/i;
 
-function toSixDigitHex(color: string, fallback: string): string {
-  if (!color) return fallback;
-
+function normalizeHexColor(color: string): string | null {
   const trimmed = color.trim();
 
-  if (trimmed.charCodeAt(0) !== 35) return fallback;
+  if (trimmed.charCodeAt(0) !== 35) return null;
 
-  const sixOrEight = HEX_6_OR_8_REGEX.exec(trimmed);
+  const short = HEX_3_OR_4_REGEX.exec(trimmed);
 
-  if (sixOrEight) return `#${sixOrEight[1]}`;
+  if (short) {
+    const hex = short[1];
+    const alpha = short[2];
 
-  const threeOrFour = HEX_3_OR_4_REGEX.exec(trimmed);
-
-  if (threeOrFour) {
-    const h = threeOrFour[1];
-
-    return `#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`;
+    return `#${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}${alpha ? alpha + alpha : ""}`;
   }
 
-  return fallback;
+  const full = HEX_6_OR_8_REGEX.exec(trimmed);
+
+  return full ? `#${full[1]}${full[2] ?? ""}` : null;
+}
+
+function mixHexTowardNeutral(color: string, neutral: string, amount: number): string {
+  const normalized = normalizeHexColor(color);
+  const target = normalizeHexColor(neutral);
+
+  if (!normalized || !target) return color;
+
+  const base = normalized.slice(1);
+  const targetHex = target.slice(1);
+  const weight = Math.min(1, Math.max(0, amount));
+  const red = parseTwoHexDigits(base, 0);
+  const green = parseTwoHexDigits(base, 2);
+  const blue = parseTwoHexDigits(base, 4);
+  const targetRed = parseTwoHexDigits(targetHex, 0);
+  const targetGreen = parseTwoHexDigits(targetHex, 2);
+  const targetBlue = parseTwoHexDigits(targetHex, 4);
+  const alpha = base.length === 8 ? base.slice(6, 8) : "";
+
+  return `#${byteToHex(red + (targetRed - red) * weight)}${byteToHex(
+    green + (targetGreen - green) * weight,
+  )}${byteToHex(blue + (targetBlue - blue) * weight)}${alpha}`;
+}
+
+/** Composite a possibly translucent hex color over an opaque hex surface. */
+function compositeHexOver(color: string, backdrop: string): string {
+  const foreground = normalizeHexColor(color);
+  const background = normalizeHexColor(backdrop);
+
+  if (!foreground || !background) return toOpaqueFallback(color, backdrop);
+
+  const foregroundHex = foreground.slice(1);
+  const backgroundHex = background.slice(1);
+  const foregroundAlpha =
+    foregroundHex.length === 8 ? parseTwoHexDigits(foregroundHex, 6) / 255 : 1;
+  const backgroundAlpha =
+    backgroundHex.length === 8 ? parseTwoHexDigits(backgroundHex, 6) / 255 : 1;
+  const outputAlpha = foregroundAlpha + backgroundAlpha * (1 - foregroundAlpha);
+
+  if (outputAlpha <= 0) return "#000000";
+
+  const mixChannel = (offset: number) => {
+    const front = parseTwoHexDigits(foregroundHex, offset);
+    const back = parseTwoHexDigits(backgroundHex, offset);
+
+    return (front * foregroundAlpha + back * backgroundAlpha * (1 - foregroundAlpha)) / outputAlpha;
+  };
+
+  return `#${byteToHex(mixChannel(0))}${byteToHex(mixChannel(2))}${byteToHex(mixChannel(4))}`;
+}
+
+function toOpaqueFallback(color: string, fallback: string): string {
+  const normalized = normalizeHexColor(color);
+
+  if (normalized) return `#${normalized.slice(1, 7)}`;
+
+  const normalizedFallback = normalizeHexColor(fallback);
+
+  return normalizedFallback ? `#${normalizedFallback.slice(1, 7)}` : "#000000";
+}
+
+/**
+ * Value 70 leaves the chosen color untouched. Moving away from it shifts the
+ * same RGB color toward black or white while keeping its alpha byte unchanged.
+ */
+function applyBackgroundIntensity(color: string, isDark: boolean, intensity: number): string {
+  const value = Math.min(100, Math.max(0, intensity));
+
+  if (value === 70) return color;
+
+  const movingTowardBlack = isDark ? value > 70 : value < 70;
+  const neutral = movingTowardBlack ? "#000000" : "#ffffff";
+  const range = value > 70 ? 30 : 70;
+  const amount = Math.abs(value - 70) / range;
+
+  return mixHexTowardNeutral(color, neutral, amount);
+}
+
+/** Multiplies an authored alpha channel by a token's secondary opacity. */
+function multiplyHexAlpha(color: string, opacityHex: string): string {
+  const normalized = normalizeHexColor(color);
+
+  if (!normalized) return color;
+
+  const hex = normalized.slice(1);
+  const sourceAlpha = hex.length === 8 ? parseTwoHexDigits(hex, 6) : 255;
+  const opacity = parseTwoHexDigits(opacityHex, 0) / 255;
+
+  return `#${hex.slice(0, 6)}${byteToHex(sourceAlpha * opacity)}`;
 }
 
 function parseTwoHexDigits(str: string, offset: number): number {
@@ -79,8 +165,10 @@ function getContrastingForeground(hexColor: string, fallback: string): string {
   return darkContrast >= whiteContrast ? "#0f0f10" : "#ffffff";
 }
 
-function createTintedSurfacePalette(background: string): ThemeSurfacePalette {
-  const isDarkSurface = getContrastingForeground(background, "#ffffff") === "#ffffff";
+function createTintedSurfacePalette(background: string, isDark: boolean): ThemeSurfacePalette {
+  const backdrop = isDark ? "#141415" : "#ffffff";
+  const opaqueBackground = compositeHexOver(background, backdrop);
+  const isDarkSurface = getContrastingForeground(opaqueBackground, "#ffffff") === "#ffffff";
 
   const mix = (backgroundWeight: number, opposite: string, oppositeWeight: number) =>
     "color-mix(in srgb, " +
@@ -217,20 +305,21 @@ export function computeThemeCssVariables({
   const backgroundOverride = isDark
     ? themeOverrides.darkBackground
     : themeOverrides.lightBackground;
-
-  const normalizedBackground = backgroundOverride
-    ? toSixDigitHex(backgroundOverride, presetPalette.bg)
-    : null;
-
-  const palette = normalizedBackground
-    ? createTintedSurfacePalette(normalizedBackground)
+  const backgroundIntensity = isDark ? darkBlackness : lightWhiteness;
+  const shouldTintBackground =
+    Boolean(backgroundOverride) || (themePreset !== "custom" && backgroundIntensity !== 70);
+  const baseBackground = backgroundOverride ?? presetPalette.bg;
+  const resolvedBackground = shouldTintBackground
+    ? applyBackgroundIntensity(baseBackground, isDark, backgroundIntensity)
+    : presetPalette.bg;
+  const palette = shouldTintBackground
+    ? createTintedSurfacePalette(resolvedBackground, isDark)
     : presetPalette;
 
+  const backgroundUnderlay = isDark ? "#141415" : "#ffffff";
+  const opaquePaletteBackground = compositeHexOver(palette.bg, backgroundUnderlay);
   const paletteIsDark =
-    getContrastingForeground(
-      toSixDigitHex(palette.bg, isDark ? "#141415" : "#f4f4f6"),
-      "#ffffff",
-    ) === "#ffffff";
+    getContrastingForeground(opaquePaletteBackground, "#ffffff") === "#ffffff";
 
   const baseAccent3 = themePreset === "custom" ? accent3 : preset.accent3;
   const baseAccent4 = themePreset === "custom" ? accent4 : preset.accent4;
@@ -242,13 +331,16 @@ export function computeThemeCssVariables({
     (baseAccent3.toUpperCase() === "#E5E7EB" || baseAccent3.toUpperCase() === "#EDEDED");
 
   const resolvedAccent3 = !paletteIsDark && isDefaultAccent3 ? "#171717" : primaryAccent;
-  const opaqueAccent3 = toSixDigitHex(resolvedAccent3, paletteIsDark ? "#ededed" : "#171717");
-  const opaqueAccent4 = toSixDigitHex(secondaryAccent, "#3b82f6");
-
-  const opaqueAccent4Secondary =
+  const opaqueAccent3 = compositeHexOver(resolvedAccent3, opaquePaletteBackground);
+  const resolvedAccent4Secondary =
     themePreset === "custom" && !themeOverrides.secondaryAccent
-      ? toSixDigitHex(accent4Secondary, "#f59e0b")
-      : opaqueAccent4;
+      ? accent4Secondary
+      : secondaryAccent;
+  const opaqueAccent4 = compositeHexOver(secondaryAccent, opaquePaletteBackground);
+  const opaqueAccent4Secondary = compositeHexOver(
+    resolvedAccent4Secondary,
+    opaquePaletteBackground,
+  );
 
   const resolvedAccent3Foreground = getContrastingForeground(
     opaqueAccent3,
@@ -283,27 +375,33 @@ export function computeThemeCssVariables({
     "--accent3": resolvedAccent3,
     "--accent3-dark": resolvedAccent3Dark,
     "--accent3-foreground": resolvedAccent3Foreground,
-    "--accent4": opaqueAccent4,
+    "--accent4": secondaryAccent,
     "--accent4-foreground": resolvedAccent4Foreground,
-    "--accent4-cycle-primary": opaqueAccent4,
-    "--accent4-cycle-secondary": opaqueAccent4Secondary,
+    "--accent4-cycle-primary": secondaryAccent,
+    "--accent4-cycle-secondary": resolvedAccent4Secondary,
     "--accent4-foreground-primary": resolvedAccent4Foreground,
     "--accent4-foreground-secondary": resolvedAccent4SecondaryForeground,
     "--accent3-transparent":
-      paletteIsDark || !isDefaultAccent3 ? `${opaqueAccent3}14` : "rgba(23, 23, 23, 0.06)",
-    "--accent4-transparent": `${opaqueAccent4}16`,
-    "--accent4-transparent-primary": `${opaqueAccent4}16`,
-    "--accent4-transparent-secondary": `${opaqueAccent4Secondary}16`,
+      paletteIsDark || !isDefaultAccent3
+        ? multiplyHexAlpha(resolvedAccent3, "14")
+        : "rgba(23, 23, 23, 0.06)",
+    "--accent4-transparent": multiplyHexAlpha(secondaryAccent, "16"),
+    "--accent4-transparent-primary": multiplyHexAlpha(secondaryAccent, "16"),
+    "--accent4-transparent-secondary": multiplyHexAlpha(resolvedAccent4Secondary, "16"),
     "--accent3-medium":
-      paletteIsDark || !isDefaultAccent3 ? `${opaqueAccent3}2e` : "rgba(23, 23, 23, 0.16)",
-    "--accent4-medium": `${opaqueAccent4}33`,
-    "--accent4-medium-primary": `${opaqueAccent4}33`,
-    "--accent4-medium-secondary": `${opaqueAccent4Secondary}33`,
+      paletteIsDark || !isDefaultAccent3
+        ? multiplyHexAlpha(resolvedAccent3, "2e")
+        : "rgba(23, 23, 23, 0.16)",
+    "--accent4-medium": multiplyHexAlpha(secondaryAccent, "33"),
+    "--accent4-medium-primary": multiplyHexAlpha(secondaryAccent, "33"),
+    "--accent4-medium-secondary": multiplyHexAlpha(resolvedAccent4Secondary, "33"),
     "--accent3-heavy":
-      paletteIsDark || !isDefaultAccent3 ? `${opaqueAccent3}88` : "rgba(23, 23, 23, 0.55)",
-    "--accent4-heavy": `${opaqueAccent4}88`,
-    "--accent4-heavy-primary": `${opaqueAccent4}88`,
-    "--accent4-heavy-secondary": `${opaqueAccent4Secondary}88`,
+      paletteIsDark || !isDefaultAccent3
+        ? multiplyHexAlpha(resolvedAccent3, "88")
+        : "rgba(23, 23, 23, 0.55)",
+    "--accent4-heavy": multiplyHexAlpha(secondaryAccent, "88"),
+    "--accent4-heavy-primary": multiplyHexAlpha(secondaryAccent, "88"),
+    "--accent4-heavy-secondary": multiplyHexAlpha(resolvedAccent4Secondary, "88"),
     "--bg-main": palette.bg,
     "--bg-primary": palette.bg,
     "--bg-gradient-from": palette.bg,
@@ -333,6 +431,7 @@ export function computeThemeCssVariables({
     "--sidebar-accent": palette.cardHover,
     "--sidebar-accent-foreground": primaryTextColor,
     "--sidebar-ring": mutedTextColor,
+    "--background-underlay": backgroundUnderlay,
     "--background": palette.bg,
     "--foreground": primaryTextColor,
     "--card": palette.cardSolid,
@@ -388,6 +487,10 @@ export function computeThemeCssVariables({
  */
 export function getStaticThemeRules(isDark: boolean): string {
   return `
+    html {
+      background-color: var(--background-underlay, #ffffff);
+    }
+
     img {
       outline: 1px solid ${isDark ? "oklch(1 0 0 / 0.1)" : "oklch(0 0 0 / 0.1)"};
       outline-offset: -1px;
