@@ -56,7 +56,11 @@ import {
   buildUpdateRuleFrame,
 } from "../features/iot/services/mqtt/segmentPublishers.ts";
 import { AmbientManager } from "../lib/audio/AmbientManager.ts";
-import { getLocalPlaylist, resolvePlaylistTrack } from "../lib/audio/playlist.ts";
+import {
+  getFallbackAudioUrl,
+  getInstrumentalPlaylist,
+  resolvePlaylistTrack,
+} from "../lib/audio/playlist.ts";
 import {
   CircuitBreaker,
   CircuitOpenError,
@@ -537,18 +541,25 @@ describe("Phase 1 Safety Net: IoT Store, Local WS Client, Playlist & AP Validati
     assert.deepEqual(seen, [{ pin: "12", val: true }]);
   });
 
-  it("loads and cycles through the bundled instrumental playlist without network calls", async () => {
-    const playlist = getLocalPlaylist();
+  it("loads and cycles through the online instrumental playlist without bloating public assets", async () => {
+    const playlist = getInstrumentalPlaylist();
     assert.equal(playlist.length, 19);
-    assert.equal(resolvePlaylistTrack(playlist[0]).isLocal, true);
-    assert.equal(resolvePlaylistTrack(playlist[0]).url, "/audio/playlist/1.mp3");
+
+    const firstTrack = resolvePlaylistTrack(playlist[0]);
+    const secondTrack = resolvePlaylistTrack(playlist[1]);
+    assert.equal(firstTrack.isLocal, false);
+    assert.match(firstTrack.url, /^https:\/\/cdn\.jsdelivr\.net\/.+\/assets\/audio\/playlist\/1\.mp3$/);
+    assert.match(
+      getFallbackAudioUrl(firstTrack.url) ?? "",
+      /^https:\/\/raw\.githubusercontent\.com\/.+\/assets\/audio\/playlist\/1\.mp3$/,
+    );
 
     const playedUrls = [];
     const manager = new AmbientManager({
       isBrowserEnvironment: () => true,
       randomFn: () => 0,
       readCachedTrack: () => null,
-      writeCachedTrack: () => { },
+      writeCachedTrack: () => {},
       getAudioContextFn: () => null,
       resolvePlayableUrlFn: async (url) => url,
       createAudioFn: () => {
@@ -561,7 +572,7 @@ describe("Phase 1 Safety Net: IoT Store, Local WS Client, Playlist & AP Validati
           play: async () => {
             playedUrls.push(audio.src);
           },
-          pause: () => { },
+          pause: () => {},
         };
 
         return audio;
@@ -570,18 +581,14 @@ describe("Phase 1 Safety Net: IoT Store, Local WS Client, Playlist & AP Validati
 
     await manager.start(true);
     assert.equal(manager.isAmbientPlaying, true);
-    assert.equal(manager.currentTrack?.url, "/audio/playlist/1.mp3");
+    assert.equal(manager.currentTrack?.url, firstTrack.url);
 
     await manager.loadAmbientTrack("next");
-    assert.equal(manager.currentTrack?.url, "/audio/playlist/7.mp3");
+    assert.equal(manager.currentTrack?.url, secondTrack.url);
 
     await manager.loadAmbientTrack("prev");
-    assert.equal(manager.currentTrack?.url, "/audio/playlist/1.mp3");
-    assert.deepEqual(playedUrls, [
-      "/audio/playlist/1.mp3",
-      "/audio/playlist/7.mp3",
-      "/audio/playlist/1.mp3",
-    ]);
+    assert.equal(manager.currentTrack?.url, firstTrack.url);
+    assert.deepEqual(playedUrls, [firstTrack.url, secondTrack.url, firstTrack.url]);
   });
 
   it("drops invalid Wi-Fi AP credentials (short password) while keeping cleared or valid AP configs", () => {

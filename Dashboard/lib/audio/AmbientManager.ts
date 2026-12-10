@@ -3,13 +3,13 @@ import { debugLog } from "@/lib/debug";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import { createTimeoutSignal } from "@/lib/resilience";
 import { audioContextManager } from "./context";
-import { getLocalPlaylist, resolvePlaylistTrack } from "./playlist";
+import { getFallbackAudioUrl, getInstrumentalPlaylist, resolvePlaylistTrack } from "./playlist";
 import type { PlaylistTrackItem, Track } from "./types";
 
 const AUDIO_CACHE_NAME = "home-control-audio-v1";
 const AUDIO_DOWNLOAD_TIMEOUT_MS = 15_000;
 
-const PLAYLIST_SOURCE = "local-playlist";
+const PLAYLIST_SOURCE = "online-playlist";
 
 export interface AmbientAudioLike {
   preload: string;
@@ -52,7 +52,7 @@ function tryRestoreCachedTrack(expectedSource: string): Track | null {
     // SAFETY: music_cached_track JSON payload matches saved track shape { source?: string; track?: Track }
     const selection = JSON.parse(saved) as { source?: string; track?: Track };
 
-    if (selection.source === expectedSource && selection.track?.url) {
+    if (selection.source === expectedSource && selection.track?.url && !selection.track.isLocal) {
       return selection.track;
     }
   } catch (error) {
@@ -77,12 +77,28 @@ function findMatchingPlaylistIndex(
   for (let i = 0; i < playlist.length; i++) {
     const item = playlist[i];
 
-    if (cachedUrl === item.path || cachedUrl.endsWith(item.path)) {
+    if (cachedUrl === item.path || cachedUrl.endsWith(`/${item.id}.mp3`)) {
       return i;
     }
   }
 
   return -1;
+}
+
+async function fetchAudioResponse(fetchFn: typeof fetch, url: string): Promise<Response> {
+  const timeout = createTimeoutSignal(AUDIO_DOWNLOAD_TIMEOUT_MS);
+
+  try {
+    const response = await fetchFn(url, { signal: timeout.signal });
+
+    if (!response.ok) {
+      throw new Error(`Audio request failed: ${response.status} ${response.statusText}`);
+    }
+
+    return response;
+  } finally {
+    timeout.cleanup();
+  }
 }
 
 export class AmbientManager {
@@ -107,7 +123,7 @@ export class AmbientManager {
       randomFn: deps.randomFn ?? (() => Math.random()),
       readCachedTrack: deps.readCachedTrack ?? tryRestoreCachedTrack,
       writeCachedTrack: deps.writeCachedTrack ?? persistSelectedTrack,
-      getPlaylistFn: deps.getPlaylistFn ?? getLocalPlaylist,
+      getPlaylistFn: deps.getPlaylistFn ?? getInstrumentalPlaylist,
       createAudioFn: deps.createAudioFn ?? (() => new Audio()),
       dispatchEventFn:
         deps.dispatchEventFn ??
@@ -138,7 +154,7 @@ export class AmbientManager {
     const tracks = this.deps.getPlaylistFn();
 
     if (tracks.length === 0) {
-      debugLog.warn("Audio", "Local playlist returned no tracks.");
+      debugLog.warn("Audio", "Online playlist returned no tracks.");
 
       return false;
     }
@@ -208,6 +224,23 @@ export class AmbientManager {
     this.onTrackUpdateCallback?.(this.currentTrack);
   }
 
+  private async downloadTrackWithFallback(requestUrl: string): Promise<Response> {
+    try {
+      return await fetchAudioResponse(this.deps.fetchFn, requestUrl);
+    } catch (primaryError) {
+      const fallbackUrl = getFallbackAudioUrl(requestUrl);
+
+      if (!fallbackUrl) throw primaryError;
+
+      debugLog.warn("Audio", "Primary audio host failed; trying fallback host.", {
+        primaryUrl: requestUrl,
+        fallbackUrl,
+      });
+
+      return fetchAudioResponse(this.deps.fetchFn, fallbackUrl);
+    }
+  }
+
   private async getPlayableUrl(url: string): Promise<string> {
     if (this.deps.resolvePlayableUrlFn) {
       return this.deps.resolvePlayableUrlFn(url);
@@ -226,23 +259,16 @@ export class AmbientManager {
       if (response) {
         debugLog.info("Audio", "Using locally cached audio.", { url: requestUrl });
       } else {
-        debugLog.info("Audio", "Caching bundled playlist track on user playback.", {
+        debugLog.info("Audio", "Downloading audio after explicit user playback request.", {
           url: requestUrl,
         });
-        const timeout = createTimeoutSignal(AUDIO_DOWNLOAD_TIMEOUT_MS);
-
-        try {
-          response = await this.deps.fetchFn(requestUrl, { signal: timeout.signal });
-        } finally {
-          timeout.cleanup();
-        }
-
-        if (!response.ok) {
-          throw new Error(`Audio request failed: ${response.status} ${response.statusText}`);
-        }
+        response = await this.downloadTrackWithFallback(requestUrl);
 
         try {
           await cache.put(requestUrl, response.clone());
+          debugLog.info("Audio", "Audio cached locally for subsequent playback.", {
+            url: requestUrl,
+          });
         } catch (error) {
           debugLog.warn("Audio", "Audio playback can continue, but local caching failed.", error);
         }
@@ -295,7 +321,7 @@ export class AmbientManager {
         error,
       });
       this.deps.dispatchEventFn("ambientMusicError", {
-        message: "پخش آهنگ ناموفق بود. منبع فایل را بررسی کن.",
+        message: "پخش آهنگ ناموفق بود. اتصال اینترنت و منبع فایل را بررسی کن.",
         cause: error,
       });
     }
