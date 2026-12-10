@@ -10,6 +10,7 @@ const pages = read("../.github/workflows/deploy-pages.yml");
 const oxlintWorkflow = read("../.github/workflows/oxlint-compatibility.yml");
 const codeqlWorkflow = read("../.github/workflows/codeql.yml");
 const knipWorkflow = read("../.github/workflows/knip-audit.yml");
+const versionPolicyWorkflow = read("../.github/workflows/version-policy.yml");
 const agents = read("../AGENTS.md");
 const design = read("../DESIGN.md");
 
@@ -60,6 +61,7 @@ test("Pages cleanup stays bounded and never retires the current run", () => {
   assert.match(oxlintWorkflow, /branches: \["chore\/restore-anti-slop-plugin"\]/);
   assert.match(codeqlWorkflow, /workflows: \["Deploy to GitHub Pages"\]/);
   assert.match(knipWorkflow, /workflows: \["Deploy to GitHub Pages"\]/);
+  assert.doesNotMatch(versionPolicyWorkflow, /bun ci|Test SemVer and legacy OTA migration/);
 });
 
 test("Native recovery checks the triggering run before searching historical runs", () => {
