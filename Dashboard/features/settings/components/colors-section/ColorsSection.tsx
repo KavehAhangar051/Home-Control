@@ -28,7 +28,7 @@ import { useIoTStore, usePreferencesStore } from "@/features/iot";
 import { lookupDarkPalette, lookupLightPalette } from "@/lib/gpuLut";
 import { triggerHaptic } from "@/lib/haptics";
 import SliderStyleSection from "./SliderStyleSection";
-import DailyIconsSection from "../daily-icons/DailyIconsSection";
+import AppIconPickerSection from "../daily-icons/AppIconPickerSection";
 
 const QUICK_SWATCHES = [
   "#E5E7EB",
@@ -346,7 +346,7 @@ export default function ColorsSection() {
         </div>
       </section>
 
-      <DailyIconsSection />
+      <AppIconPickerSection />
 
       <section className="space-y-3 border-b border-border-color pb-4">
         <div className="space-y-1">

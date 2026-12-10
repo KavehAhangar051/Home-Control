@@ -7,6 +7,7 @@ import {
   prepareDailyIconShortcutsPlugin,
 } from "./native/daily-icon-shortcuts.mjs";
 import { prepareNativePermissionsPlugin } from "./native/android-runtime-permissions.mjs";
+import { prepareAppIconManifestAndAssets, prepareAppIconPlugin } from "./native/app-icon.mjs";
 
 const ANDROID_ROOT = path.resolve("android");
 const APP_GRADLE = path.join(ANDROID_ROOT, "app", "build.gradle");
@@ -15,6 +16,7 @@ const WEBKIT_DEPENDENCY = "androidx.webkit:webkit:1.16.0";
 const MANIFEST_PATH = path.join(ANDROID_ROOT, "app", "src", "main", "AndroidManifest.xml");
 const NATIVE_PLUGIN_CLASS = "AndroidRuntimePermissionsPlugin";
 const DAILY_ICON_SHORTCUTS_PLUGIN_CLASS = "PersonalizedIconShortcutsPlugin";
+const APP_ICON_PLUGIN_CLASS = "AppIconPlugin";
 
 async function findMainActivities(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -55,6 +57,7 @@ async function prepareMainActivity() {
   await prepareNativePermissionsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconShortcutsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconAlarmReceiver(path.dirname(activityPath), packageName);
+  await prepareAppIconPlugin(path.dirname(activityPath), packageName);
   await prepareAnimatedIconWidget({
     sourceDirectory: path.dirname(activityPath),
     packageName,
@@ -215,6 +218,17 @@ async function prepareMainActivity() {
     source = source.replace(
       dailyPluginRegistration,
       dailyPluginRegistration + "\n" + animatedWidgetPluginRegistration,
+    );
+  }
+
+  const appIconPluginRegistration = "        registerPlugin(" + APP_ICON_PLUGIN_CLASS + ".class);";
+  if (!source.includes(appIconPluginRegistration)) {
+    if (!source.includes(animatedWidgetPluginRegistration)) {
+      throw new Error("MainActivity is missing the animated widget plugin registration.");
+    }
+    source = source.replace(
+      animatedWidgetPluginRegistration,
+      animatedWidgetPluginRegistration + "\n" + appIconPluginRegistration,
     );
   }
 
@@ -724,6 +738,7 @@ async function configureTemporaryReleaseSigning() {
 async function main() {
   await prepareMainActivity();
   await prepareAndroidManifestPermissions();
+  await prepareAppIconManifestAndAssets(ANDROID_ROOT);
   await prepareWebKitDependency();
   await configureVoskDependency();
   await configureAbiSplits();

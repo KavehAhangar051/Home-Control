@@ -1,3 +1,13 @@
+## Dashboard 1.38.11 — انتخاب سادهٔ آیکون برنامه
+
+- بخش شلوغ تقویم آیکون‌ها با یک انتخاب‌گر ساده برای آیکون اصلی برنامه جایگزین شد؛ گزینهٔ فاویکان مرورگر و توضیحات فنی از رابط شخصی‌سازی حذف شدند. انتخاب طرح فقط در نسخهٔ نصب‌شدهٔ Android نمایش داده می‌شود و تغییر آن از طریق قابلیت بومی برنامه انجام می‌گیرد.
+- PATCH داشبورد؛ Native به 1.10.3 ارتقا یافته است تا پشتیبانی واقعی لانچر همراه همین تغییر ارائه شود.
+
+## Native 1.10.3 — اعمال آیکون انتخاب‌شده در لانچر Android
+
+- پنج ورودی لانچر (پیش‌فرض و چهار طرح آماده) به‌صورت Activity Alias در بستهٔ Android تعریف شدند. انتخاب کاربر در SharedPreferences بومی ذخیره و فقط همان ورودی فعال می‌شود؛ بنابراین آیکون واقعی برنامه پس از بستن و بازکردن آن باقی می‌ماند.
+- دارایی‌های آیکون هنگام آماده‌سازی Android در منابع APK قرار می‌گیرند؛ تغییر آیکون از مسیر میانبر صفحهٔ اصلی یا ویجت عبور نمی‌کند. Native PATCH با Android versionCode برابر 79237.
+
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
 ## Dashboard 1.38.10 — Silence notifications, size them for phones, protect animation quality
