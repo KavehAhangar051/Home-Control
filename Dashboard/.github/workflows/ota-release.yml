@@ -741,7 +741,7 @@ jobs:
             echo '```'
             node scripts/analyze-apk-size.mjs "$APK_DIR/app-arm64-v8a-release.apk"
             echo
-            echo "Universal APK (all ABIs, what the ABI table multiplies):"
+            echo "Universal APK:"
             node scripts/analyze-apk-size.mjs "$APK_DIR/app-universal-release.apk" | sed -n '/per ABI/,/Named/p'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
