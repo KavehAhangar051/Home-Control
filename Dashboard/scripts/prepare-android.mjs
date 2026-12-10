@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { prepareAnimatedIconWidget } from "./native/animated-icon-widget.mjs";
 
 const ANDROID_ROOT = path.resolve("android");
 const APP_GRADLE = path.join(ANDROID_ROOT, "app", "build.gradle");
@@ -49,6 +50,7 @@ async function prepareMainActivity() {
   await prepareNativePermissionsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconShortcutsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconAlarmReceiver(path.dirname(activityPath), packageName);
+  await prepareAnimatedIconWidget({ sourceDirectory: path.dirname(activityPath), packageName, androidRoot: ANDROID_ROOT });
 
   if (!source.includes(ACTIVITY_MARKER)) {
     if (!/public\s+class\s+MainActivity\s+extends\s+BridgeActivity\b/.test(source)) {
@@ -191,6 +193,14 @@ async function prepareMainActivity() {
       throw new Error("MainActivity is missing the runtime permissions plugin registration.");
     }
     source = source.replace(runtimePluginRegistration, runtimePluginRegistration + "\n" + dailyPluginRegistration);
+  }
+
+  const animatedWidgetPluginRegistration = "        registerPlugin(AnimatedIconWidgetPlugin.class);";
+  if (!source.includes(animatedWidgetPluginRegistration)) {
+    if (!source.includes(dailyPluginRegistration)) {
+      throw new Error("MainActivity is missing the personalized shortcut plugin registration.");
+    }
+    source = source.replace(dailyPluginRegistration, dailyPluginRegistration + "\n" + animatedWidgetPluginRegistration);
   }
 
   await writeFile(activityPath, source);

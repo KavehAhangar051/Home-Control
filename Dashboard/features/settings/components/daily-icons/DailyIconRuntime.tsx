@@ -6,7 +6,10 @@ import { useAuthStore } from "@/features/auth/hooks/useAuthStore";
 import { DAILY_ICON_DAYS, type DailyIconDay } from "@/features/iot/hooks/store/dailyIcons";
 import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 import { syncDailyIconShortcuts } from "@/lib/capacitor/daily-icon-shortcuts";
+import { hasAnimatedIconWidgetSupport } from "@/lib/capacitor/animated-icon-widget";
 import { getDailyIconBlob } from "./dailyIconStorage";
+import { blobToPngBase64 } from "./dailyIconConversion";
+import { syncAnimatedWidgetSchedule } from "./animatedWidgetSync";
 
 function getCurrentDay(): DailyIconDay {
   const days: DailyIconDay[] = [
@@ -27,53 +30,20 @@ function getNextMidnightDelay(): number {
   return Math.max(1000, next.getTime() - now.getTime());
 }
 
-async function blobToPngBase64(blob: Blob): Promise<string> {
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d", { alpha: true });
-  if (!context) throw new Error("Canvas برای تبدیل آیکون Native در دسترس نیست.");
-
-  if (typeof createImageBitmap === "function") {
-    const bitmap = await createImageBitmap(blob);
-    try {
-      const ratio = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height));
-      canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
-      canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    } finally {
-      bitmap.close();
-    }
-  } else {
-    const objectUrl = URL.createObjectURL(blob);
-    try {
-      const image = new Image();
-      await new Promise<void>((resolve, reject) => {
-        image.onload = () => resolve();
-        image.onerror = () => reject(new Error("تصویر برای میانبر Android قابل رمزگشایی نیست."));
-        image.src = objectUrl;
-      });
-      const ratio = Math.min(1, 256 / Math.max(image.naturalWidth, image.naturalHeight));
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    } finally {
-      URL.revokeObjectURL(objectUrl);
-    }
-  }
-
-  return canvas.toDataURL("image/png").split(",")[1] ?? "";
-}
-
 export default function DailyIconRuntime() {
   const localProfileId = usePreferencesStore((state) => state.userProfile.profileId);
   const authenticatedUserId = useAuthStore((state) => state.session?.user.id ?? null);
   const profileId = authenticatedUserId ?? localProfileId;
   const ensureUserProfileId = usePreferencesStore((state) => state.ensureUserProfileId);
-  const enabled = usePreferencesStore(
-    (state) =>
-      state.dailyIconsEnabledByProfile[authenticatedUserId ?? state.userProfile.profileId] !==
-      false,
+  const enabled = usePreferencesStore((state) =>
+    state.dailyIconsEnabledByProfile[authenticatedUserId ?? state.userProfile.profileId] !== false,
   );
   const assignmentsByProfile = usePreferencesStore((state) => state.dailyIconAssignmentsByProfile);
+  const animatedWidgetEnabled = usePreferencesStore((state) =>
+    state.animatedHomeWidgetEnabledByProfile[
+      authenticatedUserId ?? state.userProfile.profileId
+    ] === true,
+  );
 
   useEffect(() => {
     if (!profileId) ensureUserProfileId();
@@ -134,12 +104,9 @@ export default function DailyIconRuntime() {
 
         // Update every declared favicon as well so framework-provided 192/512px
         // icons cannot win selection over the user's daily icon.
-        const targets =
-          originalIconLinks.length > 0
-            ? originalIconLinks
-                .map((original) => original.link)
-                .filter((iconLink) => iconLink.isConnected)
-            : [link];
+        const targets = originalIconLinks.length > 0
+          ? originalIconLinks.map((original) => original.link).filter((iconLink) => iconLink.isConnected)
+          : [link];
         for (const iconLink of targets) {
           iconLink.type = assignment.mimeType;
           iconLink.href = nextUrl;
@@ -188,6 +155,27 @@ export default function DailyIconRuntime() {
       if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
     };
   }, [assignmentsByProfile, enabled, profileId]);
+
+  useEffect(() => {
+    if (!profileId || !isAndroidNativePlatform()) return;
+
+    let cancelled = false;
+    void hasAnimatedIconWidgetSupport().then((available) => {
+      if (!available || cancelled) return;
+      const assignments = assignmentsByProfile[profileId] ?? {};
+      void syncAnimatedWidgetSchedule(
+        profileId,
+        animatedWidgetEnabled,
+        assignments,
+      ).catch((error) => {
+        console.warn("[DailyIcons] Animated Android widget synchronization is unavailable.", error);
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [animatedWidgetEnabled, assignmentsByProfile, profileId]);
 
   useEffect(() => {
     if (!profileId || !isAndroidNativePlatform()) return;

@@ -152,6 +152,8 @@ export interface PreferencesStoreState {
   /** User-scoped icon references; image/GIF binaries stay in profile-qualified IndexedDB. */
   dailyIconAssignmentsByProfile: Record<string, DailyIconProfileAssignments>;
   dailyIconsEnabledByProfile: Record<string, boolean>;
+  /** Per-profile opt-in for the animated Android home-screen widget; absent entries stay disabled. */
+  animatedHomeWidgetEnabledByProfile: Record<string, boolean>;
   setDailyIconAssignment: (
     profileId: string,
     day: DailyIconDay,
@@ -159,6 +161,7 @@ export interface PreferencesStoreState {
     assignment: DailyIconAssignment | null,
   ) => void;
   setDailyIconsEnabled: (profileId: string, enabled: boolean) => void;
+  setAnimatedHomeWidgetEnabled: (profileId: string, enabled: boolean) => void;
   saveTrellisLayout: (input: {
     name: string;
     preset: TrellisLayoutPreset;
@@ -207,10 +210,7 @@ const idlePreferenceStorage = {
  */
 function createLocalProfileId(): string {
   const randomId = globalThis.crypto?.randomUUID?.();
-  return (
-    "profile-" +
-    (randomId ?? Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10))
-  );
+  return "profile-" + (randomId ?? Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10));
 }
 
 export const usePreferencesStore = create<PreferencesStoreState>()(
@@ -330,8 +330,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             set((state) => ({
               userProfile: {
                 ...profile,
-                profileId:
-                  profile.profileId || state.userProfile.profileId || createLocalProfileId(),
+                profileId: profile.profileId || state.userProfile.profileId || createLocalProfileId(),
               },
             })),
           ensureUserProfileId: () => {
@@ -343,6 +342,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           },
           dailyIconAssignmentsByProfile: {},
           dailyIconsEnabledByProfile: {},
+          animatedHomeWidgetEnabledByProfile: {},
           setDailyIconAssignment: (profileId, day, kind, assignment) => {
             if (!profileId) return;
             set((state) => {
@@ -369,6 +369,15 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             set((state) => ({
               dailyIconsEnabledByProfile: {
                 ...state.dailyIconsEnabledByProfile,
+                [profileId]: enabled,
+              },
+            }));
+          },
+          setAnimatedHomeWidgetEnabled: (profileId, enabled) => {
+            if (!profileId) return;
+            set((state) => ({
+              animatedHomeWidgetEnabledByProfile: {
+                ...state.animatedHomeWidgetEnabledByProfile,
                 [profileId]: enabled,
               },
             }));
@@ -477,6 +486,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               userProfile,
               dailyIconAssignmentsByProfile: persisted.dailyIconAssignmentsByProfile ?? {},
               dailyIconsEnabledByProfile: persisted.dailyIconsEnabledByProfile ?? {},
+              animatedHomeWidgetEnabledByProfile: persisted.animatedHomeWidgetEnabledByProfile ?? {},
               alwaysOnVoiceEnabled: persisted.alwaysOnVoiceEnabled ?? false,
               voskGrammarBiasEnabled: persisted.voskGrammarBiasEnabled ?? true,
               alwaysOnWakeWordEnabled: persisted.alwaysOnWakeWordEnabled ?? false,
@@ -530,6 +540,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             userProfile: state.userProfile,
             dailyIconAssignmentsByProfile: state.dailyIconAssignmentsByProfile,
             dailyIconsEnabledByProfile: state.dailyIconsEnabledByProfile,
+            animatedHomeWidgetEnabledByProfile: state.animatedHomeWidgetEnabledByProfile,
           }),
         },
       ),

@@ -24,7 +24,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - 3. Repository map
 - 4. Application entry and shared UI
 - Local user profile widget and browser-only persistence
-- Per-user daily icon calendar and animated favicon — authenticated preference metadata, local image/GIF storage, browser favicon updates and Android pinned shortcuts.
+- Per-user daily icon calendar, animated favicon and opt-in Android AppWidget — per-profile preferences, local image/GIF storage, browser favicon updates, pinned shortcuts and a 1×1 animated home-screen widget.
 - 5. Feature boundaries
 - 6. Device communication and security boundaries
 - [Multi-user Auth, RBAC & Home-Control-DB Sync](../DB-AUTH-RBAC-SYNC.md) (9 December 2026) — `features/auth`, `lib/authSessionBridge.ts`

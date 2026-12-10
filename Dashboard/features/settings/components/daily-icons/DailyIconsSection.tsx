@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Camera, Check, ImagePlus, Smartphone, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
+import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { useAuthStore } from "@/features/auth/hooks/useAuthStore";
@@ -16,6 +18,11 @@ import {
 } from "@/features/iot/hooks/store/dailyIcons";
 import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 import { pinDailyIconShortcut } from "@/lib/capacitor/daily-icon-shortcuts";
+import {
+  hasAnimatedIconWidgetSupport,
+  pinAnimatedIconWidget,
+} from "@/lib/capacitor/animated-icon-widget";
+import { syncAnimatedWidgetSchedule } from "./animatedWidgetSync";
 import {
   createPresetAssignment,
   DAILY_ICON_PRESETS,
@@ -225,9 +232,7 @@ function DailyIconSlot({
                     />
                   )}
                 </span>
-                <span className="w-full truncate text-[10px] text-text-secondary">
-                  {preset.name}
-                </span>
+                <span className="w-full truncate text-[10px] text-text-secondary">{preset.name}</span>
                 {selected && (
                   <span className="absolute end-1 top-1 flex size-4 items-center justify-center rounded-full bg-accent3 text-accent3-foreground">
                     <Check className="size-3" aria-hidden="true" />
@@ -250,22 +255,52 @@ export default function DailyIconsSection() {
   const enabledByProfile = usePreferencesStore((state) => state.dailyIconsEnabledByProfile);
   const setDailyIconAssignment = usePreferencesStore((state) => state.setDailyIconAssignment);
   const setDailyIconsEnabled = usePreferencesStore((state) => state.setDailyIconsEnabled);
+  const animatedWidgetEnabledByProfile = usePreferencesStore(
+    (state) => state.animatedHomeWidgetEnabledByProfile,
+  );
+  const setAnimatedHomeWidgetEnabled = usePreferencesStore(
+    (state) => state.setAnimatedHomeWidgetEnabled,
+  );
+  const animationsEnabled = usePreferencesStore((state) => state.animationsEnabled);
   const showToast = useIoTStore((state) => state.showToast);
   const [selectedDay, setSelectedDay] = useState<DailyIconDay>(getTodayKey);
   const [uploading, setUploading] = useState<DailyIconKind | null>(null);
   const [isPinningShortcut, setIsPinningShortcut] = useState(false);
+  const [isPinningAnimatedWidget, setIsPinningAnimatedWidget] = useState(false);
+  const [animatedWidgetAvailable, setAnimatedWidgetAvailable] = useState(false);
   const profileId = authenticatedUserId ?? profile.profileId;
   const dayAssignments = profileId
-    ? (assignmentsByProfile[profileId] ?? EMPTY_ASSIGNMENTS)
+    ? assignmentsByProfile[profileId] ?? EMPTY_ASSIGNMENTS
     : EMPTY_ASSIGNMENTS;
   const selectedAssignments = dayAssignments[selectedDay];
   const isEnabled = profileId ? enabledByProfile[profileId] !== false : true;
   const isAndroid = isAndroidNativePlatform();
+  const isAnimatedWidgetEnabled = profileId
+    ? animatedWidgetEnabledByProfile[profileId] === true
+    : false;
+  const appAssignmentCount = Object.values(dayAssignments).filter((values) =>
+    Boolean(values?.app),
+  ).length;
+  const hasAnimatedAppGif = Object.values(dayAssignments).some(
+    (values) => values?.app?.mimeType === "image/gif",
+  );
   const todayAssignment = dayAssignments[getTodayKey()]?.app;
 
   useEffect(() => {
     if (!profileId) ensureUserProfileId();
   }, [ensureUserProfileId, profileId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isAndroid) return;
+
+    void hasAnimatedIconWidgetSupport().then((available) => {
+      if (!cancelled) setAnimatedWidgetAvailable(available);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAndroid]);
 
   const handleAssign = async (kind: DailyIconKind, next: DailyIconAssignment | null) => {
     const previous = dayAssignments[selectedDay]?.[kind];
@@ -325,6 +360,29 @@ export default function DailyIconsSection() {
     }
   };
 
+  const handleAnimatedWidgetToggle = (enabled: boolean) => {
+    if (!profileId) return;
+    setAnimatedHomeWidgetEnabled(profileId, enabled);
+    showToast(
+      enabled ? "ویجت متحرک آیکون برنامه فعال شد." : "نمایش متحرک ویجت غیرفعال شد.",
+      "success",
+    );
+  };
+
+  const handlePinAnimatedWidget = async () => {
+    if (!profileId || appAssignmentCount === 0) return;
+    setIsPinningAnimatedWidget(true);
+    try {
+      await syncAnimatedWidgetSchedule(profileId, true, dayAssignments);
+      await pinAnimatedIconWidget();
+      showToast("درخواست افزودن ویجت ارسال شد؛ آن را در پنجره Android تأیید کن.", "success");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "افزودن ویجت متحرک ناموفق بود.", "error");
+    } finally {
+      setIsPinningAnimatedWidget(false);
+    }
+  };
+
   const assignedCount = useMemo(
     () =>
       Object.values(dayAssignments).reduce(
@@ -363,8 +421,7 @@ export default function DailyIconsSection() {
             <h3 className="text-sm font-semibold text-text-primary">تقویم آیکون‌های شخصی</h3>
           </div>
           <p className="text-xs leading-5 text-text-secondary">
-            برای هر روز هفته، فاویکان و آیکون میانبر خودت را جداگانه انتخاب کن؛ می‌توانی تصویر ثابت
-            یا GIF بارگذاری کنی.
+            برای هر روز هفته، فاویکان و آیکون میانبر خودت را جداگانه انتخاب کن؛ می‌توانی تصویر ثابت یا GIF بارگذاری کنی.
           </p>
         </div>
         <button
@@ -372,10 +429,7 @@ export default function DailyIconsSection() {
           aria-pressed={isEnabled}
           onClick={() => {
             setDailyIconsEnabled(profileId, !isEnabled);
-            showToast(
-              !isEnabled ? "تغییر خودکار آیکون‌ها فعال شد." : "تغییر خودکار آیکون‌ها غیرفعال شد.",
-              "success",
-            );
+            showToast(!isEnabled ? "تغییر خودکار آیکون‌ها فعال شد." : "تغییر خودکار آیکون‌ها غیرفعال شد.", "success");
           }}
           className={`min-h-10 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
             isEnabled
@@ -423,13 +477,82 @@ export default function DailyIconsSection() {
         {renderSlot("app")}
       </div>
 
+      {isAndroid && animatedWidgetAvailable && (
+        <div className="space-y-3">
+          <Toggle
+            variant="outline"
+            pressed={isAnimatedWidgetEnabled}
+            disabled={!profileId}
+            onPressedChange={handleAnimatedWidgetToggle}
+            aria-label="ویجت متحرک آیکون برنامه"
+            className={`switch-toggle flex h-auto min-h-[3.75rem] w-full items-center justify-between gap-3 whitespace-normal rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 sm:min-h-16 sm:p-4 ${
+              isAnimatedWidgetEnabled
+                ? "border-accent3 bg-card-hover-bg"
+                : "border-border-color bg-card-bg hover:bg-card-hover-bg"
+            }`}
+          >
+            <span className="min-w-0 flex-1 space-y-1 text-right">
+              <span
+                className={`block font-sans text-[13px] font-bold leading-snug transition-colors duration-150 sm:text-sm ${
+                  isAnimatedWidgetEnabled ? "text-accent3" : "text-text-primary"
+                }`}
+              >
+                ویجت متحرک آیکون برنامه
+              </span>
+              <span className="block font-sans text-[11px] font-normal leading-relaxed text-text-secondary sm:text-xs">
+                {isAnimatedWidgetEnabled
+                  ? hasAnimatedAppGif
+                    ? "روشن · GIF انتخاب‌شده در ویجت صفحه اصلی پخش می‌شود"
+                    : "روشن · ویجت فعال است؛ برای حرکت، یک GIF انتخاب کن"
+                  : "خاموش · آیکون معمولی برنامه بدون انیمیشن باقی می‌ماند"}
+              </span>
+            </span>
+            <GrainToggleEffect
+              value={isAnimatedWidgetEnabled}
+              size="sm"
+              onColor="var(--accent3)"
+              offColor="var(--bg-main)"
+              reducedMotion={!animationsEnabled}
+              className="shrink-0"
+            />
+          </Toggle>
+
+          {isAnimatedWidgetEnabled && (
+            <div className="flex flex-col gap-2 rounded-xl border border-accent3/25 bg-accent3-transparent p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs font-semibold text-text-primary">افزودن به صفحه اصلی</p>
+                <p className="text-[11px] leading-5 text-text-secondary">
+                  {appAssignmentCount === 0
+                    ? "ابتدا برای یکی از روزها در جایگاه آیکون میانبر اپلیکیشن تصویر انتخاب کن."
+                    : hasAnimatedAppGif
+                      ? "GIFهای جایگاه آیکون میانبر به حداکثر ۴ فریم کم‌حجم تبدیل می‌شوند؛ سرعت پخش به لانچر Android بستگی دارد."
+                      : "تصاویر فعلی ثابت هستند؛ برای انیمیشن، یک GIF در جایگاه آیکون میانبر اپلیکیشن انتخاب کن."}
+                </p>
+                <p className="text-[11px] leading-5 text-text-muted">
+                  این ویجت مستقل از آیکون APK است. با خاموش‌کردن گزینه، تصویرش به آیکون عادی برمی‌گردد؛ حذف خود ویجت از صفحه اصلی با کاربر است.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                disabled={appAssignmentCount === 0 || isPinningAnimatedWidget}
+                onClick={() => void handlePinAnimatedWidget()}
+                className="shrink-0"
+              >
+                <Smartphone className="size-3.5" aria-hidden="true" />
+                {isPinningAnimatedWidget ? "در حال آماده‌سازی..." : "افزودن ویجت متحرک"}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
       {isAndroid && (
         <div className="flex flex-col gap-2 rounded-xl border border-accent3/25 bg-accent3-transparent p-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-2">
             <Smartphone className="mt-0.5 size-4 shrink-0 text-accent3" aria-hidden="true" />
             <p className="text-xs leading-5 text-text-secondary">
-              میانبر روزانه را یک‌بار به صفحه اصلی اضافه کن؛ Android تصویر همان روز را به‌روزرسانی
-              می‌کند. GIF در میانبر به فریم اول تبدیل می‌شود.
+              میانبر روزانه را یک‌بار به صفحه اصلی اضافه کن؛ Android تصویر همان روز را به‌روزرسانی می‌کند. GIF در میانبر به فریم اول تبدیل می‌شود.
             </p>
           </div>
           <Button
@@ -448,15 +571,10 @@ export default function DailyIconsSection() {
       <div className="space-y-1 rounded-xl border border-border-color/70 bg-card-hover-bg/40 p-3">
         <p className="text-xs font-semibold text-text-primary">نکات سازگاری و حریم خصوصی</p>
         <p className="text-[11px] leading-5 text-text-muted">
-          GIF برای فاویکان در مرورگرهای پشتیبان به‌صورت متحرک نمایش داده می‌شود؛ همه مرورگرها الزاماً
-          انیمیشن فاویکان را اجرا نمی‌کنند. در Android میانبر شخصی قابل تغییر است، نه آیکون اصلی APK؛
-          iOS نیز برای آیکون اصلی فقط تصاویر ازپیش‌قرارگرفته در بسته برنامه را می‌پذیرد.
+          GIF برای فاویکان در مرورگرهای پشتیبان به‌صورت متحرک نمایش داده می‌شود؛ همه مرورگرها الزاماً انیمیشن فاویکان را اجرا نمی‌کنند. در Android میانبر شخصی قابل تغییر است، نه آیکون اصلی APK؛ iOS نیز برای آیکون اصلی فقط تصاویر ازپیش‌قرارگرفته در بسته برنامه را می‌پذیرد.
         </p>
         <p className="text-[11px] leading-5 text-text-muted">
-          تنظیمات انتخاب آیکون برای حساب واردشده جداگانه ذخیره و از مسیر تنظیمات شخصی حساب همگام
-          می‌شود. فایل‌های بارگذاری‌شده (از جمله GIF) در حافظه محلی همین نصب نگهداری می‌شوند و هنوز بین
-          دستگاه‌ها منتقل نمی‌شوند؛ برای انتقال فایل‌ها به دستگاه دیگر باید آن‌ها را همان‌جا دوباره
-          بارگذاری کنی. هیچ‌کدام از این داده‌ها به تنظیمات IoT یا ESP ارسال نمی‌شوند.
+          تنظیمات انتخاب آیکون برای حساب واردشده جداگانه ذخیره و از مسیر تنظیمات شخصی حساب همگام می‌شود. فایل‌های بارگذاری‌شده (از جمله GIF) در حافظه محلی همین نصب نگهداری می‌شوند و هنوز بین دستگاه‌ها منتقل نمی‌شوند؛ برای انتقال فایل‌ها به دستگاه دیگر باید آن‌ها را همان‌جا دوباره بارگذاری کنی. هیچ‌کدام از این داده‌ها به تنظیمات IoT یا ESP ارسال نمی‌شوند.
         </p>
         <p className="text-[11px] leading-5 text-text-muted">
           حداکثر حجم هر فایل {Math.round(DAILY_ICON_MAX_UPLOAD_BYTES / (1024 * 1024))} مگابایت است.

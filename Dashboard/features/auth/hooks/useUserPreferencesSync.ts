@@ -43,6 +43,7 @@ function collectCurrentPreferencesSnapshot(user: AuthUser): UserPreferencesSnaps
     savedTrellisLayouts: [...prefs.savedTrellisLayouts],
     dailyIconAssignments: { ...(prefs.dailyIconAssignmentsByProfile[user.id] ?? {}) },
     dailyIconsEnabled: prefs.dailyIconsEnabledByProfile[user.id] !== false,
+    animatedHomeWidgetEnabled: prefs.animatedHomeWidgetEnabledByProfile[user.id] === true,
   };
 }
 
@@ -84,6 +85,10 @@ function applySnapshotToStores(snapshot: UserPreferencesSnapshot, user: AuthUser
     dailyIconsEnabledByProfile: {
       ...prefs.dailyIconsEnabledByProfile,
       [user.id]: snapshot.dailyIconsEnabled ?? true,
+    },
+    animatedHomeWidgetEnabledByProfile: {
+      ...prefs.animatedHomeWidgetEnabledByProfile,
+      [user.id]: snapshot.animatedHomeWidgetEnabled === true,
     },
     userProfile: {
       profileId: user.id,

@@ -1,5 +1,17 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.35.0 — Optional animated Android home-screen widget
+
+- Adds a separate per-profile opt-in for an animated Android home-screen widget. It defaults to off, synchronizes with the authenticated user's preferences, and does not change the regular installed-app icon or the existing daily shortcut setting.
+- Lets the user explicitly request the 1×1 widget from the Dashboard. The widget follows the weekly app-icon assignments; GIFs are reduced to at most 12 small frames, while static images remain static. Disabling the option makes an already placed widget show the regular app icon; removing the widget itself remains a launcher action.
+- Keeps uploaded image/GIF bytes on the current device. Only the on/off preference and existing icon assignment metadata are synchronized; no image data enters IoT configuration, MQTT/WebSocket messages or ESP32 payloads. Dashboard MINOR release; Native advances independently to 1.10.0.
+
+## Native 1.10.0 — Opt-in animated Android home-screen widget
+
+- Adds a generated Capacitor plugin, AppWidget provider and RemoteViews collection service for a 1×1 home-screen widget. AdapterViewFlipper advances through downscaled PNG frames in the launcher; GIF decoding is capped at four density-aware frames (roughly 42 dp per side).
+- Adds a user-initiated requestPinAppWidget flow and refreshes the widget on local day, time-zone/time and boot changes. No always-running foreground service or periodic 30-minute widget update is introduced.
+- The preference defaults to off. When disabled, an existing widget falls back to the installed app icon; the launcher remains responsible for removing a placed widget. Animation cadence and visibility are launcher-dependent. Native MINOR release; Android versionCode advances to 79234.
+
 ## Dashboard 1.34.0 — Expanded icon catalog for segments, groups and macros
 
 - Expands the line-icon picker from 158 to 279 icons (121 new `lucide-react` icons) across the existing 8 Persian folders, covering kitchen/food, health/sport, pets, transport, office, garden, cleaning, security and cloud/weather variants with Persian labels and bilingual search keywords. The same expanded catalog is shared by segment, group and macro icon selection through `DashboardIconPicker` without changing persisted icon keys, payloads or store contracts.

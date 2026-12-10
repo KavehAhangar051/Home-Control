@@ -53,6 +53,7 @@ flowchart LR
 ### Native and OTA delivery
 
 - The Capacitor host packages the shared static Dashboard plus Native-only plugins and Android configuration.
+- The Android home-screen icon widget is an optional Native AppWidget configured from the Dashboard; its uploaded GIF frames are kept in app-private storage, not in the OTA bundle or device configuration.
 - Dashboard releases distribute web assets as an OTA ZIP.
 - Native releases distribute a signed universal APK, ABI-specific APKs, an AAB, and checksums.
 - A published GitHub Release is the update-discovery boundary. A Git tag, draft Release, or Actions artifact alone is not an available app update.

@@ -178,6 +178,8 @@ export interface UserPreferencesSnapshot {
   /** User-scoped weekday icon selections; uploaded bytes remain in local IndexedDB. */
   dailyIconAssignments?: DailyIconProfileAssignments;
   dailyIconsEnabled?: boolean;
+  /** Optional, per-user opt-in for the Android animated home-screen widget. */
+  animatedHomeWidgetEnabled?: boolean;
 }
 
 export interface AuthActionResult<T = void> {
