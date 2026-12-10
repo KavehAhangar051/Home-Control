@@ -199,7 +199,8 @@ export function planSaveHwModule(params: {
   }
 
   const groupTakenByOtherMod = hwModules.some(
-    (m) => m.moduleId !== existing?.moduleId && resolveSegmentGroup(m.groupName) === resolvedGroupName,
+    (m) =>
+      m.moduleId !== existing?.moduleId && resolveSegmentGroup(m.groupName) === resolvedGroupName,
   );
 
   if (groupTakenByOtherMod) {
@@ -266,9 +267,7 @@ export function planSaveHwModule(params: {
     ) {
       return {
         ...seg,
-        extraGroups: seg.extraGroups.map((g) =>
-          g === existing.groupName ? resolvedGroupName : g,
-        ),
+        extraGroups: seg.extraGroups.map((g) => (g === existing.groupName ? resolvedGroupName : g)),
       };
     }
 
@@ -344,7 +343,11 @@ export function planSaveHwModule(params: {
 
   const nextGroupConfigs = { ...groupConfigs };
 
-  if (existing && existing.groupName !== resolvedGroupName && nextGroupConfigs[existing.groupName]) {
+  if (
+    existing &&
+    existing.groupName !== resolvedGroupName &&
+    nextGroupConfigs[existing.groupName]
+  ) {
     nextGroupConfigs[resolvedGroupName] = nextGroupConfigs[existing.groupName];
     delete nextGroupConfigs[existing.groupName];
   } else if (!nextGroupConfigs[resolvedGroupName]) {
@@ -399,4 +402,3 @@ export function planRemoveHwModule(params: {
     nextGroupsOrder,
   };
 }
-

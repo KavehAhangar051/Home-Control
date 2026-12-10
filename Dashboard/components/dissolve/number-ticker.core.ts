@@ -187,7 +187,7 @@ export function createNumberTicker(
     dir = 1;
 
   const textClass = () =>
-    "dissolve-ticker-text" + (p().textClassName ? " " + p().textClassName : "");
+    `dissolve-ticker-text${p().textClassName ? ` ${p().textClassName}` : ""}`;
 
   /** Row height, separators and glyph widths, measured with the real text style. */
   function measure() {
