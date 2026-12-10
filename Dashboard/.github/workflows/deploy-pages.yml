@@ -132,14 +132,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          deployments="$(gh api --paginate --jq '.[] | @base64' "repos/${REPOSITORY}/deployments?environment=github-pages&per_page=100")"
+          # Deployment history is unbounded, so only inspect the latest records;
+          # querying one status per historical deployment eventually exhausts API limits.
+          deployments="$(gh api --jq '.[] | @base64' "repos/${REPOSITORY}/deployments?environment=github-pages&per_page=20")"
           retired=0
 
           while IFS= read -r encoded; do
             [[ -n "$encoded" ]] || continue
             deployment="$(printf '%s' "$encoded" | base64 --decode)"
             deployment_id="$(jq -r '.id' <<<"$deployment")"
-            state="$(gh api "repos/${REPOSITORY}/deployments/${deployment_id}/statuses?per_page=1" --jq '.[0].state // empty')"
+            latest_status="$(gh api "repos/${REPOSITORY}/deployments/${deployment_id}/statuses?per_page=1" --jq '.[0] // {}')"
+            state="$(jq -r '.state // empty' <<<"$latest_status")"
+            target_url="$(jq -r '.target_url // empty' <<<"$latest_status")"
+
+            # GitHub creates this job's in-progress environment deployment before
+            # running steps. Never retire the deployment belonging to this workflow run.
+            if [[ "$target_url" == *"/actions/runs/${RUN_ID}/"* ]]; then
+              continue
+            fi
 
             # The pages concurrency group guarantees that older in-progress records
             # belong to superseded runs; retire them before deploy-pages creates a new one.
