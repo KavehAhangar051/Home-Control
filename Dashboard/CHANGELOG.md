@@ -1,5 +1,11 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.35.2 — Add-segment form no longer scrolls inside itself
+
+- Removes the double scroll region from the "افزودن قطعه جدید" wizard. The card previously capped itself at 88dvh and put another `overflow-y-auto` box around the step content, so on the Modules page almost every step scrolled inside a box that ordinary page scrolling could not reach and the action row was often clipped. The card now takes its natural height and the workspace scroller is the only scroll owner.
+- Keeps the progress header and step navigation reachable in normal flow, adds `scroll-mt-24`, and scrolls the wizard root into view on step change instead of resetting an inner scroller. Header actions are now "افزودن برد کمکی" plus a compact "بستن" button, so leaving the form no longer depends on the tab bar.
+- No draft state, validation, submission, store or backend behaviour changes; Dashboard-only PATCH release, Native remains 1.10.1.
+
 ## Native 1.10.1 — Android APK preparation fix
 
 - Fixes Java quote escaping in `scripts/native/animated-icon-widget.mjs`, which prevented Node.js from parsing the generated animated-widget plugin during `android:prepare`. The Native pipeline can now proceed to its signing and Gradle build stages; Native PATCH release with Android `versionCode` 79235.

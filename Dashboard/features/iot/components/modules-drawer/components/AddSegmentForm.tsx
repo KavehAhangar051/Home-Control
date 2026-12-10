@@ -118,11 +118,14 @@ export default function AddSegmentForm({
     handleSubmit,
   } = useAddSegmentForm(segments, onAddSegment, onClose, targetPlaceholder);
 
-  const handleNext = useCallback((event: MouseEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    setStepDirection(1);
-    goToNextStep();
-  }, [goToNextStep]);
+  const handleNext = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+      setStepDirection(1);
+      goToNextStep();
+    },
+    [goToNextStep],
+  );
 
   const handlePrev = useCallback(() => {
     setStepDirection(-1);
@@ -159,11 +162,13 @@ export default function AddSegmentForm({
 
   const focusTargetId =
     errorText && errorField !== "form"
-      ? ({
-          "local-pin": "esp32-hardware-pin",
-          "remote-pin": "virtual-remote-pin-input",
-          "output-category": "output-device-category",
-        } as const)[errorField]
+      ? (
+          {
+            "local-pin": "esp32-hardware-pin",
+            "remote-pin": "virtual-remote-pin-input",
+            "output-category": "output-device-category",
+          } as const
+        )[errorField]
       : undefined;
 
   return (
@@ -172,31 +177,44 @@ export default function AddSegmentForm({
         onSubmit={handleSubmit}
         autoComplete="off"
         aria-label="افزودن قطعه جدید"
-        className="flex max-h-[min(88dvh,56rem)] min-h-0 w-full min-w-0 flex-col"
+        data-wizard-root
+        className="flex w-full min-w-0 scroll-mt-24 flex-col"
       >
-        <div className="min-h-0 min-w-0 flex-1 sm:bezel-shell">
-          <Card className="bezel-core flex max-h-[min(88dvh,56rem)] min-h-0 w-full min-w-0 flex-col overflow-hidden !gap-0 !p-3.5 sm:!p-6 lg:!p-7">
-            <header className="shrink-0 space-y-3 pb-3 pt-0.5 sm:space-y-3.5 sm:pb-4 sm:pt-1">
+        <div className="min-w-0 sm:bezel-shell">
+          <Card className="bezel-core flex w-full min-w-0 flex-col overflow-hidden !gap-0 !p-3.5 sm:!p-5 lg:!p-6">
+            <header className="space-y-2.5 pb-3 pt-0.5 sm:space-y-3 sm:pb-3.5 sm:pt-1">
               <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-text-primary">افزودن قطعه جدید</p>
+                <p className="min-w-0 text-sm font-semibold text-text-primary">افزودن قطعه جدید</p>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => openAuxNodeModal()}
+                    className={cn(
+                      "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                      animationsEnabled ? "transition-colors" : "transition-none",
+                      "motion-reduce:transition-none",
+                    )}
+                  >
+                    <Cpu
+                      className="size-3.5 shrink-0 text-accent3"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <span>افزودن برد کمکی</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="بستن فرم افزودن قطعه"
+                    className={cn(
+                      "inline-flex shrink-0 cursor-pointer items-center rounded-lg px-2 py-1.5 text-xs font-medium text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                      animationsEnabled ? "transition-colors" : "transition-none",
+                      "motion-reduce:transition-none",
+                    )}
+                  >
+                    بستن
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openAuxNodeModal()}
-                  className={cn(
-                    "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                    animationsEnabled ? "transition-colors" : "transition-none",
-                    "motion-reduce:transition-none",
-                  )}
-                >
-                  <Cpu
-                    className="size-3.5 shrink-0 text-accent3"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span>افزودن برد کمکی</span>
-                </button>
               </div>
 
               <ProgressSteps
@@ -216,11 +234,8 @@ export default function AddSegmentForm({
               </p>
             </header>
 
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col space-y-3">
-              <div
-                data-wizard-scroll
-                className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain scroll-py-4"
-              >
+            <div className="flex min-w-0 flex-col space-y-3">
+              <div className="min-w-0">
                 <AutoHeight
                   deps={[step, selectedType, sourceMode, showPwmAdvanced]}
                   observeContentMutations

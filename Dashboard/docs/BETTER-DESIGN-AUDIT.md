@@ -177,8 +177,9 @@ No product behavior, device contract or release metadata was changed by this aud
 
 ### Changes
 
-- The wizard card is now a bounded flex column sized against the dynamic viewport. Its progress/header and action footer stay visible while the active step content scrolls independently.
-- The step viewport uses vertical overflow with `overscroll-contain`, preventing scroll gestures at its boundaries from chaining to the surrounding page.
+- ~~The wizard card is now a bounded flex column sized against the dynamic viewport. Its progress/header and action footer stay visible while the active step content scrolls independently.~~
+  **Superseded (10 December 2026):** the bounded inner step viewport was removed. On the Modules page the surrounding workspace is already the page's scroll owner, so a fixed `88dvh` card plus an inner `overflow-y-auto` region produced a "box inside a box" that scrolled on almost every step and could not be reached with ordinary page scrolling. The card is now normal height and the single scroll owner is the workspace container; step changes scroll the wizard root into view with `scroll-mt-24` clearance instead of resetting an inner scroller.
+- ~~The step viewport uses vertical overflow with `overscroll-contain`, preventing scroll gestures at its boundaries from chaining to the surrounding page.~~ There is no inner step viewport any more, so there is no scroll-chain boundary to contain.
 - Every step frame exposes a named group and receives programmatic focus only after the keyed step has mounted (including the presence transition). The scroll region returns to its top when the step changes.
 - Hardware validation focus is resolved inside the mounted step frame, so a lazy-loaded hardware step does not race the parent effect. A field-specific error target receives focus; otherwise the step group does.
 - The existing hook-owned draft state, navigation unlock rules, lazy loading, hardware validation and final submission flow remain intact.
