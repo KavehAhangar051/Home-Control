@@ -3,6 +3,30 @@
 // Title: Emoji Picker
 // Description: Shadcn emoji picker with search, shortcodes, skin tones, frequently used and custom emoji, a category bar, a virtualized grid and 28 data languages.
 import {
+  CarIcon,
+  ClockIcon,
+  CoffeeIcon,
+  FlagIcon,
+  HeartIcon,
+  LeafIcon,
+  LightbulbIcon,
+  SearchIcon,
+  SmileIcon,
+  SmilePlusIcon,
+  SparklesIcon,
+  UserRoundIcon,
+  VolleyballIcon,
+  XIcon,
+} from "lucide-react";
+import type {
+  ComponentProps,
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  ReactNode,
+  Ref,
+  RefObject,
+} from "react";
+import {
   createContext,
   useCallback,
   useContext,
@@ -14,19 +38,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type {
-  ComponentProps,
-  CSSProperties,
-  KeyboardEvent as ReactKeyboardEvent,
-  ReactNode,
-  Ref,
-  RefObject,
-} from "react";
-import { cn } from "@/lib/utils";
-import { isJsonNumber, isJsonObject, isJsonString, isJsonValue, type JsonValue } from "@/lib/json";
-
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -53,22 +65,10 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  CarIcon,
-  ClockIcon,
-  CoffeeIcon,
-  FlagIcon,
-  HeartIcon,
-  LeafIcon,
-  LightbulbIcon,
-  SearchIcon,
-  SmileIcon,
-  SmilePlusIcon,
-  SparklesIcon,
-  UserRoundIcon,
-  VolleyballIcon,
-  XIcon,
-} from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { isJsonNumber, isJsonObject, isJsonString, isJsonValue, type JsonValue } from "@/lib/json";
+import { cn } from "@/lib/utils";
+import { bare, getEmojiValue, isEmojiBareMatch, searchEmojis } from "./emoji-picker-search";
 
 /* -------------------------------------------------------------------------- */
 /*                                    Types                                   */
@@ -731,210 +731,7 @@ function useEmojiSupport(data: EmojiPickerData | null, setting: number | "auto")
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*                                   Search                                   */
-/* -------------------------------------------------------------------------- */
-
-/* Accents drop, and hiragana reads as katakana, so ねこ finds ネコ. */
-const fold = (text: string) =>
-  text
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[\u3041-\u3096]/g, (kana) => String.fromCharCode(kana.charCodeAt(0) + 0x60));
-
-type SearchIndex = {
-  label: string;
-  words: string[];
-  tags: string[];
-  shortcodes: string[];
-};
-
-const searchIndexCache = new WeakMap<EmojiPickerEmoji, SearchIndex>();
-
-function searchIndexOf(emoji: EmojiPickerEmoji) {
-  let index = searchIndexCache.get(emoji);
-
-  if (!index) {
-    const label = fold(emoji.label);
-    index = {
-      label,
-      words: label.split(SEARCH_SPLIT_RE).filter(Boolean),
-      tags: emoji.tags.map(fold),
-      shortcodes: emoji.shortcodes.map(fold),
-    };
-    searchIndexCache.set(emoji, index);
-  }
-
-  return index;
-}
-
-const SEARCH_SPLIT_RE = /[\s:,-]+/;
-const QUERY_COLON_RE = /:/g;
-const QUERY_SPACE_RE = /\s+/;
-const VS16_RE = /\uFE0F/g;
-
-/* Best field match for one term: exact beats a prefix beats a substring, and
-   a name or shortcode beats a keyword. */
-function scoreTerm(index: SearchIndex, term: string) {
-  let best = 0;
-
-  if (index.label === term) {
-    best = 100;
-  }
-
-  const shortcodes = index.shortcodes;
-
-  for (let i = 0; i < shortcodes.length; i += 1) {
-    const code = shortcodes[i];
-
-    if (code === term) {
-      return 100;
-    }
-
-    if (code.startsWith(term)) {
-      if (80 > best) best = 80;
-    } else if (code.includes(term) && 30 > best) {
-      best = 30;
-    }
-  }
-
-  if (best < 75 && index.label.startsWith(term)) best = 75;
-
-  if (best < 70) {
-    const words = index.words;
-
-    for (let i = 0; i < words.length; i += 1) {
-      if (words[i].startsWith(term)) {
-        best = 70;
-        break;
-      }
-    }
-  }
-
-  if (best < 60) {
-    const tags = index.tags;
-
-    for (let i = 0; i < tags.length; i += 1) {
-      const tag = tags[i];
-
-      if (tag === term) {
-        best = 60;
-        break;
-      }
-
-      if (tag.startsWith(term)) {
-        if (50 > best) best = 50;
-      } else if (tag.includes(term) && 20 > best) {
-        best = 20;
-      }
-    }
-  }
-
-  if (best === 0 && index.label.includes(term)) best = 35;
-
-  return best;
-}
-
-function hasNonAsciiChar(text: string): boolean {
-  for (let i = 0; i < text.length; i += 1) {
-    if (text.charCodeAt(i) > 127) return true;
-  }
-
-  return false;
-}
-
-/**
- * Ranks emoji against a query. Every word must match the name, a keyword or
- * a shortcode; colons around a shortcode are ignored, so `:thumbsup:` works.
- * Ties keep the input order.
- */
-function searchEmojis(
-  emojis: EmojiPickerEmoji[],
-  query: string,
-  options: { limit?: number } = {},
-): EmojiPickerEmoji[] {
-  const rawTerms = fold(query).replace(QUERY_COLON_RE, " ").split(QUERY_SPACE_RE);
-  const terms: string[] = [];
-
-  for (let i = 0; i < rawTerms.length; i += 1) {
-    if (rawTerms[i]) terms.push(rawTerms[i]);
-  }
-
-  if (terms.length === 0) return [];
-
-  const exact = query.trim();
-  const checkExactEmoji = exact.length > 0 && hasNonAsciiChar(exact);
-  const exactBare = checkExactEmoji ? bare(exact) : "";
-  const scored: Array<{ emoji: EmojiPickerEmoji; score: number; at: number }> = [];
-
-  for (let at = 0; at < emojis.length; at += 1) {
-    const emoji = emojis[at];
-
-    if (checkExactEmoji && isEmojiBareMatch(emoji, exactBare)) {
-      scored.push({ emoji, score: 1000, at });
-      continue;
-    }
-
-    const index = searchIndexOf(emoji);
-    let score = 0;
-    let matched = true;
-
-    for (let t = 0; t < terms.length; t += 1) {
-      const termScore = scoreTerm(index, terms[t]);
-
-      if (termScore === 0) {
-        matched = false;
-        break;
-      }
-
-      score += termScore;
-    }
-
-    if (matched) {
-      scored.push({ emoji, score, at });
-    }
-  }
-
-  scored.sort((a, b) => b.score - a.score || a.at - b.at);
-
-  const limit =
-    options.limit === undefined ? scored.length : Math.min(options.limit, scored.length);
-
-  const ranked: EmojiPickerEmoji[] = [];
-
-  for (let i = 0; i < limit; i += 1) {
-    ranked.push(scored[i].emoji);
-  }
-
-  return ranked;
-}
-
-/** The value a pick stores: the toned native emoji, or `:shortcode:` for a custom one. */
-function getEmojiValue(emoji: EmojiPickerEmoji, skinTone: EmojiPickerSkinTone = 0): string {
-  if (emoji.src) return `:${emoji.shortcodes[0] ?? emoji.id}:`;
-
-  return (skinTone > 0 && emoji.skins?.[skinTone - 1]) || emoji.emoji;
-}
-
-/* emojibase writes the fully qualified form (thumbs up with VS16), while
-   stored text and older data often carry the bare one, so values compare
-   without the selector. */
-const bare = (text: string) => (text.includes("\uFE0F") ? text.replace(VS16_RE, "") : text);
-
-function isEmojiBareMatch(emoji: EmojiPickerEmoji, targetBare: string) {
-  if (bare(getEmojiValue(emoji)) === targetBare) return true;
-
-  const skins = emoji.skins;
-
-  if (!skins) return false;
-
-  for (let i = 0; i < skins.length; i += 1) {
-    if (bare(skins[i]) === targetBare) return true;
-  }
-
-  return false;
-}
+/* Search, normalization, and ranking live in `emoji-picker-search.ts`. */
 
 /** Whether a stored value is this emoji: any tone, with or without VS16. */
 function isEmojiValue(emoji: EmojiPickerEmoji, value: string) {
