@@ -1,9 +1,9 @@
 import { getIoTStoreSnapshot } from "../storeBridge";
 import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 
-export const BLE_SERVICE_UUID = "6f7d0001-7a2b-4f5a-9c31-4a434841454d";
-export const BLE_COMMAND_UUID = "6f7d0002-7a2b-4f5a-9c31-4a434841454d";
-export const BLE_DATA_UUID = "6f7d0003-7a2b-4f5a-9c31-4a434841454d";
+const BLE_SERVICE_UUID = "6f7d0001-7a2b-4f5a-9c31-4a434841454d";
+const BLE_COMMAND_UUID = "6f7d0002-7a2b-4f5a-9c31-4a434841454d";
+const BLE_DATA_UUID = "6f7d0003-7a2b-4f5a-9c31-4a434841454d";
 const MAX_COMMAND_BYTES = 244;
 
 export interface BleConnectionSnapshot {

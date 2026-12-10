@@ -19,6 +19,7 @@ on:
 permissions:
   contents: read
   pages: write
+  deployments: write
   id-token: write
 
 concurrency:
@@ -123,6 +124,34 @@ jobs:
     runs-on: ubuntu-26.04
     needs: build
     steps:
+      - name: Retire superseded in-progress Pages deployments
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          deployments="$(gh api --paginate --jq '.[] | @base64' "repos/${REPOSITORY}/deployments?environment=github-pages&per_page=100")"
+          retired=0
+
+          while IFS= read -r encoded; do
+            [[ -n "$encoded" ]] || continue
+            deployment="$(printf '%s' "$encoded" | base64 --decode)"
+            deployment_id="$(jq -r '.id' <<<"$deployment")"
+            state="$(gh api "repos/${REPOSITORY}/deployments/${deployment_id}/statuses?per_page=1" --jq '.[0].state // empty')"
+
+            # The pages concurrency group guarantees that older in-progress records
+            # belong to superseded runs; retire them before deploy-pages creates a new one.
+            if [[ "$state" != "in_progress" ]]; then
+              continue
+            fi
+
+            gh api --method POST "repos/${REPOSITORY}/deployments/${deployment_id}/statuses" -f state=inactive -f description="Superseded by GitHub Pages workflow run ${RUN_ID}" -F auto_inactive=false >/dev/null
+            retired=$((retired + 1))
+          done <<< "$deployments"
+
+          echo "Retired ${retired} superseded in-progress Pages deployment(s)." >> "$GITHUB_STEP_SUMMARY"
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5.0.1

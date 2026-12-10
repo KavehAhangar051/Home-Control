@@ -1,6 +1,5 @@
 import {
   extractOrderedSemanticTokens,
-  isHumanAddressedSpeech,
   isVoicePhraseNegated,
   isVoiceStatusQuestion,
   normalizeStrictVoicePhrase,
@@ -109,44 +108,6 @@ export function computePrecomputedPhoneticSimilarity(
 
   if (compactA !== phoneticA || compactB !== phoneticB) {
     const compactScore = computeSimilarity(compactA, compactB, minThreshold);
-
-    if (compactScore > best) {
-      best = compactScore;
-    }
-  }
-
-  return best;
-}
-
-/**
- * Computes phonetic + spaceless-compact similarity so Persian ASR word splits
- * (e.g. "اشپز خونه" vs "آشپزخانه" or "اشپرخانه") score accurately without weakening
- * rejection of unrelated phrases.
- */
-export function computePersianPhoneticSimilarity(
-  a: string,
-  b: string,
-  minThreshold: number,
-  normalizePhonetics: PhoneticNormalizer,
-  computeSimilarity: SimilarityScorer,
-): number {
-  const phoneticA = normalizePhonetics(a);
-  const phoneticB = normalizePhonetics(b);
-
-  if (!phoneticA || !phoneticB) return 0;
-
-  if (phoneticA === phoneticB) return 1;
-
-  let best = computeSimilarity(phoneticA, phoneticB, minThreshold);
-
-  if (best >= 0.98) return best;
-
-  const compactA = phoneticA.replaceAll(" ", "");
-  const compactB = phoneticB.replaceAll(" ", "");
-
-  if (compactA !== phoneticA || compactB !== phoneticB) {
-    const compactScore =
-      compactA === compactB ? 1 : computeSimilarity(compactA, compactB, minThreshold);
 
     if (compactScore > best) {
       best = compactScore;
@@ -338,47 +299,6 @@ export function scorePreparedCustomCommand(
   }
 
   return best >= effectiveThreshold ? best : 0;
-}
-
-/**
- * Matches a custom semantic voice command against either the full utterance or a
- * sliding sub-window inside longer natural Persian conversation while enforcing
- * polarity ("روشن" vs "خاموش") and negation ("نکن"/"نشه") safety.
- */
-export function scoreSemanticCustomCommand(
-  commandPhrase: string,
-  transcript: string,
-  baseThreshold: number,
-  conversationalMode: boolean,
-  normalizePhonetics: PhoneticNormalizer,
-  computeSimilarity: SimilarityScorer,
-  precomputedTranscriptTokens?: ReadonlyArray<string>,
-): number {
-  if (isHumanAddressedSpeech(transcript)) return 0;
-
-  const compiled = compileCustomCommandDescriptor(
-    commandPhrase,
-    baseThreshold,
-    baseThreshold,
-    normalizePhonetics,
-  );
-
-  if (!compiled) return 0;
-
-  const state = prepareTranscriptMatchState(
-    transcript,
-    normalizePhonetics,
-    precomputedTranscriptTokens,
-  );
-
-  return scorePreparedCustomCommand(
-    compiled,
-    state,
-    conversationalMode,
-    normalizePhonetics,
-    computeSimilarity,
-    baseThreshold,
-  );
 }
 
 /**
