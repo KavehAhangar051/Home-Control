@@ -82,7 +82,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - Dissolve Runtime Code Splitting (1 December 2026)
 - Mobile Dock First-Paint Continuity (1 December 2026)
 - 3D Spatial View Display Mode (`spatial`) (1 December 2026)
-- Dashboard motion preference (2 December 2026)
+- Dashboard motion preference and configurable tab-selection effects (10 December 2026)
 - Idle compositor-hint release (3 December 2026)
 - Spatial group selector reuse (4 December 2026)
 - Spatial and Trellis indexed segment lookup (4 December 2026)

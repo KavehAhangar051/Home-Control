@@ -1,7 +1,10 @@
 "use client";
 
+import { useId } from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { Select } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
+import { usePreferencesStore } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
 import { triggerHaptic } from "@/lib/haptics";
 
@@ -14,6 +17,10 @@ export default function AnimationsToggle({
   animationsEnabled,
   setAnimationsEnabled,
 }: AnimationsToggleProps) {
+  const tabMotionSelectId = useId();
+  const tabMotionStyle = usePreferencesStore((state) => state.tabMotionStyle);
+  const setTabMotionStyle = usePreferencesStore((state) => state.setTabMotionStyle);
+
   const handleToggle = () => {
     const nextVal = !animationsEnabled;
     setAnimationsEnabled(nextVal);
@@ -60,16 +67,46 @@ export default function AnimationsToggle({
         />
       </Toggle>
       {animationsEnabled && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 sm:px-2">
-          <span className="text-[11px] sm:text-xs font-medium text-text-secondary">
-            نرخ فریم انیمیشن
-          </span>
-          <span
-            className="inline-flex h-7 items-center justify-center rounded-lg border border-accent3 bg-accent3 px-2.5 text-[11px] sm:text-xs font-mono font-bold tabular-nums text-accent3-foreground"
-            dir="ltr"
-          >
-            60 FPS
-          </span>
+        <div className="space-y-3 px-1 sm:px-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] sm:text-xs font-medium text-text-secondary">
+              نرخ فریم انیمیشن
+            </span>
+            <span
+              className="inline-flex h-7 items-center justify-center rounded-lg border border-accent3 bg-accent3 px-2.5 text-[11px] sm:text-xs font-mono font-bold tabular-nums text-accent3-foreground"
+              dir="ltr"
+            >
+              60 FPS
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor={tabMotionSelectId}
+              className="block text-xs font-medium text-text-secondary"
+            >
+              حرکت دکمه‌های تب
+            </label>
+            <Select
+              id={tabMotionSelectId}
+              value={tabMotionStyle}
+              onChange={(event) => {
+                const nextStyle = event.target.value;
+                if (
+                  nextStyle === "glide" ||
+                  nextStyle === "block-fill" ||
+                  nextStyle === "static"
+                ) {
+                  setTabMotionStyle(nextStyle);
+                }
+              }}
+              aria-label="سبک حرکت دکمه‌های تب"
+              size="sm"
+            >
+              <option value="glide">حرکت نشانگر</option>
+              <option value="block-fill">پرشدن پله‌ای</option>
+              <option value="static">ساده و بی‌حرکت</option>
+            </Select>
+          </div>
         </div>
       )}
     </div>

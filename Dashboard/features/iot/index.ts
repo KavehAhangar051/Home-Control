@@ -19,6 +19,7 @@ export type {
   GroupPersonalization,
   SavedTrellisLayout,
   SegmentPersonalization,
+  TabMotionStyle,
   UserProfile,
   UserProfileGender,
 } from "./hooks/usePreferencesStore";

@@ -74,6 +74,8 @@ export interface GroupPersonalization {
   backgroundPattern?: GroupBackgroundPattern;
 }
 
+export type TabMotionStyle = "glide" | "block-fill" | "static";
+
 export interface PreferencesStoreState {
   /** Browser-local dashboard layout and appearance; never synchronized to the ESP/Cloudflare config. */
   groupsOrder: string[];
@@ -97,6 +99,8 @@ export interface PreferencesStoreState {
   darkBlackness: number;
   lightWhiteness: number;
   animationsEnabled: boolean;
+  tabMotionStyle: TabMotionStyle;
+  setTabMotionStyle: (style: TabMotionStyle) => void;
   /** Browser-local visibility preference for per-segment settings menus. */
   showSegmentSettingsMenus: boolean;
   setShowSegmentSettingsMenus: (enabled: boolean) => void;
@@ -246,6 +250,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           darkBlackness: 70,
           lightWhiteness: 70,
           animationsEnabled: true,
+          tabMotionStyle: "glide",
+          setTabMotionStyle: (tabMotionStyle) => set({ tabMotionStyle }),
           showSegmentSettingsMenus: true,
           setShowSegmentSettingsMenus: (showSegmentSettingsMenus) =>
             set({ showSegmentSettingsMenus }),
@@ -516,6 +522,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             darkBlackness: state.darkBlackness,
             lightWhiteness: state.lightWhiteness,
             animationsEnabled: state.animationsEnabled,
+            tabMotionStyle: state.tabMotionStyle,
             showSegmentSettingsMenus: state.showSegmentSettingsMenus,
             segmentPersonalizations: state.segmentPersonalizations,
             groupPersonalizations: state.groupPersonalizations,

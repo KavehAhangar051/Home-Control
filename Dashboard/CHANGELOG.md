@@ -1,5 +1,9 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.37.5 — Choose a tab selection effect
+
+- Adds persisted dashboard choices for the shared tab controls: a gliding indicator, a stepped background fill, or a static selected state. Only one effect runs at once; disabling dashboard animations forces the static state. Dashboard-only PATCH; Native remains 1.10.1.
+
 ## Dashboard 1.37.4 — Keep mobile dock panels aligned
 
 - Prevents the Modules and Automations popover panels from becoming narrower than the mobile dock bar by enforcing the measured bar width as their minimum width. Navigation and automation behavior are unchanged. Dashboard-only PATCH release; Native remains 1.10.1.
