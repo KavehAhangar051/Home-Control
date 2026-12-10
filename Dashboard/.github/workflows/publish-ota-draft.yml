@@ -4,20 +4,21 @@ on:
   workflow_run:
     workflows: ["Publish OTA Bundle"]
     types: [completed]
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/ota-release.yml"
-      - ".github/workflows/publish-ota-draft.yml"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Optional dashboard-vX.Y.Z tag; defaults to version.json"
-        required: false
+        description: "Exact existing dashboard-vX.Y.Z tag to recover"
+        required: true
+        type: string
+      run_id:
+        description: "Original Publish OTA Bundle workflow run ID containing Home-Control-OTA-Bundle"
+        required: true
         type: string
 
 permissions:
   contents: write
+  actions: read
+  attestations: read
 
 concurrency:
   group: finalize-ota-draft
@@ -25,114 +26,126 @@ concurrency:
 
 jobs:
   finalize:
-    name: Verify and publish an existing OTA draft
+    name: Recover and publish the verified OTA release
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'failure' && startsWith(github.event.workflow_run.head_branch, 'dashboard-v'))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: Check out Dashboard
-        uses: actions/checkout@v7
+      - name: Download the exact original OTA artifact
+        uses: actions/download-artifact@v8
         with:
-          ref: main
+          name: Home-Control-OTA-Bundle
+          path: release-assets
+          run-id: ${{ github.event.workflow_run.id || inputs.run_id }}
+          github-token: ${{ github.token }}
 
-      - name: Verify and publish matching OTA draft
+      - name: Verify provenance, immutable tag, and recover the Release
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED_TAG: ${{ github.event.inputs.tag || '' }}
+          REQUESTED_TAG: ${{ github.event.workflow_run.head_branch || inputs.tag }}
+          SOURCE_RUN_SHA: ${{ github.event.workflow_run.head_sha || '' }}
+        shell: bash
         run: |
           set -euo pipefail
-          VERSION="$(node -p "require('./version.json').dashboard")"
-          TAG="${REQUESTED_TAG:-dashboard-v$VERSION}"
+
+          TAG="$REQUESTED_TAG"
           if [[ ! "$TAG" =~ ^dashboard-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::Invalid Dashboard release tag: $TAG"
             exit 1
           fi
 
-          gh_api_with_retry() {
-            local attempt=1
-            local response_file error_file status
-            response_file="$(mktemp)"
-            error_file="$(mktemp)"
+          ZIP="release-assets/home-control-ota.zip"
+          test -s "$ZIP"
+          unzip -t -q "$ZIP"
 
-            while (( attempt <= 4 )); do
-              if gh api "$@" >"$response_file" 2>"$error_file"; then
-                cat "$response_file"
-                rm -f "$response_file" "$error_file"
-                return 0
-              else
-                status=$?
-              fi
+          gh attestation verify "$ZIP" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ota-release.yml" \
+            --source-ref "refs/tags/$TAG"
 
-              if grep -Eqi 'HTTP 404|Not Found' "$error_file"; then
-                cat "$error_file" >&2
-                rm -f "$response_file" "$error_file"
-                return 4
-              fi
-
-              if ! grep -Eqi 'HTTP 429|HTTP 502|HTTP 503|HTTP 504|Server Error|secondary rate limit|timed out|connection reset' "$error_file"; then
-                cat "$error_file" >&2
-                rm -f "$response_file" "$error_file"
-                return "$status"
-              fi
-
-              if (( attempt == 4 )); then
-                cat "$error_file" >&2
-                rm -f "$response_file" "$error_file"
-                return "$status"
-              fi
-
-              BACKOFF=$((15 * attempt))
-              echo "::warning::Transient GitHub API failure; retrying in ${BACKOFF}s (attempt $((attempt + 1))/4)." >&2
-              sleep "$BACKOFF"
-              attempt=$((attempt + 1))
-            done
-
-            rm -f "$response_file" "$error_file"
-            return 1
-          }
-
-          RELEASE_ID="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId' 2>/dev/null || true)"
-          if [[ -z "$RELEASE_ID" ]]; then
-            echo "No release exists for $TAG; nothing to finalize."
-            exit 0
+          TAG_SHA="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq '.sha')"
+          if [[ ! "$TAG_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not resolve the immutable tag $TAG to a commit."
+            exit 1
           fi
-
-          RELEASE_JSON="$(gh_api_with_retry "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
-          IS_DRAFT="$(jq -r '.draft // false' <<<"$RELEASE_JSON")"
-          if [[ "$IS_DRAFT" != "true" ]]; then
-            echo "Release $TAG is already published; nothing to finalize."
-            exit 0
-          fi
-
-          printf '%s\n' "$RELEASE_JSON" > release.json
-          if TAG_COMMIT="$(gh_api_with_retry "repos/$GITHUB_REPOSITORY/commits/$TAG")"; then
-            TAG_SHA="$(jq -r '.sha // empty' <<<"$TAG_COMMIT")"
-          else
-            echo "::error::Could not resolve the immutable Git tag $TAG."
+          if [[ -n "$SOURCE_RUN_SHA" && "$SOURCE_RUN_SHA" != "$TAG_SHA" ]]; then
+            echo "::error::The original workflow run SHA does not match the immutable tag."
             exit 1
           fi
 
-          python3 - "$TAG" "$TAG_SHA" <<'PY'
+          LOCAL_SHA="$(sha256sum "$ZIP" | awk '{print $1}')"
+          LOCAL_SIZE="$(stat -c '%s' "$ZIP")"
+          VERSION="${TAG#dashboard-v}"
+          TITLE="Home Control Dashboard $VERSION"
+          NOTES="$(cat <<EOF
+          Home Control Dashboard OTA release.
+
+          - SemVer version: $VERSION
+          - Source commit: $TAG_SHA
+          - Package: verified web assets only; Native Android code and plugins are distributed separately.
+          - Recovery: finalized from the original attested workflow artifact.
+          EOF
+          )"
+
+          RELEASE_ID="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId' 2>/dev/null || true)"
+          if [[ -z "$RELEASE_ID" ]]; then
+            echo "No Release exists for $TAG; creating a draft from the verified artifact."
+            gh release create "$TAG" --title "$TITLE" --notes "$NOTES" --verify-tag --draft --repo "$GITHUB_REPOSITORY"
+            RELEASE_ID="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId')"
+          fi
+          test -n "$RELEASE_ID"
+
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release-before.json
+          RELEASE_TAG="$(jq -r '.tag_name // empty' release-before.json)"
+          IS_DRAFT="$(jq -r '.draft // false' release-before.json)"
+          if [[ "$RELEASE_TAG" != "$TAG" ]]; then
+            echo "::error::Release tag mismatch: expected $TAG, received $RELEASE_TAG."
+            exit 1
+          fi
+
+          EXISTING="$(jq -r '.assets[]? | select(.name == "home-control-ota.zip") | .digest // empty' release-before.json | head -n 1)"
+          if [[ -n "$EXISTING" && "${EXISTING,,}" != "sha256:$LOCAL_SHA" ]]; then
+            echo "::error::The existing OTA asset digest differs from the verified recovery artifact. Published assets are immutable; refusing replacement."
+            exit 1
+          fi
+
+          if [[ "$IS_DRAFT" == "false" ]]; then
+            if [[ "$EXISTING" != "sha256:$LOCAL_SHA" ]]; then
+              echo "::error::The published Release is missing the expected OTA asset; refusing to mutate a published Release."
+              exit 1
+            fi
+            echo "The matching Release is already published with the verified OTA ZIP."
+            exit 0
+          fi
+
+          if [[ -z "$EXISTING" ]]; then
+            gh release upload "$TAG" "$ZIP" --repo "$GITHUB_REPOSITORY"
+          fi
+
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release-after.json
+          python3 - "$TAG" "$LOCAL_SHA" "$LOCAL_SIZE" <<'PY'
           import json
           import re
           import sys
           from pathlib import Path
 
-          tag, tag_sha = sys.argv[1:3]
-          release = json.loads(Path("release.json").read_text())
+          tag, digest, size = sys.argv[1:4]
+          release = json.loads(Path("release-after.json").read_text())
           if release.get("tag_name") != tag or not release.get("draft"):
-              raise SystemExit("The selected release is not the expected draft.")
-          if not re.fullmatch(r"[0-9a-f]{40}", tag_sha):
-              raise SystemExit("The selected immutable Git tag could not be resolved to a commit.")
+              raise SystemExit("Release is not the expected draft bound to the immutable tag.")
           asset = next((item for item in release.get("assets", []) if item.get("name") == "home-control-ota.zip"), None)
           if asset is None:
-              raise SystemExit("The OTA draft is missing home-control-ota.zip.")
-          if not re.fullmatch(r"sha256:[a-f0-9]{64}", asset.get("digest") or "", re.I):
-              raise SystemExit("The OTA asset does not have a valid SHA-256 digest.")
-          if asset.get("size", 0) <= 0 or not asset.get("browser_download_url", "").startswith("https://github.com/"):
-              raise SystemExit("The OTA asset metadata is invalid.")
-          print("Verified OTA draft is bound to the existing immutable tag, with ZIP asset and SHA-256 digest.")
+              raise SystemExit("Release is missing home-control-ota.zip.")
+          if (asset.get("digest") or "").lower() != "sha256:" + digest:
+              raise SystemExit("Published OTA asset digest does not match the verified artifact.")
+          if asset.get("size") != int(size) or asset.get("size", 0) <= 0:
+              raise SystemExit("Published OTA asset size is invalid.")
+          if not (asset.get("browser_download_url") or "").startswith("https://github.com/"):
+              raise SystemExit("Published OTA asset URL is not an official GitHub download URL.")
+          if not re.fullmatch(r"[0-9a-f]{64}", digest):
+              raise SystemExit("Local OTA SHA-256 is invalid.")
+          print("Exact tag, package digest, size and official download URL verified.")
           PY
 
-          gh_api_with_retry --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
-          echo "Published verified OTA release $TAG."
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
+          echo "Published recovered OTA Release $TAG."
