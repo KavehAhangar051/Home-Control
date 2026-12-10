@@ -1,17 +1,15 @@
 "use client";
 
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { Activity, ShieldCheck } from "@/components/ui/hugeicons-groups/controls";
 import {
-  Ban,
-  CheckCircle2,
-  FileText,
-  KeyRound,
+  CheckCircle,
+  ChevronLeft,
+  Lock,
+  Plus,
   RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
-  UserPlus,
-  Users,
-} from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
+  XCircle,
+} from "@/components/ui/hugeicons-groups/shell";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { HoldConfirmButton } from "@/components/microinteractions/hold-confirm";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
@@ -141,6 +139,10 @@ export function UsersManagementWorkspace() {
   const formId = useId();
   const [activeTab, setActiveTab] = useState<UsersTabId>("users");
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [mobileUsersView, setMobileUsersView] = useState<"list" | "detail">("list");
+  const userListHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const userDetailHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const pendingMobileFocusRef = useRef<"list" | "detail" | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
 
   const [newDisplayName, setNewDisplayName] = useState("");
@@ -182,6 +184,24 @@ export function UsersManagementWorkspace() {
   }, [selectedUserId, users]);
 
   useEffect(() => {
+    const target = pendingMobileFocusRef.current;
+    if (!target) return;
+
+    if (target === "list" && mobileUsersView !== "list") return;
+    if (
+      target === "detail" &&
+      (mobileUsersView !== "detail" ||
+        !selectedUserId ||
+        resolvedSelectedUser?.id !== selectedUserId)
+    ) {
+      return;
+    }
+
+    pendingMobileFocusRef.current = null;
+    (target === "list" ? userListHeadingRef.current : userDetailHeadingRef.current)?.focus();
+  }, [mobileUsersView, selectedUserId, resolvedSelectedUser?.id]);
+
+  useEffect(() => {
     if (!resolvedSelectedUser || resolvedSelectedUser.role === "owner") {
       setDraft(null);
       setShowResetPassword(false);
@@ -215,6 +235,17 @@ export function UsersManagementWorkspace() {
     () => segments.filter((seg) => seg.type !== "placeholder"),
     [segments],
   );
+
+  const handleSelectUser = useCallback((userId: string) => {
+    pendingMobileFocusRef.current = "detail";
+    setSelectedUserId(userId);
+    setMobileUsersView("detail");
+  }, []);
+
+  const handleBackToUsers = useCallback(() => {
+    pendingMobileFocusRef.current = "list";
+    setMobileUsersView("list");
+  }, []);
 
   const handleTabChange = useCallback(
     (nextTab: string) => {
@@ -282,7 +313,9 @@ export function UsersManagementWorkspace() {
     setNewPassword("");
     setNewRole("member");
     setShowCreateForm(false);
+    pendingMobileFocusRef.current = "detail";
     setSelectedUserId(result.data.id);
+    setMobileUsersView("detail");
     showToast(`حساب «${result.data.profile.displayName}» ساخته شد.`, "success");
     void loadAuditLogs();
   };
@@ -360,6 +393,8 @@ export function UsersManagementWorkspace() {
     }
 
     setSelectedUserId(null);
+    pendingMobileFocusRef.current = "list";
+    setMobileUsersView("list");
     showToast(`کاربر «${deletedName}» حذف شد.`, "success");
     void loadAuditLogs();
   };
@@ -396,7 +431,7 @@ export function UsersManagementWorkspace() {
     return (
       <Container size="lg" dir="rtl" className="mx-auto max-w-3xl py-6 text-right">
         <div className="rounded-2xl border border-destructive/35 bg-card-bg p-6 text-center shadow-sm">
-          <ShieldAlert className="mx-auto size-9 text-destructive" aria-hidden="true" />
+          <Lock className="mx-auto size-9 text-destructive" aria-hidden="true" />
           <h1 className="mt-3 text-base font-bold text-text-primary">
             دسترسی محدود به رئیس سامانه
           </h1>
@@ -415,36 +450,40 @@ export function UsersManagementWorkspace() {
     <Container
       size="lg"
       dir="rtl"
-      className="@container/workspace mx-auto max-w-5xl space-y-4 px-0 py-1 text-right sm:space-y-6 sm:px-4 sm:py-6 lg:px-6"
+      className="@container/workspace mx-auto max-w-5xl space-y-4 px-0 pt-1 pb-6 text-right sm:space-y-6 sm:px-4 sm:py-6 lg:px-6"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-color pb-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3">
+      <header className="space-y-3 border-b border-border-color px-4 pb-3 pt-2 sm:flex sm:items-center sm:justify-between sm:gap-3 sm:space-y-0 sm:px-0 sm:pb-4 sm:pt-0">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3 sm:size-11">
             <ShieldCheck className="size-5" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold text-text-primary sm:text-2xl">
-              مدیریت کاربران و دسترسی‌ها
-            </h1>
-            <p className="mt-0.5 text-xs text-text-secondary">
-              تعریف اعضای خانواده یا همکاران شرکت، محدودیت دسترسی به قطعات و نظارت بر عملکردها
-            </p>
-          </div>
+          <h1 className="min-w-0 text-base font-bold leading-6 text-text-primary sm:text-2xl">
+            مدیریت کاربران و دسترسی‌ها
+          </h1>
         </div>
 
-        <Tabs value={activeTab} onValueChange={handleTabChange} variant="pill" sound>
-          <TabsList aria-label="بخش‌های مدیریت کاربران">
+        <Tabs
+          value={activeTab}
+          onValueChange={handleTabChange}
+          variant="pill"
+          sound
+          className="w-full sm:w-auto"
+        >
+          <TabsList
+            aria-label="بخش‌های مدیریت کاربران"
+            wrapperClassName="w-full sm:w-auto"
+            className="grid w-full grid-cols-2 sm:w-max"
+          >
             <TabsTrigger
               value="users"
-              icon={<Users className="size-3.5 shrink-0" aria-hidden="true" />}
-              className="min-h-10 px-3 text-xs font-semibold"
+              className="min-h-11 w-full justify-center px-2 text-xs font-semibold sm:min-h-10 sm:px-3"
             >
               کاربران ({users.length})
             </TabsTrigger>
             <TabsTrigger
               value="audit"
-              icon={<FileText className="size-3.5 shrink-0" aria-hidden="true" />}
-              className="min-h-10 px-3 text-xs font-semibold"
+              icon={<Activity className="size-3.5 shrink-0" aria-hidden="true" />}
+              className="min-h-11 w-full justify-center px-2 text-xs font-semibold sm:min-h-10 sm:px-3"
             >
               گزارش فعالیت‌ها
             </TabsTrigger>
@@ -454,185 +493,252 @@ export function UsersManagementWorkspace() {
 
       {activeTab === "users" ? (
         <Effect fade className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border-color bg-card-bg p-3.5 sm:p-4">
-            <div className="text-xs text-text-secondary tabular-nums">
-              مجموع حساب‌ها: <strong className="text-text-primary">{users.length}</strong> · فعال:{" "}
-              <strong className="text-text-primary">
-                {users.filter((u) => u.status === "active").length}
-              </strong>
+          <div
+            className={`space-y-4 ${mobileUsersView === "detail" ? "hidden @4xl/workspace:block" : ""}`}
+          >
+            <div className="flex flex-col gap-3 rounded-2xl border border-border-color bg-card-bg p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+              <div className="flex items-center gap-2 text-xs text-text-secondary tabular-nums">
+                <span>حساب‌ها</span>
+                <strong className="text-text-primary">{users.length}</strong>
+                <span aria-hidden="true">·</span>
+                <span>فعال</span>
+                <strong className="text-text-primary">
+                  {users.filter((u) => u.status === "active").length}
+                </strong>
+              </div>
+              <div className="flex w-full items-center gap-2 sm:w-auto">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label="به‌روزرسانی فهرست کاربران"
+                  disabled={isLoadingUsers}
+                  onClick={() => void loadUsers()}
+                  className="min-h-11 w-11 px-0 sm:min-h-8 sm:w-auto sm:px-3"
+                >
+                  <RefreshCw
+                    className={`size-3.5 ${isLoadingUsers ? "animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
+                  <span className="sr-only sm:not-sr-only">بروزرسانی</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setShowCreateForm((prev) => !prev);
+                    setCreateError("");
+                  }}
+                  className="min-h-11 flex-1 sm:min-h-8 sm:flex-none"
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  {showCreateForm ? "بستن فرم ساخت کاربر" : "افزودن کاربر"}
+                </Button>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isLoadingUsers}
-                onClick={() => void loadUsers()}
-              >
-                <RefreshCw
-                  className={`size-3.5 ${isLoadingUsers ? "animate-spin" : ""}`}
-                  aria-hidden="true"
-                />
-                بروزرسانی
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  setShowCreateForm((prev) => !prev);
-                  setCreateError("");
-                }}
-              >
-                <UserPlus className="size-3.5" aria-hidden="true" />
-                {showCreateForm ? "بستن فرم ساخت کاربر" : "افزودن کاربر جدید"}
-              </Button>
-            </div>
+
+            <AutoHeight deps={[showCreateForm]}>
+              {showCreateForm && (
+                <form
+                  onSubmit={handleCreateUser}
+                  noValidate
+                  className="space-y-4 rounded-2xl border border-accent3/35 bg-card-bg p-4 shadow-sm sm:p-5"
+                >
+                  <h2 className="text-sm font-bold text-text-primary">ساخت حساب کاربری جدید</h2>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`${formId}-new-display`}>نام نمایشی</Label>
+                      <Input
+                        id={`${formId}-new-display`}
+                        value={newDisplayName}
+                        onChange={(e) => {
+                          setNewDisplayName(e.target.value);
+                          setCreateError("");
+                        }}
+                        placeholder="مثلاً علی یا اتاق کنترل"
+                        maxLength={80}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`${formId}-new-user`}>نام کاربری</Label>
+                      <Input
+                        id={`${formId}-new-user`}
+                        dir="ltr"
+                        value={newUsername}
+                        onChange={(e) => {
+                          setNewUsername(e.target.value);
+                          setCreateError("");
+                        }}
+                        placeholder="ali.home"
+                        maxLength={32}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`${formId}-new-pass`}>رمز عبور اولیه</Label>
+                      <Input
+                        id={`${formId}-new-pass`}
+                        dir="ltr"
+                        type="password"
+                        value={newPassword}
+                        onChange={(e) => {
+                          setNewPassword(e.target.value);
+                          setCreateError("");
+                        }}
+                        placeholder="حداقل ۸ کاراکتر + عدد"
+                        maxLength={128}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`${formId}-new-role`}>نقش</Label>
+                      <Select
+                        id={`${formId}-new-role`}
+                        dir="rtl"
+                        size="md"
+                        value={newRole}
+                        className="min-h-11"
+                        onChange={(e) => {
+                          setNewRole(e.target.value === "manager" ? "manager" : "member");
+                        }}
+                      >
+                        <option value="member">عضو (محدود / فرزند یا کارمند)</option>
+                        <option value="manager">ناظر (مدیر میانی)</option>
+                      </Select>
+                    </div>
+                  </div>
+
+                  {createError && (
+                    <p
+                      role="alert"
+                      className="rounded-xl border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                    >
+                      {createError}
+                    </p>
+                  )}
+
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowCreateForm(false)}
+                      className="min-h-11 sm:min-h-8"
+                    >
+                      انصراف
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={isCreating}
+                      className="min-h-11 sm:min-h-8"
+                    >
+                      {isCreating ? "در حال ساخت..." : "ثبت کاربر جدید"}
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </AutoHeight>
           </div>
 
-          <AutoHeight deps={[showCreateForm]}>
-            {showCreateForm && (
-              <form
-                onSubmit={handleCreateUser}
-                noValidate
-                className="space-y-4 rounded-2xl border border-accent3/35 bg-card-bg p-4 shadow-sm sm:p-5"
+          <div className="grid grid-cols-1 gap-4 @4xl/workspace:grid-cols-12">
+            <aside
+              aria-label="فهرست کاربران"
+              className={`space-y-3 @4xl/workspace:col-span-4 ${mobileUsersView === "detail" ? "hidden @4xl/workspace:block" : ""}`}
+            >
+              <h2
+                ref={userListHeadingRef}
+                tabIndex={-1}
+                className="px-1 text-sm font-bold text-text-primary focus-visible:outline-2 focus-visible:outline-accent3"
               >
-                <h2 className="text-sm font-bold text-text-primary">ساخت حساب کاربری جدید</h2>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${formId}-new-display`}>نام نمایشی</Label>
-                    <Input
-                      id={`${formId}-new-display`}
-                      value={newDisplayName}
-                      onChange={(e) => {
-                        setNewDisplayName(e.target.value);
-                        setCreateError("");
-                      }}
-                      placeholder="مثلاً علی یا اتاق کنترل"
-                      maxLength={80}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${formId}-new-user`}>نام کاربری</Label>
-                    <Input
-                      id={`${formId}-new-user`}
-                      dir="ltr"
-                      value={newUsername}
-                      onChange={(e) => {
-                        setNewUsername(e.target.value);
-                        setCreateError("");
-                      }}
-                      placeholder="ali.home"
-                      maxLength={32}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${formId}-new-pass`}>رمز عبور اولیه</Label>
-                    <Input
-                      id={`${formId}-new-pass`}
-                      dir="ltr"
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => {
-                        setNewPassword(e.target.value);
-                        setCreateError("");
-                      }}
-                      placeholder="حداقل ۸ کاراکتر + عدد"
-                      maxLength={128}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${formId}-new-role`}>نقش</Label>
-                    <Select
-                      id={`${formId}-new-role`}
-                      dir="rtl"
-                      size="md"
-                      value={newRole}
-                      onChange={(e) => {
-                        setNewRole(e.target.value === "manager" ? "manager" : "member");
-                      }}
-                    >
-                      <option value="member">عضو (محدود / فرزند یا کارمند)</option>
-                      <option value="manager">ناظر (مدیر میانی)</option>
-                    </Select>
-                  </div>
+                حساب‌های کاربری
+              </h2>
+              {users.length === 0 ? (
+                <div
+                  role={isLoadingUsers ? "status" : undefined}
+                  className="rounded-xl border border-dashed border-border-color bg-card-bg p-4 text-sm text-text-secondary"
+                >
+                  {isLoadingUsers ? "در حال دریافت کاربران…" : "هنوز حساب کاربری‌ای ساخته نشده است."}
                 </div>
+              ) : (
+                <div className="space-y-2">
+                  {users.map((user) => {
+                    const isSelected = resolvedSelectedUser?.id === user.id;
+                    const display = getUserDisplayName(user);
 
-                {createError && (
-                  <p
-                    role="alert"
-                    className="rounded-xl border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-                  >
-                    {createError}
-                  </p>
-                )}
-
-                <div className="flex justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowCreateForm(false)}
-                  >
-                    انصراف
-                  </Button>
-                  <Button type="submit" size="sm" disabled={isCreating}>
-                    {isCreating ? "در حال ساخت..." : "ثبت کاربر جدید"}
-                  </Button>
-                </div>
-              </form>
-            )}
-          </AutoHeight>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <aside className="space-y-2 lg:col-span-4">
-              {users.map((user) => {
-                const isSelected = resolvedSelectedUser?.id === user.id;
-                const display = getUserDisplayName(user);
-
-                return (
-                  <button
-                    key={user.id}
-                    type="button"
-                    onClick={() => setSelectedUserId(user.id)}
-                    className={`flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border p-3 text-right transition-colors ${
-                      isSelected
-                        ? "border-accent3 bg-accent3/10"
-                        : "border-border-color bg-card-bg hover:border-accent3/50"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-sm font-semibold text-text-primary">
-                          {display}
-                        </span>
-                        {user.status === "suspended" && (
-                          <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">
-                            مسدود
-                          </span>
-                        )}
-                      </div>
-                      <span
-                        dir="ltr"
-                        className="mt-0.5 block truncate font-mono text-xs text-text-muted"
+                    return (
+                      <button
+                        key={user.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => handleSelectUser(user.id)}
+                        className={`flex min-h-16 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border p-3 text-right transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                          isSelected
+                            ? "border-accent3 bg-accent3/10"
+                            : "border-border-color bg-card-bg hover:border-accent3/50"
+                        }`}
                       >
-                        @{user.username}
-                      </span>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${
-                        user.role === "owner"
-                          ? "border-accent3/40 bg-accent3-transparent text-accent3"
-                          : "border-border-color bg-bg-main text-text-secondary"
-                      }`}
-                    >
-                      {getRoleDisplayLabel(user.role)}
-                    </span>
-                  </button>
-                );
-              })}
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            aria-hidden="true"
+                            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent3/10 text-sm font-bold text-accent3"
+                          >
+                            {display.trim().slice(0, 1) || "؟"}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="truncate text-sm font-semibold text-text-primary">
+                                {display}
+                              </span>
+                              <span
+                                className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${
+                                  user.status === "active"
+                                    ? "bg-success/10 text-success"
+                                    : "bg-destructive/10 text-destructive"
+                                }`}
+                              >
+                                {user.status === "active" ? "فعال" : "مسدود"}
+                              </span>
+                            </span>
+                            <span
+                              dir="ltr"
+                              className="mt-0.5 block truncate text-start font-mono text-xs text-text-muted"
+                            >
+                              @{user.username}
+                            </span>
+                          </span>
+                        </div>
+                        <span className="flex shrink-0 items-center gap-2">
+                          <span
+                            className={`rounded-lg border px-2 py-1 text-xs font-semibold ${
+                              user.role === "owner"
+                                ? "border-accent3/40 bg-accent3-transparent text-accent3"
+                                : "border-border-color bg-bg-main text-text-secondary"
+                            }`}
+                          >
+                            {getRoleDisplayLabel(user.role)}
+                          </span>
+                          <ChevronLeft className="size-4 text-text-muted" aria-hidden="true" />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </aside>
 
-            <section className="lg:col-span-8">
+            <section
+              className={`@4xl/workspace:col-span-8 ${mobileUsersView === "detail" ? "" : "hidden @4xl/workspace:block"}`}
+            >
+              <div className="mb-3 @4xl/workspace:hidden">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={handleBackToUsers}
+                  className="min-h-11 px-2"
+                >
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                  بازگشت به فهرست کاربران
+                </Button>
+              </div>
               {!resolvedSelectedUser ? (
                 <div className="rounded-2xl border border-dashed border-border-color p-6 text-center text-xs text-text-muted">
                   کاربری برای ویرایش انتخاب نشده است.
@@ -641,7 +747,11 @@ export function UsersManagementWorkspace() {
                 <div className="rounded-2xl border border-border-color bg-card-bg p-5 space-y-2">
                   <div className="flex items-center gap-2 text-accent3">
                     <ShieldCheck className="size-5" aria-hidden="true" />
-                    <h2 className="text-sm font-bold text-text-primary">
+                    <h2
+                      ref={userDetailHeadingRef}
+                      tabIndex={-1}
+                      className="text-sm font-bold text-text-primary focus-visible:outline-2 focus-visible:outline-accent3"
+                    >
                       {getUserDisplayName(resolvedSelectedUser)} (@{resolvedSelectedUser.username})
                     </h2>
                   </div>
@@ -655,8 +765,12 @@ export function UsersManagementWorkspace() {
                 <div className="space-y-5 rounded-2xl border border-border-color bg-card-bg p-4 shadow-sm sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color pb-3">
                     <div>
-                      <h2 className="text-sm font-bold text-text-primary">
-                        تنظیمات دسترسی «{resolvedSelectedUser.profile.displayName}»
+                      <h2
+                        ref={userDetailHeadingRef}
+                        tabIndex={-1}
+                        className="text-sm font-bold text-text-primary focus-visible:outline-2 focus-visible:outline-accent3"
+                      >
+                        دسترسی‌های {resolvedSelectedUser.profile.displayName}
                       </h2>
                       <p dir="ltr" className="font-mono text-xs text-text-muted">
                         @{resolvedSelectedUser.username}
@@ -666,6 +780,7 @@ export function UsersManagementWorkspace() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="min-h-11 w-full whitespace-normal text-right sm:w-auto"
                       onClick={() =>
                         setDraft((prev) =>
                           prev
@@ -699,6 +814,7 @@ export function UsersManagementWorkspace() {
                         dir="rtl"
                         size="md"
                         value={draft.role}
+                        className="min-h-11"
                         onChange={(e) => {
                           const nextRole = e.target.value === "manager" ? "manager" : "member";
                           setDraft((prev) => (prev ? { ...prev, role: nextRole } : prev));
@@ -715,6 +831,7 @@ export function UsersManagementWorkspace() {
                         dir="rtl"
                         size="md"
                         value={draft.status}
+                        className="min-h-11"
                         onChange={(e) => {
                           const nextStatus =
                             e.target.value === "suspended" ? "suspended" : "active";
@@ -739,7 +856,7 @@ export function UsersManagementWorkspace() {
                           <label
                             key={view}
                             htmlFor={checkboxId}
-                            className={`flex items-center gap-2.5 rounded-xl border border-border-color bg-bg-main/60 px-3 py-2 text-xs ${
+                            className={`flex min-h-11 items-center gap-2.5 rounded-xl border border-border-color bg-bg-main/60 px-3 py-2 text-xs ${
                               isHome ? "opacity-75" : "cursor-pointer hover:border-accent3/50"
                             }`}
                           >
@@ -803,7 +920,7 @@ export function UsersManagementWorkspace() {
                           <label
                             key={cap.key}
                             htmlFor={checkboxId}
-                            className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-color bg-bg-main/60 px-3 py-2 text-xs hover:border-accent3/50"
+                            className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-border-color bg-bg-main/60 px-3 py-2 text-xs hover:border-accent3/50"
                           >
                             <Checkbox
                               id={checkboxId}
@@ -839,6 +956,7 @@ export function UsersManagementWorkspace() {
                         dir="rtl"
                         size="md"
                         value={draft.permissions.deviceAccess.mode}
+                        className="min-h-11"
                         onChange={(e) => {
                           const rawMode = e.target.value;
                           const mode: DeviceAccessMode =
@@ -895,7 +1013,7 @@ export function UsersManagementWorkspace() {
                                     <label
                                       key={group}
                                       htmlFor={gid}
-                                      className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border-color bg-card-bg px-2.5 py-1.5 text-xs"
+                                      className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border-color bg-card-bg px-2.5 py-2 text-xs"
                                     >
                                       <Checkbox
                                         id={gid}
@@ -948,7 +1066,7 @@ export function UsersManagementWorkspace() {
                                     <label
                                       key={device.id}
                                       htmlFor={cid}
-                                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-border-color bg-card-bg px-2.5 py-1.5 text-xs"
+                                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border-color bg-card-bg px-2.5 py-2 text-xs"
                                     >
                                       <Checkbox
                                         id={cid}
@@ -989,7 +1107,7 @@ export function UsersManagementWorkspace() {
                               <span className="block text-[11px] font-bold text-text-muted">
                                 قطعات منفرد
                               </span>
-                              <div className="grid max-h-56 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+                              <div className="custom-scrollbar grid max-h-[min(50dvh,28rem)] grid-cols-1 gap-1.5 overflow-y-auto overscroll-contain sm:grid-cols-2">
                                 {selectableSegments.map((seg) => {
                                   const checked =
                                     draft.permissions.deviceAccess.segmentIds.includes(seg.id);
@@ -1000,7 +1118,7 @@ export function UsersManagementWorkspace() {
                                     <label
                                       key={seg.id}
                                       htmlFor={sid}
-                                      className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border-color bg-card-bg px-2.5 py-1.5 text-xs"
+                                      className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg border border-border-color bg-card-bg px-2.5 py-2 text-xs"
                                     >
                                       <span className="flex min-w-0 items-center gap-2">
                                         <Checkbox
@@ -1051,7 +1169,7 @@ export function UsersManagementWorkspace() {
                     {showResetPassword && (
                       <div className="space-y-2.5 rounded-xl border border-border-color bg-bg-main/70 p-3.5">
                         <Label htmlFor={`${formId}-reset-pass`}>رمز عبور جدید کاربر</Label>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                           <Input
                             id={`${formId}-reset-pass`}
                             dir="ltr"
@@ -1062,13 +1180,14 @@ export function UsersManagementWorkspace() {
                               setResetPasswordError("");
                             }}
                             placeholder="حداقل ۸ کاراکتر و یک عدد"
-                            className="max-w-xs"
+                            className="w-full sm:max-w-xs"
                           />
                           <Button
                             type="button"
                             size="sm"
                             disabled={isResettingPassword}
                             onClick={() => void handleResetPassword()}
+                            className="min-h-11 w-full sm:min-h-8 sm:w-auto"
                           >
                             {isResettingPassword ? "در حال ثبت..." : "ثبت رمز جدید"}
                           </Button>
@@ -1082,15 +1201,24 @@ export function UsersManagementWorkspace() {
                     )}
                   </AutoHeight>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-color pt-4">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-col gap-3 border-t border-border-color pt-4 sm:flex-row sm:items-center sm:justify-between">
+                    <Button
+                      type="button"
+                      disabled={isSavingUser}
+                      onClick={() => void handleSaveDraft()}
+                      className="min-h-11 w-full sm:w-auto"
+                    >
+                      {isSavingUser ? "در حال ذخیره..." : "ذخیره دسترسی‌ها"}
+                    </Button>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => setShowResetPassword((prev) => !prev)}
+                        className="min-h-11 sm:min-h-8"
                       >
-                        <KeyRound className="size-3.5" aria-hidden="true" />
+                        <Lock className="size-3.5" aria-hidden="true" />
                         بازنشانی رمز عبور
                       </Button>
                       <HoldConfirmButton
@@ -1099,7 +1227,7 @@ export function UsersManagementWorkspace() {
                         holdingLabel="نگه دارید برای حذف..."
                         confirmedLabel="در حال حذف..."
                         onConfirm={() => void handleDeleteSelectedUser()}
-                        buttonClassName="px-3 text-xs"
+                        buttonClassName="min-h-11 w-full px-3 text-xs sm:w-auto"
                         dialog={{
                           label: "تأیید حذف کاربر",
                           question: `آیا از حذف کامل حساب «${getUserDisplayName(resolvedSelectedUser)}» اطمینان دارید؟`,
@@ -1108,14 +1236,6 @@ export function UsersManagementWorkspace() {
                         }}
                       />
                     </div>
-
-                    <Button
-                      type="button"
-                      disabled={isSavingUser}
-                      onClick={() => void handleSaveDraft()}
-                    >
-                      {isSavingUser ? "در حال ذخیره..." : "ذخیره تغییرات دسترسی"}
-                    </Button>
                   </div>
                 </div>
               ) : null}
@@ -1137,6 +1257,7 @@ export function UsersManagementWorkspace() {
                     const val = e.target.value;
                     setAuditOutcomeFilter(val === "allowed" || val === "denied" ? val : "all");
                   }}
+                  className="min-h-11"
                 >
                   <option value="all">همه رویدادها</option>
                   <option value="allowed">عملیات مجاز و موفق</option>
@@ -1151,6 +1272,7 @@ export function UsersManagementWorkspace() {
                   size="sm"
                   value={auditActorFilter}
                   onChange={(e) => setAuditActorFilter(e.target.value)}
+                  className="min-h-11"
                 >
                   <option value="all">همه کاربران</option>
                   {auditActors.map((actor) => (
@@ -1168,6 +1290,7 @@ export function UsersManagementWorkspace() {
               size="sm"
               disabled={isLoadingAudit}
               onClick={() => void loadAuditLogs()}
+              className="min-h-11 w-full sm:w-auto"
             >
               <RefreshCw
                 className={`size-3.5 ${isLoadingAudit ? "animate-spin" : ""}`}
@@ -1179,38 +1302,50 @@ export function UsersManagementWorkspace() {
 
           <div className="space-y-2">
             {filteredAuditLogs.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border-color bg-card-bg p-6 text-center text-xs text-text-muted">
-                رویدادی برای نمایش با فیلترهای انتخابی یافت نشد.
+              <div
+                role={isLoadingAudit ? "status" : undefined}
+                className="rounded-2xl border border-dashed border-border-color bg-card-bg p-6 text-center text-sm text-text-muted"
+              >
+                {isLoadingAudit
+                  ? "در حال دریافت گزارش فعالیت‌ها…"
+                  : "رویدادی با این فیلترها یافت نشد."}
               </div>
             ) : (
               filteredAuditLogs.map((entry) => (
                 <article
                   key={entry.id}
-                  className="flex flex-col gap-2 rounded-xl border border-border-color bg-card-bg p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex min-w-0 flex-col gap-2 rounded-xl border border-border-color bg-card-bg p-3.5 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       {entry.allowed ? (
-                        <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />
+                        <CheckCircle className="size-4 shrink-0 text-success" aria-hidden="true" />
                       ) : (
-                        <Ban className="size-4 shrink-0 text-destructive" aria-hidden="true" />
+                        <XCircle className="size-4 shrink-0 text-destructive" aria-hidden="true" />
                       )}
                       <span className="text-xs font-bold text-text-primary">
                         {AUDIT_ACTION_LABELS[entry.action] ?? entry.action}
                       </span>
-                      <span className="rounded-md border border-border-color bg-bg-main px-1.5 py-0.5 text-[11px] font-medium text-text-secondary">
-                        {entry.actorDisplayName} (@{entry.actorUsername})
+                      <span className="max-w-full break-words rounded-md border border-border-color bg-bg-main px-1.5 py-1 text-xs font-medium text-text-secondary">
+                        <bdi dir="auto">{entry.actorDisplayName}</bdi> (
+                        <bdi dir="ltr" className="break-all">
+                          @{entry.actorUsername}
+                        </bdi>
+                        )
                       </span>
-                      <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
+                      <bdi
+                        dir="auto"
+                        className="max-w-full break-all rounded bg-secondary px-1.5 py-1 font-mono text-xs text-text-muted"
+                      >
                         {entry.target}
-                      </span>
+                      </bdi>
                     </div>
                     <p className="text-xs leading-5 text-text-secondary">{entry.detail}</p>
                   </div>
 
                   <time
                     dateTime={new Date(entry.timestamp).toISOString()}
-                    className="shrink-0 text-[11px] font-medium tabular-nums text-text-muted"
+                    className="shrink-0 text-xs font-medium tabular-nums text-text-muted"
                   >
                     {formatAuditTime(entry.timestamp)}
                   </time>

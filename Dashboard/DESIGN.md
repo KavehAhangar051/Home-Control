@@ -18,6 +18,13 @@ Use ChatGPT and Cloudflare Dashboard as interaction references, not as assets or
 
 All dashboard dropdown selectors use the shared BeUI Morph Select surface in `components/motion/select-morph.tsx`, through the compatibility adapter in `components/ui/select.tsx`: the trigger is replaced by the option panel under a shared Motion `layoutId`, so one surface grows open and folds back into the trigger rather than opening a detached portal. Keep the mirrored value header, selected-option mark, moving active-row highlight, and staggered option reveal. Sizing variants may adjust density but must not create a separate dropdown pattern. Preserve `<Select><option /></Select>` / `<optgroup>` call sites, form values and change events, keyboard typeahead and navigation, disabled options, RTL, error feedback, focus restoration, and the dashboard's `animationsEnabled` reduced-motion preference. Tabs, segmented controls, toggle groups, and radio-card selectors are not dropdown Selects and remain unchanged.
 
+## User management and access control
+
+- On narrow workspaces, keep the account roster and the selected account editor as separate views: begin with the searchable-at-a-glance account list, open one account to edit, and provide a clear return action that restores focus to the roster. At wide container widths, retain the simultaneous roster/editor layout.
+- Keep the mobile page header compact, let the Users/Audit tabs fill the available width, and group count/refresh/create actions without competing for the primary action. Account rows show the display name, username, role, and active/suspended state together with a visible next-step cue.
+- Keep the selected account identity visible while editing. Put the primary save action before password-reset and delete actions, retain the existing held-delete confirmation, and ensure permission targets remain touchable and long audit identifiers wrap rather than widening the viewport.
+- Preserve all role/permission rules, validation, audit logging, Cloudflare requests, persistence, password handling, and owner protections. Responsive presentation and focus movement must not change authorization or account data contracts.
+
 ## Segment card information hierarchy
 
 - Enabling «نمایش منوهای تنظیمات سگمنت» reveals per-segment settings controls and secondary technical details. When disabled, GPIO/auto-off badges, threshold markers and redundant detail tooltips are hidden while primary device status, PWM percentage/slider and interpreted sensor readings remain visible. GPIO assignments remain in segment configuration and device contracts.
