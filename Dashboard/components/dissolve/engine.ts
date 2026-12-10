@@ -13,10 +13,10 @@
  */
 import { getDisplayDpr, subscribeDisplayDpr } from "@/lib/gpuDisplay";
 import { lookupCos, lookupSin, lookupSinPi } from "@/lib/gpuLut";
-import { reducedMotion } from "./kit";
-import { type BurstGpuTextures, INSTANCE_FLOATS, WebGLDissolveStage } from "./webgl-stage";
 import { MAX_GRAINS } from "./engine.constants";
 import { snapshot } from "./engine.snapshot";
+import { reducedMotion } from "./kit";
+import { type BurstGpuTextures, INSTANCE_FLOATS, WebGLDissolveStage } from "./webgl-stage";
 
 export { MAX_GRAINS, snapshot };
 
@@ -1349,6 +1349,8 @@ export function morph(
     manual: null,
     finish: resolveDone,
     draw(p, offX, offY) {
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
       for (let k = 0; k < N; k++) {
         const j = k * MS;
         let t = (p - d[j + 6]) / d[j + 7];
@@ -1365,8 +1367,6 @@ export function morph(
 
         const alA = d[j + 8] * (1 - cross),
           alB = d[j + 9] * cross;
-
-        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
         if (alA > 0.01) {
           ctx.globalAlpha = alA;
@@ -1653,6 +1653,8 @@ const shatter: CustomVariant = {
       rev = opts.direction === "in";
 
     const pattern = ctx.createPattern(source, "no-repeat")!;
+    let patternSrcDpr = Number.NaN;
+    let patternTransforms: DOMMatrix[] = [];
 
     const path = (pts: Float32Array) => {
       ctx.beginPath();
@@ -1674,9 +1676,19 @@ const shatter: CustomVariant = {
       finish,
       draw(tn, offX, offY) {
         const X = opts.x + offX,
-          Y = opts.y + offY;
+          Y = opts.y + offY,
+          stageDpr = getStageDpr();
+        const srcDpr = source.width > 0 ? source.width / Math.max(1, w) : stageDpr;
 
-        for (const s of M.shards) {
+        if (srcDpr !== patternSrcDpr) {
+          patternSrcDpr = srcDpr;
+          patternTransforms = M.shards.map(
+            (shard) => new DOMMatrix([1 / srcDpr, 0, 0, 1 / srcDpr, -shard.gx, -shard.gy]),
+          );
+        }
+
+        for (let shardIndex = 0; shardIndex < M.shards.length; shardIndex += 1) {
+          const s = M.shards[shardIndex];
           let t = (tn - s.delay) / s.life;
           t = t < 0 ? 0 : t > 1 ? 1 : t;
 
@@ -1712,9 +1724,6 @@ const shatter: CustomVariant = {
           const ca = Math.cos(ang),
             sa = Math.sin(ang);
 
-          const stageDpr = getStageDpr();
-          const srcDpr = source.width > 0 ? source.width / Math.max(1, w) : stageDpr;
-
           // shard space: translate to the centroid, rotate, squash y by the flip
           ctx.setTransform(
             ca * stageDpr,
@@ -1724,7 +1733,7 @@ const shatter: CustomVariant = {
             px * stageDpr,
             py * stageDpr,
           );
-          pattern.setTransform(new DOMMatrix([1 / srcDpr, 0, 0, 1 / srcDpr, -s.gx, -s.gy]));
+          pattern.setTransform(patternTransforms[shardIndex]);
           path(s.pts);
           ctx.globalAlpha = a;
           ctx.fillStyle = pattern;
@@ -1755,7 +1764,6 @@ const shatter: CustomVariant = {
             const cx = X + M.ox,
               cy = Y + M.oy;
 
-            const stageDpr = getStageDpr();
             ctx.setTransform(stageDpr, 0, 0, stageDpr, 0, 0);
             const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
             grad.addColorStop(0, "rgba(255,255,255,0.95)");
