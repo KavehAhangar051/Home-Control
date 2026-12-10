@@ -55,7 +55,8 @@ import {
   buildDeleteSegmentFrame,
   buildUpdateRuleFrame,
 } from "../features/iot/services/mqtt/segmentPublishers.ts";
-import { fetchArchivePlaylist, fetchTrackUrl } from "../lib/audio/playlist.ts";
+import { AmbientManager } from "../lib/audio/AmbientManager.ts";
+import { getLocalPlaylist, resolvePlaylistTrack } from "../lib/audio/playlist.ts";
 import {
   CircuitBreaker,
   CircuitOpenError,
@@ -536,23 +537,51 @@ describe("Phase 1 Safety Net: IoT Store, Local WS Client, Playlist & AP Validati
     assert.deepEqual(seen, [{ pin: "12", val: true }]);
   });
 
-  it("resolves Archive.org playlist & nested MP3 track URLs with injected fetch", async () => {
-    const playlist = await fetchArchivePlaylist(async () => {
-      return new Response(JSON.stringify({ response: { docs: [{ identifier: "track_1" }] } }), {
-        status: 200,
-      });
-    });
-    assert.equal(playlist.length, 1);
+  it("loads and cycles through the bundled instrumental playlist without network calls", async () => {
+    const playlist = getLocalPlaylist();
+    assert.equal(playlist.length, 19);
+    assert.equal(resolvePlaylistTrack(playlist[0]).isLocal, true);
+    assert.equal(resolvePlaylistTrack(playlist[0]).url, "/audio/playlist/1.mp3");
 
-    const trackUrl = await fetchTrackUrl("my album", async () => {
-      return new Response(
-        JSON.stringify({
-          files: [{ name: "folder/song name.mp3", format: "128Kbps MP3" }],
-        }),
-        { status: 200 },
-      );
+    const playedUrls = [];
+    const manager = new AmbientManager({
+      isBrowserEnvironment: () => true,
+      randomFn: () => 0,
+      readCachedTrack: () => null,
+      writeCachedTrack: () => {},
+      getAudioContextFn: () => null,
+      resolvePlayableUrlFn: async (url) => url,
+      createAudioFn: () => {
+        const audio = {
+          preload: "none",
+          loop: false,
+          volume: 0.3,
+          src: "",
+          currentTime: 0,
+          play: async () => {
+            playedUrls.push(audio.src);
+          },
+          pause: () => {},
+        };
+
+        return audio;
+      },
     });
-    assert.equal(trackUrl, "https://archive.org/download/my%20album/folder/song%20name.mp3");
+
+    await manager.start(true);
+    assert.equal(manager.isAmbientPlaying, true);
+    assert.equal(manager.currentTrack?.url, "/audio/playlist/1.mp3");
+
+    await manager.loadAmbientTrack("next");
+    assert.equal(manager.currentTrack?.url, "/audio/playlist/7.mp3");
+
+    await manager.loadAmbientTrack("prev");
+    assert.equal(manager.currentTrack?.url, "/audio/playlist/1.mp3");
+    assert.deepEqual(playedUrls, [
+      "/audio/playlist/1.mp3",
+      "/audio/playlist/7.mp3",
+      "/audio/playlist/1.mp3",
+    ]);
   });
 
   it("drops invalid Wi-Fi AP credentials (short password) while keeping cleared or valid AP configs", () => {

@@ -48,46 +48,43 @@ export function AudioTrackInfo({ trackInfo, isLoading, onNext, onPrev }: Props) 
         </div>
       </div>
       <div className="flex items-center gap-3">
-        {!trackInfo.isLocal && (
-          <div className="flex items-center gap-1 ml-2 rtl:mr-2 rtl:ml-0">
-            <button
-              type="button"
-              aria-label="آهنگ قبلی"
-              onClick={onPrev}
-              disabled={isLoading}
-              className="p-1.5 rounded bg-card-hover-bg text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50"
-            >
-              <SkipBack aria-hidden="true" className="size-3.5" />
-            </button>
-            <button
-              type="button"
-              aria-label="آهنگ بعدی"
-              onClick={onNext}
-              disabled={isLoading}
-              className="p-1.5 rounded bg-card-hover-bg text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50"
-            >
-              <SkipForward aria-hidden="true" className="size-3.5" />
-            </button>
-          </div>
-        )}
-        {!trackInfo.isLocal && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <a
-                  href={trackInfo.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="دانلود موزیک"
-                  className="p-1.5 rounded bg-bg-main text-text-secondary hover:text-accent3 transition-colors"
-                >
-                  <Download aria-hidden="true" className="size-3.5" />
-                </a>
-              }
-            />
-            <TooltipContent>دانلود موزیک</TooltipContent>
-          </Tooltip>
-        )}
+        <div className="flex items-center gap-1 ml-2 rtl:mr-2 rtl:ml-0">
+          <button
+            type="button"
+            aria-label="آهنگ قبلی"
+            onClick={onPrev}
+            disabled={isLoading}
+            className="p-1.5 rounded bg-card-hover-bg text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50"
+          >
+            <SkipBack aria-hidden="true" className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="آهنگ بعدی"
+            onClick={onNext}
+            disabled={isLoading}
+            className="p-1.5 rounded bg-card-hover-bg text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50"
+          >
+            <SkipForward aria-hidden="true" className="size-3.5" />
+          </button>
+        </div>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <a
+                href={trackInfo.url}
+                download
+                target="_blank"
+                rel="noreferrer"
+                aria-label="دانلود موزیک"
+                className="p-1.5 rounded bg-bg-main text-text-secondary hover:text-accent3 transition-colors"
+              >
+                <Download aria-hidden="true" className="size-3.5" />
+              </a>
+            }
+          />
+          <TooltipContent>دانلود موزیک</TooltipContent>
+        </Tooltip>
         <div className="flex gap-1" aria-hidden="true">
           {[1, 2, 3, 4].map((bar) => (
             <div

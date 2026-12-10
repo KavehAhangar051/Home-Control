@@ -90,7 +90,7 @@ export default function AudioSection() {
       setIsLoading,
       setPlaybackError,
       "Playback button action failed.",
-      "پخش آهنگ ناموفق بود. اتصال اینترنت و کنسول مرورگر را بررسی کن.",
+      "پخش آهنگ ناموفق بود. تنظیمات صدا یا کنسول مرورگر را بررسی کن.",
       async () => {
         const newState = await soundManager.toggleAmbient();
         setMusicOnOverride(newState);

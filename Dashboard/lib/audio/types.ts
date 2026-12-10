@@ -5,8 +5,9 @@ export interface Track {
   isLocal: boolean;
 }
 
-export interface ArchiveTrackItem {
-  identifier: string;
-  title?: string;
-  creator?: string;
+export interface PlaylistTrackItem {
+  id: string;
+  title: string;
+  creator: string;
+  path: string;
 }
