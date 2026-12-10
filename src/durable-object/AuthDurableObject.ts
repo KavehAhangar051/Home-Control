@@ -125,7 +125,7 @@ interface SqlSharedPersonalizationRow extends Record<string, SqlStorageValue> {
 	owner_user_id: string;
 	owner_username: string;
 	owner_profile_json: string;
-	snapshot_json?: string;
+	snapshot_json: string;
 	created_at: number;
 	updated_at: number;
 	is_owner: number;
@@ -926,7 +926,7 @@ export class AuthDurableObject extends DurableObject {
 	async createSharedPersonalization(
 		actor: AuthUser,
 		input: { title?: unknown; snapshot?: unknown }
-	): Promise<RpcActionResult> {
+	): Promise<RpcActionResult<{ personalization: SharedPersonalizationSummary } | { error: string }>> {
 		const title = typeof input.title === "string" ? input.title.trim().normalize("NFC") : "";
 		if (title.length < 2 || title.length > 80) {
 			return {
@@ -992,7 +992,7 @@ export class AuthDurableObject extends DurableObject {
 	async getSharedPersonalization(
 		viewerUserId: string,
 		personalizationId: string
-	): Promise<RpcActionResult> {
+	): Promise<RpcActionResult<{ personalization: SharedPersonalizationRecord } | { error: string }>> {
 		const row = this.sql
 			.exec<SqlSharedPersonalizationRow>(
 				`SELECT p.id, p.title, p.owner_user_id, p.snapshot_json, p.created_at, p.updated_at,
@@ -1030,7 +1030,7 @@ export class AuthDurableObject extends DurableObject {
 	async deleteSharedPersonalization(
 		actor: AuthUser,
 		personalizationId: string
-	): Promise<RpcActionResult> {
+	): Promise<RpcActionResult<{ ok: true } | { error: string }>> {
 		const row = this.sql
 			.exec<{ owner_user_id: string }>(
 				"SELECT owner_user_id FROM shared_personalizations WHERE id = ? LIMIT 1",
