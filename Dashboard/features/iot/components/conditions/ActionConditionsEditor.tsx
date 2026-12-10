@@ -52,6 +52,8 @@ interface ActionConditionsEditorProps {
   maxConditions?: number;
   excludeSourcePin?: string;
   animatedLogicSelector?: boolean;
+  /** "card" renders a standalone bordered panel; "inline" drops the shell when nested in another card. */
+  variant?: "card" | "inline";
   onChange: (nextConditions: MacroActionCondition[], nextLogic?: ConditionLogic) => void;
 }
 
@@ -98,8 +100,10 @@ export function ActionConditionsEditor({
   maxConditions = 6,
   excludeSourcePin,
   animatedLogicSelector = false,
+  variant = "card",
   onChange,
 }: ActionConditionsEditorProps) {
+  const isInline = variant === "inline";
   const baseId = useId();
   const excludedPin = excludeSourcePin?.trim();
 
@@ -131,7 +135,7 @@ export function ActionConditionsEditor({
   };
 
   return (
-    <div className="min-w-0 space-y-2.5 rounded-xl border border-border-color/80 bg-bg-primary/60 p-2.5 text-xs sm:p-3">
+    <div className={isInline ? "min-w-0 space-y-2 text-[11px] sm:text-xs" : "min-w-0 space-y-2.5 rounded-xl border border-border-color/80 bg-bg-primary/60 p-2.5 text-xs sm:p-3"}>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <h5 className="min-w-0 text-xs font-bold leading-5 text-text-primary">{title}</h5>
@@ -152,7 +156,7 @@ export function ActionConditionsEditor({
           aria-label={`افزودن شرط به ${actionLabel}`}
           className="inline-flex min-h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-accent3/50 bg-accent3/10 px-2.5 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-9 sm:w-auto sm:py-1"
         >
-          <Plus className="size-3.5" aria-hidden="true" />
+          <Plus className="size-3" aria-hidden="true" />
           افزودن شرط
         </button>
       </div>
@@ -222,11 +226,11 @@ export function ActionConditionsEditor({
       )}
 
       {conditions.length === 0 ? (
-        <p className="text-xs leading-5 text-text-secondary">
+        <p className="text-[10px] leading-4 text-text-secondary sm:text-[11px]">
           شرطی تعریف نشده است؛ عملیات بدون محدودیت اجرا می‌شود.
         </p>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {conditions.map((cond, idx) => {
             const condId = `${baseId}-cond-${idx}`;
             const paramId = `${condId}-param`;
@@ -300,9 +304,7 @@ export function ActionConditionsEditor({
             return (
               <div
                 key={condId}
-                className={`min-w-0 space-y-2.5 rounded-xl border border-border-color bg-card-bg-solid p-2.5 sm:p-3 ${
-                  cond.enabled === false ? "opacity-65" : ""
-                }`}
+                className={`${isInline ? "min-w-0 space-y-2 border-t border-border-color/60 pt-2 first:border-t-0 first:pt-0" : "min-w-0 space-y-2.5 rounded-xl border border-border-color bg-card-bg-solid p-2.5 sm:p-3"} ${cond.enabled === false ? "opacity-65" : ""}`}
               >
                 <div className="flex min-w-0 items-center justify-between gap-2 border-b border-border-color/60 pb-2">
                   <div className="flex min-w-0 items-center gap-2">
@@ -335,7 +337,10 @@ export function ActionConditionsEditor({
 
                 {/* Condition parameter type */}
                 <div className="space-y-1">
-                  <Label htmlFor={paramId} className="font-semibold text-text-secondary">
+                  <Label
+                    htmlFor={paramId}
+                    className="text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                  >
                     نوع شرط
                   </Label>
                   <Select
@@ -364,10 +369,13 @@ export function ActionConditionsEditor({
                 </div>
 
                 {cond.parameter === "time_range" ? (
-                  <div className="space-y-2.5">
+                  <div className="space-y-2">
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       <div className="space-y-1">
-                        <Label htmlFor={startId} className="font-semibold text-text-secondary">
+                        <Label
+                          htmlFor={startId}
+                          className="text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                        >
                           از ساعت
                         </Label>
                         <TimeInput
@@ -382,7 +390,10 @@ export function ActionConditionsEditor({
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor={endId} className="font-semibold text-text-secondary">
+                        <Label
+                          htmlFor={endId}
+                          className="text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                        >
                           تا ساعت
                         </Label>
                         <TimeInput
@@ -397,7 +408,10 @@ export function ActionConditionsEditor({
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor={timeModeId} className="font-semibold text-text-secondary">
+                        <Label
+                          htmlFor={timeModeId}
+                          className="text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                        >
                           وضعیت بازه
                         </Label>
                         <Select
@@ -418,7 +432,10 @@ export function ActionConditionsEditor({
                     </div>
 
                     <div className="space-y-1">
-                      <Label htmlFor={timeZoneId} className="font-semibold text-text-secondary">
+                      <Label
+                        htmlFor={timeZoneId}
+                        className="text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                      >
                         منطقه زمانی (IANA)
                       </Label>
                       <Input
@@ -482,7 +499,10 @@ export function ActionConditionsEditor({
                 ) : (
                   <div className="space-y-2.5">
                     <div className="space-y-1">
-                      <Label htmlFor={sourceId} className="font-semibold text-text-secondary">
+                      <Label
+                        htmlFor={sourceId}
+                        className="text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                      >
                         قطعه مرجع شرط
                       </Label>
                       <Select
@@ -508,7 +528,7 @@ export function ActionConditionsEditor({
 
                     {(cond.parameter === "digital_input" ||
                       cond.parameter === "digital_output") && (
-                      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border-color bg-bg-primary p-1">
+                      <div className="grid grid-cols-2 gap-1 rounded-lg border border-border-color bg-bg-primary p-0.5">
                         <button
                           type="button"
                           aria-pressed={Boolean(cond.expectedState)}
@@ -544,7 +564,10 @@ export function ActionConditionsEditor({
                       <div className="space-y-2">
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           <div className="space-y-1">
-                            <Label htmlFor={opId} className="font-semibold text-text-secondary">
+                            <Label
+                              htmlFor={opId}
+                              className="text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                            >
                               عملگر مقایسه
                             </Label>
                             <Select
@@ -589,7 +612,10 @@ export function ActionConditionsEditor({
 
                           {showNumericFields && (
                             <div className="space-y-1">
-                              <Label htmlFor={unitId} className="font-semibold text-text-secondary">
+                              <Label
+                                htmlFor={unitId}
+                                className="text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                              >
                                 واحد مقدار
                               </Label>
                               <Select
@@ -664,7 +690,10 @@ export function ActionConditionsEditor({
                             }`}
                           >
                             <div className="space-y-1">
-                              <Label htmlFor={valId} className="font-semibold text-text-secondary">
+                              <Label
+                                htmlFor={valId}
+                                className="text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                              >
                                 {isRangeOperator(cond.operator) ? "حداقل مقدار" : "مقدار آستانه"}
                               </Label>
                               <Input
@@ -700,7 +729,7 @@ export function ActionConditionsEditor({
                               <div className="space-y-1">
                                 <Label
                                   htmlFor={maxValId}
-                                  className="font-semibold text-text-secondary"
+                                  className="text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
                                 >
                                   حداکثر مقدار
                                 </Label>
@@ -742,7 +771,10 @@ export function ActionConditionsEditor({
 
                 {allowFailureMessage && (
                   <div className="space-y-1">
-                    <Label htmlFor={msgId} className="font-semibold text-text-secondary">
+                    <Label
+                      htmlFor={msgId}
+                      className="text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                    >
                       پیام خطای دلخواه در صورت برقرار نبودن شرط (اختیاری)
                     </Label>
                     <Input
@@ -773,6 +805,7 @@ interface RuleGuardConditionsEditorProps {
   conditionLogic?: ConditionLogic;
   segments: readonly Segment[];
   excludeSourcePin?: string;
+  variant?: "card" | "inline";
   onChange: (nextConditions: RuleGuardCondition[] | undefined, nextLogic?: ConditionLogic) => void;
 }
 
@@ -783,6 +816,7 @@ export function RuleGuardConditionsEditor({
   conditionLogic,
   segments,
   excludeSourcePin,
+  variant = "card",
   onChange,
 }: RuleGuardConditionsEditorProps) {
   const mapped: MacroActionCondition[] = conditions.map((cond) => ({
@@ -801,6 +835,7 @@ export function RuleGuardConditionsEditor({
       allowFailureMessage={false}
       maxConditions={MAX_RULE_CONDITIONS_PER_ACTION}
       excludeSourcePin={excludeSourcePin}
+      variant={variant}
       onChange={(nextList, nextLogic) => {
         const cleaned: RuleGuardCondition[] = nextList.map((condition) => {
           const { failureMessage: _ignored, sourcePin, ...rest } = condition;

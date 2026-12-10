@@ -152,31 +152,31 @@ export function ConditionActionItem({
   };
 
   return (
-    <div className="relative rounded-xl border border-border-color bg-card-bg-solid p-3.5 sm:p-4">
-      <div className="mb-2.5 flex items-center justify-between gap-2 sm:mb-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-          <span className="text-[11px] font-bold text-text-primary sm:text-xs">
-            عملیات {idx + 1}
+    <div className="relative min-w-0 border-t border-border-color/50 pt-2 first:border-t-0 first:pt-0">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="font-mono text-[11px] font-bold tabular-nums text-text-primary">
+            #{idx + 1}
           </span>
           {onAddSameTrigger && (
             <button
               type="button"
               disabled={!canAddSameTrigger}
               onClick={onAddSameTrigger}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-accent3/40 bg-accent3/10 px-2.5 py-1.5 text-[11px] font-semibold text-accent3 transition-colors hover:bg-accent3/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-40 sm:gap-2 sm:px-3 sm:py-2 sm:text-xs"
+              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-accent3/35 bg-accent3/10 px-2 text-[10px] font-semibold text-accent3 transition-colors hover:bg-accent3/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <Plus aria-hidden="true" className="size-3" />
-              <span>عملیات دیگر برای همین الگو</span>
+              <Plus aria-hidden="true" className="size-2.5" />
+              <span>همین الگو</span>
             </button>
           )}
         </div>
-        <DeleteButton size="default" resetAfter={0} onConfirm={onRemove} label="حذف عملیات" />
+        <DeleteButton size="sm" resetAfter={0} onConfirm={onRemove} label="حذف عملیات" />
       </div>
-      <div className="flex flex-col gap-2.5 text-[11px] sm:gap-3 sm:text-xs">
+      <div className="flex min-w-0 flex-col gap-2 text-[11px] sm:gap-2.5 sm:text-xs">
         <div>
           <Label
             htmlFor={`${baseId}-action-kind`}
-            className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+            className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
           >
             نوع عملیات
           </Label>
@@ -207,7 +207,7 @@ export function ConditionActionItem({
                 });
               }
             }}
-            className="h-11 rounded-lg bg-bg-primary p-2 text-base sm:p-2.5 sm:text-sm"
+            className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-[13px] sm:h-10 sm:text-sm"
           >
             <option value="segment">کنترل قطعه (محلی روی ESP)</option>
             <option value="http">درخواست HTTP/HTTPS (روی Worker)</option>
@@ -225,7 +225,7 @@ export function ConditionActionItem({
         <div hidden={isHttpAction}>
           <Label
             htmlFor={holdId}
-            className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+            className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
           >
             الگوی فشردن کلید
           </Label>
@@ -238,7 +238,7 @@ export function ConditionActionItem({
               const val = Number.parseInt(e.target.value, 10);
               onUpdate({ reqHold: val });
             }}
-            className="h-11 rounded-lg bg-bg-primary p-2 text-base sm:p-2.5 sm:text-sm"
+            className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-[13px] sm:h-10 sm:text-sm"
           >
             {digitalSensor ? (
               <option value={0}>تغییر وضعیت (فوری)</option>
@@ -253,11 +253,11 @@ export function ConditionActionItem({
             )}
           </Select>
         </div>
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:gap-3" hidden={isHttpAction}>
+        <div className="flex flex-col gap-2 sm:flex-row sm:gap-2.5" hidden={isHttpAction}>
           <div className="min-w-0 flex-1">
             <Label
               htmlFor={pinId}
-              className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+              className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
             >
               خروجی هدف
             </Label>
@@ -266,7 +266,7 @@ export function ConditionActionItem({
               aria-label="پایه هدف GPIO"
               value={normalizedPin}
               onChange={(e) => handleTargetPinChange(e.target.value)}
-              className="h-11 rounded-lg bg-bg-primary p-2 text-base sm:p-2.5 sm:text-sm"
+              className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-[13px] sm:h-10 sm:text-sm"
             >
               <option value="">
                 {outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف..."}
@@ -291,7 +291,7 @@ export function ConditionActionItem({
             <div className="min-w-0 flex-1">
               <Label
                 htmlFor={stateId}
-                className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+                className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
               >
                 وضعیت خروجی
               </Label>
@@ -326,7 +326,7 @@ export function ConditionActionItem({
                     targetValue: undefined,
                   });
                 }}
-                className="h-11 rounded-lg bg-bg-primary p-2 text-base sm:p-2.5 sm:text-sm"
+                className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-[13px] sm:h-10 sm:text-sm"
               >
                 <option value="1">روشن</option>
                 <option value="0">خاموش</option>
@@ -400,7 +400,7 @@ export function ConditionActionItem({
         <div hidden={needsWorker}>
           <Label
             htmlFor={typeId}
-            className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+            className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
           >
             زمان‌بندی عملیات
           </Label>
@@ -415,7 +415,7 @@ export function ConditionActionItem({
                 delay: nextType > 0 ? Math.max(1, action.delay || 10) : 0,
               });
             }}
-            className="h-11 rounded-lg bg-bg-primary p-2 text-base sm:p-2.5 sm:text-sm"
+            className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-[13px] sm:h-10 sm:text-sm"
           >
             <option value={0}>فوری</option>
             <option value={1}>اجرا پس از تأخیر</option>
@@ -426,7 +426,7 @@ export function ConditionActionItem({
           <div>
             <Label
               htmlFor={delayId}
-              className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+              className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
             >
               {action.actionType === 1 ? "مدت تأخیر (ثانیه)" : "مدت اجرا (ثانیه)"}
             </Label>
@@ -443,14 +443,15 @@ export function ConditionActionItem({
                   delay: Number.isFinite(parsed) ? Math.min(60, Math.max(1, parsed)) : 1,
                 });
               }}
-              className="h-11 rounded-lg bg-bg-primary p-2 text-left font-mono text-base tabular-nums sm:p-2.5 sm:text-sm"
+              className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:h-10 sm:text-sm"
               dir="ltr"
             />
           </div>
         )}
 
-        <div className="border-t border-border-color/70 pt-2.5 sm:pt-3">
+        <div className="border-t border-border-color/60 pt-2">
           <RuleGuardConditionsEditor
+            variant="inline"
             actionLabel={`عملیات ${idx + 1}`}
             conditions={action.conditions}
             conditionLogic={action.conditionLogic}

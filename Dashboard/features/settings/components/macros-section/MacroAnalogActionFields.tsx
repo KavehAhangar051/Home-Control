@@ -133,7 +133,7 @@ export function MacroAnalogActionFields({
       <Tabs value={mode} onValueChange={handleModeChange} variant="pill" icons="selected" sound>
         <TabsList
           aria-label={`حالت کنترل آنالوگ عملیات ${index + 1}`}
-          className={`grid w-full min-w-0 gap-1 rounded-xl border border-border-color bg-bg-primary p-1 ${allowLightingEffect ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
+          className={`grid w-full min-w-0 gap-0.5 rounded-lg border border-border-color bg-bg-primary p-0.5 ${allowLightingEffect ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
         >
           <TabsTrigger
             value="set"
@@ -178,7 +178,7 @@ export function MacroAnalogActionFields({
       )}
 
       {mode === "set" && (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <span className="text-xs font-semibold text-text-secondary">
               شدت هدف ({pwmResolution} بیت)
@@ -273,8 +273,8 @@ export function MacroAnalogActionFields({
       )}
 
       {mode === "step" && (
-        <div className="space-y-2.5">
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-card-bg-solid p-1">
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-0.5 rounded-lg border border-border-color bg-card-bg-solid p-0.5">
             <Button
               type="button"
               size="sm"
@@ -377,7 +377,7 @@ export function MacroAnalogActionFields({
 
       {mode === "power" && (
         <div className="space-y-2">
-          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border-color bg-card-bg-solid p-1">
+          <div className="grid grid-cols-3 gap-0.5 rounded-lg border border-border-color bg-card-bg-solid p-0.5">
             <Button
               type="button"
               size="sm"
