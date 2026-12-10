@@ -1,6 +1,7 @@
 #ifndef SYSTEM_SETUP_H
 #define SYSTEM_SETUP_H
 
+#include <ProjectConfig.h>
 #include <cstdint>
 
 void setupErrorHandler();
@@ -10,7 +11,9 @@ void setupNetworkAndTime();
 void setupTimer();
 void setupMqtt();
 void setupWebSocket();
+#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 void setupBle();
+#endif
 void setupRuleEngine();
 
 #endif // SYSTEM_SETUP_H

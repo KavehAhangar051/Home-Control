@@ -24,7 +24,9 @@ public:
   void begin(uint16_t port);
   HOT_PATH void loop();
   void setBinaryHandler(BinaryMessageHandler handler);
+#if (defined(ESP32) && ACHAEMENID_ENABLE_BLE) || defined(UNIUNO_NATIVE_TEST)
   bool handleExternalMessage(const char* data, String* response);
+#endif
   bool hasActiveDashboardClients() const;
   void broadcastState(const String& stateJson);
   void broadcastState(const char* stateJson);

@@ -19,7 +19,9 @@ uniuno::EventDispatcher eventBus;
 uniuno::Executor executor;
 uniuno::AchaemenidWebSocketClient* wsClient = nullptr;
 uniuno::AchaemenidWebSocketServer* wsServer = nullptr;
+#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 uniuno::AchaemenidBLE* bleServer = nullptr;
+#endif
 uniuno::MqttCommandDispatcher* mqttDispatcher = nullptr;
 RuleEngine* ruleEngine = nullptr;
 BootManager* bootManager = nullptr;

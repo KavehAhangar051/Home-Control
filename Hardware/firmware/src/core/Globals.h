@@ -1,6 +1,7 @@
 #ifndef GLOBALS_H
 #define GLOBALS_H
 
+#include <ProjectConfig.h>
 #include <INetworkManager.h>
 #include <PinManager.h>
 #include <AuxNodeManager.h>
@@ -13,7 +14,9 @@
 namespace uniuno {
 class AchaemenidWebSocketClient;
 class AchaemenidWebSocketServer;
+#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 class AchaemenidBLE;
+#endif
 class MqttCommandDispatcher;
 class ISegmentStorage;
 class IAuxNodeStorage;
@@ -40,7 +43,9 @@ extern uniuno::EventDispatcher eventBus;
 extern uniuno::Executor executor;
 extern uniuno::AchaemenidWebSocketClient* wsClient;
 extern uniuno::AchaemenidWebSocketServer* wsServer;
+#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 extern uniuno::AchaemenidBLE* bleServer;
+#endif
 extern uniuno::MqttCommandDispatcher* mqttDispatcher;
 extern RuleEngine* ruleEngine;
 extern BootManager* bootManager;

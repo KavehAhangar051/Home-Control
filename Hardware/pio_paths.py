@@ -1,4 +1,5 @@
 import os
+import re
 
 Import("env")
 
@@ -7,6 +8,35 @@ project_dir = env.subst("$PROJECT_DIR")
 libs_dir = platform.get_package_dir("framework-arduinoespressif32-libs")
 framework_dir = platform.get_package_dir("framework-arduinoespressif32")
 mcu = env.BoardConfig().get("build.mcu", "esp32")
+
+
+def _is_ble_enabled(target_env, config_path):
+    for item in target_env.get("CPPDEFINES", []):
+        if isinstance(item, (tuple, list)) and len(item) >= 2 and item[0] == "ACHAEMENID_ENABLE_BLE":
+            return str(item[1]).strip() not in ("0", "false", "FALSE", "")
+        if item == "ACHAEMENID_ENABLE_BLE":
+            return True
+    for raw_flag in target_env.GetProjectOption("build_flags", []):
+        match = re.search(r"-D\s*ACHAEMENID_ENABLE_BLE(?:=(\S+))?", str(raw_flag))
+        if match:
+            val = match.group(1)
+            return True if val is None else val.strip() not in ("0", "false", "FALSE", "")
+    if os.path.isfile(config_path):
+        with open(config_path, "r", encoding="utf-8") as fh:
+            for line in fh:
+                match = re.match(r"^\s*#\s*define\s+ACHAEMENID_ENABLE_BLE\s+(\S+)", line)
+                if match:
+                    return match.group(1).strip() not in ("0", "false", "FALSE")
+    return True
+
+
+if not _is_ble_enabled(env, os.path.join(project_dir, "Hardware", "include", "ProjectConfig.h")):
+    section = "env:" + env["PIOENV"]
+    ignores = list(env.GetProjectOption("lib_ignore", []))
+    for lib_name in ("NimBLE-Arduino", "AchaemenidBLE"):
+        if lib_name not in ignores:
+            ignores.append(lib_name)
+    env.GetProjectConfig().set(section, "lib_ignore", ignores)
 
 # Keep local vendored overrides ahead of framework library headers
 local_overrides = [
