@@ -710,7 +710,7 @@ describe("Legacy Seams: Automations, Workflows & Voice Sessions", () => {
     assert.equal(timerDraft.ok, true);
     if (timerDraft.ok) {
       assert.equal(timerDraft.automation.id, `auto_${fixedNow.getTime()}`);
-      assert.equal(timerDraft.automation.time, "00:45");
+      assert.equal(timerDraft.automation.time, "00:45:00");
       assert.equal(timerDraft.automation.repeatCount, 1);
     }
 

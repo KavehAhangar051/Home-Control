@@ -331,9 +331,7 @@ export function planAddSegment(params: {
     if (hwModules && Number.isInteger(numericPin)) {
       const ownerMod = hwModules.find(
         (m) =>
-          m.pins.data === numericPin ||
-          m.pins.clock === numericPin ||
-          m.pins.latch === numericPin,
+          m.pins.data === numericPin || m.pins.clock === numericPin || m.pins.latch === numericPin,
       );
 
       if (ownerMod) {

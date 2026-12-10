@@ -537,8 +537,9 @@ describe("state_sync / aux_node_ack parsing, Cloudflare round-trip, and ESP_CFG_
     assert.equal(lines[0], "ESP_CFG_V2");
     assert.equal(lines[1], "E n=1");
     assert.equal(lines[2], "E id=1 mac=AA:BB:CC:DD:EE:01 cap=4 chip=1 name=Parking_North");
-    assert.equal(lines[3], "C n=2");
-    assert.equal(lines[4], "S id=gpio_2 type=gpio_toggle pin=2 state=1");
-    assert.equal(lines[5], "S id=vpin_40 type=gpio_toggle pin=40 state=0 virt=1 node=1 rpin=2");
+    assert.equal(lines[3], "H n=0");
+    assert.equal(lines[4], "C n=2");
+    assert.equal(lines[5], "S id=gpio_2 type=gpio_toggle pin=2 state=1");
+    assert.equal(lines[6], "S id=vpin_40 type=gpio_toggle pin=40 state=0 virt=1 node=1 rpin=2");
   });
 });

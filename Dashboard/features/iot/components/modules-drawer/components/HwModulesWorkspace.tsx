@@ -292,9 +292,12 @@ export default function HwModulesWorkspace() {
 
           {hwModules.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border-color bg-bg-main/60 px-4 py-8 text-center">
-              <p className="text-sm font-semibold text-text-primary">هنوز ماژول آماده‌ای ثبت نشده است</p>
+              <p className="text-sm font-semibold text-text-primary">
+                هنوز ماژول آماده‌ای ثبت نشده است
+              </p>
               <p className="mt-1 text-xs text-text-secondary">
-                از فرم بالا یک شیفت‌رجیستر 74HC595 اضافه کنید تا ۸ تا ۳۲ خروجی دیجیتال با تنها ۳ پایه بسازید.
+                از فرم بالا یک شیفت‌رجیستر 74HC595 اضافه کنید تا ۸ تا ۳۲ خروجی دیجیتال با تنها ۳ پایه
+                بسازید.
               </p>
             </div>
           ) : (

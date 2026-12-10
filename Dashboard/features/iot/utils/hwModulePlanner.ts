@@ -1,12 +1,12 @@
-import type { GroupsSlice, HwModuleConfig, HwModuleKind, Segment } from "@/features/iot/hooks/store/types";
+import type {
+  GroupsSlice,
+  HwModuleConfig,
+  HwModuleKind,
+  Segment,
+} from "@/features/iot/hooks/store/types";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
-import {
-  isVirtualPin,
-  MAX_TOTAL_SEGMENTS,
-  VIRTUAL_PIN_MAX,
-  VIRTUAL_PIN_MIN,
-} from "./auxNodeUtils";
+import { isVirtualPin, MAX_TOTAL_SEGMENTS, VIRTUAL_PIN_MAX, VIRTUAL_PIN_MIN } from "./auxNodeUtils";
 import {
   allocateNextHwModuleId,
   getOccupiedHwModuleLocalPins,
@@ -172,7 +172,8 @@ export function planSaveHwModule(params: {
   groupConfigs: GroupsSlice["groupConfigs"];
   createId: () => string;
 }): SaveHwModulePlan | SaveHwModuleError {
-  const { editingModuleId, input, hwModules, segments, groupsOrder, groupConfigs, createId } = params;
+  const { editingModuleId, input, hwModules, segments, groupsOrder, groupConfigs, createId } =
+    params;
   const isEdit = editingModuleId !== undefined && editingModuleId !== null;
   const existing = isEdit ? hwModules.find((m) => m.moduleId === editingModuleId) : undefined;
 

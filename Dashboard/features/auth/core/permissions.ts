@@ -224,9 +224,7 @@ export function canAccessWorkspaceView(
   return user.permissions.allowedViews.includes(view);
 }
 
-function getPermissionSegmentGroups(
-  segment: Pick<Segment, "group" | "extraGroups">,
-): string[] {
+function getPermissionSegmentGroups(segment: Pick<Segment, "group" | "extraGroups">): string[] {
   const primary = resolveSegmentGroup(segment.group);
   const groups = [primary];
 

@@ -77,10 +77,7 @@ export function useAchaemenidDnd({
   const setActiveSegmentId = useIoTStore((state) => state.setActiveSegmentId);
   const setActiveGroupId = useIoTStore((state) => state.setActiveGroupId);
 
-  const resolveSortableSegmentId = (source: {
-    id: string | number;
-    data?: unknown;
-  }): string => {
+  const resolveSortableSegmentId = (source: { id: string | number; data?: unknown }): string => {
     const data = source.data as { segmentId?: unknown } | undefined;
 
     if (data && typeof data.segmentId === "string" && data.segmentId) {

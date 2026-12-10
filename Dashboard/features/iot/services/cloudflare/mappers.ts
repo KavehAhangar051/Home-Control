@@ -762,7 +762,8 @@ function normalizeHwModulesList(
     }
 
     const chipCount = Math.min(4, Math.max(1, Math.round(Number(raw.chipCount) || 1)));
-    const title = isJsonString(raw.title) && raw.title.trim() ? raw.title.trim() : `ماژول ${moduleId}`;
+    const title =
+      isJsonString(raw.title) && raw.title.trim() ? raw.title.trim() : `ماژول ${moduleId}`;
     const groupName =
       isJsonString(raw.groupName) && raw.groupName.trim() ? raw.groupName.trim() : title;
 

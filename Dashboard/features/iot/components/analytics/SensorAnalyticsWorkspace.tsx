@@ -426,7 +426,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
         </span>
       </header>
 
-
       <SensorSwitcher
         sensors={sensors}
         selectedId={selectedSensor?.id}

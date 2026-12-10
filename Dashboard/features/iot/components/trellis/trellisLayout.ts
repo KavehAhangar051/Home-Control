@@ -186,7 +186,9 @@ export function buildSegmentFractalDocument(
     for (const seg of groupSegments) {
       const primaryGroup = seg.group || "Test";
       const viewId =
-        primaryGroup === groupName ? segmentViewId(seg.id) : segmentViewId(`${groupName}::${seg.id}`);
+        primaryGroup === groupName
+          ? segmentViewId(seg.id)
+          : segmentViewId(`${groupName}::${seg.id}`);
 
       segmentSpecs.push(
         L.view("segment", {

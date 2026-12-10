@@ -84,8 +84,7 @@ export default function GroupPersonalizationSection() {
   const groupSegments = useMemo(
     () =>
       segments.filter(
-        (segment) =>
-          segment.type !== "placeholder" && isSegmentInGroup(segment, selectedGroupName),
+        (segment) => segment.type !== "placeholder" && isSegmentInGroup(segment, selectedGroupName),
       ),
     [segments, selectedGroupName],
   );

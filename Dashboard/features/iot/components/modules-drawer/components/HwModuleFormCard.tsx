@@ -3,7 +3,7 @@
 import { Cpu, Plus, X } from "lucide-react";
 import type React from "react";
 import { useId } from "react";
-import { Alert } from "@/components/ui/alert";
+import { Alert } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -151,7 +151,10 @@ export default function HwModuleFormCard({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor={`${formId}-chips`} className="text-xs font-semibold text-text-primary">
+              <Label
+                htmlFor={`${formId}-chips`}
+                className="text-xs font-semibold text-text-primary"
+              >
                 تعداد آی‌سی زنجیره‌ای ({chipCount * SHIFT_REG_CHANNELS_PER_CHIP} خروجی دیجیتال)
               </Label>
               <Select
@@ -173,7 +176,10 @@ export default function HwModuleFormCard({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor={`${formId}-title`} className="text-xs font-semibold text-text-primary">
+              <Label
+                htmlFor={`${formId}-title`}
+                className="text-xs font-semibold text-text-primary"
+              >
                 نام ماژول
               </Label>
               <Input
@@ -186,7 +192,10 @@ export default function HwModuleFormCard({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor={`${formId}-group`} className="text-xs font-semibold text-text-primary">
+              <Label
+                htmlFor={`${formId}-group`}
+                className="text-xs font-semibold text-text-primary"
+              >
                 نام گروه اختصاصی ماژول
               </Label>
               <Input
@@ -238,4 +247,3 @@ export default function HwModuleFormCard({
     </div>
   );
 }
-
