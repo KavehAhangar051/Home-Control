@@ -3862,7 +3862,7 @@ public class AlwaysOnVoiceService extends Service {
                                         if (recognizer.acceptWaveForm(preRoll[slot], len)) {
                                             List<String> preCands = parseCandidates(recognizer.getResult());
                                             if (!preCands.isEmpty()) {
-                                                handleRecognizedCandidates(preCands, wakeLabel, subNow);
+                                                handleRecognizedCandidates(preCands, wakeLabel, conversationGuard, subNow);
                                                 endpointDispatchedInUtterance = true;
                                             }
                                         }
