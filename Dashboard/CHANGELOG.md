@@ -1,5 +1,10 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.35.1 — Line icon picker redesign to match the emoji picker
+
+- Redraws the "آیکون خطی" tab of the icon picker with the emoji picker's own surface system, so switching modes no longer looks like two different components: the same 8px inset for the search field, tabs, folder headings and first glyph column; the shadcn line-variant tab bar for the 8 folders; fixed-height sticky folder headings; 44px cells with 32px glyphs (the emoji grid's slack, so selection paint and tap targets match); a hidden scrollbar with edge scroll fades instead of the old visible scrollbar; whole-column `auto-fill` sizing; and a 40px preview footer mirroring the emoji footer.
+- Replaces ad-hoc tab/heading/cell colours with the shared tokens already used by the emoji grid (`bg-card-hover-bg` hover, `bg-accent3/10` + inset ring selection). No catalog, registry, persisted key, store or backend behaviour changes; Dashboard-only PATCH release, Native remains 1.10.0.
+
 ## Dashboard 1.35.0 — Optional animated Android home-screen widget
 
 - Adds a separate per-profile opt-in for an animated Android home-screen widget. It defaults to off, synchronizes with the authenticated user's preferences, and does not change the regular installed-app icon or the existing daily shortcut setting.

@@ -1,7 +1,6 @@
 "use client";
 
-import * as LucideIcons from "lucide-react";
-import { Search, X } from "lucide-react";
+import { Search, Shapes as IconModeGlyph, X } from "lucide-react";
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import {
@@ -17,7 +16,9 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { getSegmentIcon, hasIcon } from "@/features/iot";
 import {
   getIconCatalogEntry,
   ICON_CATEGORIES,
@@ -25,19 +26,64 @@ import {
   type IconCategoryId,
   searchIconCatalog,
 } from "@/features/iot/utils/iconCatalog";
-import { getSegmentIcon, hasIcon } from "@/features/iot";
 import { cn } from "@/lib/utils";
 
-const IconModeGlyph = LucideIcons.Shapes;
 const ICON_CATEGORY_ID_SET = new Set<string>(ICON_CATEGORIES.map((category) => category.id));
 
 const isIconCategoryId = (value: string | undefined): value is IconCategoryId =>
   value !== undefined && ICON_CATEGORY_ID_SET.has(value);
 
-const SECTION_VISIBILITY_STYLE = {
-  contentVisibility: "auto",
-  containIntrinsicSize: "auto 160px",
-} as const;
+/* -------------------------------------------------------------------------- */
+/*                                Geometry                                    */
+/* -------------------------------------------------------------------------- */
+
+/* Mirrors the emoji picker's panel geometry so both modes read as one surface:
+   the same 8px inset for the search, the tabs, the section names and the first
+   column of glyphs. */
+const PADDING = 8;
+
+/* `xl` emoji size, matched: a 44px touch cell with a 32px emoji has the same
+   14px of slack, so a hovered cell reaches past the padding the same way. */
+const CELL = 44;
+const GLYPH = 32;
+const HEADER = 36;
+const GUTTER = PADDING - (CELL - GLYPH) / 2;
+const LIST_HEIGHT = `clamp(220px, 44dvh, 340px)`;
+
+const PANEL_STYLE = {
+  "--icon-picker-cell": `${CELL}px`,
+  "--icon-picker-glyph": `${GLYPH}px`,
+  "--icon-picker-header": `${HEADER}px`,
+  "--icon-picker-gutter": `${GUTTER}px`,
+  "--icon-picker-padding": `${PADDING}px`,
+  "--icon-picker-list-height": LIST_HEIGHT,
+} as React.CSSProperties;
+
+/* The panel is sized from its columns; the list hides its scrollbar, so
+   nothing else takes width. */
+const PANEL_CLASS =
+  "flex min-h-0 w-full min-w-0 flex-col [--icon-picker-surface:var(--card-bg-solid)]";
+
+/* A sticky heading at a fixed height, so the grid never measures: the shadcn
+   Command group heading, aligned with the glyphs below it. */
+const SECTION_HEADER_CLASS =
+  "sticky top-0 z-1 flex h-(--icon-picker-header) items-center bg-(--icon-picker-surface) px-(--icon-picker-padding) pt-1 text-xs font-medium text-text-secondary select-none";
+
+/* A cell is a ghost icon button: a highlight paints its background only, the
+   glyph never changes size. Selected paint matches the emoji picker's
+   `bg-primary/10` + inset ring. */
+const CELL_CLASS =
+  "relative mx-auto flex size-(--icon-picker-cell) cursor-pointer items-center justify-center rounded-lg transition-[background-color,color,transform] duration-100 select-none hover:bg-card-hover-bg hover:text-text-primary data-selected:bg-accent3/10 data-selected:text-accent3 data-selected:inset-ring-1 data-selected:inset-ring-accent3/30 active:scale-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none";
+
+/* No scrollbar; a fade at each end that has rows scrolled out of view says
+   there is more, exactly as the emoji grid does. */
+const LIST_CLASS =
+  "relative h-(--icon-picker-list-height) min-h-[calc(var(--icon-picker-header)+var(--icon-picker-cell)*2)] overflow-y-auto overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_bottom,#000_var(--icon-picker-header),transparent_var(--icon-picker-header),#000_calc(var(--icon-picker-header)+var(--icon-picker-fade-start,0px)),#000_calc(100%-var(--icon-picker-fade-end,0px)),transparent)] data-overflow-start:[--icon-picker-fade-start:var(--icon-picker-fade-size,calc(var(--icon-picker-cell)*2/3))] data-overflow-end:[--icon-picker-fade-end:var(--icon-picker-fade-size,calc(var(--icon-picker-cell)*2/3))]";
+
+const GRID_CLASS =
+  "grid grid-cols-[repeat(auto-fill,minmax(var(--icon-picker-cell),1fr))] px-(--icon-picker-gutter)";
+
+const TAB_CLASS = "max-w-9 min-w-0 px-0";
 
 export interface LineIconPickerProps {
   value?: string;
@@ -51,7 +97,6 @@ interface IconCellProps {
   groupName: string;
   isSelected: boolean;
   isRendered: boolean;
-  reduceMotion: boolean;
   onSelect: (iconKey: string) => void;
   onCommit?: (iconKey: string) => void;
   onHover: (entry: IconCatalogEntry | null) => void;
@@ -62,7 +107,6 @@ const IconCell = memo(function IconCell({
   groupName,
   isSelected,
   isRendered,
-  reduceMotion,
   onSelect,
   onCommit,
   onHover,
@@ -71,14 +115,8 @@ const IconCell = memo(function IconCell({
     <label
       onMouseEnter={() => onHover(item)}
       onMouseLeave={() => onHover(null)}
-      className={cn(
-        "relative flex min-h-11 aspect-square cursor-pointer items-center justify-center rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 active:scale-[0.94]",
-        !reduceMotion && "transition-[background-color,color,transform] duration-120",
-        "motion-reduce:transition-none",
-        isSelected
-          ? "bg-accent3/15 text-accent3 ring-1.5 ring-accent3/60 shadow-2xs"
-          : "text-text-secondary hover:bg-card-hover-bg hover:text-text-primary",
-      )}
+      data-selected={isSelected ? "true" : undefined}
+      className={CELL_CLASS}
     >
       <input
         type="radio"
@@ -102,24 +140,25 @@ const IconCell = memo(function IconCell({
       {isRendered ? (
         React.createElement(getSegmentIcon(item.key), {
           strokeWidth: 1.75,
-          className: "size-5",
+          className: "size-(--icon-picker-glyph)",
           "aria-hidden": true,
         })
       ) : (
-        <span className="size-5" aria-hidden="true" />
+        <span className="size-(--icon-picker-glyph)" aria-hidden="true" />
       )}
     </label>
   );
 });
 
 /**
- * Categorized, searchable Line Icon picker matching `@reui/emoji-picker` structure:
- * search bar -> folder tab bar -> sticky folder sections -> live preview footer.
+ * Categorized, searchable Line Icon picker built on the same surface geometry,
+ * tab bar, sticky headings, scroll fades and preview footer as
+ * `@reui/emoji-picker`, so switching modes never changes the panel's rhythm.
  */
 export function LineIconPicker({ value, onSelect, onCommit, className }: LineIconPickerProps) {
   const reduceMotion = useDashboardReducedMotion();
-  const animationsEnabled = !reduceMotion;
   const iconRadioGroupName = useId();
+  const listId = `${iconRadioGroupName}-list`;
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<IconCategoryId>(ICON_CATEGORIES[0].id);
   const [hoveredEntry, setHoveredEntry] = useState<IconCatalogEntry | null>(null);
@@ -246,7 +285,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
   );
 
   const handleListScroll = useCallback(() => {
-    if (isSearching || scrollRafRef.current !== null) return;
+    if (scrollRafRef.current !== null) return;
 
     scrollRafRef.current = window.requestAnimationFrame(() => {
       scrollRafRef.current = null;
@@ -254,7 +293,15 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
 
       if (!container) return;
 
-      const scrollTop = container.scrollTop + 28;
+      container.toggleAttribute("data-overflow-start", container.scrollTop > 1);
+      container.toggleAttribute(
+        "data-overflow-end",
+        container.scrollTop + container.clientHeight < container.scrollHeight - 1,
+      );
+
+      if (isSearching) return;
+
+      const scrollTop = container.scrollTop + HEADER + 1;
       let currentId: IconCategoryId = ICON_CATEGORIES[0].id;
 
       for (let i = 0; i < ICON_CATEGORIES.length; i += 1) {
@@ -270,31 +317,40 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
     });
   }, [isSearching]);
 
+  /* The scroll fades need their flags before the first scroll. */
+  useEffect(() => {
+    handleListScroll();
+  }, [handleListScroll]);
+
   const handleHover = useCallback((entry: IconCatalogEntry | null) => {
     setHoveredEntry(entry);
   }, []);
 
   return (
-    <div className={cn("flex min-h-0 w-full flex-col bg-card-bg-solid", className)}>
-      <div className="shrink-0 px-3 pt-2.5 pb-2">
-        <InputGroup className="h-11 rounded-xl bg-bg-main">
+    <div className={cn(PANEL_CLASS, className)} style={PANEL_STYLE} data-slot="line-icon-picker">
+      <div className="flex items-center gap-2 px-(--icon-picker-padding) pt-(--icon-picker-padding) pb-2">
+        <InputGroup className="h-11 flex-1">
           <InputGroupAddon>
-            <Search className="size-4 text-text-muted" aria-hidden="true" />
+            <Search className="size-4" aria-hidden="true" />
           </InputGroupAddon>
           <InputGroupInput
             ref={searchInputRef}
             type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-label="جستجوی آیکون خطی"
+            placeholder="جستجوی آیکون (چراغ، دما، قفل، lamp…)"
+            name={`${iconRadioGroupName}-search`}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="جستجوی آیکون (چراغ، دما، قفل، lamp…)"
-            aria-label="جستجوی آیکون خطی"
-            name={`${iconRadioGroupName}-search`}
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
             enterKeyHint="search"
-            className="text-right font-sans text-sm"
+            className="text-right font-sans"
           />
           {query && (
             <InputGroupAddon align="inline-end">
@@ -314,67 +370,53 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
         </InputGroup>
       </div>
 
-      <nav
-        aria-label="دسته‌بندی آیکون‌ها"
-        className="grid shrink-0 grid-cols-6 border-b border-border-color px-2 sm:grid-cols-8"
-      >
-        {ICON_CATEGORIES.map((category) => {
-          const CategoryIcon = category.icon;
-          const isActive = !isSearching && activeCategory === category.id;
+      <div className="shrink-0 border-b px-(--icon-picker-padding)">
+        <Tabs value={isSearching ? "" : activeCategory}>
+          <TabsList variant="line" aria-label="دسته‌بندی آیکون‌ها" className="w-full justify-between">
+            {ICON_CATEGORIES.map((category) => {
+              const CategoryIcon = category.icon;
 
-          return (
-            <Tooltip key={category.id}>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    onClick={() => handleCategoryClick(category.id)}
-                    aria-label={category.label}
-                    aria-pressed={isActive}
-                    className={cn(
-                      "relative flex min-h-11 cursor-pointer items-center justify-center rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-95",
-                      animationsEnabled
-                        ? "transition-[color,background-color,transform] duration-120"
-                        : "transition-none",
-                      "motion-reduce:transition-none",
-                      isActive
-                        ? "text-accent3"
-                        : "text-text-muted hover:bg-card-hover-bg hover:text-text-primary",
-                    )}
-                  >
-                    <CategoryIcon className="size-4.5" strokeWidth={1.85} aria-hidden="true" />
-                    {isActive && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-accent3"
-                      />
-                    )}
-                  </button>
-                }
-              />
-              <TooltipContent>{category.label}</TooltipContent>
-            </Tooltip>
-          );
-        })}
-      </nav>
+              return (
+                <Tooltip key={category.id}>
+                  <TooltipTrigger
+                    render={
+                      <TabsTrigger
+                        value={category.id}
+                        aria-label={category.label}
+                        aria-controls={listId}
+                        data-category={category.id}
+                        className={TAB_CLASS}
+                        onClick={() => handleCategoryClick(category.id)}
+                      >
+                        <CategoryIcon strokeWidth={1.85} aria-hidden="true" />
+                      </TabsTrigger>
+                    }
+                  />
+                  <TooltipContent>{category.label}</TooltipContent>
+                </Tooltip>
+              );
+            })}
+          </TabsList>
+        </Tabs>
+      </div>
 
       <div
         ref={listRef}
+        id={listId}
         onScroll={handleListScroll}
-        className="relative h-[clamp(220px,44dvh,340px)] min-h-48 overflow-y-auto overscroll-contain custom-scrollbar"
+        tabIndex={-1}
+        className={LIST_CLASS}
       >
-        <fieldset className="min-w-0 border-0 p-0">
+        <fieldset aria-label="آیکون‌های خطی" className="min-w-0 border-0 p-0">
           <legend className="sr-only">انتخاب آیکون خطی</legend>
           {isSearching ? (
             searchResults.length > 0 ? (
-              <section aria-label="نتایج جستجوی آیکون" className="pb-3">
-                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border-color/50 bg-card-bg-solid px-3 py-2 text-xs font-semibold text-text-secondary">
+              <section aria-label="نتایج جستجوی آیکون" className="pb-2">
+                <div className={cn(SECTION_HEADER_CLASS, "justify-between")}>
                   <span>نتایج جستجو</span>
-                  <span className="font-mono text-[11px] tabular-nums text-text-muted">
-                    {searchResults.length}
-                  </span>
+                  <span className="font-mono text-[11px] tabular-nums">{searchResults.length}</span>
                 </div>
-                <div className="grid grid-cols-6 gap-1.5 px-3 pt-1.5 sm:grid-cols-8">
+                <div className={GRID_CLASS}>
                   {searchResults.map((item) => (
                     <IconCell
                       key={item.key}
@@ -382,7 +424,6 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                       groupName={iconRadioGroupName}
                       isSelected={value === item.key}
                       isRendered
-                      reduceMotion={reduceMotion}
                       onSelect={onSelect}
                       onCommit={onCommit}
                       onHover={handleHover}
@@ -404,77 +445,79 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
               </Empty>
             )
           ) : (
-            <div className="pb-2">
-              {ICON_CATEGORIES.map((category) => {
-                const isCategoryVisible = visibleCategories.has(category.id);
+            ICON_CATEGORIES.map((category) => {
+              const isCategoryVisible = visibleCategories.has(category.id);
 
-                return (
-                  <section
-                    key={category.id}
-                    ref={(node) => {
-                      sectionRefs.current[category.id] = node;
-                    }}
-                    data-category-id={category.id}
-                    aria-labelledby={`icon-folder-${category.id}`}
-                    style={SECTION_VISIBILITY_STYLE}
-                    className="pb-2"
+              return (
+                <section
+                  key={category.id}
+                  ref={(node) => {
+                    sectionRefs.current[category.id] = node;
+                  }}
+                  data-category-id={category.id}
+                  aria-labelledby={`icon-folder-${category.id}`}
+                  style={{
+                    contentVisibility: "auto",
+                    containIntrinsicSize: "auto 240px",
+                  }}
+                  className="pb-1"
+                >
+                  <div
+                    id={`icon-folder-${category.id}`}
+                    className={cn(SECTION_HEADER_CLASS, "justify-between")}
                   >
-                    <div
-                      id={`icon-folder-${category.id}`}
-                      className="sticky top-0 z-10 flex items-center justify-between border-b border-border-color/40 bg-card-bg-solid px-3 py-2 text-xs font-semibold text-text-secondary"
-                    >
-                      <span>{category.label}</span>
-                      <span className="font-mono text-[11px] tabular-nums text-text-muted">
-                        {category.items.length}
-                      </span>
-                    </div>
+                    <span>{category.label}</span>
+                    <span className="font-mono text-[11px] tabular-nums">
+                      {category.items.length}
+                    </span>
+                  </div>
 
-                    <div className="grid grid-cols-6 gap-1.5 px-3 pt-1.5 sm:grid-cols-8">
-                      {category.items.map((item) => (
-                        <IconCell
-                          key={item.key}
-                          item={item}
-                          groupName={iconRadioGroupName}
-                          isSelected={value === item.key}
-                          isRendered={isCategoryVisible}
-                          reduceMotion={reduceMotion}
-                          onSelect={onSelect}
-                          onCommit={onCommit}
-                          onHover={handleHover}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
+                  <div className={GRID_CLASS}>
+                    {category.items.map((item) => (
+                      <IconCell
+                        key={item.key}
+                        item={item}
+                        groupName={iconRadioGroupName}
+                        isSelected={value === item.key}
+                        isRendered={isCategoryVisible}
+                        onSelect={onSelect}
+                        onCommit={onCommit}
+                        onHover={handleHover}
+                      />
+                    ))}
+                  </div>
+                </section>
+              );
+            })
           )}
         </fieldset>
       </div>
 
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-border-color px-3 select-none">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-t px-(--icon-picker-padding) select-none">
         {previewEntry ? (
-          <>
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent3/12 text-accent3">
-                {React.createElement(getSegmentIcon(previewEntry.key), {
-                  strokeWidth: 1.75,
-                  className: "size-4",
-                  "aria-hidden": true,
-                })}
-              </span>
-              <span className="truncate text-xs font-semibold text-text-primary">
+          <div aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="flex size-[22px] shrink-0 items-center justify-center">
+              {React.createElement(getSegmentIcon(previewEntry.key), {
+                strokeWidth: 1.75,
+                className: "size-5",
+                "aria-hidden": true,
+              })}
+            </span>
+            <span className="flex h-5 min-w-0 flex-1 flex-wrap items-baseline gap-x-2 overflow-hidden">
+              <span className="max-w-full truncate text-sm leading-5 font-medium text-text-primary">
                 {previewEntry.label}
               </span>
-            </div>
-            <span className="shrink-0 font-mono text-[11px] text-text-muted" dir="ltr">
-              {previewEntry.key}
+              <span className="truncate font-mono text-xs leading-5 text-text-secondary" dir="ltr">
+                {previewEntry.key}
+              </span>
             </span>
-          </>
+          </div>
         ) : (
-          <div className="flex min-w-0 items-center gap-2 text-text-muted">
-            <IconModeGlyph className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span className="truncate text-xs">یک آیکون انتخاب کنید</span>
+          <div className="flex min-w-0 flex-1 items-center gap-2 text-text-secondary">
+            <span className="flex size-[22px] shrink-0 items-center justify-center [&_svg]:size-5">
+              <IconModeGlyph strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <span className="truncate text-sm">یک آیکون انتخاب کنید</span>
           </div>
         )}
       </div>
