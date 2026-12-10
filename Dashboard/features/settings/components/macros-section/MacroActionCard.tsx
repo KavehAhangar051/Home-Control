@@ -151,9 +151,9 @@ export function MacroActionCard({
   return (
     <section
       aria-labelledby={actionHeadingId}
-      className="space-y-4 border-t border-border-color/80 pt-4 first:border-t-0 first:pt-0"
+      className="min-w-0 space-y-3 rounded-xl border border-border-color bg-card-bg-solid p-3 sm:space-y-4 sm:p-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color/70 pb-2">
+      <div className="flex min-w-0 flex-col gap-2 border-b border-border-color/70 pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <h5
             id={actionHeadingId}

@@ -187,10 +187,10 @@ export default function MacrosSection() {
   };
 
   return (
-    <section className="space-y-4 text-right" dir="rtl">
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="space-y-5 text-right" dir="rtl">
+      <div className="flex flex-col gap-3 rounded-xl border border-border-color/80 bg-bg-primary/50 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
-          <h3 className="text-sm font-semibold text-text-primary">دکمه‌های ثبت‌شده</h3>
+          <h3 className="text-base font-bold leading-6 text-text-primary sm:text-lg">دکمه‌های ثبت‌شده</h3>
           <span className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md border border-border-color bg-bg-primary px-2 text-xs font-semibold tabular-nums text-text-secondary">
             {macros.length}
           </span>
@@ -200,7 +200,7 @@ export default function MacrosSection() {
           onClick={startNewMacro}
           variant="accent"
           size="lg"
-          className="min-h-11 shrink-0 sm:min-w-36"
+          className="min-h-11 w-full shrink-0 text-sm sm:w-auto sm:min-w-36"
         >
           <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
           <span>ساخت دکمه</span>
@@ -228,7 +228,7 @@ export default function MacrosSection() {
             slide={{ direction: "down", offset: 8 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="space-y-5 rounded-2xl border border-accent3/35 bg-card-bg-solid p-3 sm:p-5">
+            <div className="space-y-4 rounded-2xl border border-accent3/35 bg-card-bg-solid p-3 sm:space-y-5 sm:p-5">
               <div className="flex min-w-0 items-center gap-3 border-b border-border-color/80 pb-3">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border-color bg-bg-main text-accent3">
                   {icon ? (
